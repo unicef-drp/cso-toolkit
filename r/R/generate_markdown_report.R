@@ -153,7 +153,10 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
           Max  = max(!!rlang::sym(value_var), na.rm = TRUE),
           .groups = "drop"
         ) |>
-        dplyr::mutate(dplyr::across(dplyr::where(is.numeric), ~ format(.x, scientific = FALSE, big.mark = ",", digits = 2)))
+        # Format the statistics, not the grouping column: a year is a label
+        # (2019), not a number to print with a separator ("2,019").
+        dplyr::mutate(dplyr::across(dplyr::where(is.numeric) & !dplyr::all_of(group_var),
+                                    ~ format(.x, scientific = FALSE, big.mark = ",", digits = 2)))
     } else {
       warning(sprintf(
         "[cso_toolkit.generate_markdown_report] Column '%s' not found in data. Skipping summary statistics for '%s'.",
