@@ -64,3 +64,29 @@ test_that("without exemptions an out-of-window country is dropped", {
                                          verbose = FALSE))
   expect_identical(sort(unique(out$REF_AREA)), c("AAA", "DDD", "EEE", "FFF"))
 })
+
+# ---- Fractional and non-numeric years (decided 2026-12-05: Python follows R) ----
+# The window test uses the year rounded down; the ranking uses the year as
+# given, so 2019.8 beats 2019.2. A year that is not a number ranks last, and
+# an exempt country whose only year is not a number is kept.
+
+test_that("fractional years: rounded down for the window, ranked as given", {
+  d <- data.frame(REF_AREA = c("HHH", "HHH", "III", "JJJ"),
+                  TIME_PERIOD = c(2019.2, 2019.8, 2015.9, 2020.5),
+                  OBS_VALUE = c(1, 2, 3, 4), stringsAsFactors = FALSE)
+  out <- as.data.frame(apply_time_window(d, start_year = 2016, end_year = 2020,
+                                         verbose = FALSE))
+  expect_identical(out$REF_AREA, c("HHH", "JJJ"))
+  expect_identical(out$TIME_PERIOD, c(2019.8, 2020.5))
+})
+
+test_that("a year that is not a number ranks last; an exempt country keeps it", {
+  d <- data.frame(REF_AREA = c("AAA", "KKK", "LLL", "MMM", "MMM"),
+                  TIME_PERIOD = c("2019", "unknown", "unknown", "2018", "unknown"),
+                  OBS_VALUE = c(1, 2, 3, 4, 5), stringsAsFactors = FALSE)
+  out <- suppressWarnings(as.data.frame(apply_time_window(
+    d, start_year = 2016, end_year = 2020, exemptions = "KKK", verbose = FALSE)))
+  out <- out[order(out$REF_AREA), ]
+  expect_identical(out$REF_AREA, c("AAA", "KKK", "MMM"))
+  expect_identical(out$OBS_VALUE, c(1, 2, 4))
+})

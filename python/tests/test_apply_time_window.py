@@ -55,3 +55,28 @@ def test_other_column_names_and_years_as_text():
 def test_without_exemptions_an_out_of_window_country_is_dropped():
     out = apply_time_window(_example(), start_year=2016, end_year=2020)
     assert sorted(out["REF_AREA"].unique()) == ["AAA", "DDD", "EEE", "FFF"]
+
+
+# Fractional and non-numeric years (decided 2026-12-05: Python follows R).
+# The window test uses the year rounded down; the ranking uses the year as
+# given, so 2019.8 beats 2019.2.  A year that is not a number ranks last,
+# and an exempt country whose only year is not a number is kept.
+
+
+def test_fractional_years_rounded_down_for_the_window_ranked_as_given():
+    d = pd.DataFrame({"REF_AREA": ["HHH", "HHH", "III", "JJJ"],
+                      "TIME_PERIOD": [2019.2, 2019.8, 2015.9, 2020.5],
+                      "OBS_VALUE": [1, 2, 3, 4]})
+    out = apply_time_window(d, start_year=2016, end_year=2020)
+    assert out["REF_AREA"].tolist() == ["HHH", "JJJ"]
+    assert out["TIME_PERIOD"].tolist() == [2019.8, 2020.5]
+
+
+def test_a_year_that_is_not_a_number_ranks_last_an_exempt_country_keeps_it():
+    d = pd.DataFrame({"REF_AREA": ["AAA", "KKK", "LLL", "MMM", "MMM"],
+                      "TIME_PERIOD": ["2019", "unknown", "unknown", "2018", "unknown"],
+                      "OBS_VALUE": [1, 2, 3, 4, 5]})
+    out = apply_time_window(d, start_year=2016, end_year=2020, exemptions=["KKK"])
+    out = out.sort_values("REF_AREA", kind="stable")
+    assert out["REF_AREA"].tolist() == ["AAA", "KKK", "MMM"]
+    assert out["OBS_VALUE"].tolist() == [1, 2, 4]
