@@ -5,7 +5,10 @@
 * (cso_project.yml) dw_save stops on an out-of-band change or a concurrent
 * write unless -takeover-, a write that arrived through git is not
 * concurrent, a follow-on write only prints a note, reviewer mode skips the
-* guards, and a project without the file is single-producer. Needs Stata's
+* guards, and a project without the file is single-producer. The lineage
+* (null on a first write; the replaced file's hash and the takeover's user
+* and time after one) is read back, and a session without Stata's Python
+* cannot write unguarded except by -takeover-. Needs Stata's
 * Python integration (Stata 16+) and git.
 *
 * A local gate (no Stata runner in CI, #133). From the repository root:
@@ -51,6 +54,28 @@ program define _sidecar, rclass
     return local overrode "`over'"
     return local collaboration "`col'"
     return local previous_user "`pu'"
+end
+
+program define _lineage, rclass
+    * The lineage of <file>.dta's sidecar: r(prev_sha), r(prev_user),
+    * r(prev_at), r(user), r(written_at), r(to_user), r(to_at) (the
+    * takeover's). "null" for a JSON null, "absent" for a missing key.
+    args f
+    python: import json, sfi; d = json.load(open(sfi.Macro.getLocal("f") + ".provenance.json", encoding="utf-8")); t = d.get("takeover") or {}; s = lambda x: "null" if x is None else str(x); [sfi.Macro.setLocal(k, s(x)) for k, x in (("ps", d.get("previous_sha256", "absent")), ("pu", d.get("previous_user", "absent")), ("pa", d.get("previous_written_at", "absent")), ("u", d.get("user", "absent")), ("w", d.get("written_at", "absent")), ("tu", t.get("user", "absent")), ("ta", t.get("at", "absent")))]
+    return local prev_sha "`ps'"
+    return local prev_user "`pu'"
+    return local prev_at "`pa'"
+    return local user "`u'"
+    return local written_at "`w'"
+    return local to_user "`tu'"
+    return local to_at "`ta'"
+end
+
+program define _sha, rclass
+    * r(sha): the SHA-256 of <file>.
+    args f
+    python: import hashlib, sfi; sfi.Macro.setLocal("h", hashlib.sha256(open(sfi.Macro.getLocal("f"), "rb").read()).hexdigest())
+    return local sha "`h'"
 end
 
 program define _logged, rclass
@@ -106,8 +131,14 @@ assert "`r(model)'" == "multi-producer"
 global dw_session_start "2999-01-01T00:00:00+0000"
 _data 2
 dw_save, filename(x) path("`d'") idvars(id)
+* A first write has nothing before it: the previous_* fields are null.
+_lineage "`d'/x.dta"
+assert "`r(prev_sha)'" == "null" & "`r(prev_user)'" == "null" & "`r(prev_at)'" == "null"
+assert "`r(to_user)'" == "absent"
 _data 5
 quietly save "`d'/x.dta", replace                   // changed without dw_save
+_sha "`d'/x.dta"
+local oob_sha "`r(sha)'"
 _data 1
 _logged "`root'/oob.log" dw_save, filename(x) path("`d'") idvars(id)
 assert r(rc) == 459
@@ -127,6 +158,23 @@ dw_save, filename(x) path("`d'") idvars(id) takeover
 _sidecar "`d'/x.dta"
 assert "`r(overrode)'" == "out_of_band"
 assert strpos("`r(keys)'", "previous_sha256") & strpos("`r(keys)'", "collaboration")
+* The takeover names who took over and when (this write's user and time),
+* and the lineage holds the hash of the file it replaced, as in R/Python.
+_lineage "`d'/x.dta"
+assert "`r(to_user)'" == "`r(user)'" & "`r(to_user)'" != "absent"
+assert "`r(to_at)'" == "`r(written_at)'"
+assert "`r(prev_sha)'" == "`oob_sha'"
+
+* 2b. The guards apply in producer mode set explicitly, not only with no mode.
+global dw_mode "producer"
+_data 5
+quietly save "`d'/x.dta", replace                   // changed without dw_save again
+_data 2
+_logged "`root'/prod.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 459
+_log_has "`root'/prod.log" "Why (out-of-band change)"
+assert "`r(found)'" == "1"
+global dw_mode ""
 
 * 3. Concurrent write: someone else wrote it after this session started.
 local d "`root'/conc"
@@ -224,6 +272,43 @@ _log_has "`root'/bad.log" "sets -collaboration: two-producer-; it must be 'singl
 assert "`r(found)'" == "1"
 _log_has "`root'/bad.log" "Fix: correct the value"
 assert "`r(found)'" == "1"
+
+* 8. Without Stata's Python a multi-producer write cannot be guarded: it
+*    stops, file untouched, unless -takeover-, recorded as unguarded. A
+*    stand-in -_dw_py- reports no Python (a program in memory is used
+*    before the .ado on the adopath).
+local d "`root'/nopy"
+_proj "`d'" "multi-producer"
+cd "`d'"
+dw_collaboration, refresh
+global dw_session_start "2999-01-01T00:00:00+0000"
+_data 2
+dw_save, filename(x) path("`d'") idvars(id)
+capture program drop _dw_py
+program define _dw_py, rclass
+    return scalar ok = 0
+end
+_data 3
+_logged "`root'/nopy.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 459
+_log_has "`root'/nopy.log" "[cso_toolkit.dw_save] Multi-producer project: cannot guard the write to"
+assert "`r(found)'" == "1"
+_log_has "`root'/nopy.log" "Fix: point Stata at a Python"
+assert "`r(found)'" == "1"
+use "`d'/x.dta", clear
+assert _N == 2                                       // untouched
+_data 3
+_logged "`root'/nopy2.log" dw_save, filename(x) path("`d'") idvars(id) takeover
+assert r(rc) == 0
+_log_has "`root'/nopy2.log" "without the multi-producer guards (no Python)"
+assert "`r(found)'" == "1"
+program drop _dw_py                                  // the .ado again
+_sidecar "`d'/x.dta"
+assert "`r(overrode)'" == "unguarded"
+_lineage "`d'/x.dta"
+assert "`r(prev_sha)'" == "null"                     // nothing hashed without Python
+use "`d'/x.dta", clear
+assert _N == 3
 
 macro drop dw_collaboration_model dw_project_file dw_session_start
 cd "`repo'"
