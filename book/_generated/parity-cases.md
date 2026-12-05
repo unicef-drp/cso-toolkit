@@ -23,6 +23,8 @@
 | `markdown_report` | json | generate_markdown_report and process_all_csv_files write the same report structure: the preamble counts, the variable names and types, the summary sections and their group keys, one report per CSV, and the envelope for a missing file | checked | checked | gap |
 | `merge_cardinality` | json | dw_merge left-joins in left order, reads `using` from a path, warns on each side whose duplicates contradict `how`, and refuses an unknown `how` | checked | checked | gap |
 | `nestweight_redistribute` | values | dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0 | checked | checked | gap |
+| `project_scaffold` | values | create_research_project and create_official_stats_project write the same files with the same bytes, vendored helpers and manifest included | checked | checked | gap |
+| `project_scaffold_guards` | json | the project generators stop with the envelope on a missing or unknown collaboration model, on a file that differs (before writing anything), and when vendoring is pointed at a folder that is not a clone, or at a missing tag; a second run changes nothing; overwrite replaces | checked | checked | gap |
 | `provenance_diff_status` | json | dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart | checked | checked | gap |
 | `provenance_sidecar` | json | dw_save writes a sidecar with the shared keys, and its sha256 is the file's | checked | checked | checked |
 | `review_profile_checks` | json | review_profile runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file | checked | checked | gap |
@@ -31,6 +33,7 @@
 | `save_isid_duplicate` | json | dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope | checked | checked | checked |
 | `save_line_endings` | json | dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes | checked | checked | gap |
 | `script_rules` | json | test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied, and only io and api violations fail the audit | checked | checked | gap |
+| `sector_scripts` | json | create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit's input and output folders, a header naming the sector, code that parses, and the envelope when the script exists | checked | checked | gap |
 | `stage_lifecycle` | json | dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement | checked | checked | gap |
 | `time_window_latest` | values | apply_time_window keeps each country's latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones | checked | checked | gap |
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | gap |
@@ -40,7 +43,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | gap |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-37 cases: 85 language checks, 26 gaps, 0 divergences. A certificate records each check as a pass.
+40 cases: 91 language checks, 29 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
@@ -57,11 +60,14 @@ Gaps:
 - `markdown_report`, Stata: Stata has no Markdown report helpers. (coverage matrix)
 - `merge_cardinality`, Stata: Stata has no dw_merge; Stata's own merge asserts the cardinality. (coverage matrix)
 - `nestweight_redistribute`, Stata: Stata has no dw_nestweight. (coverage matrix)
+- `project_scaffold`, Stata: Stata has no project or sector-script generators. (coverage matrix)
+- `project_scaffold_guards`, Stata: Stata has no project or sector-script generators. (coverage matrix)
 - `provenance_diff_status`, Stata: Route via R or Python: run-level comparison of sidecars. (#152)
 - `review_profile_checks`, Stata: Stata has no review_profile. (coverage matrix)
 - `root_resolve_paths`, Stata: Stata has no dw_root or dw_resolve_path; its paths come from the profile's globals. (coverage matrix)
 - `save_line_endings`, Stata: Stata's dw_save writes .dta only; it has no CSV writer. (coverage matrix)
 - `script_rules`, Stata: Stata has no test_scripts: the Stata indent guard is a separate suite. (coverage matrix)
+- `sector_scripts`, Stata: Stata has no project or sector-script generators. (coverage matrix)
 - `stage_lifecycle`, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)
 - `time_window_latest`, Stata: Stata has no apply_time_window. (coverage matrix)
 - `toolkit_version_stamp`, Stata: Stata has no dw_toolkit_version; each .ado carries its own version line. (coverage matrix)
