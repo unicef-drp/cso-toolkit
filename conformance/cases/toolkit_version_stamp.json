@@ -1,0 +1,24 @@
+{
+  "id": "toolkit_version_stamp",
+  "title": "dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), as MAJOR.MINOR.PATCH",
+  "surface": [
+    "dw_toolkit_version"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "matches_package": true,
+    "semver": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no dw_toolkit_version; each .ado carries its own version line."
+    }
+  },
+  "divergences": {}
+}

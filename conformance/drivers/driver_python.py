@@ -409,7 +409,131 @@ def save_line_endings(cid: str) -> None:
               "gz_saves_identical": gz_a == gz_b}, cid)
 
 
+def _refused(fn) -> dict:
+    try:
+        fn()
+    except Exception as e:  # noqa: BLE001
+        return {"refused": True, "envelope": is_envelope(e)}
+    return {"refused": False, "envelope": False}
+
+
+def isid_keys(cid: str) -> None:
+    plain()
+    ind = m.dw_use(fx("indicators.csv"))
+    dup = m.dw_use(fx("duplicate_keys.csv"))
+    d = _refused(lambda: m.dw_isid(dup, ["REF_AREA", "TIME_PERIOD"]))
+    k = _refused(lambda: m.dw_isid(ind, ["REF_AREA", "NO_SUCH_KEY"]))
+    na = pd.DataFrame({"k": [None, None], "v": [1, 2]})
+    out_json({"unique_ok": m.dw_isid(ind, ["REF_AREA", "SEX", "TIME_PERIOD"]) is True,
+              "dup_refused": d["refused"], "dup_envelope": d["envelope"],
+              "missing_key_refused": k["refused"], "missing_key_envelope": k["envelope"],
+              "empty_ok": m.dw_isid(ind.iloc[0:0], ["REF_AREA"]) is True,
+              "na_keys_are_duplicates": _refused(lambda: m.dw_isid(na, ["k"]))["refused"]}, cid)
+
+
+def merge_cardinality(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("merge_left.csv"))
+    y = m.dw_use(fx("merge_right.csv"))
+
+    def warned(how: str) -> list:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            m.dw_merge(x, y, by=["REF_AREA"], how=how)
+        msgs = [str(w.message) for w in caught]
+        return ([s for s in ("left", "right") if any(f"{s}-side" in t for t in msgs)])
+
+    r = m.dw_merge(x, y, by=["REF_AREA"], how="m:1")
+    from_path = m.dw_merge(x, fx("merge_right.csv"), by=["REF_AREA"], how="m:1")
+
+    def col(df, c):
+        return [None if pd.isna(v) else (v.item() if hasattr(v, "item") else v) for v in df[c]]
+
+    out_json({"rows": len(r), "columns": list(r.columns), "v": col(r, "v"), "name": col(r, "name"),
+              "warnings": {h: warned(h) for h in ("m:1", "1:1", "1:m", "m:m")},
+              "using_path_same": col(from_path, "name") == col(r, "name")
+              and col(from_path, "v") == col(r, "v"),
+              "bad_how_refused": _refused(lambda: m.dw_merge(x, y, by=["REF_AREA"],
+                                                             how="2:2"))["refused"]}, cid)
+
+
+def aggregate_v1(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("aggregate_v1_input.csv"))
+
+    def run(method: str) -> pd.DataFrame:
+        a = m.aggregate_data(x, value="value", weight="weight", by=["Region_Code"], method=method,
+                             pop_coverage=True, country_coverage=True)
+        a = a[["Region_Code", "Aggregate", "Pop_Covered", "Country_Coverage"]]
+        return a.assign(method=method)[["method", "Region_Code", "Aggregate", "Pop_Covered",
+                                        "Country_Coverage"]]
+
+    out_csv(pd.concat([run("mean"), run("weighted_mean")], ignore_index=True), cid)
+
+
+def time_window_latest(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("time_window_input.csv"))
+    out_csv(m.apply_time_window(x, start_year=2016, end_year=2020, exemptions=["CCC"],
+                                exclusions=["DDD"]), cid)
+
+
+def agg_footnote(cid: str) -> None:
+    f = m.generate_agg_footnote
+    out_json({"text": [
+        f(12, 20, 0.625),
+        f(12, 20, 0.375),
+        f(12, 20, 0.8, start_year=2015, end_year=2020),
+        f(12, 20, 0.8, start_year=2015),
+        f(12, 20, 0.8, start_year=2015, end_year=2020, exemptions=["AAA", "BBB"],
+          exclusions=["CCC"]),
+        f(12, 20, 0.8, exemptions=[]),
+    ]}, cid)
+
+
+def nestweight_redistribute(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("nestweight_input.csv"))
+    a = m.dw_nestweight(x, value="value", by="stratum", weight="weight", verbose=False)
+    u = m.dw_nestweight(x, value="value", by="stratum", new_weight="unit_adj", verbose=False)
+    o = m.dw_nestweight(x, value="value", by="stratum", weight="weight", new_weight="only_adj",
+                        only=x["asked"] == 1, verbose=False)
+    out_csv(pd.DataFrame({"id": x["id"], "weight_adj": a["weight_adj"],
+                          "unit_adj": u["unit_adj"], "only_adj": o["only_adj"]}), cid)
+
+
+def toolkit_version_stamp(cid: str) -> None:
+    import re
+    v = m.dw_toolkit_version()
+    toml = (REPO / "python" / "pyproject.toml").read_text(encoding="utf-8")
+    pkg = re.search(r'^version\s*=\s*"([^"]+)"', toml, flags=re.M)   # no tomllib before 3.11
+    out_json({"matches_package": bool(pkg) and v == pkg.group(1) == m.__version__,
+              "semver": bool(re.match(r"^[0-9]+\.[0-9]+\.[0-9]+$", v))}, cid)
+
+
+def unicef_allowlist(cid: str) -> None:
+    case = json.loads((REPO / "conformance" / "cases" / f"{cid}.json").read_text(encoding="utf-8"))
+    match = m.dw_io._is_allowlisted_url
+    state.configure(dw_url_allowlist=())
+    empty = match(case["urls"][0])
+    state.configure(dw_url_allowlist=m.dw_default_unicef_allowlist())
+    try:
+        out_json({"patterns": list(m.dw_default_unicef_allowlist()),
+                  "matches": [bool(match(u)) for u in case["urls"]],
+                  "empty_allowlist_matches": bool(empty)}, cid)
+    finally:
+        state.configure(dw_url_allowlist=())
+
+
 CASES = {
+    "isid_keys": isid_keys,
+    "merge_cardinality": merge_cardinality,
+    "aggregate_v1": aggregate_v1,
+    "time_window_latest": time_window_latest,
+    "agg_footnote": agg_footnote,
+    "nestweight_redistribute": nestweight_redistribute,
+    "toolkit_version_stamp": toolkit_version_stamp,
+    "unicef_allowlist": unicef_allowlist,
     "io_roundtrip_csv": lambda cid: roundtrip("indicators.csv", "csv", cid),
     "io_roundtrip_dta": lambda cid: roundtrip("indicators.csv", "dta", cid),
     "io_edge_values": lambda cid: roundtrip("edge_values.csv", "csv", cid),
