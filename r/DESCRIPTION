@@ -32,6 +32,7 @@ Imports:
     yaml
 Suggests:
     arrow,
+    codetools,
     haven,
     httr,
     openxlsx,
