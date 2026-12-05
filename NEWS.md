@@ -107,6 +107,22 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **Python's I/O guards have unit tests, ported from R.** Python's
+  `dw_save` and `dw_use` guards were checked only by parity cases, or not
+  at all. `python/tests/test_dw_io_mode_contract.py` now tests:
+  - reviewer writes to canonical and Z: are refused, and
+    `allow_canonical_write` lets one through;
+  - the producer pre-flight and the writes to Teams and Z:;
+  - the overwrite gate, which leaves every existing copy byte for byte;
+  - a duplicate-key save writes nothing;
+  - reviewer reads prefer Teams, warn on the local fallback, and stop when
+    the file is missing;
+  - the URL allowlist and the frozen cache;
+  - a failed sidecar write keeps the primary.
+
+  `test_dw_isid.py` ports R's `dw_isid` tests. R and Python both now check
+  that two missing keys count as duplicates, and the sidecar's `written_at`
+  format. Every ported test passed at once: Python already behaved as R.
 - **Stata's weak tests now fail when the behaviour breaks.**
   `test_collab_guards.do` checked return codes only. It now runs refused
   and noted writes under a text log and checks which guard fired, with its
