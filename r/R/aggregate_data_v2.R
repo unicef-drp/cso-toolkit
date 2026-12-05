@@ -133,7 +133,11 @@ aggregate_data_v2 <- function(data,
     }
   }
 
-  method <- match.arg(method)
+  # match.arg()'s own error has no envelope; give Python's.
+  method <- tryCatch(match.arg(method), error = function(e) stop(sprintf(
+    "[cso_toolkit.aggregate_data_v2] `method` must be one of ('weighted_mean', 'mean', 'sum', 'proportion', 'total'); got '%s'.\n  Fix: pick the aggregation method that matches the indicator semantics -- weighted_mean for rates, total for additive counts (sum returns a population-weighted rate), proportion for indicators expressed as percentages.",
+    paste(method, collapse = "', '")
+  ), call. = FALSE))
 
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
   .dw_msg("aggregate_data_v2", "aggregating '", value, "' by [", paste(by, collapse = ", "), "] (method=", method, ")", v = v)
