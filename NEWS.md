@@ -107,6 +107,14 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **Stata's weak tests now fail when the behaviour breaks.**
+  `test_collab_guards.do` checked return codes only. It now runs refused
+  and noted writes under a text log and checks which guard fired, with its
+  envelope, reason and Fix; that a follow-on write prints its note and
+  lands; that reviewer mode skips the guards but still records the lineage;
+  and that a single-producer sidecar has exactly its ten keys. In
+  `test_config_user_block.do` the default project is checked to be the name
+  of the folder that holds `.git`, not only non-empty.
 - **Python's weak tests now fail when the behaviour breaks, and no longer
   share state.** `conftest.py` saves the session state (`_state`) before
   each test and restores it after, so a test that configures reviewer mode
