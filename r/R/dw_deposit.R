@@ -35,7 +35,7 @@
 #' @noRd
 .dw_deposit_sha <- function(path) {
 	.require("digest")
-	digest::digest(file = path, algo = "sha256")
+	.dw_sha256_file(path)
 }
 
 #' Resolve the deposit folders on Teams and Z: for a relative folder

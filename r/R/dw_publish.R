@@ -276,7 +276,7 @@ dw_publish <- function(path,
 .dw_publish_sha256_or_na <- function(path) {
 	if (requireNamespace("digest", quietly = TRUE) && file.exists(path)) {
 		tryCatch(
-			digest::digest(file = path, algo = "sha256"),
+			.dw_sha256_file(path),
 			error = function(e) NA_character_
 		)
 	}

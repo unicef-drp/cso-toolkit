@@ -123,6 +123,47 @@ dw_verbosity <- function(verbose = NULL, debug = NULL) {
 	invisible(TRUE)
 }
 
+#' SHA-256 of a file
+#'
+#' The one place the toolkit hashes a file. It reads the bytes and hashes
+#' them, and gives the same digest as `digest::digest(file = )`.
+#'
+#' `digest::digest(file = )` is not called first because it checks the path
+#' with `file.info()`, which on Windows also looks up the file's owner. On the
+#' Z: drive (Azure Files) that lookup fails, so every hash raised the warning
+#' "cannot resolve owner of file" and took longer. Here the size
+#' comes from `file.info(extra_cols = FALSE)`, which skips the lookup.
+#'
+#' `digest::digest(file = )` still handles what the byte route cannot:
+#' * a path that is missing, is a folder or cannot be read: it raises the
+#'   error, in its own words;
+#' * a file of `getOption("dw.sha256_read_max")` bytes or more (default
+#'   1 GB): it does not load the file into memory. Such a file still warns
+#'   on Z:;
+#' * a file whose size changed while it was read.
+#'
+#' The caller checks that `digest` is installed, as each did before.
+#'
+#' @param path Character. File path.
+#' @return Character. Lower-case hex digest.
+#' @keywords internal
+#' @noRd
+.dw_sha256_file <- function(path) {
+	by_file <- function() digest::digest(file = path, algo = "sha256")
+	if (!is.character(path) || length(path) != 1L || is.na(path)) return(by_file())
+	fi <- file.info(path, extra_cols = FALSE)
+	size <- fi$size
+	if (is.na(size) || isTRUE(fi$isdir) ||
+	 size >= getOption("dw.sha256_read_max", 2^30)) {
+		return(by_file())
+	}
+	# One byte more than the size, so that a file that grew is seen.
+	bytes <- tryCatch(readBin(path, "raw", n = size + 1),
+	 error = function(e) NULL, warning = function(w) NULL)
+	if (is.null(bytes) || length(bytes) != size) return(by_file())
+	digest::digest(bytes, algo = "sha256", serialize = FALSE)
+}
+
 #' Look up a global variable, falling back to `NA_character_`
 #'
 #' Safe accessor for session-level globals set by `profile_DW-Production.R`
@@ -700,8 +741,8 @@ dw_verify_z <- function(path, compare = c("size", "sha256"), verbose = NULL, deb
 			return(list(status = "verify_unavailable",
 			 reason = "digest package not installed"))
 		}
-		psha <- digest::digest(file = path, algo = "sha256")
-		zsha <- digest::digest(file = z_path, algo = "sha256")
+		psha <- .dw_sha256_file(path)
+		zsha <- .dw_sha256_file(z_path)
 		list(status = if (identical(psha, zsha)) "match_sha256" else "sha256_mismatch",
 		 path = path, z_path = z_path,
 		 primary_sha = psha, z_sha = zsha)
@@ -1415,7 +1456,7 @@ dw_save <- function(x,
  metadata = NULL, isid = NULL, lineage = NULL) {
 	if (!requireNamespace("jsonlite", quietly = TRUE)) return(invisible(NULL))
 	sha <- if (requireNamespace("digest", quietly = TRUE)) {
-		digest::digest(file = path, algo = "sha256")
+		.dw_sha256_file(path)
 	} else NA_character_
 	schema <- if (is.data.frame(x)) {
 		list(rows = nrow(x), cols = ncol(x), columns = names(x))
@@ -1768,7 +1809,7 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	# so the schemas can't overwrite each other on the next access.
 	sidecar <- paste0(sandbox_path, ".staged.json")
 	short <- function(h) if (is.na(h) || !nzchar(h)) "<na>" else substr(h, 1, 12)
-	sha <- function(f) tryCatch(digest::digest(file = f, algo = "sha256"),
+	sha <- function(f) tryCatch(.dw_sha256_file(f),
 	 error = function(e) NA_character_)
 	first_src <- function() {
 		for (k in c("z", "teams")) if (!is.na(src_candidates[k])) {
@@ -2209,7 +2250,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	.require("jsonlite")
 	prov <- list(
 		url = url,
-		sha256 = digest::digest(file = frozen_path, algo = "sha256"),
+		sha256 = .dw_sha256_file(frozen_path),
 		bytes = unname(file.size(frozen_path)),
 		fetched_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
 		fetched_by = unname(Sys.info()[["user"]]),
@@ -3161,7 +3202,7 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 	file_sha <- NA_character_
 	prev <- NULL
 	if (file.exists(path)) {
-		file_sha <- digest::digest(file = path, algo = "sha256")
+		file_sha <- .dw_sha256_file(path)
 		if (file.exists(sidecar)) {
 			prev <- tryCatch(jsonlite::read_json(sidecar), error = function(e) NULL)
 		}
