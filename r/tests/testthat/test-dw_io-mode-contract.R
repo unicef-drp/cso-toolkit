@@ -159,15 +159,34 @@ test_that("overwrite gate refuses when ANY destination already exists", {
 
   # First write succeeds
   dw_save(df, path = primary, isid = "REF_AREA")
+  bytes <- function(p) readBin(p, "raw", file.size(p))
+  teams_copy <- file.path(canon_root, "sec", "x.csv")
+  z_copy <- file.path(z_root, "sec", "x.csv")
+  before <- lapply(c(primary, teams_copy, z_copy), bytes)
 
   # Second write with overwrite=FALSE (the v0.4.0 default) refuses
   err <- tryCatch(
-    dw_save(df, path = primary, isid = "REF_AREA"),
+    dw_save(data.frame(REF_AREA = "BFA", value = 2), path = primary, isid = "REF_AREA"),
     error = function(e) e
   )
   expect_s3_class(err, "error")
   expect_envelope(err, function_name = "dw_save")
   expect_match(conditionMessage(err), "overwrite|exists")
+  # ... and no copy was touched
+  expect_identical(lapply(c(primary, teams_copy, z_copy), bytes), before)
+
+  # Only a mirror exists (the primary was removed): still refused, the
+  # mirror kept, and no new primary written.
+  file.remove(primary, paste0(primary, ".provenance.json"))
+  err2 <- tryCatch(
+    dw_save(data.frame(REF_AREA = "BFA", value = 2), path = primary, isid = "REF_AREA"),
+    error = function(e) e
+  )
+  expect_s3_class(err2, "error")
+  expect_envelope(err2, function_name = "dw_save")
+  expect_match(conditionMessage(err2), "wrk-canon", fixed = TRUE)  # names the mirror
+  expect_false(file.exists(primary))
+  expect_identical(bytes(teams_copy), before[[2]])
 
   # Same call with overwrite=TRUE + force=TRUE succeeds. A non-interactive
   # producer overwrite now requires force (interactive sessions are prompted);
