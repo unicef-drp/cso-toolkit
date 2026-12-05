@@ -124,6 +124,24 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **The API helpers have twin tests in R and Python.**
+  `r/tests/testthat/test-dw_api-cache.R` and
+  `python/tests/test_dw_api_cache.py` check, with the sandbox and
+  canonical roots in different folders:
+  - a reviewer reads the canonical cache when the sandbox has none,
+    without fetching or writing;
+  - unset roots, an unsupported api and (Python) a fetcher's `TypeError`
+    or `KeyError` are refused with the envelope;
+  - credentials are redacted in Python's provenance too;
+  - `metadata=`, `refresh_flag`, `fetched_at` and `ext=` reach the
+    provenance and the cache name, and `takeover` reaches `dw_save`;
+  - `dw_api_cached` reads in reviewer mode and refuses a missing cache, a
+    wrong `ext` or an unset root;
+  - `dw_api_inventory` behaves the same in both, now tested in R.
+
+  `stata/tests/test_dw_require_no_api.do` checks that Stata's gate stops
+  reviewers with the envelope and lets producers through. Every test
+  passed at once.
 - **Stata's I/O guards have the tests R and Python have.**
   `test_dw_use_guards.do` checks `dw_use`'s read order in both modes
   (Teams before a stale local copy, then Z:, then the local copy with a
