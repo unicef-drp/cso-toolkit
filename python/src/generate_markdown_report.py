@@ -54,8 +54,11 @@ def _summarize(data: pd.DataFrame, group_var: str,
     """Summarise ``value_var`` grouped by ``group_var``."""
     if value_var not in data.columns:
         warnings.warn(
-            f"Column {value_var!r} not found in data. "
-            f"Skipping summary statistics for {group_var}.",
+            f"[cso_toolkit.generate_markdown_report] Column '{value_var}' not found in data. "
+            f"Skipping summary statistics for '{group_var}'.\n"
+            f"  Data columns: {', '.join(map(str, data.columns))}\n"
+            "  Fix: pass value_column as one of the data columns; the preamble "
+            "and the variable table are still written.",
             stacklevel=2,
         )
         return None
@@ -108,7 +111,8 @@ def generate_markdown_report(
     value_column
         Numeric column to summarise.
     output_path
-        Directory to write ``<basename>.md`` into.  ``None`` writes to
+        Directory to write ``<basename>.md`` into; a missing folder is
+        created.  ``None`` writes to
         the current working directory.
     """
     csv_file_path = Path(csv_file_path)
