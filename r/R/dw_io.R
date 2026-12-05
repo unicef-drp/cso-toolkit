@@ -731,8 +731,8 @@ dw_verify_z <- function(path, compare = c("size", "sha256"), verbose = NULL, deb
 		return(list(status = "z_missing", path = path, z_path = z_path))
 	}
 	if (compare == "size") {
-		ps <- file.info(path)$size
-		zs <- file.info(z_path)$size
+		ps <- file.size(path)
+		zs <- file.size(z_path)
 		list(status = if (identical(ps, zs)) "match_size" else "size_mismatch",
 		 path = path, z_path = z_path,
 		 primary_size = ps, z_size = zs)
@@ -3170,7 +3170,7 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 	if (!ext %in% c("csv", "tsv", "txt", "json", "md", "tex", "yml", "yaml", "xml", "html")) {
 		return(character(0))
 	}
-	b <- tryCatch(readBin(path, "raw", n = file.info(path)$size), error = function(e) NULL)
+	b <- tryCatch(readBin(path, "raw", n = file.size(path)), error = function(e) NULL)
 	if (is.null(b)) return(character(0))
 	n <- length(b)
 	is_cr <- b == as.raw(0x0d)

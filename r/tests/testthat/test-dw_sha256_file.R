@@ -133,6 +133,13 @@ test_that("S8: only .dw_sha256_file() calls digest(file = )", {
   expect_identical(unique(vapply(with_file, function(x) x$owner, "")), ".dw_sha256_file")
 })
 
+test_that("S9: every file.info() call skips the owner lookup (extra_cols = FALSE)", {
+  hits <- calls_to("file.info")
+  expect_gt(length(hits), 0)
+  bad <- Filter(function(x) !isFALSE(x$call[["extra_cols"]]), hits)
+  expect_identical(vapply(bad, function(x) x$owner, ""), character(0))
+})
+
 test_that("S10: the helpers that hash a file go through .dw_sha256_file()", {
   users <- unique(vapply(calls_to(".dw_sha256_file"), function(x) x$owner, ""))
   expect_setequal(users, c(".dw_deposit_sha", "dw_verify_z", ".write_provenance", "dw_stage",
