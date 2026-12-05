@@ -176,13 +176,17 @@ test_scripts <- function(path,
           " custom_rules=", length(if (is.null(custom_rules)) list() else custom_rules), d = d)
 
   files <- if (dir.exists(path)) {
-    all <- list.files(path, pattern = pattern, recursive = recursive,
-                      full.names = TRUE, ignore.case = TRUE)
-    Filter(function(f) {
+    # Match ignore_dirs against the folders below `path` only: matching the
+    # whole path skipped every file of a project that sits under a folder
+    # named, say, renv.
+    rel <- list.files(path, pattern = pattern, recursive = recursive,
+                      full.names = FALSE, ignore.case = TRUE)
+    keep <- vapply(rel, function(f) {
       if (basename(f) %in% ignore_files) return(FALSE)
       parts <- strsplit(dirname(f), "[/\\\\]")[[1]]
       !any(parts %in% ignore_dirs)
-    }, all)
+    }, logical(1), USE.NAMES = FALSE)
+    file.path(path, rel[keep])
   } else {
     path
   }

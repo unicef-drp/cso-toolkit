@@ -303,7 +303,9 @@ def test_scripts(
                 continue
             if f.name in ignore_files:
                 continue
-            if any(part in ignore_dirs for part in f.parts):
+            # Folders below `path` only: matching every part of the full
+            # path skipped a whole project that sits under, say, env/.
+            if any(part in ignore_dirs for part in f.relative_to(p).parts[:-1]):
                 continue
             files.append(f)
     else:
