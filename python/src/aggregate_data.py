@@ -476,13 +476,17 @@ def apply_time_window(
     if df.empty:
         return df
 
-    year_num = pd.to_numeric(df[time_col], errors="coerce").astype("Int64").astype("float")
+    # As in R: the window test uses the year rounded down, the ranking uses
+    # the year as given (2019.8 beats 2019.2), and a year that is not a
+    # number ranks last, so an exempt country whose only year is not a
+    # number is still kept.  The old Int64 cast failed on fractional years.
+    year_num = pd.to_numeric(df[time_col], errors="coerce").astype("float")
     df["_year_int"] = np.floor(year_num)
 
     # Rank (1 = latest) per country, ties broken stably
     df["_year_rank"] = (
-        df.groupby(country_col)["_year_int"]
-          .rank(method="first", ascending=False)
+        year_num.groupby(df[country_col])
+                .rank(method="first", ascending=False, na_option="bottom")
     )
 
     in_window = (df["_year_int"] >= start_year) & (df["_year_int"] <= end_year)
