@@ -112,6 +112,18 @@ def test_l9_the_gzipped_text_is_the_uncompressed_file(tmp_path):
     assert raw_of(tmp_path / "t.csv.gz") == "a,b\n1,x\n2,é\n".encode("utf-8")
 
 
+def test_l10_a_callers_encoding_and_errors_reach_the_gzip_writer(tmp_path):
+    # The text wrapper owns the encoder, so encoding= and errors= must reach
+    # it: pandas' own gzip writer honoured both.
+    x = pd.DataFrame({"a": ["é"]})
+    m.dw_save(x, path=tmp_path / "r.csv.gz", provenance=False, encoding="ascii", errors="replace")
+    assert raw_of(tmp_path / "r.csv.gz") == b"a\n?\n"
+    m.dw_save(x, path=tmp_path / "l.csv.gz", provenance=False, encoding="latin-1")
+    assert raw_of(tmp_path / "l.csv.gz") == b"a\n\xe9\n"
+    with pytest.raises(UnicodeEncodeError):
+        m.dw_save(x, path=tmp_path / "s.csv.gz", provenance=False, encoding="ascii")
+
+
 def test_l6_values_survive_the_round_trip(tmp_path, monkeypatch):
     monkeypatch.setattr(_state, "dw_mode", None, raising=False)  # dw_use reads the path as given
     p = tmp_path / "rt.csv"
