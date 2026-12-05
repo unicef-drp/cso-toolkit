@@ -102,8 +102,10 @@ def test_unknown_model_or_schema_raises_envelope(tmp_path):
     assert "Fix:" in str(exc.value)
     (tmp_path / "cso_project.yml").write_text(
         "schema: cso_project/9\ncollaboration: multi-producer\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="cso_project/9"):
+    with pytest.raises(ValueError, match="cso_project/9") as exc:
         m.dw_collaboration(root=tmp_path)
+    assert str(exc.value).startswith("[cso_toolkit.dw_collaboration] ")
+    assert "Fix:" in str(exc.value)
 
 
 # --- dw_save: single-producer unchanged ---------------------------------------
@@ -185,6 +187,8 @@ def test_same_user_rewrite_is_not_concurrent(tmp_path, monkeypatch):
     out = tmp_path / "x.csv"
     save_as(monkeypatch, "jp", pd.DataFrame({"a": [1]}), out)
     save_as(monkeypatch, "jp", pd.DataFrame({"a": [2]}), out)
+    # The second write landed.
+    assert pd.read_csv(out)["a"].tolist() == [2]
 
 
 def test_takeover_overrides_and_is_recorded(tmp_path, monkeypatch, caplog):
