@@ -262,15 +262,15 @@ The API cache follows the same rule. An existing cache is read, never replaced, 
 
 #### What the guards cannot see
 
-Both guards read the existing output's sidecar, so they are only as good as it is. They do not run, and `dw_save()` writes without a word, when:
+Both guards read the existing output's sidecar, so they are only as good as it is. Each case below switches off one check or both; when every check that could have fired is off, `dw_save()` writes without a word.
 
-- **There is no usable sidecar.** No sidecar, a sidecar that is not valid JSON, and a reviewer session all skip both checks. R's `.RData` / `.rda` outputs never get a sidecar, nor does a write with `provenance = FALSE` (Stata: `nosidecar`), so such outputs are never guarded.
-- **A field is missing or unreadable.** Without `sha256` the out-of-band check is skipped; without `user`, or with a `written_at` that does not parse as `YYYY-MM-DDTHH:MM:SS+0000`, the concurrent-write check is skipped.
-- **The other producer has your user name.** The guards tell producers apart by the operating-system user name (`USERNAME`, then `LOGNAME`, `USER`, `LNAME`). The same person on two machines, or two people sharing an account name, count as one producer, so their concurrent writes are not caught.
-- **The clocks disagree.** `written_at` comes from the writer's clock and the session start from yours. A writer whose clock runs behind can produce a `written_at` earlier than your session start, and the concurrent-write check misses it.
-- **The copy is a mirror.** Only the file at `path` and its sidecar are checked, not the Teams and Z: mirror copies that a producer write fans out to.
+- **There is no usable sidecar** (both checks off). An existing output without a sidecar, or with one that is not valid JSON, has nothing to be checked against; a reviewer session skips the checks too. This is the usual state of an output that has only ever been written without a sidecar: R's `.RData` / `.rda` outputs, which never get one, and writes with `provenance = FALSE` (Stata: `nosidecar`). Those options only stop the *new* sidecar being written; the checks still run against an existing one.
+- **A field is missing or unreadable** (one check off). Without `sha256` the out-of-band check is skipped; without `user`, or with a `written_at` that does not parse as `YYYY-MM-DDTHH:MM:SS+0000`, the concurrent-write check is skipped.
+- **The other producer has your user name** (concurrent-write check off). The guards tell producers apart by the operating-system user name (`USERNAME`, then `LOGNAME`, `USER`, `LNAME`). The same person on two machines, or two people sharing an account name, count as one producer, so their concurrent writes are not caught; an out-of-band change still stops the write.
+- **The clocks disagree** (concurrent-write check off). `written_at` comes from the writer's clock and the session start from yours. A writer whose clock runs behind can produce a `written_at` earlier than your session start, and the concurrent-write check misses it.
+- **The copy is a mirror** (both checks off for it). Only the file at `path` and its sidecar are checked, not the Teams and Z: mirror copies that a producer write fans out to.
 
-A write without a sidecar also leaves any older sidecar in place. It no longer matches the file, so the next write that does keep a sidecar stops as an out-of-band change: a false alarm, but a loud one, which `takeover = TRUE` clears once you have checked.
+A write without a sidecar also leaves any older sidecar in place. It no longer matches the file, so the next write over it stops as an out-of-band change, whether or not that write keeps a sidecar: a false alarm, but a loud one, which `takeover = TRUE` clears once you have checked.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
