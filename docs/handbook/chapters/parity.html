@@ -659,9 +659,25 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </thead>
 <tbody>
 <tr class="odd">
+<td><code>agg_footnote</code></td>
+<td>json</td>
+<td>generate_agg_footnote builds the same text: coverage rounded half to even, year prefix only with both years, exemption and exclusion suffixes only when non-empty</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="even">
 <td><code>aggregate_total</code></td>
 <td>values</td>
 <td>aggregate_data_v2 method = “total”: additive counts by region and for the world, missing values dropped</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="odd">
+<td><code>aggregate_v1</code></td>
+<td>values</td>
+<td>aggregate_data (v1) means and weighted means by region and for the world, with population and country coverage</td>
 <td>checked</td>
 <td>checked</td>
 <td>gap</td>
@@ -675,6 +691,22 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 </tr>
 <tr class="odd">
+<td><code>api_cached_read</code></td>
+<td>json</td>
+<td>dw_api_cached reads <teamsrawdatacanonical>/_apis/<api>/<cache_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing</ext></cache_key></api></teamsrawdatacanonical></td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="even">
+<td><code>canonical_paths</code></td>
+<td>json</td>
+<td>dw_is_canonical: a canonical root and its descendants, the Z: copy (dwZDrive) and the OneDrive-synced Teams library are canonical; siblings of a root and other folders are not</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="odd">
 <td><code>collab_out_of_band</code></td>
 <td>json</td>
 <td>Multi-producer: dw_save stops on an out-of-band change; takeover overrides</td>
@@ -683,6 +715,14 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 </tr>
 <tr class="even">
+<td><code>collab_project_file</code></td>
+<td>json</td>
+<td>dw_set_collaboration writes the same cso_project.yml (LF) and baselines existing sidecars once; dw_collaboration finds it from a subfolder, stops at the repository root, and both stop with the envelope on bad input or in reviewer mode</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="odd">
 <td><code>compare_counts</code></td>
 <td>json</td>
 <td>dw_compare counts added, removed and changed rows the same way (tolerance 1e-6)</td>
@@ -690,7 +730,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>compare_diagnose</code></td>
 <td>json</td>
 <td>dw_compare(diagnose = TRUE) profiles the mismatch the same way</td>
@@ -698,7 +738,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>compare_same_file</code></td>
 <td>json</td>
 <td>dw_compare refuses to compare a file with itself</td>
@@ -706,7 +746,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>config_user_block</code></td>
 <td>json</td>
 <td>dw_mode from user_config.yml: the user’s block, dw_mode_by_project, the top-level fallback, no default</td>
@@ -714,7 +754,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>deposit_fetch_inputs</code></td>
 <td>values</td>
 <td>dw_fetch_inputs fills an empty local folder from the deposit: the same manifest</td>
@@ -722,7 +762,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>file_sha256</code></td>
 <td>json</td>
 <td>Each language’s file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder</td>
@@ -730,7 +770,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>io_edge_values</code></td>
 <td>values, fixture</td>
 <td>Edge values survive a round trip: commas, quotes, accents, empty, tiny, large and negative numbers</td>
@@ -738,7 +778,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io_roundtrip_csv</code></td>
 <td>values, fixture</td>
 <td>Read a CSV, save it with dw_save, read it back: the values survive</td>
@@ -746,13 +786,37 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>io_roundtrip_dta</code></td>
 <td>values, fixture</td>
 <td>Read a CSV, save it as .dta, read the .dta back: the values survive</td>
 <td>checked</td>
 <td>checked</td>
 <td>checked</td>
+</tr>
+<tr class="even">
+<td><code>isid_keys</code></td>
+<td>json</td>
+<td>dw_isid accepts unique keys and empty data, and refuses duplicates (NA keys included) and unknown keys with the envelope</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="odd">
+<td><code>merge_cardinality</code></td>
+<td>json</td>
+<td>dw_merge left-joins in left order, reads <code>using</code> from a path, warns on each side whose duplicates contradict <code>how</code>, and refuses an unknown <code>how</code></td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="even">
+<td><code>nestweight_redistribute</code></td>
+<td>values</td>
+<td>dw_nestweight moves each stratum’s weight onto its observed rows (given weights, unit weights, an <code>only</code> mask); NA strata, NA weights and all-missing strata get 0</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
 </tr>
 <tr class="odd">
 <td><code>provenance_diff_status</code></td>
@@ -771,12 +835,28 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 </tr>
 <tr class="odd">
+<td><code>review_profile_checks</code></td>
+<td>json</td>
+<td>review_profile runs the same checks with the same verdicts on the language’s generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="even">
 <td><code>reviewer_refuses_api</code></td>
 <td>json</td>
 <td>Reviewer mode refuses a live API call with the envelope</td>
 <td>checked</td>
 <td>checked</td>
 <td>checked</td>
+</tr>
+<tr class="odd">
+<td><code>root_resolve_paths</code></td>
+<td>json</td>
+<td>dw_root returns each kind’s root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
 </tr>
 <tr class="even">
 <td><code>save_isid_duplicate</code></td>
@@ -803,6 +883,38 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 </tr>
 <tr class="odd">
+<td><code>time_window_latest</code></td>
+<td>values</td>
+<td>apply_time_window keeps each country’s latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="even">
+<td><code>toolkit_version_stamp</code></td>
+<td>json</td>
+<td>dw_toolkit_version returns its own package’s version (R DESCRIPTION; Python pyproject.toml and <strong>version</strong>), in the release grammar of tools/check_versions.py</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="odd">
+<td><code>unicef_allowlist</code></td>
+<td>json</td>
+<td>dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="even">
+<td><code>verify_z_mirror</code></td>
+<td>json</td>
+<td>dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="odd">
 <td><code>version_compare</code></td>
 <td>json</td>
 <td>Toolkit versions compare numerically (0.10.0 is newer than 0.9.1)</td>
@@ -812,16 +924,30 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>19 cases: 49 language checks, 8 gaps, 0 divergences. A certificate records each check as a pass.</p>
+<p>33 cases: 77 language checks, 22 gaps, 0 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
+<li><code>agg_footnote</code>, Stata: Stata has no generate_agg_footnote. (coverage matrix)</li>
 <li><code>aggregate_total</code>, Stata: Stata has no aggregate_data_v2. (coverage matrix)</li>
+<li><code>aggregate_v1</code>, Stata: Stata has no aggregate_data. (coverage matrix)</li>
 <li><code>aggregate_weighted_mean</code>, Stata: Stata has no aggregate_data_v2. (coverage matrix)</li>
+<li><code>api_cached_read</code>, Stata: Stata has no API helpers. (coverage matrix)</li>
+<li><code>canonical_paths</code>, Stata: Stata has no dw_is_canonical. (coverage matrix)</li>
+<li><code>collab_project_file</code>, Stata: Stata has no dw_set_collaboration; its dw_collaboration is checked by collab_out_of_band. (coverage matrix)</li>
 <li><code>compare_diagnose</code>, Stata: Stata’s dw_compare reports per-column counts (r(col_changed)), not the profile. (#111)</li>
 <li><code>deposit_fetch_inputs</code>, Stata: Route via R or Python: Stata reads the fetched inputs with dw_use. (#152)</li>
+<li><code>isid_keys</code>, Stata: Stata has no dw_isid; Stata’s own isid does the check. (coverage matrix)</li>
+<li><code>merge_cardinality</code>, Stata: Stata has no dw_merge; Stata’s own merge asserts the cardinality. (coverage matrix)</li>
+<li><code>nestweight_redistribute</code>, Stata: Stata has no dw_nestweight. (coverage matrix)</li>
 <li><code>provenance_diff_status</code>, Stata: Route via R or Python: run-level comparison of sidecars. (#152)</li>
+<li><code>review_profile_checks</code>, Stata: Stata has no review_profile. (coverage matrix)</li>
+<li><code>root_resolve_paths</code>, Stata: Stata has no dw_root or dw_resolve_path; its paths come from the profile’s globals. (coverage matrix)</li>
 <li><code>save_line_endings</code>, Stata: Stata’s dw_save writes .dta only; it has no CSV writer. (coverage matrix)</li>
 <li><code>stage_lifecycle</code>, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)</li>
+<li><code>time_window_latest</code>, Stata: Stata has no apply_time_window. (coverage matrix)</li>
+<li><code>toolkit_version_stamp</code>, Stata: Stata has no dw_toolkit_version; each .ado carries its own version line. (coverage matrix)</li>
+<li><code>unicef_allowlist</code>, Stata: Stata has no URL freeze. (coverage matrix)</li>
+<li><code>verify_z_mirror</code>, Stata: Stata has no dw_verify_z; dw_use compares the Z: copy itself. (coverage matrix)</li>
 <li><code>version_compare</code>, Stata: Stata has no vendoring helpers. (coverage matrix)</li>
 </ul>
 <p>Every gap is in Stata, and each one is a scope decision or a documented route: Stata has no <code>aggregate_data_v2</code>, no <code>dw_stage</code> (a Stata reviewer reads canonical inputs in place), no vendoring helpers and no diagnostic profile in <code>dw_compare</code> (#111); deposit inputs and run-level provenance go through R or Python (#152).</p>
@@ -871,20 +997,20 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="odd">
 <td><code>dw_merge</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>merge_cardinality</code></td>
+<td><code>merge_cardinality</code></td>
 <td>—</td>
 </tr>
 <tr class="even">
 <td><code>dw_isid</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>isid_keys</code></td>
+<td><code>isid_keys</code></td>
 <td>—</td>
 </tr>
 <tr class="odd">
 <td><code>dw_verify_z</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>verify_z_mirror</code></td>
+<td><code>verify_z_mirror</code></td>
 <td>—</td>
 </tr>
 <tr class="even">
@@ -919,32 +1045,32 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="odd">
 <td><code>dw_collaboration</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
-<td><code>collab_out_of_band</code></td>
+<td><code>collab_project_file</code></td>
+<td><code>collab_project_file</code></td>
+<td><code>collab_out_of_band</code>; gap: <code>collab_project_file</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_set_collaboration</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>collab_project_file</code></td>
+<td><code>collab_project_file</code></td>
 <td>—</td>
 </tr>
 <tr class="odd">
 <td><code>dw_root</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>root_resolve_paths</code></td>
+<td><code>root_resolve_paths</code></td>
 <td>—</td>
 </tr>
 <tr class="even">
 <td><code>dw_resolve_path</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>root_resolve_paths</code></td>
+<td><code>root_resolve_paths</code></td>
 <td>—</td>
 </tr>
 <tr class="odd">
 <td><code>dw_is_canonical</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>canonical_paths</code></td>
+<td><code>canonical_paths</code></td>
 <td>—</td>
 </tr>
 <tr class="even">
@@ -961,14 +1087,14 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>dw_toolkit_version</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>toolkit_version_stamp</code></td>
+<td><code>toolkit_version_stamp</code></td>
 <td>—</td>
 </tr>
 <tr class="odd">
 <td><code>dw_default_unicef_allowlist</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>unicef_allowlist</code></td>
+<td><code>unicef_allowlist</code></td>
 <td>—</td>
 </tr>
 <tr class="even">
@@ -985,8 +1111,8 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>dw_api_cached</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>api_cached_read</code></td>
+<td><code>api_cached_read</code></td>
 <td>—</td>
 </tr>
 <tr class="odd">
@@ -1009,8 +1135,8 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>aggregate_data</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>aggregate_v1</code></td>
+<td><code>aggregate_v1</code></td>
 <td>—</td>
 </tr>
 <tr class="odd">
@@ -1021,20 +1147,20 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>apply_time_window</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>time_window_latest</code></td>
+<td><code>time_window_latest</code></td>
 <td>—</td>
 </tr>
 <tr class="odd">
 <td><code>generate_agg_footnote</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>agg_footnote</code></td>
+<td><code>agg_footnote</code></td>
 <td>—</td>
 </tr>
 <tr class="even">
 <td><code>dw_nestweight</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>nestweight_redistribute</code></td>
+<td><code>nestweight_redistribute</code></td>
 <td>—</td>
 </tr>
 <tr class="odd">
@@ -1081,8 +1207,8 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>review_profile</code></td>
-<td><strong>none</strong></td>
-<td><strong>none</strong></td>
+<td><code>review_profile_checks</code></td>
+<td><code>review_profile_checks</code></td>
 <td>—</td>
 </tr>
 <tr class="odd">
@@ -1135,7 +1261,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>Functions with at least one case: R 12 of 44; Python 12 of 41; Stata 6 of 8. A dash means the language does not have the function; <strong>none</strong> means it has it, but no case checks it there yet.</p>
+<p>Functions with at least one case: R 28 of 44; Python 28 of 41; Stata 6 of 8. A dash means the language does not have the function; <strong>none</strong> means it has it, but no case checks it there yet.</p>
 <p>Cases that test an internal helper rather than a public function: <code>file_sha256</code> (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata’s helper sha256_file()); <code>version_compare</code> (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).</p>
 <p>Not counted here: Stata’s own suites in <code>stata/tests/</code>, which the certificate also runs (<code>test_collab_guards</code>, <code>test_config_user_block</code>, <code>test_dw_map_drive</code>, <code>test_indent_guard</code>), and each language’s unit tests.</p>
 </section>
