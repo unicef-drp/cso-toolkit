@@ -9,41 +9,22 @@ name: Python tests
 # `sh tools/certify` locally for it.
 #
 # Python 3.11 on each system: the version Stata 17's Python integration
-# supports. Only changes that can affect these suites start it. No check is
-# required by branch protection, so a skipped run blocks nothing.
+# supports. No check is required by branch protection, so a skipped run
+# blocks nothing.
+#
+# The suites read most of the repository: the version check reads the stamps
+# in R, Python, the handbook, README.md, CITATION.cff and .zenodo.json; the
+# table generator reads Stata's commands and help files and the handbook
+# chapters; the conformance linter reads .parity/. So every change starts it
+# except one confined to docs/, which is all the handbook bot's pull
+# requests change (docs/handbook).
 on:
   push:
     branches: [main, develop]
-    paths:
-      - 'python/**'
-      - 'stata/src/dw_stata_helpers.py'
-      - 'stata/tests/**'
-      - 'conformance/**'
-      - 'tools/**'
-      - 'book/_scripts/**'
-      - 'book/_data/**'
-      - 'templates/**'
-      - 'r/DESCRIPTION'
-      - 'r/NAMESPACE'
-      - 'r/R/**'
-      - 'r/inst/**'
-      - '.github/workflows/python-tests.yml'
+    paths-ignore: ['docs/**']
   pull_request:
     branches: [main, develop]
-    paths:
-      - 'python/**'
-      - 'stata/src/dw_stata_helpers.py'
-      - 'stata/tests/**'
-      - 'conformance/**'
-      - 'tools/**'
-      - 'book/_scripts/**'
-      - 'book/_data/**'
-      - 'templates/**'
-      - 'r/DESCRIPTION'
-      - 'r/NAMESPACE'
-      - 'r/R/**'
-      - 'r/inst/**'
-      - '.github/workflows/python-tests.yml'
+    paths-ignore: ['docs/**']
 
 # Cancel in-progress runs when a new push lands on the same branch.
 concurrency:
