@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+import re
 
 import pytest
 
@@ -105,3 +106,63 @@ def test_t9_producer_behind_target_and_upstream_cites_target(manifest, monkeypat
     with pytest.warns(UserWarning, match=r'target_version="v0\.9\.1"'):
         res = m.cso_toolkit_check(quiet=True)
     assert res["behind_target"] is True and res["updates_available"] is True
+
+
+# ---- Lined up with r/tests/testthat/test-cso-toolkit-check-target.R and
+# test-cso_toolkit_sync.R (QA revisit, apis-aggregation-vendoring gaps 30,
+# 31, 67, 68) ----
+
+
+def test_t3b_quiet_false_box_has_an_ascii_border(manifest, caplog):
+    manifest("v0.9.0", "v0.9.1")
+    with caplog.at_level(logging.WARNING, logger=sync._log.name):
+        with pytest.warns(UserWarning):
+            m.cso_toolkit_check(quiet=False)
+    assert re.search(r"(?m)^\+-+\+$", caplog.text)
+
+
+def test_t6b_reviewer_without_target_is_silent(manifest, caplog, capsys, recwarn):
+    manifest("v0.9.0")
+    with caplog.at_level(logging.DEBUG, logger=sync._log.name):
+        assert m.cso_toolkit_check(quiet=True) is None
+    assert caplog.records == [] and capsys.readouterr() == ("", "")
+    assert not [w for w in recwarn if "cso_toolkit" in str(w.message)]
+
+
+def test_t10_producer_upstream_unreachable_no_target_returns_none(manifest, monkeypatch, caplog):
+    manifest("v0.9.0", apis=True)
+    monkeypatch.setattr(sync, "_cso_upstream_latest_tag", lambda *_: None)
+    assert m.cso_toolkit_check(quiet=True) is None
+    with caplog.at_level(logging.INFO, logger=sync._log.name):
+        assert m.cso_toolkit_check(quiet=False) is None
+    assert "not reachable or has no tags" in caplog.text
+
+
+def test_t11_manifest_without_source_is_not_polled(tmp_path, monkeypatch, caplog):
+    (tmp_path / ".toolkit_manifest.yml").write_text('pulled_version: "v0.9.0"\n', encoding="utf-8")
+    monkeypatch.setattr(_state, "dwFunct", str(tmp_path), raising=False)
+    monkeypatch.setattr(_state, "dw_apis_allowed", True, raising=False)
+    calls = []
+    monkeypatch.setattr(sync, "_cso_upstream_latest_tag", lambda *a: calls.append(a) or "v0.9.1")
+    assert m.cso_toolkit_check(quiet=True) is None
+    with caplog.at_level(logging.INFO, logger=sync._log.name):
+        assert m.cso_toolkit_check(quiet=False) is None
+    assert "manifest has no upstream source" in caplog.text
+    assert calls == []
+
+
+def test_t12_quiet_true_logs_and_prints_nothing(manifest, monkeypatch, caplog, capsys):
+    manifest("v0.9.0", "v0.9.1")
+    with caplog.at_level(logging.DEBUG, logger=sync._log.name):
+        with pytest.warns(UserWarning, match="behind its target"):
+            m.cso_toolkit_check(quiet=True)
+        manifest("v0.9.0", apis=True)
+        monkeypatch.setattr(sync, "_cso_upstream_latest_tag", lambda *_: "v0.9.1")
+        assert m.cso_toolkit_check(quiet=True)["updates_available"] is True
+    assert caplog.records == [] and capsys.readouterr() == ("", "")
+
+
+def test_t13_no_manifest_returns_none(tmp_path, monkeypatch):
+    monkeypatch.setattr(_state, "dwFunct", str(tmp_path / "empty"), raising=False)
+    monkeypatch.setattr(_state, "dw_apis_allowed", True, raising=False)
+    assert m.cso_toolkit_check(quiet=True) is None

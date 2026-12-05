@@ -16,6 +16,7 @@ import importlib
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -491,3 +492,125 @@ def test_r_python_parity(tmp_path, monkeypatch):
     assert names == sorted(p.name for p in r.iterdir())
     for n in names:
         assert (py / n).read_bytes() == (r / n).read_bytes(), n
+
+
+# ---- Lined up with r/tests/testthat/test-cso_toolkit_pull.R and
+# test-cso_toolkit_sync.R (QA revisit, apis-aggregation-vendoring gaps
+# 14-18, 59-63) ----
+
+
+def drop_source(fd: Path) -> None:
+    p = fd / ".toolkit_manifest.yml"
+    lines = p.read_text(encoding="utf-8").splitlines(keepends=True)
+    p.write_text("".join(ln for ln in lines if not ln.startswith("source:")), encoding="utf-8")
+
+
+def test_pull_without_target_version_refused(env):
+    up, consumer = env
+    fd = consumer()
+    old = mf(fd)
+    with pytest.raises(ValueError, match=r"\[cso_toolkit\.cso_toolkit_pull\] `target_version` is required"):
+        m.cso_toolkit_pull(confirm=False, toolkit_source=up, verbose=False)
+    assert (fd / "a.R").read_bytes() == b"# a at v0.1.0\n"
+    assert mf(fd) == old
+
+
+def test_manifest_without_source_refused(env):
+    up, consumer = env
+    fd = consumer()
+    drop_source(fd)
+    calls = {
+        "cso_toolkit_diff": lambda: m.cso_toolkit_diff("v0.2.0", toolkit_source=up, verbose=False),
+        "cso_toolkit_pull": lambda: m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up,
+                                                       verbose=False),
+        "cso_toolkit_sync": lambda: m.cso_toolkit_sync(confirm=False, toolkit_source=up, verbose=False),
+    }
+    for fn, call in calls.items():
+        with pytest.raises(ValueError, match=rf"\[cso_toolkit\.{fn}\] Manifest has no `source:` key"):
+            call()
+    assert (fd / "a.R").read_bytes() == b"# a at v0.1.0\n"
+
+
+def test_no_manifest_pull_refused_diff_returns_none(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(_state, "dwFunct", str(tmp_path / "empty"), raising=False)
+    monkeypatch.setattr(_state, "dw_apis_allowed", True, raising=False)
+    with pytest.raises(FileNotFoundError, match=r"\[cso_toolkit\.cso_toolkit_pull\] No manifest; cannot refresh"):
+        m.cso_toolkit_pull("v0.4.0")
+    with caplog.at_level("INFO", logger=sync._log.name):
+        assert m.cso_toolkit_diff() is None
+    assert "no manifest at" in caplog.text
+
+
+def test_sync_writes_the_latest_release_and_repins(env):
+    up, consumer = env
+    fd = consumer()
+    with pytest.warns(UserWarning):
+        res = m.cso_toolkit_sync(confirm=False, toolkit_source=up, verbose=False)
+    assert res.attrs["target_version"] == "v0.10.0"
+    assert (fd / "a.R").read_bytes() == tag_blob(up, "v0.10.0", "r/R/a.R")
+    assert (fd / "m.R").read_bytes() == tag_blob(up, "v0.10.0", "r/R/m.R")
+    assert (fd / "b.R").read_bytes() == b"# b at v0.1.0, edited here\n"
+    assert 'pulled_version: "v0.10.0"   # the pin' in mf(fd)
+    act = by_file(res, "action")
+    assert (act["a.R"], act["m.R"], act["b.R"]) == ("updated", "added", "skipped_local_edit")
+
+
+def test_sync_with_an_explicit_target_stops_there(env):
+    up, consumer = env
+    fd = consumer()
+    with pytest.warns(UserWarning):
+        res = m.cso_toolkit_sync("v0.2.0", confirm=False, toolkit_source=up, verbose=False)
+    assert res.attrs["target_version"] == "v0.2.0"
+    assert (fd / "a.R").read_bytes() == tag_blob(up, "v0.2.0", "r/R/a.R")
+    assert 'pulled_version: "v0.2.0"   # the pin' in mf(fd)
+    news = res.attrs["news"]
+    assert any("## v0.2.0" in ln for ln in news)
+    assert not any("## v0.10.0" in ln for ln in news)
+
+
+def test_sync_latest_release_not_found(env, monkeypatch):
+    up, consumer = env
+    fd = consumer()
+    monkeypatch.setattr(sync, "_cso_upstream_latest_tag", lambda source_repo: None)
+    old = mf(fd)
+    with pytest.raises(ConnectionError, match=r"\[cso_toolkit\.cso_toolkit_sync\] Could not find the "
+                                              r"latest release of unicef-drp/cso-toolkit"):
+        m.cso_toolkit_sync(confirm=False, verbose=False)
+    assert mf(fd) == old
+
+
+def test_diff_unreadable_pulled_version_reports_changed(env):
+    # Without the pinned release there is nothing to tell a local edit from an
+    # upstream change, so b.R (edited here, not listed) reads as changed; e.R
+    # is still a local edit because local_edits lists it.
+    up, consumer = env
+    fd = consumer()
+    p = fd / ".toolkit_manifest.yml"
+    p.write_text(p.read_text(encoding="utf-8").replace("v0.1.0", "v0.0.9"), encoding="utf-8")
+    st = by_file(m.cso_toolkit_diff("v0.2.0", toolkit_source=up, verbose=False))
+    assert (st["b.R"], st["e.R"], st["a.R"], st["c.R"]) == \
+        ("changed", "local_edit", "changed", "unchanged")
+
+
+def test_dry_run_skips_the_uncommitted_changes_check(env):
+    up, consumer = env
+    fd = consumer()
+    put(fd, "c.R", "# c, uncommitted edit\n")
+    with pytest.warns(UserWarning):
+        res = m.cso_toolkit_pull("v0.2.0", dry_run=True, toolkit_source=up, verbose=False)
+    assert by_file(res, "action")["a.R"] == "would_update"
+    assert (fd / "a.R").read_bytes() == b"# a at v0.1.0\n"
+
+
+def test_github_path_deletes_its_temporary_clones(env, monkeypatch, tmp_path):
+    up, consumer = env
+    consumer()
+    scratch = tmp_path / "tmpdir"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    url = "file:///" + up.resolve().as_posix().lstrip("/")
+    monkeypatch.setattr(sync, "_cso_remote_url", lambda s: url)
+    m.cso_toolkit_diff("v0.2.0", verbose=False)
+    with pytest.raises(ConnectionError):
+        m.cso_toolkit_diff("v9.9.9", verbose=False)
+    assert not list(scratch.glob("cso_upstream_*"))
