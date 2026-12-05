@@ -141,7 +141,7 @@
       "r": "Yes (session verbose/debug switch)",
       "python": "No (Python logs through the standard `logging` module, `cso_toolkit.*` loggers)",
       "stata": "n/a",
-      "chapter": null
+      "chapter": "profiles-and-modes"
     },
     "dw_toolkit_version": {
       "stata": "n/a (each `.ado` carries its own version header)",
@@ -239,12 +239,12 @@
     },
     "generate_markdown_report": {
       "stata": "n/a",
-      "chapter": null
+      "chapter": "checks-and-ci"
     },
     "process_all_csv_files": {
       "r": "Yes (folder mode of the report)",
       "stata": "n/a",
-      "chapter": null
+      "chapter": "checks-and-ci"
     },
     "test_scripts": {
       "label": "`test_scripts` (contract auditor)",
