@@ -39,8 +39,8 @@ dw_generate_markdown_report(
 \item{value_column}{Character. Column name holding the numeric value to
 summarise.}
 
-\item{output_path}{Character. Directory to write `<basename>.md` into.
-Default `NULL` writes the file in the current working directory.}
+\item{output_path}{Character. Directory to write `<basename>.md` into; a missing folder is
+created. Default `NULL` writes the file in the current working directory.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;

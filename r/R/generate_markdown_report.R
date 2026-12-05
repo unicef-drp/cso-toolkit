@@ -59,8 +59,8 @@
 #' @param indicator_column Character. Column name holding indicator codes.
 #' @param value_column Character. Column name holding the numeric value to
 #'   summarise.
-#' @param output_path Character. Directory to write `<basename>.md` into.
-#'   Default `NULL` writes the file in the current working directory.
+#' @param output_path Character. Directory to write `<basename>.md` into; a missing folder is
+#'   created. Default `NULL` writes the file in the current working directory.
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 #'   set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].
@@ -166,8 +166,10 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
                                     ~ format(.x, scientific = FALSE, big.mark = ",", digits = 2)))
     } else {
       warning(sprintf(
-        "[cso_toolkit.generate_markdown_report] Column '%s' not found in data. Skipping summary statistics for '%s'.",
-        value_var, group_var
+        paste0("[cso_toolkit.generate_markdown_report] Column '%s' not found in data. Skipping summary statistics for '%s'.\n",
+               "  Data columns: %s\n",
+               "  Fix: pass value_column as one of the data columns; the preamble and the variable table are still written."),
+        value_var, group_var, paste(names(data), collapse = ", ")
       ), call. = FALSE)
       return(NULL)
     }
@@ -259,6 +261,8 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
 
   # Determine the full output file path
   if (!is.null(output_path)) {
+    # Create a missing output folder, as Python does.
+    dir.create(output_path, recursive = TRUE, showWarnings = FALSE)
     output_file <- file.path(output_path, output_file_name)
   } else {
     output_file <- output_file_name
