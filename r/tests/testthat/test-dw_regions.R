@@ -63,6 +63,12 @@ test_that("dw_regions appends regional aggregate rows to country-level input", {
   # (OBS_VALUE here), NOT in a parallel "Aggregate" column.
   expect_true(all(!is.na(region_rows$OBS_VALUE)))
   expect_true(all(region_rows$OBS_VALUE >= 0 & region_rows$OBS_VALUE <= 1))
+  # Population-weighted (fixture populations 23, 23, 27, 17 million in
+  # WCA): (0.50*23 + 0.45*23 + 0.60*27 + 0.55*17) / 90. The unweighted
+  # mean would be 0.525. ESA has TCD only.
+  wca <- region_rows$OBS_VALUE[region_rows$REF_AREA == "WCA"]
+  expect_equal(wca, 47.4 / 90, tolerance = 1e-9)
+  expect_equal(region_rows$OBS_VALUE[region_rows$REF_AREA == "ESA"], 0.30)
 })
 
 test_that("dw_regions renames Aggregate to caller's value column (#27)", {
@@ -208,6 +214,10 @@ test_that("dw_regions accepts a sector-specific weight column", {
                     weight = "births_under5")
   region_rows <- out[out$REF_AREA %in% c("WCA", "ESA"), , drop = FALSE]
   expect_equal(nrow(region_rows), 2L)
+  # Weighted by births (1.0, 0.9, 1.1, 0.5 million in WCA), not by
+  # population (47.4 / 90) and not unweighted (0.525).
+  wca <- region_rows$OBS_VALUE[region_rows$REF_AREA == "WCA"]
+  expect_equal(wca, 1.84 / 3.5, tolerance = 1e-9)
 })
 
 test_that("dw_regions errors on an unknown weight column name", {
@@ -251,4 +261,6 @@ test_that("dw_regions reviewer-mode with empty caches raises the envelope", {
     error = identity
   )
   expect_s3_class(err, "error")
+  expect_envelope(err, function_name = "dw_api")
+  expect_match(conditionMessage(err), "Reviewer mode forbids live API calls", fixed = TRUE)
 })
