@@ -527,7 +527,201 @@ def unicef_allowlist(cid: str) -> None:
         state.configure(dw_url_allowlist=())
 
 
+def _case(cid: str) -> dict:
+    return json.loads((REPO / "conformance" / "cases" / f"{cid}.json").read_text(encoding="utf-8"))
+
+
+def _fresh(cid: str) -> Path:
+    d = work / cid
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    return d
+
+
+def root_resolve_paths(cid: str) -> None:
+    plain()
+    state.configure(teamsWrkData="/cert/wrk", teamsRawData="/cert/raw", dwMetaData=None)
+    try:
+        r = m.dw_resolve_path
+        meta = _refused(lambda: r(name="x.csv", sector="ed", kind="meta"))
+        none = _refused(lambda: r(kind="wrk"))
+        out_json({
+            "roots": [m.dw_root("wrk"), m.dw_root("raw"), m.dw_root("meta")],
+            "resolved": [r(name="x.csv", sector="ed", kind="wrk"),
+                         r(name="x.csv", sector="ed", vintage="2026-05", kind="raw"),
+                         r(path="ed//sub/x.csv", kind="wrk"),
+                         r(path="/ed/x.csv", kind="wrk"),
+                         r(name="x.csv", kind="wrk")],
+            "unset_root_refused": meta["refused"], "unset_root_envelope": meta["envelope"],
+            "no_name_or_path_refused": none["refused"],
+            "no_name_or_path_envelope": none["envelope"],
+            "bad_kind_refused": _refused(lambda: r(path="x.csv", kind="tmp"))["refused"],
+        }, cid)
+    finally:
+        state.configure(teamsWrkData=None, teamsRawData=None)
+
+
+def canonical_paths(cid: str) -> None:
+    case = _case(cid)
+    w = str(_fresh(cid).resolve()).replace("\\", "/")
+
+    def at(p: str) -> str:
+        return p.replace("{w}", w)
+
+    keys = ("teamsWrkDataCanonical", "teamsRawDataCanonical", "teamsFolderCanonical", "dwZDrive")
+    state.configure(**{k: None for k in keys})
+    try:
+        none = m.dw_is_canonical(at(case["paths"][1]))
+        state.configure(teamsWrkDataCanonical=at("{w}/can/wrk"), dwZDrive=at("{w}/z/060.DW-MASTER"))
+        out_json({"no_roots": none,
+                  "canonical": [m.dw_is_canonical(at(p)) for p in case["paths"]]}, cid)
+    finally:
+        state.configure(**{k: None for k in keys})
+
+
+def verify_z_mirror(cid: str) -> None:
+    d = _fresh(cid)
+    for s in ("teams", "z", "other"):
+        (d / s).mkdir()
+    w = d.resolve()
+
+    def put(f: str, text: str) -> None:
+        (w / f).write_bytes(text.encode("utf-8"))
+
+    put("teams/a.csv", "id\n1\n"); put("z/a.csv", "id\n1\n")
+    put("teams/b.csv", "id\n1\n"); put("z/b.csv", "id\n2\n")
+    put("teams/c.csv", "id\n1\n"); put("z/c.csv", "id\n10\n")
+    put("teams/d.csv", "id\n1\n"); put("other/e.csv", "id\n1\n")
+    state.configure(teamsFolderCanonical=str(w / "teams"), dwZDrive=str(w / "z"),
+                    dw_z_available=True)
+    try:
+        def st(f: str, cmp: str) -> dict:
+            return m.dw_verify_z(str(w / f), compare=cmp)
+        a, cc = st("teams/a.csv", "size"), st("teams/c.csv", "size")
+        res = {
+            "size": [a["status"], st("teams/b.csv", "size")["status"], cc["status"],
+                     st("teams/d.csv", "size")["status"], st("other/e.csv", "size")["status"]],
+            "sha256": [st("teams/a.csv", "sha256")["status"], st("teams/b.csv", "sha256")["status"]],
+            "z_path_is_the_copy": str(a["z_path"]).replace("\\", "/").endswith("/z/a.csv"),
+            "sizes": [cc["primary_size"], cc["z_size"]],
+            "bad_compare_refused": _refused(lambda: st("teams/a.csv", "md5"))["refused"],
+        }
+        state.configure(dw_z_available=False)
+        res["z_unavailable"] = st("teams/a.csv", "size")["status"]
+        out_json(res, cid)
+    finally:
+        state.configure(teamsFolderCanonical=None, dwZDrive=None, dw_z_available=False)
+
+
+def collab_project_file(cid: str) -> None:
+    d = _fresh(cid)
+    for s in ("outer/repo/.git", "outer/repo/sub/deeper", "outer/repo/out", "bad/.git"):
+        (d / s).mkdir(parents=True)
+    w = d.resolve()
+    repo_dir = w / "outer" / "repo"
+    sc = repo_dir / "out" / "x.csv.provenance.json"
+    sc.write_bytes(b'{\n  "path": "x.csv",\n  "sha256": "abc"\n}\n')
+    (w / "bad" / "cso_project.yml").write_bytes(b"collaboration: weird\n")
+    old = {k: os.environ.get(k) for k in ("USERNAME", "USER")}
+    os.environ.update(USERNAME="certify", USER="certify")
+    plain()
+    try:
+        deeper = repo_dir / "sub" / "deeper"
+        before = m.dw_collaboration(root=deeper)
+        outer = m.dw_set_collaboration("multi-producer", root=w / "outer", baseline=False)
+        stops_at_git = m.dw_collaboration(root=deeper)
+        first = m.dw_set_collaboration("multi-producer", root=repo_dir, members=["ann", "bob"])
+        after = m.dw_collaboration(root=deeper)
+        second = m.dw_set_collaboration("multi-producer", root=repo_dir, members=["ann", "bob"])
+        raw = (repo_dir / "cso_project.yml").read_bytes()
+        text = raw.decode("utf-8").split("\n")
+        if text and text[-1] == "":
+            text = text[:-1]                   # R's strsplit drops the trailing empty field
+        prov = json.loads(sc.read_text(encoding="utf-8"))
+        bad_model = _refused(lambda: m.dw_set_collaboration("solo", root=repo_dir))
+        no_root = _refused(lambda: m.dw_set_collaboration("multi-producer", root=w / "absent"))
+        bad_file = _refused(lambda: m.dw_collaboration(root=w / "bad"))
+        state.configure(dw_mode="reviewer")
+        reviewer = _refused(lambda: m.dw_set_collaboration("single-producer", root=repo_dir))
+        state.configure(dw_mode=None)
+        import re
+        bl = prov.get("baseline") or {}
+        out_json({
+            "before": before, "outer_sidecars_updated": outer["sidecars_updated"],
+            "stops_at_git": stops_at_git, "after": after,
+            "first": {"changed": first["project_file_changed"], "found": first["sidecars_found"],
+                      "updated": first["sidecars_updated"]},
+            "second": {"changed": second["project_file_changed"], "found": second["sidecars_found"],
+                       "updated": second["sidecars_updated"]},
+            "project_file": [ln for ln in text if not ln.startswith("collaboration_since:")],
+            "project_file_cr_bytes": raw.count(b"\r"),
+            "sidecar_keys": sorted(prov), "sidecar_sha256": prov.get("sha256"),
+            "baseline_collaboration": bl.get("collaboration"), "baseline_by": bl.get("by"),
+            "baseline_at_ok": bool(re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4}$",
+                                            bl.get("at") or "")),
+            "bad_model_refused": bad_model["refused"], "bad_model_envelope": bad_model["envelope"],
+            "no_root_refused": no_root["refused"], "no_root_envelope": no_root["envelope"],
+            "bad_file_refused": bad_file["refused"], "bad_file_envelope": bad_file["envelope"],
+            "reviewer_refused": reviewer["refused"], "reviewer_envelope": reviewer["envelope"],
+        }, cid)
+    finally:
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        plain()
+
+
+def review_profile_checks(cid: str) -> None:
+    plain()
+    d = _fresh(cid)
+    (d / "repo" / ".git").mkdir(parents=True)
+    p = m.create_profile("certproj", output_path=d / "repo")
+    good = m.review_profile(p, verbose=False)
+    bare = d / "bare.py"
+    bare.write_text("x = 1\n", encoding="utf-8")
+    b = m.review_profile(bare, verbose=False)
+    lax = m.review_profile(bare, require_dw_mode=False, verbose=False)
+    miss = _refused(lambda: m.review_profile(d / "absent.py", verbose=False))
+    # Python names its last check "Imports block", R "Packages block": the same check.
+    chk = ["dependencies block" if c == "Imports block" else c for c in good["check"]]
+    out_json({"checks": chk, "generated": good["status"].tolist(),
+              "bare": b["status"].tolist(), "bare_lax": lax["status"].tolist(),
+              "missing_refused": miss["refused"], "missing_envelope": miss["envelope"]}, cid)
+
+
+def api_cached_read(cid: str) -> None:
+    d = _fresh(cid)
+    (d / "_apis" / "wb").mkdir(parents=True)
+    (d / "_apis" / "wb" / "pop.csv").write_bytes(b"REF_AREA,value\nAAA,1\nBBB,2\n")
+    plain()
+    try:
+        unset = _refused(lambda: m.dw_api_cached("wb", "pop"))
+        state.configure(teamsRawDataCanonical=str(d))
+        x = m.dw_api_cached("wb", "pop")
+        missing = _refused(lambda: m.dw_api_cached("wb", "absent"))
+        wrong_ext = _refused(lambda: m.dw_api_cached("wb", "pop", ext="parquet"))
+        state.configure(dw_mode="reviewer", dw_apis_allowed=False)
+        rv = m.dw_api_cached("wb", "pop")
+        out_json({"rows": len(x), "columns": list(x.columns),
+                  "value": [int(v) for v in x["value"]], "reviewer_reads": len(rv) == 2,
+                  "missing_refused": missing["refused"], "missing_envelope": missing["envelope"],
+                  "wrong_ext_refused": wrong_ext["refused"],
+                  "unset_root_refused": unset["refused"],
+                  "unset_root_envelope": unset["envelope"]}, cid)
+    finally:
+        state.configure(teamsRawDataCanonical=None)
+        plain()
+
+
 CASES = {
+    "root_resolve_paths": root_resolve_paths,
+    "canonical_paths": canonical_paths,
+    "verify_z_mirror": verify_z_mirror,
+    "collab_project_file": collab_project_file,
+    "review_profile_checks": review_profile_checks,
+    "api_cached_read": api_cached_read,
     "isid_keys": isid_keys,
     "merge_cardinality": merge_cardinality,
     "aggregate_v1": aggregate_v1,

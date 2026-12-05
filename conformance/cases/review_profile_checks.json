@@ -1,0 +1,73 @@
+{
+  "id": "review_profile_checks",
+  "title": "review_profile runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file",
+  "surface": [
+    "review_profile"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "checks": [
+      "Profile sentinel object",
+      "Cross-platform user identification",
+      "Reproducibility seed",
+      "user_config.yml load",
+      "User block in user_config.yml",
+      "dw_mode (producer/reviewer) resolution",
+      "dw_require_no_api guard",
+      "Z: drive availability advisory",
+      "Collaboration model block",
+      "dependencies block"
+    ],
+    "generated": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "warn",
+      "pass",
+      "pass"
+    ],
+    "bare": [
+      "fail",
+      "fail",
+      "warn",
+      "fail",
+      "warn",
+      "fail",
+      "fail",
+      "warn",
+      "pass",
+      "warn"
+    ],
+    "bare_lax": [
+      "fail",
+      "fail",
+      "warn",
+      "fail",
+      "warn",
+      "warn",
+      "warn",
+      "warn",
+      "pass",
+      "warn"
+    ],
+    "missing_refused": true,
+    "missing_envelope": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no review_profile."
+    }
+  },
+  "notes": "Each language audits its own profile: R's create_profile() writes profile_<repo>.R, Python's profile_<repo>.py. R calls its last check \"Packages block\" and Python \"Imports block\"; the drivers report both as \"dependencies block\". A generated profile warns only on the optional Z: advisory; a bare one passes the collaboration check because there is no cso_project.yml.",
+  "divergences": {}
+}

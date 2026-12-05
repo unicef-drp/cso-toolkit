@@ -1,0 +1,44 @@
+{
+  "id": "canonical_paths",
+  "title": "dw_is_canonical: a canonical root and its descendants, the Z: copy (dwZDrive) and the OneDrive-synced Teams library are canonical; siblings of a root and other folders are not",
+  "surface": [
+    "dw_is_canonical"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "paths": [
+    "{w}/can/wrk",
+    "{w}/can/wrk/ed/x.csv",
+    "{w}/can/wrk-canary/x.csv",
+    "{w}/z/060.DW-MASTER/ed/x.csv",
+    "{w}/z/060.DW-MASTER-other/x.csv",
+    "{w}/elsewhere/x.csv",
+    "{w}/home/UNICEF/DW Team - Documents/060.DW-MASTER/x.csv",
+    "{w}/home/UNICEF/DW Team - Documents/060.DW-MASTER-copy/x.csv"
+  ],
+  "expect": {
+    "no_roots": false,
+    "canonical": [
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no dw_is_canonical."
+    }
+  },
+  "notes": "{w} is the case's work folder. Roots: teamsWrkDataCanonical = {w}/can/wrk, dwZDrive = {w}/z/060.DW-MASTER.",
+  "divergences": {}
+}

@@ -443,6 +443,184 @@ cases <- list(
 		out_json(list(patterns = I(dw_default_unicef_allowlist()),
 		              matches = I(vapply(case$urls, .is_allowlisted_url, logical(1))),
 		              empty_allowlist_matches = empty), id)
+	},
+
+	root_resolve_paths = function(id) {
+		plain()
+		set_state(teamsWrkData = "/cert/wrk", teamsRawData = "/cert/raw", dwMetaData = NULL)
+		on.exit(set_state(teamsWrkData = NULL, teamsRawData = NULL))
+		refused <- function(expr) {
+			e <- tryCatch({force(expr); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+		root <- function(k) { r <- dw_root(k); if (is.na(r)) NULL else r }
+		meta <- refused(dw_resolve_path(name = "x.csv", sector = "ed", kind = "meta"))
+		none <- refused(dw_resolve_path(kind = "wrk"))
+		out_json(list(
+			roots = list(root("wrk"), root("raw"), root("meta")),
+			resolved = I(c(
+				dw_resolve_path(name = "x.csv", sector = "ed", kind = "wrk"),
+				dw_resolve_path(name = "x.csv", sector = "ed", vintage = "2026-05", kind = "raw"),
+				dw_resolve_path(path = "ed//sub/x.csv", kind = "wrk"),
+				dw_resolve_path(path = "/ed/x.csv", kind = "wrk"),
+				dw_resolve_path(name = "x.csv", kind = "wrk"))),
+			unset_root_refused = meta$refused, unset_root_envelope = meta$envelope,
+			no_name_or_path_refused = none$refused, no_name_or_path_envelope = none$envelope,
+			bad_kind_refused = refused(dw_resolve_path(path = "x.csv", kind = "tmp"))$refused
+		), id)
+	},
+
+	canonical_paths = function(id) {
+		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
+		                           simplifyVector = FALSE)
+		w <- file.path(work, id)
+		unlink(w, recursive = TRUE)
+		dir.create(w, recursive = TRUE)
+		w <- normalizePath(w, winslash = "/")
+		at <- function(p) sub("{w}", w, p, fixed = TRUE)
+		keys <- c("teamsWrkDataCanonical", "teamsRawDataCanonical", "teamsFolderCanonical", "dwZDrive")
+		unset <- function() do.call(set_state, stats::setNames(rep(list(NULL), 4), keys))
+		unset()
+		on.exit(unset())
+		none <- dw_is_canonical(at(case$paths[[2]]))
+		set_state(teamsWrkDataCanonical = at("{w}/can/wrk"), dwZDrive = at("{w}/z/060.DW-MASTER"))
+		out_json(list(no_roots = none,
+		              canonical = I(vapply(case$paths, function(p) dw_is_canonical(at(p)), logical(1)))), id)
+	},
+
+	verify_z_mirror = function(id) {
+		w <- file.path(work, id)
+		unlink(w, recursive = TRUE)
+		for (s in c("teams", "z", "other")) dir.create(file.path(w, s), recursive = TRUE)
+		w <- normalizePath(w, winslash = "/")
+		put <- function(f, text) writeBin(charToRaw(text), file.path(w, f))
+		put("teams/a.csv", "id\n1\n"); put("z/a.csv", "id\n1\n")
+		put("teams/b.csv", "id\n1\n"); put("z/b.csv", "id\n2\n")
+		put("teams/c.csv", "id\n1\n"); put("z/c.csv", "id\n10\n")
+		put("teams/d.csv", "id\n1\n"); put("other/e.csv", "id\n1\n")
+		keys <- c("teamsFolderCanonical", "dwZDrive", "dw_z_available")
+		on.exit(do.call(set_state, stats::setNames(rep(list(NULL), 3), keys)))
+		set_state(teamsFolderCanonical = file.path(w, "teams"), dwZDrive = file.path(w, "z"),
+		          dw_z_available = TRUE)
+		st <- function(f, cmp) dw_verify_z(file.path(w, f), compare = cmp)
+		a <- st("teams/a.csv", "size"); cc <- st("teams/c.csv", "size")
+		res <- list(
+			size = I(c(a$status, st("teams/b.csv", "size")$status, cc$status,
+			           st("teams/d.csv", "size")$status, st("other/e.csv", "size")$status)),
+			sha256 = I(c(st("teams/a.csv", "sha256")$status, st("teams/b.csv", "sha256")$status)),
+			z_path_is_the_copy = endsWith(a$z_path, "/z/a.csv"),
+			sizes = I(c(cc$primary_size, cc$z_size)),
+			bad_compare_refused = !is.null(tryCatch({st("teams/a.csv", "md5"); NULL}, error = identity)))
+		set_state(dw_z_available = FALSE)
+		res$z_unavailable <- st("teams/a.csv", "size")$status
+		out_json(res, id)
+	},
+
+	collab_project_file = function(id) {
+		w <- file.path(work, id)
+		unlink(w, recursive = TRUE)
+		for (s in c("outer/repo/.git", "outer/repo/sub/deeper", "outer/repo/out", "bad/.git"))
+			dir.create(file.path(w, s), recursive = TRUE)
+		w <- normalizePath(w, winslash = "/")
+		repo_dir <- file.path(w, "outer", "repo")
+		sc <- file.path(repo_dir, "out", "x.csv.provenance.json")
+		writeBin(charToRaw('{\n  "path": "x.csv",\n  "sha256": "abc"\n}\n'), sc)
+		writeBin(charToRaw("collaboration: weird\n"), file.path(w, "bad", "cso_project.yml"))
+		old <- Sys.getenv(c("USERNAME", "USER"), unset = NA)
+		Sys.setenv(USERNAME = "certify", USER = "certify")
+		on.exit({
+			for (k in names(old)) if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, as.list(old[k]))
+			plain()
+		})
+		plain()
+		refused <- function(expr) {
+			e <- tryCatch({force(expr); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+		deeper <- file.path(repo_dir, "sub", "deeper")
+		before <- dw_collaboration(root = deeper)
+		outer <- dw_set_collaboration("multi-producer", root = file.path(w, "outer"), baseline = FALSE,
+		                              verbose = FALSE)
+		stops_at_git <- dw_collaboration(root = deeper)
+		first <- dw_set_collaboration("multi-producer", root = repo_dir, members = c("ann", "bob"),
+		                              verbose = FALSE)
+		after <- dw_collaboration(root = deeper)
+		second <- dw_set_collaboration("multi-producer", root = repo_dir, members = c("ann", "bob"),
+		                               verbose = FALSE)
+		pf <- file.path(repo_dir, "cso_project.yml")
+		raw <- readBin(pf, "raw", file.size(pf))
+		text <- strsplit(rawToChar(raw), "\n", fixed = TRUE)[[1]]
+		prov <- jsonlite::fromJSON(sc, simplifyVector = FALSE)
+		bad_model <- refused(dw_set_collaboration("solo", root = repo_dir, verbose = FALSE))
+		no_root <- refused(dw_set_collaboration("multi-producer", root = file.path(w, "absent"),
+		                                        verbose = FALSE))
+		bad_file <- refused(dw_collaboration(root = file.path(w, "bad")))
+		set_state(dw_mode = "reviewer")
+		reviewer <- refused(dw_set_collaboration("single-producer", root = repo_dir, verbose = FALSE))
+		set_state(dw_mode = NULL)
+		out_json(list(
+			before = before, outer_sidecars_updated = outer$sidecars_updated,
+			stops_at_git = stops_at_git, after = after,
+			first = list(changed = first$project_file_changed, found = first$sidecars_found,
+			             updated = first$sidecars_updated),
+			second = list(changed = second$project_file_changed, found = second$sidecars_found,
+			              updated = second$sidecars_updated),
+			project_file = I(text[!grepl("^collaboration_since:", text)]),
+			project_file_cr_bytes = sum(raw == as.raw(0x0d)),
+			sidecar_keys = I(sort(names(prov))), sidecar_sha256 = prov$sha256,
+			baseline_collaboration = prov$baseline$collaboration, baseline_by = prov$baseline$by,
+			baseline_at_ok = grepl("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d[+-]\\d{4}$",
+			                       prov$baseline$at %||% ""),
+			bad_model_refused = bad_model$refused, bad_model_envelope = bad_model$envelope,
+			no_root_refused = no_root$refused, no_root_envelope = no_root$envelope,
+			bad_file_refused = bad_file$refused, bad_file_envelope = bad_file$envelope,
+			reviewer_refused = reviewer$refused, reviewer_envelope = reviewer$envelope
+		), id)
+	},
+
+	review_profile_checks = function(id) {
+		plain()
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(file.path(d, "repo", ".git"), recursive = TRUE)
+		p <- create_profile("certproj", output_path = file.path(d, "repo"), verbose = FALSE)
+		good <- as.data.frame(review_profile(p, verbose = FALSE))
+		bare <- file.path(d, "bare.R")
+		writeLines("x <- 1", bare)
+		b <- as.data.frame(review_profile(bare, verbose = FALSE))
+		lax <- as.data.frame(review_profile(bare, require_dw_mode = FALSE, verbose = FALSE))
+		e <- tryCatch({review_profile(file.path(d, "absent.R"), verbose = FALSE); NULL},
+		              error = identity)
+		# R names its last check "Packages block", Python "Imports block": the same check.
+		chk <- sub("^Packages block$", "dependencies block", good$check)
+		out_json(list(checks = I(chk), generated = I(good$status), bare = I(b$status),
+		              bare_lax = I(lax$status), missing_refused = !is.null(e),
+		              missing_envelope = !is.null(e) && is_envelope(e)), id)
+	},
+
+	api_cached_read = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(file.path(d, "_apis", "wb"), recursive = TRUE)
+		writeBin(charToRaw("REF_AREA,value\nAAA,1\nBBB,2\n"), file.path(d, "_apis", "wb", "pop.csv"))
+		refused <- function(expr) {
+			e <- tryCatch({force(expr); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+		plain()
+		on.exit({set_state(teamsRawDataCanonical = NULL); plain()})
+		unset <- refused(dw_api_cached("wb", "pop"))
+		set_state(teamsRawDataCanonical = d)
+		x <- as.data.frame(dw_api_cached("wb", "pop"))
+		missing <- refused(dw_api_cached("wb", "absent"))
+		wrong_ext <- refused(dw_api_cached("wb", "pop", ext = "parquet"))
+		set_state(dw_mode = "reviewer", dw_apis_allowed = FALSE)
+		rv <- as.data.frame(dw_api_cached("wb", "pop"))
+		out_json(list(rows = nrow(x), columns = I(names(x)), value = I(x$value),
+		              reviewer_reads = nrow(rv) == 2,
+		              missing_refused = missing$refused, missing_envelope = missing$envelope,
+		              wrong_ext_refused = wrong_ext$refused,
+		              unset_root_refused = unset$refused, unset_root_envelope = unset$envelope), id)
 	}
 )
 
