@@ -86,6 +86,9 @@ test_that("single-producer sidecars keep exactly today's key set", {
   save_as("karen", data.frame(a = 3:4), out, metadata = list(title = "t"))
   prov <- jsonlite::read_json(paste0(out, ".provenance.json"))
   expect_identical(names(prov), .SINGLE_KEYS)
+  # The concurrent-write guard parses written_at: ISO 8601, UTC, "+0000"
+  # (QA audit io-core gap 20; Stata's suite checks the same pattern).
+  expect_match(prov$written_at, "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+0000$")
 })
 
 # --- dw_save(): multi-producer guards ----------------------------------------

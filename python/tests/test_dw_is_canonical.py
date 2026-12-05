@@ -48,6 +48,13 @@ def test_siblings_of_a_root_do_not_match(roots):
     assert dw_is_canonical("/data/wrk-can/ed/x.csv") is True
 
 
+def test_a_teams_folder_canonical_root_alone(roots):
+    # QA audit io-core gap 19: the third Teams root on its own.
+    roots(teamsFolderCanonical="/data/can")
+    assert dw_is_canonical("/data/can/ed/x.csv") is True
+    assert dw_is_canonical("/data/can-other/x.csv") is False
+
+
 def test_the_z_copy_is_canonical(roots):
     roots(dwZDrive="/data/zmirror/060.DW-MASTER")
     assert dw_is_canonical("/data/zmirror/060.DW-MASTER") is True
