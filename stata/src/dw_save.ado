@@ -64,7 +64,7 @@ program define   dw_save, rclass
           SOurces(string asis)               ///
           CONtact(string)                    ///
           VIntage(string)                    ///
-          ALLOW_CANONICAL_write              ///
+          allow_canonical_write              ///
           NOCompress                         ///
           NOSidecar                          ///
           TAKEover ]
