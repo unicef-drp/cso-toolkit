@@ -115,3 +115,12 @@ def test_refusals_carry_the_envelope():
         _agg(method="count")
     _envelope(err.value)
     assert "'count'" in str(err.value)
+
+
+def test_a_row_whose_weight_is_na_is_left_out_of_the_weighted_mean():
+    # R follows this since 2026-12-05 (it gave NA); see the R twin.
+    x = pd.DataFrame({"REF_AREA": ["A", "B", "C"], "region": ["R1", "R1", "R2"],
+                      "value": [5, 8, 20], "pop": [2, np.nan, 2]})
+    out = aggregate_data_v2(x, "value", "pop", ["region"], method="weighted_mean")
+    assert out["region"].tolist() == ["R1", "R2", "WORLD"]
+    assert out["Aggregate"].tolist() == pytest.approx([5, 20, 12.5])

@@ -46,3 +46,12 @@ def test_an_unknown_method_or_a_missing_column_is_refused_with_the_envelope():
     with pytest.raises(KeyError, match=r"Missing required column\(s\): nope") as err:
         aggregate_data(x, "nope", "weight", ["g"])
     assert err.value.args[0].startswith("[cso_toolkit.aggregate_data]")
+
+
+def test_a_row_whose_weight_is_na_is_left_out_of_the_weighted_mean():
+    # R follows this since 2026-12-05 (it gave NA); see the R twin.
+    x = pd.DataFrame({"REF_AREA": ["A", "B", "C"], "region": ["R1", "R1", "R2"],
+                      "value": [5, 8, 20], "weight": [2, np.nan, 2]})
+    out = aggregate_data(x, "value", "weight", ["region"], method="weighted_mean")
+    assert out["region"].tolist() == ["R1", "R2", "World"]
+    assert out["Aggregate"].tolist() == pytest.approx([5, 20, 12.5])

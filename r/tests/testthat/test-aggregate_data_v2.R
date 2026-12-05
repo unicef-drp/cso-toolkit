@@ -123,3 +123,17 @@ test_that("a missing column, a threshold outside [0, 1] and an unknown method ar
   expect_envelope(err, "aggregate_data_v2")
   expect_match(conditionMessage(err), "'count'", fixed = TRUE)
 })
+
+# ---- A row whose weight is NA is left out of the weighted mean ----
+# R gave NA (weighted.mean() keeps such rows); Python dropped the row.
+# Decided 2026-12-05: R follows Python. R1: values 5 and 8, weights 2 and
+# NA -> 5. R2: 20 with weight 2. WORLD: (10 + 40) / 4 = 12.5.
+
+test_that("a row whose weight is NA is left out of the weighted mean", {
+  x <- data.frame(REF_AREA = c("A", "B", "C"), region = c("R1", "R1", "R2"),
+                  value = c(5, 8, 20), pop = c(2, NA, 2), stringsAsFactors = FALSE)
+  out <- as.data.frame(aggregate_data_v2(x, value = "value", weight = "pop", by = "region",
+                                         method = "weighted_mean", verbose = FALSE))
+  expect_identical(out$region, c("R1", "R2", "WORLD"))
+  expect_equal(out$Aggregate, c(5, 20, 12.5))
+})

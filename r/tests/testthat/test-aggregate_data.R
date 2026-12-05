@@ -49,3 +49,14 @@ test_that("aggregate_data refuses an unknown method or a missing column with the
 	                    "Missing required column(s): nope", fixed = TRUE)
 	expect_envelope(err, "aggregate_data")
 })
+
+# A row whose weight is NA is left out of the weighted mean, as in Python
+# (decided 2026-12-05; R gave NA). Same example as test-aggregate_data_v2.R.
+test_that("aggregate_data leaves a row whose weight is NA out of the weighted mean", {
+	x <- data.frame(REF_AREA = c("A", "B", "C"), region = c("R1", "R1", "R2"),
+	                value = c(5, 8, 20), weight = c(2, NA, 2))
+	out <- as.data.frame(aggregate_data(x, "value", "weight", "region",
+	                                    method = "weighted_mean", verbose = FALSE))
+	expect_equal(out$region, c("R1", "R2", "World"))
+	expect_equal(out$Aggregate, c(5, 20, 12.5))
+})
