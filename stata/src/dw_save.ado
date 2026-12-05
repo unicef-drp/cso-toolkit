@@ -1,4 +1,4 @@
-*! version 1.4 05DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.5 05DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax
@@ -10,6 +10,7 @@
 *!       and the OneDrive-synced library too; whole folder names, any
 *!       slashes, a trailing slash, . and .., relative paths and roots,
 *!       letter case on Windows
+*! v1.5: a three-letter filename() is kept (it was cut to nothing)
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
@@ -197,7 +198,11 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     * 3. Normalise filename
     *----------------------------------------------------------
-    if strrpos("`filename'", ".dta") == length("`filename'") - 3 {
+    * Drop a trailing ".dta" (it is added back below). The test used to be
+    * strrpos(...) == length - 3, which also held for a three-letter name
+    * with no ".dta" (0 == 0) and cut it to nothing: filename(gdp) wrote
+    * <path>/.dta.
+    if length("`filename'") > 4 & substr("`filename'", -4, 4) == ".dta" {
         local filename = substr("`filename'", 1, length("`filename'") - 4)
     }
     local fullpath `"`path'/`filename'.dta"'
