@@ -113,7 +113,7 @@ Every gap is in Stata, and each one is a scope decision or a documented route: S
 
 ### Which functions the cases cover
 
-The same cases, read the other way: for each public function, the cases whose `surface` names it, in each language. `sh tools/docs-tables` builds the table from the cases' `surface` fields and the list of exported functions, and `--check` fails when a `surface` names something a language the case runs does not export, so the table cannot claim coverage that is not there. A function marked **none** exists in that language but no case checks it yet: until it has a case, or a registered gap, nothing but the unit tests holds it to its siblings.
+The same cases, read the other way: for each public function, the cases whose `surface` names it, in each language. `sh tools/docs-tables` builds the table from the cases' `surface` fields and the list of exported functions, and `--check` fails when a `surface` names something a language the case runs does not export, so the table cannot claim coverage that is not there. A `dw_` alias, such as `dw_aggregate_data_v2`, counts under the function it aliases. A cell lists the cases that check the function in that language, then, after "gap:", any case that registers the language as a gap; only the checking cases count towards the totals. A function marked **none** exists in that language but no case checks it yet: until it has a case, or a registered gap, nothing but the unit tests holds it to its siblings.
 
 {{< include ../_generated/parity-functions.md >}}
 

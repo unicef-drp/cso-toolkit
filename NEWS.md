@@ -60,6 +60,8 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   it in each language. Today R has a case for 12 of its 44 functions,
   Python for 12 of 41 and Stata for 6 of 8. `--check` fails when a
   `surface` names a function a language the case runs does not export.
+  A `dw_` alias counts under the function it aliases, and a cell lists a
+  case's registered gap next to the cases that check the function.
   Tests in `book/_scripts/test_gen_tables.py`.
 
 ## v0.13.0 (2026-12-05)
