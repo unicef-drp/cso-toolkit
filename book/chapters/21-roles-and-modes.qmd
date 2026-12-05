@@ -120,7 +120,7 @@ dw_save , filename("dw_im.dta") path("$teamsWrkDataCanonical") ///
 ```
 :::
 
-R and Python guard a few more roots than Stata does; the exact list is in [Appendix C](../appendices/c-error-taxonomy.qmd).
+R, Python and Stata guard the same roots; the list is in [Appendix C](../appendices/c-error-taxonomy.qmd).
 
 ::: {.callout-note}
 In R and Python the same guard also runs a *producer-side* pre-flight: in producer mode, a non-canonical (sandbox) write needs at least one of the Teams or Z: mirrors to be reachable, so a deposit never ends up living only on the producer's laptop. Producer outputs are redundant by design. Every producer write fans out to both mirrors when they are available, and the Z: carbon copy is what later lets a reviewer check that Teams equals Z:.

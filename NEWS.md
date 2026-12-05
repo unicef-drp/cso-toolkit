@@ -8,6 +8,33 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **R's `dw_api_fetch()` no longer writes credentials to provenance.** The
+  fetch arguments went into the cache's `.provenance.json` as given, so a
+  token, an `Authorization` header or an `api_key` passed to an R fetch
+  was written to the deposit. Values whose name contains one of Python's
+  credential words (token, auth, password, passwd, secret, api_key,
+  apikey, client_secret, headers, cookie, bearer, private) are now
+  replaced with `"<redacted>"`, at any depth, as Python already did.
+  **If an R fetch was given a credential, its cache's sidecar holds it:
+  rotate the credential and refresh the cache.** Test:
+  `r/tests/testthat/test-dw_api-redact.R`.
+- **Python's `dw_save(compress=True)` gives the Teams mirror the `.gz`
+  name.** The mirror paths were worked out before `.gz` was added, so a
+  compressed producer save wrote gzip bytes to the mirror as `out.csv`,
+  and the overwrite check missed an existing `out.csv.gz` there. R fixed
+  the same order in #25. Test: `python/tests/test_dw_save_gz_mirror.py`.
+- **Stata's `dw_save` reviewer guard covers what R's and Python's cover.**
+  It compared the folder with the canonical roots as plain prefixes: a
+  root with a trailing slash or backslashes was missed, letter case
+  counted on Windows, `$teamsFolderCanonical` and the OneDrive-synced
+  Teams library were not checked, and a sibling such as `.../wrk-canary`
+  was refused as if under `.../wrk`. It now follows `dw_is_canonical()`
+  (v1.4): the folder and every root are made absolute from the working
+  folder, with `.` and `..` resolved, before they are compared. Test: `stata/tests/test_reviewer_guard.do`, a new suite.
+- **Stata's `dw_save` accepts `allow_canonical_write`.** The option was
+  declared as `ALLOW_CANONICAL_write`; Stata rejects a capitalised
+  abbreviation with underscores, so the documented escape hatch always
+  stopped with r(198). Same test.
 - **`dw_save()`'s git calls give up after one timeout in all three
   languages.** Under multi-producer, `dw_save()` asks git whether an
   output arrived through git (#178) and records the branch and commit.
@@ -105,6 +132,12 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Documentation
 
+- **A QA audit of the three languages' unit tests.**
+  `docs/qa-audit-2026-12-05/` lists, per function, the behaviours each
+  language's unit tests check, with `file:line`, so the gaps show (664
+  behaviours), with ranked gaps, contradictions and weak tests. It starts
+  the second part of the v1.0.0 condition: the three suites line up. The
+  four fixes above came out of it.
 - **Every option and setting the toolkit reads is now in the handbook.**
   An audit of the code against the handbook found settings documented
   only in help pages, or nowhere:

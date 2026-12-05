@@ -1012,6 +1012,19 @@ def dw_save(
             "pass `allow_canonical_write=True` to bypass the guard."
         )
 
+    # Compression: append .gz for CSV/TSV/TXT, and auto-enable
+    # compression when the path ALREADY ends in .gz (no caller foot-gun).
+    # Backported from DW-Production; see B2 in
+    # docs/dw-production-alignment-2026-05-25.md.  Done before the mirror
+    # paths are worked out, so the Teams and Z: copies get the same .gz
+    # name and the overwrite check looks for it (#25, as in R).
+    fmt = Path(path).suffix.lower().lstrip(".")
+    path_ends_in_gz = path.lower().endswith(".gz")
+    if compress and fmt in ("csv", "tsv", "txt") and not path_ends_in_gz:
+        path = path + ".gz"
+    elif not compress and path_ends_in_gz:
+        compress = True
+
     # --- Producer pre-flight (v0.4.0: at least one mirror required) ---
     mirrors = _dw_remote_mirrors(path)
     teams_mirror = mirrors["teams"]
@@ -1036,17 +1049,6 @@ def dw_save(
 
     if isid is not None and isinstance(x, pd.DataFrame):
         dw_isid(x, keys=isid, where=path)
-
-    # Compression: append .gz for CSV/TSV/TXT, and auto-enable
-    # compression when the path ALREADY ends in .gz (no caller foot-gun).
-    # Backported from DW-Production; see B2 in
-    # docs/dw-production-alignment-2026-05-25.md.
-    fmt = Path(path).suffix.lower().lstrip(".")
-    path_ends_in_gz = path.lower().endswith(".gz")
-    if compress and fmt in ("csv", "tsv", "txt") and not path_ends_in_gz:
-        path = path + ".gz"
-    elif not compress and path_ends_in_gz:
-        compress = True
 
     # --- Multi-producer guards + lineage (cso_project.yml) ---
     # None in a single-producer project (the sidecar is then unchanged).  In
