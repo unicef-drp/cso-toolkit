@@ -50,8 +50,14 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     - **`dw_save` cut a three-letter file name to nothing.** Its `.dta`-suffix test held for any three-letter name without one: `filename(gdp)` wrote `<path>/.dta`.
 
     Gap 25 (Stata `dw_compare`) is left for a later batch, with gap 12, which needs a decision first.
-  - **Batch 4, the API helpers:** apis-aggregation-vendoring gaps 1, 4–7, 29, 42, 43, 45–47 and 72, and Python's part of gap 2, are closed (R's part of gap 2 in step 1, gap 3 in batch 1). R's `test-dw_api-cache.R` and Python's `test_dw_api_cache.py` are twins, with the sandbox and canonical roots in different folders for the first time; Stata's `dw_require_no_api` has its own suite. Every test passed on develop. They found one more difference, added to the list below: a `metadata=` key that repeats one `dw_api_fetch` sets (`api`, `cache_key`, `fetched_at`, ...) is dropped in R and wins in Python. The per-API fetchers and Python's `_http_call` (gaps 48, 49) are left for a later batch: they need the HTTP layer mocked.
-  - Next: the aggregation helpers, vendoring.
+  - **Batch 4, the API helpers** (#296): apis-aggregation-vendoring gaps 1, 4–7, 29, 42, 43, 45–47 and 72, and Python's part of gap 2, are closed (R's part of gap 2 in step 1, gap 3 in batch 1). R's `test-dw_api-cache.R` and Python's `test_dw_api_cache.py` are twins, with the sandbox and canonical roots in different folders for the first time; Stata's `dw_require_no_api` has its own suite. Every test passed on develop. They found one more difference, added to the list below: a `metadata=` key that repeats one `dw_api_fetch` sets (`api`, `cache_key`, `fetched_at`, ...) is dropped in R and wins in Python. The per-API fetchers and Python's `_http_call` (gaps 48, 49) are left for a later batch: they need the HTTP layer mocked.
+  - **Batch 5, the aggregation helpers:** apis-aggregation-vendoring gaps 8–10, 19–25, 32–39 and 53 are closed, except gap 53's R check that `value` and `by` have length 1, which Python does not make (still in the source divergences). `apply_time_window`, `aggregate_data_v2`, `aggregate_data` and `dw_nestweight` have twin tests on the same hand-computed examples. They found:
+    - **`apply_time_window` dropped user columns** named like its helpers: in R any name starting with `.`, in Python any starting with `_`. Fixed in both.
+    - **R refused a bad `method`** (both versions) **and a missing column** (v1) without the envelope. Fixed.
+    - **Python's `dw_nestweight` NA-stratum warning** lacked the envelope. Fixed.
+
+    The first two divergences listed in #280 were decided and fixed: R's weighted mean now leaves out a row whose weight is NA, as Python's does (it gave NA); Python's `apply_time_window` now treats fractional and non-numeric years as R does (it stopped on 2019.5 and dropped an exempt country whose only year is not a number). #280's items 3 (`dw_merge` suffixes) and 4 (`dw_use` blank text cell) still need a decision. `dw_regions` (gaps 27, 40, 41), `dw_pop` (26, 50–52) and `generate_markdown_report` (54–56) are left for a later batch.
+  - Next: vendoring.
 
 ## Next steps
 

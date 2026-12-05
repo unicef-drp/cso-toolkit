@@ -24,6 +24,19 @@ if (!exists("%>%", mode = "function", inherits = TRUE)) {
 	`%>%` <- magrittr::`%>%`
 }
 
+# Weighted mean over the rows where both the value and the weight are
+# known, as Python's _weighted_mean does: stats::weighted.mean(na.rm = TRUE)
+# drops an NA value but gives NA for an NA weight. NA when nothing is left
+# or the weights sum to 0. Guarded so each file still sources standalone.
+if (!exists(".cso_wmean", mode = "function", inherits = TRUE)) {
+	.cso_wmean <- function(v, w) {
+		v <- suppressWarnings(as.numeric(v)); w <- suppressWarnings(as.numeric(w))
+		keep <- !is.na(v) & !is.na(w)
+		if (!any(keep) || sum(w[keep]) == 0) return(NA_real_)
+		sum(v[keep] * w[keep]) / sum(w[keep])
+	}
+}
+
 #' Aggregate Data with Optional Weighting and Global Aggregation
 #'
 #' This function aggregates data by specified grouping variables, with options for
@@ -67,9 +80,25 @@ aggregate_data <- function(data, value, weight, by,
                            pop.coverage = FALSE, country.coverage = FALSE,
                            verbose = NULL, debug = NULL) {
   
-  # Ensure method is matched to allowed methods
-  method <- match.arg(method)
-  
+  # Ensure method is matched to allowed methods; match.arg()'s own error
+  # has no envelope, so give Python's.
+  method <- tryCatch(match.arg(method), error = function(e) stop(sprintf(
+    "[cso_toolkit.aggregate_data] `method` must be 'mean' or 'weighted_mean'; got '%s'.\n  Fix: pass method = 'weighted_mean' (population-weighted, the common UNICEF default) or method = 'mean' (unweighted).",
+    paste(method, collapse = "', '")
+  ), call. = FALSE))
+
+  # A missing column failed inside dplyr with a tidyselect error; refuse it
+  # up front with the envelope, as Python does.
+  missing_cols <- setdiff(unique(c(value, weight, by)), names(data))
+  if (length(missing_cols) > 0) {
+    present <- paste(utils::head(names(data), 10), collapse = ", ")
+    if (length(names(data)) > 10) present <- paste0(present, "...")
+    stop(sprintf(
+      "[cso_toolkit.aggregate_data] Missing required column(s): %s.\n  Data columns: %s\n  Fix: check column spelling / casing; pass the correct names for `value =`, `weight =`, and each entry of `by =`.",
+      paste(missing_cols, collapse = ", "), present
+    ), call. = FALSE)
+  }
+
   # Resolve verbosity once (debug implies verbose)
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
   .dw_msg("aggregate_data", "Aggregating '", value, "' by ", paste(by, collapse = ", "), " (method=", method, ")", v = v)
@@ -95,7 +124,7 @@ aggregate_data <- function(data, value, weight, by,
     dplyr::summarise(
       Aggregate = dplyr::case_when(
         method == "mean" ~ mean(!!value_sym, na.rm = TRUE),
-        method == "weighted_mean" ~ weighted.mean(!!value_sym, !!weight_sym, na.rm = TRUE)
+        method == "weighted_mean" ~ .cso_wmean(!!value_sym, !!weight_sym)
       ),
       Pop_Covered = mean(coverage_actual, na.rm = TRUE),  # Include population coverage if requested
       Country_Coverage = sum(non_na_count, na.rm = TRUE),  # Correctly count non-NA rows in value
@@ -118,7 +147,7 @@ aggregate_data <- function(data, value, weight, by,
       dplyr::summarise(
         Aggregate = dplyr::case_when(
           method == "mean" ~ mean(!!value_sym, na.rm = TRUE),
-          method == "weighted_mean" ~ weighted.mean(!!value_sym, !!weight_sym, na.rm = TRUE)
+          method == "weighted_mean" ~ .cso_wmean(!!value_sym, !!weight_sym)
         ),
         Pop_Covered = sum(weight_non_na, na.rm = TRUE) / sum(!!weight_sym, na.rm = TRUE),  # Global population coverage
         Country_Coverage = sum(non_na_count, na.rm = TRUE)  # Correctly count non-NA rows globally

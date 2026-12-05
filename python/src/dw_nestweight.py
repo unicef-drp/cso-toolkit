@@ -128,7 +128,8 @@ def dw_nestweight(
     stratum = df[by]
     if stratum.isna().any():
         warnings.warn(
-            f"`{by}` has {int(stratum.isna().sum())} NA stratum value(s); "
+            f"[cso_toolkit.dw_nestweight] `{by}` has "
+            f"{int(stratum.isna().sum())} NA stratum value(s); "
             "those rows get weight 0.",
             stacklevel=2,
         )
