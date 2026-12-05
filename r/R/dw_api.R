@@ -68,6 +68,49 @@
 	file.path(root, "_apis", api, paste0(cache_key, ".", ext))
 }
 
+# Key substrings that mark a credential; the same list as Python's
+# _REDACT_SUBSTRINGS (dw_api.py).
+.DW_REDACT_SUBSTRINGS <- c("token", "auth", "password", "passwd", "secret",
+                           "api_key", "apikey", "client_secret", "headers", "cookie",
+                           "bearer", "private")
+
+#' Replace credential values with "<redacted>"
+#'
+#' Internal. The fetch arguments go into the cache's provenance sidecar;
+#' a value whose name (case-insensitive) contains one of
+#' `.DW_REDACT_SUBSTRINGS` is replaced with `"<redacted>"`, at any depth.
+#' The R counterpart of Python's `_redact_sensitive()`. A named atomic
+#' vector holding such a name becomes a list, so the other values keep
+#' their names.
+#'
+#' @param x Usually the list of fetch arguments.
+#' @return `x` with credential values replaced.
+#' @keywords internal
+#' @noRd
+.dw_redact_sensitive <- function(x) {
+	if (is.atomic(x) && !is.null(names(x)) && length(x) > 0) {
+		if (!any(.dw_redact_hit(names(x)))) return(x)
+		x <- as.list(x)
+	}
+	if (!is.list(x) || length(x) == 0) return(x)
+	nm <- names(x)
+	for (i in seq_along(x)) {
+		if (!is.null(nm) && .dw_redact_hit(nm[[i]])) {
+			x[i] <- list("<redacted>")
+		} else if (!is.null(x[[i]])) {
+			x[i] <- list(.dw_redact_sensitive(x[[i]]))
+		}
+	}
+	x
+}
+
+.dw_redact_hit <- function(keys) {
+	k <- tolower(keys)
+	vapply(k, function(s) !is.na(s) && any(vapply(.DW_REDACT_SUBSTRINGS, grepl, logical(1),
+	                                              x = s, fixed = TRUE)),
+	       logical(1), USE.NAMES = FALSE)
+}
+
 #' Per-API default cache extension
 #'
 #' Internal. Some APIs return data shapes that don't serialise cleanly to
@@ -302,7 +345,9 @@ dw_api_fetch <- function(api,
 			fetched_at    = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z", tz = "UTC"),
 			elapsed_secs  = elapsed,
 			refresh_flag  = isTRUE(refresh),
-			fetch_args    = args
+			# Credentials passed to the fetcher (token, headers, api_key, ...)
+			# never reach the sidecar, as in Python.
+			fetch_args    = .dw_redact_sensitive(args)
 		),
 		if (!is.null(previous_fetch)) list(previous_fetch = previous_fetch),
 		metadata
