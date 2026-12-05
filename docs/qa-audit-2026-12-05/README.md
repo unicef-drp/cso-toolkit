@@ -44,8 +44,13 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
 - **Step 2c, Stata's weak tests** (#291): every Stata row is fixed. `test_collab_guards.do` runs refused and noted writes under a text log and checks which guard fired and its text, reads steps 4 and 6's writes and lineage back, and pins step 1's exact key set; `test_config_user_block.do` step 8 checks the project name itself. The `.do` suites still run only through the local `sh tools/certify`, not CI (#133). Stata's single-producer sidecar keys differ from R's and Python's (`idvars` and `datasignature`; no `isid` or `vintage`): a format difference left for the line-up batches.
 - **Step 3, the line-up batches.**
   - **Batch 1, Python's I/O guards** (#292): io-core gaps 2, 4–9, 11, 18, 19 and 20 are closed. `python/tests/test_dw_io_mode_contract.py` ports R's mode-contract and I/O guard tests, `test_dw_isid.py` ports R's `dw_isid` tests, and R and Python both check NA keys and the `written_at` format. Every ported test passed on develop: Python already behaved as R. (Gaps 3 and 17 were closed in steps 1 and 2a; gaps 1 and 10 belong to the Stata guards batch.)
-  - **Batch 2, R's `dw_stage`:** projects-stages-config gaps 6, 7, 29, 30 and 45 are closed (31 was closed in step 2a). `test-dw_stage.R` ports Python's tests of the three refusals, the failed-copy retry and clean-up, the Teams fallback, the sidecar's keys and formats, the size and mtime fast path, a Python-written sidecar, and `dw_use`'s `stage` and `dw_autostage`. Every ported test passed on develop: R already behaved as Python.
-  - Next: the Stata guards (with the `dw_use, nofallback_canonical` bug found in step 1), the API and aggregation helpers, vendoring.
+  - **Batch 2, R's `dw_stage`** (#293): projects-stages-config gaps 6, 7, 29, 30 and 45 are closed (31 was closed in step 2a). `test-dw_stage.R` ports Python's tests of the three refusals, the failed-copy retry and clean-up, the Teams fallback, the sidecar's keys and formats, the size and mtime fast path, a Python-written sidecar, and `dw_use`'s `stage` and `dw_autostage`. Every ported test passed on develop: R already behaved as Python.
+  - **Batch 3, the Stata guards:** io-core gaps 9, 10, 13 and 26, and Stata's part of gaps 7 and 15, are closed (gap 1 was closed in step 1). Two new suites, `test_dw_use_guards.do` and `test_dw_save_contract.do`, and more checks in `test_collab_guards.do`. They fixed the `dw_use, nofallback_canonical` bug found in step 1 and found two more:
+    - **`dw_use`'s Z: size check stopped the read.** It called `filesize()`, which Stata does not have, so a read of a canonical file with a Z: copy stopped with r(133) under the default `verify_z(size)`.
+    - **`dw_save` cut a three-letter file name to nothing.** Its `.dta`-suffix test held for any three-letter name without one: `filename(gdp)` wrote `<path>/.dta`.
+
+    Gap 25 (Stata `dw_compare`) is left for a later batch, with gap 12, which needs a decision first.
+  - Next: the API and aggregation helpers, vendoring.
 
 ## Next steps
 
