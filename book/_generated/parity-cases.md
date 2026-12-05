@@ -6,7 +6,10 @@
 | `aggregate_total` | values | aggregate_data_v2 method = "total": additive counts by region and for the world, missing values dropped | checked | checked | gap |
 | `aggregate_v1` | values | aggregate_data (v1) means and weighted means by region and for the world, with population and country coverage | checked | checked | gap |
 | `aggregate_weighted_mean` | values | aggregate_data_v2 weighted means by region and for the world | checked | checked | gap |
+| `api_cached_read` | json | dw_api_cached reads <teamsRawDataCanonical>/_apis/<api>/<cache_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing | checked | checked | gap |
+| `canonical_paths` | json | dw_is_canonical: a canonical root and its descendants, the Z: copy (dwZDrive) and the OneDrive-synced Teams library are canonical; siblings of a root and other folders are not | checked | checked | gap |
 | `collab_out_of_band` | json | Multi-producer: dw_save stops on an out-of-band change; takeover overrides | checked | checked | checked |
+| `collab_project_file` | json | dw_set_collaboration writes the same cso_project.yml (LF) and baselines existing sidecars once; dw_collaboration finds it from a subfolder, stops at the repository root, and both stop with the envelope on bad input or in reviewer mode | checked | checked | gap |
 | `compare_counts` | json | dw_compare counts added, removed and changed rows the same way (tolerance 1e-6) | checked | checked | checked |
 | `compare_diagnose` | json | dw_compare(diagnose = TRUE) profiles the mismatch the same way | checked | checked | gap |
 | `compare_same_file` | json | dw_compare refuses to compare a file with itself | checked | checked | checked |
@@ -21,16 +24,19 @@
 | `nestweight_redistribute` | values | dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0 | checked | checked | gap |
 | `provenance_diff_status` | json | dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart | checked | checked | gap |
 | `provenance_sidecar` | json | dw_save writes a sidecar with the shared keys, and its sha256 is the file's | checked | checked | checked |
+| `review_profile_checks` | json | review_profile runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file | checked | checked | gap |
 | `reviewer_refuses_api` | json | Reviewer mode refuses a live API call with the envelope | checked | checked | checked |
+| `root_resolve_paths` | json | dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind | checked | checked | gap |
 | `save_isid_duplicate` | json | dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope | checked | checked | checked |
 | `save_line_endings` | json | dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes | checked | checked | gap |
 | `stage_lifecycle` | json | dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement | checked | checked | gap |
 | `time_window_latest` | values | apply_time_window keeps each country's latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones | checked | checked | gap |
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | gap |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | gap |
+| `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | gap |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-27 cases: 65 language checks, 16 gaps, 0 divergences. A certificate records each check as a pass.
+33 cases: 77 language checks, 22 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
@@ -38,15 +44,21 @@ Gaps:
 - `aggregate_total`, Stata: Stata has no aggregate_data_v2. (coverage matrix)
 - `aggregate_v1`, Stata: Stata has no aggregate_data. (coverage matrix)
 - `aggregate_weighted_mean`, Stata: Stata has no aggregate_data_v2. (coverage matrix)
+- `api_cached_read`, Stata: Stata has no API helpers. (coverage matrix)
+- `canonical_paths`, Stata: Stata has no dw_is_canonical. (coverage matrix)
+- `collab_project_file`, Stata: Stata has no dw_set_collaboration; its dw_collaboration is checked by collab_out_of_band. (coverage matrix)
 - `compare_diagnose`, Stata: Stata's dw_compare reports per-column counts (r(col_changed)), not the profile. (#111)
 - `deposit_fetch_inputs`, Stata: Route via R or Python: Stata reads the fetched inputs with dw_use. (#152)
 - `isid_keys`, Stata: Stata has no dw_isid; Stata's own isid does the check. (coverage matrix)
 - `merge_cardinality`, Stata: Stata has no dw_merge; Stata's own merge asserts the cardinality. (coverage matrix)
 - `nestweight_redistribute`, Stata: Stata has no dw_nestweight. (coverage matrix)
 - `provenance_diff_status`, Stata: Route via R or Python: run-level comparison of sidecars. (#152)
+- `review_profile_checks`, Stata: Stata has no review_profile. (coverage matrix)
+- `root_resolve_paths`, Stata: Stata has no dw_root or dw_resolve_path; its paths come from the profile's globals. (coverage matrix)
 - `save_line_endings`, Stata: Stata's dw_save writes .dta only; it has no CSV writer. (coverage matrix)
 - `stage_lifecycle`, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)
 - `time_window_latest`, Stata: Stata has no apply_time_window. (coverage matrix)
 - `toolkit_version_stamp`, Stata: Stata has no dw_toolkit_version; each .ado carries its own version line. (coverage matrix)
 - `unicef_allowlist`, Stata: Stata has no URL freeze. (coverage matrix)
+- `verify_z_mirror`, Stata: Stata has no dw_verify_z; dw_use compares the Z: copy itself. (coverage matrix)
 - `version_compare`, Stata: Stata has no vendoring helpers. (coverage matrix)

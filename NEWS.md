@@ -28,15 +28,26 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   unless the caller had run `library(dplyr)` and `library(tidyr)`. No R
   test called it; the new parity case `aggregate_v1` found it. Test:
   `r/tests/testthat/test-aggregate_data.R`.
+- **Python's `dw_is_canonical()` follows R's rules.** R also counts a
+  path under `dwZDrive` (the Z: copy of the deposit) and a path in the
+  OneDrive-synced Teams library (`.../UNICEF/<team> - Documents/
+  060.DW-MASTER/...`, #54) as canonical; Python checked only the three
+  Teams roots. So in Python an explicit Z: read skipped the Z: integrity
+  check, and a reviewer write through the OneDrive-synced library was not
+  refused unless that path was also under `teamsFolderCanonical`. Writes
+  under Z: were already refused. Test: `python/tests/test_dw_is_canonical.py`.
 
 ### Checks
 
-- **Parity cases for eight more functions.** `dw_isid`, `dw_merge`,
+- **Parity cases for sixteen more functions.** `dw_isid`, `dw_merge`,
   `aggregate_data`, `apply_time_window`, `generate_agg_footnote`,
-  `dw_nestweight`, `dw_toolkit_version` and `dw_default_unicef_allowlist`
-  each have a case in `conformance/cases/` (R and Python; Stata has none
-  of them). R now has a case for 20 of its 44 functions and Python for
-  20 of 41.
+  `dw_nestweight`, `dw_toolkit_version` and `dw_default_unicef_allowlist`;
+  then `dw_root`, `dw_resolve_path`, `dw_is_canonical`, `dw_verify_z`,
+  `dw_set_collaboration`, `dw_collaboration`, `review_profile` and
+  `dw_api_cached`, each in a case in `conformance/cases/` (R and Python;
+  Stata has none of them except `dw_collaboration`, which
+  `collab_out_of_band` already checks). R now has a case for 28 of its 44
+  functions and Python for 28 of 41.
 
 ### Documentation
 
