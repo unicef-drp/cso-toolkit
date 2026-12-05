@@ -34,7 +34,7 @@ test_that("dw_compare treats a missing reference path as a first deposit", {
   missing_ref <- file.path(local_tempdir(), "no_such_reference.csv")
   expect_warning(
     res <- dw_compare(cur, missing_ref, by = "REF_AREA"),
-    "first deposit|not found|empty"
+    "[cso_toolkit.dw_compare] `reference` is empty", fixed = TRUE
   )
   expect_equal(res$summary$added, 2)
   expect_equal(res$summary$removed, 0)
@@ -57,4 +57,6 @@ test_that("dw_compare stops when both sides are empty/NULL", {
   local_state()
   err <- tryCatch(dw_compare(NULL, NULL, by = "REF_AREA"), error = identity)
   expect_s3_class(err, "error")
+  expect_envelope(err, function_name = "dw_compare")
+  expect_match(conditionMessage(err), "both `current` and `reference` are empty", fixed = TRUE)
 })
