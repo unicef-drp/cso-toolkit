@@ -25,7 +25,12 @@ test_that("T1: version helpers compare numerically and ignore non-versions", {
 
 test_that("T2: reviewer mode, manifest target ahead -> warning envelope, no box when quiet", {
   local_state(dw_apis_allowed = FALSE, dwFunct = local_manifest("v0.9.0", "v0.9.1"))
-  w <- expect_warning(res <- cso_toolkit_check(quiet = TRUE))
+  msgs <- character(0)
+  w <- expect_warning(withCallingHandlers(
+    res <- cso_toolkit_check(quiet = TRUE),
+    message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") }
+  ))
+  expect_identical(msgs, character(0))   # quiet: the warning only, no box
   expect_envelope(w, "cso_toolkit_check")
   expect_match(conditionMessage(w), 'cso_toolkit_sync(target_version = "v0.9.1")', fixed = TRUE)
   expect_no_match(conditionMessage(w), "cso_toolkit_pull(", fixed = TRUE)   # #213
@@ -68,7 +73,7 @@ test_that("T5: at or ahead of target, or inrepo -> no warning", {
 
 test_that("T6: reviewer mode without a target returns NULL, silently", {
   local_state(dw_apis_allowed = FALSE, dwFunct = local_manifest("v0.9.0"))
-  expect_no_warning(res <- cso_toolkit_check(quiet = TRUE))
+  expect_silent(res <- cso_toolkit_check(quiet = TRUE))
   expect_null(res)
 })
 
