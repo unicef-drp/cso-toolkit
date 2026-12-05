@@ -20,8 +20,10 @@ adopath ++ "`repo'/stata/src/"
 global dw_mode ""
 
 local d = subinstr(c(tmpdir), "\", "/", .)
-local d = regexr("`d'", "/$", "") + "/cso_reviewer_guard_" + string(runiformint(1, 1e9), "%12.0f")
-mkdir "`d'"
+* A new folder per run (each batch Stata starts with the same random seed).
+local stamp = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%15.0f")
+local d = regexr("`d'", "/$", "") + "/cso_reviewer_guard_`stamp'"
+capture mkdir "`d'"
 local od "`d'/UNICEF/Some Team - Documents/060.DW-MASTER"
 foreach f in can_wrk can_wrk/sub can_wrk-canary can_raw teams teams/x z z/y sandbox ///
         UNICEF "UNICEF/Some Team - Documents" "`od'" "`od'/wrk" {
