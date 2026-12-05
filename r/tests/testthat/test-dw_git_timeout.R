@@ -42,6 +42,12 @@ test_that("G2: the timeout is 60 s unless CSO_GIT_TIMEOUT sets a positive number
   expect_identical(.dw_git_timeout(), 60)
   withr::local_envvar(CSO_GIT_TIMEOUT = "5")
   expect_identical(.dw_git_timeout(), 5)
+  # system2() ignores fractions of a second and treats 0 as no timeout, so a
+  # fraction rounds up to a whole second (0.5 would otherwise disable it).
+  for (frac in list(c("0.5", 1), c("2.3", 3))) {
+    withr::local_envvar(CSO_GIT_TIMEOUT = frac[[1]])
+    expect_identical(.dw_git_timeout(), as.numeric(frac[[2]]), info = frac[[1]])
+  }
   for (bad in c("", "abc", "0", "-3", "Inf")) {
     withr::local_envvar(CSO_GIT_TIMEOUT = bad)
     expect_identical(.dw_git_timeout(), 60, info = bad)

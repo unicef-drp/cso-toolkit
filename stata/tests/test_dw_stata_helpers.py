@@ -118,6 +118,11 @@ def test_git_timeout_is_60_unless_the_variable_sets_a_positive_number(monkeypatc
     assert h._git_timeout() == 60
     monkeypatch.setenv("CSO_GIT_TIMEOUT", "5")
     assert h._git_timeout() == 5
+    # Fractions round up to a whole second, as in R, whose system2() ignores
+    # fractions and treats 0 as no timeout at all.
+    for frac, whole in (("0.5", 1), ("2.3", 3)):
+        monkeypatch.setenv("CSO_GIT_TIMEOUT", frac)
+        assert h._git_timeout() == whole, frac
     for bad in ("", "abc", "0", "-3", "inf", "nan"):
         monkeypatch.setenv("CSO_GIT_TIMEOUT", bad)
         assert h._git_timeout() == 60, bad
