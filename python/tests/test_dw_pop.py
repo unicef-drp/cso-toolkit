@@ -120,3 +120,73 @@ def test_reviewer_mode_empty_cache_raises(tmp_path):
     )
     with pytest.raises(PermissionError):
         dw_pop(cache_key="never_cached_pop_key", verbose=False)
+
+
+# ---- Lined up with r/tests/testthat/test-dw_pop.R (QA revisit,
+# apis-aggregation-vendoring gaps 26, 50-52, 71) ----
+
+import importlib  # noqa: E402
+
+import numpy as np  # noqa: E402
+
+_pop_module = importlib.import_module("cso_toolkit.dw_pop")
+
+
+def _cache(tmp_path: Path, text: str) -> None:
+    """Write the cache as CSV text, so R and Python read the same bytes."""
+    cache_dir = tmp_path / "_apis" / "wb"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    (cache_dir / "wb_population_sp_pop_totl.csv").write_bytes(text.encode("utf-8"))
+    _state.configure(teamsRawData=str(tmp_path), teamsRawDataCanonical=str(tmp_path),
+                     dw_apis_allowed=False)
+
+
+def test_rows_by_country_then_year_whatever_the_cache_order(tmp_path):
+    _cache(tmp_path, "iso3c,date,value\nMLI,2023,3\nBFA,2022,2\nMLI,2021,4\nBFA,2021,1\n")
+    out = dw_pop(year=[2021, 2022, 2023], verbose=False)
+    assert out["REF_AREA"].tolist() == ["BFA", "BFA", "MLI", "MLI"]
+    assert out["TIME_PERIOD"].tolist() == [2021, 2022, 2021, 2023]
+    assert out["OBS_VALUE"].tolist() == [1.0, 2.0, 4.0, 3.0]
+    assert list(out.index) == [0, 1, 2, 3]
+
+
+def test_countries_or_years_given_as_an_array_or_series(tmp_path):
+    _cache(tmp_path, "iso3c,date,value\nBFA,2022,2\nMLI,2023,3\nNER,2023,5\n")
+    out = dw_pop(countries=pd.Series(["MLI", "NER"]), year=np.array([2023]), verbose=False)
+    assert out["REF_AREA"].tolist() == ["MLI", "NER"]
+    out = dw_pop(countries=np.array(["BFA"]), year=(2022,), verbose=False)
+    assert out["REF_AREA"].tolist() == ["BFA"]
+
+
+def test_a_row_with_a_blank_country_or_a_non_numeric_year_or_value_is_dropped(tmp_path):
+    _cache(tmp_path, "iso3c,date,value\nBFA,2023,2\n,2023,999\nMLI,20x3,3\nNER,2023,n/a\n")
+    assert dw_pop(verbose=False)["REF_AREA"].tolist() == ["BFA"]
+
+
+def test_a_value_column_named_after_the_indicator_and_iso2c_codes_are_read(tmp_path):
+    _cache(tmp_path, "iso3c,date,SP.POP.TOTL\nBFA,2023,2\n")
+    assert dw_pop(verbose=False)["OBS_VALUE"].tolist() == [2.0]
+    _cache(tmp_path, "iso2c,date,value\nBF,2023,2\n")
+    assert dw_pop(verbose=False)["REF_AREA"].tolist() == ["BF"]
+
+
+def test_an_unexpected_cache_shape_is_refused_with_the_envelope(tmp_path):
+    _cache(tmp_path, "a,b\n1,2\n")
+    with pytest.raises(RuntimeError, match=r"^\[cso_toolkit\.dw_pop\] Unexpected .*missing one of "
+                                           r"\(iso, date, value\) columns") as err:
+        dw_pop(verbose=False)
+    assert "Got columns: a, b" in str(err.value)
+
+
+def test_refresh_indicator_and_cache_key_reach_dw_api_fetch(monkeypatch):
+    seen = {}
+
+    def fake(**kw):
+        seen.update(kw)
+        return pd.DataFrame({"iso3c": ["BFA"], "date": [2023], "SP.DYN.LE00.IN": [61.0]})
+
+    monkeypatch.setattr(_pop_module, "dw_api_fetch", fake)
+    out = dw_pop(indicator="SP.DYN.LE00.IN", refresh=True, cache_key="k", verbose=False)
+    assert {k: seen[k] for k in ("api", "cache_key", "refresh", "indicator")} == \
+        {"api": "wb", "cache_key": "k", "refresh": True, "indicator": "SP.DYN.LE00.IN"}
+    assert out["OBS_VALUE"].tolist() == [61.0]

@@ -104,10 +104,13 @@ dw_pop <- function(year      = NULL,
 		), call. = FALSE)
 	}
 
+	# A year or value that is not a number becomes NA and its row is
+	# dropped below, as in Python; the coercion warning would only repeat
+	# that, without the envelope.
 	tidy <- dplyr::tibble(
 		REF_AREA    = raw[[col_iso]],
-		TIME_PERIOD = as.integer(raw[[col_date]]),
-		OBS_VALUE   = as.numeric(raw[[col_val]])
+		TIME_PERIOD = suppressWarnings(as.integer(raw[[col_date]])),
+		OBS_VALUE   = suppressWarnings(as.numeric(raw[[col_val]]))
 	)
 	# Drop rows missing the key triplet; WB sometimes returns sparse
 	# obs (e.g. regional aggregates with NA for some years). A blank

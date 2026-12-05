@@ -151,7 +151,10 @@ def _as_list(x: Union[object, Sequence[object]]) -> list:
         return []
     if isinstance(x, (str, bytes)):
         return [x]
-    if isinstance(x, Sequence):
+    # Any list-like, not only a Sequence: a numpy array or a pandas Series
+    # (e.g. df["iso3"].unique()) became one unhashable element.  R takes
+    # any vector.
+    if pd.api.types.is_list_like(x):
         return list(x)
     return [x]
 
