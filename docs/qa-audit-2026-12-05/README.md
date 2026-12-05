@@ -1,0 +1,34 @@
+# QA audit, 5 December 2026: do the three languages' unit tests line up?
+
+The v1.0.0 condition has two parts: every function has a parity case (done in #280–#285), and the R, Python and Stata unit tests have been revisited so that a behaviour a function promises is tested in every language that has the function. This audit is the starting point for the second part.
+
+Each file lists, per function, the behaviours its unit tests check and which language checks each one (`file:line`), so the gaps show. `—` means the language does not have the function; `MISSING` means it has it but no unit test checks the behaviour. A behaviour covered only by a parity case in `conformance/cases/` is still listed as MISSING, with the case named.
+
+| File | Scope | Behaviours |
+|---|---|---|
+| [io-core.md](io-core.md) | `dw_use`, `dw_save`, `dw_isid`, `dw_merge`, `dw_compare`, provenance, hashing, line endings, the mode contract, canonical paths and the Z: copy, aliases, git timeout | 194 |
+| [projects-stages-config.md](projects-stages-config.md) | `dw_stage`, deposits, collaboration, `create_profile`, `dw_load_config`, check records, the project and sector-script generators | 217 |
+| [apis-aggregation-vendoring.md](apis-aggregation-vendoring.md) | the API helpers, `dw_pop`, `dw_regions`, `dw_publish`, `dw_verbosity`, aggregation, `dw_nestweight`, vendoring, `test_scripts`, reports | 253 |
+
+Each file ends with its gaps ranked by risk, contradictions between the languages, and weak tests (tests that would pass with the behaviour broken).
+
+## How it was made
+
+Three read-only reviewers each read every unit-test file in their scope, and the source it tests, in full. Line numbers refer to the code on `develop` at 8eb2400. The main findings below were then checked by hand against the code; two of them by running it.
+
+## Checked findings
+
+Bugs, fixed in the pull request that adds this audit, each with a test that fails first:
+
+1. **R wrote API arguments to provenance unredacted.** Python's `dw_api_fetch` replaces tokens, passwords and auth headers with `"<redacted>"` in the cache's provenance; R wrote `fetch_args` as given, so a token passed to an R fetch reached the deposit's `.provenance.json`.
+2. **Python wrote a compressed file's Teams mirror under the uncompressed name.** The mirror paths were worked out before `.gz` was added to the path, so a `compress = True` producer save left `canonical/…/out.csv` holding gzip bytes. (The audit expected the overwrite check to miss an existing deposit too; run, it refuses a second save, because the primary `.csv.gz` exists.) R fixed the same order in #25.
+3. **Stata's reviewer guard in `dw_save` was weaker than R's and Python's.** It compared the path with each canonical root as a plain prefix, without normalising backslashes, without checking `teamsFolderCanonical`, and with no test.
+
+Confirmed and left for later steps: R's `dw_stage` has no test of the three refusals and the failed-copy retry that Python tests; `create_profile(overwrite = FALSE)` has no test in either language; `apply_time_window` has no unit test beyond its alias; R and Python use different cache extensions for `http`, `github_raw`, `json_get` and `wb_indicators` (`.rds` and `.pkl`), so neither reads a cache the other wrote.
+
+## Next steps
+
+1. The three bug fixes above.
+2. Weak tests that would pass with the behaviour broken.
+3. Line-up batches, highest risk first: Python's I/O guards, R's `dw_stage`, the Stata guards, then the API and aggregation helpers, then vendoring.
+4. Behaviour differences that need a decision rather than a test: the reviewer `overwrite` default, R's `force`, `dw_compare` on empty inputs, `LOGNAME` in the user lookup, and the cache extension.
