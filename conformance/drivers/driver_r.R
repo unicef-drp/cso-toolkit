@@ -303,6 +303,32 @@ cases <- list(
 		out_json(list(all_bytes = h("all_bytes.bin"), crlf = h("crlf.csv"), lf = h("lf.csv"),
 		              empty = h("empty.csv"), missing_error = errs(file.path(d, "absent.csv")),
 		              folder_error = errs(d)), id)
+	},
+
+	save_line_endings = function(id) {
+		plain()
+		d <- file.path(work, id)
+		dir.create(d, showWarnings = FALSE)
+		small <- as.data.frame(dw_use(fx(file.path("sha256", "lf.csv"))))
+		ind <- as.data.frame(dw_use(fx("indicators.csv")))
+		save <- function(x, f) {
+			p <- file.path(d, f)
+			dw_save(x, path = p, overwrite = TRUE, provenance = FALSE)
+			p
+		}
+		bytes <- function(p) {
+			con <- if (grepl("\\.gz$", p)) gzfile(p, "rb") else file(p, "rb")
+			on.exit(close(con))
+			readBin(con, "raw", n = 1e7)
+		}
+		cr <- function(p) sum(bytes(p) == as.raw(0x0d))
+		out_json(list(
+			small_csv_sha256 = digest::digest(bytes(save(small, "small.csv")), algo = "sha256",
+			                                  serialize = FALSE),
+			csv_cr_bytes = cr(save(ind, "ind.csv")),
+			tsv_cr_bytes = cr(save(ind, "ind.tsv")),
+			gz_cr_bytes  = cr(save(ind, "ind.csv.gz"))
+		), id)
 	}
 )
 
