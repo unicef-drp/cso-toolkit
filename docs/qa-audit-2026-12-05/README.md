@@ -65,7 +65,7 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     - `cso_toolkit_check` with the upstream unreachable, with no `source:`, and with `quiet = TRUE`.
 
     Python gained the tests only R had: no manifest, temporary clones deleted, the box border, and reviewer silence. Every test passed on develop: the two languages already behaved the same. The `test_scripts` auditor (gaps 11–13, 64–66) is left for its own batch.
-  - **Batch 7, the `test_scripts` auditor:** apis-aggregation-vendoring gaps 11–13 and 64–66 are closed. `test-test_scripts.R` and the new `test_test_scripts.py` check the same things in both languages:
+  - **Batch 7, the `test_scripts` auditor** (#300): apis-aggregation-vendoring gaps 11–13 and 64–66 are closed. `test-test_scripts.R` and the new `test_test_scripts.py` check the same things in both languages:
     - the seven output columns;
     - every built-in rule firing on its own call and no other, with a check that the table lists every rule;
     - look-alikes, string literals and comments not flagged;
@@ -79,7 +79,19 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     - **Python's `cso-allow` read a reason after the ids as part of the last id**, so `# cso-allow: io-yaml -- the profile config` silenced nothing. It now stops at the last id, as R does.
 
     One difference is left as it is: R's custom rules accept `raw = TRUE`, to match before string literals are scrubbed. Python has no such option and ignores the key. The naming question for Python's `io-open-write` rule (step 2b) is also still open.
-  - Next: `dw_regions`, `dw_pop` and `generate_markdown_report`; the per-API fetchers (gaps 48, 49); and Stata `dw_compare` (gap 25).
+  - **Batch 8, `dw_regions`** (R only): apis-aggregation-vendoring gaps 27, 41 and 73 are closed. Gap 40's weighted values were already pinned in step 2a; the latest-year fill is now tested too. `test-dw_regions.R` adds:
+    - the refusals of a non-frame and of a taxonomy without recognised columns;
+    - alternate taxonomy column names, with rows that have no region dropped;
+    - the unmapped-country warning's envelope and count;
+    - country rows unchanged and first, with no weight or `Aggregate` column added;
+    - a year without population taking each country's latest;
+    - the merge on `REF_AREA` alone when there is no `TIME_PERIOD`;
+    - years given as text;
+    - a value column other than `OBS_VALUE`, weighted by population even when the data has an unrelated `OBS_VALUE`;
+    - `method` passed on to `aggregate_data_v2`.
+
+    They found one bug: **the unmapped-country warning had no `Fix:` line**, so it fell short of the envelope. Fixed.
+  - Next: `dw_pop` and `generate_markdown_report`; the per-API fetchers (gaps 48, 49); and Stata `dw_compare` (gap 25).
 
 ## Next steps
 

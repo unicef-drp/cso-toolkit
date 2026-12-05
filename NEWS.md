@@ -8,6 +8,9 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **R's `dw_regions()` warning about countries missing from the taxonomy
+  has a `Fix:` line**, completing the envelope. Test:
+  `test-dw_regions.R`.
 - **`test_scripts()` no longer skips a project that sits under a folder
   named like an ignored one.** `ignore_dirs` was matched against every
   folder of a file's full path, so a project under `renv/` (R) or `env/`
@@ -160,6 +163,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **R's `dw_regions()` has the tests the audit asked for.**
+  `test-dw_regions.R` now checks:
+  - the refusals of a non-frame and of a taxonomy without recognised
+    columns;
+  - alternate taxonomy column names, and rows without a region dropped;
+  - the unmapped-country warning;
+  - country rows returned unchanged and first;
+  - the latest-year population fill, and the merge without `TIME_PERIOD`;
+  - years given as text, and a value column other than `OBS_VALUE`;
+  - `method` passed on.
 - **The `test_scripts` auditor's tests line up in R and Python.**
   `test-test_scripts.R` and the new `test_test_scripts.py` check:
   - the output columns;
