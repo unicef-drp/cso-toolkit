@@ -784,6 +784,14 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 </tr>
 <tr class="odd">
+<td><code>save_line_endings</code></td>
+<td>json</td>
+<td>dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="even">
 <td><code>stage_lifecycle</code></td>
 <td>json</td>
 <td>dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement</td>
@@ -791,7 +799,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>version_compare</code></td>
 <td>json</td>
 <td>Toolkit versions compare numerically (0.10.0 is newer than 0.9.1)</td>
@@ -801,7 +809,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>18 cases: 47 language checks, 7 gaps, 0 divergences. A certificate records each check as a pass.</p>
+<p>19 cases: 49 language checks, 8 gaps, 0 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
 <li><code>aggregate_total</code>, Stata: Stata has no aggregate_data_v2. (coverage matrix)</li>
@@ -809,6 +817,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <li><code>compare_diagnose</code>, Stata: Stata’s dw_compare reports per-column counts (r(col_changed)), not the profile. (#111)</li>
 <li><code>deposit_fetch_inputs</code>, Stata: Route via R or Python: Stata reads the fetched inputs with dw_use. (#152)</li>
 <li><code>provenance_diff_status</code>, Stata: Route via R or Python: run-level comparison of sidecars. (#152)</li>
+<li><code>save_line_endings</code>, Stata: Stata’s dw_save writes .dta only; it has no CSV writer. (coverage matrix)</li>
 <li><code>stage_lifecycle</code>, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)</li>
 <li><code>version_compare</code>, Stata: Stata has no vendoring helpers. (coverage matrix)</li>
 </ul>
