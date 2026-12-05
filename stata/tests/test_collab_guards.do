@@ -13,6 +13,7 @@
 
 version 16
 clear all
+set linesize 255
 local repo = subinstr(c(pwd), "\", "/", .)
 adopath ++ "`repo'/stata/src/"
 global dw_mode ""
@@ -40,13 +41,34 @@ program define _data
 end
 
 program define _sidecar, rclass
-    * r(user), r(sha_ok), r(keys): the sidecar of <file>.dta, read in Python.
+    * r(user), r(sha_ok), r(keys), r(overrode), r(collaboration),
+    * r(previous_user): the sidecar of <file>.dta, read in Python.
     args f
-    python: import json, sfi, hashlib; p = sfi.Macro.getLocal("f"); d = json.load(open(p + ".provenance.json", encoding="utf-8")); sfi.Macro.setLocal("u", d.get("user", "")); sfi.Macro.setLocal("ok", "1" if d.get("sha256") == hashlib.sha256(open(p, "rb").read()).hexdigest() else "0"); sfi.Macro.setLocal("k", " ".join(sorted(d))); sfi.Macro.setLocal("over", " ".join((d.get("takeover") or {}).get("overrode", [])))
+    python: import json, sfi, hashlib; p = sfi.Macro.getLocal("f"); d = json.load(open(p + ".provenance.json", encoding="utf-8")); sfi.Macro.setLocal("u", d.get("user", "")); sfi.Macro.setLocal("ok", "1" if d.get("sha256") == hashlib.sha256(open(p, "rb").read()).hexdigest() else "0"); sfi.Macro.setLocal("k", " ".join(sorted(d))); sfi.Macro.setLocal("over", " ".join((d.get("takeover") or {}).get("overrode", []))); sfi.Macro.setLocal("col", str(d.get("collaboration") or "")); sfi.Macro.setLocal("pu", str(d.get("previous_user") or ""))
     return local user "`u'"
     return local sha_ok "`ok'"
     return local keys "`k'"
     return local overrode "`over'"
+    return local collaboration "`col'"
+    return local previous_user "`pu'"
+end
+
+program define _logged, rclass
+    * _logged <logfile> <command>: run <command> under a text log; r(rc).
+    gettoken lf 0 : 0
+    quietly log using "`lf'", text replace name(_cg)
+    capture noisily `0'
+    local rc = _rc
+    quietly log close _cg
+    return scalar rc = `rc'
+end
+
+program define _log_has, rclass
+    * _log_has <logfile> <text>: r(found) = 1 if the log holds <text>, with
+    * the log's line wraps and runs of spaces read as one space.
+    args lf text
+    python: import sfi; t = " ".join(open(sfi.Macro.getLocal("lf"), encoding="utf-8", errors="replace").read().replace("> ", " ").split()); sfi.Macro.setLocal("found", "1" if " ".join(sfi.Macro.getLocal("text").split()) in t else "0")
+    return local found "`found'"
 end
 
 program define _set_sidecar_user
@@ -70,7 +92,8 @@ _data 3
 dw_save, filename(x) path("`d'") idvars(id)
 _sidecar "`d'/x.dta"
 assert "`r(sha_ok)'" == "1"
-assert !strpos("`r(keys)'", "collaboration")     // no lineage fields
+* Exactly the single-producer keys: no lineage fields, nothing else.
+assert "`r(keys)'" == "datasignature dw_mode format idvars metadata path schema sha256 user written_at"
 python: import json, sfi; t = json.load(open(sfi.Macro.getLocal("d") + "/x.dta.provenance.json", encoding="utf-8"))["written_at"]; sfi.Macro.setLocal("t", t)
 assert ustrregexm("`t'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
 
@@ -86,8 +109,17 @@ dw_save, filename(x) path("`d'") idvars(id)
 _data 5
 quietly save "`d'/x.dta", replace                   // changed without dw_save
 _data 1
-capture noisily dw_save, filename(x) path("`d'") idvars(id)
-assert _rc == 459
+_logged "`root'/oob.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 459
+* The out-of-band guard fired, alone, with the envelope and the Fix.
+_log_has "`root'/oob.log" "[cso_toolkit.dw_save] Multi-producer project: refusing to replace"
+assert "`r(found)'" == "1"
+_log_has "`root'/oob.log" "Why (out-of-band change): the file's SHA-256"
+assert "`r(found)'" == "1"
+_log_has "`root'/oob.log" "Why (concurrent write)"
+assert "`r(found)'" == "0"
+_log_has "`root'/oob.log" "Fix: 1. Reconcile first"
+assert "`r(found)'" == "1"
 use "`d'/x.dta", clear
 assert _N == 5                                       // the out-of-band bytes are still there
 _data 1
@@ -106,8 +138,13 @@ _data 2
 dw_save, filename(x) path("`d'") idvars(id)
 _set_sidecar_user "`d'/x.dta" "karen" "2026-11-20T10:00:00+0000"
 _data 3
-capture noisily dw_save, filename(x) path("`d'") idvars(id)
-assert _rc == 459
+_logged "`root'/conc.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 459
+* The concurrent guard fired, alone, and names who wrote it and when.
+_log_has "`root'/conc.log" "Why (concurrent write): karen wrote it at 2026-11-20T10:00:00+0000, after this session started"
+assert "`r(found)'" == "1"
+_log_has "`root'/conc.log" "Why (out-of-band change)"
+assert "`r(found)'" == "0"
 dw_save, filename(x) path("`d'") idvars(id) takeover
 _sidecar "`d'/x.dta"
 assert "`r(overrode)'" == "concurrent"
@@ -116,7 +153,17 @@ assert "`r(overrode)'" == "concurrent"
 global dw_session_start "2999-01-01T00:00:00+0000"
 _set_sidecar_user "`d'/x.dta" "karen" "2026-11-20T10:00:00+0000"
 _data 4
-dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/note.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 0
+_log_has "`root'/note.log" "dw_save: note: x.dta was last written by karen at 2026-11-20T10:00:00+0000; your write follows theirs in its lineage."
+assert "`r(found)'" == "1"
+use "`d'/x.dta", clear
+assert _N == 4                                       // the write landed
+_sidecar "`d'/x.dta"
+assert "`r(sha_ok)'" == "1"
+assert "`r(previous_user)'" == "karen"               // and its lineage names karen
+assert "`r(user)'" != "karen"
+assert "`r(overrode)'" == ""                         // not a takeover
 
 * 5. Arrived through git: committed and unmodified, so not concurrent (#178).
 local d "`root'/git"
@@ -135,8 +182,10 @@ dw_save, filename(x) path("`d'") idvars(id)                // no takeover needed
 * ...but the same write, uncommitted, is concurrent again.
 _set_sidecar_user "`d'/x.dta" "karen" "2026-11-20T11:00:00+0000"
 _data 4
-capture noisily dw_save, filename(x) path("`d'") idvars(id)
-assert _rc == 459
+_logged "`root'/git.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 459
+_log_has "`root'/git.log" "Why (concurrent write): karen wrote it at 2026-11-20T11:00:00+0000"
+assert "`r(found)'" == "1"
 
 * 6. Reviewer mode skips the guards.
 local d "`root'/rev"
@@ -150,15 +199,31 @@ _data 5
 quietly save "`d'/x.dta", replace
 global dw_mode "reviewer"
 _data 1
-dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/rev.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 0
 global dw_mode ""
+* The out-of-band change would have stopped a producer: the guards were
+* skipped, not untriggered. The write landed, without a takeover, and the
+* lineage is still recorded (as in R).
+_log_has "`root'/rev.log" "refusing to replace"
+assert "`r(found)'" == "0"
+use "`d'/x.dta", clear
+assert _N == 1
+_sidecar "`d'/x.dta"
+assert "`r(sha_ok)'" == "1"
+assert "`r(overrode)'" == ""
+assert "`r(collaboration)'" == "multi-producer"
 
 * 7. An invalid collaboration value stops.
 local d "`root'/bad"
 _proj "`d'" "two-producer"
 cd "`d'"
-capture noisily dw_collaboration, refresh
-assert _rc == 459
+_logged "`root'/bad.log" dw_collaboration, refresh
+assert r(rc) == 459
+_log_has "`root'/bad.log" "sets -collaboration: two-producer-; it must be 'single-producer' or 'multi-producer'."
+assert "`r(found)'" == "1"
+_log_has "`root'/bad.log" "Fix: correct the value"
+assert "`r(found)'" == "1"
 
 macro drop dw_collaboration_model dw_project_file dw_session_start
 cd "`repo'"
