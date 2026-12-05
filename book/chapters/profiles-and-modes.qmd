@@ -551,7 +551,7 @@ In R these are variables in the global environment; in Python, keys of `cso_tool
 
 {{< include ../_generated/badges/dw_verbosity.md >}}
 
-Set the first two for the session with `dw_verbosity(verbose = , debug = )`, which returns the effective pair (`verbose` reads `TRUE` whenever `debug` is on), or for one call with the `verbose` and `debug` arguments most helpers take; `NULL` means "follow the option". Python has no `dw_verbosity()`: its helpers log through the standard `logging` module, under `cso_toolkit.*` loggers, so `logging.getLogger("cso_toolkit").setLevel(logging.DEBUG)` is the equivalent. Stata prints what it prints.
+Set the first two for the session with `dw_verbosity(verbose = , debug = )`, which returns the effective pair (`verbose` reads `TRUE` whenever `debug` is on), or for one call with the `verbose` and `debug` arguments most helpers take; `NULL` means "follow the option". Python has no `dw_verbosity()`: its helpers log through the standard `logging` module, under `cso_toolkit.*` loggers, and the package adds no handler, so by default only warnings and errors appear. To see progress, configure logging in the profile or script: `logging.basicConfig(format="%(message)s")`, then `logging.getLogger("cso_toolkit").setLevel(logging.INFO)`, or `logging.DEBUG` for the troubleshooting detail. Stata prints what it prints.
 
 ### Environment variables
 
