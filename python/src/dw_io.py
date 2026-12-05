@@ -46,6 +46,8 @@ from __future__ import annotations
 
 import datetime as _dt
 import getpass
+import gzip
+import io
 import json
 import logging
 import os
@@ -635,13 +637,22 @@ def _write_csv(x: pd.DataFrame, path: str, sep: str = ",",
     Lines end with LF on every system, so the same data gives the same bytes,
     and the same sha256, on Windows, macOS and Linux (pandas' own default is
     ``os.linesep``, CR LF on Windows). A caller's ``lineterminator`` wins.
-    Gzipped output holds the same bytes once decompressed, but the .gz file's
-    own hash still varies: Python's gzip header records the save time and the
-    temporary file's name.
+
+    Gzipped output is written through ``gzip.GzipFile`` with ``mtime=0`` and
+    no file name, so its header holds neither the save time nor the name of
+    the temporary file, and two saves of the same table give the same .gz
+    bytes and the same sha256, as R's ``fwrite`` does. (pandas'
+    ``compression="gzip"`` records both.)
     """
     kwargs.setdefault("lineterminator", "\n")
-    compression: Optional[str] = "gzip" if compress else None
-    x.to_csv(path, sep=sep, na_rep=na, index=False, compression=compression, **kwargs)
+    if not compress:
+        x.to_csv(path, sep=sep, na_rep=na, index=False, **kwargs)
+        return
+    encoding = kwargs.pop("encoding", None) or "utf-8"
+    with open(path, "wb") as raw, \
+            gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz, \
+            io.TextIOWrapper(gz, encoding=encoding, newline="") as text:
+        x.to_csv(text, sep=sep, na_rep=na, index=False, **kwargs)
 
 
 def _write_xlsx(x: Any, path: str, sheet: str = "Sheet1", **kwargs: Any) -> None:
@@ -817,7 +828,7 @@ def dw_save(
     Extension                    Writer
     ===========================  =======================================
     ``.csv`` / ``.tsv`` / ``.txt``  ``pandas.DataFrame.to_csv``
-    ``.csv.gz`` / ``.tsv.gz``       ``to_csv(compression="gzip")``
+    ``.csv.gz`` / ``.tsv.gz``       ``to_csv`` into ``gzip.GzipFile(mtime=0)``
     ``.xlsx``                       ``openpyxl`` (DF or dict of DFs)
     ``.pkl`` / ``.pickle``          ``pickle.dump``
     ``.dta``                        ``pandas.DataFrame.to_stata``
