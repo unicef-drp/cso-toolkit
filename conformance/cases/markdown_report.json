@@ -1,0 +1,156 @@
+{
+  "id": "markdown_report",
+  "title": "generate_markdown_report and process_all_csv_files write the same report structure: the preamble counts, the variable names and types, the summary sections and their group keys, one report per CSV, and the envelope for a missing file",
+  "surface": [
+    "generate_markdown_report",
+    "process_all_csv_files"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "report_input.csv"
+  ],
+  "expect": {
+    "reports": [
+      "report_input.md",
+      "second.md"
+    ],
+    "report": {
+      "preamble": [
+        "- **Filename**: report_input.csv",
+        "- **Number of Observations**: 6",
+        "- **Number of Unique Country Names**: 3",
+        "- **Number of Unique Years**: 2",
+        "- **Number of Unique Indicators**: 2",
+        "- **Number of Variables in the Database**: 5"
+      ],
+      "headings": [
+        "# Descriptive Statistics Report",
+        "## General Preamble",
+        "## Variable Details Preamble",
+        "## Summary by Country",
+        "## Summary by Year",
+        "## Summary by Indicator"
+      ],
+      "variable_header": [
+        "Variable Name",
+        "Type",
+        "Unique Cases",
+        "Mean",
+        "SD",
+        "Min",
+        "Max"
+      ],
+      "variables": [
+        [
+          "REF_AREA",
+          "String"
+        ],
+        [
+          "TIME_PERIOD",
+          "Numeric"
+        ],
+        [
+          "INDICATOR",
+          "String"
+        ],
+        [
+          "OBS_VALUE",
+          "Numeric"
+        ],
+        [
+          "SOURCE",
+          "String"
+        ]
+      ],
+      "unique_cases": {
+        "REF_AREA": "3",
+        "TIME_PERIOD": "2",
+        "INDICATOR": "2"
+      },
+      "summaries": {
+        "Country": {
+          "header": [
+            "REF_AREA",
+            "N",
+            "Mean",
+            "SD",
+            "Min",
+            "Max"
+          ],
+          "keys": [
+            "AAA",
+            "BBB",
+            "CCC"
+          ]
+        },
+        "Year": {
+          "header": [
+            "TIME_PERIOD",
+            "N",
+            "Mean",
+            "SD",
+            "Min",
+            "Max"
+          ],
+          "keys": [
+            "2019",
+            "2020"
+          ]
+        },
+        "Indicator": {
+          "header": [
+            "INDICATOR",
+            "N",
+            "Mean",
+            "SD",
+            "Min",
+            "Max"
+          ],
+          "keys": [
+            "ED_1",
+            "ED_2"
+          ]
+        }
+      }
+    },
+    "second": {
+      "preamble": [
+        "- **Filename**: second.csv",
+        "- **Number of Observations**: 1",
+        "- **Number of Unique Country Names**: N/A",
+        "- **Number of Unique Years**: N/A",
+        "- **Number of Unique Indicators**: N/A",
+        "- **Number of Variables in the Database**: 2"
+      ],
+      "headings": [
+        "# Descriptive Statistics Report",
+        "## General Preamble",
+        "## Variable Details Preamble"
+      ],
+      "variables": [
+        [
+          "k",
+          "String"
+        ],
+        [
+          "v",
+          "Numeric"
+        ]
+      ]
+    },
+    "missing_refused": true,
+    "missing_envelope": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no Markdown report helpers."
+    }
+  },
+  "notes": "The statistics themselves are not compared: R formats them to two significant digits per column (format(digits = 2)), Python to two decimals. Also not compared, pending a decision: R counts a missing value as one more unique case and Python does not; a summary's N is the row count in R and the count of non-missing values in Python; R prints NA for the SD of one value and Python leaves it blank. The date, time and user lines are left out.",
+  "divergences": {}
+}

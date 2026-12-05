@@ -92,6 +92,13 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
   .dw_msg("generate_markdown_report", "reading ", basename(csv_file_path), v = v)
   .dw_dbg("generate_markdown_report", "csv_file_path=", csv_file_path, " output_path=", if (is.null(output_path)) "<cwd>" else output_path, d = d)
 
+  if (!file.exists(csv_file_path)) {
+    stop(sprintf(
+      "[cso_toolkit.generate_markdown_report] Input CSV not found: %s\n  Fix: confirm the path; relative paths are resolved against the current working directory (%s).",
+      csv_file_path, getwd()
+    ), call. = FALSE)
+  }
+
   # Read the CSV file (generic helper accepting an arbitrary path; dw_use
   # is not applicable because the file is not part of the warehouse layout).
   data <- readr::read_csv(csv_file_path, show_col_types = FALSE)  # cso-allow: io-read-csv
@@ -153,7 +160,10 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
           Max  = max(!!rlang::sym(value_var), na.rm = TRUE),
           .groups = "drop"
         ) |>
-        dplyr::mutate(dplyr::across(dplyr::where(is.numeric), ~ format(.x, scientific = FALSE, big.mark = ",", digits = 2)))
+        # Format the statistics, not the grouping column: a year is a label
+        # (2019), not a number to print with a separator ("2,019").
+        dplyr::mutate(dplyr::across(dplyr::where(is.numeric) & !dplyr::all_of(group_var),
+                                    ~ format(.x, scientific = FALSE, big.mark = ",", digits = 2)))
     } else {
       warning(sprintf(
         "[cso_toolkit.generate_markdown_report] Column '%s' not found in data. Skipping summary statistics for '%s'.",

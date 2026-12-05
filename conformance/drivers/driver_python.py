@@ -533,7 +533,13 @@ def _case(cid: str) -> dict:
 
 def _fresh(cid: str) -> Path:
     d = work / cid
-    shutil.rmtree(d, ignore_errors=True)
+
+    def writable(fn, p, _exc):                 # git object files are read-only on Windows
+        os.chmod(p, 0o700)
+        fn(p)
+
+    if d.exists():
+        shutil.rmtree(d, onerror=writable)
     d.mkdir(parents=True)
     return d
 
@@ -715,7 +721,337 @@ def api_cached_read(cid: str) -> None:
         plain()
 
 
+def _git(d: Path, *args: str) -> str:
+    import subprocess
+    res = subprocess.run(["git", "-C", str(d), "-c", "user.name=certify",
+                          "-c", "user.email=certify@example.org", "-c", "core.autocrlf=false",
+                          "-c", "tag.gpgsign=false", "-c", "commit.gpgsign=false", *args],
+                         capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)}: {res.stderr}")
+    return res.stdout.strip()
+
+
+def _put(d: Path, rel: str, text: str) -> None:
+    p = d / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(text.encode("utf-8"))
+
+
+def _vendor_upstream(case: dict, d: Path) -> Path:
+    up = d / "upstream"
+    up.mkdir(parents=True)
+    _git(up, "init", "--quiet")
+    for step in case["upstream"]:
+        for rel, text in step["write"].items():
+            _put(up, rel, text)
+        for rel in step["delete"]:
+            (up / rel).unlink()
+        _git(up, "add", "-A")
+        _git(up, "commit", "--quiet", "-m", step["tag"])
+        if step["annotated"]:
+            _git(up, "tag", "-a", step["tag"], "-m", step["tag"])
+        else:
+            _git(up, "tag", step["tag"])
+    return up
+
+
+def _vendor_consumer(case: dict, up: Path, d: Path, name: str) -> Path:
+    c = case["consumer"]
+    fd = d / name / "00_functions"
+    fd.mkdir(parents=True)
+    sha = _git(up, "rev-list", "-n", "1", c["from_tag"])
+    for f in c["files"]:
+        src = ("python/src/" if f.endswith(".py") else "r/R/") + f
+        (fd / f).write_bytes(sync._cso_git_blob(up, sha, src))
+    for f, text in c["edited"].items():
+        _put(fd, f, text)
+    _put(fd, ".toolkit_manifest.yml", c["manifest"])
+    _git(fd.parent, "init", "--quiet")
+    _git(fd.parent, "add", "-A")
+    _git(fd.parent, "commit", "--quiet", "-m", "vendor")
+    state.configure(dwFunct=str(fd))
+    return fd
+
+
+def _warned(fn) -> tuple:
+    """Run fn; return (result, warning messages)."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        r = fn()
+    return r, [str(w.message) for w in caught]
+
+
+def vendor_update_path(cid: str) -> None:
+    import datetime as dt
+    case = _case(cid)
+    d = _fresh(cid).resolve()
+    old = {k: os.environ.get(k) for k in ("USERNAME", "USER", "CSO_TOOLKIT_ROOT")}
+    os.environ.update(USERNAME="certify", USER="certify")
+    os.environ.pop("CSO_TOOLKIT_ROOT", None)
+    interactive = sync._cso_interactive
+    sync._cso_interactive = lambda: False
+    plain()
+    state.configure(dw_apis_allowed=True)
+    try:
+        up = _vendor_upstream(case, d)
+        tags = {t["tag"]: _git(up, "rev-list", "-n", "1", t["tag"]) for t in case["upstream"]}
+
+        def frame(df, col="status") -> dict:
+            return dict(zip(df["file"], df[col]))
+
+        def snap(fd: Path) -> dict:
+            return {p.name: p.read_bytes() for p in sorted(fd.iterdir())}
+
+        def hashes(fd: Path) -> dict:
+            return {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in sorted(fd.iterdir()) if p.name != ".toolkit_manifest.yml"}
+
+        def manifest(fd: Path, tag: str) -> list:
+            out = []
+            for ln in (fd / ".toolkit_manifest.yml").read_text(encoding="utf-8").split("\n"):
+                if ln == f'pulled_commit: "{tags[tag]}"':
+                    ln = 'pulled_commit: "<the tag\'s commit>"'
+                elif ln == f'pulled_date: "{dt.date.today().isoformat()}"':
+                    ln = 'pulled_date: "<today>"'
+                out.append(ln)
+            return out[:-1] if out and out[-1] == "" else out
+
+        res: dict = {}
+        # --- diff ------------------------------------------------------------
+        c1 = _vendor_consumer(case, up, d, "c1")
+        df = m.cso_toolkit_diff("v0.2.0", toolkit_source=up, verbose=False)
+        res["diff_status"] = frame(df)
+        res["diff_target_version"] = df.attrs["target_version"]
+        res["diff_target_commit_is_tag"] = df.attrs["target_commit"] == tags["v0.2.0"]
+        res["diff_pulled_version"] = df.attrs["pulled_version"]
+        res["diff_sha256_target"] = {f: (None if pd.isna(v) else v)
+                                     for f, v in frame(df, "sha256_target").items()}
+        res["diff_sha256_local_missing"] = [f for f, v in frame(df, "sha256_local").items()
+                                            if pd.isna(v)]
+        res["diff_latest_tag"] = m.cso_toolkit_diff(toolkit_source=up,
+                                                    verbose=False).attrs["target_version"]
+        res["diff_bare_version_tag"] = m.cso_toolkit_diff("0.2.0", toolkit_source=up,
+                                                          verbose=False).attrs["target_version"]
+        before = snap(c1)
+        dry, w = _warned(lambda: m.cso_toolkit_pull("v0.2.0", dry_run=True, toolkit_source=up,
+                                                    verbose=False))
+        res["dry_run_action"] = frame(dry, "action")
+        res["dry_run_wrote_nothing"] = snap(c1) == before
+        res["dry_run_warns_kept"] = any("gone.R" in t for t in w)
+        (c1 / "c.R").write_bytes(b"# c at v0.1.0\r\n")
+        res["crlf_only_is_unchanged"] = frame(m.cso_toolkit_diff(
+            "v0.2.0", toolkit_source=up, verbose=False))["c.R"]
+        # --- pull --------------------------------------------------------------
+        c2 = _vendor_consumer(case, up, d, "c2")
+        pull, w = _warned(lambda: m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up,
+                                                     verbose=False))
+        res["pull_action"] = frame(pull, "action")
+        res["pull_warning_kept"] = [t.split("\n")[0] for t in w if "kept as vendored" in t]
+        res["pull_hashes"] = hashes(c2)
+        res["pull_no_temp_files"] = not list(c2.glob("*.cso_tmp"))
+        res["pull_manifest"] = manifest(c2, "v0.2.0")
+        _git(c2.parent, "add", "-A")
+        _git(c2.parent, "commit", "--quiet", "-m", "v0.2.0")
+        _warned(lambda: m.cso_toolkit_pull("v0.10.0", confirm=False, toolkit_source=up,
+                                           verbose=False))
+        _git(c2.parent, "add", "-A")
+        _git(c2.parent, "commit", "--quiet", "-m", "v0.10.0")
+        down = _refused(lambda: m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up,
+                                                   verbose=False))
+        res["downgrade_refused"], res["downgrade_envelope"] = down["refused"], down["envelope"]
+        res["sync_up_to_date_is_null"] = m.cso_toolkit_sync(toolkit_source=up,
+                                                            verbose=False) is None
+        back, _ = _warned(lambda: m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up,
+                                                     allow_downgrade=True, verbose=False))
+        res["downgrade_allowed_action"] = frame(back, "action")
+        res["downgrade_allowed_a"] = (c2 / "a.R").read_text(encoding="utf-8")
+        # --- refusals ------------------------------------------------------------
+        c3 = _vendor_consumer(case, up, d, "c3")
+        dirty_before = (c3 / "a.R").read_bytes()
+        _put(c3, "c.R", "# c, uncommitted edit\n")
+        dirty = _refused(lambda: m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up,
+                                                    verbose=False))
+        res["dirty_refused"], res["dirty_envelope"] = dirty["refused"], dirty["envelope"]
+        res["dirty_wrote_nothing"] = (c3 / "a.R").read_bytes() == dirty_before
+        _git(c3.parent, "checkout", "--quiet", "--", ".")
+        miss = _refused(lambda: m.cso_toolkit_pull("v9.9.9", confirm=False, toolkit_source=up,
+                                                   verbose=False))
+        res["missing_tag_refused"], res["missing_tag_envelope"] = miss["refused"], miss["envelope"]
+        conf = _refused(lambda: m.cso_toolkit_pull("v0.2.0", toolkit_source=up, verbose=False))
+        res["confirm_noninteractive_refused"] = conf["refused"]
+        res["confirm_noninteractive_envelope"] = conf["envelope"]
+        res["confirm_noninteractive_wrote_nothing"] = (c3 / "a.R").read_bytes() == dirty_before
+        # --- sync: release notes ----------------------------------------------------
+        _vendor_consumer(case, up, d, "c4")
+        sy, _ = _warned(lambda: m.cso_toolkit_sync(dry_run=True, toolkit_source=up, verbose=False))
+        res["sync_target_version"] = sy.attrs["target_version"]
+        res["sync_action"] = frame(sy, "action")
+        res["sync_news"] = list(sy.attrs["news"])
+        # --- reviewer mode -------------------------------------------------------------
+        state.configure(dw_mode="reviewer", dw_apis_allowed=False)
+        rp = _refused(lambda: m.cso_toolkit_pull("v0.2.0", toolkit_source=up, verbose=False))
+        rs = _refused(lambda: m.cso_toolkit_sync(toolkit_source=up, verbose=False))
+        rd = _refused(lambda: m.cso_toolkit_diff("v0.2.0", verbose=False))
+        res["reviewer_pull_refused"], res["reviewer_pull_envelope"] = rp["refused"], rp["envelope"]
+        res["reviewer_sync_refused"], res["reviewer_sync_envelope"] = rs["refused"], rs["envelope"]
+        res["reviewer_diff_github_refused"] = rd["refused"]
+        res["reviewer_diff_github_envelope"] = rd["envelope"]
+        res["reviewer_diff_local_rows"] = len(m.cso_toolkit_diff("v0.2.0", toolkit_source=up,
+                                                                 verbose=False))
+        out_json(res, cid)
+    finally:
+        sync._cso_interactive = interactive
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        state.configure(dwFunct=None)
+        plain()
+
+
+def vendor_check_target(cid: str) -> None:
+    d = _fresh(cid).resolve()
+    plain()
+    state.configure(dw_mode="reviewer", dw_apis_allowed=False)
+
+    def manifest(name: str, body: str) -> None:
+        fd = d / name
+        fd.mkdir()
+        _put(fd, ".toolkit_manifest.yml", body)
+        state.configure(dwFunct=str(fd))
+
+    def run(**kw) -> dict:
+        r, w = _warned(lambda: m.cso_toolkit_check(**kw))
+        warn = [t for t in w if t.startswith("[cso_toolkit.cso_toolkit_check]")]
+        if r is None:
+            return {"result": None, "warned": bool(warn)}
+        keep = ("source", "pinned_version", "upstream_version", "updates_available",
+                "target_version", "target_source", "behind_target")
+        return {"result": {k: r[k] for k in keep}, "warned": bool(warn),
+                "warning_names_target": bool(warn) and all(r["target_version"].lstrip("v") in t
+                                                            for t in warn)}
+
+    try:
+        (d / "empty").mkdir()
+        state.configure(dwFunct=str(d / "empty"))
+        res = {"no_manifest": run()}
+        manifest("m1", 'source: "unicef-drp/cso-toolkit"\npulled_version: "v0.9.1"\n'
+                       "vendored:\n  - a.R\n")
+        res["reviewer_no_target"] = run()
+        res["behind_argument"] = run(target_version="v0.10.0")
+        res["at_target"] = run(target_version="0.9.1")
+        res["ahead_of_target"] = run(target_version="v0.9.0")
+        manifest("m2", 'source: "unicef-drp/cso-toolkit"\npulled_version: "v0.9.1"\n'
+                       'target_version: "v0.10.0"\nvendored:\n  - a.R\n')
+        res["behind_manifest"] = run()
+        res["argument_overrides_manifest"] = run(target_version="v0.9.1")
+        manifest("m3", 'source: "unicef-drp/cso-toolkit"\npulled_version: "inrepo"\n'
+                       "vendored:\n  - a.R\n")
+        res["inrepo"] = run(target_version="v9.0.0")
+        out_json(res, cid)
+    finally:
+        state.configure(dwFunct=None)
+        plain()
+
+
+def script_rules(cid: str) -> None:
+    case = _case(cid)
+    d = _fresh(cid).resolve()
+    for rel, lines in case["scripts"]["python"].items():
+        _put(d, rel, "\n".join(lines) + "\n")
+    neutral = {v["python"]: k for k, v in case["rules"].items()}
+    custom = [dict(case["custom_rule"])]
+
+    def rows(df) -> list:
+        out = []
+        for f, ln, rule, fam in zip(df["file"], df["line"], df["rule"], df["family"]):
+            rel = Path(f).resolve().relative_to(d).as_posix() if Path(f).is_absolute() \
+                else Path(f).as_posix()
+            rel = rel.rsplit(".", 1)[0]          # bad.py and bad.R are both "bad"
+            out.append([rel, int(ln), neutral.get(rule, "unmapped:" + rule), fam])
+        return sorted(out)
+
+    every = m.test_scripts(str(d), verbose=False)
+    style = m.test_scripts(str(d / "style"), custom_rules=custom, error_on_violation=True,
+                           verbose=False)
+    fail = _refused(lambda: m.test_scripts(str(d), error_on_violation=True, verbose=False))
+    miss = _refused(lambda: m.test_scripts(str(d / "absent"), verbose=False))
+    clean = m.test_scripts(str(d / "clean.py"), verbose=False)
+    out_json({
+        "all": rows(every),
+        "not_recursive": rows(m.test_scripts(str(d), recursive=False, verbose=False)),
+        "one_file": [r[1:] for r in rows(m.test_scripts(str(d / "sub" / "other.py"),
+                                                         verbose=False))],
+        "custom": [r[1:] for r in rows(m.test_scripts(str(d / "bad.py"), custom_rules=custom,
+                                                       verbose=False))],
+        # error_on_violation=True, but a style rule never fails the audit
+        "style_only_passes": rows(style),
+        "audit_fails": fail["refused"], "audit_fails_envelope": fail["envelope"],
+        "missing_refused": miss["refused"], "missing_envelope": miss["envelope"],
+        "clean_rows": len(clean), "columns": list(clean.columns),
+    }, cid)
+
+
+def _md_report(p: Path) -> dict:
+    lines = p.read_text(encoding="utf-8").splitlines()
+    pre = [ln for ln in lines if ln.startswith("- **")
+           and not ln.startswith(("- **Date and Time**", "- **User**"))]
+    heads = [ln for ln in lines if ln.startswith("#")]
+
+    def table(heading: str) -> list:
+        if heading not in lines:
+            return []
+        i = lines.index(heading) + 1
+        out = []
+        while i < len(lines) and not lines[i].startswith("#"):
+            if lines[i].startswith("| "):
+                out.append([c.strip() for c in lines[i].strip().strip("|").split(" | ")])
+            i += 1
+        return out
+
+    var = table("## Variable Details Preamble")
+    summaries = {}
+    for h in heads:
+        if h.startswith("## Summary by "):
+            t = table(h)
+            summaries[h[len("## Summary by "):]] = {"header": t[0], "keys": [r[0] for r in t[1:]]}
+    return {"preamble": pre, "headings": heads, "variable_header": var[0] if var else [],
+            "variables": [r[:2] for r in var[1:]],
+            "unique_cases": {r[0]: r[2] for r in var[1:]}, "summaries": summaries}
+
+
+def markdown_report(cid: str) -> None:
+    d = _fresh(cid).resolve()
+    src, out = d / "in", d / "out"
+    src.mkdir()
+    shutil.copy(fx("report_input.csv"), src / "report_input.csv")
+    _put(src, "second.csv", "k,v\nx,1\n")
+    _put(src, "notes.txt", "not a csv\n")
+    cols = ("REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE")
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        m.process_all_csv_files(str(src), *cols, output_path=str(out))
+        miss = _refused(lambda: m.generate_markdown_report(str(src / "absent.csv"), *cols,
+                                                           output_path=str(out)))
+    rep = _md_report(out / "report_input.md")
+    # Columns with no missing value: both languages count their unique cases alike.
+    rep["unique_cases"] = {k: v for k, v in rep["unique_cases"].items()
+                           if k in ("REF_AREA", "TIME_PERIOD", "INDICATOR")}
+    sec = _md_report(out / "second.md")
+    out_json({"reports": sorted(p.name for p in out.iterdir()), "report": rep,
+              "second": {"preamble": sec["preamble"], "headings": sec["headings"],
+                         "variables": sec["variables"]},
+              "missing_refused": miss["refused"], "missing_envelope": miss["envelope"]}, cid)
+
+
 CASES = {
+    "script_rules": script_rules,
+    "markdown_report": markdown_report,
+    "vendor_update_path": vendor_update_path,
+    "vendor_check_target": vendor_check_target,
     "root_resolve_paths": root_resolve_paths,
     "canonical_paths": canonical_paths,
     "verify_z_mirror": verify_z_mirror,

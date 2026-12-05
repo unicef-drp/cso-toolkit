@@ -20,6 +20,7 @@
 | `io_roundtrip_csv` | values, fixture | Read a CSV, save it with dw_save, read it back: the values survive | checked | checked | checked |
 | `io_roundtrip_dta` | values, fixture | Read a CSV, save it as .dta, read the .dta back: the values survive | checked | checked | checked |
 | `isid_keys` | json | dw_isid accepts unique keys and empty data, and refuses duplicates (NA keys included) and unknown keys with the envelope | checked | checked | gap |
+| `markdown_report` | json | generate_markdown_report and process_all_csv_files write the same report structure: the preamble counts, the variable names and types, the summary sections and their group keys, one report per CSV, and the envelope for a missing file | checked | checked | gap |
 | `merge_cardinality` | json | dw_merge left-joins in left order, reads `using` from a path, warns on each side whose duplicates contradict `how`, and refuses an unknown `how` | checked | checked | gap |
 | `nestweight_redistribute` | values | dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0 | checked | checked | gap |
 | `provenance_diff_status` | json | dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart | checked | checked | gap |
@@ -29,14 +30,17 @@
 | `root_resolve_paths` | json | dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind | checked | checked | gap |
 | `save_isid_duplicate` | json | dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope | checked | checked | checked |
 | `save_line_endings` | json | dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes | checked | checked | gap |
+| `script_rules` | json | test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied, and only io and api violations fail the audit | checked | checked | gap |
 | `stage_lifecycle` | json | dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement | checked | checked | gap |
 | `time_window_latest` | values | apply_time_window keeps each country's latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones | checked | checked | gap |
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | gap |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | gap |
+| `vendor_check_target` | json | cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically | checked | checked | gap |
+| `vendor_update_path` | json | cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals | checked | checked | gap |
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | gap |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-33 cases: 77 language checks, 22 gaps, 0 divergences. A certificate records each check as a pass.
+37 cases: 85 language checks, 26 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
@@ -50,15 +54,19 @@ Gaps:
 - `compare_diagnose`, Stata: Stata's dw_compare reports per-column counts (r(col_changed)), not the profile. (#111)
 - `deposit_fetch_inputs`, Stata: Route via R or Python: Stata reads the fetched inputs with dw_use. (#152)
 - `isid_keys`, Stata: Stata has no dw_isid; Stata's own isid does the check. (coverage matrix)
+- `markdown_report`, Stata: Stata has no Markdown report helpers. (coverage matrix)
 - `merge_cardinality`, Stata: Stata has no dw_merge; Stata's own merge asserts the cardinality. (coverage matrix)
 - `nestweight_redistribute`, Stata: Stata has no dw_nestweight. (coverage matrix)
 - `provenance_diff_status`, Stata: Route via R or Python: run-level comparison of sidecars. (#152)
 - `review_profile_checks`, Stata: Stata has no review_profile. (coverage matrix)
 - `root_resolve_paths`, Stata: Stata has no dw_root or dw_resolve_path; its paths come from the profile's globals. (coverage matrix)
 - `save_line_endings`, Stata: Stata's dw_save writes .dta only; it has no CSV writer. (coverage matrix)
+- `script_rules`, Stata: Stata has no test_scripts: the Stata indent guard is a separate suite. (coverage matrix)
 - `stage_lifecycle`, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)
 - `time_window_latest`, Stata: Stata has no apply_time_window. (coverage matrix)
 - `toolkit_version_stamp`, Stata: Stata has no dw_toolkit_version; each .ado carries its own version line. (coverage matrix)
 - `unicef_allowlist`, Stata: Stata has no URL freeze. (coverage matrix)
+- `vendor_check_target`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)
+- `vendor_update_path`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)
 - `verify_z_mirror`, Stata: Stata has no dw_verify_z; dw_use compares the Z: copy itself. (coverage matrix)
 - `version_compare`, Stata: Stata has no vendoring helpers. (coverage matrix)

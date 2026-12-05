@@ -1,0 +1,232 @@
+{
+  "id": "vendor_update_path",
+  "title": "cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals",
+  "surface": [
+    "cso_toolkit_diff",
+    "cso_toolkit_pull",
+    "cso_toolkit_sync"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "upstream": [
+    {
+      "tag": "v0.1.0",
+      "annotated": false,
+      "write": {
+        "r/DESCRIPTION": "Package: csotoolkit\nVersion: 0.0.1\n",
+        "r/R/a.R": "# a at v0.1.0\n",
+        "r/R/b.R": "# b at v0.1.0\n",
+        "r/R/c.R": "# c at v0.1.0\n",
+        "r/R/e.R": "# e at v0.1.0\n",
+        "r/R/m.R": "# m at v0.1.0\n",
+        "r/R/gone.R": "# gone at v0.1.0\n",
+        "python/src/p.py": "# p at v0.1.0\n",
+        "NEWS.md": "# NEWS\n\n## v0.1.0 (2026-01-01)\n\n### Added\n\n- first release\n"
+      },
+      "delete": []
+    },
+    {
+      "tag": "v0.2.0",
+      "annotated": false,
+      "write": {
+        "r/R/a.R": "# a at v0.2.0\n",
+        "r/R/b.R": "# b at v0.2.0\n",
+        "r/R/e.R": "# e at v0.2.0\n",
+        "r/R/m.R": "# m at v0.2.0\n",
+        "python/src/p.py": "# p at v0.2.0\n",
+        "NEWS.md": "# NEWS\n\n## v0.2.0 (2026-02-01)\n\n### Added\n\n- a.R learns a trick\n\n### Changed\n\n- a.R now returns a list\n\n## v0.1.0 (2026-01-01)\n\n### Added\n\n- first release\n"
+      },
+      "delete": [
+        "r/R/gone.R"
+      ]
+    },
+    {
+      "tag": "v0.10.0",
+      "annotated": true,
+      "write": {
+        "r/R/a.R": "# a at v0.10.0\n",
+        "NEWS.md": "# NEWS\n\n## Unreleased\n\n- nothing yet\n\n## v0.10.0 (2026-03-01)\n\n### Breaking\n\n- b.R drops an argument\n\n### Fixed\n\n- a.R off-by-one\n\n## v0.2.0 (2026-02-01)\n\n### Added\n\n- a.R learns a trick\n\n### Changed\n\n- a.R now returns a list\n\n## v0.1.0 (2026-01-01)\n\n### Added\n\n- first release\n"
+      },
+      "delete": []
+    },
+    {
+      "tag": "v0.11.0-rc1",
+      "annotated": false,
+      "write": {
+        "r/R/a.R": "# a at v0.11.0-rc1\n"
+      },
+      "delete": []
+    }
+  ],
+  "consumer": {
+    "from_tag": "v0.1.0",
+    "files": [
+      "a.R",
+      "b.R",
+      "c.R",
+      "e.R",
+      "gone.R",
+      "p.py"
+    ],
+    "edited": {
+      "b.R": "# b at v0.1.0, edited here\n"
+    },
+    "manifest": "# Vendoring manifest -- a comment that must survive\nsource: \"unicef-drp/cso-toolkit\"\npulled_version: \"v0.1.0\"   # the pin\npulled_date: \"2026-01-02\"\npulled_by: \"someone\"\n# target_version: \"v0.2.0\"\ncustom_key: keep me\n\nvendored:\n  - a.R\n  - b.R\n  - c.R\n  - e.R\n  - gone.R\n  - m.R\n  - p.py\n\nlocal_edits:\n  - e.R\n"
+  },
+  "expect": {
+    "diff_status": {
+      "a.R": "changed",
+      "b.R": "local_edit",
+      "c.R": "unchanged",
+      "e.R": "local_edit",
+      "gone.R": "missing_upstream",
+      "m.R": "missing_local",
+      "p.py": "changed"
+    },
+    "diff_target_version": "v0.2.0",
+    "diff_target_commit_is_tag": true,
+    "diff_pulled_version": "v0.1.0",
+    "diff_sha256_target": {
+      "a.R": "332cbfaea1a3affd370c6de2ecd36db31f4c11b25d0e35a2ae9d6ab1e6b6dfa2",
+      "b.R": "af4a20b83de5e83655410d7d25743dc5e95a3248208107d885a997f904216d42",
+      "c.R": "5d5ea3601e1547ef4e68b057eee651a58f85a6e280e2706ccb670cc60155adc7",
+      "e.R": "2a57600f3705f992401381893fbbf31abe33479fac391e6811a0c712dae1a6e5",
+      "gone.R": null,
+      "m.R": "e37612179e7042cd0740dd6710f68c6333fe4cea4540ea47f55c3098619e4c52",
+      "p.py": "66f54144d9f18fc0aec3c8eef93bf950bdc7290e7181b3d9ffe658bc5ac03ab1"
+    },
+    "diff_sha256_local_missing": [
+      "m.R"
+    ],
+    "diff_latest_tag": "v0.10.0",
+    "diff_bare_version_tag": "v0.2.0",
+    "dry_run_action": {
+      "a.R": "would_update",
+      "b.R": "skipped_local_edit",
+      "c.R": "none",
+      "e.R": "skipped_local_edit",
+      "gone.R": "kept",
+      "m.R": "would_add",
+      "p.py": "would_update"
+    },
+    "dry_run_wrote_nothing": true,
+    "dry_run_warns_kept": true,
+    "crlf_only_is_unchanged": "unchanged",
+    "pull_action": {
+      "a.R": "updated",
+      "b.R": "skipped_local_edit",
+      "c.R": "none",
+      "e.R": "skipped_local_edit",
+      "gone.R": "kept",
+      "m.R": "added",
+      "p.py": "updated"
+    },
+    "pull_warning_kept": [
+      "[cso_toolkit.cso_toolkit_pull] Not in cso-toolkit v0.2.0, kept as vendored: gone.R"
+    ],
+    "pull_hashes": {
+      "a.R": "332cbfaea1a3affd370c6de2ecd36db31f4c11b25d0e35a2ae9d6ab1e6b6dfa2",
+      "b.R": "416c00f2cc043130e14819165e88ad51c1453c094c5befaddf58043b0c1ec861",
+      "c.R": "5d5ea3601e1547ef4e68b057eee651a58f85a6e280e2706ccb670cc60155adc7",
+      "e.R": "80364b837609e085c00c19f0061276d1daef56fa807d56c792ba753b9b79b503",
+      "gone.R": "6a194492c674dc2b85be9fe94ccf758ba3c62fbac870063a1ea5bda11d65a4cc",
+      "m.R": "e37612179e7042cd0740dd6710f68c6333fe4cea4540ea47f55c3098619e4c52",
+      "p.py": "66f54144d9f18fc0aec3c8eef93bf950bdc7290e7181b3d9ffe658bc5ac03ab1"
+    },
+    "pull_no_temp_files": true,
+    "pull_manifest": [
+      "# Vendoring manifest -- a comment that must survive",
+      "source: \"unicef-drp/cso-toolkit\"",
+      "pulled_version: \"v0.2.0\"   # the pin",
+      "pulled_commit: \"<the tag's commit>\"",
+      "pulled_date: \"<today>\"",
+      "pulled_by: \"certify\"",
+      "# target_version: \"v0.2.0\"",
+      "custom_key: keep me",
+      "",
+      "vendored:",
+      "  - a.R",
+      "  - b.R",
+      "  - c.R",
+      "  - e.R",
+      "  - gone.R",
+      "  - m.R",
+      "  - p.py",
+      "",
+      "local_edits:",
+      "  - e.R"
+    ],
+    "downgrade_refused": true,
+    "downgrade_envelope": true,
+    "sync_up_to_date_is_null": true,
+    "downgrade_allowed_action": {
+      "a.R": "updated",
+      "b.R": "skipped_local_edit",
+      "c.R": "none",
+      "e.R": "skipped_local_edit",
+      "gone.R": "kept",
+      "m.R": "none",
+      "p.py": "none"
+    },
+    "downgrade_allowed_a": "# a at v0.2.0\n",
+    "dirty_refused": true,
+    "dirty_envelope": true,
+    "dirty_wrote_nothing": true,
+    "missing_tag_refused": true,
+    "missing_tag_envelope": true,
+    "confirm_noninteractive_refused": true,
+    "confirm_noninteractive_envelope": true,
+    "confirm_noninteractive_wrote_nothing": true,
+    "sync_target_version": "v0.10.0",
+    "sync_action": {
+      "a.R": "would_update",
+      "b.R": "skipped_local_edit",
+      "c.R": "none",
+      "e.R": "skipped_local_edit",
+      "gone.R": "kept",
+      "m.R": "would_add",
+      "p.py": "would_update"
+    },
+    "sync_news": [
+      "   ## v0.10.0 (2026-03-01)",
+      "",
+      "!! ### Breaking",
+      "",
+      "!! - b.R drops an argument",
+      "",
+      "   ### Fixed",
+      "",
+      "   - a.R off-by-one",
+      "",
+      "   ## v0.2.0 (2026-02-01)",
+      "",
+      "   ### Added",
+      "",
+      "   - a.R learns a trick",
+      "",
+      "!! ### Changed",
+      "",
+      "!! - a.R now returns a list",
+      ""
+    ],
+    "reviewer_pull_refused": true,
+    "reviewer_pull_envelope": true,
+    "reviewer_sync_refused": true,
+    "reviewer_sync_envelope": true,
+    "reviewer_diff_github_refused": true,
+    "reviewer_diff_github_envelope": true,
+    "reviewer_diff_local_rows": 7
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no vendoring helpers: a Stata consumer vendors by hand."
+    }
+  },
+  "notes": "Each driver builds the upstream repository from `upstream` (git, tags v0.1.0, v0.2.0, annotated v0.10.0, pre-release v0.11.0-rc1) and consumer folders holding 00_functions/ at v0.1.0 with b.R edited and e.R listed under local_edits. Everything is read through toolkit_source: no network. In the re-pinned manifest the commit and date are reported as matching the tag and today, and pulled_by comes from USERNAME/USER, set to certify. Python's interactive check is replaced by False, as Rscript is never interactive.",
+  "divergences": {}
+}

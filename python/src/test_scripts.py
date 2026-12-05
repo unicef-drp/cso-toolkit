@@ -22,6 +22,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from collections.abc import Mapping
 from typing import Iterable, List, Optional, Sequence, Union
 
 import pandas as pd
@@ -191,6 +192,30 @@ def _strip_strings(line: str) -> str:
     return _STRING_RE.sub('""', line)
 
 
+_RULE_KEYS = ("id", "family", "pattern", "message", "suggest")
+
+
+def _as_rule(r) -> _Rule:
+    """A custom rule given as a mapping (R's named list) or as a ``_Rule``."""
+    if isinstance(r, _Rule):
+        return r
+    if isinstance(r, Mapping):
+        missing = [k for k in _RULE_KEYS if k not in r]
+        if missing:
+            raise ValueError(
+                f"[cso_toolkit.test_scripts] A custom rule lacks {', '.join(missing)}.\n"
+                f"  Why: every rule needs {', '.join(_RULE_KEYS)}.\n"
+                "  Fix: pass custom_rules=[{'id': ..., 'family': ..., 'pattern': ..., "
+                "'message': ..., 'suggest': ...}]."
+            )
+        return _Rule(**{k: r[k] for k in _RULE_KEYS})
+    raise TypeError(
+        f"[cso_toolkit.test_scripts] A custom rule must be a dict, not {type(r).__name__}.\n"
+        f"  Fix: pass custom_rules=[{{'id': ..., 'family': ..., 'pattern': ..., "
+        "'message': ..., 'suggest': ...}]."
+    )
+
+
 def _allowed_ids(line: str) -> set[str]:
     m = _ALLOW_RE.search(line)
     if not m:
@@ -212,7 +237,7 @@ def test_scripts(
         ".git", ".venv", "venv", "env", "__pycache__",
         ".tox", ".pytest_cache", "node_modules",
     ),
-    custom_rules: Optional[Iterable[_Rule]] = None,
+    custom_rules: Optional[Iterable[Union[Mapping, _Rule]]] = None,
     error_on_violation: bool = False,
     verbose: bool = True,
 ) -> pd.DataFrame:
@@ -236,7 +261,10 @@ def test_scripts(
     ignore_dirs
         Directory basenames to skip (e.g. ``"venv"``, ``"__pycache__"``).
     custom_rules
-        Additional rules merged with the built-in registry.
+        Additional rules merged with the built-in registry: each a dict
+        with ``id``, ``family``, ``pattern``, ``message`` and ``suggest``
+        (R's named lists). A family other than ``"io"`` or ``"api"`` is
+        reported but never fails the audit.
     error_on_violation
         If ``True``, raise after reporting when any ``family="io"`` or
         ``"api"`` violation is found (useful in CI).
@@ -281,7 +309,7 @@ def test_scripts(
     else:
         files = [p]
 
-    rules = list(_BUILTIN_RULES) + list(custom_rules or [])
+    rules = list(_BUILTIN_RULES) + [_as_rule(r) for r in (custom_rules or [])]
     compiled = [(r, re.compile(r.pattern)) for r in rules]
 
     violations: List[dict] = []
