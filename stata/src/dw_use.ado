@@ -2,6 +2,7 @@
 *! Author: João Pedro Azevedo
 *! v1.1: the Z: size check reads sizes with -checksum- (it called a
 *!       filesize() function Stata does not have, and stopped the read)
+*! v1.2: -nofallback_canonical- turns the fallback off (it did nothing)
 
 * dw_use -- Stata sibling of the R / Python dw_use() helper.
 *
@@ -38,15 +39,19 @@ program define   dw_use, rclass
           AS(string)          ///
           COLs(string)        ///
           VERIFY_z(string)    ///
-          FALLBACK_canonical  ///
-          NOFALLBACK_canonical ]
+          noFALLBACK_canonical ]
 
     *---------------------------------------------------------------
     * 1. Defaults + flag normalisation
     *---------------------------------------------------------------
-    * `fallback_canonical` defaults to TRUE (matches R / Python).
-    * Allow `nofallback_canonical` as the explicit opt-out.
-    if "`nofallback_canonical'" != "" {
+    * `fallback_canonical` defaults to TRUE (matches R / Python), and
+    * `nofallback_canonical` is the opt-out. Declared as noFALLBACK_canonical,
+    * the option accepts either spelling and the local holds
+    * "nofallback_canonical" only for the opt-out. Declaring FALLBACK_canonical
+    * and NOFALLBACK_canonical side by side, as before, made Stata read
+    * `nofallback_canonical` as turning the first off and set neither local,
+    * so the opt-out did nothing.
+    if "`fallback_canonical'" == "nofallback_canonical" {
         local fb 0
     }
     else {
