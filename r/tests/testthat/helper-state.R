@@ -12,7 +12,7 @@
   "teamsWrkData", "teamsRawData", "dwMetaData",
   "teamsFolder", "teamsFolderCanonical",
   "teamsWrkDataCanonical", "teamsRawDataCanonical",
-  "dw_mode", "dw_apis_allowed",
+  "dw_mode", "dw_apis_allowed", "dw_autostage",
   "dwZDrive", "dw_z_available",
   "dwFunct",
   "dw_url_allowlist", "dw_frozen_root", "githubFolder",
