@@ -1,0 +1,30 @@
+{
+  "id": "agg_footnote",
+  "title": "generate_agg_footnote builds the same text: coverage rounded half to even, year prefix only with both years, exemption and exclusion suffixes only when non-empty",
+  "surface": [
+    "generate_agg_footnote"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "text": [
+      "12/20 countries (62 % population coverage)",
+      "12/20 countries (38 % population coverage)",
+      "Based on latest estimates from 2015 to 2020. 12/20 countries (80 % population coverage)",
+      "12/20 countries (80 % population coverage)",
+      "Based on latest estimates from 2015 to 2020. 12/20 countries (80 % population coverage). Exemptions: AAA, BBB. Exclusions: CCC",
+      "12/20 countries (80 % population coverage)"
+    ]
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no generate_agg_footnote."
+    }
+  },
+  "divergences": {}
+}

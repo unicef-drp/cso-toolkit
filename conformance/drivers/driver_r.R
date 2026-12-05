@@ -335,6 +335,114 @@ cases <- list(
 			gz_has_name = bitwAnd(as.integer(gz_a[4]), 8L) != 0L,
 			gz_saves_identical = identical(gz_a, gz_b)
 		), id)
+	},
+
+	isid_keys = function(id) {
+		plain()
+		refused <- function(expr) {
+			e <- tryCatch({force(expr); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+		ind <- as.data.frame(dw_use(fx("indicators.csv")))
+		dup <- as.data.frame(dw_use(fx("duplicate_keys.csv")))
+		d <- refused(dw_isid(dup, c("REF_AREA", "TIME_PERIOD")))
+		m <- refused(dw_isid(ind, c("REF_AREA", "NO_SUCH_KEY")))
+		out_json(list(
+			unique_ok = isTRUE(dw_isid(ind, c("REF_AREA", "SEX", "TIME_PERIOD"))),
+			dup_refused = d$refused, dup_envelope = d$envelope,
+			missing_key_refused = m$refused, missing_key_envelope = m$envelope,
+			empty_ok = isTRUE(dw_isid(ind[0, ], c("REF_AREA"))),
+			na_keys_are_duplicates = refused(dw_isid(data.frame(k = c(NA, NA), v = 1:2), "k"))$refused
+		), id)
+	},
+
+	merge_cardinality = function(id) {
+		plain()
+		x <- as.data.frame(dw_use(fx("merge_left.csv")))
+		y <- as.data.frame(dw_use(fx("merge_right.csv")))
+		warned <- function(how) {
+			w <- character(0)
+			withCallingHandlers(dw_merge(x, y, by = "REF_AREA", how = how),
+			                    warning = function(c) {
+			                    	m <- conditionMessage(c)
+			                    	if (grepl("left-side", m)) w <<- c(w, "left")
+			                    	if (grepl("right-side", m)) w <<- c(w, "right")
+			                    	invokeRestart("muffleWarning")
+			                    })
+			I(w)
+		}
+		r <- as.data.frame(dw_merge(x, y, by = "REF_AREA", how = "m:1"))
+		from_path <- as.data.frame(dw_merge(x, fx("merge_right.csv"), by = "REF_AREA", how = "m:1"))
+		bad <- tryCatch({dw_merge(x, y, by = "REF_AREA", how = "2:2"); NULL}, error = identity)
+		out_json(list(
+			rows = nrow(r), columns = I(names(r)), v = I(r$v), name = I(r$name),
+			warnings = list(`m:1` = warned("m:1"), `1:1` = warned("1:1"),
+			                `1:m` = warned("1:m"), `m:m` = warned("m:m")),
+			using_path_same = identical(from_path$name, r$name) && identical(from_path$v, r$v),
+			bad_how_refused = !is.null(bad)
+		), id)
+	},
+
+	aggregate_v1 = function(id) {
+		plain()
+		x <- as.data.frame(dw_use(fx("aggregate_v1_input.csv")))
+		run <- function(method) {
+			a <- as.data.frame(aggregate_data(x, value = "value", weight = "weight", by = "Region_Code",
+			                                  method = method, pop.coverage = TRUE,
+			                                  country.coverage = TRUE))
+			cbind(method = method, a[, c("Region_Code", "Aggregate", "Pop_Covered", "Country_Coverage")])
+		}
+		out_csv(rbind(run("mean"), run("weighted_mean")), id)
+	},
+
+	time_window_latest = function(id) {
+		plain()
+		x <- as.data.frame(dw_use(fx("time_window_input.csv")))
+		out_csv(apply_time_window(x, start_year = 2016, end_year = 2020,
+		                          exemptions = "CCC", exclusions = "DDD"), id)
+	},
+
+	agg_footnote = function(id) {
+		out_json(list(text = I(c(
+			generate_agg_footnote(12, 20, 0.625),
+			generate_agg_footnote(12, 20, 0.375),
+			generate_agg_footnote(12, 20, 0.8, start_year = 2015, end_year = 2020),
+			generate_agg_footnote(12, 20, 0.8, start_year = 2015),
+			generate_agg_footnote(12, 20, 0.8, start_year = 2015, end_year = 2020,
+			                      exemptions = c("AAA", "BBB"), exclusions = "CCC"),
+			generate_agg_footnote(12, 20, 0.8, exemptions = character(0))
+		))), id)
+	},
+
+	nestweight_redistribute = function(id) {
+		plain()
+		x <- as.data.frame(dw_use(fx("nestweight_input.csv")))
+		a <- dw_nestweight(x, value = "value", by = "stratum", weight = "weight")
+		u <- dw_nestweight(x, value = "value", by = "stratum", new_weight = "unit_adj")
+		o <- dw_nestweight(x, value = "value", by = "stratum", weight = "weight",
+		                   new_weight = "only_adj", only = x$asked == 1)
+		out_csv(data.frame(id = x$id, weight_adj = a$weight_adj, unit_adj = u$unit_adj,
+		                   only_adj = o$only_adj), id)
+	},
+
+	toolkit_version_stamp = function(id) {
+		v <- dw_toolkit_version()
+		pkg <- unname(read.dcf(file.path(repo, "r", "DESCRIPTION"), fields = "Version")[1, 1])
+		out_json(list(matches_package = identical(v, pkg),
+		              # the grammar of tools/check_versions.py: 0.4.3.1 and -rcN are releases too
+		              well_formed = grepl("^[0-9]+\\.[0-9]+\\.[0-9]+(\\.[0-9]+)?(-rc[0-9]+)?$", v)), id)
+	},
+
+	unicef_allowlist = function(id) {
+		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
+		                           simplifyVector = FALSE)
+		set_state(dw_url_allowlist = NULL)
+		empty <- .is_allowlisted_url(case$urls[[1]])
+		set_state(dw_url_allowlist = dw_default_unicef_allowlist())
+		on.exit(set_state(dw_url_allowlist = NULL))
+		out_json(list(patterns = I(dw_default_unicef_allowlist()),
+		              matches = I(vapply(case$urls, .is_allowlisted_url, logical(1))),
+		              empty_allowlist_matches = empty), id)
 	}
 )
 

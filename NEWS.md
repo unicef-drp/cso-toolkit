@@ -21,6 +21,22 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   settled", so the concurrent-write check runs (fail closed). Documented
   in ch21. Tests: `r/tests/testthat/test-dw_git_timeout.R`,
   `python/tests/test_git_timeout.py`, `stata/tests/test_dw_stata_helpers.py`.
+- **R's `aggregate_data()` (v1) works without dplyr and tidyr attached.**
+  It called `group_by()`, `ungroup()`, `summarise()`, `select()`,
+  `bind_rows()` and `drop_na()` unqualified while the package imports
+  only `%>%`, so it stopped with `could not find function "ungroup"`
+  unless the caller had run `library(dplyr)` and `library(tidyr)`. No R
+  test called it; the new parity case `aggregate_v1` found it. Test:
+  `r/tests/testthat/test-aggregate_data.R`.
+
+### Checks
+
+- **Parity cases for eight more functions.** `dw_isid`, `dw_merge`,
+  `aggregate_data`, `apply_time_window`, `generate_agg_footnote`,
+  `dw_nestweight`, `dw_toolkit_version` and `dw_default_unicef_allowlist`
+  each have a case in `conformance/cases/` (R and Python; Stata has none
+  of them). R now has a case for 20 of its 44 functions and Python for
+  20 of 41.
 
 ### Documentation
 

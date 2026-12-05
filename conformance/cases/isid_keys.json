@@ -1,0 +1,32 @@
+{
+  "id": "isid_keys",
+  "title": "dw_isid accepts unique keys and empty data, and refuses duplicates (NA keys included) and unknown keys with the envelope",
+  "surface": [
+    "dw_isid"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "indicators.csv",
+    "duplicate_keys.csv"
+  ],
+  "expect": {
+    "unique_ok": true,
+    "dup_refused": true,
+    "dup_envelope": true,
+    "missing_key_refused": true,
+    "missing_key_envelope": true,
+    "empty_ok": true,
+    "na_keys_are_duplicates": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no dw_isid; Stata's own isid does the check."
+    }
+  },
+  "divergences": {}
+}

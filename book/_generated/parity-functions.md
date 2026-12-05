@@ -6,8 +6,8 @@
 | `dw_use` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`; gap: `save_line_endings` |
 | `dw_compare` | `compare_counts`, `compare_diagnose`, `compare_same_file` | `compare_counts`, `compare_diagnose`, `compare_same_file` | `compare_counts`, `compare_same_file`; gap: `compare_diagnose` |
 | `dw_diff_profile` | `compare_diagnose` | `compare_diagnose` | — |
-| `dw_merge` | **none** | **none** | — |
-| `dw_isid` | **none** | **none** | — |
+| `dw_merge` | `merge_cardinality` | `merge_cardinality` | — |
+| `dw_isid` | `isid_keys` | `isid_keys` | — |
 | `dw_verify_z` | **none** | **none** | — |
 | `dw_stage` | `stage_lifecycle` | `stage_lifecycle` | — |
 | `dw_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | — |
@@ -21,19 +21,19 @@
 | `dw_is_canonical` | **none** | **none** | — |
 | `dw_mkdir` | — | — | **none** |
 | `dw_verbosity` | **none** | — | — |
-| `dw_toolkit_version` | **none** | **none** | — |
-| `dw_default_unicef_allowlist` | **none** | **none** | — |
+| `dw_toolkit_version` | `toolkit_version_stamp` | `toolkit_version_stamp` | — |
+| `dw_default_unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` | — |
 | `dw_map_drive` | — | — | **none** |
 | `dw_api_fetch` | `reviewer_refuses_api` | `reviewer_refuses_api` | — |
 | `dw_api_cached` | **none** | **none** | — |
 | `dw_api_inventory` | **none** | **none** | — |
 | `dw_require_no_api` | — | — | `reviewer_refuses_api` |
 | `dw_publish` | **none** | — | — |
-| `aggregate_data` | **none** | **none** | — |
+| `aggregate_data` | `aggregate_v1` | `aggregate_v1` | — |
 | `aggregate_data_v2` | `aggregate_total`, `aggregate_weighted_mean` | `aggregate_total`, `aggregate_weighted_mean` | — |
-| `apply_time_window` | **none** | **none** | — |
-| `generate_agg_footnote` | **none** | **none** | — |
-| `dw_nestweight` | **none** | **none** | — |
+| `apply_time_window` | `time_window_latest` | `time_window_latest` | — |
+| `generate_agg_footnote` | `agg_footnote` | `agg_footnote` | — |
+| `dw_nestweight` | `nestweight_redistribute` | `nestweight_redistribute` | — |
 | `dw_pop` | **none** | **none** | — |
 | `dw_regions` | **none** | — | — |
 | `cso_toolkit_check` | **none** | **none** | — |
@@ -51,7 +51,7 @@
 | `test_scripts` | **none** | **none** | — |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 12 of 44; Python 12 of 41; Stata 6 of 8. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
+Functions with at least one case: R 20 of 44; Python 20 of 41; Stata 6 of 8. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata's helper sha256_file()); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 

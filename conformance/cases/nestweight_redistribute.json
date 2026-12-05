@@ -1,0 +1,33 @@
+{
+  "id": "nestweight_redistribute",
+  "title": "dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0",
+  "surface": [
+    "dw_nestweight"
+  ],
+  "kind": "values",
+  "fixtures": [
+    "nestweight_input.csv"
+  ],
+  "keys": [
+    "id"
+  ],
+  "columns": [
+    "id",
+    "weight_adj",
+    "unit_adj",
+    "only_adj"
+  ],
+  "tolerance": 1e-09,
+  "rows": 8,
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no dw_nestweight."
+    }
+  },
+  "divergences": {}
+}

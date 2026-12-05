@@ -81,18 +81,18 @@ aggregate_data <- function(data, value, weight, by,
 
   # Calculate actual coverage as the ratio of sum of weights for non-NA values to total sum of weights
   data <- data %>%
-    drop_na(all_of(by)) %>%
-    group_by(across(all_of(by))) %>%
-    mutate(total_weight = sum(!!weight_sym, na.rm = TRUE),  # Total weight per group
+    tidyr::drop_na(dplyr::all_of(by)) %>%
+    dplyr::group_by(dplyr::across(dplyr::all_of(by))) %>%
+    dplyr::mutate(total_weight = sum(!!weight_sym, na.rm = TRUE),  # Total weight per group
            weight_non_na = ifelse(!is.na(!!value_sym), !!weight_sym, 0),  # Weight for non-NA values
            coverage_actual = sum(weight_non_na, na.rm = TRUE) / total_weight, # Actual coverage
            non_na_count = ifelse(!is.na(!!value_sym), 1, 0)) %>%
-    ungroup()
+    dplyr::ungroup()
 
   # Aggregation based on method
   aggregated_data <- data %>%
-    group_by(across(all_of(by))) %>%
-    summarise(
+    dplyr::group_by(dplyr::across(dplyr::all_of(by))) %>%
+    dplyr::summarise(
       Aggregate = dplyr::case_when(
         method == "mean" ~ mean(!!value_sym, na.rm = TRUE),
         method == "weighted_mean" ~ weighted.mean(!!value_sym, !!weight_sym, na.rm = TRUE)
@@ -104,10 +104,10 @@ aggregate_data <- function(data, value, weight, by,
   
   # Conditionally include coverage in the output
   if (!pop.coverage) {
-    aggregated_data <- aggregated_data %>% select(-Pop_Covered)
+    aggregated_data$Pop_Covered <- NULL
   }
   if (!country.coverage) {
-    aggregated_data <- aggregated_data %>% select(-Country_Coverage)
+    aggregated_data$Country_Coverage <- NULL
   }
   
   # Add global aggregation if requested
@@ -115,7 +115,7 @@ aggregate_data <- function(data, value, weight, by,
     .dw_dbg("aggregate_data", "appending global 'World' aggregate row", d = d)
 
     global_aggregate <- data %>%
-      summarise(
+      dplyr::summarise(
         Aggregate = dplyr::case_when(
           method == "mean" ~ mean(!!value_sym, na.rm = TRUE),
           method == "weighted_mean" ~ weighted.mean(!!value_sym, !!weight_sym, na.rm = TRUE)
@@ -126,10 +126,10 @@ aggregate_data <- function(data, value, weight, by,
     
     # Conditionally include coverage for the global aggregate
     if (!pop.coverage) {
-      global_aggregate <- global_aggregate %>% select(-Pop_Covered)
+      global_aggregate$Pop_Covered <- NULL
     }
     if (!country.coverage) {
-      global_aggregate <- global_aggregate %>% select(-Country_Coverage)
+      global_aggregate$Country_Coverage <- NULL
     }
     
     # Prepare global aggregate for binding — set every by-column to "World"
@@ -140,7 +140,7 @@ aggregate_data <- function(data, value, weight, by,
       aggregated_data[[by_var]]  <- as.character(aggregated_data[[by_var]])
     }
 
-    aggregated_data <- bind_rows(aggregated_data, global_aggregate)
+    aggregated_data <- dplyr::bind_rows(aggregated_data, global_aggregate)
   }
 
   .dw_msg("aggregate_data", "Produced ", nrow(aggregated_data), " aggregated row(s), ", ncol(aggregated_data), " column(s)", v = v)
