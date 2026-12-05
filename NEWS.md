@@ -32,10 +32,14 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   path under `dwZDrive` (the Z: copy of the deposit) and a path in the
   OneDrive-synced Teams library (`.../UNICEF/<team> - Documents/
   060.DW-MASTER/...`, #54) as canonical; Python checked only the three
-  Teams roots. So in Python an explicit Z: read skipped the Z: integrity
-  check, and a reviewer write through the OneDrive-synced library was not
-  refused unless that path was also under `teamsFolderCanonical`. Writes
-  under Z: were already refused. Test: `python/tests/test_dw_is_canonical.py`.
+  Teams roots. So in Python a reviewer's explicit Z: read fell through to
+  the repo-local fallback, with its "provenance is unverified" warning (or
+  stopped when the fallback was off), and a reviewer write through the
+  OneDrive-synced library was not refused unless that path was also under
+  `teamsFolderCanonical`. Writes under Z: were already refused. This is
+  classification only: `dw_verify_z()` compares a Teams path with its Z:
+  copy, so an explicit Z: path is not compared with Teams (R's comment
+  claiming otherwise is corrected). Test: `python/tests/test_dw_is_canonical.py`.
 
 ### Checks
 

@@ -3,8 +3,10 @@
 Besides the three Teams canonical roots, R treats two more places as
 canonical, and Python now does too:
 
-* the Z: copy (``dwZDrive``), an exact copy of the Teams deposit, so an
-  explicit Z: path is read as canonical and gets the Z: integrity check;
+* the Z: copy (``dwZDrive``), an exact copy of the Teams deposit, so
+  ``dw_use`` reads an explicit Z: path in place rather than looking for a
+  repo-local copy (classification only: ``dw_verify_z`` compares a Teams
+  path with its Z: copy, not a Z: path with Teams);
 * the OneDrive-synced Teams library (``.../UNICEF/<team> - Documents/
   060.DW-MASTER/...``), which a profile may not name as a canonical root
   (#54: reviewer runs overwrote canonical files through that path).

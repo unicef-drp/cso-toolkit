@@ -296,8 +296,10 @@ def dw_is_canonical(path: Union[str, Path]) -> bool:
         return True
 
     # The Z: drive is an exact copy of the Teams canonical deposit, so a path
-    # under dwZDrive is canonical too (an explicit Z: read gets the Z:
-    # integrity check), as in R.
+    # under dwZDrive is canonical too, as in R: dw_use reads an explicit Z:
+    # path in place (no repo-local fallback) and the reviewer write guard
+    # covers it. This is classification only: dw_verify_z compares a Teams
+    # path with its Z: copy, so for a Z: path it returns "no_z_mirror".
     roots = [
         _state._get("teamsWrkDataCanonical"),
         _state._get("teamsRawDataCanonical"),
