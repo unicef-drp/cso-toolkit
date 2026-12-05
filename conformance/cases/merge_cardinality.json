@@ -17,16 +17,16 @@
       "name"
     ],
     "v": [
+      4,
       1,
-      2,
       3,
-      4
+      2
     ],
     "name": [
-      "a",
+      null,
       "a",
       "b",
-      null
+      "a"
     ],
     "warnings": {
       "m:1": [],
@@ -54,6 +54,6 @@
       "reason": "Stata has no dw_merge; Stata's own merge asserts the cardinality."
     }
   },
-  "notes": "No non-key column is shared, so join suffixes do not arise.",
+  "notes": "The left rows are out of key order, so a merge that sorts its output fails. No non-key column is shared, so join suffixes do not arise.",
   "divergences": {}
 }
