@@ -8,6 +8,30 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **`apply_time_window()` keeps user columns named like its helpers.** R
+  dropped every column whose name starts with `.` and Python every column
+  whose name starts with `_`, to remove the helper columns they add. Both
+  now drop only their own helpers. Test: `test-apply_time_window.R` /
+  `test_apply_time_window.py`.
+- **R's weighted mean leaves out a row whose weight is NA, as Python's
+  does.** `aggregate_data()` and `aggregate_data_v2()` used
+  `weighted.mean(na.rm = TRUE)`, which drops an NA value but gives NA for
+  an NA weight, so one missing population blanked the group and the world
+  row. Values 5 and 8 with weights 2 and NA now give 5 in both languages
+  (the first divergence listed in #280).
+- **Python's `apply_time_window()` handles fractional and non-numeric
+  years as R does** (the second divergence listed in #280). A fractional
+  year such as 2019.5 stopped it with a `TypeError`, and an exempt
+  country whose only year is not a number was dropped. The window test
+  uses the year rounded down; the ranking uses the year as given (2019.8
+  beats 2019.2), with a non-numeric year last.
+- **R's `aggregate_data()` and `aggregate_data_v2()` refuse a bad method,
+  and v1 a missing column, with the envelope.** They gave a bare
+  `match.arg()` error and a tidyselect error; the messages now match
+  Python's.
+- **Python's `dw_nestweight()` NA-stratum warning carries the
+  `[cso_toolkit.dw_nestweight]` prefix**, like every other toolkit
+  message.
 - **R's `dw_api_fetch()` no longer writes credentials to provenance.** The
   fetch arguments went into the cache's `.provenance.json` as given, so a
   token, an `Authorization` header or an `api_key` passed to an R fetch
@@ -124,6 +148,25 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **The aggregation helpers have twin tests in R and Python.**
+  `test-apply_time_window.R` / `test_apply_time_window.py`,
+  `test-aggregate_data_v2.R` / `test_aggregate_data_v2.py`,
+  `test-aggregate_data.R` / `test_aggregate_data.py` and
+  `test-dw_nestweight.R` / `test_dw_nestweight.py` check the same
+  hand-computed examples in both languages:
+  - `apply_time_window`: the latest year inside an inclusive window, the
+    first of tied rows, exemptions and exclusions, user columns kept, and
+    fractional and non-numeric years;
+  - `aggregate_data_v2`: every method's value by group and for the world,
+    `Pop_Covered`, `Country_Coverage` and `Total_Countries`, the coverage
+    threshold (the world row too), `global = FALSE`, the column flags,
+    the fallback without `country_id`, and the refusals;
+  - `aggregate_data` (v1): values and coverage by group and for the world,
+    a multi-column `by`, rows without a group dropped, and the refusals;
+  - `dw_nestweight`: stratum totals kept, unobserved rows and NA strata or
+    weights at 0, unit weights, the `only` mask and the refusals.
+
+  They found the bugs and differences listed under Fixed above.
 - **The API helpers have twin tests in R and Python.**
   `r/tests/testthat/test-dw_api-cache.R` and
   `python/tests/test_dw_api_cache.py` check, with the sandbox and
