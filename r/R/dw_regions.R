@@ -237,7 +237,7 @@ dw_regions <- function(data,
 	missing_region <- unique(joined$REF_AREA[is.na(joined$REGION)])
 	if (length(missing_region) > 0) {
 		warning(sprintf(
-			"[cso_toolkit.dw_regions] %d country code(s) not in taxonomy '%s' -- excluded from regional aggregates: %s",
+			"[cso_toolkit.dw_regions] %d country code(s) not in taxonomy '%s' -- excluded from regional aggregates: %s\n  Fix: if they belong to a region, check the codes (ISO3) or the taxonomy; otherwise nothing to do -- they stay in the output as country rows.",
 			length(missing_region), taxonomy,
 			paste(utils::head(missing_region, 10), collapse = ", ")
 		), call. = FALSE)
