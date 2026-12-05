@@ -24,9 +24,10 @@ test_that("cso_toolkit_check makes no upstream call in reviewer mode (no-API rul
   expect_identical(res$upstream_version, "v0.9.1")
 })
 
-test_that("cso_toolkit_diff returns NULL silently with no manifest", {
+test_that("cso_toolkit_diff returns NULL, with a note, when there is no manifest", {
   local_state(dwFunct = "/nonexistent")
-  expect_null(cso_toolkit_diff())
+  expect_message(res <- cso_toolkit_diff(), "no manifest at", fixed = TRUE)
+  expect_null(res)
 })
 
 test_that("cso_toolkit_pull errors with envelope in reviewer mode", {
@@ -34,6 +35,7 @@ test_that("cso_toolkit_pull errors with envelope in reviewer mode", {
   err <- tryCatch(cso_toolkit_pull("v0.4.0"), error = identity)
   expect_s3_class(err, "error")
   expect_envelope(err, function_name = "cso_toolkit_pull")
+  expect_match(conditionMessage(err), "Forbidden in reviewer mode", fixed = TRUE)
 })
 
 test_that("cso_toolkit_pull errors with envelope on missing manifest", {
@@ -41,4 +43,5 @@ test_that("cso_toolkit_pull errors with envelope on missing manifest", {
   err <- tryCatch(cso_toolkit_pull("v0.4.0"), error = identity)
   expect_s3_class(err, "error")
   expect_envelope(err, function_name = "cso_toolkit_pull")
+  expect_match(conditionMessage(err), "No manifest; cannot refresh", fixed = TRUE)
 })

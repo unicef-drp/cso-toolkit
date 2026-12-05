@@ -128,7 +128,7 @@ test_that("diff reports every status against a tag of a local clone", {
 	d2 <- cso_toolkit_diff("0.2.0", toolkit_source = up, verbose = FALSE)
 	expect_identical(d2$status[d2$file == "c.R"], "unchanged")
 	expect_message(cso_toolkit_diff("v0.2.0", toolkit_source = up, verbose = TRUE),
-	               "1 changed|2 changed")
+	               "2 changed, 2 local edit(s), 1 missing locally, 1 missing upstream", fixed = TRUE)
 })
 
 test_that("diff takes the clone's latest release tag, compared numerically", {
