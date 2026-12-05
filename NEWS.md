@@ -107,6 +107,20 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **Python's weak tests now fail when the behaviour breaks, and no longer
+  share state.** `conftest.py` saves the session state (`_state`) before
+  each test and restores it after, so a test that configures reviewer mode
+  or a root no longer leaves it set for the tests after it; the suite gives
+  the same result in reverse order. The weak tests the QA audit listed now
+  check the behaviour itself:
+  - the csv dispatch reaches the fetcher;
+  - the reviewer refusal, the `dw_stage` stops and the drift warning, and
+    the project-schema error carry their envelope and Fix line;
+  - D8b pins that the pattern keeps a folder README.md out of the inputs;
+  - a same-user re-write lands;
+  - the sector script's input and output folders are told apart;
+  - the profile keeps a `rootFolder` set first, and the scaffolded script
+    builds its paths from the repository.
 - **R's weak tests now fail when the behaviour breaks.** The R tests the QA
   audit listed as weak (they would pass with the behaviour broken) now check
   the behaviour itself:

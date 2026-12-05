@@ -31,12 +31,17 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
 ## Progress
 
 - **Step 1** (the fixes above): #287.
-- **Step 2a, R's weak tests:** every R row in the three weak-test tables is fixed, except these, left as they are:
+- **Step 2a, R's weak tests** (#289): every R row in the three weak-test tables is fixed, except these, left as they are:
   - the `"0.13.0"` literals in `test-dw_io-mode-contract.R` and `test-dw_publish.R`, on purpose: `tools/check_versions.py` checks them against `DESCRIPTION` at every bump, and the parity case `toolkit_version_stamp` checks the value;
   - `test-dw_save-line-endings.R:36` (L2), correct for its claim (line endings, not compression);
   - tests that skip where a tool is missing (`yaml`, `sh`, `git`, the network, `templates/` off CI): they skip rather than pass, and run wherever the tool is there;
   - Z4 (`zp.R:42-50`), which would need a mapped drive whose server is gone; no test machine has one.
-- **Steps 2b and 2c:** Python's and Stata's weak tests.
+- **Step 2b, Python's weak tests:** every Python row is fixed, and `conftest.py` now restores the session state after each test, so none leaks into the next. Left as they are:
+  - `test_test_scripts_open.py:29` flags a read-mode `open()` under the rule `io-open-write`. The rule blanks string literals before matching, so it cannot tell a read mode from a write mode; its message ("Raw open(...) for IO") covers both. Renaming the rule or making it read the mode is a code change, left for a decision;
+  - `test_unc_mirror_paths.py`, which replaces the drive-to-UNC lookup on purpose;
+  - G3 (`gt.py:64`) on Windows, where the mock test beside it covers the logic, and Z4 (`zp.py:55-61`);
+  - tests that skip without R, `pkgload`, `git` or the network.
+- **Step 2c:** Stata's weak tests.
 
 ## Next steps
 
