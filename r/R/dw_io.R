@@ -3118,8 +3118,23 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 	model
 }
 
+#' Seconds a git call on dw_save's path may take
+#'
+#' 60 by default, or the `CSO_GIT_TIMEOUT` environment variable when it is a
+#' positive finite number. Python's `dw_project._git_timeout()` and Stata's
+#' helper `_git_timeout()` read the same variable the same way. A call that
+#' runs out of time counts as failed: no branch or commit is recorded, and
+#' the output is not "settled", so the concurrent-write check still runs.
+#' @keywords internal
+#' @noRd
+.dw_git_timeout <- function() {
+	v <- suppressWarnings(as.numeric(Sys.getenv("CSO_GIT_TIMEOUT", "")))
+	if (length(v) == 1L && is.finite(v) && v > 0) v else 60
+}
+
 #' Best-effort git branch and commit of the folder holding `path`
-#' @return list(branch, commit); NA for each when git is unavailable.
+#' @return list(branch, commit); NA for each when git is unavailable or
+#'   does not answer within `.dw_git_timeout()` seconds.
 #' @keywords internal
 #' @noRd
 .dw_git_info <- function(path) {
@@ -3127,7 +3142,8 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 	run <- function(args) {
 		out <- tryCatch(
 			suppressWarnings(system2("git", c("-C", shQuote(dir), args),
-			                         stdout = TRUE, stderr = FALSE)),
+			                         stdout = TRUE, stderr = FALSE,
+			                         timeout = .dw_git_timeout())),
 			error = function(e) character(0))
 		status <- attr(out, "status")
 		if (length(out) != 1 || (!is.null(status) && status != 0) || !nzchar(out)) NA_character_ else out
@@ -3142,8 +3158,9 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 #' `HEAD` (no staged or unstaged change). The previous write then reached
 #' this session through git (a pull, a merge, a checkout), so it is the
 #' state this session builds on, not a concurrent write. `FALSE` outside a
-#' repository, when git is missing, or when either file is untracked or
-#' modified.
+#' repository, when git is missing or does not answer within
+#' `.dw_git_timeout()` seconds (status 124), or when either file is
+#' untracked or modified.
 #' @keywords internal
 #' @noRd
 .dw_git_settled <- function(path, sidecar) {
@@ -3152,7 +3169,8 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 	run <- function(args) {
 		out <- tryCatch(
 			suppressWarnings(system2("git", c("-C", shQuote(dir), args),
-			                         stdout = TRUE, stderr = FALSE)),
+			                         stdout = TRUE, stderr = FALSE,
+			                         timeout = .dw_git_timeout())),
 			error = function(e) structure(character(0), status = 127L))
 		status <- attr(out, "status")
 		if (is.null(status)) 0L else as.integer(status)

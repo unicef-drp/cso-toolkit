@@ -34,6 +34,7 @@ import getpass
 import hashlib
 import json
 import logging
+import math
 import os
 import subprocess
 from pathlib import Path
@@ -259,6 +260,22 @@ def dw_collaboration(root: Optional[Union[str, Path]] = None,
 # dw_save pre-flight
 # ---------------------------------------------------------------------------
 
+def _git_timeout() -> float:
+    """Seconds a git call on dw_save's path may take.
+
+    ``CSO_GIT_TIMEOUT`` when it is a positive finite number, otherwise 60.
+    R's ``.dw_git_timeout()`` and Stata's helper read the same variable the
+    same way. A call that runs out of time counts as failed: no branch or
+    commit is recorded, and the output is not "settled", so the
+    concurrent-write check still runs (fail closed).
+    """
+    try:
+        v = float(os.environ.get("CSO_GIT_TIMEOUT", ""))
+    except ValueError:
+        return 60
+    return v if math.isfinite(v) and v > 0 else 60
+
+
 def _git_info(path: Union[str, Path]) -> Dict[str, Optional[str]]:
     """Best-effort git branch and commit of the folder holding ``path``."""
     folder = str(Path(path).resolve(strict=False).parent)
@@ -266,7 +283,8 @@ def _git_info(path: Union[str, Path]) -> Dict[str, Optional[str]]:
     def run(*args: str) -> Optional[str]:
         try:
             proc = subprocess.run(["git", "-C", folder, *args],
-                                  capture_output=True, text=True, timeout=10)
+                                  capture_output=True, text=True,
+                                  timeout=_git_timeout())
         except (OSError, subprocess.SubprocessError):
             return None
         out = proc.stdout.strip()
@@ -292,7 +310,7 @@ def _git_settled(path: Union[str, Path], sidecar: Union[str, Path]) -> bool:
     def ok(*args: str) -> bool:
         try:
             proc = subprocess.run(["git", "-C", folder, *args],
-                                  capture_output=True, timeout=10)
+                                  capture_output=True, timeout=_git_timeout())
         except (OSError, subprocess.SubprocessError):
             return False
         return proc.returncode == 0
