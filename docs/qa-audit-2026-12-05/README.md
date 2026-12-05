@@ -45,16 +45,17 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
 - **Step 3, the line-up batches.**
   - **Batch 1, Python's I/O guards** (#292): io-core gaps 2, 4–9, 11, 18, 19 and 20 are closed. `python/tests/test_dw_io_mode_contract.py` ports R's mode-contract and I/O guard tests, `test_dw_isid.py` ports R's `dw_isid` tests, and R and Python both check NA keys and the `written_at` format. Every ported test passed on develop: Python already behaved as R. (Gaps 3 and 17 were closed in steps 1 and 2a; gaps 1 and 10 belong to the Stata guards batch.)
   - **Batch 2, R's `dw_stage`** (#293): projects-stages-config gaps 6, 7, 29, 30 and 45 are closed (31 was closed in step 2a). `test-dw_stage.R` ports Python's tests of the three refusals, the failed-copy retry and clean-up, the Teams fallback, the sidecar's keys and formats, the size and mtime fast path, a Python-written sidecar, and `dw_use`'s `stage` and `dw_autostage`. Every ported test passed on develop: R already behaved as Python.
-  - **Batch 3, the Stata guards:** io-core gaps 9, 10, 13 and 26, and Stata's part of gaps 7 and 15, are closed (gap 1 was closed in step 1). Two new suites, `test_dw_use_guards.do` and `test_dw_save_contract.do`, and more checks in `test_collab_guards.do`. They fixed the `dw_use, nofallback_canonical` bug found in step 1 and found two more:
+  - **Batch 3, the Stata guards** (#294): io-core gaps 9, 10, 13 and 26, and Stata's part of gaps 7 and 15, are closed (gap 1 was closed in step 1). Two new suites, `test_dw_use_guards.do` and `test_dw_save_contract.do`, and more checks in `test_collab_guards.do`. They fixed the `dw_use, nofallback_canonical` bug found in step 1 and found two more:
     - **`dw_use`'s Z: size check stopped the read.** It called `filesize()`, which Stata does not have, so a read of a canonical file with a Z: copy stopped with r(133) under the default `verify_z(size)`.
     - **`dw_save` cut a three-letter file name to nothing.** Its `.dta`-suffix test held for any three-letter name without one: `filename(gdp)` wrote `<path>/.dta`.
 
     Gap 25 (Stata `dw_compare`) is left for a later batch, with gap 12, which needs a decision first.
-  - Next: the API and aggregation helpers, vendoring.
+  - **Batch 4, the API helpers:** apis-aggregation-vendoring gaps 1, 4–7, 29, 42, 43, 45–47 and 72, and Python's part of gap 2, are closed (R's part of gap 2 in step 1, gap 3 in batch 1). R's `test-dw_api-cache.R` and Python's `test_dw_api_cache.py` are twins, with the sandbox and canonical roots in different folders for the first time; Stata's `dw_require_no_api` has its own suite. Every test passed on develop. They found one more difference, added to the list below: a `metadata=` key that repeats one `dw_api_fetch` sets (`api`, `cache_key`, `fetched_at`, ...) is dropped in R and wins in Python. The per-API fetchers and Python's `_http_call` (gaps 48, 49) are left for a later batch: they need the HTTP layer mocked.
+  - Next: the aggregation helpers, vendoring.
 
 ## Next steps
 
 1. The three bug fixes above.
 2. Weak tests that would pass with the behaviour broken.
 3. Line-up batches, highest risk first: Python's I/O guards, R's `dw_stage`, the Stata guards, then the API and aggregation helpers, then vendoring.
-4. Behaviour differences that need a decision rather than a test: the reviewer `overwrite` default, R's `force`, `dw_compare` on empty inputs, `LOGNAME` in the user lookup, and the cache extension.
+4. Behaviour differences that need a decision rather than a test: the reviewer `overwrite` default, R's `force`, `dw_compare` on empty inputs, `LOGNAME` in the user lookup, the cache extension, and a `dw_api_fetch` `metadata=` key that repeats one the toolkit sets (dropped in R, wins in Python).
