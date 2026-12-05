@@ -1,0 +1,61 @@
+{
+  "id": "project_scaffold_guards",
+  "title": "the project generators stop with the envelope on a missing or unknown collaboration model, on a file that differs (before writing anything), and when vendoring is pointed at a folder that is not a clone, or at a missing tag; a second run changes nothing; overwrite replaces",
+  "surface": [
+    "create_research_project",
+    "create_official_stats_project"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "clone": {
+    "tag": "v9.8.7",
+    "description": "Package: csotoolkit\nVersion: 9.9.9\n",
+    "files": [
+      "dw_io.R",
+      "dw_api.R",
+      "cso_toolkit_sync.R",
+      "dw_provenance.R",
+      "dw_deposit.R",
+      "dw_project.R",
+      "test_scripts.R",
+      "zzz.R",
+      "profile_helpers.R",
+      "create_sector_script.R"
+    ],
+    "stub": "# {file} at {tag}\n",
+    "date": "2026-01-01T00:00:00+00:00"
+  },
+  "expect": {
+    "no_model_refused": true,
+    "no_model_envelope": true,
+    "bad_model_refused": true,
+    "bad_model_envelope": true,
+    "refusals_wrote_nothing": true,
+    "first_all_written": true,
+    "second_all_unchanged": true,
+    "same_files_both_runs": true,
+    "conflict_refused": true,
+    "conflict_envelope": true,
+    "conflict_stopped_before_writing": true,
+    "overwrite_readme": "overwritten",
+    "overwrite_contributing": "written",
+    "overwrite_others_unchanged": true,
+    "vendor_not_a_clone_refused": true,
+    "vendor_not_a_clone_envelope": true,
+    "vendor_no_tag_refused": true,
+    "vendor_no_tag_envelope": true,
+    "vendor_refusals_wrote_nothing": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no project or sector-script generators."
+    }
+  },
+  "notes": "The research kind for the file guards, the official-statistics kind for the vendoring ones. Vendoring is pointed at an empty folder rather than left without toolkit_source: with none, each language falls back to the source checkout it was loaded from, which the R driver has (load_all) and the Python driver (a copy of python/src) does not.",
+  "divergences": {}
+}

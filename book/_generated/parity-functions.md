@@ -42,16 +42,16 @@
 | `cso_toolkit_sync` | `vendor_update_path` | `vendor_update_path` | — |
 | `create_profile` | `config_user_block` | `config_user_block` | — |
 | `review_profile` | `review_profile_checks` | `review_profile_checks` | — |
-| `create_sector_script` | **none** | **none** | — |
-| `create_dw_sector_script` | **none** | **none** | — |
-| `create_research_project` | **none** | **none** | — |
-| `create_official_stats_project` | **none** | **none** | — |
+| `create_sector_script` | `sector_scripts` | `sector_scripts` | — |
+| `create_dw_sector_script` | `sector_scripts` | `sector_scripts` | — |
+| `create_research_project` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` | — |
+| `create_official_stats_project` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` | — |
 | `generate_markdown_report` | `markdown_report` | `markdown_report` | — |
 | `process_all_csv_files` | `markdown_report` | `markdown_report` | — |
 | `test_scripts` | `script_rules` | `script_rules` | — |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 35 of 44; Python 35 of 41; Stata 6 of 8. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
+Functions with at least one case: R 39 of 44; Python 39 of 41; Stata 6 of 8. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata's helper sha256_file()); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 

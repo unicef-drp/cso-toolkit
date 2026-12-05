@@ -53,7 +53,170 @@ roundtrip <- function(fixture, ext, id) {
 	out_csv(dw_use(p), id)
 }
 
+# A fresh work folder for a case (normalised, forward slashes).
+.cert_fresh <- function(id) {
+	d <- file.path(work, id)
+	unlink(d, recursive = TRUE, force = TRUE)
+	dir.create(d, recursive = TRUE)
+	normalizePath(d, winslash = "/")
+}
+
+# USERNAME/USER = certify and no CSO_TOOLKIT_ROOT; returns a function that restores them.
+.cert_user <- function() {
+	old <- Sys.getenv(c("USERNAME", "USER", "CSO_TOOLKIT_ROOT"), unset = NA)
+	Sys.setenv(USERNAME = "certify", USER = "certify")
+	Sys.unsetenv("CSO_TOOLKIT_ROOT")
+	function() for (k in names(old)) if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, as.list(old[k]))
+}
+
+# A git clone with r/DESCRIPTION and stub helpers, tagged: the same commit in every driver.
+.cert_toolkit_clone <- function(case, d) {
+	cc <- case$clone
+	cl <- file.path(d, "clone")
+	dir.create(file.path(cl, "r", "R"), recursive = TRUE)
+	for (f in unlist(cc$files)) {
+		stub <- gsub("{tag}", cc$tag, gsub("{file}", f, cc$stub, fixed = TRUE), fixed = TRUE)
+		writeBin(charToRaw(stub), file.path(cl, "r", "R", f))
+	}
+	writeBin(charToRaw(cc$description), file.path(cl, "r", "DESCRIPTION"))
+	old <- Sys.getenv(c("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"), unset = NA)
+	Sys.setenv(GIT_AUTHOR_DATE = cc$date, GIT_COMMITTER_DATE = cc$date)
+	on.exit(for (k in names(old)) if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, as.list(old[k])))
+	for (a in list(c("init", "--quiet"), c("add", "--", "r"), c("commit", "--quiet", "-m", "stubs"),
+	               c("tag", cc$tag))) {
+		out <- suppressWarnings(system2("git", c("-C", shQuote(cl), "-c", "user.name=certify",
+		                                         "-c", "user.email=certify@example.org",
+		                                         "-c", "core.autocrlf=false", "-c", "commit.gpgsign=false",
+		                                         "-c", "tag.gpgsign=false", a),
+		                                stdout = TRUE, stderr = TRUE))
+		if (!is.null(attr(out, "status"))) stop("git ", paste(a, collapse = " "), ": ",
+		                                        paste(out, collapse = "\n"))
+	}
+	cl
+}
+
 cases <- list(
+	project_scaffold = function(id) {
+		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
+		                           simplifyVector = FALSE)
+		d <- .cert_fresh(id)
+		restore <- .cert_user()
+		on.exit({restore(); plain()})
+		plain()
+		cl <- .cert_toolkit_clone(case, d)
+		rows <- list()
+		for (k in list(c("research", "create_research_project"),
+		               c("official-stats", "create_official_stats_project"))) {
+			root <- file.path(d, k[[1]], "certproj")
+			res <- get(k[[2]])(root, collaboration = "multi-producer", members = c("ann", "bob"),
+			                   title = "A Title", vendor = TRUE, toolkit_source = cl, workflows = TRUE,
+			                   verbose = FALSE)
+			rows[[length(rows) + 1]] <- data.frame(
+				kind = k[[1]], path = res$path, status = res$status,
+				sha256 = vapply(file.path(root, res$path),
+				                function(p) digest::digest(file = p, algo = "sha256"), character(1)),
+				stringsAsFactors = FALSE, row.names = NULL)
+		}
+		out_csv(do.call(rbind, rows), id)
+	},
+
+	project_scaffold_guards = function(id) {
+		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
+		                           simplifyVector = FALSE)
+		d <- .cert_fresh(id)
+		restore <- .cert_user()
+		on.exit({restore(); plain()})
+		plain()
+		cl <- .cert_toolkit_clone(case, d)
+		refused <- function(expr) {
+			e <- tryCatch({force(expr); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+		no_files <- function(p) !dir.exists(p) || !length(list.files(p, recursive = TRUE, all.files = TRUE))
+		f <- function(...) create_research_project(..., verbose = FALSE)
+		root <- file.path(d, "certproj")
+		no_model <- refused(f(root))
+		bad_model <- refused(f(root, collaboration = "solo"))
+		nothing_written <- no_files(root)
+		first <- f(root, collaboration = "single-producer")
+		second <- f(root, collaboration = "single-producer")
+		writeBin(charToRaw("# edited by hand\n"), file.path(root, "README.md"))
+		file.remove(file.path(root, "CONTRIBUTING.md"))
+		conflict <- refused(f(root, collaboration = "single-producer"))
+		stopped_before_writing <- !file.exists(file.path(root, "CONTRIBUTING.md"))
+		over <- f(root, collaboration = "single-producer", overwrite = TRUE)
+		st <- stats::setNames(over$status, over$path)
+		o <- function(...) create_official_stats_project(..., verbose = FALSE)
+		dir.create(file.path(d, "not_a_clone"))
+		no_clone <- refused(o(file.path(d, "oc1"), collaboration = "single-producer", vendor = TRUE,
+		                      toolkit_source = file.path(d, "not_a_clone")))
+		no_tag <- refused(o(file.path(d, "oc2"), collaboration = "single-producer", vendor = TRUE,
+		                    toolkit_source = cl, toolkit_version = "v0.0.1"))
+		others <- st[!names(st) %in% c("README.md", "CONTRIBUTING.md")]
+		out_json(list(
+			no_model_refused = no_model$refused, no_model_envelope = no_model$envelope,
+			bad_model_refused = bad_model$refused, bad_model_envelope = bad_model$envelope,
+			refusals_wrote_nothing = nothing_written,
+			first_all_written = identical(unique(first$status), "written"),
+			second_all_unchanged = identical(unique(second$status), "unchanged"),
+			same_files_both_runs = identical(first$path, second$path),
+			conflict_refused = conflict$refused, conflict_envelope = conflict$envelope,
+			conflict_stopped_before_writing = stopped_before_writing,
+			overwrite_readme = unname(st["README.md"]),
+			overwrite_contributing = unname(st["CONTRIBUTING.md"]),
+			overwrite_others_unchanged = identical(unique(unname(others)), "unchanged"),
+			vendor_not_a_clone_refused = no_clone$refused, vendor_not_a_clone_envelope = no_clone$envelope,
+			vendor_no_tag_refused = no_tag$refused, vendor_no_tag_envelope = no_tag$envelope,
+			vendor_refusals_wrote_nothing = no_files(file.path(d, "oc1")) && no_files(file.path(d, "oc2"))
+		), id)
+	},
+
+	sector_scripts = function(id) {
+		d <- .cert_fresh(id)
+		plain()
+		info <- function(path, under, name) {
+			p <- normalizePath(path, winslash = "/")
+			text <- paste(readLines(p, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+			calls <- regmatches(text, gregexpr("(?:file\\.path|Path)\\(projectFolder, ([^)]*)\\)", text,
+			                                   perl = TRUE))[[1]]
+			parts <- function(call) {
+				q <- regmatches(call, gregexpr("[\"']([^\"']*)[\"']", call, perl = TRUE))[[1]]
+				I(gsub("^[\"']|[\"']$", "", q))
+			}
+			rel <- substring(p, nchar(normalizePath(under, winslash = "/")) + 2)
+			list(path = sub("\\.[^./]+$", "", rel), exists = file.exists(p),
+			     input = if (length(calls)) parts(calls[[1]]) else NULL,
+			     output = if (length(calls) > 1) parts(calls[[2]]) else NULL,
+			     names_sector = grepl(paste0(name, " Run Script"), text, fixed = TRUE),
+			     parses = !inherits(tryCatch(parse(text = text), error = identity), "error"))
+		}
+		refused <- function(expr) {
+			e <- tryCatch({force(expr); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+		dw <- create_dw_sector_script("Water and Sanitation", "ws", project_root = file.path(d, "dw"),
+		                              verbose = FALSE)
+		first <- info(dw, file.path(d, "dw"), "Water and Sanitation")
+		again <- refused(create_dw_sector_script("Water and Sanitation", "ws",
+		                                         project_root = file.path(d, "dw"), verbose = FALSE))
+		# A hand edit, so the checks below prove overwrite = TRUE rewrote the script.
+		writeBin(charToRaw("# edited by hand\n"), dw)
+		over <- create_dw_sector_script("Water and Sanitation", "ws", project_root = file.path(d, "dw"),
+		                                overwrite = TRUE, verbose = FALSE)
+		gen <- create_sector_script("Nutrition", "nt", base_dir = file.path(d, "gen"), verbose = FALSE)
+		custom <- create_sector_script("Nutrition", "nt", base_dir = file.path(d, "custom"),
+		                               input_subpath = c("in", "raw"), output_subpath = "out",
+		                               verbose = FALSE)
+		out_json(list(dw = first,
+		              exists_refused = again$refused, exists_envelope = again$envelope,
+		              overwrite_same_path = identical(normalizePath(over), normalizePath(dw)),
+		              overwritten = info(over, file.path(d, "dw"), "Water and Sanitation"),
+		              overwrite_replaced_the_edit = !any(grepl("# edited by hand",
+		                                                       readLines(over, warn = FALSE), fixed = TRUE)),
+		              generic = info(gen, file.path(d, "gen"), "Nutrition"),
+		              custom = info(custom, file.path(d, "custom"), "Nutrition")), id)
+	},
+
 	script_rules = function(id) {
 		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
 		                           simplifyVector = FALSE)

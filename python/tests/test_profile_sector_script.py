@@ -34,7 +34,7 @@ def test_sector_script_runs_against_create_profile(tmp_path):
                          capture_output=True, text=True)
     out = res.stdout + res.stderr
     assert res.returncode == 0, out
-    assert (repo / "01_dw_prep" / "013_output" / "ws").is_dir(), out
+    assert (repo / "01_dw_prep" / "013_wrkdata" / "ws").is_dir(), out
 
 
 def test_profile_defines_project_folder(tmp_path):

@@ -55,10 +55,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   AttributeError. A dict with `id`, `family`, `pattern`, `message` and
   `suggest` now works; one missing a key stops with the envelope. Test:
   `python/tests/test_test_scripts_custom_rules.py`.
+- **Python's sector scripts read `011_rawdata` and write `013_wrkdata`.**
+  `create_sector_script()` and `create_dw_sector_script()` still defaulted
+  to `011_input` and `013_output`, the paths #28 corrected in R: the
+  deposit has no such folders. Both defaults now follow R, and the
+  handbook drops its warning that the languages differ. Explicit
+  `input_subpath` and `output_subpath` are unchanged. Tests:
+  `python/tests/test_create_sector_script_dw_paths.py`,
+  `python/tests/test_profile_sector_script.py`.
 
 ### Checks
 
-- **Parity cases for twenty-three more functions.** `dw_isid`, `dw_merge`,
+- **Parity cases for twenty-seven more functions.** `dw_isid`, `dw_merge`,
   `aggregate_data`, `apply_time_window`, `generate_agg_footnote`,
   `dw_nestweight`, `dw_toolkit_version` and `dw_default_unicef_allowlist`;
   then `dw_root`, `dw_resolve_path`, `dw_is_canonical`, `dw_verify_z`,
@@ -66,10 +74,12 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `dw_api_cached`; then `cso_toolkit_check`, `cso_toolkit_diff`,
   `cso_toolkit_pull`, `cso_toolkit_sync` (against an offline upstream
   repository the case builds), `test_scripts`, `generate_markdown_report`
-  and `process_all_csv_files`, each in a case in `conformance/cases/` (R
-  and Python; Stata has none of them except `dw_collaboration`, which
-  `collab_out_of_band` already checks). R now has a case for 35 of its 44
-  functions and Python for 35 of 41.
+  and `process_all_csv_files`; then `create_research_project`,
+  `create_official_stats_project` (the same files, byte for byte),
+  `create_sector_script` and `create_dw_sector_script`, each in a case in
+  `conformance/cases/` (R and Python; Stata has none of them except
+  `dw_collaboration`, which `collab_out_of_band` already checks). R now has
+  a case for 39 of its 44 functions and Python for 39 of 41.
 
 ### Documentation
 

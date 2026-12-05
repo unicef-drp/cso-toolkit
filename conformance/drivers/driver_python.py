@@ -1047,7 +1047,160 @@ def markdown_report(cid: str) -> None:
               "missing_refused": miss["refused"], "missing_envelope": miss["envelope"]}, cid)
 
 
+def _toolkit_clone(case: dict, d: Path) -> Path:
+    """A git clone with r/DESCRIPTION and stub helpers, tagged: the same commit in every driver."""
+    import subprocess
+    c = case["clone"]
+    cl = d / "clone"
+    for f in c["files"]:
+        _put(cl, f"r/R/{f}", c["stub"].format(file=f, tag=c["tag"]))
+    _put(cl, "r/DESCRIPTION", c["description"])
+    env = dict(os.environ, GIT_AUTHOR_DATE=c["date"], GIT_COMMITTER_DATE=c["date"])
+    for args in (["init", "--quiet"], ["add", "--", "r"], ["commit", "--quiet", "-m", "stubs"],
+                 ["tag", c["tag"]]):
+        res = subprocess.run(["git", "-C", str(cl), "-c", "user.name=certify",
+                              "-c", "user.email=certify@example.org", "-c", "core.autocrlf=false",
+                              "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", *args],
+                             env=env, capture_output=True, text=True)
+        if res.returncode != 0:
+            raise RuntimeError(f"git {' '.join(args)}: {res.stderr}")
+    return cl
+
+
+def _certify_user():
+    old = {k: os.environ.get(k) for k in ("USERNAME", "USER", "CSO_TOOLKIT_ROOT")}
+    os.environ.update(USERNAME="certify", USER="certify")
+    os.environ.pop("CSO_TOOLKIT_ROOT", None)
+
+    def restore():
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    return restore
+
+
+def project_scaffold(cid: str) -> None:
+    case = _case(cid)
+    d = _fresh(cid).resolve()
+    restore = _certify_user()
+    plain()
+    try:
+        cl = _toolkit_clone(case, d)
+        rows = []
+        for kind, fn in (("research", m.create_research_project),
+                         ("official-stats", m.create_official_stats_project)):
+            root = d / kind / "certproj"
+            res = fn(root, "multi-producer", members=["ann", "bob"], title="A Title",
+                     vendor=True, toolkit_source=cl, workflows=True)
+            for rel, status in zip(res["path"], res["status"]):
+                rows.append({"kind": kind, "path": rel, "status": status,
+                             "sha256": hashlib.sha256((root / rel).read_bytes()).hexdigest()})
+        out_csv(pd.DataFrame(rows, columns=["kind", "path", "status", "sha256"]), cid)
+    finally:
+        restore()
+        plain()
+
+
+def _no_files(p: Path) -> bool:
+    return not p.exists() or not any(x.is_file() for x in p.rglob("*"))
+
+
+def project_scaffold_guards(cid: str) -> None:
+    case = _case(cid)
+    d = _fresh(cid).resolve()
+    restore = _certify_user()
+    plain()
+    try:
+        cl = _toolkit_clone(case, d)
+        f = m.create_research_project
+        root = d / "certproj"
+        no_model = _refused(lambda: f(root, None))
+        bad_model = _refused(lambda: f(root, "solo"))
+        nothing_written = _no_files(root)
+        first = f(root, "single-producer")
+        second = f(root, "single-producer")
+        (root / "README.md").write_bytes(b"# edited by hand\n")
+        (root / "CONTRIBUTING.md").unlink()
+        conflict = _refused(lambda: f(root, "single-producer"))
+        stopped_before_writing = not (root / "CONTRIBUTING.md").exists()
+        over = f(root, "single-producer", overwrite=True)
+        st = dict(zip(over["path"], over["status"]))
+        o = m.create_official_stats_project
+        (d / "not_a_clone").mkdir()
+        no_clone = _refused(lambda: o(d / "oc1", "single-producer", vendor=True,
+                                      toolkit_source=d / "not_a_clone"))
+        no_tag = _refused(lambda: o(d / "oc2", "single-producer", vendor=True, toolkit_source=cl,
+                                    toolkit_version="v0.0.1"))
+        out_json({
+            "no_model_refused": no_model["refused"], "no_model_envelope": no_model["envelope"],
+            "bad_model_refused": bad_model["refused"], "bad_model_envelope": bad_model["envelope"],
+            "refusals_wrote_nothing": nothing_written,
+            "first_all_written": set(first["status"]) == {"written"},
+            "second_all_unchanged": set(second["status"]) == {"unchanged"},
+            "same_files_both_runs": list(first["path"]) == list(second["path"]),
+            "conflict_refused": conflict["refused"], "conflict_envelope": conflict["envelope"],
+            "conflict_stopped_before_writing": stopped_before_writing,
+            "overwrite_readme": st.get("README.md"), "overwrite_contributing": st.get("CONTRIBUTING.md"),
+            "overwrite_others_unchanged": {s for p, s in st.items()
+                                           if p not in ("README.md", "CONTRIBUTING.md")} == {"unchanged"},
+            "vendor_not_a_clone_refused": no_clone["refused"],
+            "vendor_not_a_clone_envelope": no_clone["envelope"],
+            "vendor_no_tag_refused": no_tag["refused"], "vendor_no_tag_envelope": no_tag["envelope"],
+            "vendor_refusals_wrote_nothing": _no_files(d / "oc1") and _no_files(d / "oc2"),
+        }, cid)
+    finally:
+        restore()
+        plain()
+
+
+def sector_scripts(cid: str) -> None:
+    import re
+    d = _fresh(cid).resolve()
+    plain()
+
+    def info(path: str, under: Path, name: str) -> dict:
+        p = Path(path)
+        text = p.read_text(encoding="utf-8")
+        calls = re.findall(r"(?:file\.path|Path)\(projectFolder, ([^)]*)\)", text)
+        try:
+            compile(text, str(p), "exec")
+            parses = True
+        except SyntaxError:
+            parses = False
+        return {"path": p.resolve().relative_to(under.resolve()).with_suffix("").as_posix(),
+                "exists": p.is_file(),
+                "input": re.findall(r"[\"']([^\"']*)[\"']", calls[0]) if calls else None,
+                "output": re.findall(r"[\"']([^\"']*)[\"']", calls[1]) if len(calls) > 1 else None,
+                "names_sector": f"{name} Run Script" in text,
+                "parses": parses}
+
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        dw = m.create_dw_sector_script("Water and Sanitation", "ws", project_root=d / "dw")
+        first = info(dw, d / "dw", "Water and Sanitation")
+        again = _refused(lambda: m.create_dw_sector_script("Water and Sanitation", "ws",
+                                                           project_root=d / "dw"))
+        # A hand edit, so the checks below prove overwrite=True rewrote the script.
+        Path(dw).write_bytes(b"# edited by hand\n")
+        over = m.create_dw_sector_script("Water and Sanitation", "ws", project_root=d / "dw",
+                                         overwrite=True)
+        gen = m.create_sector_script("Nutrition", "nt", base_dir=d / "gen")
+        custom = m.create_sector_script("Nutrition", "nt", base_dir=d / "custom",
+                                        input_subpath=["in", "raw"], output_subpath=["out"])
+    out_json({"dw": first, "exists_refused": again["refused"],
+              "exists_envelope": again["envelope"], "overwrite_same_path": Path(over) == Path(dw),
+              "overwritten": info(over, d / "dw", "Water and Sanitation"),
+              "overwrite_replaced_the_edit": "# edited by hand" not in Path(over).read_text(encoding="utf-8"),
+              "generic": info(gen, d / "gen", "Nutrition"), "custom": info(custom, d / "custom", "Nutrition")}, cid)
+
+
 CASES = {
+    "project_scaffold": project_scaffold,
+    "project_scaffold_guards": project_scaffold_guards,
+    "sector_scripts": sector_scripts,
     "script_rules": script_rules,
     "markdown_report": markdown_report,
     "vendor_update_path": vendor_update_path,
