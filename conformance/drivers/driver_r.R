@@ -294,6 +294,47 @@ cases <- list(
 				grepl("CANONICAL INTEGRITY", conditionMessage(e_mirror)),
 			envelope = !is.null(e_drift) && is_envelope(e_drift)
 		), id)
+	},
+
+	file_sha256 = function(id) {
+		d <- fx("sha256")
+		h <- function(f) .dw_sha256_file(file.path(d, f))
+		errs <- function(p) inherits(try(.dw_sha256_file(p), silent = TRUE), "try-error")
+		out_json(list(all_bytes = h("all_bytes.bin"), crlf = h("crlf.csv"), lf = h("lf.csv"),
+		              empty = h("empty.csv"), missing_error = errs(file.path(d, "absent.csv")),
+		              folder_error = errs(d)), id)
+	},
+
+	save_line_endings = function(id) {
+		plain()
+		d <- file.path(work, id)
+		dir.create(d, showWarnings = FALSE)
+		small <- as.data.frame(dw_use(fx(file.path("sha256", "lf.csv"))))
+		ind <- as.data.frame(dw_use(fx("indicators.csv")))
+		save <- function(x, f) {
+			p <- file.path(d, f)
+			dw_save(x, path = p, overwrite = TRUE, provenance = FALSE)
+			p
+		}
+		bytes <- function(p) {
+			con <- if (grepl("\\.gz$", p)) gzfile(p, "rb") else file(p, "rb")
+			on.exit(close(con))
+			readBin(con, "raw", n = 1e7)
+		}
+		cr <- function(p) sum(bytes(p) == as.raw(0x0d))
+		file_raw <- function(p) readBin(p, "raw", file.size(p))
+		gz_a <- file_raw(save(ind, "ind.csv.gz"))
+		gz_b <- file_raw(save(ind, "ind2.csv.gz"))
+		out_json(list(
+			small_csv_sha256 = digest::digest(bytes(save(small, "small.csv")), algo = "sha256",
+			                                  serialize = FALSE),
+			csv_cr_bytes = cr(save(ind, "ind.csv")),
+			tsv_cr_bytes = cr(save(ind, "ind.tsv")),
+			gz_cr_bytes  = cr(file.path(d, "ind.csv.gz")),
+			gz_mtime = sum(as.integer(gz_a[5:8]) * 256^(0:3)),
+			gz_has_name = bitwAnd(as.integer(gz_a[4]), 8L) != 0L,
+			gz_saves_identical = identical(gz_a, gz_b)
+		), id)
 	}
 )
 

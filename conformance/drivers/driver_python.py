@@ -365,6 +365,50 @@ def stage_lifecycle(cid: str) -> None:
         plain()
 
 
+def file_sha256(cid: str) -> None:
+    from cso_toolkit.dw_project import _sha256_file
+    d = Path(fx("sha256"))
+
+    def errs(p: Path) -> bool:
+        try:
+            _sha256_file(p)
+        except OSError:
+            return True
+        return False
+
+    out_json({"all_bytes": _sha256_file(d / "all_bytes.bin"), "crlf": _sha256_file(d / "crlf.csv"),
+              "lf": _sha256_file(d / "lf.csv"), "empty": _sha256_file(d / "empty.csv"),
+              "missing_error": errs(d / "absent.csv"), "folder_error": errs(d)}, cid)
+
+
+def save_line_endings(cid: str) -> None:
+    import gzip
+    plain()
+    d = work / cid
+    d.mkdir(parents=True, exist_ok=True)
+    small = m.dw_use(fx("sha256/lf.csv"))
+    ind = m.dw_use(fx("indicators.csv"))
+
+    def save(x, f: str) -> Path:
+        p = d / f
+        m.dw_save(x, path=p, overwrite=True, provenance=False)
+        return p
+
+    def raw(p: Path) -> bytes:
+        b = p.read_bytes()
+        return gzip.decompress(b) if p.suffix == ".gz" else b
+
+    gz_a = save(ind, "ind.csv.gz").read_bytes()
+    gz_b = save(ind, "ind2.csv.gz").read_bytes()
+    out_json({"small_csv_sha256": hashlib.sha256(raw(save(small, "small.csv"))).hexdigest(),
+              "csv_cr_bytes": raw(save(ind, "ind.csv")).count(b"\r"),
+              "tsv_cr_bytes": raw(save(ind, "ind.tsv")).count(b"\r"),
+              "gz_cr_bytes": raw(d / "ind.csv.gz").count(b"\r"),
+              "gz_mtime": int.from_bytes(gz_a[4:8], "little"),
+              "gz_has_name": bool(gz_a[3] & 0x08),
+              "gz_saves_identical": gz_a == gz_b}, cid)
+
+
 CASES = {
     "io_roundtrip_csv": lambda cid: roundtrip("indicators.csv", "csv", cid),
     "io_roundtrip_dta": lambda cid: roundtrip("indicators.csv", "dta", cid),
@@ -383,6 +427,8 @@ CASES = {
     "provenance_diff_status": provenance_diff_status,
     "collab_out_of_band": collab_out_of_band,
     "stage_lifecycle": stage_lifecycle,
+    "file_sha256": file_sha256,
+    "save_line_endings": save_line_endings,
 }
 
 for cid in case_ids:

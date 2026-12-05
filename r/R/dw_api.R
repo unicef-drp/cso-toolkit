@@ -399,7 +399,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 		files <- files[!grepl("\\.provenance\\.json$", files)]
 		for (f in files) {
 			ext <- tools::file_ext(f)
-			fi  <- file.info(f)
+			fi  <- file.info(f, extra_cols = FALSE)
 			prov_path <- paste0(f, ".provenance.json")
 			fetched_at <- NA_character_
 			if (file.exists(prov_path) && requireNamespace("jsonlite", quietly = TRUE)) {

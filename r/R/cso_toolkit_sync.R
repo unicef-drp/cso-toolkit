@@ -148,7 +148,7 @@
 #' Read a file as raw bytes
 #' @keywords internal
 #' @noRd
-.cso_bytes <- function(f) readBin(f, "raw", n = file.info(f)$size)
+.cso_bytes <- function(f) readBin(f, "raw", n = file.size(f))
 
 #' Resolve a local cso-toolkit clone
 #'

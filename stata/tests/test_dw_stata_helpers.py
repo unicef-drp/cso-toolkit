@@ -36,6 +36,28 @@ def test_sha256_and_timestamps(tmp_path):
     assert h.parse_iso("21 Nov 2026 10:00:00") is None        # Stata's old local format
 
 
+def test_sha256_file_matches_the_other_languages(tmp_path):
+    # Mirror of R's test-dw_sha256_file.R and Python's test_sha256_file.py:
+    # the hash dw_save records from Stata, which has no SHA-256 of its own.
+    files = {
+        "all_bytes.bin": bytes(range(256)),
+        "crlf.csv": b"iso3,value\r\nAFG,1\r\nBGD,2\r\n",
+        "lf.csv": b"iso3,value\nAFG,1\nBGD,2\n",
+        "empty.csv": b"",
+        "blocks.bin": bytes(i % 251 for i in range((1 << 20) + 7)),  # over one 1 MiB read
+    }
+    for name, data in files.items():
+        (tmp_path / name).write_bytes(data)
+        assert h.sha256_file(str(tmp_path / name)) == hashlib.sha256(data).hexdigest(), name
+    assert h.sha256_file(str(tmp_path / "empty.csv")) == (
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+    assert h.sha256_file(str(tmp_path / "lf.csv")) != h.sha256_file(str(tmp_path / "crlf.csv"))
+    with pytest.raises(FileNotFoundError):
+        h.sha256_file(str(tmp_path / "absent.csv"))
+    with pytest.raises(OSError):      # IsADirectoryError, or PermissionError on Windows
+        h.sha256_file(str(tmp_path))
+
+
 def test_no_sidecar_or_no_file_fires_nothing(tmp_path):
     p = tmp_path / "x.dta"
     r = h.preflight(str(p), "jp", "2000-01-01T00:00:00+0000", False)

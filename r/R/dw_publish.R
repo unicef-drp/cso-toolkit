@@ -205,7 +205,7 @@ dw_publish <- function(path,
 	}
 
 	# Path must exist (and be a file, not a directory)
-	if (!file.exists(path) || file.info(path)$isdir) {
+	if (!file.exists(path) || dir.exists(path)) {
 		stop(sprintf(
 			"[cso_toolkit.dw_publish] Local artifact not found at path: %s\n  Why: dw_publish() submits an EXISTING file -- it does not write one. Call dw_save() first if the artifact has not been deposited yet.\n  Fix: confirm the path, OR call dw_save(...) first to produce the file.",
 			path
@@ -276,7 +276,7 @@ dw_publish <- function(path,
 .dw_publish_sha256_or_na <- function(path) {
 	if (requireNamespace("digest", quietly = TRUE) && file.exists(path)) {
 		tryCatch(
-			digest::digest(file = path, algo = "sha256"),
+			.dw_sha256_file(path),
 			error = function(e) NA_character_
 		)
 	}
@@ -289,7 +289,7 @@ dw_publish <- function(path,
 #' @keywords internal
 #' @noRd
 .dw_publish_bytes_or_na <- function(path) {
-	tryCatch(as.numeric(file.info(path)$size), error = function(e) NA_real_)
+	tryCatch(as.numeric(file.size(path)), error = function(e) NA_real_)
 }
 
 #' Current user from env (cross-platform) or NA

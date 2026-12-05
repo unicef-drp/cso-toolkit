@@ -176,7 +176,7 @@ dw_set_collaboration <- function(model = c("single-producer", "multi-producer"),
 		bl <- list(collaboration = model, at = now, by = me)
 		for (sc in sidecars) {
 			new <- tryCatch(
-				.dw_baseline_text(rawToChar(readBin(sc, "raw", n = file.info(sc)$size)), bl),
+				.dw_baseline_text(rawToChar(readBin(sc, "raw", n = file.size(sc))), bl),
 				error = function(e) NULL)
 			if (is.null(new)) next
 			tmp <- paste0(sc, ".tmp")

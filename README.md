@@ -457,6 +457,7 @@ Semantic versioning (MAJOR.MINOR.PATCH).
 | `v0.11.1` | 2026-11-22 | Patch ([#214](https://github.com/unicef-drp/cso-toolkit/pull/214), closes #213): `cso_toolkit_check()` suggests `cso_toolkit_sync()` (release notes first) in its behind-target warning and notices, and drops the manual re-pin step; the template vintage check and handbook chapters 34 and 44 follow. No API change. |
 | `v0.12.0` | 2026-11-24 | Python catches up with R: `aggregate_data_v2(method = "total")` ([#221](https://github.com/unicef-drp/cso-toolkit/pull/221)), `dw_api_fetch(api = "csv")` ([#222](https://github.com/unicef-drp/cso-toolkit/pull/222)), `dw_stage()` and `dw_use(stage =)` ([#223](https://github.com/unicef-drp/cso-toolkit/pull/223)); Python finds Z: on a mapped network drive ([#227](https://github.com/unicef-drp/cso-toolkit/pull/227), closes #225); two new parity cases; handbook appendix G explains how the three languages are certified. MINOR: new in Python only. |
 | `v0.12.1` | 2026-11-24 | Patch: `create_profile()` output works with scaffolded sector scripts ([#248](https://github.com/unicef-drp/cso-toolkit/pull/248), closes #236); contract-auditor pattern fixes ([#250](https://github.com/unicef-drp/cso-toolkit/pull/250), closes #237); a Python `wb` cache readable by `dw_pop()`, `timeout=` on Python's API fetchers and clearer messages ([#252](https://github.com/unicef-drp/cso-toolkit/pull/252), closes #240); the handbook restructured so each fact has one home, with coverage generated from the code (#234–#247). |
+| `v0.13.0` | 2026-12-05 | Same bytes and hashes on every system: `dw_save()` writes CSV, TSV and TXT with LF line endings in R and Python ([#266](https://github.com/unicef-drp/cso-toolkit/pull/266)) and Python's gzipped CSVs hash the same on every save ([#269](https://github.com/unicef-drp/cso-toolkit/pull/269)); hashing a file on Z: no longer warns or slows down in R ([#262](https://github.com/unicef-drp/cso-toolkit/pull/262)); a parity case for file hashes ([#263](https://github.com/unicef-drp/cso-toolkit/pull/263)); the Python suites run in CI on Windows, macOS and Linux ([#264](https://github.com/unicef-drp/cso-toolkit/pull/264)); Stata's suites in the parity certificate and checked version stamps ([#256](https://github.com/unicef-drp/cso-toolkit/pull/256)); `sh tools/check` and a pre-push hook ([#257](https://github.com/unicef-drp/cso-toolkit/pull/257)). MINOR: a CSV re-saved on Windows gets a new `sha256` once. |
 | `v1.0.0` | _committed API_ | After the `ed` sector pilot lands and a second sector vendors the helpers without modification. |
 
 **Changelog.** Per-release notes — including breaking-change migration
@@ -475,13 +476,13 @@ layer runs.
 |---|---|
 | **R `testthat` suite** (`r/tests/testthat/`, 125+ assertions) | Unit + regression coverage for every helper. `expect_envelope()` asserts the `[cso_toolkit.<func>] WHAT / Why / Fix` shape on every raise. |
 | **R `R CMD check`** | Rd syntax, NAMESPACE drift, undefined globals, `\examples{}` blocks. Target: 0 errors / 0 warnings / 0 notes. |
-| **Python pytest suite** (`python/tests/`) | Unit and regression tests for the Python port. Local: `pytest python/tests`. Not run in CI. |
+| **Python pytest suite** (`python/tests/`) | Unit and regression tests for the Python port. CI runs them on Windows, macOS and Linux (`.github/workflows/python-tests.yml`). Local: `pytest python/tests`. |
 | **Conformance harness** (`conformance/`, `.github/workflows/conformance.yml`) | R and Python round-trip the shared fixture and must agree within 1e-9; runs on push / PR to `main` and `develop`. Stata has no CI job ([#133](https://github.com/unicef-drp/cso-toolkit/issues/133)). |
 | **Parity certificate** (`sh tools/certify`, `.github/workflows/parity-certificate.yml`) | The cross-language cases in `conformance/cases/` run in R, Python and Stata locally; `--record` commits `.parity/<hash>.json`; CI verifies a passing certificate on PRs into `main`. |
 | **Python smoke test** (`python/tests/manual/smoke_test.py`, 20 invariants) | Round-trip behaviour, provenance sidecar, mode contract, B1–B4 regressions. **Manual-only** — run via `python python/tests/manual/smoke_test.py`. |
 | **Python error-envelope test** (`python/tests/manual/error_envelope_test.py`, 30 paths) | Every public raise carries the standard envelope. **Manual-only.** |
 | **R manual smoke** (`r/tests/manual/check_consumer_side.R`) | End-to-end vendoring scenario against `api.github.com`. **Manual-only.** |
-| **GitHub Actions** (`.github/workflows/r-check.yml`) | Runs `R CMD check` (which invokes the R `testthat` suite) across `ubuntu-latest` (R release + devel), `macos-latest` (release), and `windows-latest` (release) on every push / PR. The Python pytest, Python manual and R-manual layers above are **not run in CI**. |
+| **GitHub Actions** (`.github/workflows/r-check.yml`) | Runs `R CMD check` (which invokes the R `testthat` suite) across `ubuntu-latest` (R release + devel), `macos-latest` (release), and `windows-latest` (release) on every push / PR; `.github/workflows/python-tests.yml` runs the Python pytest suite on the same three systems. The Python manual and R-manual layers above are **not run in CI**. |
 
 ---
 
@@ -513,7 +514,7 @@ or `create_official_stats_project()`):
 Code under [MIT](LICENSE); documentation under CC BY 4.0.
 
 > UNICEF Chief Statistician Office, *cso-toolkit: Shared helpers and
-> operating model for child-indicator data warehousing*, v0.12.1 (2026),
+> operating model for child-indicator data warehousing*, v0.13.0 (2026),
 > <https://github.com/unicef-drp/cso-toolkit>
 
 ---

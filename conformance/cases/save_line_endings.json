@@ -1,0 +1,34 @@
+{
+  "id": "save_line_endings",
+  "title": "dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes",
+  "surface": [
+    "dw_save",
+    "dw_use"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "sha256",
+    "indicators.csv"
+  ],
+  "expect": {
+    "small_csv_sha256": "cf4e767a73bdbad04a509d02bc0bce243b8bc691a8fab1a71dac7e4eb4dedb41",
+    "csv_cr_bytes": 0,
+    "tsv_cr_bytes": 0,
+    "gz_cr_bytes": 0,
+    "gz_mtime": 0,
+    "gz_has_name": false,
+    "gz_saves_identical": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "notes": "small_csv_sha256 is the hash of sha256/lf.csv itself: read with dw_use and saved again with dw_save, the file must come back byte for byte, in both languages, on whatever system the certificate runs. The CR counts are of indicators.csv saved as .csv, .tsv and .csv.gz (decompressed). Before LF was pinned, data.table::fwrite and pandas wrote CR LF on Windows. gz_mtime and gz_has_name read the header of ind.csv.gz (RFC 1952: MTIME, and the FNAME flag); gz_saves_identical compares two saves of indicators.csv to different .gz paths byte for byte. pandas' gzip header recorded the save time and the temporary file's name, so the .gz file's own hash changed on every save; R's never did. The .gz bytes are not compared across languages: R and Python compress with different settings.",
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata's dw_save writes .dta only; it has no CSV writer."
+    }
+  },
+  "divergences": {}
+}

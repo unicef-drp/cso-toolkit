@@ -90,6 +90,15 @@ def _str1(value: Any) -> Optional[str]:
 
 
 def _sha256_file(path: Union[str, Path]) -> str:
+    """SHA-256 of a file's bytes, as a lower-case hex digest.
+
+    The one place the Python toolkit hashes a file: dw_io and dw_deposit
+    import it from here. It streams 64 KiB blocks through hashlib, so a file
+    of any size is hashed without loading it, and it never asks for the
+    file's owner (R's digest(file = ) did, through file.info(), and warned on
+    the Z: drive). A missing path or a folder raises OSError. Parity case
+    file_sha256 holds it to R and to Stata's helper.
+    """
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for block in iter(lambda: f.read(65536), b""):

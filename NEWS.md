@@ -6,6 +6,154 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.13.0 (2026-12-05)
+
+Saved files and their hashes no longer depend on the system or the save.
+`dw_save()` ends CSV, TSV and TXT lines with LF on every system, in R and
+Python (#266), and Python's gzipped CSVs hash the same on every save
+(#269). Hashing a file on Z: (Azure Files) no longer warns or takes twice
+as long in R (#262). The three languages' file hashes are held to each
+other by a new parity case (#263), the Python suites run in CI on Windows,
+macOS and Linux (#264). The parity certificate runs Stata's own test
+suites and the version stamps are checked (#256), and one local check,
+`sh tools/check`, runs before every push (#257). MINOR: no function's
+signature changes, but on
+Windows a CSV re-saved after the update has new bytes and a new
+`sha256` once (see the Migration notes).
+
+### Changed
+
+- **`dw_save()` writes CSV, TSV and TXT with LF line endings on every
+  system (R and Python).** `data.table::fwrite` and pandas end lines with
+  CR LF on Windows and LF elsewhere, so the same data saved on two systems
+  had different bytes and a different `sha256` in its sidecar. Lines now
+  end with LF everywhere, gzipped or not. R and Python write the same bytes
+  for the same table: the new parity case `save_line_endings` re-saves a
+  file and must get it back byte for byte. To keep CR LF, pass
+  `eol = "\r\n"` (R) or `lineterminator = "\r\n"` (Python).
+  `dialect = "base"` (R) still reproduces `utils::write.csv()`, CR LF on
+  Windows included. Stata's `dw_save` writes `.dta` only, so it is
+  unaffected.
+  - **Migration:** nothing to change in code. On Windows, the first
+    re-save of an existing CSV after the update has new bytes and so a new
+    `sha256`, though its values are the same. `dw_provenance_diff()` then
+    reports the output as changed once. The multi-producer guard already
+    treats a difference in line endings alone as no change (#178). A
+    tracked CSV in a repository with `* text=auto` stores LF in git
+    already, so git shows no change.
+
+### Fixed
+
+- **A gzipped CSV saved by Python has the same `sha256` on every save.**
+  `dw_save()` gzipped through pandas, whose gzip header records the save
+  time and the temporary file's name, so two saves of the same table gave
+  different `.gz` bytes and a different `sha256` in the sidecar. It now
+  writes through `gzip.GzipFile` with no time and no name in the header,
+  as R's `fwrite` already did. The decompressed bytes are unchanged. The
+  parity case `save_line_endings` checks the header and two saves in both
+  languages.
+  - **Migration:** nothing to change in code. The first re-save of an
+    existing `.csv.gz` after the update has a new `sha256`, once.
+
+- **Hashing a file on the Z: drive no longer warns (R).**
+  `digest::digest(file = )` checks the path with `file.info()`, which on
+  Windows also looks up the file's owner. On Z: (Azure Files) that lookup
+  fails, so every hash of a Z: file raised "cannot resolve owner of file"
+  and took longer; a deposit check over many files ended in "There were 50
+  or more warnings". The digest itself was right, and local and Teams
+  files did not warn.
+  - One internal helper, `.dw_sha256_file()`, now reads the bytes and
+    hashes them. Every R helper that hashes a file calls it:
+    `dw_check_deposit()`, `dw_fetch_inputs()`, `dw_verify_z()`,
+    `dw_stage()`, `dw_save()` (the sidecar and the multi-producer guards),
+    `dw_use()` when it freezes a remote file, and `dw_publish()`. The
+    digests are unchanged.
+  - `digest(file = )` still handles a path that is missing or is a folder
+    (it raises the error) and a file of 1 GB or more, which is not loaded
+    into memory (`options(dw.sha256_read_max = )` moves that line). A file
+    that large still warns on Z:.
+  - A bare `file.info()` had the same fault. `dw_verify_z(compare =
+    "size")`, the check `dw_use()` runs on a canonical read, warned on the
+    Z: copy; it and the other callers now use `file.size()` or
+    `extra_cols = FALSE`.
+  - Python and Stata hash with `hashlib` and never had the fault.
+  - A consumer needs no change beyond a sync. Its own code that calls
+    `digest::digest(file = )` on a Z: path keeps warning.
+
+### Checks
+
+- **The Python suites run in CI on Windows, macOS and Linux.** A new
+  workflow, `python-tests.yml`, runs the Python suites of
+  `sh tools/check --full` (the package, the Python helpers Stata's
+  `dw_save` calls, the parity harness, the tools and the handbook
+  scripts) with Python 3.11 on each system. Until now only R's tests ran in
+  CI, and Python's had run on Windows alone. Every change starts it except
+  one confined to `docs/` (the handbook bot's pull requests), because the
+  suites read most of the repository. pytest no longer imports the scripts
+  under `python/tests/manual/`, which run their checks at module scope.
+  Stata still runs only locally (#133).
+- **The three languages' file hashes are held to each other.** The new
+  parity case `file_sha256` runs each language's own hashing helper (R
+  `.dw_sha256_file()`, Python `_sha256_file()`, and for Stata
+  `dw_stata_helpers.sha256_file()`) on byte-exact fixtures: all 256 byte
+  values, CRLF text, the same text with LF, and an empty file. All three
+  must give the known SHA-256 of each and must raise an error for a missing
+  file or a folder. Python's two copies of `_sha256_file()` are now one, in
+  `dw_project.py`. Python and the Stata helper gained the unit tests R
+  already had. Stata has no SHA-256 of its own: its hashes come from
+  Python's `hashlib` through Stata's Python integration (Stata 16+).
+- **The parity certificate now runs Stata's own test suites.** With Stata
+  available, `sh tools/certify` runs every `stata/tests/test_*.do` in its
+  own batch Stata. A wrapper runs each suite under `capture` and writes its
+  return code to a result file, because batch Stata always exits 0 and its
+  log echoes source lines, so a "PASS" string in the log proves nothing; a
+  missing result file is a failure. Each suite ends with
+  `global cert_suite_done 1`, so one that `exit`s part way, which also
+  returns 0, fails too. `stata/tests` joins the certified paths,
+  so a certificate now also proves the Stata suites passed on that tree
+  (schema `cso_toolkit.parity/2`, with `stata_suites` and `suites_summary`).
+  `--record` refuses `--cases`, since a certificate covers every case.
+  `--verify` reads the certificate from git rather than the working tree,
+  and `--verify --rev <commit>` checks another commit; `--record`,
+  `--verify` and `--lint` can no longer be combined.
+- **Version stamps are checked.** `python3 tools/check_versions.py` fails
+  when any of the stamps a release writes by hand (in `r/`, `python/`,
+  `CITATION.cff`, `.zenodo.json`, `README.md`, `NEWS.md` and the handbook)
+  names another version or date than `r/DESCRIPTION` and its `NEWS.md`
+  heading. The `Conformance` workflow runs it. `r/DESCRIPTION`'s `Date:`,
+  left at 2026-06-28 since v0.5.1, now carries the release date.
+- **Parity case ids are permanent.** `sh tools/certify --lint` checks the
+  case files (the checks `conformance/tests` already made, now in
+  `certify.py`, plus the fields each kind needs). It fails when a case
+  reuses an id listed in `conformance/retired_ids.txt`, or when a case a
+  committed certificate records has gone without its id being retired. The
+  `Conformance` workflow runs it.
+- **One local check before pushing: `sh tools/check`.** It runs the version,
+  case-file, handbook-table and certificate checks in seconds
+  (`--full` adds the R and Python suites; `--release` makes a missing
+  certificate, or a dirty tree, fail; `--rev <commit>` and
+  `--release-rev <commit>` check other commits' certificates).
+  `.githooks/pre-push` runs it before every push and checks the certificate
+  of each commit being pushed: a commit pushed to `main` or as a `v*` tag
+  must have one and be the clean checkout, other commits only warn. Enable
+  it with `git config core.hooksPath .githooks`.
+- **CI skips changes that cannot affect it.** `R CMD check` no longer runs
+  for changes only in `docs/`, `book/`, `.parity/`, `conformance/`,
+  `NEWS.md` or `README.md`, and `Conformance` for changes only in `docs/` or
+  `.parity/`, so the handbook bot's pull requests run neither (their runs
+  had been ending as "workflow file issue" failures). A newer
+  push cancels a running `Parity certificate` check.
+- **`tools/certify` and `tools/docs-tables` find a Python that runs.** They
+  had taken Windows' Microsoft Store placeholder for `python3`, which exits
+  with "Python was not found", unless `CSO_PYTHON` was set.
+
+### Process
+
+- **A bug is fixed when its test has failed.** The test for a bug fix must
+  fail on the code before the fix and pass after it, and the pull request
+  shows the failure (handbook chapter "Contributing"). A pull request
+  template lists what the body should cover.
+
 ## v0.12.1 (2026-11-24)
 
 A patch: three bug fixes and a restructured handbook. Scaffolded sector
@@ -984,6 +1132,8 @@ deriving mirrors + sidecar. Sandbox-rooted inputs pass through unchanged
 (no behaviour change for already-working callers); canonical-rooted inputs
 now stage correctly. Found by the 2026-06-02 DW-Production reviewer-mode
 sector reproduction (nt).
+
+## v0.4.9 (2026-06-01)
 
 Headline feature: `dw_stage()` — reviewer-mode auto-stage with hash-
 guard. Reviewer pipelines that read canonical inputs which live on

@@ -1,6 +1,6 @@
 """Uniform read/write helpers for DW-Production Python pipelines.
 
-Toolkit version: 0.12.1
+Toolkit version: 0.13.0
 
 Python port of ``r/R/dw_io.R``.  Auto-dispatch by file extension; same
 mode contract (reviewer sessions cannot write to canonical without an
@@ -39,14 +39,15 @@ Public entry points:
 * :func:`dw_verify_z` — Teams vs Z: integrity check
 * :func:`dw_stage` — reviewer copy of a canonical input, hash-guarded
 * :func:`dw_isid` — Stata-style uniqueness check
-* :func:`dw_toolkit_version` — return the version stamp ("0.12.1")
+* :func:`dw_toolkit_version` — return the version stamp ("0.13.0")
 """
 
 from __future__ import annotations
 
 import datetime as _dt
 import getpass
-import hashlib
+import gzip
+import io
 import json
 import logging
 import os
@@ -58,7 +59,7 @@ from typing import Any, Iterable, Mapping, Optional, Sequence, Union
 import pandas as pd
 
 from . import _state
-from .dw_project import _collab_preflight, _current_user
+from .dw_project import _collab_preflight, _current_user, _sha256_file
 
 _log = logging.getLogger(__name__)
 
@@ -72,15 +73,6 @@ _KINDS = ("wrk", "raw", "meta")
 #: Tabular formats — :func:`dw_use` coerces these to the requested ``as_``
 #: return type.
 _TABULAR = ("csv", "tsv", "txt", "xlsx", "dta", "parquet")
-
-
-def _sha256_file(path: Union[str, Path]) -> str:
-    """Compute the sha256 hexdigest of a file by streaming 64 KiB blocks."""
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(65536), b""):
-            h.update(block)
-    return h.hexdigest()
 
 
 def _utc_now_iso() -> str:
@@ -119,7 +111,7 @@ def _dw_root_for(kind: str) -> Optional[str]:
 #: both to ``0.4.0``).  Exposed publicly via :func:`dw_toolkit_version`
 #: so callers can stamp logs / provenance and assert minimum-contract
 #: requirements in profile scripts.
-_TOOLKIT_VERSION = "0.12.1"
+_TOOLKIT_VERSION = "0.13.0"
 
 
 def dw_toolkit_version() -> str:
@@ -128,13 +120,13 @@ def dw_toolkit_version() -> str:
     Returns
     -------
     str
-        Semver string (``"0.12.1"``).
+        Semver string (``"0.13.0"``).
 
     Examples
     --------
     >>> from cso_toolkit import dw_toolkit_version
     >>> dw_toolkit_version()
-    '0.12.1'
+    '0.13.0'
     """
     return _TOOLKIT_VERSION
 
@@ -640,9 +632,30 @@ def dw_isid(
 
 def _write_csv(x: pd.DataFrame, path: str, sep: str = ",",
                na: str = "", compress: bool = False, **kwargs: Any) -> None:
-    """CSV/TSV/TXT writer (pandas wrapper).  Defaults match the R helper."""
-    compression: Optional[str] = "gzip" if compress else None
-    x.to_csv(path, sep=sep, na_rep=na, index=False, compression=compression, **kwargs)
+    """CSV/TSV/TXT writer (pandas wrapper).  Defaults match the R helper.
+
+    Lines end with LF on every system, so the same data gives the same bytes,
+    and the same sha256, on Windows, macOS and Linux (pandas' own default is
+    ``os.linesep``, CR LF on Windows). A caller's ``lineterminator`` wins.
+
+    Gzipped output is written through ``gzip.GzipFile`` with ``mtime=0`` and
+    no file name, so its header holds neither the save time nor the name of
+    the temporary file, and two saves of the same table give the same .gz
+    bytes and the same sha256, as R's ``fwrite`` does. (pandas'
+    ``compression="gzip"`` records both.)
+    """
+    kwargs.setdefault("lineterminator", "\n")
+    if not compress:
+        x.to_csv(path, sep=sep, na_rep=na, index=False, **kwargs)
+        return
+    # The wrapper owns the encoder, so a caller's encoding= and errors= go
+    # to it, as pandas' own writer would apply them.
+    encoding = kwargs.pop("encoding", None) or "utf-8"
+    errors = kwargs.pop("errors", None) or "strict"
+    with open(path, "wb") as raw, \
+            gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz, \
+            io.TextIOWrapper(gz, encoding=encoding, errors=errors, newline="") as text:
+        x.to_csv(text, sep=sep, na_rep=na, index=False, **kwargs)
 
 
 def _write_xlsx(x: Any, path: str, sheet: str = "Sheet1", **kwargs: Any) -> None:
@@ -818,7 +831,7 @@ def dw_save(
     Extension                    Writer
     ===========================  =======================================
     ``.csv`` / ``.tsv`` / ``.txt``  ``pandas.DataFrame.to_csv``
-    ``.csv.gz`` / ``.tsv.gz``       ``to_csv(compression="gzip")``
+    ``.csv.gz`` / ``.tsv.gz``       ``to_csv`` into ``gzip.GzipFile(mtime=0)``
     ``.xlsx``                       ``openpyxl`` (DF or dict of DFs)
     ``.pkl`` / ``.pickle``          ``pickle.dump``
     ``.dta``                        ``pandas.DataFrame.to_stata``
