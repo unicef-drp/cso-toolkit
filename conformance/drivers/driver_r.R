@@ -228,7 +228,9 @@ cases <- list(
 		warned <- NULL
 		by_w <- withCallingHandlers(dw_regions(x, value = "value", weight = "w"),
 		                            warning = function(w) {warned <<- conditionMessage(w); invokeRestart("muffleWarning")})
-		by_pop <- suppressWarnings(dw_regions(x, value = "value"))
+		# 2021: AAA has 110 and BBB none, so BBB takes its latest year (55 in 2022).
+		# Unequal weights, so an unweighted mean (15) would not pass.
+		by_pop <- suppressWarnings(dw_regions(transform(x, TIME_PERIOD = 2021L), value = "value"))
 		out_json(list(
 			weight_column = regional(by_w),
 			population = regional(by_pop),
