@@ -1,0 +1,29 @@
+{
+  "id": "file_sha256",
+  "title": "Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder",
+  "surface": [
+    ".dw_sha256_file",
+    "_sha256_file",
+    "sha256_file"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "sha256"
+  ],
+  "expect": {
+    "all_bytes": "40aff2e9d2d8922e47afd4648e6967497158785fbd1da870e7110266bf944880",
+    "crlf": "7f466264557fa160316a551d654e4169179a15a84d4f19aab843617c45ebac88",
+    "lf": "cf4e767a73bdbad04a509d02bc0bce243b8bc691a8fab1a71dac7e4eb4dedb41",
+    "empty": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "missing_error": true,
+    "folder_error": true
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The internal helper every sidecar, deposit check and staged copy takes its sha256 from: R .dw_sha256_file() (dw_io.R), Python _sha256_file() (dw_project.py), and for Stata dw_stata_helpers.sha256_file(), which dw_save calls through Stata's Python. The fixtures are byte-exact (.gitattributes: -text): all 256 byte values, CRLF text, the same text with LF, and an empty file. CRLF and LF differ on purpose: a hash is of the bytes, not the content.",
+  "gaps": {},
+  "divergences": {}
+}

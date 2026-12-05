@@ -259,6 +259,26 @@ program define case_compare_same_file
     _cert_json, id(`id') body(`"{"refused": `s_r', "envelope": `s_e'}"')
 end
 
+* The hash dw_save records, from dw_stata_helpers.py through Stata's Python.
+program define case_file_sha256
+    local id file_sha256
+    quietly _dw_py
+    if r(ok) != 1 {
+        di as error "file_sha256: Stata's Python integration is not available"
+        exit 198
+    }
+    python: import os, sfi, dw_stata_helpers as _h; _d = os.path.join(sfi.Macro.getGlobal("CERT_FIX"), "sha256"); [sfi.Macro.setLocal(k, _h.sha256_file(os.path.join(_d, f))) for k, f in (("s_all", "all_bytes.bin"), ("s_crlf", "crlf.csv"), ("s_lf", "lf.csv"), ("s_empty", "empty.csv"))]
+    capture python: import os, sfi, dw_stata_helpers as _h; _h.sha256_file(os.path.join(sfi.Macro.getGlobal("CERT_FIX"), "sha256", "absent.csv"))
+    local miss = _rc != 0
+    capture python: import os, sfi, dw_stata_helpers as _h; _h.sha256_file(os.path.join(sfi.Macro.getGlobal("CERT_FIX"), "sha256"))
+    local fold = _rc != 0
+    _cert_bool `miss'
+    local s_m `r(s)'
+    _cert_bool `fold'
+    local s_f `r(s)'
+    _cert_json, id(`id') body(`"{"all_bytes": "`s_all'", "crlf": "`s_crlf'", "lf": "`s_lf'", "empty": "`s_empty'", "missing_error": `s_m', "folder_error": `s_f'}"')
+end
+
 * ---- run -----------------------------------------------------------
 
 foreach id of global CERT_CASES {
