@@ -107,6 +107,23 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **R's weak tests now fail when the behaviour breaks.** The R tests the QA
+  audit listed as weak (they would pass with the behaviour broken) now check
+  the behaviour itself:
+  - refused overwrites leave every copy of a deposit byte for byte, and a
+    duplicate-key refusal writes nothing;
+  - errors are matched by their reason and envelope, not by any error;
+  - `dw_regions` checks the population and births weighting;
+  - the pipe guards, the alias exports and the footnote text are read from
+    the source;
+  - `dw_stage`'s Z:-first source, its no-re-copy check (with a control)
+    and its refusal envelopes are pinned;
+  - `cso_toolkit_check`'s quiet and reviewer contracts are checked;
+  - a timed-out git counts as "not settled" on Windows too, through a stub;
+  - a profile is run to show it keeps a `rootFolder` set first.
+
+  Each new check was seen to fail on a mutated copy of the code where it
+  could be. The audit README records the rows left as they are, and why.
 - **Every function has a parity case.** `api_inventory` and
   `pop_from_cache` check `dw_api_inventory` and `dw_pop` in R and Python,
   from cache files, so nothing is fetched. `verbosity_options`,
