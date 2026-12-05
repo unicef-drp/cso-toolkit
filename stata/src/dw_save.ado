@@ -1,4 +1,4 @@
-*! version 1.3 21NOV2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.4 05DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax
@@ -6,6 +6,9 @@
 *! v1.3: multi-producer guards and lineage fields (cso_project.yml,
 *!       -takeover-); sha256 and an ISO-8601 UTC written_at in every
 *!       sidecar when Stata's Python integration is available (#168, #191)
+*! v1.4: the reviewer guard follows dw_is_canonical(): $teamsFolderCanonical
+*!       and the OneDrive-synced library too; whole folder names, any
+*!       slashes, a trailing slash, letter case on Windows
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
@@ -18,9 +21,10 @@
 *      R helpers emit, so reviewer-mode integrity checks work across
 *      both languages.
 *
-* Mode contract: if `$dw_mode == "reviewer"` and the target path matches
-* the canonical roots ($teamsWrkDataCanonical / $teamsRawDataCanonical)
-* OR the Z: drive root ($dwZDrive; v0.4.0 broadening), the save is
+* Mode contract: if `$dw_mode == "reviewer"` and the target path lies under
+* a canonical root ($teamsWrkDataCanonical / $teamsRawDataCanonical /
+* $teamsFolderCanonical), the Z: drive root ($dwZDrive; v0.4.0 broadening)
+* or the OneDrive-synced Teams library (v1.4, _dwsave_canon), the save is
 * BLOCKED unless `allow_canonical_write` is passed. This mirrors
 * dw_save() in r/R/dw_io.R and dw_save() in python/src/dw_io.py.
 *
@@ -54,6 +58,46 @@ program define   _dwsave_jsonesc, rclass
     return local out `"`s'"'
 end
 
+* Is a folder in the deposit? Stata's dw_is_canonical() (r/R/dw_io.R): under
+* $teamsWrkDataCanonical, $teamsRawDataCanonical, $teamsFolderCanonical or
+* the Z: copy ($dwZDrive), or in the OneDrive-synced Teams library
+* (.../UNICEF/<team> - Documents/060.DW-MASTER/...). Slashes are made
+* forward, trailing slashes dropped and a relative path read from the
+* working folder; on Windows letter case is ignored. A root must match
+* whole folder names, so .../wrk-canary is not under .../wrk.
+* Returns r(canonical) 1/0, r(where) and r(root).
+cap program drop _dwsave_canon
+program define   _dwsave_canon, rclass
+    args p
+    local win = "`c(os)'" == "Windows"
+    local p = subinstr(`"`p'"', "\", "/", .)
+    if !(substr(`"`p'"', 1, 1) == "/" | substr(`"`p'"', 2, 1) == ":") {
+        local p = subinstr(c(pwd), "\", "/", .) + "/" + `"`p'"'
+    }
+    local p = regexr(`"`p'"', "/+$", "")
+    if `win' local p = lower(`"`p'"')
+    return local canonical 0
+    if ustrregexm(`"`p'/"', "/UNICEF/[^/]+ - Documents/060\.DW-MASTER/", `win') {
+        return local canonical 1
+        return local where "canonical (Teams) deposit"
+        return local root "OneDrive-synced Teams library"
+        exit
+    }
+    foreach g in teamsWrkDataCanonical teamsRawDataCanonical teamsFolderCanonical dwZDrive {
+        local r = subinstr(`"${`g'}"', "\", "/", .)
+        local r = regexr(`"`r'"', "/+$", "")
+        if `"`r'"' == "" continue
+        local rn `"`r'"'
+        if `win' local rn = lower(`"`r'"')
+        if strpos(`"`p'/"', `"`rn'/"') == 1 {
+            return local canonical 1
+            return local where = cond("`g'" == "dwZDrive", "Z: drive", "canonical (Teams) deposit")
+            return local root `"`r'"'
+            exit
+        }
+    }
+end
+
 cap program drop dw_save
 program define   dw_save, rclass
 
@@ -84,14 +128,12 @@ program define   dw_save, rclass
     * Reviewer sessions must keep canonical + Z: deposits read-only.
     *----------------------------------------------------------
     if "$dw_mode" == "reviewer" & "`allow_canonical_write'" == "" {
-        local guarded_roots `"$teamsWrkDataCanonical $teamsRawDataCanonical $dwZDrive"'
-        foreach root of local guarded_roots {
-            if "`root'" != "" & strpos("`path'", "`root'") == 1 {
-                local where "canonical (Teams) deposit"
-                if "`root'" == "$dwZDrive" local where "Z: drive"
-                noi di as error "{phang}[cso_toolkit.dw_save] Reviewer mode forbids writes to `where' [`root']. Pass -allow_canonical_write- to override (DBM bootstraps only).{p_end}"
-                error 459
-            }
+        _dwsave_canon `"`path'"'
+        if "`r(canonical)'" == "1" {
+            noi di as error `"{phang}[cso_toolkit.dw_save] Reviewer mode forbids writes to the `r(where)' [`r(root)'].{p_end}"'
+            noi di as error "{phang}  Why: reviewer sessions keep the canonical deposit and its Z: copy read-only; writes go to the sandbox.{p_end}"
+            noi di as error "{phang}  Fix: write under the sandbox (your profile's teamsWrkData), or pass -allow_canonical_write- for a deliberate Database Manager bootstrap.{p_end}"
+            error 459
         }
     }
 
