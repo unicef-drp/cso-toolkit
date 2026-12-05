@@ -1,11 +1,8 @@
 {
   "id": "file_sha256",
   "title": "Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder",
-  "surface": [
-    ".dw_sha256_file",
-    "_sha256_file",
-    "sha256_file"
-  ],
+  "surface": [],
+  "surface_detail": "the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata's helper sha256_file()",
   "kind": "json",
   "fixtures": [
     "sha256"

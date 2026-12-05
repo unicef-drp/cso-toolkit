@@ -17,7 +17,10 @@ Writes, under book/_generated/ (included by the handbook, never edited by hand):
 - badges/<function>.md     a one-line "which languages" note for chapters;
 - api-keys.md              the api= keys, per language, with cache format;
 - audit-rules.md           the contract auditor's rules, per language;
-- parity-cases.md          the parity certificate's cases.
+- parity-cases.md          the parity certificate's cases;
+- parity-functions.md      for each public function, the cases that check it in
+                           each language (from each case's `surface`, which
+                           must name exported functions only).
 
 Standard library only (Python 3.8+), like conformance/certify.py.
 """
@@ -52,19 +55,34 @@ def _collapse_aliases(names: set) -> set:
     return {n for n in names if not (n.startswith("dw_") and n[3:] in names)}
 
 
-def r_exports() -> set:
+def r_exports(aliases: bool = False) -> set:
+    """R's exported functions; with aliases=True, the dw_<x> aliases too."""
     text = (REPO / "r" / "NAMESPACE").read_text(encoding="utf-8")
-    return _collapse_aliases(set(re.findall(r"^export\(([^)]+)\)", text, flags=re.M)))
+    names = set(re.findall(r"^export\(([^)]+)\)", text, flags=re.M))
+    return names if aliases else _collapse_aliases(names)
 
 
-def python_exports() -> set:
+def python_exports(aliases: bool = False) -> set:
+    """Python's exported functions; with aliases=True, the dw_<x> aliases too."""
     tree = ast.parse((REPO / "python" / "src" / "__init__.py").read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
                 isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets):
             names = {ast.literal_eval(e) for e in node.value.elts}
-            return _collapse_aliases({n for n in names if not n.startswith("_")})
+            names = {n for n in names if not n.startswith("_")}
+            return names if aliases else _collapse_aliases(names)
     raise SystemExit("[docs-tables] python/src/__init__.py has no __all__ list.")
+
+
+def all_exports() -> dict:
+    """{language: every exported name, aliases included}."""
+    return {"r": r_exports(aliases=True), "python": python_exports(aliases=True),
+            "stata": stata_exports()}
+
+
+def canonical(name: str, exported: set) -> str:
+    """The table row for an exported name: dw_<x> is an alias of <x> when both exist."""
+    return name[3:] if name.startswith("dw_") and name[3:] in exported else name
 
 
 def stata_exports() -> set:
@@ -369,17 +387,135 @@ def render_cases(cs: list) -> str:
     return "\n".join(lines) + "\n"
 
 
+def case_surface(c: dict) -> dict:
+    """{language: [function, ...]} for each language a case checks or lists as a gap.
+
+    `surface` is a list of public function names, the same in every language,
+    or an object keyed by language when the languages test different
+    functions (R's generated profile against Stata's dw_load_config, say).
+    """
+    s = c.get("surface", [])
+    langs = list(c.get("languages", [])) + [lg for lg in c.get("gaps", {}) if lg in LANGS]
+    if isinstance(s, dict):
+        return {lg: list(s.get(lg, [])) for lg in langs}
+    return {lg: list(s) for lg in langs}
+
+
+def surface_errors(cs: list) -> list:
+    """Every `surface` that is not a list of functions the case's languages export."""
+    have = all_exports()
+    errs = []
+    for c in cs:
+        n_before = len(errs)
+        cid = c.get("id")
+        s = c.get("surface")
+        checked = [lg for lg in c.get("languages", []) if lg in LANGS]
+        named = list(c.get("languages", [])) + list(c.get("gaps", {}))
+        if isinstance(s, dict):
+            for k in s:
+                if k not in named:
+                    errs.append(f"case `{cid}`: `surface` has a key {k!r}, which is in neither "
+                                f"`languages` nor `gaps`.")
+            parts = list(s.items())
+        elif isinstance(s, list):
+            parts = [(None, s)]
+        else:
+            errs.append(f"case `{cid}`: `surface` must be a list of function names, or an "
+                        f"object of such lists keyed by language.")
+            continue
+        for lg, names in parts:
+            if not (isinstance(names, list) and all(isinstance(n, str) for n in names)):
+                errs.append(f"case `{cid}`: `surface` lists must hold function names (strings).")
+                continue
+            for n in names:
+                for target in ([lg] if lg else checked):
+                    if target in checked and n not in have[target]:
+                        errs.append(f"case `{cid}`: `surface` names `{n}`, which {LANG_NAME[target]} "
+                                    f"does not export. Name public functions only; say more in "
+                                    f"`surface_detail`.")
+        detail = c.get("surface_detail")
+        if detail is not None and not isinstance(detail, str):
+            errs.append(f"case `{cid}`: `surface_detail` must be text.")
+        if len(errs) > n_before:
+            continue                    # the checks below assume a well-formed surface
+        surf = case_surface(c)
+        if not any(surf.values()) and not detail:
+            errs.append(f"case `{cid}`: an empty `surface` needs a `surface_detail` saying what "
+                        f"the case tests instead.")
+        for lg in checked:
+            if any(surf.values()) and not surf.get(lg):
+                errs.append(f"case `{cid}`: `surface` names no function for {LANG_NAME[lg]}, "
+                            f"which the case checks.")
+    return errs
+
+
+def render_parity_functions(sections, cells, cs: list, extra_ids: set) -> str:
+    """One row per public function: the cases that check it, in each language."""
+    have = all_exports()
+    surf = {c["id"]: {lg: [canonical(n, have[lg]) for n in names]
+                      for lg, names in case_surface(c).items()} for c in cs}
+    lines = [HEADER, "| Function | R | Python | Stata |", "|---|---|---|---|"]
+    total = {lg: 0 for lg in LANGS}
+    covered = {lg: 0 for lg in LANGS}
+    uncovered = []
+    for sec in sections:
+        for row in sec["rows"]:
+            if row in extra_ids:
+                continue
+            out, missing = [], []
+            for lg in LANGS:
+                if not cells[row][lg].startswith("Yes"):
+                    out.append("—")
+                    continue
+                total[lg] += 1
+                ids = [c["id"] for c in cs if lg in c.get("languages", []) and row in surf[c["id"]].get(lg, [])]
+                gaps = [c["id"] for c in cs if lg in c.get("gaps", {}) and row in surf[c["id"]].get(lg, [])]
+                parts = []
+                if ids:
+                    covered[lg] += 1            # only checked cases count as coverage
+                    parts.append(", ".join(f"`{i}`" for i in ids))
+                else:
+                    missing.append(LANG_NAME[lg])
+                if gaps:
+                    parts.append("gap: " + ", ".join(f"`{i}`" for i in gaps))
+                out.append("; ".join(parts) if parts else "**none**")
+            if missing:
+                uncovered.append((row, missing))
+            lines.append(f"| `{row}` | " + " | ".join(out) + " |")
+    lines.append("")
+    lines.append("Functions with at least one case: " + "; ".join(
+        f"{LANG_NAME[lg]} {covered[lg]} of {total[lg]}" for lg in LANGS) + ". "
+        "A dash means the language does not have the function; **none** means it has it, "
+        "but no case checks it there yet.")
+    internal = [c for c in cs if not any(surf[c["id"]].values())]
+    if internal:
+        lines.append("")
+        lines.append("Cases that test an internal helper rather than a public function: " + "; ".join(
+            f"`{c['id']}` ({md_escape(c['surface_detail'])})" for c in internal) + ".")
+    suites = sorted(p.stem for p in (REPO / "stata" / "tests").glob("test_*.do"))
+    if suites:
+        lines.append("")
+        lines.append("Not counted here: Stata's own suites in `stata/tests/`, which the certificate "
+                     "also runs (" + ", ".join(f"`{s}`" for s in suites) + "), and each language's "
+                     "unit tests.")
+    return "\n".join(lines) + "\n"
+
+
 def build() -> tuple:
     notes = json.loads(NOTES.read_text(encoding="utf-8"))
     sections, cells, errors = coverage(notes)
+    cs = cases()
+    errors += surface_errors(cs)
     files = {}
     if not errors:
         files.update(render_functions(sections, cells))
         files.update(render_badges(cells, set(notes.get("extra_rows", {}))))
         files["function-index.md"] = render_index(sections, cells, notes, errors)
+        files["parity-functions.md"] = render_parity_functions(
+            sections, cells, cs, set(notes.get("extra_rows", {})))
     files["api-keys.md"] = render_api(api_keys(), notes, errors)
     files["audit-rules.md"] = render_rules(audit_rules())
-    files["parity-cases.md"] = render_cases(cases())
+    files["parity-cases.md"] = render_cases(cs)
     return files, errors
 
 
@@ -390,10 +526,11 @@ def main() -> int:
     a = ap.parse_args()
     files, errors = build()
     if errors:
-        print("[docs-tables] the coverage notes disagree with the code:")
+        print("[docs-tables] the coverage notes or the parity cases disagree with the code:")
         for e in errors:
             print("  - " + e)
-        print("  Fix: edit book/_data/coverage.json, then run `sh tools/docs-tables`.")
+        print("  Fix: edit book/_data/coverage.json or the case in conformance/cases/, then run "
+              "`sh tools/docs-tables`.")
         return 1
     on_disk = {p.relative_to(OUT).as_posix(): p for p in OUT.rglob("*.md")} if OUT.exists() else {}
     stale = sorted(k for k, v in files.items()

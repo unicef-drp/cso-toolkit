@@ -1,10 +1,18 @@
 {
   "id": "config_user_block",
   "title": "dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default",
-  "surface": [
-    "create_profile output (R, Python)",
-    "dw_load_config (Stata)"
-  ],
+  "surface": {
+    "r": [
+      "create_profile"
+    ],
+    "python": [
+      "create_profile"
+    ],
+    "stata": [
+      "dw_load_config"
+    ]
+  },
+  "surface_detail": "the dw_mode resolution in the profile create_profile() writes (R, Python) and in dw_load_config (Stata)",
   "kind": "json",
   "fixtures": [
     "config/user_block.yml",

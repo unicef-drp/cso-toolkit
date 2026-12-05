@@ -48,6 +48,22 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
     function is documented by its help page alone.
   - Python's `_state.configure()` docstring lists all 20 keys it accepts.
 
+### Checks
+
+- **A per-function view of the parity cases.** Each case's `surface` now
+  names public functions only, by their exported names: a list, or an
+  object keyed by language when the languages test different functions,
+  with any prose in a new `surface_detail`. Five cases carried prose or
+  internal helper names there. `sh tools/docs-tables` builds
+  `book/_generated/parity-functions.md` from them, shown in *How the three
+  languages stay in step*: for each public function, the cases that check
+  it in each language. Today R has a case for 12 of its 44 functions,
+  Python for 12 of 41 and Stata for 6 of 8. `--check` fails when a
+  `surface` names a function a language the case runs does not export.
+  A `dw_` alias counts under the function it aliases, and a cell lists a
+  case's registered gap next to the cases that check the function.
+  Tests in `book/_scripts/test_gen_tables.py`.
+
 ## v0.13.0 (2026-12-05)
 
 Saved files and their hashes no longer depend on the system or the save.
