@@ -6,6 +6,21 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.13.0 (2026-12-05)
+
+Saved files and their hashes no longer depend on the system or the save.
+`dw_save()` ends CSV, TSV and TXT lines with LF on every system, in R and
+Python (#266), and Python's gzipped CSVs hash the same on every save
+(#269). Hashing a file on Z: (Azure Files) no longer warns or takes twice
+as long in R (#262). The three languages' file hashes are held to each
+other by a new parity case (#263), the Python suites run in CI on Windows,
+macOS and Linux (#264). The parity certificate runs Stata's own test
+suites and the version stamps are checked (#256), and one local check,
+`sh tools/check`, runs before every push (#257). MINOR: no function's
+signature changes, but on
+Windows a CSV re-saved after the update has new bytes and a new
+`sha256` once (see the Migration notes).
+
 ### Changed
 
 - **`dw_save()` writes CSV, TSV and TXT with LF line endings on every
