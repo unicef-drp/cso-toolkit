@@ -107,10 +107,11 @@ test_that("T9: producer mode, behind both target and upstream -> warning cites t
 # ---- Lined up with python/tests/test_cso_toolkit_check_target.py (QA
 # revisit, apis-aggregation-vendoring gaps 30 and 67) ----
 
-test_that("T10: producer mode, upstream unreachable and no target -> NULL", {
+test_that("T10: producer mode, upstream unreachable and no target -> NULL, silently with quiet = TRUE", {
   local_state(dw_apis_allowed = TRUE, dwFunct = local_manifest("v0.9.0"))
   local_mocked_bindings(.cso_upstream_latest_tag = function(...) NULL)
-  expect_null(suppressMessages(cso_toolkit_check(quiet = TRUE)))
+  expect_silent(res <- cso_toolkit_check(quiet = TRUE))
+  expect_null(res)
   expect_message(cso_toolkit_check(quiet = FALSE), "not reachable or has no tags", fixed = TRUE)
 })
 

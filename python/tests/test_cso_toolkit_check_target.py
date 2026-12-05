@@ -132,7 +132,9 @@ def test_t6b_reviewer_without_target_is_silent(manifest, caplog, capsys, recwarn
 def test_t10_producer_upstream_unreachable_no_target_returns_none(manifest, monkeypatch, caplog):
     manifest("v0.9.0", apis=True)
     monkeypatch.setattr(sync, "_cso_upstream_latest_tag", lambda *_: None)
-    assert m.cso_toolkit_check(quiet=True) is None
+    with caplog.at_level(logging.DEBUG, logger=sync._log.name):
+        assert m.cso_toolkit_check(quiet=True) is None
+    assert caplog.records == []
     with caplog.at_level(logging.INFO, logger=sync._log.name):
         assert m.cso_toolkit_check(quiet=False) is None
     assert "not reachable or has no tags" in caplog.text
