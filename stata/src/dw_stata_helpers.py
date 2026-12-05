@@ -69,15 +69,16 @@ def _str1(x) -> str:
 def _git_timeout() -> float:
     """Seconds a git call may take: CSO_GIT_TIMEOUT if a positive finite number, else 60.
 
-    R's .dw_git_timeout() and Python's dw_project._git_timeout() read the
-    same variable the same way. A call that runs out of time counts as
+    Rounded up to a whole second, as R must (its system2() ignores fractions
+    and treats 0 as no timeout). R's .dw_git_timeout() and Python's
+    dw_project._git_timeout() read the same variable the same way. A call that runs out of time counts as
     failed (exit 127 below), so git_settled() is False: fail closed.
     """
     try:
         v = float(os.environ.get("CSO_GIT_TIMEOUT", ""))
     except ValueError:
         return 60
-    return v if math.isfinite(v) and v > 0 else 60
+    return math.ceil(v) if math.isfinite(v) and v > 0 else 60
 
 
 def _git(folder: str, *args: str) -> subprocess.CompletedProcess:

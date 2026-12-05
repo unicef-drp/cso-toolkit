@@ -263,9 +263,10 @@ def dw_collaboration(root: Optional[Union[str, Path]] = None,
 def _git_timeout() -> float:
     """Seconds a git call on dw_save's path may take.
 
-    ``CSO_GIT_TIMEOUT`` when it is a positive finite number, otherwise 60.
-    R's ``.dw_git_timeout()`` and Stata's helper read the same variable the
-    same way. A call that runs out of time counts as failed: no branch or
+    ``CSO_GIT_TIMEOUT`` when it is a positive finite number, rounded up to
+    a whole second, otherwise 60. R's ``.dw_git_timeout()`` and Stata's
+    helper read the same variable the same way (R must round: its
+    ``system2()`` ignores fractions and treats 0 as no timeout). A call that runs out of time counts as failed: no branch or
     commit is recorded, and the output is not "settled", so the
     concurrent-write check still runs (fail closed).
     """
@@ -273,7 +274,7 @@ def _git_timeout() -> float:
         v = float(os.environ.get("CSO_GIT_TIMEOUT", ""))
     except ValueError:
         return 60
-    return v if math.isfinite(v) and v > 0 else 60
+    return math.ceil(v) if math.isfinite(v) and v > 0 else 60
 
 
 def _git_info(path: Union[str, Path]) -> Dict[str, Optional[str]]:

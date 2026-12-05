@@ -3121,15 +3121,17 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 #' Seconds a git call on dw_save's path may take
 #'
 #' 60 by default, or the `CSO_GIT_TIMEOUT` environment variable when it is a
-#' positive finite number. Python's `dw_project._git_timeout()` and Stata's
-#' helper `_git_timeout()` read the same variable the same way. A call that
+#' positive finite number, rounded up to a whole second: system2() ignores
+#' fractions of a second and treats 0 as no timeout, so 0.5 would otherwise
+#' disable it. Python's `dw_project._git_timeout()` and Stata's helper
+#' `_git_timeout()` read the same variable the same way. A call that
 #' runs out of time counts as failed: no branch or commit is recorded, and
 #' the output is not "settled", so the concurrent-write check still runs.
 #' @keywords internal
 #' @noRd
 .dw_git_timeout <- function() {
 	v <- suppressWarnings(as.numeric(Sys.getenv("CSO_GIT_TIMEOUT", "")))
-	if (length(v) == 1L && is.finite(v) && v > 0) v else 60
+	if (length(v) == 1L && is.finite(v) && v > 0) ceiling(v) else 60
 }
 
 #' Best-effort git branch and commit of the folder holding `path`
