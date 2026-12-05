@@ -10,6 +10,7 @@
 | `compare_same_file` | json | dw_compare refuses to compare a file with itself | checked | checked | checked |
 | `config_user_block` | json | dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default | checked | checked | checked |
 | `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | gap |
+| `file_sha256` | json | Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder | checked | checked | checked |
 | `io_edge_values` | values, fixture | Edge values survive a round trip: commas, quotes, accents, empty, tiny, large and negative numbers | checked | checked | checked |
 | `io_roundtrip_csv` | values, fixture | Read a CSV, save it with dw_save, read it back: the values survive | checked | checked | checked |
 | `io_roundtrip_dta` | values, fixture | Read a CSV, save it as .dta, read the .dta back: the values survive | checked | checked | checked |
@@ -20,7 +21,7 @@
 | `stage_lifecycle` | json | dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement | checked | checked | gap |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-17 cases: 44 language checks, 7 gaps, 0 divergences. A certificate records each check as a pass.
+18 cases: 47 language checks, 7 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

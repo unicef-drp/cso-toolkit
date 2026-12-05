@@ -46,7 +46,6 @@ from __future__ import annotations
 
 import datetime as _dt
 import getpass
-import hashlib
 import json
 import logging
 import os
@@ -58,7 +57,7 @@ from typing import Any, Iterable, Mapping, Optional, Sequence, Union
 import pandas as pd
 
 from . import _state
-from .dw_project import _collab_preflight, _current_user
+from .dw_project import _collab_preflight, _current_user, _sha256_file
 
 _log = logging.getLogger(__name__)
 
@@ -72,15 +71,6 @@ _KINDS = ("wrk", "raw", "meta")
 #: Tabular formats — :func:`dw_use` coerces these to the requested ``as_``
 #: return type.
 _TABULAR = ("csv", "tsv", "txt", "xlsx", "dta", "parquet")
-
-
-def _sha256_file(path: Union[str, Path]) -> str:
-    """Compute the sha256 hexdigest of a file by streaming 64 KiB blocks."""
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(65536), b""):
-            h.update(block)
-    return h.hexdigest()
 
 
 def _utc_now_iso() -> str:

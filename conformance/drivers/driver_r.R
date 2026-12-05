@@ -294,6 +294,15 @@ cases <- list(
 				grepl("CANONICAL INTEGRITY", conditionMessage(e_mirror)),
 			envelope = !is.null(e_drift) && is_envelope(e_drift)
 		), id)
+	},
+
+	file_sha256 = function(id) {
+		d <- fx("sha256")
+		h <- function(f) .dw_sha256_file(file.path(d, f))
+		errs <- function(p) inherits(try(.dw_sha256_file(p), silent = TRUE), "try-error")
+		out_json(list(all_bytes = h("all_bytes.bin"), crlf = h("crlf.csv"), lf = h("lf.csv"),
+		              empty = h("empty.csv"), missing_error = errs(file.path(d, "absent.csv")),
+		              folder_error = errs(d)), id)
 	}
 )
 

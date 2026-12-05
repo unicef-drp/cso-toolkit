@@ -45,3 +45,7 @@ pre-push                text eol=lf
 *.zip     binary
 *.gz      binary
 *.7z      binary
+
+# Hashed byte for byte by the parity case file_sha256: never converted, so
+# crlf.csv keeps its CR LF line endings in every clone.
+conformance/fixtures/sha256/** -text -eol

@@ -194,6 +194,8 @@ The harness has its own tests in `conformance/tests/test_certify.py`. They write
 
 For a json case, prefer facts that would differ if the behaviour broke: whether a file exists, whether its hash changed, which error text appeared. "No error" alone is a weak check. For example, `stage_lifecycle` records whether a second call re-copied the file, and the test suite separately checks that a re-copy would change the file's modification time.
 
+A fixture whose exact bytes matter needs its own line in `.gitattributes`. The repository checks every text file out with LF line endings, so a CRLF fixture would reach the drivers as LF and the case would test the wrong bytes. `file_sha256`, which hashes a CRLF file, has `conformance/fixtures/sha256/** -text -eol`.
+
 ## In the release checklist
 
 A release is tagged only when `sh tools/certify --verify` passes on the commit being tagged, and the release notes link the certificate (chapter "Versioning and releases"). The release-prep pull request records a fresh certificate after the version stamps change, since `r/R` and `python/src` carry the version.

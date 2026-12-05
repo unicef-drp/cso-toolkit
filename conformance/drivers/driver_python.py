@@ -365,6 +365,22 @@ def stage_lifecycle(cid: str) -> None:
         plain()
 
 
+def file_sha256(cid: str) -> None:
+    from cso_toolkit.dw_project import _sha256_file
+    d = Path(fx("sha256"))
+
+    def errs(p: Path) -> bool:
+        try:
+            _sha256_file(p)
+        except OSError:
+            return True
+        return False
+
+    out_json({"all_bytes": _sha256_file(d / "all_bytes.bin"), "crlf": _sha256_file(d / "crlf.csv"),
+              "lf": _sha256_file(d / "lf.csv"), "empty": _sha256_file(d / "empty.csv"),
+              "missing_error": errs(d / "absent.csv"), "folder_error": errs(d)}, cid)
+
+
 CASES = {
     "io_roundtrip_csv": lambda cid: roundtrip("indicators.csv", "csv", cid),
     "io_roundtrip_dta": lambda cid: roundtrip("indicators.csv", "dta", cid),
@@ -383,6 +399,7 @@ CASES = {
     "provenance_diff_status": provenance_diff_status,
     "collab_out_of_band": collab_out_of_band,
     "stage_lifecycle": stage_lifecycle,
+    "file_sha256": file_sha256,
 }
 
 for cid in case_ids:
