@@ -2,9 +2,9 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `dw_save` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate` |
-| `dw_use` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta` |
-| `dw_compare` | `compare_counts`, `compare_diagnose`, `compare_same_file` | `compare_counts`, `compare_diagnose`, `compare_same_file` | `compare_counts`, `compare_same_file` |
+| `dw_save` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`; gap: `save_line_endings` |
+| `dw_use` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`; gap: `save_line_endings` |
+| `dw_compare` | `compare_counts`, `compare_diagnose`, `compare_same_file` | `compare_counts`, `compare_diagnose`, `compare_same_file` | `compare_counts`, `compare_same_file`; gap: `compare_diagnose` |
 | `dw_diff_profile` | `compare_diagnose` | `compare_diagnose` | — |
 | `dw_merge` | **none** | **none** | — |
 | `dw_isid` | **none** | **none** | — |

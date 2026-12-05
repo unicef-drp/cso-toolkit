@@ -55,19 +55,34 @@ def _collapse_aliases(names: set) -> set:
     return {n for n in names if not (n.startswith("dw_") and n[3:] in names)}
 
 
-def r_exports() -> set:
+def r_exports(aliases: bool = False) -> set:
+    """R's exported functions; with aliases=True, the dw_<x> aliases too."""
     text = (REPO / "r" / "NAMESPACE").read_text(encoding="utf-8")
-    return _collapse_aliases(set(re.findall(r"^export\(([^)]+)\)", text, flags=re.M)))
+    names = set(re.findall(r"^export\(([^)]+)\)", text, flags=re.M))
+    return names if aliases else _collapse_aliases(names)
 
 
-def python_exports() -> set:
+def python_exports(aliases: bool = False) -> set:
+    """Python's exported functions; with aliases=True, the dw_<x> aliases too."""
     tree = ast.parse((REPO / "python" / "src" / "__init__.py").read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
                 isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets):
             names = {ast.literal_eval(e) for e in node.value.elts}
-            return _collapse_aliases({n for n in names if not n.startswith("_")})
+            names = {n for n in names if not n.startswith("_")}
+            return names if aliases else _collapse_aliases(names)
     raise SystemExit("[docs-tables] python/src/__init__.py has no __all__ list.")
+
+
+def all_exports() -> dict:
+    """{language: every exported name, aliases included}."""
+    return {"r": r_exports(aliases=True), "python": python_exports(aliases=True),
+            "stata": stata_exports()}
+
+
+def canonical(name: str, exported: set) -> str:
+    """The table row for an exported name: dw_<x> is an alias of <x> when both exist."""
+    return name[3:] if name.startswith("dw_") and name[3:] in exported else name
 
 
 def stata_exports() -> set:
@@ -388,9 +403,10 @@ def case_surface(c: dict) -> dict:
 
 def surface_errors(cs: list) -> list:
     """Every `surface` that is not a list of functions the case's languages export."""
-    have = {"r": r_exports(), "python": python_exports(), "stata": stata_exports()}
+    have = all_exports()
     errs = []
     for c in cs:
+        n_before = len(errs)
         cid = c.get("id")
         s = c.get("surface")
         checked = [lg for lg in c.get("languages", []) if lg in LANGS]
@@ -417,8 +433,13 @@ def surface_errors(cs: list) -> list:
                         errs.append(f"case `{cid}`: `surface` names `{n}`, which {LANG_NAME[target]} "
                                     f"does not export. Name public functions only; say more in "
                                     f"`surface_detail`.")
+        detail = c.get("surface_detail")
+        if detail is not None and not isinstance(detail, str):
+            errs.append(f"case `{cid}`: `surface_detail` must be text.")
+        if len(errs) > n_before:
+            continue                    # the checks below assume a well-formed surface
         surf = case_surface(c)
-        if not any(surf.values()) and not c.get("surface_detail"):
+        if not any(surf.values()) and not detail:
             errs.append(f"case `{cid}`: an empty `surface` needs a `surface_detail` saying what "
                         f"the case tests instead.")
         for lg in checked:
@@ -430,7 +451,9 @@ def surface_errors(cs: list) -> list:
 
 def render_parity_functions(sections, cells, cs: list, extra_ids: set) -> str:
     """One row per public function: the cases that check it, in each language."""
-    surf = {c["id"]: case_surface(c) for c in cs}
+    have = all_exports()
+    surf = {c["id"]: {lg: [canonical(n, have[lg]) for n in names]
+                      for lg, names in case_surface(c).items()} for c in cs}
     lines = [HEADER, "| Function | R | Python | Stata |", "|---|---|---|---|"]
     total = {lg: 0 for lg in LANGS}
     covered = {lg: 0 for lg in LANGS}
@@ -447,12 +470,15 @@ def render_parity_functions(sections, cells, cs: list, extra_ids: set) -> str:
                 total[lg] += 1
                 ids = [c["id"] for c in cs if lg in c.get("languages", []) and row in surf[c["id"]].get(lg, [])]
                 gaps = [c["id"] for c in cs if lg in c.get("gaps", {}) and row in surf[c["id"]].get(lg, [])]
+                parts = []
                 if ids:
-                    covered[lg] += 1
-                    out.append(", ".join(f"`{i}`" for i in ids))
+                    covered[lg] += 1            # only checked cases count as coverage
+                    parts.append(", ".join(f"`{i}`" for i in ids))
                 else:
                     missing.append(LANG_NAME[lg])
-                    out.append("gap: " + ", ".join(f"`{i}`" for i in gaps) if gaps else "**none**")
+                if gaps:
+                    parts.append("gap: " + ", ".join(f"`{i}`" for i in gaps))
+                out.append("; ".join(parts) if parts else "**none**")
             if missing:
                 uncovered.append((row, missing))
             lines.append(f"| `{row}` | " + " | ".join(out) + " |")
