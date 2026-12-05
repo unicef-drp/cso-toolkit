@@ -22,7 +22,7 @@
 | `dw_resolve_path` | Resolve a logical DW path to a filesystem path | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
 | `dw_is_canonical` | Test whether a path lives under a canonical deposit root | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
 | `dw_mkdir` | Recursive mkdir for the cso-toolkit Stata side | — | — | ✓ | [The IO contract](../chapters/31-io.qmd) |
-| `dw_verbosity` | Set toolkit verbosity for the session | ✓ | — | — | help page only |
+| `dw_verbosity` | Set toolkit verbosity for the session | ✓ | — | — | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `dw_toolkit_version` | Toolkit version that this `dw_io.R` was vendored from | ✓ | ✓ | — | [Vendoring and updates](../chapters/vendoring-and-updates.qmd) |
 | `dw_default_unicef_allowlist` | Standard URL-allowlist patterns for UNICEF-owned reference data | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
 | `dw_map_drive` | Map the configured network drive (default Z:) | — | — | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
@@ -68,7 +68,7 @@
 | `create_dw_sector_script` | Generate a prefilled sector-run script using DW-Production conventions | ✓ | ✓ | — | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `create_research_project` | Create a new research repository (paper, analysis, replication package) | ✓ | ✓ | — | [Starting a repository](../chapters/40-new-repository.qmd) |
 | `create_official_stats_project` | Create a new official-statistics repository (production pipeline) | ✓ | ✓ | — | [Starting a repository](../chapters/40-new-repository.qmd) |
-| `generate_markdown_report` | Generate a descriptive-statistics Markdown report from a single CSV file | ✓ | ✓ | — | help page only |
-| `process_all_csv_files` | Generate descriptive-statistics Markdown reports for every CSV in a folder | ✓ | ✓ | — | help page only |
+| `generate_markdown_report` | Generate a descriptive-statistics Markdown report from a single CSV file | ✓ | ✓ | — | [Checks and CI](../chapters/checks-and-ci.qmd) |
+| `process_all_csv_files` | Generate descriptive-statistics Markdown reports for every CSV in a folder | ✓ | ✓ | — | [Checks and CI](../chapters/checks-and-ci.qmd) |
 | `test_scripts` | Audit R scripts for direct calls to commands wrapped by cso-toolkit | ✓ | ✓ | — | [Checks and CI](../chapters/checks-and-ci.qmd) |
 | `dw_load_config` | Load cso-toolkit session globals from a | — | — | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |

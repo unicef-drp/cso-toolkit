@@ -238,7 +238,11 @@ members:          # optional, informational
   - kbarnes
 ```
 
-The toolkit finds it by walking up from the `root` you pass, the profile's `rootFolder` or the working directory, and stops at the repository root, so a repository without the file never picks up a parent folder's. The model is resolved once per session and `dw_collaboration()` returns it. A new repository chooses its model when it is created ([Starting a repository](40-new-repository.qmd)).
+The toolkit finds it by walking up from a starting folder and stops at the repository root, so a repository without the file never picks up a parent folder's. In R and Python the starting folder is the `root` you pass, else the profile's `rootFolder`, else the working directory. Stata's `dw_collaboration` does not read `rootFolder`: it starts from `root()`, else the working directory (`c(pwd)`), so a Stata profile should pass `root()`. A new repository chooses its model when it is created ([Starting a repository](40-new-repository.qmd)).
+
+The model is resolved once per session and cached: `dw_collaboration()` returns the cached value (`dw_collaboration_model`, with the file it came from in `dw_project_file`) until you pass `root` or `refresh = TRUE` (Stata: `root()` or `refresh`). The generated profiles call `dw_collaboration(root = rootFolder, refresh = TRUE)` when they load, so re-sourcing the profile re-reads the file.
+
+The same first call records the **session start**, `dw_session_start`: the time, in UTC and in the sidecar's `written_at` format, when this session first asked for the model (in practice, when the profile loaded). It is set once and never moves while the session lives (Stata: the global `$dw_session_start`). The concurrent-write guard below compares sidecars against it, so a session left open for days treats every write by someone else in those days as concurrent unless it arrived through git. Re-sourcing the profile does not reset it; a new R, Python or Stata session does.
 
 ### Why not a third mode or a new role
 
@@ -248,13 +252,25 @@ The obvious alternative was a third session mode (say, `co-producer`) or a fourt
 
 Only `dw_save()` behaves differently, and only for an output that already exists and has a provenance sidecar. Reviewer sessions write to their sandbox and are not affected.
 
-1. **Out-of-band change.** If the file's SHA-256 no longer matches the `sha256` in its sidecar, someone changed it without `dw_save()`; replacing it would discard a change nobody recorded, so `dw_save()` stops. A text output that differs only in line endings (a Windows clone with `core.autocrlf=true` checks tracked files out with CRLF) is not a change: `dw_save()` prints a note instead. `output/** -text` in `.gitattributes`, which the scaffolders write, keeps tracked outputs byte-exact.
-2. **Concurrent write.** If the sidecar says another user wrote the file *after this session started*, two producers may be writing the same output at once, and one would silently overwrite the other, so `dw_save()` stops. The exception is an output whose file and sidecar are committed and unmodified in git: that write reached this session through a pull or merge, so this one builds on it. Outputs outside git, such as deposits, keep the check. So does an output whose git status cannot be read: `dw_save()` gives each git call 60 seconds (set the `CSO_GIT_TIMEOUT` environment variable to a positive number of seconds to change it, in R, Python and Stata alike; a fraction rounds up to a whole second), and a git that is missing, fails or runs out of time counts as "not settled", so the check runs rather than being skipped.
+1. **Out-of-band change.** If the file's SHA-256 no longer matches the `sha256` in its sidecar, someone changed it without `dw_save()`; replacing it would discard a change nobody recorded, so `dw_save()` stops. A text output that differs only in line endings (a Windows clone with `core.autocrlf=true` checks tracked files out with CRLF) is not a change: `dw_save()` prints a note instead. In R and Python "text" means the extensions `csv`, `tsv`, `txt`, `json`, `md`, `tex`, `yml`, `yaml`, `xml` and `html`; a compressed `.csv.gz` and the binary formats (`.rds`, `.pkl`, `.dta`, `.xlsx`, `.parquet`) never get the note, and Stata, which writes only `.dta`, has no such note. `output/** -text` in `.gitattributes`, which the scaffolders write, keeps tracked outputs byte-exact.
+2. **Concurrent write.** If the sidecar says another user wrote the file *after this session started* (its `written_at` is later than `dw_session_start`, above), two producers may be writing the same output at once, and one would silently overwrite the other, so `dw_save()` stops. The exception is an output whose file and sidecar are committed and unmodified in git: that write reached this session through a pull or merge, so this one builds on it. Outputs outside git, such as deposits, keep the check. So does an output whose git status cannot be read: `dw_save()` gives each git call 60 seconds (set the `CSO_GIT_TIMEOUT` environment variable to a positive number of seconds to change it, in R, Python and Stata alike; a fraction rounds up to a whole second), and a git that is missing, fails or runs out of time counts as "not settled", so the check runs rather than being skipped.
 3. **Otherwise it writes.** When the previous writer was someone else, it prints a note, not an error. Handing the producer role back and forth is normal; a guard that fired on every handover would teach people to override it without reading it.
 
 Either stop can be overridden with `takeover = TRUE` once you have checked what happened, and the override is recorded in the new sidecar. Every sidecar written in a multi-producer project also records its lineage (the previous writer's hash, user and time, and the git branch and commit); the fields are in [Appendix B](../appendices/b-provenance-schema.qmd). Single-producer sidecars are unchanged.
 
 The API cache follows the same rule. An existing cache is read, never replaced, unless the producer passes `refresh = TRUE`; in a multi-producer project a refresh over another user's fetch says so and keeps the previous fetch (`metadata.previous_fetch`) in the new provenance.
+
+#### What the guards cannot see
+
+Both guards read the existing output's sidecar, so they are only as good as it is. Each case below switches off one check or both; when every check that could have fired is off, `dw_save()` writes without a word.
+
+- **There is no usable sidecar** (both checks off). An existing output without a sidecar, or with one that is not valid JSON, has nothing to be checked against; a reviewer session skips the checks too. This is the usual state of an output that has only ever been written without a sidecar: R's `.RData` / `.rda` outputs, which never get one, and writes with `provenance = FALSE` (Stata: `nosidecar`). Those options only stop the *new* sidecar being written; the checks still run against an existing one.
+- **A field is missing or unreadable** (one check off). Without `sha256` the out-of-band check is skipped; without `user`, or with a `written_at` that does not parse as `YYYY-MM-DDTHH:MM:SS+0000`, the concurrent-write check is skipped.
+- **The other producer has your user name** (concurrent-write check off). The guards tell producers apart by the operating-system user name (`USERNAME`, then `LOGNAME`, `USER`, `LNAME`). The same person on two machines, or two people sharing an account name, count as one producer, so their concurrent writes are not caught; an out-of-band change still stops the write.
+- **The clocks disagree** (concurrent-write check off). `written_at` comes from the writer's clock and the session start from yours. A writer whose clock runs behind can produce a `written_at` earlier than your session start, and the concurrent-write check misses it.
+- **The copy is a mirror** (both checks off for it). Only the file at `path` and its sidecar are checked, not the Teams and Z: mirror copies that a producer write fans out to.
+
+A write without a sidecar also leaves any older sidecar in place. It no longer matches the file, so the next write over it stops as an out-of-band change, whether or not that write keeps a sidecar: a false alarm, but a loud one, which `takeover = TRUE` clears once you have checked.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -328,9 +344,17 @@ dw_set_collaboration("multi-producer", root=root_folder,
 
 The call writes `cso_project.yml` and adds a `baseline` object (`collaboration`, `at`, `by`) to every existing `*.provenance.json` under the root, inserted as text so `sha256` and every other field keep their bytes. It refuses to run in reviewer mode, because it writes, and a second call changes nothing. Switching back is the same call with the other value.
 
+Its other arguments:
+
+- **`root`**: the folder that holds, or will hold, `cso_project.yml`; default the profile's `rootFolder`, else the working directory.
+- **`members`**: the informational list of collaborators. Leaving it out (`NULL` / `None`) keeps the list already in the file; passing it replaces the list, and a changed list alone rewrites the file. The toolkit never checks writers against it.
+- **`baseline`**: `TRUE` by default. `FALSE` writes the project file and leaves the sidecars alone, so the first multi-producer write over each pre-switch output by someone else prints the "last written by" note. Sidecars that already carry a `baseline`, or were written under a multi-producer project, are never touched.
+
+`collaboration_since` is set to the day the model changes and kept while it stays the same; keys the toolkit does not know are kept as they were. The call returns the project file, the model, whether the file changed, and how many sidecars it found and updated, with their paths.
+
 The switch is a non-event for three reasons:
 
-- **No mixed rules.** The setting is in the repository, so every collaborator moves to the new rules at the same commit, when they pull it.
+- **No mixed rules.** The setting is in the repository, so every collaborator moves to the new rules at the same commit. A session that was already open when they pulled keeps the model it cached until they re-source the profile (or call `dw_collaboration(refresh = TRUE)`), so re-source after pulling the switch.
 - **No flood of alarms.** The baseline marks artefacts produced before the switch as project-owned, so the first multi-producer write over each is quiet instead of reporting a change of producer.
 - **No lineage gap.** The baseline leaves `sha256` untouched, so the first multi-producer write records it as `previous_sha256`, and the chain starts from the last single-producer state of each file.
 

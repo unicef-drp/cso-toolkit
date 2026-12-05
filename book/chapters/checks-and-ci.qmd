@@ -527,6 +527,16 @@ A few practical notes:
 
 The toolkit's own repository tests the auditor rather than running it: `r-check.yml` runs `R CMD check` on Ubuntu (release and devel), macOS and Windows, and the suite's `test-test_scripts.R` asserts a clean frame on conforming code, catching a direct `read_csv` and a direct `httr::GET`, honouring `# cso-allow:`, and raising the envelope under `error_on_violation = TRUE` and on a missing path.
 
+## A first look at a CSV: `generate_markdown_report()`
+
+{{< include ../_generated/badges/generate_markdown_report.md >}}
+
+Before a new extract goes into a pipeline, it helps to see what is in it. `generate_markdown_report(csv_file_path, country_column, year_column, indicator_column, value_column, output_path = NULL)` reads one CSV and writes `<name>.md` in `output_path`, or in the working directory when that is `NULL`: a preamble (file, time, user, observations, and the number of countries, years, indicators and variables), a table of every variable (type, distinct values, and mean, SD, minimum and maximum for numbers), and summaries of `value_column` by country, by year and by indicator, each only when that column exists. `process_all_csv_files(folder_path, ...)` does the same for every `.csv` in a folder (not its subfolders). R also takes `verbose` and `debug`.
+
+{{< include ../_generated/badges/process_all_csv_files.md >}}
+
+They are a reading aid, not part of the contract. They read and write the paths you give them directly, not through `dw_use` and `dw_save`, so the reviewer guard does not apply, the report has no provenance sidecar, and an existing report is replaced. Point `output_path` at a scratch or sandbox folder.
+
 ::: {.callout-warning}
 ## Same version, not necessarily the same rules
 `python/pyproject.toml` and `r/DESCRIPTION` declare the same version in each release. That is not a promise that the two registries catch the same calls: R has 16 rules and Python 19, as the table shows. If a rule matters to your contract, check that the vintage you vendored carries it in the language you use. Adding a rule can newly fail a build that was green, so rule-set changes follow the same semantic-versioning discipline as the rest of the API ([Versioning and releases](44-versioning-release.qmd)).
