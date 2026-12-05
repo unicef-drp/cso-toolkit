@@ -19,3 +19,13 @@ test_that("a numeric year is printed as the year in its summary table", {
   # The statistics are still formatted: 1,234.25 keeps its separator.
   expect_true(any(grepl("1,234", md[which(md == "## Summary by Country"):length(md)])))
 })
+
+test_that("a missing CSV stops with the envelope", {
+  skip_if_not_installed("readr")
+  d <- withr::local_tempdir()
+  expect_error(
+    generate_markdown_report(file.path(d, "absent.csv"), "REF_AREA", "TIME_PERIOD",
+                             "INDICATOR", "OBS_VALUE", output_path = d, verbose = FALSE),
+    "^\\[cso_toolkit\\.generate_markdown_report\\] Input CSV not found")
+  expect_false(file.exists(file.path(d, "absent.md")))
+})
