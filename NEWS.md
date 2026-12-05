@@ -6,6 +6,33 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Fixed
+
+- **Hashing a file on the Z: drive no longer warns (R).**
+  `digest::digest(file = )` checks the path with `file.info()`, which on
+  Windows also looks up the file's owner. On Z: (Azure Files) that lookup
+  fails, so every hash of a Z: file raised "cannot resolve owner of file"
+  and took longer; a deposit check over many files ended in "There were 50
+  or more warnings". The digest itself was right, and local and Teams
+  files did not warn.
+  - One internal helper, `.dw_sha256_file()`, now reads the bytes and
+    hashes them. Every R helper that hashes a file calls it:
+    `dw_check_deposit()`, `dw_fetch_inputs()`, `dw_verify_z()`,
+    `dw_stage()`, `dw_save()` (the sidecar and the multi-producer guards),
+    `dw_use()` when it freezes a remote file, and `dw_publish()`. The
+    digests are unchanged.
+  - `digest(file = )` still handles a path that is missing or is a folder
+    (it raises the error) and a file of 1 GB or more, which is not loaded
+    into memory (`options(dw.sha256_read_max = )` moves that line). A file
+    that large still warns on Z:.
+  - A bare `file.info()` had the same fault. `dw_verify_z(compare =
+    "size")`, the check `dw_use()` runs on a canonical read, warned on the
+    Z: copy; it and the other callers now use `file.size()` or
+    `extra_cols = FALSE`.
+  - Python and Stata hash with `hashlib` and never had the fault.
+  - A consumer needs no change beyond a sync. Its own code that calls
+    `digest::digest(file = )` on a Z: path keeps warning.
+
 ### Checks
 
 - **The parity certificate now runs Stata's own test suites.** With Stata
