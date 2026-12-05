@@ -35,6 +35,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **The three languages' file hashes are held to each other.** The new
+  parity case `file_sha256` runs each language's own hashing helper (R
+  `.dw_sha256_file()`, Python `_sha256_file()`, and for Stata
+  `dw_stata_helpers.sha256_file()`) on byte-exact fixtures: all 256 byte
+  values, CRLF text, the same text with LF, and an empty file. All three
+  must give the known SHA-256 of each and must raise an error for a missing
+  file or a folder. Python's two copies of `_sha256_file()` are now one, in
+  `dw_project.py`. Python and the Stata helper gained the unit tests R
+  already had. Stata has no SHA-256 of its own: its hashes come from
+  Python's `hashlib` through Stata's Python integration (Stata 16+).
 - **The parity certificate now runs Stata's own test suites.** With Stata
   available, `sh tools/certify` runs every `stata/tests/test_*.do` in its
   own batch Stata. A wrapper runs each suite under `capture` and writes its
