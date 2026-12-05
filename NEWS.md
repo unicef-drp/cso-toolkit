@@ -14,7 +14,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   had different bytes and a different `sha256` in its sidecar. Lines now
   end with LF everywhere, gzipped or not. R and Python write the same bytes
   for the same table: the new parity case `save_line_endings` re-saves a
-  file and must get it back byte for byte. To keep CR LF, pass
+  file and must get it back byte for byte. A gzipped file's content is the
+  same, but the hash of the `.gz` file itself can still differ in Python,
+  whose gzip header records the save time and the temporary file's name;
+  R's does not. To keep CR LF, pass
   `eol = "\r\n"` (R) or `lineterminator = "\r\n"` (Python).
   `dialect = "base"` (R) still reproduces `utils::write.csv()`, CR LF on
   Windows included. Stata's `dw_save` writes `.dta` only, so it is

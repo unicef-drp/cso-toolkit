@@ -635,6 +635,9 @@ def _write_csv(x: pd.DataFrame, path: str, sep: str = ",",
     Lines end with LF on every system, so the same data gives the same bytes,
     and the same sha256, on Windows, macOS and Linux (pandas' own default is
     ``os.linesep``, CR LF on Windows). A caller's ``lineterminator`` wins.
+    Gzipped output holds the same bytes once decompressed, but the .gz file's
+    own hash still varies: Python's gzip header records the save time and the
+    temporary file's name.
     """
     kwargs.setdefault("lineterminator", "\n")
     compression: Optional[str] = "gzip" if compress else None
