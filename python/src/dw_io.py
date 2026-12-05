@@ -630,7 +630,13 @@ def dw_isid(
 
 def _write_csv(x: pd.DataFrame, path: str, sep: str = ",",
                na: str = "", compress: bool = False, **kwargs: Any) -> None:
-    """CSV/TSV/TXT writer (pandas wrapper).  Defaults match the R helper."""
+    """CSV/TSV/TXT writer (pandas wrapper).  Defaults match the R helper.
+
+    Lines end with LF on every system, so the same data gives the same bytes,
+    and the same sha256, on Windows, macOS and Linux (pandas' own default is
+    ``os.linesep``, CR LF on Windows). A caller's ``lineterminator`` wins.
+    """
+    kwargs.setdefault("lineterminator", "\n")
     compression: Optional[str] = "gzip" if compress else None
     x.to_csv(path, sep=sep, na_rep=na, index=False, compression=compression, **kwargs)
 

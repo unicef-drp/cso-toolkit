@@ -73,7 +73,8 @@ def test_l5_the_sidecar_sha256_is_the_hash_of_the_lf_bytes(tmp_path):
     assert sc["sha256"] == hashlib.sha256(b"a,b\n1,x\n2,y\n").hexdigest()
 
 
-def test_l6_values_survive_the_round_trip(tmp_path):
+def test_l6_values_survive_the_round_trip(tmp_path, monkeypatch):
+    monkeypatch.setattr(_state, "dw_mode", None, raising=False)  # dw_use reads the path as given
     p = tmp_path / "rt.csv"
     x = data()
     m.dw_save(x, path=p, provenance=False)
