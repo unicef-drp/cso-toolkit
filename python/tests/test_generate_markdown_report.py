@@ -1,0 +1,100 @@
+"""generate_markdown_report / process_all_csv_files: the preamble, the
+variable table, the sections, absent columns, the output folder, the
+refusals, and one report per CSV.  Mirrors
+r/tests/testthat/test-generate_markdown_report.R (QA revisit,
+apis-aggregation-vendoring gaps 54-56).  The statistics' format, NA in
+unique counts, the summary N and the SD of one value differ by language
+and await a decision (see the markdown_report parity case); these tests
+avoid them.
+"""
+
+from __future__ import annotations
+
+import warnings
+from pathlib import Path
+
+import pytest
+
+from cso_toolkit import generate_markdown_report, process_all_csv_files
+
+CSV = "REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE\nAAA,2019,ED_1,10\nAAA,2020,ED_1,20\nBBB,2020,ED_2,30\n"
+COLS = ("REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE")
+
+
+def _report(d: Path, *cols, csv: str = CSV, name: str = "in.csv", output_path="same") -> list:
+    f = d / name
+    f.write_text(csv, encoding="utf-8")
+    out = d if output_path == "same" else output_path
+    generate_markdown_report(f, *cols, output_path=out)
+    where = Path(out) if out is not None else Path(".")
+    return (where / name.replace(".csv", ".md")).read_text(encoding="utf-8").splitlines()
+
+
+def test_preamble_counts_variable_names_and_types_and_the_three_sections(tmp_path):
+    md = _report(tmp_path, *COLS)
+    for line in ("- **Filename**: in.csv",
+                 "- **Number of Observations**: 3",
+                 "- **Number of Unique Country Names**: 2",
+                 "- **Number of Unique Years**: 2",
+                 "- **Number of Unique Indicators**: 2",
+                 "- **Number of Variables in the Database**: 4"):
+        assert line in md
+    for p in ("| REF_AREA | String | 2 |", "| TIME_PERIOD | Numeric | 2 |",
+              "| INDICATOR | String | 2 |", "| OBS_VALUE | Numeric | 3 |"):
+        assert any(ln.startswith(p) for ln in md), p
+    assert [ln for ln in md if ln.startswith("## ")] == [
+        "## General Preamble", "## Variable Details Preamble", "## Summary by Country",
+        "## Summary by Year", "## Summary by Indicator"]
+
+
+def test_an_absent_country_year_or_indicator_column_gives_na_and_no_section(tmp_path):
+    md = _report(tmp_path, "ISO3", "TIME_PERIOD", "IND", "OBS_VALUE")
+    assert "- **Number of Unique Country Names**: N/A" in md
+    assert "- **Number of Unique Indicators**: N/A" in md
+    assert [ln for ln in md if ln.startswith("## Summary")] == ["## Summary by Year"]
+
+
+def test_an_absent_value_column_warns_with_the_envelope_and_skips_the_summaries(tmp_path):
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter("always")
+        md = _report(tmp_path, "REF_AREA", "TIME_PERIOD", "INDICATOR", "nope")
+    msgs = [str(w.message) for w in rec]
+    assert len(msgs) == 3
+    assert all(m.startswith("[cso_toolkit.generate_markdown_report] ") and "Fix:" in m for m in msgs)
+    assert "Column 'nope' not found in data. Skipping summary statistics for 'REF_AREA'." in msgs[0]
+    assert "Data columns: REF_AREA, TIME_PERIOD, INDICATOR, OBS_VALUE" in msgs[0]
+    assert "- **Number of Observations**: 3" in md
+    assert not any(ln.startswith("## Summary") for ln in md)
+
+
+def test_default_working_folder_and_a_missing_output_folder_is_created(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _report(tmp_path, *COLS, output_path=None)
+    assert (tmp_path / "in.md").is_file()
+    md = _report(tmp_path, *COLS, output_path=tmp_path / "new" / "sub")
+    assert "- **Number of Observations**: 3" in md
+
+
+def test_a_missing_unparseable_or_non_utf8_csv_is_refused_with_the_envelope(tmp_path):
+    with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.generate_markdown_report\] Input CSV not found"):
+        generate_markdown_report(tmp_path / "absent.csv", *COLS, output_path=tmp_path)
+    assert not (tmp_path / "absent.md").exists()
+    bad = tmp_path / "bad.csv"
+    bad.write_text('a,b\n1,2\n3,4,5,6\n', encoding="utf-8")
+    with pytest.raises(RuntimeError, match=r"^\[cso_toolkit\.generate_markdown_report\] Could not parse"):
+        generate_markdown_report(bad, *COLS, output_path=tmp_path)
+    latin = tmp_path / "latin.csv"
+    latin.write_bytes("REF_AREA,OBS_VALUE\nC\xf4te,1\n".encode("cp1252"))
+    with pytest.raises(RuntimeError, match=r"^\[cso_toolkit\.generate_markdown_report\] .*is not UTF-8"):
+        generate_markdown_report(latin, *COLS, output_path=tmp_path)
+
+
+def test_process_all_csv_files_one_report_per_csv_in_the_folder_not_below(tmp_path):
+    src, out = tmp_path / "src", tmp_path / "out"
+    (src / "sub").mkdir(parents=True)
+    out.mkdir()
+    for f in ("a.csv", "b.csv", "a.csv.bak", "notes.txt", "sub/c.csv"):
+        (src / f).write_text(CSV, encoding="utf-8")
+    process_all_csv_files(src, *COLS, output_path=out)
+    assert sorted(p.name for p in out.iterdir()) == ["a.md", "b.md"]
+    assert "- **Filename**: b.csv" in (out / "b.md").read_text(encoding="utf-8").splitlines()
