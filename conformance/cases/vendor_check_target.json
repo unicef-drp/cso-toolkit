@@ -1,0 +1,109 @@
+{
+  "id": "vendor_check_target",
+  "title": "cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically",
+  "surface": [
+    "cso_toolkit_check"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "no_manifest": {
+      "result": null,
+      "warned": false
+    },
+    "reviewer_no_target": {
+      "result": null,
+      "warned": false
+    },
+    "behind_argument": {
+      "result": {
+        "source": "unicef-drp/cso-toolkit",
+        "pinned_version": "v0.9.1",
+        "upstream_version": null,
+        "updates_available": null,
+        "target_version": "v0.10.0",
+        "target_source": "argument",
+        "behind_target": true
+      },
+      "warned": true,
+      "warning_names_target": true
+    },
+    "at_target": {
+      "result": {
+        "source": "unicef-drp/cso-toolkit",
+        "pinned_version": "v0.9.1",
+        "upstream_version": null,
+        "updates_available": null,
+        "target_version": "0.9.1",
+        "target_source": "argument",
+        "behind_target": false
+      },
+      "warned": false,
+      "warning_names_target": false
+    },
+    "ahead_of_target": {
+      "result": {
+        "source": "unicef-drp/cso-toolkit",
+        "pinned_version": "v0.9.1",
+        "upstream_version": null,
+        "updates_available": null,
+        "target_version": "v0.9.0",
+        "target_source": "argument",
+        "behind_target": false
+      },
+      "warned": false,
+      "warning_names_target": false
+    },
+    "behind_manifest": {
+      "result": {
+        "source": "unicef-drp/cso-toolkit",
+        "pinned_version": "v0.9.1",
+        "upstream_version": null,
+        "updates_available": null,
+        "target_version": "v0.10.0",
+        "target_source": "manifest",
+        "behind_target": true
+      },
+      "warned": true,
+      "warning_names_target": true
+    },
+    "argument_overrides_manifest": {
+      "result": {
+        "source": "unicef-drp/cso-toolkit",
+        "pinned_version": "v0.9.1",
+        "upstream_version": null,
+        "updates_available": null,
+        "target_version": "v0.9.1",
+        "target_source": "argument",
+        "behind_target": false
+      },
+      "warned": false,
+      "warning_names_target": false
+    },
+    "inrepo": {
+      "result": {
+        "source": "unicef-drp/cso-toolkit",
+        "pinned_version": "inrepo",
+        "upstream_version": null,
+        "updates_available": null,
+        "target_version": "v9.0.0",
+        "target_source": "argument",
+        "behind_target": null
+      },
+      "warned": false,
+      "warning_names_target": false
+    }
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no vendoring helpers: a Stata consumer vendors by hand."
+    }
+  },
+  "notes": "Reviewer mode throughout, so the upstream poll is skipped and nothing touches the network. Python's None and R's NULL are both reported as null; R's NA as null.",
+  "divergences": {}
+}
