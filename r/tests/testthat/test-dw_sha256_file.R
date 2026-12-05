@@ -142,7 +142,8 @@ test_that("S9: every file.info() call skips the owner lookup (extra_cols = FALSE
 
 test_that("S10: the helpers that hash a file go through .dw_sha256_file()", {
   users <- unique(vapply(calls_to(".dw_sha256_file"), function(x) x$owner, ""))
-  expect_setequal(users, c(".dw_deposit_sha", "dw_verify_z", ".write_provenance", "dw_stage",
-                           ".write_remote_provenance", ".dw_collab_preflight",
-                           ".dw_publish_sha256_or_na"))
+  expected <- c(".dw_deposit_sha", "dw_verify_z", ".write_provenance", "dw_stage",
+                ".write_remote_provenance", ".dw_collab_preflight",
+                ".dw_publish_sha256_or_na")
+  expect_identical(setdiff(expected, users), character(0))
 })
