@@ -1,0 +1,203 @@
+*! test_dw_use_guards.do -- dw_use's read order, options and Z: check.
+*
+* Mirrors r/tests/testthat/test-dw_io-mode-contract.R and
+* python/tests/test_dw_io_mode_contract.py: in reviewer mode dw_use reads
+* the Teams canonical copy before a stale local one, then the Z: copy, then
+* the local copy with a note, and stops (r(601)) when the file is nowhere.
+* In producer mode it reads the local copy, then the canonical one.
+* -nofallback_canonical- turns the fallback off in both modes. Also checked:
+* an invalid verify_z() (r(198)), cols(), and the non-blocking Z: check
+* (match, size mismatch, missing, off, and the datasignature compare).
+*
+* A local gate (no Stata runner in CI, #133). From the repository root:
+*     do stata/tests/test_dw_use_guards.do
+
+version 16
+clear all
+local repo = subinstr(c(pwd), "\", "/", .)
+adopath ++ "`repo'/stata/src/"
+
+program define _mk
+    * _mk <value> <obs> <file>: a dataset of <obs> rows, v = <value>.
+    args value obs file
+    clear
+    quietly set obs `obs'
+    gen id = _n
+    gen v = `value'
+    quietly save "`file'", replace
+end
+
+program define _run, rclass
+    * _run <logfile> <command>: run <command> under a text log; r(rc), and
+    * dw_use's r(resolution) and r(z_status) when it succeeds.
+    gettoken lf 0 : 0
+    quietly log using "`lf'", text replace name(_ug)
+    capture noisily `0'
+    local rc = _rc
+    local res "`r(resolution)'"
+    local zs "`r(z_status)'"
+    quietly log close _ug
+    return scalar rc = `rc'
+    return local resolution "`res'"
+    return local z_status "`zs'"
+end
+
+program define _log_has, rclass
+    * _log_has <logfile> <text>: r(found) = 1 if the log holds <text>, with
+    * the log's line wraps and runs of spaces read as one space.
+    args lf text
+    python: import sfi; t = " ".join(open(sfi.Macro.getLocal("lf"), encoding="utf-8", errors="replace").read().replace("> ", " ").split()); sfi.Macro.setLocal("found", "1" if " ".join(sfi.Macro.getLocal("text").split()) in t else "0")
+    return local found "`found'"
+end
+
+local d = subinstr(c(tmpdir), "\", "/", .)
+* A new folder per run (each batch Stata starts with the same random seed).
+local stamp = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%15.0f")
+local d = regexr("`d'", "/$", "") + "/cso_use_guards_`stamp'"
+foreach f in "" /wrk /can /can/wrk /z /z/wrk {
+    capture mkdir "`d'`f'"
+}
+local lf "`d'/run.log"
+
+global teamsWrkData          "`d'/wrk"
+global teamsWrkDataCanonical "`d'/can/wrk"
+global teamsFolderCanonical  "`d'/can"
+global teamsRawData          ""
+global teamsRawDataCanonical ""
+global dwZDrive              "`d'/z"
+
+* local copy v = 99, Teams canonical v = 42, Z: copy v = 7 (same size)
+_mk 99 2 "`d'/wrk/f.dta"
+_mk 42 2 "`d'/can/wrk/f.dta"
+_mk 7  2 "`d'/z/wrk/f.dta"
+
+* 1. an invalid verify_z() stops with the envelope
+global dw_mode "producer"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(bogus)
+assert r(rc) == 198
+_log_has "`lf'" `"[cso_toolkit.dw_use] verify_z() must be one of"'
+assert "`r(found)'" == "1"
+_log_has "`lf'" "Fix:"
+assert "`r(found)'" == "1"
+
+* 2. producer: the local copy first, then the canonical one
+global dw_mode "producer"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
+assert r(rc) == 0 & "`r(resolution)'" == "literal"
+assert v[1] == 99
+
+erase "`d'/wrk/f.dta"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
+assert r(rc) == 0 & "`r(resolution)'" == "teams_canonical"
+assert v[1] == 42
+
+* 2b. -fallback_canonical- is the default, and can be given
+_run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off) fallback_canonical
+assert r(rc) == 0 & "`r(resolution)'" == "teams_canonical"
+
+* 2c. -nofallback_canonical- turns the fallback off
+clear
+_run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off) nofallback_canonical
+assert r(rc) == 601
+assert _N == 0
+_log_has "`lf'" "[cso_toolkit.dw_use] File not found at literal path"
+assert "`r(found)'" == "1"
+
+* 2d. missing everywhere stops with the envelope
+_run "`lf'" dw_use, filename(none.dta) path("`d'/wrk") verify_z(off)
+assert r(rc) == 601
+_log_has "`lf'" "Fix:"
+assert "`r(found)'" == "1"
+
+* 3. reviewer: Teams canonical before a stale local copy
+global dw_mode "reviewer"
+_mk 99 2 "`d'/wrk/f.dta"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
+assert r(rc) == 0 & "`r(resolution)'" == "teams_canonical"
+assert v[1] == 42
+
+* 3b. a path already under the canonical root is read as it is
+_run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk") verify_z(off)
+assert r(rc) == 0 & "`r(resolution)'" == "teams_canonical"
+assert v[1] == 42
+
+* 3c. no Teams copy: the Z: copy
+erase "`d'/can/wrk/f.dta"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
+assert r(rc) == 0 & "`r(resolution)'" == "z_mirror"
+assert v[1] == 7
+
+* 3d. neither: the local copy, with a note that provenance is broken
+erase "`d'/z/wrk/f.dta"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
+assert r(rc) == 0 & "`r(resolution)'" == "local_fallback"
+assert v[1] == 99
+_log_has "`lf'" "falling back to repo-local copy"
+assert "`r(found)'" == "1"
+
+* 3e. -nofallback_canonical- refuses the local copy too
+clear
+_run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off) nofallback_canonical
+assert r(rc) == 601
+assert _N == 0
+_log_has "`lf'" "falling back to repo-local copy"
+assert "`r(found)'" == "0"
+
+* 3f. missing everywhere stops with the envelope
+erase "`d'/wrk/f.dta"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
+assert r(rc) == 601
+_log_has "`lf'" "[cso_toolkit.dw_use] Reviewer-mode read: file f.dta not found on Teams, Z:, or in the repo."
+assert "`r(found)'" == "1"
+_log_has "`lf'" "Fix:"
+assert "`r(found)'" == "1"
+
+* 4. cols() reads only the variables named
+_mk 42 2 "`d'/can/wrk/f.dta"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk") verify_z(off) cols(id)
+assert r(rc) == 0
+confirm variable id
+capture confirm variable v
+assert _rc != 0
+
+* 5. the Z: check on a canonical read: never blocks, reports in r(z_status)
+copy "`d'/can/wrk/f.dta" "`d'/z/wrk/f.dta", replace
+_run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk")
+assert r(rc) == 0 & "`r(z_status)'" == "match_size"
+
+_mk 42 3 "`d'/z/wrk/f.dta"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk")
+assert r(rc) == 0 & "`r(z_status)'" == "size_mismatch"
+assert v[1] == 42 & _N == 2
+_log_has "`lf'" "Z: mirror size mismatch"
+assert "`r(found)'" == "1"
+
+_run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk") verify_z(off)
+assert r(rc) == 0 & "`r(z_status)'" == "skipped"
+
+* 5b. verify_z(sha256) compares the data, not the size
+_mk 7 2 "`d'/z/wrk/f.dta"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk")
+assert r(rc) == 0 & "`r(z_status)'" == "match_size"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk") verify_z(sha256)
+assert r(rc) == 0 & "`r(z_status)'" == "sha256_mismatch"
+assert v[1] == 42
+copy "`d'/can/wrk/f.dta" "`d'/z/wrk/f.dta", replace
+_run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk") verify_z(sha256)
+assert r(rc) == 0 & "`r(z_status)'" == "match_sha256"
+
+* 5c. no Z: copy: reported, and the read completes
+erase "`d'/z/wrk/f.dta"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk")
+assert r(rc) == 0 & "`r(z_status)'" == "z_missing"
+assert v[1] == 42
+
+global dw_mode ""
+global teamsWrkData          ""
+global teamsWrkDataCanonical ""
+global teamsFolderCanonical  ""
+global dwZDrive              ""
+display as result "PASS: dw_use reads in the documented order, honours nofallback_canonical, and reports the Z: check."
+
+* Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
+global cert_suite_done 1

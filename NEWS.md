@@ -35,6 +35,23 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   declared as `ALLOW_CANONICAL_write`; Stata rejects a capitalised
   abbreviation with underscores, so the documented escape hatch always
   stopped with r(198). Same test.
+- **Stata's `dw_use, nofallback_canonical` turns the fallback off.** The
+  option was declared beside `fallback_canonical`, and Stata read
+  `nofallback_canonical` as switching that one off, leaving both empty:
+  the fallback always ran. In producer mode a missing local file was read
+  from the canonical root, and in reviewer mode a missing canonical file
+  from the local copy. It is now declared as `noFALLBACK_canonical`, which
+  accepts both spellings. Test: `stata/tests/test_dw_use_guards.do`, a new
+  suite.
+- **Stata's `dw_use` Z: size check no longer stops the read.** It called
+  `filesize()`, which Stata does not have, so every read of a canonical
+  file with a Z: copy stopped with r(133) under the default
+  `verify_z(size)`, where the check is meant to warn and let the read
+  finish. It now takes the sizes from `checksum`. Same test.
+- **Stata's `dw_save` keeps a three-letter file name.** Its test for a
+  trailing `.dta` also held for any three-letter name without one, which
+  it cut to nothing: `dw_save, filename(gdp)` wrote `<path>/.dta`. Test:
+  `stata/tests/test_dw_save_contract.do`, a new suite.
 - **`dw_save()`'s git calls give up after one timeout in all three
   languages.** Under multi-producer, `dw_save()` asks git whether an
   output arrived through git (#178) and records the branch and commit.
@@ -107,6 +124,19 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **Stata's I/O guards have the tests R and Python have.**
+  `test_dw_use_guards.do` checks `dw_use`'s read order in both modes
+  (Teams before a stale local copy, then Z:, then the local copy with a
+  note, then r(601)), `nofallback_canonical`, an invalid `verify_z()`,
+  `cols()`, and each result of the Z: check. `test_dw_save_contract.do`
+  checks that duplicated or missing ids write no file and no sidecar, and
+  that quotes, backslashes, a tab and a newline in `title()`, `sources()`
+  and `metadata()` read back from the sidecar unchanged.
+  `test_collab_guards.do` now also reads the lineage back (null on a first
+  write; after a takeover, the replaced file's hash and the takeover's
+  user and time), runs the guards with `$dw_mode producer`, and checks
+  that a session without Stata's Python cannot write to a multi-producer
+  project except by `takeover`.
 - **R's `dw_stage` has the unit tests Python has.** R tested the staging
   lifecycle but not its refusals, its failed copy or its sidecar format.
   `r/tests/testthat/test-dw_stage.R` now tests, as
