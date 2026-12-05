@@ -720,6 +720,14 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 </tr>
 <tr class="odd">
+<td><code>file_sha256</code></td>
+<td>json</td>
+<td>Each language’s file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder</td>
+<td>checked</td>
+<td>checked</td>
+<td>checked</td>
+</tr>
+<tr class="even">
 <td><code>io_edge_values</code></td>
 <td>values, fixture</td>
 <td>Edge values survive a round trip: commas, quotes, accents, empty, tiny, large and negative numbers</td>
@@ -727,7 +735,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>io_roundtrip_csv</code></td>
 <td>values, fixture</td>
 <td>Read a CSV, save it with dw_save, read it back: the values survive</td>
@@ -735,7 +743,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io_roundtrip_dta</code></td>
 <td>values, fixture</td>
 <td>Read a CSV, save it as .dta, read the .dta back: the values survive</td>
@@ -743,7 +751,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>provenance_diff_status</code></td>
 <td>json</td>
 <td>dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart</td>
@@ -751,7 +759,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>provenance_sidecar</code></td>
 <td>json</td>
 <td>dw_save writes a sidecar with the shared keys, and its sha256 is the file’s</td>
@@ -759,7 +767,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>reviewer_refuses_api</code></td>
 <td>json</td>
 <td>Reviewer mode refuses a live API call with the envelope</td>
@@ -767,7 +775,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>save_isid_duplicate</code></td>
 <td>json</td>
 <td>dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope</td>
@@ -775,7 +783,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>stage_lifecycle</code></td>
 <td>json</td>
 <td>dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement</td>
@@ -783,7 +791,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>version_compare</code></td>
 <td>json</td>
 <td>Toolkit versions compare numerically (0.10.0 is newer than 0.9.1)</td>
@@ -793,7 +801,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>17 cases: 44 language checks, 7 gaps, 0 divergences. A certificate records each check as a pass.</p>
+<p>18 cases: 47 language checks, 7 gaps, 0 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
 <li><code>aggregate_total</code>, Stata: Stata has no aggregate_data_v2. (coverage matrix)</li>
@@ -852,6 +860,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <li><p>Run <code>sh tools/certify --cases &lt;id&gt;</code>, then the full run, then <code>--record</code> once the code is committed.</p></li>
 </ol>
 <p>For a json case, prefer facts that would differ if the behaviour broke: whether a file exists, whether its hash changed, which error text appeared. “No error” alone is a weak check. For example, <code>stage_lifecycle</code> records whether a second call re-copied the file, and the test suite separately checks that a re-copy would change the file’s modification time.</p>
+<p>A fixture whose exact bytes matter needs its own line in <code>.gitattributes</code>. The repository checks every text file out with LF line endings, so a CRLF fixture would reach the drivers as LF and the case would test the wrong bytes. <code>file_sha256</code>, which hashes a CRLF file, has <code>conformance/fixtures/sha256/** -text -eol</code>.</p>
 </section>
 <section id="in-the-release-checklist" class="level2" data-number="14.9">
 <h2 data-number="14.9" class="anchored" data-anchor-id="in-the-release-checklist"><span class="header-section-number">14.9</span> In the release checklist</h2>
