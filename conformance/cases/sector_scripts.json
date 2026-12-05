@@ -27,6 +27,23 @@
     "exists_refused": true,
     "exists_envelope": true,
     "overwrite_same_path": true,
+    "overwritten": {
+      "path": "01_dw_prep/012_codes/ws/00_run_ws",
+      "exists": true,
+      "input": [
+        "01_dw_prep",
+        "011_rawdata",
+        "ws"
+      ],
+      "output": [
+        "01_dw_prep",
+        "013_wrkdata",
+        "ws"
+      ],
+      "names_sector": true,
+      "parses": true
+    },
+    "overwrite_replaced_the_edit": true,
     "generic": {
       "path": "nt/00_run_nt",
       "exists": true,

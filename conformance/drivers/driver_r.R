@@ -196,17 +196,23 @@ cases <- list(
 		}
 		dw <- create_dw_sector_script("Water and Sanitation", "ws", project_root = file.path(d, "dw"),
 		                              verbose = FALSE)
+		first <- info(dw, file.path(d, "dw"), "Water and Sanitation")
 		again <- refused(create_dw_sector_script("Water and Sanitation", "ws",
 		                                         project_root = file.path(d, "dw"), verbose = FALSE))
+		# A hand edit, so the checks below prove overwrite = TRUE rewrote the script.
+		writeBin(charToRaw("# edited by hand\n"), dw)
 		over <- create_dw_sector_script("Water and Sanitation", "ws", project_root = file.path(d, "dw"),
 		                                overwrite = TRUE, verbose = FALSE)
 		gen <- create_sector_script("Nutrition", "nt", base_dir = file.path(d, "gen"), verbose = FALSE)
 		custom <- create_sector_script("Nutrition", "nt", base_dir = file.path(d, "custom"),
 		                               input_subpath = c("in", "raw"), output_subpath = "out",
 		                               verbose = FALSE)
-		out_json(list(dw = info(dw, file.path(d, "dw"), "Water and Sanitation"),
+		out_json(list(dw = first,
 		              exists_refused = again$refused, exists_envelope = again$envelope,
 		              overwrite_same_path = identical(normalizePath(over), normalizePath(dw)),
+		              overwritten = info(over, file.path(d, "dw"), "Water and Sanitation"),
+		              overwrite_replaced_the_edit = !any(grepl("# edited by hand",
+		                                                       readLines(over, warn = FALSE), fixed = TRUE)),
 		              generic = info(gen, file.path(d, "gen"), "Nutrition"),
 		              custom = info(custom, file.path(d, "custom"), "Nutrition")), id)
 	},

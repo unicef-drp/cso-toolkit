@@ -1180,15 +1180,20 @@ def sector_scripts(cid: str) -> None:
     import io
     with contextlib.redirect_stdout(io.StringIO()):
         dw = m.create_dw_sector_script("Water and Sanitation", "ws", project_root=d / "dw")
+        first = info(dw, d / "dw", "Water and Sanitation")
         again = _refused(lambda: m.create_dw_sector_script("Water and Sanitation", "ws",
                                                            project_root=d / "dw"))
+        # A hand edit, so the checks below prove overwrite=True rewrote the script.
+        Path(dw).write_bytes(b"# edited by hand\n")
         over = m.create_dw_sector_script("Water and Sanitation", "ws", project_root=d / "dw",
                                          overwrite=True)
         gen = m.create_sector_script("Nutrition", "nt", base_dir=d / "gen")
         custom = m.create_sector_script("Nutrition", "nt", base_dir=d / "custom",
                                         input_subpath=["in", "raw"], output_subpath=["out"])
-    out_json({"dw": info(dw, d / "dw", "Water and Sanitation"), "exists_refused": again["refused"],
+    out_json({"dw": first, "exists_refused": again["refused"],
               "exists_envelope": again["envelope"], "overwrite_same_path": Path(over) == Path(dw),
+              "overwritten": info(over, d / "dw", "Water and Sanitation"),
+              "overwrite_replaced_the_edit": "# edited by hand" not in Path(over).read_text(encoding="utf-8"),
               "generic": info(gen, d / "gen", "Nutrition"), "custom": info(custom, d / "custom", "Nutrition")}, cid)
 
 
