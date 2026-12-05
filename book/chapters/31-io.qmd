@@ -434,7 +434,7 @@ The languages differ in four ways:
 - **A first deposit.** R treats a missing or unreadable reference as empty, with a warning, so every current row reports as added. Python raises `FileNotFoundError` for a missing reference path (pass an empty DataFrame for a first deposit), and Stata stops with error 601.
 - **Output.** Stata prints a console summary and, with `report()`, writes a short Markdown file of row counts and per-column change counts, sized for a publication-gate check.
 
-**When the counts are not enough.** `diagnose = TRUE` adds a `profile`, also available on its own as `dw_diff_profile(cmp, by, numeric_value_cols)`.
+**When the counts are not enough.** `diagnose = TRUE` adds a `profile`, also available on its own as `dw_diff_profile(cmp, by, numeric_value_cols, top_n = 5)`, where `top_n` is how many key values to list per key.
 
 {{< include ../_generated/badges/dw_diff_profile.md >}}
 
@@ -482,6 +482,8 @@ run = dw_provenance_diff(previous, out_csv)
 run["status"]                                # e.g. "reproduced"
 ```
 :::
+
+Two arguments change what it reads and says. `inputs_key` (default `"inputs"`) names the input record inside the sidecar's `metadata`, for a project that records its inputs under another name. `warn = FALSE` drops the warning on `output_changed`, for a caller that acts on the status itself. Besides `status`, the result carries `same_inputs` and `same_output` (`NA` / `None` when unknown), the three input lists `inputs_added`, `inputs_removed` and `inputs_changed`, and both hashes.
 
 Stata sidecars record `sha256` when Stata's Python integration is available, so `dw_provenance_diff` can compare Stata outputs too. It never stops on a difference; only a missing or invalid current sidecar is an error. The status is yours to act on: log it, fail a CI job on `output_changed`, or follow up with `dw_compare`.
 
