@@ -88,9 +88,9 @@ test_that("dw_pop reviewer-mode with empty cache raises the envelope", {
     error = identity
   )
   expect_s3_class(err, "error")
-  # `dw_require_no_api()` raises the envelope; we only assert that the
-  # call fails clearly.  The exact prefix depends on the consumer's
-  # profile setup.
+  # dw_api_fetch's reviewer lock (.dw_require_no_api) raises the envelope.
+  expect_envelope(err, function_name = "dw_api")
+  expect_match(conditionMessage(err), "Reviewer mode forbids live API calls", fixed = TRUE)
 })
 
 test_that("dw_pop drops a row with a blank country code, as Python does", {

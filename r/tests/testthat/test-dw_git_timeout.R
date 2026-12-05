@@ -70,3 +70,25 @@ test_that("G3: a git that hangs is given up on, and counts as not settled", {
   expect_identical(.dw_git_info(f)$commit, NA_character_)
   expect_lt(as.numeric(difftime(Sys.time(), t0, units = "secs")), 4.5)
 })
+
+test_that("G3b: a timed-out git (status 124) counts as not settled, on every OS", {
+  # G3 needs a shell script for git, so it skips on Windows. Here a copy of
+  # each function sees a stub system2() that answers as a timed-out call does
+  # (status 124), as Python's test does with a mock; a status-0 control shows
+  # the stub is the one called.
+  with_system2 <- function(fn, status, out = character(0)) {
+    e <- new.env(parent = environment(fn))
+    # Like system2(stdout = TRUE): a "status" attribute only on failure.
+    e$system2 <- function(...) if (status == 0L) out else structure(out, status = status)
+    environment(fn) <- e
+    fn
+  }
+  d <- local_tempdir()
+  f <- file.path(d, "x.csv")
+  sc <- paste0(f, ".provenance.json")
+  expect_false(with_system2(.dw_git_settled, 124L)(f, sc))
+  expect_identical(with_system2(.dw_git_info, 124L, "abc123")(f),
+                   list(branch = NA_character_, commit = NA_character_))
+  expect_true(with_system2(.dw_git_settled, 0L)(f, sc))
+  expect_identical(with_system2(.dw_git_info, 0L, "abc123")(f)$commit, "abc123")
+})

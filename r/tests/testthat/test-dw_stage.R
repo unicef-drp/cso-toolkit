@@ -65,7 +65,10 @@ test_that("T1: first stage -- copy + hash-verify + sidecar written (#dw_stage)",
   sc <- jsonlite::fromJSON(fx$sidecar, simplifyVector = TRUE)
   expect_identical(sc$type, "dw_stage")
   expect_identical(sc$sha256, src_sha)
-  expect_true(sc$source_root %in% c("z", "teams"))
+  # Both mirrors hold the file; Z: is read first.
+  expect_identical(sc$source_root, "z")
+  expect_identical(normalizePath(sc$source, winslash = "/"),
+                   normalizePath(fx$z_path, winslash = "/"))
 })
 
 test_that("T2: second run -- copy skipped, mtime preserved (no re-copy)", {
@@ -76,13 +79,19 @@ test_that("T2: second run -- copy skipped, mtime preserved (no re-copy)", {
   dw_stage(fx$sandbox_path)
   mtime_after <- file.mtime(fx$sandbox_path)
   expect_equal(as.numeric(mtime_after), as.numeric(mtime_before))
+  # Control: a re-copy does move the mtime, so the check above can fail.
+  Sys.sleep(1.1)
+  dw_stage(fx$sandbox_path, overwrite = TRUE)
+  expect_gt(as.numeric(file.mtime(fx$sandbox_path)), as.numeric(mtime_after))
 })
 
 test_that("T3: tampered sandbox -- STOP with SANDBOX DRIFT envelope", {
   fx <- setup_stage_fixture()
   dw_stage(fx$sandbox_path)
   writeLines("id,value\nXXX,9\n", fx$sandbox_path)
-  expect_error(dw_stage(fx$sandbox_path), regexp = "SANDBOX DRIFT")
+  err <- expect_error(dw_stage(fx$sandbox_path), regexp = "SANDBOX DRIFT")
+  expect_envelope(err, "dw_stage")
+  expect_match(conditionMessage(err), "re-stage with overwrite = TRUE", fixed = TRUE)
 })
 
 test_that("T4: overwrite = TRUE -- re-copies + restores from source", {
@@ -104,7 +113,9 @@ test_that("T5: upstream changed -- WARN, do NOT auto-re-copy", {
   writeLines(new_text, fx$teams_path)
   writeLines(new_text, fx$z_path)
   sandbox_before <- digest::digest(file = fx$sandbox_path, algo = "sha256")
-  expect_warning(out <- dw_stage(fx$sandbox_path), regexp = "UPSTREAM CHANGED")
+  w <- expect_warning(out <- dw_stage(fx$sandbox_path), regexp = "UPSTREAM CHANGED")
+  expect_envelope(w, "dw_stage")
+  expect_match(conditionMessage(w), "'regions.csv' on Z differs", fixed = TRUE)
   expect_true(file.exists(out))
   # Critical: stage copy is NOT auto-refreshed.
   sandbox_after <- digest::digest(file = fx$sandbox_path, algo = "sha256")
@@ -115,7 +126,8 @@ test_that("T6: cross-mirror disagreement -- STOP with CANONICAL INTEGRITY", {
   fx <- setup_stage_fixture()
   # Force Z: and Teams to disagree BEFORE any sandbox copy exists.
   writeLines("id,value\nDIFFERENT,1\n", fx$z_path)
-  expect_error(dw_stage(fx$sandbox_path), regexp = "CANONICAL INTEGRITY")
+  err <- expect_error(dw_stage(fx$sandbox_path), regexp = "CANONICAL INTEGRITY")
+  expect_envelope(err, "dw_stage")
   expect_false(file.exists(fx$sidecar))
   expect_false(file.exists(paste0(fx$sandbox_path, ".dw_stage.tmp")))
 })

@@ -125,12 +125,26 @@ test_that("D7: Teams and Z: disagreeing on a file is a stop", {
   expect_identical(list.files(fx$local_root, recursive = TRUE), "README.md")
 })
 
-test_that("D8: no input anywhere is a stop; README.md is not an input", {
+test_that("D8: no input anywhere is a stop", {
   fx <- setup_deposit_fixture()
   err <- expect_error(
     dw_fetch_inputs(fx$local_root, REL, pattern = PATTERN, verbose = FALSE))
   expect_envelope(err, "dw_fetch_inputs")
   expect_match(conditionMessage(err), "No input files")
+})
+
+test_that("D8b: the pattern is what keeps a folder README.md out of the inputs", {
+  # The fixture's local README.md has no deposited copy. With a pattern it is
+  # not an input; with pattern = NULL (every file, as documented) it is one,
+  # and the deposit check names it as missing.
+  fx <- setup_deposit_fixture()
+  deposit(fx)
+  m <- dw_fetch_inputs(fx$local_root, REL, pattern = PATTERN, verbose = FALSE)
+  expect_setequal(m$file, names(fx$files))
+  err <- expect_error(dw_fetch_inputs(fx$local_root, REL, verbose = FALSE))
+  expect_envelope(err, "dw_check_deposit")
+  expect_match(conditionMessage(err), "failed for 1 of 3 input file(s)", fixed = TRUE)
+  expect_match(conditionMessage(err), "README\\.md\\s+missing")
 })
 
 test_that("D9: local inputs with no reachable deposit cannot be verified", {

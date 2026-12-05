@@ -28,6 +28,16 @@ Bugs, fixed in the pull request that adds this audit, each with a test that fail
 
 Confirmed and left for later steps: R's `dw_stage` has no test of the three refusals and the failed-copy retry that Python tests; `create_profile(overwrite = FALSE)` has no test in either language; `apply_time_window` has no unit test beyond its alias; R and Python use different cache extensions for `http`, `github_raw`, `json_get` and `wb_indicators` (`.rds` and `.pkl`), so neither reads a cache the other wrote.
 
+## Progress
+
+- **Step 1** (the fixes above): #287.
+- **Step 2a, R's weak tests:** every R row in the three weak-test tables is fixed, except these, left as they are:
+  - the `"0.13.0"` literals in `test-dw_io-mode-contract.R` and `test-dw_publish.R`, on purpose: `tools/check_versions.py` checks them against `DESCRIPTION` at every bump, and the parity case `toolkit_version_stamp` checks the value;
+  - `test-dw_save-line-endings.R:36` (L2), correct for its claim (line endings, not compression);
+  - tests that skip where a tool is missing (`yaml`, `sh`, `git`, the network, `templates/` off CI): they skip rather than pass, and run wherever the tool is there;
+  - Z4 (`zp.R:42-50`), which would need a mapped drive whose server is gone; no test machine has one.
+- **Steps 2b and 2c:** Python's and Stata's weak tests.
+
 ## Next steps
 
 1. The three bug fixes above.

@@ -16,11 +16,19 @@ test_that("create_dw_sector_script uses 011_rawdata / 013_wrkdata (#28)", {
 
   body <- readLines(path, warn = FALSE)
 
-  # Generated script references the corrected canonical layout.
-  expect_true(any(grepl("011_rawdata", body, fixed = TRUE)),
-              info = "Generated script must reference 011_rawdata")
-  expect_true(any(grepl("013_wrkdata", body, fixed = TRUE)),
-              info = "Generated script must reference 013_wrkdata")
+  # The script sits in the sector's code folder ...
+  expect_identical(
+    normalizePath(path, winslash = "/"),
+    normalizePath(file.path(d, "01_dw_prep", "012_codes", "ws", "00_run_ws.R"),
+                  winslash = "/"))
+  # ... reads from 011_rawdata and writes to 013_wrkdata (not the other way
+  # round, and as code, not only in a comment).
+  expect_true(any(grepl(
+    'input_folder  <- file.path(projectFolder, "01_dw_prep", "011_rawdata", "ws")',
+    body, fixed = TRUE)), info = "input_folder must be 011_rawdata/<code>")
+  expect_true(any(grepl(
+    'output_folder <- file.path(projectFolder, "01_dw_prep", "013_wrkdata", "ws")',
+    body, fixed = TRUE)), info = "output_folder must be 013_wrkdata/<code>")
 
   # The pre-#28 broken defaults must not leak through.
   expect_false(any(grepl("011_input", body, fixed = TRUE)),
