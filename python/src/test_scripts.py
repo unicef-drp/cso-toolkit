@@ -183,7 +183,10 @@ _BUILTIN_RULES: tuple[_Rule, ...] = (
 # ---------------------------------------------------------------------------
 
 _STRING_RE = re.compile(r'"[^"]*"|\'[^\']*\'')
-_ALLOW_RE = re.compile(r"#\s*cso-allow:\s*([A-Za-z0-9_,\-\s]+)")
+# Comma-separated ids, as R reads them: text after the ids (a reason) is
+# not part of the last id.  The old class took spaces too, so
+# "io-yaml -- the profile config" became one id and silenced nothing.
+_ALLOW_RE = re.compile(r"#\s*cso-allow:\s*([A-Za-z0-9_-]+(?:\s*,\s*[A-Za-z0-9_-]+)*)")
 _COMMENT_RE = re.compile(r"#.*$")
 
 
@@ -303,7 +306,9 @@ def test_scripts(
                 continue
             if f.name in ignore_files:
                 continue
-            if any(part in ignore_dirs for part in f.parts):
+            # Folders below `path` only: matching every part of the full
+            # path skipped a whole project that sits under, say, env/.
+            if any(part in ignore_dirs for part in f.relative_to(p).parts[:-1]):
                 continue
             files.append(f)
     else:
