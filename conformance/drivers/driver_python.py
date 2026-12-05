@@ -1197,7 +1197,67 @@ def sector_scripts(cid: str) -> None:
               "generic": info(gen, d / "gen", "Nutrition"), "custom": info(custom, d / "custom", "Nutrition")}, cid)
 
 
+def api_inventory(cid: str) -> None:
+    d = _fresh(cid)
+    for rel, text in (("un/un.csv.v2.csv", "a\n1\n"), ("un/rates.pkl_2024.csv", "a\n22\n"),
+                      ("un/.gitkeep", ""), ("wb/pop.csv", "a\n333\n"),
+                      ("wb/pop.csv.provenance.json",
+                       '{"metadata": {"fetched_at": "2026-01-02T03:04:05+0000"}}'),
+                      ("wb/old.csv", "a\n4444\n"),
+                      ("wb/old.csv.provenance.json", '{"written_at": "2025-06-07T08:09:10+0000"}')):
+        _put(d / "_apis", rel, text)
+
+    def rows(x: pd.DataFrame) -> list:
+        if not len(x):
+            return []
+        x = x.sort_values(["api", "cache_key"])
+        return [{"api": r.api, "cache_key": r.cache_key, "ext": r.ext,
+                 "size_bytes": int(r.size_bytes),
+                 "fetched_at": None if pd.isna(r.fetched_at) else r.fetched_at,
+                 "reads_back": len(m.dw_api_cached(r.api, r.cache_key, ext=r.ext)) == 1}
+                for r in x.itertuples(index=False)]
+
+    plain()
+    try:
+        unset = m.dw_api_inventory()
+        state.configure(teamsRawDataCanonical=str(d), teamsRawData=str(d))
+        inv = m.dw_api_inventory()
+        out_json({"all": rows(inv), "columns": list(inv.columns),
+                  "wb_only": sorted(m.dw_api_inventory("wb")["cache_key"]),
+                  "unknown_api_rows": len(m.dw_api_inventory("absent")),
+                  "unset_root_rows": len(unset)}, cid)
+    finally:
+        state.configure(teamsRawDataCanonical=None, teamsRawData=None)
+        plain()
+
+
+def pop_from_cache(cid: str) -> None:
+    d = _fresh(cid)
+    (d / "_apis" / "wb").mkdir(parents=True)
+    shutil.copyfile(fx("wb_population_cache.csv"),
+                    d / "_apis" / "wb" / "wb_population_sp_pop_totl.csv")
+    plain()
+    try:
+        state.configure(teamsRawDataCanonical=str(d), teamsRawData=str(d), dw_mode="reviewer",
+                        dw_apis_allowed=False)
+        calls = {"latest": {}, "year_2020": {"year": 2020},
+                 "years_2019_2022": {"year": [2019, 2022]},
+                 "countries_aaa_ccc": {"countries": ["AAA", "CCC"]},
+                 "bbb_2021": {"countries": "BBB", "year": 2021}}
+        parts = []
+        for k, kw in calls.items():
+            x = m.dw_pop(verbose=False, **kw)
+            if len(x):
+                parts.append(x.assign(call=k)[["call", "REF_AREA", "TIME_PERIOD", "OBS_VALUE"]])
+        out_csv(pd.concat(parts, ignore_index=True), cid)
+    finally:
+        state.configure(teamsRawDataCanonical=None, teamsRawData=None)
+        plain()
+
+
 CASES = {
+    "api_inventory": api_inventory,
+    "pop_from_cache": pop_from_cache,
     "project_scaffold": project_scaffold,
     "project_scaffold_guards": project_scaffold_guards,
     "sector_scripts": sector_scripts,

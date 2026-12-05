@@ -110,7 +110,10 @@ dw_pop <- function(year      = NULL,
 		OBS_VALUE   = as.numeric(raw[[col_val]])
 	)
 	# Drop rows missing the key triplet; WB sometimes returns sparse
-	# obs (e.g. regional aggregates with NA for some years).
+	# obs (e.g. regional aggregates with NA for some years). A blank
+	# country code reads back from the cached CSV as "", not NA: it is
+	# missing too (Python reads it as missing and drops the row).
+	tidy$REF_AREA[!is.na(tidy$REF_AREA) & !nzchar(tidy$REF_AREA)] <- NA
 	tidy <- tidy[stats::complete.cases(tidy), , drop = FALSE]
 
 	# Country filter

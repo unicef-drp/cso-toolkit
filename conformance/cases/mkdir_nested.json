@@ -1,0 +1,35 @@
+{
+  "id": "mkdir_nested",
+  "title": "dw_mkdir creates every missing folder of a nested path, accepts backslashes, runs again without error, and refuses a missing parent with the envelope, creating nothing",
+  "surface": [
+    "dw_mkdir"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "fresh_folder": true,
+    "created": true,
+    "returns_folder": true,
+    "second_run_ok": true,
+    "sibling_added": true,
+    "backslashes_split": true,
+    "missing_parent_refused": true,
+    "missing_parent_envelope": true,
+    "missing_parent_not_created": true
+  },
+  "languages": [
+    "stata"
+  ],
+  "gaps": {
+    "r": {
+      "issue": "coverage matrix",
+      "reason": "R uses dir.create(recursive = TRUE); it has no dw_mkdir."
+    },
+    "python": {
+      "issue": "coverage matrix",
+      "reason": "Python uses Path.mkdir(parents=True); it has no dw_mkdir."
+    }
+  },
+  "notes": "Calls: a/b/c into an empty folder; a/b/c again; a/b/e beside it; x\\y; then a parent that does not exist. r(folder) is checked for the first call.",
+  "divergences": {}
+}

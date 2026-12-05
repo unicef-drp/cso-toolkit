@@ -63,9 +63,31 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `input_subpath` and `output_subpath` are unchanged. Tests:
   `python/tests/test_create_sector_script_dw_paths.py`,
   `python/tests/test_profile_sector_script.py`.
+- **Python's `dw_api_inventory()` gives the key `dw_api_cached()` reads.**
+  It built `cache_key` by removing ".csv" and ".pkl" anywhere in the file
+  name, so `un.csv.v2.csv` was listed as `un.v2`, a key that does not read
+  back. The key is now the name without its last extension, as in R, and a
+  dotfile such as `.gitkeep` is no longer listed as a cache file. Test:
+  `python/tests/test_dw_api_inventory.py`.
+- **R's `dw_pop()` drops a row with a blank country code.** A blank cell in
+  the cached World Bank CSV reads back as "" in R, which the complete-case
+  filter kept, so a code-less row came back as country "". Python reads it
+  as missing and drops it; R now does too. Test:
+  `r/tests/testthat/test-dw_pop.R`.
+- **Stata's `dw_mkdir` refuses a missing parent with the envelope.** Its
+  error (r(601)) lacked the `[cso_toolkit.dw_mkdir]` prefix every other
+  toolkit error carries. The parity case `mkdir_nested` checks it.
 
 ### Checks
 
+- **Every function has a parity case.** `api_inventory` and
+  `pop_from_cache` check `dw_api_inventory` and `dw_pop` in R and Python,
+  from cache files, so nothing is fetched. `verbosity_options`,
+  `publish_dry_run` and `regions_append` check R's `dw_verbosity`,
+  `dw_publish` (dry run only) and `dw_regions`. `mkdir_nested` and
+  `map_drive_dryrun` check Stata's `dw_mkdir` and `dw_map_drive` (dry runs
+  and discover only). R now has a case for all 44 of its functions,
+  Python for all 41 and Stata for all 8.
 - **Parity cases for twenty-seven more functions.** `dw_isid`, `dw_merge`,
   `aggregate_data`, `apply_time_window`, `generate_agg_footnote`,
   `dw_nestweight`, `dw_toolkit_version` and `dw_default_unicef_allowlist`;

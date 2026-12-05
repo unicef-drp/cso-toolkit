@@ -93,6 +93,22 @@ test_that("dw_pop reviewer-mode with empty cache raises the envelope", {
   # profile setup.
 })
 
+test_that("dw_pop drops a row with a blank country code, as Python does", {
+  # A blank cell in a cached CSV reads back as "" in R and as missing in
+  # Python. Both mean the row has no country code, so neither is a country.
+  d <- local_tempdir()
+  cache_dir <- file.path(d, "_apis", "wb")
+  dir.create(cache_dir, recursive = TRUE)
+  writeBin(charToRaw("iso3c,country,date,value\nBFA,Burkina Faso,2023,23.2\n,Region,2023,999\n"),
+           file.path(cache_dir, "wb_population_sp_pop_totl.csv"))
+  local_state(teamsRawData = d, teamsRawDataCanonical = d,
+              dw_apis_allowed = FALSE)
+
+  out <- dw_pop(verbose = FALSE)
+  expect_equal(out$REF_AREA, "BFA")
+  expect_equal(nrow(dw_pop(year = 2023, verbose = FALSE)), 1L)
+})
+
 test_that("dw_pop sorts output by REF_AREA + TIME_PERIOD ascending", {
   d <- local_tempdir()
   cache_dir <- file.path(d, "_apis", "wb")
