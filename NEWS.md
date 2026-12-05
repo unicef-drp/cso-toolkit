@@ -14,10 +14,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   had different bytes and a different `sha256` in its sidecar. Lines now
   end with LF everywhere, gzipped or not. R and Python write the same bytes
   for the same table: the new parity case `save_line_endings` re-saves a
-  file and must get it back byte for byte. A gzipped file's content is the
-  same, but the hash of the `.gz` file itself can still differ in Python,
-  whose gzip header records the save time and the temporary file's name;
-  R's does not. To keep CR LF, pass
+  file and must get it back byte for byte. To keep CR LF, pass
   `eol = "\r\n"` (R) or `lineterminator = "\r\n"` (Python).
   `dialect = "base"` (R) still reproduces `utils::write.csv()`, CR LF on
   Windows included. Stata's `dw_save` writes `.dta` only, so it is
@@ -31,6 +28,17 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
     already, so git shows no change.
 
 ### Fixed
+
+- **A gzipped CSV saved by Python has the same `sha256` on every save.**
+  `dw_save()` gzipped through pandas, whose gzip header records the save
+  time and the temporary file's name, so two saves of the same table gave
+  different `.gz` bytes and a different `sha256` in the sidecar. It now
+  writes through `gzip.GzipFile` with no time and no name in the header,
+  as R's `fwrite` already did. The decompressed bytes are unchanged. The
+  parity case `save_line_endings` checks the header and two saves in both
+  languages.
+  - **Migration:** nothing to change in code. The first re-save of an
+    existing `.csv.gz` after the update has a new `sha256`, once.
 
 - **Hashing a file on the Z: drive no longer warns (R).**
   `digest::digest(file = )` checks the path with `file.info()`, which on
