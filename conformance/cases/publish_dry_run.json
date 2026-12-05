@@ -1,0 +1,90 @@
+{
+  "id": "publish_dry_run",
+  "title": "dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission",
+  "surface": [
+    "dw_publish"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "names": [
+      "submission_id",
+      "status",
+      "response_body",
+      "idempotent"
+    ],
+    "status": "dry_run",
+    "submission_id": null,
+    "idempotent": null,
+    "payload_names": [
+      "path",
+      "indicator",
+      "vintage",
+      "sector",
+      "endpoint",
+      "sha256",
+      "bytes",
+      "built_at",
+      "built_by",
+      "toolkit"
+    ],
+    "path_echoed": true,
+    "indicator": "IND_X",
+    "vintage": "2026-01",
+    "sector": "ws",
+    "endpoint": "helix",
+    "sha256": "492d5ea496056f1a6a6592241032fab764c321596317930b4fa0e1e8bc3b7470",
+    "bytes": 8,
+    "built_at_utc": true,
+    "toolkit_is_version": true,
+    "refusals": {
+      "missing_args": {
+        "refused": true,
+        "envelope": true
+      },
+      "empty_arg": {
+        "refused": true,
+        "envelope": true
+      },
+      "vector_arg": {
+        "refused": true,
+        "envelope": true
+      },
+      "missing_file": {
+        "refused": true,
+        "envelope": true
+      },
+      "folder": {
+        "refused": true,
+        "envelope": true
+      },
+      "endpoint": {
+        "refused": true,
+        "envelope": true
+      },
+      "live": {
+        "refused": true,
+        "envelope": true
+      },
+      "reviewer": {
+        "refused": true,
+        "envelope": true
+      }
+    }
+  },
+  "languages": [
+    "r"
+  ],
+  "gaps": {
+    "python": {
+      "issue": "coverage matrix",
+      "reason": "Python has no dw_publish."
+    },
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no dw_publish."
+    }
+  },
+  "notes": "The artifact is the 8 bytes a,b\\n1,2\\n. built_at is checked for its UTC format and toolkit against dw_toolkit_version(), since both vary; built_by is the session user and is not checked. Live submission is not implemented (#15), so dry_run = FALSE stops with the envelope.",
+  "divergences": {}
+}

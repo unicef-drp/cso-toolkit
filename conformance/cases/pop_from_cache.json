@@ -1,0 +1,36 @@
+{
+  "id": "pop_from_cache",
+  "title": "dw_pop reads the cached World Bank population, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for",
+  "surface": [
+    "dw_pop"
+  ],
+  "kind": "values",
+  "fixtures": [
+    "wb_population_cache.csv"
+  ],
+  "keys": [
+    "call",
+    "REF_AREA",
+    "TIME_PERIOD"
+  ],
+  "columns": [
+    "call",
+    "REF_AREA",
+    "TIME_PERIOD",
+    "OBS_VALUE"
+  ],
+  "tolerance": 1e-09,
+  "rows": 10,
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no API helpers."
+    }
+  },
+  "notes": "The fixture is copied to _apis/wb/wb_population_sp_pop_totl.csv and read in reviewer mode, so nothing is fetched. Its rows include an empty value (AAA 2022), a date that is not a year (CCC x2021), a value that is not a number (DDD) and a row with no country code; all four are dropped. Calls: latest; year 2020; years 2019 and 2022; countries AAA and CCC; BBB in 2021 (no rows). The `call` column names the call.",
+  "divergences": {}
+}

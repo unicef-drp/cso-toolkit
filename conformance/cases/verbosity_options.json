@@ -1,0 +1,59 @@
+{
+  "id": "verbosity_options",
+  "title": "dw_verbosity sets the dw.verbose and dw.debug options, leaves a setting it is not given unchanged, and invisibly returns the effective settings, where debug implies verbose",
+  "surface": [
+    "dw_verbosity"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "on": {
+      "verbose": true,
+      "debug": false
+    },
+    "on_options": {
+      "verbose": true,
+      "debug": false
+    },
+    "debug_on": {
+      "verbose": true,
+      "debug": true
+    },
+    "debug_on_options": {
+      "verbose": false,
+      "debug": true
+    },
+    "no_args": {
+      "verbose": true,
+      "debug": true
+    },
+    "no_args_options": {
+      "verbose": false,
+      "debug": true
+    },
+    "debug_off": {
+      "verbose": false,
+      "debug": false
+    },
+    "debug_off_options": {
+      "verbose": false,
+      "debug": false
+    },
+    "returns_invisibly": true
+  },
+  "languages": [
+    "r"
+  ],
+  "gaps": {
+    "python": {
+      "issue": "coverage matrix",
+      "reason": "Python has no dw_verbosity; each function takes verbose."
+    },
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no dw_verbosity."
+    }
+  },
+  "notes": "Calls in order, from unset options: (verbose TRUE, debug FALSE); (verbose FALSE, debug TRUE); no arguments; (debug FALSE). After the second call the option dw.verbose is FALSE but the returned verbose is TRUE, because debug implies verbose. The case restores the options it found.",
+  "divergences": {}
+}

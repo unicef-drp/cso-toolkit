@@ -96,6 +96,155 @@ roundtrip <- function(fixture, ext, id) {
 }
 
 cases <- list(
+	api_inventory = function(id) {
+		d <- .cert_fresh(id)
+		put <- function(rel, text) {
+			p <- file.path(d, "_apis", rel)
+			dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
+			writeBin(charToRaw(text), p)
+		}
+		put("un/un.csv.v2.csv", "a\n1\n")
+		put("un/rates.pkl_2024.csv", "a\n22\n")
+		put("un/.gitkeep", "")
+		put("wb/pop.csv", "a\n333\n")
+		put("wb/pop.csv.provenance.json", '{"metadata": {"fetched_at": "2026-01-02T03:04:05+0000"}}')
+		put("wb/old.csv", "a\n4444\n")
+		put("wb/old.csv.provenance.json", '{"written_at": "2025-06-07T08:09:10+0000"}')
+		rows <- function(x) {
+			if (!nrow(x)) return(list())
+			x <- x[order(x$api, x$cache_key), , drop = FALSE]
+			lapply(seq_len(nrow(x)), function(i) list(
+				api = x$api[i], cache_key = x$cache_key[i], ext = x$ext[i],
+				size_bytes = x$size_bytes[i], fetched_at = x$fetched_at[i],
+				reads_back = nrow(dw_api_cached(x$api[i], x$cache_key[i], ext = x$ext[i])) == 1))
+		}
+		plain()
+		on.exit({set_state(teamsRawDataCanonical = NULL, teamsRawData = NULL); plain()})
+		set_state(teamsRawDataCanonical = NULL)
+		unset <- dw_api_inventory()
+		set_state(teamsRawDataCanonical = d, teamsRawData = d)
+		all <- dw_api_inventory()
+		out_json(list(all = rows(all), columns = I(names(all)),
+		              wb_only = I(sort(dw_api_inventory("wb")$cache_key)),
+		              unknown_api_rows = nrow(dw_api_inventory("absent")),
+		              unset_root_rows = nrow(unset)), id)
+	},
+
+	pop_from_cache = function(id) {
+		d <- .cert_fresh(id)
+		dir.create(file.path(d, "_apis", "wb"), recursive = TRUE)
+		file.copy(fx("wb_population_cache.csv"), file.path(d, "_apis", "wb", "wb_population_sp_pop_totl.csv"))
+		plain()
+		on.exit({set_state(teamsRawDataCanonical = NULL, teamsRawData = NULL); plain()})
+		set_state(teamsRawDataCanonical = d, teamsRawData = d, dw_mode = "reviewer", dw_apis_allowed = FALSE)
+		calls <- list(latest = list(), year_2020 = list(year = 2020),
+		              years_2019_2022 = list(year = c(2019, 2022)),
+		              countries_aaa_ccc = list(countries = c("AAA", "CCC")),
+		              bbb_2021 = list(countries = "BBB", year = 2021))
+		out <- do.call(rbind, lapply(names(calls), function(k) {
+			x <- as.data.frame(do.call(dw_pop, c(calls[[k]], verbose = FALSE)))
+			if (!nrow(x)) return(NULL)
+			data.frame(call = k, x, stringsAsFactors = FALSE)
+		}))
+		out_csv(out, id)
+	},
+
+	verbosity_options = function(id) {
+		old <- options(dw.verbose = NULL, dw.debug = NULL)
+		on.exit(options(old))
+		state <- function() list(verbose = getOption("dw.verbose"), debug = getOption("dw.debug"))
+		a <- dw_verbosity(verbose = TRUE, debug = FALSE)
+		a_opt <- state()
+		b <- dw_verbosity(verbose = FALSE, debug = TRUE)
+		b_opt <- state()
+		c0 <- dw_verbosity()
+		c_opt <- state()
+		e <- dw_verbosity(debug = FALSE)
+		e_opt <- state()
+		vis <- withVisible(dw_verbosity())$visible
+		out_json(list(on = a, on_options = a_opt,
+		              debug_on = b, debug_on_options = b_opt,
+		              no_args = c0, no_args_options = c_opt,
+		              debug_off = e, debug_off_options = e_opt,
+		              returns_invisibly = !vis), id)
+	},
+
+	publish_dry_run = function(id) {
+		d <- .cert_fresh(id)
+		p <- file.path(d, "artifact.csv")
+		writeBin(charToRaw("a,b\n1,2\n"), p)
+		refused <- function(expr) {
+			e <- tryCatch({force(expr); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+		plain()
+		on.exit(plain())
+		r <- dw_publish(p, indicator = "IND_X", vintage = "2026-01", sector = "ws")
+		b <- r$response_body
+		checks <- list(
+			missing_args = refused(dw_publish(p)),
+			empty_arg = refused(dw_publish(p, indicator = "", vintage = "2026-01", sector = "ws")),
+			vector_arg = refused(dw_publish(p, indicator = "IND_X", vintage = "2026-01", sector = c("ws", "nt"))),
+			missing_file = refused(dw_publish(file.path(d, "absent.csv"), "IND_X", "2026-01", "ws")),
+			folder = refused(dw_publish(d, "IND_X", "2026-01", "ws")),
+			endpoint = refused(dw_publish(p, "IND_X", "2026-01", "ws", endpoint = "sdmx")),
+			live = refused(dw_publish(p, "IND_X", "2026-01", "ws", dry_run = FALSE)))
+		set_state(dw_mode = "reviewer", dw_apis_allowed = FALSE)
+		checks$reviewer <- refused(dw_publish(p, "IND_X", "2026-01", "ws"))
+		out_json(list(
+			names = I(names(r)), status = r$status, submission_id = r$submission_id,
+			idempotent = r$idempotent, payload_names = I(names(b)),
+			path_echoed = identical(b$path, p), indicator = b$indicator, vintage = b$vintage,
+			sector = b$sector, endpoint = b$endpoint, sha256 = b$sha256, bytes = b$bytes,
+			built_at_utc = grepl("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+0000$", b$built_at),
+			toolkit_is_version = identical(b$toolkit, dw_toolkit_version()),
+			refusals = checks), id)
+	},
+
+	regions_append = function(id) {
+		d <- .cert_fresh(id)
+		dir.create(file.path(d, "_apis", "wb"), recursive = TRUE)
+		dir.create(file.path(d, "_apis", "github_raw"), recursive = TRUE)
+		file.copy(fx("wb_population_cache.csv"), file.path(d, "_apis", "wb", "wb_population_sp_pop_totl.csv"))
+		saveRDS(data.frame(REF_AREA = c("AAA", "BBB", "CCC", "EEE"), REGION = c("R1", "R1", "R2", ""),
+		                   stringsAsFactors = FALSE),
+		        file.path(d, "_apis", "github_raw", "regions_unicef_rep_reg_global.rds"))
+		saveRDS(data.frame(iso = "AAA", area = "R1", stringsAsFactors = FALSE),
+		        file.path(d, "_apis", "github_raw", "regions_bad_columns.rds"))
+		x <- data.frame(INDICATOR = "X", TIME_PERIOD = 2020L, REF_AREA = c("AAA", "BBB", "CCC", "DDD"),
+		                value = c(10, 20, 30, 40), w = c(1, 3, 2, 5), stringsAsFactors = FALSE)
+		refused <- function(expr) {
+			e <- tryCatch({force(expr); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+		regional <- function(out) {
+			r <- out[!out$REF_AREA %in% x$REF_AREA, , drop = FALSE]
+			r <- r[order(r$REF_AREA), , drop = FALSE]
+			list(areas = I(r$REF_AREA), value = I(r$value))
+		}
+		plain()
+		on.exit({set_state(teamsRawDataCanonical = NULL, teamsRawData = NULL); plain()})
+		set_state(teamsRawDataCanonical = d, teamsRawData = d, dw_mode = "reviewer", dw_apis_allowed = FALSE)
+		warned <- NULL
+		by_w <- withCallingHandlers(dw_regions(x, value = "value", weight = "w"),
+		                            warning = function(w) {warned <<- conditionMessage(w); invokeRestart("muffleWarning")})
+		by_pop <- suppressWarnings(dw_regions(x, value = "value"))
+		out_json(list(
+			weight_column = regional(by_w),
+			population = regional(by_pop),
+			rows = nrow(by_w),
+			country_rows_kept = identical(as.data.frame(by_w[seq_len(nrow(x)), names(x)]), x),
+			columns_include_input = all(names(x) %in% names(by_w)),
+			unmapped_warning_envelope = !is.null(warned) && grepl("^\\[cso_toolkit\\.dw_regions\\]", warned),
+			unmapped_warning_names_ddd = !is.null(warned) && grepl("DDD", warned, fixed = TRUE),
+			not_a_frame = refused(dw_regions(list(a = 1), value = "value")),
+			missing_column = refused(dw_regions(x[, c("REF_AREA", "value")], value = "value")),
+			reserved_value_name = refused(dw_regions(transform(x, Aggregate = value), value = "Aggregate", weight = "w")),
+			missing_weight_column = refused(dw_regions(x, value = "value", weight = "absent")),
+			taxonomy_without_columns = refused(dw_regions(x, value = "value", weight = "w", taxonomy = "BAD_COLUMNS"))
+		), id)
+	},
+
 	project_scaffold = function(id) {
 		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
 		                           simplifyVector = FALSE)

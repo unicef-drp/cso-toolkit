@@ -1,0 +1,39 @@
+{
+  "id": "map_drive_dryrun",
+  "title": "dw_map_drive resolves the letter and share from its options or the user config, and a dry run maps nothing; a local disk counts as mapped, discover reports no share on it, and a missing share stops with the envelope",
+  "surface": [
+    "dw_map_drive"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "explicit_dryrun": true,
+    "explicit_letter_normalised": true,
+    "explicit_unc": true,
+    "local_disk_already_mapped": true,
+    "local_disk_letter": true,
+    "config_dryrun": true,
+    "config_letter": true,
+    "config_unc": true,
+    "option_overrides_config": true,
+    "no_share_refused": true,
+    "no_share_envelope": true,
+    "discover_letter": true,
+    "discover_local_disk_has_no_share": true
+  },
+  "languages": [
+    "stata"
+  ],
+  "gaps": {
+    "r": {
+      "issue": "coverage matrix",
+      "reason": "R has no dw_map_drive; the drive is mapped outside R."
+    },
+    "python": {
+      "issue": "coverage matrix",
+      "reason": "Python has no dw_map_drive; the drive is mapped outside Python."
+    }
+  },
+  "notes": "Windows only, like dw_map_drive. Every call is a dry run or discover, so no drive is mapped or removed. The letter used is the first of q r t u v w x y p o n m l k j i h g with no drive behind it on the machine, passed in lower case to check that it comes back as upper case with a colon. C: stands for a letter that is already there with no share behind it. The share is \\\\host\\share from the option, or \\\\srv\\dwshare from a user config.",
+  "divergences": {}
+}

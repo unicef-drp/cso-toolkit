@@ -279,6 +279,103 @@ program define case_file_sha256
     _cert_json, id(`id') body(`"{"all_bytes": "`s_all'", "crlf": "`s_crlf'", "lf": "`s_lf'", "empty": "`s_empty'", "missing_error": `s_m', "folder_error": `s_f'}"')
 end
 
+* JSON of name/0-1 pairs: _cert_flags a 1 b 0 -> "a": true, "b": false
+program define _cert_flags, rclass
+    local out ""
+    while `"`1'"' != "" {
+        local s = cond(`2', "true", "false")
+        if `"`out'"' != "" local out `"`out', "'
+        local out `"`out'"`1'": `s'"'
+        macro shift 2
+    }
+    return local s `"`out'"'
+end
+
+program define case_mkdir_nested
+    local id mkdir_nested
+    local d "$CERT_WORK/`id'"
+    capture mkdir "`d'"
+    mata: st_local("pre", strofreal(direxists("`d'/a")))
+    dw_mkdir, parent("`d'") newfolders("a/b/c")
+    local ret = `"`r(folder)'"' == "`d'/a/b/c"
+    mata: st_local("made", strofreal(direxists("`d'/a/b/c")))
+    capture noisily dw_mkdir, parent("`d'") newfolders("a/b/c")
+    local again = _rc == 0
+    dw_mkdir, parent("`d'") newfolders("a/b/e")
+    mata: st_local("sib", strofreal(direxists("`d'/a/b/e") & direxists("`d'/a/b/c")))
+    dw_mkdir, parent("`d'") newfolders("x\y")
+    mata: st_local("bs", strofreal(direxists("`d'/x/y")))
+    _cert_try, id(`id') cmd(dw_mkdir, parent("`d'/absent") newfolders("z"))
+    local refused = r(rc) != 0
+    local env = r(envelope)
+    mata: st_local("absent", strofreal(direxists("`d'/absent")))
+    _cert_flags fresh_folder `=1-`pre'' created `made' returns_folder `ret' second_run_ok `again' ///
+        sibling_added `sib' backslashes_split `bs' missing_parent_refused `refused' ///
+        missing_parent_envelope `env' missing_parent_not_created `=1-`absent''
+    _cert_json, id(`id') body(`"{`r(s)'}"')
+end
+
+program define case_map_drive_dryrun
+    * A dry run never maps a drive. The letter used is one with no drive
+    * behind it on this machine, so the call reaches its net use step;
+    * C: is a local disk with no share behind it, so it counts as mapped.
+    local id map_drive_dryrun
+    local free ""
+    foreach l in q r t u v w x y p o n m l k j i h g {
+        mata: st_local("a", strofreal(direxists("`l':/")))
+        if "`a'" == "0" & "`free'" == "" local free "`l'"
+    }
+    local FREE = upper("`free'") + ":"
+    global dwZDrive ""
+    global dwZDriveUNC ""
+
+    dw_map_drive, letter(`free') unc(\\host\share) dryrun
+    local x_st = "`r(status)'" == "dryrun"
+    local x_l = "`r(letter)'" == "`FREE'"
+    local x_u = `"`r(unc)'"' == "\\host\share"
+
+    dw_map_drive, letter(c) unc(\\host\share) dryrun
+    local c_st = "`r(status)'" == "already-mapped"
+    local c_l = "`r(letter)'" == "C:"
+
+    local cfg "$CERT_WORK/map_drive_cfg.yml"
+    tempname fh
+    file open `fh' using "`cfg'", write text replace
+    file write `fh' "dw_mode: reviewer" _n `"dwZDrive: "`free':/""' _n `"dwZDriveUNC: '\\srv\dwshare'"' _n
+    file close `fh'
+    dw_map_drive, config("`cfg'") dryrun
+    local g_st = "`r(status)'" == "dryrun"
+    local g_l = "`r(letter)'" == "`FREE'"
+    local g_u = `"`r(unc)'"' == "\\srv\dwshare"
+
+    dw_map_drive, config("`cfg'") letter(c) dryrun
+    local o_l = "`r(letter)'" == "C:" & `"`r(unc)'"' == "\\srv\dwshare"
+
+    local cfg2 "$CERT_WORK/map_drive_cfg2.yml"
+    file open `fh' using "`cfg2'", write text replace
+    file write `fh' "dw_mode: reviewer" _n `"dwZDrive: "`free':/""' _n
+    file close `fh'
+    global dwZDrive ""
+    global dwZDriveUNC ""
+    _cert_try, id(`id') cmd(dw_map_drive, config("`cfg2'") dryrun)
+    local n_r = r(rc) == 198
+    local n_e = r(envelope)
+
+    dw_map_drive, discover letter(c)
+    local d_l = "`r(letter)'" == "C:"
+    local d_u = `"`r(unc)'"' == ""
+
+    global dwZDrive ""
+    global dwZDriveUNC ""
+    global dw_mode ""
+    _cert_flags explicit_dryrun `x_st' explicit_letter_normalised `x_l' explicit_unc `x_u' ///
+        local_disk_already_mapped `c_st' local_disk_letter `c_l' ///
+        config_dryrun `g_st' config_letter `g_l' config_unc `g_u' option_overrides_config `o_l' ///
+        no_share_refused `n_r' no_share_envelope `n_e' ///
+        discover_letter `d_l' discover_local_disk_has_no_share `d_u'
+    _cert_json, id(`id') body(`"{`r(s)'}"')
+end
+
 * ---- run -----------------------------------------------------------
 
 foreach id of global CERT_CASES {
