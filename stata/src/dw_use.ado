@@ -1,5 +1,7 @@
 *! version 1.0 26MAY2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo
+*! v1.1: the Z: size check reads sizes with -checksum- (it called a
+*!       filesize() function Stata does not have, and stopped the read)
 
 * dw_use -- Stata sibling of the R / Python dw_use() helper.
 *
@@ -336,8 +338,13 @@ program define   dw_use, rclass
                     "{phang}[cso_toolkit.dw_use] Z: mirror missing for: `z_path'. Teams read OK; Z: deposit has not been mirrored yet.{p_end}"
             }
             else if "`verify_z'" == "size" {
-                local primary_size = filesize(`"`resolved'"')
-                local z_size       = filesize(`"`z_path'"')
+                * -checksum- gives the length in bytes as r(filelen).
+                * (Stata has no filesize() function: calling one stopped
+                * every read of a canonical file with a Z: copy, r(133).)
+                quietly checksum `"`resolved'"'
+                local primary_size = r(filelen)
+                quietly checksum `"`z_path'"'
+                local z_size       = r(filelen)
                 if `primary_size' == `z_size' {
                     local z_status "match_size"
                 }
