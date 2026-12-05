@@ -1,10 +1,18 @@
 {
   "id": "reviewer_refuses_api",
   "title": "Reviewer mode refuses a live API call with the envelope",
-  "surface": [
-    "dw_api_fetch (R, Python)",
-    "dw_require_no_api (Stata)"
-  ],
+  "surface": {
+    "r": [
+      "dw_api_fetch"
+    ],
+    "python": [
+      "dw_api_fetch"
+    ],
+    "stata": [
+      "dw_require_no_api"
+    ]
+  },
+  "surface_detail": "the reviewer-mode API guard: dw_api_fetch in R and Python, dw_require_no_api in Stata",
   "kind": "json",
   "fixtures": [],
   "expect": {
