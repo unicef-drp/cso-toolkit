@@ -8,6 +8,13 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **Python's `dw_pop()` takes `countries` and `year` as any list-like.** A
+  numpy array or a pandas Series (for example `df["iso3"].unique()`)
+  failed with "unhashable type". R already took any vector. Test:
+  `test_dw_pop.py`.
+- **R's `dw_pop()` no longer warns "NAs introduced by coercion"** when a
+  year or value in the cache is not a number. The row is still dropped,
+  as in Python. Test: `test-dw_pop.R`.
 - **R's `dw_regions()` warning about countries missing from the taxonomy
   has a `Fix:` line**, completing the envelope. Test:
   `test-dw_regions.R`.
@@ -163,6 +170,14 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **`dw_pop()`'s tests line up in R and Python.** Both read the same CSV
+  text and check:
+  - the sort order;
+  - scalar and other vector filters;
+  - rows with non-numeric years or values dropped;
+  - a value column named after the indicator, and `iso2c` codes;
+  - an unexpected cache shape refused;
+  - the arguments passed on to `dw_api_fetch`.
 - **R's `dw_regions()` has the tests the audit asked for.**
   `test-dw_regions.R` now checks:
   - the refusals of a non-frame and of a taxonomy without recognised

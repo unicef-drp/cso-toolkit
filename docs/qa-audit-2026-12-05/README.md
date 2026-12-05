@@ -79,7 +79,7 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     - **Python's `cso-allow` read a reason after the ids as part of the last id**, so `# cso-allow: io-yaml -- the profile config` silenced nothing. It now stops at the last id, as R does.
 
     One difference is left as it is: R's custom rules accept `raw = TRUE`, to match before string literals are scrubbed. Python has no such option and ignores the key. The naming question for Python's `io-open-write` rule (step 2b) is also still open.
-  - **Batch 8, `dw_regions`** (R only): apis-aggregation-vendoring gaps 27, 41 and 73 are closed. Gap 40's weighted values were already pinned in step 2a; the latest-year fill is now tested too. `test-dw_regions.R` adds:
+  - **Batch 8, `dw_regions`** (R only, #301): apis-aggregation-vendoring gaps 27, 41 and 73 are closed. Gap 40's weighted values were already pinned in step 2a; the latest-year fill is now tested too. `test-dw_regions.R` adds:
     - the refusals of a non-frame and of a taxonomy without recognised columns;
     - alternate taxonomy column names, with rows that have no region dropped;
     - the unmapped-country warning's envelope and count;
@@ -91,7 +91,18 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     - `method` passed on to `aggregate_data_v2`.
 
     They found one bug: **the unmapped-country warning had no `Fix:` line**, so it fell short of the envelope. Fixed.
-  - Next: `dw_pop` and `generate_markdown_report`; the per-API fetchers (gaps 48, 49); and Stata `dw_compare` (gap 25).
+  - **Batch 9, `dw_pop`:** apis-aggregation-vendoring gaps 26, 50–52 and 71 are closed. `test-dw_pop.R` and `test_dw_pop.py` now read the same CSV text and check:
+    - rows by country, then year, whatever the cache order;
+    - a scalar country, and other vector types;
+    - non-numeric years and values dropped (and a blank country code, now in Python too);
+    - a value column named after the indicator, and `iso2c` codes;
+    - an unexpected cache shape refused with the envelope;
+    - `refresh`, `indicator` and `cache_key` passed on to `dw_api_fetch`.
+
+    They found two bugs, both fixed:
+    - **R warned "NAs introduced by coercion"**, without the envelope, when a year or value in the cache was not a number. The row is still dropped, now without the warning, as in Python.
+    - **Python failed with "unhashable type"** when `countries` or `year` was a numpy array or a pandas Series, for example `df["iso3"].unique()`. It now takes any list-like, as R takes any vector.
+  - Next: `generate_markdown_report`; the per-API fetchers (gaps 48, 49); and Stata `dw_compare` (gap 25).
 
 ## Next steps
 
