@@ -116,6 +116,9 @@ def test_single_producer_sidecar_key_set_unchanged(tmp_path, monkeypatch):
     save_as(monkeypatch, "jp", pd.DataFrame({"a": [1, 2]}), out, metadata={"title": "t"})
     save_as(monkeypatch, "karen", pd.DataFrame({"a": [3, 4]}), out, metadata={"title": "t"})
     assert list(sidecar(out)) == SINGLE_KEYS
+    # The concurrent-write guard parses written_at: ISO 8601, UTC, "+0000"
+    # (QA audit io-core gap 20; R and Stata check the same pattern).
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+0000", sidecar(out)["written_at"])
 
 
 # --- dw_save: multi-producer guards -----------------------------------------
