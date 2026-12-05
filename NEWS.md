@@ -107,6 +107,23 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **R's `dw_stage` has the unit tests Python has.** R tested the staging
+  lifecycle but not its refusals, its failed copy or its sidecar format.
+  `r/tests/testthat/test-dw_stage.R` now tests, as
+  `python/tests/test_dw_stage.py` does:
+  - the three refusals: a file missing from the sandbox, Z: and Teams; a
+    sandbox copy with no sidecar; a sidecar of another type;
+  - a failed copy, retried once, then stopped with COPY INTEGRITY, leaving
+    no temporary file, sandbox copy or sidecar;
+  - Teams as the source when Z: lacks the file;
+  - the sidecar's eight keys and its `mtime` and `staged_at` formats;
+  - an unchanged source is not hashed again on a later run;
+  - a sidecar written by Python verifies without a warning;
+  - `dw_use(stage = TRUE)`, `dw_autostage`, `stage = FALSE` overriding it,
+    and no staging by default.
+
+  `dw_autostage` joins the R test helper's state keys, as in Python's
+  `_state`. Every ported test passed at once: R already behaved as Python.
 - **Python's I/O guards have unit tests, ported from R.** Python's
   `dw_save` and `dw_use` guards were checked only by parity cases, or not
   at all. `python/tests/test_dw_io_mode_contract.py` now tests:
