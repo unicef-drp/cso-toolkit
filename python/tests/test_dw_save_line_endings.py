@@ -7,6 +7,9 @@ and so a different sha256 in its provenance sidecar. ``dw_save`` now passes
 ``r/tests/testthat/test-dw_save-line-endings.R``; parity case
 ``conformance/cases/save_line_endings.json``. On Windows these tests fail
 without the fix; CI runs them on Windows, macOS and Linux.
+
+L7-L9: a gzipped file's header holds no time and no file name, so two saves
+of the same table give the same .gz bytes, as R's do.
 """
 
 from __future__ import annotations
@@ -71,6 +74,42 @@ def test_l5_the_sidecar_sha256_is_the_hash_of_the_lf_bytes(tmp_path):
     m.dw_save(pd.DataFrame({"a": [1, 2], "b": ["x", "y"]}), path=p)
     sc = json.loads(Path(str(p) + ".provenance.json").read_text(encoding="utf-8"))
     assert sc["sha256"] == hashlib.sha256(b"a,b\n1,x\n2,y\n").hexdigest()
+
+
+def gzip_header(p: Path) -> tuple[int, int]:
+    """(FLG, MTIME) of a gzip file's header (RFC 1952, section 2.3)."""
+    b = p.read_bytes()
+    assert b[:3] == b"\x1f\x8b\x08"
+    return b[3], int.from_bytes(b[4:8], "little")
+
+
+def test_l7_the_gzip_header_holds_no_time_and_no_name(tmp_path):
+    # pandas' gzip header recorded the save time and the temporary file's
+    # name ("out.csv.gz.tmp"), so the .gz file's own hash changed on every
+    # save. R's fwrite header holds neither.
+    p = tmp_path / "out.csv.gz"
+    m.dw_save(data(), path=p, provenance=False)
+    flg, mtime = gzip_header(p)
+    assert mtime == 0
+    assert flg & 0x08 == 0                 # FNAME: no file name stored
+
+
+def test_l8_two_saves_of_the_same_table_give_the_same_gz_bytes(tmp_path):
+    a, b = tmp_path / "a.csv.gz", tmp_path / "b.csv.gz"
+    m.dw_save(data(), path=a)
+    m.dw_save(data(), path=b)
+    assert a.read_bytes() == b.read_bytes()
+    sa = json.loads(Path(str(a) + ".provenance.json").read_text(encoding="utf-8"))
+    sb = json.loads(Path(str(b) + ".provenance.json").read_text(encoding="utf-8"))
+    assert sa["sha256"] == sb["sha256"]
+
+
+def test_l9_the_gzipped_text_is_the_uncompressed_file(tmp_path):
+    x = pd.DataFrame({"a": [1, 2], "b": ["x", "é"]})
+    m.dw_save(x, path=tmp_path / "t.csv", provenance=False)
+    m.dw_save(x, path=tmp_path / "t.csv.gz", provenance=False)
+    assert raw_of(tmp_path / "t.csv.gz") == (tmp_path / "t.csv").read_bytes()
+    assert raw_of(tmp_path / "t.csv.gz") == "a,b\n1,x\n2,é\n".encode("utf-8")
 
 
 def test_l6_values_survive_the_round_trip(tmp_path, monkeypatch):

@@ -69,6 +69,35 @@ test_that("L5: the sidecar's sha256 is the hash of the LF bytes", {
                                              algo = "sha256", serialize = FALSE))
 })
 
+# (FLG, MTIME) of a gzip file's header (RFC 1952, section 2.3).
+gzip_header <- function(p) {
+  b <- readBin(p, "raw", n = 10L)
+  stopifnot(identical(b[1:3], as.raw(c(0x1f, 0x8b, 0x08))))
+  list(flg = as.integer(b[4]), mtime = sum(as.integer(b[5:8]) * 256^(0:3)))
+}
+
+test_that("L7: the gzip header holds no time and no name (as in Python)", {
+  d <- local_tempdir()
+  local_state(dw_mode = "reviewer")
+  p <- file.path(d, "out.csv.gz")
+  dw_save(le_data(), path = p, provenance = FALSE, verbose = FALSE)
+  h <- gzip_header(p)
+  expect_identical(h$mtime, 0)
+  expect_identical(bitwAnd(h$flg, 8L), 0L)            # FNAME: no file name stored
+})
+
+test_that("L8: two saves of the same table give the same .gz bytes", {
+  d <- local_tempdir()
+  local_state(dw_mode = "reviewer")
+  a <- file.path(d, "a.csv.gz")
+  b <- file.path(d, "b.csv.gz")
+  dw_save(le_data(), path = a, verbose = FALSE)
+  dw_save(le_data(), path = b, verbose = FALSE)
+  expect_identical(readBin(a, "raw", file.size(a)), readBin(b, "raw", file.size(b)))
+  expect_identical(jsonlite::read_json(paste0(a, ".provenance.json"))$sha256,
+                   jsonlite::read_json(paste0(b, ".provenance.json"))$sha256)
+})
+
 test_that("L6: values survive the round trip unchanged", {
   d <- local_tempdir()
   local_state(teamsWrkData = d)      # no mode: dw_use reads the path as given

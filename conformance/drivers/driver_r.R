@@ -322,12 +322,18 @@ cases <- list(
 			readBin(con, "raw", n = 1e7)
 		}
 		cr <- function(p) sum(bytes(p) == as.raw(0x0d))
+		file_raw <- function(p) readBin(p, "raw", file.size(p))
+		gz_a <- file_raw(save(ind, "ind.csv.gz"))
+		gz_b <- file_raw(save(ind, "ind2.csv.gz"))
 		out_json(list(
 			small_csv_sha256 = digest::digest(bytes(save(small, "small.csv")), algo = "sha256",
 			                                  serialize = FALSE),
 			csv_cr_bytes = cr(save(ind, "ind.csv")),
 			tsv_cr_bytes = cr(save(ind, "ind.tsv")),
-			gz_cr_bytes  = cr(save(ind, "ind.csv.gz"))
+			gz_cr_bytes  = cr(file.path(d, "ind.csv.gz")),
+			gz_mtime = sum(as.integer(gz_a[5:8]) * 256^(0:3)),
+			gz_has_name = bitwAnd(as.integer(gz_a[4]), 8L) != 0L,
+			gz_saves_identical = identical(gz_a, gz_b)
 		), id)
 	}
 )
