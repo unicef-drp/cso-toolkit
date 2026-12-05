@@ -1,4 +1,4 @@
-*! version 1.0 24MAY2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.1 05DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo (port); original by Kristoffer Bjärkefur
 
 * dw_mkdir — recursive mkdir for cso-toolkit.
@@ -22,7 +22,8 @@ program define   dw_mkdir, rclass
     * Test that parent folder exists
     mata : st_numscalar("r(dirExist)", direxists("`parent'"))
     if `r(dirExist)' == 0 {
-        noi di as error `"{phang}Parent folder [`parent'] does not exist. Pass an existing parent.{p_end}"'
+        noi di as error `"{phang}[cso_toolkit.dw_mkdir] Parent folder [`parent'] does not exist.{p_end}"'
+        noi di as error `"{phang}  Fix: pass an existing folder as parent(); dw_mkdir creates only the folders in newfolders().{p_end}"'
         error 601
     }
 
