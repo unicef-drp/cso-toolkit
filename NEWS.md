@@ -6,6 +6,22 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Fixed
+
+- **`dw_save()`'s git calls give up after one timeout in all three
+  languages.** Under multi-producer, `dw_save()` asks git whether an
+  output arrived through git (#178) and records the branch and commit.
+  R's calls had no timeout, Python gave up after 10 s and Stata's helper
+  after 15 s. With little free memory, the Stata helper's 15 s running out
+  is the likely cause of a refused save in the first v0.13.0 certificate
+  run (`test_collab_guards`, r(459); it passed on rerun). Each call now
+  gets 60 s, or `CSO_GIT_TIMEOUT` seconds when that environment variable
+  is a positive number, rounded up to a whole second (R's `system2()`
+  ignores fractions and treats 0 as no timeout). A call that runs out of time still counts as "not
+  settled", so the concurrent-write check runs (fail closed). Documented
+  in ch21. Tests: `r/tests/testthat/test-dw_git_timeout.R`,
+  `python/tests/test_git_timeout.py`, `stata/tests/test_dw_stata_helpers.py`.
+
 ## v0.13.0 (2026-12-05)
 
 Saved files and their hashes no longer depend on the system or the save.
