@@ -429,7 +429,8 @@ cases <- list(
 		v <- dw_toolkit_version()
 		pkg <- unname(read.dcf(file.path(repo, "r", "DESCRIPTION"), fields = "Version")[1, 1])
 		out_json(list(matches_package = identical(v, pkg),
-		              semver = grepl("^[0-9]+\\.[0-9]+\\.[0-9]+$", v)), id)
+		              # the grammar of tools/check_versions.py: 0.4.3.1 and -rcN are releases too
+		              well_formed = grepl("^[0-9]+\\.[0-9]+\\.[0-9]+(\\.[0-9]+)?(-rc[0-9]+)?$", v)), id)
 	},
 
 	unicef_allowlist = function(id) {

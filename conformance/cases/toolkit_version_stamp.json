@@ -1,6 +1,6 @@
 {
   "id": "toolkit_version_stamp",
-  "title": "dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), as MAJOR.MINOR.PATCH",
+  "title": "dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py",
   "surface": [
     "dw_toolkit_version"
   ],
@@ -8,7 +8,7 @@
   "fixtures": [],
   "expect": {
     "matches_package": true,
-    "semver": true
+    "well_formed": true
   },
   "languages": [
     "r",

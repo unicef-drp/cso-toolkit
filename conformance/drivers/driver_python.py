@@ -508,7 +508,9 @@ def toolkit_version_stamp(cid: str) -> None:
     toml = (REPO / "python" / "pyproject.toml").read_text(encoding="utf-8")
     pkg = re.search(r'^version\s*=\s*"([^"]+)"', toml, flags=re.M)   # no tomllib before 3.11
     out_json({"matches_package": bool(pkg) and v == pkg.group(1) == m.__version__,
-              "semver": bool(re.match(r"^[0-9]+\.[0-9]+\.[0-9]+$", v))}, cid)
+              # the grammar of tools/check_versions.py: 0.4.3.1 and -rcN are releases too
+              "well_formed": bool(re.match(r"^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-rc[0-9]+)?$", v))},
+             cid)
 
 
 def unicef_allowlist(cid: str) -> None:
