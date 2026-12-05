@@ -94,11 +94,24 @@ _write_cfg "`cfg'" `"tester:"' `"  dw_mode_by_project: "producer""'
 capture noisily dw_load_config, filepath("`cfg'") user(tester) project(proj-x)
 assert _rc == 459
 
-* 8. The default project is the repository folder's name.
-_write_cfg "`cfg'" `"tester:"' `"  dw_mode: "reviewer""'
+* 8. The default project is the name of the folder that holds .git, found
+*    upward from the working folder, and its dw_mode_by_project entry wins.
+local here = c(pwd)
+local stamp = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%15.0f")
+local top = subinstr(c(tmpdir), "\", "/", .)
+local top = regexr("`top'", "/$", "") + "/cso_cub_`stamp'"
+capture mkdir "`top'"
+capture mkdir "`top'/proj-zz"
+capture mkdir "`top'/proj-zz/.git"
+capture mkdir "`top'/proj-zz/sub"
+quietly cd "`top'/proj-zz/sub"
+_write_cfg "`cfg'" `"tester:"' `"  dw_mode: "reviewer""' ///
+    `"  dw_mode_by_project:"' `"    proj-zz: "producer""'
 _reset
 dw_load_config, filepath("`cfg'") user(tester)
-assert "`r(project)'" != ""
+assert "`r(project)'" == "proj-zz"
+assert "$dw_mode" == "producer"
+quietly cd "`here'"
 
 display as result "PASS: dw_load_config reads the user block, the project override and the top-level fallback."
 

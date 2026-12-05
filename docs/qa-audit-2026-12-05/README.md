@@ -36,12 +36,13 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
   - `test-dw_save-line-endings.R:36` (L2), correct for its claim (line endings, not compression);
   - tests that skip where a tool is missing (`yaml`, `sh`, `git`, the network, `templates/` off CI): they skip rather than pass, and run wherever the tool is there;
   - Z4 (`zp.R:42-50`), which would need a mapped drive whose server is gone; no test machine has one.
-- **Step 2b, Python's weak tests:** every Python row is fixed, and `conftest.py` now restores the session state after each test, so none leaks into the next. Left as they are:
+- **Step 2b, Python's weak tests** (#290): every Python row is fixed, and `conftest.py` now restores the session state after each test, so none leaks into the next. Left as they are:
   - `test_test_scripts_open.py:29` flags a read-mode `open()` under the rule `io-open-write`. The rule blanks string literals before matching, so it cannot tell a read mode from a write mode; its message ("Raw open(...) for IO") covers both. Renaming the rule or making it read the mode is a code change, left for a decision;
   - `test_unc_mirror_paths.py`, which replaces the drive-to-UNC lookup on purpose;
   - G3 (`gt.py:64`) on Windows, where the mock test beside it covers the logic, and Z4 (`zp.py:55-61`);
   - tests that skip without R, `pkgload`, `git` or the network.
-- **Step 2c:** Stata's weak tests.
+- **Step 2c, Stata's weak tests:** every Stata row is fixed. `test_collab_guards.do` runs refused and noted writes under a text log and checks which guard fired and its text, reads steps 4 and 6's writes and lineage back, and pins step 1's exact key set; `test_config_user_block.do` step 8 checks the project name itself. The `.do` suites still run only through the local `sh tools/certify`, not CI (#133). Stata's single-producer sidecar keys differ from R's and Python's (`idvars` and `datasignature`; no `isid` or `vintage`): a format difference left for the line-up batches.
+- **Step 3 next:** the line-up batches. The Stata `dw_use, nofallback_canonical` bug found in step 1 belongs to the Stata guards batch.
 
 ## Next steps
 
