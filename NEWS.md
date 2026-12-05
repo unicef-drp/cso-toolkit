@@ -16,7 +16,8 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   is the likely cause of a refused save in the first v0.13.0 certificate
   run (`test_collab_guards`, r(459); it passed on rerun). Each call now
   gets 60 s, or `CSO_GIT_TIMEOUT` seconds when that environment variable
-  is a positive number. A call that runs out of time still counts as "not
+  is a positive number, rounded up to a whole second (R's `system2()`
+  ignores fractions and treats 0 as no timeout). A call that runs out of time still counts as "not
   settled", so the concurrent-write check runs (fail closed). Documented
   in ch21. Tests: `r/tests/testthat/test-dw_git_timeout.R`,
   `python/tests/test_git_timeout.py`, `stata/tests/test_dw_stata_helpers.py`.
