@@ -29,7 +29,8 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   counted on Windows, `$teamsFolderCanonical` and the OneDrive-synced
   Teams library were not checked, and a sibling such as `.../wrk-canary`
   was refused as if under `.../wrk`. It now follows `dw_is_canonical()`
-  (v1.4). Test: `stata/tests/test_reviewer_guard.do`, a new suite.
+  (v1.4): the folder and every root are made absolute from the working
+  folder, with `.` and `..` resolved, before they are compared. Test: `stata/tests/test_reviewer_guard.do`, a new suite.
 - **Stata's `dw_save` accepts `allow_canonical_write`.** The option was
   declared as `ALLOW_CANONICAL_write`; Stata rejects a capitalised
   abbreviation with underscores, so the documented escape hatch always

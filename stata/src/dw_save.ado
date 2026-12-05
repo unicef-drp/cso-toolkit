@@ -8,7 +8,8 @@
 *!       sidecar when Stata's Python integration is available (#168, #191)
 *! v1.4: the reviewer guard follows dw_is_canonical(): $teamsFolderCanonical
 *!       and the OneDrive-synced library too; whole folder names, any
-*!       slashes, a trailing slash, letter case on Windows
+*!       slashes, a trailing slash, . and .., relative paths and roots,
+*!       letter case on Windows
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
@@ -58,24 +59,67 @@ program define   _dwsave_jsonesc, rclass
     return local out `"`s'"'
 end
 
-* Is a folder in the deposit? Stata's dw_is_canonical() (r/R/dw_io.R): under
-* $teamsWrkDataCanonical, $teamsRawDataCanonical, $teamsFolderCanonical or
-* the Z: copy ($dwZDrive), or in the OneDrive-synced Teams library
-* (.../UNICEF/<team> - Documents/060.DW-MASTER/...). Slashes are made
-* forward, trailing slashes dropped and a relative path read from the
-* working folder; on Windows letter case is ignored. A root must match
-* whole folder names, so .../wrk-canary is not under .../wrk.
-* Returns r(canonical) 1/0, r(where) and r(root).
-cap program drop _dwsave_canon
-program define   _dwsave_canon, rclass
+* An absolute folder path in one form, for comparing paths: forward slashes,
+* a relative path read from the working folder, "." and ".." resolved, no
+* trailing slash, and lower case on Windows (where paths ignore case). A
+* drive (C:) or UNC (//server) prefix is kept. Returns r(path).
+cap program drop _dwsave_normpath
+program define   _dwsave_normpath, rclass
     args p
-    local win = "`c(os)'" == "Windows"
     local p = subinstr(`"`p'"', "\", "/", .)
     if !(substr(`"`p'"', 1, 1) == "/" | substr(`"`p'"', 2, 1) == ":") {
         local p = subinstr(c(pwd), "\", "/", .) + "/" + `"`p'"'
     }
-    local p = regexr(`"`p'"', "/+$", "")
-    if `win' local p = lower(`"`p'"')
+    if substr(`"`p'"', 1, 2) == "//" {
+        local pre "//"
+        local p = substr(`"`p'"', 3, .)
+    }
+    else if substr(`"`p'"', 2, 1) == ":" {
+        local pre = substr(`"`p'"', 1, 2) + "/"
+        local p = substr(`"`p'"', 3, .)
+    }
+    else local pre "/"
+    local n 0
+    while `"`p'"' != "" {
+        local k = strpos(`"`p'"', "/")
+        if `k' == 0 {
+            local seg `"`p'"'
+            local p ""
+        }
+        else {
+            local seg = substr(`"`p'"', 1, `k' - 1)
+            local p = substr(`"`p'"', `k' + 1, .)
+        }
+        if `"`seg'"' == "" | `"`seg'"' == "." continue
+        if `"`seg'"' == ".." {
+            if `n' > 0 local --n
+            continue
+        }
+        local ++n
+        local s`n' `"`seg'"'
+    }
+    local out `"`pre'"'
+    forvalues i = 1/`n' {
+        local out = cond(`i' == 1, `"`out'`s`i''"', `"`out'/`s`i''"')
+    }
+    if "`c(os)'" == "Windows" local out = lower(`"`out'"')
+    return local path `"`out'"'
+end
+
+* Is a folder in the deposit? Stata's dw_is_canonical() (r/R/dw_io.R): under
+* $teamsWrkDataCanonical, $teamsRawDataCanonical, $teamsFolderCanonical or
+* the Z: copy ($dwZDrive), or in the OneDrive-synced Teams library
+* (.../UNICEF/<team> - Documents/060.DW-MASTER/...). The folder and every
+* root go through _dwsave_normpath, so slashes, a trailing slash, "." and
+* "..", a relative path or root, and (on Windows) letter case do not
+* matter. A root must match whole folder names, so .../wrk-canary is not
+* under .../wrk. Returns r(canonical) 1/0, r(where) and r(root).
+cap program drop _dwsave_canon
+program define   _dwsave_canon, rclass
+    args p
+    local win = "`c(os)'" == "Windows"
+    _dwsave_normpath `"`p'"'
+    local p `"`r(path)'"'
     return local canonical 0
     if ustrregexm(`"`p'/"', "/UNICEF/[^/]+ - Documents/060\.DW-MASTER/", `win') {
         return local canonical 1
@@ -84,12 +128,14 @@ program define   _dwsave_canon, rclass
         exit
     }
     foreach g in teamsWrkDataCanonical teamsRawDataCanonical teamsFolderCanonical dwZDrive {
-        local r = subinstr(`"${`g'}"', "\", "/", .)
-        local r = regexr(`"`r'"', "/+$", "")
-        if `"`r'"' == "" continue
-        local rn `"`r'"'
-        if `win' local rn = lower(`"`r'"')
-        if strpos(`"`p'/"', `"`rn'/"') == 1 {
+        local r `"${`g'}"'
+        if strtrim(`"`r'"') == "" continue
+        _dwsave_normpath `"`r'"'
+        * A drive root (Z:/) already ends in a slash; any other root gets one,
+        * so only whole folder names match.
+        local stem `"`r(path)'"'
+        if substr(`"`stem'"', -1, 1) != "/" local stem `"`stem'/"'
+        if strpos(`"`p'/"', `"`stem'"') == 1 {
             return local canonical 1
             return local where = cond("`g'" == "dwZDrive", "Z: drive", "canonical (Teams) deposit")
             return local root `"`r'"'

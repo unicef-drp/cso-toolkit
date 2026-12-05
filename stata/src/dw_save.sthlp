@@ -37,8 +37,9 @@ enforces a four-step quality contract before writing:{p_end}
    Z: drive root ({bf:$dwZDrive}; v0.4.0 broadening) or in the
    OneDrive-synced Teams library ({it:.../UNICEF/<team> - Documents/060.DW-MASTER/...}),
    the call is BLOCKED (Stata error 459) unless {bf:allow_canonical_write}
-   is passed. Slashes, a trailing slash and (on Windows) letter case do
-   not matter; a root matches whole folder names only (v1.4).{p_end}
+   is passed. Slashes, a trailing slash, {it:.} and {it:..}, a relative
+   path or root (read from the working folder) and, on Windows, letter
+   case do not matter; a root matches whole folder names only (v1.4).{p_end}
 
 {phang}
 2. {bf:Path validation}: {it:path} must already exist; create it first

@@ -78,6 +78,22 @@ if "`c(os)'" == "Windows" _expect 459 `"`=upper("`d'/can_wrk/sub")'"'
 * 4. the OneDrive-synced Teams library
 _expect 459 "`od'/wrk"
 
+* 4b. "." and ".." are resolved before comparing (Copilot, #287)
+_expect 459 "`d'/sandbox/../can_wrk/sub"
+_expect 459 "`d'/can_wrk/./sub"
+_expect 0 "`d'/can_wrk/../sandbox"
+
+* 4c. a relative root and a relative path are both read from the working
+*     folder (Copilot, #287)
+local here = c(pwd)
+quietly cd "`d'"
+global teamsWrkDataCanonical "can_wrk"
+_expect 459 "can_wrk/sub"
+_expect 459 "`d'/can_wrk/sub"
+_expect 0 "sandbox"
+global teamsWrkDataCanonical "`d'/can_wrk"
+quietly cd "`here'"
+
 * 5. a sibling whose name starts with a root's name is not under it
 _expect 0 "`d'/can_wrk-canary"
 
