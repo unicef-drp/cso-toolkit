@@ -1,0 +1,79 @@
+name: Python tests
+
+# The Python test suites on Windows, macOS and Linux: the package
+# (python/tests), the Python helpers Stata's dw_save calls
+# (stata/tests/test_dw_stata_helpers.py), the parity harness
+# (conformance/tests) and the repository tools. The same command as
+# `sh tools/check --full`. R runs on the same three systems in r-check.yml.
+# Stata cannot run here (no licence on GitHub's runners, #133); run
+# `sh tools/certify` locally for it.
+#
+# Python 3.11 on each system: the version Stata 17's Python integration
+# supports. Only changes that can affect these suites start it. No check is
+# required by branch protection, so a skipped run blocks nothing.
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'python/**'
+      - 'stata/src/dw_stata_helpers.py'
+      - 'stata/tests/**'
+      - 'conformance/**'
+      - 'tools/**'
+      - 'book/_scripts/**'
+      - 'book/_data/**'
+      - 'templates/**'
+      - 'r/DESCRIPTION'
+      - 'r/NAMESPACE'
+      - 'r/R/**'
+      - 'r/inst/**'
+      - '.github/workflows/python-tests.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'python/**'
+      - 'stata/src/dw_stata_helpers.py'
+      - 'stata/tests/**'
+      - 'conformance/**'
+      - 'tools/**'
+      - 'book/_scripts/**'
+      - 'book/_data/**'
+      - 'templates/**'
+      - 'r/DESCRIPTION'
+      - 'r/NAMESPACE'
+      - 'r/R/**'
+      - 'r/inst/**'
+      - '.github/workflows/python-tests.yml'
+
+# Cancel in-progress runs when a new push lands on the same branch.
+concurrency:
+  group: python-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    name: ${{ matrix.os }} (Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ['3.11']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      # Some tests make git commits in temporary repositories.
+      - name: Git identity for test repositories
+        run: |
+          git config --global user.name "cso-toolkit CI"
+          git config --global user.email "ci@example.org"
+
+      - name: Install the package and its test dependencies
+        run: pip install -e "./python[yaml,excel,parquet,http,test]"
+
+      - name: Run the tests
+        run: python -m pytest python/tests conformance/tests book/_scripts tools stata/tests -q -rs

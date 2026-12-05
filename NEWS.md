@@ -35,6 +35,13 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **The Python suites run in CI on Windows, macOS and Linux.** A new
+  workflow, `python-tests.yml`, runs the Python suites of
+  `sh tools/check --full` (the package, the Python helpers Stata's
+  `dw_save` calls, the parity harness, the tools and the handbook
+  scripts) with Python 3.11 on each system. Until now only R's tests ran in
+  CI, and Python's had run on Windows alone. It starts only for changes
+  that can affect those suites. Stata still runs only locally (#133).
 - **The three languages' file hashes are held to each other.** The new
   parity case `file_sha256` runs each language's own hashing helper (R
   `.dw_sha256_file()`, Python `_sha256_file()`, and for Stata

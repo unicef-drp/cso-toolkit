@@ -143,11 +143,12 @@ Each fact in this book has one home; other chapters link to it by title. When yo
 |---|---|---|
 | `R CMD check` (`r-check.yml`) | Push and pull request to `main` or `develop`, unless the change is only in `docs/`, `book/`, `.parity/`, `conformance/`, `NEWS.md` or `README.md` | The R package on four platform and version combinations. |
 | `Conformance` (`conformance.yml`) | Push and pull request to `main` or `develop`, unless the change is only in `docs/` or `.parity/` | R and Python round-trip the shared fixture and must agree; the handbook's generated tables must be current; every version stamp must name the same release (`tools/check_versions.py`); the parity case files must be well formed (`certify.py --lint`). |
+| `Python tests` (`python-tests.yml`) | Push and pull request to `main` or `develop` that change the Python package, the Python helpers of the Stata side, `stata/tests/`, the parity harness, `tools/`, the handbook scripts, the templates or the R files the tools read | The Python suites of `sh tools/check --full` (`python/tests`, `conformance/tests`, `book/_scripts`, `tools`, `stata/tests`) on Windows, macOS and Linux, with Python 3.11. |
 | `Handbook (Quarto book)` (`publish-book.yml`) | Changes under `book/` | Pull requests: the book renders. Pushes to `develop`: renders and refreshes `docs/handbook/` through a pull request that merges itself. |
 | `Parity certificate` (`parity-certificate.yml`) | Pull requests into `main`, or by hand | A passing certificate exists for the commit (runs no language). |
 | `dashboard` (`dashboard.yml`) | Nightly, and after a handbook refresh | Publishes `docs/` to GitHub Pages. |
 
-Actions minutes are limited, so the checks are designed to run locally first: run `sh tools/check` and, for code changes, the certificate before you push, and treat CI as confirmation rather than discovery. For the same reason the two heavy workflows skip changes that cannot affect them: the handbook bot's pull requests, which touch only `docs/handbook/`, run neither. Branch protection requires no check, so a skipped workflow blocks nothing.
+Actions minutes are limited, so the checks are designed to run locally first: run `sh tools/check` and, for code changes, the certificate before you push, and treat CI as confirmation rather than discovery. For the same reason the heavy workflows skip changes that cannot affect them: the handbook bot's pull requests, which touch only `docs/handbook/`, run none of them. Branch protection requires no check, so a skipped workflow blocks nothing.
 
 ## Filing issues
 
