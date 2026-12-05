@@ -183,7 +183,10 @@ _BUILTIN_RULES: tuple[_Rule, ...] = (
 # ---------------------------------------------------------------------------
 
 _STRING_RE = re.compile(r'"[^"]*"|\'[^\']*\'')
-_ALLOW_RE = re.compile(r"#\s*cso-allow:\s*([A-Za-z0-9_,\-\s]+)")
+# Comma-separated ids, as R reads them: text after the ids (a reason) is
+# not part of the last id.  The old class took spaces too, so
+# "io-yaml -- the profile config" became one id and silenced nothing.
+_ALLOW_RE = re.compile(r"#\s*cso-allow:\s*([A-Za-z0-9_-]+(?:\s*,\s*[A-Za-z0-9_-]+)*)")
 _COMMENT_RE = re.compile(r"#.*$")
 
 
