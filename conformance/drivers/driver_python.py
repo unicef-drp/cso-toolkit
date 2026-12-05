@@ -398,10 +398,15 @@ def save_line_endings(cid: str) -> None:
         b = p.read_bytes()
         return gzip.decompress(b) if p.suffix == ".gz" else b
 
+    gz_a = save(ind, "ind.csv.gz").read_bytes()
+    gz_b = save(ind, "ind2.csv.gz").read_bytes()
     out_json({"small_csv_sha256": hashlib.sha256(raw(save(small, "small.csv"))).hexdigest(),
               "csv_cr_bytes": raw(save(ind, "ind.csv")).count(b"\r"),
               "tsv_cr_bytes": raw(save(ind, "ind.tsv")).count(b"\r"),
-              "gz_cr_bytes": raw(save(ind, "ind.csv.gz")).count(b"\r")}, cid)
+              "gz_cr_bytes": raw(d / "ind.csv.gz").count(b"\r"),
+              "gz_mtime": int.from_bytes(gz_a[4:8], "little"),
+              "gz_has_name": bool(gz_a[3] & 0x08),
+              "gz_saves_identical": gz_a == gz_b}, cid)
 
 
 CASES = {
