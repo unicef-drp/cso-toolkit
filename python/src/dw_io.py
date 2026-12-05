@@ -648,10 +648,13 @@ def _write_csv(x: pd.DataFrame, path: str, sep: str = ",",
     if not compress:
         x.to_csv(path, sep=sep, na_rep=na, index=False, **kwargs)
         return
+    # The wrapper owns the encoder, so a caller's encoding= and errors= go
+    # to it, as pandas' own writer would apply them.
     encoding = kwargs.pop("encoding", None) or "utf-8"
+    errors = kwargs.pop("errors", None) or "strict"
     with open(path, "wb") as raw, \
             gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz, \
-            io.TextIOWrapper(gz, encoding=encoding, newline="") as text:
+            io.TextIOWrapper(gz, encoding=encoding, errors=errors, newline="") as text:
         x.to_csv(text, sep=sep, na_rep=na, index=False, **kwargs)
 
 
