@@ -26,9 +26,13 @@ result file, and a missing file is a failure. `stata/tests` is a certified path.
    (`values`, with `columns`, `keys`, `rows`, `tolerance`; or `json`, with
    `expect`), `fixtures`, `languages`, and `gaps` / `divergences` keyed by
    language with `issue` and `reason`. Each language is in `languages` or in
-   `gaps`, never both.
+   `gaps`, never both. `surface` names the public functions under test by
+   their exported names: a list, or an object keyed by language when the
+   languages test different functions; prose goes in `surface_detail`.
 2. Add `<id>` to each driver that implements it.
-3. Run `sh tools/certify --cases <id>`.
+3. Run `sh tools/certify --cases <id>`, and `sh tools/docs-tables`, which
+   checks the `surface` and adds the case to the handbook's per-function
+   coverage table.
 
 **Ids are permanent.** Certificates and the gap register name cases by id. A
 removed case's id goes in `retired_ids.txt` (with the date and the reason) and
