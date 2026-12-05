@@ -51,6 +51,7 @@ import io
 import json
 import logging
 import os
+import re
 import shutil
 import warnings
 from pathlib import Path
@@ -268,8 +269,11 @@ def dw_is_canonical(path: Union[str, Path]) -> bool:
     """Test whether a path lives under a canonical deposit root.
 
     Checks whether ``path`` is a descendant of any of
-    ``teamsWrkDataCanonical``, ``teamsRawDataCanonical``, or
-    ``teamsFolderCanonical``.
+    ``teamsWrkDataCanonical``, ``teamsRawDataCanonical``,
+    ``teamsFolderCanonical`` or ``dwZDrive`` (the Z: copy of the deposit),
+    or lies in the OneDrive-synced Teams library
+    (``.../UNICEF/<team> - Documents/060.DW-MASTER/...``).  The same rules
+    as R's ``dw_is_canonical()``.
 
     Parameters
     ----------
@@ -282,10 +286,23 @@ def dw_is_canonical(path: Union[str, Path]) -> bool:
         ``True`` if ``path`` lies under a canonical root.
     """
     path_n = _normalize(path)
+
+    # The OneDrive-synced Teams library (<user>/UNICEF/<team> - Documents/
+    # 060.DW-MASTER/...), which a profile may not name as a canonical root
+    # (#54: reviewer runs overwrote canonical files through that path).
+    # Same rule as R's dw_is_canonical(); checked before the roots, so it
+    # holds even when none is set.
+    if re.search(r"/UNICEF/[^/]+ - Documents/060\.DW-MASTER/", path_n.replace("\\", "/")):
+        return True
+
+    # The Z: drive is an exact copy of the Teams canonical deposit, so a path
+    # under dwZDrive is canonical too (an explicit Z: read gets the Z:
+    # integrity check), as in R.
     roots = [
         _state._get("teamsWrkDataCanonical"),
         _state._get("teamsRawDataCanonical"),
         _state._get("teamsFolderCanonical"),
+        _state._get("dwZDrive"),
     ]
     roots = [r for r in roots if r]
     if not roots:
