@@ -493,10 +493,13 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 		# URL-encode both keys and values so a param value containing
 		# `&` / `=` / space / non-ASCII doesn't corrupt the query.
 		# Backported from DW-Production; see B4 in
-		# docs/dw-production-alignment-2026-05-25.md.
+		# docs/dw-production-alignment-2026-05-25.md. A vector value repeats
+		# its key (indicator=a&indicator=b), as requests does in Python;
+		# recycling the names instead sent a value under the next key.
+		vals <- lapply(params, as.character)
 		qs <- paste(
-			utils::URLencode(names(params), reserved = TRUE),
-			vapply(unlist(params), utils::URLencode, character(1), reserved = TRUE),
+			utils::URLencode(rep(names(params), lengths(vals)), reserved = TRUE),
+			vapply(unlist(vals, use.names = FALSE), utils::URLencode, character(1), reserved = TRUE),
 			sep = "=", collapse = "&"
 		)
 		url <- paste0(url, "?", qs)
@@ -556,7 +559,13 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	resp <- httr::GET(url, ...)
 	httr::stop_for_status(resp)
 	body <- httr::content(resp, as = "parsed", type = "application/json")
-	codes <- body$data$codelists[[1]]$codes
+	codes <- tryCatch(body$data$codelists[[1]]$codes, error = function(e) NULL)
+	if (is.null(codes)) {
+		stop(sprintf(
+			"[cso_toolkit.dw_api/_fetch_sdmx_codelist] Unexpected response shape (agency='%s', codelist='%s', version='%s').\n  Fix: verify agency / codelist / version spelling against https://sdmx.data.unicef.org/ -- a 200 OK with no codelists usually means the codelist doesn't exist at that version.",
+			agency, codelist, version
+		), call. = FALSE)
+	}
 	tibble::tibble(
 		code = vapply(codes, function(x) x$id, character(1)),
 		name = vapply(codes, function(x) x$names$en, character(1)),
@@ -646,6 +655,10 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
                                 ...) {
 	.require("httr")
 	.require("readr")
+	if (length(series_codes) == 0) {
+		stop("[cso_toolkit.dw_api/_fetch_unsd_sdg] `series_codes` is empty.\n  Fix: pass at least one SDG series code, e.g. series_codes = \"SL_DOM_TSPD\".",
+		     call. = FALSE)
+	}
 	body_str <- paste0("seriesCodes=", series_codes, collapse = "&")
 	resp <- httr::POST(
 		url = endpoint,
@@ -674,7 +687,11 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #'
 #' @keywords internal
 #' @noRd
-.api_fetch_github_raw <- function(owner_repo, ref = "main", path, ...) {
+.api_fetch_github_raw <- function(owner_repo, ref = "main", path = NULL, ...) {
+	if (is.null(path)) {
+		stop("[cso_toolkit.dw_api/_fetch_github_raw] `path` is required.\n  Fix: pass path = \"AU.csv\" (or similar) -- the file path within the repo at the pinned ref.",
+		     call. = FALSE)
+	}
 	.require("readr")
 	url <- sprintf("https://raw.githubusercontent.com/%s/%s/%s",
 	               owner_repo, ref, path)
@@ -720,7 +737,12 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #' @noRd
 .api_fetch_json_get <- function(url, ...) {
 	.require("jsonlite")
-	jsonlite::fromJSON(url, ...)
+	tryCatch(jsonlite::fromJSON(url, ...), error = function(e) {
+		stop(sprintf(
+			"[cso_toolkit.dw_api/_fetch_json_get] Could not read JSON from %s.\n  Underlying error: %s\n  Fix: verify the URL and that it returns JSON; some endpoints redirect to HTML when bad parameters are sent.",
+			url, conditionMessage(e)
+		), call. = FALSE)
+	})
 }
 
 #' Generic CSV-at-a-URL GET returning a parsed data frame
