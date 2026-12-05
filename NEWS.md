@@ -8,6 +8,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **`test_scripts()` no longer skips a project that sits under a folder
+  named like an ignored one.** `ignore_dirs` was matched against every
+  folder of a file's full path, so a project under `renv/` (R) or `env/`
+  / `venv/` (Python) was skipped entirely and reported clean. Only the
+  folders below the scanned one count now. Test: `test-test_scripts.R` /
+  `test_test_scripts.py`.
+- **R's `test_scripts()` refuses a custom rule lacking a key with the
+  envelope.** It failed inside `grepl()` with "invalid 'pattern'
+  argument"; it now names the missing keys, as Python does.
+- **Python's `# cso-allow:` stops at the last id, as R's does.** A reason
+  after the ids (`# cso-allow: io-yaml -- the profile config`) was read
+  as part of the id, so nothing was silenced.
 - **`apply_time_window()` keeps user columns named like its helpers.** R
   dropped every column whose name starts with `.` and Python every column
   whose name starts with `_`, to remove the helper columns they add. Both
@@ -148,6 +160,17 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **The `test_scripts` auditor's tests line up in R and Python.**
+  `test-test_scripts.R` and the new `test_test_scripts.py` check:
+  - the output columns;
+  - every built-in rule on its own call, with a check that no rule is
+    left out of the table;
+  - that look-alikes, string literals and comments are not flagged;
+  - `cso-allow` with several ids and with a reason after them;
+  - the ignore lists, `recursive = FALSE` and a single file;
+  - `error_on_violation`, and custom rules.
+
+  They found the three bugs listed under Fixed above.
 - **The vendoring helpers' tests line up in R and Python.**
   `test-cso_toolkit_pull.R` / `test_cso_toolkit_pull.py` and
   `test-cso-toolkit-check-target.R` / `test_cso_toolkit_check_target.py`

@@ -57,7 +57,7 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     - **Python's `dw_nestweight` NA-stratum warning** lacked the envelope. Fixed.
 
     The first two divergences listed in #280 were decided and fixed: R's weighted mean now leaves out a row whose weight is NA, as Python's does (it gave NA); Python's `apply_time_window` now treats fractional and non-numeric years as R does (it stopped on 2019.5 and dropped an exempt country whose only year is not a number). #280's items 3 (`dw_merge` suffixes) and 4 (`dw_use` blank text cell) still need a decision. `dw_regions` (gaps 27, 40, 41), `dw_pop` (26, 50–52) and `generate_markdown_report` (54–56) are left for a later batch.
-  - **Batch 6, vendoring:** apis-aggregation-vendoring gaps 14–18, 30, 31, 59–63, 67 and 68 are closed. `test-cso_toolkit_pull.R` / `test_cso_toolkit_pull.py` and `test-cso-toolkit-check-target.R` / `test_cso_toolkit_check_target.py` now check the same things in both languages:
+  - **Batch 6, vendoring** (#299): apis-aggregation-vendoring gaps 14–18, 30, 31, 59–63, 67 and 68 are closed. `test-cso_toolkit_pull.R` / `test_cso_toolkit_pull.py` and `test-cso-toolkit-check-target.R` / `test_cso_toolkit_check_target.py` now check the same things in both languages:
     - the refusals: a pull without `target_version`, a manifest without `source:` (diff, pull and sync), and a sync whose latest release cannot be found;
     - a sync that writes and re-pins, and a sync to an explicit target;
     - `diff` reporting `changed` when `pulled_version` cannot be read;
@@ -65,7 +65,21 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     - `cso_toolkit_check` with the upstream unreachable, with no `source:`, and with `quiet = TRUE`.
 
     Python gained the tests only R had: no manifest, temporary clones deleted, the box border, and reviewer silence. Every test passed on develop: the two languages already behaved the same. The `test_scripts` auditor (gaps 11–13, 64–66) is left for its own batch.
-  - Next: the `test_scripts` auditor; then `dw_regions`, `dw_pop` and `generate_markdown_report`; the per-API fetchers (gaps 48, 49); and Stata `dw_compare` (gap 25).
+  - **Batch 7, the `test_scripts` auditor:** apis-aggregation-vendoring gaps 11–13 and 64–66 are closed. `test-test_scripts.R` and the new `test_test_scripts.py` check the same things in both languages:
+    - the seven output columns;
+    - every built-in rule firing on its own call and no other, with a check that the table lists every rule;
+    - look-alikes, string literals and comments not flagged;
+    - `cso-allow` with several ids, and with a reason after them;
+    - the ignore lists, `recursive = FALSE` and a file path;
+    - `error_on_violation`, a style rule that does not fail the audit, and custom rules.
+
+    They found three bugs, all fixed:
+    - **Both languages skipped a whole project under a folder named like an ignored one.** `ignore_dirs` was matched against every folder of the full path, so a project under `renv/` (R) or `env/` / `venv/` (Python) was reported clean. Only folders below the scanned one count now.
+    - **R crashed on a custom rule lacking a key**, inside `grepl()` and without the envelope. It now refuses the rule as Python does.
+    - **Python's `cso-allow` read a reason after the ids as part of the last id**, so `# cso-allow: io-yaml -- the profile config` silenced nothing. It now stops at the last id, as R does.
+
+    One difference is left as it is: R's custom rules accept `raw = TRUE`, to match before string literals are scrubbed. Python has no such option and ignores the key. The naming question for Python's `io-open-write` rule (step 2b) is also still open.
+  - Next: `dw_regions`, `dw_pop` and `generate_markdown_report`; the per-API fetchers (gaps 48, 49); and Stata `dw_compare` (gap 25).
 
 ## Next steps
 
