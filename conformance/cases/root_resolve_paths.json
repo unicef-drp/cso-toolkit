@@ -1,0 +1,41 @@
+{
+  "id": "root_resolve_paths",
+  "title": "dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind",
+  "surface": [
+    "dw_root",
+    "dw_resolve_path"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "roots": [
+      "/cert/wrk",
+      "/cert/raw",
+      null
+    ],
+    "resolved": [
+      "/cert/wrk/ed/x.csv",
+      "/cert/raw/ed/2026-05/x.csv",
+      "/cert/wrk/ed/sub/x.csv",
+      "/cert/wrk/ed/x.csv",
+      "/cert/wrk/x.csv"
+    ],
+    "unset_root_refused": true,
+    "unset_root_envelope": true,
+    "no_name_or_path_refused": true,
+    "no_name_or_path_envelope": true,
+    "bad_kind_refused": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no dw_root or dw_resolve_path; its paths come from the profile's globals."
+    }
+  },
+  "notes": "Subpaths use forward slashes and the roots have no trailing slash: R keeps a backslash and a doubled slash after a trailing-slash root, Python normalises both.",
+  "divergences": {}
+}

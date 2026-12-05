@@ -381,8 +381,10 @@ dw_is_canonical <- function(path, debug = NULL) {
 	# The Z: drive is an exact carbon-copy mirror of the Teams canonical
 	# deposit (the producer-mode redundant write target), so a path under it
 	# is equally a canonical artifact: reviewer reads of an explicit Z: path
-	# short-circuit + run the Z: integrity check, and reviewer writes to it
-	# stay barred. dwZDrive is NA when Z: is unmounted (filtered out below).
+	# short-circuit (no repo-local fallback), and reviewer writes to it stay
+	# barred. This is classification only: dw_verify_z() compares a Teams path
+	# with its Z: copy, so for a Z: path it returns "no_z_mirror".
+	# dwZDrive is NA when Z: is unmounted (filtered out below).
 	canon_roots <- c(
 		.try_get("teamsWrkDataCanonical"),
 		.try_get("teamsRawDataCanonical"),

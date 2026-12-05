@@ -8,24 +8,24 @@
 | `dw_diff_profile` | `compare_diagnose` | `compare_diagnose` | — |
 | `dw_merge` | `merge_cardinality` | `merge_cardinality` | — |
 | `dw_isid` | `isid_keys` | `isid_keys` | — |
-| `dw_verify_z` | **none** | **none** | — |
+| `dw_verify_z` | `verify_z_mirror` | `verify_z_mirror` | — |
 | `dw_stage` | `stage_lifecycle` | `stage_lifecycle` | — |
 | `dw_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | — |
 | `dw_check_deposit` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | — |
 | `dw_read_provenance` | `provenance_diff_status` | `provenance_diff_status` | — |
 | `dw_provenance_diff` | `provenance_diff_status` | `provenance_diff_status` | — |
-| `dw_collaboration` | **none** | **none** | `collab_out_of_band` |
-| `dw_set_collaboration` | **none** | **none** | — |
-| `dw_root` | **none** | **none** | — |
-| `dw_resolve_path` | **none** | **none** | — |
-| `dw_is_canonical` | **none** | **none** | — |
+| `dw_collaboration` | `collab_project_file` | `collab_project_file` | `collab_out_of_band`; gap: `collab_project_file` |
+| `dw_set_collaboration` | `collab_project_file` | `collab_project_file` | — |
+| `dw_root` | `root_resolve_paths` | `root_resolve_paths` | — |
+| `dw_resolve_path` | `root_resolve_paths` | `root_resolve_paths` | — |
+| `dw_is_canonical` | `canonical_paths` | `canonical_paths` | — |
 | `dw_mkdir` | — | — | **none** |
 | `dw_verbosity` | **none** | — | — |
 | `dw_toolkit_version` | `toolkit_version_stamp` | `toolkit_version_stamp` | — |
 | `dw_default_unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` | — |
 | `dw_map_drive` | — | — | **none** |
 | `dw_api_fetch` | `reviewer_refuses_api` | `reviewer_refuses_api` | — |
-| `dw_api_cached` | **none** | **none** | — |
+| `dw_api_cached` | `api_cached_read` | `api_cached_read` | — |
 | `dw_api_inventory` | **none** | **none** | — |
 | `dw_require_no_api` | — | — | `reviewer_refuses_api` |
 | `dw_publish` | **none** | — | — |
@@ -41,7 +41,7 @@
 | `cso_toolkit_pull` | **none** | **none** | — |
 | `cso_toolkit_sync` | **none** | **none** | — |
 | `create_profile` | `config_user_block` | `config_user_block` | — |
-| `review_profile` | **none** | **none** | — |
+| `review_profile` | `review_profile_checks` | `review_profile_checks` | — |
 | `create_sector_script` | **none** | **none** | — |
 | `create_dw_sector_script` | **none** | **none** | — |
 | `create_research_project` | **none** | **none** | — |
@@ -51,7 +51,7 @@
 | `test_scripts` | **none** | **none** | — |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 20 of 44; Python 20 of 41; Stata 6 of 8. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
+Functions with at least one case: R 28 of 44; Python 28 of 41; Stata 6 of 8. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata's helper sha256_file()); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 
