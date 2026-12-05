@@ -148,6 +148,35 @@ def test_an_empty_surface_needs_a_detail():
     assert gt.surface_errors([_case(surface=[], surface_detail="an internal helper")]) == []
 
 
+def test_an_exported_alias_is_accepted_and_counted_under_its_function():
+    # dw_aggregate_data_v2 is exported in R and Python as an alias of aggregate_data_v2.
+    c = _case(id="c1", surface=["dw_aggregate_data_v2"])
+    assert gt.surface_errors([c]) == []
+    n = copy.deepcopy(NOTES)
+    sections, cells, _ = gt.coverage(n)
+    text = gt.render_parity_functions(sections, cells, [c], set(n.get("extra_rows", {})))
+    assert "| `aggregate_data_v2` | `c1` | `c1` |" in text
+
+
+def test_a_malformed_keyed_surface_is_reported_not_raised():
+    errs = gt.surface_errors([_case(surface={"r": None, "python": ["dw_save"]})])
+    assert any("must hold function names" in e for e in errs)
+
+
+def test_a_surface_detail_must_be_text():
+    errs = gt.surface_errors([_case(surface=[], surface_detail=1)])
+    assert any("`surface_detail` must be text" in e for e in errs)
+
+
+def test_a_cell_shows_gaps_next_to_the_cases_that_check_it():
+    n = copy.deepcopy(NOTES)
+    sections, cells, _ = gt.coverage(n)
+    cs = [_case(id="c1", surface=["dw_save"]),                      # Stata is a gap
+          _case(id="c4", languages=["r", "python", "stata"], gaps={}, surface=["dw_save"])]
+    text = gt.render_parity_functions(sections, cells, cs, set(n.get("extra_rows", {})))
+    assert "| `dw_save` | `c1`, `c4` | `c1`, `c4` | `c4`; gap: `c1` |" in text
+
+
 def test_the_function_table_counts_cases_gaps_and_none():
     n = copy.deepcopy(NOTES)
     sections, cells, _ = gt.coverage(n)
