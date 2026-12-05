@@ -8,6 +8,20 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **R's UIS fetcher sends each value of a vector parameter under its own
+  key.** `params = list(indicator = c("a", "b"), q = "z")` sent
+  `indicator=a&q=b&indicator=z`, so `b` went out as `q`. It now sends
+  `indicator=a&indicator=b&q=z`, as Python does. Test:
+  `test-dw_api-fetchers.R`.
+- **R's fetchers refuse bad input with the envelope, as Python's do.**
+  `unsd_sdg` refuses empty `series_codes` (it posted an empty request);
+  `github_raw` refuses a missing `path`; `json_get` wraps a body that is
+  not JSON; `sdmx_codelist` refuses a body without codelists. Test:
+  `test-dw_api-fetchers.R`.
+- **Python's refusal of a non-tabular UIS body gives advice that works.**
+  It said to pass `ext="pkl"`, which cannot help: the fetcher refuses
+  before `ext` is used. It now points to `api="json_get"`. Test:
+  `test_dw_api_fetchers.py`.
 - **R's `generate_markdown_report()` creates a missing output folder.**
   It failed with "cannot open the connection"; Python already created
   it. Test: `test-generate_markdown_report.R`.
@@ -179,6 +193,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **The per-API fetchers' tests line up in R and Python**, with the HTTP
+  layer mocked (`test-dw_api-fetchers.R`, `test_dw_api_fetchers.py`).
+  Both check:
+  - UIS URL encoding and vector parameters, and the `records` unwrap;
+  - `sdmx_codelist`'s URL, columns, description variants and shape
+    refusal;
+  - `unsd_sdg`'s form body and its empty-codes refusal;
+  - `github_raw`'s URL, extension dispatch and `path` refusal;
+  - `json_get`'s refusal of a body that is not JSON;
+  - `ilo`'s fixed provider and version, and `wb_indicators`.
+  Python also checks `_http_call`'s timeout, connection and status
+  envelopes.
 - **`generate_markdown_report()`'s tests line up in R and Python.**
   Python gains its first report test file. Both check:
   - the preamble counts, the variable names and types, and the three

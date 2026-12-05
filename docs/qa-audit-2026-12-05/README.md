@@ -102,7 +102,7 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     They found two bugs, both fixed:
     - **R warned "NAs introduced by coercion"**, without the envelope, when a year or value in the cache was not a number. The row is still dropped, now without the warning, as in Python.
     - **Python failed with "unhashable type"** when `countries` or `year` was a numpy array or a pandas Series, for example `df["iso3"].unique()`. It now takes any list-like, as R takes any vector.
-  - **Batch 10, `generate_markdown_report`:** apis-aggregation-vendoring gaps 54–56 are closed. Python gains `test_generate_markdown_report.py`, and `test-generate_markdown_report.R` adds the same tests:
+  - **Batch 10, `generate_markdown_report`** (#303): apis-aggregation-vendoring gaps 54–56 are closed. Python gains `test_generate_markdown_report.py`, and `test-generate_markdown_report.R` adds the same tests:
     - the preamble counts, the variable names and types, and the three summary sections;
     - an absent country, year or indicator column giving N/A and no section;
     - an absent value column: the warning's envelope, and no summaries;
@@ -115,7 +115,22 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     - **The absent-value-column warning fell short of the envelope**: Python's had no prefix, and neither had a `Fix:` line. Both now list the data columns and say the same words.
 
     Four differences are left for a decision: the statistics' format, which the `markdown_report` parity case leaves out, and three the case records as pending: NA counted as a unique case (R) or not (Python), the summary N (rows in R, non-missing values in Python), and the SD of one value (NA in R, blank in Python).
-  - Next: the per-API fetchers (gaps 48, 49); and Stata `dw_compare` (gap 25).
+  - **Batch 11, the per-API fetchers:** apis-aggregation-vendoring gaps 48 and 49 are closed. The new twins `test-dw_api-fetchers.R` and `test_dw_api_fetchers.py` mock the HTTP layer (`local_mocked_bindings` on jsonlite, httr, readr, rsdmx and wbstats in R; `requests.get` or `_http_call` in Python) and check:
+    - UIS URL encoding (B4) and vector parameters, and the `records` unwrap;
+    - `sdmx_codelist`'s URL, columns, description variants and shape refusal;
+    - `unsd_sdg`'s form body and its empty-codes refusal;
+    - `github_raw`'s URL, extension dispatch and `path` refusal;
+    - `json_get`'s refusal of a body that is not JSON;
+    - `ilo`'s fixed provider and version, and `wb_indicators`;
+    - in Python, the other UIS shapes and refusals, and `_http_call`'s timeout, connection and status envelopes (gap 49).
+
+    They found these bugs, all fixed:
+    - **R's UIS fetcher sent a value under the wrong key** when a parameter was a vector: `list(indicator = c("a", "b"), q = "z")` became `indicator=a&q=b&indicator=z`.
+    - **R's fetchers lacked Python's refusals**: `unsd_sdg` posted an empty request for empty `series_codes`; a missing `github_raw` `path`, a `json_get` body that is not JSON, and an `sdmx_codelist` body without codelists gave bare R errors.
+    - **Python's non-tabular UIS refusal gave advice that could not work** (pass `ext="pkl"`; the fetcher refuses before `ext` is used).
+
+    Two differences are left for a decision: a UIS body that is neither `records` nor a table (R returns it as parsed, which `ext = "rds"` can cache; Python makes a dict of scalars one row and refuses anything deeper), and HTTP status errors (httr's own message in R, the envelope in Python). Spaces in a UIS query are sent as `%20` in R and `+` in Python; servers read both the same.
+  - Next: Stata `dw_compare` (gap 25).
 
 ## Next steps
 
