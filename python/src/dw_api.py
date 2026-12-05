@@ -439,7 +439,9 @@ def dw_api_inventory(api: Optional[str] = None) -> pd.DataFrame:
         if not dirp.is_dir():
             continue
         for f in sorted(dirp.iterdir()):
-            if f.name.endswith(".provenance.json"):
+            # Sidecars are not cache files, nor are dotfiles (.gitkeep): R's
+            # list.files() skips those too.
+            if f.name.endswith(".provenance.json") or f.name.startswith("."):
                 continue
             fetched_at: Optional[str] = None
             prov_path = f.with_name(f.name + ".provenance.json")
@@ -456,7 +458,9 @@ def dw_api_inventory(api: Optional[str] = None) -> pd.DataFrame:
             st = f.stat()
             rows.append({
                 "api": a,
-                "cache_key": f.stem.replace(".csv", "").replace(".pkl", ""),
+                # <cache_key>.<ext>: the name without its last extension,
+                # so the key reads back with dw_api_cached(api, key, ext).
+                "cache_key": f.stem,
                 "ext": f.suffix.lstrip("."),
                 "size_bytes": st.st_size,
                 "mtime": _dt.datetime.fromtimestamp(st.st_mtime).strftime(
