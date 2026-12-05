@@ -6,6 +6,27 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Changed
+
+- **`dw_save()` writes CSV, TSV and TXT with LF line endings on every
+  system (R and Python).** `data.table::fwrite` and pandas end lines with
+  CR LF on Windows and LF elsewhere, so the same data saved on two systems
+  had different bytes and a different `sha256` in its sidecar. Lines now
+  end with LF everywhere, gzipped or not. R and Python write the same bytes
+  for the same table: the new parity case `save_line_endings` re-saves a
+  file and must get it back byte for byte. To keep CR LF, pass
+  `eol = "\r\n"` (R) or `lineterminator = "\r\n"` (Python).
+  `dialect = "base"` (R) still reproduces `utils::write.csv()`, CR LF on
+  Windows included. Stata's `dw_save` writes `.dta` only, so it is
+  unaffected.
+  - **Migration:** nothing to change in code. On Windows, the first
+    re-save of an existing CSV after the update has new bytes and so a new
+    `sha256`, though its values are the same. `dw_provenance_diff()` then
+    reports the output as changed once. The multi-producer guard already
+    treats a difference in line endings alone as no change (#178). A
+    tracked CSV in a repository with `* text=auto` stores LF in git
+    already, so git shows no change.
+
 ### Fixed
 
 - **Hashing a file on the Z: drive no longer warns (R).**
