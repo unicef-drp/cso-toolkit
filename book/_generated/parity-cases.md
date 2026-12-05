@@ -18,10 +18,11 @@
 | `provenance_sidecar` | json | dw_save writes a sidecar with the shared keys, and its sha256 is the file's | checked | checked | checked |
 | `reviewer_refuses_api` | json | Reviewer mode refuses a live API call with the envelope | checked | checked | checked |
 | `save_isid_duplicate` | json | dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope | checked | checked | checked |
+| `save_line_endings` | json | dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes | checked | checked | gap |
 | `stage_lifecycle` | json | dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement | checked | checked | gap |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-18 cases: 47 language checks, 7 gaps, 0 divergences. A certificate records each check as a pass.
+19 cases: 49 language checks, 8 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
@@ -30,5 +31,6 @@ Gaps:
 - `compare_diagnose`, Stata: Stata's dw_compare reports per-column counts (r(col_changed)), not the profile. (#111)
 - `deposit_fetch_inputs`, Stata: Route via R or Python: Stata reads the fetched inputs with dw_use. (#152)
 - `provenance_diff_status`, Stata: Route via R or Python: run-level comparison of sidecars. (#152)
+- `save_line_endings`, Stata: Stata's dw_save writes .dta only; it has no CSV writer. (coverage matrix)
 - `stage_lifecycle`, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)
 - `version_compare`, Stata: Stata has no vendoring helpers. (coverage matrix)

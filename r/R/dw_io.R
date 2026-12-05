@@ -1362,6 +1362,11 @@ dw_save <- function(x,
 	}
 	.require("data.table")
 	args <- list(x = x, file = path, sep = sep, na = na, ...)
+	# LF on every system, so the same data gives the same bytes, and the same
+	# sha256, on Windows, macOS and Linux. fwrite's own default is CR LF on
+	# Windows. A caller's `eol` wins. dialect = "base" above keeps
+	# write.csv()'s bytes, CR LF on Windows included: that is its contract.
+	if (is.null(args$eol)) args$eol <- "\n"
 	if (isTRUE(compress)) args$compress <- "gzip"
 	do.call(data.table::fwrite, args)
 }
