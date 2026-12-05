@@ -1,0 +1,74 @@
+{
+  "id": "sector_scripts",
+  "title": "create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit's input and output folders, a header naming the sector, code that parses, and the envelope when the script exists",
+  "surface": [
+    "create_sector_script",
+    "create_dw_sector_script"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "dw": {
+      "path": "01_dw_prep/012_codes/ws/00_run_ws",
+      "exists": true,
+      "input": [
+        "01_dw_prep",
+        "011_rawdata",
+        "ws"
+      ],
+      "output": [
+        "01_dw_prep",
+        "013_wrkdata",
+        "ws"
+      ],
+      "names_sector": true,
+      "parses": true
+    },
+    "exists_refused": true,
+    "exists_envelope": true,
+    "overwrite_same_path": true,
+    "generic": {
+      "path": "nt/00_run_nt",
+      "exists": true,
+      "input": [
+        "01_dw_prep",
+        "011_rawdata",
+        "nt"
+      ],
+      "output": [
+        "01_dw_prep",
+        "013_wrkdata",
+        "nt"
+      ],
+      "names_sector": true,
+      "parses": true
+    },
+    "custom": {
+      "path": "nt/00_run_nt",
+      "exists": true,
+      "input": [
+        "in",
+        "raw",
+        "nt"
+      ],
+      "output": [
+        "out",
+        "nt"
+      ],
+      "names_sector": true,
+      "parses": true
+    }
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no project or sector-script generators."
+    }
+  },
+  "notes": "Each language writes a script in its own language (00_run_<code>.R or .py); paths are reported without the extension and relative to the folder given. The input and output folders are read from the generated file.path(projectFolder, ...) or Path(projectFolder, ...) calls. The profile sentinel differs by design: R checks projectFolder, which the DW-Production profile defines; Python checks profile_<name>, which its create_profile() defines.",
+  "divergences": {}
+}
