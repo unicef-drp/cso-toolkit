@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -126,6 +127,22 @@ def test_d8_no_input_anywhere(fx):
     f = fx()
     with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.dw_fetch_inputs\] No input files"):
         m.dw_fetch_inputs(f["local"], REL, pattern=PATTERN, verbose=False)
+
+
+def test_d8b_the_pattern_keeps_a_readme_out_of_the_inputs(fx):
+    # The fixture's local README.md has no deposited copy. With a pattern it
+    # is not an input; with pattern=None (every file, as documented) it is
+    # one, and the deposit check names it as missing.
+    f = fx()
+    deposit(f, "teams")
+    out = m.dw_fetch_inputs(f["local"], REL, pattern=PATTERN, verbose=False)
+    assert sorted(out["file"]) == sorted(FILES)
+    with pytest.raises(ValueError) as err:
+        m.dw_fetch_inputs(f["local"], REL, verbose=False)
+    msg = str(err.value)
+    assert msg.startswith("[cso_toolkit.dw_check_deposit] "), msg[:300]
+    assert "failed for 1 of 3 input file(s)" in msg, msg[:300]
+    assert re.search(r"README\.md\s+missing", msg), msg
 
 
 def test_d9_no_reachable_deposit(fx, monkeypatch):
