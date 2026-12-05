@@ -489,5 +489,7 @@ def apply_time_window(
     is_exempt = df[country_col].isin(exemptions or [])
     eligible = (df["_year_rank"] == 1) & (in_window | is_exempt)
 
-    out = df[eligible].drop(columns=[c for c in df.columns if c.startswith("_")])
+    # Drop only the two helper columns: a user column whose name starts with
+    # "_" was dropped too (R dropped "." names the same way).
+    out = df[eligible].drop(columns=["_year_int", "_year_rank"])
     return out.reset_index(drop=True)

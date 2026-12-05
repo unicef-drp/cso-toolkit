@@ -358,8 +358,10 @@ apply_time_window <- function(data,
       .eligible = (.year_rank == 1 & .in_window) | (.year_rank == 1 & .is_exempt)
     ) %>%
     dplyr::filter(.eligible) %>%
-    dplyr::select(-starts_with(".")) %>%
-    dplyr::ungroup()
+    dplyr::ungroup() %>%
+    # Drop only the four helper columns: a user column whose name starts
+    # with "." was dropped too (Python dropped "_" names the same way).
+    dplyr::select(-dplyr::all_of(c(".year_rank", ".in_window", ".is_exempt", ".eligible")))
   .dw_msg("apply_time_window", "kept ", nrow(out), " row(s) (", nrow(data), " in)", v = v)
   out
 }
