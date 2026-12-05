@@ -148,6 +148,24 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **The vendoring helpers' tests line up in R and Python.**
+  `test-cso_toolkit_pull.R` / `test_cso_toolkit_pull.py` and
+  `test-cso-toolkit-check-target.R` / `test_cso_toolkit_check_target.py`
+  now both check:
+  - that a pull without `target_version`, a manifest without `source:`
+    and a sync whose latest release cannot be found are refused;
+  - that a sync writes the release and re-pins the manifest, and stops at
+    an explicit `target_version`;
+  - that `cso_toolkit_diff` reports an edited file as `changed` when
+    `pulled_version` cannot be read;
+  - that `dry_run` skips the uncommitted-changes check;
+  - that `cso_toolkit_check` returns nothing when the upstream is
+    unreachable, does not poll a manifest without `source:`, and prints
+    nothing with `quiet = TRUE`.
+
+  Python also gained the tests only R had: no manifest, temporary clones
+  deleted, the box border, and reviewer silence. Every test passed at
+  once.
 - **The aggregation helpers have twin tests in R and Python.**
   `test-apply_time_window.R` / `test_apply_time_window.py`,
   `test-aggregate_data_v2.R` / `test_aggregate_data_v2.py`,
