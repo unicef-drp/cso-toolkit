@@ -8,6 +8,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **R's `generate_markdown_report()` creates a missing output folder.**
+  It failed with "cannot open the connection"; Python already created
+  it. Test: `test-generate_markdown_report.R`.
+- **`generate_markdown_report()`'s warning for an absent value column
+  uses the envelope in both languages.** Python's lacked the
+  `[cso_toolkit.generate_markdown_report]` prefix, and both lacked a
+  `Fix:` line. Both now list the data columns and say the same words.
+  Tests: `test-generate_markdown_report.R`,
+  `test_generate_markdown_report.py`.
 - **Python's `dw_pop()` takes `countries` and `year` as any list-like.** A
   numpy array or a pandas Series (for example `df["iso3"].unique()`)
   failed with "unhashable type". R already took any vector. Test:
@@ -170,6 +179,17 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **`generate_markdown_report()`'s tests line up in R and Python.**
+  Python gains its first report test file. Both check:
+  - the preamble counts, the variable names and types, and the three
+    summary sections;
+  - an absent country, year or indicator column: N/A, and no section;
+  - an absent value column: the warning, and no summaries;
+  - the default and missing output folders;
+  - `process_all_csv_files()`: one report per `.csv` in the folder, not
+    below it.
+  The statistics' format, NA in unique counts, the summary N and the SD
+  of one value still differ and await a decision; the tests avoid them.
 - **`dw_pop()`'s tests line up in R and Python.** Both read the same CSV
   text and check:
   - the sort order;

@@ -91,7 +91,7 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     - `method` passed on to `aggregate_data_v2`.
 
     They found one bug: **the unmapped-country warning had no `Fix:` line**, so it fell short of the envelope. Fixed.
-  - **Batch 9, `dw_pop`:** apis-aggregation-vendoring gaps 26, 50–52 and 71 are closed. `test-dw_pop.R` and `test_dw_pop.py` now read the same CSV text and check:
+  - **Batch 9, `dw_pop`** (#302): apis-aggregation-vendoring gaps 26, 50–52 and 71 are closed. `test-dw_pop.R` and `test_dw_pop.py` now read the same CSV text and check:
     - rows by country, then year, whatever the cache order;
     - a scalar country, and other vector types;
     - non-numeric years and values dropped (and a blank country code, now in Python too);
@@ -102,7 +102,20 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     They found two bugs, both fixed:
     - **R warned "NAs introduced by coercion"**, without the envelope, when a year or value in the cache was not a number. The row is still dropped, now without the warning, as in Python.
     - **Python failed with "unhashable type"** when `countries` or `year` was a numpy array or a pandas Series, for example `df["iso3"].unique()`. It now takes any list-like, as R takes any vector.
-  - Next: `generate_markdown_report`; the per-API fetchers (gaps 48, 49); and Stata `dw_compare` (gap 25).
+  - **Batch 10, `generate_markdown_report`:** apis-aggregation-vendoring gaps 54–56 are closed. Python gains `test_generate_markdown_report.py`, and `test-generate_markdown_report.R` adds the same tests:
+    - the preamble counts, the variable names and types, and the three summary sections;
+    - an absent country, year or indicator column giving N/A and no section;
+    - an absent value column: the warning's envelope, and no summaries;
+    - the default and missing output folders;
+    - `process_all_csv_files`: one report per `.csv` in the folder, not in a subfolder, and not `a.csv.bak`;
+    - in Python, the missing, unparseable and non-UTF-8 CSV refusals (R already tested the missing CSV).
+
+    They found two bugs, both fixed:
+    - **R failed on a missing output folder** with "cannot open the connection". It now creates it, as Python does.
+    - **The absent-value-column warning fell short of the envelope**: Python's had no prefix, and neither had a `Fix:` line. Both now list the data columns and say the same words.
+
+    Four differences are left for a decision: the statistics' format, which the `markdown_report` parity case leaves out, and three the case records as pending: NA counted as a unique case (R) or not (Python), the summary N (rows in R, non-missing values in Python), and the SD of one value (NA in R, blank in Python).
+  - Next: the per-API fetchers (gaps 48, 49); and Stata `dw_compare` (gap 25).
 
 ## Next steps
 
