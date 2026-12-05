@@ -175,6 +175,19 @@ test_scripts <- function(path,
   .dw_dbg("test_scripts", "pattern=", pattern, " recursive=", recursive,
           " custom_rules=", length(if (is.null(custom_rules)) list() else custom_rules), d = d)
 
+  # A custom rule lacking a key failed inside grepl() without the envelope;
+  # refuse it up front, as Python does.
+  rule_keys <- c("id", "family", "pattern", "message", "suggest")
+  for (r in custom_rules) {
+    missing_keys <- setdiff(rule_keys, names(r))
+    if (length(missing_keys) > 0) {
+      stop(sprintf(
+        "[cso_toolkit.test_scripts] A custom rule lacks %s.\n  Why: every rule needs %s.\n  Fix: pass custom_rules = list(list(id = ..., family = ..., pattern = ..., message = ..., suggest = ...)).",
+        paste(missing_keys, collapse = ", "), paste(rule_keys, collapse = ", ")
+      ), call. = FALSE)
+    }
+  }
+
   files <- if (dir.exists(path)) {
     # Match ignore_dirs against the folders below `path` only: matching the
     # whole path skipped every file of a project that sits under a folder
