@@ -22,6 +22,32 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   in ch21. Tests: `r/tests/testthat/test-dw_git_timeout.R`,
   `python/tests/test_git_timeout.py`, `stata/tests/test_dw_stata_helpers.py`.
 
+### Documentation
+
+- **Every option and setting the toolkit reads is now in the handbook.**
+  An audit of the code against the handbook found settings documented
+  only in help pages, or nowhere:
+  - *Profiles and the mode switch* gains a reference of every session
+    global (who sets it, which helpers read it, the Stata equivalent), the
+    R options `dw.verbose`, `dw.debug` and `dw.sha256_read_max`, and the
+    environment variables the helpers read; a section for Stata's
+    `dw_map_drive`; and a note that `zDrive` and `dwZDrive` differ, with
+    Stata reading `dwZDrive` straight from `user_config.yml`.
+  - *Roles and the mode contract* says what the session start is, that a
+    session keeps its cached collaboration model until the profile is
+    re-sourced, that Stata's `dw_collaboration` starts from `root()` or the
+    working directory rather than `rootFolder`, which outputs get the
+    line-ending note, what `dw_set_collaboration()`'s `members` and
+    `baseline` do, and the cases the multi-producer guards cannot see (no
+    usable sidecar, missing fields, a shared user name, clock skew,
+    mirrors).
+  - `dw_provenance_diff()`'s `inputs_key` and `warn`, `dw_diff_profile()`'s
+    `top_n`, and how each language hashes a file.
+  - `dw_verbosity()`, `generate_markdown_report()` and
+    `process_all_csv_files()` now have an owning chapter, so no public
+    function is documented by its help page alone.
+  - Python's `_state.configure()` docstring lists all 20 keys it accepts.
+
 ## v0.13.0 (2026-12-05)
 
 Saved files and their hashes no longer depend on the system or the save.
