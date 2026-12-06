@@ -120,12 +120,15 @@ _BUILTIN_RULES: tuple[_Rule, ...] = (
         ),
     ),
     _Rule(
-        id="io-open-write", family="io",
+        id="io-open", family="io",
         # Lines are matched after string literals are scrubbed to "", so
         # the mode itself is gone: match open(<path>, "<mode>") or
         # open(..., mode="<mode>") by the scrubbed "" in the mode slot.
         # (The old pattern looked for a non-empty quoted mode and so never
-        # fired.)  open(path) with no mode is left alone.
+        # fired.)  open(path) with no mode is left alone.  A read mode is
+        # flagged too, as the mode is not seen: hence "io-open", renamed
+        # from "io-open-write" (step 4, decision 9); _RULE_ALIASES keeps the
+        # old name working in # cso-allow:.
         pattern=r"\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?\"\"",
         message="Raw open(...) for IO.",
         suggest=(
@@ -223,11 +226,16 @@ def _as_rule(r) -> _Rule:
     )
 
 
+# Old rule ids that # cso-allow: still accepts, mapped to the current id.
+_RULE_ALIASES = {"io-open-write": "io-open"}
+
+
 def _allowed_ids(line: str) -> set[str]:
     m = _ALLOW_RE.search(line)
     if not m:
         return set()
-    return {x.strip() for x in m.group(1).split(",") if x.strip()}
+    ids = {x.strip() for x in m.group(1).split(",") if x.strip()}
+    return ids | {_RULE_ALIASES[x] for x in ids if x in _RULE_ALIASES}
 
 
 def test_scripts(

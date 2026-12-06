@@ -118,15 +118,17 @@ def provenance_sidecar(cid: str) -> None:
     plain()
     x = m.dw_use(fx("indicators.csv"))
     p = work / f"{cid}.csv"
-    m.dw_save(x, path=str(p), overwrite=True, provenance=True)
+    m.dw_save(x, path=str(p), overwrite=True, provenance=True,
+              isid=["REF_AREA", "INDICATOR", "SEX", "AGE", "TIME_PERIOD"])
     sc = Path(str(p) + ".provenance.json")
     prov = json.loads(sc.read_text(encoding="utf-8")) if sc.exists() else {}
-    req = ["path", "written_at", "user", "dw_mode", "sha256", "schema"]
+    req = _case(cid)["required_keys"]
     schema = prov.get("schema") or {}
     out_json({"sidecar": sc.exists(),
               "missing_keys": [k for k in req if k not in prov],
               "sha256_matches": prov.get("sha256") == hashlib.sha256(p.read_bytes()).hexdigest(),
-              "rows": schema.get("rows"), "cols": schema.get("cols")}, cid)
+              "rows": schema.get("rows"), "cols": schema.get("cols"),
+              "isid": prov.get("isid")}, cid)
 
 
 def compare_counts(cid: str) -> None:
@@ -134,6 +136,18 @@ def compare_counts(cid: str) -> None:
     ref = m.dw_use(fx("compare_reference.csv"))
     cur = m.dw_use(fx("compare_current.csv"))
     r = m.dw_compare(cur, ref, by=["REF_AREA", "TIME_PERIOD"], value_cols=["OBS_VALUE"],
+                     numeric_value_cols=["OBS_VALUE"], tol=1e-6)
+    s = r["summary"].iloc[0] if isinstance(r, dict) else r.summary.iloc[0]
+    out_json({"added": int(s["added"]), "removed": int(s["removed"]),
+              "changed": int(s["changed"])}, cid)
+
+
+def compare_fold_strings(cid: str) -> None:
+    plain()
+    ref = m.dw_use(fx("compare_fold_reference.csv"))
+    cur = m.dw_use(fx("compare_fold_current.csv"))
+    r = m.dw_compare(cur, ref, by=["REF_AREA", "TIME_PERIOD"],
+                     value_cols=["OBS_VALUE", "OBS_STATUS", "UNIT"],
                      numeric_value_cols=["OBS_VALUE"], tol=1e-6)
     s = r["summary"].iloc[0] if isinstance(r, dict) else r.summary.iloc[0]
     out_json({"added": int(s["added"]), "removed": int(s["removed"]),
@@ -407,6 +421,12 @@ def save_line_endings(cid: str) -> None:
               "gz_mtime": int.from_bytes(gz_a[4:8], "little"),
               "gz_has_name": bool(gz_a[3] & 0x08),
               "gz_saves_identical": gz_a == gz_b}, cid)
+
+
+def use_blank_text_cell(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("blank_text.csv")).sort_values("id")
+    out_json({"missing": [bool(v) for v in x["s"].isna()], "rows": len(x)}, cid)
 
 
 def _refused(fn) -> dict:
@@ -1286,6 +1306,7 @@ CASES = {
     "reviewer_refuses_api": reviewer_refuses_api,
     "provenance_sidecar": provenance_sidecar,
     "compare_counts": compare_counts,
+    "compare_fold_strings": compare_fold_strings,
     "aggregate_weighted_mean": aggregate_weighted_mean,
     "aggregate_total": aggregate_total,
     "version_compare": version_compare,
@@ -1298,6 +1319,7 @@ CASES = {
     "stage_lifecycle": stage_lifecycle,
     "file_sha256": file_sha256,
     "save_line_endings": save_line_endings,
+    "use_blank_text_cell": use_blank_text_cell,
 }
 
 for cid in case_ids:

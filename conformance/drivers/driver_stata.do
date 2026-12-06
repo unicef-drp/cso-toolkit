@@ -96,6 +96,21 @@ program define case_io_edge_values
     _cert_roundtrip edge_values.csv io_edge_values "REF_AREA TIME_PERIOD"
 end
 
+* missing() of the text column s by row: "" is Stata's missing string.
+program define case_use_blank_text_cell
+    local id use_blank_text_cell
+    dw_use, filename(blank_text.csv) path("$CERT_FIX")
+    destring id, replace
+    sort id
+    local body
+    forvalues i = 1/`=_N' {
+        local sep = cond(`i' > 1, ", ", "")
+        local b = cond(missing(s[`i']), "true", "false")
+        local body "`body'`sep'`b'"
+    }
+    _cert_json, id(`id') body(`"{"missing": [`body'], "rows": `=_N'}"')
+end
+
 program define case_save_isid_duplicate
     local id save_isid_duplicate
     dw_use, filename(duplicate_keys.csv) path("$CERT_FIX")
@@ -145,7 +160,7 @@ program define case_provenance_sidecar
         file open `fh' using "`sc'", read text
         file read `fh' line
         while r(eof) == 0 {
-            foreach k in path written_at user dw_mode sha256 schema {
+            foreach k in path written_at user dw_mode sha256 schema isid {
                 if strpos(`"`macval(line)'"', `""`k'":"') local found `found' `k'
             }
             if ustrregexm(`"`macval(line)'"', `""rows": *([0-9]+)"') local rows = ustrregexs(1)
@@ -155,7 +170,7 @@ program define case_provenance_sidecar
         file close `fh'
     }
     local missing ""
-    foreach k in path written_at user dw_mode sha256 schema {
+    foreach k in path written_at user dw_mode sha256 schema isid {
         local in : list k in found
         if !`in' {
             if `"`missing'"' != "" local missing `"`missing', "'
@@ -169,11 +184,16 @@ program define case_provenance_sidecar
         * Verify through Stata's Python integration when the key exists.
         python: import hashlib, json, sfi; p = sfi.Macro.getLocal("sc"); d = json.load(open(p, encoding="utf-8")); f = p[:-len(".provenance.json")]; sfi.Macro.setLocal("shaok", "1" if d.get("sha256") == hashlib.sha256(open(f, "rb").read()).hexdigest() else "0")
     }
+    * The sidecar's isid, as JSON (null without a sidecar or the key).
+    local isid "null"
+    if `have' {
+        python: import json, sfi; d = json.load(open(sfi.Macro.getLocal("sc"), encoding="utf-8")); sfi.Macro.setLocal("isid", json.dumps(d.get("isid")))
+    }
     _cert_bool `have'
     local s_have `r(s)'
     _cert_bool `shaok'
     local s_sha `r(s)'
-    _cert_json, id(`id') body(`"{"sidecar": `s_have', "missing_keys": [`missing'], "sha256_matches": `s_sha', "rows": `rows', "cols": `cols'}"')
+    _cert_json, id(`id') body(`"{"sidecar": `s_have', "missing_keys": [`missing'], "sha256_matches": `s_sha', "rows": `rows', "cols": `cols', "isid": `isid'}"')
 end
 
 program define case_compare_counts
@@ -184,7 +204,19 @@ program define case_compare_counts
     quietly save "$CERT_WORK/cmp_cur.dta", replace
     dw_compare, current("$CERT_WORK/cmp_cur.dta") reference("$CERT_WORK/cmp_ref.dta") ///
         idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE) tol(1e-6)
-    _cert_json, id(`id') body(`"{"added": `=r(n_added)', "removed": `=r(n_removed)', "changed": `=r(n_changed)'}"')
+    * "changed" is rows, as in R and Python; r(n_changed) is cells.
+    _cert_json, id(`id') body(`"{"added": `=r(n_added)', "removed": `=r(n_removed)', "changed": `=r(n_changed_rows)'}"')
+end
+
+program define case_compare_fold_strings
+    local id compare_fold_strings
+    import delimited using "$CERT_FIX/compare_fold_reference.csv", clear varnames(1) case(preserve) asdouble stringcols(4 5)
+    quietly save "$CERT_WORK/cmpf_ref.dta", replace
+    import delimited using "$CERT_FIX/compare_fold_current.csv", clear varnames(1) case(preserve) asdouble stringcols(4 5)
+    quietly save "$CERT_WORK/cmpf_cur.dta", replace
+    dw_compare, current("$CERT_WORK/cmpf_cur.dta") reference("$CERT_WORK/cmpf_ref.dta") ///
+        idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE OBS_STATUS UNIT) tol(1e-6)
+    _cert_json, id(`id') body(`"{"added": `=r(n_added)', "removed": `=r(n_removed)', "changed": `=r(n_changed_rows)'}"')
 end
 
 program define case_config_user_block

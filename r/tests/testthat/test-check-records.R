@@ -121,3 +121,27 @@ test_that("neither .gitignore template ignores a check record", {
 		expect_identical(st, 1L)                       # 1 = not ignored
 	}
 })
+
+test_that("without git's user.name, the record's user follows the toolkit's order", {
+	# Review of #311: the record fell back to USERNAME then USER, so an empty
+	# USERNAME gave "" and LOGNAME / LNAME were skipped. Git is kept away
+	# from the global and system configuration, which may name a user.
+	empty <- withr::local_tempfile()
+	writeLines(character(), empty)
+	recorded_user <- function(vars) {
+		r <- record_repo(.frame = parent.frame())
+		r$g("config", "--unset", "user.name")
+		res <- withr::with_envvar(
+			c(vars, GIT_CONFIG_GLOBAL = empty, GIT_CONFIG_NOSYSTEM = "1",
+			  GIT_AUTHOR_NAME = "Committer", GIT_COMMITTER_NAME = "Committer"),
+			run_check(r$root, "--record"))
+		expect_identical(res$status, 0L, info = paste(res$out, collapse = "\n"))
+		f <- list.files(file.path(r$root, ".checks"), pattern = "[.]json$", full.names = TRUE)
+		expect_length(f, 1L)
+		jsonlite::read_json(f[[1]])$user
+	}
+	expect_identical(recorded_user(c(USERNAME = "", LOGNAME = "lg", USER = "us", LNAME = "ln")), "lg")
+	# Nothing set: the operating system's user.
+	expect_identical(recorded_user(c(USERNAME = "", LOGNAME = "", USER = "", LNAME = "")),
+	                 Sys.info()[["user"]])
+})

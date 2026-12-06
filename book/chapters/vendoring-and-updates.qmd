@@ -188,7 +188,7 @@ local_edits: []
 | `pulled_version` | The tag the copies came from, e.g. `"v0.12.0"`: the pin. |
 | `pulled_commit` | Optional. The 40-hex commit `pulled_version` pointed to, so a moved or re-created tag can be noticed. The scaffolders and `cso_toolkit_pull()` write it. |
 | `pulled_date` | ISO-8601 date of the pull. Some repositories call it `pulled_at`; an update keeps whichever the file has. No helper parses it. |
-| `pulled_by` | Who ran the pull. A breadcrumb; an update writes the `USERNAME` (or `USER`) environment variable. |
+| `pulled_by` | Who ran the pull. A breadcrumb; an update writes the current user (`USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the operating system's user). |
 | `vendored` | The files copied in: `*.R` from `r/R/`, `*.py` from `python/src/`. `README.md`, if listed, follows the other files (`r/R/README.md` when they are all R, `python/src/README.md` when they are all Python); leave it out when the repository keeps its own README, as scaffolded ones do. Diff, pull and sync iterate this list; `tools/check.R` confirms each listed file is present. |
 | `local_edits` | Files in `vendored` with deliberate local changes. An update skips them, and it also skips a file that differs from what `pulled_version` shipped, listed or not. |
 | `target_version` | Optional. The version this repository has decided it must run on, e.g. `"v0.9.1"`. `cso_toolkit_check()` compares `pulled_version` with it offline, in both modes, and warns loudly when the copy is behind. |

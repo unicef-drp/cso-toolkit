@@ -26,8 +26,13 @@ set.seed(12345)
 #----------------------------------------
 # 1. User identification (cross-platform)
 #----------------------------------------
+# USERNAME, then LOGNAME, USER, LNAME, then the system user: the order the
+# toolkit records in sidecars.
 USERNAME <- Sys.getenv("USERNAME")
+if (!nzchar(USERNAME)) USERNAME <- Sys.getenv("LOGNAME")
 if (!nzchar(USERNAME)) USERNAME <- Sys.getenv("USER")
+if (!nzchar(USERNAME)) USERNAME <- Sys.getenv("LNAME")
+if (!nzchar(USERNAME)) USERNAME <- Sys.info()[["user"]]
 USERPROFILE <- Sys.getenv("USERPROFILE")                 # Windows
 if (!nzchar(USERPROFILE)) USERPROFILE <- Sys.getenv("HOME")
 if (!nzchar(USERPROFILE)) USERPROFILE <- path.expand("~")
@@ -77,7 +82,7 @@ require_packages(c("yaml"))
 #----------------------------------------
 # One file serves every cso-toolkit project (DW-Production's template):
 # your settings sit in a block named after your user name
-# (Sys.getenv("USERNAME") on Windows, USER elsewhere); top-level keys are
+# (USERNAME, then LOGNAME, USER, LNAME, then the system user); top-level keys are
 # read as a fallback.
 #   <username>:
 #     dw_mode: "reviewer"           # default for every project
