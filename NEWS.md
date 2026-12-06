@@ -18,15 +18,24 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
     `USER`;
   - R's report preamble, frozen-URL sidecar, and the default author of
     `create_profile()` and `create_sector_script()`, which took the
-    system user directly or after `USERNAME` only.
+    system user directly or after `USERNAME` only;
+  - Python's report preamble and the header of `create_sector_script()`:
+    `USERNAME`, then `getpass.getuser()`, which raises when nothing is
+    set;
+  - the project template's `tools/check.R` when git has no `user.name`:
+    the check record's `user` was `USERNAME` then `USER`. The user-block
+    hint in `_config_template/user_config.yml` names the order.
 
-  Stata's sidecar helper now falls back to the operating system's user
-  instead of `""`. Python's frozen-URL sidecar no longer fails when no
-  user can be found. Step 4, decision 3
+  Python's frozen-URL sidecar, report preamble and sector-script header no
+  longer fail when no user can be found; they record `""`. Stata's
+  `dw_save` already used the order (with `c(username)` last); the Python
+  helper's `current_user()`, which no Stata command calls, now falls back
+  to the operating system's user as well. Step 4, decision 3
   (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
   `test-current-user-order.R`, `test-create-profile-user-block.R`,
-  `test_current_user_order.py`, `test_profile_user_block.py`,
-  `test_config_user_block.do` (check 9) and `test_dw_stata_helpers.py`.
+  `test-check-records.R`, `test_current_user_order.py`,
+  `test_profile_user_block.py`, `test_config_user_block.do` (check 9) and
+  `test_dw_stata_helpers.py`.
 
 ### Fixed
 
