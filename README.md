@@ -458,6 +458,7 @@ Semantic versioning (MAJOR.MINOR.PATCH).
 | `v0.12.0` | 2026-11-24 | Python catches up with R: `aggregate_data_v2(method = "total")` ([#221](https://github.com/unicef-drp/cso-toolkit/pull/221)), `dw_api_fetch(api = "csv")` ([#222](https://github.com/unicef-drp/cso-toolkit/pull/222)), `dw_stage()` and `dw_use(stage =)` ([#223](https://github.com/unicef-drp/cso-toolkit/pull/223)); Python finds Z: on a mapped network drive ([#227](https://github.com/unicef-drp/cso-toolkit/pull/227), closes #225); two new parity cases; handbook appendix G explains how the three languages are certified. MINOR: new in Python only. |
 | `v0.12.1` | 2026-11-24 | Patch: `create_profile()` output works with scaffolded sector scripts ([#248](https://github.com/unicef-drp/cso-toolkit/pull/248), closes #236); contract-auditor pattern fixes ([#250](https://github.com/unicef-drp/cso-toolkit/pull/250), closes #237); a Python `wb` cache readable by `dw_pop()`, `timeout=` on Python's API fetchers and clearer messages ([#252](https://github.com/unicef-drp/cso-toolkit/pull/252), closes #240); the handbook restructured so each fact has one home, with coverage generated from the code (#234–#247). |
 | `v0.13.0` | 2026-12-05 | Same bytes and hashes on every system: `dw_save()` writes CSV, TSV and TXT with LF line endings in R and Python ([#266](https://github.com/unicef-drp/cso-toolkit/pull/266)) and Python's gzipped CSVs hash the same on every save ([#269](https://github.com/unicef-drp/cso-toolkit/pull/269)); hashing a file on Z: no longer warns or slows down in R ([#262](https://github.com/unicef-drp/cso-toolkit/pull/262)); a parity case for file hashes ([#263](https://github.com/unicef-drp/cso-toolkit/pull/263)); the Python suites run in CI on Windows, macOS and Linux ([#264](https://github.com/unicef-drp/cso-toolkit/pull/264)); Stata's suites in the parity certificate and checked version stamps ([#256](https://github.com/unicef-drp/cso-toolkit/pull/256)); `sh tools/check` and a pre-push hook ([#257](https://github.com/unicef-drp/cso-toolkit/pull/257)). MINOR: a CSV re-saved on Windows gets a new `sha256` once. |
+| `v0.14.0` | 2026-12-06 | The QA revisit is complete: the three languages' tests line up and its fourteen behaviour decisions are carried out ([#309](https://github.com/unicef-drp/cso-toolkit/pull/309)–[#319](https://github.com/unicef-drp/cso-toolkit/pull/319)); every function has a parity case or a registered gap; `dw_stage()` no longer writes into the canonical deposit ([#226](https://github.com/unicef-drp/cso-toolkit/issues/226)); thirty-six smaller fixes. MINOR: several defaults and outputs change (see NEWS, Migration notes). |
 | `v1.0.0` | _committed API_ | After the `ed` sector pilot lands and a second sector vendors the helpers without modification. |
 
 **Changelog.** Per-release notes — including breaking-change migration
@@ -514,7 +515,7 @@ or `create_official_stats_project()`):
 Code under [MIT](LICENSE); documentation under CC BY 4.0.
 
 > UNICEF Chief Statistician Office, *cso-toolkit: Shared helpers and
-> operating model for child-indicator data warehousing*, v0.13.0 (2026),
+> operating model for child-indicator data warehousing*, v0.14.0 (2026),
 > <https://github.com/unicef-drp/cso-toolkit>
 
 ---
