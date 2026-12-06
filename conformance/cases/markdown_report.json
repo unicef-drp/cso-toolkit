@@ -1,6 +1,6 @@
 {
   "id": "markdown_report",
-  "title": "generate_markdown_report and process_all_csv_files write the same report structure: the preamble counts, the variable names and types, the summary sections and their group keys, one report per CSV, and the envelope for a missing file",
+  "title": "generate_markdown_report and process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file",
   "surface": [
     "generate_markdown_report",
     "process_all_csv_files"
@@ -65,7 +65,9 @@
       "unique_cases": {
         "REF_AREA": "3",
         "TIME_PERIOD": "2",
-        "INDICATOR": "2"
+        "INDICATOR": "2",
+        "OBS_VALUE": "5",
+        "SOURCE": "2"
       },
       "summaries": {
         "Country": {
@@ -81,6 +83,32 @@
             "AAA",
             "BBB",
             "CCC"
+          ],
+          "rows": [
+            [
+              "AAA",
+              "3",
+              "415.58",
+              "709.01",
+              "0.004",
+              "1,234.25"
+            ],
+            [
+              "BBB",
+              "1",
+              "7.00",
+              "",
+              "7.00",
+              "7.00"
+            ],
+            [
+              "CCC",
+              "1",
+              "-3.75",
+              "",
+              "-3.75",
+              "-3.75"
+            ]
           ]
         },
         "Year": {
@@ -95,6 +123,24 @@
           "keys": [
             "2019",
             "2020"
+          ],
+          "rows": [
+            [
+              "2019",
+              "1",
+              "12.50",
+              "",
+              "12.50",
+              "12.50"
+            ],
+            [
+              "2020",
+              "4",
+              "309.38",
+              "616.60",
+              "-3.75",
+              "1,234.25"
+            ]
           ]
         },
         "Indicator": {
@@ -109,9 +155,74 @@
           "keys": [
             "ED_1",
             "ED_2"
+          ],
+          "rows": [
+            [
+              "ED_1",
+              "3",
+              "414.33",
+              "710.12",
+              "-3.75",
+              "1,234.25"
+            ],
+            [
+              "ED_2",
+              "2",
+              "3.50",
+              "4.95",
+              "0.004",
+              "7.00"
+            ]
           ]
         }
-      }
+      },
+      "variable_rows": [
+        [
+          "REF_AREA",
+          "String",
+          "3",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "TIME_PERIOD",
+          "Numeric",
+          "2",
+          "2,019.67",
+          "0.516",
+          "2,019.00",
+          "2,020.00"
+        ],
+        [
+          "INDICATOR",
+          "String",
+          "2",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "OBS_VALUE",
+          "Numeric",
+          "5",
+          "250.00",
+          "550.25",
+          "-3.75",
+          "1,234.25"
+        ],
+        [
+          "SOURCE",
+          "String",
+          "2",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
     },
     "second": {
       "preamble": [
@@ -151,6 +262,6 @@
       "reason": "Stata has no Markdown report helpers."
     }
   },
-  "notes": "The statistics themselves are not compared: R formats them to two significant digits per column (format(digits = 2)), Python to two decimals. Also not compared, pending a decision: R counts a missing value as one more unique case and Python does not; a summary's N is the row count in R and the count of non-missing values in Python; R prints NA for the SD of one value and Python leaves it blank. The date, time and user lines are left out.",
+  "notes": "The statistics are compared since step 4, decision 11: R prints them as Python does (two decimals with a thousands separator, three significant digits below 1), a missing value is not a unique case, a summary's N counts the non-missing values, and the SD of one value is blank. The date, time and user lines are left out.",
   "divergences": {}
 }

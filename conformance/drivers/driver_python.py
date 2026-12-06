@@ -1016,10 +1016,12 @@ def _md_report(p: Path) -> dict:
     for h in heads:
         if h.startswith("## Summary by "):
             t = table(h)
-            summaries[h[len("## Summary by "):]] = {"header": t[0], "keys": [r[0] for r in t[1:]]}
+            summaries[h[len("## Summary by "):]] = {"header": t[0], "keys": [r[0] for r in t[1:]],
+                                                    "rows": t[1:]}
     return {"preamble": pre, "headings": heads, "variable_header": var[0] if var else [],
             "variables": [r[:2] for r in var[1:]],
-            "unique_cases": {r[0]: r[2] for r in var[1:]}, "summaries": summaries}
+            "unique_cases": {r[0]: r[2] for r in var[1:]},
+            "variable_rows": var[1:], "summaries": summaries}
 
 
 def markdown_report(cid: str) -> None:
@@ -1037,9 +1039,6 @@ def markdown_report(cid: str) -> None:
         miss = _refused(lambda: m.generate_markdown_report(str(src / "absent.csv"), *cols,
                                                            output_path=str(out)))
     rep = _md_report(out / "report_input.md")
-    # Columns with no missing value: both languages count their unique cases alike.
-    rep["unique_cases"] = {k: v for k, v in rep["unique_cases"].items()
-                           if k in ("REF_AREA", "TIME_PERIOD", "INDICATOR")}
     sec = _md_report(out / "second.md")
     out_json({"reports": sorted(p.name for p in out.iterdir()), "report": rep,
               "second": {"preamble": sec["preamble"], "headings": sec["headings"],

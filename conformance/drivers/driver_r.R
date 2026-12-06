@@ -453,18 +453,17 @@ cases <- list(
 			for (h in heads[startsWith(heads, "## Summary by ")]) {
 				t <- tab(h)
 				sums[[sub("^## Summary by ", "", h)]] <- list(header = I(t[[1]]),
-				                                             keys = I(vapply(t[-1], `[`, character(1), 1)))
+				                                             keys = I(vapply(t[-1], `[`, character(1), 1)),
+				                                             rows = I(lapply(t[-1], I)))
 			}
 			list(preamble = I(pre), headings = I(heads),
 			     variable_header = I(if (length(var)) var[[1]] else character(0)),
 			     variables = I(lapply(var[-1], function(r) I(r[1:2]))),
 			     unique_cases = stats::setNames(lapply(var[-1], `[`, 3), vapply(var[-1], `[`, character(1), 1)),
+			     variable_rows = I(lapply(var[-1], I)),
 			     summaries = sums)
 		}
 		rep <- report(file.path(out, "report_input.md"))
-		# Columns with no missing value: both languages count their unique cases alike.
-		rep$unique_cases <- rep$unique_cases[intersect(names(rep$unique_cases),
-		                                               c("REF_AREA", "TIME_PERIOD", "INDICATOR"))]
 		sec <- report(file.path(out, "second.md"))
 		out_json(list(reports = I(sort(list.files(out))), report = rep,
 		              second = list(preamble = sec$preamble, headings = sec$headings,
