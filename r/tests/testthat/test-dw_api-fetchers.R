@@ -14,7 +14,7 @@ uis_url <- function(params) {
   local_mocked_bindings(GET = function(url, ...) {
     seen <<- url
     ok_response()
-  }, content = function(x, ...) '{"records": [{"x": 1}]}', .package = "httr")
+  }, content = function(x, as = NULL, ...) mock_content_value('{"records": [{"x": 1}]}', as), .package = "httr")
   .api_fetch_uis(params = params)
   seen
 }
@@ -32,7 +32,7 @@ test_that("uis repeats the key for each value of a vector parameter", {
 
 test_that("uis unwraps records", {
   local_mocked_bindings(GET = function(url, ...) ok_response(),
-                        content = function(x, ...) '{"records": [{"x": 1}, {"x": 2}], "total": 2}',
+                        content = function(x, as = NULL, ...) mock_content_value('{"records": [{"x": 1}, {"x": 2}], "total": 2}', as),
                         .package = "httr")
   expect_identical(.api_fetch_uis(), data.frame(x = 1:2))
 })
@@ -43,7 +43,7 @@ mock_httr_get <- function(body, seen_env, .env = parent.frame()) {
       assign("url", url, envir = seen_env)
       ok_response()
     },
-    content = function(x, ...) body,
+    content = function(x, as = NULL, ...) mock_content_value(body, as),
     .package = "httr", .env = .env)
 }
 
@@ -82,7 +82,7 @@ test_that("unsd_sdg posts a form body and parses the CSV; empty series_codes ref
       seen <<- list(url = url, body = body, headers = list(...)[[1]]$headers)
       ok_response()
     },
-    content = function(x, ...) "GeoAreaCode,Value\n4,1.5\n",
+    content = function(x, as = NULL, ...) mock_content_value("GeoAreaCode,Value\n4,1.5\n", as),
     .package = "httr")
   out <- .api_fetch_unsd_sdg(c("SL_DOM_TSPD", "SG_LGL_GENEQEMP"))
   expect_identical(seen$url, "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV")
@@ -101,7 +101,7 @@ test_that("github_raw builds the raw URL and dispatches on the extension; path r
   local_mocked_bindings(GET = function(url, ...) {
     seen <<- url
     ok_response()
-  }, content = function(x, ...) "BODY", .package = "httr")
+  }, content = function(x, as = NULL, ...) mock_content_value("BODY", as), .package = "httr")
   local_mocked_bindings(read_csv = function(file, ...) c("csv", file),
                         read_tsv = function(file, ...) c("tsv", file),
                         read_lines = function(file, ...) c("text", file),
@@ -124,7 +124,7 @@ test_that("json_get parses JSON, and refuses a body that is not JSON with the en
   skip_if_not_installed("httr")
   body <- '{"k": 1}'
   local_mocked_bindings(GET = function(url, ...) ok_response(),
-                        content = function(x, ...) body, .package = "httr")
+                        content = function(x, as = NULL, ...) mock_content_value(body, as), .package = "httr")
   expect_identical(.api_fetch_json_get("https://example.org/good.json"), list(k = 1L))
   body <- "{bad"
   err <- tryCatch(.api_fetch_json_get("https://example.org/bad.json"), error = identity)
@@ -135,7 +135,7 @@ test_that("json_get parses JSON, and refuses a body that is not JSON with the en
 test_that("csv parses the body as CSV", {
   skip_if_not_installed("httr")
   local_mocked_bindings(GET = function(url, ...) ok_response(),
-                        content = function(x, ...) "a,b\n1,x\n2,y\n", .package = "httr")
+                        content = function(x, as = NULL, ...) mock_content_value("a,b\n1,x\n2,y\n", as), .package = "httr")
   out <- .api_fetch_csv("https://example.org/x.csv")
   expect_identical(out$a, c(1, 2))
   expect_identical(out$b, c("x", "y"))
