@@ -30,7 +30,7 @@ RULE_LINES = {
     "io-pickle": "pickle.dump(x, fh)",
     "io-json": "json.dump(x, fh)",
     "io-yaml": "x = yaml.safe_load(fh)",
-    "io-open-write": 'fh = open(p, "w")',
+    "io-open": 'fh = open(p, "w")',
     "api-requests": "r = requests.get(u)",
     "api-httpx": "r = httpx.get(u)",
     "api-urllib": "r = urllib.request.urlopen(u)",

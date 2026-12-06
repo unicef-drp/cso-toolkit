@@ -19,7 +19,7 @@
 | `io-json` | io | — | Yes | Direct JSON dump / load on a file handle. |
 | `io-json-file` | io | Yes | — | Direct JSON file read / write. |
 | `io-load-save` | io | Yes | — | Direct save() / load() for .RData. |
-| `io-open-write` | io | — | Yes | Raw open(...) for IO. |
+| `io-open` | io | — | Yes | Raw open(...) for IO. |
 | `io-parquet` | io | Yes | — | Direct Parquet read / write. |
 | `io-pickle` | io | — | Yes | Direct pickle dump / load. |
 | `io-rds` | io | Yes | — | Direct RDS read / write. |
