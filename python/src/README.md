@@ -18,6 +18,10 @@ from cso_toolkit import dw_api_fetch         # cached external API
 from cso_toolkit import _state as cso_state
 ```
 
+List the copy in `00_functions/.toolkit_manifest.yml` as the one folder
+entry `cso_toolkit/` under `vendored:`; `cso_toolkit_sync()` then updates
+it from a release tag.
+
 Configure session state once at profile load:
 
 ```python

@@ -657,6 +657,123 @@ cases <- list(
 		out_json(res, id)
 	},
 
+	vendor_package_folder = function(id) {
+		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
+		                           simplifyVector = FALSE)
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(d, recursive = TRUE)
+		d <- normalizePath(d, winslash = "/")
+		old <- Sys.getenv(c("USERNAME", "USER", "CSO_TOOLKIT_ROOT"), unset = NA)
+		Sys.setenv(USERNAME = "certify", USER = "certify")
+		Sys.unsetenv("CSO_TOOLKIT_ROOT")
+		on.exit({
+			for (k in names(old)) if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, as.list(old[k]))
+			set_state(dwFunct = NULL)
+			plain()
+		})
+		plain()
+		set_state(dw_apis_allowed = TRUE)
+		git <- function(dir, ...) {
+			out <- suppressWarnings(system2("git", c("-C", shQuote(dir), "-c", "user.name=certify",
+			                                         "-c", "user.email=certify@example.org",
+			                                         "-c", "core.autocrlf=false", "-c", "tag.gpgsign=false",
+			                                         "-c", "commit.gpgsign=false", ...),
+			                                stdout = TRUE, stderr = TRUE))
+			if (!is.null(attr(out, "status"))) stop("git ", paste(c(...), collapse = " "), ": ",
+			                                        paste(out, collapse = "\n"))
+			paste(out, collapse = "\n")
+		}
+		put <- function(dir, rel, text) {
+			p <- file.path(dir, rel)
+			dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
+			writeBin(charToRaw(enc2utf8(text)), p)
+		}
+		up <- file.path(d, "upstream")
+		dir.create(up)
+		git(up, "init", "--quiet")
+		for (step in case$upstream) {
+			for (rel in names(step$write)) put(up, rel, step$write[[rel]])
+			for (rel in unlist(step$delete)) file.remove(file.path(up, rel))
+			git(up, "add", "-A")
+			git(up, "commit", "--quiet", "-m", step$tag)
+			if (isTRUE(step$annotated)) git(up, "tag", "-a", step$tag, "-m", step$tag) else git(up, "tag", step$tag)
+		}
+		cc <- case$consumer
+		tag_sha <- git(up, "rev-list", "-n", "1", "v0.2.0")
+		consumer <- function(name, manifest, copy = TRUE) {
+			fd <- file.path(d, name, "00_functions")
+			dir.create(fd, recursive = TRUE)
+			sha <- git(up, "rev-list", "-n", "1", cc$from_tag)
+			for (f in names(cc$files)) {
+				if (!copy && startsWith(f, "cso_toolkit/")) next
+				dir.create(dirname(file.path(fd, f)), recursive = TRUE, showWarnings = FALSE)
+				writeBin(.cso_git_blob(up, sha, cc$files[[f]]), file.path(fd, f))
+			}
+			for (f in names(cc$edited)) {
+				if (!copy && startsWith(f, "cso_toolkit/")) next
+				put(fd, f, cc$edited[[f]])
+			}
+			put(fd, ".toolkit_manifest.yml", manifest)
+			put(dirname(fd), ".gitignore", cc$gitignore)
+			git(dirname(fd), "init", "--quiet")
+			git(dirname(fd), "add", "-A")
+			git(dirname(fd), "commit", "--quiet", "-m", "vendor")
+			set_state(dwFunct = fd)
+			fd
+		}
+		frame <- function(df, col = "status") as.list(stats::setNames(df[[col]], df$file))
+		bytes <- function(p) readBin(p, "raw", file.size(p))
+		tree <- function(fd) {
+			fs <- sort(list.files(fd, recursive = TRUE, all.files = TRUE, no.. = TRUE), method = "radix")
+			stats::setNames(lapply(file.path(fd, fs), bytes), fs)
+		}
+		warned <- function(expr) {
+			w <- character(0)
+			r <- withCallingHandlers(expr, warning = function(c) {
+				w <<- c(w, conditionMessage(c))
+				invokeRestart("muffleWarning")
+			})
+			list(value = r, warnings = w)
+		}
+		refused <- function(expr) {
+			e <- tryCatch({force(expr); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+
+		res <- list()
+		c1 <- consumer("c1", cc$manifest)
+		df <- cso_toolkit_diff("v0.2.0", toolkit_source = up, verbose = FALSE)
+		res$diff_files <- I(df$file)
+		res$diff_status <- I(df$status)
+		before <- tree(c1)
+		dry <- warned(cso_toolkit_pull("v0.2.0", dry_run = TRUE, toolkit_source = up, verbose = FALSE))
+		res$dry_run_action <- frame(dry$value, "action")
+		res$dry_run_wrote_nothing <- identical(tree(c1), before)
+		pull <- warned(cso_toolkit_pull("v0.2.0", confirm = FALSE, toolkit_source = up, verbose = FALSE))
+		res$pull_action <- frame(pull$value, "action")
+		kept <- pull$warnings[grepl("kept as vendored", pull$warnings, fixed = TRUE)]
+		res$pull_warning_kept <- I(vapply(strsplit(kept, "\n", fixed = TRUE), `[`, character(1), 1))
+		after <- tree(c1)
+		after <- after[names(after) != ".toolkit_manifest.yml"]
+		res$pull_hashes <- lapply(after, function(b) digest::digest(b, algo = "sha256", serialize = FALSE))
+		res$pull_no_temp_files <- !length(list.files(c1, pattern = "\\.cso_tmp$", recursive = TRUE,
+		                                             all.files = TRUE))
+		ln <- strsplit(rawToChar(bytes(file.path(c1, ".toolkit_manifest.yml"))), "\n", fixed = TRUE)[[1]]
+		ln[ln == sprintf('pulled_commit: "%s"', tag_sha)] <- 'pulled_commit: "<the tag\'s commit>"'
+		ln[ln == sprintf('pulled_date: "%s"', format(Sys.Date(), "%Y-%m-%d"))] <- 'pulled_date: "<today>"'
+		res$pull_manifest <- I(ln)
+		res$after_pull_status <- frame(cso_toolkit_diff("v0.2.0", toolkit_source = up, verbose = FALSE))
+		consumer("c2", cc$manifest, copy = FALSE)
+		res$no_copy_status <- frame(cso_toolkit_diff("v0.2.0", toolkit_source = up, verbose = FALSE))
+		consumer("c3", sub("  - cso_toolkit/\n", paste0("  - ", cc$other_folder, "\n"), cc$manifest,
+		                   fixed = TRUE))
+		other <- refused(cso_toolkit_diff("v0.2.0", toolkit_source = up, verbose = FALSE))
+		res$other_folder_refused <- other$refused
+		res$other_folder_envelope <- other$envelope
+		out_json(res, id)
+	},
+
 	vendor_check_target = function(id) {
 		d <- file.path(work, id)
 		unlink(d, recursive = TRUE)
