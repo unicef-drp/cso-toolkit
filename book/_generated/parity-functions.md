@@ -37,8 +37,8 @@
 | `dw_pop` | `pop_from_cache` | `pop_from_cache` | — |
 | `dw_regions` | `regions_append` | — | — |
 | `cso_toolkit_check` | `vendor_check_target` | `vendor_check_target` | — |
-| `cso_toolkit_diff` | `vendor_update_path` | `vendor_update_path` | — |
-| `cso_toolkit_pull` | `vendor_update_path` | `vendor_update_path` | — |
+| `cso_toolkit_diff` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | — |
+| `cso_toolkit_pull` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | — |
 | `cso_toolkit_sync` | `vendor_update_path` | `vendor_update_path` | — |
 | `create_profile` | `config_user_block` | `config_user_block` | — |
 | `review_profile` | `review_profile_checks` | `review_profile_checks` | — |
