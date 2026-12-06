@@ -962,7 +962,7 @@ def script_rules(cid: str) -> None:
     for rel, lines in case["scripts"]["python"].items():
         _put(d, rel, "\n".join(lines) + "\n")
     neutral = {v["python"]: k for k, v in case["rules"].items()}
-    custom = [dict(case["custom_rule"])]
+    custom = [dict(case["custom_rule"]), dict(case["custom_rule_raw"])]
 
     def rows(df) -> list:
         out = []
