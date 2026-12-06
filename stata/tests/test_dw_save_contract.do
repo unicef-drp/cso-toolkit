@@ -121,6 +121,19 @@ foreach spec in "id" "id wave" "i wa" {
     assert "`ok'" == "1"
 }
 
+* 6. idvars() with an -isid- option (missok) writes the file and its
+*    sidecar: only the names before the comma are expanded, and that is done
+*    before anything is written (review of #319: -unab- ran after the save,
+*    so the option stopped dw_save with the .dta written and no sidecar).
+replace id = . in 3
+capture erase "`d'/isid.dta"
+capture erase "`d'/isid.dta.provenance.json"
+_run "`lf'" dw_save, filename(isid) path("`d'") idvars(id, missok)
+assert r(rc) == 0
+confirm file "`d'/isid.dta"
+python: import json, sfi; L = sfi.Macro.getLocal; j = json.load(open(L("d") + "/isid.dta.provenance.json", encoding="utf-8")); sfi.Macro.setLocal("ok", "1" if j.get("isid") == ["id"] else "0"); print(repr(j.get("isid")))
+assert "`ok'" == "1"
+
 display as result "PASS: dw_save writes nothing on bad ids, and its sidecar JSON keeps quotes, backslashes, tabs and newlines."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

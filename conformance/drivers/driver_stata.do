@@ -169,11 +169,16 @@ program define case_provenance_sidecar
         * Verify through Stata's Python integration when the key exists.
         python: import hashlib, json, sfi; p = sfi.Macro.getLocal("sc"); d = json.load(open(p, encoding="utf-8")); f = p[:-len(".provenance.json")]; sfi.Macro.setLocal("shaok", "1" if d.get("sha256") == hashlib.sha256(open(f, "rb").read()).hexdigest() else "0")
     }
+    * The sidecar's isid, as JSON (null without a sidecar or the key).
+    local isid "null"
+    if `have' {
+        python: import json, sfi; d = json.load(open(sfi.Macro.getLocal("sc"), encoding="utf-8")); sfi.Macro.setLocal("isid", json.dumps(d.get("isid")))
+    }
     _cert_bool `have'
     local s_have `r(s)'
     _cert_bool `shaok'
     local s_sha `r(s)'
-    _cert_json, id(`id') body(`"{"sidecar": `s_have', "missing_keys": [`missing'], "sha256_matches": `s_sha', "rows": `rows', "cols": `cols'}"')
+    _cert_json, id(`id') body(`"{"sidecar": `s_have', "missing_keys": [`missing'], "sha256_matches": `s_sha', "rows": `rows', "cols": `cols', "isid": `isid'}"')
 end
 
 program define case_compare_counts
