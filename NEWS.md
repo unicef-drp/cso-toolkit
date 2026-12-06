@@ -6,6 +6,22 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Added
+
+- **Syncing a Python package copy (#230).** The vendoring manifest takes
+  one folder entry, `cso_toolkit/`, for the package copy in
+  `00_functions/cso_toolkit/`. `cso_toolkit_diff()`, `cso_toolkit_pull()`
+  and `cso_toolkit_sync()`, in R and Python, expand it to every file of
+  `python/src/` at the tag plus every file already in the copy
+  (bytecode aside), so a file new in the release is added and one the
+  release dropped is kept and reported. Files are reported, and named in
+  `local_edits`, as `cso_toolkit/<path>`; a single package file can be
+  listed on its own the same way. Any other folder entry stops the call
+  with an envelope. The vintage check in `templates/tools/check.R`
+  accepts the folder entry, and a new parity case,
+  `vendor_package_folder`, holds R and Python to the same statuses,
+  actions and bytes. The scaffolders still vendor only the R helpers.
+
 ## v0.14.0 (2026-12-06)
 
 The QA revisit is complete: the three languages' unit tests line up, and
