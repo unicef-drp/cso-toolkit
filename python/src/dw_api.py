@@ -567,10 +567,10 @@ def _fetch_uis(endpoint: str = "indicators",
         return pd.DataFrame([body])
     raise RuntimeError(
         f"[cso_toolkit.dw_api/_fetch_uis] UIS endpoint {endpoint!r} returned "
-        f"a non-tabular response (top-level type {type(body).__name__}). "
-        "Fix: either (a) pass ext=\"pkl\" / ext=\"json\" to dw_api_fetch() "
-        "so the cache uses a non-tabular serialisation, or (b) reshape "
-        "the response upstream of dw_api_fetch."
+        f"a non-tabular response (top-level type {type(body).__name__}).\n"
+        "  Fix: fetch it with api=\"json_get\" and the full URL (cached as "
+        "a pickle), then build the frame from the parsed body. A different "
+        "ext= does not help here: this fetcher only returns frames."
     )
 
 
