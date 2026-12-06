@@ -152,6 +152,35 @@ def test_overwrite_gate_refuses_when_any_copy_exists_and_touches_none(producer_r
         assert pd.read_csv(p)["REF_AREA"].tolist() == ["BFA"], p
 
 
+def test_reviewer_resave_replaces_the_sandbox_file_by_default(tmp_path):
+    # Step 4, decision 1 (docs/qa-audit-2026-12-05/decisions.md): as in R,
+    # overwrite left unset means True in reviewer mode.
+    _state.configure(dw_mode="reviewer", teamsWrkData=str(tmp_path))
+    path = tmp_path / "ed" / "x.csv"
+    m.dw_save(pd.DataFrame({"a": [1], "b": [2]}), str(path))
+    out = m.dw_save(pd.DataFrame({"a": [9], "b": [9]}), str(path))
+    assert pd.read_csv(out)["a"].tolist() == [9]
+
+
+def test_reviewer_explicit_overwrite_false_still_refuses(tmp_path):
+    _state.configure(dw_mode="reviewer", teamsWrkData=str(tmp_path))
+    path = tmp_path / "ed" / "x.csv"
+    m.dw_save(pd.DataFrame({"a": [1], "b": [2]}), str(path))
+    with pytest.raises(FileExistsError) as err:
+        m.dw_save(pd.DataFrame({"a": [9], "b": [9]}), str(path), overwrite=False)
+    _envelope(err.value)
+    assert pd.read_csv(path)["a"].tolist() == [1]
+
+
+def test_resave_with_no_mode_set_refuses_by_default(tmp_path):
+    _state.configure(dw_mode=None, teamsWrkData=str(tmp_path))
+    path = tmp_path / "x.csv"
+    m.dw_save(pd.DataFrame({"a": [1]}), str(path))
+    with pytest.raises(FileExistsError):
+        m.dw_save(pd.DataFrame({"a": [9]}), str(path))
+    assert pd.read_csv(path)["a"].tolist() == [1]
+
+
 def test_a_duplicate_key_save_writes_nothing(tmp_path):
     _state.configure(teamsWrkData=str(tmp_path))
     bad = pd.DataFrame({"REF_AREA": ["AGO", "AGO"], "OBS_VALUE": [0.5, 0.7]})
