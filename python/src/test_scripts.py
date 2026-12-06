@@ -213,8 +213,9 @@ def _as_rule(r) -> _Rule:
                 "  Fix: pass custom_rules=[{'id': ..., 'family': ..., 'pattern': ..., "
                 "'message': ..., 'suggest': ...}]."
             )
-        # raw is optional, as in R (step 4, decision 10).
-        return _Rule(**{k: r[k] for k in _RULE_KEYS}, raw=bool(r.get("raw", False)))
+        # raw is optional, as in R (step 4, decision 10), and only True makes a
+        # rule raw, as R's isTRUE(rule$raw): "false" or 1 does not.
+        return _Rule(**{k: r[k] for k in _RULE_KEYS}, raw=r.get("raw") is True)
     raise TypeError(
         f"[cso_toolkit.test_scripts] A custom rule must be a dict, not {type(r).__name__}.\n"
         f"  Fix: pass custom_rules=[{{'id': ..., 'family': ..., 'pattern': ..., "

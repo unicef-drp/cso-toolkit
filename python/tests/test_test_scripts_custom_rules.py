@@ -86,3 +86,11 @@ def test_raw_applies_only_to_its_rule(tmp_path):
     # The built-in rules still see the line with its literals blanked.
     text = "u = 'pd.read_csv(p)'\n"
     assert _rules(tmp_path, text, [dict(URL_RULE, raw=True)]) == []
+
+
+def test_only_raw_true_makes_a_rule_raw(tmp_path):
+    # Review of #317: bool(r.get("raw")) made raw="false" or 1 raw; R's
+    # isTRUE(rule$raw) takes only TRUE.
+    text = "u = 'https://example.org'\n"
+    for not_raw in ("false", "yes", 1, None):
+        assert _rules(tmp_path, text, [dict(URL_RULE, raw=not_raw)]) == [], not_raw
