@@ -198,6 +198,40 @@ foreach t in "[cso_toolkit.dw_compare] idvars [id] do not uniquely identify curr
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }
+
+* 9. an empty side is compared, with a warning, as in R and Python (step 4,
+*    decision 6, docs/qa-audit-2026-12-05/decisions.md): an empty reference
+*    is a first deposit (every current row added), an empty current reports
+*    every reference row removed. A missing file still stops with 601 (8a).
+use "`d'/ref.dta", clear
+quietly drop if 1
+quietly save "`d'/ref_empty.dta"
+use "`d'/cur.dta", clear
+quietly drop if 1
+quietly save "`d'/cur_empty.dta"
+foreach side in reference current {
+    if "`side'" == "reference" local args current("`d'/cur.dta") reference("`d'/ref_empty.dta")
+    else local args current("`d'/cur_empty.dta") reference("`d'/ref.dta")
+    quietly log using "`lf'", text replace name(_sg)
+    capture noisily dw_compare, `args' idvars(id)
+    local rc = _rc
+    local na = r(n_added)
+    local nr = r(n_removed)
+    quietly log close _sg
+    assert `rc' == 0
+    if "`side'" == "reference" assert `na' == 5 & `nr' == 0
+    else assert `na' == 0 & `nr' == 4
+    foreach t in "[cso_toolkit.dw_compare] Warning: `side' is empty" "Fix:" {
+        _log_has "`lf'" "`t'"
+        assert "`r(found)'" == "1"
+    }
+}
+* No warning on a normal comparison.
+quietly log using "`lf'", text replace name(_sg)
+dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id)
+quietly log close _sg
+_log_has "`lf'" "Warning:"
+assert "`r(found)'" == "0"
 *    f. no value column: r(198)
 use "`d'/ref.dta", clear
 keep id
