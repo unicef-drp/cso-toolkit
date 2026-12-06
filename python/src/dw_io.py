@@ -19,7 +19,9 @@ v0.4.0 mode-contract tightening (issue #14):
   remain local-first (v0.3.0 preserved).
 * **`overwrite` default flipped** ``True → False`` for :func:`dw_save`
   — protects against silent re-write of frozen deposits.  Breaking
-  change; see ``NEWS.md`` migration notes.
+  change; see ``NEWS.md`` migration notes.  Since step 4 (decision 1)
+  the default is ``None``: ``True`` for a reviewer's sandbox target,
+  ``False`` otherwise, as in R.
 
 Mode is a SESSION property only — set by ``dw_mode`` in
 ``~/.config/user_config.yml`` and read by ``profile_DW-Production.py``
@@ -835,7 +837,7 @@ def dw_save(
     isid: Optional[Sequence[str]] = None,
     metadata: Optional[Mapping[str, Any]] = None,
     compress: bool = False,
-    overwrite: bool = False,
+    overwrite: Optional[bool] = None,
     provenance: bool = True,
     vintage: Optional[str] = None,
     allow_canonical_write: bool = False,
@@ -874,11 +876,13 @@ def dw_save(
       must be available; otherwise :func:`dw_save` hard-stops.  Every
       successful write fans out to BOTH mirrors when both are available.
 
-    Overwrite gate (v0.4.0, breaking): ``overwrite=False`` is the new
-    default.  The check examines ALL three destinations (primary, Teams
+    Overwrite gate: ``overwrite=None`` (the default) means ``True`` in
+    reviewer mode for a sandbox target, where re-running a write is safe,
+    and ``False`` otherwise (a canonical or Z: target too, even with
+    ``allow_canonical_write=True``), as in R.  When the gate is on, the check
+    examines every destination that will be written (primary, Teams
     mirror, Z: mirror) — :func:`dw_save` raises ``FileExistsError`` if
-    ANY of them exists.  Pass ``overwrite=True`` for the v0.3.0
-    behavior.
+    ANY of them exists.  Pass ``overwrite=True`` to replace.
 
     Quality contract: ``isid=("col1", "col2", ...)`` runs :func:`dw_isid`
     before writing.
@@ -917,8 +921,10 @@ def dw_save(
     compress
         Gzip CSV/TSV/TXT writes; appends ``.gz``.
     overwrite
-        If ``False`` (the v0.4.0 default), raise when ANY of the three
-        destinations already exists.  Set ``True`` to replace.
+        ``None`` (the default) resolves to ``True`` in reviewer mode and
+        ``False`` in producer mode or with no mode set.  When ``False``,
+        raise if ANY destination that will be written already exists.
+        Set ``True`` to replace.
     provenance
         Whether to write the ``.provenance.json`` sidecar.
     vintage
@@ -956,7 +962,8 @@ def dw_save(
         When neither ``path`` nor ``name`` is supplied, or the file
         extension is not in the supported set.
     FileExistsError
-        When the target file exists and ``overwrite=False``.
+        When the target file exists and ``overwrite`` is ``False``
+        (given, or resolved from ``None`` outside reviewer mode).
     OSError
         When the atomic rename of the tmp file to the final path fails
         (commonly because the destination is open in another process —
@@ -996,6 +1003,15 @@ def dw_save(
     dw_mode = _state._get("dw_mode")
     is_reviewer = dw_mode == "reviewer"
     is_producer = dw_mode == "producer"
+
+    # overwrite=None follows R (v0.4.1): True in reviewer mode for a sandbox
+    # target, which is safe to re-run; False in producer mode, with no mode
+    # set, and for a canonical or Z: target even with allow_canonical_write
+    # (step 4, decision 1, docs/qa-audit-2026-12-05/decisions.md).
+    # dw_is_canonical() counts a path under dwZDrive as canonical, so
+    # is_canon covers the Z: target too.
+    if overwrite is None:
+        overwrite = is_reviewer and not is_canon
 
     if is_reviewer and not allow_canonical_write and (is_canon or is_under_z):
         where = "Z: drive" if is_under_z else "canonical (Teams) deposit"
@@ -1296,7 +1312,7 @@ def _write_remote_provenance(url: str, frozen_path: str) -> str:
         "sha256": _sha256_file(frozen_path),
         "bytes": Path(frozen_path).stat().st_size,
         "fetched_at": _utc_now_iso(),
-        "fetched_by": os.environ.get("USERNAME") or getpass.getuser(),
+        "fetched_by": _current_user(),
         "dw_mode": _state._get("dw_mode") or "unknown",
     }
     sidecar = f"{frozen_path}.provenance.json"
@@ -1856,8 +1872,8 @@ def _norm_str(s: pd.Series) -> pd.Series:
 
 
 def dw_compare(
-    current: Union[pd.DataFrame, str, Path],
-    reference: Union[pd.DataFrame, str, Path],
+    current: Optional[Union[pd.DataFrame, str, Path]],
+    reference: Optional[Union[pd.DataFrame, str, Path]],
     by: Sequence[str],
     value_cols: Optional[Sequence[str]] = None,
     numeric_value_cols: Optional[Sequence[str]] = None,
@@ -1879,8 +1895,13 @@ def dw_compare(
     ----------
     current
         ``pd.DataFrame`` or path to a file (passed through :func:`dw_use`).
+        An empty frame or ``None`` warns: every reference row then reports
+        as removed.  A frame with no columns (``pd.DataFrame()``) counts as
+        ``None`` and takes the other side's columns.
     reference
-        Same as ``current``.
+        Same as ``current``.  An empty frame, ``None``, or a path that is
+        missing or cannot be read is a first deposit: a warning, and every
+        current row reports as added (as in R).
     by
         Key columns.
     value_cols
@@ -1912,8 +1933,10 @@ def dw_compare(
     Raises
     ------
     ValueError
-        When none of the supplied ``by`` columns are present in both
-        ``current`` and ``reference``; or when both are paths that resolve
+        When both ``current`` and ``reference`` are ``None`` (or a missing
+        reference with no current); when none of the supplied ``by``
+        columns are present in both ``current`` and ``reference``; or when
+        both are paths that resolve
         to the same file (#111): in reviewer mode a sandbox path is read
         network-first from the canonical deposit, so
         ``dw_compare(sandbox_path, canonical_path)`` would compare the
@@ -1941,10 +1964,61 @@ def dw_compare(
                 "  Fix: read the new data yourself and pass it as a DataFrame, e.g. "
                 f"dw_compare(current=pd.read_csv({str(current)!r}), reference={str(reference)!r}, ...)."
             )
-    if not isinstance(current, pd.DataFrame):
+    if current is not None and not isinstance(current, pd.DataFrame):
         current = dw_use(current)
-    if not isinstance(reference, pd.DataFrame):
-        reference = dw_use(reference)
+    # The reference (the deposited "old" side) may be absent on a first
+    # producer run: a missing or unreadable reference becomes None, warned
+    # below as a first deposit, as in R (step 4, decision 6).
+    ref_unreadable = None
+    if reference is not None and not isinstance(reference, pd.DataFrame):
+        try:
+            reference = dw_use(reference)
+        except Exception as exc:  # noqa: BLE001 -- any read failure
+            ref_unreadable = str(exc)
+            reference = None
+
+    # A frame with no columns (pd.DataFrame()) carries nothing to compare
+    # on: treat it as None, so it takes the other side's columns below.
+    if isinstance(current, pd.DataFrame) and current.shape[1] == 0:
+        current = None
+    if isinstance(reference, pd.DataFrame) and reference.shape[1] == 0:
+        reference = None
+
+    if current is None and reference is None:
+        raise ValueError(
+            "[cso_toolkit.dw_compare] both `current` and `reference` are "
+            "empty -- nothing to compare.\n"
+            "  Fix: load the new data into `current` (and deposit/point at "
+            "a reference) first."
+        )
+
+    # An empty or absent side makes added/removed misleading (all removed or
+    # all added), so say so rather than report a mass delta silently.
+    def _empty(z) -> bool:
+        return z is None or (isinstance(z, pd.DataFrame) and len(z) == 0)
+
+    if _empty(current):
+        warnings.warn(
+            "[cso_toolkit.dw_compare] `current` is empty -- no data loaded in "
+            "memory to compare; every `reference` row would report as removed.\n"
+            "  Fix: pass the recomputed rows into `current` (an in-memory "
+            "DataFrame); check the upstream step produced data.",
+            UserWarning, stacklevel=2)
+    if _empty(reference):
+        why = f" (unreadable: {ref_unreadable})" if ref_unreadable else ""
+        warnings.warn(
+            f"[cso_toolkit.dw_compare] `reference` is empty{why} -- treating "
+            "as a first deposit: nothing to compare against; every `current` "
+            "row reports as added.\n"
+            "  Fix: expected on a first deposit; otherwise check the "
+            "reference path/deposit is present and readable.",
+            UserWarning, stacklevel=2)
+
+    # A None side becomes a 0-row frame with the other side's columns.
+    if current is None:
+        current = reference.iloc[0:0].copy()
+    if reference is None:
+        reference = current.iloc[0:0].copy()
 
     common = [c for c in current.columns if c in reference.columns]
     by = [k for k in by if k in common]

@@ -296,7 +296,6 @@ dw_publish <- function(path,
 #' @keywords internal
 #' @noRd
 .dw_publish_user_or_na <- function() {
-	u <- Sys.getenv("USERNAME", unset = "")
-	if (!nzchar(u)) u <- Sys.getenv("USER", unset = "")
+	u <- .dw_current_user()
 	if (!nzchar(u)) NA_character_ else u
 }

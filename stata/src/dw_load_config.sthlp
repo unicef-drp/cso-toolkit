@@ -117,8 +117,9 @@ path. Useful for testing fixtures and per-project overrides.{p_end}
 
 {phang}
 {cmd:user(}{it:string}{cmd:)} -- the user block to read. Default: the
-{bf:USERNAME} environment variable, then {bf:USER}, then
-{cmd:c(username)}, the R and Python profiles' order.{p_end}
+{bf:USERNAME} environment variable, then {bf:LOGNAME}, {bf:USER},
+{bf:LNAME}, then {cmd:c(username)}: the order of the R and Python profiles
+and of the sidecars.{p_end}
 
 {phang}
 {cmdab:proj:ect(}{it:string}{cmd:)} -- the project name looked up in

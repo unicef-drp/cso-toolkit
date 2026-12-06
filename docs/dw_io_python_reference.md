@@ -51,9 +51,11 @@ the Teams canonical nor the Z: drive mirror is configured / reachable.
 Producer outputs are redundant by design; the helper refuses to ship a
 write that lives only on the producer's laptop.
 
-`dw_save` raises `FileExistsError` (v0.4.0 default `overwrite=False`) if
-ANY of primary / Teams mirror / Z: mirror already exists. Pass
-`overwrite=True` to restore v0.3.0 behaviour.
+`dw_save` raises `FileExistsError` if ANY of primary / Teams mirror / Z:
+mirror already exists and the overwrite gate is closed. The default,
+`overwrite=None`, closes it except for a reviewer's sandbox target (as in
+R; a canonical or Z: target stays closed even with
+`allow_canonical_write=True`). Pass `overwrite=True` to replace.
 
 The intent: reviewer sessions keep the canonical deposit read-only, so
 vintage permanence is preserved. Reviewer writes go to the sandbox

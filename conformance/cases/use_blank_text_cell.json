@@ -1,0 +1,27 @@
+{
+  "id": "use_blank_text_cell",
+  "title": "dw_use reads a blank cell and an empty quoted field in a text column as missing",
+  "surface": [
+    "dw_use"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "blank_text.csv"
+  ],
+  "expect": {
+    "missing": [
+      true,
+      true,
+      false
+    ],
+    "rows": 3
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "blank_text.csv holds a text column s with a blank (row 1), an empty quoted field (row 2) and a value (row 3); missing is is.na / isna / missing() of s by row. R's fread read both as \"\" until step 4, decision 2 (docs/qa-audit-2026-12-05/decisions.md); pandas reads them as NaN, and \"\" is Stata's missing string. A literal NA is left out: R and Python read it as missing, Stata as the text \"NA\". The values cases cannot see this, because certify counts an empty cell and a missing value as the same.",
+  "gaps": {},
+  "divergences": {}
+}

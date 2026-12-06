@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 24MAY2026}{...}
+{* *! version 1.6 06DEC2026}
 {viewerjumpto "Syntax" "dw_save##syntax"}{...}
 {viewerjumpto "Description" "dw_save##description"}{...}
 {viewerjumpto "Options" "dw_save##options"}{...}
@@ -56,8 +56,9 @@ enforces a four-step quality contract before writing:{p_end}
 
 {pstd}
 After saving, {cmd:dw_save} emits a {bf:.provenance.json} sidecar next
-to the {bf:.dta} file recording when, who, mode, schema, idvars, and
-any caller-supplied metadata. The sidecar uses Stata's native
+to the {bf:.dta} file recording when, who, mode, schema, idvars, isid
+(the id variables as a JSON array of names, the key R and Python write),
+and any caller-supplied metadata. The sidecar uses Stata's native
 {bf:datasignature} (content hash of variable values) rather than a
 file-level SHA-256 so no external dependency or AppLocker-restricted
 shell call is required.{p_end}

@@ -21,7 +21,8 @@ import cso_toolkit as m
 pytest.importorskip("yaml")
 
 
-def _run(tmp_path: Path, config, username: str = "tester", repo: str = "proj-x"):
+def _run(tmp_path: Path, config, username: str = "tester", repo: str = "proj-x",
+         extra_env=None):
     """Run a freshly generated profile in a child Python, as ``username``."""
     work = tmp_path / "work"
     (work / ".git").mkdir(parents=True)
@@ -31,6 +32,7 @@ def _run(tmp_path: Path, config, username: str = "tester", repo: str = "proj-x")
     if config is not None:
         (home / ".config" / "user_config.yml").write_text(config, encoding="utf-8")
     env = dict(os.environ, USERNAME=username, USER=username, USERPROFILE=str(home))
+    env.update(extra_env or {})
     code = (f"exec(compile(open({str(profile)!r}, encoding='utf-8').read(), 'profile', 'exec'));"
             "print(f'MODE={dw_mode}')")
     res = subprocess.run([sys.executable, "-c", code], cwd=work, env=env,
@@ -49,6 +51,17 @@ def test_project_override(tmp_path):
                              '    proj-x: "producer"\n    other-repo: "reviewer"\n')
     assert rc == 0, out
     assert "MODE=producer" in out
+
+
+def test_user_lookup_order(tmp_path):
+    # Step 4, decision 3 (docs/qa-audit-2026-12-05/decisions.md): USERNAME,
+    # LOGNAME, USER, LNAME, as in the sidecars. The profile used USERNAME
+    # then USER.
+    cfg = 'lg:\n  dw_mode: "reviewer"\nus:\n  dw_mode: "producer"\nln:\n  dw_mode: "producer"\n'
+    rc, out = _run(tmp_path, cfg, extra_env={"USERNAME": "", "LOGNAME": "lg",
+                                             "USER": "us", "LNAME": "ln"})
+    assert rc == 0, out
+    assert "MODE=reviewer" in out
 
 
 def test_top_level_fallback(tmp_path):

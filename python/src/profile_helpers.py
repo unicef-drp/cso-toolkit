@@ -18,6 +18,8 @@ from typing import List, Optional, Union
 
 import pandas as pd
 
+from .dw_project import _current_user
+
 
 def _sentinel_name(repo_name: str) -> str:
     """Return the sentinel variable name for ``repo_name`` (kebab/dot → snake)."""
@@ -74,7 +76,9 @@ def create_profile(
         drive letters, so a dead-mapped Z: cannot hang the profile; other
         paths use ``Path.is_dir()``.
     author
-        Author name for the header.
+        Author name for the header. Defaults to the current user:
+        ``USERNAME``, then ``LOGNAME``, ``USER``, ``LNAME``, then the
+        system user.
     overwrite
         If ``False``, raise when the target file already exists.
 
@@ -84,7 +88,7 @@ def create_profile(
         Absolute path of the file written.
     """
     project_title = project_title or repo_name
-    author = author or os.environ.get("USERNAME") or getpass.getuser()
+    author = author or _current_user()
     sentinel = _sentinel_name(repo_name)
     filename = f"profile_{repo_name}.py"
     out_dir = Path(output_path)
@@ -120,6 +124,7 @@ Toolkit: cso-toolkit (https://github.com/unicef-drp/cso-toolkit)
 
 from __future__ import annotations
 
+import getpass
 import os
 import random
 import sys
@@ -133,7 +138,15 @@ random.seed(12345)
 # ----------------------------------------
 # 1. User Identification (cross-platform)
 # ----------------------------------------
-USERNAME = os.environ.get("USERNAME") or os.environ.get("USER") or ""
+# USERNAME, then LOGNAME, USER, LNAME, then the system user: the order the
+# toolkit records in sidecars.
+USERNAME = (os.environ.get("USERNAME") or os.environ.get("LOGNAME")
+            or os.environ.get("USER") or os.environ.get("LNAME") or "")
+if not USERNAME:
+    try:
+        USERNAME = getpass.getuser()
+    except Exception:  # no variable set and no password entry
+        USERNAME = ""
 USERPROFILE = os.environ.get("USERPROFILE") or os.path.expanduser("~")
 
 # ----------------------------------------
@@ -192,7 +205,7 @@ if not dw_z_available:
 # ----------------------------------------
 # ~/.config/user_config.yml serves every cso-toolkit project (template:
 # DW-Production's _config_template/user_config.yml). Settings sit in a
-# block named after the user (USERNAME on Windows, USER elsewhere);
+# block named after the user (USERNAME, then LOGNAME, USER, LNAME, then the system user);
 # top-level keys are read as a fallback.
 config_path = Path(USERPROFILE) / ".config" / "user_config.yml"
 if not config_path.exists():

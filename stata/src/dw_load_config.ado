@@ -31,8 +31,8 @@
 *
 * Behaviour:
 *   - The user is user() if given, else the USERNAME environment
-*     variable, then USER, then c(username): the R and Python profiles'
-*     order.
+*     variable, then LOGNAME, USER, LNAME, then c(username): the order of
+*     the R and Python profiles and of the sidecars.
 *   - The project is project() if given, else the name of the folder
 *     that holds the repository (.git), searched upward from the working
 *     directory. A profile should pass project() explicitly: a git
@@ -98,7 +98,9 @@ program define   dw_load_config, rclass
 
     if `"`user'"' == "" {
         local user : env USERNAME
-        if `"`user'"' == "" local user : env USER
+        foreach v in LOGNAME USER LNAME {
+            if `"`user'"' == "" local user : env `v'
+        }
         if `"`user'"' == "" local user `"`c(username)'"'
     }
 

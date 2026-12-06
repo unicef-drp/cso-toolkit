@@ -13,7 +13,14 @@
     "missing_keys": [],
     "sha256_matches": true,
     "rows": 6,
-    "cols": 6
+    "cols": 6,
+    "isid": [
+      "REF_AREA",
+      "INDICATOR",
+      "SEX",
+      "AGE",
+      "TIME_PERIOD"
+    ]
   },
   "required_keys": [
     "path",
@@ -21,14 +28,15 @@
     "user",
     "dw_mode",
     "sha256",
-    "schema"
+    "schema",
+    "isid"
   ],
   "languages": [
     "r",
     "python",
     "stata"
   ],
-  "notes": "Stata records sha256 through its Python integration (Stata 16+); without it the key is absent (#191).",
+  "notes": "Stata records sha256 through its Python integration (Stata 16+); without it the key is absent (#191). Each language saves with the key REF_AREA, INDICATOR, SEX, AGE, TIME_PERIOD and reports the sidecar's isid, which all three write as that list (Stata since step 4, decision 8). The drivers check required_keys, which this case lists.",
   "gaps": {},
   "divergences": {}
 }
