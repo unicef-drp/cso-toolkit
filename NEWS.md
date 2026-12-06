@@ -6,6 +6,18 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Changed
+
+- **R's `dw_use()` reads a blank cell in a text column as `NA`, as
+  Python and Stata do.** A `.csv`, `.tsv` or `.txt` field that is empty,
+  or an empty quoted field `""`, read as `""` in R and as missing in
+  Python. R's `dw_save()` writes `NA` as a blank, so an R round trip
+  turned `NA` into `""`; it now keeps `NA`. Code that tests text cells
+  with `== ""` should use `is.na()`. Pass `na.strings` (for example
+  `na.strings = NULL`) to keep `fread()`'s own handling. Step 4, decision
+  2 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_io-csv-blank.R`; parity case `use_blank_text_cell`.
+
 ### Fixed
 
 - **Stata's `dw_compare` compares the columns both files share**, as its

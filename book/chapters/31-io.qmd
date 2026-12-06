@@ -181,6 +181,8 @@ dw_use , filename("dw_ed_edu") path("$teamsWrkData/ed")
 
 In Stata a file name without an extension is read as `.dta`, and `path()` may be left out when `filename()` is a full path. Stata reads a `.csv` with every column as text and then converts each column that is wholly numeric, one column at a time, so one stray value leaves only its own column as a string.
 
+A blank cell in a text column of a `.csv`, `.tsv` or `.txt` file reads as missing in all three languages: `NA` in R, `NaN` in Python, and `""`, the missing string, in Stata. So does an empty quoted field (`""`). A literal `NA` is missing in R and Python but the text `"NA"` in Stata. In R, passing `na.strings` hands the choice back to `fread`; `na.strings = NULL` keeps blanks as `""`. Parity case `use_blank_text_cell` checks the three agree.
+
 ### Mode-aware read routing
 
 Reads branch on the mode too, in the opposite direction: the goal is provenance, not protection.
