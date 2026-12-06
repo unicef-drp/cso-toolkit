@@ -214,7 +214,8 @@ foreach t in "[cso_toolkit.dw_compare] No value columns to compare" "Fix:" {
 *     (step 4, decision 7). On the common ids: s "" vs "NA" (id 1), "NULL"
 *     vs " N/A " (id 2) and "a" vs " a" (id 5) are the same; s "x" vs "."
 *     (id 3) differs; id 4 differs in t (a strL) and in v, one row with two
-*     changed cells. Numbers are not folded.
+*     changed cells. u is "." in the reference and "", "NA" or "." in the
+*     current: the same. Numbers are not folded.
 clear
 quietly set obs 5
 gen id = _n
@@ -225,7 +226,10 @@ replace s = "x" in 3
 replace s = "a" in 4/5
 gen strL t = "p"
 replace t = "c" in 4
+gen str2 u = "."
 quietly save "`d'/fref.dta"
+replace u = "" in 1
+replace u = "NA" in 2
 replace s = "NA" in 1
 replace s = " N/A " in 2
 replace s = "." in 3
@@ -240,7 +244,7 @@ quietly dw_compare, current("`d'/fcur.dta") reference("`d'/fref.dta") idvars(id)
 assert r(n_common) == 5
 assert r(n_changed) == 3 & r(n_changed_rows) == 2
 assert `"`r(col_changed)'"' == " v(1) s(1) t(1)"
-assert `"`r(col_identical)'"' == ""
+assert `"`r(col_identical)'"' == " u"
 foreach t in "changed rows (across common rows) : 2" "changed cells (across common rows) : 3" {
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
