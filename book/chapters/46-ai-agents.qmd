@@ -45,7 +45,7 @@ The scaffolders also write `.claude/settings.json`, the settings every member's 
 ```
 
 - **The deny rule** makes "never edit `00_functions/`" a rule Claude Code enforces, not only one it is told. `Edit` rules cover every file-editing tool, and `**/` matches wherever the session was started. The vendored copy still changes through `cso_toolkit_sync()`, which runs in R. A person who must edit it locally overrides the rule in their own `.claude/settings.local.json`.
-- **The plugin.** The cso-toolkit marketplace and plugin (the skills `/cso-toolkit:check`, `/cso-toolkit:update-toolkit` and three more) are offered to everyone who trusts the folder. Enabling a plugin in a committed file does not install it: each member runs `claude plugin install cso-toolkit@unicef-cso --scope project` once in their clone.
+- **The plugin.** The cso-toolkit marketplace and plugin (the skills `/cso-toolkit:check`, `/cso-toolkit:update-toolkit` and four more) are offered to everyone who trusts the folder. Enabling a plugin in a committed file does not install it: each member runs `claude plugin install cso-toolkit@unicef-cso --scope project` once in their clone.
 
 ## What an agent may do
 

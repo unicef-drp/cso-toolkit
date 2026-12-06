@@ -9,7 +9,7 @@
     {
       "name": "cso-toolkit",
       "source": "./plugins/cso-toolkit",
-      "description": "Skills that walk an agent through the cso-toolkit procedures: start a repository, record an input's provenance, run the local checks, review in reviewer mode, update the vendored toolkit.",
+      "description": "Skills that walk an agent through the cso-toolkit procedures: start a repository, record an input's provenance, run the local checks, review in reviewer mode, update the vendored toolkit, file an IPUMS MICS extract into datalib.",
       "category": "productivity"
     }
   ]

@@ -6,6 +6,17 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Documentation
+
+- **Plugin skill `ipums-mics-to-datalib`.** Files an IPUMS MICS extract into
+  the datalib archive as a new `vNN_A_IPUMS` adaptation: verify and unzip
+  the extract, place the original `.dat` files, generate one Stata build
+  file per survey and unit, build locally in parallel batch sessions with
+  `dw_save` sidecars from a vendored, checksum-pinned toolkit copy, check,
+  and hand over to a separate, approved transfer. The canonical copy lives
+  in datalib-dev (`.claude/skills/ipums-mics-to-datalib/`); the plugin
+  carries an identical mirror. No helper code changes.
+
 ## v0.14.0 (2026-12-06)
 
 The QA revisit is complete: the three languages' unit tests line up, and
