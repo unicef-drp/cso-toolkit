@@ -81,7 +81,7 @@ create_sector_script <- function(sector_name,
                                  debug = NULL) {
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
   .dw_msg("create_sector_script", "generating run script for sector '", sector_code, "' (", sector_name, ") under ", base_dir, v = v)
-  user <- Sys.getenv("USERNAME", unset = Sys.info()[["user"]])
+  user <- .dw_current_user()
   timestamp <- format(Sys.time(), "%Y-%m-%d %H:%M")
 
   script_dir <- file.path(base_dir, sector_code)

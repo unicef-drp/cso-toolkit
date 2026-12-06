@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 from . import _state
+from .dw_project import _current_user
 
 _log = logging.getLogger(__name__)
 
@@ -171,8 +172,8 @@ def _cso_git_blob(src: Union[str, Path], sha: str, path: str) -> Optional[bytes]
 
 
 def _cso_user() -> str:
-    """The user name recorded as ``pulled_by``."""
-    return os.environ.get("USERNAME") or os.environ.get("USER") or "unknown"
+    """The user name recorded as ``pulled_by``: the toolkit's one order."""
+    return _current_user() or "unknown"
 
 
 def _cso_latest_version_tag(tags) -> Optional[str]:

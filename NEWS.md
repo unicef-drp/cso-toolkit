@@ -8,6 +8,162 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Changed
 
+- **Python's `dw_save()` replaces a reviewer's sandbox file without
+  `overwrite`, as R's does.** The default is now `overwrite=None`: `True`
+  for a reviewer's sandbox target, `False` in producer mode or with no
+  mode set. A reviewer re-running a script used to get `FileExistsError`
+  on the second save. Producer saves are unchanged. In both languages a
+  canonical or Z: target needs an explicit `overwrite`, even with
+  `allow_canonical_write`: R's default replaced it in reviewer mode. Step
+  4, decision 1 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_dw_io_mode_contract.py`, `test-dw_io-mode-contract.R`.
+
+- **R's `dw_use()` reads a blank cell in a text column as `NA`, as
+  Python and Stata do.** A `.csv`, `.tsv` or `.txt` field that is empty,
+  or an empty quoted field `""`, read as `""` in R and as missing in
+  Python. R's `dw_save()` writes `NA` as a blank, so an R round trip
+  turned `NA` into `""`; it now keeps `NA`. Code that tests text cells
+  with `== ""` should use `is.na()`. Pass `na.strings` (for example
+  `na.strings = NULL`) to keep `fread()`'s own handling. Step 4, decision
+  2 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_io-csv-blank.R`; parity case `use_blank_text_cell`.
+
+- **One order for the current user, in every language and every place.**
+  `USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the operating
+  system's user. The sidecars already used it. These did not:
+  - the generated R and Python profiles and the project template's
+    profile, and Stata's `dw_load_config`, which picked the user block by
+    `USERNAME` then `USER`;
+  - `pulled_by` (R and Python) and R's publish payload: `USERNAME` then
+    `USER`;
+  - R's report preamble, frozen-URL sidecar, and the default author of
+    `create_profile()` and `create_sector_script()`, which took the
+    system user directly or after `USERNAME` only;
+  - Python's report preamble and the header of `create_sector_script()`:
+    `USERNAME`, then `getpass.getuser()`, which raises when nothing is
+    set;
+  - the project template's `tools/check.R` when git has no `user.name`:
+    the check record's `user` was `USERNAME` then `USER`. The user-block
+    hint in `_config_template/user_config.yml` names the order.
+
+  Python's frozen-URL sidecar, report preamble and sector-script header no
+  longer fail when no user can be found; they record `""`. Stata's
+  `dw_save` already used the order (with `c(username)` last); the Python
+  helper's `current_user()`, which no Stata command calls, now falls back
+  to the operating system's user as well. Step 4, decision 3
+  (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-current-user-order.R`, `test-create-profile-user-block.R`,
+  `test-check-records.R`, `test_current_user_order.py`,
+  `test_profile_user_block.py`, `test_config_user_block.do` (check 9) and
+  `test_dw_stata_helpers.py`.
+
+- **`dw_api_fetch(metadata = )` cannot replace a key the toolkit sets.**
+  For `api`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`,
+  `fetch_args` and `previous_fetch`, the cache's provenance keeps the
+  toolkit's value, and a warning in the envelope names the keys dropped.
+  Python let the caller's value win; R kept both copies in the list and
+  wrote the toolkit's, silently. The caller's other keys are kept. Step 4,
+  decision 4 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_api-metadata.R`, `test_dw_api_cache.py`.
+
+- **R's fetchers give the envelope for HTTP failures, as Python's do.**
+  Every R fetcher that reads a URL (`uis`, `sdmx_codelist`, `unsd_sdg`,
+  `github_raw`, `http`, `json_get`, `csv`) goes through one helper. A
+  timeout, an unreachable host or an HTTP status of 400 or more stops
+  with `[cso_toolkit.dw_api]`, the method, the URL and a fix. The status
+  error adds the first 300 characters of the body. R showed `httr`'s,
+  curl's or `jsonlite`'s own message. Only curl's errors count as network
+  failures; an error in the arguments is shown as it is. The timeout
+  advice names `config = httr::timeout(600)`, which must be named. `csv`
+  still reads a local path directly; `json_get`, as in Python, now
+  refuses one with the envelope (R read local `.json` files before).
+- **R decodes a fetched body without losing it.** R reads the body by the
+  charset the server declares; without one, as UTF-8 when it is valid
+  UTF-8 and otherwise as Latin-1, with a warning. Before, one byte that
+  was not valid UTF-8 (a `ô` in a cp1252 file) made `csv`, `github_raw`
+  and `unsd_sdg` return, and `dw_api_fetch` cache, an empty table.
+- **R's `httr` moves from Suggests to Imports.** Every R fetcher that
+  reads a URL needs it now, including `uis`, `json_get`, `github_raw`
+  and `csv`, which needed only `jsonlite` and `readr`.
+- **R's `uis` fetcher returns a table or refuses, as Python's does.** It
+  returns the `records` member, any top-level array (`[]` is an empty
+  table), or an object of scalars as one row (a null reads as missing). Any other body is refused with the envelope, pointing to
+  `api = "json_get"`; R returned it as parsed, which the CSV cache could
+  not hold. A body that is not JSON is refused with its first 300
+  characters. Step 4, decision 5
+  (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_api-http-errors.R`, `test-dw_api-fetchers.R`.
+
+- **Python's `dw_compare()` handles an empty or missing side as R's
+  does.**
+  - An empty side warns: an empty current reports every reference row
+    as removed, an empty reference every current row as added.
+  - A missing or unreadable reference path is a first deposit, with a
+    warning that says why. It raised from `dw_use()` before.
+  - `None` counts as empty, and both sides absent stops with the
+    envelope.
+  - In R and Python a frame with no columns (`data.frame()`,
+    `pd.DataFrame()`) counts as absent, like `NULL` / `None`: it takes
+    the other side's columns. It warned and then stopped on "no `by`
+    column".
+
+  Python compared an empty side silently. **Stata's `dw_compare` warns
+  on an empty side too** (v1.4) and still stops with 601 on a missing
+  file. Step 4, decision 6 (`docs/qa-audit-2026-12-05/decisions.md`).
+  Tests: `test_dw_compare_degenerate.py`,
+  `test-dw_io-compare-degenerate.R`, `test_dw_compare.do` (check 9).
+
+- **Stata's `dw_compare` counts changed rows and compares strings as R
+  and Python do.**
+  - `r(n_changed_rows)` is new: the common rows with at least one
+    changed value, the count R and Python report. `r(n_changed)` stays
+    the changed cells. The console summary and the `report()` file show
+    both.
+  - String value columns are trimmed, and `""`, `"NA"`, `"N/A"`,
+    `"NULL"` and `"."` read as one value. Stata compared strings exactly,
+    so `"NA"` against a blank was a change. Key columns still differ:
+    R and Python trim and fold the `by` columns too, while Stata merges
+    on the `idvars()` values as stored.
+
+  The parity case `compare_counts` now reads Stata's row count, and the
+  new case `compare_fold_strings` checks both in the three languages.
+  The tolerance still differs: R and Python apply `tol` to
+  `numeric_value_cols` only, Stata to every numeric variable. Step 4,
+  decision 7 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_dw_compare.do` (check 10).
+
+- **Stata's `dw_save` sidecar writes `isid`, as R and Python do.** It is
+  the id variables as a JSON array of names, with abbreviations
+  expanded. `idvars` (the string as passed) and `datasignature` are
+  kept, so a reader that used them is unaffected. An `isid` option in
+  `idvars()`, such as `idvars(id, missok)`, still goes to `isid` and is
+  not part of the names. The parity case `provenance_sidecar` saves with a
+  key in all three languages and compares the `isid` each writes. Step 4,
+  decision 8 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_dw_save_contract.do` (checks 5 and 6).
+- **R writes a one-column `isid` as a JSON array**, as Python and Stata
+  do. It wrote `isid = "id"` as the string `"id"`. Test:
+  `test-dw_provenance.R`.
+
+- **The Python auditor's `io-open-write` rule is now `io-open`.** It
+  flags `open()` with any mode, read or write: lines are matched after
+  string literals are blanked, so it cannot see the mode. A script that
+  reads `test_scripts()`'s `rule` column sees the new id;
+  `# cso-allow: io-open-write` still silences the rule. Step 4,
+  decision 9 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_test_scripts_open.py`, `test_test_scripts.py`.
+
+- **Python's `test_scripts()` custom rules take `raw=True`, as R's
+  do.** Such a rule is matched against the line before its string
+  literals are blanked, so it can look inside a string (comments are
+  still removed, and `# cso-allow:` still applies). Python ignored the
+  key. `raw` is optional on a dict rule and a new field, default
+  `False`, on `_Rule`; only `True` makes a rule raw, as R's `isTRUE()`
+  (`"false"` or `1` does not). The `script_rules` parity case now
+  applies a raw rule to a URL in a string, in R and Python. Step 4,
+  decision 10 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_test_scripts_custom_rules.py`.
+
 - **R's `generate_markdown_report()` prints its statistics as Python's
   does.** The parity case `markdown_report` now compares them.
   - The format: two decimals with a thousands separator (`1,234.25`),

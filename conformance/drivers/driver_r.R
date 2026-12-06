@@ -418,7 +418,7 @@ cases <- list(
 			writeBin(charToRaw(paste0(paste(unlist(case$scripts$r[[rel]]), collapse = "\n"), "\n")), p)
 		}
 		neutral <- stats::setNames(names(case$rules), vapply(case$rules, function(x) x$r, character(1)))
-		custom <- list(case$custom_rule)
+		custom <- list(case$custom_rule, case$custom_rule_raw)
 		rows <- function(df) {
 			if (!nrow(df)) return(I(list()))
 			rel <- substring(normalizePath(df$file, winslash = "/"), nchar(d) + 2)   # under d/
@@ -732,16 +732,18 @@ cases <- list(
 		plain()
 		x <- as.data.frame(dw_use(fx("indicators.csv")))
 		p <- file.path(work, paste0(id, ".csv"))
-		dw_save(x, path = p, overwrite = TRUE, provenance = TRUE)
+		dw_save(x, path = p, overwrite = TRUE, provenance = TRUE,
+		        isid = c("REF_AREA", "INDICATOR", "SEX", "AGE", "TIME_PERIOD"))
 		sc <- paste0(p, ".provenance.json")
 		have <- file.exists(sc)
 		prov <- if (have) jsonlite::fromJSON(sc, simplifyVector = FALSE) else list()
-		req <- c("path", "written_at", "user", "dw_mode", "sha256", "schema")
+		req <- unlist(jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")), simplifyVector = FALSE)$required_keys)
 		out_json(list(
 			sidecar = have,
 			missing_keys = I(setdiff(req, names(prov))),
 			sha256_matches = identical(prov$sha256, digest::digest(file = p, algo = "sha256")),
-			rows = prov$schema$rows %||% NA, cols = prov$schema$cols %||% NA), id)
+			rows = prov$schema$rows %||% NA, cols = prov$schema$cols %||% NA,
+			isid = I(unlist(prov$isid))), id)
 	},
 
 	compare_counts = function(id) {
@@ -750,6 +752,17 @@ cases <- list(
 		cur <- as.data.frame(dw_use(fx("compare_current.csv")))
 		r <- dw_compare(cur, ref, by = c("REF_AREA", "TIME_PERIOD"),
 		                value_cols = "OBS_VALUE", numeric_value_cols = "OBS_VALUE", tol = 1e-6)
+		out_json(list(added = r$summary$added, removed = r$summary$removed,
+		              changed = r$summary$changed), id)
+	},
+
+	compare_fold_strings = function(id) {
+		plain()
+		ref <- as.data.frame(dw_use(fx("compare_fold_reference.csv")))
+		cur <- as.data.frame(dw_use(fx("compare_fold_current.csv")))
+		r <- dw_compare(cur, ref, by = c("REF_AREA", "TIME_PERIOD"),
+		                value_cols = c("OBS_VALUE", "OBS_STATUS", "UNIT"),
+		                numeric_value_cols = "OBS_VALUE", tol = 1e-6)
 		out_json(list(added = r$summary$added, removed = r$summary$removed,
 		              changed = r$summary$changed), id)
 	},
@@ -982,6 +995,13 @@ cases <- list(
 			gz_has_name = bitwAnd(as.integer(gz_a[4]), 8L) != 0L,
 			gz_saves_identical = identical(gz_a, gz_b)
 		), id)
+	},
+
+	use_blank_text_cell = function(id) {
+		plain()
+		x <- as.data.frame(dw_use(fx("blank_text.csv")))
+		x <- x[order(x$id), ]
+		out_json(list(missing = is.na(x$s), rows = nrow(x)), id)
 	},
 
 	isid_keys = function(id) {

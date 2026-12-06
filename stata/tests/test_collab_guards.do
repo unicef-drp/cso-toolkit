@@ -118,7 +118,7 @@ dw_save, filename(x) path("`d'") idvars(id)
 _sidecar "`d'/x.dta"
 assert "`r(sha_ok)'" == "1"
 * Exactly the single-producer keys: no lineage fields, nothing else.
-assert "`r(keys)'" == "datasignature dw_mode format idvars metadata path schema sha256 user written_at"
+assert "`r(keys)'" == "datasignature dw_mode format idvars isid metadata path schema sha256 user written_at"
 python: import json, sfi; t = json.load(open(sfi.Macro.getLocal("d") + "/x.dta.provenance.json", encoding="utf-8"))["written_at"]; sfi.Macro.setLocal("t", t)
 assert ustrregexm("`t'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
 

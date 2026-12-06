@@ -81,7 +81,10 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
 
 \item{...}{Format-specific arguments passed through to the underlying
-reader.}
+reader. For `.csv`, `.tsv` and `.txt` that is `data.table::fread()`; a
+blank cell in a text column (`,,` or `,"",`) reads as `NA`, as in
+Python and Stata. Pass `na.strings` to choose the missing strings
+yourself: `na.strings = NULL` keeps a blank as `""`.}
 }
 \value{
 The loaded object. Tabular formats are coerced to the requested

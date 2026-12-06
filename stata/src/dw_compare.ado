@@ -1,4 +1,11 @@
-*! version 1.3 06DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.5 06DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! v1.5: returns r(n_changed_rows), the common rows with at least one
+*!       changed value, as R and Python count them; r(n_changed) stays the
+*!       changed cells. Strings are compared as in R and Python: trimmed,
+*!       with "", "NA", "N/A", "NULL" and "." read as one value.
+*! v1.4: an empty side is compared with a warning, as in R and Python: an
+*!       empty reference is a first deposit (every current row added), an
+*!       empty current reports every reference row removed.
 *! v1.3: compares the columns common to both files, as the help says (a
 *!       column on one side only stopped with r(111)), returned as
 *!       r(col_only_ref) / r(col_only_cur); report() writes the paths and
@@ -16,7 +23,8 @@
 * differs, and report:
 *   - added rows (present in `current`, missing in `reference`)
 *   - removed rows (present in `reference`, missing in `current`)
-*   - changed rows (id present in both; at least one value differs)
+*   - changed rows (id present in both; at least one value differs), and
+*     the changed cells across them
 *
 * Tolerates different row counts, no sorting required.
 *
@@ -177,24 +185,39 @@ program define   dw_compare, rclass
     * by the Markdown branch below so the comparison rules live in
     * exactly one place).
     *----------------------------------------------------------
+    * A row counts as changed when any of its value columns differs, as R
+    * and Python count it (step 4, decision 7,
+    * docs/qa-audit-2026-12-05/decisions.md).
     local n_changed_total = 0
     local col_changed
     local col_identical
+    tempvar row_changed cell_diff norm_cur norm_ref
+    quietly gen byte `row_changed' = 0
     foreach v of local valuevars {
         local n_diff = 0
         capture confirm numeric variable `v'
         if !_rc {
             * Numeric: tolerance-aware compare
-            quietly count if _merge == 3 & ///
+            quietly gen byte `cell_diff' = _merge == 3 & ///
                 ( (missing(`v') != missing(`v'_ref)) ///
                   | (!missing(`v') & !missing(`v'_ref) & abs(`v' - `v'_ref) > `tol') )
-            local n_diff = r(N)
         }
         else {
-            * String: exact compare
-            quietly count if _merge == 3 & `v' != `v'_ref
-            local n_diff = r(N)
+            * String: trimmed, and the missing-equivalents "", "NA", "N/A",
+            * "NULL" and "." read as one value, as in R and Python.
+            quietly gen `norm_cur' = ustrtrim(`v')
+            quietly gen `norm_ref' = ustrtrim(`v'_ref)
+            foreach z in norm_cur norm_ref {
+                quietly replace ``z'' = "" if ``z'' == "NA" | ``z'' == "N/A" ///
+                    | ``z'' == "NULL" | ``z'' == "."
+            }
+            quietly gen byte `cell_diff' = _merge == 3 & `norm_cur' != `norm_ref'
+            drop `norm_cur' `norm_ref'
         }
+        quietly count if `cell_diff'
+        local n_diff = r(N)
+        quietly replace `row_changed' = 1 if `cell_diff'
+        drop `cell_diff'
         local _dwcmp_`v' = `n_diff'
         if `n_diff' > 0 {
             local col_changed `"`col_changed' `v'(`n_diff')"'
@@ -203,6 +226,20 @@ program define   dw_compare, rclass
         else {
             local col_identical `"`col_identical' `v'"'
         }
+    }
+    quietly count if `row_changed'
+    local n_changed_rows = r(N)
+
+    * An empty side makes added / removed a mass delta (all added or all
+    * removed): say so, as R and Python warn (step 4, decision 6,
+    * docs/qa-audit-2026-12-05/decisions.md). A missing file stops (601).
+    if `n_ref' == 0 {
+        noi di as text "{phang}[cso_toolkit.dw_compare] Warning: reference is empty -- treating it as a first deposit: every current row reports as added.{p_end}"
+        noi di as text "{phang}  Fix: expected on a first deposit; otherwise check that reference() holds the deposited data.{p_end}"
+    }
+    if `n_cur' == 0 {
+        noi di as text "{phang}[cso_toolkit.dw_compare] Warning: current is empty -- every reference row reports as removed.{p_end}"
+        noi di as text "{phang}  Fix: check that the step that writes current() produced data.{p_end}"
     }
 
     *----------------------------------------------------------
@@ -220,6 +257,7 @@ program define   dw_compare, rclass
     noi di as txt "  added     (in current, not reference): {result:`n_added'}"
     noi di as txt "  removed   (in reference, not current): {result:`n_removed'}"
     noi di as txt "  common rows                          : {result:`n_common'}"
+    noi di as txt "  changed rows (across common rows)    : {result:`n_changed_rows'}"
     noi di as txt "  changed cells (across common rows)   : {result:`n_changed_total'}"
     if `"`col_changed'"' != "" {
         noi di as txt "  columns differing (n_diff)           :`col_changed'"
@@ -255,6 +293,7 @@ program define   dw_compare, rclass
         file write `mh' "| added (in current only)   | `n_added' |" _n
         file write `mh' "| removed (in reference only) | `n_removed' |" _n
         file write `mh' "| common (id present in both) | `n_common' |" _n
+        file write `mh' "| changed rows across common rows | `n_changed_rows' |" _n
         file write `mh' "| changed cells across common rows | `n_changed_total' |" _n _n
         file write `mh' "## Per-column status" _n _n
         file write `mh' "| column | n_diff |" _n
@@ -277,6 +316,7 @@ program define   dw_compare, rclass
     return scalar n_removed   = `n_removed'
     return scalar n_common    = `n_common'
     return scalar n_changed   = `n_changed_total'
+    return scalar n_changed_rows = `n_changed_rows'
     return local  col_changed `"`col_changed'"'
     return local  col_identical `"`col_identical'"'
     return local  col_only_ref "`col_only_ref'"

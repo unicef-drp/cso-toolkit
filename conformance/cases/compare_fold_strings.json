@@ -1,0 +1,25 @@
+{
+  "id": "compare_fold_strings",
+  "title": "dw_compare folds the missing-equivalent strings and counts a row with two changed cells once",
+  "surface": [
+    "dw_compare"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "compare_fold_reference.csv",
+    "compare_fold_current.csv"
+  ],
+  "expect": {
+    "added": 0,
+    "removed": 0,
+    "changed": 2
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "OBS_STATUS: blank vs NA (AAA), NULL vs N/A (BBB) and ' A' vs A (EEE) are the same; x vs . (CCC) differs. DDD changes OBS_VALUE and UNIT: one row. Step 4, decision 7.",
+  "gaps": {},
+  "divergences": {}
+}

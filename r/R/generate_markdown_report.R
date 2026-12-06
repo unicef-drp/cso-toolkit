@@ -148,7 +148,7 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
 
   # Calculate general preamble information
   time_date <- Sys.time()
-  user <- Sys.info()[["user"]]
+  user <- .dw_current_user()
   filename <- basename(csv_file_path)
   # A missing value is not a unique case, as in Python.
   num_unique_countries <- if (country_column %in% names(data)) dplyr::n_distinct(data[[country_column]], na.rm = TRUE) else NA
