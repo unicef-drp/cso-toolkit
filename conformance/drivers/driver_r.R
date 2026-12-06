@@ -956,6 +956,49 @@ cases <- list(
 		), id)
 	},
 
+	stage_canonical_target = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		teams <- file.path(d, "teams"); z <- file.path(d, "z"); sb <- file.path(d, "sandbox")
+		for (r in c(file.path(teams, "doc"), file.path(z, "doc"), sb))
+			dir.create(r, recursive = TRUE, showWarnings = FALSE)
+		put <- function(root, f, text) writeLines(text, file.path(root, "doc", f))
+		put(teams, "only_teams.csv", c("id", "A"))
+		put(teams, "differs.csv", c("id", "A")); put(z, "differs.csv", c("id", "B"))
+		put(z, "z_only.csv", c("id", "A"))
+		roots <- c("teamsRawData", "teamsWrkData", "teamsFolder")
+		# teamsFolder is not redirected: the hand-built session of #226.
+		set_state(dw_mode = "reviewer", teamsRawData = sb, teamsWrkData = sb, teamsFolder = teams,
+		          teamsRawDataCanonical = file.path(teams, "011_rawdata"),
+		          teamsWrkDataCanonical = file.path(teams, "013_wrkdata"),
+		          teamsFolderCanonical = teams, dwZDrive = z, dw_z_available = TRUE)
+		on.exit({
+			do.call(set_state, stats::setNames(rep(list(NULL), 8),
+			        c(roots, paste0(roots, "Canonical"), "dwZDrive", "dw_z_available")))
+			plain()
+		})
+		sha <- function(f) digest::digest(file = f, algo = "sha256")
+		before <- sha(file.path(teams, "doc", "differs.csv"))
+		stops <- function(p) {
+			errs <- lapply(c(FALSE, TRUE), function(ow)
+				tryCatch({ dw_stage(p, overwrite = ow); NULL }, error = identity))
+			list(ok = all(vapply(errs, function(e) !is.null(e) &&
+				grepl("Refusing to stage", conditionMessage(e), fixed = TRUE), logical(1))),
+			     err = errs[[1]])
+		}
+		a <- stops(file.path(teams, "doc", "only_teams.csv"))
+		b <- stops(file.path(teams, "doc", "differs.csv"))
+		cz <- stops(file.path(z, "doc", "z_only.csv"))
+		left <- list.files(c(teams, z), pattern = "\\.(staged\\.json|dw_stage\\.tmp)$",
+		                   recursive = TRUE, all.files = TRUE)
+		out_json(list(
+			z_lacks_stops = a$ok, z_differs_stops = b$ok, z_path_stops = cz$ok,
+			deposit_unchanged = identical(sha(file.path(teams, "doc", "differs.csv")), before),
+			nothing_written = length(left) == 0,
+			envelope = !is.null(a$err) && is_envelope(a$err)
+		), id)
+	},
+
 	file_sha256 = function(id) {
 		d <- fx("sha256")
 		h <- function(f) .dw_sha256_file(file.path(d, f))

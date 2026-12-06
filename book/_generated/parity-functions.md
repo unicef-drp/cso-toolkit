@@ -9,7 +9,7 @@
 | `dw_merge` | `merge_cardinality` | `merge_cardinality` | — |
 | `dw_isid` | `isid_keys` | `isid_keys` | — |
 | `dw_verify_z` | `verify_z_mirror` | `verify_z_mirror` | — |
-| `dw_stage` | `stage_lifecycle` | `stage_lifecycle` | — |
+| `dw_stage` | `stage_canonical_target`, `stage_lifecycle` | `stage_canonical_target`, `stage_lifecycle` | — |
 | `dw_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | — |
 | `dw_check_deposit` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | — |
 | `dw_read_provenance` | `provenance_diff_status` | `provenance_diff_status` | — |

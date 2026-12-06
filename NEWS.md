@@ -189,6 +189,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **`dw_stage()` stops when the target is still the canonical deposit or
+  its Z: copy (#226, R and Python).** In a reviewer session that does not
+  redirect `teamsFolder` to the sandbox, a path under
+  `teamsFolderCanonical` but outside the Raw/Wrk roots did not map to a
+  sandbox, and a Z: path never does. Staging then wrote into the deposit:
+  R overwrote the Teams file with Z:'s bytes when the two differed and
+  `overwrite = TRUE`; Python copied the Teams file onto itself when Z:
+  lacked it; both left a `.staged.json` beside it. It now stops with an
+  envelope before any I/O, and a source that is the target itself is
+  dropped. The standard profiles redirect `teamsFolder`, so they never
+  reached it. Tests: `test-dw_stage.R`, `test_dw_stage.py`; parity case
+  `stage_canonical_target`.
 - **Stata's `dw_compare` compares the columns both files share**, as its
   help says. A column in the reference only stopped it with r(111); such
   columns are now listed and returned in `r(col_only_ref)` and

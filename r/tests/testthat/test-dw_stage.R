@@ -367,3 +367,50 @@ test_that("dw_use does not stage by default", {
   expect_false(file.exists(fx$sidecar))
   expect_false(file.exists(fx$sandbox_path))
 })
+
+# #226: a hand-built reviewer session where teamsFolder is not redirected
+# (teamsFolder == teamsFolderCanonical) leaves a path under the canonical
+# folder, outside the Raw/Wrk roots, unmapped: the target is the deposit
+# itself. Staging must stop before any I/O, whatever Z: holds.
+setup_unmapped_fixture <- function(env = parent.frame()) {
+  root <- tempfile("dwstage226_")
+  teams <- file.path(root, "teams"); z <- file.path(root, "z"); sb <- file.path(root, "sandbox")
+  for (r in c(teams, z)) dir.create(file.path(r, "doc"), recursive = TRUE)
+  dir.create(sb)
+  writeLines(c("id", "A"), file.path(teams, "doc", "only_teams.csv"))
+  writeLines(c("id", "A"), file.path(teams, "doc", "differs.csv"))
+  writeLines(c("id", "B"), file.path(z, "doc", "differs.csv"))
+  writeLines(c("id", "A"), file.path(z, "doc", "z_only.csv"))
+  local_state(
+    dw_mode = "reviewer",
+    teamsRawData = sb, teamsRawDataCanonical = file.path(teams, "011_rawdata"),
+    teamsWrkData = sb, teamsWrkDataCanonical = file.path(teams, "013_wrkdata"),
+    teamsFolder = teams, teamsFolderCanonical = teams,
+    dwZDrive = z, dw_z_available = TRUE,
+    .frame = env
+  )
+  withr::defer(unlink(root, recursive = TRUE, force = TRUE), envir = env)
+  list(teams = teams, z = z)
+}
+
+test_that("#226: an unmapped canonical target stops and writes nothing", {
+  fx <- setup_unmapped_fixture()
+  sha <- function(f) digest::digest(file = f, algo = "sha256")
+  t_diff <- file.path(fx$teams, "doc", "differs.csv")
+  before <- sha(t_diff)
+  for (p in list(file.path(fx$teams, "doc", "only_teams.csv"),     # Z: lacks the file
+                 t_diff,                                            # Z: differs
+                 file.path(fx$z, "doc", "z_only.csv"))) {           # a Z: path
+    for (ow in c(FALSE, TRUE)) {
+      err <- tryCatch({ dw_stage(p, overwrite = ow); NULL }, error = identity)
+      expect_s3_class(err, "error")
+      msg <- conditionMessage(err)
+      expect_match(msg, "[cso_toolkit.dw_stage] Refusing to stage", fixed = TRUE)
+      expect_true(startsWith(msg, "[cso_toolkit.dw_stage]"))
+      expect_match(msg, "Fix:", fixed = TRUE)
+      expect_false(file.exists(paste0(p, ".staged.json")))
+      expect_false(file.exists(paste0(p, ".dw_stage.tmp")))
+    }
+  }
+  expect_identical(sha(t_diff), before)   # the deposit was not overwritten with Z:'s bytes
+})
