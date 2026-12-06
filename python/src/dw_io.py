@@ -1880,7 +1880,8 @@ def dw_compare(
     current
         ``pd.DataFrame`` or path to a file (passed through :func:`dw_use`).
         An empty frame or ``None`` warns: every reference row then reports
-        as removed.
+        as removed.  A frame with no columns (``pd.DataFrame()``) counts as
+        ``None`` and takes the other side's columns.
     reference
         Same as ``current``.  An empty frame, ``None``, or a path that is
         missing or cannot be read is a first deposit: a warning, and every
@@ -1959,6 +1960,13 @@ def dw_compare(
         except Exception as exc:  # noqa: BLE001 -- any read failure
             ref_unreadable = str(exc)
             reference = None
+
+    # A frame with no columns (pd.DataFrame()) carries nothing to compare
+    # on: treat it as None, so it takes the other side's columns below.
+    if isinstance(current, pd.DataFrame) and current.shape[1] == 0:
+        current = None
+    if isinstance(reference, pd.DataFrame) and reference.shape[1] == 0:
+        reference = None
 
     if current is None and reference is None:
         raise ValueError(

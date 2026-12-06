@@ -63,3 +63,16 @@ def test_no_warning_on_a_normal_comparison():
         warnings.simplefilter("error", UserWarning)
         res = m.dw_compare(ROWS, ref, by=["REF_AREA"], numeric_value_cols=["OBS_VALUE"])
     assert int(res["summary"]["changed"].iloc[0]) == 1
+
+
+def test_a_side_with_no_columns_is_treated_like_none():
+    # Review of #314: only a None side took the other side's columns, so
+    # pd.DataFrame() warned "empty" and then raised on "no `by` column".
+    with pytest.warns(UserWarning, match=r"`reference` is empty"):
+        res = m.dw_compare(ROWS, pd.DataFrame(), by=["REF_AREA"])
+    assert _counts(res) == (2, 0)
+    with pytest.warns(UserWarning, match=r"`current` is empty"):
+        res = m.dw_compare(pd.DataFrame(), ROWS, by=["REF_AREA"])
+    assert _counts(res) == (0, 2)
+    with pytest.raises(ValueError, match="both `current` and `reference` are empty"):
+        m.dw_compare(pd.DataFrame(), None, by=["REF_AREA"])
