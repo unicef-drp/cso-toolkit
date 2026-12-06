@@ -2596,6 +2596,11 @@ dw_compare <- function(current, reference,
 		)
 	}
 
+	# A frame with no columns (data.frame()) carries nothing to compare on:
+	# treat it as NULL, so it takes the other side's columns below.
+	if (is.data.frame(current) && ncol(current) == 0L) current <- NULL
+	if (is.data.frame(reference) && ncol(reference) == 0L) reference <- NULL
+
 	# Both sides absent -> genuinely nothing (not even columns) to compare;
 	# stop with guidance before the per-side warnings below.
 	if (is.null(current) && is.null(reference)) {

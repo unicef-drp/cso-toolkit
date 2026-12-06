@@ -1,4 +1,7 @@
-*! version 1.3 06DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.4 06DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! v1.4: an empty side is compared with a warning, as in R and Python: an
+*!       empty reference is a first deposit (every current row added), an
+*!       empty current reports every reference row removed.
 *! v1.3: compares the columns common to both files, as the help says (a
 *!       column on one side only stopped with r(111)), returned as
 *!       r(col_only_ref) / r(col_only_cur); report() writes the paths and
@@ -203,6 +206,18 @@ program define   dw_compare, rclass
         else {
             local col_identical `"`col_identical' `v'"'
         }
+    }
+
+    * An empty side makes added / removed a mass delta (all added or all
+    * removed): say so, as R and Python warn (step 4, decision 6,
+    * docs/qa-audit-2026-12-05/decisions.md). A missing file stops (601).
+    if `n_ref' == 0 {
+        noi di as text "{phang}[cso_toolkit.dw_compare] Warning: reference is empty -- treating it as a first deposit: every current row reports as added.{p_end}"
+        noi di as text "{phang}  Fix: expected on a first deposit; otherwise check that reference() holds the deposited data.{p_end}"
+    }
+    if `n_cur' == 0 {
+        noi di as text "{phang}[cso_toolkit.dw_compare] Warning: current is empty -- every reference row reports as removed.{p_end}"
+        noi di as text "{phang}  Fix: check that the step that writes current() produced data.{p_end}"
     }
 
     *----------------------------------------------------------

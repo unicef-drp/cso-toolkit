@@ -94,6 +94,25 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
   `test-dw_api-http-errors.R`, `test-dw_api-fetchers.R`.
 
+- **Python's `dw_compare()` handles an empty or missing side as R's
+  does.**
+  - An empty side warns: an empty current reports every reference row
+    as removed, an empty reference every current row as added.
+  - A missing or unreadable reference path is a first deposit, with a
+    warning that says why. It raised from `dw_use()` before.
+  - `None` counts as empty, and both sides absent stops with the
+    envelope.
+  - In R and Python a frame with no columns (`data.frame()`,
+    `pd.DataFrame()`) counts as absent, like `NULL` / `None`: it takes
+    the other side's columns. It warned and then stopped on "no `by`
+    column".
+
+  Python compared an empty side silently. **Stata's `dw_compare` warns
+  on an empty side too** (v1.4) and still stops with 601 on a missing
+  file. Step 4, decision 6 (`docs/qa-audit-2026-12-05/decisions.md`).
+  Tests: `test_dw_compare_degenerate.py`,
+  `test-dw_io-compare-degenerate.R`, `test_dw_compare.do` (check 9).
+
 ### Fixed
 
 - **Stata's `dw_compare` compares the columns both files share**, as its
