@@ -1479,7 +1479,9 @@ dw_save <- function(x,
 			dw_mode = .try_get("dw_mode"),
 			vintage = vintage,
 			sha256 = sha,
-			isid = isid,
+			# I(): a one-column key stays a JSON array under auto_unbox, as
+			# Python and Stata write it (review of #319).
+			isid = if (is.null(isid)) NULL else I(as.character(isid)),
 			schema = schema
 		),
 		# Multi-producer projects only (NULL otherwise, so single-producer
