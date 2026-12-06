@@ -472,21 +472,77 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 # Per-API fetchers (internal)
 # ============================================================================
 
+#' HTTP GET / POST with the toolkit's error envelope
+#'
+#' Internal. R's counterpart of Python's `_http_call()`: every fetcher that
+#' reads a URL goes through it, so a timeout, an unreachable host and an
+#' HTTP status error say the same thing in both languages (step 4,
+#' decision 5, docs/qa-audit-2026-12-05/decisions.md). Before, R showed
+#' httr's, curl's or jsonlite's own message.
+#'
+#' @param method Character. `"GET"` or `"POST"`.
+#' @param url Character. URL.
+#' @param ... Passed to `httr::GET` / `httr::POST` (e.g. `httr::timeout(600)`).
+#'
+#' @return The `httr` response, when its status is below 400.
+#'
+#' @keywords internal
+#' @noRd
+.dw_http_call <- function(method, url, ...) {
+	.require("httr")
+	method <- toupper(method)
+	verb <- switch(method, GET = httr::GET, POST = httr::POST)
+	resp <- tryCatch(verb(url, ...), error = function(e) {
+		why <- conditionMessage(e)
+		if (grepl("timeout|timed out", why, ignore.case = TRUE)) {
+			stop(sprintf(
+				"[cso_toolkit.dw_api] HTTP %s timed out: %s\n  Underlying error: %s\n  Fix: retry later, or, for the sources that hand extra arguments to httr (sdmx_codelist, unsd_sdg, http), pass httr::timeout(600) to dw_api_fetch(). If this is a UNICEF-laptop corporate-network issue, try a different network -- corporate proxies sometimes block long-lived API calls invisibly.",
+				method, url, why), call. = FALSE)
+		}
+		stop(sprintf(
+			"[cso_toolkit.dw_api] HTTP %s could not reach: %s\n  Underlying error: %s\n  Fix: verify network reachability; if on the UNICEF corporate network, try a personal hotspot or VPN. The corporate proxy may silently block this host.",
+			method, url, why), call. = FALSE)
+	})
+	if (httr::http_error(resp)) {
+		body <- tryCatch(httr::content(resp, as = "text", encoding = "UTF-8"),
+		                 error = function(e) "")
+		if (!is.character(body) || length(body) != 1 || is.na(body)) body <- ""
+		stop(sprintf(
+			"[cso_toolkit.dw_api] HTTP %s %s returned status %s.\n  Body (truncated): %s\n  Fix: check the API's docs for that status code; common causes are bad query parameters (400), missing auth (401/403), a wrong path or cache_key (404), or rate limiting (429).",
+			method, url, httr::status_code(resp), substr(body, 1, 300)), call. = FALSE)
+	}
+	resp
+}
+
+#' The body of a response as UTF-8 text
+#'
+#' `resp` is forced first, so the request runs even when `content()` does not
+#' look at its argument (as a test's mock may not).
+#' @keywords internal
+#' @noRd
+.dw_http_text <- function(resp) {
+	force(resp)
+	httr::content(resp, as = "text", encoding = "UTF-8")
+}
+
 #' UNESCO UIS API fetcher
 #'
 #' Internal. Builds the URL as `<base>/<endpoint>?key1=val1&...` and parses
-#' the JSON response; unwraps `$records` when present.
+#' the JSON response into a data frame: `$records` when present, a top-level
+#' array, or a single object of scalars as one row. Any other body is
+#' refused, pointing to `api = "json_get"`, as in Python.
 #'
 #' @param endpoint Character. UIS endpoint (e.g. `"indicators"`).
 #' @param params Named list. Query parameters.
 #' @param ... Reserved for forward compatibility.
 #'
-#' @return Data frame (`$records`) or parsed JSON list.
+#' @return Data frame.
 #'
 #' @keywords internal
 #' @noRd
 .api_fetch_uis <- function(endpoint = "indicators", params = list(), ...) {
 	.require("jsonlite")
+	.require("httr")
 	base <- "https://api.uis.unesco.org/api/public/data/"
 	url <- paste0(base, endpoint)
 	if (length(params) > 0) {
@@ -504,8 +560,25 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 		)
 		url <- paste0(url, "?", qs)
 	}
-	raw <- jsonlite::fromJSON(url)
-	if (!is.null(raw$records)) raw$records else raw
+	txt <- .dw_http_text(.dw_http_call("GET", url))
+	body <- tryCatch(jsonlite::fromJSON(txt), error = function(e) {
+		stop(sprintf(
+			"[cso_toolkit.dw_api/_fetch_uis] UIS API returned non-JSON body (URL: %s).\n  First 300 chars: %s\n  Fix: verify the endpoint name; the UIS API redirects bad endpoints to an HTML error page.",
+			url, substr(txt, 1, 300)), call. = FALSE)
+	})
+	if (is.list(body) && !is.data.frame(body) && !is.null(body$records)) {
+		return(as.data.frame(body$records))
+	}
+	if (is.data.frame(body)) return(body)
+	# A single object of scalars is one row; anything deeper does not fit the
+	# CSV cache.
+	if (is.list(body) && length(body) && !is.null(names(body)) &&
+	    all(vapply(body, function(v) is.atomic(v) && length(v) == 1L, logical(1)))) {
+		return(as.data.frame(body, stringsAsFactors = FALSE))
+	}
+	stop(sprintf(
+		"[cso_toolkit.dw_api/_fetch_uis] UIS endpoint '%s' returned a non-tabular response (top-level type %s).\n  Fix: fetch it with api=\"json_get\" and the full URL (cached as .rds), then build the frame from the parsed body. A different ext= does not help here: this fetcher only returns frames.",
+		endpoint, if (is.list(body)) "object" else class(body)[[1]]), call. = FALSE)
 }
 
 #' SDMX data fetcher (rsdmx)
@@ -556,8 +629,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 		"https://sdmx.data.unicef.org/ws/public/sdmxapi/rest/codelist/%s/%s/%s?format=sdmx-json&detail=full&references=none",
 		agency, codelist, version
 	)
-	resp <- httr::GET(url, ...)
-	httr::stop_for_status(resp)
+	resp <- .dw_http_call("GET", url, ...)
 	body <- httr::content(resp, as = "parsed", type = "application/json")
 	codes <- tryCatch(body$data$codelists[[1]]$codes, error = function(e) NULL)
 	if (is.null(codes)) {
@@ -660,16 +732,14 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 		     call. = FALSE)
 	}
 	body_str <- paste0("seriesCodes=", series_codes, collapse = "&")
-	resp <- httr::POST(
-		url = endpoint,
+	resp <- .dw_http_call(
+		"POST", endpoint,
 		body = body_str,
 		httr::add_headers(`Content-Type`   = "application/x-www-form-urlencoded",
 		                  `Accept`         = "application/octet-stream"),
 		...
 	)
-	httr::stop_for_status(resp)
-	txt <- httr::content(resp, as = "text", encoding = "UTF-8")
-	readr::read_csv(I(txt), show_col_types = FALSE)
+	readr::read_csv(I(.dw_http_text(resp)), show_col_types = FALSE)
 }
 
 #' Pinned-commit GitHub raw fetcher
@@ -696,12 +766,13 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	url <- sprintf("https://raw.githubusercontent.com/%s/%s/%s",
 	               owner_repo, ref, path)
 	ext <- tolower(tools::file_ext(path))
+	txt <- .dw_http_text(.dw_http_call("GET", url))
 	switch(ext,
-		csv  = readr::read_csv(url, show_col_types = FALSE, ...),
-		tsv  = readr::read_tsv(url, show_col_types = FALSE, ...),
-		json = { .require("jsonlite"); jsonlite::fromJSON(url, ...) },
-		# default: download as text
-		readr::read_lines(url, ...)
+		csv  = readr::read_csv(I(txt), show_col_types = FALSE, ...),
+		tsv  = readr::read_tsv(I(txt), show_col_types = FALSE, ...),
+		json = { .require("jsonlite"); jsonlite::fromJSON(txt, ...) },
+		# default: the text, one element per line
+		readr::read_lines(I(txt), ...)
 	)
 }
 
@@ -719,9 +790,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #' @noRd
 .api_fetch_http <- function(url, headers = list(), ...) {
 	.require("httr")
-	resp <- httr::GET(url, do.call(httr::add_headers, headers), ...)
-	httr::stop_for_status(resp)
-	httr::content(resp, as = "text", encoding = "UTF-8")
+	.dw_http_text(.dw_http_call("GET", url, do.call(httr::add_headers, headers), ...))
 }
 
 #' Generic JSON GET returning a parsed object
@@ -737,7 +806,8 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #' @noRd
 .api_fetch_json_get <- function(url, ...) {
 	.require("jsonlite")
-	tryCatch(jsonlite::fromJSON(url, ...), error = function(e) {
+	txt <- .dw_http_text(.dw_http_call("GET", url))
+	tryCatch(jsonlite::fromJSON(txt, ...), error = function(e) {
 		stop(sprintf(
 			"[cso_toolkit.dw_api/_fetch_json_get] Could not read JSON from %s.\n  Underlying error: %s\n  Fix: verify the URL and that it returns JSON; some endpoints redirect to HTML when bad parameters are sent.",
 			url, conditionMessage(e)
@@ -761,7 +831,12 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #' @noRd
 .api_fetch_csv <- function(url, ...) {
 	.require("readr")
-	as.data.frame(readr::read_csv(url, show_col_types = FALSE, ...))
+	# An http(s) URL goes through .dw_http_call() for the error envelope; a
+	# local path is read directly, as in Python.
+	source <- if (grepl("^https?://", url, ignore.case = TRUE)) {
+		I(.dw_http_text(.dw_http_call("GET", url)))
+	} else url
+	as.data.frame(readr::read_csv(source, show_col_types = FALSE, ...))
 }
 
 # ============================================================================
