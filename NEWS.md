@@ -6,6 +6,25 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Changed
+
+- **R's fetchers give the envelope for HTTP failures, as Python's do.**
+  Every R fetcher that reads a URL (`uis`, `sdmx_codelist`, `unsd_sdg`,
+  `github_raw`, `http`, `json_get`, `csv`) goes through one helper. A
+  timeout, an unreachable host or an HTTP status of 400 or more stops
+  with `[cso_toolkit.dw_api]`, the method, the URL and a fix. The status
+  error adds the first 300 characters of the body. R showed `httr`'s,
+  curl's or `jsonlite`'s own message. `csv` still reads a local path
+  directly.
+- **R's `uis` fetcher returns a table or refuses, as Python's does.** It
+  returns `records`, a top-level array, or an object of scalars as one
+  row. Any other body is refused with the envelope, pointing to
+  `api = "json_get"`; R returned it as parsed, which the CSV cache could
+  not hold. A body that is not JSON is refused with its first 300
+  characters. Step 4, decision 5
+  (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_api-http-errors.R`, `test-dw_api-fetchers.R`.
+
 ### Fixed
 
 - **Stata's `dw_compare` compares the columns both files share**, as its
