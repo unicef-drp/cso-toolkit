@@ -944,6 +944,8 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' deposit requires confirmation: interactively `dw_save()` prompts `[y/N]`;
 #' non-interactively it stops. Pass `force = TRUE` to skip the prompt for a
 #' deliberate automated re-deposit. Reviewer-mode sandbox writes are unaffected.
+#' R only: Python and Stata replace on `overwrite` alone (a recorded
+#' divergence, docs/qa-audit-2026-12-05/decisions.md).
 #' @param provenance Logical. Whether to write the `.provenance.json`
 #' sidecar. Default `TRUE` (skipped for `.RData` / `.rda`).
 #' @param vintage Character. Optional vintage tag (e.g. `"2026-05"`)
@@ -2837,7 +2839,9 @@ dw_diff_profile <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 #' Default `"m:1"`.
 #' @param ... Passed to `dplyr::left_join`.
 #'
-#' @return The joined data frame.
+#' @return The joined data frame. A column in both sides that is not a key
+#' gets dplyr's `.x` / `.y` suffixes; Python's `dw_merge()` gives `_x` /
+#' `_y` (a recorded divergence, docs/qa-audit-2026-12-05/decisions.md).
 #'
 #' @seealso [dw_use()] (used to materialise `using` when a path is
 #' supplied); [dw_compare()] for a row-level diff.

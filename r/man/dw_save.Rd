@@ -78,7 +78,9 @@ deposits.}
 \item{force}{Logical. Default `FALSE`. Overwriting an EXISTING producer
 deposit requires confirmation: interactively `dw_save()` prompts `[y/N]`;
 non-interactively it stops. Pass `force = TRUE` to skip the prompt for a
-deliberate automated re-deposit. Reviewer-mode sandbox writes are unaffected.}
+deliberate automated re-deposit. Reviewer-mode sandbox writes are unaffected.
+R only: Python and Stata replace on \code{overwrite} alone (a recorded
+divergence, docs/qa-audit-2026-12-05/decisions.md).}
 
 \item{provenance}{Logical. Whether to write the `.provenance.json`
 sidecar. Default `TRUE` (skipped for `.RData` / `.rda`).}

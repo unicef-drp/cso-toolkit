@@ -36,7 +36,9 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{...}{Passed to `dplyr::left_join`.}
 }
 \value{
-The joined data frame.
+The joined data frame. A column in both sides that is not a key
+gets dplyr's \code{.x} / \code{.y} suffixes; Python's \code{dw_merge()} gives \code{_x} /
+\code{_y} (a recorded divergence, docs/qa-audit-2026-12-05/decisions.md).
 }
 \description{
 Thin wrapper around `dplyr::left_join` that warns when the actual
