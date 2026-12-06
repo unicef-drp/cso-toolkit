@@ -1573,7 +1573,10 @@ dw_save <- function(x,
 #' canonical source and re-archives the hash sidecar. No effect when
 #' `stage` is not active.
 #' @param ... Format-specific arguments passed through to the underlying
-#' reader.
+#' reader. For `.csv`, `.tsv` and `.txt` that is `data.table::fread()`; a
+#' blank cell in a text column (`,,` or `,"",`) reads as `NA`, as in
+#' Python and Stata. Pass `na.strings` to choose the missing strings
+#' yourself: `na.strings = NULL` keeps a blank as `""`.
 #'
 #' @return The loaded object. Tabular formats are coerced to the requested
 #' `as` shape.
