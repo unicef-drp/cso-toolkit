@@ -140,7 +140,7 @@ In a project set to `collaboration: multi-producer`, `dw_save` also refuses to r
 
 `dw_save` will not silently replace an existing deposit:
 
-- **R and Python.** `overwrite = NULL` (`None` in Python), the default, resolves to `TRUE` in reviewer mode, because the sandbox is gitignored and safe to re-run, and to `FALSE` in producer mode or when no mode is set.
+- **R and Python.** `overwrite = NULL` (`None` in Python), the default, resolves to `TRUE` in reviewer mode for a sandbox target, because the sandbox is gitignored and safe to re-run, and to `FALSE` in producer mode, when no mode is set, and for a canonical or Z: target, even with `allow_canonical_write = TRUE`.
 - **Stata.** No `overwrite` option: `save, replace` always replaces the primary, and the canonical deposits are protected by the reviewer-mode guard instead.
 
 When the gate is closed, it checks every destination the write will touch (the primary and, for a producer, the Teams and Z: mirrors) and stops if any already exists (Python raises `FileExistsError`). Pass `overwrite = TRUE` to replace.

@@ -8,7 +8,7 @@ The audit in this folder and the line-up batches of step 3 (#292–#305) left 14
 
 | # | Difference | Decision | Done in |
 |---|---|---|---|
-| 1 | **Reviewer re-save without `overwrite`** (audit D1). R replaces the sandbox file (`overwrite = NULL` means `TRUE` in reviewer mode); Python raises `FileExistsError`; Stata always replaces. | Python follows R. Producer saves keep `overwrite = False`. | #309 |
+| 1 | **Reviewer re-save without `overwrite`** (audit D1). R replaces the sandbox file (`overwrite = NULL` means `TRUE` in reviewer mode); Python raises `FileExistsError`; Stata always replaces. | Python follows R. Producer saves keep `overwrite = False`. Also decided (JP, 6 Dec, on the review of #309): the reviewer default is `TRUE` for sandbox targets only, in R and Python; a canonical or Z: target needs an explicit `overwrite`, even with `allow_canonical_write = TRUE`. | #309 |
 | 2 | **A blank cell in a text column** (#280, item 4). R (`fread`) reads `""`, Python missing; a literal `NA` is missing in both. R writes `NA` as a blank, so an R round trip turns `NA` into `""`. | R follows Python: a blank is missing. | — |
 | 3 | **The current user.** Sidecars look up `USERNAME` → `LOGNAME` → `USER` → `LNAME`; the generated profiles and Stata's `dw_load_config` pick the user block by `USERNAME` → `USER` (→ `c(username)`). Stata's sidecar helper gives `""` when all are unset; R and Python fall back to the OS user. | One order everywhere: `USERNAME` → `LOGNAME` → `USER` → `LNAME` → the OS user. | — |
 | 4 | **A `dw_api_fetch` `metadata=` key that the toolkit also sets** (`api`, `cache_key`, `fetched_at`, ...). R drops the caller's key; Python lets it win. | The toolkit's value wins in both, with a warning in the envelope. | — |

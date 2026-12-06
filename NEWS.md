@@ -10,11 +10,13 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 - **Python's `dw_save()` replaces a reviewer's sandbox file without
   `overwrite`, as R's does.** The default is now `overwrite=None`: `True`
-  in reviewer mode, `False` in producer mode or with no mode set. A
-  reviewer re-running a script used to get `FileExistsError` on the
-  second save. Producer saves are unchanged. Step 4, decision 1
-  (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
-  `test_dw_io_mode_contract.py`.
+  for a reviewer's sandbox target, `False` in producer mode or with no
+  mode set. A reviewer re-running a script used to get `FileExistsError`
+  on the second save. Producer saves are unchanged. In both languages a
+  canonical or Z: target needs an explicit `overwrite`, even with
+  `allow_canonical_write`: R's default replaced it in reviewer mode. Step
+  4, decision 1 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_dw_io_mode_contract.py`, `test-dw_io-mode-contract.R`.
 
 ### Fixed
 
