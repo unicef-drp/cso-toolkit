@@ -556,9 +556,10 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #' UNESCO UIS API fetcher
 #'
 #' Internal. Builds the URL as `<base>/<endpoint>?key1=val1&...` and parses
-#' the JSON response into a data frame: `$records` when present, a top-level
-#' array, or a single object of scalars as one row. Any other body is
-#' refused, pointing to `api = "json_get"`, as in Python.
+#' the JSON response into a data frame, as Python does: the `records` member
+#' when present, any top-level array (an empty one is a 0-row frame), or an
+#' object of scalars (nulls included) as one row. Any other body is refused,
+#' pointing to `api = "json_get"`.
 #'
 #' @param endpoint Character. UIS endpoint (e.g. `"indicators"`).
 #' @param params Named list. Query parameters.
@@ -594,19 +595,48 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 			"[cso_toolkit.dw_api/_fetch_uis] UIS API returned non-JSON body (URL: %s).\n  First 300 chars: %s\n  Fix: verify the endpoint name; the UIS API redirects bad endpoints to an HTML error page.",
 			url, substr(txt, 1, 300)), call. = FALSE)
 	})
-	if (is.list(body) && !is.data.frame(body) && !is.null(body$records)) {
-		return(as.data.frame(body$records))
+	# jsonlite tells an object from an array by its names: `{}` has
+	# character(0), `[]` has NULL.
+	is_object <- is.list(body) && !is.data.frame(body) && !is.null(names(body))
+	frame <- NULL
+	if (is_object && !is.null(body[["records"]])) {
+		frame <- .dw_uis_frame(body[["records"]])
+	} else if (!is_object) {
+		frame <- .dw_uis_frame(body)
+	} else if (all(vapply(body, function(v) is.null(v) || (is.atomic(v) && length(v) == 1L),
+	                      logical(1)))) {
+		# An object of scalars is one row (a null is NA); `{}` is one row with
+		# no columns, as pandas makes it.
+		row <- lapply(body, function(v) if (is.null(v)) NA else v)
+		frame <- if (length(row)) {
+			as.data.frame(row, stringsAsFactors = FALSE, check.names = FALSE)
+		} else {
+			structure(list(), names = character(0), row.names = 1L, class = "data.frame")
+		}
 	}
-	if (is.data.frame(body)) return(body)
-	# A single object of scalars is one row; anything deeper does not fit the
-	# CSV cache.
-	if (is.list(body) && length(body) && !is.null(names(body)) &&
-	    all(vapply(body, function(v) is.atomic(v) && length(v) == 1L, logical(1)))) {
-		return(as.data.frame(body, stringsAsFactors = FALSE))
-	}
+	if (!is.null(frame)) return(frame)
 	stop(sprintf(
 		"[cso_toolkit.dw_api/_fetch_uis] UIS endpoint '%s' returned a non-tabular response (top-level type %s).\n  Fix: fetch it with api=\"json_get\" and the full URL (cached as .rds), then build the frame from the parsed body. A different ext= does not help here: this fetcher only returns frames.",
 		endpoint, if (is.list(body)) "object" else class(body)[[1]]), call. = FALSE)
+}
+
+#' A parsed JSON array as a data frame, as `pandas.DataFrame(list)` makes it
+#'
+#' Objects are rows; scalars are one column named `"0"`; arrays of arrays are
+#' columns `"0"`, `"1"`, ...; an empty array is a 0 x 0 frame. `NULL` when
+#' the array is none of these (it is refused by the caller).
+#' @keywords internal
+#' @noRd
+.dw_uis_frame <- function(x) {
+	if (is.data.frame(x)) return(x)
+	if (is.list(x) && !length(x)) return(data.frame())
+	if (is.matrix(x)) {
+		out <- as.data.frame(x, stringsAsFactors = FALSE)
+		names(out) <- as.character(seq_len(ncol(out)) - 1L)
+		return(out)
+	}
+	if (is.atomic(x)) return(data.frame(`0` = x, check.names = FALSE, stringsAsFactors = FALSE))
+	NULL
 }
 
 #' SDMX data fetcher (rsdmx)
