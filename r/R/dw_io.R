@@ -2262,7 +2262,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 		sha256 = .dw_sha256_file(frozen_path),
 		bytes = unname(file.size(frozen_path)),
 		fetched_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
-		fetched_by = unname(Sys.info()[["user"]]),
+		fetched_by = .dw_current_user(),
 		dw_mode = .try_get("dw_mode") %||% "unknown"
 	)
 	sidecar <- paste0(frozen_path, ".provenance.json")
@@ -2969,12 +2969,15 @@ dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose 
 	as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%S%z", tz = "UTC")
 }
 
-#' The user name recorded in sidecars and compared by the multi-producer guards
+#' The current user, wherever the toolkit records or looks up one
 #'
 #' `USERNAME` (Windows), then `LOGNAME`, `USER`, `LNAME` (macOS, Linux), then
 #' the operating system's user: the order of Python's
 #' `os.environ.get("USERNAME") or getpass.getuser()`, so R and Python record
-#' the same name on every platform (#178). `""` only when nothing is set.
+#' the same name on every platform (#178). Sidecars, the multi-producer
+#' guards, the pull record, publish payloads, report preambles and generated
+#' headers all use it, and the generated profiles and Stata follow the same
+#' order (step 4, decision 3). `""` only when nothing is set.
 #' @keywords internal
 #' @noRd
 .dw_current_user <- function() {

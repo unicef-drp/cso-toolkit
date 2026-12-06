@@ -11,7 +11,7 @@ create_profile(
   output_path = ".",
   include_dw_mode = TRUE,
   include_z_drive_check = FALSE,
-  author = Sys.getenv("USERNAME", unset = Sys.info()[["user"]]),
+  author = .dw_current_user(),
   overwrite = FALSE,
   verbose = NULL,
   debug = NULL
@@ -23,7 +23,7 @@ dw_create_profile(
   output_path = ".",
   include_dw_mode = TRUE,
   include_z_drive_check = FALSE,
-  author = Sys.getenv("USERNAME", unset = Sys.info()[["user"]]),
+  author = .dw_current_user(),
   overwrite = FALSE,
   verbose = NULL,
   debug = NULL
@@ -51,6 +51,7 @@ drive letters, so a dead-mapped Z: cannot hang the profile; other paths
 use `dir.exists()`.}
 
 \item{author}{Character. Author name for the header. Defaults to the
+current user: \code{USERNAME}, then \code{LOGNAME}, \code{USER}, \code{LNAME}, then the
 system user.}
 
 \item{overwrite}{Logical. If `FALSE` (default), stops when the target
