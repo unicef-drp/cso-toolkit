@@ -518,8 +518,12 @@ if (RECORD && n_fail == 0) {
       toolkit = toolkit,
       r_version = paste(R.version$major, R.version$minor, sep = "."),
       platform = R.version$platform,
-      user = if (attr(user, "status") == 0L && length(user)) user[1] else
-        Sys.getenv("USERNAME", Sys.getenv("USER")),
+      # git's user.name, else the toolkit's order (USERNAME, LOGNAME, USER,
+      # LNAME, then the system user), as in profile.R and the sidecars.
+      user = if (attr(user, "status") == 0L && length(user)) user[1] else {
+        u <- Sys.getenv(c("USERNAME", "LOGNAME", "USER", "LNAME"))
+        c(u[nzchar(u)], tryCatch(Sys.info()[["user"]], error = function(e) ""))[1]
+      },
       checked_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
       check_script_sha = git("hash-object", "tools/check.R")[1])
     dir.create(".checks", showWarnings = FALSE)
