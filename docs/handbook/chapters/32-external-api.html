@@ -666,7 +666,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>"uis"</code></td>
 <td><code>endpoint</code> (<code>"indicators"</code>), <code>params</code></td>
-<td><code>jsonlite</code></td>
+<td><code>httr</code>, <code>jsonlite</code></td>
 <td><code>requests</code></td>
 </tr>
 <tr class="even">
@@ -708,7 +708,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>"github_raw"</code></td>
 <td><code>owner_repo</code>, <code>ref</code> (<code>"main"</code>), <code>path</code></td>
-<td><code>readr</code></td>
+<td><code>httr</code>, <code>readr</code></td>
 <td><code>requests</code></td>
 </tr>
 <tr class="odd">
@@ -720,40 +720,36 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>"json_get"</code></td>
 <td><code>url</code></td>
-<td><code>jsonlite</code></td>
+<td><code>httr</code>, <code>jsonlite</code></td>
 <td><code>requests</code></td>
 </tr>
 <tr class="odd">
 <td><code>"csv"</code></td>
 <td><code>url</code></td>
-<td><code>readr</code></td>
+<td><code>httr</code>, <code>readr</code></td>
 <td><code>requests</code>, <code>pandas</code></td>
 </tr>
 </tbody>
 </table>
-<p>For <code>github_raw</code>, pin <code>ref</code> to a tag or commit when the file must not change under you; <code>"main"</code> follows the branch. The file’s extension decides how it is parsed: <code>.csv</code>, <code>.tsv</code> and <code>.json</code> become a table or a parsed object, anything else a vector of lines.</p>
-<p>The two languages differ in what happens to extra arguments. R passes them through <code>...</code> to the underlying call (<code>httr::GET()</code>, <code>readr::read_csv()</code>, <code>rsdmx::readSDMX()</code> and so on). Python’s fetchers ignore keywords they do not name, except <code>csv</code>, which passes them to <code>pandas.read_csv()</code>. Python’s HTTP fetchers take a <code>timeout</code> in seconds (<code>dw_api_fetch(..., timeout = 600)</code>), with a default per source of 60 to 300 seconds; R relies on the package’s own. If a Python fetcher fails on a missing or wrong argument, <code>dw_api_fetch</code> re-raises the <code>TypeError</code> or <code>KeyError</code> as a <code>RuntimeError</code> that names the cache key and the arguments. <code>sdmx1</code> takes a dataflow version only inside <code>flowRef</code> (<code>"AGENCY,FLOW,VERSION"</code>), so the Python <code>sdmx</code> fetcher warns, rather than sending it, when <code>version</code> is given separately. The World Bank sources call different clients (<code>wbstats</code> in R, <code>wbgapi</code> in Python); the Python fetcher reshapes <code>wbgapi</code>’s result to the layout <code>wbstats</code> gives, one row per country and year with <code>iso3c</code>, <code>country</code>, <code>date</code> and a column per indicator, so <code>dw_pop()</code> reads a <code>wb</code> cache written by either language.</p>
-<p>Sources whose results do not flatten into a table (nested JSON, plain text, list-columns, arbitrary files) default to RDS in R and pickle in Python, as the table above shows. Pass <code>ext =</code> to override the default, for example to keep a UIS response that is not flat:</p>
+<p><code>uis</code> returns a table, built the same way in both languages: the body’s <code>records</code> member, any top-level array (an empty one gives an empty table), or an object of scalars as one row (a null reads as missing). Any other body is refused, with a pointer to <code>api = "json_get"</code>, which caches the parsed object. <code>json_get</code> and <code>http</code> fetch an http(s) URL only; <code>csv</code> also reads a local path. For <code>github_raw</code>, pin <code>ref</code> to a tag or commit when the file must not change under you; <code>"main"</code> follows the branch. The file’s extension decides how it is parsed: <code>.csv</code>, <code>.tsv</code> and <code>.json</code> become a table or a parsed object, anything else a vector of lines.</p>
+<p>The two languages differ in what happens to extra arguments. R passes them through <code>...</code> to the underlying call (<code>httr::GET()</code>, <code>readr::read_csv()</code>, <code>rsdmx::readSDMX()</code> and so on). Python’s fetchers ignore keywords they do not name, except <code>csv</code>, which passes them to <code>pandas.read_csv()</code>. Python’s HTTP fetchers take a <code>timeout</code> in seconds (<code>dw_api_fetch(..., timeout = 600)</code>), with a default per source of 60 to 300 seconds; R relies on <code>httr</code>’s own, and for <code>sdmx_codelist</code>, <code>unsd_sdg</code> and <code>http</code> accepts <code>config = httr::timeout(600)</code> among the extra arguments. Name it <code>config =</code>: passed unnamed, it lands in the fetcher’s next argument (<code>headers</code>, <code>version</code> or <code>endpoint</code>). R decodes a body by the charset the server declares; without one, as UTF-8 when the bytes are valid UTF-8, and otherwise as Latin-1 with a warning, so a wrongly encoded accent shows up in the data rather than the table being lost. If a Python fetcher fails on a missing or wrong argument, <code>dw_api_fetch</code> re-raises the <code>TypeError</code> or <code>KeyError</code> as a <code>RuntimeError</code> that names the cache key and the arguments. <code>sdmx1</code> takes a dataflow version only inside <code>flowRef</code> (<code>"AGENCY,FLOW,VERSION"</code>), so the Python <code>sdmx</code> fetcher warns, rather than sending it, when <code>version</code> is given separately. The World Bank sources call different clients (<code>wbstats</code> in R, <code>wbgapi</code> in Python); the Python fetcher reshapes <code>wbgapi</code>’s result to the layout <code>wbstats</code> gives, one row per country and year with <code>iso3c</code>, <code>country</code>, <code>date</code> and a column per indicator, so <code>dw_pop()</code> reads a <code>wb</code> cache written by either language.</p>
+<p>Sources whose results do not flatten into a table (nested JSON, plain text, list-columns, arbitrary files) default to RDS in R and pickle in Python, as the table above shows; pass <code>ext =</code> to override the default. A UIS response that is not flat is one of them: <code>uis</code> refuses it, so fetch it with <code>json_get</code> and the full URL, which caches the parsed object:</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-2-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-1" role="tab" aria-controls="tabset-2-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-2" role="tab" aria-controls="tabset-2-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">
 <div id="tabset-2-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-2-1-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>raw_tree <span class="ot">&lt;-</span> <span class="fu">dw_api_fetch</span>(</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">api       =</span> <span class="st">"uis"</span>,</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">endpoint  =</span> <span class="st">"indicators"</span>,</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">params    =</span> <span class="fu">list</span>(<span class="at">indicator =</span> <span class="st">"299905"</span>),</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">cache_key =</span> <span class="st">"uis_entrance_age_primary_raw"</span>,</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">ext       =</span> <span class="st">"rds"</span></span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">api       =</span> <span class="st">"json_get"</span>,</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">url       =</span> <span class="st">"https://api.uis.unesco.org/api/public/data/indicators?indicator=299905"</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">cache_key =</span> <span class="st">"uis_entrance_age_primary_raw"</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-2-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>raw_tree <span class="op">=</span> dw_api_fetch(</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    api<span class="op">=</span><span class="st">"uis"</span>,</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    endpoint<span class="op">=</span><span class="st">"indicators"</span>,</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    params<span class="op">=</span>{<span class="st">"indicator"</span>: <span class="st">"299905"</span>},</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    cache_key<span class="op">=</span><span class="st">"uis_entrance_age_primary_raw"</span>,</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    ext<span class="op">=</span><span class="st">"pkl"</span>,</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    api<span class="op">=</span><span class="st">"json_get"</span>,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    url<span class="op">=</span><span class="st">"https://api.uis.unesco.org/api/public/data/indicators?indicator=299905"</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    cache_key<span class="op">=</span><span class="st">"uis_entrance_age_primary_raw"</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -860,7 +856,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="when-a-live-fetch-fails" class="level2" data-number="6.7">
 <h2 data-number="6.7" class="anchored" data-anchor-id="when-a-live-fetch-fails"><span class="header-section-number">6.7</span> When a live fetch fails</h2>
-<p>A live fetch can fail for reasons that have nothing to do with your code. In Python every fetcher goes through one HTTP helper that turns a timeout into <code>TimeoutError</code>, a connection failure into <code>ConnectionError</code> and an HTTP error status into <code>RuntimeError</code>. Each message carries the method, the URL and a fix; the status error adds the code and the first 300 characters of the response body. R fetchers raise the underlying package’s error (for example from <code>httr::stop_for_status()</code>), without the <code>[cso_toolkit.*]</code> prefix. <a href="../appendices/c-error-taxonomy.html">Appendix C</a> shows the messages and how to tell a blocked call from a failed one.</p>
+<p>A live fetch can fail for reasons that have nothing to do with your code. Every fetcher that reads a URL goes through one HTTP helper, in both languages. In Python it turns a timeout into <code>TimeoutError</code>, a connection failure into <code>ConnectionError</code> and an HTTP error status into <code>RuntimeError</code>; in R each stops with an error. Each message has the <code>[cso_toolkit.dw_api]</code> prefix, the method, the URL and a fix; the status error adds the code and the first 300 characters of the response body. (<code>csv</code> reads a local path directly, without the helper.) <a href="../appendices/c-error-taxonomy.html">Appendix C</a> shows the messages and how to tell a blocked call from a failed one.</p>
 <div class="callout callout-style-simple callout-warning callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
