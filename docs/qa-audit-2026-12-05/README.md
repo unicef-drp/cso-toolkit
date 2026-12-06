@@ -115,7 +115,7 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     - **The absent-value-column warning fell short of the envelope**: Python's had no prefix, and neither had a `Fix:` line. Both now list the data columns and say the same words.
 
     Four differences are left for a decision: the statistics' format, which the `markdown_report` parity case leaves out, and three the case records as pending: NA counted as a unique case (R) or not (Python), the summary N (rows in R, non-missing values in Python), and the SD of one value (NA in R, blank in Python).
-  - **Batch 11, the per-API fetchers:** apis-aggregation-vendoring gaps 48 and 49 are closed. The new twins `test-dw_api-fetchers.R` and `test_dw_api_fetchers.py` mock the HTTP layer (`local_mocked_bindings` on jsonlite, httr, readr, rsdmx and wbstats in R; `requests.get` or `_http_call` in Python) and check:
+  - **Batch 11, the per-API fetchers** (#304): apis-aggregation-vendoring gaps 48 and 49 are closed. The new twins `test-dw_api-fetchers.R` and `test_dw_api_fetchers.py` mock the HTTP layer (`local_mocked_bindings` on jsonlite, httr, readr, rsdmx and wbstats in R; `requests.get` or `_http_call` in Python) and check:
     - UIS URL encoding (B4) and vector parameters, and the `records` unwrap;
     - `sdmx_codelist`'s URL, columns, description variants and shape refusal;
     - `unsd_sdg`'s form body and its empty-codes refusal;
@@ -130,7 +130,23 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     - **Python's non-tabular UIS refusal gave advice that could not work** (pass `ext="pkl"`; the fetcher refuses before `ext` is used).
 
     Two differences are left for a decision: a UIS body that is neither `records` nor a table (R returns it as parsed, which `ext = "rds"` can cache; Python makes a dict of scalars one row and refuses anything deeper), and HTTP status errors (httr's own message in R, the envelope in Python). Spaces in a UIS query are sent as `%20` in R and `+` in Python; servers read both the same.
-  - Next: Stata `dw_compare` (gap 25).
+  - **Batch 12, Stata `dw_compare`:** io-core gap 25 is closed. The new suite `test_dw_compare.do` checks:
+    - added, removed and common rows, changed cells, `r(col_changed)` and `r(col_identical)`;
+    - `tol()`, and missing values (on one side a change, on both not);
+    - `.dta` added to a bare name, and `valuevars()`;
+    - a column on one side only;
+    - the `report()` file;
+    - the data in memory kept, after a comparison and after a refusal;
+    - each refusal, with its return code and the envelope: a missing file (601), the same file twice (198), an id variable missing on either side (198), a `valuevars()` column missing on either side (198), ids that are not unique (459), and no value column (198).
+
+    It found three bugs, all fixed (`dw_compare` v1.3):
+    - **A column in the reference only stopped the comparison** with r(111), although the help says the columns common to both files are compared. They now are; the one-sided columns are listed and returned in `r(col_only_ref)` and `r(col_only_cur)`.
+    - **`report()` wrote the Reference, Current and ID vars lines blank.**
+    - **The refusals lacked the envelope**, and an id variable missing on one side was reported as "not unique" with r(111).
+
+    Two differences from R and Python are left for a decision: Stata counts changed cells, R and Python changed rows; and R and Python fold `""`, `"NA"`, `"N/A"`, `"NULL"` and `"."` together and apply `tol` only to the columns declared numeric (default 1e-5), while Stata compares strings exactly and applies `tol()` to every numeric column (default 1e-8). Gap 12 (empty and missing inputs) also still needs a decision.
+
+    This was the last line-up batch. Next: the decisions in step 4.
 
 ## Next steps
 
