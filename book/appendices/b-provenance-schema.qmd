@@ -46,7 +46,7 @@ The following fields appear in every sidecar. The table gives the JSON key, its 
 | `sha256` | string \| null | Hex SHA-256 of the primary file's bytes, computed after the file is written. In R it is `null` when the optional `digest` package is not installed; Stata writes it through Stata's Python integration (Stata 16+) and omits the key without it (#191). | R / Py / Stata |
 | `datasignature` | string | Stata's native `datasignature` content hash (a checksum of variable names and values), written alongside `sha256`. **Stata only.** | Stata |
 | `vintage` | string \| null | Optional vintage tag (e.g. `"2026-05"`), echoed from the `vintage` argument; `null` when not supplied (Python); R writes `{}`. **R/Python only** (Stata records vintage inside `metadata`, see below). | R / Py |
-| `isid` | array\<string\> \| null | The key columns asserted unique before the write (the `isid` quality contract). `null` (Python) / `{}` (R) when no uniqueness check was requested. Stata, where `idvars()` is required, writes the `idvars()` variables, abbreviations expanded. | R / Py / Stata |
+| `isid` | array\<string\> \| null | The key columns asserted unique before the write (the `isid` quality contract). `null` (Python) / `{}` (R) when no uniqueness check was requested. Stata, where `idvars()` is required, writes the `idvars()` variables, abbreviations expanded (an `isid` option after a comma, such as `missok`, is not part of it). | R / Py / Stata |
 | `idvars` | string | The `idvars()` string as passed to Stata's uniqueness check, space-separated, written beside `isid`. **Stata only.** | Stata |
 | `schema` | object | The shape of the written data: `rows`, `cols`, and (R/Python only) `columns`. Empty object `{}` (Python) or empty array `[]` (R) when the object was not a data frame. | R / Py / Stata |
 | `metadata` | object | The caller-supplied descriptive metadata. Present only when the caller passed `metadata` (R/Python); Stata always writes the block. | R / Py / Stata |
@@ -138,7 +138,7 @@ produces a sidecar of this shape:
 }
 ```
 
-The Python sidecar is the same shape: the helper builds the identical key set, serialises with `json.dump(..., indent=2)`, and computes `sha256` by streaming the file in 64-KiB blocks. R serialises with `jsonlite::write_json(..., auto_unbox = TRUE, pretty = TRUE)`. The two pretty-printers differ in whitespace, and `auto_unbox` means a single-key `isid` in R collapses to a bare string rather than a one-element array — but the keys, types, and values otherwise match.
+The Python sidecar is the same shape: the helper builds the identical key set, serialises with `json.dump(..., indent=2)`, and computes `sha256` by streaming the file in 64-KiB blocks. R serialises with `jsonlite::write_json(..., auto_unbox = TRUE, pretty = TRUE)`. The two pretty-printers differ in whitespace, but the keys, types and values match; R keeps a one-column `isid` as a one-element array despite `auto_unbox`.
 
 ## Multi-producer lineage fields
 
