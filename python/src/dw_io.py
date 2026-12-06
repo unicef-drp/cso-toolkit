@@ -19,7 +19,9 @@ v0.4.0 mode-contract tightening (issue #14):
   remain local-first (v0.3.0 preserved).
 * **`overwrite` default flipped** ``True → False`` for :func:`dw_save`
   — protects against silent re-write of frozen deposits.  Breaking
-  change; see ``NEWS.md`` migration notes.
+  change; see ``NEWS.md`` migration notes.  Since step 4 (decision 1)
+  the default is ``None``: ``True`` for a reviewer's sandbox target,
+  ``False`` otherwise, as in R.
 
 Mode is a SESSION property only — set by ``dw_mode`` in
 ``~/.config/user_config.yml`` and read by ``profile_DW-Production.py``
@@ -875,8 +877,9 @@ def dw_save(
       successful write fans out to BOTH mirrors when both are available.
 
     Overwrite gate: ``overwrite=None`` (the default) means ``True`` in
-    reviewer mode, where re-running a sandbox write is safe, and
-    ``False`` otherwise, as in R.  When the gate is on, the check
+    reviewer mode for a sandbox target, where re-running a write is safe,
+    and ``False`` otherwise (a canonical or Z: target too, even with
+    ``allow_canonical_write=True``), as in R.  When the gate is on, the check
     examines every destination that will be written (primary, Teams
     mirror, Z: mirror) — :func:`dw_save` raises ``FileExistsError`` if
     ANY of them exists.  Pass ``overwrite=True`` to replace.
@@ -1001,11 +1004,14 @@ def dw_save(
     is_reviewer = dw_mode == "reviewer"
     is_producer = dw_mode == "producer"
 
-    # overwrite=None follows R (v0.4.1): True in reviewer mode, where the
-    # sandbox write is safe to re-run; False in producer mode or with no
-    # mode set (step 4, decision 1, docs/qa-audit-2026-12-05/decisions.md).
+    # overwrite=None follows R (v0.4.1): True in reviewer mode for a sandbox
+    # target, which is safe to re-run; False in producer mode, with no mode
+    # set, and for a canonical or Z: target even with allow_canonical_write
+    # (step 4, decision 1, docs/qa-audit-2026-12-05/decisions.md).
+    # dw_is_canonical() counts a path under dwZDrive as canonical, so
+    # is_canon covers the Z: target too.
     if overwrite is None:
-        overwrite = is_reviewer
+        overwrite = is_reviewer and not is_canon
 
     if is_reviewer and not allow_canonical_write and (is_canon or is_under_z):
         where = "Z: drive" if is_under_z else "canonical (Teams) deposit"

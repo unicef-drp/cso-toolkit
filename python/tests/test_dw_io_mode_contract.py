@@ -172,6 +172,30 @@ def test_reviewer_explicit_overwrite_false_still_refuses(tmp_path):
     assert pd.read_csv(path)["a"].tolist() == [1]
 
 
+@pytest.mark.parametrize("target", ["canonical", "z"])
+def test_reviewer_default_does_not_overwrite_a_canonical_or_z_file(tmp_path, target):
+    # Step 4, decision 1 (JP, 6 Dec, on the review of #309): the reviewer's
+    # overwrite default is True for sandbox targets only. A canonical or Z:
+    # file needs an explicit overwrite, even with allow_canonical_write.
+    root = tmp_path / target
+    root.mkdir()
+    if target == "canonical":
+        _state.configure(dw_mode="reviewer", teamsWrkData=str(tmp_path / "wrk"),
+                         teamsFolderCanonical=str(root))
+    else:
+        _state.configure(dw_mode="reviewer", teamsWrkData=str(tmp_path / "wrk"),
+                         dwZDrive=str(root), dw_z_available=True)
+    path = root / "x.csv"
+    m.dw_save(pd.DataFrame({"a": [1]}), str(path), allow_canonical_write=True)
+    with pytest.raises(FileExistsError) as err:
+        m.dw_save(pd.DataFrame({"a": [9]}), str(path), allow_canonical_write=True)
+    _envelope(err.value)
+    assert pd.read_csv(path)["a"].tolist() == [1]
+    m.dw_save(pd.DataFrame({"a": [9]}), str(path), allow_canonical_write=True,
+              overwrite=True)
+    assert pd.read_csv(path)["a"].tolist() == [9]
+
+
 def test_resave_with_no_mode_set_refuses_by_default(tmp_path):
     _state.configure(dw_mode=None, teamsWrkData=str(tmp_path))
     path = tmp_path / "x.csv"

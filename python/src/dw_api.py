@@ -300,7 +300,8 @@ def dw_api_fetch(
 
     # ``refresh=True`` over an existing cache is the explicit confirmation
     # to replace it: pass ``overwrite=True`` so dw_save's overwrite gate
-    # (default False) does not refuse the documented refresh.  Without
+    # (closed by default outside a reviewer's sandbox) does not refuse the
+    # documented refresh.  Without
     # refresh an existing cache is a hit (above) and is never replaced.
     replacing = bool(refresh) and Path(cache_path).exists()
 
