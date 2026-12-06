@@ -1035,6 +1035,14 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 </tr>
 <tr class="even">
+<td><code>vendor_package_folder</code></td>
+<td>json</td>
+<td>The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="odd">
 <td><code>vendor_update_path</code></td>
 <td>json</td>
 <td>cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals</td>
@@ -1042,7 +1050,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>verbosity_options</code></td>
 <td>json</td>
 <td>dw_verbosity sets the dw.verbose and dw.debug options, leaves a setting it is not given unchanged, and invisibly returns the effective settings, where debug implies verbose</td>
@@ -1050,7 +1058,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>verify_z_mirror</code></td>
 <td>json</td>
 <td>dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops</td>
@@ -1058,7 +1066,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>version_compare</code></td>
 <td>json</td>
 <td>Toolkit versions compare numerically (0.10.0 is newer than 0.9.1)</td>
@@ -1068,7 +1076,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>51 cases: 110 language checks, 43 gaps, 0 divergences. A certificate records each check as a pass.</p>
+<p>52 cases: 112 language checks, 44 gaps, 0 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
 <li><code>agg_footnote</code>, Stata: Stata has no generate_agg_footnote. (coverage matrix)</li>
@@ -1109,6 +1117,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <li><code>toolkit_version_stamp</code>, Stata: Stata has no dw_toolkit_version; each .ado carries its own version line. (coverage matrix)</li>
 <li><code>unicef_allowlist</code>, Stata: Stata has no URL freeze. (coverage matrix)</li>
 <li><code>vendor_check_target</code>, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)</li>
+<li><code>vendor_package_folder</code>, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)</li>
 <li><code>vendor_update_path</code>, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)</li>
 <li><code>verbosity_options</code>, Python: Python has no dw_verbosity; each function takes verbose. (coverage matrix)</li>
 <li><code>verbosity_options</code>, Stata: Stata has no dw_verbosity. (coverage matrix)</li>
@@ -1348,14 +1357,14 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>cso_toolkit_diff</code></td>
-<td><code>vendor_update_path</code></td>
-<td><code>vendor_update_path</code></td>
+<td><code>vendor_package_folder</code>, <code>vendor_update_path</code></td>
+<td><code>vendor_package_folder</code>, <code>vendor_update_path</code></td>
 <td>—</td>
 </tr>
 <tr class="odd">
 <td><code>cso_toolkit_pull</code></td>
-<td><code>vendor_update_path</code></td>
-<td><code>vendor_update_path</code></td>
+<td><code>vendor_package_folder</code>, <code>vendor_update_path</code></td>
+<td><code>vendor_package_folder</code>, <code>vendor_update_path</code></td>
 <td>—</td>
 </tr>
 <tr class="even">
