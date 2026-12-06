@@ -667,10 +667,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="the-overwrite-gate" class="level3" data-number="5.3.4">
 <h3 data-number="5.3.4" class="anchored" data-anchor-id="the-overwrite-gate"><span class="header-section-number">5.3.4</span> The overwrite gate</h3>
-<p><code>dw_save</code> will not silently replace an existing deposit, and the default depends on the language:</p>
+<p><code>dw_save</code> will not silently replace an existing deposit:</p>
 <ul>
-<li><strong>R.</strong> <code>overwrite = NULL</code> (the default) resolves to <code>TRUE</code> in reviewer mode, because the sandbox is gitignored and safe to re-run, and to <code>FALSE</code> in producer mode or when no mode is set.</li>
-<li><strong>Python.</strong> <code>overwrite=False</code> in every mode, so a reviewer re-run also needs <code>overwrite=True</code>.</li>
+<li><strong>R and Python.</strong> <code>overwrite = NULL</code> (<code>None</code> in Python), the default, resolves to <code>TRUE</code> in reviewer mode for a sandbox target, because the sandbox is gitignored and safe to re-run, and to <code>FALSE</code> in producer mode, when no mode is set, and for a canonical or Z: target, even with <code>allow_canonical_write = TRUE</code>.</li>
 <li><strong>Stata.</strong> No <code>overwrite</code> option: <code>save, replace</code> always replaces the primary, and the canonical deposits are protected by the reviewer-mode guard instead.</li>
 </ul>
 <p>When the gate is closed, it checks every destination the write will touch (the primary and, for a producer, the Teams and Z: mirrors) and stops if any already exists (Python raises <code>FileExistsError</code>). Pass <code>overwrite = TRUE</code> to replace.</p>
