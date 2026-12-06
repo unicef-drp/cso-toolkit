@@ -1,4 +1,9 @@
-*! version 1.2 22NOV2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.3 06DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! v1.3: compares the columns common to both files, as the help says (a
+*!       column on one side only stopped with r(111)), returned as
+*!       r(col_only_ref) / r(col_only_cur); report() writes the paths and
+*!       idvars (they were blank); every refusal has the envelope, and an
+*!       id variable missing on one side is named (it read "not unique").
 *! v1.2: stops when current() and reference() are the same file (#111).
 *! v1.1: `} else {` on one line stopped every call ("code follows on the
 *!       same line as close brace"); found by the parity certificate (#190).
@@ -38,7 +43,8 @@ program define   dw_compare, rclass
         if substr("`f'", -4, .) != ".dta" local f "`f'.dta"
         cap confirm file "`f'"
         if _rc {
-            noi di as error "{phang}dw_compare: file not found ({it:`side'}): `f'{p_end}"
+            noi di as error "{phang}[cso_toolkit.dw_compare] File not found (`side'): `f'{p_end}"
+            noi di as error "{phang}  Fix: check the path; a name without .dta gets it added.{p_end}"
             error 601
         }
         local `side'_path "`f'"
@@ -54,32 +60,80 @@ program define   dw_compare, rclass
     }
     if "`label'" == "" local label "dw_compare"
 
+    * The columns of each side, read without loading the data.
+    quietly describe using "`current_path'", varlist
+    local cur_vars `r(varlist)'
+    quietly describe using "`reference_path'", varlist
+    local ref_vars `r(varlist)'
+    local col_only_ref : list ref_vars - cur_vars
+    local col_only_cur : list cur_vars - ref_vars
+
     *----------------------------------------------------------
     * 2. Load reference, rename value-columns with _ref suffix
     *----------------------------------------------------------
     preserve
 
     quietly use "`reference_path'", clear
+    * Every id variable must be in both files (abbreviations are expanded
+    * against the reference, as before).
+    capture unab ids : `idvars'
+    if _rc {
+        local missing_ids "`idvars'"
+        local side reference
+        local cols "`ref_vars'"
+    }
+    else {
+        local idvars `ids'
+        local missing_ids : list idvars - cur_vars
+        local side current
+        local cols "`cur_vars'"
+    }
+    if "`missing_ids'" != "" {
+        noi di as error "{phang}[cso_toolkit.dw_compare] idvars() [`missing_ids'] not found in `side'. Its columns: `cols'.{p_end}"
+        noi di as error "{phang}  Fix: pass id variables that are in both files.{p_end}"
+        restore
+        error 198
+    }
     capture isid `idvars'
     if _rc {
         local saved_rc = _rc
-        noi di as error "{phang}dw_compare: reference is not unique on idvars [`idvars'].{p_end}"
+        noi di as error "{phang}[cso_toolkit.dw_compare] idvars [`idvars'] do not uniquely identify reference.{p_end}"
+        noi di as error "{phang}  Fix: add the variables that make a row unique to idvars(), or remove the duplicate rows.{p_end}"
         restore
         error `saved_rc'
     }
     quietly count
     local n_ref = r(N)
 
-    * If valuevars not specified, default to "every variable other than idvars"
+    * If valuevars not specified, default to every column in both files
+    * other than idvars; a column on one side only is listed, not compared.
     if "`valuevars'" == "" {
-        unab _all_ : _all
-        local valuevars : list _all_ - idvars
+        local common : list ref_vars & cur_vars
+        local valuevars : list common - idvars
     }
     else {
-        unab valuevars : `valuevars'
+        capture unab vals : `valuevars'
+        if _rc {
+            local missing_vals "`valuevars'"
+            local side reference
+            local cols "`ref_vars'"
+        }
+        else {
+            local valuevars `vals'
+            local missing_vals : list valuevars - cur_vars
+            local side current
+            local cols "`cur_vars'"
+        }
+        if "`missing_vals'" != "" {
+            noi di as error "{phang}[cso_toolkit.dw_compare] valuevars() [`missing_vals'] not found in `side'. Its columns: `cols'.{p_end}"
+            noi di as error "{phang}  Fix: pass value columns that are in both files, or omit valuevars() to compare every column they share.{p_end}"
+            restore
+            error 198
+        }
     }
     if "`valuevars'" == "" {
-        noi di as error "{phang}dw_compare: no value columns to compare (after removing idvars).{p_end}"
+        noi di as error "{phang}[cso_toolkit.dw_compare] No value columns to compare: the files share only idvars [`idvars'].{p_end}"
+        noi di as error "{phang}  Fix: check that both files hold the value columns, or pass them in valuevars().{p_end}"
         restore
         error 198
     }
@@ -99,7 +153,8 @@ program define   dw_compare, rclass
     capture isid `idvars'
     if _rc {
         local saved_rc = _rc
-        noi di as error "{phang}dw_compare: current is not unique on idvars [`idvars'].{p_end}"
+        noi di as error "{phang}[cso_toolkit.dw_compare] idvars [`idvars'] do not uniquely identify current.{p_end}"
+        noi di as error "{phang}  Fix: add the variables that make a row unique to idvars(), or remove the duplicate rows.{p_end}"
         restore
         error `saved_rc'
     }
@@ -172,6 +227,12 @@ program define   dw_compare, rclass
     if `"`col_identical'"' != "" {
         noi di as txt "  columns identical                    :`col_identical'"
     }
+    if "`col_only_ref'" != "" {
+        noi di as txt "  columns only in reference : `col_only_ref'"
+    }
+    if "`col_only_cur'" != "" {
+        noi di as txt "  columns only in current   : `col_only_cur'"
+    }
     noi di as txt "{hline 60}"
 
     *----------------------------------------------------------
@@ -181,9 +242,10 @@ program define   dw_compare, rclass
         tempname mh
         file open `mh' using "`report'", write text replace
         file write `mh' "# dw_compare report — `label'" _n _n
-        file write `mh' "- Reference: ``"reference_path"''" _n
-        file write `mh' "- Current  : ``"current_path"''" _n
-        file write `mh' "- ID vars  : ``"idvars"''" _n
+        * Paths and idvars in Markdown code spans (char 96 is the backtick).
+        file write `mh' "- Reference: " _char(96) "`reference_path'" _char(96) _n
+        file write `mh' "- Current  : " _char(96) "`current_path'" _char(96) _n
+        file write `mh' "- ID vars  : " _char(96) "`idvars'" _char(96) _n
         file write `mh' "- Tolerance: `tol' (numeric)" _n _n
         file write `mh' "## Row counts" _n _n
         file write `mh' "| segment | rows |" _n
@@ -217,6 +279,8 @@ program define   dw_compare, rclass
     return scalar n_changed   = `n_changed_total'
     return local  col_changed `"`col_changed'"'
     return local  col_identical `"`col_identical'"'
+    return local  col_only_ref "`col_only_ref'"
+    return local  col_only_cur "`col_only_cur'"
 
     restore
 end
