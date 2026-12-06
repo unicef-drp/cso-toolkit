@@ -21,14 +21,15 @@
     "user",
     "dw_mode",
     "sha256",
-    "schema"
+    "schema",
+    "isid"
   ],
   "languages": [
     "r",
     "python",
     "stata"
   ],
-  "notes": "Stata records sha256 through its Python integration (Stata 16+); without it the key is absent (#191).",
+  "notes": "Stata records sha256 through its Python integration (Stata 16+); without it the key is absent (#191). isid: Stata writes it since step 4, decision 8.",
   "gaps": {},
   "divergences": {}
 }

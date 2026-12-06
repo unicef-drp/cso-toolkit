@@ -145,7 +145,7 @@ program define case_provenance_sidecar
         file open `fh' using "`sc'", read text
         file read `fh' line
         while r(eof) == 0 {
-            foreach k in path written_at user dw_mode sha256 schema {
+            foreach k in path written_at user dw_mode sha256 schema isid {
                 if strpos(`"`macval(line)'"', `""`k'":"') local found `found' `k'
             }
             if ustrregexm(`"`macval(line)'"', `""rows": *([0-9]+)"') local rows = ustrregexs(1)
@@ -155,7 +155,7 @@ program define case_provenance_sidecar
         file close `fh'
     }
     local missing ""
-    foreach k in path written_at user dw_mode sha256 schema {
+    foreach k in path written_at user dw_mode sha256 schema isid {
         local in : list k in found
         if !`in' {
             if `"`missing'"' != "" local missing `"`missing', "'
