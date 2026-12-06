@@ -6,6 +6,28 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Changed
+
+- **One order for the current user, in every language and every place.**
+  `USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the operating
+  system's user. The sidecars already used it. These did not:
+  - the generated R and Python profiles and the project template's
+    profile, and Stata's `dw_load_config`, which picked the user block by
+    `USERNAME` then `USER`;
+  - `pulled_by` (R and Python) and R's publish payload: `USERNAME` then
+    `USER`;
+  - R's report preamble, frozen-URL sidecar, and the default author of
+    `create_profile()` and `create_sector_script()`, which took the
+    system user directly or after `USERNAME` only.
+
+  Stata's sidecar helper now falls back to the operating system's user
+  instead of `""`. Python's frozen-URL sidecar no longer fails when no
+  user can be found. Step 4, decision 3
+  (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-current-user-order.R`, `test-create-profile-user-block.R`,
+  `test_current_user_order.py`, `test_profile_user_block.py`,
+  `test_config_user_block.do` (check 9) and `test_dw_stata_helpers.py`.
+
 ### Fixed
 
 - **Stata's `dw_compare` compares the columns both files share**, as its
