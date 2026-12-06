@@ -67,3 +67,23 @@ test_that("the format: large, small, zero and negative values", {
   expect_identical(.dw_report_fmt(c(12345.678, 0.5, 0.0001234, 0, -0.25, -1234.5, NA, NaN)),
                    c("12,345.68", "0.5", "0.000123", "0.00", "-0.25", "-1,234.50", "", ""))
 })
+
+# Review of #318: R read text in the value column as a string column, so a
+# summary counted the text in N and gave no mean; Python reads it as missing
+# (pd.to_numeric(errors = "coerce")). And floating-point noise below 1e-9 of
+# the column's largest value printed differently in each language; it is 0.
+
+test_that("text in the value column is missing in the summaries, as in Python", {
+  md <- stats_report(c("REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE",
+                       "AAA,2019,ED_1,1", "AAA,2020,ED_1,<5", "AAA,2021,ED_1,3"))
+  expect_true("| AAA | 2 | 2.00 | 1.41 | 1.00 | 3.00 |" %in% md)
+})
+
+test_that("floating-point noise is zero: a zero mean, a constant column's SD", {
+  expect_identical(.dw_report_stats(c(0.1, 0.2, -0.3))[["mean"]], 0)
+  expect_identical(.dw_report_stats(c(12.3, 12.3, 12.3))[["sd"]], 0)
+  # One value still has a blank SD; a real small value is kept.
+  expect_true(is.na(.dw_report_stats(12.3)[["sd"]]))
+  expect_identical(.dw_report_fmt(.dw_report_stats(c(0.001, 0.002))[["mean"]]), "0.0015")
+})
+

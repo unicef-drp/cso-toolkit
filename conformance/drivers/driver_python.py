@@ -1046,6 +1046,18 @@ def markdown_report(cid: str) -> None:
               "missing_refused": miss["refused"], "missing_envelope": miss["envelope"]}, cid)
 
 
+def markdown_report_noise(cid: str) -> None:
+    d = _fresh(cid).resolve()
+    shutil.copy(fx("report_noise.csv"), d / "report_noise.csv")
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        m.generate_markdown_report(str(d / "report_noise.csv"), "REF_AREA", "TIME_PERIOD",
+                                   "INDICATOR", "OBS_VALUE", output_path=str(d))
+    rep = _md_report(d / "report_noise.md")
+    out_json({"variable_rows": rep["variable_rows"], "summaries": rep["summaries"]}, cid)
+
+
 def _toolkit_clone(case: dict, d: Path) -> Path:
     """A git clone with r/DESCRIPTION and stub helpers, tagged: the same commit in every driver."""
     import subprocess
@@ -1262,6 +1274,7 @@ CASES = {
     "sector_scripts": sector_scripts,
     "script_rules": script_rules,
     "markdown_report": markdown_report,
+    "markdown_report_noise": markdown_report_noise,
     "vendor_update_path": vendor_update_path,
     "vendor_check_target": vendor_check_target,
     "root_resolve_paths": root_resolve_paths,

@@ -95,6 +95,43 @@ roundtrip <- function(fixture, ext, id) {
 	cl
 }
 
+# A report's preamble, headings, variable table and summary tables, as
+# driver_python.py's _md_report() reads them.
+md_report <- function(p) {
+	ln <- readLines(p, encoding = "UTF-8", warn = FALSE)
+	pre <- ln[startsWith(ln, "- **") & !startsWith(ln, "- **Date and Time**") &
+	          !startsWith(ln, "- **User**")]
+	heads <- ln[startsWith(ln, "#")]
+	tab <- function(h) {
+		i <- match(h, ln)
+		if (is.na(i)) return(list())
+		res <- list()
+		i <- i + 1
+		while (i <= length(ln) && !startsWith(ln[i], "#")) {
+			if (startsWith(ln[i], "| ")) {
+				cells <- strsplit(sub("^\\|", "", sub("\\|$", "", trimws(ln[i]))), " | ", fixed = TRUE)[[1]]
+				res[[length(res) + 1]] <- trimws(cells)
+			}
+			i <- i + 1
+		}
+		res
+	}
+	var <- tab("## Variable Details Preamble")
+	sums <- list()
+	for (h in heads[startsWith(heads, "## Summary by ")]) {
+		t <- tab(h)
+		sums[[sub("^## Summary by ", "", h)]] <- list(header = I(t[[1]]),
+		                                             keys = I(vapply(t[-1], `[`, character(1), 1)),
+		                                             rows = I(lapply(t[-1], I)))
+	}
+	list(preamble = I(pre), headings = I(heads),
+	     variable_header = I(if (length(var)) var[[1]] else character(0)),
+	     variables = I(lapply(var[-1], function(r) I(r[1:2]))),
+	     unique_cases = stats::setNames(lapply(var[-1], `[`, 3), vapply(var[-1], `[`, character(1), 1)),
+	     variable_rows = I(lapply(var[-1], I)),
+	     summaries = sums)
+}
+
 cases <- list(
 	api_inventory = function(id) {
 		d <- .cert_fresh(id)
@@ -429,46 +466,23 @@ cases <- list(
 		                       c(list(file.path(src, "absent.csv")), cols,
 		                         list(output_path = out, verbose = FALSE))); NULL},
 		              error = identity)
-		report <- function(p) {
-			ln <- readLines(p, encoding = "UTF-8", warn = FALSE)
-			pre <- ln[startsWith(ln, "- **") & !startsWith(ln, "- **Date and Time**") &
-			          !startsWith(ln, "- **User**")]
-			heads <- ln[startsWith(ln, "#")]
-			tab <- function(h) {
-				i <- match(h, ln)
-				if (is.na(i)) return(list())
-				res <- list()
-				i <- i + 1
-				while (i <= length(ln) && !startsWith(ln[i], "#")) {
-					if (startsWith(ln[i], "| ")) {
-						cells <- strsplit(sub("^\\|", "", sub("\\|$", "", trimws(ln[i]))), " | ", fixed = TRUE)[[1]]
-						res[[length(res) + 1]] <- trimws(cells)
-					}
-					i <- i + 1
-				}
-				res
-			}
-			var <- tab("## Variable Details Preamble")
-			sums <- list()
-			for (h in heads[startsWith(heads, "## Summary by ")]) {
-				t <- tab(h)
-				sums[[sub("^## Summary by ", "", h)]] <- list(header = I(t[[1]]),
-				                                             keys = I(vapply(t[-1], `[`, character(1), 1)),
-				                                             rows = I(lapply(t[-1], I)))
-			}
-			list(preamble = I(pre), headings = I(heads),
-			     variable_header = I(if (length(var)) var[[1]] else character(0)),
-			     variables = I(lapply(var[-1], function(r) I(r[1:2]))),
-			     unique_cases = stats::setNames(lapply(var[-1], `[`, 3), vapply(var[-1], `[`, character(1), 1)),
-			     variable_rows = I(lapply(var[-1], I)),
-			     summaries = sums)
-		}
-		rep <- report(file.path(out, "report_input.md"))
-		sec <- report(file.path(out, "second.md"))
+		rep <- md_report(file.path(out, "report_input.md"))
+		sec <- md_report(file.path(out, "second.md"))
 		out_json(list(reports = I(sort(list.files(out))), report = rep,
 		              second = list(preamble = sec$preamble, headings = sec$headings,
 		                            variables = sec$variables),
 		              missing_refused = !is.null(e), missing_envelope = !is.null(e) && is_envelope(e)), id)
+	},
+
+	markdown_report_noise = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(d, recursive = TRUE)
+		file.copy(fx("report_noise.csv"), file.path(d, "report_noise.csv"))
+		generate_markdown_report(file.path(d, "report_noise.csv"), "REF_AREA", "TIME_PERIOD",
+		                         "INDICATOR", "OBS_VALUE", output_path = d, verbose = FALSE)
+		rep <- md_report(file.path(d, "report_noise.md"))
+		out_json(list(variable_rows = rep$variable_rows, summaries = rep$summaries), id)
 	},
 
 	vendor_update_path = function(id) {

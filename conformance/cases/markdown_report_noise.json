@@ -1,0 +1,179 @@
+{
+  "id": "markdown_report_noise",
+  "title": "generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages",
+  "surface": [
+    "generate_markdown_report"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "report_noise.csv"
+  ],
+  "expect": {
+    "variable_rows": [
+      [
+        "REF_AREA",
+        "String",
+        "2",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "TIME_PERIOD",
+        "Numeric",
+        "2",
+        "2,020.40",
+        "0.548",
+        "2,020.00",
+        "2,021.00"
+      ],
+      [
+        "INDICATOR",
+        "String",
+        "2",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "OBS_VALUE",
+        "String",
+        "5",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "UNIT_MULT",
+        "Numeric",
+        "1",
+        "12.30",
+        "0.00",
+        "12.30",
+        "12.30"
+      ],
+      [
+        "DELTA",
+        "Numeric",
+        "4",
+        "0.00",
+        "0.187",
+        "-0.3",
+        "0.2"
+      ]
+    ],
+    "summaries": {
+      "Country": {
+        "header": [
+          "REF_AREA",
+          "N",
+          "Mean",
+          "SD",
+          "Min",
+          "Max"
+        ],
+        "keys": [
+          "AAA",
+          "BBB"
+        ],
+        "rows": [
+          [
+            "AAA",
+            "3",
+            "0.00",
+            "0.265",
+            "-0.3",
+            "0.2"
+          ],
+          [
+            "BBB",
+            "1",
+            "4.00",
+            "",
+            "4.00",
+            "4.00"
+          ]
+        ]
+      },
+      "Year": {
+        "header": [
+          "TIME_PERIOD",
+          "N",
+          "Mean",
+          "SD",
+          "Min",
+          "Max"
+        ],
+        "keys": [
+          "2020",
+          "2021"
+        ],
+        "rows": [
+          [
+            "2020",
+            "2",
+            "0.15",
+            "0.0707",
+            "0.1",
+            "0.2"
+          ],
+          [
+            "2021",
+            "2",
+            "1.85",
+            "3.04",
+            "-0.3",
+            "4.00"
+          ]
+        ]
+      },
+      "Indicator": {
+        "header": [
+          "INDICATOR",
+          "N",
+          "Mean",
+          "SD",
+          "Min",
+          "Max"
+        ],
+        "keys": [
+          "ED_1",
+          "ED_2"
+        ],
+        "rows": [
+          [
+            "ED_1",
+            "3",
+            "1.27",
+            "2.38",
+            "-0.3",
+            "4.00"
+          ],
+          [
+            "ED_2",
+            "1",
+            "0.2",
+            "",
+            "0.2",
+            "0.2"
+          ]
+        ]
+      }
+    }
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "notes": "A constant non-integer column (UNIT_MULT, three values of 12.3) has SD 0, and a column whose mean is 0 in exact arithmetic (DELTA; OBS_VALUE for AAA) has mean 0: the noise R's and pandas' arithmetic leave below 1e-9 of the column's largest value prints as 0.00, where the two languages printed different noise (2.18e-15, 9.25e-18). OBS_VALUE holds '<5', so it is a String column in the variable table, and the summaries read it as missing, as Python's pd.to_numeric(errors='coerce') does (R counted and summarised the text). Review of #318; step 4, decision 11.",
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no Markdown report helpers."
+    }
+  },
+  "divergences": {}
+}

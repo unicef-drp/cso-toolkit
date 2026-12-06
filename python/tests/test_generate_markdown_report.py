@@ -98,3 +98,16 @@ def test_process_all_csv_files_one_report_per_csv_in_the_folder_not_below(tmp_pa
     process_all_csv_files(src, *COLS, output_path=out)
     assert sorted(p.name for p in out.iterdir()) == ["a.md", "b.md"]
     assert "- **Filename**: b.csv" in (out / "b.md").read_text(encoding="utf-8").splitlines()
+
+
+def test_floating_point_noise_prints_as_zero(tmp_path):
+    # Review of #318: a constant column's SD and a zero mean printed noise
+    # (2.18e-15, 1.85e-17) that R printed differently; below 1e-9 of the
+    # column's largest value it is 0, in both languages.
+    csv = ("REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE,K\n"
+           "AAA,2019,ED_1,0.1,12.3\nAAA,2020,ED_1,0.2,12.3\nAAA,2021,ED_1,-0.3,12.3\n")
+    md = _report(tmp_path, *COLS, csv=csv)
+    assert "| K | Numeric | 1 | 12.30 | 0.00 | 12.30 | 12.30 |" in md
+    assert "| OBS_VALUE | Numeric | 3 | 0.00 | 0.265 | -0.3 | 0.2 |" in md
+    assert "| AAA | 3 | 0.00 | 0.265 | -0.3 | 0.2 |" in md
+
