@@ -30,7 +30,7 @@ the id key and classifies each value column as identical,
 numerically-equivalent within {bf:tol()}, or different.{p_end}
 
 {pstd}
-The summary reports four counts:{p_end}
+The summary reports five counts:{p_end}
 {phang}
   - {bf:added}: id present in {it:current}, absent in {it:reference}.{p_end}
 {phang}
@@ -38,7 +38,9 @@ The summary reports four counts:{p_end}
 {phang}
   - {bf:common}: id present in both — eligible for value comparison.{p_end}
 {phang}
-  - {bf:changed cells}: total cell-level drift across the common rows.{p_end}
+  - {bf:changed rows}: common rows with at least one changed value, the count R and Python report ({bf:r(n_changed_rows)}).{p_end}
+{phang}
+  - {bf:changed cells}: total cell-level drift across the common rows ({bf:r(n_changed)}).{p_end}
 
 {pstd}
 For a richer Markdown report (per-row diff tables, wiggle room, varlist
