@@ -1676,6 +1676,10 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
       a ``UserWarning`` (UPSTREAM CHANGED) is issued and the sandbox is
       NOT refreshed: rolling inputs forward is the reviewer's decision.
     * ``overwrite=True`` re-copies from the source unconditionally.
+    * A target that is still inside the canonical deposit or its Z: copy
+      after the canonical-to-sandbox mapping (a session that does not
+      redirect ``teamsFolder`` to the sandbox, or a Z: path) raises
+      ``PermissionError`` before any I/O (#226).
 
     The sidecar schema is the R one, so a file staged in R verifies in
     Python and vice versa.
@@ -1697,9 +1701,29 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
         return str(path)
 
     sandbox_path = _dw_canonical_to_sandbox(path)
+    # #226: the mapping does not apply when the session does not redirect
+    # the path's root to the sandbox (a hand-built reviewer session where
+    # teamsFolder == teamsFolderCanonical, for a path outside the Raw/Wrk
+    # roots), nor to a Z: path.  The target is then the canonical deposit
+    # or its Z: copy, and staging would write there (copy the Teams file
+    # onto itself and leave a .staged.json beside it).  Stop before any
+    # I/O.  dw_is_canonical() counts dwZDrive paths too.
+    if dw_is_canonical(sandbox_path):
+        raise PermissionError(
+            f"[cso_toolkit.dw_stage] Refusing to stage '{Path(sandbox_path).name}': "
+            "the target is inside the canonical deposit or its Z: copy.\n"
+            f" Target: {sandbox_path}\n"
+            " Why: dw_stage copies into the reviewer's sandbox, and this path "
+            "does not map to one, so staging would write into the deposit.\n"
+            " Fix: redirect teamsFolder, teamsRawData and teamsWrkData to the "
+            "sandbox in reviewer mode (the standard profile does), or pass the "
+            "sandbox path."
+        )
     mirrors = _dw_remote_mirrors(sandbox_path)
     src_candidates = {k: mirrors.get(k) for k in ("z", "teams")}
-    src_candidates = {k: v for k, v in src_candidates.items() if v}
+    # A source that is the target itself is no source (#226).
+    src_candidates = {k: v for k, v in src_candidates.items()
+                      if v and _normalize(v) != _normalize(sandbox_path)}
     sidecar = sandbox_path + ".staged.json"
     name = Path(sandbox_path).name
 

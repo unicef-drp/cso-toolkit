@@ -298,3 +298,46 @@ def test_dw_use_does_not_stage_by_default(fx):
     m.dw_use(str(fx["teams"]), verify_z=False)
     assert not fx["sidecar"].exists()
     assert not fx["sandbox"].exists()
+
+
+# #226: a hand-built reviewer session where teamsFolder is not redirected
+# (teamsFolder == teamsFolderCanonical) leaves a path under the canonical
+# folder, outside the Raw/Wrk roots, unmapped: the target is the deposit
+# itself.  Staging must stop before any I/O, whatever Z: holds.
+@pytest.fixture
+def unmapped(tmp_path, monkeypatch):
+    teams, z, sb = tmp_path / "teams", tmp_path / "z", tmp_path / "sandbox"
+    for r in (teams, z):
+        (r / "doc").mkdir(parents=True)
+    sb.mkdir()
+    (teams / "doc" / "only_teams.csv").write_text("id\nA\n", encoding="utf-8")
+    (teams / "doc" / "differs.csv").write_text("id\nA\n", encoding="utf-8")
+    (z / "doc" / "differs.csv").write_text("id\nB\n", encoding="utf-8")
+    (z / "doc" / "z_only.csv").write_text("id\nA\n", encoding="utf-8")
+    for key, value in {
+        "dw_mode": "reviewer",
+        "teamsRawData": str(sb), "teamsRawDataCanonical": str(teams / "011_rawdata"),
+        "teamsWrkData": str(sb), "teamsWrkDataCanonical": str(teams / "013_wrkdata"),
+        "teamsFolder": str(teams), "teamsFolderCanonical": str(teams),
+        "dwZDrive": str(z), "dw_z_available": True,
+        "dw_autostage": None,
+    }.items():
+        monkeypatch.setattr(_state, key, value, raising=False)
+    return teams, z
+
+
+@pytest.mark.parametrize("overwrite", [False, True])
+@pytest.mark.parametrize("case", ["z_lacks", "z_differs", "z_path"])
+def test_226_unmapped_canonical_target_stops_and_writes_nothing(unmapped, case, overwrite):
+    teams, z = unmapped
+    p = {"z_lacks": teams / "doc" / "only_teams.csv",
+         "z_differs": teams / "doc" / "differs.csv",
+         "z_path": z / "doc" / "z_only.csv"}[case]
+    before = _sha(teams / "doc" / "differs.csv")
+    with pytest.raises(PermissionError) as ei:
+        m.dw_stage(str(p), overwrite=overwrite)
+    _assert_envelope(ei.value)
+    assert "Refusing to stage" in str(ei.value)
+    assert not Path(str(p) + ".staged.json").exists()
+    assert not Path(str(p) + ".dw_stage.tmp").exists()
+    assert _sha(teams / "doc" / "differs.csv") == before
