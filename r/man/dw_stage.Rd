@@ -60,6 +60,11 @@ two are sha-compared before either is used; disagreement is a
 canonical-integrity STOP. Reviewer-mode only; in producer mode the
 function is a no-op (returns `path` unchanged).
 
+A target that is still inside the canonical deposit or its Z: copy
+after the canonical-to-sandbox mapping (a session that does not
+redirect `teamsFolder` to the sandbox, or a Z: path) is a STOP before
+any I/O (#226): staging would write into the deposit.
+
 Sidecar suffix is `<path>.staged.json` (distinct from
 [dw_save()]'s `.provenance.json` slot, so a sandbox file written by
 dw_save and then staged by dw_stage carries both metadata blocks

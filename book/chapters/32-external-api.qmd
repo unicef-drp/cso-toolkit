@@ -85,44 +85,40 @@ Each source has a thin internal fetcher that loads its package only when that so
 
 | `api =`           | Key arguments (defaults)                                                         | R package          | Python package      |
 |-------------------|----------------------------------------------------------------------------------|--------------------|---------------------|
-| `"uis"`           | `endpoint` (`"indicators"`), `params`                                            | `jsonlite`         | `requests`          |
+| `"uis"`           | `endpoint` (`"indicators"`), `params`                                            | `httr`, `jsonlite` | `requests`          |
 | `"sdmx"`          | `providerId`, `flowRef`, `key`, `version` (R `"1.0"`; Python: in `flowRef`), `start`, `end` | `rsdmx`            | `sdmx1`             |
 | `"sdmx_codelist"` | `agency`, `codelist`, `version` (`"1.0"`)                                        | `httr`, `tibble`   | `requests`          |
 | `"wb"`            | `indicator`, `start_date` (2000), `end_date` (current year)                       | `wbstats`          | `wbgapi`            |
 | `"wb_indicators"` | none                                                                             | `wbstats`          | `wbgapi`            |
 | `"ilo"`           | `flowRef`, `key`, `start`, `end`                                                 | `rsdmx`            | `sdmx1`             |
 | `"unsd_sdg"`      | `series_codes`, `endpoint` (the UNSD `Series/DataCSV` URL)                       | `httr`, `readr`    | `requests`          |
-| `"github_raw"`    | `owner_repo`, `ref` (`"main"`), `path`                                           | `readr`            | `requests`          |
+| `"github_raw"`    | `owner_repo`, `ref` (`"main"`), `path`                                           | `httr`, `readr`    | `requests`          |
 | `"http"`          | `url`, `headers`                                                                 | `httr`             | `requests`          |
-| `"json_get"`      | `url`                                                                            | `jsonlite`         | `requests`          |
-| `"csv"`           | `url`                                                                            | `readr`            | `requests`, `pandas` |
+| `"json_get"`      | `url`                                                                            | `httr`, `jsonlite` | `requests`          |
+| `"csv"`           | `url`                                                                            | `httr`, `readr`    | `requests`, `pandas` |
 
-For `github_raw`, pin `ref` to a tag or commit when the file must not change under you; `"main"` follows the branch. The file's extension decides how it is parsed: `.csv`, `.tsv` and `.json` become a table or a parsed object, anything else a vector of lines.
+`uis` returns a table, built the same way in both languages: the body's `records` member, any top-level array (an empty one gives an empty table), or an object of scalars as one row (a null reads as missing). Any other body is refused, with a pointer to `api = "json_get"`, which caches the parsed object. `json_get` and `http` fetch an http(s) URL only; `csv` also reads a local path. For `github_raw`, pin `ref` to a tag or commit when the file must not change under you; `"main"` follows the branch. The file's extension decides how it is parsed: `.csv`, `.tsv` and `.json` become a table or a parsed object, anything else a vector of lines.
 
-The two languages differ in what happens to extra arguments. R passes them through `...` to the underlying call (`httr::GET()`, `readr::read_csv()`, `rsdmx::readSDMX()` and so on). Python's fetchers ignore keywords they do not name, except `csv`, which passes them to `pandas.read_csv()`. Python's HTTP fetchers take a `timeout` in seconds (`dw_api_fetch(..., timeout = 600)`), with a default per source of 60 to 300 seconds; R relies on the package's own. If a Python fetcher fails on a missing or wrong argument, `dw_api_fetch` re-raises the `TypeError` or `KeyError` as a `RuntimeError` that names the cache key and the arguments. `sdmx1` takes a dataflow version only inside `flowRef` (`"AGENCY,FLOW,VERSION"`), so the Python `sdmx` fetcher warns, rather than sending it, when `version` is given separately. The World Bank sources call different clients (`wbstats` in R, `wbgapi` in Python); the Python fetcher reshapes `wbgapi`'s result to the layout `wbstats` gives, one row per country and year with `iso3c`, `country`, `date` and a column per indicator, so `dw_pop()` reads a `wb` cache written by either language.
+The two languages differ in what happens to extra arguments. R passes them through `...` to the underlying call (`httr::GET()`, `readr::read_csv()`, `rsdmx::readSDMX()` and so on). Python's fetchers ignore keywords they do not name, except `csv`, which passes them to `pandas.read_csv()`. Python's HTTP fetchers take a `timeout` in seconds (`dw_api_fetch(..., timeout = 600)`), with a default per source of 60 to 300 seconds; R relies on `httr`'s own, and for `sdmx_codelist`, `unsd_sdg` and `http` accepts `config = httr::timeout(600)` among the extra arguments. Name it `config =`: passed unnamed, it lands in the fetcher's next argument (`headers`, `version` or `endpoint`). R decodes a body by the charset the server declares; without one, as UTF-8 when the bytes are valid UTF-8, and otherwise as Latin-1 with a warning, so a wrongly encoded accent shows up in the data rather than the table being lost. If a Python fetcher fails on a missing or wrong argument, `dw_api_fetch` re-raises the `TypeError` or `KeyError` as a `RuntimeError` that names the cache key and the arguments. `sdmx1` takes a dataflow version only inside `flowRef` (`"AGENCY,FLOW,VERSION"`), so the Python `sdmx` fetcher warns, rather than sending it, when `version` is given separately. The World Bank sources call different clients (`wbstats` in R, `wbgapi` in Python); the Python fetcher reshapes `wbgapi`'s result to the layout `wbstats` gives, one row per country and year with `iso3c`, `country`, `date` and a column per indicator, so `dw_pop()` reads a `wb` cache written by either language.
 
-Sources whose results do not flatten into a table (nested JSON, plain text, list-columns, arbitrary files) default to RDS in R and pickle in Python, as the table above shows. Pass `ext =` to override the default, for example to keep a UIS response that is not flat:
+Sources whose results do not flatten into a table (nested JSON, plain text, list-columns, arbitrary files) default to RDS in R and pickle in Python, as the table above shows; pass `ext =` to override the default. A UIS response that is not flat is one of them: `uis` refuses it, so fetch it with `json_get` and the full URL, which caches the parsed object:
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
 raw_tree <- dw_api_fetch(
-  api       = "uis",
-  endpoint  = "indicators",
-  params    = list(indicator = "299905"),
-  cache_key = "uis_entrance_age_primary_raw",
-  ext       = "rds"
+  api       = "json_get",
+  url       = "https://api.uis.unesco.org/api/public/data/indicators?indicator=299905",
+  cache_key = "uis_entrance_age_primary_raw"
 )
 ```
 
 #### Python {.unnumbered .unlisted}
 ```python
 raw_tree = dw_api_fetch(
-    api="uis",
-    endpoint="indicators",
-    params={"indicator": "299905"},
+    api="json_get",
+    url="https://api.uis.unesco.org/api/public/data/indicators?indicator=299905",
     cache_key="uis_entrance_age_primary_raw",
-    ext="pkl",
 )
 ```
 :::
@@ -214,7 +210,7 @@ To the sidecar's standard fields, `dw_api_fetch` adds a `metadata` block that re
 }
 ```
 
-`fetch_args` lets a reviewer, or a later producer, see exactly which parameters produced the frozen result. `fetched_at` and `elapsed_secs` give its age and its cost, and `refresh_flag` says whether it was a first fetch or a deliberate re-pull. Whatever you pass as `metadata =` is merged on top, which is how a load-bearing fetch carries a reason, a ticket or a vintage into the sidecar.
+`fetch_args` lets a reviewer, or a later producer, see exactly which parameters produced the frozen result. `fetched_at` and `elapsed_secs` give its age and its cost, and `refresh_flag` says whether it was a first fetch or a deliberate re-pull. Whatever you pass as `metadata =` is added to it, which is how a load-bearing fetch carries a reason, a ticket or a vintage into the sidecar. A key the toolkit sets itself (`api`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`, `fetch_args`, `previous_fetch`) keeps the toolkit's value, in R and Python, and `dw_api_fetch` warns that it dropped yours.
 
 The two languages treat credentials differently. Python replaces the value of any `fetch_args` key whose name looks sensitive (it contains `token`, `auth`, `password`, `secret`, `api_key`, `headers`, `cookie`, `bearer` or a similar substring) with `"<redacted>"` before the sidecar is written. R stores `fetch_args` as passed, so a credential you pass through `...` in R ends up in the sidecar.
 
@@ -247,7 +243,7 @@ inv = dw_api_inventory()
 
 ## When a live fetch fails
 
-A live fetch can fail for reasons that have nothing to do with your code. In Python every fetcher goes through one HTTP helper that turns a timeout into `TimeoutError`, a connection failure into `ConnectionError` and an HTTP error status into `RuntimeError`. Each message carries the method, the URL and a fix; the status error adds the code and the first 300 characters of the response body. R fetchers raise the underlying package's error (for example from `httr::stop_for_status()`), without the `[cso_toolkit.*]` prefix. [Appendix C](../appendices/c-error-taxonomy.qmd) shows the messages and how to tell a blocked call from a failed one.
+A live fetch can fail for reasons that have nothing to do with your code. Every fetcher that reads a URL goes through one HTTP helper, in both languages. In Python it turns a timeout into `TimeoutError`, a connection failure into `ConnectionError` and an HTTP error status into `RuntimeError`; in R each stops with an error. Each message has the `[cso_toolkit.dw_api]` prefix, the method, the URL and a fix; the status error adds the code and the first 300 characters of the response body. (`csv` reads a local path directly, without the helper.) [Appendix C](../appendices/c-error-taxonomy.qmd) shows the messages and how to tell a blocked call from a failed one.
 
 ::: {.callout-warning}
 ## API failures are about the network, not your cache_key

@@ -12,7 +12,7 @@
   "teamsWrkData", "teamsRawData", "dwMetaData",
   "teamsFolder", "teamsFolderCanonical",
   "teamsWrkDataCanonical", "teamsRawDataCanonical",
-  "dw_mode", "dw_apis_allowed",
+  "dw_mode", "dw_apis_allowed", "dw_autostage",
   "dwZDrive", "dw_z_available",
   "dwFunct",
   "dw_url_allowlist", "dw_frozen_root", "githubFolder",
@@ -109,4 +109,19 @@ expect_envelope <- function(message, function_name = NULL) {
     )
   }
   invisible(TRUE)
+}
+
+#' What a mocked `httr::content()` returns, as httr would: the bytes for
+#' `as = "raw"`, the text otherwise. A raw `body` stands for bytes off the
+#' wire; asked for text, it gives `NA` when they are not valid UTF-8, as
+#' `httr::content(as = "text", encoding = "UTF-8")` does.
+mock_content_value <- function(body, as = NULL) {
+  if (identical(as, "raw")) {
+    return(if (is.character(body)) charToRaw(enc2utf8(body)) else body)
+  }
+  if (is.raw(body)) {
+    txt <- rawToChar(body)
+    return(if (validUTF8(txt)) txt else NA_character_)
+  }
+  body
 }

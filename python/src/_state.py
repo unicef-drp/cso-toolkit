@@ -70,7 +70,10 @@ dw_autostage: Optional[bool] = None
 # Z: drive mirror
 # ---------------------------------------------------------------------------
 
-#: Mount point of the Z: drive (typically ``"Z:/"`` on Windows).
+#: The Z: copy of ``teamsFolderCanonical``: a mirror path is this root
+#: followed by the path below ``teamsFolderCanonical``, and reviewer writes
+#: under it are refused.  The template profile derives it as
+#: ``<zDrive>/060.DW-MASTER`` (``zDrive`` defaults to ``"Z:/"``).
 dwZDrive: Optional[str] = None
 
 #: Set by the profile to ``True`` if Z: is reachable, ``False`` otherwise.
@@ -178,15 +181,37 @@ def configure(**kwargs: Any) -> None:
                                  ``"reviewer"``
     ``dw_apis_allowed``          ``bool``             Whether helpers may
                                                       hit external APIs.
-    ``dwZDrive``                 ``str``              Z: drive mount point
-                                                      (``"Z:/"`` on
-                                                      Windows).
+    ``dw_autostage``             ``bool``             Reviewer mode: stage
+                                                      every ``dw_use`` input
+                                                      into the sandbox.
+    ``dwZDrive``                 ``str``              Z: copy of
+                                                      ``teamsFolderCanonical``
+                                                      (``<zDrive>/060.DW-MASTER``
+                                                      in the template).
     ``dw_z_available``           ``bool``             Whether Z: is
                                                       reachable.
     ``dwFunct``                  ``str``              Path to the
                                                       consumer's
                                                       ``00_functions/``
                                                       folder.
+    ``dw_url_allowlist``         sequence of ``str``  Regexes a ``dw_use``
+                                                      URL must match.
+    ``dw_frozen_root``           ``str``              Frozen-cache root for
+                                                      ``dw_use`` URLs.
+    ``githubFolder``             ``str``              Fallback parent of
+                                                      ``_frozen``.
+    ``rootFolder``               ``str``              Where the
+                                                      ``cso_project.yml``
+                                                      search starts.
+    ``dw_collaboration_model``   ``str``              Set by
+                                                      ``dw_collaboration()``;
+                                                      not by hand.
+    ``dw_project_file``          ``str``              Set by
+                                                      ``dw_collaboration()``;
+                                                      not by hand.
+    ``dw_session_start``         ``str``              Set by
+                                                      ``dw_collaboration()``;
+                                                      not by hand.
     ===========================  ===================  =====================
 
     Raises

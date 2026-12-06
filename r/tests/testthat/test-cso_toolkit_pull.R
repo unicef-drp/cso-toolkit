@@ -128,7 +128,7 @@ test_that("diff reports every status against a tag of a local clone", {
 	d2 <- cso_toolkit_diff("0.2.0", toolkit_source = up, verbose = FALSE)
 	expect_identical(d2$status[d2$file == "c.R"], "unchanged")
 	expect_message(cso_toolkit_diff("v0.2.0", toolkit_source = up, verbose = TRUE),
-	               "1 changed|2 changed")
+	               "2 changed, 2 local edit(s), 1 missing locally, 1 missing upstream", fixed = TRUE)
 })
 
 test_that("diff takes the clone's latest release tag, compared numerically", {
@@ -467,4 +467,113 @@ test_that("the real repository at v0.9.1 (network; dry run)", {
 	expect_match(attr(res, "target_commit"), "^[0-9a-f]{40}$")
 	expect_true(all(grepl("^[0-9a-f]{64}$", res$sha256_target)))
 	expect_false(file.exists(file.path(d, "dw_io.R")))
+})
+
+# ---- Lined up with python/tests/test_cso_toolkit_pull.py (QA revisit,
+# apis-aggregation-vendoring gaps 14, 15, 17, 18, 59, 62, 63) ----
+
+drop_source <- function(fd) {
+	p <- file.path(fd, ".toolkit_manifest.yml")
+	writeLines(grep("^source:", readLines(p), invert = TRUE, value = TRUE), p)
+}
+
+test_that("pull without target_version is refused with the envelope, writing nothing", {
+	up <- fake_upstream()
+	fd <- fake_consumer(up)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	old <- mf(fd)
+	err <- tryCatch(cso_toolkit_pull(confirm = FALSE, toolkit_source = up, verbose = FALSE),
+	                error = identity)
+	expect_envelope(err, "cso_toolkit_pull")
+	expect_match(conditionMessage(err), "`target_version` is required", fixed = TRUE)
+	expect_identical(rbytes(file.path(fd, "a.R")), charToRaw("# a at v0.1.0\n"))
+	expect_identical(mf(fd), old)
+})
+
+test_that("a manifest without source: is refused by diff, pull and sync", {
+	up <- fake_upstream()
+	fd <- fake_consumer(up)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	drop_source(fd)
+	calls <- list(
+		cso_toolkit_diff = function() cso_toolkit_diff("v0.2.0", toolkit_source = up, verbose = FALSE),
+		cso_toolkit_pull = function() cso_toolkit_pull("v0.2.0", confirm = FALSE, toolkit_source = up, verbose = FALSE),
+		cso_toolkit_sync = function() cso_toolkit_sync(confirm = FALSE, toolkit_source = up, verbose = FALSE))
+	for (fn in names(calls)) {
+		err <- tryCatch(calls[[fn]](), error = identity)
+		expect_envelope(err, fn)
+		expect_match(conditionMessage(err), "Manifest has no `source:` key", fixed = TRUE, info = fn)
+	}
+	expect_identical(rbytes(file.path(fd, "a.R")), charToRaw("# a at v0.1.0\n"))
+})
+
+test_that("sync without dry_run writes the latest release and re-pins the manifest", {
+	up <- fake_upstream()
+	fd <- fake_consumer(up)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	res <- suppressMessages(suppressWarnings(
+		cso_toolkit_sync(confirm = FALSE, toolkit_source = up, verbose = FALSE)))
+	expect_identical(attr(res, "target_version"), "v0.10.0")
+	expect_identical(rbytes(file.path(fd, "a.R")), tag_blob(up, "v0.10.0", "r/R/a.R"))
+	expect_identical(rbytes(file.path(fd, "m.R")), tag_blob(up, "v0.10.0", "r/R/m.R"))
+	expect_identical(rbytes(file.path(fd, "b.R")), charToRaw("# b at v0.1.0, edited here\n"))
+	expect_true("pulled_version: \"v0.10.0\"   # the pin" %in% mf(fd))
+	act <- stats::setNames(res$action, res$file)
+	expect_identical(unname(act[c("a.R", "m.R", "b.R")]), c("updated", "added", "skipped_local_edit"))
+})
+
+test_that("sync with an explicit target_version moves to that release, not the latest", {
+	up <- fake_upstream()
+	fd <- fake_consumer(up)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	res <- suppressMessages(suppressWarnings(
+		cso_toolkit_sync("v0.2.0", confirm = FALSE, toolkit_source = up, verbose = FALSE)))
+	expect_identical(attr(res, "target_version"), "v0.2.0")
+	expect_identical(rbytes(file.path(fd, "a.R")), tag_blob(up, "v0.2.0", "r/R/a.R"))
+	expect_true("pulled_version: \"v0.2.0\"   # the pin" %in% mf(fd))
+	news <- attr(res, "news")
+	expect_true(any(grepl("## v0.2.0", news)))
+	expect_false(any(grepl("## v0.10.0", news)))
+})
+
+test_that("sync stops with the envelope when the latest release cannot be found", {
+	up <- fake_upstream()
+	fd <- fake_consumer(up)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	withr::local_envvar(CSO_TOOLKIT_ROOT = "")
+	local_mocked_bindings(.cso_upstream_latest_tag = function(source_repo) NULL)
+	old <- mf(fd)
+	err <- tryCatch(cso_toolkit_sync(confirm = FALSE, verbose = FALSE), error = identity)
+	expect_envelope(err, "cso_toolkit_sync")
+	expect_match(conditionMessage(err), "Could not find the latest release of unicef-drp/cso-toolkit",
+	             fixed = TRUE)
+	expect_identical(mf(fd), old)
+})
+
+test_that("diff reports an edited file as changed when pulled_version cannot be read", {
+	# Without the pinned release there is nothing to tell a local edit from an
+	# upstream change, so b.R (edited here, not listed) reads as changed;
+	# e.R is still a local edit because local_edits lists it.
+	up <- fake_upstream()
+	fd <- fake_consumer(up)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	p <- file.path(fd, ".toolkit_manifest.yml")
+	writeLines(sub("v0.1.0", "v0.0.9", readLines(p), fixed = TRUE), p)
+	st <- with(cso_toolkit_diff("v0.2.0", toolkit_source = up, verbose = FALSE),
+	           stats::setNames(status, file))
+	expect_identical(st[["b.R"]], "changed")
+	expect_identical(st[["e.R"]], "local_edit")
+	expect_identical(st[["a.R"]], "changed")
+	expect_identical(st[["c.R"]], "unchanged")
+})
+
+test_that("dry_run skips the uncommitted-changes check", {
+	up <- fake_upstream()
+	fd <- fake_consumer(up)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	put(fd, "c.R", "# c, uncommitted edit\n")
+	res <- suppressWarnings(cso_toolkit_pull("v0.2.0", dry_run = TRUE, toolkit_source = up,
+	                                         verbose = FALSE))
+	expect_identical(res$action[res$file == "a.R"], "would_update")
+	expect_identical(rbytes(file.path(fd, "a.R")), charToRaw("# a at v0.1.0\n"))
 })

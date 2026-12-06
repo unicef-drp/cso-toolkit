@@ -556,13 +556,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>isid</code></td>
 <td>array&lt;string&gt; | null</td>
-<td>The key columns asserted unique before the write (the <code>isid</code> quality contract). <code>null</code> (Python) / <code>{}</code> (R) when no uniqueness check was requested. <strong>R/Python key is <code>isid</code>.</strong></td>
-<td>R / Py</td>
+<td>The key columns asserted unique before the write (the <code>isid</code> quality contract). <code>null</code> (Python) / <code>{}</code> (R) when no uniqueness check was requested. Stata, where <code>idvars()</code> is required, writes the <code>idvars()</code> variables, abbreviations expanded (an <code>isid</code> option after a comma, such as <code>missok</code>, is not part of it).</td>
+<td>R / Py / Stata</td>
 </tr>
 <tr class="even">
 <td><code>idvars</code></td>
 <td>string</td>
-<td>Stata’s equivalent of <code>isid</code> — the space-separated <code>idvars()</code> columns passed to the uniqueness check. <strong>Stata key is <code>idvars</code>.</strong></td>
+<td>The <code>idvars()</code> string as passed to Stata’s uniqueness check, space-separated, written beside <code>isid</code>. <strong>Stata only.</strong></td>
 <td>Stata</td>
 </tr>
 <tr class="odd">
@@ -734,7 +734,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"contact"</span><span class="fu">:</span> <span class="st">"@karavan88"</span></span>
 <span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
 <span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The Python sidecar is the same shape: the helper builds the identical key set, serialises with <code>json.dump(..., indent=2)</code>, and computes <code>sha256</code> by streaming the file in 64-KiB blocks. R serialises with <code>jsonlite::write_json(..., auto_unbox = TRUE, pretty = TRUE)</code>. The two pretty-printers differ in whitespace, and <code>auto_unbox</code> means a single-key <code>isid</code> in R collapses to a bare string rather than a one-element array — but the keys, types, and values otherwise match.</p>
+<p>The Python sidecar is the same shape: the helper builds the identical key set, serialises with <code>json.dump(..., indent=2)</code>, and computes <code>sha256</code> by streaming the file in 64-KiB blocks. R serialises with <code>jsonlite::write_json(..., auto_unbox = TRUE, pretty = TRUE)</code>. The two pretty-printers differ in whitespace, but the keys, types and values match; R keeps a one-column <code>isid</code> as a one-element array despite <code>auto_unbox</code>.</p>
 </section>
 <section id="multi-producer-lineage-fields" class="level2" data-number="B.4">
 <h2 data-number="B.4" class="anchored" data-anchor-id="multi-producer-lineage-fields"><span class="header-section-number">B.4</span> Multi-producer lineage fields</h2>
@@ -856,13 +856,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"sha256"</span><span class="fu">:</span> <span class="st">"4b7e0c9d2a…"</span><span class="fu">,</span></span>
 <span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"schema"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"rows"</span><span class="fu">:</span> <span class="dv">48213</span><span class="fu">,</span> <span class="dt">"cols"</span><span class="fu">:</span> <span class="dv">9</span> <span class="fu">},</span></span>
 <span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"idvars"</span><span class="fu">:</span> <span class="st">"DATAFLOW REF_AREA INDICATOR TIME_PERIOD"</span><span class="fu">,</span></span>
-<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"metadata"</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"Education indicators — UNICEF DW format"</span><span class="fu">,</span></span>
-<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"producer"</span><span class="fu">:</span> <span class="st">"01_dw_prep/012_codes/ed/02_aggregate_uis_sdg.R"</span><span class="fu">,</span></span>
-<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"vintage"</span><span class="fu">:</span> <span class="st">"2026-05"</span><span class="fu">,</span></span>
-<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"_end"</span><span class="fu">:</span> <span class="st">"true"</span></span>
-<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
-<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"isid"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"DATAFLOW"</span><span class="ot">,</span> <span class="st">"REF_AREA"</span><span class="ot">,</span> <span class="st">"INDICATOR"</span><span class="ot">,</span> <span class="st">"TIME_PERIOD"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"metadata"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"title"</span><span class="fu">:</span> <span class="st">"Education indicators — UNICEF DW format"</span><span class="fu">,</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"producer"</span><span class="fu">:</span> <span class="st">"01_dw_prep/012_codes/ed/02_aggregate_uis_sdg.R"</span><span class="fu">,</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"vintage"</span><span class="fu">:</span> <span class="st">"2026-05"</span><span class="fu">,</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"_end"</span><span class="fu">:</span> <span class="st">"true"</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The <code>datasignature</code> value above — <code>"9:9(12345):..."</code> — is a colon-delimited string of variable count, observation count, and two checksums, opaque by design. It is written alongside <code>sha256</code>, and is the only hash when Stata runs without Python: such a session writes no <code>sha256</code> key and a local <code>written_at</code> (<code>28 Jun 2026 14:03:51</code>).</p>
 <div class="callout callout-style-simple callout-warning callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -880,7 +881,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The other differences are smaller but worth cataloguing:</p>
 <ul>
 <li><strong><code>written_at</code> format.</strong> R/Python emit ISO-8601 UTC (<code>2026-06-28T14:03:51+0000</code>). Stata emits the same through its Python integration; without it, its local human-readable clock (<code>28 Jun 2026 14:03:51</code>). A parser that wants a single timestamp type must normalise.</li>
-<li><strong>Key name for the uniqueness columns.</strong> R/Python use <code>isid</code> (an array). Stata uses <code>idvars</code> (a single space-separated string).</li>
+<li><strong>The uniqueness columns.</strong> All three write <code>isid</code>, an array of column names. Stata also writes <code>idvars</code>, the <code>idvars()</code> string as passed (it wrote only <code>idvars</code> before step 4, decision 8).</li>
 <li><strong><code>format</code> field meaning.</strong> In R/Python <code>format</code> is the file’s dispatch format (<code>"csv"</code>, <code>"parquet"</code>, …). In Stata <code>format</code> is a literal schema-version tag, <code>"dw_save.provenance/1"</code>. The same key carries different semantics — do not assume <code>format</code> tells you the file type across all three languages.</li>
 <li><strong><code>schema.columns</code>.</strong> Present in R/Python, absent in Stata (which records only <code>rows</code> and <code>cols</code>).</li>
 <li><strong><code>vintage</code> placement.</strong> A top-level field in R/Python; nested inside <code>metadata</code> in Stata.</li>
@@ -926,7 +927,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="summary" class="level2" data-number="B.8">
 <h2 data-number="B.8" class="anchored" data-anchor-id="summary"><span class="header-section-number">B.8</span> Summary</h2>
-<p>Across R and Python the sidecar is effectively identical — same keys, same types, a byte-level <code>sha256</code>, ISO-8601 UTC timestamps, an <code>isid</code> array, and a full <code>schema.columns</code> list. Stata emits a parallel file with the same intent and most of the same keys, but adds <code>datasignature</code> (and, without Python, has it in place of <code>sha256</code>, with a local timestamp in place of the UTC one), uses <code>idvars</code> for <code>isid</code> and a version tag for <code>format</code>, and omits <code>schema.columns</code>. A cross-language consumer must therefore check whether a Stata sidecar carries <code>sha256</code>, normalise the timestamp when it does not, and never compare <code>datasignature</code> with an R or Python <code>sha256</code>.</p>
+<p>Across R and Python the sidecar is effectively identical — same keys, same types, a byte-level <code>sha256</code>, ISO-8601 UTC timestamps, an <code>isid</code> array, and a full <code>schema.columns</code> list. Stata emits a parallel file with the same intent and most of the same keys, but adds <code>datasignature</code> (and, without Python, has it in place of <code>sha256</code>, with a local timestamp in place of the UTC one), adds <code>idvars</code> beside <code>isid</code>, uses a version tag for <code>format</code>, and omits <code>schema.columns</code>. A cross-language consumer must therefore check whether a Stata sidecar carries <code>sha256</code>, normalise the timestamp when it does not, and never compare <code>datasignature</code> with an R or Python <code>sha256</code>.</p>
 <p>Relevant source files (paths relative to the repository root):</p>
 <ul>
 <li><code>r/R/dw_io.R</code> — <code>.write_provenance()</code> (R write sidecar) and <code>.write_remote_provenance()</code> (remote-URL freeze sidecar)</li>
@@ -937,7 +938,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>r/R/dw_deposit.R</code> — <code>dw_fetch_inputs()</code> (returns the input manifest recorded as <code>metadata.inputs</code>)</li>
 <li><code>python/src/dw_io.py</code> — <code>_write_provenance()</code>, <code>_sha256_file()</code>, <code>_utc_now_iso()</code> (Python write sidecar); <code>_write_remote_provenance()</code> (remote-URL freeze sidecar)</li>
 <li><code>python/src/dw_provenance.py</code> and <code>python/src/dw_deposit.py</code> — the Python siblings of <code>dw_read_provenance()</code>, <code>dw_provenance_diff()</code> and <code>dw_fetch_inputs()</code></li>
-<li><code>stata/src/dw_save.ado</code> — Stata sidecar emission (<code>datasignature</code>, <code>idvars</code>, <code>format: dw_save.provenance/1</code>)</li>
+<li><code>stata/src/dw_save.ado</code> — Stata sidecar emission (<code>datasignature</code>, <code>idvars</code>, <code>isid</code>, <code>format: dw_save.provenance/1</code>)</li>
 <li><code>stata/src/dw_stata_helpers.py</code> — the Python helpers Stata calls for <code>sha256</code>, the UTC <code>written_at</code> and the multi-producer guards</li>
 <li><code>docs/dw_io_reference.md</code> — sidecar field overview</li>
 </ul>

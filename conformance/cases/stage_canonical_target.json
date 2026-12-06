@@ -1,0 +1,29 @@
+{
+  "id": "stage_canonical_target",
+  "title": "dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226)",
+  "surface": [
+    "dw_stage"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "z_lacks_stops": true,
+    "z_differs_stops": true,
+    "z_path_stops": true,
+    "deposit_unchanged": true,
+    "nothing_written": true,
+    "envelope": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "notes": "A hand-built reviewer session that does not redirect teamsFolder (teamsFolder == teamsFolderCanonical) leaves a path under the canonical folder, outside the Raw/Wrk roots, unmapped; a Z: path is never mapped. Each is tried with overwrite FALSE and TRUE. Before #226, R overwrote the Teams file with Z:'s bytes and Python copied the Teams file onto itself; both left a .staged.json in the deposit.",
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no dw_stage; a Stata reviewer reads canonical inputs in place."
+    }
+  },
+  "divergences": {}
+}

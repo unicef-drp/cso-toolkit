@@ -9,7 +9,6 @@ Python port of ``r/R/generate_markdown_report.R``.
 from __future__ import annotations
 
 import datetime as _dt
-import getpass
 import os
 import warnings
 from pathlib import Path
@@ -17,6 +16,8 @@ from typing import List, Optional, Union
 
 import numpy as np
 import pandas as pd
+
+from .dw_project import _current_user
 
 
 def _fmt(x: float) -> str:
@@ -28,17 +29,31 @@ def _fmt(x: float) -> str:
     return f"{x:.3g}"
 
 
+def _tidy(mean: float, sd: float, lo: float, hi: float) -> tuple:
+    """Floating-point noise as 0: a mean or SD below 1e-9 of the largest
+    absolute value.  pandas' and R's arithmetic leave different noise
+    (2.18e-15 for the SD of three 12.3s read from a CSV), which printed
+    differently; R's .dw_report_tidy() does the same.  The SD of equal
+    values is such noise, so it is 0 too; one value's SD stays NaN."""
+    if pd.isna(lo):
+        return mean, sd, lo, hi
+    scale = max(abs(lo), abs(hi))
+    if not pd.isna(mean) and abs(mean) < 1e-9 * scale:
+        mean = 0.0
+    if not pd.isna(sd) and abs(sd) < 1e-9 * scale:
+        sd = 0.0
+    return mean, sd, lo, hi
+
+
 def _variable_details(data: pd.DataFrame) -> pd.DataFrame:
     """Build the per-variable summary table."""
     rows: List[List[str]] = []
     for name in data.columns:
         col = data[name]
         if pd.api.types.is_numeric_dtype(col):
-            rows.append([
-                name, "Numeric", str(col.nunique(dropna=True)),
-                _fmt(col.mean()), _fmt(col.std()),
-                _fmt(col.min()), _fmt(col.max()),
-            ])
+            stats = _tidy(col.mean(), col.std(), col.min(), col.max())
+            rows.append([name, "Numeric", str(col.nunique(dropna=True)),
+                         *(_fmt(v) for v in stats)])
         else:
             rows.append([name, "String", str(col.nunique(dropna=True)),
                          "", "", "", ""])
@@ -54,8 +69,11 @@ def _summarize(data: pd.DataFrame, group_var: str,
     """Summarise ``value_var`` grouped by ``group_var``."""
     if value_var not in data.columns:
         warnings.warn(
-            f"Column {value_var!r} not found in data. "
-            f"Skipping summary statistics for {group_var}.",
+            f"[cso_toolkit.generate_markdown_report] Column '{value_var}' not found in data. "
+            f"Skipping summary statistics for '{group_var}'.\n"
+            f"  Data columns: {', '.join(map(str, data.columns))}\n"
+            "  Fix: pass value_column as one of the data columns; the preamble "
+            "and the variable table are still written.",
             stacklevel=2,
         )
         return None
@@ -66,6 +84,10 @@ def _summarize(data: pd.DataFrame, group_var: str,
         .agg(N="count", Mean="mean", SD="std", Min="min", Max="max")
         .reset_index()
     )
+    stat_cols = ["Mean", "SD", "Min", "Max"]
+    if len(grouped):
+        grouped[stat_cols] = [list(_tidy(*row)) for row in
+                              grouped[stat_cols].itertuples(index=False, name=None)]
     for col in ("N", "Mean", "SD", "Min", "Max"):
         grouped[col] = grouped[col].apply(_fmt) if col != "N" else grouped[col].astype(str)
     return grouped
@@ -108,7 +130,8 @@ def generate_markdown_report(
     value_column
         Numeric column to summarise.
     output_path
-        Directory to write ``<basename>.md`` into.  ``None`` writes to
+        Directory to write ``<basename>.md`` into; a missing folder is
+        created.  ``None`` writes to
         the current working directory.
     """
     csv_file_path = Path(csv_file_path)
@@ -139,7 +162,7 @@ def generate_markdown_report(
         ) from exc
 
     time_date = _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    user = os.environ.get("USERNAME") or getpass.getuser()
+    user = _current_user()
     filename = csv_file_path.name
 
     n_countries = data[country_column].nunique() if country_column in data.columns else None

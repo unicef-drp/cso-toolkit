@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import json
+import math
 import os
 import subprocess
 from typing import Optional
@@ -44,12 +45,16 @@ def parse_iso(x) -> Optional[_dt.datetime]:
 
 
 def current_user() -> str:
-    """USERNAME, LOGNAME, USER, LNAME: R's .dw_current_user() order."""
+    """USERNAME, LOGNAME, USER, LNAME, then the OS user: R's .dw_current_user() order."""
     for var in ("USERNAME", "LOGNAME", "USER", "LNAME"):
         u = os.environ.get(var, "")
         if u:
             return u
-    return ""
+    try:
+        import getpass
+        return getpass.getuser() or ""
+    except Exception:  # no variable set and no password entry
+        return ""
 
 
 def read_sidecar(path: str) -> Optional[dict]:
@@ -65,10 +70,25 @@ def _str1(x) -> str:
     return x if isinstance(x, str) and x else ""
 
 
+def _git_timeout() -> float:
+    """Seconds a git call may take: CSO_GIT_TIMEOUT if a positive finite number, else 60.
+
+    Rounded up to a whole second, as R must (its system2() ignores fractions
+    and treats 0 as no timeout). R's .dw_git_timeout() and Python's
+    dw_project._git_timeout() read the same variable the same way. A call that runs out of time counts as
+    failed (exit 127 below), so git_settled() is False: fail closed.
+    """
+    try:
+        v = float(os.environ.get("CSO_GIT_TIMEOUT", ""))
+    except ValueError:
+        return 60
+    return math.ceil(v) if math.isfinite(v) and v > 0 else 60
+
+
 def _git(folder: str, *args: str) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(["git", "-C", folder, *args], capture_output=True, text=True,
-                              timeout=15)
+                              timeout=_git_timeout())
     except (OSError, subprocess.SubprocessError):
         return subprocess.CompletedProcess(args, 127, "", "")
 

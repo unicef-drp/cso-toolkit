@@ -1,5 +1,8 @@
-*! version 1.0 26MAY2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.2 05DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo
+*! v1.1: the Z: size check reads sizes with -checksum- (it called a
+*!       filesize() function Stata does not have, and stopped the read)
+*! v1.2: -nofallback_canonical- turns the fallback off (it did nothing)
 
 * dw_use -- Stata sibling of the R / Python dw_use() helper.
 *
@@ -36,15 +39,19 @@ program define   dw_use, rclass
           AS(string)          ///
           COLs(string)        ///
           VERIFY_z(string)    ///
-          FALLBACK_canonical  ///
-          NOFALLBACK_canonical ]
+          noFALLBACK_canonical ]
 
     *---------------------------------------------------------------
     * 1. Defaults + flag normalisation
     *---------------------------------------------------------------
-    * `fallback_canonical` defaults to TRUE (matches R / Python).
-    * Allow `nofallback_canonical` as the explicit opt-out.
-    if "`nofallback_canonical'" != "" {
+    * `fallback_canonical` defaults to TRUE (matches R / Python), and
+    * `nofallback_canonical` is the opt-out. Declared as noFALLBACK_canonical,
+    * the option accepts either spelling and the local holds
+    * "nofallback_canonical" only for the opt-out. Declaring FALLBACK_canonical
+    * and NOFALLBACK_canonical side by side, as before, made Stata read
+    * `nofallback_canonical` as turning the first off and set neither local,
+    * so the opt-out did nothing.
+    if "`fallback_canonical'" == "nofallback_canonical" {
         local fb 0
     }
     else {
@@ -336,8 +343,13 @@ program define   dw_use, rclass
                     "{phang}[cso_toolkit.dw_use] Z: mirror missing for: `z_path'. Teams read OK; Z: deposit has not been mirrored yet.{p_end}"
             }
             else if "`verify_z'" == "size" {
-                local primary_size = filesize(`"`resolved'"')
-                local z_size       = filesize(`"`z_path'"')
+                * -checksum- gives the length in bytes as r(filelen).
+                * (Stata has no filesize() function: calling one stopped
+                * every read of a canonical file with a Z: copy, r(133).)
+                quietly checksum `"`resolved'"'
+                local primary_size = r(filelen)
+                quietly checksum `"`z_path'"'
+                local z_size       = r(filelen)
                 if `primary_size' == `z_size' {
                     local z_status "match_size"
                 }

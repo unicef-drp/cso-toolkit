@@ -58,6 +58,13 @@ def fx(tmp_path, monkeypatch):
     }
 
 
+def _assert_envelope(exc):
+    """A dw_stage stop or warning carries the toolkit envelope and a Fix line."""
+    msg = str(exc)
+    assert msg.startswith("[cso_toolkit.dw_stage] "), msg[:120]
+    assert "Fix:" in msg, msg[:200]
+
+
 def test_t1_first_stage_copies_verifies_and_writes_sidecar(fx):
     out = m.dw_stage(str(fx["sandbox"]))
     assert Path(out).exists()
@@ -82,8 +89,9 @@ def test_t2_second_run_skips_the_copy(fx):
 def test_t3_tampered_sandbox_stops_with_drift(fx):
     m.dw_stage(str(fx["sandbox"]))
     fx["sandbox"].write_text("id,value\nXXX,9\n", encoding="utf-8")
-    with pytest.raises(RuntimeError, match="SANDBOX DRIFT"):
+    with pytest.raises(RuntimeError, match="SANDBOX DRIFT") as err:
         m.dw_stage(str(fx["sandbox"]))
+    _assert_envelope(err.value)
 
 
 def test_t4_overwrite_restores_from_source(fx):
@@ -102,16 +110,20 @@ def test_t5_upstream_change_warns_and_does_not_recopy(fx):
     fx["teams"].write_text(new_text, encoding="utf-8")
     fx["z"].write_text(new_text, encoding="utf-8")
     before = _sha(fx["sandbox"])
-    with pytest.warns(UserWarning, match="UPSTREAM CHANGED"):
+    with pytest.warns(UserWarning, match="UPSTREAM CHANGED") as rec:
         out = m.dw_stage(str(fx["sandbox"]))
+    w = [r.message for r in rec if "UPSTREAM CHANGED" in str(r.message)][0]
+    _assert_envelope(w)
+    assert "'regions.csv' on Z differs" in str(w)
     assert Path(out).exists()
     assert _sha(fx["sandbox"]) == before
 
 
 def test_t6_mirrors_disagree_stops_before_any_copy(fx):
     fx["z"].write_text("id,value\nDIFFERENT,1\n", encoding="utf-8")
-    with pytest.raises(RuntimeError, match="CANONICAL INTEGRITY"):
+    with pytest.raises(RuntimeError, match="CANONICAL INTEGRITY") as err:
         m.dw_stage(str(fx["sandbox"]))
+    _assert_envelope(err.value)
     assert not fx["sidecar"].exists()
     assert not Path(str(fx["sandbox"]) + ".dw_stage.tmp").exists()
 
@@ -151,14 +163,16 @@ def test_teams_only_source_is_used_when_z_lacks_the_file(fx):
 def test_missing_everywhere_raises_not_found(fx):
     fx["z"].unlink()
     fx["teams"].unlink()
-    with pytest.raises(FileNotFoundError, match="not found in sandbox, Z:, or Teams"):
+    with pytest.raises(FileNotFoundError, match="not found in sandbox, Z:, or Teams") as err:
         m.dw_stage(str(fx["sandbox"]))
+    _assert_envelope(err.value)
 
 
 def test_sandbox_copy_without_sidecar_stops(fx):
     fx["sandbox"].write_text(SRC_TEXT, encoding="utf-8")
-    with pytest.raises(RuntimeError, match="no archived hash sidecar"):
+    with pytest.raises(RuntimeError, match="no archived hash sidecar") as err:
         m.dw_stage(str(fx["sandbox"]))
+    _assert_envelope(err.value)
 
 
 def test_sidecar_of_another_type_is_refused(fx):
@@ -166,8 +180,9 @@ def test_sidecar_of_another_type_is_refused(fx):
     sc = json.loads(fx["sidecar"].read_text(encoding="utf-8"))
     sc["type"] = "dw_save"
     fx["sidecar"].write_text(json.dumps(sc), encoding="utf-8")
-    with pytest.raises(RuntimeError, match="expected 'dw_stage'"):
+    with pytest.raises(RuntimeError, match="expected 'dw_stage'") as err:
         m.dw_stage(str(fx["sandbox"]))
+    _assert_envelope(err.value)
 
 
 def test_mtime_matches_rs_format(fx):
@@ -218,8 +233,9 @@ def test_failed_copy_retries_then_stops_and_cleans_up(fx, monkeypatch):
         raise OSError(28, "No space left on device")
 
     monkeypatch.setattr(shutil, "copyfile", failing_copy)
-    with pytest.raises(RuntimeError, match="COPY INTEGRITY"):
+    with pytest.raises(RuntimeError, match="COPY INTEGRITY") as err:
         m.dw_stage(str(fx["sandbox"]))
+    _assert_envelope(err.value)
     assert len(calls) == 2  # one retry, as in R
     assert not Path(str(fx["sandbox"]) + ".dw_stage.tmp").exists()
     assert not fx["sandbox"].exists()
@@ -282,3 +298,46 @@ def test_dw_use_does_not_stage_by_default(fx):
     m.dw_use(str(fx["teams"]), verify_z=False)
     assert not fx["sidecar"].exists()
     assert not fx["sandbox"].exists()
+
+
+# #226: a hand-built reviewer session where teamsFolder is not redirected
+# (teamsFolder == teamsFolderCanonical) leaves a path under the canonical
+# folder, outside the Raw/Wrk roots, unmapped: the target is the deposit
+# itself.  Staging must stop before any I/O, whatever Z: holds.
+@pytest.fixture
+def unmapped(tmp_path, monkeypatch):
+    teams, z, sb = tmp_path / "teams", tmp_path / "z", tmp_path / "sandbox"
+    for r in (teams, z):
+        (r / "doc").mkdir(parents=True)
+    sb.mkdir()
+    (teams / "doc" / "only_teams.csv").write_text("id\nA\n", encoding="utf-8")
+    (teams / "doc" / "differs.csv").write_text("id\nA\n", encoding="utf-8")
+    (z / "doc" / "differs.csv").write_text("id\nB\n", encoding="utf-8")
+    (z / "doc" / "z_only.csv").write_text("id\nA\n", encoding="utf-8")
+    for key, value in {
+        "dw_mode": "reviewer",
+        "teamsRawData": str(sb), "teamsRawDataCanonical": str(teams / "011_rawdata"),
+        "teamsWrkData": str(sb), "teamsWrkDataCanonical": str(teams / "013_wrkdata"),
+        "teamsFolder": str(teams), "teamsFolderCanonical": str(teams),
+        "dwZDrive": str(z), "dw_z_available": True,
+        "dw_autostage": None,
+    }.items():
+        monkeypatch.setattr(_state, key, value, raising=False)
+    return teams, z
+
+
+@pytest.mark.parametrize("overwrite", [False, True])
+@pytest.mark.parametrize("case", ["z_lacks", "z_differs", "z_path"])
+def test_226_unmapped_canonical_target_stops_and_writes_nothing(unmapped, case, overwrite):
+    teams, z = unmapped
+    p = {"z_lacks": teams / "doc" / "only_teams.csv",
+         "z_differs": teams / "doc" / "differs.csv",
+         "z_path": z / "doc" / "z_only.csv"}[case]
+    before = _sha(teams / "doc" / "differs.csv")
+    with pytest.raises(PermissionError) as ei:
+        m.dw_stage(str(p), overwrite=overwrite)
+    _assert_envelope(ei.value)
+    assert "Refusing to stage" in str(ei.value)
+    assert not Path(str(p) + ".staged.json").exists()
+    assert not Path(str(p) + ".dw_stage.tmp").exists()
+    assert _sha(teams / "doc" / "differs.csv") == before

@@ -11,11 +11,11 @@ The idea that holds it together is *single-switch routing*. You set `dw_mode` on
 
 ## The switch: `dw_mode` in `user_config.yml`
 
-Each person keeps a configuration file at `~/.config/user_config.yml` (on Windows, `%USERPROFILE%/.config/user_config.yml`). It is per machine and per user and is never committed. One file serves every CSO project on the machine. Following DW-Production's template (`_config_template/user_config.yml`, which `create_official_stats_project()` also writes), your settings sit in a block named after your user name: `USERNAME` on Windows, `USER` on macOS and Linux.
+Each person keeps a configuration file at `~/.config/user_config.yml` (on Windows, `%USERPROFILE%/.config/user_config.yml`). It is per machine and per user and is never committed. One file serves every CSO project on the machine. Following DW-Production's template (`_config_template/user_config.yml`, which `create_official_stats_project()` also writes), your settings sit in a block named after your user name: `USERNAME`, then `LOGNAME`, `USER` and `LNAME`, then the operating system's user. That is the name the toolkit records in sidecars, in all three languages.
 
 ```yaml
 jpazevedo:
-  githubFolder: "C:/GitHub/mytasks"
+  githubFolder: "C:/GitHub/mytasks"                  # read by DW-Production's profile, not the toolkit's templates
   teamsRoot: "C:/Users/jpazevedo/UNICEF/Chief Statistician Office - Documents"
   dw_mode: "reviewer"                                # producer | reviewer
   sandboxRoot: "C:/Users/jpazevedo/dw-repro"         # used only when dw_mode = reviewer
@@ -104,7 +104,7 @@ dw_load_config, filepath("`c(tmpdir)'/dw_test_config.yml") user(tester) project(
 ```
 
 - **`filepath()`** overrides the default path, `$HOME/.config/user_config.yml`, then `%USERPROFILE%/.config/user_config.yml`. Note the order: Stata looks at `HOME` first, the R and Python profiles at `USERPROFILE` first. If both are set and differ, pass `filepath()`.
-- **`user()`** is the block to read. The default is `USERNAME`, then `USER`, then `c(username)`, the profiles' order.
+- **`user()`** is the block to read. The default is `USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then `c(username)`, the profiles' order.
 - **`project()`** is the name looked up in `dw_mode_by_project`. The default is the name of the folder holding `.git`, searched upward from the working directory. Always pass it in a profile: in a git worktree the folder name is not the project.
 
 The parser handles the subset the schema needs: `key: value` lines, nesting by indentation two levels deep (the user block, then `dw_mode_by_project`), optional single or double quotes, blank lines, `#` comments and trailing inline comments. It does not handle lists, anchors or multi-line strings. Any other block, such as a `datalib:` block another tool reads, is skipped whole, so its keys never become toolkit globals. Unknown keys are ignored.
@@ -112,6 +112,27 @@ The parser handles the subset the schema needs: `key: value` lines, nesting by i
 It recognises `dw_mode`, `dw_mode_by_project`, `teamsWrkData`, `teamsRawData`, `teamsWrkDataCanonical`, `teamsRawDataCanonical`, `teamsFolderCanonical`, `dwZDrive`, `dwZDriveUNC` (read by `dw_map_drive`) and `sandboxRoot`. Each key found is set as a matching `$`-global and returned in `r()`, along with `r(filepath)`, `r(user)`, `r(project)` and `r(dw_mode_source)` (which key the mode came from). A missing file stops with error 601; a missing or invalid `dw_mode`, or a scalar `dw_mode_by_project`, stops with error 459 and the YAML to add.
 
 `dw_load_config` sets exactly the keys the YAML provides. It does not derive mode-aware paths (next section); the profile do-file does that itself after the loader returns.
+
+### Stata: `dw_map_drive`
+
+{{< include ../_generated/badges/dw_map_drive.md >}}
+
+On a fresh Windows machine the Z: share may not be mapped yet. `dw_map_drive` maps it from the same `user_config.yml`, with `net use`, and never touches a working mapping unless told to. It is the toolkit's port of datalib's `mapzdrive`.
+
+```stata
+dw_map_drive                                  // read the config; map Z: if it is not there
+dw_map_drive, dryrun                          // print the net use command; change nothing
+dw_map_drive, discover                        // print the share Z: is mapped to now
+dw_map_drive, letter(Y:) unc(\\host\share)    // explicit; no config needed
+```
+
+- **`letter()`** and **`unc()`** override the config. Without them it calls `dw_load_config` (with `config()` as its `filepath()`, if given) and takes the letter from `dwZDrive` (only its first character counts, so `"Z:/060.DW-MASTER"` maps `Z:`) and the share from `dwZDriveUNC`. The letter defaults to `Z:`; a missing share stops with error 198 and suggests `discover`. It does not need `dw_mode`, so it works before the rest of the config is in place.
+- **`persistent(yes|no)`** is passed to `net use /persistent:`; default `yes`.
+- **`force`** remaps a letter already mapped to a different share (`net use /delete`, then map). Without it that case stops with error 198 and names both shares.
+- **`dryrun`** prints the command(s) it would run and returns.
+- **`discover`** prints the share the letter is mapped to now, as the line to paste into `user_config.yml` as `dwZDriveUNC`, and returns.
+
+It returns `r(letter)` and `r(unc)` and, except with `discover`, `r(status)`: `already-mapped` (the letter works and points at that share, or at no share `net use` reports), `mapped`, `failed` (with `net use`'s output) or `dryrun`. On macOS and Linux it stops with error 198: mount the share with the system's tools instead. R and Python have no counterpart; their profiles only probe the mount (next section).
 
 ::: {.callout-note}
 `sandboxRoot` is mandatory in reviewer mode, because the reviewer's write globals are built from it. The official-statistics profile (`templates/profile/deposit.R`, below) stops with the YAML to add when it is missing, and stops the same way when `teamsRoot` is missing. A profile from `create_profile()` derives no paths and so never reads it, and `dw_load_config` does not check it either. If you write the derivation yourself, check `sandboxRoot` alongside `dw_mode`, or a reviewer session ends up with empty or malformed write paths instead of a clear error at load time.
@@ -347,7 +368,7 @@ In Python every argument after `repo_name` is keyword-only, and the function rai
 
 The generated profile opens with a header (title, filename, author, timestamp, a pointer to the toolkit repository) and a reproducibility seed (`set.seed(12345)` / `random.seed(12345)`), then nine numbered blocks:
 
-1. **User identification.** Reads `USERNAME`, falling back to `USER`, and `USERPROFILE`, falling back to the home folder, so the same file works on Windows, macOS and Linux.
+1. **User identification.** Reads `USERNAME`, falling back to `LOGNAME`, `USER`, `LNAME` and the operating system's user, and `USERPROFILE`, falling back to the home folder, so the same file works on Windows, macOS and Linux.
 2. **Flags and controls**, such as `create_missing_folders <- FALSE`.
 3. **Repository name and root**: the literal `repo_name <- "DW-Production"`, then `rootFolder` (the working directory, unless you set `rootFolder` before sourcing the profile) and `projectFolder <- rootFolder`, the folder that sector scripts build their paths from.
 4. **Z: drive advisory** (only with `include_z_drive_check`). Non-blocking, with the three-second `vol` probe described above.
@@ -400,8 +421,8 @@ In Stata, write `00_run_<sector>.do` by hand and have it check that `$dw_mode` i
 | `base_dir` | `"."` | `"."` | Parent of `<sector_code>/00_run_<sector_code>.*`. |
 | `profile_name` | `"projectFolder"` | `"profile_DW_Production"` | The variable the script requires before it runs. |
 | `profile_file` | `"profile_DW-Production.R"` | `"profile_DW-Production.py"` | The profile the script names (R) or loads (Python). |
-| `input_subpath` | `c("01_dw_prep", "011_rawdata")` | `("01_dw_prep", "011_input")` | Input folder, relative to `projectFolder`; the sector code is appended. |
-| `output_subpath` | `c("01_dw_prep", "013_wrkdata")` | `("01_dw_prep", "013_output")` | Output folder, likewise. |
+| `input_subpath` | `c("01_dw_prep", "011_rawdata")` | `("01_dw_prep", "011_rawdata")` | Input folder, relative to `projectFolder`; the sector code is appended. |
+| `output_subpath` | `c("01_dw_prep", "013_wrkdata")` | `("01_dw_prep", "013_wrkdata")` | Output folder, likewise. |
 | `overwrite` | `FALSE` | `False` | Stop if the file exists, unless `TRUE`. |
 
 In Python the arguments after `base_dir` are keyword-only; the R version also takes `verbose` and `debug`.
@@ -417,16 +438,14 @@ The generated R script has these parts:
 The Python script covers the same ground with `try`/`except` and `pathlib.Path`. Loading the profile takes more work there. A filename like `profile_DW-Production.py` contains a hyphen, so it cannot be imported as a module. The script walks up from its own folder (then the working directory) to find `profile_file`, loads it with `importlib.util.spec_from_file_location`, and reads the sentinel, `log_message` and `projectFolder` from the loaded module. It raises `RuntimeError` if the profile is not found, the sentinel is false, or `log_message` or `projectFolder` is missing; there is no logger fallback. Because it reads the sentinel from the module, the Python default `profile_name` is the sentinel, `"profile_DW_Production"` (underscores), not `"projectFolder"`.
 
 ::: {.callout-warning}
-**Paths and `projectFolder`.** The default subpaths differ between the languages (R: `011_rawdata` / `013_wrkdata`; Python: `011_input` / `013_output`). If you scaffold the same sector in both, set `input_subpath` and `output_subpath` explicitly so the two drivers agree.
-
-Both templates also need `projectFolder`. A profile from `create_profile()` sets it to the folder you source the profile from, so run the sector script from the repository root, or set `rootFolder` before sourcing the profile; a hand-written profile must define it (the R script otherwise stops with `Project profile not loaded ("projectFolder" is not set)`, the Python one with `Project profile missing required exports (log_message, projectFolder)`). In Python, also pass the right `profile_name` (`"profile_<repo>"`) and `profile_file` for your repository.
+**`projectFolder`.** Both templates need it. A profile from `create_profile()` sets it to the folder you source the profile from, so run the sector script from the repository root, or set `rootFolder` before sourcing the profile; a hand-written profile must define it (the R script otherwise stops with `Project profile not loaded ("projectFolder" is not set)`, the Python one with `Project profile missing required exports (log_message, projectFolder)`). In Python, also pass the right `profile_name` (`"profile_<repo>"`) and `profile_file` for your repository.
 :::
 
 ### `create_dw_sector_script()`
 
 {{< include ../_generated/badges/create_dw_sector_script.md >}}
 
-A thin wrapper that fills in the DW-Production layout: the script lands at `<project_root>/01_dw_prep/012_codes/<sector>/00_run_<sector>.*` and checks for the DW-Production profile. Its only other arguments are `project_root` (default `"."`, the DW-Production root) and `overwrite`. R reads from `011_rawdata` and writes to `013_wrkdata`; Python, as with the generic defaults, uses `011_input` / `013_output`.
+A thin wrapper that fills in the DW-Production layout: the script lands at `<project_root>/01_dw_prep/012_codes/<sector>/00_run_<sector>.*` and checks for the DW-Production profile. Its only other arguments are `project_root` (default `"."`, the DW-Production root) and `overwrite`. Both languages read from `011_rawdata` and write to `013_wrkdata`, the deposit's stage folders.
 
 ```r
 create_dw_sector_script("WASH", "ws")   # from the DW-Production root
@@ -490,6 +509,59 @@ A sector is not wired until it passes this short checklist. Steps 4 to 6 are the
 ::: {.callout-warning}
 Step 4's modification-time check is not ceremony. It is the only test that catches a script which *reads* a canonical global correctly but *writes* through a stale handle captured before the conductor shadow ran. No static check can see that; only an end-to-end run with a before-and-after comparison can.
 :::
+
+## Reference: every setting the helpers read
+
+The helpers take most of what they need as arguments. The rest comes from three places: session globals the profile sets, R options, and environment variables. This section lists all of them, so nothing a helper depends on is set in only one person's head.
+
+### Session globals
+
+In R these are variables in the global environment; in Python, keys of `cso_toolkit._state` (set with `_state.configure()`); in Stata, `$`-globals, where the Stata column says so.
+
+| Global | Set by | Read by | Stata |
+|---|---|---|---|
+| `dw_mode` | the profile, from `user_config.yml` | every mode guard | `$dw_mode` (`dw_load_config`) |
+| `dw_apis_allowed` | the profile: `TRUE` only for a producer | `dw_api_fetch`; `cso_toolkit_check`, `cso_toolkit_diff` and `cso_toolkit_pull`/`sync`, which refuse a network read without it | none: `dw_require_no_api` reads `$dw_mode` |
+| `teamsFolder`, `teamsRawData`, `teamsWrkData` | the deposit block: the deposit for a producer, `sandboxRoot` for a reviewer | `dw_save`, `dw_use`, `dw_api_*`, `dw_stage` | `$teamsRawData`, `$teamsWrkData` |
+| `teamsFolderCanonical`, `teamsRawDataCanonical`, `teamsWrkDataCanonical` | the deposit block: always the deposit | the canonical-write guard, reviewer read fallback, Z: mirror paths | yes |
+| `dwMetaData` | the deposit block | `dw_save` / `dw_use` with `name =` and `kind = "meta"` | no |
+| `dwZDrive`, `dw_z_available` | the deposit block's Z: probe; see the note below | the Z: mirror, `dw_verify_z`, `dw_use`'s integrity check, `dw_deposit` | `$dwZDrive` only, from the YAML |
+| `dwFunct` | the profile: `<rootFolder>/00_functions` | `cso_toolkit_check`, `_diff`, `_pull`, `_sync` (where the vendored copy and its manifest live); R reads it from the global environment only, never from the caller | no |
+| `rootFolder` | the profile | `dw_collaboration` (where the upward search for `cso_project.yml` starts); `dw_set_collaboration` (writes `<rootFolder>/cso_project.yml` directly, with no search, so `rootFolder` must be the repository root) | no: pass `root()` |
+| `githubFolder` | not the toolkit's templates; DW-Production's profile sets it from `user_config.yml` | `dw_use`'s frozen-cache root, after `dw_frozen_root` | no |
+| `dw_frozen_root`, `dw_url_allowlist` | the profile, when it reads URLs | `dw_use` with an `http(s)` URL | no |
+| `dw_autostage` | the profile, optional | `dw_use`: stage every canonical read ([`dw_stage`](31-io.qmd)) | no |
+| `dw_collaboration_model`, `dw_project_file`, `dw_session_start` | `dw_collaboration()`; never set them by hand | `dw_save`'s multi-producer guards ([Roles and the mode contract](21-roles-and-modes.qmd#modes-are-per-session-the-collaboration-model-is-per-project)) | yes, set by `dw_collaboration` |
+
+`teamsRoot`, `sandboxRoot` and `zDrive` are read by the profile, not by any helper: they are the inputs the deposit block derives the globals above from.
+
+::: {.callout-note}
+**`zDrive` and `dwZDrive` are not the same setting.** In an R profile built from the official-statistics template (`templates/profile/deposit.R`) you set `zDrive`, the mount (default `"Z:/"`), and the profile derives `dwZDrive` from it: `<zDrive>/060.DW-MASTER`, the deposit's mirror, or `NA` when the probe finds no mirror. A Python profile from `create_profile()` does neither: it only probes `"Z:/"` and prints an advisory, so a Python session that mirrors to Z: must set the state itself, with `_state.configure(dwZDrive = ..., dw_z_available = True)`. Stata derives nothing: `dw_load_config` sets `$dwZDrive` straight from the `dwZDrive` key in `user_config.yml`, unless the profile do-file sets it afterwards. Stata's `dw_use` and `dw_save` then read it as R does, as the Z: copy of `$teamsFolderCanonical` (a mirror path is `$dwZDrive` followed by the path below `$teamsFolderCanonical`), and the reviewer guard refuses writes anywhere under it; `dw_map_drive` uses only its drive letter. So set the YAML key to the deposit's folder on the mount (`"Z:/060.DW-MASTER"` when the share holds it at the top, as the R template assumes), not to the bare letter. With `"Z:"` the drive still maps, but Stata's mirror paths miss `060.DW-MASTER` and a Stata reviewer is refused writes anywhere on Z:.
+:::
+
+### R options
+
+| Option | Default | Effect |
+|---|---|---|
+| `dw.verbose` | `TRUE` | Progress and result messages from every helper. |
+| `dw.debug` | `FALSE` | Troubleshooting detail (resolved paths, branch decisions); implies `dw.verbose`. |
+| `dw.sha256_read_max` | `2^30` (1 GiB) | Files at least this large are hashed by streaming rather than read whole ([Provenance and errors](23-provenance-and-errors.qmd)). |
+
+{{< include ../_generated/badges/dw_verbosity.md >}}
+
+Set the first two for the session with `dw_verbosity(verbose = , debug = )`, which returns the effective pair (`verbose` reads `TRUE` whenever `debug` is on), or for one call with the `verbose` and `debug` arguments most helpers take; `NULL` means "follow the option". Python has no `dw_verbosity()` and no session-wide switch, and its helpers report in two ways. The IO, project, API and sync modules (`dw_save`, `dw_use`, `dw_collaboration`, `dw_api_fetch` and the like) log through the standard `logging` module, under `cso_toolkit.*` loggers. The package adds no handler, so by default only warnings and errors appear; to see the rest, configure logging in the profile or script: `logging.basicConfig(format="%(message)s")`, then `logging.getLogger("cso_toolkit").setLevel(logging.INFO)`, or `logging.DEBUG` for the detail. Other helpers print instead, and logging does not affect them: `dw_read_provenance`, `dw_provenance_diff`, `dw_fetch_inputs` and `dw_check_deposit` print progress unless the call passes `verbose=False` (they also take `debug`), and the sync helpers, the contract auditor and the report functions print their results. Stata prints what it prints.
+
+### Environment variables
+
+| Variable | Read by | Effect |
+|---|---|---|
+| `USERNAME`, then `LOGNAME`, `USER`, `LNAME` | the profiles, `dw_save`, `dw_load_config` | Your user name, in this order and then the operating system's user: the block read from `user_config.yml`, the `user` in every sidecar, the identity the multi-producer guards compare, `pulled_by`, and the user in report preambles and generated headers. |
+| `USERPROFILE`, `HOME` | the profiles, `dw_load_config` | Where `~/.config/user_config.yml` is. R and Python try `USERPROFILE` first, Stata `HOME` first (see above). |
+| `CSO_GIT_TIMEOUT` | `dw_save` in all three languages | Seconds each git call may take in a multi-producer project; default 60, fractions round up to a whole second ([Roles and the mode contract](21-roles-and-modes.qmd)). |
+| `CSO_TOOLKIT_ROOT` | `cso_toolkit_check`, `_diff`, `_pull`, `_sync`, `create_*_project(vendor = TRUE)` | A local cso-toolkit clone to read release tags from, when `toolkit_source` is not passed ([Vendoring and updates](vendoring-and-updates.qmd)). |
+| `CLAUDE_CODE_CHILD_SESSION` | the generated profiles | When `1` in a producer session, the profile prints that an AI agent is working as producer ([Working with AI coding agents](46-ai-agents.qmd)). |
+
+The sync helpers also *set* `GIT_TERMINAL_PROMPT=0` for their own git calls, so a clone that needs credentials fails at once instead of waiting for a password, and restore it afterwards.
 
 ## A note on naming
 

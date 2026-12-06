@@ -420,6 +420,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#precedence" id="toc-precedence" class="nav-link" data-scroll-target="#precedence"><span class="header-section-number">9.1.1</span> Precedence</a></li>
   <li><a href="#no-default" id="toc-no-default" class="nav-link" data-scroll-target="#no-default"><span class="header-section-number">9.1.2</span> No default</a></li>
   <li><a href="#stata-dw_load_config" id="toc-stata-dw_load_config" class="nav-link" data-scroll-target="#stata-dw_load_config"><span class="header-section-number">9.1.3</span> Stata: <code>dw_load_config</code></a></li>
+  <li><a href="#stata-dw_map_drive" id="toc-stata-dw_map_drive" class="nav-link" data-scroll-target="#stata-dw_map_drive"><span class="header-section-number">9.1.4</span> Stata: <code>dw_map_drive</code></a></li>
   </ul></li>
   <li><a href="#deriving-the-producer-and-reviewer-globals" id="toc-deriving-the-producer-and-reviewer-globals" class="nav-link" data-scroll-target="#deriving-the-producer-and-reviewer-globals"><span class="header-section-number">9.2</span> Deriving the producer and reviewer globals</a>
   <ul class="collapse">
@@ -441,8 +442,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </ul></li>
   <li><a href="#auditing-a-profile-review_profile" id="toc-auditing-a-profile-review_profile" class="nav-link" data-scroll-target="#auditing-a-profile-review_profile"><span class="header-section-number">9.7</span> Auditing a profile: <code>review_profile()</code></a></li>
   <li><a href="#verification-checklist" id="toc-verification-checklist" class="nav-link" data-scroll-target="#verification-checklist"><span class="header-section-number">9.8</span> Verification checklist</a></li>
-  <li><a href="#a-note-on-naming" id="toc-a-note-on-naming" class="nav-link" data-scroll-target="#a-note-on-naming"><span class="header-section-number">9.9</span> A note on naming</a></li>
-  <li><a href="#where-this-fits" id="toc-where-this-fits" class="nav-link" data-scroll-target="#where-this-fits"><span class="header-section-number">9.10</span> Where this fits</a></li>
+  <li><a href="#reference-every-setting-the-helpers-read" id="toc-reference-every-setting-the-helpers-read" class="nav-link" data-scroll-target="#reference-every-setting-the-helpers-read"><span class="header-section-number">9.9</span> Reference: every setting the helpers read</a>
+  <ul class="collapse">
+  <li><a href="#session-globals" id="toc-session-globals" class="nav-link" data-scroll-target="#session-globals"><span class="header-section-number">9.9.1</span> Session globals</a></li>
+  <li><a href="#r-options" id="toc-r-options" class="nav-link" data-scroll-target="#r-options"><span class="header-section-number">9.9.2</span> R options</a></li>
+  <li><a href="#environment-variables" id="toc-environment-variables" class="nav-link" data-scroll-target="#environment-variables"><span class="header-section-number">9.9.3</span> Environment variables</a></li>
+  </ul></li>
+  <li><a href="#a-note-on-naming" id="toc-a-note-on-naming" class="nav-link" data-scroll-target="#a-note-on-naming"><span class="header-section-number">9.10</span> A note on naming</a></li>
+  <li><a href="#where-this-fits" id="toc-where-this-fits" class="nav-link" data-scroll-target="#where-this-fits"><span class="header-section-number">9.11</span> Where this fits</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/profiles-and-modes.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -472,9 +479,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The idea that holds it together is <em>single-switch routing</em>. You set <code>dw_mode</code> once, in one file, and everything downstream is derived from it: where writes land, whether live API calls are allowed, where reads fall back to. No script needs editing and no call needs a flag. Get one step wrong, though, and the failure the contract prevents comes back silently: a reviewer overwriting the canonical deposit, or a reviewer run reaching a live API and breaking provenance.</p>
 <section id="the-switch-dw_mode-in-user_config.yml" class="level2" data-number="9.1">
 <h2 data-number="9.1" class="anchored" data-anchor-id="the-switch-dw_mode-in-user_config.yml"><span class="header-section-number">9.1</span> The switch: <code>dw_mode</code> in <code>user_config.yml</code></h2>
-<p>Each person keeps a configuration file at <code>~/.config/user_config.yml</code> (on Windows, <code>%USERPROFILE%/.config/user_config.yml</code>). It is per machine and per user and is never committed. One file serves every CSO project on the machine. Following DW-Production’s template (<code>_config_template/user_config.yml</code>, which <code>create_official_stats_project()</code> also writes), your settings sit in a block named after your user name: <code>USERNAME</code> on Windows, <code>USER</code> on macOS and Linux.</p>
+<p>Each person keeps a configuration file at <code>~/.config/user_config.yml</code> (on Windows, <code>%USERPROFILE%/.config/user_config.yml</code>). It is per machine and per user and is never committed. One file serves every CSO project on the machine. Following DW-Production’s template (<code>_config_template/user_config.yml</code>, which <code>create_official_stats_project()</code> also writes), your settings sit in a block named after your user name: <code>USERNAME</code>, then <code>LOGNAME</code>, <code>USER</code> and <code>LNAME</code>, then the operating system’s user. That is the name the toolkit records in sidecars, in all three languages.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">jpazevedo</span><span class="kw">:</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">githubFolder</span><span class="kw">:</span><span class="at"> </span><span class="st">"C:/GitHub/mytasks"</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">githubFolder</span><span class="kw">:</span><span class="at"> </span><span class="st">"C:/GitHub/mytasks"</span><span class="co">                  # read by DW-Production's profile, not the toolkit's templates</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">teamsRoot</span><span class="kw">:</span><span class="at"> </span><span class="st">"C:/Users/jpazevedo/UNICEF/Chief Statistician Office - Documents"</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">dw_mode</span><span class="kw">:</span><span class="at"> </span><span class="st">"reviewer"</span><span class="co">                                # producer | reviewer</span></span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">sandboxRoot</span><span class="kw">:</span><span class="at"> </span><span class="st">"C:/Users/jpazevedo/dw-repro"</span><span class="co">         # used only when dw_mode = reviewer</span></span>
@@ -549,12 +556,30 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>dw_load_config, filepath(<span class="st">"`c(tmpdir)'/dw_test_config.yml"</span>) user(tester) project(proj-x)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <ul>
 <li><strong><code>filepath()</code></strong> overrides the default path, <code>$HOME/.config/user_config.yml</code>, then <code>%USERPROFILE%/.config/user_config.yml</code>. Note the order: Stata looks at <code>HOME</code> first, the R and Python profiles at <code>USERPROFILE</code> first. If both are set and differ, pass <code>filepath()</code>.</li>
-<li><strong><code>user()</code></strong> is the block to read. The default is <code>USERNAME</code>, then <code>USER</code>, then <code>c(username)</code>, the profiles’ order.</li>
+<li><strong><code>user()</code></strong> is the block to read. The default is <code>USERNAME</code>, then <code>LOGNAME</code>, <code>USER</code>, <code>LNAME</code>, then <code>c(username)</code>, the profiles’ order.</li>
 <li><strong><code>project()</code></strong> is the name looked up in <code>dw_mode_by_project</code>. The default is the name of the folder holding <code>.git</code>, searched upward from the working directory. Always pass it in a profile: in a git worktree the folder name is not the project.</li>
 </ul>
 <p>The parser handles the subset the schema needs: <code>key: value</code> lines, nesting by indentation two levels deep (the user block, then <code>dw_mode_by_project</code>), optional single or double quotes, blank lines, <code>#</code> comments and trailing inline comments. It does not handle lists, anchors or multi-line strings. Any other block, such as a <code>datalib:</code> block another tool reads, is skipped whole, so its keys never become toolkit globals. Unknown keys are ignored.</p>
 <p>It recognises <code>dw_mode</code>, <code>dw_mode_by_project</code>, <code>teamsWrkData</code>, <code>teamsRawData</code>, <code>teamsWrkDataCanonical</code>, <code>teamsRawDataCanonical</code>, <code>teamsFolderCanonical</code>, <code>dwZDrive</code>, <code>dwZDriveUNC</code> (read by <code>dw_map_drive</code>) and <code>sandboxRoot</code>. Each key found is set as a matching <code>$</code>-global and returned in <code>r()</code>, along with <code>r(filepath)</code>, <code>r(user)</code>, <code>r(project)</code> and <code>r(dw_mode_source)</code> (which key the mode came from). A missing file stops with error 601; a missing or invalid <code>dw_mode</code>, or a scalar <code>dw_mode_by_project</code>, stops with error 459 and the YAML to add.</p>
 <p><code>dw_load_config</code> sets exactly the keys the YAML provides. It does not derive mode-aware paths (next section); the profile do-file does that itself after the loader returns.</p>
+</section>
+<section id="stata-dw_map_drive" class="level3" data-number="9.1.4">
+<h3 data-number="9.1.4" class="anchored" data-anchor-id="stata-dw_map_drive"><span class="header-section-number">9.1.4</span> Stata: <code>dw_map_drive</code></h3>
+<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
+<p><strong>Languages:</strong> Stata. R: n/a; Python: n/a. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
+<p>On a fresh Windows machine the Z: share may not be mapped yet. <code>dw_map_drive</code> maps it from the same <code>user_config.yml</code>, with <code>net use</code>, and never touches a working mapping unless told to. It is the toolkit’s port of datalib’s <code>mapzdrive</code>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>dw_map_drive                                  <span class="co">// read the config; map Z: if it is not there</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>dw_map_drive, dryrun                          <span class="co">// print the net use command; change nothing</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>dw_map_drive, discover                        <span class="co">// print the share Z: is mapped to now</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>dw_map_drive, letter(Y:) unc(\\host\share)    <span class="co">// explicit; no config needed</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ul>
+<li><strong><code>letter()</code></strong> and <strong><code>unc()</code></strong> override the config. Without them it calls <code>dw_load_config</code> (with <code>config()</code> as its <code>filepath()</code>, if given) and takes the letter from <code>dwZDrive</code> (only its first character counts, so <code>"Z:/060.DW-MASTER"</code> maps <code>Z:</code>) and the share from <code>dwZDriveUNC</code>. The letter defaults to <code>Z:</code>; a missing share stops with error 198 and suggests <code>discover</code>. It does not need <code>dw_mode</code>, so it works before the rest of the config is in place.</li>
+<li><strong><code>persistent(yes|no)</code></strong> is passed to <code>net use /persistent:</code>; default <code>yes</code>.</li>
+<li><strong><code>force</code></strong> remaps a letter already mapped to a different share (<code>net use /delete</code>, then map). Without it that case stops with error 198 and names both shares.</li>
+<li><strong><code>dryrun</code></strong> prints the command(s) it would run and returns.</li>
+<li><strong><code>discover</code></strong> prints the share the letter is mapped to now, as the line to paste into <code>user_config.yml</code> as <code>dwZDriveUNC</code>, and returns.</li>
+</ul>
+<p>It returns <code>r(letter)</code> and <code>r(unc)</code> and, except with <code>discover</code>, <code>r(status)</code>: <code>already-mapped</code> (the letter works and points at that share, or at no share <code>net use</code> reports), <code>mapped</code>, <code>failed</code> (with <code>net use</code>’s output) or <code>dryrun</code>. On macOS and Linux it stops with error 198: mount the share with the system’s tools instead. R and Python have no counterpart; their profiles only probe the mount (next section).</p>
 <div class="callout callout-style-simple callout-note">
 <div class="callout-body d-flex">
 <div class="callout-icon-container">
@@ -631,30 +656,30 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-2-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-1" role="tab" aria-controls="tabset-2-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-2" role="tab" aria-controls="tabset-2-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-3" role="tab" aria-controls="tabset-2-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-2-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-2-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The R profile sets the derived globals directly in .GlobalEnv.</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co"># The helpers read them from there (through the internal .try_get()).</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>teamsRawData          <span class="ot">&lt;-</span> <span class="fu">file.path</span>(teamsFolder, <span class="st">"01_dw_prep"</span>, <span class="st">"011_rawdata"</span>)</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>teamsRawDataCanonical <span class="ot">&lt;-</span> <span class="fu">file.path</span>(teamsFolderCanonical, <span class="st">"01_dw_prep"</span>, <span class="st">"011_rawdata"</span>)</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>dw_apis_allowed       <span class="ot">&lt;-</span> <span class="fu">identical</span>(dw_mode, <span class="st">"producer"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The R profile sets the derived globals directly in .GlobalEnv.</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co"># The helpers read them from there (through the internal .try_get()).</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>teamsRawData          <span class="ot">&lt;-</span> <span class="fu">file.path</span>(teamsFolder, <span class="st">"01_dw_prep"</span>, <span class="st">"011_rawdata"</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>teamsRawDataCanonical <span class="ot">&lt;-</span> <span class="fu">file.path</span>(teamsFolderCanonical, <span class="st">"01_dw_prep"</span>, <span class="st">"011_rawdata"</span>)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>dw_apis_allowed       <span class="ot">&lt;-</span> <span class="fu">identical</span>(dw_mode, <span class="st">"producer"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The Python profile pushes the state into the shared cso_toolkit._state</span></span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co"># module; the helpers read it back through _state._get(...).</span></span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> _state <span class="im">as</span> _cso_state</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>_cso_state.configure(</span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    dw_mode<span class="op">=</span>dw_mode,</span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    dw_apis_allowed<span class="op">=</span>(dw_mode <span class="op">==</span> <span class="st">"producer"</span>),</span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    teamsRawData<span class="op">=</span><span class="st">"/path/to/raw"</span>,</span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    teamsRawDataCanonical<span class="op">=</span><span class="st">"/path/to/raw-canonical"</span>,</span>
-<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The Python profile pushes the state into the shared cso_toolkit._state</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co"># module; the helpers read it back through _state._get(...).</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> _state <span class="im">as</span> _cso_state</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>_cso_state.configure(</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    dw_mode<span class="op">=</span>dw_mode,</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    dw_apis_allowed<span class="op">=</span>(dw_mode <span class="op">==</span> <span class="st">"producer"</span>),</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    teamsRawData<span class="op">=</span><span class="st">"/path/to/raw"</span>,</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    teamsRawDataCanonical<span class="op">=</span><span class="st">"/path/to/raw-canonical"</span>,</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>* dw_load_config sets <span class="ot">$dw_mode</span> and whichever team* / canonical /</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>* sandboxRoot keys the YAML holds, but derives nothing. The profile</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>* <span class="kw">do</span>-file makes the producer/reviewer swap itself after it returns,</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>* <span class="fu">e</span>.g. <span class="ot">$teamsWrkData</span> <span class="fu">at</span> the canonical root <span class="kw">for</span> a producer and under</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>* <span class="ot">$sandboxRoot</span> <span class="kw">for</span> a reviewer.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>* dw_load_config sets <span class="ot">$dw_mode</span> and whichever team* / canonical /</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>* sandboxRoot keys the YAML holds, but derives nothing. The profile</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>* <span class="kw">do</span>-file makes the producer/reviewer swap itself after it returns,</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>* <span class="fu">e</span>.g. <span class="ot">$teamsWrkData</span> <span class="fu">at</span> the canonical root <span class="kw">for</span> a producer and under</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>* <span class="ot">$sandboxRoot</span> <span class="kw">for</span> a reviewer.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -678,26 +703,26 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-3-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-1" role="tab" aria-controls="tabset-3-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-2" role="tab" aria-controls="tabset-3-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-3" role="tab" aria-controls="tabset-3-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-3-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-3-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>dw_require_no_api <span class="ot">&lt;-</span> <span class="cf">function</span>(<span class="at">context =</span> <span class="cn">NULL</span>) {</span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">identical</span>(dw_mode, <span class="st">"reviewer"</span>)) {</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    msg <span class="ot">&lt;-</span> <span class="st">"[X] External API access is forbidden in reviewer mode."</span></span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(context)) msg <span class="ot">&lt;-</span> <span class="fu">paste0</span>(msg, <span class="st">" Context: "</span>, context)</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(msg, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>dw_require_no_api <span class="ot">&lt;-</span> <span class="cf">function</span>(<span class="at">context =</span> <span class="cn">NULL</span>) {</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">identical</span>(dw_mode, <span class="st">"reviewer"</span>)) {</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    msg <span class="ot">&lt;-</span> <span class="st">"[X] External API access is forbidden in reviewer mode."</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(context)) msg <span class="ot">&lt;-</span> <span class="fu">paste0</span>(msg, <span class="st">" Context: "</span>, context)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(msg, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-3-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-3-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> dw_require_no_api(context: <span class="bu">str</span> <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span>) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> dw_mode <span class="op">==</span> <span class="st">"reviewer"</span>:</span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>        msg <span class="op">=</span> <span class="st">"[X] External API access is forbidden in reviewer mode."</span></span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> context:</span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>            msg <span class="op">+=</span> <span class="ss">f" Context: </span><span class="sc">{</span>context<span class="sc">}</span><span class="ss">"</span></span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">PermissionError</span>(msg)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> dw_require_no_api(context: <span class="bu">str</span> <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span>) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> dw_mode <span class="op">==</span> <span class="st">"reviewer"</span>:</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>        msg <span class="op">=</span> <span class="st">"[X] External API access is forbidden in reviewer mode."</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> context:</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>            msg <span class="op">+=</span> <span class="ss">f" Context: </span><span class="sc">{</span>context<span class="sc">}</span><span class="ss">"</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">PermissionError</span>(msg)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-3-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-3-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>dw_require_no_api , context(<span class="st">"ed/06_pull_uis"</span>)</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>* With <span class="ot">$dw_mode</span> == <span class="st">"reviewer"</span> <span class="kw">this</span> stops with <span class="kw">error</span> 459; any other</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>* <span class="ot">value</span> passes silently.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>dw_require_no_api , context(<span class="st">"ed/06_pull_uis"</span>)</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>* With <span class="ot">$dw_mode</span> == <span class="st">"reviewer"</span> <span class="kw">this</span> stops with <span class="kw">error</span> 459; any other</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>* <span class="ot">value</span> passes silently.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -712,35 +737,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-4-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-1" role="tab" aria-controls="tabset-4-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-2" role="tab" aria-controls="tabset-4-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-3" role="tab" aria-controls="tabset-4-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-4-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-4-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># After computing outputdir for this run (with branch-slug isolation):</span></span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>finaldir <span class="ot">&lt;-</span> <span class="fu">file.path</span>(outputdir, <span class="st">"final"</span>)</span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Conductor-level shadow: redirect downstream reads and writes</span></span>
-<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="co"># without editing any sector script.</span></span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>teamsRawData <span class="ot">&lt;-</span> teamsRawDataCanonical   <span class="co"># read canonical inputs</span></span>
-<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>teamsWrkData <span class="ot">&lt;-</span> finaldir                <span class="co"># writes go to this run's final/</span></span>
-<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>dwWrkData    <span class="ot">&lt;-</span> finaldir</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># After computing outputdir for this run (with branch-slug isolation):</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>finaldir <span class="ot">&lt;-</span> <span class="fu">file.path</span>(outputdir, <span class="st">"final"</span>)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Conductor-level shadow: redirect downstream reads and writes</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="co"># without editing any sector script.</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>teamsRawData <span class="ot">&lt;-</span> teamsRawDataCanonical   <span class="co"># read canonical inputs</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>teamsWrkData <span class="ot">&lt;-</span> finaldir                <span class="co"># writes go to this run's final/</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>dwWrkData    <span class="ot">&lt;-</span> finaldir</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># After computing outputdir for this run (with branch-slug isolation):</span></span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>finaldir <span class="op">=</span> os.path.join(outputdir, <span class="st">"final"</span>)</span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Conductor-level shadow: re-point the shared state so every helper</span></span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="co"># call downstream resolves the mode-correct paths.</span></span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> _state</span>
-<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>_state.configure(</span>
-<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    teamsRawData<span class="op">=</span>_state.teamsRawDataCanonical,  <span class="co"># read canonical inputs</span></span>
-<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    teamsWrkData<span class="op">=</span>finaldir,                      <span class="co"># writes go to this run's final/</span></span>
-<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co"># After computing outputdir for this run (with branch-slug isolation):</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>finaldir <span class="op">=</span> os.path.join(outputdir, <span class="st">"final"</span>)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Conductor-level shadow: re-point the shared state so every helper</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="co"># call downstream resolves the mode-correct paths.</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> _state</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>_state.configure(</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    teamsRawData<span class="op">=</span>_state.teamsRawDataCanonical,  <span class="co"># read canonical inputs</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    teamsWrkData<span class="op">=</span>finaldir,                      <span class="co"># writes go to this run's final/</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>* After computing <span class="ot">$outputdir</span> <span class="kw">for</span> <span class="kw">this</span> <span class="kw">run</span>:</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="kw">global</span> finaldir <span class="st">"$outputdir/final"</span></span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>* Conductor-<span class="dv">level</span> shadow: every later <span class="kw">save</span> <span class="kw">or</span> dw_save against</span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>* <span class="ot">$teamsWrkData</span> lands <span class="kw">in</span> final/ without per-call edits.</span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="kw">global</span> teamsRawData <span class="st">"$teamsRawDataCanonical"</span></span>
-<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="kw">global</span> teamsWrkData <span class="st">"$finaldir"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>* After computing <span class="ot">$outputdir</span> <span class="kw">for</span> <span class="kw">this</span> <span class="kw">run</span>:</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="kw">global</span> finaldir <span class="st">"$outputdir/final"</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>* Conductor-<span class="dv">level</span> shadow: every later <span class="kw">save</span> <span class="kw">or</span> dw_save against</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>* <span class="ot">$teamsWrkData</span> lands <span class="kw">in</span> final/ without per-call edits.</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a><span class="kw">global</span> teamsRawData <span class="st">"$teamsRawDataCanonical"</span></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="kw">global</span> teamsWrkData <span class="st">"$finaldir"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -758,18 +783,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="branch-slug-isolation" class="level3" data-number="9.4.1">
 <h3 data-number="9.4.1" class="anchored" data-anchor-id="branch-slug-isolation"><span class="header-section-number">9.4.1</span> Branch-slug isolation</h3>
 <p>A second, optional but recommended layer keys output folders to the current git branch, so two feature branches, or a feature branch and the canonical line, never write to the same folder, even within one sandbox. The conductor reads the branch, turns it into a filesystem-safe token, and routes non-canonical branches into <code>branches/&lt;slug&gt;/</code>:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>branch <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(</span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">system</span>(<span class="st">"git rev-parse --abbrev-ref HEAD"</span>, <span class="at">intern =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">error =</span> <span class="cf">function</span>(e) <span class="st">"main"</span></span>
-<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>branch_slug <span class="ot">&lt;-</span> <span class="fu">gsub</span>(<span class="st">"[^A-Za-z0-9._-]"</span>, <span class="st">"-"</span>, branch)</span>
-<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>canonical_outputdir <span class="ot">&lt;-</span> <span class="fu">file.path</span>(teamsRawData, sector, <span class="st">"output"</span>)</span>
-<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>outputdir <span class="ot">&lt;-</span> <span class="cf">if</span> (branch <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"main"</span>, <span class="st">"dev"</span>, <span class="st">"master"</span>)) {</span>
-<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>  canonical_outputdir</span>
-<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
-<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">file.path</span>(canonical_outputdir, <span class="st">"branches"</span>, branch_slug)</span>
-<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>branch <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">system</span>(<span class="st">"git rev-parse --abbrev-ref HEAD"</span>, <span class="at">intern =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">error =</span> <span class="cf">function</span>(e) <span class="st">"main"</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>branch_slug <span class="ot">&lt;-</span> <span class="fu">gsub</span>(<span class="st">"[^A-Za-z0-9._-]"</span>, <span class="st">"-"</span>, branch)</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>canonical_outputdir <span class="ot">&lt;-</span> <span class="fu">file.path</span>(teamsRawData, sector, <span class="st">"output"</span>)</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>outputdir <span class="ot">&lt;-</span> <span class="cf">if</span> (branch <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"main"</span>, <span class="st">"dev"</span>, <span class="st">"master"</span>)) {</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>  canonical_outputdir</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">file.path</span>(canonical_outputdir, <span class="st">"branches"</span>, branch_slug)</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>This is a conductor convention, not a toolkit function; each conductor writes it inline, in its own language. It layers cleanly on the mode contract. In reviewer mode <code>teamsRawData</code> is already under <code>sandboxRoot</code>, so a feature-branch run lands at <code>&lt;sandboxRoot&gt;/.../&lt;sector&gt;/output/branches/&lt;slug&gt;/</code>. Only <code>main</code>, <code>dev</code> and <code>master</code> write to the un-suffixed folder, and in reviewer mode even those stay inside the sandbox.</p>
 </section>
 </section>
@@ -782,22 +807,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-5-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-1" role="tab" aria-controls="tabset-5-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-5-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-2" role="tab" aria-controls="tabset-5-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">
 <div id="tabset-5-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-5-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Generic project:</span></span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="fu">create_profile</span>(<span class="st">"My-Sector-Project"</span>, <span class="at">project_title =</span> <span class="st">"My Sector Project"</span>)</span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="co"># DW-Production, with the Z: drive advisory, replacing an existing file:</span></span>
-<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="fu">create_profile</span>(<span class="st">"DW-Production"</span>,</span>
-<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>               <span class="at">project_title         =</span> <span class="st">"UNICEF DW Production"</span>,</span>
-<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>               <span class="at">include_z_drive_check =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>               <span class="at">overwrite             =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Generic project:</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="fu">create_profile</span>(<span class="st">"My-Sector-Project"</span>, <span class="at">project_title =</span> <span class="st">"My Sector Project"</span>)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="co"># DW-Production, with the Z: drive advisory, replacing an existing file:</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="fu">create_profile</span>(<span class="st">"DW-Production"</span>,</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>               <span class="at">project_title         =</span> <span class="st">"UNICEF DW Production"</span>,</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>               <span class="at">include_z_drive_check =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>               <span class="at">overwrite             =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-5-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-5-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>create_profile(<span class="st">"My-Sector-Project"</span>, project_title<span class="op">=</span><span class="st">"My Sector Project"</span>)</span>
-<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>create_profile(<span class="st">"DW-Production"</span>,</span>
-<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>               project_title<span class="op">=</span><span class="st">"UNICEF DW Production"</span>,</span>
-<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>               include_z_drive_check<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>               overwrite<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>create_profile(<span class="st">"My-Sector-Project"</span>, project_title<span class="op">=</span><span class="st">"My Sector Project"</span>)</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>create_profile(<span class="st">"DW-Production"</span>,</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>               project_title<span class="op">=</span><span class="st">"UNICEF DW Production"</span>,</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>               include_z_drive_check<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>               overwrite<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -856,7 +881,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>In Python every argument after <code>repo_name</code> is keyword-only, and the function raises <code>FileExistsError</code> when the file exists. The R version also takes <code>verbose</code> and <code>debug</code> (see <code>dw_verbosity()</code>) and returns the path invisibly.</p>
 <p>The generated profile opens with a header (title, filename, author, timestamp, a pointer to the toolkit repository) and a reproducibility seed (<code>set.seed(12345)</code> / <code>random.seed(12345)</code>), then nine numbered blocks:</p>
 <ol type="1">
-<li><strong>User identification.</strong> Reads <code>USERNAME</code>, falling back to <code>USER</code>, and <code>USERPROFILE</code>, falling back to the home folder, so the same file works on Windows, macOS and Linux.</li>
+<li><strong>User identification.</strong> Reads <code>USERNAME</code>, falling back to <code>LOGNAME</code>, <code>USER</code>, <code>LNAME</code> and the operating system’s user, and <code>USERPROFILE</code>, falling back to the home folder, so the same file works on Windows, macOS and Linux.</li>
 <li><strong>Flags and controls</strong>, such as <code>create_missing_folders &lt;- FALSE</code>.</li>
 <li><strong>Repository name and root</strong>: the literal <code>repo_name &lt;- "DW-Production"</code>, then <code>rootFolder</code> (the working directory, unless you set <code>rootFolder</code> before sourcing the profile) and <code>projectFolder &lt;- rootFolder</code>, the folder that sector scripts build their paths from.</li>
 <li><strong>Z: drive advisory</strong> (only with <code>include_z_drive_check</code>). Non-blocking, with the three-second <code>vol</code> probe described above.</li>
@@ -892,15 +917,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-6-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-6-1" role="tab" aria-controls="tabset-6-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-6-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-6-2" role="tab" aria-controls="tabset-6-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">
 <div id="tabset-6-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-6-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Generic: writes ./ws/00_run_ws.R</span></span>
-<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="fu">create_sector_script</span>(<span class="st">"WASH"</span>, <span class="st">"ws"</span>)</span>
-<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Into a chosen subtree:</span></span>
-<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="fu">create_sector_script</span>(<span class="st">"Nutrition"</span>, <span class="st">"nt"</span>, <span class="at">base_dir =</span> <span class="st">"pipelines/sectors"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Generic: writes ./ws/00_run_ws.R</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="fu">create_sector_script</span>(<span class="st">"WASH"</span>, <span class="st">"ws"</span>)</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Into a chosen subtree:</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a><span class="fu">create_sector_script</span>(<span class="st">"Nutrition"</span>, <span class="st">"nt"</span>, <span class="at">base_dir =</span> <span class="st">"pipelines/sectors"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-6-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-6-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>create_sector_script(<span class="st">"WASH"</span>, <span class="st">"ws"</span>)</span>
-<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>create_sector_script(<span class="st">"Nutrition"</span>, <span class="st">"nt"</span>, base_dir<span class="op">=</span><span class="st">"pipelines/sectors"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>create_sector_script(<span class="st">"WASH"</span>, <span class="st">"ws"</span>)</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>create_sector_script(<span class="st">"Nutrition"</span>, <span class="st">"nt"</span>, base_dir<span class="op">=</span><span class="st">"pipelines/sectors"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -954,13 +979,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>input_subpath</code></td>
 <td><code>c("01_dw_prep", "011_rawdata")</code></td>
-<td><code>("01_dw_prep", "011_input")</code></td>
+<td><code>("01_dw_prep", "011_rawdata")</code></td>
 <td>Input folder, relative to <code>projectFolder</code>; the sector code is appended.</td>
 </tr>
 <tr class="odd">
 <td><code>output_subpath</code></td>
 <td><code>c("01_dw_prep", "013_wrkdata")</code></td>
-<td><code>("01_dw_prep", "013_output")</code></td>
+<td><code>("01_dw_prep", "013_wrkdata")</code></td>
 <td>Output folder, likewise.</td>
 </tr>
 <tr class="even">
@@ -987,8 +1012,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>Paths and <code>projectFolder</code>.</strong> The default subpaths differ between the languages (R: <code>011_rawdata</code> / <code>013_wrkdata</code>; Python: <code>011_input</code> / <code>013_output</code>). If you scaffold the same sector in both, set <code>input_subpath</code> and <code>output_subpath</code> explicitly so the two drivers agree.</p>
-<p>Both templates also need <code>projectFolder</code>. A profile from <code>create_profile()</code> sets it to the folder you source the profile from, so run the sector script from the repository root, or set <code>rootFolder</code> before sourcing the profile; a hand-written profile must define it (the R script otherwise stops with <code>Project profile not loaded ("projectFolder" is not set)</code>, the Python one with <code>Project profile missing required exports (log_message, projectFolder)</code>). In Python, also pass the right <code>profile_name</code> (<code>"profile_&lt;repo&gt;"</code>) and <code>profile_file</code> for your repository.</p>
+<p><strong><code>projectFolder</code>.</strong> Both templates need it. A profile from <code>create_profile()</code> sets it to the folder you source the profile from, so run the sector script from the repository root, or set <code>rootFolder</code> before sourcing the profile; a hand-written profile must define it (the R script otherwise stops with <code>Project profile not loaded ("projectFolder" is not set)</code>, the Python one with <code>Project profile missing required exports (log_message, projectFolder)</code>). In Python, also pass the right <code>profile_name</code> (<code>"profile_&lt;repo&gt;"</code>) and <code>profile_file</code> for your repository.</p>
 </div>
 </div>
 </div>
@@ -996,8 +1020,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 data-number="9.6.1" class="anchored" data-anchor-id="create_dw_sector_script"><span class="header-section-number">9.6.1</span> <code>create_dw_sector_script()</code></h3>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R, Python. Stata: n/a. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
-<p>A thin wrapper that fills in the DW-Production layout: the script lands at <code>&lt;project_root&gt;/01_dw_prep/012_codes/&lt;sector&gt;/00_run_&lt;sector&gt;.*</code> and checks for the DW-Production profile. Its only other arguments are <code>project_root</code> (default <code>"."</code>, the DW-Production root) and <code>overwrite</code>. R reads from <code>011_rawdata</code> and writes to <code>013_wrkdata</code>; Python, as with the generic defaults, uses <code>011_input</code> / <code>013_output</code>.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">create_dw_sector_script</span>(<span class="st">"WASH"</span>, <span class="st">"ws"</span>)   <span class="co"># from the DW-Production root</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A thin wrapper that fills in the DW-Production layout: the script lands at <code>&lt;project_root&gt;/01_dw_prep/012_codes/&lt;sector&gt;/00_run_&lt;sector&gt;.*</code> and checks for the DW-Production profile. Its only other arguments are <code>project_root</code> (default <code>"."</code>, the DW-Production root) and <code>overwrite</code>. Both languages read from <code>011_rawdata</code> and write to <code>013_wrkdata</code>, the deposit’s stage folders.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">create_dw_sector_script</span>(<span class="st">"WASH"</span>, <span class="st">"ws"</span>)   <span class="co"># from the DW-Production root</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Use the wrapper inside DW-Production and the generic <code>create_sector_script()</code> everywhere else.</p>
 </section>
 </section>
@@ -1010,14 +1034,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-7-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-7-1" role="tab" aria-controls="tabset-7-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-7-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-7-2" role="tab" aria-controls="tabset-7-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">
 <div id="tabset-7-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-7-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">review_profile</span>(<span class="st">"profile_DW-Production.R"</span>)</span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co"># A profile that never touches the IO or API helpers:</span></span>
-<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="fu">review_profile</span>(<span class="st">"profile_my-project.R"</span>, <span class="at">require_dw_mode =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">review_profile</span>(<span class="st">"profile_DW-Production.R"</span>)</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="co"># A profile that never touches the IO or API helpers:</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="fu">review_profile</span>(<span class="st">"profile_my-project.R"</span>, <span class="at">require_dw_mode =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-7-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-7-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>review_profile(<span class="st">"profile_DW-Production.py"</span>)</span>
-<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>review_profile(<span class="st">"profile_my-project.py"</span>, require_dw_mode<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>review_profile(<span class="st">"profile_DW-Production.py"</span>)</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>review_profile(<span class="st">"profile_my-project.py"</span>, require_dw_mode<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -1126,12 +1150,187 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </section>
-<section id="a-note-on-naming" class="level2" data-number="9.9">
-<h2 data-number="9.9" class="anchored" data-anchor-id="a-note-on-naming"><span class="header-section-number">9.9</span> A note on naming</h2>
+<section id="reference-every-setting-the-helpers-read" class="level2" data-number="9.9">
+<h2 data-number="9.9" class="anchored" data-anchor-id="reference-every-setting-the-helpers-read"><span class="header-section-number">9.9</span> Reference: every setting the helpers read</h2>
+<p>The helpers take most of what they need as arguments. The rest comes from three places: session globals the profile sets, R options, and environment variables. This section lists all of them, so nothing a helper depends on is set in only one person’s head.</p>
+<section id="session-globals" class="level3" data-number="9.9.1">
+<h3 data-number="9.9.1" class="anchored" data-anchor-id="session-globals"><span class="header-section-number">9.9.1</span> Session globals</h3>
+<p>In R these are variables in the global environment; in Python, keys of <code>cso_toolkit._state</code> (set with <code>_state.configure()</code>); in Stata, <code>$</code>-globals, where the Stata column says so.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Global</th>
+<th>Set by</th>
+<th>Read by</th>
+<th>Stata</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>dw_mode</code></td>
+<td>the profile, from <code>user_config.yml</code></td>
+<td>every mode guard</td>
+<td><code>$dw_mode</code> (<code>dw_load_config</code>)</td>
+</tr>
+<tr class="even">
+<td><code>dw_apis_allowed</code></td>
+<td>the profile: <code>TRUE</code> only for a producer</td>
+<td><code>dw_api_fetch</code>; <code>cso_toolkit_check</code>, <code>cso_toolkit_diff</code> and <code>cso_toolkit_pull</code>/<code>sync</code>, which refuse a network read without it</td>
+<td>none: <code>dw_require_no_api</code> reads <code>$dw_mode</code></td>
+</tr>
+<tr class="odd">
+<td><code>teamsFolder</code>, <code>teamsRawData</code>, <code>teamsWrkData</code></td>
+<td>the deposit block: the deposit for a producer, <code>sandboxRoot</code> for a reviewer</td>
+<td><code>dw_save</code>, <code>dw_use</code>, <code>dw_api_*</code>, <code>dw_stage</code></td>
+<td><code>$teamsRawData</code>, <code>$teamsWrkData</code></td>
+</tr>
+<tr class="even">
+<td><code>teamsFolderCanonical</code>, <code>teamsRawDataCanonical</code>, <code>teamsWrkDataCanonical</code></td>
+<td>the deposit block: always the deposit</td>
+<td>the canonical-write guard, reviewer read fallback, Z: mirror paths</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td><code>dwMetaData</code></td>
+<td>the deposit block</td>
+<td><code>dw_save</code> / <code>dw_use</code> with <code>name =</code> and <code>kind = "meta"</code></td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td><code>dwZDrive</code>, <code>dw_z_available</code></td>
+<td>the deposit block’s Z: probe; see the note below</td>
+<td>the Z: mirror, <code>dw_verify_z</code>, <code>dw_use</code>’s integrity check, <code>dw_deposit</code></td>
+<td><code>$dwZDrive</code> only, from the YAML</td>
+</tr>
+<tr class="odd">
+<td><code>dwFunct</code></td>
+<td>the profile: <code>&lt;rootFolder&gt;/00_functions</code></td>
+<td><code>cso_toolkit_check</code>, <code>_diff</code>, <code>_pull</code>, <code>_sync</code> (where the vendored copy and its manifest live); R reads it from the global environment only, never from the caller</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td><code>rootFolder</code></td>
+<td>the profile</td>
+<td><code>dw_collaboration</code> (where the upward search for <code>cso_project.yml</code> starts); <code>dw_set_collaboration</code> (writes <code>&lt;rootFolder&gt;/cso_project.yml</code> directly, with no search, so <code>rootFolder</code> must be the repository root)</td>
+<td>no: pass <code>root()</code></td>
+</tr>
+<tr class="odd">
+<td><code>githubFolder</code></td>
+<td>not the toolkit’s templates; DW-Production’s profile sets it from <code>user_config.yml</code></td>
+<td><code>dw_use</code>’s frozen-cache root, after <code>dw_frozen_root</code></td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td><code>dw_frozen_root</code>, <code>dw_url_allowlist</code></td>
+<td>the profile, when it reads URLs</td>
+<td><code>dw_use</code> with an <code>http(s)</code> URL</td>
+<td>no</td>
+</tr>
+<tr class="odd">
+<td><code>dw_autostage</code></td>
+<td>the profile, optional</td>
+<td><code>dw_use</code>: stage every canonical read (<a href="../chapters/31-io.html"><code>dw_stage</code></a>)</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td><code>dw_collaboration_model</code>, <code>dw_project_file</code>, <code>dw_session_start</code></td>
+<td><code>dw_collaboration()</code>; never set them by hand</td>
+<td><code>dw_save</code>’s multi-producer guards (<a href="../chapters/21-roles-and-modes.html#modes-are-per-session-the-collaboration-model-is-per-project">Roles and the mode contract</a>)</td>
+<td>yes, set by <code>dw_collaboration</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>teamsRoot</code>, <code>sandboxRoot</code> and <code>zDrive</code> are read by the profile, not by any helper: they are the inputs the deposit block derives the globals above from.</p>
+<div class="callout callout-style-simple callout-note">
+<div class="callout-body d-flex">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-body-container">
+<p><strong><code>zDrive</code> and <code>dwZDrive</code> are not the same setting.</strong> In an R profile built from the official-statistics template (<code>templates/profile/deposit.R</code>) you set <code>zDrive</code>, the mount (default <code>"Z:/"</code>), and the profile derives <code>dwZDrive</code> from it: <code>&lt;zDrive&gt;/060.DW-MASTER</code>, the deposit’s mirror, or <code>NA</code> when the probe finds no mirror. A Python profile from <code>create_profile()</code> does neither: it only probes <code>"Z:/"</code> and prints an advisory, so a Python session that mirrors to Z: must set the state itself, with <code>_state.configure(dwZDrive = ..., dw_z_available = True)</code>. Stata derives nothing: <code>dw_load_config</code> sets <code>$dwZDrive</code> straight from the <code>dwZDrive</code> key in <code>user_config.yml</code>, unless the profile do-file sets it afterwards. Stata’s <code>dw_use</code> and <code>dw_save</code> then read it as R does, as the Z: copy of <code>$teamsFolderCanonical</code> (a mirror path is <code>$dwZDrive</code> followed by the path below <code>$teamsFolderCanonical</code>), and the reviewer guard refuses writes anywhere under it; <code>dw_map_drive</code> uses only its drive letter. So set the YAML key to the deposit’s folder on the mount (<code>"Z:/060.DW-MASTER"</code> when the share holds it at the top, as the R template assumes), not to the bare letter. With <code>"Z:"</code> the drive still maps, but Stata’s mirror paths miss <code>060.DW-MASTER</code> and a Stata reviewer is refused writes anywhere on Z:.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="r-options" class="level3" data-number="9.9.2">
+<h3 data-number="9.9.2" class="anchored" data-anchor-id="r-options"><span class="header-section-number">9.9.2</span> R options</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Option</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>dw.verbose</code></td>
+<td><code>TRUE</code></td>
+<td>Progress and result messages from every helper.</td>
+</tr>
+<tr class="even">
+<td><code>dw.debug</code></td>
+<td><code>FALSE</code></td>
+<td>Troubleshooting detail (resolved paths, branch decisions); implies <code>dw.verbose</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>dw.sha256_read_max</code></td>
+<td><code>2^30</code> (1 GiB)</td>
+<td>Files at least this large are hashed by streaming rather than read whole (<a href="../chapters/23-provenance-and-errors.html">Provenance and errors</a>).</td>
+</tr>
+</tbody>
+</table>
+<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
+<p><strong>Languages:</strong> R. Python: No (Python logs through the standard <code>logging</code> module, <code>cso_toolkit.*</code> loggers); Stata: n/a. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
+<p>Set the first two for the session with <code>dw_verbosity(verbose = , debug = )</code>, which returns the effective pair (<code>verbose</code> reads <code>TRUE</code> whenever <code>debug</code> is on), or for one call with the <code>verbose</code> and <code>debug</code> arguments most helpers take; <code>NULL</code> means “follow the option”. Python has no <code>dw_verbosity()</code> and no session-wide switch, and its helpers report in two ways. The IO, project, API and sync modules (<code>dw_save</code>, <code>dw_use</code>, <code>dw_collaboration</code>, <code>dw_api_fetch</code> and the like) log through the standard <code>logging</code> module, under <code>cso_toolkit.*</code> loggers. The package adds no handler, so by default only warnings and errors appear; to see the rest, configure logging in the profile or script: <code>logging.basicConfig(format="%(message)s")</code>, then <code>logging.getLogger("cso_toolkit").setLevel(logging.INFO)</code>, or <code>logging.DEBUG</code> for the detail. Other helpers print instead, and logging does not affect them: <code>dw_read_provenance</code>, <code>dw_provenance_diff</code>, <code>dw_fetch_inputs</code> and <code>dw_check_deposit</code> print progress unless the call passes <code>verbose=False</code> (they also take <code>debug</code>), and the sync helpers, the contract auditor and the report functions print their results. Stata prints what it prints.</p>
+</section>
+<section id="environment-variables" class="level3" data-number="9.9.3">
+<h3 data-number="9.9.3" class="anchored" data-anchor-id="environment-variables"><span class="header-section-number">9.9.3</span> Environment variables</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Variable</th>
+<th>Read by</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>USERNAME</code>, then <code>LOGNAME</code>, <code>USER</code>, <code>LNAME</code></td>
+<td>the profiles, <code>dw_save</code>, <code>dw_load_config</code></td>
+<td>Your user name, in this order and then the operating system’s user: the block read from <code>user_config.yml</code>, the <code>user</code> in every sidecar, the identity the multi-producer guards compare, <code>pulled_by</code>, and the user in report preambles and generated headers.</td>
+</tr>
+<tr class="even">
+<td><code>USERPROFILE</code>, <code>HOME</code></td>
+<td>the profiles, <code>dw_load_config</code></td>
+<td>Where <code>~/.config/user_config.yml</code> is. R and Python try <code>USERPROFILE</code> first, Stata <code>HOME</code> first (see above).</td>
+</tr>
+<tr class="odd">
+<td><code>CSO_GIT_TIMEOUT</code></td>
+<td><code>dw_save</code> in all three languages</td>
+<td>Seconds each git call may take in a multi-producer project; default 60, fractions round up to a whole second (<a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>).</td>
+</tr>
+<tr class="even">
+<td><code>CSO_TOOLKIT_ROOT</code></td>
+<td><code>cso_toolkit_check</code>, <code>_diff</code>, <code>_pull</code>, <code>_sync</code>, <code>create_*_project(vendor = TRUE)</code></td>
+<td>A local cso-toolkit clone to read release tags from, when <code>toolkit_source</code> is not passed (<a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>).</td>
+</tr>
+<tr class="odd">
+<td><code>CLAUDE_CODE_CHILD_SESSION</code></td>
+<td>the generated profiles</td>
+<td>When <code>1</code> in a producer session, the profile prints that an AI agent is working as producer (<a href="../chapters/46-ai-agents.html">Working with AI coding agents</a>).</td>
+</tr>
+</tbody>
+</table>
+<p>The sync helpers also <em>set</em> <code>GIT_TERMINAL_PROMPT=0</code> for their own git calls, so a clone that needs credentials fails at once instead of waiting for a password, and restore it afterwards.</p>
+</section>
+</section>
+<section id="a-note-on-naming" class="level2" data-number="9.10">
+<h2 data-number="9.10" class="anchored" data-anchor-id="a-note-on-naming"><span class="header-section-number">9.10</span> A note on naming</h2>
 <p>Both packages export <code>dw_</code>-prefixed aliases of the scaffolders: <code>dw_create_profile</code>, <code>dw_review_profile</code> and <code>dw_create_sector_script</code> (an alias of the generic helper, not of <code>create_dw_sector_script</code>), alongside <code>dw_test_scripts</code> for the auditor. They are the same functions under a second name. The <code>dw_</code> spelling avoids the cosmetic clash between <code>test_scripts</code> and unit-test naming such as <code>testthat::test_*</code>, and keeps the toolkit’s names uniform. Prefer the <code>dw_</code> names in new code. The full alias map is in the <a href="../appendices/d-function-reference.html">function reference</a>.</p>
 </section>
-<section id="where-this-fits" class="level2" data-number="9.10">
-<h2 data-number="9.10" class="anchored" data-anchor-id="where-this-fits"><span class="header-section-number">9.10</span> Where this fits</h2>
+<section id="where-this-fits" class="level2" data-number="9.11">
+<h2 data-number="9.11" class="anchored" data-anchor-id="where-this-fits"><span class="header-section-number">9.11</span> Where this fits</h2>
 <p><a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a> sets the obligations; <a href="../chapters/31-io.html">The IO contract</a>, <a href="../chapters/32-external-api.html">The external-API contract</a> and <a href="../chapters/33-aggregation.html">Aggregation</a> describe the helpers this wiring routes. <a href="../chapters/40-new-repository.html">Starting a repository</a> writes a profile that already follows this chapter, <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a> puts the helpers it loads into <code>00_functions/</code>, and <a href="../chapters/checks-and-ci.html">Checks and CI</a> keeps raw IO and HTTP out once the repository is wired. With one switch in <code>user_config.yml</code>, the derived globals, the conductor shadow, optional branch isolation and a passing checklist, every helper call a repository makes is mode-correct. Wire it once and every script inherits it.</p>
 
 

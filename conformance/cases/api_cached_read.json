@@ -1,0 +1,37 @@
+{
+  "id": "api_cached_read",
+  "title": "dw_api_cached reads <teamsRawDataCanonical>/_apis/<api>/<cache_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing",
+  "surface": [
+    "dw_api_cached"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "rows": 2,
+    "columns": [
+      "REF_AREA",
+      "value"
+    ],
+    "value": [
+      1,
+      2
+    ],
+    "reviewer_reads": true,
+    "missing_refused": true,
+    "missing_envelope": true,
+    "wrong_ext_refused": true,
+    "unset_root_refused": true,
+    "unset_root_envelope": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no API helpers."
+    }
+  },
+  "divergences": {}
+}

@@ -36,6 +36,8 @@ test_that("dw_save aborts with the envelope when isid duplicates exist", {
   )
   expect_s3_class(err, "error")
   expect_envelope(err, function_name = "dw_isid")
+  # Nothing written: no file, no sidecar, no temporary file.
+  expect_length(list.files(tdir, recursive = TRUE, all.files = TRUE), 0L)
 })
 
 test_that("dw_save rejects reviewer-mode canonical writes by default", {

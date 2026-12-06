@@ -33,7 +33,11 @@ test_that("dw_save without compress + plain .csv stays uncompressed", {
   df <- data.frame(a = 1:3)
   out <- dw_save(df, path = file.path(tdir, "plain.csv"))
   expect_true(file.exists(out))
-  # First three chars should be ASCII (column header `"a"`)
-  txt <- readLines(out, n = 1L, warn = FALSE)
-  expect_match(txt, "^[A-Za-z\"]")
+  # The raw bytes, not readLines(): R's text connections decompress gzip,
+  # so a gzipped file would read back as plain text.
+  con <- file(out, "rb")
+  head2 <- readBin(con, "raw", n = 2L)
+  close(con)
+  expect_false(identical(head2, as.raw(c(0x1f, 0x8b))), info = "file is gzipped")
+  expect_identical(rawToChar(head2[1]), "a")
 })

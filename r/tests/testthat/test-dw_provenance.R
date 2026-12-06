@@ -106,3 +106,17 @@ test_that("P9: a current output without a sidecar stops with an envelope", {
   err <- expect_error(dw_provenance_diff(NULL, file.path(tdir, "none.csv"), verbose = FALSE))
   expect_envelope(err, "dw_provenance_diff")
 })
+
+test_that("P10: the sidecar's isid is a JSON array, for one column too", {
+  # Python and Stata write a list; jsonlite's auto_unbox wrote one name as
+  # a string (review of #319). No isid stays as it was.
+  local_state()
+  tdir <- local_tempdir()
+  read_isid <- function(isid) {
+    path <- file.path(tdir, "out.csv")
+    dw_save(DF, path = path, isid = isid, overwrite = TRUE, verbose = FALSE)
+    jsonlite::fromJSON(paste0(path, ".provenance.json"), simplifyVector = FALSE)$isid
+  }
+  expect_identical(read_isid("k"), list("k"))
+  expect_identical(read_isid(c("k", "v")), list("k", "v"))
+})

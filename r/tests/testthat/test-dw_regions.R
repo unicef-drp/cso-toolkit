@@ -63,6 +63,12 @@ test_that("dw_regions appends regional aggregate rows to country-level input", {
   # (OBS_VALUE here), NOT in a parallel "Aggregate" column.
   expect_true(all(!is.na(region_rows$OBS_VALUE)))
   expect_true(all(region_rows$OBS_VALUE >= 0 & region_rows$OBS_VALUE <= 1))
+  # Population-weighted (fixture populations 23, 23, 27, 17 million in
+  # WCA): (0.50*23 + 0.45*23 + 0.60*27 + 0.55*17) / 90. The unweighted
+  # mean would be 0.525. ESA has TCD only.
+  wca <- region_rows$OBS_VALUE[region_rows$REF_AREA == "WCA"]
+  expect_equal(wca, 47.4 / 90, tolerance = 1e-9)
+  expect_equal(region_rows$OBS_VALUE[region_rows$REF_AREA == "ESA"], 0.30)
 })
 
 test_that("dw_regions renames Aggregate to caller's value column (#27)", {
@@ -208,6 +214,10 @@ test_that("dw_regions accepts a sector-specific weight column", {
                     weight = "births_under5")
   region_rows <- out[out$REF_AREA %in% c("WCA", "ESA"), , drop = FALSE]
   expect_equal(nrow(region_rows), 2L)
+  # Weighted by births (1.0, 0.9, 1.1, 0.5 million in WCA), not by
+  # population (47.4 / 90) and not unweighted (0.525).
+  wca <- region_rows$OBS_VALUE[region_rows$REF_AREA == "WCA"]
+  expect_equal(wca, 1.84 / 3.5, tolerance = 1e-9)
 })
 
 test_that("dw_regions errors on an unknown weight column name", {
@@ -251,4 +261,131 @@ test_that("dw_regions reviewer-mode with empty caches raises the envelope", {
     error = identity
   )
   expect_s3_class(err, "error")
+  expect_envelope(err, function_name = "dw_api")
+  expect_match(conditionMessage(err), "Reviewer mode forbids live API calls", fixed = TRUE)
+})
+
+# ---- QA revisit, apis-aggregation-vendoring gaps 27, 40, 41 and 73 ----
+# Fixture arithmetic: WCA = BFA, MLI, NER, SEN with values 0.50, 0.45,
+# 0.60, 0.55 and populations 23, 23, 27, 17 million -> 47.4 / 90; ESA = TCD.
+
+reg_national <- function(...) {
+  data.frame(
+    REF_AREA    = c("BFA", "MLI", "NER", "TCD", "SEN"),
+    INDICATOR   = rep("MyInd", 5),
+    TIME_PERIOD = rep(2023, 5),
+    OBS_VALUE   = c(0.50, 0.45, 0.60, 0.30, 0.55),
+    ...,
+    stringsAsFactors = FALSE
+  )
+}
+
+reg_setup <- function(taxonomy = NULL, env = parent.frame()) {
+  d <- local_tempdir(.frame = env)
+  .dw_regions_seed_caches(d)
+  if (!is.null(taxonomy)) {
+    saveRDS(taxonomy, file.path(d, "_apis", "github_raw", "regions_unicef_rep_reg_global.rds"))
+  }
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = FALSE,
+              .frame = env)
+  d
+}
+
+reg_value <- function(out, area, col = "OBS_VALUE") out[[col]][out$REF_AREA == area]
+
+test_that("dw_regions refuses a non-frame, and a taxonomy without recognised columns", {
+  reg_setup()
+  err <- expect_error(dw_regions(as.list(reg_national()), value = "OBS_VALUE", verbose = FALSE),
+                      "`data` must be a data frame", fixed = TRUE)
+  expect_envelope(err, "dw_regions")
+  reg_setup(taxonomy = data.frame(code = "BFA", grp = "WCA"))
+  err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE),
+                      "lacks recognised country / region columns", fixed = TRUE)
+  expect_envelope(err, "dw_regions")
+  expect_match(conditionMessage(err), "Got: code, grp", fixed = TRUE)
+})
+
+test_that("dw_regions reads alternate taxonomy column names and drops rows without a region", {
+  reg_setup(taxonomy = data.frame(
+    ISO3          = c("BFA", "MLI", "NER", "TCD", "SEN"),
+    UNICEF_REGION = c("WCA", "WCA", "", "ESA", NA),
+    stringsAsFactors = FALSE))
+  w <- expect_warning(out <- dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE),
+                      "2 country code(s) not in taxonomy 'UNICEF_REP_REG_GLOBAL'", fixed = TRUE)
+  expect_envelope(w, "dw_regions")
+  expect_match(conditionMessage(w), "NER, SEN", fixed = TRUE)
+  expect_setequal(setdiff(out$REF_AREA, reg_national()$REF_AREA), c("WCA", "ESA"))
+  expect_equal(reg_value(out, "WCA"), (0.50 * 23 + 0.45 * 23) / 46, tolerance = 1e-9)
+})
+
+test_that("the unmapped-country warning carries the envelope and the count", {
+  reg_setup()
+  d <- reg_national()
+  d$REF_AREA[2] <- "XXX"
+  w <- expect_warning(out <- dw_regions(d, value = "OBS_VALUE", verbose = FALSE),
+                      "1 country code(s) not in taxonomy", fixed = TRUE)
+  expect_envelope(w, "dw_regions")
+  expect_match(conditionMessage(w), "excluded from regional aggregates: XXX", fixed = TRUE)
+  expect_equal(reg_value(out, "WCA"), (0.50 * 23 + 0.60 * 27 + 0.55 * 17) / 67, tolerance = 1e-9)
+})
+
+test_that("country rows come back unchanged, first; no weight or Aggregate column is added", {
+  reg_setup()
+  national <- reg_national()
+  out <- as.data.frame(dw_regions(national, value = "OBS_VALUE", verbose = FALSE))
+  expect_identical(out[seq_len(nrow(national)), names(national)], national)
+  expect_identical(out$REF_AREA[-seq_len(nrow(national))], c("ESA", "WCA"))
+  expect_false(any(c("Aggregate", "OBS_VALUE.pop") %in% names(out)))
+  expect_true(all(names(national) %in% names(out)))
+})
+
+test_that("a year without population takes each country's latest", {
+  # The population cache has 2023 only; data for 2024 uses it.
+  reg_setup()
+  d <- reg_national()
+  d$TIME_PERIOD <- 2024
+  out <- dw_regions(d, value = "OBS_VALUE", verbose = FALSE)
+  expect_equal(reg_value(out, "WCA"), 47.4 / 90, tolerance = 1e-9)
+})
+
+test_that("without TIME_PERIOD the population merges on REF_AREA alone", {
+  reg_setup()
+  d <- reg_national()
+  d$TIME_PERIOD <- NULL
+  out <- dw_regions(d, value = "OBS_VALUE", by = "INDICATOR", verbose = FALSE)
+  expect_equal(reg_value(out, "WCA"), 47.4 / 90, tolerance = 1e-9)
+  expect_identical(nrow(out), 7L)
+})
+
+test_that("years given as text give the same regional values", {
+  reg_setup()
+  d <- reg_national()
+  d$TIME_PERIOD <- as.character(d$TIME_PERIOD)
+  out <- dw_regions(d, value = "OBS_VALUE", verbose = FALSE)
+  expect_equal(reg_value(out, "WCA"), 47.4 / 90, tolerance = 1e-9)
+})
+
+test_that("a value column other than OBS_VALUE is weighted by population, not by the data's OBS_VALUE", {
+  reg_setup()
+  d <- reg_national()
+  names(d)[names(d) == "OBS_VALUE"] <- "rate"
+  d$OBS_VALUE <- c(1, 1, 1, 1, 1000)   # an unrelated column in the data
+  out <- dw_regions(d, value = "rate", verbose = FALSE)
+  expect_equal(reg_value(out, "WCA", "rate"), 47.4 / 90, tolerance = 1e-9)
+  # And with no OBS_VALUE in the data at all.
+  d$OBS_VALUE <- NULL
+  out <- dw_regions(d, value = "rate", verbose = FALSE)
+  expect_equal(reg_value(out, "WCA", "rate"), 47.4 / 90, tolerance = 1e-9)
+  expect_false("OBS_VALUE" %in% names(out))
+})
+
+test_that("method is passed on to aggregate_data_v2", {
+  reg_setup()
+  w <- c(1, 1, 1, 1, 1)
+  out <- dw_regions(reg_national(units = w), value = "OBS_VALUE", weight = "units",
+                    method = "mean", verbose = FALSE)
+  expect_equal(reg_value(out, "WCA"), 0.525, tolerance = 1e-9)
+  out <- dw_regions(reg_national(units = w), value = "OBS_VALUE", weight = "units",
+                    method = "total", verbose = FALSE)
+  expect_equal(reg_value(out, "WCA"), 2.10, tolerance = 1e-9)
 })

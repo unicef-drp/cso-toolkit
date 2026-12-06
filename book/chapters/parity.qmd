@@ -64,7 +64,7 @@ Only execution creates the result file, so a missing one means Stata stopped or 
 
 A case is a small JSON file. It gives:
 - `id` and `title`;
-- the `surface`: the functions under test;
+- the `surface`: the public functions under test, by their exported names. It is a list when every language tests the same functions, or an object keyed by language when they differ (`reviewer_refuses_api` tests `dw_api_fetch` in R and Python and `dw_require_no_api` in Stata). An optional `surface_detail` says more in words. A case that tests an internal helper has an empty list and says which helper in `surface_detail`;
 - the `kind`;
 - the `fixtures` it reads;
 - `languages`: those expected to run it;
@@ -110,6 +110,12 @@ The table is generated from `conformance/cases/*.json` by `sh tools/docs-tables`
 {{< include ../_generated/parity-cases.md >}}
 
 Every gap is in Stata, and each one is a scope decision or a documented route: Stata has no `aggregate_data_v2`, no `dw_stage` (a Stata reviewer reads canonical inputs in place), no vendoring helpers and no diagnostic profile in `dw_compare` (#111); deposit inputs and run-level provenance go through R or Python (#152).
+
+### Which functions the cases cover
+
+The same cases, read the other way: for each public function, the cases whose `surface` names it, in each language. `sh tools/docs-tables` builds the table from the cases' `surface` fields and the list of exported functions, and `--check` fails when a `surface` names something a language the case runs does not export, so the table cannot claim coverage that is not there. A `dw_` alias, such as `dw_aggregate_data_v2`, counts under the function it aliases. A cell lists the cases that check the function in that language, then, after "gap:", any case that registers the language as a gap; only the checking cases count towards the totals. A function marked **none** exists in that language but no case checks it yet: until it has a case, or a registered gap, nothing but the unit tests holds it to its siblings.
+
+{{< include ../_generated/parity-functions.md >}}
 
 ## The certificate
 
@@ -179,7 +185,7 @@ The harness has its own tests in `conformance/tests/test_certify.py`. They write
 
 ## Adding a case
 
-1. Write `conformance/cases/<id>.json`, copying a case of the same kind; the `id` is the file name. List every language either in `languages` or in `gaps`, with the issue (or "coverage matrix") and a one-line reason.
+1. Write `conformance/cases/<id>.json`, copying a case of the same kind; the `id` is the file name. List every language either in `languages` or in `gaps`, with the issue (or "coverage matrix") and a one-line reason. Name the functions under test in `surface`, by their exported names only, and run `sh tools/docs-tables` so the coverage table picks the case up.
 
    **An id is permanent.** Certificates and the gap register name cases by id, so an id keeps one meaning for ever. When a case is removed, or changes so much that its old results no longer describe it, add its id to `conformance/retired_ids.txt` with the date and the reason, and give any replacement a new id. `--lint` fails when a case uses a retired id, and when a case some committed certificate records has disappeared without its id being retired.
 2. Add any input file to `conformance/fixtures/`. Prefer a small, purpose-built file that exercises the edge you care about: missing values, an all-missing group, a duplicate key.

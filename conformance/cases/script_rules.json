@@ -1,0 +1,260 @@
+{
+  "id": "script_rules",
+  "title": "test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit",
+  "surface": [
+    "test_scripts"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "scripts": {
+    "r": {
+      "bad.R": [
+        "x <- read.csv(\"a.csv\")",
+        "write.csv(x, \"b.csv\")",
+        "y <- readr::read_csv(\"a.csv\")  # cso-allow: io-read-csv",
+        "msg <- \"read.csv(x)\"",
+        "# read.csv(\"commented\")",
+        "r <- httr::GET(\"https://example.org\")",
+        "cfg <- yaml::read_yaml(\"c.yml\")",
+        "z <- dw_use(name = \"a.csv\")",
+        "print(z)",
+        "w <- my_read_csv(x)",
+        "u <- \"https://example.org/x\""
+      ],
+      "sub/other.R": [
+        "d <- rsdmx::readSDMX(\"u\")"
+      ],
+      "node_modules/skip.R": [
+        "x <- read.csv(\"a.csv\")"
+      ],
+      "dw_io.R": [
+        "x <- read.csv(\"a.csv\")"
+      ],
+      "clean.R": [
+        "x <- dw_use(name = \"a.csv\")"
+      ],
+      "notes.txt": [
+        "read.csv(\"a.csv\")"
+      ],
+      "style/only.R": [
+        "print(1)"
+      ]
+    },
+    "python": {
+      "bad.py": [
+        "x = pd.read_csv(\"a.csv\")",
+        "x.to_csv(\"b.csv\")",
+        "y = pd.read_csv(\"a.csv\")  # cso-allow: io-read-csv",
+        "msg = \"pd.read_csv(x)\"",
+        "# pd.read_csv(\"commented\")",
+        "r = requests.get(\"https://example.org\")",
+        "cfg = yaml.safe_load(\"c.yml\")",
+        "z = dw_use(name=\"a.csv\")",
+        "print(z)",
+        "w = my_read_csv(x)",
+        "u = \"https://example.org/x\""
+      ],
+      "sub/other.py": [
+        "d = sdmx.Client(\"ECB\")"
+      ],
+      "node_modules/skip.py": [
+        "x = pd.read_csv(\"a.csv\")"
+      ],
+      "dw_io.py": [
+        "x = pd.read_csv(\"a.csv\")"
+      ],
+      "clean.py": [
+        "x = dw_use(name=\"a.csv\")"
+      ],
+      "notes.txt": [
+        "pd.read_csv(\"a.csv\")"
+      ],
+      "style/only.py": [
+        "print(1)"
+      ]
+    }
+  },
+  "rules": {
+    "read_csv": {
+      "r": "io-read-csv",
+      "python": "io-read-csv"
+    },
+    "write_csv": {
+      "r": "io-write-csv",
+      "python": "io-to-csv"
+    },
+    "http": {
+      "r": "api-httr",
+      "python": "api-requests"
+    },
+    "yaml": {
+      "r": "io-yaml",
+      "python": "io-yaml"
+    },
+    "sdmx": {
+      "r": "api-sdmx",
+      "python": "api-sdmx"
+    },
+    "print": {
+      "r": "custom-print",
+      "python": "custom-print"
+    },
+    "url": {
+      "r": "custom-url",
+      "python": "custom-url"
+    }
+  },
+  "custom_rule": {
+    "id": "custom-print",
+    "family": "style",
+    "pattern": "(?<![A-Za-z0-9_.])print\\s*\\(",
+    "message": "print() in a pipeline script.",
+    "suggest": "use logging"
+  },
+  "custom_rule_raw": {
+    "id": "custom-url",
+    "family": "style",
+    "pattern": "https?://",
+    "message": "A URL in a pipeline script.",
+    "suggest": "use dw_api_fetch()",
+    "raw": true
+  },
+  "expect": {
+    "all": [
+      [
+        "bad",
+        1,
+        "read_csv",
+        "io"
+      ],
+      [
+        "bad",
+        2,
+        "write_csv",
+        "io"
+      ],
+      [
+        "bad",
+        6,
+        "http",
+        "api"
+      ],
+      [
+        "bad",
+        7,
+        "yaml",
+        "io"
+      ],
+      [
+        "sub/other",
+        1,
+        "sdmx",
+        "api"
+      ]
+    ],
+    "not_recursive": [
+      [
+        "bad",
+        1,
+        "read_csv",
+        "io"
+      ],
+      [
+        "bad",
+        2,
+        "write_csv",
+        "io"
+      ],
+      [
+        "bad",
+        6,
+        "http",
+        "api"
+      ],
+      [
+        "bad",
+        7,
+        "yaml",
+        "io"
+      ]
+    ],
+    "one_file": [
+      [
+        1,
+        "sdmx",
+        "api"
+      ]
+    ],
+    "custom": [
+      [
+        1,
+        "read_csv",
+        "io"
+      ],
+      [
+        2,
+        "write_csv",
+        "io"
+      ],
+      [
+        6,
+        "http",
+        "api"
+      ],
+      [
+        6,
+        "url",
+        "style"
+      ],
+      [
+        7,
+        "yaml",
+        "io"
+      ],
+      [
+        9,
+        "print",
+        "style"
+      ],
+      [
+        11,
+        "url",
+        "style"
+      ]
+    ],
+    "style_only_passes": [
+      [
+        "style/only",
+        1,
+        "print",
+        "style"
+      ]
+    ],
+    "audit_fails": true,
+    "audit_fails_envelope": true,
+    "missing_refused": true,
+    "missing_envelope": true,
+    "clean_rows": 0,
+    "columns": [
+      "file",
+      "line",
+      "rule",
+      "family",
+      "message",
+      "suggest",
+      "snippet"
+    ]
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no test_scripts: the Stata indent guard is a separate suite."
+    }
+  },
+  "notes": "Each language audits its own scripts (`scripts`), written line for line alike; each reports its rule ids through `rules`, which names the equivalent rule in each language (R's io-write-csv is Python's io-to-csv, R's api-httr Python's api-requests). Violations are sorted by file, line and rule; paths are relative to the scanned folder. `custom_rule_raw` is matched before string literals are blanked (`raw`), so it finds the URLs on lines 6 and 11 of `bad`, which every other rule sees as \"\".",
+  "divergences": {}
+}

@@ -17,8 +17,8 @@
 # requires only data.table (already in DESCRIPTION Imports) -- no
 # skip_if_not_installed() guard is needed.
 
-test_that("dw_toolkit_version() returns the current v0.13.0 stamp", {
-  expect_identical(dw_toolkit_version(), "0.13.0")
+test_that("dw_toolkit_version() returns the current v0.14.0 stamp", {
+  expect_identical(dw_toolkit_version(), "0.14.0")
 })
 
 test_that("reviewer mode forbids canonical writes (v0.3.0 preserved)", {
@@ -59,6 +59,34 @@ test_that("reviewer mode forbids Z: drive writes (v0.4.0 broadened)", {
   expect_envelope(err, function_name = "dw_save")
   expect_match(conditionMessage(err), "Z:")
 })
+
+for (target in c("canonical", "z")) {
+  test_that(sprintf("reviewer default does not overwrite a %s file", target), {
+    # Step 4, decision 1 (JP, 6 Dec, on the review of #309): overwrite = NULL
+    # is TRUE in reviewer mode for sandbox targets only. A canonical or Z:
+    # file needs an explicit overwrite, even with allow_canonical_write.
+    d <- local_tempdir()
+    root <- file.path(d, target)
+    dir.create(root, recursive = TRUE)
+    if (target == "canonical") {
+      local_state(dw_mode = "reviewer", teamsWrkData = file.path(d, "wrk"),
+                  teamsFolderCanonical = root)
+    } else {
+      local_state(dw_mode = "reviewer", teamsWrkData = file.path(d, "wrk"),
+                  dwZDrive = root, dw_z_available = TRUE)
+    }
+    path <- file.path(root, "x.csv")
+    dw_save(data.frame(a = 1), path = path, allow_canonical_write = TRUE)
+    err <- tryCatch(dw_save(data.frame(a = 9), path = path, allow_canonical_write = TRUE),
+                    error = function(e) e)
+    expect_s3_class(err, "error")
+    expect_envelope(err, function_name = "dw_save")
+    expect_match(conditionMessage(err), "File exists")
+    expect_identical(utils::read.csv(path)$a, 1L)
+    dw_save(data.frame(a = 9), path = path, allow_canonical_write = TRUE, overwrite = TRUE)
+    expect_identical(utils::read.csv(path)$a, 9L)
+  })
+}
 
 test_that("producer mode hard-stops when neither Teams nor Z: is configured", {
   d <- local_tempdir()
@@ -159,15 +187,34 @@ test_that("overwrite gate refuses when ANY destination already exists", {
 
   # First write succeeds
   dw_save(df, path = primary, isid = "REF_AREA")
+  bytes <- function(p) readBin(p, "raw", file.size(p))
+  teams_copy <- file.path(canon_root, "sec", "x.csv")
+  z_copy <- file.path(z_root, "sec", "x.csv")
+  before <- lapply(c(primary, teams_copy, z_copy), bytes)
 
   # Second write with overwrite=FALSE (the v0.4.0 default) refuses
   err <- tryCatch(
-    dw_save(df, path = primary, isid = "REF_AREA"),
+    dw_save(data.frame(REF_AREA = "BFA", value = 2), path = primary, isid = "REF_AREA"),
     error = function(e) e
   )
   expect_s3_class(err, "error")
   expect_envelope(err, function_name = "dw_save")
   expect_match(conditionMessage(err), "overwrite|exists")
+  # ... and no copy was touched
+  expect_identical(lapply(c(primary, teams_copy, z_copy), bytes), before)
+
+  # Only a mirror exists (the primary was removed): still refused, the
+  # mirror kept, and no new primary written.
+  file.remove(primary, paste0(primary, ".provenance.json"))
+  err2 <- tryCatch(
+    dw_save(data.frame(REF_AREA = "BFA", value = 2), path = primary, isid = "REF_AREA"),
+    error = function(e) e
+  )
+  expect_s3_class(err2, "error")
+  expect_envelope(err2, function_name = "dw_save")
+  expect_match(conditionMessage(err2), "wrk-canon", fixed = TRUE)  # names the mirror
+  expect_false(file.exists(primary))
+  expect_identical(bytes(teams_copy), before[[2]])
 
   # Same call with overwrite=TRUE + force=TRUE succeeds. A non-interactive
   # producer overwrite now requires force (interactive sessions are prompted);

@@ -1,6 +1,6 @@
 #-------------------------------------------------------------------
 # 00_functions/dw_io.R
-# Toolkit version: 0.13.0
+# Toolkit version: 0.14.0
 # Purpose: Uniform read/write helpers for DW-Production R scripts.
 # Auto-dispatch by file extension; supports every IO form the
 # sector scripts currently use; enforces the reviewer/producer
@@ -381,8 +381,10 @@ dw_is_canonical <- function(path, debug = NULL) {
 	# The Z: drive is an exact carbon-copy mirror of the Teams canonical
 	# deposit (the producer-mode redundant write target), so a path under it
 	# is equally a canonical artifact: reviewer reads of an explicit Z: path
-	# short-circuit + run the Z: integrity check, and reviewer writes to it
-	# stay barred. dwZDrive is NA when Z: is unmounted (filtered out below).
+	# short-circuit (no repo-local fallback), and reviewer writes to it stay
+	# barred. This is classification only: dw_verify_z() compares a Teams path
+	# with its Z: copy, so for a Z: path it returns "no_z_mirror".
+	# dwZDrive is NA when Z: is unmounted (filtered out below).
 	canon_roots <- c(
 		.try_get("teamsWrkDataCanonical"),
 		.try_get("teamsRawDataCanonical"),
@@ -418,7 +420,7 @@ dw_is_canonical <- function(path, debug = NULL) {
 #' rely on a v0.4.0+ contract (e.g. network-first reviewer reads,
 #' mirror-to-both producer writes).
 #'
-#' @return Character. Currently `"0.13.0"`.
+#' @return Character. Currently `"0.14.0"`.
 #'
 #' @examples
 #' if (utils::compareVersion(dw_toolkit_version(), "0.4.0") < 0) {
@@ -433,8 +435,8 @@ dw_is_canonical <- function(path, debug = NULL) {
 #'   See [dw_verbosity()].
 #' @export
 dw_toolkit_version <- function(debug = NULL) {
-	.dw_dbg("dw_toolkit_version", "vendored tag = 0.13.0", d = .dw_d(debug))
-	"0.13.0"
+	.dw_dbg("dw_toolkit_version", "vendored tag = 0.14.0", d = .dw_d(debug))
+	"0.14.0"
 }
 
 # ============================================================================
@@ -931,9 +933,11 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #'     (gzip is fwrite-only; raises an explanatory error).
 #' @param overwrite Logical or `NULL` (sentinel). When `NULL` (the
 #' v0.4.1 default), the value resolves to `TRUE` in reviewer mode
-#' (scratch writes under the local sandbox are safe to re-run) and
-#' `FALSE` in producer mode (must be explicit; re-runs against the
-#' canonical deposit require deliberate overwrite confirmation). When
+#' for a sandbox target (scratch writes under the local sandbox are safe
+#' to re-run) and `FALSE` otherwise: in producer mode, with no mode set,
+#' and for a canonical or Z: target even with `allow_canonical_write`
+#' (must be explicit; re-runs against the canonical deposit require
+#' deliberate overwrite confirmation). When
 #' explicitly set, the check examines ALL destinations that will
 #' actually be written (primary, Teams mirror, Z: mirror); `dw_save()`
 #' stops if any of them already exists. Pass `TRUE` to replace existing
@@ -942,6 +946,8 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' deposit requires confirmation: interactively `dw_save()` prompts `[y/N]`;
 #' non-interactively it stops. Pass `force = TRUE` to skip the prompt for a
 #' deliberate automated re-deposit. Reviewer-mode sandbox writes are unaffected.
+#' R only: Python and Stata replace on `overwrite` alone (a recorded
+#' divergence, docs/qa-audit-2026-12-05/decisions.md).
 #' @param provenance Logical. Whether to write the `.provenance.json`
 #' sidecar. Default `TRUE` (skipped for `.RData` / `.rda`).
 #' @param vintage Character. Optional vintage tag (e.g. `"2026-05"`)
@@ -1060,7 +1066,10 @@ dw_save <- function(x,
 	# Resolve the `overwrite = NULL` sentinel based on mode:
 	#   reviewer mode -> TRUE  (scratch writes are safe to re-run; the local
 	#                          repo sandbox under <wrk>/_local/ is gitignored
-	#                          and easy to nuke + re-run by design)
+	#                          and easy to nuke + re-run by design), for a
+	#                          sandbox target only: a canonical or Z: target
+	#                          needs an explicit overwrite, even with
+	#                          allow_canonical_write (step 4, decision 1)
 	#   producer mode -> FALSE (must be explicit; re-runs against the canonical
 	#                          deposit require deliberate overwrite confirmation)
 	#   mode unset    -> FALSE (safe default; matches v0.4.0 strict for
@@ -1070,8 +1079,10 @@ dw_save <- function(x,
 	# modes (strict). Reviewer-mode pipelines hit this on every re-run of
 	# scratch outputs, which is friction without safety benefit. v0.4.1
 	# relaxes only the reviewer side.
+	# dw_is_canonical() counts a path under dwZDrive as canonical, so
+	# is_canon covers the Z: target too.
 	if (is.null(overwrite)) {
-		overwrite <- isTRUE(is_reviewer)
+		overwrite <- isTRUE(is_reviewer) && !is_canon
 	}
 
 	# === Reviewer-mode write guard (v0.4.0: broadened) ===
@@ -1475,7 +1486,9 @@ dw_save <- function(x,
 			dw_mode = .try_get("dw_mode"),
 			vintage = vintage,
 			sha256 = sha,
-			isid = isid,
+			# I(): a one-column key stays a JSON array under auto_unbox, as
+			# Python and Stata write it (review of #319).
+			isid = if (is.null(isid)) NULL else I(as.character(isid)),
 			schema = schema
 		),
 		# Multi-producer projects only (NULL otherwise, so single-producer
@@ -1569,7 +1582,10 @@ dw_save <- function(x,
 #' canonical source and re-archives the hash sidecar. No effect when
 #' `stage` is not active.
 #' @param ... Format-specific arguments passed through to the underlying
-#' reader.
+#' reader. For `.csv`, `.tsv` and `.txt` that is `data.table::fread()`; a
+#' blank cell in a text column (`,,` or `,"",`) reads as `NA`, as in
+#' Python and Stata. Pass `na.strings` to choose the missing strings
+#' yourself: `na.strings = NULL` keeps a blank as `""`.
 #'
 #' @return The loaded object. Tabular formats are coerced to the requested
 #' `as` shape.
@@ -1751,6 +1767,11 @@ dw_use <- function(path = NULL,
 #' canonical-integrity STOP. Reviewer-mode only; in producer mode the
 #' function is a no-op (returns `path` unchanged).
 #'
+#' A target that is still inside the canonical deposit or its Z: copy
+#' after the canonical-to-sandbox mapping (a session that does not
+#' redirect `teamsFolder` to the sandbox, or a Z: path) is a STOP before
+#' any I/O (#226): staging would write into the deposit.
+#'
 #' Sidecar suffix is `<path>.staged.json` (distinct from
 #' [dw_save()]'s `.provenance.json` slot, so a sandbox file written by
 #' dw_save and then staged by dw_stage carries both metadata blocks
@@ -1802,11 +1823,27 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	# would land next to the Teams source.
 	sandbox_path <- .dw_canonical_to_sandbox(path_n)
 	.dw_dbg("dw_stage", "sandbox=", sandbox_path, d = d)
+	# #226: the mapping does not apply when the session does not redirect the
+	# path's root to the sandbox (a hand-built reviewer session where
+	# teamsFolder == teamsFolderCanonical, for a path outside the Raw/Wrk
+	# roots), nor to a Z: path. The target is then the canonical deposit or
+	# its Z: copy, and staging would write there: copy the Z: bytes over the
+	# Teams file with overwrite = TRUE, and leave a .staged.json beside it.
+	# Stop before any I/O. dw_is_canonical() counts dwZDrive paths too.
+	if (isTRUE(dw_is_canonical(sandbox_path, debug = d))) {
+		stop(sprintf(
+			"[cso_toolkit.dw_stage] Refusing to stage '%s': the target is inside the canonical deposit or its Z: copy.\n Target: %s\n Why: dw_stage copies into the reviewer's sandbox, and this path does not map to one, so staging would write into the deposit.\n Fix: redirect teamsFolder, teamsRawData and teamsWrkData to the sandbox in reviewer mode (the standard profile does), or pass the sandbox path.",
+			basename(sandbox_path), sandbox_path), call. = FALSE)
+	}
 	# Derive the canonical source mirrors from the sandbox target.
 	# In reviewer mode teams*Data == sandbox; *Canonical == the real source.
 	mirrors <- .dw_remote_mirrors(sandbox_path)   # $teams (canonical), $z
 	src_candidates <- c(z = mirrors$z, teams = mirrors$teams)
 	src_candidates <- src_candidates[!is.na(src_candidates) & nzchar(src_candidates)]
+	# A source that is the target itself is no source (as Python, #226).
+	src_candidates <- src_candidates[vapply(src_candidates, function(p)
+		!identical(.normalize_for_comparison(p), .normalize_for_comparison(sandbox_path)),
+		logical(1))]
 
 	# Distinct suffix from dw_save's `.provenance.json`: a sandbox file
 	# can be both written by dw_save and staged by dw_stage, and the two
@@ -1961,6 +1998,11 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #' (`quote = ""`). A non-standard file with `""` in an unquoted field is
 #' collapsed too.
 #'
+#' A blank cell in a text column, `,,` or `,"",`, reads as `NA`, as in
+#' Python (pandas) and Stata, where it is the missing string (step 4,
+#' decision 2, docs/qa-audit-2026-12-05/decisions.md). `fread()` keeps it as
+#' `""`. Skipped when the caller passes `na.strings`.
+#'
 #' @return A `data.table`.
 #'
 #' @keywords internal
@@ -1969,14 +2011,28 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	.require("data.table")
 	dt <- data.table::fread(input = path, sep = sep,
 	 select = cols, showProgress = FALSE, ...)
-	if (identical(list(...)$quote, "")) return(dt)
+	dots <- list(...)
+	unescape <- !identical(dots$quote, "")
+	blank_na <- !("na.strings" %in% names(dots))
+	if (!unescape && !blank_na) return(dt)
 	for (j in which(vapply(dt, is.character, logical(1)))) {
 		x <- dt[[j]]
-		hit <- !is.na(x) & grepl('""', x, fixed = TRUE)
-		if (any(hit)) {
-			x[hit] <- gsub('""', '"', x[hit], fixed = TRUE)
-			data.table::set(dt, j = j, value = x)
+		changed <- FALSE
+		if (unescape) {
+			hit <- !is.na(x) & grepl('""', x, fixed = TRUE)
+			if (any(hit)) {
+				x[hit] <- gsub('""', '"', x[hit], fixed = TRUE)
+				changed <- TRUE
+			}
 		}
+		if (blank_na) {
+			blank <- !is.na(x) & x == ""
+			if (any(blank)) {
+				x[blank] <- NA_character_
+				changed <- TRUE
+			}
+		}
+		if (changed) data.table::set(dt, j = j, value = x)
 	}
 	dt
 }
@@ -2258,7 +2314,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 		sha256 = .dw_sha256_file(frozen_path),
 		bytes = unname(file.size(frozen_path)),
 		fetched_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
-		fetched_by = unname(Sys.info()[["user"]]),
+		fetched_by = .dw_current_user(),
 		dw_mode = .try_get("dw_mode") %||% "unknown"
 	)
 	sidecar <- paste0(frozen_path, ".provenance.json")
@@ -2563,6 +2619,11 @@ dw_compare <- function(current, reference,
 		)
 	}
 
+	# A frame with no columns (data.frame()) carries nothing to compare on:
+	# treat it as NULL, so it takes the other side's columns below.
+	if (is.data.frame(current) && ncol(current) == 0L) current <- NULL
+	if (is.data.frame(reference) && ncol(reference) == 0L) reference <- NULL
+
 	# Both sides absent -> genuinely nothing (not even columns) to compare;
 	# stop with guidance before the per-side warnings below.
 	if (is.null(current) && is.null(reference)) {
@@ -2835,7 +2896,9 @@ dw_diff_profile <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 #' Default `"m:1"`.
 #' @param ... Passed to `dplyr::left_join`.
 #'
-#' @return The joined data frame.
+#' @return The joined data frame. A column in both sides that is not a key
+#' gets dplyr's `.x` / `.y` suffixes; Python's `dw_merge()` gives `_x` /
+#' `_y` (a recorded divergence, docs/qa-audit-2026-12-05/decisions.md).
 #'
 #' @seealso [dw_use()] (used to materialise `using` when a path is
 #' supplied); [dw_compare()] for a row-level diff.
@@ -2963,12 +3026,15 @@ dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose 
 	as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%S%z", tz = "UTC")
 }
 
-#' The user name recorded in sidecars and compared by the multi-producer guards
+#' The current user, wherever the toolkit records or looks up one
 #'
 #' `USERNAME` (Windows), then `LOGNAME`, `USER`, `LNAME` (macOS, Linux), then
 #' the operating system's user: the order of Python's
 #' `os.environ.get("USERNAME") or getpass.getuser()`, so R and Python record
-#' the same name on every platform (#178). `""` only when nothing is set.
+#' the same name on every platform (#178). Sidecars, the multi-producer
+#' guards, the pull record, publish payloads, report preambles and generated
+#' headers all use it, and the generated profiles and Stata follow the same
+#' order (step 4, decision 3). `""` only when nothing is set.
 #' @keywords internal
 #' @noRd
 .dw_current_user <- function() {
@@ -3118,8 +3184,25 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 	model
 }
 
+#' Seconds a git call on dw_save's path may take
+#'
+#' 60 by default, or the `CSO_GIT_TIMEOUT` environment variable when it is a
+#' positive finite number, rounded up to a whole second: system2() ignores
+#' fractions of a second and treats 0 as no timeout, so 0.5 would otherwise
+#' disable it. Python's `dw_project._git_timeout()` and Stata's helper
+#' `_git_timeout()` read the same variable the same way. A call that
+#' runs out of time counts as failed: no branch or commit is recorded, and
+#' the output is not "settled", so the concurrent-write check still runs.
+#' @keywords internal
+#' @noRd
+.dw_git_timeout <- function() {
+	v <- suppressWarnings(as.numeric(Sys.getenv("CSO_GIT_TIMEOUT", "")))
+	if (length(v) == 1L && is.finite(v) && v > 0) ceiling(v) else 60
+}
+
 #' Best-effort git branch and commit of the folder holding `path`
-#' @return list(branch, commit); NA for each when git is unavailable.
+#' @return list(branch, commit); NA for each when git is unavailable or
+#'   does not answer within `.dw_git_timeout()` seconds.
 #' @keywords internal
 #' @noRd
 .dw_git_info <- function(path) {
@@ -3127,7 +3210,8 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 	run <- function(args) {
 		out <- tryCatch(
 			suppressWarnings(system2("git", c("-C", shQuote(dir), args),
-			                         stdout = TRUE, stderr = FALSE)),
+			                         stdout = TRUE, stderr = FALSE,
+			                         timeout = .dw_git_timeout())),
 			error = function(e) character(0))
 		status <- attr(out, "status")
 		if (length(out) != 1 || (!is.null(status) && status != 0) || !nzchar(out)) NA_character_ else out
@@ -3142,8 +3226,9 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 #' `HEAD` (no staged or unstaged change). The previous write then reached
 #' this session through git (a pull, a merge, a checkout), so it is the
 #' state this session builds on, not a concurrent write. `FALSE` outside a
-#' repository, when git is missing, or when either file is untracked or
-#' modified.
+#' repository, when git is missing or does not answer within
+#' `.dw_git_timeout()` seconds (status 124), or when either file is
+#' untracked or modified.
 #' @keywords internal
 #' @noRd
 .dw_git_settled <- function(path, sidecar) {
@@ -3152,7 +3237,8 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 	run <- function(args) {
 		out <- tryCatch(
 			suppressWarnings(system2("git", c("-C", shQuote(dir), args),
-			                         stdout = TRUE, stderr = FALSE)),
+			                         stdout = TRUE, stderr = FALSE,
+			                         timeout = .dw_git_timeout())),
 			error = function(e) structure(character(0), status = 127L))
 		status <- attr(out, "status")
 		if (is.null(status)) 0L else as.integer(status)

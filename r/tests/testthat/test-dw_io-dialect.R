@@ -92,6 +92,8 @@ test_that("dialect='unknown' raises an error (match.arg gate before envelope)", 
     error = function(e) e
   )
   expect_s3_class(err, "error")
-  expect_match(conditionMessage(err),
-               "should be one of|fwrite|base|unknown")
+  # match.arg()'s own message, naming both allowed values
+  expect_match(conditionMessage(err), "should be one of")
+  expect_match(conditionMessage(err), "fwrite", fixed = TRUE)
+  expect_match(conditionMessage(err), "base", fixed = TRUE)
 })

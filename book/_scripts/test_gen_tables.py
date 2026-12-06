@@ -104,6 +104,95 @@ def test_index_flags_a_chapter_that_does_not_exist():
     assert any("no-such-chapter.qmd, which does not exist" in e for e in errors)
 
 
+def _case(**kw) -> dict:
+    c = {"id": "x", "title": "t", "kind": "json", "fixtures": [], "expect": {"a": 1},
+         "languages": ["r", "python"], "gaps": {"stata": {"issue": "i", "reason": "r"}},
+         "surface": ["dw_save"]}
+    c.update(kw)
+    return c
+
+
+def test_the_committed_cases_name_only_exported_functions():
+    assert gt.surface_errors(gt.cases()) == []
+
+
+def test_a_surface_with_prose_or_an_unknown_name_is_an_error():
+    errs = gt.surface_errors([_case(surface=["dw_save (multi-producer guards)"])])
+    assert any("`dw_save (multi-producer guards)`, which R does not export" in e for e in errs)
+    assert any("which Python does not export" in e for e in errs)
+
+
+def test_a_list_surface_is_checked_only_in_the_languages_the_case_runs():
+    # aggregate_data_v2 is not in Stata, but Stata is a gap here: no error.
+    assert gt.surface_errors([_case(surface=["aggregate_data_v2"])]) == []
+
+
+def test_a_surface_keyed_by_language_checks_each_language():
+    ok = _case(languages=["r", "python", "stata"], gaps={},
+               surface={"r": ["dw_api_fetch"], "python": ["dw_api_fetch"],
+                        "stata": ["dw_require_no_api"]})
+    assert gt.surface_errors([ok]) == []
+    bad = copy.deepcopy(ok)
+    bad["surface"]["stata"] = ["dw_api_fetch"]
+    assert any("`dw_api_fetch`, which Stata does not export" in e for e in gt.surface_errors([bad]))
+    missing = copy.deepcopy(ok)
+    del missing["surface"]["python"]
+    assert any("names no function for Python" in e for e in gt.surface_errors([missing]))
+    stray = copy.deepcopy(ok)
+    stray["surface"]["julia"] = ["x"]
+    assert any("key 'julia'" in e for e in gt.surface_errors([stray]))
+
+
+def test_an_empty_surface_needs_a_detail():
+    assert any("needs a `surface_detail`" in e for e in gt.surface_errors([_case(surface=[])]))
+    assert gt.surface_errors([_case(surface=[], surface_detail="an internal helper")]) == []
+
+
+def test_an_exported_alias_is_accepted_and_counted_under_its_function():
+    # dw_aggregate_data_v2 is exported in R and Python as an alias of aggregate_data_v2.
+    c = _case(id="c1", surface=["dw_aggregate_data_v2"])
+    assert gt.surface_errors([c]) == []
+    n = copy.deepcopy(NOTES)
+    sections, cells, _ = gt.coverage(n)
+    text = gt.render_parity_functions(sections, cells, [c], set(n.get("extra_rows", {})))
+    assert "| `aggregate_data_v2` | `c1` | `c1` |" in text
+
+
+def test_a_malformed_keyed_surface_is_reported_not_raised():
+    errs = gt.surface_errors([_case(surface={"r": None, "python": ["dw_save"]})])
+    assert any("must hold function names" in e for e in errs)
+
+
+def test_a_surface_detail_must_be_text():
+    errs = gt.surface_errors([_case(surface=[], surface_detail=1)])
+    assert any("`surface_detail` must be text" in e for e in errs)
+
+
+def test_a_cell_shows_gaps_next_to_the_cases_that_check_it():
+    n = copy.deepcopy(NOTES)
+    sections, cells, _ = gt.coverage(n)
+    cs = [_case(id="c1", surface=["dw_save"]),                      # Stata is a gap
+          _case(id="c4", languages=["r", "python", "stata"], gaps={}, surface=["dw_save"])]
+    text = gt.render_parity_functions(sections, cells, cs, set(n.get("extra_rows", {})))
+    assert "| `dw_save` | `c1`, `c4` | `c1`, `c4` | `c4`; gap: `c1` |" in text
+
+
+def test_the_function_table_counts_cases_gaps_and_none():
+    n = copy.deepcopy(NOTES)
+    sections, cells, _ = gt.coverage(n)
+    cs = [_case(id="c1", surface=["dw_save"]),
+          _case(id="c2", surface={"r": ["dw_stage"], "python": ["dw_stage"]}),
+          _case(id="c3", languages=["r"], gaps={"python": {"issue": "i", "reason": "r"},
+                                                "stata": {"issue": "i", "reason": "r"}},
+                surface=["dw_merge"])]
+    text = gt.render_parity_functions(sections, cells, cs, set(n.get("extra_rows", {})))
+    assert "| `dw_save` | `c1` | `c1` | gap: `c1` |" in text     # Stata has dw_save; c1 gaps it
+    assert "| `dw_isid` | **none** | **none** | — |" in text     # no case names it
+    assert "| `dw_stage` | `c2` | `c2` | — |" in text           # Stata has no dw_stage
+    assert "| `dw_merge` | `c3` | gap: `c3` | — |" in text
+    assert "Functions with at least one case: R 3 of" in text
+
+
 def test_index_links_use_chapter_titles():
     sections, cells, _ = gt.coverage(NOTES)
     errors = []

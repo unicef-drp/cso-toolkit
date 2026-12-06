@@ -8,13 +8,21 @@ test_that("producer non-interactive overwrite without force stops", {
   path <- file.path(canonical, "x.csv")
   dw_save(data.frame(a = 1, b = 2), path = path)   # first write -- no existing deposit
   expect_true(file.exists(path))
+  before <- readBin(path, "raw", file.size(path))
+  sidecar_before <- readBin(paste0(path, ".provenance.json"), "raw",
+                            file.size(paste0(path, ".provenance.json")))
 
   err <- tryCatch(
     dw_save(data.frame(a = 9, b = 9), path = path, overwrite = TRUE),
     error = identity
   )
   expect_s3_class(err, "error")
+  expect_envelope(err, function_name = "dw_save")
   expect_match(conditionMessage(err), "non-interactively|force")
+  # The refusal left the deposit and its sidecar as they were.
+  expect_identical(readBin(path, "raw", file.size(path)), before)
+  expect_identical(readBin(paste0(path, ".provenance.json"), "raw",
+                           file.size(paste0(path, ".provenance.json"))), sidecar_before)
 })
 
 test_that("producer overwrite with force = TRUE replaces the deposit", {

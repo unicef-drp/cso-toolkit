@@ -1,0 +1,52 @@
+{
+  "id": "project_scaffold",
+  "title": "create_research_project and create_official_stats_project write the same files with the same bytes, vendored helpers and manifest included",
+  "surface": [
+    "create_research_project",
+    "create_official_stats_project"
+  ],
+  "kind": "values",
+  "fixtures": [],
+  "clone": {
+    "tag": "v9.8.7",
+    "description": "Package: csotoolkit\nVersion: 9.9.9\n",
+    "files": [
+      "dw_io.R",
+      "dw_api.R",
+      "cso_toolkit_sync.R",
+      "dw_provenance.R",
+      "dw_deposit.R",
+      "dw_project.R",
+      "test_scripts.R",
+      "zzz.R",
+      "profile_helpers.R",
+      "create_sector_script.R"
+    ],
+    "stub": "# {file} at {tag}\n",
+    "date": "2026-01-01T00:00:00+00:00"
+  },
+  "keys": [
+    "kind",
+    "path"
+  ],
+  "columns": [
+    "kind",
+    "path",
+    "status",
+    "sha256"
+  ],
+  "tolerance": 0,
+  "rows": 82,
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no project or sector-script generators."
+    }
+  },
+  "notes": "Each driver scaffolds both kinds into a folder named certproj (the name fills {{project_name}}) with collaboration multi-producer, two members, a title, workflows and vendoring from a local clone it builds from `clone`: the same files, author and commit date, so both clones have the same commit and the manifests the same pulled_commit. pulled_by is certify (USERNAME/USER); pulled_date is the day of the run in both. Python is compared with R's output, file by file.",
+  "divergences": {}
+}

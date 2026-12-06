@@ -67,9 +67,11 @@ path is suffixed with `.gz` and `fwrite(compress = "gzip")` is used.}
 
 \item{overwrite}{Logical or `NULL` (sentinel). When `NULL` (the
 v0.4.1 default), the value resolves to `TRUE` in reviewer mode
-(scratch writes under the local sandbox are safe to re-run) and
-`FALSE` in producer mode (must be explicit; re-runs against the
-canonical deposit require deliberate overwrite confirmation). When
+for a sandbox target (scratch writes under the local sandbox are safe
+to re-run) and `FALSE` otherwise: in producer mode, with no mode set,
+and for a canonical or Z: target even with `allow_canonical_write`
+(must be explicit; re-runs against the canonical deposit require
+deliberate overwrite confirmation). When
 explicitly set, the check examines ALL destinations that will
 actually be written (primary, Teams mirror, Z: mirror); `dw_save()`
 stops if any of them already exists. Pass `TRUE` to replace existing
@@ -78,7 +80,9 @@ deposits.}
 \item{force}{Logical. Default `FALSE`. Overwriting an EXISTING producer
 deposit requires confirmation: interactively `dw_save()` prompts `[y/N]`;
 non-interactively it stops. Pass `force = TRUE` to skip the prompt for a
-deliberate automated re-deposit. Reviewer-mode sandbox writes are unaffected.}
+deliberate automated re-deposit. Reviewer-mode sandbox writes are unaffected.
+R only: Python and Stata replace on \code{overwrite} alone (a recorded
+divergence, docs/qa-audit-2026-12-05/decisions.md).}
 
 \item{provenance}{Logical. Whether to write the `.provenance.json`
 sidecar. Default `TRUE` (skipped for `.RData` / `.rda`).}

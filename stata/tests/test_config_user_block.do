@@ -94,11 +94,50 @@ _write_cfg "`cfg'" `"tester:"' `"  dw_mode_by_project: "producer""'
 capture noisily dw_load_config, filepath("`cfg'") user(tester) project(proj-x)
 assert _rc == 459
 
-* 8. The default project is the repository folder's name.
-_write_cfg "`cfg'" `"tester:"' `"  dw_mode: "reviewer""'
+* 8. The default project is the name of the folder that holds .git, found
+*    upward from the working folder, and its dw_mode_by_project entry wins.
+local here = c(pwd)
+local stamp = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%15.0f")
+local top = subinstr(c(tmpdir), "\", "/", .)
+local top = regexr("`top'", "/$", "") + "/cso_cub_`stamp'"
+capture mkdir "`top'"
+capture mkdir "`top'/proj-zz"
+capture mkdir "`top'/proj-zz/.git"
+capture mkdir "`top'/proj-zz/sub"
+quietly cd "`top'/proj-zz/sub"
+_write_cfg "`cfg'" `"tester:"' `"  dw_mode: "reviewer""' ///
+    `"  dw_mode_by_project:"' `"    proj-zz: "producer""'
 _reset
 dw_load_config, filepath("`cfg'") user(tester)
-assert "`r(project)'" != ""
+assert "`r(project)'" == "proj-zz"
+assert "$dw_mode" == "producer"
+quietly cd "`here'"
+
+* 9. Without user(), the user is USERNAME, then LOGNAME, USER, LNAME, then
+*    c(username): the sidecars' order (step 4, decision 3,
+*    docs/qa-audit-2026-12-05/decisions.md). Stata reads its environment
+*    once, at launch, so child_stata_user.py runs dw_load_config in a child
+*    Stata started with a changed environment (Stata 16+, through Python).
+if c(stata_version) >= 16 {
+    _write_cfg "`cfg'" `"lgchild:"' `"  dw_mode: "reviewer""' ///
+        `"uschild:"' `"  dw_mode: "producer""' `"lnchild:"' `"  dw_mode: "producer""'
+    local repo9 = subinstr(c(pwd), "\", "/", .)
+    local sys9 = subinstr(c(sysdir_stata), "\", "/", .)
+    foreach case in "LOGNAME=lgchild USER=uschild LNAME=lnchild lgchild" ///
+                    "LOGNAME= USER= LNAME=lnchild lnchild" {
+        local want : word 4 of `case'
+        local set : list case - want
+        global cub_child_user
+        version 16: python script "stata/tests/child_stata_user.py", ///
+            args("`repo9'" "`cfg'" "`sys9'" "`c(edition_real)'" "USERNAME=" `set')
+        if substr("$cub_child_user", 1, 5) == "SKIP:" {
+            display as text "NOTE: check 9 not run: $cub_child_user"
+            continue, break
+        }
+        display as text "check 9: `set' -> $cub_child_user"
+        assert "$cub_child_user" == "`want'"
+    }
+}
 
 display as result "PASS: dw_load_config reads the user block, the project override and the top-level fallback."
 

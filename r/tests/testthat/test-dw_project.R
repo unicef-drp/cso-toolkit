@@ -86,6 +86,9 @@ test_that("single-producer sidecars keep exactly today's key set", {
   save_as("karen", data.frame(a = 3:4), out, metadata = list(title = "t"))
   prov <- jsonlite::read_json(paste0(out, ".provenance.json"))
   expect_identical(names(prov), .SINGLE_KEYS)
+  # The concurrent-write guard parses written_at: ISO 8601, UTC, "+0000"
+  # (QA audit io-core gap 20; Stata's suite checks the same pattern).
+  expect_match(prov$written_at, "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+0000$")
 })
 
 # --- dw_save(): multi-producer guards ----------------------------------------
@@ -174,6 +177,8 @@ test_that("multi-producer: the same user re-writing in the session is not concur
   out <- file.path(d, "x.csv")
   save_as("jp", data.frame(a = 1:2), out)
   expect_no_error(save_as("jp", data.frame(a = 3:4), out))
+  # The second write landed.
+  expect_identical(read.csv(out)$a, 3:4)
 })
 
 # --- #178: false alarms and the empty user ------------------------------------
@@ -283,9 +288,20 @@ test_that("#178: the user falls back to LOGNAME / USER / the system user when US
     expect_identical(.dw_current_user(), "loguser"))
   withr::with_envvar(c(USERNAME = "winuser", USER = "macuser"),
     expect_identical(.dw_current_user(), "winuser"))
-  sys_user <- Sys.info()[["user"]]
-  withr::with_envvar(c(USERNAME = NA, LOGNAME = NA, USER = NA, LNAME = NA),
-    expect_identical(.dw_current_user(), if (nzchar(sys_user) && sys_user != "unknown") sys_user else ""))
+  # With no variable set, the system user is the last resort; "unknown", an
+  # empty name or a failing Sys.info() give "". A copy of the function sees a
+  # stub Sys.info(), so the test does not depend on this machine's user.
+  with_sys_info <- function(stub) {
+    f <- .dw_current_user
+    e <- new.env(parent = environment(f))
+    e$Sys.info <- stub
+    environment(f) <- e
+    withr::with_envvar(c(USERNAME = NA, LOGNAME = NA, USER = NA, LNAME = NA), f())
+  }
+  expect_identical(with_sys_info(function() c(user = "sysuser")), "sysuser")
+  expect_identical(with_sys_info(function() c(user = "unknown")), "")
+  expect_identical(with_sys_info(function() c(user = "")), "")
+  expect_identical(with_sys_info(function() stop("no Sys.info here")), "")
 })
 
 test_that("#178: on mac/Linux (no USERNAME) sidecars record the user and the concurrent guard fires", {

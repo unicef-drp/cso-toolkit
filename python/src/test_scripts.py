@@ -22,6 +22,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from collections.abc import Mapping
 from typing import Iterable, List, Optional, Sequence, Union
 
 import pandas as pd
@@ -34,12 +35,14 @@ import pandas as pd
 @dataclass(frozen=True)
 class _Rule:
     """One audit rule.  ``pattern`` is matched against each line after
-    string literals are scrubbed."""
+    string literals are scrubbed, or, with ``raw=True``, before (comments
+    are removed either way), as R's ``raw = TRUE``."""
     id: str
     family: str           # "io" | "api"
     pattern: str          # regex
     message: str
     suggest: str
+    raw: bool = False
 
 
 # Every call pattern starts with the left boundary R's patterns use
@@ -117,12 +120,15 @@ _BUILTIN_RULES: tuple[_Rule, ...] = (
         ),
     ),
     _Rule(
-        id="io-open-write", family="io",
+        id="io-open", family="io",
         # Lines are matched after string literals are scrubbed to "", so
         # the mode itself is gone: match open(<path>, "<mode>") or
         # open(..., mode="<mode>") by the scrubbed "" in the mode slot.
         # (The old pattern looked for a non-empty quoted mode and so never
-        # fired.)  open(path) with no mode is left alone.
+        # fired.)  open(path) with no mode is left alone.  A read mode is
+        # flagged too, as the mode is not seen: hence "io-open", renamed
+        # from "io-open-write" (step 4, decision 9); _RULE_ALIASES keeps the
+        # old name working in # cso-allow:.
         pattern=r"\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?\"\"",
         message="Raw open(...) for IO.",
         suggest=(
@@ -182,7 +188,10 @@ _BUILTIN_RULES: tuple[_Rule, ...] = (
 # ---------------------------------------------------------------------------
 
 _STRING_RE = re.compile(r'"[^"]*"|\'[^\']*\'')
-_ALLOW_RE = re.compile(r"#\s*cso-allow:\s*([A-Za-z0-9_,\-\s]+)")
+# Comma-separated ids, as R reads them: text after the ids (a reason) is
+# not part of the last id.  The old class took spaces too, so
+# "io-yaml -- the profile config" became one id and silenced nothing.
+_ALLOW_RE = re.compile(r"#\s*cso-allow:\s*([A-Za-z0-9_-]+(?:\s*,\s*[A-Za-z0-9_-]+)*)")
 _COMMENT_RE = re.compile(r"#.*$")
 
 
@@ -191,11 +200,42 @@ def _strip_strings(line: str) -> str:
     return _STRING_RE.sub('""', line)
 
 
+_RULE_KEYS = ("id", "family", "pattern", "message", "suggest")
+
+
+def _as_rule(r) -> _Rule:
+    """A custom rule given as a mapping (R's named list) or as a ``_Rule``."""
+    if isinstance(r, _Rule):
+        return r
+    if isinstance(r, Mapping):
+        missing = [k for k in _RULE_KEYS if k not in r]
+        if missing:
+            raise ValueError(
+                f"[cso_toolkit.test_scripts] A custom rule lacks {', '.join(missing)}.\n"
+                f"  Why: every rule needs {', '.join(_RULE_KEYS)}.\n"
+                "  Fix: pass custom_rules=[{'id': ..., 'family': ..., 'pattern': ..., "
+                "'message': ..., 'suggest': ...}]."
+            )
+        # raw is optional, as in R (step 4, decision 10), and only True makes a
+        # rule raw, as R's isTRUE(rule$raw): "false" or 1 does not.
+        return _Rule(**{k: r[k] for k in _RULE_KEYS}, raw=r.get("raw") is True)
+    raise TypeError(
+        f"[cso_toolkit.test_scripts] A custom rule must be a dict, not {type(r).__name__}.\n"
+        f"  Fix: pass custom_rules=[{{'id': ..., 'family': ..., 'pattern': ..., "
+        "'message': ..., 'suggest': ...}]."
+    )
+
+
+# Old rule ids that # cso-allow: still accepts, mapped to the current id.
+_RULE_ALIASES = {"io-open-write": "io-open"}
+
+
 def _allowed_ids(line: str) -> set[str]:
     m = _ALLOW_RE.search(line)
     if not m:
         return set()
-    return {x.strip() for x in m.group(1).split(",") if x.strip()}
+    ids = {x.strip() for x in m.group(1).split(",") if x.strip()}
+    return ids | {_RULE_ALIASES[x] for x in ids if x in _RULE_ALIASES}
 
 
 def test_scripts(
@@ -212,7 +252,7 @@ def test_scripts(
         ".git", ".venv", "venv", "env", "__pycache__",
         ".tox", ".pytest_cache", "node_modules",
     ),
-    custom_rules: Optional[Iterable[_Rule]] = None,
+    custom_rules: Optional[Iterable[Union[Mapping, _Rule]]] = None,
     error_on_violation: bool = False,
     verbose: bool = True,
 ) -> pd.DataFrame:
@@ -236,7 +276,12 @@ def test_scripts(
     ignore_dirs
         Directory basenames to skip (e.g. ``"venv"``, ``"__pycache__"``).
     custom_rules
-        Additional rules merged with the built-in registry.
+        Additional rules merged with the built-in registry: each a dict
+        with ``id``, ``family``, ``pattern``, ``message`` and ``suggest``
+        (R's named lists), and optionally ``raw=True`` to match the pattern
+        against the line before its string literals are blanked. A family
+        other than ``"io"`` or ``"api"`` is reported but never fails the
+        audit.
     error_on_violation
         If ``True``, raise after reporting when any ``family="io"`` or
         ``"api"`` violation is found (useful in CI).
@@ -275,13 +320,15 @@ def test_scripts(
                 continue
             if f.name in ignore_files:
                 continue
-            if any(part in ignore_dirs for part in f.parts):
+            # Folders below `path` only: matching every part of the full
+            # path skipped a whole project that sits under, say, env/.
+            if any(part in ignore_dirs for part in f.relative_to(p).parts[:-1]):
                 continue
             files.append(f)
     else:
         files = [p]
 
-    rules = list(_BUILTIN_RULES) + list(custom_rules or [])
+    rules = list(_BUILTIN_RULES) + [_as_rule(r) for r in (custom_rules or [])]
     compiled = [(r, re.compile(r.pattern)) for r in rules]
 
     violations: List[dict] = []
@@ -295,10 +342,11 @@ def test_scripts(
             no_str = _strip_strings(raw)
             allow = _allowed_ids(raw)
             no_comment = _COMMENT_RE.sub("", no_str)
+            raw_no_comment = _COMMENT_RE.sub("", raw)
             for rule, regex in compiled:
                 if rule.id in allow:
                     continue
-                if regex.search(no_comment):
+                if regex.search(raw_no_comment if rule.raw else no_comment):
                     violations.append({
                         "file": str(f),
                         "line": i,

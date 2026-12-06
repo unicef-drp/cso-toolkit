@@ -1,0 +1,46 @@
+{
+  "id": "unicef_allowlist",
+  "title": "dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https",
+  "surface": [
+    "dw_default_unicef_allowlist"
+  ],
+  "surface_detail": "the patterns are matched by the internal .is_allowlisted_url() / _is_allowlisted_url() that dw_use calls under the URL freeze",
+  "kind": "json",
+  "fixtures": [],
+  "urls": [
+    "https://raw.githubusercontent.com/unicef-drp/repo/main/a.csv",
+    "https://github.com/unicef-drp/repo/raw/main/a.csv",
+    "https://github.com/other-org/repo",
+    "http://github.com/unicef-drp/repo",
+    "https://github.com/unicef-drp-fork/repo",
+    "https://raw.githubusercontent.com.evil.example/unicef-drp/x",
+    "https://rawXgithubusercontent.com/unicef-drp/x"
+  ],
+  "expect": {
+    "patterns": [
+      "^https://raw\\.githubusercontent\\.com/unicef-drp/",
+      "^https://github\\.com/unicef-drp/"
+    ],
+    "matches": [
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "empty_allowlist_matches": false
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no URL freeze."
+    }
+  },
+  "divergences": {}
+}

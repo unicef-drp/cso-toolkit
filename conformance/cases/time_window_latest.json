@@ -1,0 +1,33 @@
+{
+  "id": "time_window_latest",
+  "title": "apply_time_window keeps each country's latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones",
+  "surface": [
+    "apply_time_window"
+  ],
+  "kind": "values",
+  "fixtures": [
+    "time_window_input.csv"
+  ],
+  "keys": [
+    "REF_AREA"
+  ],
+  "columns": [
+    "REF_AREA",
+    "TIME_PERIOD",
+    "OBS_VALUE"
+  ],
+  "tolerance": 1e-09,
+  "rows": 4,
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no apply_time_window."
+    }
+  },
+  "notes": "Window 2016-2020, CCC exempt, DDD excluded. Kept: AAA 2019, CCC 2013, FFF 2020 (first row), GGG 2016.",
+  "divergences": {}
+}

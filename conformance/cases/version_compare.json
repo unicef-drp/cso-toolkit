@@ -1,9 +1,8 @@
 {
   "id": "version_compare",
   "title": "Toolkit versions compare numerically (0.10.0 is newer than 0.9.1)",
-  "surface": [
-    "cso_toolkit_check (version comparison)"
-  ],
+  "surface": [],
+  "surface_detail": "the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync",
   "kind": "json",
   "fixtures": [],
   "expect": {

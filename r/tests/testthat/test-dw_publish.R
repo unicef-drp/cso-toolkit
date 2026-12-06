@@ -117,9 +117,10 @@ test_that("dw_publish dry_run = TRUE returns a validated payload", {
   expect_identical(body$vintage,   "2025")
   expect_identical(body$sector,    "hva")
   expect_identical(body$endpoint,  "helix")
-  expect_identical(body$toolkit,   "0.13.0")
-  # bytes is the size of the test file
-  expect_true(body$bytes > 0)
+  expect_identical(body$toolkit,   "0.14.0")
+  # bytes and sha256 describe the file itself
+  expect_equal(body$bytes, file.size(p))
+  expect_identical(body$sha256, digest::digest(file = p, algo = "sha256"))
 })
 
 test_that("dw_publish dry_run = FALSE raises the v0.5.0-not-yet envelope", {

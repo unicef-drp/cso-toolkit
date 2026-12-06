@@ -22,14 +22,16 @@ make_profile <- function(repo = "proj-x", .frame = parent.frame()) {
 
 # Source the profile in a fresh R process, as user `username`, with
 # `config` (lines, or NULL for no file) as ~/.config/user_config.yml.
-run_profile <- function(profile, config, username = "tester") {
+run_profile <- function(profile, config, username = "tester", env = NULL) {
   home <- withr::local_tempdir()
   dir.create(file.path(home, ".config"))
   if (!is.null(config)) writeLines(config, file.path(home, ".config", "user_config.yml"))
   code <- sprintf("source('%s'); cat('MODE=', dw_mode, ' APIS=', dw_apis_allowed, '\\n', sep = '')", profile)
+  vars <- c(USERNAME = username, USER = username,
+            USERPROFILE = normalizePath(home, winslash = "/"))
+  vars[names(env)] <- env
   out <- withr::with_envvar(
-    c(USERNAME = username, USER = username,
-      USERPROFILE = normalizePath(home, winslash = "/")),
+    vars,
     suppressWarnings(system2(profile_rscript(), c("--no-init-file", "-e", shQuote(code)),
                              stdout = TRUE, stderr = TRUE)))
   list(status = attr(out, "status") %||% 0L, out = paste(out, collapse = "\n"))
@@ -50,6 +52,23 @@ test_that("dw_mode_by_project for this repository wins over dw_mode", {
                         '    proj-x: "producer"', '    other-repo: "reviewer"'))
   expect_identical(r$status, 0L, info = r$out)
   expect_match(r$out, "MODE=producer APIS=TRUE")
+})
+
+test_that("the user is USERNAME, then LOGNAME, USER, LNAME, as in the sidecars", {
+  # Step 4, decision 3 (docs/qa-audit-2026-12-05/decisions.md): one order
+  # everywhere. The profile used USERNAME then USER, so with USERNAME unset
+  # it took USER's block although the sidecars record LOGNAME.
+  skip_if_not_installed("yaml")
+  p <- make_profile()
+  cfg <- c("lg:", '  dw_mode: "reviewer"', "us:", '  dw_mode: "producer"',
+           "ln:", '  dw_mode: "producer"')
+  r <- run_profile(p, cfg, env = c(USERNAME = "", LOGNAME = "lg", USER = "us", LNAME = "ln"))
+  expect_identical(r$status, 0L, info = r$out)
+  expect_match(r$out, "MODE=reviewer APIS=FALSE")
+  r <- run_profile(p, c("ln:", '  dw_mode: "reviewer"', "us:", '  dw_mode: "producer"'),
+                   env = c(USERNAME = "", LOGNAME = "", USER = "", LNAME = "ln"))
+  expect_identical(r$status, 0L, info = r$out)
+  expect_match(r$out, "MODE=reviewer")
 })
 
 test_that("top-level keys are the fallback (flat user_config.yml)", {

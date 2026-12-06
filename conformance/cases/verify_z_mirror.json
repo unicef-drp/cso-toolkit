@@ -1,0 +1,41 @@
+{
+  "id": "verify_z_mirror",
+  "title": "dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops",
+  "surface": [
+    "dw_verify_z"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "size": [
+      "match_size",
+      "match_size",
+      "size_mismatch",
+      "z_missing",
+      "no_z_mirror"
+    ],
+    "sha256": [
+      "match_sha256",
+      "sha256_mismatch"
+    ],
+    "z_path_is_the_copy": true,
+    "sizes": [
+      5,
+      6
+    ],
+    "bad_compare_refused": true,
+    "z_unavailable": "no_z_mirror"
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no dw_verify_z; dw_use compares the Z: copy itself."
+    }
+  },
+  "notes": "b.csv differs from its copy in one byte but not in size, so only sha256 sees it.",
+  "divergences": {}
+}

@@ -96,6 +96,21 @@ program define case_io_edge_values
     _cert_roundtrip edge_values.csv io_edge_values "REF_AREA TIME_PERIOD"
 end
 
+* missing() of the text column s by row: "" is Stata's missing string.
+program define case_use_blank_text_cell
+    local id use_blank_text_cell
+    dw_use, filename(blank_text.csv) path("$CERT_FIX")
+    destring id, replace
+    sort id
+    local body
+    forvalues i = 1/`=_N' {
+        local sep = cond(`i' > 1, ", ", "")
+        local b = cond(missing(s[`i']), "true", "false")
+        local body "`body'`sep'`b'"
+    }
+    _cert_json, id(`id') body(`"{"missing": [`body'], "rows": `=_N'}"')
+end
+
 program define case_save_isid_duplicate
     local id save_isid_duplicate
     dw_use, filename(duplicate_keys.csv) path("$CERT_FIX")
@@ -145,7 +160,7 @@ program define case_provenance_sidecar
         file open `fh' using "`sc'", read text
         file read `fh' line
         while r(eof) == 0 {
-            foreach k in path written_at user dw_mode sha256 schema {
+            foreach k in path written_at user dw_mode sha256 schema isid {
                 if strpos(`"`macval(line)'"', `""`k'":"') local found `found' `k'
             }
             if ustrregexm(`"`macval(line)'"', `""rows": *([0-9]+)"') local rows = ustrregexs(1)
@@ -155,7 +170,7 @@ program define case_provenance_sidecar
         file close `fh'
     }
     local missing ""
-    foreach k in path written_at user dw_mode sha256 schema {
+    foreach k in path written_at user dw_mode sha256 schema isid {
         local in : list k in found
         if !`in' {
             if `"`missing'"' != "" local missing `"`missing', "'
@@ -169,11 +184,16 @@ program define case_provenance_sidecar
         * Verify through Stata's Python integration when the key exists.
         python: import hashlib, json, sfi; p = sfi.Macro.getLocal("sc"); d = json.load(open(p, encoding="utf-8")); f = p[:-len(".provenance.json")]; sfi.Macro.setLocal("shaok", "1" if d.get("sha256") == hashlib.sha256(open(f, "rb").read()).hexdigest() else "0")
     }
+    * The sidecar's isid, as JSON (null without a sidecar or the key).
+    local isid "null"
+    if `have' {
+        python: import json, sfi; d = json.load(open(sfi.Macro.getLocal("sc"), encoding="utf-8")); sfi.Macro.setLocal("isid", json.dumps(d.get("isid")))
+    }
     _cert_bool `have'
     local s_have `r(s)'
     _cert_bool `shaok'
     local s_sha `r(s)'
-    _cert_json, id(`id') body(`"{"sidecar": `s_have', "missing_keys": [`missing'], "sha256_matches": `s_sha', "rows": `rows', "cols": `cols'}"')
+    _cert_json, id(`id') body(`"{"sidecar": `s_have', "missing_keys": [`missing'], "sha256_matches": `s_sha', "rows": `rows', "cols": `cols', "isid": `isid'}"')
 end
 
 program define case_compare_counts
@@ -184,7 +204,19 @@ program define case_compare_counts
     quietly save "$CERT_WORK/cmp_cur.dta", replace
     dw_compare, current("$CERT_WORK/cmp_cur.dta") reference("$CERT_WORK/cmp_ref.dta") ///
         idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE) tol(1e-6)
-    _cert_json, id(`id') body(`"{"added": `=r(n_added)', "removed": `=r(n_removed)', "changed": `=r(n_changed)'}"')
+    * "changed" is rows, as in R and Python; r(n_changed) is cells.
+    _cert_json, id(`id') body(`"{"added": `=r(n_added)', "removed": `=r(n_removed)', "changed": `=r(n_changed_rows)'}"')
+end
+
+program define case_compare_fold_strings
+    local id compare_fold_strings
+    import delimited using "$CERT_FIX/compare_fold_reference.csv", clear varnames(1) case(preserve) asdouble stringcols(4 5)
+    quietly save "$CERT_WORK/cmpf_ref.dta", replace
+    import delimited using "$CERT_FIX/compare_fold_current.csv", clear varnames(1) case(preserve) asdouble stringcols(4 5)
+    quietly save "$CERT_WORK/cmpf_cur.dta", replace
+    dw_compare, current("$CERT_WORK/cmpf_cur.dta") reference("$CERT_WORK/cmpf_ref.dta") ///
+        idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE OBS_STATUS UNIT) tol(1e-6)
+    _cert_json, id(`id') body(`"{"added": `=r(n_added)', "removed": `=r(n_removed)', "changed": `=r(n_changed_rows)'}"')
 end
 
 program define case_config_user_block
@@ -277,6 +309,103 @@ program define case_file_sha256
     _cert_bool `fold'
     local s_f `r(s)'
     _cert_json, id(`id') body(`"{"all_bytes": "`s_all'", "crlf": "`s_crlf'", "lf": "`s_lf'", "empty": "`s_empty'", "missing_error": `s_m', "folder_error": `s_f'}"')
+end
+
+* JSON of name/0-1 pairs: _cert_flags a 1 b 0 -> "a": true, "b": false
+program define _cert_flags, rclass
+    local out ""
+    while `"`1'"' != "" {
+        local s = cond(`2', "true", "false")
+        if `"`out'"' != "" local out `"`out', "'
+        local out `"`out'"`1'": `s'"'
+        macro shift 2
+    }
+    return local s `"`out'"'
+end
+
+program define case_mkdir_nested
+    local id mkdir_nested
+    local d "$CERT_WORK/`id'"
+    capture mkdir "`d'"
+    mata: st_local("pre", strofreal(direxists("`d'/a")))
+    dw_mkdir, parent("`d'") newfolders("a/b/c")
+    local ret = `"`r(folder)'"' == "`d'/a/b/c"
+    mata: st_local("made", strofreal(direxists("`d'/a/b/c")))
+    capture noisily dw_mkdir, parent("`d'") newfolders("a/b/c")
+    local again = _rc == 0
+    dw_mkdir, parent("`d'") newfolders("a/b/e")
+    mata: st_local("sib", strofreal(direxists("`d'/a/b/e") & direxists("`d'/a/b/c")))
+    dw_mkdir, parent("`d'") newfolders("x\y")
+    mata: st_local("bs", strofreal(direxists("`d'/x/y")))
+    _cert_try, id(`id') cmd(dw_mkdir, parent("`d'/absent") newfolders("z"))
+    local refused = r(rc) != 0
+    local env = r(envelope)
+    mata: st_local("absent", strofreal(direxists("`d'/absent")))
+    _cert_flags fresh_folder `=1-`pre'' created `made' returns_folder `ret' second_run_ok `again' ///
+        sibling_added `sib' backslashes_split `bs' missing_parent_refused `refused' ///
+        missing_parent_envelope `env' missing_parent_not_created `=1-`absent''
+    _cert_json, id(`id') body(`"{`r(s)'}"')
+end
+
+program define case_map_drive_dryrun
+    * A dry run never maps a drive. The letter used is one with no drive
+    * behind it on this machine, so the call reaches its net use step;
+    * C: is a local disk with no share behind it, so it counts as mapped.
+    local id map_drive_dryrun
+    local free ""
+    foreach l in q r t u v w x y p o n m l k j i h g {
+        mata: st_local("a", strofreal(direxists("`l':/")))
+        if "`a'" == "0" & "`free'" == "" local free "`l'"
+    }
+    local FREE = upper("`free'") + ":"
+    global dwZDrive ""
+    global dwZDriveUNC ""
+
+    dw_map_drive, letter(`free') unc(\\host\share) dryrun
+    local x_st = "`r(status)'" == "dryrun"
+    local x_l = "`r(letter)'" == "`FREE'"
+    local x_u = `"`r(unc)'"' == "\\host\share"
+
+    dw_map_drive, letter(c) unc(\\host\share) dryrun
+    local c_st = "`r(status)'" == "already-mapped"
+    local c_l = "`r(letter)'" == "C:"
+
+    local cfg "$CERT_WORK/map_drive_cfg.yml"
+    tempname fh
+    file open `fh' using "`cfg'", write text replace
+    file write `fh' "dw_mode: reviewer" _n `"dwZDrive: "`free':/""' _n `"dwZDriveUNC: '\\srv\dwshare'"' _n
+    file close `fh'
+    dw_map_drive, config("`cfg'") dryrun
+    local g_st = "`r(status)'" == "dryrun"
+    local g_l = "`r(letter)'" == "`FREE'"
+    local g_u = `"`r(unc)'"' == "\\srv\dwshare"
+
+    dw_map_drive, config("`cfg'") letter(c) dryrun
+    local o_l = "`r(letter)'" == "C:" & `"`r(unc)'"' == "\\srv\dwshare"
+
+    local cfg2 "$CERT_WORK/map_drive_cfg2.yml"
+    file open `fh' using "`cfg2'", write text replace
+    file write `fh' "dw_mode: reviewer" _n `"dwZDrive: "`free':/""' _n
+    file close `fh'
+    global dwZDrive ""
+    global dwZDriveUNC ""
+    _cert_try, id(`id') cmd(dw_map_drive, config("`cfg2'") dryrun)
+    local n_r = r(rc) == 198
+    local n_e = r(envelope)
+
+    dw_map_drive, discover letter(c)
+    local d_l = "`r(letter)'" == "C:"
+    local d_u = `"`r(unc)'"' == ""
+
+    global dwZDrive ""
+    global dwZDriveUNC ""
+    global dw_mode ""
+    _cert_flags explicit_dryrun `x_st' explicit_letter_normalised `x_l' explicit_unc `x_u' ///
+        local_disk_already_mapped `c_st' local_disk_letter `c_l' ///
+        config_dryrun `g_st' config_letter `g_l' config_unc `g_u' option_overrides_config `o_l' ///
+        no_share_refused `n_r' no_share_envelope `n_e' ///
+        discover_letter `d_l' discover_local_disk_has_no_share `d_u'
+    _cert_json, id(`id') body(`"{`r(s)'}"')
 end
 
 * ---- run -----------------------------------------------------------

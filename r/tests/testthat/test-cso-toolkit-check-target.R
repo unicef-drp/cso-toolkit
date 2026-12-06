@@ -25,7 +25,12 @@ test_that("T1: version helpers compare numerically and ignore non-versions", {
 
 test_that("T2: reviewer mode, manifest target ahead -> warning envelope, no box when quiet", {
   local_state(dw_apis_allowed = FALSE, dwFunct = local_manifest("v0.9.0", "v0.9.1"))
-  w <- expect_warning(res <- cso_toolkit_check(quiet = TRUE))
+  msgs <- character(0)
+  w <- expect_warning(withCallingHandlers(
+    res <- cso_toolkit_check(quiet = TRUE),
+    message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") }
+  ))
+  expect_identical(msgs, character(0))   # quiet: the warning only, no box
   expect_envelope(w, "cso_toolkit_check")
   expect_match(conditionMessage(w), 'cso_toolkit_sync(target_version = "v0.9.1")', fixed = TRUE)
   expect_no_match(conditionMessage(w), "cso_toolkit_pull(", fixed = TRUE)   # #213
@@ -68,7 +73,7 @@ test_that("T5: at or ahead of target, or inrepo -> no warning", {
 
 test_that("T6: reviewer mode without a target returns NULL, silently", {
   local_state(dw_apis_allowed = FALSE, dwFunct = local_manifest("v0.9.0"))
-  expect_no_warning(res <- cso_toolkit_check(quiet = TRUE))
+  expect_silent(res <- cso_toolkit_check(quiet = TRUE))
   expect_null(res)
 })
 
@@ -96,5 +101,38 @@ test_that("T9: producer mode, behind both target and upstream -> warning cites t
   w <- expect_warning(res <- cso_toolkit_check(quiet = TRUE))
   expect_match(conditionMessage(w), 'target_version = "v0.9.1"', fixed = TRUE)
   expect_true(res$behind_target)
+  expect_true(res$updates_available)
+})
+
+# ---- Lined up with python/tests/test_cso_toolkit_check_target.py (QA
+# revisit, apis-aggregation-vendoring gaps 30 and 67) ----
+
+test_that("T10: producer mode, upstream unreachable and no target -> NULL, silently with quiet = TRUE", {
+  local_state(dw_apis_allowed = TRUE, dwFunct = local_manifest("v0.9.0"))
+  local_mocked_bindings(.cso_upstream_latest_tag = function(...) NULL)
+  expect_silent(res <- cso_toolkit_check(quiet = TRUE))
+  expect_null(res)
+  expect_message(cso_toolkit_check(quiet = FALSE), "not reachable or has no tags", fixed = TRUE)
+})
+
+test_that("T11: a manifest without source: is not polled", {
+  dir <- withr::local_tempdir()
+  writeLines('pulled_version: "v0.9.0"', file.path(dir, ".toolkit_manifest.yml"))
+  calls <- 0L
+  local_mocked_bindings(.cso_upstream_latest_tag = function(...) {
+    calls <<- calls + 1L; "v0.9.1"
+  })
+  local_state(dw_apis_allowed = TRUE, dwFunct = dir)
+  expect_null(cso_toolkit_check(quiet = TRUE))
+  expect_message(cso_toolkit_check(quiet = FALSE), "manifest has no upstream source", fixed = TRUE)
+  expect_identical(calls, 0L)
+})
+
+test_that("T12: quiet = TRUE prints nothing: behind target (warning only) or a newer upstream", {
+  local_state(dw_apis_allowed = FALSE, dwFunct = local_manifest("v0.9.0", "v0.9.1"))
+  expect_no_message(expect_warning(cso_toolkit_check(quiet = TRUE), "behind its target"))
+  local_state(dw_apis_allowed = TRUE, dwFunct = local_manifest("v0.9.0"))
+  local_mocked_bindings(.cso_upstream_latest_tag = function(...) "v0.9.1")
+  expect_silent(res <- cso_toolkit_check(quiet = TRUE))
   expect_true(res$updates_available)
 })

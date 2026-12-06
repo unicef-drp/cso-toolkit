@@ -24,6 +24,19 @@ if (!exists("%>%", mode = "function", inherits = TRUE)) {
 	`%>%` <- magrittr::`%>%`
 }
 
+# Weighted mean over the rows where both the value and the weight are
+# known, as Python's _weighted_mean does: stats::weighted.mean(na.rm = TRUE)
+# drops an NA value but gives NA for an NA weight. NA when nothing is left
+# or the weights sum to 0. Guarded so each file still sources standalone.
+if (!exists(".cso_wmean", mode = "function", inherits = TRUE)) {
+	.cso_wmean <- function(v, w) {
+		v <- suppressWarnings(as.numeric(v)); w <- suppressWarnings(as.numeric(w))
+		keep <- !is.na(v) & !is.na(w)
+		if (!any(keep) || sum(w[keep]) == 0) return(NA_real_)
+		sum(v[keep] * w[keep]) / sum(w[keep])
+	}
+}
+
 #' Aggregate Data with Optional Weighting and Global Aggregation
 #'
 #' This function aggregates data by specified grouping variables, with options for
@@ -67,9 +80,25 @@ aggregate_data <- function(data, value, weight, by,
                            pop.coverage = FALSE, country.coverage = FALSE,
                            verbose = NULL, debug = NULL) {
   
-  # Ensure method is matched to allowed methods
-  method <- match.arg(method)
-  
+  # Ensure method is matched to allowed methods; match.arg()'s own error
+  # has no envelope, so give Python's.
+  method <- tryCatch(match.arg(method), error = function(e) stop(sprintf(
+    "[cso_toolkit.aggregate_data] `method` must be 'mean' or 'weighted_mean'; got '%s'.\n  Fix: pass method = 'weighted_mean' (population-weighted, the common UNICEF default) or method = 'mean' (unweighted).",
+    paste(method, collapse = "', '")
+  ), call. = FALSE))
+
+  # A missing column failed inside dplyr with a tidyselect error; refuse it
+  # up front with the envelope, as Python does.
+  missing_cols <- setdiff(unique(c(value, weight, by)), names(data))
+  if (length(missing_cols) > 0) {
+    present <- paste(utils::head(names(data), 10), collapse = ", ")
+    if (length(names(data)) > 10) present <- paste0(present, "...")
+    stop(sprintf(
+      "[cso_toolkit.aggregate_data] Missing required column(s): %s.\n  Data columns: %s\n  Fix: check column spelling / casing; pass the correct names for `value =`, `weight =`, and each entry of `by =`.",
+      paste(missing_cols, collapse = ", "), present
+    ), call. = FALSE)
+  }
+
   # Resolve verbosity once (debug implies verbose)
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
   .dw_msg("aggregate_data", "Aggregating '", value, "' by ", paste(by, collapse = ", "), " (method=", method, ")", v = v)
@@ -81,21 +110,21 @@ aggregate_data <- function(data, value, weight, by,
 
   # Calculate actual coverage as the ratio of sum of weights for non-NA values to total sum of weights
   data <- data %>%
-    drop_na(all_of(by)) %>%
-    group_by(across(all_of(by))) %>%
-    mutate(total_weight = sum(!!weight_sym, na.rm = TRUE),  # Total weight per group
+    tidyr::drop_na(dplyr::all_of(by)) %>%
+    dplyr::group_by(dplyr::across(dplyr::all_of(by))) %>%
+    dplyr::mutate(total_weight = sum(!!weight_sym, na.rm = TRUE),  # Total weight per group
            weight_non_na = ifelse(!is.na(!!value_sym), !!weight_sym, 0),  # Weight for non-NA values
            coverage_actual = sum(weight_non_na, na.rm = TRUE) / total_weight, # Actual coverage
            non_na_count = ifelse(!is.na(!!value_sym), 1, 0)) %>%
-    ungroup()
+    dplyr::ungroup()
 
   # Aggregation based on method
   aggregated_data <- data %>%
-    group_by(across(all_of(by))) %>%
-    summarise(
+    dplyr::group_by(dplyr::across(dplyr::all_of(by))) %>%
+    dplyr::summarise(
       Aggregate = dplyr::case_when(
         method == "mean" ~ mean(!!value_sym, na.rm = TRUE),
-        method == "weighted_mean" ~ weighted.mean(!!value_sym, !!weight_sym, na.rm = TRUE)
+        method == "weighted_mean" ~ .cso_wmean(!!value_sym, !!weight_sym)
       ),
       Pop_Covered = mean(coverage_actual, na.rm = TRUE),  # Include population coverage if requested
       Country_Coverage = sum(non_na_count, na.rm = TRUE),  # Correctly count non-NA rows in value
@@ -104,10 +133,10 @@ aggregate_data <- function(data, value, weight, by,
   
   # Conditionally include coverage in the output
   if (!pop.coverage) {
-    aggregated_data <- aggregated_data %>% select(-Pop_Covered)
+    aggregated_data$Pop_Covered <- NULL
   }
   if (!country.coverage) {
-    aggregated_data <- aggregated_data %>% select(-Country_Coverage)
+    aggregated_data$Country_Coverage <- NULL
   }
   
   # Add global aggregation if requested
@@ -115,10 +144,10 @@ aggregate_data <- function(data, value, weight, by,
     .dw_dbg("aggregate_data", "appending global 'World' aggregate row", d = d)
 
     global_aggregate <- data %>%
-      summarise(
+      dplyr::summarise(
         Aggregate = dplyr::case_when(
           method == "mean" ~ mean(!!value_sym, na.rm = TRUE),
-          method == "weighted_mean" ~ weighted.mean(!!value_sym, !!weight_sym, na.rm = TRUE)
+          method == "weighted_mean" ~ .cso_wmean(!!value_sym, !!weight_sym)
         ),
         Pop_Covered = sum(weight_non_na, na.rm = TRUE) / sum(!!weight_sym, na.rm = TRUE),  # Global population coverage
         Country_Coverage = sum(non_na_count, na.rm = TRUE)  # Correctly count non-NA rows globally
@@ -126,10 +155,10 @@ aggregate_data <- function(data, value, weight, by,
     
     # Conditionally include coverage for the global aggregate
     if (!pop.coverage) {
-      global_aggregate <- global_aggregate %>% select(-Pop_Covered)
+      global_aggregate$Pop_Covered <- NULL
     }
     if (!country.coverage) {
-      global_aggregate <- global_aggregate %>% select(-Country_Coverage)
+      global_aggregate$Country_Coverage <- NULL
     }
     
     # Prepare global aggregate for binding — set every by-column to "World"
@@ -140,7 +169,7 @@ aggregate_data <- function(data, value, weight, by,
       aggregated_data[[by_var]]  <- as.character(aggregated_data[[by_var]])
     }
 
-    aggregated_data <- bind_rows(aggregated_data, global_aggregate)
+    aggregated_data <- dplyr::bind_rows(aggregated_data, global_aggregate)
   }
 
   .dw_msg("aggregate_data", "Produced ", nrow(aggregated_data), " aggregated row(s), ", ncol(aggregated_data), " column(s)", v = v)

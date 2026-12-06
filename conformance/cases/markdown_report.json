@@ -1,0 +1,267 @@
+{
+  "id": "markdown_report",
+  "title": "generate_markdown_report and process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file",
+  "surface": [
+    "generate_markdown_report",
+    "process_all_csv_files"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "report_input.csv"
+  ],
+  "expect": {
+    "reports": [
+      "report_input.md",
+      "second.md"
+    ],
+    "report": {
+      "preamble": [
+        "- **Filename**: report_input.csv",
+        "- **Number of Observations**: 6",
+        "- **Number of Unique Country Names**: 3",
+        "- **Number of Unique Years**: 2",
+        "- **Number of Unique Indicators**: 2",
+        "- **Number of Variables in the Database**: 5"
+      ],
+      "headings": [
+        "# Descriptive Statistics Report",
+        "## General Preamble",
+        "## Variable Details Preamble",
+        "## Summary by Country",
+        "## Summary by Year",
+        "## Summary by Indicator"
+      ],
+      "variable_header": [
+        "Variable Name",
+        "Type",
+        "Unique Cases",
+        "Mean",
+        "SD",
+        "Min",
+        "Max"
+      ],
+      "variables": [
+        [
+          "REF_AREA",
+          "String"
+        ],
+        [
+          "TIME_PERIOD",
+          "Numeric"
+        ],
+        [
+          "INDICATOR",
+          "String"
+        ],
+        [
+          "OBS_VALUE",
+          "Numeric"
+        ],
+        [
+          "SOURCE",
+          "String"
+        ]
+      ],
+      "unique_cases": {
+        "REF_AREA": "3",
+        "TIME_PERIOD": "2",
+        "INDICATOR": "2",
+        "OBS_VALUE": "5",
+        "SOURCE": "2"
+      },
+      "summaries": {
+        "Country": {
+          "header": [
+            "REF_AREA",
+            "N",
+            "Mean",
+            "SD",
+            "Min",
+            "Max"
+          ],
+          "keys": [
+            "AAA",
+            "BBB",
+            "CCC"
+          ],
+          "rows": [
+            [
+              "AAA",
+              "3",
+              "415.58",
+              "709.01",
+              "0.004",
+              "1,234.25"
+            ],
+            [
+              "BBB",
+              "1",
+              "7.00",
+              "",
+              "7.00",
+              "7.00"
+            ],
+            [
+              "CCC",
+              "1",
+              "-3.75",
+              "",
+              "-3.75",
+              "-3.75"
+            ]
+          ]
+        },
+        "Year": {
+          "header": [
+            "TIME_PERIOD",
+            "N",
+            "Mean",
+            "SD",
+            "Min",
+            "Max"
+          ],
+          "keys": [
+            "2019",
+            "2020"
+          ],
+          "rows": [
+            [
+              "2019",
+              "1",
+              "12.50",
+              "",
+              "12.50",
+              "12.50"
+            ],
+            [
+              "2020",
+              "4",
+              "309.38",
+              "616.60",
+              "-3.75",
+              "1,234.25"
+            ]
+          ]
+        },
+        "Indicator": {
+          "header": [
+            "INDICATOR",
+            "N",
+            "Mean",
+            "SD",
+            "Min",
+            "Max"
+          ],
+          "keys": [
+            "ED_1",
+            "ED_2"
+          ],
+          "rows": [
+            [
+              "ED_1",
+              "3",
+              "414.33",
+              "710.12",
+              "-3.75",
+              "1,234.25"
+            ],
+            [
+              "ED_2",
+              "2",
+              "3.50",
+              "4.95",
+              "0.004",
+              "7.00"
+            ]
+          ]
+        }
+      },
+      "variable_rows": [
+        [
+          "REF_AREA",
+          "String",
+          "3",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "TIME_PERIOD",
+          "Numeric",
+          "2",
+          "2,019.67",
+          "0.516",
+          "2,019.00",
+          "2,020.00"
+        ],
+        [
+          "INDICATOR",
+          "String",
+          "2",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "OBS_VALUE",
+          "Numeric",
+          "5",
+          "250.00",
+          "550.25",
+          "-3.75",
+          "1,234.25"
+        ],
+        [
+          "SOURCE",
+          "String",
+          "2",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
+    },
+    "second": {
+      "preamble": [
+        "- **Filename**: second.csv",
+        "- **Number of Observations**: 1",
+        "- **Number of Unique Country Names**: N/A",
+        "- **Number of Unique Years**: N/A",
+        "- **Number of Unique Indicators**: N/A",
+        "- **Number of Variables in the Database**: 2"
+      ],
+      "headings": [
+        "# Descriptive Statistics Report",
+        "## General Preamble",
+        "## Variable Details Preamble"
+      ],
+      "variables": [
+        [
+          "k",
+          "String"
+        ],
+        [
+          "v",
+          "Numeric"
+        ]
+      ]
+    },
+    "missing_refused": true,
+    "missing_envelope": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no Markdown report helpers."
+    }
+  },
+  "notes": "The statistics are compared since step 4, decision 11: R prints them as Python does (two decimals with a thousands separator, three significant digits below 1), a missing value is not a unique case, a summary's N counts the non-missing values, and the SD of one value is blank. The date, time and user lines are left out.",
+  "divergences": {}
+}

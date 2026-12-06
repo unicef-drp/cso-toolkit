@@ -1,0 +1,35 @@
+{
+  "id": "aggregate_v1",
+  "title": "aggregate_data (v1) means and weighted means by region and for the world, with population and country coverage",
+  "surface": [
+    "aggregate_data"
+  ],
+  "kind": "values",
+  "fixtures": [
+    "aggregate_v1_input.csv"
+  ],
+  "keys": [
+    "method",
+    "Region_Code"
+  ],
+  "columns": [
+    "method",
+    "Region_Code",
+    "Aggregate",
+    "Pop_Covered",
+    "Country_Coverage"
+  ],
+  "tolerance": 1e-09,
+  "rows": 6,
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no aggregate_data."
+    }
+  },
+  "divergences": {}
+}

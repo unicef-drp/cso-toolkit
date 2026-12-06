@@ -6,6 +6,719 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.14.0 (2026-12-06)
+
+The QA revisit is complete: the three languages' unit tests line up, and
+the fourteen behaviour differences it found were settled and carried out
+(#309–#319; the decisions are in `docs/qa-audit-2026-12-05/decisions.md`).
+Every public function now has a parity case in each language that has it,
+or a registered gap. Where the languages disagreed, one now follows the
+other: Python's reviewer re-save, R's blank text cells, one order for the
+current user, R's HTTP errors in the envelope, Python's `dw_compare()` on
+an empty side, Stata's `dw_compare` row count and its sidecar's `isid`,
+the auditor's rule names, and R's report statistics. `dw_stage()` no
+longer writes into the canonical deposit when the target does not map to
+a sandbox (#226), and thirty-six smaller faults found by the revisit are
+fixed. MINOR: no function is removed and no argument renamed, but several
+defaults and outputs change (see the Migration notes).
+
+### Migration notes
+
+- **R, `dw_use()`:** a blank cell in a text column reads as `NA`, not
+  `""`. Code that tests text cells with `== ""` should use `is.na()`;
+  `na.strings = NULL` restores `fread()`'s own handling.
+- **Python, `dw_save()`:** in reviewer mode a sandbox file is replaced
+  without `overwrite`, as in R. A canonical or Z: target still needs an
+  explicit `overwrite` in both languages.
+- **Recorded user:** every place now reads `USERNAME`, `LOGNAME`, `USER`,
+  `LNAME`, then the operating system's user. On a system where `LOGNAME`
+  and `USER` differ and `USERNAME` is unset, the user written into new
+  sidecars and profiles may change once.
+- **`dw_api_fetch(metadata = )`:** a key that collides with one the
+  toolkit sets is dropped with a warning in the envelope. Python used to
+  let it win.
+- **R, API fetchers:** HTTP status, timeout and connection failures come
+  back in the envelope; a nested UIS body is refused (use
+  `api = "json_get"`). Installing the R package now requires `httr`
+  (moved from Suggests to Imports).
+- **R, `generate_markdown_report()`:** numbers print as Python prints
+  them (`,.2f`, three significant digits below 1), `NA` is not a unique
+  case, N counts non-missing values and the SD of one value is blank. A
+  regenerated report differs from an older one.
+- **Python, `test_scripts()`:** the rule `io-open-write` is now `io-open`;
+  `cso-allow: io-open-write` still works.
+- **Stata:** `dw_compare` adds `r(n_changed_rows)` (`r(n_changed)` still
+  counts cells) and folds `""`, `NA`, `N/A`, `NULL` and `.` together;
+  `dw_save`'s sidecar adds `isid`.
+- **`dw_stage()`:** a target inside the canonical deposit or its Z: copy
+  now stops. The standard profiles never reach it.
+
+### Changed
+
+- **Python's `dw_save()` replaces a reviewer's sandbox file without
+  `overwrite`, as R's does.** The default is now `overwrite=None`: `True`
+  for a reviewer's sandbox target, `False` in producer mode or with no
+  mode set. A reviewer re-running a script used to get `FileExistsError`
+  on the second save. Producer saves are unchanged. In both languages a
+  canonical or Z: target needs an explicit `overwrite`, even with
+  `allow_canonical_write`: R's default replaced it in reviewer mode. Step
+  4, decision 1 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_dw_io_mode_contract.py`, `test-dw_io-mode-contract.R`.
+
+- **R's `dw_use()` reads a blank cell in a text column as `NA`, as
+  Python and Stata do.** A `.csv`, `.tsv` or `.txt` field that is empty,
+  or an empty quoted field `""`, read as `""` in R and as missing in
+  Python. R's `dw_save()` writes `NA` as a blank, so an R round trip
+  turned `NA` into `""`; it now keeps `NA`. Code that tests text cells
+  with `== ""` should use `is.na()`. Pass `na.strings` (for example
+  `na.strings = NULL`) to keep `fread()`'s own handling. Step 4, decision
+  2 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_io-csv-blank.R`; parity case `use_blank_text_cell`.
+
+- **One order for the current user, in every language and every place.**
+  `USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the operating
+  system's user. The sidecars already used it. These did not:
+  - the generated R and Python profiles and the project template's
+    profile, and Stata's `dw_load_config`, which picked the user block by
+    `USERNAME` then `USER`;
+  - `pulled_by` (R and Python) and R's publish payload: `USERNAME` then
+    `USER`;
+  - R's report preamble, frozen-URL sidecar, and the default author of
+    `create_profile()` and `create_sector_script()`, which took the
+    system user directly or after `USERNAME` only;
+  - Python's report preamble and the header of `create_sector_script()`:
+    `USERNAME`, then `getpass.getuser()`, which raises when nothing is
+    set;
+  - the project template's `tools/check.R` when git has no `user.name`:
+    the check record's `user` was `USERNAME` then `USER`. The user-block
+    hint in `_config_template/user_config.yml` names the order.
+
+  Python's frozen-URL sidecar, report preamble and sector-script header no
+  longer fail when no user can be found; they record `""`. Stata's
+  `dw_save` already used the order (with `c(username)` last); the Python
+  helper's `current_user()`, which no Stata command calls, now falls back
+  to the operating system's user as well. Step 4, decision 3
+  (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-current-user-order.R`, `test-create-profile-user-block.R`,
+  `test-check-records.R`, `test_current_user_order.py`,
+  `test_profile_user_block.py`, `test_config_user_block.do` (check 9) and
+  `test_dw_stata_helpers.py`.
+
+- **`dw_api_fetch(metadata = )` cannot replace a key the toolkit sets.**
+  For `api`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`,
+  `fetch_args` and `previous_fetch`, the cache's provenance keeps the
+  toolkit's value, and a warning in the envelope names the keys dropped.
+  Python let the caller's value win; R kept both copies in the list and
+  wrote the toolkit's, silently. The caller's other keys are kept. Step 4,
+  decision 4 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_api-metadata.R`, `test_dw_api_cache.py`.
+
+- **R's fetchers give the envelope for HTTP failures, as Python's do.**
+  Every R fetcher that reads a URL (`uis`, `sdmx_codelist`, `unsd_sdg`,
+  `github_raw`, `http`, `json_get`, `csv`) goes through one helper. A
+  timeout, an unreachable host or an HTTP status of 400 or more stops
+  with `[cso_toolkit.dw_api]`, the method, the URL and a fix. The status
+  error adds the first 300 characters of the body. R showed `httr`'s,
+  curl's or `jsonlite`'s own message. Only curl's errors count as network
+  failures; an error in the arguments is shown as it is. The timeout
+  advice names `config = httr::timeout(600)`, which must be named. `csv`
+  still reads a local path directly; `json_get`, as in Python, now
+  refuses one with the envelope (R read local `.json` files before).
+- **R decodes a fetched body without losing it.** R reads the body by the
+  charset the server declares; without one, as UTF-8 when it is valid
+  UTF-8 and otherwise as Latin-1, with a warning. Before, one byte that
+  was not valid UTF-8 (a `ô` in a cp1252 file) made `csv`, `github_raw`
+  and `unsd_sdg` return, and `dw_api_fetch` cache, an empty table.
+- **R's `httr` moves from Suggests to Imports.** Every R fetcher that
+  reads a URL needs it now, including `uis`, `json_get`, `github_raw`
+  and `csv`, which needed only `jsonlite` and `readr`.
+- **R's `uis` fetcher returns a table or refuses, as Python's does.** It
+  returns the `records` member, any top-level array (`[]` is an empty
+  table), or an object of scalars as one row (a null reads as missing). Any other body is refused with the envelope, pointing to
+  `api = "json_get"`; R returned it as parsed, which the CSV cache could
+  not hold. A body that is not JSON is refused with its first 300
+  characters. Step 4, decision 5
+  (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_api-http-errors.R`, `test-dw_api-fetchers.R`.
+
+- **Python's `dw_compare()` handles an empty or missing side as R's
+  does.**
+  - An empty side warns: an empty current reports every reference row
+    as removed, an empty reference every current row as added.
+  - A missing or unreadable reference path is a first deposit, with a
+    warning that says why. It raised from `dw_use()` before.
+  - `None` counts as empty, and both sides absent stops with the
+    envelope.
+  - In R and Python a frame with no columns (`data.frame()`,
+    `pd.DataFrame()`) counts as absent, like `NULL` / `None`: it takes
+    the other side's columns. It warned and then stopped on "no `by`
+    column".
+
+  Python compared an empty side silently. **Stata's `dw_compare` warns
+  on an empty side too** (v1.4) and still stops with 601 on a missing
+  file. Step 4, decision 6 (`docs/qa-audit-2026-12-05/decisions.md`).
+  Tests: `test_dw_compare_degenerate.py`,
+  `test-dw_io-compare-degenerate.R`, `test_dw_compare.do` (check 9).
+
+- **Stata's `dw_compare` counts changed rows and compares strings as R
+  and Python do.**
+  - `r(n_changed_rows)` is new: the common rows with at least one
+    changed value, the count R and Python report. `r(n_changed)` stays
+    the changed cells. The console summary and the `report()` file show
+    both.
+  - String value columns are trimmed, and `""`, `"NA"`, `"N/A"`,
+    `"NULL"` and `"."` read as one value. Stata compared strings exactly,
+    so `"NA"` against a blank was a change. Key columns still differ:
+    R and Python trim and fold the `by` columns too, while Stata merges
+    on the `idvars()` values as stored.
+
+  The parity case `compare_counts` now reads Stata's row count, and the
+  new case `compare_fold_strings` checks both in the three languages.
+  The tolerance still differs: R and Python apply `tol` to
+  `numeric_value_cols` only, Stata to every numeric variable. Step 4,
+  decision 7 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_dw_compare.do` (check 10).
+
+- **Stata's `dw_save` sidecar writes `isid`, as R and Python do.** It is
+  the id variables as a JSON array of names, with abbreviations
+  expanded. `idvars` (the string as passed) and `datasignature` are
+  kept, so a reader that used them is unaffected. An `isid` option in
+  `idvars()`, such as `idvars(id, missok)`, still goes to `isid` and is
+  not part of the names. The parity case `provenance_sidecar` saves with a
+  key in all three languages and compares the `isid` each writes. Step 4,
+  decision 8 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_dw_save_contract.do` (checks 5 and 6).
+- **R writes a one-column `isid` as a JSON array**, as Python and Stata
+  do. It wrote `isid = "id"` as the string `"id"`. Test:
+  `test-dw_provenance.R`.
+
+- **The Python auditor's `io-open-write` rule is now `io-open`.** It
+  flags `open()` with any mode, read or write: lines are matched after
+  string literals are blanked, so it cannot see the mode. A script that
+  reads `test_scripts()`'s `rule` column sees the new id;
+  `# cso-allow: io-open-write` still silences the rule. Step 4,
+  decision 9 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_test_scripts_open.py`, `test_test_scripts.py`.
+
+- **Python's `test_scripts()` custom rules take `raw=True`, as R's
+  do.** Such a rule is matched against the line before its string
+  literals are blanked, so it can look inside a string (comments are
+  still removed, and `# cso-allow:` still applies). Python ignored the
+  key. `raw` is optional on a dict rule and a new field, default
+  `False`, on `_Rule`; only `True` makes a rule raw, as R's `isTRUE()`
+  (`"false"` or `1` does not). The `script_rules` parity case now
+  applies a raw rule to a URL in a string, in R and Python. Step 4,
+  decision 10 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_test_scripts_custom_rules.py`.
+
+- **R's `generate_markdown_report()` prints its statistics as Python's
+  does.** The parity case `markdown_report` now compares them.
+  - The format: two decimals with a thousands separator (`1,234.25`),
+    three significant digits below 1 (`0.004`). R printed about two
+    significant digits (`1,234`).
+  - A missing value is not counted as a unique case, in the variable
+    table or the preamble.
+  - A summary's N counts the non-missing values; it was the row count.
+  - The SD of one value is blank; it was `NA`. A group with no value has
+    N 0 and blank statistics, without R's `Inf` warnings.
+  - Text in the value column (`"<5"`) is missing in the summaries, as in
+    Python; R counted it in N and gave no statistics.
+
+  Step 4, decision 11 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-generate_markdown_report-stats.R`.
+- **The report prints floating-point noise as zero, in R and Python.** A
+  mean or SD below 1e-9 of the column's largest absolute value is 0, so a
+  constant column's SD and a zero mean print `0.00` in both languages; they
+  printed two different noises (`2.18e-15` against `0.00`, `1.85e-17`
+  against `9.25e-18`). New parity case `markdown_report_noise`. Tests:
+  `test-generate_markdown_report-stats.R`,
+  `test_generate_markdown_report.py`.
+
+### Fixed
+
+- **`dw_stage()` stops when the target is still the canonical deposit or
+  its Z: copy (#226, R and Python).** In a reviewer session that does not
+  redirect `teamsFolder` to the sandbox, a path under
+  `teamsFolderCanonical` but outside the Raw/Wrk roots did not map to a
+  sandbox, and a Z: path never does. Staging then wrote into the deposit:
+  R overwrote the Teams file with Z:'s bytes when the two differed and
+  `overwrite = TRUE`; Python copied the Teams file onto itself when Z:
+  lacked it; both left a `.staged.json` beside it. It now stops with an
+  envelope before any I/O, and a source that is the target itself is
+  dropped. The standard profiles redirect `teamsFolder`, so they never
+  reached it. Tests: `test-dw_stage.R`, `test_dw_stage.py`; parity case
+  `stage_canonical_target`.
+- **Stata's `dw_compare` compares the columns both files share**, as its
+  help says. A column in the reference only stopped it with r(111); such
+  columns are now listed and returned in `r(col_only_ref)` and
+  `r(col_only_cur)`. Test: `test_dw_compare.do`.
+- **Stata's `dw_compare, report()` writes the paths and idvars.** The
+  Reference, Current and ID vars lines were blank. Test:
+  `test_dw_compare.do`.
+- **Stata's `dw_compare` refusals use the envelope.** A missing file, a
+  missing id or `valuevars()` column, ids that are not unique and no value
+  column each say what to fix. An id variable missing on one side was
+  reported as "not unique" with r(111); it is now named, with the side,
+  r(198). Test: `test_dw_compare.do`.
+- **R's UIS fetcher sends each value of a vector parameter under its own
+  key.** `params = list(indicator = c("a", "b"), q = "z")` sent
+  `indicator=a&q=b&indicator=z`, so `b` went out as `q`. It now sends
+  `indicator=a&indicator=b&q=z`, as Python does. Test:
+  `test-dw_api-fetchers.R`.
+- **R's fetchers refuse bad input with the envelope, as Python's do.**
+  `unsd_sdg` refuses empty `series_codes` (it posted an empty request);
+  `github_raw` refuses a missing `path`; `json_get` wraps a body that is
+  not JSON; `sdmx_codelist` refuses a body without codelists. Test:
+  `test-dw_api-fetchers.R`.
+- **Python's refusal of a non-tabular UIS body gives advice that works.**
+  It said to pass `ext="pkl"`, which cannot help: the fetcher refuses
+  before `ext` is used. It now points to `api="json_get"`. Test:
+  `test_dw_api_fetchers.py`.
+- **R's `generate_markdown_report()` creates a missing output folder.**
+  It failed with "cannot open the connection"; Python already created
+  it. Test: `test-generate_markdown_report.R`.
+- **`generate_markdown_report()`'s warning for an absent value column
+  uses the envelope in both languages.** Python's lacked the
+  `[cso_toolkit.generate_markdown_report]` prefix, and both lacked a
+  `Fix:` line. Both now list the data columns and say the same words.
+  Tests: `test-generate_markdown_report.R`,
+  `test_generate_markdown_report.py`.
+- **Python's `dw_pop()` takes `countries` and `year` as any list-like.** A
+  numpy array or a pandas Series (for example `df["iso3"].unique()`)
+  failed with "unhashable type". R already took any vector. Test:
+  `test_dw_pop.py`.
+- **R's `dw_pop()` no longer warns "NAs introduced by coercion"** when a
+  year or value in the cache is not a number. The row is still dropped,
+  as in Python. Test: `test-dw_pop.R`.
+- **R's `dw_regions()` warning about countries missing from the taxonomy
+  has a `Fix:` line**, completing the envelope. Test:
+  `test-dw_regions.R`.
+- **`test_scripts()` no longer skips a project that sits under a folder
+  named like an ignored one.** `ignore_dirs` was matched against every
+  folder of a file's full path, so a project under `renv/` (R) or `env/`
+  / `venv/` (Python) was skipped entirely and reported clean. Only the
+  folders below the scanned one count now. Test: `test-test_scripts.R` /
+  `test_test_scripts.py`.
+- **R's `test_scripts()` refuses a custom rule lacking a key with the
+  envelope.** It failed inside `grepl()` with "invalid 'pattern'
+  argument"; it now names the missing keys, as Python does.
+- **Python's `# cso-allow:` stops at the last id, as R's does.** A reason
+  after the ids (`# cso-allow: io-yaml -- the profile config`) was read
+  as part of the id, so nothing was silenced.
+- **`apply_time_window()` keeps user columns named like its helpers.** R
+  dropped every column whose name starts with `.` and Python every column
+  whose name starts with `_`, to remove the helper columns they add. Both
+  now drop only their own helpers. Test: `test-apply_time_window.R` /
+  `test_apply_time_window.py`.
+- **R's weighted mean leaves out a row whose weight is NA, as Python's
+  does.** `aggregate_data()` and `aggregate_data_v2()` used
+  `weighted.mean(na.rm = TRUE)`, which drops an NA value but gives NA for
+  an NA weight, so one missing population blanked the group and the world
+  row. Values 5 and 8 with weights 2 and NA now give 5 in both languages
+  (the first divergence listed in #280).
+- **Python's `apply_time_window()` handles fractional and non-numeric
+  years as R does** (the second divergence listed in #280). A fractional
+  year such as 2019.5 stopped it with a `TypeError`, and an exempt
+  country whose only year is not a number was dropped. The window test
+  uses the year rounded down; the ranking uses the year as given (2019.8
+  beats 2019.2), with a non-numeric year last.
+- **R's `aggregate_data()` and `aggregate_data_v2()` refuse a bad method,
+  and v1 a missing column, with the envelope.** They gave a bare
+  `match.arg()` error and a tidyselect error; the messages now match
+  Python's.
+- **Python's `dw_nestweight()` NA-stratum warning carries the
+  `[cso_toolkit.dw_nestweight]` prefix**, like every other toolkit
+  message.
+- **R's `dw_api_fetch()` no longer writes credentials to provenance.** The
+  fetch arguments went into the cache's `.provenance.json` as given, so a
+  token, an `Authorization` header or an `api_key` passed to an R fetch
+  was written to the deposit. Values whose name contains one of Python's
+  credential words (token, auth, password, passwd, secret, api_key,
+  apikey, client_secret, headers, cookie, bearer, private) are now
+  replaced with `"<redacted>"`, at any depth, as Python already did.
+  **If an R fetch was given a credential, its cache's sidecar holds it:
+  rotate the credential and refresh the cache.** Test:
+  `r/tests/testthat/test-dw_api-redact.R`.
+- **Python's `dw_save(compress=True)` gives the Teams mirror the `.gz`
+  name.** The mirror paths were worked out before `.gz` was added, so a
+  compressed producer save wrote gzip bytes to the mirror as `out.csv`,
+  and the overwrite check missed an existing `out.csv.gz` there. R fixed
+  the same order in #25. Test: `python/tests/test_dw_save_gz_mirror.py`.
+- **Stata's `dw_save` reviewer guard covers what R's and Python's cover.**
+  It compared the folder with the canonical roots as plain prefixes: a
+  root with a trailing slash or backslashes was missed, letter case
+  counted on Windows, `$teamsFolderCanonical` and the OneDrive-synced
+  Teams library were not checked, and a sibling such as `.../wrk-canary`
+  was refused as if under `.../wrk`. It now follows `dw_is_canonical()`
+  (v1.4): the folder and every root are made absolute from the working
+  folder, with `.` and `..` resolved, before they are compared. Test: `stata/tests/test_reviewer_guard.do`, a new suite.
+- **Stata's `dw_save` accepts `allow_canonical_write`.** The option was
+  declared as `ALLOW_CANONICAL_write`; Stata rejects a capitalised
+  abbreviation with underscores, so the documented escape hatch always
+  stopped with r(198). Same test.
+- **Stata's `dw_use, nofallback_canonical` turns the fallback off.** The
+  option was declared beside `fallback_canonical`, and Stata read
+  `nofallback_canonical` as switching that one off, leaving both empty:
+  the fallback always ran. In producer mode a missing local file was read
+  from the canonical root, and in reviewer mode a missing canonical file
+  from the local copy. It is now declared as `noFALLBACK_canonical`, which
+  accepts both spellings. Test: `stata/tests/test_dw_use_guards.do`, a new
+  suite.
+- **Stata's `dw_use` Z: size check no longer stops the read.** It called
+  `filesize()`, which Stata does not have, so every read of a canonical
+  file with a Z: copy stopped with r(133) under the default
+  `verify_z(size)`, where the check is meant to warn and let the read
+  finish. It now takes the sizes from `checksum`. Same test.
+- **Stata's `dw_save` keeps a three-letter file name.** Its test for a
+  trailing `.dta` also held for any three-letter name without one, which
+  it cut to nothing: `dw_save, filename(gdp)` wrote `<path>/.dta`. Test:
+  `stata/tests/test_dw_save_contract.do`, a new suite.
+- **`dw_save()`'s git calls give up after one timeout in all three
+  languages.** Under multi-producer, `dw_save()` asks git whether an
+  output arrived through git (#178) and records the branch and commit.
+  R's calls had no timeout, Python gave up after 10 s and Stata's helper
+  after 15 s. With little free memory, the Stata helper's 15 s running out
+  is the likely cause of a refused save in the first v0.13.0 certificate
+  run (`test_collab_guards`, r(459); it passed on rerun). Each call now
+  gets 60 s, or `CSO_GIT_TIMEOUT` seconds when that environment variable
+  is a positive number, rounded up to a whole second (R's `system2()`
+  ignores fractions and treats 0 as no timeout). A call that runs out of time still counts as "not
+  settled", so the concurrent-write check runs (fail closed). Documented
+  in ch21. Tests: `r/tests/testthat/test-dw_git_timeout.R`,
+  `python/tests/test_git_timeout.py`, `stata/tests/test_dw_stata_helpers.py`.
+- **R's `aggregate_data()` (v1) works without dplyr and tidyr attached.**
+  It called `group_by()`, `ungroup()`, `summarise()`, `select()`,
+  `bind_rows()` and `drop_na()` unqualified while the package imports
+  only `%>%`, so it stopped with `could not find function "ungroup"`
+  unless the caller had run `library(dplyr)` and `library(tidyr)`. No R
+  test called it; the new parity case `aggregate_v1` found it. Test:
+  `r/tests/testthat/test-aggregate_data.R`.
+- **Python's `dw_is_canonical()` follows R's rules.** R also counts a
+  path under `dwZDrive` (the Z: copy of the deposit) and a path in the
+  OneDrive-synced Teams library (`.../UNICEF/<team> - Documents/
+  060.DW-MASTER/...`, #54) as canonical; Python checked only the three
+  Teams roots. So in Python a reviewer's explicit Z: read fell through to
+  the repo-local fallback, with its "provenance is unverified" warning (or
+  stopped when the fallback was off), and a reviewer write through the
+  OneDrive-synced library was not refused unless that path was also under
+  `teamsFolderCanonical`. Writes under Z: were already refused. This is
+  classification only: `dw_verify_z()` compares a Teams path with its Z:
+  copy, so an explicit Z: path is not compared with Teams (R's comment
+  claiming otherwise is corrected). Test: `python/tests/test_dw_is_canonical.py`.
+- **R's `generate_markdown_report()` prints a numeric year as the year.**
+  The summary tables formatted every numeric column with a thousands
+  separator, the grouping column included, so the summary by year listed
+  2019 as "2,019" (Python prints 2019). Only the statistics are formatted
+  now. Test: `r/tests/testthat/test-generate_markdown_report.R`.
+- **R's `generate_markdown_report()` stops with the envelope on a missing
+  CSV.** It let readr's "does not exist" error through; it now stops with
+  `[cso_toolkit.generate_markdown_report] Input CSV not found`, as Python
+  does. Same test file.
+- **Python's `test_scripts()` takes custom rules as dicts.** R's
+  `custom_rules` is a list of named lists; Python accepted only instances
+  of its private `_Rule` class, so a dict with the same keys failed with an
+  AttributeError. A dict with `id`, `family`, `pattern`, `message` and
+  `suggest` now works; one missing a key stops with the envelope. Test:
+  `python/tests/test_test_scripts_custom_rules.py`.
+- **Python's sector scripts read `011_rawdata` and write `013_wrkdata`.**
+  `create_sector_script()` and `create_dw_sector_script()` still defaulted
+  to `011_input` and `013_output`, the paths #28 corrected in R: the
+  deposit has no such folders. Both defaults now follow R, and the
+  handbook drops its warning that the languages differ. Explicit
+  `input_subpath` and `output_subpath` are unchanged. Tests:
+  `python/tests/test_create_sector_script_dw_paths.py`,
+  `python/tests/test_profile_sector_script.py`.
+- **Python's `dw_api_inventory()` gives the key `dw_api_cached()` reads.**
+  It built `cache_key` by removing ".csv" and ".pkl" anywhere in the file
+  name, so `un.csv.v2.csv` was listed as `un.v2`, a key that does not read
+  back. The key is now the name without its last extension, as in R, and a
+  dotfile such as `.gitkeep` is no longer listed as a cache file. Test:
+  `python/tests/test_dw_api_inventory.py`.
+- **R's `dw_pop()` drops a row with a blank country code.** A blank cell in
+  the cached World Bank CSV reads back as "" in R, which the complete-case
+  filter kept, so a code-less row came back as country "". Python reads it
+  as missing and drops it; R now does too. Test:
+  `r/tests/testthat/test-dw_pop.R`.
+- **Stata's `dw_mkdir` refuses a missing parent with the envelope.** Its
+  error (r(601)) lacked the `[cso_toolkit.dw_mkdir]` prefix every other
+  toolkit error carries. The parity case `mkdir_nested` checks it.
+
+### Checks
+
+- **Stata's `dw_compare` has a unit suite**, `test_dw_compare.do`: the
+  counts, `r(col_changed)` and `r(col_identical)`, `tol()`, missing
+  values, a column on one side only, `valuevars()`, the `report()` file,
+  the data in memory kept, and each refusal with its return code.
+- **The per-API fetchers' tests line up in R and Python**, with the HTTP
+  layer mocked (`test-dw_api-fetchers.R`, `test_dw_api_fetchers.py`).
+  Both check:
+  - UIS URL encoding and vector parameters, and the `records` unwrap;
+  - `sdmx_codelist`'s URL, columns, description variants and shape
+    refusal;
+  - `unsd_sdg`'s form body and its empty-codes refusal;
+  - `github_raw`'s URL, extension dispatch and `path` refusal;
+  - `json_get`'s refusal of a body that is not JSON;
+  - `ilo`'s fixed provider and version, and `wb_indicators`.
+  Python also checks `_http_call`'s timeout, connection and status
+  envelopes.
+- **`generate_markdown_report()`'s tests line up in R and Python.**
+  Python gains its first report test file. Both check:
+  - the preamble counts, the variable names and types, and the three
+    summary sections;
+  - an absent country, year or indicator column: N/A, and no section;
+  - an absent value column: the warning, and no summaries;
+  - the default and missing output folders;
+  - `process_all_csv_files()`: one report per `.csv` in the folder, not
+    below it.
+  The statistics' format, NA in unique counts, the summary N and the SD
+  of one value still differ and await a decision; the tests avoid them.
+- **`dw_pop()`'s tests line up in R and Python.** Both read the same CSV
+  text and check:
+  - the sort order;
+  - scalar and other vector filters;
+  - rows with non-numeric years or values dropped;
+  - a value column named after the indicator, and `iso2c` codes;
+  - an unexpected cache shape refused;
+  - the arguments passed on to `dw_api_fetch`.
+- **R's `dw_regions()` has the tests the audit asked for.**
+  `test-dw_regions.R` now checks:
+  - the refusals of a non-frame and of a taxonomy without recognised
+    columns;
+  - alternate taxonomy column names, and rows without a region dropped;
+  - the unmapped-country warning;
+  - country rows returned unchanged and first;
+  - the latest-year population fill, and the merge without `TIME_PERIOD`;
+  - years given as text, and a value column other than `OBS_VALUE`;
+  - `method` passed on.
+- **The `test_scripts` auditor's tests line up in R and Python.**
+  `test-test_scripts.R` and the new `test_test_scripts.py` check:
+  - the output columns;
+  - every built-in rule on its own call, with a check that no rule is
+    left out of the table;
+  - that look-alikes, string literals and comments are not flagged;
+  - `cso-allow` with several ids and with a reason after them;
+  - the ignore lists, `recursive = FALSE` and a single file;
+  - `error_on_violation`, and custom rules.
+
+  They found the three bugs listed under Fixed above.
+- **The vendoring helpers' tests line up in R and Python.**
+  `test-cso_toolkit_pull.R` / `test_cso_toolkit_pull.py` and
+  `test-cso-toolkit-check-target.R` / `test_cso_toolkit_check_target.py`
+  now both check:
+  - that a pull without `target_version`, a manifest without `source:`
+    and a sync whose latest release cannot be found are refused;
+  - that a sync writes the release and re-pins the manifest, and stops at
+    an explicit `target_version`;
+  - that `cso_toolkit_diff` reports an edited file as `changed` when
+    `pulled_version` cannot be read;
+  - that `dry_run` skips the uncommitted-changes check;
+  - that `cso_toolkit_check` returns nothing when the upstream is
+    unreachable, does not poll a manifest without `source:`, and prints
+    nothing with `quiet = TRUE`.
+
+  Python also gained the tests only R had: no manifest, temporary clones
+  deleted, the box border, and reviewer silence. Every test passed at
+  once.
+- **The aggregation helpers have twin tests in R and Python.**
+  `test-apply_time_window.R` / `test_apply_time_window.py`,
+  `test-aggregate_data_v2.R` / `test_aggregate_data_v2.py`,
+  `test-aggregate_data.R` / `test_aggregate_data.py` and
+  `test-dw_nestweight.R` / `test_dw_nestweight.py` check the same
+  hand-computed examples in both languages:
+  - `apply_time_window`: the latest year inside an inclusive window, the
+    first of tied rows, exemptions and exclusions, user columns kept, and
+    fractional and non-numeric years;
+  - `aggregate_data_v2`: every method's value by group and for the world,
+    `Pop_Covered`, `Country_Coverage` and `Total_Countries`, the coverage
+    threshold (the world row too), `global = FALSE`, the column flags,
+    the fallback without `country_id`, and the refusals;
+  - `aggregate_data` (v1): values and coverage by group and for the world,
+    a multi-column `by`, rows without a group dropped, and the refusals;
+  - `dw_nestweight`: stratum totals kept, unobserved rows and NA strata or
+    weights at 0, unit weights, the `only` mask and the refusals.
+
+  They found the bugs and differences listed under Fixed above.
+- **The API helpers have twin tests in R and Python.**
+  `r/tests/testthat/test-dw_api-cache.R` and
+  `python/tests/test_dw_api_cache.py` check, with the sandbox and
+  canonical roots in different folders:
+  - a reviewer reads the canonical cache when the sandbox has none,
+    without fetching or writing;
+  - unset roots, an unsupported api and (Python) a fetcher's `TypeError`
+    or `KeyError` are refused with the envelope;
+  - credentials are redacted in Python's provenance too;
+  - `metadata=`, `refresh_flag`, `fetched_at` and `ext=` reach the
+    provenance and the cache name, and `takeover` reaches `dw_save`;
+  - `dw_api_cached` reads in reviewer mode and refuses a missing cache, a
+    wrong `ext` or an unset root;
+  - `dw_api_inventory` behaves the same in both, now tested in R.
+
+  `stata/tests/test_dw_require_no_api.do` checks that Stata's gate stops
+  reviewers with the envelope and lets producers through. Every test
+  passed at once.
+- **Stata's I/O guards have the tests R and Python have.**
+  `test_dw_use_guards.do` checks `dw_use`'s read order in both modes
+  (Teams before a stale local copy, then Z:, then the local copy with a
+  note, then r(601)), `nofallback_canonical`, an invalid `verify_z()`,
+  `cols()`, and each result of the Z: check. `test_dw_save_contract.do`
+  checks that duplicated or missing ids write no file and no sidecar, and
+  that quotes, backslashes, a tab and a newline in `title()`, `sources()`
+  and `metadata()` read back from the sidecar unchanged.
+  `test_collab_guards.do` now also reads the lineage back (null on a first
+  write; after a takeover, the replaced file's hash and the takeover's
+  user and time), runs the guards with `$dw_mode producer`, and checks
+  that a session without Stata's Python cannot write to a multi-producer
+  project except by `takeover`.
+- **R's `dw_stage` has the unit tests Python has.** R tested the staging
+  lifecycle but not its refusals, its failed copy or its sidecar format.
+  `r/tests/testthat/test-dw_stage.R` now tests, as
+  `python/tests/test_dw_stage.py` does:
+  - the three refusals: a file missing from the sandbox, Z: and Teams; a
+    sandbox copy with no sidecar; a sidecar of another type;
+  - a failed copy, retried once, then stopped with COPY INTEGRITY, leaving
+    no temporary file, sandbox copy or sidecar;
+  - Teams as the source when Z: lacks the file;
+  - the sidecar's eight keys and its `mtime` and `staged_at` formats;
+  - an unchanged source is not hashed again on a later run;
+  - a sidecar written by Python verifies without a warning;
+  - `dw_use(stage = TRUE)`, `dw_autostage`, `stage = FALSE` overriding it,
+    and no staging by default.
+
+  `dw_autostage` joins the R test helper's state keys, as in Python's
+  `_state`. Every ported test passed at once: R already behaved as Python.
+- **Python's I/O guards have unit tests, ported from R.** Python's
+  `dw_save` and `dw_use` guards were checked only by parity cases, or not
+  at all. `python/tests/test_dw_io_mode_contract.py` now tests:
+  - reviewer writes to canonical and Z: are refused, and
+    `allow_canonical_write` lets one through;
+  - the producer pre-flight and the writes to Teams and Z:;
+  - the overwrite gate, which leaves every existing copy byte for byte;
+  - a duplicate-key save writes nothing;
+  - reviewer reads prefer Teams, warn on the local fallback, and stop when
+    the file is missing;
+  - the URL allowlist and the frozen cache;
+  - a failed sidecar write keeps the primary.
+
+  `test_dw_isid.py` ports R's `dw_isid` tests. R and Python both now check
+  that two missing keys count as duplicates, and the sidecar's `written_at`
+  format. Every ported test passed at once: Python already behaved as R.
+- **Stata's weak tests now fail when the behaviour breaks.**
+  `test_collab_guards.do` checked return codes only. It now runs refused
+  and noted writes under a text log and checks which guard fired, with its
+  envelope, reason and Fix; that a follow-on write prints its note and
+  lands; that reviewer mode skips the guards but still records the lineage;
+  and that a single-producer sidecar has exactly its ten keys. In
+  `test_config_user_block.do` the default project is checked to be the name
+  of the folder that holds `.git`, not only non-empty.
+- **Python's weak tests now fail when the behaviour breaks, and no longer
+  share state.** `conftest.py` saves the session state (`_state`) before
+  each test and restores it after, so a test that configures reviewer mode
+  or a root no longer leaves it set for the tests after it; the suite gives
+  the same result in reverse order. The weak tests the QA audit listed now
+  check the behaviour itself:
+  - the csv dispatch reaches the fetcher;
+  - the reviewer refusal, the `dw_stage` stops and the drift warning, and
+    the project-schema error carry their envelope and Fix line;
+  - D8b pins that the pattern keeps a folder README.md out of the inputs;
+  - a same-user re-write lands;
+  - the sector script's input and output folders are told apart;
+  - the profile keeps a `rootFolder` set first, and the scaffolded script
+    builds its paths from the repository.
+- **R's weak tests now fail when the behaviour breaks.** The R tests the QA
+  audit listed as weak (they would pass with the behaviour broken) now check
+  the behaviour itself:
+  - refused overwrites leave every copy of a deposit byte for byte, and a
+    duplicate-key refusal writes nothing;
+  - errors are matched by their reason and envelope, not by any error;
+  - `dw_regions` checks the population and births weighting;
+  - the pipe guards, the alias exports and the footnote text are read from
+    the source;
+  - `dw_stage`'s Z:-first source, its no-re-copy check (with a control)
+    and its refusal envelopes are pinned;
+  - `cso_toolkit_check`'s quiet and reviewer contracts are checked;
+  - a timed-out git counts as "not settled" on Windows too, through a stub;
+  - a profile is run to show it keeps a `rootFolder` set first.
+
+  Each new check was seen to fail on a mutated copy of the code where it
+  could be. The audit README records the rows left as they are, and why.
+- **Every function has a parity case.** `api_inventory` and
+  `pop_from_cache` check `dw_api_inventory` and `dw_pop` in R and Python,
+  from cache files, so nothing is fetched. `verbosity_options`,
+  `publish_dry_run` and `regions_append` check R's `dw_verbosity`,
+  `dw_publish` (dry run only) and `dw_regions`. `mkdir_nested` and
+  `map_drive_dryrun` check Stata's `dw_mkdir` and `dw_map_drive` (dry runs
+  and discover only). R now has a case for all 44 of its functions,
+  Python for all 41 and Stata for all 8.
+- **Parity cases for twenty-seven more functions.** `dw_isid`, `dw_merge`,
+  `aggregate_data`, `apply_time_window`, `generate_agg_footnote`,
+  `dw_nestweight`, `dw_toolkit_version` and `dw_default_unicef_allowlist`;
+  then `dw_root`, `dw_resolve_path`, `dw_is_canonical`, `dw_verify_z`,
+  `dw_set_collaboration`, `dw_collaboration`, `review_profile` and
+  `dw_api_cached`; then `cso_toolkit_check`, `cso_toolkit_diff`,
+  `cso_toolkit_pull`, `cso_toolkit_sync` (against an offline upstream
+  repository the case builds), `test_scripts`, `generate_markdown_report`
+  and `process_all_csv_files`; then `create_research_project`,
+  `create_official_stats_project` (the same files, byte for byte),
+  `create_sector_script` and `create_dw_sector_script`, each in a case in
+  `conformance/cases/` (R and Python; Stata has none of them except
+  `dw_collaboration`, which `collab_out_of_band` already checks). R now has
+  a case for 39 of its 44 functions and Python for 39 of 41.
+
+- **A per-function view of the parity cases.** Each case's `surface` now
+  names public functions only, by their exported names: a list, or an
+  object keyed by language when the languages test different functions,
+  with any prose in a new `surface_detail`. Five cases carried prose or
+  internal helper names there. `sh tools/docs-tables` builds
+  `book/_generated/parity-functions.md` from them, shown in *How the three
+  languages stay in step*: for each public function, the cases that check
+  it in each language. Today R has a case for 12 of its 44 functions,
+  Python for 12 of 41 and Stata for 6 of 8. `--check` fails when a
+  `surface` names a function a language the case runs does not export.
+  A `dw_` alias counts under the function it aliases, and a cell lists a
+  case's registered gap next to the cases that check the function.
+  Tests in `book/_scripts/test_gen_tables.py`.
+
+### Documentation
+
+- **The QA revisit's step-4 decisions are recorded** in
+  `docs/qa-audit-2026-12-05/decisions.md`: for each of 14 behaviour
+  differences between R, Python and Stata, which behaviour holds.
+  - Eleven change code, in the pull requests that follow.
+  - R's `force` in `dw_save()` is documented as R-only.
+  - The `dw_merge` suffixes (`.x`/`.y` in R, `_x`/`_y` in Python) are
+    documented in both languages' help.
+  - The language-specific API cache files are left to #307.
+
+- **A QA audit of the three languages' unit tests.**
+  `docs/qa-audit-2026-12-05/` lists, per function, the behaviours each
+  language's unit tests check, with `file:line`, so the gaps show (664
+  behaviours), with ranked gaps, contradictions and weak tests. It starts
+  the second part of the v1.0.0 condition: the three suites line up. The
+  four fixes above came out of it.
+- **Every option and setting the toolkit reads is now in the handbook.**
+  An audit of the code against the handbook found settings documented
+  only in help pages, or nowhere:
+  - *Profiles and the mode switch* gains a reference of every session
+    global (who sets it, which helpers read it, the Stata equivalent), the
+    R options `dw.verbose`, `dw.debug` and `dw.sha256_read_max`, and the
+    environment variables the helpers read; a section for Stata's
+    `dw_map_drive`; and a note that `zDrive` and `dwZDrive` differ, with
+    Stata reading `dwZDrive` straight from `user_config.yml`.
+  - *Roles and the mode contract* says what the session start is, that a
+    session keeps its cached collaboration model until the profile is
+    re-sourced, that Stata's `dw_collaboration` starts from `root()` or the
+    working directory rather than `rootFolder`, which outputs get the
+    line-ending note, what `dw_set_collaboration()`'s `members` and
+    `baseline` do, and the cases the multi-producer guards cannot see (no
+    usable sidecar, missing fields, a shared user name, clock skew,
+    mirrors).
+  - `dw_provenance_diff()`'s `inputs_key` and `warn`, `dw_diff_profile()`'s
+    `top_n`, and how each language hashes a file.
+  - `dw_verbosity()`, `generate_markdown_report()` and
+    `process_all_csv_files()` now have an owning chapter, so no public
+    function is documented by its help page alone.
+  - Python's `_state.configure()` docstring lists all 20 keys it accepts.
+
 ## v0.13.0 (2026-12-05)
 
 Saved files and their hashes no longer depend on the system or the save.

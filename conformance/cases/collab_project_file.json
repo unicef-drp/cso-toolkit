@@ -1,0 +1,67 @@
+{
+  "id": "collab_project_file",
+  "title": "dw_set_collaboration writes the same cso_project.yml (LF) and baselines existing sidecars once; dw_collaboration finds it from a subfolder, stops at the repository root, and both stop with the envelope on bad input or in reviewer mode",
+  "surface": [
+    "dw_set_collaboration",
+    "dw_collaboration"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "before": "single-producer",
+    "outer_sidecars_updated": 0,
+    "stops_at_git": "single-producer",
+    "after": "multi-producer",
+    "first": {
+      "changed": true,
+      "found": 1,
+      "updated": 1
+    },
+    "second": {
+      "changed": false,
+      "found": 1,
+      "updated": 0
+    },
+    "project_file": [
+      "# cso_project.yml -- project-level cso-toolkit settings. Commit this file.",
+      "# Session modes (dw_mode: producer | reviewer) stay per person in",
+      "# ~/.config/user_config.yml; this file says how many people may produce.",
+      "# Change it with dw_set_collaboration() in one reviewed pull request.",
+      "schema: cso_project/1",
+      "collaboration: multi-producer",
+      "members:",
+      "  - ann",
+      "  - bob"
+    ],
+    "project_file_cr_bytes": 0,
+    "sidecar_keys": [
+      "baseline",
+      "path",
+      "sha256"
+    ],
+    "sidecar_sha256": "abc",
+    "baseline_collaboration": "multi-producer",
+    "baseline_by": "certify",
+    "baseline_at_ok": true,
+    "bad_model_refused": true,
+    "bad_model_envelope": true,
+    "no_root_refused": true,
+    "no_root_envelope": true,
+    "bad_file_refused": true,
+    "bad_file_envelope": true,
+    "reviewer_refused": true,
+    "reviewer_envelope": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no dw_set_collaboration; its dw_collaboration is checked by collab_out_of_band."
+    }
+  },
+  "notes": "A multi-producer cso_project.yml above the repository (outer/) must not be found from inside it: discovery stops at the first folder holding .git. The collaboration_since line (today's date) is left out of project_file.",
+  "divergences": {}
+}

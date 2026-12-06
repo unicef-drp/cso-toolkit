@@ -535,7 +535,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The toolkit enforces the producer / reviewer / publisher mode contract at every wrapped call site, not by convention (see the roles and mode-contract chapter). A reviewer session is <em>physically</em> prevented from two things: writing under canonical paths, and reaching the network. When a reviewer-mode session attempts either, the toolkit stops before any side effect occurs.</p>
 <section id="reviewer-writing-under-canonical" class="level3" data-number="C.2.1">
 <h3 data-number="C.2.1" class="anchored" data-anchor-id="reviewer-writing-under-canonical"><span class="header-section-number">C.2.1</span> Reviewer writing under canonical</h3>
-<p>This is the canonical example of the whole envelope convention. A <code>dw_save()</code> whose resolved destination lies under <code>teamsWrkDataCanonical</code>, <code>teamsRawDataCanonical</code>, or the configured Z: drive root (<code>dwZDrive</code>) stops in reviewer mode. R and Python also guard <code>teamsFolderCanonical</code>, and R additionally matches the OneDrive-synced <code>060.DW-MASTER</code> path; Stata guards only the two <code>*Canonical</code> roots and <code>dwZDrive</code>. The R text:</p>
+<p>This is the canonical example of the whole envelope convention. A <code>dw_save()</code> whose resolved destination lies under <code>teamsWrkDataCanonical</code>, <code>teamsRawDataCanonical</code>, or the configured Z: drive root (<code>dwZDrive</code>) stops in reviewer mode. All three languages also guard <code>teamsFolderCanonical</code> and the OneDrive-synced <code>060.DW-MASTER</code> library, and match whole folder names, so a sibling such as <code>.../wrk-canary</code> is not under <code>.../wrk</code> (Stata since <code>dw_save</code> v1.4). The R text:</p>
 <pre class="text"><code>[cso_toolkit.dw_save] Reviewer mode forbids writes to &lt;root&gt;: &lt;path&gt;
   Reviewer sessions must keep canonical / Z: deposits read-only to preserve
   vintage permanence; writes go to the local repo sandbox.
@@ -650,7 +650,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>This wrapped transport envelope is a Python feature. The R fetchers call <code>httr::stop_for_status()</code>, so an R transport failure surfaces as a raw <code>httr</code> condition without the <code>[cso_toolkit.*]</code> prefix. Don’t grep for the prefix on the R side of a transport error; match on the function and the HTTP status instead.</p>
+<p>R gives the same three messages, with the same prefix, method, URL and fix, as errors from its own HTTP helper, so the prefix can be matched in both languages.</p>
 </div>
 </div>
 </div>

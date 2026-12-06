@@ -38,7 +38,9 @@ test_that("dw_save canonical write emits no Teams-mirror-failed warn (#26)", {
     teamsWrkDataCanonical = canonical,
     teamsFolder           = canonical,
     teamsFolderCanonical  = canonical,
-    dw_mode               = "producer"
+    dw_mode               = "producer",
+    dw_z_available        = FALSE,
+    dwZDrive              = ""
   )
   df <- data.frame(a = 1:3)
 

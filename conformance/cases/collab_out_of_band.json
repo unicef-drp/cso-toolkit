@@ -1,9 +1,19 @@
 {
   "id": "collab_out_of_band",
   "title": "Multi-producer: dw_save stops on an out-of-band change; takeover overrides",
-  "surface": [
-    "dw_save (multi-producer guards)"
-  ],
+  "surface": {
+    "r": [
+      "dw_save"
+    ],
+    "python": [
+      "dw_save"
+    ],
+    "stata": [
+      "dw_collaboration",
+      "dw_save"
+    ]
+  },
+  "surface_detail": "the multi-producer guards in dw_save (cso_project.yml, takeover); Stata's driver also resolves the model with dw_collaboration, where R and Python set the cached model directly",
   "kind": "json",
   "fixtures": [],
   "expect": {

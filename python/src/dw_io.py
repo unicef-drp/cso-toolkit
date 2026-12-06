@@ -1,6 +1,6 @@
 """Uniform read/write helpers for DW-Production Python pipelines.
 
-Toolkit version: 0.13.0
+Toolkit version: 0.14.0
 
 Python port of ``r/R/dw_io.R``.  Auto-dispatch by file extension; same
 mode contract (reviewer sessions cannot write to canonical without an
@@ -19,7 +19,9 @@ v0.4.0 mode-contract tightening (issue #14):
   remain local-first (v0.3.0 preserved).
 * **`overwrite` default flipped** ``True → False`` for :func:`dw_save`
   — protects against silent re-write of frozen deposits.  Breaking
-  change; see ``NEWS.md`` migration notes.
+  change; see ``NEWS.md`` migration notes.  Since step 4 (decision 1)
+  the default is ``None``: ``True`` for a reviewer's sandbox target,
+  ``False`` otherwise, as in R.
 
 Mode is a SESSION property only — set by ``dw_mode`` in
 ``~/.config/user_config.yml`` and read by ``profile_DW-Production.py``
@@ -39,7 +41,7 @@ Public entry points:
 * :func:`dw_verify_z` — Teams vs Z: integrity check
 * :func:`dw_stage` — reviewer copy of a canonical input, hash-guarded
 * :func:`dw_isid` — Stata-style uniqueness check
-* :func:`dw_toolkit_version` — return the version stamp ("0.13.0")
+* :func:`dw_toolkit_version` — return the version stamp ("0.14.0")
 """
 
 from __future__ import annotations
@@ -51,6 +53,7 @@ import io
 import json
 import logging
 import os
+import re
 import shutil
 import warnings
 from pathlib import Path
@@ -111,7 +114,7 @@ def _dw_root_for(kind: str) -> Optional[str]:
 #: both to ``0.4.0``).  Exposed publicly via :func:`dw_toolkit_version`
 #: so callers can stamp logs / provenance and assert minimum-contract
 #: requirements in profile scripts.
-_TOOLKIT_VERSION = "0.13.0"
+_TOOLKIT_VERSION = "0.14.0"
 
 
 def dw_toolkit_version() -> str:
@@ -120,13 +123,13 @@ def dw_toolkit_version() -> str:
     Returns
     -------
     str
-        Semver string (``"0.13.0"``).
+        Semver string (``"0.14.0"``).
 
     Examples
     --------
     >>> from cso_toolkit import dw_toolkit_version
     >>> dw_toolkit_version()
-    '0.13.0'
+    '0.14.0'
     """
     return _TOOLKIT_VERSION
 
@@ -268,8 +271,11 @@ def dw_is_canonical(path: Union[str, Path]) -> bool:
     """Test whether a path lives under a canonical deposit root.
 
     Checks whether ``path`` is a descendant of any of
-    ``teamsWrkDataCanonical``, ``teamsRawDataCanonical``, or
-    ``teamsFolderCanonical``.
+    ``teamsWrkDataCanonical``, ``teamsRawDataCanonical``,
+    ``teamsFolderCanonical`` or ``dwZDrive`` (the Z: copy of the deposit),
+    or lies in the OneDrive-synced Teams library
+    (``.../UNICEF/<team> - Documents/060.DW-MASTER/...``).  The same rules
+    as R's ``dw_is_canonical()``.
 
     Parameters
     ----------
@@ -282,10 +288,25 @@ def dw_is_canonical(path: Union[str, Path]) -> bool:
         ``True`` if ``path`` lies under a canonical root.
     """
     path_n = _normalize(path)
+
+    # The OneDrive-synced Teams library (<user>/UNICEF/<team> - Documents/
+    # 060.DW-MASTER/...), which a profile may not name as a canonical root
+    # (#54: reviewer runs overwrote canonical files through that path).
+    # Same rule as R's dw_is_canonical(); checked before the roots, so it
+    # holds even when none is set.
+    if re.search(r"/UNICEF/[^/]+ - Documents/060\.DW-MASTER/", path_n.replace("\\", "/")):
+        return True
+
+    # The Z: drive is an exact copy of the Teams canonical deposit, so a path
+    # under dwZDrive is canonical too, as in R: dw_use reads an explicit Z:
+    # path in place (no repo-local fallback) and the reviewer write guard
+    # covers it. This is classification only: dw_verify_z compares a Teams
+    # path with its Z: copy, so for a Z: path it returns "no_z_mirror".
     roots = [
         _state._get("teamsWrkDataCanonical"),
         _state._get("teamsRawDataCanonical"),
         _state._get("teamsFolderCanonical"),
+        _state._get("dwZDrive"),
     ]
     roots = [r for r in roots if r]
     if not roots:
@@ -816,7 +837,7 @@ def dw_save(
     isid: Optional[Sequence[str]] = None,
     metadata: Optional[Mapping[str, Any]] = None,
     compress: bool = False,
-    overwrite: bool = False,
+    overwrite: Optional[bool] = None,
     provenance: bool = True,
     vintage: Optional[str] = None,
     allow_canonical_write: bool = False,
@@ -855,11 +876,13 @@ def dw_save(
       must be available; otherwise :func:`dw_save` hard-stops.  Every
       successful write fans out to BOTH mirrors when both are available.
 
-    Overwrite gate (v0.4.0, breaking): ``overwrite=False`` is the new
-    default.  The check examines ALL three destinations (primary, Teams
+    Overwrite gate: ``overwrite=None`` (the default) means ``True`` in
+    reviewer mode for a sandbox target, where re-running a write is safe,
+    and ``False`` otherwise (a canonical or Z: target too, even with
+    ``allow_canonical_write=True``), as in R.  When the gate is on, the check
+    examines every destination that will be written (primary, Teams
     mirror, Z: mirror) — :func:`dw_save` raises ``FileExistsError`` if
-    ANY of them exists.  Pass ``overwrite=True`` for the v0.3.0
-    behavior.
+    ANY of them exists.  Pass ``overwrite=True`` to replace.
 
     Quality contract: ``isid=("col1", "col2", ...)`` runs :func:`dw_isid`
     before writing.
@@ -898,8 +921,10 @@ def dw_save(
     compress
         Gzip CSV/TSV/TXT writes; appends ``.gz``.
     overwrite
-        If ``False`` (the v0.4.0 default), raise when ANY of the three
-        destinations already exists.  Set ``True`` to replace.
+        ``None`` (the default) resolves to ``True`` in reviewer mode and
+        ``False`` in producer mode or with no mode set.  When ``False``,
+        raise if ANY destination that will be written already exists.
+        Set ``True`` to replace.
     provenance
         Whether to write the ``.provenance.json`` sidecar.
     vintage
@@ -937,7 +962,8 @@ def dw_save(
         When neither ``path`` nor ``name`` is supplied, or the file
         extension is not in the supported set.
     FileExistsError
-        When the target file exists and ``overwrite=False``.
+        When the target file exists and ``overwrite`` is ``False``
+        (given, or resolved from ``None`` outside reviewer mode).
     OSError
         When the atomic rename of the tmp file to the final path fails
         (commonly because the destination is open in another process —
@@ -978,6 +1004,15 @@ def dw_save(
     is_reviewer = dw_mode == "reviewer"
     is_producer = dw_mode == "producer"
 
+    # overwrite=None follows R (v0.4.1): True in reviewer mode for a sandbox
+    # target, which is safe to re-run; False in producer mode, with no mode
+    # set, and for a canonical or Z: target even with allow_canonical_write
+    # (step 4, decision 1, docs/qa-audit-2026-12-05/decisions.md).
+    # dw_is_canonical() counts a path under dwZDrive as canonical, so
+    # is_canon covers the Z: target too.
+    if overwrite is None:
+        overwrite = is_reviewer and not is_canon
+
     if is_reviewer and not allow_canonical_write and (is_canon or is_under_z):
         where = "Z: drive" if is_under_z else "canonical (Teams) deposit"
         raise PermissionError(
@@ -992,6 +1027,19 @@ def dw_save(
             "    2. If this is a deliberate Database Manager bootstrap, "
             "pass `allow_canonical_write=True` to bypass the guard."
         )
+
+    # Compression: append .gz for CSV/TSV/TXT, and auto-enable
+    # compression when the path ALREADY ends in .gz (no caller foot-gun).
+    # Backported from DW-Production; see B2 in
+    # docs/dw-production-alignment-2026-05-25.md.  Done before the mirror
+    # paths are worked out, so the Teams and Z: copies get the same .gz
+    # name and the overwrite check looks for it (#25, as in R).
+    fmt = Path(path).suffix.lower().lstrip(".")
+    path_ends_in_gz = path.lower().endswith(".gz")
+    if compress and fmt in ("csv", "tsv", "txt") and not path_ends_in_gz:
+        path = path + ".gz"
+    elif not compress and path_ends_in_gz:
+        compress = True
 
     # --- Producer pre-flight (v0.4.0: at least one mirror required) ---
     mirrors = _dw_remote_mirrors(path)
@@ -1017,17 +1065,6 @@ def dw_save(
 
     if isid is not None and isinstance(x, pd.DataFrame):
         dw_isid(x, keys=isid, where=path)
-
-    # Compression: append .gz for CSV/TSV/TXT, and auto-enable
-    # compression when the path ALREADY ends in .gz (no caller foot-gun).
-    # Backported from DW-Production; see B2 in
-    # docs/dw-production-alignment-2026-05-25.md.
-    fmt = Path(path).suffix.lower().lstrip(".")
-    path_ends_in_gz = path.lower().endswith(".gz")
-    if compress and fmt in ("csv", "tsv", "txt") and not path_ends_in_gz:
-        path = path + ".gz"
-    elif not compress and path_ends_in_gz:
-        compress = True
 
     # --- Multi-producer guards + lineage (cso_project.yml) ---
     # None in a single-producer project (the sidecar is then unchanged).  In
@@ -1275,7 +1312,7 @@ def _write_remote_provenance(url: str, frozen_path: str) -> str:
         "sha256": _sha256_file(frozen_path),
         "bytes": Path(frozen_path).stat().st_size,
         "fetched_at": _utc_now_iso(),
-        "fetched_by": os.environ.get("USERNAME") or getpass.getuser(),
+        "fetched_by": _current_user(),
         "dw_mode": _state._get("dw_mode") or "unknown",
     }
     sidecar = f"{frozen_path}.provenance.json"
@@ -1639,6 +1676,10 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
       a ``UserWarning`` (UPSTREAM CHANGED) is issued and the sandbox is
       NOT refreshed: rolling inputs forward is the reviewer's decision.
     * ``overwrite=True`` re-copies from the source unconditionally.
+    * A target that is still inside the canonical deposit or its Z: copy
+      after the canonical-to-sandbox mapping (a session that does not
+      redirect ``teamsFolder`` to the sandbox, or a Z: path) raises
+      ``PermissionError`` before any I/O (#226).
 
     The sidecar schema is the R one, so a file staged in R verifies in
     Python and vice versa.
@@ -1660,9 +1701,29 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
         return str(path)
 
     sandbox_path = _dw_canonical_to_sandbox(path)
+    # #226: the mapping does not apply when the session does not redirect
+    # the path's root to the sandbox (a hand-built reviewer session where
+    # teamsFolder == teamsFolderCanonical, for a path outside the Raw/Wrk
+    # roots), nor to a Z: path.  The target is then the canonical deposit
+    # or its Z: copy, and staging would write there (copy the Teams file
+    # onto itself and leave a .staged.json beside it).  Stop before any
+    # I/O.  dw_is_canonical() counts dwZDrive paths too.
+    if dw_is_canonical(sandbox_path):
+        raise PermissionError(
+            f"[cso_toolkit.dw_stage] Refusing to stage '{Path(sandbox_path).name}': "
+            "the target is inside the canonical deposit or its Z: copy.\n"
+            f" Target: {sandbox_path}\n"
+            " Why: dw_stage copies into the reviewer's sandbox, and this path "
+            "does not map to one, so staging would write into the deposit.\n"
+            " Fix: redirect teamsFolder, teamsRawData and teamsWrkData to the "
+            "sandbox in reviewer mode (the standard profile does), or pass the "
+            "sandbox path."
+        )
     mirrors = _dw_remote_mirrors(sandbox_path)
     src_candidates = {k: mirrors.get(k) for k in ("z", "teams")}
-    src_candidates = {k: v for k, v in src_candidates.items() if v}
+    # A source that is the target itself is no source (#226).
+    src_candidates = {k: v for k, v in src_candidates.items()
+                      if v and _normalize(v) != _normalize(sandbox_path)}
     sidecar = sandbox_path + ".staged.json"
     name = Path(sandbox_path).name
 
@@ -1835,8 +1896,8 @@ def _norm_str(s: pd.Series) -> pd.Series:
 
 
 def dw_compare(
-    current: Union[pd.DataFrame, str, Path],
-    reference: Union[pd.DataFrame, str, Path],
+    current: Optional[Union[pd.DataFrame, str, Path]],
+    reference: Optional[Union[pd.DataFrame, str, Path]],
     by: Sequence[str],
     value_cols: Optional[Sequence[str]] = None,
     numeric_value_cols: Optional[Sequence[str]] = None,
@@ -1858,8 +1919,13 @@ def dw_compare(
     ----------
     current
         ``pd.DataFrame`` or path to a file (passed through :func:`dw_use`).
+        An empty frame or ``None`` warns: every reference row then reports
+        as removed.  A frame with no columns (``pd.DataFrame()``) counts as
+        ``None`` and takes the other side's columns.
     reference
-        Same as ``current``.
+        Same as ``current``.  An empty frame, ``None``, or a path that is
+        missing or cannot be read is a first deposit: a warning, and every
+        current row reports as added (as in R).
     by
         Key columns.
     value_cols
@@ -1891,8 +1957,10 @@ def dw_compare(
     Raises
     ------
     ValueError
-        When none of the supplied ``by`` columns are present in both
-        ``current`` and ``reference``; or when both are paths that resolve
+        When both ``current`` and ``reference`` are ``None`` (or a missing
+        reference with no current); when none of the supplied ``by``
+        columns are present in both ``current`` and ``reference``; or when
+        both are paths that resolve
         to the same file (#111): in reviewer mode a sandbox path is read
         network-first from the canonical deposit, so
         ``dw_compare(sandbox_path, canonical_path)`` would compare the
@@ -1920,10 +1988,61 @@ def dw_compare(
                 "  Fix: read the new data yourself and pass it as a DataFrame, e.g. "
                 f"dw_compare(current=pd.read_csv({str(current)!r}), reference={str(reference)!r}, ...)."
             )
-    if not isinstance(current, pd.DataFrame):
+    if current is not None and not isinstance(current, pd.DataFrame):
         current = dw_use(current)
-    if not isinstance(reference, pd.DataFrame):
-        reference = dw_use(reference)
+    # The reference (the deposited "old" side) may be absent on a first
+    # producer run: a missing or unreadable reference becomes None, warned
+    # below as a first deposit, as in R (step 4, decision 6).
+    ref_unreadable = None
+    if reference is not None and not isinstance(reference, pd.DataFrame):
+        try:
+            reference = dw_use(reference)
+        except Exception as exc:  # noqa: BLE001 -- any read failure
+            ref_unreadable = str(exc)
+            reference = None
+
+    # A frame with no columns (pd.DataFrame()) carries nothing to compare
+    # on: treat it as None, so it takes the other side's columns below.
+    if isinstance(current, pd.DataFrame) and current.shape[1] == 0:
+        current = None
+    if isinstance(reference, pd.DataFrame) and reference.shape[1] == 0:
+        reference = None
+
+    if current is None and reference is None:
+        raise ValueError(
+            "[cso_toolkit.dw_compare] both `current` and `reference` are "
+            "empty -- nothing to compare.\n"
+            "  Fix: load the new data into `current` (and deposit/point at "
+            "a reference) first."
+        )
+
+    # An empty or absent side makes added/removed misleading (all removed or
+    # all added), so say so rather than report a mass delta silently.
+    def _empty(z) -> bool:
+        return z is None or (isinstance(z, pd.DataFrame) and len(z) == 0)
+
+    if _empty(current):
+        warnings.warn(
+            "[cso_toolkit.dw_compare] `current` is empty -- no data loaded in "
+            "memory to compare; every `reference` row would report as removed.\n"
+            "  Fix: pass the recomputed rows into `current` (an in-memory "
+            "DataFrame); check the upstream step produced data.",
+            UserWarning, stacklevel=2)
+    if _empty(reference):
+        why = f" (unreadable: {ref_unreadable})" if ref_unreadable else ""
+        warnings.warn(
+            f"[cso_toolkit.dw_compare] `reference` is empty{why} -- treating "
+            "as a first deposit: nothing to compare against; every `current` "
+            "row reports as added.\n"
+            "  Fix: expected on a first deposit; otherwise check the "
+            "reference path/deposit is present and readable.",
+            UserWarning, stacklevel=2)
+
+    # A None side becomes a 0-row frame with the other side's columns.
+    if current is None:
+        current = reference.iloc[0:0].copy()
+    if reference is None:
+        reference = current.iloc[0:0].copy()
 
     common = [c for c in current.columns if c in reference.columns]
     by = [k for k in by if k in common]
@@ -2157,6 +2276,9 @@ def dw_merge(
     Returns
     -------
     pd.DataFrame
+        A column in both sides that is not a key gets pandas' ``_x`` /
+        ``_y`` suffixes; R's ``dw_merge()`` gives ``.x`` / ``.y`` (a recorded
+        divergence, docs/qa-audit-2026-12-05/decisions.md).
 
     Warns
     -----

@@ -118,15 +118,17 @@ def provenance_sidecar(cid: str) -> None:
     plain()
     x = m.dw_use(fx("indicators.csv"))
     p = work / f"{cid}.csv"
-    m.dw_save(x, path=str(p), overwrite=True, provenance=True)
+    m.dw_save(x, path=str(p), overwrite=True, provenance=True,
+              isid=["REF_AREA", "INDICATOR", "SEX", "AGE", "TIME_PERIOD"])
     sc = Path(str(p) + ".provenance.json")
     prov = json.loads(sc.read_text(encoding="utf-8")) if sc.exists() else {}
-    req = ["path", "written_at", "user", "dw_mode", "sha256", "schema"]
+    req = _case(cid)["required_keys"]
     schema = prov.get("schema") or {}
     out_json({"sidecar": sc.exists(),
               "missing_keys": [k for k in req if k not in prov],
               "sha256_matches": prov.get("sha256") == hashlib.sha256(p.read_bytes()).hexdigest(),
-              "rows": schema.get("rows"), "cols": schema.get("cols")}, cid)
+              "rows": schema.get("rows"), "cols": schema.get("cols"),
+              "isid": prov.get("isid")}, cid)
 
 
 def compare_counts(cid: str) -> None:
@@ -134,6 +136,18 @@ def compare_counts(cid: str) -> None:
     ref = m.dw_use(fx("compare_reference.csv"))
     cur = m.dw_use(fx("compare_current.csv"))
     r = m.dw_compare(cur, ref, by=["REF_AREA", "TIME_PERIOD"], value_cols=["OBS_VALUE"],
+                     numeric_value_cols=["OBS_VALUE"], tol=1e-6)
+    s = r["summary"].iloc[0] if isinstance(r, dict) else r.summary.iloc[0]
+    out_json({"added": int(s["added"]), "removed": int(s["removed"]),
+              "changed": int(s["changed"])}, cid)
+
+
+def compare_fold_strings(cid: str) -> None:
+    plain()
+    ref = m.dw_use(fx("compare_fold_reference.csv"))
+    cur = m.dw_use(fx("compare_fold_current.csv"))
+    r = m.dw_compare(cur, ref, by=["REF_AREA", "TIME_PERIOD"],
+                     value_cols=["OBS_VALUE", "OBS_STATUS", "UNIT"],
                      numeric_value_cols=["OBS_VALUE"], tol=1e-6)
     s = r["summary"].iloc[0] if isinstance(r, dict) else r.summary.iloc[0]
     out_json({"added": int(s["added"]), "removed": int(s["removed"]),
@@ -365,6 +379,61 @@ def stage_lifecycle(cid: str) -> None:
         plain()
 
 
+def stage_canonical_target(cid: str) -> None:
+    d = work / cid
+    shutil.rmtree(d, ignore_errors=True)
+    teams, z, sb = d / "teams", d / "z", d / "sandbox"
+    for r in (teams / "doc", z / "doc", sb):
+        r.mkdir(parents=True, exist_ok=True)
+
+    def put(root: Path, f: str, lines: list) -> None:
+        (root / "doc" / f).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def sha(p: Path) -> str:
+        return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+    put(teams, "only_teams.csv", ["id", "A"])
+    put(teams, "differs.csv", ["id", "A"])
+    put(z, "differs.csv", ["id", "B"])
+    put(z, "z_only.csv", ["id", "A"])
+    # teamsFolder is not redirected: the hand-built session of #226.
+    state.configure(dw_mode="reviewer", teamsRawData=str(sb), teamsWrkData=str(sb),
+                    teamsFolder=str(teams),
+                    teamsRawDataCanonical=str(teams / "011_rawdata"),
+                    teamsWrkDataCanonical=str(teams / "013_wrkdata"),
+                    teamsFolderCanonical=str(teams), dwZDrive=str(z), dw_z_available=True)
+    try:
+        before = sha(teams / "doc" / "differs.csv")
+
+        def stops(p: Path) -> tuple:
+            errs = []
+            for ow in (False, True):
+                try:
+                    m.dw_stage(str(p), overwrite=ow)
+                    errs.append(None)
+                except Exception as e:  # noqa: BLE001
+                    errs.append(e)
+            ok = all(e is not None and "Refusing to stage" in str(e) for e in errs)
+            return ok, errs[0]
+
+        a_ok, a_err = stops(teams / "doc" / "only_teams.csv")
+        b_ok, _ = stops(teams / "doc" / "differs.csv")
+        c_ok, _ = stops(z / "doc" / "z_only.csv")
+        left = [p for root in (teams, z) for p in root.rglob("*")
+                if p.name.endswith((".staged.json", ".dw_stage.tmp"))]
+        out_json({
+            "z_lacks_stops": a_ok, "z_differs_stops": b_ok, "z_path_stops": c_ok,
+            "deposit_unchanged": sha(teams / "doc" / "differs.csv") == before,
+            "nothing_written": not left,
+            "envelope": a_err is not None and is_envelope(a_err),
+        }, cid)
+    finally:
+        state.configure(teamsRawData=None, teamsWrkData=None, teamsFolder=None, dwZDrive=None,
+                        teamsRawDataCanonical=None, teamsWrkDataCanonical=None,
+                        teamsFolderCanonical=None)
+        plain()
+
+
 def file_sha256(cid: str) -> None:
     from cso_toolkit.dw_project import _sha256_file
     d = Path(fx("sha256"))
@@ -409,7 +478,894 @@ def save_line_endings(cid: str) -> None:
               "gz_saves_identical": gz_a == gz_b}, cid)
 
 
+def use_blank_text_cell(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("blank_text.csv")).sort_values("id")
+    out_json({"missing": [bool(v) for v in x["s"].isna()], "rows": len(x)}, cid)
+
+
+def _refused(fn) -> dict:
+    try:
+        fn()
+    except Exception as e:  # noqa: BLE001
+        return {"refused": True, "envelope": is_envelope(e)}
+    return {"refused": False, "envelope": False}
+
+
+def isid_keys(cid: str) -> None:
+    plain()
+    ind = m.dw_use(fx("indicators.csv"))
+    dup = m.dw_use(fx("duplicate_keys.csv"))
+    d = _refused(lambda: m.dw_isid(dup, ["REF_AREA", "TIME_PERIOD"]))
+    k = _refused(lambda: m.dw_isid(ind, ["REF_AREA", "NO_SUCH_KEY"]))
+    na = pd.DataFrame({"k": [None, None], "v": [1, 2]})
+    out_json({"unique_ok": m.dw_isid(ind, ["REF_AREA", "SEX", "TIME_PERIOD"]) is True,
+              "dup_refused": d["refused"], "dup_envelope": d["envelope"],
+              "missing_key_refused": k["refused"], "missing_key_envelope": k["envelope"],
+              "empty_ok": m.dw_isid(ind.iloc[0:0], ["REF_AREA"]) is True,
+              "na_keys_are_duplicates": _refused(lambda: m.dw_isid(na, ["k"]))["refused"]}, cid)
+
+
+def merge_cardinality(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("merge_left.csv"))
+    y = m.dw_use(fx("merge_right.csv"))
+
+    def warned(how: str) -> list:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            m.dw_merge(x, y, by=["REF_AREA"], how=how)
+        msgs = [str(w.message) for w in caught]
+        return ([s for s in ("left", "right") if any(f"{s}-side" in t for t in msgs)])
+
+    r = m.dw_merge(x, y, by=["REF_AREA"], how="m:1")
+    from_path = m.dw_merge(x, fx("merge_right.csv"), by=["REF_AREA"], how="m:1")
+
+    def col(df, c):
+        return [None if pd.isna(v) else (v.item() if hasattr(v, "item") else v) for v in df[c]]
+
+    out_json({"rows": len(r), "columns": list(r.columns), "v": col(r, "v"), "name": col(r, "name"),
+              "warnings": {h: warned(h) for h in ("m:1", "1:1", "1:m", "m:m")},
+              "using_path_same": col(from_path, "name") == col(r, "name")
+              and col(from_path, "v") == col(r, "v"),
+              "bad_how_refused": _refused(lambda: m.dw_merge(x, y, by=["REF_AREA"],
+                                                             how="2:2"))["refused"]}, cid)
+
+
+def aggregate_v1(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("aggregate_v1_input.csv"))
+
+    def run(method: str) -> pd.DataFrame:
+        a = m.aggregate_data(x, value="value", weight="weight", by=["Region_Code"], method=method,
+                             pop_coverage=True, country_coverage=True)
+        a = a[["Region_Code", "Aggregate", "Pop_Covered", "Country_Coverage"]]
+        return a.assign(method=method)[["method", "Region_Code", "Aggregate", "Pop_Covered",
+                                        "Country_Coverage"]]
+
+    out_csv(pd.concat([run("mean"), run("weighted_mean")], ignore_index=True), cid)
+
+
+def time_window_latest(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("time_window_input.csv"))
+    out_csv(m.apply_time_window(x, start_year=2016, end_year=2020, exemptions=["CCC"],
+                                exclusions=["DDD"]), cid)
+
+
+def agg_footnote(cid: str) -> None:
+    f = m.generate_agg_footnote
+    out_json({"text": [
+        f(12, 20, 0.625),
+        f(12, 20, 0.375),
+        f(12, 20, 0.8, start_year=2015, end_year=2020),
+        f(12, 20, 0.8, start_year=2015),
+        f(12, 20, 0.8, start_year=2015, end_year=2020, exemptions=["AAA", "BBB"],
+          exclusions=["CCC"]),
+        f(12, 20, 0.8, exemptions=[]),
+    ]}, cid)
+
+
+def nestweight_redistribute(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("nestweight_input.csv"))
+    a = m.dw_nestweight(x, value="value", by="stratum", weight="weight", verbose=False)
+    u = m.dw_nestweight(x, value="value", by="stratum", new_weight="unit_adj", verbose=False)
+    o = m.dw_nestweight(x, value="value", by="stratum", weight="weight", new_weight="only_adj",
+                        only=x["asked"] == 1, verbose=False)
+    out_csv(pd.DataFrame({"id": x["id"], "weight_adj": a["weight_adj"],
+                          "unit_adj": u["unit_adj"], "only_adj": o["only_adj"]}), cid)
+
+
+def toolkit_version_stamp(cid: str) -> None:
+    import re
+    v = m.dw_toolkit_version()
+    toml = (REPO / "python" / "pyproject.toml").read_text(encoding="utf-8")
+    pkg = re.search(r'^version\s*=\s*"([^"]+)"', toml, flags=re.M)   # no tomllib before 3.11
+    out_json({"matches_package": bool(pkg) and v == pkg.group(1) == m.__version__,
+              # the grammar of tools/check_versions.py: 0.4.3.1 and -rcN are releases too
+              "well_formed": bool(re.match(r"^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-rc[0-9]+)?$", v))},
+             cid)
+
+
+def unicef_allowlist(cid: str) -> None:
+    case = json.loads((REPO / "conformance" / "cases" / f"{cid}.json").read_text(encoding="utf-8"))
+    match = m.dw_io._is_allowlisted_url
+    state.configure(dw_url_allowlist=())
+    empty = match(case["urls"][0])
+    state.configure(dw_url_allowlist=m.dw_default_unicef_allowlist())
+    try:
+        out_json({"patterns": list(m.dw_default_unicef_allowlist()),
+                  "matches": [bool(match(u)) for u in case["urls"]],
+                  "empty_allowlist_matches": bool(empty)}, cid)
+    finally:
+        state.configure(dw_url_allowlist=())
+
+
+def _case(cid: str) -> dict:
+    return json.loads((REPO / "conformance" / "cases" / f"{cid}.json").read_text(encoding="utf-8"))
+
+
+def _fresh(cid: str) -> Path:
+    d = work / cid
+
+    def writable(fn, p, _exc):                 # git object files are read-only on Windows
+        os.chmod(p, 0o700)
+        fn(p)
+
+    if d.exists():
+        shutil.rmtree(d, onerror=writable)
+    d.mkdir(parents=True)
+    return d
+
+
+def root_resolve_paths(cid: str) -> None:
+    plain()
+    state.configure(teamsWrkData="/cert/wrk", teamsRawData="/cert/raw", dwMetaData=None)
+    try:
+        r = m.dw_resolve_path
+        meta = _refused(lambda: r(name="x.csv", sector="ed", kind="meta"))
+        none = _refused(lambda: r(kind="wrk"))
+        out_json({
+            "roots": [m.dw_root("wrk"), m.dw_root("raw"), m.dw_root("meta")],
+            "resolved": [r(name="x.csv", sector="ed", kind="wrk"),
+                         r(name="x.csv", sector="ed", vintage="2026-05", kind="raw"),
+                         r(path="ed//sub/x.csv", kind="wrk"),
+                         r(path="/ed/x.csv", kind="wrk"),
+                         r(name="x.csv", kind="wrk")],
+            "unset_root_refused": meta["refused"], "unset_root_envelope": meta["envelope"],
+            "no_name_or_path_refused": none["refused"],
+            "no_name_or_path_envelope": none["envelope"],
+            "bad_kind_refused": _refused(lambda: r(path="x.csv", kind="tmp"))["refused"],
+        }, cid)
+    finally:
+        state.configure(teamsWrkData=None, teamsRawData=None)
+
+
+def canonical_paths(cid: str) -> None:
+    case = _case(cid)
+    w = str(_fresh(cid).resolve()).replace("\\", "/")
+
+    def at(p: str) -> str:
+        return p.replace("{w}", w)
+
+    keys = ("teamsWrkDataCanonical", "teamsRawDataCanonical", "teamsFolderCanonical", "dwZDrive")
+    state.configure(**{k: None for k in keys})
+    try:
+        none = m.dw_is_canonical(at(case["paths"][1]))
+        state.configure(teamsWrkDataCanonical=at("{w}/can/wrk"), dwZDrive=at("{w}/z/060.DW-MASTER"))
+        out_json({"no_roots": none,
+                  "canonical": [m.dw_is_canonical(at(p)) for p in case["paths"]]}, cid)
+    finally:
+        state.configure(**{k: None for k in keys})
+
+
+def verify_z_mirror(cid: str) -> None:
+    d = _fresh(cid)
+    for s in ("teams", "z", "other"):
+        (d / s).mkdir()
+    w = d.resolve()
+
+    def put(f: str, text: str) -> None:
+        (w / f).write_bytes(text.encode("utf-8"))
+
+    put("teams/a.csv", "id\n1\n"); put("z/a.csv", "id\n1\n")
+    put("teams/b.csv", "id\n1\n"); put("z/b.csv", "id\n2\n")
+    put("teams/c.csv", "id\n1\n"); put("z/c.csv", "id\n10\n")
+    put("teams/d.csv", "id\n1\n"); put("other/e.csv", "id\n1\n")
+    state.configure(teamsFolderCanonical=str(w / "teams"), dwZDrive=str(w / "z"),
+                    dw_z_available=True)
+    try:
+        def st(f: str, cmp: str) -> dict:
+            return m.dw_verify_z(str(w / f), compare=cmp)
+        a, cc = st("teams/a.csv", "size"), st("teams/c.csv", "size")
+        res = {
+            "size": [a["status"], st("teams/b.csv", "size")["status"], cc["status"],
+                     st("teams/d.csv", "size")["status"], st("other/e.csv", "size")["status"]],
+            "sha256": [st("teams/a.csv", "sha256")["status"], st("teams/b.csv", "sha256")["status"]],
+            "z_path_is_the_copy": str(a["z_path"]).replace("\\", "/").endswith("/z/a.csv"),
+            "sizes": [cc["primary_size"], cc["z_size"]],
+            "bad_compare_refused": _refused(lambda: st("teams/a.csv", "md5"))["refused"],
+        }
+        state.configure(dw_z_available=False)
+        res["z_unavailable"] = st("teams/a.csv", "size")["status"]
+        out_json(res, cid)
+    finally:
+        state.configure(teamsFolderCanonical=None, dwZDrive=None, dw_z_available=False)
+
+
+def collab_project_file(cid: str) -> None:
+    d = _fresh(cid)
+    for s in ("outer/repo/.git", "outer/repo/sub/deeper", "outer/repo/out", "bad/.git"):
+        (d / s).mkdir(parents=True)
+    w = d.resolve()
+    repo_dir = w / "outer" / "repo"
+    sc = repo_dir / "out" / "x.csv.provenance.json"
+    sc.write_bytes(b'{\n  "path": "x.csv",\n  "sha256": "abc"\n}\n')
+    (w / "bad" / "cso_project.yml").write_bytes(b"collaboration: weird\n")
+    old = {k: os.environ.get(k) for k in ("USERNAME", "USER")}
+    os.environ.update(USERNAME="certify", USER="certify")
+    plain()
+    try:
+        deeper = repo_dir / "sub" / "deeper"
+        before = m.dw_collaboration(root=deeper)
+        outer = m.dw_set_collaboration("multi-producer", root=w / "outer", baseline=False)
+        stops_at_git = m.dw_collaboration(root=deeper)
+        first = m.dw_set_collaboration("multi-producer", root=repo_dir, members=["ann", "bob"])
+        after = m.dw_collaboration(root=deeper)
+        second = m.dw_set_collaboration("multi-producer", root=repo_dir, members=["ann", "bob"])
+        raw = (repo_dir / "cso_project.yml").read_bytes()
+        text = raw.decode("utf-8").split("\n")
+        if text and text[-1] == "":
+            text = text[:-1]                   # R's strsplit drops the trailing empty field
+        prov = json.loads(sc.read_text(encoding="utf-8"))
+        bad_model = _refused(lambda: m.dw_set_collaboration("solo", root=repo_dir))
+        no_root = _refused(lambda: m.dw_set_collaboration("multi-producer", root=w / "absent"))
+        bad_file = _refused(lambda: m.dw_collaboration(root=w / "bad"))
+        state.configure(dw_mode="reviewer")
+        reviewer = _refused(lambda: m.dw_set_collaboration("single-producer", root=repo_dir))
+        state.configure(dw_mode=None)
+        import re
+        bl = prov.get("baseline") or {}
+        out_json({
+            "before": before, "outer_sidecars_updated": outer["sidecars_updated"],
+            "stops_at_git": stops_at_git, "after": after,
+            "first": {"changed": first["project_file_changed"], "found": first["sidecars_found"],
+                      "updated": first["sidecars_updated"]},
+            "second": {"changed": second["project_file_changed"], "found": second["sidecars_found"],
+                       "updated": second["sidecars_updated"]},
+            "project_file": [ln for ln in text if not ln.startswith("collaboration_since:")],
+            "project_file_cr_bytes": raw.count(b"\r"),
+            "sidecar_keys": sorted(prov), "sidecar_sha256": prov.get("sha256"),
+            "baseline_collaboration": bl.get("collaboration"), "baseline_by": bl.get("by"),
+            "baseline_at_ok": bool(re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4}$",
+                                            bl.get("at") or "")),
+            "bad_model_refused": bad_model["refused"], "bad_model_envelope": bad_model["envelope"],
+            "no_root_refused": no_root["refused"], "no_root_envelope": no_root["envelope"],
+            "bad_file_refused": bad_file["refused"], "bad_file_envelope": bad_file["envelope"],
+            "reviewer_refused": reviewer["refused"], "reviewer_envelope": reviewer["envelope"],
+        }, cid)
+    finally:
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        plain()
+
+
+def review_profile_checks(cid: str) -> None:
+    plain()
+    d = _fresh(cid)
+    (d / "repo" / ".git").mkdir(parents=True)
+    p = m.create_profile("certproj", output_path=d / "repo")
+    good = m.review_profile(p, verbose=False)
+    bare = d / "bare.py"
+    bare.write_text("x = 1\n", encoding="utf-8")
+    b = m.review_profile(bare, verbose=False)
+    lax = m.review_profile(bare, require_dw_mode=False, verbose=False)
+    miss = _refused(lambda: m.review_profile(d / "absent.py", verbose=False))
+    # Python names its last check "Imports block", R "Packages block": the same check.
+    chk = ["dependencies block" if c == "Imports block" else c for c in good["check"]]
+    out_json({"checks": chk, "generated": good["status"].tolist(),
+              "bare": b["status"].tolist(), "bare_lax": lax["status"].tolist(),
+              "missing_refused": miss["refused"], "missing_envelope": miss["envelope"]}, cid)
+
+
+def api_cached_read(cid: str) -> None:
+    d = _fresh(cid)
+    (d / "_apis" / "wb").mkdir(parents=True)
+    (d / "_apis" / "wb" / "pop.csv").write_bytes(b"REF_AREA,value\nAAA,1\nBBB,2\n")
+    plain()
+    try:
+        unset = _refused(lambda: m.dw_api_cached("wb", "pop"))
+        state.configure(teamsRawDataCanonical=str(d))
+        x = m.dw_api_cached("wb", "pop")
+        missing = _refused(lambda: m.dw_api_cached("wb", "absent"))
+        wrong_ext = _refused(lambda: m.dw_api_cached("wb", "pop", ext="parquet"))
+        state.configure(dw_mode="reviewer", dw_apis_allowed=False)
+        rv = m.dw_api_cached("wb", "pop")
+        out_json({"rows": len(x), "columns": list(x.columns),
+                  "value": [int(v) for v in x["value"]], "reviewer_reads": len(rv) == 2,
+                  "missing_refused": missing["refused"], "missing_envelope": missing["envelope"],
+                  "wrong_ext_refused": wrong_ext["refused"],
+                  "unset_root_refused": unset["refused"],
+                  "unset_root_envelope": unset["envelope"]}, cid)
+    finally:
+        state.configure(teamsRawDataCanonical=None)
+        plain()
+
+
+def _git(d: Path, *args: str) -> str:
+    import subprocess
+    res = subprocess.run(["git", "-C", str(d), "-c", "user.name=certify",
+                          "-c", "user.email=certify@example.org", "-c", "core.autocrlf=false",
+                          "-c", "tag.gpgsign=false", "-c", "commit.gpgsign=false", *args],
+                         capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)}: {res.stderr}")
+    return res.stdout.strip()
+
+
+def _put(d: Path, rel: str, text: str) -> None:
+    p = d / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(text.encode("utf-8"))
+
+
+def _vendor_upstream(case: dict, d: Path) -> Path:
+    up = d / "upstream"
+    up.mkdir(parents=True)
+    _git(up, "init", "--quiet")
+    for step in case["upstream"]:
+        for rel, text in step["write"].items():
+            _put(up, rel, text)
+        for rel in step["delete"]:
+            (up / rel).unlink()
+        _git(up, "add", "-A")
+        _git(up, "commit", "--quiet", "-m", step["tag"])
+        if step["annotated"]:
+            _git(up, "tag", "-a", step["tag"], "-m", step["tag"])
+        else:
+            _git(up, "tag", step["tag"])
+    return up
+
+
+def _vendor_consumer(case: dict, up: Path, d: Path, name: str) -> Path:
+    c = case["consumer"]
+    fd = d / name / "00_functions"
+    fd.mkdir(parents=True)
+    sha = _git(up, "rev-list", "-n", "1", c["from_tag"])
+    for f in c["files"]:
+        src = ("python/src/" if f.endswith(".py") else "r/R/") + f
+        (fd / f).write_bytes(sync._cso_git_blob(up, sha, src))
+    for f, text in c["edited"].items():
+        _put(fd, f, text)
+    _put(fd, ".toolkit_manifest.yml", c["manifest"])
+    _git(fd.parent, "init", "--quiet")
+    _git(fd.parent, "add", "-A")
+    _git(fd.parent, "commit", "--quiet", "-m", "vendor")
+    state.configure(dwFunct=str(fd))
+    return fd
+
+
+def _warned(fn) -> tuple:
+    """Run fn; return (result, warning messages)."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        r = fn()
+    return r, [str(w.message) for w in caught]
+
+
+def vendor_update_path(cid: str) -> None:
+    import datetime as dt
+    case = _case(cid)
+    d = _fresh(cid).resolve()
+    old = {k: os.environ.get(k) for k in ("USERNAME", "USER", "CSO_TOOLKIT_ROOT")}
+    os.environ.update(USERNAME="certify", USER="certify")
+    os.environ.pop("CSO_TOOLKIT_ROOT", None)
+    interactive = sync._cso_interactive
+    sync._cso_interactive = lambda: False
+    plain()
+    state.configure(dw_apis_allowed=True)
+    try:
+        up = _vendor_upstream(case, d)
+        tags = {t["tag"]: _git(up, "rev-list", "-n", "1", t["tag"]) for t in case["upstream"]}
+
+        def frame(df, col="status") -> dict:
+            return dict(zip(df["file"], df[col]))
+
+        def snap(fd: Path) -> dict:
+            return {p.name: p.read_bytes() for p in sorted(fd.iterdir())}
+
+        def hashes(fd: Path) -> dict:
+            return {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in sorted(fd.iterdir()) if p.name != ".toolkit_manifest.yml"}
+
+        def manifest(fd: Path, tag: str) -> list:
+            out = []
+            for ln in (fd / ".toolkit_manifest.yml").read_text(encoding="utf-8").split("\n"):
+                if ln == f'pulled_commit: "{tags[tag]}"':
+                    ln = 'pulled_commit: "<the tag\'s commit>"'
+                elif ln == f'pulled_date: "{dt.date.today().isoformat()}"':
+                    ln = 'pulled_date: "<today>"'
+                out.append(ln)
+            return out[:-1] if out and out[-1] == "" else out
+
+        res: dict = {}
+        # --- diff ------------------------------------------------------------
+        c1 = _vendor_consumer(case, up, d, "c1")
+        df = m.cso_toolkit_diff("v0.2.0", toolkit_source=up, verbose=False)
+        res["diff_status"] = frame(df)
+        res["diff_target_version"] = df.attrs["target_version"]
+        res["diff_target_commit_is_tag"] = df.attrs["target_commit"] == tags["v0.2.0"]
+        res["diff_pulled_version"] = df.attrs["pulled_version"]
+        res["diff_sha256_target"] = {f: (None if pd.isna(v) else v)
+                                     for f, v in frame(df, "sha256_target").items()}
+        res["diff_sha256_local_missing"] = [f for f, v in frame(df, "sha256_local").items()
+                                            if pd.isna(v)]
+        res["diff_latest_tag"] = m.cso_toolkit_diff(toolkit_source=up,
+                                                    verbose=False).attrs["target_version"]
+        res["diff_bare_version_tag"] = m.cso_toolkit_diff("0.2.0", toolkit_source=up,
+                                                          verbose=False).attrs["target_version"]
+        before = snap(c1)
+        dry, w = _warned(lambda: m.cso_toolkit_pull("v0.2.0", dry_run=True, toolkit_source=up,
+                                                    verbose=False))
+        res["dry_run_action"] = frame(dry, "action")
+        res["dry_run_wrote_nothing"] = snap(c1) == before
+        res["dry_run_warns_kept"] = any("gone.R" in t for t in w)
+        (c1 / "c.R").write_bytes(b"# c at v0.1.0\r\n")
+        res["crlf_only_is_unchanged"] = frame(m.cso_toolkit_diff(
+            "v0.2.0", toolkit_source=up, verbose=False))["c.R"]
+        # --- pull --------------------------------------------------------------
+        c2 = _vendor_consumer(case, up, d, "c2")
+        pull, w = _warned(lambda: m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up,
+                                                     verbose=False))
+        res["pull_action"] = frame(pull, "action")
+        res["pull_warning_kept"] = [t.split("\n")[0] for t in w if "kept as vendored" in t]
+        res["pull_hashes"] = hashes(c2)
+        res["pull_no_temp_files"] = not list(c2.glob("*.cso_tmp"))
+        res["pull_manifest"] = manifest(c2, "v0.2.0")
+        _git(c2.parent, "add", "-A")
+        _git(c2.parent, "commit", "--quiet", "-m", "v0.2.0")
+        _warned(lambda: m.cso_toolkit_pull("v0.10.0", confirm=False, toolkit_source=up,
+                                           verbose=False))
+        _git(c2.parent, "add", "-A")
+        _git(c2.parent, "commit", "--quiet", "-m", "v0.10.0")
+        down = _refused(lambda: m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up,
+                                                   verbose=False))
+        res["downgrade_refused"], res["downgrade_envelope"] = down["refused"], down["envelope"]
+        res["sync_up_to_date_is_null"] = m.cso_toolkit_sync(toolkit_source=up,
+                                                            verbose=False) is None
+        back, _ = _warned(lambda: m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up,
+                                                     allow_downgrade=True, verbose=False))
+        res["downgrade_allowed_action"] = frame(back, "action")
+        res["downgrade_allowed_a"] = (c2 / "a.R").read_text(encoding="utf-8")
+        # --- refusals ------------------------------------------------------------
+        c3 = _vendor_consumer(case, up, d, "c3")
+        dirty_before = (c3 / "a.R").read_bytes()
+        _put(c3, "c.R", "# c, uncommitted edit\n")
+        dirty = _refused(lambda: m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up,
+                                                    verbose=False))
+        res["dirty_refused"], res["dirty_envelope"] = dirty["refused"], dirty["envelope"]
+        res["dirty_wrote_nothing"] = (c3 / "a.R").read_bytes() == dirty_before
+        _git(c3.parent, "checkout", "--quiet", "--", ".")
+        miss = _refused(lambda: m.cso_toolkit_pull("v9.9.9", confirm=False, toolkit_source=up,
+                                                   verbose=False))
+        res["missing_tag_refused"], res["missing_tag_envelope"] = miss["refused"], miss["envelope"]
+        conf = _refused(lambda: m.cso_toolkit_pull("v0.2.0", toolkit_source=up, verbose=False))
+        res["confirm_noninteractive_refused"] = conf["refused"]
+        res["confirm_noninteractive_envelope"] = conf["envelope"]
+        res["confirm_noninteractive_wrote_nothing"] = (c3 / "a.R").read_bytes() == dirty_before
+        # --- sync: release notes ----------------------------------------------------
+        _vendor_consumer(case, up, d, "c4")
+        sy, _ = _warned(lambda: m.cso_toolkit_sync(dry_run=True, toolkit_source=up, verbose=False))
+        res["sync_target_version"] = sy.attrs["target_version"]
+        res["sync_action"] = frame(sy, "action")
+        res["sync_news"] = list(sy.attrs["news"])
+        # --- reviewer mode -------------------------------------------------------------
+        state.configure(dw_mode="reviewer", dw_apis_allowed=False)
+        rp = _refused(lambda: m.cso_toolkit_pull("v0.2.0", toolkit_source=up, verbose=False))
+        rs = _refused(lambda: m.cso_toolkit_sync(toolkit_source=up, verbose=False))
+        rd = _refused(lambda: m.cso_toolkit_diff("v0.2.0", verbose=False))
+        res["reviewer_pull_refused"], res["reviewer_pull_envelope"] = rp["refused"], rp["envelope"]
+        res["reviewer_sync_refused"], res["reviewer_sync_envelope"] = rs["refused"], rs["envelope"]
+        res["reviewer_diff_github_refused"] = rd["refused"]
+        res["reviewer_diff_github_envelope"] = rd["envelope"]
+        res["reviewer_diff_local_rows"] = len(m.cso_toolkit_diff("v0.2.0", toolkit_source=up,
+                                                                 verbose=False))
+        out_json(res, cid)
+    finally:
+        sync._cso_interactive = interactive
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        state.configure(dwFunct=None)
+        plain()
+
+
+def vendor_check_target(cid: str) -> None:
+    d = _fresh(cid).resolve()
+    plain()
+    state.configure(dw_mode="reviewer", dw_apis_allowed=False)
+
+    def manifest(name: str, body: str) -> None:
+        fd = d / name
+        fd.mkdir()
+        _put(fd, ".toolkit_manifest.yml", body)
+        state.configure(dwFunct=str(fd))
+
+    def run(**kw) -> dict:
+        r, w = _warned(lambda: m.cso_toolkit_check(**kw))
+        warn = [t for t in w if t.startswith("[cso_toolkit.cso_toolkit_check]")]
+        if r is None:
+            return {"result": None, "warned": bool(warn)}
+        keep = ("source", "pinned_version", "upstream_version", "updates_available",
+                "target_version", "target_source", "behind_target")
+        return {"result": {k: r[k] for k in keep}, "warned": bool(warn),
+                "warning_names_target": bool(warn) and all(r["target_version"].lstrip("v") in t
+                                                            for t in warn)}
+
+    try:
+        (d / "empty").mkdir()
+        state.configure(dwFunct=str(d / "empty"))
+        res = {"no_manifest": run()}
+        manifest("m1", 'source: "unicef-drp/cso-toolkit"\npulled_version: "v0.9.1"\n'
+                       "vendored:\n  - a.R\n")
+        res["reviewer_no_target"] = run()
+        res["behind_argument"] = run(target_version="v0.10.0")
+        res["at_target"] = run(target_version="0.9.1")
+        res["ahead_of_target"] = run(target_version="v0.9.0")
+        manifest("m2", 'source: "unicef-drp/cso-toolkit"\npulled_version: "v0.9.1"\n'
+                       'target_version: "v0.10.0"\nvendored:\n  - a.R\n')
+        res["behind_manifest"] = run()
+        res["argument_overrides_manifest"] = run(target_version="v0.9.1")
+        manifest("m3", 'source: "unicef-drp/cso-toolkit"\npulled_version: "inrepo"\n'
+                       "vendored:\n  - a.R\n")
+        res["inrepo"] = run(target_version="v9.0.0")
+        out_json(res, cid)
+    finally:
+        state.configure(dwFunct=None)
+        plain()
+
+
+def script_rules(cid: str) -> None:
+    case = _case(cid)
+    d = _fresh(cid).resolve()
+    for rel, lines in case["scripts"]["python"].items():
+        _put(d, rel, "\n".join(lines) + "\n")
+    neutral = {v["python"]: k for k, v in case["rules"].items()}
+    custom = [dict(case["custom_rule"]), dict(case["custom_rule_raw"])]
+
+    def rows(df) -> list:
+        out = []
+        for f, ln, rule, fam in zip(df["file"], df["line"], df["rule"], df["family"]):
+            rel = Path(f).resolve().relative_to(d).as_posix() if Path(f).is_absolute() \
+                else Path(f).as_posix()
+            rel = rel.rsplit(".", 1)[0]          # bad.py and bad.R are both "bad"
+            out.append([rel, int(ln), neutral.get(rule, "unmapped:" + rule), fam])
+        return sorted(out)
+
+    every = m.test_scripts(str(d), verbose=False)
+    style = m.test_scripts(str(d / "style"), custom_rules=custom, error_on_violation=True,
+                           verbose=False)
+    fail = _refused(lambda: m.test_scripts(str(d), error_on_violation=True, verbose=False))
+    miss = _refused(lambda: m.test_scripts(str(d / "absent"), verbose=False))
+    clean = m.test_scripts(str(d / "clean.py"), verbose=False)
+    out_json({
+        "all": rows(every),
+        "not_recursive": rows(m.test_scripts(str(d), recursive=False, verbose=False)),
+        "one_file": [r[1:] for r in rows(m.test_scripts(str(d / "sub" / "other.py"),
+                                                         verbose=False))],
+        "custom": [r[1:] for r in rows(m.test_scripts(str(d / "bad.py"), custom_rules=custom,
+                                                       verbose=False))],
+        # error_on_violation=True, but a style rule never fails the audit
+        "style_only_passes": rows(style),
+        "audit_fails": fail["refused"], "audit_fails_envelope": fail["envelope"],
+        "missing_refused": miss["refused"], "missing_envelope": miss["envelope"],
+        "clean_rows": len(clean), "columns": list(clean.columns),
+    }, cid)
+
+
+def _md_report(p: Path) -> dict:
+    lines = p.read_text(encoding="utf-8").splitlines()
+    pre = [ln for ln in lines if ln.startswith("- **")
+           and not ln.startswith(("- **Date and Time**", "- **User**"))]
+    heads = [ln for ln in lines if ln.startswith("#")]
+
+    def table(heading: str) -> list:
+        if heading not in lines:
+            return []
+        i = lines.index(heading) + 1
+        out = []
+        while i < len(lines) and not lines[i].startswith("#"):
+            if lines[i].startswith("| "):
+                out.append([c.strip() for c in lines[i].strip().strip("|").split(" | ")])
+            i += 1
+        return out
+
+    var = table("## Variable Details Preamble")
+    summaries = {}
+    for h in heads:
+        if h.startswith("## Summary by "):
+            t = table(h)
+            summaries[h[len("## Summary by "):]] = {"header": t[0], "keys": [r[0] for r in t[1:]],
+                                                    "rows": t[1:]}
+    return {"preamble": pre, "headings": heads, "variable_header": var[0] if var else [],
+            "variables": [r[:2] for r in var[1:]],
+            "unique_cases": {r[0]: r[2] for r in var[1:]},
+            "variable_rows": var[1:], "summaries": summaries}
+
+
+def markdown_report(cid: str) -> None:
+    d = _fresh(cid).resolve()
+    src, out = d / "in", d / "out"
+    src.mkdir()
+    shutil.copy(fx("report_input.csv"), src / "report_input.csv")
+    _put(src, "second.csv", "k,v\nx,1\n")
+    _put(src, "notes.txt", "not a csv\n")
+    cols = ("REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE")
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        m.process_all_csv_files(str(src), *cols, output_path=str(out))
+        miss = _refused(lambda: m.generate_markdown_report(str(src / "absent.csv"), *cols,
+                                                           output_path=str(out)))
+    rep = _md_report(out / "report_input.md")
+    sec = _md_report(out / "second.md")
+    out_json({"reports": sorted(p.name for p in out.iterdir()), "report": rep,
+              "second": {"preamble": sec["preamble"], "headings": sec["headings"],
+                         "variables": sec["variables"]},
+              "missing_refused": miss["refused"], "missing_envelope": miss["envelope"]}, cid)
+
+
+def markdown_report_noise(cid: str) -> None:
+    d = _fresh(cid).resolve()
+    shutil.copy(fx("report_noise.csv"), d / "report_noise.csv")
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        m.generate_markdown_report(str(d / "report_noise.csv"), "REF_AREA", "TIME_PERIOD",
+                                   "INDICATOR", "OBS_VALUE", output_path=str(d))
+    rep = _md_report(d / "report_noise.md")
+    out_json({"variable_rows": rep["variable_rows"], "summaries": rep["summaries"]}, cid)
+
+
+def _toolkit_clone(case: dict, d: Path) -> Path:
+    """A git clone with r/DESCRIPTION and stub helpers, tagged: the same commit in every driver."""
+    import subprocess
+    c = case["clone"]
+    cl = d / "clone"
+    for f in c["files"]:
+        _put(cl, f"r/R/{f}", c["stub"].format(file=f, tag=c["tag"]))
+    _put(cl, "r/DESCRIPTION", c["description"])
+    env = dict(os.environ, GIT_AUTHOR_DATE=c["date"], GIT_COMMITTER_DATE=c["date"])
+    for args in (["init", "--quiet"], ["add", "--", "r"], ["commit", "--quiet", "-m", "stubs"],
+                 ["tag", c["tag"]]):
+        res = subprocess.run(["git", "-C", str(cl), "-c", "user.name=certify",
+                              "-c", "user.email=certify@example.org", "-c", "core.autocrlf=false",
+                              "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", *args],
+                             env=env, capture_output=True, text=True)
+        if res.returncode != 0:
+            raise RuntimeError(f"git {' '.join(args)}: {res.stderr}")
+    return cl
+
+
+def _certify_user():
+    old = {k: os.environ.get(k) for k in ("USERNAME", "USER", "CSO_TOOLKIT_ROOT")}
+    os.environ.update(USERNAME="certify", USER="certify")
+    os.environ.pop("CSO_TOOLKIT_ROOT", None)
+
+    def restore():
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    return restore
+
+
+def project_scaffold(cid: str) -> None:
+    case = _case(cid)
+    d = _fresh(cid).resolve()
+    restore = _certify_user()
+    plain()
+    try:
+        cl = _toolkit_clone(case, d)
+        rows = []
+        for kind, fn in (("research", m.create_research_project),
+                         ("official-stats", m.create_official_stats_project)):
+            root = d / kind / "certproj"
+            res = fn(root, "multi-producer", members=["ann", "bob"], title="A Title",
+                     vendor=True, toolkit_source=cl, workflows=True)
+            for rel, status in zip(res["path"], res["status"]):
+                rows.append({"kind": kind, "path": rel, "status": status,
+                             "sha256": hashlib.sha256((root / rel).read_bytes()).hexdigest()})
+        out_csv(pd.DataFrame(rows, columns=["kind", "path", "status", "sha256"]), cid)
+    finally:
+        restore()
+        plain()
+
+
+def _no_files(p: Path) -> bool:
+    return not p.exists() or not any(x.is_file() for x in p.rglob("*"))
+
+
+def project_scaffold_guards(cid: str) -> None:
+    case = _case(cid)
+    d = _fresh(cid).resolve()
+    restore = _certify_user()
+    plain()
+    try:
+        cl = _toolkit_clone(case, d)
+        f = m.create_research_project
+        root = d / "certproj"
+        no_model = _refused(lambda: f(root, None))
+        bad_model = _refused(lambda: f(root, "solo"))
+        nothing_written = _no_files(root)
+        first = f(root, "single-producer")
+        second = f(root, "single-producer")
+        (root / "README.md").write_bytes(b"# edited by hand\n")
+        (root / "CONTRIBUTING.md").unlink()
+        conflict = _refused(lambda: f(root, "single-producer"))
+        stopped_before_writing = not (root / "CONTRIBUTING.md").exists()
+        over = f(root, "single-producer", overwrite=True)
+        st = dict(zip(over["path"], over["status"]))
+        o = m.create_official_stats_project
+        (d / "not_a_clone").mkdir()
+        no_clone = _refused(lambda: o(d / "oc1", "single-producer", vendor=True,
+                                      toolkit_source=d / "not_a_clone"))
+        no_tag = _refused(lambda: o(d / "oc2", "single-producer", vendor=True, toolkit_source=cl,
+                                    toolkit_version="v0.0.1"))
+        out_json({
+            "no_model_refused": no_model["refused"], "no_model_envelope": no_model["envelope"],
+            "bad_model_refused": bad_model["refused"], "bad_model_envelope": bad_model["envelope"],
+            "refusals_wrote_nothing": nothing_written,
+            "first_all_written": set(first["status"]) == {"written"},
+            "second_all_unchanged": set(second["status"]) == {"unchanged"},
+            "same_files_both_runs": list(first["path"]) == list(second["path"]),
+            "conflict_refused": conflict["refused"], "conflict_envelope": conflict["envelope"],
+            "conflict_stopped_before_writing": stopped_before_writing,
+            "overwrite_readme": st.get("README.md"), "overwrite_contributing": st.get("CONTRIBUTING.md"),
+            "overwrite_others_unchanged": {s for p, s in st.items()
+                                           if p not in ("README.md", "CONTRIBUTING.md")} == {"unchanged"},
+            "vendor_not_a_clone_refused": no_clone["refused"],
+            "vendor_not_a_clone_envelope": no_clone["envelope"],
+            "vendor_no_tag_refused": no_tag["refused"], "vendor_no_tag_envelope": no_tag["envelope"],
+            "vendor_refusals_wrote_nothing": _no_files(d / "oc1") and _no_files(d / "oc2"),
+        }, cid)
+    finally:
+        restore()
+        plain()
+
+
+def sector_scripts(cid: str) -> None:
+    import re
+    d = _fresh(cid).resolve()
+    plain()
+
+    def info(path: str, under: Path, name: str) -> dict:
+        p = Path(path)
+        text = p.read_text(encoding="utf-8")
+        calls = re.findall(r"(?:file\.path|Path)\(projectFolder, ([^)]*)\)", text)
+        try:
+            compile(text, str(p), "exec")
+            parses = True
+        except SyntaxError:
+            parses = False
+        return {"path": p.resolve().relative_to(under.resolve()).with_suffix("").as_posix(),
+                "exists": p.is_file(),
+                "input": re.findall(r"[\"']([^\"']*)[\"']", calls[0]) if calls else None,
+                "output": re.findall(r"[\"']([^\"']*)[\"']", calls[1]) if len(calls) > 1 else None,
+                "names_sector": f"{name} Run Script" in text,
+                "parses": parses}
+
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        dw = m.create_dw_sector_script("Water and Sanitation", "ws", project_root=d / "dw")
+        first = info(dw, d / "dw", "Water and Sanitation")
+        again = _refused(lambda: m.create_dw_sector_script("Water and Sanitation", "ws",
+                                                           project_root=d / "dw"))
+        # A hand edit, so the checks below prove overwrite=True rewrote the script.
+        Path(dw).write_bytes(b"# edited by hand\n")
+        over = m.create_dw_sector_script("Water and Sanitation", "ws", project_root=d / "dw",
+                                         overwrite=True)
+        gen = m.create_sector_script("Nutrition", "nt", base_dir=d / "gen")
+        custom = m.create_sector_script("Nutrition", "nt", base_dir=d / "custom",
+                                        input_subpath=["in", "raw"], output_subpath=["out"])
+    out_json({"dw": first, "exists_refused": again["refused"],
+              "exists_envelope": again["envelope"], "overwrite_same_path": Path(over) == Path(dw),
+              "overwritten": info(over, d / "dw", "Water and Sanitation"),
+              "overwrite_replaced_the_edit": "# edited by hand" not in Path(over).read_text(encoding="utf-8"),
+              "generic": info(gen, d / "gen", "Nutrition"), "custom": info(custom, d / "custom", "Nutrition")}, cid)
+
+
+def api_inventory(cid: str) -> None:
+    d = _fresh(cid)
+    for rel, text in (("un/un.csv.v2.csv", "a\n1\n"), ("un/rates.pkl_2024.csv", "a\n22\n"),
+                      ("un/.gitkeep", ""), ("wb/pop.csv", "a\n333\n"),
+                      ("wb/pop.csv.provenance.json",
+                       '{"metadata": {"fetched_at": "2026-01-02T03:04:05+0000"}}'),
+                      ("wb/old.csv", "a\n4444\n"),
+                      ("wb/old.csv.provenance.json", '{"written_at": "2025-06-07T08:09:10+0000"}')):
+        _put(d / "_apis", rel, text)
+
+    def rows(x: pd.DataFrame) -> list:
+        if not len(x):
+            return []
+        x = x.sort_values(["api", "cache_key"])
+        return [{"api": r.api, "cache_key": r.cache_key, "ext": r.ext,
+                 "size_bytes": int(r.size_bytes),
+                 "fetched_at": None if pd.isna(r.fetched_at) else r.fetched_at,
+                 "reads_back": len(m.dw_api_cached(r.api, r.cache_key, ext=r.ext)) == 1}
+                for r in x.itertuples(index=False)]
+
+    plain()
+    try:
+        unset = m.dw_api_inventory()
+        state.configure(teamsRawDataCanonical=str(d), teamsRawData=str(d))
+        inv = m.dw_api_inventory()
+        out_json({"all": rows(inv), "columns": list(inv.columns),
+                  "wb_only": sorted(m.dw_api_inventory("wb")["cache_key"]),
+                  "unknown_api_rows": len(m.dw_api_inventory("absent")),
+                  "unset_root_rows": len(unset)}, cid)
+    finally:
+        state.configure(teamsRawDataCanonical=None, teamsRawData=None)
+        plain()
+
+
+def pop_from_cache(cid: str) -> None:
+    d = _fresh(cid)
+    (d / "_apis" / "wb").mkdir(parents=True)
+    shutil.copyfile(fx("wb_population_cache.csv"),
+                    d / "_apis" / "wb" / "wb_population_sp_pop_totl.csv")
+    plain()
+    try:
+        state.configure(teamsRawDataCanonical=str(d), teamsRawData=str(d), dw_mode="reviewer",
+                        dw_apis_allowed=False)
+        calls = {"latest": {}, "year_2020": {"year": 2020},
+                 "years_2019_2022": {"year": [2019, 2022]},
+                 "countries_aaa_ccc": {"countries": ["AAA", "CCC"]},
+                 "bbb_2021": {"countries": "BBB", "year": 2021}}
+        parts = []
+        for k, kw in calls.items():
+            x = m.dw_pop(verbose=False, **kw)
+            if len(x):
+                parts.append(x.assign(call=k)[["call", "REF_AREA", "TIME_PERIOD", "OBS_VALUE"]])
+        out_csv(pd.concat(parts, ignore_index=True), cid)
+    finally:
+        state.configure(teamsRawDataCanonical=None, teamsRawData=None)
+        plain()
+
+
 CASES = {
+    "api_inventory": api_inventory,
+    "pop_from_cache": pop_from_cache,
+    "project_scaffold": project_scaffold,
+    "project_scaffold_guards": project_scaffold_guards,
+    "sector_scripts": sector_scripts,
+    "script_rules": script_rules,
+    "markdown_report": markdown_report,
+    "markdown_report_noise": markdown_report_noise,
+    "vendor_update_path": vendor_update_path,
+    "vendor_check_target": vendor_check_target,
+    "root_resolve_paths": root_resolve_paths,
+    "canonical_paths": canonical_paths,
+    "verify_z_mirror": verify_z_mirror,
+    "collab_project_file": collab_project_file,
+    "review_profile_checks": review_profile_checks,
+    "api_cached_read": api_cached_read,
+    "isid_keys": isid_keys,
+    "merge_cardinality": merge_cardinality,
+    "aggregate_v1": aggregate_v1,
+    "time_window_latest": time_window_latest,
+    "agg_footnote": agg_footnote,
+    "nestweight_redistribute": nestweight_redistribute,
+    "toolkit_version_stamp": toolkit_version_stamp,
+    "unicef_allowlist": unicef_allowlist,
     "io_roundtrip_csv": lambda cid: roundtrip("indicators.csv", "csv", cid),
     "io_roundtrip_dta": lambda cid: roundtrip("indicators.csv", "dta", cid),
     "io_edge_values": lambda cid: roundtrip("edge_values.csv", "csv", cid),
@@ -417,6 +1373,7 @@ CASES = {
     "reviewer_refuses_api": reviewer_refuses_api,
     "provenance_sidecar": provenance_sidecar,
     "compare_counts": compare_counts,
+    "compare_fold_strings": compare_fold_strings,
     "aggregate_weighted_mean": aggregate_weighted_mean,
     "aggregate_total": aggregate_total,
     "version_compare": version_compare,
@@ -427,8 +1384,10 @@ CASES = {
     "provenance_diff_status": provenance_diff_status,
     "collab_out_of_band": collab_out_of_band,
     "stage_lifecycle": stage_lifecycle,
+    "stage_canonical_target": stage_canonical_target,
     "file_sha256": file_sha256,
     "save_line_endings": save_line_endings,
+    "use_blank_text_cell": use_blank_text_cell,
 }
 
 for cid in case_ids:

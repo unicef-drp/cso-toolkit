@@ -108,3 +108,59 @@ def test_json_str_and_user(monkeypatch):
     monkeypatch.setenv("USERNAME", "")
     monkeypatch.setenv("LOGNAME", "lg")
     assert h.current_user() == "lg"
+
+
+# Step 4, decision 3 (docs/qa-audit-2026-12-05/decisions.md): with no
+# variable set, the operating system's user, as in R and Python; it gave "".
+def test_current_user_falls_back_to_the_os_user(monkeypatch):
+    import getpass
+    for k in ("USERNAME", "LOGNAME", "USER", "LNAME"):
+        monkeypatch.setenv(k, "")
+    monkeypatch.setattr(getpass, "getuser", lambda: "osuser")
+    assert h.current_user() == "osuser"
+
+    def _no_user():
+        raise OSError("no user")
+
+    monkeypatch.setattr(getpass, "getuser", _no_user)
+    assert h.current_user() == ""
+
+
+# dw_save's git calls give up after a timeout, as in R and Python: 60 s by
+# default, or CSO_GIT_TIMEOUT. A timeout counts as "not settled" (fail
+# closed). Before, this helper used 15 s, Python 10 s and R none.
+def test_git_timeout_is_60_unless_the_variable_sets_a_positive_number(monkeypatch):
+    monkeypatch.delenv("CSO_GIT_TIMEOUT", raising=False)
+    assert h._git_timeout() == 60
+    monkeypatch.setenv("CSO_GIT_TIMEOUT", "5")
+    assert h._git_timeout() == 5
+    # Fractions round up to a whole second, as in R, whose system2() ignores
+    # fractions and treats 0 as no timeout at all.
+    for frac, whole in (("0.5", 1), ("2.3", 3)):
+        monkeypatch.setenv("CSO_GIT_TIMEOUT", frac)
+        assert h._git_timeout() == whole, frac
+    for bad in ("", "abc", "0", "-3", "inf", "nan"):
+        monkeypatch.setenv("CSO_GIT_TIMEOUT", bad)
+        assert h._git_timeout() == 60, bad
+
+
+def test_git_calls_pass_the_timeout_and_a_timeout_is_not_settled(monkeypatch, tmp_path):
+    monkeypatch.setenv("CSO_GIT_TIMEOUT", "7")
+    seen = []
+
+    def ok_run(args, **kw):
+        seen.append(kw.get("timeout"))
+        return subprocess.CompletedProcess(args, 0, "main\n", "")
+
+    monkeypatch.setattr(h.subprocess, "run", ok_run)
+    f = str(tmp_path / "x.dta")
+    assert h.git_settled(f, f + ".provenance.json") is True
+    h.git_info(f)
+    assert seen and all(t == 7 for t in seen), seen
+
+    def hung_run(args, **kw):
+        raise subprocess.TimeoutExpired(args, kw.get("timeout"))
+
+    monkeypatch.setattr(h.subprocess, "run", hung_run)
+    assert h.git_settled(f, f + ".provenance.json") is False
+    assert h.git_info(f) == ("", "")

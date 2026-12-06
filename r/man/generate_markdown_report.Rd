@@ -39,8 +39,8 @@ dw_generate_markdown_report(
 \item{value_column}{Character. Column name holding the numeric value to
 summarise.}
 
-\item{output_path}{Character. Directory to write `<basename>.md` into.
-Default `NULL` writes the file in the current working directory.}
+\item{output_path}{Character. Directory to write `<basename>.md` into; a missing folder is
+created. Default `NULL` writes the file in the current working directory.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -69,6 +69,15 @@ includes:
 \details{
 Columns that are not present are skipped silently — the preamble still
 renders.
+
+The statistics are printed as in Python's \code{generate_markdown_report()}:
+two decimals with a thousands separator, three significant digits below
+1. A missing value is not counted as a unique case, a summary's \code{N} counts
+the non-missing values, and a statistic with too few values (the SD of
+one value) is left blank. Text in the value column (\code{"<5"}) is missing in
+the summaries, and a mean or SD below 1e-9 of the column's largest
+absolute value prints as 0, so floating-point noise reads the same in
+both languages.
 }
 \examples{
 \dontrun{

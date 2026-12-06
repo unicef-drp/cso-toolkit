@@ -13,10 +13,10 @@ Public entry points:
 from __future__ import annotations
 
 import datetime as _dt
-import getpass
-import os
 from pathlib import Path
 from typing import List, Optional, Sequence, Union
+
+from .dw_project import _current_user
 
 
 def create_sector_script(
@@ -26,8 +26,8 @@ def create_sector_script(
     *,
     profile_name: str = "profile_DW_Production",
     profile_file: str = "profile_DW-Production.py",
-    input_subpath: Sequence[str] = ("01_dw_prep", "011_input"),
-    output_subpath: Sequence[str] = ("01_dw_prep", "013_output"),
+    input_subpath: Sequence[str] = ("01_dw_prep", "011_rawdata"),
+    output_subpath: Sequence[str] = ("01_dw_prep", "013_wrkdata"),
     overwrite: bool = False,
 ) -> str:
     """Generate a prefilled sector-run script for a DW pipeline.
@@ -63,7 +63,7 @@ def create_sector_script(
     str
         The absolute path of the file written.
     """
-    user = os.environ.get("USERNAME") or getpass.getuser()
+    user = _current_user()
     timestamp = _dt.datetime.now().strftime("%Y-%m-%d %H:%M")
 
     script_dir = Path(base_dir) / sector_code
@@ -216,8 +216,8 @@ def create_dw_sector_script(
     Thin convenience wrapper around :func:`create_sector_script` that
     fills in the DW-Production layout: scripts land at
     ``01_dw_prep/012_codes/<sector_code>/00_run_<sector_code>.py``, input
-    under ``01_dw_prep/011_input/<sector_code>``, output under
-    ``01_dw_prep/013_output/<sector_code>``.
+    under ``01_dw_prep/011_rawdata/<sector_code>``, output under
+    ``01_dw_prep/013_wrkdata/<sector_code>``.
 
     Parameters
     ----------
@@ -236,7 +236,7 @@ def create_dw_sector_script(
         base_dir=Path(project_root) / "01_dw_prep" / "012_codes",
         profile_name="profile_DW_Production",
         profile_file="profile_DW-Production.py",
-        input_subpath=("01_dw_prep", "011_input"),
-        output_subpath=("01_dw_prep", "013_output"),
+        input_subpath=("01_dw_prep", "011_rawdata"),
+        output_subpath=("01_dw_prep", "013_wrkdata"),
         overwrite=overwrite,
     )

@@ -55,6 +55,19 @@ if (!exists("%>%", mode = "function", inherits = TRUE)) {
 	`%>%` <- magrittr::`%>%`
 }
 
+# Weighted mean over the rows where both the value and the weight are
+# known, as Python's _weighted_mean does: stats::weighted.mean(na.rm = TRUE)
+# drops an NA value but gives NA for an NA weight. NA when nothing is left
+# or the weights sum to 0. Guarded so each file still sources standalone.
+if (!exists(".cso_wmean", mode = "function", inherits = TRUE)) {
+	.cso_wmean <- function(v, w) {
+		v <- suppressWarnings(as.numeric(v)); w <- suppressWarnings(as.numeric(w))
+		keep <- !is.na(v) & !is.na(w)
+		if (!any(keep) || sum(w[keep]) == 0) return(NA_real_)
+		sum(v[keep] * w[keep]) / sum(w[keep])
+	}
+}
+
 #' Aggregate Data v2.0 - Enhanced for Cross-Sector Use
 #'
 #' This function aggregates data by specified grouping variables with support for
@@ -133,7 +146,11 @@ aggregate_data_v2 <- function(data,
     }
   }
 
-  method <- match.arg(method)
+  # match.arg()'s own error has no envelope; give Python's.
+  method <- tryCatch(match.arg(method), error = function(e) stop(sprintf(
+    "[cso_toolkit.aggregate_data_v2] `method` must be one of ('weighted_mean', 'mean', 'sum', 'proportion', 'total'); got '%s'.\n  Fix: pick the aggregation method that matches the indicator semantics -- weighted_mean for rates, total for additive counts (sum returns a population-weighted rate), proportion for indicators expressed as percentages.",
+    paste(method, collapse = "', '")
+  ), call. = FALSE))
 
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
   .dw_msg("aggregate_data_v2", "aggregating '", value, "' by [", paste(by, collapse = ", "), "] (method=", method, ")", v = v)
@@ -161,7 +178,7 @@ aggregate_data_v2 <- function(data,
     dplyr::summarise(
       Aggregate = dplyr::case_when(
         method == "mean" ~ mean(as.numeric(!!value_sym), na.rm = TRUE),
-        method == "weighted_mean" ~ stats::weighted.mean(as.numeric(!!value_sym), as.numeric(!!weight_sym), na.rm = TRUE),
+        method == "weighted_mean" ~ .cso_wmean(!!value_sym, !!weight_sym),
         method == "sum" ~ (sum(as.numeric(!!value_sym), na.rm = TRUE) / sum(as.numeric(!!weight_sym), na.rm = TRUE)) * 100,
         method == "total" ~ sum(as.numeric(!!value_sym), na.rm = TRUE),
         method == "proportion" ~ {
@@ -192,7 +209,7 @@ aggregate_data_v2 <- function(data,
       dplyr::summarise(
         Aggregate = dplyr::case_when(
           method == "mean" ~ mean(as.numeric(!!value_sym), na.rm = TRUE),
-          method == "weighted_mean" ~ stats::weighted.mean(as.numeric(!!value_sym), as.numeric(!!weight_sym), na.rm = TRUE),
+          method == "weighted_mean" ~ .cso_wmean(!!value_sym, !!weight_sym),
           method == "sum" ~ (sum(as.numeric(!!value_sym), na.rm = TRUE) / sum(as.numeric(!!weight_sym), na.rm = TRUE)) * 100,
           method == "total" ~ sum(as.numeric(!!value_sym), na.rm = TRUE),
           method == "proportion" ~ {
@@ -358,8 +375,10 @@ apply_time_window <- function(data,
       .eligible = (.year_rank == 1 & .in_window) | (.year_rank == 1 & .is_exempt)
     ) %>%
     dplyr::filter(.eligible) %>%
-    dplyr::select(-starts_with(".")) %>%
-    dplyr::ungroup()
+    dplyr::ungroup() %>%
+    # Drop only the four helper columns: a user column whose name starts
+    # with "." was dropped too (Python dropped "_" names the same way).
+    dplyr::select(-dplyr::all_of(c(".year_rank", ".in_window", ".is_exempt", ".eligible")))
   .dw_msg("apply_time_window", "kept ", nrow(out), " row(s) (", nrow(data), " in)", v = v)
   out
 }

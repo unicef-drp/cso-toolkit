@@ -34,7 +34,7 @@ test_that("dw_compare treats a missing reference path as a first deposit", {
   missing_ref <- file.path(local_tempdir(), "no_such_reference.csv")
   expect_warning(
     res <- dw_compare(cur, missing_ref, by = "REF_AREA"),
-    "first deposit|not found|empty"
+    "[cso_toolkit.dw_compare] `reference` is empty", fixed = TRUE
   )
   expect_equal(res$summary$added, 2)
   expect_equal(res$summary$removed, 0)
@@ -57,4 +57,23 @@ test_that("dw_compare stops when both sides are empty/NULL", {
   local_state()
   err <- tryCatch(dw_compare(NULL, NULL, by = "REF_AREA"), error = identity)
   expect_s3_class(err, "error")
+  expect_envelope(err, function_name = "dw_compare")
+  expect_match(conditionMessage(err), "both `current` and `reference` are empty", fixed = TRUE)
+})
+
+test_that("a side with no columns, data.frame(), is treated like NULL", {
+  # Review of #314: only a NULL side took the other side's columns, so
+  # data.frame() warned "empty" and then stopped on "no `by` column".
+  local_state()
+  cur <- data.frame(REF_AREA = c("AGO", "BFA"), OBS_VALUE = c(1, 2),
+                    stringsAsFactors = FALSE)
+  expect_warning(res <- dw_compare(cur, data.frame(), by = "REF_AREA"),
+                 "reference.*empty")
+  expect_equal(c(res$summary$added, res$summary$removed), c(2, 0))
+  expect_warning(res <- dw_compare(data.frame(), cur, by = "REF_AREA"),
+                 "current.*empty")
+  expect_equal(c(res$summary$added, res$summary$removed), c(0, 2))
+  err <- tryCatch(dw_compare(data.frame(), NULL, by = "REF_AREA"), error = identity)
+  expect_envelope(err, function_name = "dw_compare")
+  expect_match(conditionMessage(err), "both `current` and `reference` are empty", fixed = TRUE)
 })

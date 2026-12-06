@@ -1,4 +1,4 @@
-*! version 1.3 21NOV2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.6 06DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax
@@ -6,6 +6,15 @@
 *! v1.3: multi-producer guards and lineage fields (cso_project.yml,
 *!       -takeover-); sha256 and an ISO-8601 UTC written_at in every
 *!       sidecar when Stata's Python integration is available (#168, #191)
+*! v1.4: the reviewer guard follows dw_is_canonical(): $teamsFolderCanonical
+*!       and the OneDrive-synced library too; whole folder names, any
+*!       slashes, a trailing slash, . and .., relative paths and roots,
+*!       letter case on Windows
+*! v1.5: a three-letter filename() is kept (it was cut to nothing)
+*! v1.6: the sidecar also writes "isid", the id variables as a JSON array of
+*!       names, as R and Python do; "idvars" and "datasignature" are kept.
+*!       The names are expanded before the save, without an -isid- option
+*!       such as idvars(id, missok)
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
@@ -18,9 +27,10 @@
 *      R helpers emit, so reviewer-mode integrity checks work across
 *      both languages.
 *
-* Mode contract: if `$dw_mode == "reviewer"` and the target path matches
-* the canonical roots ($teamsWrkDataCanonical / $teamsRawDataCanonical)
-* OR the Z: drive root ($dwZDrive; v0.4.0 broadening), the save is
+* Mode contract: if `$dw_mode == "reviewer"` and the target path lies under
+* a canonical root ($teamsWrkDataCanonical / $teamsRawDataCanonical /
+* $teamsFolderCanonical), the Z: drive root ($dwZDrive; v0.4.0 broadening)
+* or the OneDrive-synced Teams library (v1.4, _dwsave_canon), the save is
 * BLOCKED unless `allow_canonical_write` is passed. This mirrors
 * dw_save() in r/R/dw_io.R and dw_save() in python/src/dw_io.py.
 *
@@ -54,6 +64,91 @@ program define   _dwsave_jsonesc, rclass
     return local out `"`s'"'
 end
 
+* An absolute folder path in one form, for comparing paths: forward slashes,
+* a relative path read from the working folder, "." and ".." resolved, no
+* trailing slash, and lower case on Windows (where paths ignore case). A
+* drive (C:) or UNC (//server) prefix is kept. Returns r(path).
+cap program drop _dwsave_normpath
+program define   _dwsave_normpath, rclass
+    args p
+    local p = subinstr(`"`p'"', "\", "/", .)
+    if !(substr(`"`p'"', 1, 1) == "/" | substr(`"`p'"', 2, 1) == ":") {
+        local p = subinstr(c(pwd), "\", "/", .) + "/" + `"`p'"'
+    }
+    if substr(`"`p'"', 1, 2) == "//" {
+        local pre "//"
+        local p = substr(`"`p'"', 3, .)
+    }
+    else if substr(`"`p'"', 2, 1) == ":" {
+        local pre = substr(`"`p'"', 1, 2) + "/"
+        local p = substr(`"`p'"', 3, .)
+    }
+    else local pre "/"
+    local n 0
+    while `"`p'"' != "" {
+        local k = strpos(`"`p'"', "/")
+        if `k' == 0 {
+            local seg `"`p'"'
+            local p ""
+        }
+        else {
+            local seg = substr(`"`p'"', 1, `k' - 1)
+            local p = substr(`"`p'"', `k' + 1, .)
+        }
+        if `"`seg'"' == "" | `"`seg'"' == "." continue
+        if `"`seg'"' == ".." {
+            if `n' > 0 local --n
+            continue
+        }
+        local ++n
+        local s`n' `"`seg'"'
+    }
+    local out `"`pre'"'
+    forvalues i = 1/`n' {
+        local out = cond(`i' == 1, `"`out'`s`i''"', `"`out'/`s`i''"')
+    }
+    if "`c(os)'" == "Windows" local out = lower(`"`out'"')
+    return local path `"`out'"'
+end
+
+* Is a folder in the deposit? Stata's dw_is_canonical() (r/R/dw_io.R): under
+* $teamsWrkDataCanonical, $teamsRawDataCanonical, $teamsFolderCanonical or
+* the Z: copy ($dwZDrive), or in the OneDrive-synced Teams library
+* (.../UNICEF/<team> - Documents/060.DW-MASTER/...). The folder and every
+* root go through _dwsave_normpath, so slashes, a trailing slash, "." and
+* "..", a relative path or root, and (on Windows) letter case do not
+* matter. A root must match whole folder names, so .../wrk-canary is not
+* under .../wrk. Returns r(canonical) 1/0, r(where) and r(root).
+cap program drop _dwsave_canon
+program define   _dwsave_canon, rclass
+    args p
+    local win = "`c(os)'" == "Windows"
+    _dwsave_normpath `"`p'"'
+    local p `"`r(path)'"'
+    return local canonical 0
+    if ustrregexm(`"`p'/"', "/UNICEF/[^/]+ - Documents/060\.DW-MASTER/", `win') {
+        return local canonical 1
+        return local where "canonical (Teams) deposit"
+        return local root "OneDrive-synced Teams library"
+        exit
+    }
+    foreach g in teamsWrkDataCanonical teamsRawDataCanonical teamsFolderCanonical dwZDrive {
+        local r `"${`g'}"'
+        if strtrim(`"`r'"') == "" continue
+        _dwsave_normpath `"`r'"'
+        * A drive root (Z:/) already ends in a slash; any other root gets one,
+        * so only whole folder names match.
+        local stem `"`r(path)'"'
+        if substr(`"`stem'"', -1, 1) != "/" local stem `"`stem'/"'
+        if strpos(`"`p'/"', `"`stem'"') == 1 {
+            return local canonical 1
+            return local where = cond("`g'" == "dwZDrive", "Z: drive", "canonical (Teams) deposit")
+            return local root `"`r'"'
+            exit
+        }
+    }
+end
+
 cap program drop dw_save
 program define   dw_save, rclass
 
@@ -64,7 +159,7 @@ program define   dw_save, rclass
           SOurces(string asis)               ///
           CONtact(string)                    ///
           VIntage(string)                    ///
-          ALLOW_CANONICAL_write              ///
+          allow_canonical_write              ///
           NOCompress                         ///
           NOSidecar                          ///
           TAKEover ]
@@ -84,14 +179,12 @@ program define   dw_save, rclass
     * Reviewer sessions must keep canonical + Z: deposits read-only.
     *----------------------------------------------------------
     if "$dw_mode" == "reviewer" & "`allow_canonical_write'" == "" {
-        local guarded_roots `"$teamsWrkDataCanonical $teamsRawDataCanonical $dwZDrive"'
-        foreach root of local guarded_roots {
-            if "`root'" != "" & strpos("`path'", "`root'") == 1 {
-                local where "canonical (Teams) deposit"
-                if "`root'" == "$dwZDrive" local where "Z: drive"
-                noi di as error "{phang}[cso_toolkit.dw_save] Reviewer mode forbids writes to `where' [`root']. Pass -allow_canonical_write- to override (DBM bootstraps only).{p_end}"
-                error 459
-            }
+        _dwsave_canon `"`path'"'
+        if "`r(canonical)'" == "1" {
+            noi di as error `"{phang}[cso_toolkit.dw_save] Reviewer mode forbids writes to the `r(where)' [`r(root)'].{p_end}"'
+            noi di as error "{phang}  Why: reviewer sessions keep the canonical deposit and its Z: copy read-only; writes go to the sandbox.{p_end}"
+            noi di as error "{phang}  Fix: write under the sandbox (your profile's teamsWrkData), or pass -allow_canonical_write- for a deliberate Database Manager bootstrap.{p_end}"
+            error 459
         }
     }
 
@@ -109,7 +202,11 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     * 3. Normalise filename
     *----------------------------------------------------------
-    if strrpos("`filename'", ".dta") == length("`filename'") - 3 {
+    * Drop a trailing ".dta" (it is added back below). The test used to be
+    * strrpos(...) == length - 3, which also held for a three-letter name
+    * with no ".dta" (0 == 0) and cut it to nothing: filename(gdp) wrote
+    * <path>/.dta.
+    if length("`filename'") > 4 & substr("`filename'", -4, 4) == ".dta" {
         local filename = substr("`filename'", 1, length("`filename'") - 4)
     }
     local fullpath `"`path'/`filename'.dta"'
@@ -126,6 +223,13 @@ program define   dw_save, rclass
         noi di as error "{phang}  Fix: find the duplicates with -duplicates report `idvars'-, then drop them or add the variable that tells them apart.{p_end}"
         error `rc'
     }
+    * The id variables for the sidecar's "isid", abbreviations expanded.
+    * idvars() may carry an -isid- option after a comma (missok); only the
+    * names are expanded, and here, before anything is written: expanded
+    * after the save, an option stopped dw_save with the file written and
+    * no sidecar (review of #319).
+    gettoken isid_names : idvars, parse(",")
+    unab isid_vars : `isid_names'
 
     *----------------------------------------------------------
     * 4b. Collaboration model and multi-producer guards (#168)
@@ -238,6 +342,14 @@ program define   dw_save, rclass
         local esc_datasig `"`r(out)'"'
         _dwsave_jsonesc, string(`"`idvars'"')
         local esc_idvars `"`r(out)'"'
+        * "isid" as R and Python write it: the id variables, abbreviations
+        * expanded (step 4 above), as a JSON array (step 4, decision 8,
+        * docs/qa-audit-2026-12-05/decisions.md).
+        local isid_json ""
+        foreach v of local isid_vars {
+            if `"`isid_json'"' != "" local isid_json `"`isid_json', "'
+            local isid_json `"`isid_json'"`v'""'
+        }
 
         tempname fh
         file open `fh' using `"`sidecarpath'"', write text replace
@@ -277,6 +389,7 @@ program define   dw_save, rclass
         }
         file write `fh' `"  "schema": { "rows": `n_rows', "cols": `n_cols' },"' _n
         file write `fh' `"  "idvars": "`esc_idvars'","' _n
+        file write `fh' `"  "isid": [`isid_json'],"' _n
 
         * Optional explicit metadata block
         file write `fh' `"  "metadata": {"' _n

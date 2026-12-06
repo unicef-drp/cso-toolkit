@@ -43,6 +43,7 @@ import datetime as _dt
 import json
 import logging
 import time
+import warnings
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Sequence, Union
 
@@ -163,6 +164,26 @@ def _dw_require_no_api(api_name: str, reason: str) -> None:
 # dw_api_fetch — main entry point
 # ---------------------------------------------------------------------------
 
+# The metadata keys dw_api_fetch sets itself; a caller's metadata= cannot
+# replace them (step 4, decision 4, docs/qa-audit-2026-12-05/decisions.md).
+_RESERVED_METADATA_KEYS = ("api", "cache_key", "fetched_at", "elapsed_secs",
+                           "refresh_flag", "fetch_args", "previous_fetch")
+
+
+def _caller_metadata(metadata: Mapping[str, Any]) -> dict:
+    """The caller's ``metadata=`` without the keys the toolkit sets, with a
+    warning naming any that were dropped."""
+    clash = [k for k in metadata if k in _RESERVED_METADATA_KEYS]
+    if clash:
+        warnings.warn(
+            f"[cso_toolkit.dw_api_fetch] metadata key(s) {', '.join(clash)} are set "
+            "by the toolkit; the cache's provenance keeps the toolkit's "
+            f"value{'s' if len(clash) > 1 else ''}.\n"
+            f"  Fix: rename your key(s), e.g. my_{clash[0]}.",
+            UserWarning, stacklevel=3)
+    return {k: v for k, v in metadata.items() if k not in _RESERVED_METADATA_KEYS}
+
+
 def dw_api_fetch(
     api: str,
     cache_key: str,
@@ -198,7 +219,10 @@ def dw_api_fetch(
     ext
         Cache file extension.  Defaults to the per-API default.
     metadata
-        Mapping merged into the cache's ``.provenance.json`` sidecar.
+        Mapping merged into the cache's ``.provenance.json`` sidecar.  A
+        key the toolkit sets itself (``api``, ``cache_key``,
+        ``fetched_at``, ``elapsed_secs``, ``refresh_flag``, ``fetch_args``,
+        ``previous_fetch``) keeps the toolkit's value, with a warning.
     takeover
         Multi-producer projects only: forwarded to :func:`dw_save` to
         replace a cache that was changed outside ``dw_save`` or fetched by
@@ -300,7 +324,8 @@ def dw_api_fetch(
 
     # ``refresh=True`` over an existing cache is the explicit confirmation
     # to replace it: pass ``overwrite=True`` so dw_save's overwrite gate
-    # (default False) does not refuse the documented refresh.  Without
+    # (closed by default outside a reviewer's sandbox) does not refuse the
+    # documented refresh.  Without
     # refresh an existing cache is a hit (above) and is never replaced.
     replacing = bool(refresh) and Path(cache_path).exists()
 
@@ -344,7 +369,7 @@ def dw_api_fetch(
     if previous_fetch is not None:
         api_metadata["previous_fetch"] = previous_fetch
     if metadata is not None:
-        api_metadata.update(metadata)
+        api_metadata.update(_caller_metadata(metadata))
 
     dw_save(result, path=cache_path, metadata=api_metadata,
             overwrite=replacing, takeover=takeover)
@@ -439,7 +464,9 @@ def dw_api_inventory(api: Optional[str] = None) -> pd.DataFrame:
         if not dirp.is_dir():
             continue
         for f in sorted(dirp.iterdir()):
-            if f.name.endswith(".provenance.json"):
+            # Sidecars are not cache files, nor are dotfiles (.gitkeep): R's
+            # list.files() skips those too.
+            if f.name.endswith(".provenance.json") or f.name.startswith("."):
                 continue
             fetched_at: Optional[str] = None
             prov_path = f.with_name(f.name + ".provenance.json")
@@ -456,7 +483,9 @@ def dw_api_inventory(api: Optional[str] = None) -> pd.DataFrame:
             st = f.stat()
             rows.append({
                 "api": a,
-                "cache_key": f.stem.replace(".csv", "").replace(".pkl", ""),
+                # <cache_key>.<ext>: the name without its last extension,
+                # so the key reads back with dw_api_cached(api, key, ext).
+                "cache_key": f.stem,
                 "ext": f.suffix.lstrip("."),
                 "size_bytes": st.st_size,
                 "mtime": _dt.datetime.fromtimestamp(st.st_mtime).strftime(
@@ -563,10 +592,10 @@ def _fetch_uis(endpoint: str = "indicators",
         return pd.DataFrame([body])
     raise RuntimeError(
         f"[cso_toolkit.dw_api/_fetch_uis] UIS endpoint {endpoint!r} returned "
-        f"a non-tabular response (top-level type {type(body).__name__}). "
-        "Fix: either (a) pass ext=\"pkl\" / ext=\"json\" to dw_api_fetch() "
-        "so the cache uses a non-tabular serialisation, or (b) reshape "
-        "the response upstream of dw_api_fetch."
+        f"a non-tabular response (top-level type {type(body).__name__}).\n"
+        "  Fix: fetch it with api=\"json_get\" and the full URL (cached as "
+        "a pickle), then build the frame from the parsed body. A different "
+        "ext= does not help here: this fetcher only returns frames."
     )
 
 

@@ -26,6 +26,15 @@ test_that("dw_isid errors on duplicate rows with the standard envelope", {
   expect_match(conditionMessage(err), "duplicate row")
 })
 
+test_that("dw_isid counts two missing (NA) keys as duplicates", {
+  # QA audit io-core gap 18; the parity case isid_keys checks it too.
+  df <- data.frame(REF_AREA = c("AGO", NA, NA), value = 1:3)
+  err <- tryCatch(dw_isid(df, keys = "REF_AREA", where = "test"),
+                  error = identity)
+  expect_envelope(err, function_name = "dw_isid")
+  expect_match(conditionMessage(err), "2 duplicate row(s)", fixed = TRUE)
+})
+
 test_that("dw_isid errors when keys are missing from data", {
   df <- data.frame(a = 1:3, b = 4:6)
   err <- tryCatch(dw_isid(df, keys = "missing_col", where = "test"),
