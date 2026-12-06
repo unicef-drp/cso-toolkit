@@ -379,6 +379,61 @@ def stage_lifecycle(cid: str) -> None:
         plain()
 
 
+def stage_canonical_target(cid: str) -> None:
+    d = work / cid
+    shutil.rmtree(d, ignore_errors=True)
+    teams, z, sb = d / "teams", d / "z", d / "sandbox"
+    for r in (teams / "doc", z / "doc", sb):
+        r.mkdir(parents=True, exist_ok=True)
+
+    def put(root: Path, f: str, lines: list) -> None:
+        (root / "doc" / f).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def sha(p: Path) -> str:
+        return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+    put(teams, "only_teams.csv", ["id", "A"])
+    put(teams, "differs.csv", ["id", "A"])
+    put(z, "differs.csv", ["id", "B"])
+    put(z, "z_only.csv", ["id", "A"])
+    # teamsFolder is not redirected: the hand-built session of #226.
+    state.configure(dw_mode="reviewer", teamsRawData=str(sb), teamsWrkData=str(sb),
+                    teamsFolder=str(teams),
+                    teamsRawDataCanonical=str(teams / "011_rawdata"),
+                    teamsWrkDataCanonical=str(teams / "013_wrkdata"),
+                    teamsFolderCanonical=str(teams), dwZDrive=str(z), dw_z_available=True)
+    try:
+        before = sha(teams / "doc" / "differs.csv")
+
+        def stops(p: Path) -> tuple:
+            errs = []
+            for ow in (False, True):
+                try:
+                    m.dw_stage(str(p), overwrite=ow)
+                    errs.append(None)
+                except Exception as e:  # noqa: BLE001
+                    errs.append(e)
+            ok = all(e is not None and "Refusing to stage" in str(e) for e in errs)
+            return ok, errs[0]
+
+        a_ok, a_err = stops(teams / "doc" / "only_teams.csv")
+        b_ok, _ = stops(teams / "doc" / "differs.csv")
+        c_ok, _ = stops(z / "doc" / "z_only.csv")
+        left = [p for root in (teams, z) for p in root.rglob("*")
+                if p.name.endswith((".staged.json", ".dw_stage.tmp"))]
+        out_json({
+            "z_lacks_stops": a_ok, "z_differs_stops": b_ok, "z_path_stops": c_ok,
+            "deposit_unchanged": sha(teams / "doc" / "differs.csv") == before,
+            "nothing_written": not left,
+            "envelope": a_err is not None and is_envelope(a_err),
+        }, cid)
+    finally:
+        state.configure(teamsRawData=None, teamsWrkData=None, teamsFolder=None, dwZDrive=None,
+                        teamsRawDataCanonical=None, teamsWrkDataCanonical=None,
+                        teamsFolderCanonical=None)
+        plain()
+
+
 def file_sha256(cid: str) -> None:
     from cso_toolkit.dw_project import _sha256_file
     d = Path(fx("sha256"))
@@ -1329,6 +1384,7 @@ CASES = {
     "provenance_diff_status": provenance_diff_status,
     "collab_out_of_band": collab_out_of_band,
     "stage_lifecycle": stage_lifecycle,
+    "stage_canonical_target": stage_canonical_target,
     "file_sha256": file_sha256,
     "save_line_endings": save_line_endings,
     "use_blank_text_cell": use_blank_text_cell,
