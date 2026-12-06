@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-554944da459c622dc457c1ed647c448c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-bc04a6b1ddeb77129024aa5461605b78.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -979,6 +979,14 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 </tr>
 <tr class="odd">
+<td><code>stage_canonical_target</code></td>
+<td>json</td>
+<td>dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226)</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="even">
 <td><code>stage_lifecycle</code></td>
 <td>json</td>
 <td>dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement</td>
@@ -986,7 +994,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>time_window_latest</code></td>
 <td>values</td>
 <td>apply_time_window keeps each country’s latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones</td>
@@ -994,7 +1002,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>toolkit_version_stamp</code></td>
 <td>json</td>
 <td>dw_toolkit_version returns its own package’s version (R DESCRIPTION; Python pyproject.toml and <strong>version</strong>), in the release grammar of tools/check_versions.py</td>
@@ -1002,7 +1010,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>unicef_allowlist</code></td>
 <td>json</td>
 <td>dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https</td>
@@ -1010,7 +1018,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>use_blank_text_cell</code></td>
 <td>json</td>
 <td>dw_use reads a blank cell and an empty quoted field in a text column as missing</td>
@@ -1018,7 +1026,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>vendor_check_target</code></td>
 <td>json</td>
 <td>cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically</td>
@@ -1026,7 +1034,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>vendor_update_path</code></td>
 <td>json</td>
 <td>cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals</td>
@@ -1034,7 +1042,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>verbosity_options</code></td>
 <td>json</td>
 <td>dw_verbosity sets the dw.verbose and dw.debug options, leaves a setting it is not given unchanged, and invisibly returns the effective settings, where debug implies verbose</td>
@@ -1042,7 +1050,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>verify_z_mirror</code></td>
 <td>json</td>
 <td>dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops</td>
@@ -1050,7 +1058,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>version_compare</code></td>
 <td>json</td>
 <td>Toolkit versions compare numerically (0.10.0 is newer than 0.9.1)</td>
@@ -1060,7 +1068,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>50 cases: 108 language checks, 42 gaps, 0 divergences. A certificate records each check as a pass.</p>
+<p>51 cases: 110 language checks, 43 gaps, 0 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
 <li><code>agg_footnote</code>, Stata: Stata has no generate_agg_footnote. (coverage matrix)</li>
@@ -1095,6 +1103,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <li><code>save_line_endings</code>, Stata: Stata’s dw_save writes .dta only; it has no CSV writer. (coverage matrix)</li>
 <li><code>script_rules</code>, Stata: Stata has no test_scripts: the Stata indent guard is a separate suite. (coverage matrix)</li>
 <li><code>sector_scripts</code>, Stata: Stata has no project or sector-script generators. (coverage matrix)</li>
+<li><code>stage_canonical_target</code>, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)</li>
 <li><code>stage_lifecycle</code>, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)</li>
 <li><code>time_window_latest</code>, Stata: Stata has no apply_time_window. (coverage matrix)</li>
 <li><code>toolkit_version_stamp</code>, Stata: Stata has no dw_toolkit_version; each .ado carries its own version line. (coverage matrix)</li>
@@ -1171,8 +1180,8 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="even">
 <td><code>dw_stage</code></td>
-<td><code>stage_lifecycle</code></td>
-<td><code>stage_lifecycle</code></td>
+<td><code>stage_canonical_target</code>, <code>stage_lifecycle</code></td>
+<td><code>stage_canonical_target</code>, <code>stage_lifecycle</code></td>
 <td>—</td>
 </tr>
 <tr class="odd">
