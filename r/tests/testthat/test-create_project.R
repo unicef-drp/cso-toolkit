@@ -239,11 +239,13 @@ test_that("the generated profiles load against a user-block user_config.yml", {
 	home <- withr::local_tempdir()
 	dir.create(file.path(home, ".config"))
 	cfg <- file.path(home, ".config", "user_config.yml")
-	load_profile <- function(root, config) {
+	load_profile <- function(root, config, env = NULL) {
 		writeLines(config, cfg)
 		code <- "source('profile_proj.R'); cat('MODE=', dw_mode, ' WRK=', if (exists('teamsWrkData')) teamsWrkData else '-', '\\n', sep = '')"
+		vars <- c(USERNAME = "tester", USER = "tester", USERPROFILE = normalizePath(home, winslash = "/"))
+		vars[names(env)] <- env
 		out <- withr::with_dir(root, withr::with_envvar(
-			c(USERNAME = "tester", USER = "tester", USERPROFILE = normalizePath(home, winslash = "/")),
+			vars,
 			suppressWarnings(system2(rscript, c("--no-init-file", "-e", shQuote(code)),
 			                         stdout = TRUE, stderr = TRUE))))
 		list(status = attr(out, "status") %||% 0L, out = paste(out, collapse = "\n"))
@@ -259,6 +261,11 @@ test_that("the generated profiles load against a user-block user_config.yml", {
 	res <- load_profile(r, c("someone_else:", '  dw_mode: "reviewer"'))
 	expect_false(identical(res$status, 0L))
 	expect_match(res$out, 'tester:\n        dw_mode: "reviewer"', fixed = TRUE)
+	# The user is USERNAME, then LOGNAME, USER, LNAME (step 4, decision 3).
+	res <- load_profile(r, c("lg:", '  dw_mode: "reviewer"', "us:", '  dw_mode: "producer"'),
+	                    env = c(USERNAME = "", LOGNAME = "lg", USER = "us"))
+	expect_identical(res$status, 0L, info = res$out)
+	expect_match(res$out, "MODE=reviewer WRK=-")
 
 	o <- new_root()
 	create_official_stats_project(o, collaboration = "single-producer", verbose = FALSE)

@@ -181,6 +181,27 @@
 # dw_api_fetch — main entry point
 # ============================================================================
 
+# The metadata keys dw_api_fetch() sets itself; a caller's metadata= cannot
+# replace them (step 4, decision 4, docs/qa-audit-2026-12-05/decisions.md).
+.dw_api_reserved_keys <- c("api", "cache_key", "fetched_at", "elapsed_secs",
+                           "refresh_flag", "fetch_args", "previous_fetch")
+
+#' The caller's metadata= without the keys the toolkit sets, with a warning
+#' naming any that were dropped
+#' @keywords internal
+#' @noRd
+.dw_api_caller_metadata <- function(metadata) {
+	if (is.null(metadata) || !length(metadata)) return(NULL)
+	clash <- intersect(names(metadata), .dw_api_reserved_keys)
+	if (length(clash)) {
+		warning(sprintf(
+			"[cso_toolkit.dw_api_fetch] metadata key(s) %s are set by the toolkit; the cache's provenance keeps the toolkit's value%s.\n Fix: rename your key(s), e.g. %s.",
+			paste(clash, collapse = ", "), if (length(clash) > 1) "s" else "",
+			paste0("my_", clash[[1]])), call. = FALSE)
+	}
+	metadata[!names(metadata) %in% .dw_api_reserved_keys]
+}
+
 #' Fetch from an external API, mode-aware, with deposit cache
 #'
 #' Behaviour by session mode:
@@ -209,7 +230,9 @@
 #' @param ext Character. Cache file extension. Default `NULL` (= per-API
 #'   default via `.dw_api_default_ext`).
 #' @param metadata Named list merged into the cache's
-#'   `.provenance.json` sidecar.
+#'   `.provenance.json` sidecar. A key the toolkit sets itself (`api`,
+#'   `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`, `fetch_args`,
+#'   `previous_fetch`) keeps the toolkit's value, with a warning.
 #' @param takeover Logical. Multi-producer projects only: forwarded to
 #'   [dw_save()] to replace a cache that was changed outside `dw_save()` or
 #'   fetched by another user after this session started. Default `FALSE`.
@@ -349,9 +372,9 @@ dw_api_fetch <- function(api,
 			# never reach the sidecar, as in Python.
 			fetch_args    = .dw_redact_sensitive(args)
 		),
-		if (!is.null(previous_fetch)) list(previous_fetch = previous_fetch),
-		metadata
+		if (!is.null(previous_fetch)) list(previous_fetch = previous_fetch)
 	)
+	api_metadata <- c(api_metadata, .dw_api_caller_metadata(metadata))
 	dw_save(result, path = cache_path, metadata = api_metadata,
 	        overwrite = if (replacing) TRUE else NULL, force = replacing,
 	        takeover = takeover, verbose = v, debug = d)
