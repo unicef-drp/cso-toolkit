@@ -426,6 +426,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Documentation
 
+- **The QA revisit's step-4 decisions are recorded** in
+  `docs/qa-audit-2026-12-05/decisions.md`: for each of 14 behaviour
+  differences between R, Python and Stata, which behaviour holds.
+  - Eleven change code, in the pull requests that follow.
+  - R's `force` in `dw_save()` is documented as R-only.
+  - The `dw_merge` suffixes (`.x`/`.y` in R, `_x`/`_y` in Python) are
+    documented in both languages' help.
+  - The language-specific API cache files are left to #307.
+
 - **A QA audit of the three languages' unit tests.**
   `docs/qa-audit-2026-12-05/` lists, per function, the behaviours each
   language's unit tests check, with `file:line`, so the gaps show (664

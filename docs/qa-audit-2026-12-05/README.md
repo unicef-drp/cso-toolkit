@@ -12,6 +12,8 @@ Each file lists, per function, the behaviours its unit tests check and which lan
 
 Each file ends with its gaps ranked by risk, contradictions between the languages, and weak tests (tests that would pass with the behaviour broken).
 
+[decisions.md](decisions.md) records step 4: which behaviour holds where the languages differ, and the pull request that carries out each decision.
+
 ## How it was made
 
 Three read-only reviewers each read every unit-test file in their scope, and the source it tests, in full. Line numbers refer to the code on `develop` at 8eb2400. The main findings below were then checked by hand against the code; two of them by running it.
@@ -147,10 +149,11 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     Two differences from R and Python are left for a decision: Stata counts changed cells, R and Python changed rows; and R and Python fold `""`, `"NA"`, `"N/A"`, `"NULL"` and `"."` together and apply `tol` only to the columns declared numeric (default 1e-5), while Stata compares strings exactly and applies `tol()` to every numeric column (default 1e-8). Gap 12 (empty and missing inputs) also still needs a decision.
 
     This was the last line-up batch. Next: the decisions in step 4.
+- **Step 4, the decisions:** the maintainer decided all 14 differences on 2026-12-06 ([decisions.md](decisions.md)). Eleven change code, in pull requests that follow; three are recorded: R's `force` (in `dw_save()`'s help), the `dw_merge` suffixes (in `dw_merge()`'s help in both languages), and the API cache files (#307).
 
 ## Next steps
 
 1. The three bug fixes above.
 2. Weak tests that would pass with the behaviour broken.
 3. Line-up batches, highest risk first: Python's I/O guards, R's `dw_stage`, the Stata guards, then the API and aggregation helpers, then vendoring.
-4. Behaviour differences that need a decision rather than a test: the reviewer `overwrite` default, R's `force`, `dw_compare` on empty inputs, `LOGNAME` in the user lookup, the cache extension, and a `dw_api_fetch` `metadata=` key that repeats one the toolkit sets (dropped in R, wins in Python).
+4. Behaviour differences that need a decision rather than a test: decided on 2026-12-06, see [decisions.md](decisions.md).

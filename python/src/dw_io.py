@@ -2178,6 +2178,9 @@ def dw_merge(
     Returns
     -------
     pd.DataFrame
+        A column in both sides that is not a key gets pandas' ``_x`` /
+        ``_y`` suffixes; R's ``dw_merge()`` gives ``.x`` / ``.y`` (a recorded
+        divergence, docs/qa-audit-2026-12-05/decisions.md).
 
     Warns
     -----
