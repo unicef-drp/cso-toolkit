@@ -6,6 +6,16 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Changed
+
+- **Stata's `dw_save` sidecar writes `isid`, as R and Python do.** It is
+  the id variables as a JSON array of names, with abbreviations
+  expanded. `idvars` (the string as passed) and `datasignature` are
+  kept, so a reader that used them is unaffected. The parity case
+  `provenance_sidecar` now requires `isid` in all three languages.
+  Step 4, decision 8 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_dw_save_contract.do` (check 5).
+
 ### Fixed
 
 - **Stata's `dw_compare` compares the columns both files share**, as its
