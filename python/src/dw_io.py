@@ -835,7 +835,7 @@ def dw_save(
     isid: Optional[Sequence[str]] = None,
     metadata: Optional[Mapping[str, Any]] = None,
     compress: bool = False,
-    overwrite: bool = False,
+    overwrite: Optional[bool] = None,
     provenance: bool = True,
     vintage: Optional[str] = None,
     allow_canonical_write: bool = False,
@@ -874,11 +874,12 @@ def dw_save(
       must be available; otherwise :func:`dw_save` hard-stops.  Every
       successful write fans out to BOTH mirrors when both are available.
 
-    Overwrite gate (v0.4.0, breaking): ``overwrite=False`` is the new
-    default.  The check examines ALL three destinations (primary, Teams
+    Overwrite gate: ``overwrite=None`` (the default) means ``True`` in
+    reviewer mode, where re-running a sandbox write is safe, and
+    ``False`` otherwise, as in R.  When the gate is on, the check
+    examines every destination that will be written (primary, Teams
     mirror, Z: mirror) — :func:`dw_save` raises ``FileExistsError`` if
-    ANY of them exists.  Pass ``overwrite=True`` for the v0.3.0
-    behavior.
+    ANY of them exists.  Pass ``overwrite=True`` to replace.
 
     Quality contract: ``isid=("col1", "col2", ...)`` runs :func:`dw_isid`
     before writing.
@@ -917,8 +918,10 @@ def dw_save(
     compress
         Gzip CSV/TSV/TXT writes; appends ``.gz``.
     overwrite
-        If ``False`` (the v0.4.0 default), raise when ANY of the three
-        destinations already exists.  Set ``True`` to replace.
+        ``None`` (the default) resolves to ``True`` in reviewer mode and
+        ``False`` in producer mode or with no mode set.  When ``False``,
+        raise if ANY destination that will be written already exists.
+        Set ``True`` to replace.
     provenance
         Whether to write the ``.provenance.json`` sidecar.
     vintage
@@ -956,7 +959,8 @@ def dw_save(
         When neither ``path`` nor ``name`` is supplied, or the file
         extension is not in the supported set.
     FileExistsError
-        When the target file exists and ``overwrite=False``.
+        When the target file exists and ``overwrite`` is ``False``
+        (given, or resolved from ``None`` outside reviewer mode).
     OSError
         When the atomic rename of the tmp file to the final path fails
         (commonly because the destination is open in another process —
@@ -996,6 +1000,12 @@ def dw_save(
     dw_mode = _state._get("dw_mode")
     is_reviewer = dw_mode == "reviewer"
     is_producer = dw_mode == "producer"
+
+    # overwrite=None follows R (v0.4.1): True in reviewer mode, where the
+    # sandbox write is safe to re-run; False in producer mode or with no
+    # mode set (step 4, decision 1, docs/qa-audit-2026-12-05/decisions.md).
+    if overwrite is None:
+        overwrite = is_reviewer
 
     if is_reviewer and not allow_canonical_write and (is_canon or is_under_z):
         where = "Z: drive" if is_under_z else "canonical (Teams) deposit"
