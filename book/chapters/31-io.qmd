@@ -313,7 +313,7 @@ When the profile has not set the root, R returns `NA` and Python returns `None`.
 
 When both Z: and Teams hold the file, they are hash-compared before either is used; if they disagree, staging stops with a canonical-integrity error.
 
-One known limit is tracked in open issue #226: in a reviewer session whose `teamsFolder` is not redirected to a sandbox, `dw_stage` can target the canonical folder itself. The standard profiles always redirect it.
+A target that stays inside the canonical deposit or its Z: copy stops `dw_stage` before it reads or writes anything (#226). That happens in a reviewer session whose `teamsFolder` is not redirected to a sandbox, for a path under the canonical folder outside the Raw/Wrk roots, and for any Z: path. The standard profiles always redirect `teamsFolder`.
 
 You rarely call `dw_stage` directly; `dw_use` calls it, per call or for the session:
 
