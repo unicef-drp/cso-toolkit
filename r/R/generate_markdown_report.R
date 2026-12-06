@@ -53,8 +53,21 @@
 .dw_report_stats <- function(x) {
   x <- x[!is.na(x)]
   if (!length(x)) return(c(mean = NA_real_, sd = NA_real_, min = NA_real_, max = NA_real_))
-  c(mean = mean(x), sd = stats::sd(x),
-    min = min(x), max = max(x))
+  .dw_report_tidy(c(mean = mean(x), sd = stats::sd(x),
+                    min = min(x), max = max(x)))
+}
+
+# Floating-point noise is 0, as Python's _tidy() makes it: a mean or SD
+# below 1e-9 of the largest absolute value. R's and pandas' arithmetic leave
+# different noise (9.25e-18 and 1.85e-17 for the mean of 0.1, 0.2, -0.3),
+# which printed differently. The SD of equal values is such noise (about
+# 1e-16 of the value), so it is 0 too; one value's SD stays NA (blank).
+.dw_report_tidy <- function(s) {
+  scale <- max(abs(s[["min"]]), abs(s[["max"]]))
+  for (k in c("mean", "sd")) {
+    if (!is.na(s[[k]]) && abs(s[[k]]) < 1e-9 * scale) s[[k]] <- 0
+  }
+  s
 }
 
 #' Generate a descriptive-statistics Markdown report from a single CSV file
@@ -169,6 +182,9 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
   # as in Python (it was the row count).
   summarize_data <- function(data, group_var, value_var) {
     if (value_var %in% names(data)) {
+      # Text in the value column ("<5", "..") is missing, as Python's
+      # pd.to_numeric(errors = "coerce"); readr reads such a column as text.
+      data[[value_var]] <- suppressWarnings(as.numeric(data[[value_var]]))
       data |>
         dplyr::group_by(!!rlang::sym(group_var)) |>
         dplyr::summarise(
