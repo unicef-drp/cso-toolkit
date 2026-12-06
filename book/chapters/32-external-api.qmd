@@ -214,7 +214,7 @@ To the sidecar's standard fields, `dw_api_fetch` adds a `metadata` block that re
 }
 ```
 
-`fetch_args` lets a reviewer, or a later producer, see exactly which parameters produced the frozen result. `fetched_at` and `elapsed_secs` give its age and its cost, and `refresh_flag` says whether it was a first fetch or a deliberate re-pull. Whatever you pass as `metadata =` is merged on top, which is how a load-bearing fetch carries a reason, a ticket or a vintage into the sidecar.
+`fetch_args` lets a reviewer, or a later producer, see exactly which parameters produced the frozen result. `fetched_at` and `elapsed_secs` give its age and its cost, and `refresh_flag` says whether it was a first fetch or a deliberate re-pull. Whatever you pass as `metadata =` is added to it, which is how a load-bearing fetch carries a reason, a ticket or a vintage into the sidecar. A key the toolkit sets itself (`api`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`, `fetch_args`, `previous_fetch`) keeps the toolkit's value, in R and Python, and `dw_api_fetch` warns that it dropped yours.
 
 The two languages treat credentials differently. Python replaces the value of any `fetch_args` key whose name looks sensitive (it contains `token`, `auth`, `password`, `secret`, `api_key`, `headers`, `cookie`, `bearer` or a similar substring) with `"<redacted>"` before the sidecar is written. R stores `fetch_args` as passed, so a credential you pass through `...` in R ends up in the sidecar.
 

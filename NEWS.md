@@ -57,6 +57,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `test_profile_user_block.py`, `test_config_user_block.do` (check 9) and
   `test_dw_stata_helpers.py`.
 
+- **`dw_api_fetch(metadata = )` cannot replace a key the toolkit sets.**
+  For `api`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`,
+  `fetch_args` and `previous_fetch`, the cache's provenance keeps the
+  toolkit's value, and a warning in the envelope names the keys dropped.
+  Python let the caller's value win; R kept both copies in the list and
+  wrote the toolkit's, silently. The caller's other keys are kept. Step 4,
+  decision 4 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_api-metadata.R`, `test_dw_api_cache.py`.
+
 ### Fixed
 
 - **Stata's `dw_compare` compares the columns both files share**, as its
