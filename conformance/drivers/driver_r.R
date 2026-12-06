@@ -971,6 +971,13 @@ cases <- list(
 		), id)
 	},
 
+	use_blank_text_cell = function(id) {
+		plain()
+		x <- as.data.frame(dw_use(fx("blank_text.csv")))
+		x <- x[order(x$id), ]
+		out_json(list(missing = is.na(x$s), rows = nrow(x)), id)
+	},
+
 	isid_keys = function(id) {
 		plain()
 		refused <- function(expr) {

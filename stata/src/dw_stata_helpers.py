@@ -45,12 +45,16 @@ def parse_iso(x) -> Optional[_dt.datetime]:
 
 
 def current_user() -> str:
-    """USERNAME, LOGNAME, USER, LNAME: R's .dw_current_user() order."""
+    """USERNAME, LOGNAME, USER, LNAME, then the OS user: R's .dw_current_user() order."""
     for var in ("USERNAME", "LOGNAME", "USER", "LNAME"):
         u = os.environ.get(var, "")
         if u:
             return u
-    return ""
+    try:
+        import getpass
+        return getpass.getuser() or ""
+    except Exception:  # no variable set and no password entry
+        return ""
 
 
 def read_sidecar(path: str) -> Optional[dict]:

@@ -56,6 +56,7 @@
 #'   drive letters, so a dead-mapped Z: cannot hang the profile; other paths
 #'   use `dir.exists()`.
 #' @param author Character. Author name for the header. Defaults to the
+#'   current user: `USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the
 #'   system user.
 #' @param overwrite Logical. If `FALSE` (default), stops when the target
 #'   file already exists.
@@ -86,7 +87,7 @@ create_profile <- function(repo_name,
                            output_path = ".",
                            include_dw_mode = TRUE,
                            include_z_drive_check = FALSE,
-                           author = Sys.getenv("USERNAME", unset = Sys.info()[["user"]]),
+                           author = .dw_current_user(),
                            overwrite = FALSE,
                            verbose = NULL,
                            debug = NULL) {
@@ -128,7 +129,12 @@ create_profile <- function(repo_name,
     "USERNAME    <- Sys.getenv(\"USERNAME\")",
     "USERPROFILE <- Sys.getenv(\"USERPROFILE\")",
     "USER        <- Sys.getenv(\"USER\")",
-    "if (USERNAME == \"\" || is.na(USERNAME)) USERNAME <- Sys.getenv(\"USER\")",
+    "# USERNAME, then LOGNAME, USER, LNAME, then the system user: the order",
+    "# the toolkit records in sidecars.",
+    "if (!nzchar(USERNAME)) USERNAME <- Sys.getenv(\"LOGNAME\")",
+    "if (!nzchar(USERNAME)) USERNAME <- USER",
+    "if (!nzchar(USERNAME)) USERNAME <- Sys.getenv(\"LNAME\")",
+    "if (!nzchar(USERNAME)) USERNAME <- Sys.info()[[\"user\"]]",
     "if (USERPROFILE == \"\" || is.na(USERPROFILE)) USERPROFILE <- \"~\"",
     "",
     "#----------------------------------------",
@@ -188,7 +194,7 @@ create_profile <- function(repo_name,
     "#----------------------------------------",
     "# ~/.config/user_config.yml serves every cso-toolkit project (template:",
     "# DW-Production's _config_template/user_config.yml). Settings sit in a",
-    "# block named after the user (USERNAME on Windows, USER elsewhere);",
+    "# block named after the user (USERNAME, then LOGNAME, USER, LNAME, then the system user);",
     "# top-level keys are read as a fallback.",
     "config_path <- file.path(USERPROFILE, \".config\", \"user_config.yml\")",
     "if (!requireNamespace(\"yaml\", quietly = TRUE)) {",

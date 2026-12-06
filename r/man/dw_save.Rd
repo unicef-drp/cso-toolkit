@@ -67,9 +67,11 @@ path is suffixed with `.gz` and `fwrite(compress = "gzip")` is used.}
 
 \item{overwrite}{Logical or `NULL` (sentinel). When `NULL` (the
 v0.4.1 default), the value resolves to `TRUE` in reviewer mode
-(scratch writes under the local sandbox are safe to re-run) and
-`FALSE` in producer mode (must be explicit; re-runs against the
-canonical deposit require deliberate overwrite confirmation). When
+for a sandbox target (scratch writes under the local sandbox are safe
+to re-run) and `FALSE` otherwise: in producer mode, with no mode set,
+and for a canonical or Z: target even with `allow_canonical_write`
+(must be explicit; re-runs against the canonical deposit require
+deliberate overwrite confirmation). When
 explicitly set, the check examines ALL destinations that will
 actually be written (primary, Teams mirror, Z: mirror); `dw_save()`
 stops if any of them already exists. Pass `TRUE` to replace existing

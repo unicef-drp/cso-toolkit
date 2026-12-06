@@ -110,6 +110,22 @@ def test_json_str_and_user(monkeypatch):
     assert h.current_user() == "lg"
 
 
+# Step 4, decision 3 (docs/qa-audit-2026-12-05/decisions.md): with no
+# variable set, the operating system's user, as in R and Python; it gave "".
+def test_current_user_falls_back_to_the_os_user(monkeypatch):
+    import getpass
+    for k in ("USERNAME", "LOGNAME", "USER", "LNAME"):
+        monkeypatch.setenv(k, "")
+    monkeypatch.setattr(getpass, "getuser", lambda: "osuser")
+    assert h.current_user() == "osuser"
+
+    def _no_user():
+        raise OSError("no user")
+
+    monkeypatch.setattr(getpass, "getuser", _no_user)
+    assert h.current_user() == ""
+
+
 # dw_save's git calls give up after a timeout, as in R and Python: 60 s by
 # default, or CSO_GIT_TIMEOUT. A timeout counts as "not settled" (fail
 # closed). Before, this helper used 15 s, Python 10 s and R none.
