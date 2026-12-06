@@ -18,7 +18,7 @@ The audit in this folder and the line-up batches of step 3 (#292–#305) left 14
 | 8 | **Stata's sidecar keys.** Stata writes `idvars` and `datasignature`; R and Python write `isid`. | Stata also writes `isid`, with the same value as `idvars`, and keeps `idvars` and `datasignature`. | — |
 | 9 | **Python's `test_scripts` rule `io-open-write`** also flags a read-mode `open()`: it blanks string literals before matching, so it cannot see the mode. | Renamed `io-open`. `# cso-allow: io-open-write` keeps working. | — |
 | 10 | **`test_scripts` custom rules with `raw`.** R matches the line before string literals are scrubbed; Python ignores the key. | Python implements `raw = True`. | — |
-| 11 | **`generate_markdown_report`'s statistics.** (1) Format: R gives about two significant digits (`12,346`), Python two decimals (`12,345.67`) and three significant digits below 1. (2) R counts NA as a unique case, Python does not. (3) The summary N: rows in R, non-missing values in Python. (4) The SD of one value: `NA` in R, blank in Python. | R follows Python on all four. The `markdown_report` parity case then checks the statistics too. | — |
+| 11 | **`generate_markdown_report`'s statistics.** (1) Format: R gives about two significant digits (`12,346`), Python two decimals (`12,345.67`) and three significant digits below 1. (2) R counts NA as a unique case, Python does not. (3) The summary N: rows in R, non-missing values in Python. (4) The SD of one value: `NA` in R, blank in Python. | R follows Python on all four. The `markdown_report` parity case then checks the statistics too. | #318 |
 
 ## Recorded
 
