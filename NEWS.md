@@ -66,6 +66,34 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   decision 4 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
   `test-dw_api-metadata.R`, `test_dw_api_cache.py`.
 
+- **R's fetchers give the envelope for HTTP failures, as Python's do.**
+  Every R fetcher that reads a URL (`uis`, `sdmx_codelist`, `unsd_sdg`,
+  `github_raw`, `http`, `json_get`, `csv`) goes through one helper. A
+  timeout, an unreachable host or an HTTP status of 400 or more stops
+  with `[cso_toolkit.dw_api]`, the method, the URL and a fix. The status
+  error adds the first 300 characters of the body. R showed `httr`'s,
+  curl's or `jsonlite`'s own message. Only curl's errors count as network
+  failures; an error in the arguments is shown as it is. The timeout
+  advice names `config = httr::timeout(600)`, which must be named. `csv`
+  still reads a local path directly; `json_get`, as in Python, now
+  refuses one with the envelope (R read local `.json` files before).
+- **R decodes a fetched body without losing it.** R reads the body by the
+  charset the server declares; without one, as UTF-8 when it is valid
+  UTF-8 and otherwise as Latin-1, with a warning. Before, one byte that
+  was not valid UTF-8 (a `ô` in a cp1252 file) made `csv`, `github_raw`
+  and `unsd_sdg` return, and `dw_api_fetch` cache, an empty table.
+- **R's `httr` moves from Suggests to Imports.** Every R fetcher that
+  reads a URL needs it now, including `uis`, `json_get`, `github_raw`
+  and `csv`, which needed only `jsonlite` and `readr`.
+- **R's `uis` fetcher returns a table or refuses, as Python's does.** It
+  returns the `records` member, any top-level array (`[]` is an empty
+  table), or an object of scalars as one row (a null reads as missing). Any other body is refused with the envelope, pointing to
+  `api = "json_get"`; R returned it as parsed, which the CSV cache could
+  not hold. A body that is not JSON is refused with its first 300
+  characters. Step 4, decision 5
+  (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_api-http-errors.R`, `test-dw_api-fetchers.R`.
+
 ### Fixed
 
 - **Stata's `dw_compare` compares the columns both files share**, as its
