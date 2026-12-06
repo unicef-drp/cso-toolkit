@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.3 06DEC2026}{...}
+{* *! version 1.4 06DEC2026}{...}
 {viewerjumpto "Syntax" "dw_compare##syntax"}{...}
 {viewerjumpto "Description" "dw_compare##description"}{...}
 {viewerjumpto "Options" "dw_compare##options"}{...}
@@ -68,11 +68,13 @@ all non-id columns common to both files are compared.{p_end}
 
 {phang}
 {cmd:tol(}{it:#}{cmd:)} — numeric tolerance for value differences (default
-{bf:1e-8}). Strings are compared exactly.{p_end}
+{bf:1e-8}), applied to every numeric variable. Strings are compared as in
+R and Python: trimmed, with {bf:""}, {bf:"NA"}, {bf:"N/A"}, {bf:"NULL"}
+and {bf:"."} read as one value.{p_end}
 
 {phang}
 {cmdab:report(}{it:string}{cmd:)} — optional path for a Markdown summary
-file (row counts + per-column n_diff).{p_end}
+file (row counts, changed rows and cells, per-column n_diff).{p_end}
 
 {phang}
 {cmdab:label(}{it:string}{cmd:)} — label printed in the summary header
@@ -115,6 +117,8 @@ summary and returned in {cmd:r(col_only_ref)} or {cmd:r(col_only_cur)}.{p_end}
 {cmd:r(n_added)}   — rows in current, not in reference{break}
 {cmd:r(n_removed)} — rows in reference, not in current{break}
 {cmd:r(n_common)}  — rows in both{break}
+{cmd:r(n_changed_rows)} — common rows with at least one differing value,
+as R and Python count changed rows{break}
 {cmd:r(n_changed)} — total cells differing on common rows{break}
 {cmd:r(col_changed)}   — columns with at least one diff{break}
 {cmd:r(col_identical)} — columns with zero diffs{break}

@@ -13,6 +13,7 @@
 | `collab_project_file` | json | dw_set_collaboration writes the same cso_project.yml (LF) and baselines existing sidecars once; dw_collaboration finds it from a subfolder, stops at the repository root, and both stop with the envelope on bad input or in reviewer mode | checked | checked | gap |
 | `compare_counts` | json | dw_compare counts added, removed and changed rows the same way (tolerance 1e-6) | checked | checked | checked |
 | `compare_diagnose` | json | dw_compare(diagnose = TRUE) profiles the mismatch the same way | checked | checked | gap |
+| `compare_fold_strings` | json | dw_compare folds the missing-equivalent strings and counts a row with two changed cells once | checked | checked | checked |
 | `compare_same_file` | json | dw_compare refuses to compare a file with itself | checked | checked | checked |
 | `config_user_block` | json | dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default | checked | checked | checked |
 | `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | gap |
@@ -50,7 +51,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | gap |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-47 cases: 100 language checks, 41 gaps, 0 divergences. A certificate records each check as a pass.
+48 cases: 103 language checks, 41 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
