@@ -6,6 +6,23 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Changed
+
+- **Python's `dw_compare()` handles an empty or missing side as R's
+  does.**
+  - An empty side warns: an empty current reports every reference row
+    as removed, an empty reference every current row as added.
+  - A missing or unreadable reference path is a first deposit, with a
+    warning that says why. It raised from `dw_use()` before.
+  - `None` counts as empty, and both sides absent stops with the
+    envelope.
+
+  Python compared an empty side silently. **Stata's `dw_compare` warns
+  on an empty side too** (v1.4) and still stops with 601 on a missing
+  file. Step 4, decision 6 (`docs/qa-audit-2026-12-05/decisions.md`).
+  Tests: `test_dw_compare_degenerate.py`, `test_dw_compare.do` (check
+  9).
+
 ### Fixed
 
 - **Stata's `dw_compare` compares the columns both files share**, as its
