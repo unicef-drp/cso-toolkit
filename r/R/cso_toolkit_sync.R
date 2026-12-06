@@ -361,21 +361,30 @@
 	if (nzchar(env)) env else NULL
 }
 
+.CSO_PKG <- "cso_toolkit/"
+
 #' Where a vendored file lives in the toolkit repository
 #'
-#' `*.R` maps to `r/R/`, `*.py` to `python/src/`. `README.md` maps to the
-#' folder of the other vendored files (`files`): `r/R/README.md` when they
-#' are all R, `python/src/README.md` when they are all Python. A README is
-#' synced only when the manifest lists it: a scaffolded repository's
-#' `00_functions/README.md` comes from the project template instead.
+#' `cso_toolkit/<path>` (the Python package copy) maps to
+#' `python/src/<path>`, whatever the file type. A flat `*.R` maps to
+#' `r/R/`, a flat `*.py` to `python/src/`. A flat `README.md` maps to the
+#' folder of the other flat vendored files (`files`): `r/R/README.md` when
+#' they are all R, `python/src/README.md` when they are all Python. A
+#' README is synced only when the manifest lists it: a scaffolded
+#' repository's `00_functions/README.md` comes from the project template
+#' instead.
 #' @keywords internal
 #' @noRd
 .cso_upstream_path <- function(f, fn, files = f) {
+	if (startsWith(f, .CSO_PKG) && nchar(f) > nchar(.CSO_PKG) && !endsWith(f, "/")) {
+		return(paste0("python/src/", substring(f, nchar(.CSO_PKG) + 1L)))
+	}
 	if (grepl("\\.[Rr]$", f)) return(paste0("r/R/", f))
 	if (grepl("\\.py$", f)) return(paste0("python/src/", f))
 	if (identical(f, "README.md")) {
-		has_r <- any(grepl("\\.[Rr]$", files))
-		has_py <- any(grepl("\\.py$", files))
+		flat <- files[!grepl("/", files, fixed = TRUE)]
+		has_r <- any(grepl("\\.[Rr]$", flat))
+		has_py <- any(grepl("\\.py$", flat))
 		if (has_r && !has_py) return("r/R/README.md")
 		if (has_py && !has_r) return("python/src/README.md")
 		stop(sprintf(
@@ -383,8 +392,53 @@
 			fn, if (has_r) "both" else "neither"), call. = FALSE)
 	}
 	stop(sprintf(
-		"[cso_toolkit.%s] Cannot tell where the vendored file %s lives in cso-toolkit.\n Why: vendored files are mapped by extension: *.R to r/R/, *.py to python/src/ (and README.md to the folder of the others).\n Fix: remove %s from `vendored:` in .toolkit_manifest.yml (vendor it by hand), or fix the file name.",
+		"[cso_toolkit.%s] Cannot tell where the vendored file %s lives in cso-toolkit.\n Why: vendored files are mapped by extension: *.R to r/R/, *.py to python/src/ (and README.md to the folder of the others); cso_toolkit/<path> maps to python/src/<path>.\n Fix: remove %s from `vendored:` in .toolkit_manifest.yml (vendor it by hand), or fix the file name.",
 		fn, f, f), call. = FALSE)
+}
+
+#' The files of a vendored package copy, as `cso_toolkit/<path>`
+#'
+#' Bytecode (`__pycache__/`, `*.pyc`, `*.pyo`) and the pull's own temporary
+#' files are not part of the copy.
+#' @keywords internal
+#' @noRd
+.cso_pkg_local_files <- function(pkg) {
+	if (!dir.exists(pkg)) return(character(0))
+	rel <- list.files(pkg, recursive = TRUE, all.files = TRUE, no.. = TRUE)
+	rel <- gsub("\\", "/", rel, fixed = TRUE)
+	drop <- grepl("(^|/)__pycache__/", rel) | grepl("\\.py[co]$", rel) | grepl("\\.cso_tmp$", rel)
+	paste0(.CSO_PKG, rel[!drop])
+}
+
+#' The manifest's `vendored:` list, with the package folder expanded
+#'
+#' The folder entry `cso_toolkit/` becomes every file under `python/src/`
+#' at the tag and every file already in the local copy, so files new
+#' upstream are added and files removed upstream are kept and reported.
+#' Listed files keep their order; the folder's files follow at its place,
+#' sorted by code point (`method = "radix"`, as Python's `sorted()`).
+#' @keywords internal
+#' @noRd
+.cso_vendored_files <- function(m, mdir, tree, fn) {
+	out <- character(0)
+	for (e in as.character(unlist(m$vendored))) {
+		if (endsWith(e, "/")) {
+			if (!identical(e, .CSO_PKG)) {
+				stop(sprintf(
+					"[cso_toolkit.%s] `vendored:` lists the folder %s, which the sync helpers cannot map.\n Why: the one folder entry is cso_toolkit/, the Python package copy (python/src/ at the tag); every other entry names one file.\n Fix: list the files of %s one by one, or rename the package copy's folder to cso_toolkit/.",
+					fn, e, e), call. = FALSE)
+			}
+			up <- .cso_git_out(tree$dir, "-c", "core.quotepath=off", "ls-tree", "-r", "--name-only",
+			                   tree$sha, "--", "python/src") %||% character(0)
+			up <- up[startsWith(up, "python/src/")]
+			files <- unique(c(paste0(.CSO_PKG, substring(up, nchar("python/src/") + 1L)),
+			                  .cso_pkg_local_files(file.path(mdir, "cso_toolkit"))))
+			out <- c(out, sort(setdiff(files, out), method = "radix"))
+		} else if (!(e %in% out)) {
+			out <- c(out, e)
+		}
+	}
+	out
 }
 
 #' The release tag a call works on: the argument, or the latest
@@ -516,7 +570,7 @@
 #' @keywords internal
 #' @noRd
 .cso_diff_core <- function(m, mdir, tree, fn) {
-	files <- as.character(unlist(m$vendored))
+	files <- .cso_vendored_files(m, mdir, tree, fn)
 	up <- vapply(files, .cso_upstream_path, character(1), fn = fn, files = files,
 	             USE.NAMES = FALSE)
 	edits <- as.character(unlist(m$local_edits))
@@ -626,9 +680,13 @@
 }
 
 #' Write bytes atomically: a temporary file in the same folder, then rename
+#'
+#' Creates the folder when missing (a package file new upstream, in a new
+#' subfolder).
 #' @keywords internal
 #' @noRd
 .cso_write_atomic <- function(bytes, dest) {
+	if (!dir.exists(dirname(dest))) dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
 	tmp <- file.path(dirname(dest), paste0(".", basename(dest), ".cso_tmp"))
 	writeBin(bytes, tmp)
 	if (!file.rename(tmp, dest)) {
@@ -778,8 +836,9 @@
 #'
 #' Compares every file listed under `vendored:` in `.toolkit_manifest.yml`
 #' with the same file at a cso-toolkit release tag (`*.R` from `r/R/`,
-#' `*.py` from `python/src/`) and prints a short summary. Nothing is
-#' written.
+#' `*.py` from `python/src/`; the folder entry `cso_toolkit/` stands for
+#' every file of `python/src/`, the Python package copy) and prints a short
+#' summary. Nothing is written.
 #'
 #' The tag is read from git history, never from a working tree: from the
 #' local clone named by `toolkit_source` (or the `CSO_TOOLKIT_ROOT`
@@ -832,7 +891,8 @@
 #' `[cso_toolkit.cso_toolkit_diff]` in reviewer mode without a local
 #' `toolkit_source`; when the manifest has no `source:`; when the tag does
 #' not exist or GitHub cannot be reached; for a vendored file that is
-#' neither `.R` nor `.py`.
+#' neither `.R` nor `.py` (outside the `cso_toolkit/` package copy), and for
+#' a folder entry other than `cso_toolkit/`.
 #'
 #' @examples
 #' \dontrun{
