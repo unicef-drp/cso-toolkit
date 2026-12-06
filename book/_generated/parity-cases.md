@@ -45,13 +45,14 @@
 | `time_window_latest` | values | apply_time_window keeps each country's latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones | checked | checked | gap |
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | gap |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | gap |
+| `use_blank_text_cell` | json | dw_use reads a blank cell and an empty quoted field in a text column as missing | checked | checked | checked |
 | `vendor_check_target` | json | cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically | checked | checked | gap |
 | `vendor_update_path` | json | cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals | checked | checked | gap |
 | `verbosity_options` | json | dw_verbosity sets the dw.verbose and dw.debug options, leaves a setting it is not given unchanged, and invisibly returns the effective settings, where debug implies verbose | checked | gap | gap |
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | gap |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-48 cases: 103 language checks, 41 gaps, 0 divergences. A certificate records each check as a pass.
+49 cases: 106 language checks, 41 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

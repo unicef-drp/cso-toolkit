@@ -138,10 +138,9 @@ In a project set to `collaboration: multi-producer`, `dw_save` also refuses to r
 
 ### The overwrite gate
 
-`dw_save` will not silently replace an existing deposit, and the default depends on the language:
+`dw_save` will not silently replace an existing deposit:
 
-- **R.** `overwrite = NULL` (the default) resolves to `TRUE` in reviewer mode, because the sandbox is gitignored and safe to re-run, and to `FALSE` in producer mode or when no mode is set.
-- **Python.** `overwrite=False` in every mode, so a reviewer re-run also needs `overwrite=True`.
+- **R and Python.** `overwrite = NULL` (`None` in Python), the default, resolves to `TRUE` in reviewer mode for a sandbox target, because the sandbox is gitignored and safe to re-run, and to `FALSE` in producer mode, when no mode is set, and for a canonical or Z: target, even with `allow_canonical_write = TRUE`.
 - **Stata.** No `overwrite` option: `save, replace` always replaces the primary, and the canonical deposits are protected by the reviewer-mode guard instead.
 
 When the gate is closed, it checks every destination the write will touch (the primary and, for a producer, the Teams and Z: mirrors) and stops if any already exists (Python raises `FileExistsError`). Pass `overwrite = TRUE` to replace.
@@ -180,6 +179,8 @@ dw_use , filename("dw_ed_edu") path("$teamsWrkData/ed")
 :::
 
 In Stata a file name without an extension is read as `.dta`, and `path()` may be left out when `filename()` is a full path. Stata reads a `.csv` with every column as text and then converts each column that is wholly numeric, one column at a time, so one stray value leaves only its own column as a string.
+
+A blank cell in a text column of a `.csv`, `.tsv` or `.txt` file reads as missing in all three languages: `NA` in R, `NaN` in Python, and `""`, the missing string, in Stata. So does an empty quoted field (`""`). A literal `NA` is missing in R and Python but the text `"NA"` in Stata. In R, passing `na.strings` hands the choice back to `fread`; `na.strings = NULL` keeps blanks as `""`. Parity case `use_blank_text_cell` checks the three agree.
 
 ### Mode-aware read routing
 
@@ -427,15 +428,16 @@ dw_compare , current("dw_ed_edu.dta") reference("ref_dw_ed_edu.dta") ///
 ```
 :::
 
-The languages differ in five ways:
+The languages differ in four ways:
 
 - **Arguments.** R and Python take `value_cols` and `numeric_value_cols`; Stata takes `valuevars()` and decides numeric or string comparison from each variable's storage type.
 - **Tolerance.** The default is `1e-5` in R and Python and `1e-8` in Stata, so set `tol` explicitly when it matters. R and Python apply it only to the columns named in `numeric_value_cols` (the others are compared as strings), Stata to every numeric variable.
-- **A first deposit.** R treats a missing or unreadable reference as empty, with a warning, so every current row reports as added. Python raises `FileNotFoundError` for a missing reference path (pass an empty DataFrame for a first deposit), and Stata stops with error 601.
 - **Key columns.** R and Python trim and fold the `by` columns as they do the value columns, so `" AGO"` and `"AGO"`, or `"NA"` and `""`, are one key. Stata merges on the `idvars()` values as stored, so the same pair is one added and one removed row.
 - **Output.** Stata prints a console summary and, with `report()`, writes a short Markdown file of row counts and per-column change counts, sized for a publication-gate check. Its `r(n_changed_rows)` is R's and Python's changed-row count; `r(n_changed)` counts the changed cells.
 
 In the value columns, all three trim strings and read `""`, `"NA"`, `"N/A"`, `"NULL"` and `"."` as one value before comparing.
+
+**An empty or missing side.** An empty side is compared, with a warning, in all three languages: an empty reference is a first deposit, so every current row reports as added, and an empty current reports every reference row as removed. In R and Python a missing or unreadable reference path is also a first deposit (the warning says why it could not be read), `NULL` / `None` counts as empty, as does a frame with no columns (`data.frame()`, `pd.DataFrame()`), and both sides absent stops. Stata stops with error 601 on a missing file.
 
 **When the counts are not enough.** `diagnose = TRUE` adds a `profile`, also available on its own as `dw_diff_profile(cmp, by, numeric_value_cols, top_n = 5)`, where `top_n` is how many key values to list per key.
 

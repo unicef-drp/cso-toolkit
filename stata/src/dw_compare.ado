@@ -1,8 +1,11 @@
-*! version 1.4 06DEC2026 cso-toolkit cso-toolkit@unicef.org
-*! v1.4: returns r(n_changed_rows), the common rows with at least one
+*! version 1.5 06DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! v1.5: returns r(n_changed_rows), the common rows with at least one
 *!       changed value, as R and Python count them; r(n_changed) stays the
 *!       changed cells. Strings are compared as in R and Python: trimmed,
 *!       with "", "NA", "N/A", "NULL" and "." read as one value.
+*! v1.4: an empty side is compared with a warning, as in R and Python: an
+*!       empty reference is a first deposit (every current row added), an
+*!       empty current reports every reference row removed.
 *! v1.3: compares the columns common to both files, as the help says (a
 *!       column on one side only stopped with r(111)), returned as
 *!       r(col_only_ref) / r(col_only_cur); report() writes the paths and
@@ -226,6 +229,18 @@ program define   dw_compare, rclass
     }
     quietly count if `row_changed'
     local n_changed_rows = r(N)
+
+    * An empty side makes added / removed a mass delta (all added or all
+    * removed): say so, as R and Python warn (step 4, decision 6,
+    * docs/qa-audit-2026-12-05/decisions.md). A missing file stops (601).
+    if `n_ref' == 0 {
+        noi di as text "{phang}[cso_toolkit.dw_compare] Warning: reference is empty -- treating it as a first deposit: every current row reports as added.{p_end}"
+        noi di as text "{phang}  Fix: expected on a first deposit; otherwise check that reference() holds the deposited data.{p_end}"
+    }
+    if `n_cur' == 0 {
+        noi di as text "{phang}[cso_toolkit.dw_compare] Warning: current is empty -- every reference row reports as removed.{p_end}"
+        noi di as text "{phang}  Fix: check that the step that writes current() produced data.{p_end}"
+    }
 
     *----------------------------------------------------------
     * 5. Console summary

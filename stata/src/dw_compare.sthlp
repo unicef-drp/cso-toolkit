@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.4 06DEC2026}{...}
+{* *! version 1.5 06DEC2026}{...}
 {viewerjumpto "Syntax" "dw_compare##syntax"}{...}
 {viewerjumpto "Description" "dw_compare##description"}{...}
 {viewerjumpto "Options" "dw_compare##options"}{...}
@@ -109,6 +109,12 @@ a {cmd:valuevars()} column from either file (error 198), when
 459), and when the files share no column besides {cmd:idvars()} (error
 198). A column in one file only is not compared; it is listed in the
 summary and returned in {cmd:r(col_only_ref)} or {cmd:r(col_only_cur)}.{p_end}
+
+{pstd}
+A file with no rows is compared, with a warning, as in R and Python: an
+empty reference is treated as a first deposit, so every current row
+reports as added; an empty current reports every reference row as
+removed.{p_end}
 
 {marker returns}{...}
 {title:Returns}

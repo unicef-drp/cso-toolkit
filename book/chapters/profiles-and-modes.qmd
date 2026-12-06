@@ -11,7 +11,7 @@ The idea that holds it together is *single-switch routing*. You set `dw_mode` on
 
 ## The switch: `dw_mode` in `user_config.yml`
 
-Each person keeps a configuration file at `~/.config/user_config.yml` (on Windows, `%USERPROFILE%/.config/user_config.yml`). It is per machine and per user and is never committed. One file serves every CSO project on the machine. Following DW-Production's template (`_config_template/user_config.yml`, which `create_official_stats_project()` also writes), your settings sit in a block named after your user name: `USERNAME` on Windows, `USER` on macOS and Linux.
+Each person keeps a configuration file at `~/.config/user_config.yml` (on Windows, `%USERPROFILE%/.config/user_config.yml`). It is per machine and per user and is never committed. One file serves every CSO project on the machine. Following DW-Production's template (`_config_template/user_config.yml`, which `create_official_stats_project()` also writes), your settings sit in a block named after your user name: `USERNAME`, then `LOGNAME`, `USER` and `LNAME`, then the operating system's user. That is the name the toolkit records in sidecars, in all three languages.
 
 ```yaml
 jpazevedo:
@@ -104,7 +104,7 @@ dw_load_config, filepath("`c(tmpdir)'/dw_test_config.yml") user(tester) project(
 ```
 
 - **`filepath()`** overrides the default path, `$HOME/.config/user_config.yml`, then `%USERPROFILE%/.config/user_config.yml`. Note the order: Stata looks at `HOME` first, the R and Python profiles at `USERPROFILE` first. If both are set and differ, pass `filepath()`.
-- **`user()`** is the block to read. The default is `USERNAME`, then `USER`, then `c(username)`, the profiles' order.
+- **`user()`** is the block to read. The default is `USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then `c(username)`, the profiles' order.
 - **`project()`** is the name looked up in `dw_mode_by_project`. The default is the name of the folder holding `.git`, searched upward from the working directory. Always pass it in a profile: in a git worktree the folder name is not the project.
 
 The parser handles the subset the schema needs: `key: value` lines, nesting by indentation two levels deep (the user block, then `dw_mode_by_project`), optional single or double quotes, blank lines, `#` comments and trailing inline comments. It does not handle lists, anchors or multi-line strings. Any other block, such as a `datalib:` block another tool reads, is skipped whole, so its keys never become toolkit globals. Unknown keys are ignored.
@@ -368,7 +368,7 @@ In Python every argument after `repo_name` is keyword-only, and the function rai
 
 The generated profile opens with a header (title, filename, author, timestamp, a pointer to the toolkit repository) and a reproducibility seed (`set.seed(12345)` / `random.seed(12345)`), then nine numbered blocks:
 
-1. **User identification.** Reads `USERNAME`, falling back to `USER`, and `USERPROFILE`, falling back to the home folder, so the same file works on Windows, macOS and Linux.
+1. **User identification.** Reads `USERNAME`, falling back to `LOGNAME`, `USER`, `LNAME` and the operating system's user, and `USERPROFILE`, falling back to the home folder, so the same file works on Windows, macOS and Linux.
 2. **Flags and controls**, such as `create_missing_folders <- FALSE`.
 3. **Repository name and root**: the literal `repo_name <- "DW-Production"`, then `rootFolder` (the working directory, unless you set `rootFolder` before sourcing the profile) and `projectFolder <- rootFolder`, the folder that sector scripts build their paths from.
 4. **Z: drive advisory** (only with `include_z_drive_check`). Non-blocking, with the three-second `vol` probe described above.
@@ -555,7 +555,7 @@ Set the first two for the session with `dw_verbosity(verbose = , debug = )`, whi
 
 | Variable | Read by | Effect |
 |---|---|---|
-| `USERNAME`, then `LOGNAME`, `USER`, `LNAME` | the profiles, `dw_save`, `dw_load_config` | Your user name: the block read from `user_config.yml` (the profiles try `USERNAME`, then `USER`), the `user` in every sidecar, and the identity the multi-producer guards compare. |
+| `USERNAME`, then `LOGNAME`, `USER`, `LNAME` | the profiles, `dw_save`, `dw_load_config` | Your user name, in this order and then the operating system's user: the block read from `user_config.yml`, the `user` in every sidecar, the identity the multi-producer guards compare, `pulled_by`, and the user in report preambles and generated headers. |
 | `USERPROFILE`, `HOME` | the profiles, `dw_load_config` | Where `~/.config/user_config.yml` is. R and Python try `USERPROFILE` first, Stata `HOME` first (see above). |
 | `CSO_GIT_TIMEOUT` | `dw_save` in all three languages | Seconds each git call may take in a multi-producer project; default 60, fractions round up to a whole second ([Roles and the mode contract](21-roles-and-modes.qmd)). |
 | `CSO_TOOLKIT_ROOT` | `cso_toolkit_check`, `_diff`, `_pull`, `_sync`, `create_*_project(vendor = TRUE)` | A local cso-toolkit clone to read release tags from, when `toolkit_source` is not passed ([Vendoring and updates](vendoring-and-updates.qmd)). |

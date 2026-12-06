@@ -650,7 +650,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>This wrapped transport envelope is a Python feature. The R fetchers call <code>httr::stop_for_status()</code>, so an R transport failure surfaces as a raw <code>httr</code> condition without the <code>[cso_toolkit.*]</code> prefix. Don’t grep for the prefix on the R side of a transport error; match on the function and the HTTP status instead.</p>
+<p>R gives the same three messages, with the same prefix, method, URL and fix, as errors from its own HTTP helper, so the prefix can be matched in both languages.</p>
 </div>
 </div>
 </div>

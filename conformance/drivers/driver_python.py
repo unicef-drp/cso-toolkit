@@ -421,6 +421,12 @@ def save_line_endings(cid: str) -> None:
               "gz_saves_identical": gz_a == gz_b}, cid)
 
 
+def use_blank_text_cell(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("blank_text.csv")).sort_values("id")
+    out_json({"missing": [bool(v) for v in x["s"].isna()], "rows": len(x)}, cid)
+
+
 def _refused(fn) -> dict:
     try:
         fn()
@@ -1311,6 +1317,7 @@ CASES = {
     "stage_lifecycle": stage_lifecycle,
     "file_sha256": file_sha256,
     "save_line_endings": save_line_endings,
+    "use_blank_text_cell": use_blank_text_cell,
 }
 
 for cid in case_ids:

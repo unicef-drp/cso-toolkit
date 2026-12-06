@@ -96,6 +96,21 @@ program define case_io_edge_values
     _cert_roundtrip edge_values.csv io_edge_values "REF_AREA TIME_PERIOD"
 end
 
+* missing() of the text column s by row: "" is Stata's missing string.
+program define case_use_blank_text_cell
+    local id use_blank_text_cell
+    dw_use, filename(blank_text.csv) path("$CERT_FIX")
+    destring id, replace
+    sort id
+    local body
+    forvalues i = 1/`=_N' {
+        local sep = cond(`i' > 1, ", ", "")
+        local b = cond(missing(s[`i']), "true", "false")
+        local body "`body'`sep'`b'"
+    }
+    _cert_json, id(`id') body(`"{"missing": [`body'], "rows": `=_N'}"')
+end
+
 program define case_save_isid_duplicate
     local id save_isid_duplicate
     dw_use, filename(duplicate_keys.csv) path("$CERT_FIX")

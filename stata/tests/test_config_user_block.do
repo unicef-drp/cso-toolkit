@@ -113,6 +113,32 @@ assert "`r(project)'" == "proj-zz"
 assert "$dw_mode" == "producer"
 quietly cd "`here'"
 
+* 9. Without user(), the user is USERNAME, then LOGNAME, USER, LNAME, then
+*    c(username): the sidecars' order (step 4, decision 3,
+*    docs/qa-audit-2026-12-05/decisions.md). Stata reads its environment
+*    once, at launch, so child_stata_user.py runs dw_load_config in a child
+*    Stata started with a changed environment (Stata 16+, through Python).
+if c(stata_version) >= 16 {
+    _write_cfg "`cfg'" `"lgchild:"' `"  dw_mode: "reviewer""' ///
+        `"uschild:"' `"  dw_mode: "producer""' `"lnchild:"' `"  dw_mode: "producer""'
+    local repo9 = subinstr(c(pwd), "\", "/", .)
+    local sys9 = subinstr(c(sysdir_stata), "\", "/", .)
+    foreach case in "LOGNAME=lgchild USER=uschild LNAME=lnchild lgchild" ///
+                    "LOGNAME= USER= LNAME=lnchild lnchild" {
+        local want : word 4 of `case'
+        local set : list case - want
+        global cub_child_user
+        version 16: python script "stata/tests/child_stata_user.py", ///
+            args("`repo9'" "`cfg'" "`sys9'" "`c(edition_real)'" "USERNAME=" `set')
+        if substr("$cub_child_user", 1, 5) == "SKIP:" {
+            display as text "NOTE: check 9 not run: $cub_child_user"
+            continue, break
+        }
+        display as text "check 9: `set' -> $cub_child_user"
+        assert "$cub_child_user" == "`want'"
+    }
+}
+
 display as result "PASS: dw_load_config reads the user block, the project override and the top-level fallback."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
