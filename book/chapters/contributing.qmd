@@ -61,7 +61,7 @@ Show the failure in the pull request: quote the failing assertion and its messag
 The reason is that a regression test nobody has seen fail proves nothing. It may never reach the faulty line, or assert something the bug does not change. In the Stata `yaml` package, from which this rule is borrowed, a test that checked only return codes passed for two major versions while the option it covered wrote nothing at all.
 
 Code with no test at all fares no better, and the toolkit has shipped two such cases. Each would have been caught by a test written first and seen to fail:
-- Python's `io-open-write` auditor rule matched nothing until v0.12.0, the release that added its first test.
+- Python's `io-open-write` auditor rule (now `io-open`) matched nothing until v0.12.0, the release that added its first test.
 - R's `api-fromjson-url` rule never fired until v0.12.1 (#237). Lines are matched with their string literals blanked, and the URL it looked for is a string.
 
 A fix that cannot be tested this way, such as a message's wording, says so in the pull request.
