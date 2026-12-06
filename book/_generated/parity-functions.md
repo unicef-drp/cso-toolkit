@@ -55,4 +55,4 @@ Functions with at least one case: R 44 of 44; Python 41 of 41; Stata 8 of 8. A d
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata's helper sha256_file()); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 
-Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_dw_map_drive`, `test_dw_require_no_api`, `test_dw_save_contract`, `test_dw_use_guards`, `test_indent_guard`, `test_reviewer_guard`), and each language's unit tests.
+Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_dw_compare`, `test_dw_map_drive`, `test_dw_require_no_api`, `test_dw_save_contract`, `test_dw_use_guards`, `test_indent_guard`, `test_reviewer_guard`), and each language's unit tests.
