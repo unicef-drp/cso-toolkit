@@ -16,12 +16,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
     warning that says why. It raised from `dw_use()` before.
   - `None` counts as empty, and both sides absent stops with the
     envelope.
+  - In R and Python a frame with no columns (`data.frame()`,
+    `pd.DataFrame()`) counts as absent, like `NULL` / `None`: it takes
+    the other side's columns. It warned and then stopped on "no `by`
+    column".
 
   Python compared an empty side silently. **Stata's `dw_compare` warns
   on an empty side too** (v1.4) and still stops with 601 on a missing
   file. Step 4, decision 6 (`docs/qa-audit-2026-12-05/decisions.md`).
-  Tests: `test_dw_compare_degenerate.py`, `test_dw_compare.do` (check
-  9).
+  Tests: `test_dw_compare_degenerate.py`,
+  `test-dw_io-compare-degenerate.R`, `test_dw_compare.do` (check 9).
 
 ### Fixed
 

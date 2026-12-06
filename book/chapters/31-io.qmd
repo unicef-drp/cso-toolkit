@@ -433,7 +433,7 @@ The languages differ in three ways:
 - **Tolerance.** The default is `1e-5` in R and Python and `1e-8` in Stata, so set `tol` explicitly when it matters.
 - **Output.** Stata prints a console summary and, with `report()`, writes a short Markdown file of row counts and per-column change counts, sized for a publication-gate check.
 
-**An empty or missing side.** An empty side is compared, with a warning, in all three languages: an empty reference is a first deposit, so every current row reports as added, and an empty current reports every reference row as removed. In R and Python a missing or unreadable reference path is also a first deposit (the warning says why it could not be read), `NULL` / `None` counts as empty, and both sides absent stops. Stata stops with error 601 on a missing file.
+**An empty or missing side.** An empty side is compared, with a warning, in all three languages: an empty reference is a first deposit, so every current row reports as added, and an empty current reports every reference row as removed. In R and Python a missing or unreadable reference path is also a first deposit (the warning says why it could not be read), `NULL` / `None` counts as empty, as does a frame with no columns (`data.frame()`, `pd.DataFrame()`), and both sides absent stops. Stata stops with error 601 on a missing file.
 
 **When the counts are not enough.** `diagnose = TRUE` adds a `profile`, also available on its own as `dw_diff_profile(cmp, by, numeric_value_cols, top_n = 5)`, where `top_n` is how many key values to list per key.
 
