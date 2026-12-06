@@ -149,11 +149,15 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     Two differences from R and Python are left for a decision: Stata counts changed cells, R and Python changed rows; and R and Python fold `""`, `"NA"`, `"N/A"`, `"NULL"` and `"."` together and apply `tol` only to the columns declared numeric (default 1e-5), while Stata compares strings exactly and applies `tol()` to every numeric column (default 1e-8). Gap 12 (empty and missing inputs) also still needs a decision.
 
     This was the last line-up batch. Next: the decisions in step 4.
-- **Step 4, the decisions:** the maintainer decided all 14 differences on 2026-12-06 ([decisions.md](decisions.md)). Eleven change code, in pull requests that follow; three are recorded: R's `force` (in `dw_save()`'s help), the `dw_merge` suffixes (in `dw_merge()`'s help in both languages), and the API cache files (#307).
+- **Step 4, the decisions:** the maintainer decided all 14 differences on 2026-12-06 ([decisions.md](decisions.md)). Eleven change code; three are recorded: R's `force` (in `dw_save()`'s help), the `dw_merge` suffixes (in `dw_merge()`'s help in both languages), and the API cache files (#307). The eleven pull requests, #309–#319, were reviewed, fixed and merged on 2026-12-06. The parity certificate for `develop` after them is `7ef6c8310896` (#332): 108 cases pass, 42 are registered gaps, and Stata's 9 suites pass. The review's minor points are in #320.
+
+**The QA revisit is complete:** the three languages' tests line up, as far as each language has the function.
 
 ## Next steps
 
 1. The three bug fixes above.
 2. Weak tests that would pass with the behaviour broken.
 3. Line-up batches, highest risk first: Python's I/O guards, R's `dw_stage`, the Stata guards, then the API and aggregation helpers, then vendoring.
-4. Behaviour differences that need a decision rather than a test: decided on 2026-12-06, see [decisions.md](decisions.md).
+4. Behaviour differences that need a decision rather than a test: decided on 2026-12-06, see [decisions.md](decisions.md), and carried out in #309–#319.
+
+All four are done.
