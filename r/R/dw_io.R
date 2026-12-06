@@ -933,9 +933,11 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #'     (gzip is fwrite-only; raises an explanatory error).
 #' @param overwrite Logical or `NULL` (sentinel). When `NULL` (the
 #' v0.4.1 default), the value resolves to `TRUE` in reviewer mode
-#' (scratch writes under the local sandbox are safe to re-run) and
-#' `FALSE` in producer mode (must be explicit; re-runs against the
-#' canonical deposit require deliberate overwrite confirmation). When
+#' for a sandbox target (scratch writes under the local sandbox are safe
+#' to re-run) and `FALSE` otherwise: in producer mode, with no mode set,
+#' and for a canonical or Z: target even with `allow_canonical_write`
+#' (must be explicit; re-runs against the canonical deposit require
+#' deliberate overwrite confirmation). When
 #' explicitly set, the check examines ALL destinations that will
 #' actually be written (primary, Teams mirror, Z: mirror); `dw_save()`
 #' stops if any of them already exists. Pass `TRUE` to replace existing
@@ -1064,7 +1066,10 @@ dw_save <- function(x,
 	# Resolve the `overwrite = NULL` sentinel based on mode:
 	#   reviewer mode -> TRUE  (scratch writes are safe to re-run; the local
 	#                          repo sandbox under <wrk>/_local/ is gitignored
-	#                          and easy to nuke + re-run by design)
+	#                          and easy to nuke + re-run by design), for a
+	#                          sandbox target only: a canonical or Z: target
+	#                          needs an explicit overwrite, even with
+	#                          allow_canonical_write (step 4, decision 1)
 	#   producer mode -> FALSE (must be explicit; re-runs against the canonical
 	#                          deposit require deliberate overwrite confirmation)
 	#   mode unset    -> FALSE (safe default; matches v0.4.0 strict for
@@ -1074,8 +1079,10 @@ dw_save <- function(x,
 	# modes (strict). Reviewer-mode pipelines hit this on every re-run of
 	# scratch outputs, which is friction without safety benefit. v0.4.1
 	# relaxes only the reviewer side.
+	# dw_is_canonical() counts a path under dwZDrive as canonical, so
+	# is_canon covers the Z: target too.
 	if (is.null(overwrite)) {
-		overwrite <- isTRUE(is_reviewer)
+		overwrite <- isTRUE(is_reviewer) && !is_canon
 	}
 
 	# === Reviewer-mode write guard (v0.4.0: broadened) ===
