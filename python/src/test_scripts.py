@@ -35,12 +35,14 @@ import pandas as pd
 @dataclass(frozen=True)
 class _Rule:
     """One audit rule.  ``pattern`` is matched against each line after
-    string literals are scrubbed."""
+    string literals are scrubbed, or, with ``raw=True``, before (comments
+    are removed either way), as R's ``raw = TRUE``."""
     id: str
     family: str           # "io" | "api"
     pattern: str          # regex
     message: str
     suggest: str
+    raw: bool = False
 
 
 # Every call pattern starts with the left boundary R's patterns use
@@ -214,7 +216,9 @@ def _as_rule(r) -> _Rule:
                 "  Fix: pass custom_rules=[{'id': ..., 'family': ..., 'pattern': ..., "
                 "'message': ..., 'suggest': ...}]."
             )
-        return _Rule(**{k: r[k] for k in _RULE_KEYS})
+        # raw is optional, as in R (step 4, decision 10), and only True makes a
+        # rule raw, as R's isTRUE(rule$raw): "false" or 1 does not.
+        return _Rule(**{k: r[k] for k in _RULE_KEYS}, raw=r.get("raw") is True)
     raise TypeError(
         f"[cso_toolkit.test_scripts] A custom rule must be a dict, not {type(r).__name__}.\n"
         f"  Fix: pass custom_rules=[{{'id': ..., 'family': ..., 'pattern': ..., "
@@ -274,8 +278,10 @@ def test_scripts(
     custom_rules
         Additional rules merged with the built-in registry: each a dict
         with ``id``, ``family``, ``pattern``, ``message`` and ``suggest``
-        (R's named lists). A family other than ``"io"`` or ``"api"`` is
-        reported but never fails the audit.
+        (R's named lists), and optionally ``raw=True`` to match the pattern
+        against the line before its string literals are blanked. A family
+        other than ``"io"`` or ``"api"`` is reported but never fails the
+        audit.
     error_on_violation
         If ``True``, raise after reporting when any ``family="io"`` or
         ``"api"`` violation is found (useful in CI).
@@ -336,10 +342,11 @@ def test_scripts(
             no_str = _strip_strings(raw)
             allow = _allowed_ids(raw)
             no_comment = _COMMENT_RE.sub("", no_str)
+            raw_no_comment = _COMMENT_RE.sub("", raw)
             for rule, regex in compiled:
                 if rule.id in allow:
                     continue
-                if regex.search(no_comment):
+                if regex.search(raw_no_comment if rule.raw else no_comment):
                     violations.append({
                         "file": str(f),
                         "line": i,

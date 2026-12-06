@@ -381,7 +381,7 @@ cases <- list(
 			writeBin(charToRaw(paste0(paste(unlist(case$scripts$r[[rel]]), collapse = "\n"), "\n")), p)
 		}
 		neutral <- stats::setNames(names(case$rules), vapply(case$rules, function(x) x$r, character(1)))
-		custom <- list(case$custom_rule)
+		custom <- list(case$custom_rule, case$custom_rule_raw)
 		rows <- function(df) {
 			if (!nrow(df)) return(I(list()))
 			rel <- substring(normalizePath(df$file, winslash = "/"), nchar(d) + 2)   # under d/
