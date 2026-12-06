@@ -32,7 +32,9 @@ cache is read and never replaced.}
 default via `.dw_api_default_ext`).}
 
 \item{metadata}{Named list merged into the cache's
-`.provenance.json` sidecar.}
+`.provenance.json` sidecar. A key the toolkit sets itself (`api`,
+`cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`, `fetch_args`,
+`previous_fetch`) keeps the toolkit's value, with a warning.}
 
 \item{takeover}{Logical. Multi-producer projects only: forwarded to
 [dw_save()] to replace a cache that was changed outside `dw_save()` or
