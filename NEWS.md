@@ -18,9 +18,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   - A summary's N counts the non-missing values; it was the row count.
   - The SD of one value is blank; it was `NA`. A group with no value has
     N 0 and blank statistics, without R's `Inf` warnings.
+  - Text in the value column (`"<5"`) is missing in the summaries, as in
+    Python; R counted it in N and gave no statistics.
 
   Step 4, decision 11 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
   `test-generate_markdown_report-stats.R`.
+- **The report prints floating-point noise as zero, in R and Python.** A
+  mean or SD below 1e-9 of the column's largest absolute value is 0, so a
+  constant column's SD and a zero mean print `0.00` in both languages; they
+  printed two different noises (`2.18e-15` against `0.00`, `1.85e-17`
+  against `9.25e-18`). New parity case `markdown_report_noise`. Tests:
+  `test-generate_markdown_report-stats.R`,
+  `test_generate_markdown_report.py`.
 
 ### Fixed
 

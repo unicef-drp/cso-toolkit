@@ -74,7 +74,10 @@ The statistics are printed as in Python's \code{generate_markdown_report()}:
 two decimals with a thousands separator, three significant digits below
 1. A missing value is not counted as a unique case, a summary's \code{N} counts
 the non-missing values, and a statistic with too few values (the SD of
-one value) is left blank.
+one value) is left blank. Text in the value column (\code{"<5"}) is missing in
+the summaries, and a mean or SD below 1e-9 of the column's largest
+absolute value prints as 0, so floating-point noise reads the same in
+both languages.
 }
 \examples{
 \dontrun{

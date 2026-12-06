@@ -23,6 +23,7 @@
 | `isid_keys` | json | dw_isid accepts unique keys and empty data, and refuses duplicates (NA keys included) and unknown keys with the envelope | checked | checked | gap |
 | `map_drive_dryrun` | json | dw_map_drive resolves the letter and share from its options or the user config, and a dry run maps nothing; a local disk counts as mapped, discover reports no share on it, and a missing share stops with the envelope | gap | gap | checked |
 | `markdown_report` | json | generate_markdown_report and process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file | checked | checked | gap |
+| `markdown_report_noise` | json | generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages | checked | checked | gap |
 | `merge_cardinality` | json | dw_merge left-joins in left order, reads `using` from a path, warns on each side whose duplicates contradict `how`, and refuses an unknown `how` | checked | checked | gap |
 | `mkdir_nested` | json | dw_mkdir creates every missing folder of a nested path, accepts backslashes, runs again without error, and refuses a missing parent with the envelope, creating nothing | gap | gap | checked |
 | `nestweight_redistribute` | values | dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0 | checked | checked | gap |
@@ -50,7 +51,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | gap |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-47 cases: 100 language checks, 41 gaps, 0 divergences. A certificate records each check as a pass.
+48 cases: 102 language checks, 42 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
@@ -68,6 +69,7 @@ Gaps:
 - `map_drive_dryrun`, R: R has no dw_map_drive; the drive is mapped outside R. (coverage matrix)
 - `map_drive_dryrun`, Python: Python has no dw_map_drive; the drive is mapped outside Python. (coverage matrix)
 - `markdown_report`, Stata: Stata has no Markdown report helpers. (coverage matrix)
+- `markdown_report_noise`, Stata: Stata has no Markdown report helpers. (coverage matrix)
 - `merge_cardinality`, Stata: Stata has no dw_merge; Stata's own merge asserts the cardinality. (coverage matrix)
 - `mkdir_nested`, R: R uses dir.create(recursive = TRUE); it has no dw_mkdir. (coverage matrix)
 - `mkdir_nested`, Python: Python uses Path.mkdir(parents=True); it has no dw_mkdir. (coverage matrix)
