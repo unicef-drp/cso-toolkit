@@ -113,6 +113,25 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   Tests: `test_dw_compare_degenerate.py`,
   `test-dw_io-compare-degenerate.R`, `test_dw_compare.do` (check 9).
 
+- **Stata's `dw_compare` counts changed rows and compares strings as R
+  and Python do.**
+  - `r(n_changed_rows)` is new: the common rows with at least one
+    changed value, the count R and Python report. `r(n_changed)` stays
+    the changed cells. The console summary and the `report()` file show
+    both.
+  - String value columns are trimmed, and `""`, `"NA"`, `"N/A"`,
+    `"NULL"` and `"."` read as one value. Stata compared strings exactly,
+    so `"NA"` against a blank was a change. Key columns still differ:
+    R and Python trim and fold the `by` columns too, while Stata merges
+    on the `idvars()` values as stored.
+
+  The parity case `compare_counts` now reads Stata's row count, and the
+  new case `compare_fold_strings` checks both in the three languages.
+  The tolerance still differs: R and Python apply `tol` to
+  `numeric_value_cols` only, Stata to every numeric variable. Step 4,
+  decision 7 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_dw_compare.do` (check 10).
+
 ### Fixed
 
 - **Stata's `dw_compare` compares the columns both files share**, as its

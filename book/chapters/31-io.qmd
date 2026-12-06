@@ -391,7 +391,7 @@ Record the manifest in the outputs' sidecars, with `dw_save(..., metadata = list
 
 {{< include ../_generated/badges/dw_compare.md >}}
 
-`dw_compare` keys two datasets on `by` and classifies rows as **added** (in current, not in reference), **removed** (the reverse) and **changed** (in both, with a differing value column). Numeric columns compare within a tolerance. R and Python treat the missing-value spellings `""`, `"NA"`, `"N/A"`, `"NULL"` and `"."` as equal; Stata compares strings exactly. R and Python return a list with a one-row `summary` and the `added`, `removed` and `changed` frames, and with `write_report_to` also write a CSV per part.
+`dw_compare` keys two datasets on `by` and classifies rows as **added** (in current, not in reference), **removed** (the reverse) and **changed** (in both, with a differing value column). Numeric columns compare within a tolerance. In the value columns, all three languages trim strings and treat the missing-value spellings `""`, `"NA"`, `"N/A"`, `"NULL"` and `"."` as equal; key columns differ, as listed below. R and Python return a list with a one-row `summary` and the `added`, `removed` and `changed` frames, and with `write_report_to` also write a CSV per part.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -428,11 +428,14 @@ dw_compare , current("dw_ed_edu.dta") reference("ref_dw_ed_edu.dta") ///
 ```
 :::
 
-The languages differ in three ways:
+The languages differ in four ways:
 
 - **Arguments.** R and Python take `value_cols` and `numeric_value_cols`; Stata takes `valuevars()` and decides numeric or string comparison from each variable's storage type.
-- **Tolerance.** The default is `1e-5` in R and Python and `1e-8` in Stata, so set `tol` explicitly when it matters.
-- **Output.** Stata prints a console summary and, with `report()`, writes a short Markdown file of row counts and per-column change counts, sized for a publication-gate check.
+- **Tolerance.** The default is `1e-5` in R and Python and `1e-8` in Stata, so set `tol` explicitly when it matters. R and Python apply it only to the columns named in `numeric_value_cols` (the others are compared as strings), Stata to every numeric variable.
+- **Key columns.** R and Python trim and fold the `by` columns as they do the value columns, so `" AGO"` and `"AGO"`, or `"NA"` and `""`, are one key. Stata merges on the `idvars()` values as stored, so the same pair is one added and one removed row.
+- **Output.** Stata prints a console summary and, with `report()`, writes a short Markdown file of row counts and per-column change counts, sized for a publication-gate check. Its `r(n_changed_rows)` is R's and Python's changed-row count; `r(n_changed)` counts the changed cells.
+
+In the value columns, all three trim strings and read `""`, `"NA"`, `"N/A"`, `"NULL"` and `"."` as one value before comparing.
 
 **An empty or missing side.** An empty side is compared, with a warning, in all three languages: an empty reference is a first deposit, so every current row reports as added, and an empty current reports every reference row as removed. In R and Python a missing or unreadable reference path is also a first deposit (the warning says why it could not be read), `NULL` / `None` counts as empty, as does a frame with no columns (`data.frame()`, `pd.DataFrame()`), and both sides absent stops. Stata stops with error 601 on a missing file.
 

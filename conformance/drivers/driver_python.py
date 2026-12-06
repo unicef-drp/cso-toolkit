@@ -140,6 +140,18 @@ def compare_counts(cid: str) -> None:
               "changed": int(s["changed"])}, cid)
 
 
+def compare_fold_strings(cid: str) -> None:
+    plain()
+    ref = m.dw_use(fx("compare_fold_reference.csv"))
+    cur = m.dw_use(fx("compare_fold_current.csv"))
+    r = m.dw_compare(cur, ref, by=["REF_AREA", "TIME_PERIOD"],
+                     value_cols=["OBS_VALUE", "OBS_STATUS", "UNIT"],
+                     numeric_value_cols=["OBS_VALUE"], tol=1e-6)
+    s = r["summary"].iloc[0] if isinstance(r, dict) else r.summary.iloc[0]
+    out_json({"added": int(s["added"]), "removed": int(s["removed"]),
+              "changed": int(s["changed"])}, cid)
+
+
 def aggregate_weighted_mean(cid: str) -> None:
     plain()
     x = m.dw_use(fx("aggregate_input.csv"))
@@ -1292,6 +1304,7 @@ CASES = {
     "reviewer_refuses_api": reviewer_refuses_api,
     "provenance_sidecar": provenance_sidecar,
     "compare_counts": compare_counts,
+    "compare_fold_strings": compare_fold_strings,
     "aggregate_weighted_mean": aggregate_weighted_mean,
     "aggregate_total": aggregate_total,
     "version_compare": version_compare,

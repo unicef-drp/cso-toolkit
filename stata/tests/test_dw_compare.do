@@ -8,10 +8,8 @@
 * valuevars(), the report() file, and the refusals (a missing file, the same
 * file twice, an id variable missing on one side, ids that are not unique,
 * no value column), each with the envelope. The data in memory is kept.
-*
-* Not tested, pending a decision: R and Python count changed rows and fold
-* "", "NA", "N/A", "NULL" and "." together before comparing; Stata counts
-* changed cells and compares strings exactly.
+* Check 10: r(n_changed_rows) beside the cells, and strings folded as in R
+* and Python (step 4, decision 7, docs/qa-audit-2026-12-05/decisions.md).
 *
 * A local gate (no Stata runner in CI, #133). From the repository root:
 *     do stata/tests/test_dw_compare.do
@@ -78,7 +76,7 @@ assert r(rc) == 0
 dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id)
 assert r(n_ref) == 4 & r(n_cur) == 5
 assert r(n_added) == 2 & r(n_removed) == 1 & r(n_common) == 3
-assert r(n_changed) == 2
+assert r(n_changed) == 2 & r(n_changed_rows) == 2
 assert `"`r(col_changed)'"' == " v(1) s(1)"
 assert `"`r(col_identical)'"' == " w"
 _log_has "`lf'" "dw_compare [dw_compare]"
@@ -89,6 +87,7 @@ quietly dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id) t
 assert r(n_changed) == 1 & `"`r(col_changed)'"' == " s(1)"
 quietly dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id) tol(1e-12)
 assert r(n_changed) == 3 & `"`r(col_changed)'"' == " v(2) s(1)"
+assert r(n_changed_rows) == 3
 
 * 3. a ".dta" is added to a name without one; valuevars() limits the columns
 quietly dw_compare, current("`d'/cur") reference("`d'/ref") idvars(id) valuevars(s w)
@@ -243,6 +242,59 @@ foreach t in "[cso_toolkit.dw_compare] No value columns to compare" "Fix:" {
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }
+
+* 10. changed rows beside changed cells; strings folded as in R and Python:
+*     trimmed, and "", "NA", "N/A", "NULL" and "." read as one value
+*     (step 4, decision 7). On the common ids: s "" vs "NA" (id 1), "NULL"
+*     vs " N/A " (id 2) and "a" vs " a" (id 5) are the same; s "x" vs "."
+*     (id 3) differs; id 4 differs in t (a strL) and in v, one row with two
+*     changed cells. u is "." in the reference and "", "NA" or "." in the
+*     current: the same. Numbers are not folded.
+clear
+quietly set obs 5
+gen id = _n
+gen double v = _n
+gen str4 s = ""
+replace s = "NULL" in 2
+replace s = "x" in 3
+replace s = "a" in 4/5
+gen strL t = "p"
+replace t = "c" in 4
+gen str2 u = "."
+quietly save "`d'/fref.dta"
+replace u = "" in 1
+replace u = "NA" in 2
+replace s = "NA" in 1
+replace s = " N/A " in 2
+replace s = "." in 3
+replace s = " a" in 5
+replace t = "b" in 4
+replace v = 40 in 4
+quietly save "`d'/fcur.dta"
+_run "`lf'" dw_compare, current("`d'/fcur.dta") reference("`d'/fref.dta") idvars(id) ///
+    report("`d'/fcmp.md")
+assert r(rc) == 0
+quietly dw_compare, current("`d'/fcur.dta") reference("`d'/fref.dta") idvars(id)
+assert r(n_common) == 5
+assert r(n_changed) == 3 & r(n_changed_rows) == 2
+assert `"`r(col_changed)'"' == " v(1) s(1) t(1)"
+assert `"`r(col_identical)'"' == " u"
+foreach t in "changed rows (across common rows) : 2" "changed cells (across common rows) : 3" {
+    _log_has "`lf'" "`t'"
+    assert "`r(found)'" == "1"
+}
+python: import sfi; t = open(sfi.Macro.getLocal("d") + "/fcmp.md", encoding="utf-8").read().replace(chr(96), "BT").splitlines(); sfi.Macro.setLocal("md", "|".join(t))
+foreach line in "| changed rows across common rows | 2 |" "| changed cells across common rows | 3 |" {
+    assert strpos(`"|`md'|"', `"|`line'|"') > 0
+}
+*     s alone: only id 3; a value that merely contains "." is not folded
+quietly dw_compare, current("`d'/fcur.dta") reference("`d'/fref.dta") idvars(id) valuevars(s)
+assert r(n_changed) == 1 & r(n_changed_rows) == 1
+use "`d'/fcur.dta", clear
+replace s = "a." in 1
+quietly save "`d'/fcur2.dta"
+quietly dw_compare, current("`d'/fcur2.dta") reference("`d'/fref.dta") idvars(id) valuevars(s)
+assert r(n_changed) == 2
 
 display as result "PASS: dw_compare counts, tolerance, returns, report and refusals."
 
