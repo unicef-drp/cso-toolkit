@@ -36,6 +36,27 @@
 # (generate_markdown_report) below, not at file source-time, so
 # vendoring this file does not force the dependency at source().
 
+# The report's statistics follow Python's (step 4, decision 11,
+# docs/qa-audit-2026-12-05/decisions.md): two decimals with a thousands
+# separator, three significant digits below 1 (Python's `,.2f` / `.3g`), and
+# blank for a missing value (NA, NaN).
+.dw_report_fmt <- function(x) {
+  vapply(as.numeric(x), function(v) {
+    if (is.na(v)) return("")
+    if (abs(v) >= 1 || v == 0) formatC(v, format = "f", digits = 2, big.mark = ",")
+    else sprintf("%.3g", v)
+  }, character(1), USE.NAMES = FALSE)
+}
+
+# Mean, SD, min and max of the non-missing values: NA (printed blank) when
+# there are none; stats::sd() of one value is NA, as pandas gives.
+.dw_report_stats <- function(x) {
+  x <- x[!is.na(x)]
+  if (!length(x)) return(c(mean = NA_real_, sd = NA_real_, min = NA_real_, max = NA_real_))
+  c(mean = mean(x), sd = stats::sd(x),
+    min = min(x), max = max(x))
+}
+
 #' Generate a descriptive-statistics Markdown report from a single CSV file
 #'
 #' Reads the CSV at `csv_file_path` and writes a Markdown report that
@@ -107,9 +128,10 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
   time_date <- Sys.time()
   user <- Sys.info()[["user"]]
   filename <- basename(csv_file_path)
-  num_unique_countries <- if (country_column %in% names(data)) dplyr::n_distinct(data[[country_column]]) else NA
-  num_unique_years <- if (year_column %in% names(data)) dplyr::n_distinct(data[[year_column]]) else NA
-  num_unique_indicators <- if (indicator_column %in% names(data)) dplyr::n_distinct(data[[indicator_column]]) else NA
+  # A missing value is not a unique case, as in Python.
+  num_unique_countries <- if (country_column %in% names(data)) dplyr::n_distinct(data[[country_column]], na.rm = TRUE) else NA
+  num_unique_years <- if (year_column %in% names(data)) dplyr::n_distinct(data[[year_column]], na.rm = TRUE) else NA
+  num_unique_indicators <- if (indicator_column %in% names(data)) dplyr::n_distinct(data[[indicator_column]], na.rm = TRUE) else NA
   num_variables <- ncol(data)
   num_observations <- nrow(data)  # Number of observations (rows) in the dataset
   .dw_dbg("generate_markdown_report", "rows=", num_observations, " cols=", num_variables, " countries=", num_unique_countries, " years=", num_unique_years, " indicators=", num_unique_indicators, d = d)
@@ -119,19 +141,10 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
     details <- lapply(names(data), function(var_name) {
       var_data <- data[[var_name]]
       var_type <- if (is.numeric(var_data)) "Numeric" else "String"
-      num_unique <- dplyr::n_distinct(var_data)
+      num_unique <- dplyr::n_distinct(var_data, na.rm = TRUE)
 
       if (var_type == "Numeric") {
-        mean_val <- mean(var_data, na.rm = TRUE)
-        sd_val <- stats::sd(var_data, na.rm = TRUE)
-        min_val <- min(var_data, na.rm = TRUE)
-        max_val <- max(var_data, na.rm = TRUE)
-
-        c(var_name, var_type, num_unique,
-          format(mean_val, scientific = FALSE, big.mark = ",", digits = 2),
-          format(sd_val, scientific = FALSE, big.mark = ",", digits = 2),
-          format(min_val, scientific = FALSE, big.mark = ",", digits = 2),
-          format(max_val, scientific = FALSE, big.mark = ",", digits = 2))
+        c(var_name, var_type, num_unique, .dw_report_fmt(.dw_report_stats(var_data)))
       } else {
         c(var_name, var_type, num_unique, "", "", "", "")
       }
@@ -146,24 +159,25 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
   # Get variable details
   variable_details <- get_variable_details(data)
 
-  # Function to summarize data — `N` is the row count in the group (NOT a
-  # distinct-value count; previous label `N_Unique` was misleading).
+  # Function to summarize data — `N` counts the group's non-missing values,
+  # as in Python (it was the row count).
   summarize_data <- function(data, group_var, value_var) {
     if (value_var %in% names(data)) {
       data |>
         dplyr::group_by(!!rlang::sym(group_var)) |>
         dplyr::summarise(
-          N    = dplyr::n(),
-          Mean = mean(!!rlang::sym(value_var), na.rm = TRUE),
-          SD   = stats::sd(!!rlang::sym(value_var), na.rm = TRUE),
-          Min  = min(!!rlang::sym(value_var), na.rm = TRUE),
-          Max  = max(!!rlang::sym(value_var), na.rm = TRUE),
+          N    = sum(!is.na(!!rlang::sym(value_var))),
+          Mean = .dw_report_stats(!!rlang::sym(value_var))[["mean"]],
+          SD   = .dw_report_stats(!!rlang::sym(value_var))[["sd"]],
+          Min  = .dw_report_stats(!!rlang::sym(value_var))[["min"]],
+          Max  = .dw_report_stats(!!rlang::sym(value_var))[["max"]],
           .groups = "drop"
         ) |>
         # Format the statistics, not the grouping column: a year is a label
-        # (2019), not a number to print with a separator ("2,019").
-        dplyr::mutate(dplyr::across(dplyr::where(is.numeric) & !dplyr::all_of(group_var),
-                                    ~ format(.x, scientific = FALSE, big.mark = ",", digits = 2)))
+        # (2019), not a number to print with a separator ("2,019"). N is a
+        # count, printed as is.
+        dplyr::mutate(dplyr::across("N", as.character),
+                      dplyr::across(c("Mean", "SD", "Min", "Max"), .dw_report_fmt))
     } else {
       warning(sprintf(
         paste0("[cso_toolkit.generate_markdown_report] Column '%s' not found in data. Skipping summary statistics for '%s'.\n",
