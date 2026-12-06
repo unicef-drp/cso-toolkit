@@ -184,7 +184,19 @@ program define case_compare_counts
     quietly save "$CERT_WORK/cmp_cur.dta", replace
     dw_compare, current("$CERT_WORK/cmp_cur.dta") reference("$CERT_WORK/cmp_ref.dta") ///
         idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE) tol(1e-6)
-    _cert_json, id(`id') body(`"{"added": `=r(n_added)', "removed": `=r(n_removed)', "changed": `=r(n_changed)'}"')
+    * "changed" is rows, as in R and Python; r(n_changed) is cells.
+    _cert_json, id(`id') body(`"{"added": `=r(n_added)', "removed": `=r(n_removed)', "changed": `=r(n_changed_rows)'}"')
+end
+
+program define case_compare_fold_strings
+    local id compare_fold_strings
+    import delimited using "$CERT_FIX/compare_fold_reference.csv", clear varnames(1) case(preserve) asdouble stringcols(4 5)
+    quietly save "$CERT_WORK/cmpf_ref.dta", replace
+    import delimited using "$CERT_FIX/compare_fold_current.csv", clear varnames(1) case(preserve) asdouble stringcols(4 5)
+    quietly save "$CERT_WORK/cmpf_cur.dta", replace
+    dw_compare, current("$CERT_WORK/cmpf_cur.dta") reference("$CERT_WORK/cmpf_ref.dta") ///
+        idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE OBS_STATUS UNIT) tol(1e-6)
+    _cert_json, id(`id') body(`"{"added": `=r(n_added)', "removed": `=r(n_removed)', "changed": `=r(n_changed_rows)'}"')
 end
 
 program define case_config_user_block

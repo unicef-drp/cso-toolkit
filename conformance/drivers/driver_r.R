@@ -741,6 +741,17 @@ cases <- list(
 		              changed = r$summary$changed), id)
 	},
 
+	compare_fold_strings = function(id) {
+		plain()
+		ref <- as.data.frame(dw_use(fx("compare_fold_reference.csv")))
+		cur <- as.data.frame(dw_use(fx("compare_fold_current.csv")))
+		r <- dw_compare(cur, ref, by = c("REF_AREA", "TIME_PERIOD"),
+		                value_cols = c("OBS_VALUE", "OBS_STATUS", "UNIT"),
+		                numeric_value_cols = "OBS_VALUE", tol = 1e-6)
+		out_json(list(added = r$summary$added, removed = r$summary$removed,
+		              changed = r$summary$changed), id)
+	},
+
 	aggregate_weighted_mean = function(id) {
 		plain()
 		x <- as.data.frame(dw_use(fx("aggregate_input.csv")))
