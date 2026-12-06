@@ -6,7 +6,9 @@
 * written. A sidecar whose title(), sources() and metadata() hold quotes,
 * backslashes, a tab and a newline is valid JSON that reads back to the same
 * values (the hand-written escaping, #190). The file name gets ".dta" once,
-* and a three-letter name is kept.
+* and a three-letter name is kept. The sidecar's "isid" lists the id
+* variables, as R and Python write it, beside "idvars" and "datasignature"
+* (step 4, decision 8, docs/qa-audit-2026-12-05/decisions.md).
 *
 * A local gate (no Stata runner in CI, #133). From the repository root:
 *     do stata/tests/test_dw_save_contract.do
@@ -101,6 +103,22 @@ foreach f in gdp gdp.dta abcd.dta {
     assert _rc == 601
     capture confirm file "`d'/`want'.dta"
     assert _rc == 601
+}
+
+* 5. the sidecar's "isid": the id variables as a JSON array of names, as
+*    R and Python write it; "idvars" and "datasignature" are kept. An
+*    abbreviated idvars() is expanded.
+clear
+quietly set obs 3
+gen id = _n
+gen wave = 1
+gen v = _n
+foreach spec in "id" "id wave" "i wa" {
+    _run "`lf'" dw_save, filename(isid) path("`d'") idvars(`spec')
+    assert r(rc) == 0
+    local want = cond("`spec'" == "id", "id", "id wave")
+    python: import json, sfi; L = sfi.Macro.getLocal; j = json.load(open(L("d") + "/isid.dta.provenance.json", encoding="utf-8")); sfi.Macro.setLocal("ok", "1" if j.get("isid") == L("want").split() and j.get("idvars") == L("spec") and j.get("datasignature") else "0"); print(repr((j.get("isid"), j.get("idvars"))))
+    assert "`ok'" == "1"
 }
 
 display as result "PASS: dw_save writes nothing on bad ids, and its sidecar JSON keeps quotes, backslashes, tabs and newlines."
