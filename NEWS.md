@@ -13,8 +13,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   literals are blanked, so it can look inside a string (comments are
   still removed, and `# cso-allow:` still applies). Python ignored the
   key. `raw` is optional on a dict rule and a new field, default
-  `False`, on `_Rule`. Step 4, decision 10
-  (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `False`, on `_Rule`; only `True` makes a rule raw, as R's `isTRUE()`
+  (`"false"` or `1` does not). The `script_rules` parity case now
+  applies a raw rule to a URL in a string, in R and Python. Step 4,
+  decision 10 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
   `test_test_scripts_custom_rules.py`.
 
 ### Fixed
