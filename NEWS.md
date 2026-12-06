@@ -164,6 +164,29 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   decision 10 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
   `test_test_scripts_custom_rules.py`.
 
+- **R's `generate_markdown_report()` prints its statistics as Python's
+  does.** The parity case `markdown_report` now compares them.
+  - The format: two decimals with a thousands separator (`1,234.25`),
+    three significant digits below 1 (`0.004`). R printed about two
+    significant digits (`1,234`).
+  - A missing value is not counted as a unique case, in the variable
+    table or the preamble.
+  - A summary's N counts the non-missing values; it was the row count.
+  - The SD of one value is blank; it was `NA`. A group with no value has
+    N 0 and blank statistics, without R's `Inf` warnings.
+  - Text in the value column (`"<5"`) is missing in the summaries, as in
+    Python; R counted it in N and gave no statistics.
+
+  Step 4, decision 11 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-generate_markdown_report-stats.R`.
+- **The report prints floating-point noise as zero, in R and Python.** A
+  mean or SD below 1e-9 of the column's largest absolute value is 0, so a
+  constant column's SD and a zero mean print `0.00` in both languages; they
+  printed two different noises (`2.18e-15` against `0.00`, `1.85e-17`
+  against `9.25e-18`). New parity case `markdown_report_noise`. Tests:
+  `test-generate_markdown_report-stats.R`,
+  `test_generate_markdown_report.py`.
+
 ### Fixed
 
 - **Stata's `dw_compare` compares the columns both files share**, as its

@@ -29,17 +29,31 @@ def _fmt(x: float) -> str:
     return f"{x:.3g}"
 
 
+def _tidy(mean: float, sd: float, lo: float, hi: float) -> tuple:
+    """Floating-point noise as 0: a mean or SD below 1e-9 of the largest
+    absolute value.  pandas' and R's arithmetic leave different noise
+    (2.18e-15 for the SD of three 12.3s read from a CSV), which printed
+    differently; R's .dw_report_tidy() does the same.  The SD of equal
+    values is such noise, so it is 0 too; one value's SD stays NaN."""
+    if pd.isna(lo):
+        return mean, sd, lo, hi
+    scale = max(abs(lo), abs(hi))
+    if not pd.isna(mean) and abs(mean) < 1e-9 * scale:
+        mean = 0.0
+    if not pd.isna(sd) and abs(sd) < 1e-9 * scale:
+        sd = 0.0
+    return mean, sd, lo, hi
+
+
 def _variable_details(data: pd.DataFrame) -> pd.DataFrame:
     """Build the per-variable summary table."""
     rows: List[List[str]] = []
     for name in data.columns:
         col = data[name]
         if pd.api.types.is_numeric_dtype(col):
-            rows.append([
-                name, "Numeric", str(col.nunique(dropna=True)),
-                _fmt(col.mean()), _fmt(col.std()),
-                _fmt(col.min()), _fmt(col.max()),
-            ])
+            stats = _tidy(col.mean(), col.std(), col.min(), col.max())
+            rows.append([name, "Numeric", str(col.nunique(dropna=True)),
+                         *(_fmt(v) for v in stats)])
         else:
             rows.append([name, "String", str(col.nunique(dropna=True)),
                          "", "", "", ""])
@@ -70,6 +84,10 @@ def _summarize(data: pd.DataFrame, group_var: str,
         .agg(N="count", Mean="mean", SD="std", Min="min", Max="max")
         .reset_index()
     )
+    stat_cols = ["Mean", "SD", "Min", "Max"]
+    if len(grouped):
+        grouped[stat_cols] = [list(_tidy(*row)) for row in
+                              grouped[stat_cols].itertuples(index=False, name=None)]
     for col in ("N", "Mean", "SD", "Min", "Max"):
         grouped[col] = grouped[col].apply(_fmt) if col != "N" else grouped[col].astype(str)
     return grouped

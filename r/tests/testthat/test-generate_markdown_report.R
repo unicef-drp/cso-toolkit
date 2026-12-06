@@ -32,10 +32,9 @@ test_that("a missing CSV stops with the envelope", {
 
 # ---- Lined up with python/tests/test_generate_markdown_report.py (QA
 # revisit, apis-aggregation-vendoring gaps 54-56) ----
-# The statistics' format, NA in unique counts, the summary N and the SD of
-# one value differ by language and await a decision (see the
-# markdown_report parity case); these tests
-# avoid them.
+# The statistics themselves (format, NA in unique counts, the summary N, the
+# SD of one value) follow Python since step 4, decision 11: see
+# test-generate_markdown_report-stats.R.
 
 MD_CSV <- c("REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE",
             "AAA,2019,ED_1,10", "AAA,2020,ED_1,20", "BBB,2020,ED_2,30")

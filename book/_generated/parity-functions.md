@@ -46,7 +46,7 @@
 | `create_dw_sector_script` | `sector_scripts` | `sector_scripts` | — |
 | `create_research_project` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` | — |
 | `create_official_stats_project` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` | — |
-| `generate_markdown_report` | `markdown_report` | `markdown_report` | — |
+| `generate_markdown_report` | `markdown_report`, `markdown_report_noise` | `markdown_report`, `markdown_report_noise` | — |
 | `process_all_csv_files` | `markdown_report` | `markdown_report` | — |
 | `test_scripts` | `script_rules` | `script_rules` | — |
 | `dw_load_config` | — | — | `config_user_block` |
