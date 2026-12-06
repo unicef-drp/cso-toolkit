@@ -1,4 +1,4 @@
-*! version 1.5 05DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.6 06DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax
@@ -11,6 +11,8 @@
 *!       slashes, a trailing slash, . and .., relative paths and roots,
 *!       letter case on Windows
 *! v1.5: a three-letter filename() is kept (it was cut to nothing)
+*! v1.6: the sidecar also writes "isid", the id variables as a JSON array of
+*!       names, as R and Python do; "idvars" and "datasignature" are kept
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
@@ -331,6 +333,15 @@ program define   dw_save, rclass
         local esc_datasig `"`r(out)'"'
         _dwsave_jsonesc, string(`"`idvars'"')
         local esc_idvars `"`r(out)'"'
+        * "isid" as R and Python write it: the id variables, abbreviations
+        * expanded, as a JSON array (step 4, decision 8,
+        * docs/qa-audit-2026-12-05/decisions.md).
+        unab isid_vars : `idvars'
+        local isid_json ""
+        foreach v of local isid_vars {
+            if `"`isid_json'"' != "" local isid_json `"`isid_json', "'
+            local isid_json `"`isid_json'"`v'""'
+        }
 
         tempname fh
         file open `fh' using `"`sidecarpath'"', write text replace
@@ -370,6 +381,7 @@ program define   dw_save, rclass
         }
         file write `fh' `"  "schema": { "rows": `n_rows', "cols": `n_cols' },"' _n
         file write `fh' `"  "idvars": "`esc_idvars'","' _n
+        file write `fh' `"  "isid": [`isid_json'],"' _n
 
         * Optional explicit metadata block
         file write `fh' `"  "metadata": {"' _n
