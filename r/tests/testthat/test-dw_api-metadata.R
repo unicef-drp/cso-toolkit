@@ -53,3 +53,19 @@ test_that("previous_fetch is reserved too; no clash, no warning", {
   expect_identical(r2$meta$note, "kept")
   expect_identical(r2$meta$source, "test")
 })
+
+test_that("every one of the seven reserved keys keeps the toolkit's value", {
+  # Review of #312: the tests above name four of the seven. The list is
+  # spelled out here, not read from .dw_api_reserved_keys, so dropping a key
+  # from the package fails.
+  for (key in c("api", "cache_key", "fetched_at", "elapsed_secs",
+                "refresh_flag", "fetch_args", "previous_fetch")) {
+    d <- local_tempdir()
+    local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
+    r <- fetch_with_metadata(d, stats::setNames(list("mine"), key))
+    hit <- grep("metadata", r$warnings, value = TRUE, fixed = TRUE)
+    expect_length(hit, 1)
+    expect_match(hit, key, fixed = TRUE, info = key)
+    expect_false(identical(r$meta[[key]], "mine"), info = key)
+  }
+})

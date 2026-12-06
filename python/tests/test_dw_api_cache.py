@@ -253,3 +253,17 @@ def test_inventory_unknown_api_or_unset_root_is_empty(tmp_path, monkeypatch):
     assert m.dw_api_inventory("nope").empty
     _set_state(monkeypatch, teamsRawDataCanonical=None)
     assert m.dw_api_inventory().empty
+
+
+@pytest.mark.parametrize("key", ["api", "cache_key", "fetched_at", "elapsed_secs",
+                                 "refresh_flag", "fetch_args", "previous_fetch"])
+def test_every_reserved_key_keeps_the_toolkit_value(producer, monkeypatch, key):
+    # Review of #312: the tests above name four of the seven. The list is
+    # spelled out here, not read from _RESERVED_METADATA_KEYS, so dropping a
+    # key from the module fails.
+    _stub(monkeypatch, lambda **kw: pd.DataFrame({"a": [1, 2]}))
+    with pytest.warns(UserWarning) as rec:
+        _fetch("csv", cache_key="k", url="x.csv", metadata={key: "mine"})
+    hits = [str(w.message) for w in rec if "metadata" in str(w.message)]
+    assert len(hits) == 1 and key in hits[0], hits
+    assert _meta(producer / "_apis" / "csv" / "k.csv").get(key) != "mine"
