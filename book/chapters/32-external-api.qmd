@@ -97,32 +97,28 @@ Each source has a thin internal fetcher that loads its package only when that so
 | `"json_get"`      | `url`                                                                            | `httr`, `jsonlite` | `requests`          |
 | `"csv"`           | `url`                                                                            | `httr`, `readr`    | `requests`, `pandas` |
 
-`uis` returns a table: the body's `records`, a top-level array, or a single object of scalars as one row. Any other body is refused in both languages, with a pointer to `api = "json_get"`, which caches the parsed object. For `github_raw`, pin `ref` to a tag or commit when the file must not change under you; `"main"` follows the branch. The file's extension decides how it is parsed: `.csv`, `.tsv` and `.json` become a table or a parsed object, anything else a vector of lines.
+`uis` returns a table, built the same way in both languages: the body's `records` member, any top-level array (an empty one gives an empty table), or an object of scalars as one row (a null reads as missing). Any other body is refused, with a pointer to `api = "json_get"`, which caches the parsed object. `json_get` and `http` fetch an http(s) URL only; `csv` also reads a local path. For `github_raw`, pin `ref` to a tag or commit when the file must not change under you; `"main"` follows the branch. The file's extension decides how it is parsed: `.csv`, `.tsv` and `.json` become a table or a parsed object, anything else a vector of lines.
 
-The two languages differ in what happens to extra arguments. R passes them through `...` to the underlying call (`httr::GET()`, `readr::read_csv()`, `rsdmx::readSDMX()` and so on). Python's fetchers ignore keywords they do not name, except `csv`, which passes them to `pandas.read_csv()`. Python's HTTP fetchers take a `timeout` in seconds (`dw_api_fetch(..., timeout = 600)`), with a default per source of 60 to 300 seconds; R relies on `httr`'s own, and for `sdmx_codelist`, `unsd_sdg` and `http` accepts `httr::timeout(600)` among the extra arguments. If a Python fetcher fails on a missing or wrong argument, `dw_api_fetch` re-raises the `TypeError` or `KeyError` as a `RuntimeError` that names the cache key and the arguments. `sdmx1` takes a dataflow version only inside `flowRef` (`"AGENCY,FLOW,VERSION"`), so the Python `sdmx` fetcher warns, rather than sending it, when `version` is given separately. The World Bank sources call different clients (`wbstats` in R, `wbgapi` in Python); the Python fetcher reshapes `wbgapi`'s result to the layout `wbstats` gives, one row per country and year with `iso3c`, `country`, `date` and a column per indicator, so `dw_pop()` reads a `wb` cache written by either language.
+The two languages differ in what happens to extra arguments. R passes them through `...` to the underlying call (`httr::GET()`, `readr::read_csv()`, `rsdmx::readSDMX()` and so on). Python's fetchers ignore keywords they do not name, except `csv`, which passes them to `pandas.read_csv()`. Python's HTTP fetchers take a `timeout` in seconds (`dw_api_fetch(..., timeout = 600)`), with a default per source of 60 to 300 seconds; R relies on `httr`'s own, and for `sdmx_codelist`, `unsd_sdg` and `http` accepts `config = httr::timeout(600)` among the extra arguments. Name it `config =`: passed unnamed, it lands in the fetcher's next argument (`headers`, `version` or `endpoint`). R decodes a body by the charset the server declares; without one, as UTF-8 when the bytes are valid UTF-8, and otherwise as Latin-1 with a warning, so a wrongly encoded accent shows up in the data rather than the table being lost. If a Python fetcher fails on a missing or wrong argument, `dw_api_fetch` re-raises the `TypeError` or `KeyError` as a `RuntimeError` that names the cache key and the arguments. `sdmx1` takes a dataflow version only inside `flowRef` (`"AGENCY,FLOW,VERSION"`), so the Python `sdmx` fetcher warns, rather than sending it, when `version` is given separately. The World Bank sources call different clients (`wbstats` in R, `wbgapi` in Python); the Python fetcher reshapes `wbgapi`'s result to the layout `wbstats` gives, one row per country and year with `iso3c`, `country`, `date` and a column per indicator, so `dw_pop()` reads a `wb` cache written by either language.
 
-Sources whose results do not flatten into a table (nested JSON, plain text, list-columns, arbitrary files) default to RDS in R and pickle in Python, as the table above shows. Pass `ext =` to override the default, for example to keep a UIS response that is not flat:
+Sources whose results do not flatten into a table (nested JSON, plain text, list-columns, arbitrary files) default to RDS in R and pickle in Python, as the table above shows; pass `ext =` to override the default. A UIS response that is not flat is one of them: `uis` refuses it, so fetch it with `json_get` and the full URL, which caches the parsed object:
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
 raw_tree <- dw_api_fetch(
-  api       = "uis",
-  endpoint  = "indicators",
-  params    = list(indicator = "299905"),
-  cache_key = "uis_entrance_age_primary_raw",
-  ext       = "rds"
+  api       = "json_get",
+  url       = "https://api.uis.unesco.org/api/public/data/indicators?indicator=299905",
+  cache_key = "uis_entrance_age_primary_raw"
 )
 ```
 
 #### Python {.unnumbered .unlisted}
 ```python
 raw_tree = dw_api_fetch(
-    api="uis",
-    endpoint="indicators",
-    params={"indicator": "299905"},
+    api="json_get",
+    url="https://api.uis.unesco.org/api/public/data/indicators?indicator=299905",
     cache_key="uis_entrance_age_primary_raw",
-    ext="pkl",
 )
 ```
 :::
