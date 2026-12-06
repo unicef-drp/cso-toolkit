@@ -1,0 +1,1030 @@
+{
+  "schema": "cso_toolkit.parity/2",
+  "content_hash": "3d289aacfc19041302a9d7adcb5122214a3ecb14db8c99f79606b024c71d35f0",
+  "trees": {
+    "r/R": "1022cf848209bb3f8fe5aaffa773ad7abbe2112e",
+    "python/src": "fbec1941a90fef46fceaf8472dc4251206b49e32",
+    "stata/src": "2f87d44c06167fe59c10f7641e1b6a5c0b70203c",
+    "stata/tests": "00b96028efd5be325aa1b9b607eb96f428daab2c",
+    "conformance/certify.py": "23df3457b000684906b8359b593e254f7f4aa8f8",
+    "conformance/cases": "aca3665dd6deb33313de25a2d5be9453b6a6b695",
+    "conformance/drivers": "d8631cbcd576a4dc7c88576c4088c5eabdf75c64",
+    "conformance/fixtures": "8d92c16588a2ee6e9932b3f1b702e7bd9c67d005"
+  },
+  "commit": "123a8d30ec5dda45cf19a00a150a819a25dd0f95",
+  "created_at": "2026-12-06T09:42:12Z",
+  "created_by": "Joao Pedro Azevedo",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "versions": {
+    "r": {
+      "language": "r",
+      "version": "R version 4.6.1 (2026-06-24 ucrt)",
+      "toolkit": "0.13.0"
+    },
+    "python": {
+      "language": "python",
+      "version": "3.11.9",
+      "toolkit": "0.13.0"
+    },
+    "stata": {
+      "language": "stata",
+      "version": "17",
+      "edition": "MP",
+      "toolkit": null
+    }
+  },
+  "result": "pass",
+  "summary": {
+    "gap": 41,
+    "pass": 100
+  },
+  "suites_summary": {
+    "pass": 9
+  },
+  "cases": {
+    "agg_footnote": {
+      "title": "generate_agg_footnote builds the same text: coverage rounded half to even, year prefix only with both years, exemption and exclusion suffixes only when non-empty",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "244d9b7a3f8f7071e4a126c7664c5149d8dc744ac7a6d4539e9443e6fd551ccf"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "8bdeb628bf7ebe64cadd8e2c966204e980fb87b28f2a04d7491f8eeefe36bc93"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no generate_agg_footnote."
+        }
+      }
+    },
+    "aggregate_total": {
+      "title": "aggregate_data_v2 method = \"total\": additive counts by region and for the world, missing values dropped",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "025ed903724dbdfc8273797f45bd882033b103ef97f04af1ae40b5c3ce4f7a9d"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "9717145c80a7af5dee31808d070ba0f8d1601feb2b306dc6db9f9c810f601915"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no aggregate_data_v2."
+        }
+      }
+    },
+    "aggregate_v1": {
+      "title": "aggregate_data (v1) means and weighted means by region and for the world, with population and country coverage",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e998c2afc2c172e3c6c8789bff4b64c48c479ad7e5ac1904725d2b60454cfd14"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c31b48f752cac342f1697ebae0f4d1140ab02c142ecc62db266886d73aa32e46"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no aggregate_data."
+        }
+      }
+    },
+    "aggregate_weighted_mean": {
+      "title": "aggregate_data_v2 weighted means by region and for the world",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6404d787b49b5bbbc9f73ee7ade2c7f519017bae67b28186bcf770f275cd1f1e"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "87db43563505d45173bb56cf66aab85a6bb83662a65ad135e7b547349c022149"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no aggregate_data_v2."
+        }
+      }
+    },
+    "api_cached_read": {
+      "title": "dw_api_cached reads <teamsRawDataCanonical>/_apis/<api>/<cache_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f96b8b2cf87052abf1456ea6df58fc2f73795d5f9a03a1b7f38740b3be637eea"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "9a0e974aebc8d7030281473eb04b42416627b3fd8abf83111d5a5245d98d4ef4"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no API helpers."
+        }
+      }
+    },
+    "api_inventory": {
+      "title": "dw_api_inventory lists each cache file under <teamsRawDataCanonical>/_apis as api, cache_key (the name without its last extension), ext, size and fetched_at, skipping sidecars and dotfiles; every key it lists reads back with dw_api_cached",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "4f497c07346af1eb1dbcfbafe840a4dda92c024df392fa2e67bf1cca3c229c1a"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d63e641b924706071a7ffae7a0909f898be634abf7acaa6e7e80fc828a00e19d"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no API helpers."
+        }
+      }
+    },
+    "canonical_paths": {
+      "title": "dw_is_canonical: a canonical root and its descendants, the Z: copy (dwZDrive) and the OneDrive-synced Teams library are canonical; siblings of a root and other folders are not",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "eb386b4d84bbaa3d74c514eea858d9881ec52ce62e07521c7f84e81863bac711"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "bb0d03e7eb3c71975dab7dd262e125298b1da47f79e7640817323171ebadb2e4"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no dw_is_canonical."
+        }
+      }
+    },
+    "collab_out_of_band": {
+      "title": "Multi-producer: dw_save stops on an out-of-band change; takeover overrides",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c2b8f5d61aa40e8562b6c1d388fdfd61622b569558a9210bab315c67777f7869"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5fac5524f5e3e38a60acfd62271af6f37ff60a5c3ba1c1a35915c04ca5e70237"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "55fe1575c658280b97d056d294297a353440ec1901171fa2e6ff1d43b03178d3"
+        }
+      }
+    },
+    "collab_project_file": {
+      "title": "dw_set_collaboration writes the same cso_project.yml (LF) and baselines existing sidecars once; dw_collaboration finds it from a subfolder, stops at the repository root, and both stop with the envelope on bad input or in reviewer mode",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0fe6d80f57dafb100c5ce5a868e2ea6ca9ab5110f88bc56c448526d97058472b"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "06239ff07fd51f9e8ef0efdfe07d44b54766e0a1ce71c12cb703995f08fa2204"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no dw_set_collaboration; its dw_collaboration is checked by collab_out_of_band."
+        }
+      }
+    },
+    "compare_counts": {
+      "title": "dw_compare counts added, removed and changed rows the same way (tolerance 1e-6)",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "fc81d1160239a5d3b2eef5b819d151722831a9b7164506702eea8ddfc5f7f867"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "53d5e6ed5b2f1a9cc9f25927efbafa99af5940f77ab6c120cf06c482d84c490e"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "df10581cd73c3cd4bd67b8952561bac5997e1b11d11a22be5265ad37fb55b10d"
+        }
+      }
+    },
+    "compare_diagnose": {
+      "title": "dw_compare(diagnose = TRUE) profiles the mismatch the same way",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "32aeaa3264c03c4a6179fa511543eae859fba4ba69646d00ae3cb0337b1985c8"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "47a66f02d5588a0e7835bf97674c10e7a5a719863f9109e0b390bef711722c3c"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "#111: Stata's dw_compare reports per-column counts (r(col_changed)), not the profile."
+        }
+      }
+    },
+    "compare_same_file": {
+      "title": "dw_compare refuses to compare a file with itself",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "94e1f0eb5c049216c85732372a18e7e2590c34044c4d4ebc02fbd2f2f53d3fe4"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ab45de5281bfac2546040aca6353a6ca64114424c74b213dc2852d0ce1c242f6"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "52ce8e27b94bd7cae4b8cfc0d21108db63c1760e7b2519cac88ac78bc6588355"
+        }
+      }
+    },
+    "config_user_block": {
+      "title": "dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "17c80b990de8ee737059d764e7e113aa6bc14d0c2004d1aac93ca4fe68320cdc"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "eee535e5a03917d7a308899670012327fc9db9d0b8a04d3212189bf822dde4e9"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "520f577c4abac804e4e6ab2a26c2dbd06ff6bca1e683fb30abf2386e962d9911"
+        }
+      }
+    },
+    "deposit_fetch_inputs": {
+      "title": "dw_fetch_inputs fills an empty local folder from the deposit: the same manifest",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "75df2c7aaea4e0eaab9b1f78b68e285c3bc8178446de12dc3569cf42bf270c5a"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c373fd01032a9d28c891b7aaea4474ba6ffb839fe41267defd449ff9646f8777"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "#152: Route via R or Python: Stata reads the fetched inputs with dw_use."
+        }
+      }
+    },
+    "file_sha256": {
+      "title": "Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c39b4122a2482dcd6ad799216aa01427703c176ded68c12708fa6d27293285a9"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c98b73ba363353a0ce853696ddba8e874dff3e4fc0c52506c085f12f6cc89f5e"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0e5f8d412b4a1f48251ca9a046a24c09a18060190374c49e345a9a2fe2452b5c"
+        }
+      }
+    },
+    "io_edge_values": {
+      "title": "Edge values survive a round trip: commas, quotes, accents, empty, tiny, large and negative numbers",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6a811f3e7a7dacd4408015029dd07ed1a7915e8102d0eaea4ddd2a196580ecb4"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "3df3c2465132160bc427fd51a21889b0abd24e3ff9215643c785b3e8275f7e18"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6f42ea6dcd6b33782ed51603b2366b263f1122a61b810c557ac9782f4a1f6b4b"
+        }
+      }
+    },
+    "io_roundtrip_csv": {
+      "title": "Read a CSV, save it with dw_save, read it back: the values survive",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1afba036dab229f9e1d9d2350bf061f5b8401e18852c4e3ae7796caf921c942d"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2338cbf6b614e718a4fbfe288d5a90d7965bd4e86baf3ff86a171c5a4636c59e"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "726429db2797495c4374675d061e386a6b0b336d07989f3f953dbf0458212af2"
+        }
+      }
+    },
+    "io_roundtrip_dta": {
+      "title": "Read a CSV, save it as .dta, read the .dta back: the values survive",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1afba036dab229f9e1d9d2350bf061f5b8401e18852c4e3ae7796caf921c942d"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2338cbf6b614e718a4fbfe288d5a90d7965bd4e86baf3ff86a171c5a4636c59e"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "726429db2797495c4374675d061e386a6b0b336d07989f3f953dbf0458212af2"
+        }
+      }
+    },
+    "isid_keys": {
+      "title": "dw_isid accepts unique keys and empty data, and refuses duplicates (NA keys included) and unknown keys with the envelope",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "0d2707a02760039547f4abd67455776551130700b741796d406a3728ad8965a5"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "efc1e7987cf2d5022a821e7670d63a1856cdf98061ce963c82fb9814201ec2fa"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no dw_isid; Stata's own isid does the check."
+        }
+      }
+    },
+    "map_drive_dryrun": {
+      "title": "dw_map_drive resolves the letter and share from its options or the user config, and a dry run maps nothing; a local disk counts as mapped, discover reports no share on it, and a missing share stops with the envelope",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "gap",
+          "note": "coverage matrix: R has no dw_map_drive; the drive is mapped outside R."
+        },
+        "python": {
+          "status": "gap",
+          "note": "coverage matrix: Python has no dw_map_drive; the drive is mapped outside Python."
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5d8d1116bdc484b841f862e235d6c48c6000145aef29bf9b37c5b5d17339c630"
+        }
+      }
+    },
+    "markdown_report": {
+      "title": "generate_markdown_report and process_all_csv_files write the same report structure: the preamble counts, the variable names and types, the summary sections and their group keys, one report per CSV, and the envelope for a missing file",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "57e2036f34420f60da884e711461a4dab5944fd8900f702ce19762407232e7f4"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d93bba4454b32cea1b76331106725730be9014163918616ca9fb55d7aca5f2f3"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no Markdown report helpers."
+        }
+      }
+    },
+    "merge_cardinality": {
+      "title": "dw_merge left-joins in left order, reads `using` from a path, warns on each side whose duplicates contradict `how`, and refuses an unknown `how`",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "de7d7a41e1291701d20988a58ad0364ba2bb9842a07281268cace4208802ecb3"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "8d1d177f9162c9d0ec096bf4372f3e9c7e8e4c0ac433f550803a72d2df96801f"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no dw_merge; Stata's own merge asserts the cardinality."
+        }
+      }
+    },
+    "mkdir_nested": {
+      "title": "dw_mkdir creates every missing folder of a nested path, accepts backslashes, runs again without error, and refuses a missing parent with the envelope, creating nothing",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "gap",
+          "note": "coverage matrix: R uses dir.create(recursive = TRUE); it has no dw_mkdir."
+        },
+        "python": {
+          "status": "gap",
+          "note": "coverage matrix: Python uses Path.mkdir(parents=True); it has no dw_mkdir."
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a2dfe84dfde9f701cd6d82fe78e45770ba9901722707cc00de3b9cb39bfef337"
+        }
+      }
+    },
+    "nestweight_redistribute": {
+      "title": "dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d241737fdabed716165eb209a5fb5fdf688b030f244953d341b6b254d8600472"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "77af76340fef6674fba29ffca309a18198cadc9de8e196bb438c6a46ddcc35a6"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no dw_nestweight."
+        }
+      }
+    },
+    "pop_from_cache": {
+      "title": "dw_pop reads the cached World Bank population, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "551a5312726cd31caef7958fa1d827832ff465006ba92dd363af13bbf7dc8cc5"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "4303564cc2913fb9bb7502d518ff7a195e365cb888d2c9b718188cbfe7aaf905"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no API helpers."
+        }
+      }
+    },
+    "project_scaffold": {
+      "title": "create_research_project and create_official_stats_project write the same files with the same bytes, vendored helpers and manifest included",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "dfca86f3adc399b7032274e95b3c2b8bc540c22af042ab98ae51bc87da1f6ebb"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "a4e286059a8b6efc8fff9639e183b004d6cc8bc2a3e2f332db5f44d2954c5247"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no project or sector-script generators."
+        }
+      }
+    },
+    "project_scaffold_guards": {
+      "title": "the project generators stop with the envelope on a missing or unknown collaboration model, on a file that differs (before writing anything), and when vendoring is pointed at a folder that is not a clone, or at a missing tag; a second run changes nothing; overwrite replaces",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "3946a342c0429c36fc3f470c0255d09498fe783bbe8a998944bc919e68ec7c20"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "2fe23bbf2429df5b5a12cf04b8f831d00a3c0e3b4fe8edc7ef5130a1f97524cd"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no project or sector-script generators."
+        }
+      }
+    },
+    "provenance_diff_status": {
+      "title": "dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6d13a3aea17497198913728070d284e59abf7c7d01091f6c0ac6651c87cbba0e"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "324a56f2817d68588c6176307f7c00e72b65935a170debc7e1381e1ca774ab24"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "#152: Route via R or Python: run-level comparison of sidecars."
+        }
+      }
+    },
+    "provenance_sidecar": {
+      "title": "dw_save writes a sidecar with the shared keys, and its sha256 is the file's",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "3d5b91a7ba1af5a6a25ae066ef0039ae57a630d73a1588d4ec2c9791848a7eba"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e194dcd7c84525c26acb8cfec3bb096c6c71ca8295af847365ef70fe1f4f3ec4"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "1dc4e2617486a90f70c3b6899fcd4ed972bde8322a010254fca48af0b76790a6"
+        }
+      }
+    },
+    "publish_dry_run": {
+      "title": "dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f941297693df643afd9e03325d61ccc181ec552129eefead4fb503a1fa29b666"
+        },
+        "python": {
+          "status": "gap",
+          "note": "coverage matrix: Python has no dw_publish."
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no dw_publish."
+        }
+      }
+    },
+    "regions_append": {
+      "title": "dw_regions appends one row per region of the cached taxonomy, weighted by a column or by the cached World Bank population, warns with the envelope about countries the taxonomy lacks, and refuses bad input with the envelope",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ae73963399d69d16986e81fb16e066b1ba4fbff626cd44a91b2c4f90a3580c13"
+        },
+        "python": {
+          "status": "gap",
+          "note": "coverage matrix: Python has no dw_regions."
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no dw_regions."
+        }
+      }
+    },
+    "review_profile_checks": {
+      "title": "review_profile runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ba69b4165623fffcb823232b087940b3f4b2a816229be661c132a30e64194916"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "68c5b4bc02b586adb99022fcbc0c0fc690b15f1fdf013bea901a54a55c95820f"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no review_profile."
+        }
+      }
+    },
+    "reviewer_refuses_api": {
+      "title": "Reviewer mode refuses a live API call with the envelope",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "94e1f0eb5c049216c85732372a18e7e2590c34044c4d4ebc02fbd2f2f53d3fe4"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ab45de5281bfac2546040aca6353a6ca64114424c74b213dc2852d0ce1c242f6"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "52ce8e27b94bd7cae4b8cfc0d21108db63c1760e7b2519cac88ac78bc6588355"
+        }
+      }
+    },
+    "root_resolve_paths": {
+      "title": "dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "7dbafb1bc3d48d5a52f0afabdfda613a477b646b0538168e27788ca9849469d8"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "dd5440ccb7fa90a9c74da7dca0ce068acf03c56292598af7e90c4c83fdf08c0f"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no dw_root or dw_resolve_path; its paths come from the profile's globals."
+        }
+      }
+    },
+    "save_isid_duplicate": {
+      "title": "dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5786310cff359bf5289010522be7a69a81c80ff8c8fe6299c94be3d1076f04d5"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cc9b138445d4358690cb93f4c04de20a7a3043892d34aee18138128246155213"
+        },
+        "stata": {
+          "status": "pass",
+          "note": "",
+          "sha256": "395189edf77c0c1a861423777eecdb06eb4424cd6358316ca12d41a22f95f1a4"
+        }
+      }
+    },
+    "save_line_endings": {
+      "title": "dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "d7f84ea6fdc6ee6cfb3ec4ae48478c39ed09620522944cbb5c424ab3214c15b9"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "5e322d85024a56681e2367847fe753d7ab30abecf012a2a1a00a48274cf9ea8f"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata's dw_save writes .dta only; it has no CSV writer."
+        }
+      }
+    },
+    "script_rules": {
+      "title": "test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied, and only io and api violations fail the audit",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "c70b1c7440fee203b3c6d1d3a2f321ca160ad53a5bb05fa5a70ec6863db84771"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "298cfa6763b08e71bf79a94268f737dafb326aa6ac7b061faff30b1f746f46e3"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no test_scripts: the Stata indent guard is a separate suite."
+        }
+      }
+    },
+    "sector_scripts": {
+      "title": "create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit's input and output folders, a header naming the sector, code that parses, and the envelope when the script exists",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "47cc9e4822f1224fbd2a756c06fda5c6c6963d7a6cacb1c7495ffa38d51b5732"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "edd6399c6c9edc8d55f4f04b7cc899471e7dea0b979c2feea742e0de222f1448"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no project or sector-script generators."
+        }
+      }
+    },
+    "stage_lifecycle": {
+      "title": "dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "4db75bc8f8f4b108262be800dbf7b7849bffae2b3b8c2d3cb42aea778dee3044"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6426a5aa18311852095af07e5787e58588489264941a181247f9b4dab35fce6a"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place."
+        }
+      }
+    },
+    "time_window_latest": {
+      "title": "apply_time_window keeps each country's latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones",
+      "kind": "values",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f4d346a9355d834ad8baa878424c4e41453a4b2ce58015f275436839ebe7c73c"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "6a56bc894b54c387a24cbf07a6be325322bd3e104b4bcb62817bc48ee6aae8f7"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no apply_time_window."
+        }
+      }
+    },
+    "toolkit_version_stamp": {
+      "title": "dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "f41edf89f548f61234fcb611cddf705df3188b0b1cb9393558d115f653fb73c2"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e8d225ec58a401cb57212b8f7782c27007ae9c77ef79f538113a257ec874f175"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no dw_toolkit_version; each .ado carries its own version line."
+        }
+      }
+    },
+    "unicef_allowlist": {
+      "title": "dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "e54c672ee57895e209e198aa1b6d92d318b045d5b4bb661d54c80e3b2496578a"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "fe294c3ddfd82b7bf7cd0230e5e71a6e817fb7884d2fa4ae43dc1060184c228f"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no URL freeze."
+        }
+      }
+    },
+    "vendor_check_target": {
+      "title": "cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "efc3271832e1e0fbc3e344426518743cb73da9f6bdb7fffba0d245e359055d76"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ec3d6f78bd31c205dfa9c078df66de22f1b42476dab2cf79e3535b1bd3a60c0b"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no vendoring helpers: a Stata consumer vendors by hand."
+        }
+      }
+    },
+    "vendor_update_path": {
+      "title": "cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "ecad94fa92352dafaeed448832e0ef18f24b986acd2a2c7becffa6f06183db91"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "31cb79bc60cd1a133ce1b6f0072a17e146fefdf303d8539d9d0b2f9749a8680e"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no vendoring helpers: a Stata consumer vendors by hand."
+        }
+      }
+    },
+    "verbosity_options": {
+      "title": "dw_verbosity sets the dw.verbose and dw.debug options, leaves a setting it is not given unchanged, and invisibly returns the effective settings, where debug implies verbose",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "b9c0a101417773a8d026cb1767e0fdec53b6ea87f90e1f70f44b25c212795f57"
+        },
+        "python": {
+          "status": "gap",
+          "note": "coverage matrix: Python has no dw_verbosity; each function takes verbose."
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no dw_verbosity."
+        }
+      }
+    },
+    "verify_z_mirror": {
+      "title": "dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "cea4ca1a39c0fdead467e40e2a9a4fc5bf43479975840602326cb633cf2c8e48"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "7b04b4c4a67e79688fce1965642d379e4caed5d2500901b6907e8f499e9699c4"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no dw_verify_z; dw_use compares the Z: copy itself."
+        }
+      }
+    },
+    "version_compare": {
+      "title": "Toolkit versions compare numerically (0.10.0 is newer than 0.9.1)",
+      "kind": "json",
+      "results": {
+        "r": {
+          "status": "pass",
+          "note": "",
+          "sha256": "bea378558a0eca3a74c01b1933fe87666ab689267fdd91598603d6dc3b34c39a"
+        },
+        "python": {
+          "status": "pass",
+          "note": "",
+          "sha256": "33a478e2677e0fc62d24ccc76bf21d5ee1eecf1e35d6e4af01c1bd254305243a"
+        },
+        "stata": {
+          "status": "gap",
+          "note": "coverage matrix: Stata has no vendoring helpers."
+        }
+      }
+    }
+  },
+  "stata_suites": {
+    "test_collab_guards": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_config_user_block": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_compare": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_map_drive": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_require_no_api": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_save_contract": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_dw_use_guards": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_indent_guard": {
+      "status": "pass",
+      "note": ""
+    },
+    "test_reviewer_guard": {
+      "status": "pass",
+      "note": ""
+    }
+  }
+}

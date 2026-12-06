@@ -8,6 +8,92 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Changed
 
+- **Python's `dw_save()` replaces a reviewer's sandbox file without
+  `overwrite`, as R's does.** The default is now `overwrite=None`: `True`
+  for a reviewer's sandbox target, `False` in producer mode or with no
+  mode set. A reviewer re-running a script used to get `FileExistsError`
+  on the second save. Producer saves are unchanged. In both languages a
+  canonical or Z: target needs an explicit `overwrite`, even with
+  `allow_canonical_write`: R's default replaced it in reviewer mode. Step
+  4, decision 1 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_dw_io_mode_contract.py`, `test-dw_io-mode-contract.R`.
+
+- **R's `dw_use()` reads a blank cell in a text column as `NA`, as
+  Python and Stata do.** A `.csv`, `.tsv` or `.txt` field that is empty,
+  or an empty quoted field `""`, read as `""` in R and as missing in
+  Python. R's `dw_save()` writes `NA` as a blank, so an R round trip
+  turned `NA` into `""`; it now keeps `NA`. Code that tests text cells
+  with `== ""` should use `is.na()`. Pass `na.strings` (for example
+  `na.strings = NULL`) to keep `fread()`'s own handling. Step 4, decision
+  2 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_io-csv-blank.R`; parity case `use_blank_text_cell`.
+
+- **One order for the current user, in every language and every place.**
+  `USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the operating
+  system's user. The sidecars already used it. These did not:
+  - the generated R and Python profiles and the project template's
+    profile, and Stata's `dw_load_config`, which picked the user block by
+    `USERNAME` then `USER`;
+  - `pulled_by` (R and Python) and R's publish payload: `USERNAME` then
+    `USER`;
+  - R's report preamble, frozen-URL sidecar, and the default author of
+    `create_profile()` and `create_sector_script()`, which took the
+    system user directly or after `USERNAME` only;
+  - Python's report preamble and the header of `create_sector_script()`:
+    `USERNAME`, then `getpass.getuser()`, which raises when nothing is
+    set;
+  - the project template's `tools/check.R` when git has no `user.name`:
+    the check record's `user` was `USERNAME` then `USER`. The user-block
+    hint in `_config_template/user_config.yml` names the order.
+
+  Python's frozen-URL sidecar, report preamble and sector-script header no
+  longer fail when no user can be found; they record `""`. Stata's
+  `dw_save` already used the order (with `c(username)` last); the Python
+  helper's `current_user()`, which no Stata command calls, now falls back
+  to the operating system's user as well. Step 4, decision 3
+  (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-current-user-order.R`, `test-create-profile-user-block.R`,
+  `test-check-records.R`, `test_current_user_order.py`,
+  `test_profile_user_block.py`, `test_config_user_block.do` (check 9) and
+  `test_dw_stata_helpers.py`.
+
+- **`dw_api_fetch(metadata = )` cannot replace a key the toolkit sets.**
+  For `api`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`,
+  `fetch_args` and `previous_fetch`, the cache's provenance keeps the
+  toolkit's value, and a warning in the envelope names the keys dropped.
+  Python let the caller's value win; R kept both copies in the list and
+  wrote the toolkit's, silently. The caller's other keys are kept. Step 4,
+  decision 4 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_api-metadata.R`, `test_dw_api_cache.py`.
+
+- **R's fetchers give the envelope for HTTP failures, as Python's do.**
+  Every R fetcher that reads a URL (`uis`, `sdmx_codelist`, `unsd_sdg`,
+  `github_raw`, `http`, `json_get`, `csv`) goes through one helper. A
+  timeout, an unreachable host or an HTTP status of 400 or more stops
+  with `[cso_toolkit.dw_api]`, the method, the URL and a fix. The status
+  error adds the first 300 characters of the body. R showed `httr`'s,
+  curl's or `jsonlite`'s own message. Only curl's errors count as network
+  failures; an error in the arguments is shown as it is. The timeout
+  advice names `config = httr::timeout(600)`, which must be named. `csv`
+  still reads a local path directly; `json_get`, as in Python, now
+  refuses one with the envelope (R read local `.json` files before).
+- **R decodes a fetched body without losing it.** R reads the body by the
+  charset the server declares; without one, as UTF-8 when it is valid
+  UTF-8 and otherwise as Latin-1, with a warning. Before, one byte that
+  was not valid UTF-8 (a `ô` in a cp1252 file) made `csv`, `github_raw`
+  and `unsd_sdg` return, and `dw_api_fetch` cache, an empty table.
+- **R's `httr` moves from Suggests to Imports.** Every R fetcher that
+  reads a URL needs it now, including `uis`, `json_get`, `github_raw`
+  and `csv`, which needed only `jsonlite` and `readr`.
+- **R's `uis` fetcher returns a table or refuses, as Python's does.** It
+  returns the `records` member, any top-level array (`[]` is an empty
+  table), or an object of scalars as one row (a null reads as missing). Any other body is refused with the envelope, pointing to
+  `api = "json_get"`; R returned it as parsed, which the CSV cache could
+  not hold. A body that is not JSON is refused with its first 300
+  characters. Step 4, decision 5
+  (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_api-http-errors.R`, `test-dw_api-fetchers.R`.
+
 - **Python's `dw_compare()` handles an empty or missing side as R's
   does.**
   - An empty side warns: an empty current reports every reference row

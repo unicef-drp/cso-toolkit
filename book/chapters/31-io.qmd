@@ -138,10 +138,9 @@ In a project set to `collaboration: multi-producer`, `dw_save` also refuses to r
 
 ### The overwrite gate
 
-`dw_save` will not silently replace an existing deposit, and the default depends on the language:
+`dw_save` will not silently replace an existing deposit:
 
-- **R.** `overwrite = NULL` (the default) resolves to `TRUE` in reviewer mode, because the sandbox is gitignored and safe to re-run, and to `FALSE` in producer mode or when no mode is set.
-- **Python.** `overwrite=False` in every mode, so a reviewer re-run also needs `overwrite=True`.
+- **R and Python.** `overwrite = NULL` (`None` in Python), the default, resolves to `TRUE` in reviewer mode for a sandbox target, because the sandbox is gitignored and safe to re-run, and to `FALSE` in producer mode, when no mode is set, and for a canonical or Z: target, even with `allow_canonical_write = TRUE`.
 - **Stata.** No `overwrite` option: `save, replace` always replaces the primary, and the canonical deposits are protected by the reviewer-mode guard instead.
 
 When the gate is closed, it checks every destination the write will touch (the primary and, for a producer, the Teams and Z: mirrors) and stops if any already exists (Python raises `FileExistsError`). Pass `overwrite = TRUE` to replace.
@@ -180,6 +179,8 @@ dw_use , filename("dw_ed_edu") path("$teamsWrkData/ed")
 :::
 
 In Stata a file name without an extension is read as `.dta`, and `path()` may be left out when `filename()` is a full path. Stata reads a `.csv` with every column as text and then converts each column that is wholly numeric, one column at a time, so one stray value leaves only its own column as a string.
+
+A blank cell in a text column of a `.csv`, `.tsv` or `.txt` file reads as missing in all three languages: `NA` in R, `NaN` in Python, and `""`, the missing string, in Stata. So does an empty quoted field (`""`). A literal `NA` is missing in R and Python but the text `"NA"` in Stata. In R, passing `na.strings` hands the choice back to `fread`; `na.strings = NULL` keeps blanks as `""`. Parity case `use_blank_text_cell` checks the three agree.
 
 ### Mode-aware read routing
 
