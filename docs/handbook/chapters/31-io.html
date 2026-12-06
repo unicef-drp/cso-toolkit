@@ -708,6 +708,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>In Stata a file name without an extension is read as <code>.dta</code>, and <code>path()</code> may be left out when <code>filename()</code> is a full path. Stata reads a <code>.csv</code> with every column as text and then converts each column that is wholly numeric, one column at a time, so one stray value leaves only its own column as a string.</p>
+<p>A blank cell in a text column of a <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file reads as missing in all three languages: <code>NA</code> in R, <code>NaN</code> in Python, and <code>""</code>, the missing string, in Stata. So does an empty quoted field (<code>""</code>). A literal <code>NA</code> is missing in R and Python but the text <code>"NA"</code> in Stata. In R, passing <code>na.strings</code> hands the choice back to <code>fread</code>; <code>na.strings = NULL</code> keeps blanks as <code>""</code>. Parity case <code>use_blank_text_cell</code> checks the three agree.</p>
 <section id="mode-aware-read-routing" class="level3" data-number="5.4.1">
 <h3 data-number="5.4.1" class="anchored" data-anchor-id="mode-aware-read-routing"><span class="header-section-number">5.4.1</span> Mode-aware read routing</h3>
 <p>Reads branch on the mode too, in the opposite direction: the goal is provenance, not protection.</p>
