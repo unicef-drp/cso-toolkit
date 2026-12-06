@@ -933,9 +933,11 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #'     (gzip is fwrite-only; raises an explanatory error).
 #' @param overwrite Logical or `NULL` (sentinel). When `NULL` (the
 #' v0.4.1 default), the value resolves to `TRUE` in reviewer mode
-#' (scratch writes under the local sandbox are safe to re-run) and
-#' `FALSE` in producer mode (must be explicit; re-runs against the
-#' canonical deposit require deliberate overwrite confirmation). When
+#' for a sandbox target (scratch writes under the local sandbox are safe
+#' to re-run) and `FALSE` otherwise: in producer mode, with no mode set,
+#' and for a canonical or Z: target even with `allow_canonical_write`
+#' (must be explicit; re-runs against the canonical deposit require
+#' deliberate overwrite confirmation). When
 #' explicitly set, the check examines ALL destinations that will
 #' actually be written (primary, Teams mirror, Z: mirror); `dw_save()`
 #' stops if any of them already exists. Pass `TRUE` to replace existing
@@ -1064,7 +1066,10 @@ dw_save <- function(x,
 	# Resolve the `overwrite = NULL` sentinel based on mode:
 	#   reviewer mode -> TRUE  (scratch writes are safe to re-run; the local
 	#                          repo sandbox under <wrk>/_local/ is gitignored
-	#                          and easy to nuke + re-run by design)
+	#                          and easy to nuke + re-run by design), for a
+	#                          sandbox target only: a canonical or Z: target
+	#                          needs an explicit overwrite, even with
+	#                          allow_canonical_write (step 4, decision 1)
 	#   producer mode -> FALSE (must be explicit; re-runs against the canonical
 	#                          deposit require deliberate overwrite confirmation)
 	#   mode unset    -> FALSE (safe default; matches v0.4.0 strict for
@@ -1074,8 +1079,10 @@ dw_save <- function(x,
 	# modes (strict). Reviewer-mode pipelines hit this on every re-run of
 	# scratch outputs, which is friction without safety benefit. v0.4.1
 	# relaxes only the reviewer side.
+	# dw_is_canonical() counts a path under dwZDrive as canonical, so
+	# is_canon covers the Z: target too.
 	if (is.null(overwrite)) {
-		overwrite <- isTRUE(is_reviewer)
+		overwrite <- isTRUE(is_reviewer) && !is_canon
 	}
 
 	# === Reviewer-mode write guard (v0.4.0: broadened) ===
@@ -1575,7 +1582,10 @@ dw_save <- function(x,
 #' canonical source and re-archives the hash sidecar. No effect when
 #' `stage` is not active.
 #' @param ... Format-specific arguments passed through to the underlying
-#' reader.
+#' reader. For `.csv`, `.tsv` and `.txt` that is `data.table::fread()`; a
+#' blank cell in a text column (`,,` or `,"",`) reads as `NA`, as in
+#' Python and Stata. Pass `na.strings` to choose the missing strings
+#' yourself: `na.strings = NULL` keeps a blank as `""`.
 #'
 #' @return The loaded object. Tabular formats are coerced to the requested
 #' `as` shape.
@@ -1967,6 +1977,11 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #' (`quote = ""`). A non-standard file with `""` in an unquoted field is
 #' collapsed too.
 #'
+#' A blank cell in a text column, `,,` or `,"",`, reads as `NA`, as in
+#' Python (pandas) and Stata, where it is the missing string (step 4,
+#' decision 2, docs/qa-audit-2026-12-05/decisions.md). `fread()` keeps it as
+#' `""`. Skipped when the caller passes `na.strings`.
+#'
 #' @return A `data.table`.
 #'
 #' @keywords internal
@@ -1975,14 +1990,28 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	.require("data.table")
 	dt <- data.table::fread(input = path, sep = sep,
 	 select = cols, showProgress = FALSE, ...)
-	if (identical(list(...)$quote, "")) return(dt)
+	dots <- list(...)
+	unescape <- !identical(dots$quote, "")
+	blank_na <- !("na.strings" %in% names(dots))
+	if (!unescape && !blank_na) return(dt)
 	for (j in which(vapply(dt, is.character, logical(1)))) {
 		x <- dt[[j]]
-		hit <- !is.na(x) & grepl('""', x, fixed = TRUE)
-		if (any(hit)) {
-			x[hit] <- gsub('""', '"', x[hit], fixed = TRUE)
-			data.table::set(dt, j = j, value = x)
+		changed <- FALSE
+		if (unescape) {
+			hit <- !is.na(x) & grepl('""', x, fixed = TRUE)
+			if (any(hit)) {
+				x[hit] <- gsub('""', '"', x[hit], fixed = TRUE)
+				changed <- TRUE
+			}
 		}
+		if (blank_na) {
+			blank <- !is.na(x) & x == ""
+			if (any(blank)) {
+				x[blank] <- NA_character_
+				changed <- TRUE
+			}
+		}
+		if (changed) data.table::set(dt, j = j, value = x)
 	}
 	dt
 }
@@ -2264,7 +2293,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 		sha256 = .dw_sha256_file(frozen_path),
 		bytes = unname(file.size(frozen_path)),
 		fetched_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
-		fetched_by = unname(Sys.info()[["user"]]),
+		fetched_by = .dw_current_user(),
 		dw_mode = .try_get("dw_mode") %||% "unknown"
 	)
 	sidecar <- paste0(frozen_path, ".provenance.json")
@@ -2568,6 +2597,11 @@ dw_compare <- function(current, reference,
 			error = function(e) { ref_unreadable <<- conditionMessage(e); NULL }
 		)
 	}
+
+	# A frame with no columns (data.frame()) carries nothing to compare on:
+	# treat it as NULL, so it takes the other side's columns below.
+	if (is.data.frame(current) && ncol(current) == 0L) current <- NULL
+	if (is.data.frame(reference) && ncol(reference) == 0L) reference <- NULL
 
 	# Both sides absent -> genuinely nothing (not even columns) to compare;
 	# stop with guidance before the per-side warnings below.
@@ -2971,12 +3005,15 @@ dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose 
 	as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%S%z", tz = "UTC")
 }
 
-#' The user name recorded in sidecars and compared by the multi-producer guards
+#' The current user, wherever the toolkit records or looks up one
 #'
 #' `USERNAME` (Windows), then `LOGNAME`, `USER`, `LNAME` (macOS, Linux), then
 #' the operating system's user: the order of Python's
 #' `os.environ.get("USERNAME") or getpass.getuser()`, so R and Python record
-#' the same name on every platform (#178). `""` only when nothing is set.
+#' the same name on every platform (#178). Sidecars, the multi-producer
+#' guards, the pull record, publish payloads, report preambles and generated
+#' headers all use it, and the generated profiles and Stata follow the same
+#' order (step 4, decision 3). `""` only when nothing is set.
 #' @keywords internal
 #' @noRd
 .dw_current_user <- function() {

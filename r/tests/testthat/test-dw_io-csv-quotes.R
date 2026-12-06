@@ -16,7 +16,8 @@ test_that("doubled quotes in quoted fields read as single quotes", {
                        '4,"Comma, inside"',
                        "5,plain"))
   x <- dw_use(p, verbose = FALSE)
-  expect_identical(x$a, c('say "hi"', '"', "", "Comma, inside", "plain"))
+  # The empty quoted field is missing, as in Python (test-dw_io-csv-blank.R).
+  expect_identical(x$a, c('say "hi"', '"', NA, "Comma, inside", "plain"))
 })
 
 test_that("a dw_save() / dw_use() round trip keeps the quotes as they are", {

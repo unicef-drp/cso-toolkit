@@ -60,6 +60,34 @@ test_that("reviewer mode forbids Z: drive writes (v0.4.0 broadened)", {
   expect_match(conditionMessage(err), "Z:")
 })
 
+for (target in c("canonical", "z")) {
+  test_that(sprintf("reviewer default does not overwrite a %s file", target), {
+    # Step 4, decision 1 (JP, 6 Dec, on the review of #309): overwrite = NULL
+    # is TRUE in reviewer mode for sandbox targets only. A canonical or Z:
+    # file needs an explicit overwrite, even with allow_canonical_write.
+    d <- local_tempdir()
+    root <- file.path(d, target)
+    dir.create(root, recursive = TRUE)
+    if (target == "canonical") {
+      local_state(dw_mode = "reviewer", teamsWrkData = file.path(d, "wrk"),
+                  teamsFolderCanonical = root)
+    } else {
+      local_state(dw_mode = "reviewer", teamsWrkData = file.path(d, "wrk"),
+                  dwZDrive = root, dw_z_available = TRUE)
+    }
+    path <- file.path(root, "x.csv")
+    dw_save(data.frame(a = 1), path = path, allow_canonical_write = TRUE)
+    err <- tryCatch(dw_save(data.frame(a = 9), path = path, allow_canonical_write = TRUE),
+                    error = function(e) e)
+    expect_s3_class(err, "error")
+    expect_envelope(err, function_name = "dw_save")
+    expect_match(conditionMessage(err), "File exists")
+    expect_identical(utils::read.csv(path)$a, 1L)
+    dw_save(data.frame(a = 9), path = path, allow_canonical_write = TRUE, overwrite = TRUE)
+    expect_identical(utils::read.csv(path)$a, 9L)
+  })
+}
+
 test_that("producer mode hard-stops when neither Teams nor Z: is configured", {
   d <- local_tempdir()
   # No canonical roots, no Z: drive — primary path lives entirely

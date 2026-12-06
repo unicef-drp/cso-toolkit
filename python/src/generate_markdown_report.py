@@ -9,7 +9,6 @@ Python port of ``r/R/generate_markdown_report.R``.
 from __future__ import annotations
 
 import datetime as _dt
-import getpass
 import os
 import warnings
 from pathlib import Path
@@ -17,6 +16,8 @@ from typing import List, Optional, Union
 
 import numpy as np
 import pandas as pd
+
+from .dw_project import _current_user
 
 
 def _fmt(x: float) -> str:
@@ -143,7 +144,7 @@ def generate_markdown_report(
         ) from exc
 
     time_date = _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    user = os.environ.get("USERNAME") or getpass.getuser()
+    user = _current_user()
     filename = csv_file_path.name
 
     n_countries = data[country_column].nunique() if country_column in data.columns else None

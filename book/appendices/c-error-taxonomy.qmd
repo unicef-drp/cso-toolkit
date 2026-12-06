@@ -167,7 +167,7 @@ Two distinct failure modes wear the `[cso_toolkit.dw_api]` prefix; separate them
 ```
 
 ::: {.callout-note}
-This wrapped transport envelope is a Python feature. The R fetchers call `httr::stop_for_status()`, so an R transport failure surfaces as a raw `httr` condition without the `[cso_toolkit.*]` prefix. Don't grep for the prefix on the R side of a transport error; match on the function and the HTTP status instead.
+R gives the same three messages, with the same prefix, method, URL and fix, as errors from its own HTTP helper, so the prefix can be matched in both languages.
 :::
 
 Which path you are on depends on your role and the cache state:

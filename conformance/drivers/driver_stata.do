@@ -96,6 +96,21 @@ program define case_io_edge_values
     _cert_roundtrip edge_values.csv io_edge_values "REF_AREA TIME_PERIOD"
 end
 
+* missing() of the text column s by row: "" is Stata's missing string.
+program define case_use_blank_text_cell
+    local id use_blank_text_cell
+    dw_use, filename(blank_text.csv) path("$CERT_FIX")
+    destring id, replace
+    sort id
+    local body
+    forvalues i = 1/`=_N' {
+        local sep = cond(`i' > 1, ", ", "")
+        local b = cond(missing(s[`i']), "true", "false")
+        local body "`body'`sep'`b'"
+    }
+    _cert_json, id(`id') body(`"{"missing": [`body'], "rows": `=_N'}"')
+end
+
 program define case_save_isid_duplicate
     local id save_isid_duplicate
     dw_use, filename(duplicate_keys.csv) path("$CERT_FIX")
@@ -189,7 +204,19 @@ program define case_compare_counts
     quietly save "$CERT_WORK/cmp_cur.dta", replace
     dw_compare, current("$CERT_WORK/cmp_cur.dta") reference("$CERT_WORK/cmp_ref.dta") ///
         idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE) tol(1e-6)
-    _cert_json, id(`id') body(`"{"added": `=r(n_added)', "removed": `=r(n_removed)', "changed": `=r(n_changed)'}"')
+    * "changed" is rows, as in R and Python; r(n_changed) is cells.
+    _cert_json, id(`id') body(`"{"added": `=r(n_added)', "removed": `=r(n_removed)', "changed": `=r(n_changed_rows)'}"')
+end
+
+program define case_compare_fold_strings
+    local id compare_fold_strings
+    import delimited using "$CERT_FIX/compare_fold_reference.csv", clear varnames(1) case(preserve) asdouble stringcols(4 5)
+    quietly save "$CERT_WORK/cmpf_ref.dta", replace
+    import delimited using "$CERT_FIX/compare_fold_current.csv", clear varnames(1) case(preserve) asdouble stringcols(4 5)
+    quietly save "$CERT_WORK/cmpf_cur.dta", replace
+    dw_compare, current("$CERT_WORK/cmpf_cur.dta") reference("$CERT_WORK/cmpf_ref.dta") ///
+        idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE OBS_STATUS UNIT) tol(1e-6)
+    _cert_json, id(`id') body(`"{"added": `=r(n_added)', "removed": `=r(n_removed)', "changed": `=r(n_changed_rows)'}"')
 end
 
 program define case_config_user_block
