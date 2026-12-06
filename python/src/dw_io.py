@@ -1856,8 +1856,8 @@ def _norm_str(s: pd.Series) -> pd.Series:
 
 
 def dw_compare(
-    current: Union[pd.DataFrame, str, Path],
-    reference: Union[pd.DataFrame, str, Path],
+    current: Optional[Union[pd.DataFrame, str, Path]],
+    reference: Optional[Union[pd.DataFrame, str, Path]],
     by: Sequence[str],
     value_cols: Optional[Sequence[str]] = None,
     numeric_value_cols: Optional[Sequence[str]] = None,
@@ -1879,8 +1879,12 @@ def dw_compare(
     ----------
     current
         ``pd.DataFrame`` or path to a file (passed through :func:`dw_use`).
+        An empty frame or ``None`` warns: every reference row then reports
+        as removed.
     reference
-        Same as ``current``.
+        Same as ``current``.  An empty frame, ``None``, or a path that is
+        missing or cannot be read is a first deposit: a warning, and every
+        current row reports as added (as in R).
     by
         Key columns.
     value_cols
@@ -1912,8 +1916,10 @@ def dw_compare(
     Raises
     ------
     ValueError
-        When none of the supplied ``by`` columns are present in both
-        ``current`` and ``reference``; or when both are paths that resolve
+        When both ``current`` and ``reference`` are ``None`` (or a missing
+        reference with no current); when none of the supplied ``by``
+        columns are present in both ``current`` and ``reference``; or when
+        both are paths that resolve
         to the same file (#111): in reviewer mode a sandbox path is read
         network-first from the canonical deposit, so
         ``dw_compare(sandbox_path, canonical_path)`` would compare the
@@ -1941,10 +1947,54 @@ def dw_compare(
                 "  Fix: read the new data yourself and pass it as a DataFrame, e.g. "
                 f"dw_compare(current=pd.read_csv({str(current)!r}), reference={str(reference)!r}, ...)."
             )
-    if not isinstance(current, pd.DataFrame):
+    if current is not None and not isinstance(current, pd.DataFrame):
         current = dw_use(current)
-    if not isinstance(reference, pd.DataFrame):
-        reference = dw_use(reference)
+    # The reference (the deposited "old" side) may be absent on a first
+    # producer run: a missing or unreadable reference becomes None, warned
+    # below as a first deposit, as in R (step 4, decision 6).
+    ref_unreadable = None
+    if reference is not None and not isinstance(reference, pd.DataFrame):
+        try:
+            reference = dw_use(reference)
+        except Exception as exc:  # noqa: BLE001 -- any read failure
+            ref_unreadable = str(exc)
+            reference = None
+
+    if current is None and reference is None:
+        raise ValueError(
+            "[cso_toolkit.dw_compare] both `current` and `reference` are "
+            "empty -- nothing to compare.\n"
+            "  Fix: load the new data into `current` (and deposit/point at "
+            "a reference) first."
+        )
+
+    # An empty or absent side makes added/removed misleading (all removed or
+    # all added), so say so rather than report a mass delta silently.
+    def _empty(z) -> bool:
+        return z is None or (isinstance(z, pd.DataFrame) and len(z) == 0)
+
+    if _empty(current):
+        warnings.warn(
+            "[cso_toolkit.dw_compare] `current` is empty -- no data loaded in "
+            "memory to compare; every `reference` row would report as removed.\n"
+            "  Fix: pass the recomputed rows into `current` (an in-memory "
+            "DataFrame); check the upstream step produced data.",
+            UserWarning, stacklevel=2)
+    if _empty(reference):
+        why = f" (unreadable: {ref_unreadable})" if ref_unreadable else ""
+        warnings.warn(
+            f"[cso_toolkit.dw_compare] `reference` is empty{why} -- treating "
+            "as a first deposit: nothing to compare against; every `current` "
+            "row reports as added.\n"
+            "  Fix: expected on a first deposit; otherwise check the "
+            "reference path/deposit is present and readable.",
+            UserWarning, stacklevel=2)
+
+    # A None side becomes a 0-row frame with the other side's columns.
+    if current is None:
+        current = reference.iloc[0:0].copy()
+    if reference is None:
+        reference = current.iloc[0:0].copy()
 
     common = [c for c in current.columns if c in reference.columns]
     by = [k for k in by if k in common]
