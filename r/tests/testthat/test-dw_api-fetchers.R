@@ -1,18 +1,20 @@
 # Per-API fetchers behind dw_api_fetch(), with the HTTP layer mocked. Mirrors
 # python/tests/test_dw_api_fetchers.py (QA revisit,
-# apis-aggregation-vendoring gaps 48-49). Left out, pending a decision: a
-# UIS body that is neither `records` nor a table (R returns it as parsed,
-# Python makes a dict of scalars one row and refuses anything deeper), and
-# HTTP status errors (httr's own message in R, the envelope in Python).
+# apis-aggregation-vendoring gaps 48-49). Every URL goes through
+# .dw_http_call() (httr), so the mocks answer httr::GET / httr::POST with a
+# 200 response; HTTP errors and the UIS body shapes are tested in
+# test-dw_api-http-errors.R.
 
 UIS <- "https://api.uis.unesco.org/api/public/data/indicators"
 
+ok_response <- function() structure(list(status_code = 200L), class = "response")
+
 uis_url <- function(params) {
   seen <- NULL
-  local_mocked_bindings(fromJSON = function(txt, ...) {
-    seen <<- txt
-    list(records = data.frame(x = 1))
-  }, .package = "jsonlite")
+  local_mocked_bindings(GET = function(url, ...) {
+    seen <<- url
+    ok_response()
+  }, content = function(x, ...) '{"records": [{"x": 1}]}', .package = "httr")
   .api_fetch_uis(params = params)
   seen
 }
@@ -29,8 +31,9 @@ test_that("uis repeats the key for each value of a vector parameter", {
 })
 
 test_that("uis unwraps records", {
-  local_mocked_bindings(fromJSON = function(txt, ...) list(records = data.frame(x = 1:2), total = 2L),
-                        .package = "jsonlite")
+  local_mocked_bindings(GET = function(url, ...) ok_response(),
+                        content = function(x, ...) '{"records": [{"x": 1}, {"x": 2}], "total": 2}',
+                        .package = "httr")
   expect_identical(.api_fetch_uis(), data.frame(x = 1:2))
 })
 
@@ -38,9 +41,8 @@ mock_httr_get <- function(body, seen_env, .env = parent.frame()) {
   local_mocked_bindings(
     GET = function(url, ...) {
       assign("url", url, envir = seen_env)
-      structure(list(), class = "response")
+      ok_response()
     },
-    stop_for_status = function(x, ...) invisible(x),
     content = function(x, ...) body,
     .package = "httr", .env = .env)
 }
@@ -78,9 +80,8 @@ test_that("unsd_sdg posts a form body and parses the CSV; empty series_codes ref
   local_mocked_bindings(
     POST = function(url, body, ...) {
       seen <<- list(url = url, body = body, headers = list(...)[[1]]$headers)
-      structure(list(), class = "response")
+      ok_response()
     },
-    stop_for_status = function(x, ...) invisible(x),
     content = function(x, ...) "GeoAreaCode,Value\n4,1.5\n",
     .package = "httr")
   out <- .api_fetch_unsd_sdg(c("SL_DOM_TSPD", "SG_LGL_GENEQEMP"))
@@ -95,29 +96,49 @@ test_that("unsd_sdg posts a form body and parses the CSV; empty series_codes ref
 })
 
 test_that("github_raw builds the raw URL and dispatches on the extension; path required", {
+  skip_if_not_installed("httr")
+  seen <- NULL
+  local_mocked_bindings(GET = function(url, ...) {
+    seen <<- url
+    ok_response()
+  }, content = function(x, ...) "BODY", .package = "httr")
   local_mocked_bindings(read_csv = function(file, ...) c("csv", file),
                         read_tsv = function(file, ...) c("tsv", file),
                         read_lines = function(file, ...) c("text", file),
                         .package = "readr")
   local_mocked_bindings(fromJSON = function(txt, ...) c("json", txt), .package = "jsonlite")
   raw <- "https://raw.githubusercontent.com/o/r/"
-  expect_identical(.api_fetch_github_raw("o/r", "v1", "d/x.csv"), c("csv", paste0(raw, "v1/d/x.csv")))
+  # The body is parsed as literal data, not read from the URL again.
+  expect_identical(unclass(.api_fetch_github_raw("o/r", "v1", "d/x.csv")), c("csv", "BODY"))
+  expect_identical(seen, paste0(raw, "v1/d/x.csv"))
   expect_identical(.api_fetch_github_raw("o/r", "v1", "X.TSV")[1], "tsv")
-  expect_identical(.api_fetch_github_raw("o/r", "v1", "a.json")[1], "json")
+  expect_identical(.api_fetch_github_raw("o/r", "v1", "a.json"), c("json", "BODY"))
   expect_identical(.api_fetch_github_raw("o/r", "v1", "README.md")[1], "text")
-  expect_identical(.api_fetch_github_raw("o/r", path = "a.csv")[2], paste0(raw, "main/a.csv"))
+  .api_fetch_github_raw("o/r", path = "a.csv")
+  expect_identical(seen, paste0(raw, "main/a.csv"))
   err <- tryCatch(.api_fetch_github_raw("o/r", "v1"), error = identity)
   expect_envelope(err, "dw_api/_fetch_github_raw")
 })
 
 test_that("json_get parses JSON, and refuses a body that is not JSON with the envelope", {
-  d <- local_tempdir()
-  good <- file.path(d, "good.json"); writeLines('{"k": 1}', good)
-  bad <- file.path(d, "bad.json"); writeLines("{bad", bad)
-  expect_identical(.api_fetch_json_get(good), list(k = 1L))
-  err <- tryCatch(.api_fetch_json_get(bad), error = identity)
+  skip_if_not_installed("httr")
+  body <- '{"k": 1}'
+  local_mocked_bindings(GET = function(url, ...) ok_response(),
+                        content = function(x, ...) body, .package = "httr")
+  expect_identical(.api_fetch_json_get("https://example.org/good.json"), list(k = 1L))
+  body <- "{bad"
+  err <- tryCatch(.api_fetch_json_get("https://example.org/bad.json"), error = identity)
   expect_envelope(err, "dw_api/_fetch_json_get")
-  expect_match(conditionMessage(err), bad, fixed = TRUE)
+  expect_match(conditionMessage(err), "https://example.org/bad.json", fixed = TRUE)
+})
+
+test_that("csv parses the body as CSV", {
+  skip_if_not_installed("httr")
+  local_mocked_bindings(GET = function(url, ...) ok_response(),
+                        content = function(x, ...) "a,b\n1,x\n2,y\n", .package = "httr")
+  out <- .api_fetch_csv("https://example.org/x.csv")
+  expect_identical(out$a, c(1, 2))
+  expect_identical(out$b, c("x", "y"))
 })
 
 test_that("ilo fixes the provider to ILO and the version to 1.0", {
