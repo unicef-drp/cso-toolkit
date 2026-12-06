@@ -69,6 +69,12 @@ includes:
 \details{
 Columns that are not present are skipped silently — the preamble still
 renders.
+
+The statistics are printed as in Python's \code{generate_markdown_report()}:
+two decimals with a thousands separator, three significant digits below
+1. A missing value is not counted as a unique case, a summary's \code{N} counts
+the non-missing values, and a statistic with too few values (the SD of
+one value) is left blank.
 }
 \examples{
 \dontrun{

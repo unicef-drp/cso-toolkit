@@ -74,6 +74,12 @@
 #' Columns that are not present are skipped silently — the preamble still
 #' renders.
 #'
+#' The statistics are printed as in Python's `generate_markdown_report()`:
+#' two decimals with a thousands separator, three significant digits below
+#' 1. A missing value is not counted as a unique case, a summary's `N` counts
+#' the non-missing values, and a statistic with too few values (the SD of
+#' one value) is left blank.
+#'
 #' @param csv_file_path Character. Path to the input CSV.
 #' @param country_column Character. Column name holding country identifiers.
 #' @param year_column Character. Column name holding year values.

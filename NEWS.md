@@ -6,6 +6,22 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Changed
+
+- **R's `generate_markdown_report()` prints its statistics as Python's
+  does.** The parity case `markdown_report` now compares them.
+  - The format: two decimals with a thousands separator (`1,234.25`),
+    three significant digits below 1 (`0.004`). R printed about two
+    significant digits (`1,234`).
+  - A missing value is not counted as a unique case, in the variable
+    table or the preamble.
+  - A summary's N counts the non-missing values; it was the row count.
+  - The SD of one value is blank; it was `NA`. A group with no value has
+    N 0 and blank statistics, without R's `Inf` warnings.
+
+  Step 4, decision 11 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-generate_markdown_report-stats.R`.
+
 ### Fixed
 
 - **Stata's `dw_compare` compares the columns both files share**, as its
