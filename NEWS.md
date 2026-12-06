@@ -8,6 +8,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **Stata's `dw_compare` compares the columns both files share**, as its
+  help says. A column in the reference only stopped it with r(111); such
+  columns are now listed and returned in `r(col_only_ref)` and
+  `r(col_only_cur)`. Test: `test_dw_compare.do`.
+- **Stata's `dw_compare, report()` writes the paths and idvars.** The
+  Reference, Current and ID vars lines were blank. Test:
+  `test_dw_compare.do`.
+- **Stata's `dw_compare` refusals use the envelope.** A missing file, a
+  missing id or `valuevars()` column, ids that are not unique and no value
+  column each say what to fix. An id variable missing on one side was
+  reported as "not unique" with r(111); it is now named, with the side,
+  r(198). Test: `test_dw_compare.do`.
 - **R's UIS fetcher sends each value of a vector parameter under its own
   key.** `params = list(indicator = c("a", "b"), q = "z")` sent
   `indicator=a&q=b&indicator=z`, so `b` went out as `q`. It now sends
@@ -193,6 +205,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Checks
 
+- **Stata's `dw_compare` has a unit suite**, `test_dw_compare.do`: the
+  counts, `r(col_changed)` and `r(col_identical)`, `tol()`, missing
+  values, a column on one side only, `valuevars()`, the `report()` file,
+  the data in memory kept, and each refusal with its return code.
 - **The per-API fetchers' tests line up in R and Python**, with the HTTP
   layer mocked (`test-dw_api-fetchers.R`, `test_dw_api_fetchers.py`).
   Both check:

@@ -1,0 +1,216 @@
+*! test_dw_compare.do -- dw_compare's counts, tolerance, returns, report and refusals.
+*
+* The Stata unit tests the QA audit asked for (io-core gap 25). The parity
+* cases compare_counts and compare_same_file check the counts and the
+* same-file refusal across languages; this suite checks the rest:
+* added / removed / common rows and changed cells, r(col_changed) and
+* r(col_identical), tol(), missing values, a column on one side only,
+* valuevars(), the report() file, and the refusals (a missing file, the same
+* file twice, an id variable missing on one side, ids that are not unique,
+* no value column), each with the envelope. The data in memory is kept.
+*
+* Not tested, pending a decision: R and Python count changed rows and fold
+* "", "NA", "N/A", "NULL" and "." together before comparing; Stata counts
+* changed cells and compares strings exactly.
+*
+* A local gate (no Stata runner in CI, #133). From the repository root:
+*     do stata/tests/test_dw_compare.do
+
+version 16
+clear all
+local repo = subinstr(c(pwd), "\", "/", .)
+adopath ++ "`repo'/stata/src/"
+global dw_mode ""
+
+program define _run, rclass
+    * _run <logfile> <command>: run <command> under a text log; r(rc).
+    gettoken lf 0 : 0
+    quietly log using "`lf'", text replace name(_sg)
+    capture noisily `0'
+    local rc = _rc
+    quietly log close _sg
+    return scalar rc = `rc'
+end
+
+program define _log_has, rclass
+    * _log_has <logfile> <text>: r(found) = 1 if the log holds <text>, with
+    * the log's line wraps and runs of spaces read as one space.
+    args lf text
+    python: import sfi; t = " ".join(open(sfi.Macro.getLocal("lf"), encoding="utf-8", errors="replace").read().replace("> ", " ").split()); sfi.Macro.setLocal("found", "1" if " ".join(sfi.Macro.getLocal("text").split()) in t else "0")
+    return local found "`found'"
+end
+
+local d = subinstr(c(tmpdir), "\", "/", .)
+* A new folder per run (each batch Stata starts with the same random seed).
+local stamp = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%15.0f")
+local d = regexr("`d'", "/$", "") + "/cso_compare_`stamp'"
+capture mkdir "`d'"
+local lf "`d'/run.log"
+
+* Reference: ids 1-4. Current: id 4 removed, ids 5 and 6 added; on the common ids,
+* v moves by 0.5 (id 2) and by 1e-10 (id 3), s changes (id 1), w is the same.
+clear
+quietly set obs 4
+gen id = _n
+gen double v = 10 * _n
+gen str3 s = "a" + string(_n)
+gen w = 7
+quietly save "`d'/ref.dta"
+replace v = v + 0.5 if id == 2
+replace v = v + 1e-10 if id == 3
+replace s = "zz" if id == 1
+quietly drop if id == 4
+quietly set obs 4
+replace id = 5 in 4
+replace v = 50 in 4
+replace s = "a5" in 4
+replace w = 7 in 4
+quietly set obs 5
+replace id = 6 in 5
+replace v = 60 in 5
+replace s = "a6" in 5
+replace w = 7 in 5
+quietly save "`d'/cur.dta"
+
+* 1. counts and returns, with the default tolerance (1e-8)
+_run "`lf'" dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id)
+assert r(rc) == 0
+dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id)
+assert r(n_ref) == 4 & r(n_cur) == 5
+assert r(n_added) == 2 & r(n_removed) == 1 & r(n_common) == 3
+assert r(n_changed) == 2
+assert `"`r(col_changed)'"' == " v(1) s(1)"
+assert `"`r(col_identical)'"' == " w"
+_log_has "`lf'" "dw_compare [dw_compare]"
+assert "`r(found)'" == "1"
+
+* 2. tol(): 0.5 within tol(1); 1e-10 counted with tol(1e-12)
+quietly dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id) tol(1)
+assert r(n_changed) == 1 & `"`r(col_changed)'"' == " s(1)"
+quietly dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id) tol(1e-12)
+assert r(n_changed) == 3 & `"`r(col_changed)'"' == " v(2) s(1)"
+
+* 3. a ".dta" is added to a name without one; valuevars() limits the columns
+quietly dw_compare, current("`d'/cur") reference("`d'/ref") idvars(id) valuevars(s w)
+assert r(n_changed) == 1
+assert `"`r(col_changed)'"' == " s(1)" & `"`r(col_identical)'"' == " w"
+
+* 4. missing values: missing on one side is a change, missing on both is not
+clear
+quietly set obs 3
+gen id = _n
+gen x = cond(_n == 1, ., _n)
+quietly save "`d'/mref.dta"
+replace x = . if id == 2
+quietly save "`d'/mcur.dta"
+quietly dw_compare, current("`d'/mcur.dta") reference("`d'/mref.dta") idvars(id)
+assert r(n_changed) == 1 & `"`r(col_changed)'"' == " x(1)"
+
+* 5. a column on one side only is left out, as the help says ("all non-id
+*    columns common to both files"); it does not stop the comparison
+use "`d'/ref.dta", clear
+gen only_ref = 1
+quietly save "`d'/ref_extra.dta"
+use "`d'/cur.dta", clear
+gen only_cur = 1
+quietly save "`d'/cur_extra.dta"
+_run "`lf'" dw_compare, current("`d'/cur_extra.dta") reference("`d'/ref_extra.dta") idvars(id)
+assert r(rc) == 0
+quietly dw_compare, current("`d'/cur_extra.dta") reference("`d'/ref_extra.dta") idvars(id)
+assert r(n_changed) == 2
+assert `"`r(col_changed)'"' == " v(1) s(1)" & `"`r(col_identical)'"' == " w"
+assert "`r(col_only_ref)'" == "only_ref" & "`r(col_only_cur)'" == "only_cur"
+_log_has "`lf'" "columns only in reference : only_ref"
+assert "`r(found)'" == "1"
+
+* 6. report(): the Markdown summary, with the label
+_run "`lf'" dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id) ///
+    report("`d'/cmp.md") label(wave2)
+assert r(rc) == 0
+* The paths are in code spans; the report's backticks read as BT here, as a
+* backtick in a Stata string would start a macro.
+python: import sfi; t = open(sfi.Macro.getLocal("d") + "/cmp.md", encoding="utf-8").read().replace(chr(96), "BT").splitlines(); sfi.Macro.setLocal("md", "|".join(t))
+foreach line in "# dw_compare report — wave2" "- Reference: BT`d'/ref.dtaBT" "- Current  : BT`d'/cur.dtaBT" ///
+    "- ID vars  : BTidBT" "| current   | 5 |" "| added (in current only)   | 2 |" "| removed (in reference only) | 1 |" ///
+    "| common (id present in both) | 3 |" "| changed cells across common rows | 2 |" ///
+    "| v | 1 |" "| s | 1 |" "| w | 0 |" {
+    assert strpos(`"|`md'|"', `"|`line'|"') > 0
+}
+
+* 7. the data in memory is kept, after a comparison and after a refusal
+clear
+quietly set obs 2
+gen keepme = _n
+quietly dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id)
+assert _N == 2 & keepme[2] == 2
+capture dw_compare, current("`d'/nope.dta") reference("`d'/ref.dta") idvars(id)
+assert _rc == 601
+assert _N == 2 & keepme[2] == 2
+
+* 8. refusals, each with the envelope
+*    a. a missing file: r(601)
+_run "`lf'" dw_compare, current("`d'/nope.dta") reference("`d'/ref.dta") idvars(id)
+assert r(rc) == 601
+* (the log wraps the long temp path mid-word, so only the text before it)
+foreach t in "[cso_toolkit.dw_compare] File not found (current):" "Fix:" {
+    _log_has "`lf'" "`t'"
+    assert "`r(found)'" == "1"
+}
+*    b. the same file twice: r(198)
+_run "`lf'" dw_compare, current("`d'/ref.dta") reference("`d'/ref") idvars(id)
+assert r(rc) == 198
+foreach t in "[cso_toolkit.dw_compare] current() and reference() are the same file" "Fix:" {
+    _log_has "`lf'" "`t'"
+    assert "`r(found)'" == "1"
+}
+*    c. an id variable missing on one side: r(198), naming it and the side
+use "`d'/cur.dta", clear
+rename id code
+quietly save "`d'/cur_noid.dta"
+_run "`lf'" dw_compare, current("`d'/cur_noid.dta") reference("`d'/ref.dta") idvars(id)
+assert r(rc) == 198
+foreach t in "[cso_toolkit.dw_compare] idvars() [id] not found in current" "Fix:" {
+    _log_has "`lf'" "`t'"
+    assert "`r(found)'" == "1"
+}
+_run "`lf'" dw_compare, current("`d'/ref.dta") reference("`d'/cur_noid.dta") idvars(id)
+assert r(rc) == 198
+_log_has "`lf'" "[cso_toolkit.dw_compare] idvars() [id] not found in reference"
+assert "`r(found)'" == "1"
+*    d. a valuevars() column missing from either side: r(198)
+_run "`lf'" dw_compare, current("`d'/cur.dta") reference("`d'/ref_extra.dta") idvars(id) valuevars(v only_ref)
+assert r(rc) == 198
+foreach t in "[cso_toolkit.dw_compare] valuevars() [only_ref] not found in current" "Fix:" {
+    _log_has "`lf'" "`t'"
+    assert "`r(found)'" == "1"
+}
+_run "`lf'" dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id) valuevars(v nope)
+assert r(rc) == 198
+_log_has "`lf'" "[cso_toolkit.dw_compare] valuevars() [v nope] not found in reference"
+assert "`r(found)'" == "1"
+*    e. ids that are not unique: isid's r(459)
+use "`d'/cur.dta", clear
+replace id = 1 if id == 2
+quietly save "`d'/cur_dup.dta"
+_run "`lf'" dw_compare, current("`d'/cur_dup.dta") reference("`d'/ref.dta") idvars(id)
+assert r(rc) == 459
+foreach t in "[cso_toolkit.dw_compare] idvars [id] do not uniquely identify current" "Fix:" {
+    _log_has "`lf'" "`t'"
+    assert "`r(found)'" == "1"
+}
+*    f. no value column: r(198)
+use "`d'/ref.dta", clear
+keep id
+quietly save "`d'/ref_idonly.dta"
+quietly save "`d'/cur_idonly.dta"
+_run "`lf'" dw_compare, current("`d'/cur_idonly.dta") reference("`d'/ref_idonly.dta") idvars(id)
+assert r(rc) == 198
+foreach t in "[cso_toolkit.dw_compare] No value columns to compare" "Fix:" {
+    _log_has "`lf'" "`t'"
+    assert "`r(found)'" == "1"
+}
+
+display as result "PASS: dw_compare counts, tolerance, returns, report and refusals."
+
+* Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
+global cert_suite_done 1

@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 24MAY2026}{...}
+{* *! version 1.3 06DEC2026}{...}
 {viewerjumpto "Syntax" "dw_compare##syntax"}{...}
 {viewerjumpto "Description" "dw_compare##description"}{...}
 {viewerjumpto "Options" "dw_compare##options"}{...}
@@ -97,6 +97,15 @@ Compare a fresh production run against the canonical deposit:{p_end}
 {cmd:reference()} name the same file: the comparison could only report no
 change (#111).{p_end}
 
+{pstd}
+It also stops, with a message that says what to fix, when a file is
+missing (error 601), when an id variable is missing from either file or
+a {cmd:valuevars()} column from either file (error 198), when
+{cmd:idvars()} do not identify the rows of either file uniquely (error
+459), and when the files share no column besides {cmd:idvars()} (error
+198). A column in one file only is not compared; it is listed in the
+summary and returned in {cmd:r(col_only_ref)} or {cmd:r(col_only_cur)}.{p_end}
+
 {marker returns}{...}
 {title:Returns}
 
@@ -108,7 +117,9 @@ change (#111).{p_end}
 {cmd:r(n_common)}  — rows in both{break}
 {cmd:r(n_changed)} — total cells differing on common rows{break}
 {cmd:r(col_changed)}   — columns with at least one diff{break}
-{cmd:r(col_identical)} — columns with zero diffs{p_end}
+{cmd:r(col_identical)} — columns with zero diffs{break}
+{cmd:r(col_only_ref)}  — columns in reference only (not compared){break}
+{cmd:r(col_only_cur)}  — columns in current only (not compared){p_end}
 
 {marker seealso}{...}
 {title:See also}
