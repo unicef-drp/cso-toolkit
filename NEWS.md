@@ -132,6 +132,19 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   decision 7 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
   `test_dw_compare.do` (check 10).
 
+- **Stata's `dw_save` sidecar writes `isid`, as R and Python do.** It is
+  the id variables as a JSON array of names, with abbreviations
+  expanded. `idvars` (the string as passed) and `datasignature` are
+  kept, so a reader that used them is unaffected. An `isid` option in
+  `idvars()`, such as `idvars(id, missok)`, still goes to `isid` and is
+  not part of the names. The parity case `provenance_sidecar` saves with a
+  key in all three languages and compares the `isid` each writes. Step 4,
+  decision 8 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_dw_save_contract.do` (checks 5 and 6).
+- **R writes a one-column `isid` as a JSON array**, as Python and Stata
+  do. It wrote `isid = "id"` as the string `"id"`. Test:
+  `test-dw_provenance.R`.
+
 ### Fixed
 
 - **Stata's `dw_compare` compares the columns both files share**, as its

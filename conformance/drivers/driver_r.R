@@ -719,16 +719,18 @@ cases <- list(
 		plain()
 		x <- as.data.frame(dw_use(fx("indicators.csv")))
 		p <- file.path(work, paste0(id, ".csv"))
-		dw_save(x, path = p, overwrite = TRUE, provenance = TRUE)
+		dw_save(x, path = p, overwrite = TRUE, provenance = TRUE,
+		        isid = c("REF_AREA", "INDICATOR", "SEX", "AGE", "TIME_PERIOD"))
 		sc <- paste0(p, ".provenance.json")
 		have <- file.exists(sc)
 		prov <- if (have) jsonlite::fromJSON(sc, simplifyVector = FALSE) else list()
-		req <- c("path", "written_at", "user", "dw_mode", "sha256", "schema")
+		req <- unlist(jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")), simplifyVector = FALSE)$required_keys)
 		out_json(list(
 			sidecar = have,
 			missing_keys = I(setdiff(req, names(prov))),
 			sha256_matches = identical(prov$sha256, digest::digest(file = p, algo = "sha256")),
-			rows = prov$schema$rows %||% NA, cols = prov$schema$cols %||% NA), id)
+			rows = prov$schema$rows %||% NA, cols = prov$schema$cols %||% NA,
+			isid = I(unlist(prov$isid))), id)
 	},
 
 	compare_counts = function(id) {

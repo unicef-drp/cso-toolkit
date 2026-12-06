@@ -118,15 +118,17 @@ def provenance_sidecar(cid: str) -> None:
     plain()
     x = m.dw_use(fx("indicators.csv"))
     p = work / f"{cid}.csv"
-    m.dw_save(x, path=str(p), overwrite=True, provenance=True)
+    m.dw_save(x, path=str(p), overwrite=True, provenance=True,
+              isid=["REF_AREA", "INDICATOR", "SEX", "AGE", "TIME_PERIOD"])
     sc = Path(str(p) + ".provenance.json")
     prov = json.loads(sc.read_text(encoding="utf-8")) if sc.exists() else {}
-    req = ["path", "written_at", "user", "dw_mode", "sha256", "schema"]
+    req = _case(cid)["required_keys"]
     schema = prov.get("schema") or {}
     out_json({"sidecar": sc.exists(),
               "missing_keys": [k for k in req if k not in prov],
               "sha256_matches": prov.get("sha256") == hashlib.sha256(p.read_bytes()).hexdigest(),
-              "rows": schema.get("rows"), "cols": schema.get("cols")}, cid)
+              "rows": schema.get("rows"), "cols": schema.get("cols"),
+              "isid": prov.get("isid")}, cid)
 
 
 def compare_counts(cid: str) -> None:
