@@ -482,7 +482,8 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #'
 #' @param method Character. `"GET"` or `"POST"`.
 #' @param url Character. URL.
-#' @param ... Passed to `httr::GET` / `httr::POST` (e.g. `httr::timeout(600)`).
+#' @param ... Passed to `httr::GET` / `httr::POST` (e.g.
+#'   `config = httr::timeout(600)`).
 #'
 #' @return The `httr` response, when its status is below 400.
 #'
@@ -492,11 +493,14 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	.require("httr")
 	method <- toupper(method)
 	verb <- switch(method, GET = httr::GET, POST = httr::POST)
-	resp <- tryCatch(verb(url, ...), error = function(e) {
+	# Only curl's own errors are network failures, as Python catches only
+	# requests' Timeout / ConnectionError; an argument error passes through
+	# unchanged rather than being reported as an unreachable host.
+	resp <- tryCatch(verb(url, ...), curl_error = function(e) {
 		why <- conditionMessage(e)
-		if (grepl("timeout|timed out", why, ignore.case = TRUE)) {
+		if (inherits(e, "curl_error_operation_timedout")) {
 			stop(sprintf(
-				"[cso_toolkit.dw_api] HTTP %s timed out: %s\n  Underlying error: %s\n  Fix: retry later, or, for the sources that hand extra arguments to httr (sdmx_codelist, unsd_sdg, http), pass httr::timeout(600) to dw_api_fetch(). If this is a UNICEF-laptop corporate-network issue, try a different network -- corporate proxies sometimes block long-lived API calls invisibly.",
+				"[cso_toolkit.dw_api] HTTP %s timed out: %s\n  Underlying error: %s\n  Fix: retry later, or, for the sources that hand extra arguments to httr (sdmx_codelist, unsd_sdg, http), pass config = httr::timeout(600) to dw_api_fetch() (named: unnamed, it lands in another argument). If this is a UNICEF-laptop corporate-network issue, try a different network -- corporate proxies sometimes block long-lived API calls invisibly.",
 				method, url, why), call. = FALSE)
 		}
 		stop(sprintf(
@@ -504,9 +508,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 			method, url, why), call. = FALSE)
 	})
 	if (httr::http_error(resp)) {
-		body <- tryCatch(httr::content(resp, as = "text", encoding = "UTF-8"),
-		                 error = function(e) "")
-		if (!is.character(body) || length(body) != 1 || is.na(body)) body <- ""
+		body <- tryCatch(suppressWarnings(.dw_http_text(resp)), error = function(e) "")
 		stop(sprintf(
 			"[cso_toolkit.dw_api] HTTP %s %s returned status %s.\n  Body (truncated): %s\n  Fix: check the API's docs for that status code; common causes are bad query parameters (400), missing auth (401/403), a wrong path or cache_key (404), or rate limiting (429).",
 			method, url, httr::status_code(resp), substr(body, 1, 300)), call. = FALSE)
@@ -516,13 +518,39 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 
 #' The body of a response as UTF-8 text
 #'
+#' Decodes the bytes by the charset the `Content-Type` header declares;
+#' without one, as UTF-8 when they are valid UTF-8, and otherwise as Latin-1
+#' with a warning (Python's `requests` also falls back to Latin-1 for text).
+#' It never returns `NA`: `httr::content(as = "text", encoding = "UTF-8")`
+#' did on one invalid byte, and the fetcher then returned, and cached, an
+#' empty table.
+#'
 #' `resp` is forced first, so the request runs even when `content()` does not
 #' look at its argument (as a test's mock may not).
 #' @keywords internal
 #' @noRd
 .dw_http_text <- function(resp) {
 	force(resp)
-	httr::content(resp, as = "text", encoding = "UTF-8")
+	bytes <- httr::content(resp, as = "raw")
+	if (!length(bytes)) return("")
+	txt <- rawToChar(bytes)
+	ctype <- httr::headers(resp)[["content-type"]]
+	charset <- if (length(ctype) == 1L && grepl("charset=", ctype, ignore.case = TRUE)) {
+		sub("^.*charset=[\"']?([^;\"' ]+).*$", "\\1", ctype, ignore.case = TRUE)
+	} else ""
+	if (nzchar(charset)) {
+		out <- suppressWarnings(tryCatch(iconv(txt, from = charset, to = "UTF-8"),
+		                                 error = function(e) NA_character_))
+		if (!is.na(out)) return(out)
+	}
+	if (validUTF8(txt)) {
+		Encoding(txt) <- "UTF-8"
+		return(txt)
+	}
+	warning(sprintf(
+		"[cso_toolkit.dw_api] The body from %s is not valid UTF-8%s; read as Latin-1.\n  Fix: check the text (accented names especially); if the source uses another encoding, read it with api = \"http\" and convert with iconv().",
+		resp$url %||% "the server", if (nzchar(charset)) paste0(" nor ", charset) else ""), call. = FALSE)
+	iconv(txt, from = "latin1", to = "UTF-8")
 }
 
 #' UNESCO UIS API fetcher
@@ -806,6 +834,11 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #' @noRd
 .api_fetch_json_get <- function(url, ...) {
 	.require("jsonlite")
+	if (!grepl("^https?://", url, ignore.case = TRUE)) {
+		stop(sprintf(
+			"[cso_toolkit.dw_api/_fetch_json_get] json_get reads an http(s) URL; got '%s'.\n  Fix: read a local JSON file with jsonlite::fromJSON() (or dw_use() for a cached .rds); json_get, as in Python, only fetches over HTTP.",
+			url), call. = FALSE)
+	}
 	txt <- .dw_http_text(.dw_http_call("GET", url))
 	tryCatch(jsonlite::fromJSON(txt, ...), error = function(e) {
 		stop(sprintf(
