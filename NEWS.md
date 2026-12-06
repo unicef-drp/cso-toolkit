@@ -8,6 +8,26 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Changed
 
+- **Python's `dw_save()` replaces a reviewer's sandbox file without
+  `overwrite`, as R's does.** The default is now `overwrite=None`: `True`
+  for a reviewer's sandbox target, `False` in producer mode or with no
+  mode set. A reviewer re-running a script used to get `FileExistsError`
+  on the second save. Producer saves are unchanged. In both languages a
+  canonical or Z: target needs an explicit `overwrite`, even with
+  `allow_canonical_write`: R's default replaced it in reviewer mode. Step
+  4, decision 1 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_dw_io_mode_contract.py`, `test-dw_io-mode-contract.R`.
+
+- **R's `dw_use()` reads a blank cell in a text column as `NA`, as
+  Python and Stata do.** A `.csv`, `.tsv` or `.txt` field that is empty,
+  or an empty quoted field `""`, read as `""` in R and as missing in
+  Python. R's `dw_save()` writes `NA` as a blank, so an R round trip
+  turned `NA` into `""`; it now keeps `NA`. Code that tests text cells
+  with `== ""` should use `is.na()`. Pass `na.strings` (for example
+  `na.strings = NULL`) to keep `fread()`'s own handling. Step 4, decision
+  2 (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test-dw_io-csv-blank.R`; parity case `use_blank_text_cell`.
+
 - **One order for the current user, in every language and every place.**
   `USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the operating
   system's user. The sidecars already used it. These did not:
