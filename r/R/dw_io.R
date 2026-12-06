@@ -1580,7 +1580,10 @@ dw_save <- function(x,
 #' canonical source and re-archives the hash sidecar. No effect when
 #' `stage` is not active.
 #' @param ... Format-specific arguments passed through to the underlying
-#' reader.
+#' reader. For `.csv`, `.tsv` and `.txt` that is `data.table::fread()`; a
+#' blank cell in a text column (`,,` or `,"",`) reads as `NA`, as in
+#' Python and Stata. Pass `na.strings` to choose the missing strings
+#' yourself: `na.strings = NULL` keeps a blank as `""`.
 #'
 #' @return The loaded object. Tabular formats are coerced to the requested
 #' `as` shape.
@@ -1972,6 +1975,11 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #' (`quote = ""`). A non-standard file with `""` in an unquoted field is
 #' collapsed too.
 #'
+#' A blank cell in a text column, `,,` or `,"",`, reads as `NA`, as in
+#' Python (pandas) and Stata, where it is the missing string (step 4,
+#' decision 2, docs/qa-audit-2026-12-05/decisions.md). `fread()` keeps it as
+#' `""`. Skipped when the caller passes `na.strings`.
+#'
 #' @return A `data.table`.
 #'
 #' @keywords internal
@@ -1980,14 +1988,28 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	.require("data.table")
 	dt <- data.table::fread(input = path, sep = sep,
 	 select = cols, showProgress = FALSE, ...)
-	if (identical(list(...)$quote, "")) return(dt)
+	dots <- list(...)
+	unescape <- !identical(dots$quote, "")
+	blank_na <- !("na.strings" %in% names(dots))
+	if (!unescape && !blank_na) return(dt)
 	for (j in which(vapply(dt, is.character, logical(1)))) {
 		x <- dt[[j]]
-		hit <- !is.na(x) & grepl('""', x, fixed = TRUE)
-		if (any(hit)) {
-			x[hit] <- gsub('""', '"', x[hit], fixed = TRUE)
-			data.table::set(dt, j = j, value = x)
+		changed <- FALSE
+		if (unescape) {
+			hit <- !is.na(x) & grepl('""', x, fixed = TRUE)
+			if (any(hit)) {
+				x[hit] <- gsub('""', '"', x[hit], fixed = TRUE)
+				changed <- TRUE
+			}
 		}
+		if (blank_na) {
+			blank <- !is.na(x) & x == ""
+			if (any(blank)) {
+				x[blank] <- NA_character_
+				changed <- TRUE
+			}
+		}
+		if (changed) data.table::set(dt, j = j, value = x)
 	}
 	dt
 }
