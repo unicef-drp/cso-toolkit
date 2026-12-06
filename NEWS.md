@@ -6,6 +6,17 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Changed
+
+- **Python's `test_scripts()` custom rules take `raw=True`, as R's
+  do.** Such a rule is matched against the line before its string
+  literals are blanked, so it can look inside a string (comments are
+  still removed, and `# cso-allow:` still applies). Python ignored the
+  key. `raw` is optional on a dict rule and a new field, default
+  `False`, on `_Rule`. Step 4, decision 10
+  (`docs/qa-audit-2026-12-05/decisions.md`). Tests:
+  `test_test_scripts_custom_rules.py`.
+
 ### Fixed
 
 - **Stata's `dw_compare` compares the columns both files share**, as its
