@@ -12,7 +12,9 @@
 *!       letter case on Windows
 *! v1.5: a three-letter filename() is kept (it was cut to nothing)
 *! v1.6: the sidecar also writes "isid", the id variables as a JSON array of
-*!       names, as R and Python do; "idvars" and "datasignature" are kept
+*!       names, as R and Python do; "idvars" and "datasignature" are kept.
+*!       The names are expanded before the save, without an -isid- option
+*!       such as idvars(id, missok)
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
@@ -221,6 +223,13 @@ program define   dw_save, rclass
         noi di as error "{phang}  Fix: find the duplicates with -duplicates report `idvars'-, then drop them or add the variable that tells them apart.{p_end}"
         error `rc'
     }
+    * The id variables for the sidecar's "isid", abbreviations expanded.
+    * idvars() may carry an -isid- option after a comma (missok); only the
+    * names are expanded, and here, before anything is written: expanded
+    * after the save, an option stopped dw_save with the file written and
+    * no sidecar (review of #319).
+    gettoken isid_names : idvars, parse(",")
+    unab isid_vars : `isid_names'
 
     *----------------------------------------------------------
     * 4b. Collaboration model and multi-producer guards (#168)
@@ -334,9 +343,8 @@ program define   dw_save, rclass
         _dwsave_jsonesc, string(`"`idvars'"')
         local esc_idvars `"`r(out)'"'
         * "isid" as R and Python write it: the id variables, abbreviations
-        * expanded, as a JSON array (step 4, decision 8,
+        * expanded (step 4 above), as a JSON array (step 4, decision 8,
         * docs/qa-audit-2026-12-05/decisions.md).
-        unab isid_vars : `idvars'
         local isid_json ""
         foreach v of local isid_vars {
             if `"`isid_json'"' != "" local isid_json `"`isid_json', "'
