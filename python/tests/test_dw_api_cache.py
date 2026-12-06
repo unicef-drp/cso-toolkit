@@ -152,10 +152,39 @@ def test_provenance_holds_metadata_refresh_flag_and_the_ext_given(producer, monk
     assert f.exists() and not (producer / "_apis" / "csv" / "k.csv").exists()
     meta = _meta(f)
     assert meta["note"] == "from the test"
-    # A metadata= key that repeats one the toolkit sets wins here and is
-    # dropped in R: a difference left for a decision, so not asserted.
     assert meta["api"] == "csv" and meta["cache_key"] == "k"
     assert meta["refresh_flag"] is False
+
+
+# Step 4, decision 4 (docs/qa-audit-2026-12-05/decisions.md): a metadata=
+# key the toolkit sets itself keeps the toolkit's value, with a warning in
+# the envelope, as in R (test-dw_api-metadata.R). The caller's value won.
+def test_a_metadata_key_the_toolkit_sets_keeps_the_toolkit_value(producer, monkeypatch):
+    _stub(monkeypatch, lambda **kw: pd.DataFrame({"a": [1, 2]}))
+    with pytest.warns(UserWarning) as rec:
+        _fetch("csv", cache_key="k", url="x.csv",
+               metadata={"api": "mine", "note": "kept", "cache_key": "mine",
+                         "refresh_flag": "mine"})
+    hits = [str(w.message) for w in rec if "metadata" in str(w.message)]
+    assert len(hits) == 1, [str(w.message) for w in rec]
+    assert hits[0].startswith("[cso_toolkit.dw_api_fetch] ") and "Fix:" in hits[0]
+    assert "api, cache_key, refresh_flag" in hits[0]
+    meta = _meta(producer / "_apis" / "csv" / "k.csv")
+    assert meta["api"] == "csv" and meta["cache_key"] == "k"
+    assert meta["refresh_flag"] is False and meta["note"] == "kept"
+
+
+def test_previous_fetch_is_reserved_and_no_clash_means_no_warning(producer, monkeypatch):
+    _stub(monkeypatch, lambda **kw: pd.DataFrame({"a": [1, 2]}))
+    with pytest.warns(UserWarning, match="previous_fetch"):
+        _fetch("csv", cache_key="k", url="x.csv", metadata={"previous_fetch": "mine"})
+    assert "previous_fetch" not in _meta(producer / "_apis" / "csv" / "k.csv")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        _fetch("csv", cache_key="k2", url="x.csv", metadata={"note": "kept", "source": "test"})
+    meta = _meta(producer / "_apis" / "csv" / "k2.csv")
+    assert meta["note"] == "kept" and meta["source"] == "test"
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+0000", meta["fetched_at"])
 
 
