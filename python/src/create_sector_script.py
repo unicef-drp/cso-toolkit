@@ -13,10 +13,10 @@ Public entry points:
 from __future__ import annotations
 
 import datetime as _dt
-import getpass
-import os
 from pathlib import Path
 from typing import List, Optional, Sequence, Union
+
+from .dw_project import _current_user
 
 
 def create_sector_script(
@@ -63,7 +63,7 @@ def create_sector_script(
     str
         The absolute path of the file written.
     """
-    user = os.environ.get("USERNAME") or getpass.getuser()
+    user = _current_user()
     timestamp = _dt.datetime.now().strftime("%Y-%m-%d %H:%M")
 
     script_dir = Path(base_dir) / sector_code

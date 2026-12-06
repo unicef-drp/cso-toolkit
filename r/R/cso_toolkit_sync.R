@@ -256,8 +256,7 @@
 #' @keywords internal
 #' @noRd
 .cso_user <- function() {
-	u <- Sys.getenv("USERNAME")
-	if (!nzchar(u)) u <- Sys.getenv("USER")
+	u <- .dw_current_user()
 	if (!nzchar(u)) u <- "unknown"
 	u
 }

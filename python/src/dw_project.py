@@ -70,7 +70,11 @@ def _parse_iso(value: Any) -> Optional[_dt.datetime]:
 
 
 def _current_user() -> str:
-    """The user name recorded in sidecars and compared by the guards.
+    """The current user, wherever the toolkit records or looks up one.
+
+    Sidecars, the multi-producer guards, the pull record, report preambles
+    and generated headers all use it; the generated profiles and Stata
+    follow the same order (step 4, decision 3).
 
     ``USERNAME`` (Windows), then :func:`getpass.getuser` (``LOGNAME``,
     ``USER``, ``LNAME``, then the operating system's user): the same order as

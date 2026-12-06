@@ -1312,7 +1312,7 @@ def _write_remote_provenance(url: str, frozen_path: str) -> str:
         "sha256": _sha256_file(frozen_path),
         "bytes": Path(frozen_path).stat().st_size,
         "fetched_at": _utc_now_iso(),
-        "fetched_by": os.environ.get("USERNAME") or getpass.getuser(),
+        "fetched_by": _current_user(),
         "dw_mode": _state._get("dw_mode") or "unknown",
     }
     sidecar = f"{frozen_path}.provenance.json"
