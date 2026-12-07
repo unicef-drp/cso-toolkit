@@ -214,6 +214,14 @@ program define   dw_save, rclass
     }
     local fullpath `"`path'/`filename'.dta"'
     local sidecarpath `"`fullpath'.provenance.json"'
+    * The operating system's tools get the path made absolute, as Python's
+    * os.path.abspath gave them (#334): -shell- runs cmd.exe, which cannot
+    * start in a UNC working folder and starts in C:\Windows instead, so a
+    * relative path would hash, or ask git about, the wrong place. The
+    * sidecar's "path" keeps the path as given.
+    local ospath `"`fullpath'"'
+    if !ustrregexm(`"`path'"', "^([A-Za-z]:|[/\\~])") local ospath `"`c(pwd)'/`fullpath'"'
+    local ospath = subinstr(`"`ospath'"', "\", "/", .)
 
     *----------------------------------------------------------
     * 4. isid contract
@@ -263,7 +271,7 @@ program define   dw_save, rclass
     * guard: the guards ran (shell works and the file, if any, was hashed).
     local guard = `sh'
     if `multi' & `sh' {
-        quietly _dw_preflight, path(`"`fullpath'"') me(`"`me'"') start("$dw_session_start") `=cond(`is_rev', "reviewer", "")'
+        quietly _dw_preflight, path(`"`ospath'"') me(`"`me'"') start("$dw_session_start") `=cond(`is_rev', "reviewer", "")'
         * Reviewer mode runs no guards, so a file that cannot be hashed
         * does not stop it (Python's preflight(reviewer=True) writes).
         if !`is_rev' local guard = r(hashed)
@@ -342,7 +350,7 @@ program define   dw_save, rclass
         local sha ""
         local now ""
         if `sh' {
-            quietly _dw_sha256 using `"`fullpath'"'
+            quietly _dw_sha256 using `"`ospath'"'
             local sha "`r(sha256)'"
             quietly _dw_utc
             local now "`r(now)'"

@@ -22,6 +22,7 @@ local repo = subinstr(c(pwd), "\", "/", .)
 adopath ++ "`repo'/stata/src/"
 global dw_mode ""
 global DW_TEST_FAILHASH ""
+global DW_TEST_SHELLCWD ""
 
 * Helpers --------------------------------------------------------------
 program define _proj
@@ -236,6 +237,24 @@ _logged "`root'/git.log" dw_save, filename(x) path("`d'") idvars(id)
 assert r(rc) == 459
 _log_has "`root'/git.log" "Why (concurrent write): karen wrote it at 2026-11-20T11:00:00+0000"
 assert "`r(found)'" == "1"
+
+* 5b. A relative path(): the hasher and git get it made absolute, so git
+*     answers for the right folder even when the shell starts elsewhere
+*     (cmd.exe cannot start in a UNC working folder and starts in
+*     C:\Windows). $DW_TEST_SHELLCWD starts the shell in another folder.
+python: import subprocess, sfi; d = sfi.Macro.getLocal("d"); [subprocess.run(["git", "-C", d] + a, check=True, capture_output=True) for a in (["add", "x.dta", "x.dta.provenance.json"], ["commit", "-q", "-m", "karen-output-2"])]
+global DW_TEST_SHELLCWD "`root'"
+cd "`d'"
+_data 4
+_logged "`root'/rel.log" dw_save, filename(x) path(.) idvars(id)    // committed: no takeover needed
+assert r(rc) == 0
+global DW_TEST_SHELLCWD ""
+_lineage "`d'/x.dta"
+assert "`r(prev_user)'" == "karen"
+_sidecar "`d'/x.dta"
+assert "`r(sha_ok)'" == "1"
+python: import json, sfi; d = json.load(open(sfi.Macro.getLocal("d") + "/x.dta.provenance.json", encoding="utf-8")); sfi.Macro.setLocal("gb", str(d.get("git_branch") or ""))
+assert "`gb'" != ""                                  // git ran in the repository
 
 * 6. Reviewer mode skips the guards.
 local d "`root'/rev"

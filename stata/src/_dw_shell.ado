@@ -24,6 +24,9 @@
 *
 * $DW_TEST_NOSHELL (tests only): when set, behave as if -shell- were
 * disabled.
+*
+* $DW_TEST_SHELLCWD (tests only): start each command in this folder, as
+* cmd.exe does in C:\Windows when Stata's working folder is a UNC path.
 
 cap program drop _dw_shell
 program define _dw_shell, rclass
@@ -52,12 +55,16 @@ program define _dw_shell, rclass
 
     tempfile out
     local o = subinstr(`"`out'"', "\", "/", .)
+    local pre ""
+    if `"$DW_TEST_SHELLCWD"' != "" {
+        local pre = cond(c(os) == "Windows", "cd /d", "cd") + `" "$DW_TEST_SHELLCWD" && "'
+    }
     if c(os) == "Windows" {
         * No space before >>: cmd's echo would keep it in the line.
-        shell (`cmd') > "`o'" 2>&1 && echo __DW_OK__>>"`o'" || echo __DW_FAIL__>>"`o'"
+        shell (`pre'`cmd') > "`o'" 2>&1 && echo __DW_OK__>>"`o'" || echo __DW_FAIL__>>"`o'"
     }
     else {
-        shell (`cmd') > "`o'" 2>&1 && echo __DW_OK__ >> "`o'" || echo __DW_FAIL__ >> "`o'"
+        shell (`pre'`cmd') > "`o'" 2>&1 && echo __DW_OK__ >> "`o'" || echo __DW_FAIL__ >> "`o'"
     }
 
     capture confirm file "`o'"
