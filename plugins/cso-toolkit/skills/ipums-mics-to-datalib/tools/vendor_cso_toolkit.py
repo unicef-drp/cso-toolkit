@@ -52,8 +52,10 @@ def fetch(clone, rev, out, files):
 
 
 def verify(d):
-    rec = os.path.join(d, "VENDOR.tsv")
-    if not os.path.isfile(rec):
+    # VENDOR_cso-toolkit.tsv: the name the v04 build gave the record in _reference/.../ado
+    rec = next((os.path.join(d, n) for n in ("VENDOR.tsv", "VENDOR_cso-toolkit.tsv")
+                if os.path.isfile(os.path.join(d, n))), None)
+    if rec is None:
         raise SystemExit(f"no VENDOR.tsv in {d}")
     bad = 0
     for r in csv.DictReader(open(rec, encoding="utf-8"), delimiter="\t"):

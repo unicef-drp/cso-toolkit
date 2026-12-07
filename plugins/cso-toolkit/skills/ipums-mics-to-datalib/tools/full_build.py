@@ -125,13 +125,14 @@ def copy_reference(cfg):
             raise SystemExit(f"vendored {r['file']} does not match VENDOR.tsv; re-vendor before building")
     ref = f"{cfg['root']}/{cfg['ref']}"
     os.makedirs(ref, exist_ok=True)
-    for f in os.listdir(ado):
-        if f.endswith((".ado", ".sthlp", ".py")):
-            src, dst = f"{ado}/{f}", f"{ref}/{f}"
-            if os.path.exists(dst) and open(dst, "rb").read() != open(src, "rb").read():
-                raise SystemExit(f"{dst} exists with different bytes: one vintage, one tool copy")
-            shutil.copy2(src, dst)
-    shutil.copy2(rec, f"{ref}/VENDOR_cso-toolkit.tsv")
+    listed = [r["file"] for r in csv.DictReader(open(rec, encoding="utf-8"), delimiter="	")]
+    # every vendored file VENDOR.tsv lists, ipumsmics.ado, and VENDOR.tsv under its own name, so
+    # `vendor_cso_toolkit.py verify --dir <ref>` checks the deposited copy
+    for f in sorted(set(listed) | {"ipumsmics.ado", "VENDOR.tsv"}):
+        src, dst = f"{ado}/{f}", f"{ref}/{f}"
+        if os.path.exists(dst) and open(dst, "rb").read() != open(src, "rb").read():
+            raise SystemExit(f"{dst} exists with different bytes: one vintage, one tool copy")
+        shutil.copy2(src, dst)
 
 
 def prepare(argv):
@@ -147,6 +148,10 @@ def prepare(argv):
         raise SystemExit(f"no Stata executable at {cfg['stata']}")
     cfg["ref"] = f"_reference/ipums_mics/{cfg['vintage']}_{cfg['extract_date']}/ado"
     nshards = int(cfg["shards"])
+    if os.path.exists(f"{cfg['work']}/pids.json"):
+        live = [p for p in json.load(open(f"{cfg['work']}/pids.json")).values() if alive(p)]
+        if live:
+            raise SystemExit(f"shard processes still running (PIDs {live}); let them finish first")
     copy_reference(cfg)
     jobs = plan(cfg)
     pending = sorted((j for j in jobs.items() if j[1]["todo"]), key=lambda kv: -kv[1]["cost"])
@@ -286,10 +291,11 @@ def run(argv):
               "Run `run` again to resume supervising.", flush=True)
     else:
         os.remove(state_f)
-    status(cfg=cfg)
+    return status(cfg=cfg)
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in ("prepare", "run", "status"):
         raise SystemExit(__doc__)
-    {"prepare": prepare, "run": run, "status": status}[sys.argv[1]](sys.argv[2:])
+    fails = {"prepare": prepare, "run": run, "status": status}[sys.argv[1]](sys.argv[2:])
+    raise SystemExit(1 if fails else 0)   # run and status: exit 1 when any build failed

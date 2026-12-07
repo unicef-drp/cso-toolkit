@@ -24,15 +24,15 @@ One zip per unit of analysis, named `mics_00NN.zip`. Each holds:
 
 The ids are hard-coded in `ipumsmics.ado` (`_ipm_build1`) and passed to cso-toolkit `dw_save`, which runs `isid` on them before saving; a duplicate stops the build.
 
-The v04 extract, for scale: seven zips, 1,235 `.dat` + 1,235 syntax files (6.92 GB unzipped, 26.3 million records), 237 samples, 93 countries, 2000-2024; filed into 215 survey folders as 1,120 `.dta` (hh, hl, ch, wm 215 each; bh 107; mn 86; fs 67), 105 of which append more than one sample. A first delivery (`mics_0001`-`0009`) was incomplete and was not used: check that a delivery is complete before verifying it.
+The v04 extract, for scale: seven zips, 1,235 `.dat` + 1,235 syntax files (6.92 GB unzipped, 26.3 million records), 237 samples, 93 countries, 2000-2024; filed into 216 survey folders as 1,125 `.dta` (hh, hl, ch, wm 216 each; bh 107; mn 87; fs 67), 105 of which append more than one sample. A first delivery (`mics_0001`-`0009`) was incomplete and was not used: check that a delivery is complete before verifying it.
 
 ## 2. The `.dat` file is the original MICS data
 
 Checked across all 1,235 v04 files (`tools/check_dat_original.py`):
 
 - the syntax's `infix` reads only source-named columns, `<SAMPLE>_<UNIT>_NNNN` (e.g. `BD2019A_FS_0016`); 170,512 column reads, no other names;
-- every variable in each file's final `keep` (205,324 in all; 2,134 distinct names) is created by `gen` after the read; no source column survives into the output and no `gen` overwrites a source column;
-- 499 `.dat` files have trailing columns the syntax never reads, and there are gaps between read columns. They look like raw MICS values, but IPUMS ships no full column map, so they cannot be named. They are kept byte for byte.
+- every labelled variable that is not a source column is created by `gen`/`egen` after the read; no source column is labelled (kept as a harmonised variable), and no `gen`/`egen` writes to a source column. The tool checks these from the `label var` and `gen` lines. A separate one-off check during v04 also compared each file's final `keep` list (205,324 variables in all; 2,134 distinct names) and found only generated variables;
+- 499 `.dat` files have trailing columns the syntax never reads, and there are gaps between read columns. The tool counts them (`dat_wider_than_layout`); they are not problems. They look like raw MICS values, but IPUMS ships no full column map, so they cannot be named. They are kept byte for byte.
 
 So the `.dat` belongs with the survey's master data (`_v01_M`), under its IPUMS name, and the harmonised variables exist only in the adaptation's `.dta`. Re-run the check on each new extract; if a syntax file ever reads a non-source column or keeps one, stop and ask.
 
@@ -59,7 +59,7 @@ Collection level: `${datalib}/_reference/ipums_mics/<vNN>_<extract-date>/` holds
 
 Folder names follow the datalib grammar `<ISO>_<YEAR>_<SVY>_vNN_M[_vNN_A_<COLL>]` (`00_documentation/taxonomy.md`; regex `ID_RE` in `python/datalib/taxonomy.py`). `<S>_v01_M_v04_A_IPUMS` parses as master v01, adaptation v04, collection `IPUMS`.
 
-**`Data/dat` is not yet a recognised section** in datalib's code (the three implementations list `Original`, `Stata`, `SPSS`, `R`, `Other`; `config/folderplan.yml`). The files sit on disk regardless; a datalib-dev change adding a `data-dat` section in Stata, R and Python was decided and is in progress. Until it is released, `datalib` will not list `Data/dat` and `datalib create` will not make it (`ipumsmics place` makes it with `dw_mkdir`).
+**`Data/dat` is a recognised section from datalib 1.16.0** (`data-dat`: `datalib files ..., section(data-dat)` in Stata, `section = "data-dat"` in R and Python; `datalib_resolve` returns `data_dat`). No folder plan in `config/folderplan.yml` creates it: the deposit that brings `.dat` files makes the folder (locally, `ipumsmics place` makes it with `dw_mkdir`). With datalib older than 1.16.0 the files sit on disk but are not listed.
 
 ## 4. Sub-samples are appended
 
@@ -85,7 +85,7 @@ Exceptions recorded in v04:
 | sample(s) | filed under | why |
 |---|---|---|
 | `xk2013a`, `xk2013b`, `xk2019a`, `xk2019b` | `XKX_2013_MICS`, `XKX_2019_MICS` | Kosovo is `XKX` in datalib (no ISO 3166 code); `b` = Roma, Ashkali and Egyptian communities, appended with `a` |
-| `th2016b` (Thailand, 14 provinces) | `THA_2016_MICS`, a new folder | no 2016 folder existed, and `THA_2015_MICS` holds other surveys (national, Bangkok small community) with no original for this one; the owner chose a new folder over filing it there. Its `THA_2016_MICS_v01_M` must be created with the standard skeleton (`datalib create`; locally `ipumsmics place ..., createmaster`) |
+| `th2016b` (Thailand, 14 provinces) | `THA_2016_MICS` | its own survey, separate from `THA_2015_MICS` (national, Bangkok small community). The library already had `THA_2016_MICS`, with an empty `v01_M` master and IPUMS `v02` and `v03`, so v04 files it there too. A first draft of the v04 map sent it to `THA_2015_MICS`; a read-only listing of the library settled it. Check the library, not only the manifest, before deciding a folder is new |
 | Palestine | `PSE` | |
 
 Twenty v04 folders held more than one sample (PAK, KEN, SRB, MNE, MKD, MNG, THA, XKX, IDN, BIH, SOM): provinces, counties, aimags or population groups. A sample whose year differs from its folder's year is allowed but `ipumsmics place` prints a note; each such case belongs in the map's `status` column with the reason.

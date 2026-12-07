@@ -6,7 +6,9 @@
 
 With no SURVEY, every <ISO>/<S>/<S>_v01_M_<vintage>_A_IPUMS folder under <root> is checked.
 For every output <S>_v01_M_<vintage>_A_IPUMS_<unit>:
-  - the build file's generator record (<build>.do.provenance.json) says reverse_check passed;
+  - reverse check, recomputed: each IPUMS section of the build file equals its syntax file in
+    Programs/ipums_syntax/ with only the recorded using line changed (the stored
+    reverse_check value is not trusted);
   - the build log Doc/build/<name>.log holds IPUMSMICS_BUILD_OK <name>;
   - the .dta has a dw_save sidecar whose sha256 matches the file, and a datasignature;
   - sidecar rows = the sum of the .dat records in the generator record, and the .dta
@@ -16,7 +18,9 @@ For every output <S>_v01_M_<vintage>_A_IPUMS_<unit>:
   (read from the .dta header). A difference is reported, not failed: it needs a reason.
 --baseline <dir>: compare each datasignature with a saved sidecar <dir>/<name>.dta.provenance.json
   (or <name>.run1.json). The determinism gate: same datasignature; sha256 is expected to
-  differ because Stata stamps the save time into the file.
+  differ because Stata stamps the save time into the file. A missing baseline fails.
+Works on a build root (cso-toolkit records beside the files) and on a deposited library, where
+each record sits under "build" in a datalib-provenance/1 sidecar.
 --snapshot <dir>: copy the current sidecars into <dir> (to use as a baseline before a rebuild).
 Never prints data values. Exit 1 if any output fails a check.
 
@@ -78,6 +82,43 @@ def dta_header(path):
         return N, names
 
 
+def record(path):
+    """A build record: the file itself, or its "build" key once deposited (datalib-provenance/1)."""
+    d = json.load(open(path, encoding="utf-8"))
+    if d.get("schema") == "datalib-provenance/1":
+        if not isinstance(d.get("build"), dict):
+            raise KeyError("build")
+        b = dict(d["build"])
+        b.setdefault("sha256", d.get("sha256"))
+        b["_library_sha256"] = d.get("sha256")
+        return b
+    return d
+
+
+def reverse_check(gen, adir, g):
+    """Recompute the generator's check: each BEGIN/END IPUMS section equals its syntax file with
+    only the recorded using line changed."""
+    lines = open(gen, encoding="latin-1", newline="").read().split("\n")
+    for s in g["samples"]:
+        fn = os.path.basename(s["ipums_syntax"])
+        try:
+            i0 = lines.index(f"* ==== BEGIN IPUMS {fn} ====")
+            i1 = lines.index(f"* ==== END IPUMS {fn} ====", i0)
+        except ValueError:
+            return f"no section for {fn}"
+        orig_p = os.path.join(adir, "Programs", "ipums_syntax", fn)
+        if not os.path.exists(orig_p):
+            return f"no syntax file {fn}"
+        orig = open(orig_p, encoding="latin-1", newline="").read()
+        if orig.count(s["changed_line_from"]) != 1:
+            return f"{fn}: using line not found exactly once"
+        want = orig.replace(s["changed_line_from"], s["changed_line_to"])
+        got = "\n".join(lines[i0 + 1:i1])
+        if got != want.rstrip("\n") and got + "\n" != want:
+            return f"{fn}: section differs from the syntax file"
+    return "passed"
+
+
 def outputs(root, vintage, surveys):
     if not surveys:
         surveys = sorted(os.path.basename(os.path.dirname(p))
@@ -122,9 +163,9 @@ def main(argv):
         r = dict.fromkeys(cols, "")
         r.update(survey=S, unit=u)
         try:
-            g = json.load(open(gen + ".provenance.json", encoding="utf-8"))
+            g = record(gen + ".provenance.json")
             r["samples"] = ",".join(s["stem"] for s in g["samples"])
-            r["reverse_check"] = g.get("reverse_check", "")
+            r["reverse_check"] = reverse_check(gen, adir, g)
             recs = sum(int(s["records"]) for s in g["samples"])
         except (OSError, ValueError, KeyError) as e:
             r["reverse_check"], recs = f"no generator record ({type(e).__name__})", None
@@ -137,9 +178,11 @@ def main(argv):
         sc = None
         if os.path.exists(side) and os.path.exists(dta):
             try:
-                sc = json.load(open(side, encoding="utf-8"))
+                sc = record(side)
             except ValueError:
                 r["sidecar_sha_ok"] = "sidecar is not valid JSON"
+            except KeyError:
+                r["sidecar_sha_ok"] = "library sidecar has no build record"
         else:
             r["sidecar_sha_ok"] = "no .dta or no sidecar"
         if sc:
@@ -161,21 +204,24 @@ def main(argv):
                     bsc = json.load(open(b, encoding="utf-8"))
                     r["baseline_sig"] = "same" if bsc.get("datasignature") == r["datasignature"] else "DIFFERENT"
                 else:
-                    r["baseline_sig"] = "no baseline"
+                    r["baseline_sig"] = "NO BASELINE"
             if prev_root and hv is not None:
                 pdta = os.path.join(prev_root, S[:3], S, f"{S}_v01_M_{prev_v}_A_IPUMS", "Data", "Stata",
                                     f"{S}_v01_M_{prev_v}_A_IPUMS_{u}.dta")
                 if os.path.exists(pdta):
-                    pn, pv = dta_header(pdta)
-                    a, b2 = {c.lower() for c in hv}, {c.lower() for c in pv}
-                    r.update({f"{prev_v}_rows": pn, f"{prev_v}_cols": len(pv),
-                              "vars_added": len(a - b2), "vars_dropped": len(b2 - a)})
+                    try:
+                        pn, pv = dta_header(pdta)
+                        a, b2 = {c.lower() for c in hv}, {c.lower() for c in pv}
+                        r.update({f"{prev_v}_rows": pn, f"{prev_v}_cols": len(pv),
+                                  "vars_added": len(a - b2), "vars_dropped": len(b2 - a)})
+                    except (ValueError, struct.error, AttributeError) as e:
+                        r[f"{prev_v}_rows"] = f"unreadable ({e})"
                 else:
                     r[f"{prev_v}_rows"] = "none"
         r["rows_ok"] = recs is not None and r["rows"] == recs
         ok = (r["reverse_check"] == "passed" and r["log_ok"] is True and r["rows_ok"] and r["header_ok"] is True
               and r["idvars_ok"] is True and r["sidecar_sha_ok"] is True and r["datasignature"]
-              and r["baseline_sig"] in ("", "same", "no baseline"))
+              and r["baseline_sig"] in ("", "same"))
         bad += not ok
         lines.append("\t".join(str(r[c]) for c in cols))
     text = "\n".join(lines) + "\n"

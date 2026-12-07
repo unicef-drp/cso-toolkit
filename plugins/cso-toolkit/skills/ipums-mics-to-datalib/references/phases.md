@@ -92,7 +92,8 @@ The previous vintage is read where it already is (or from a verified local copy)
 
 - Deposit from staging with the library's deposit tool: temp file in the destination folder, re-hash, compare, rename; refuse if the target exists (no overwrite, ever).
 - One `<file>.provenance.json` per file in `datalib-provenance/1`; for `.dta` and build files merge the build record under `"build"` and rewrite its `path` (`build-file.md`).
-- Create any new master folder (in v04, `THA_2016_MICS_v01_M`) with `datalib create` first.
+- Before staging, list the library read-only (over SSH): every `<S>_v01_M` master must exist, and no destination may exist yet. A master that is really missing is created with `datalib create` first. In v04 none was missing.
+- Rebuild the deposit plan after the last edit to any file it lists (tools included). The NAS re-hash compares against the plan, so a tool edited after planning stops the deposit.
 - Manifest rows: status `baseline`, origin = extract zip + its sha256 + download date. Commit and push the manifest per batch. Before starting, check nobody else is writing to the manifest or the library; keep clear of the library's scheduled integrity-check window (ask the owner when it runs).
 - Gate: the library's quick verify reports 0 findings.
 - Staging is emptied of data only after the library copy is re-checked (size, sha256, sidecar); the staging folder keeps its `STAGING_RECORD.tsv`, scripts and logs.
@@ -103,7 +104,7 @@ Rebuild three surveys (one with sub-samples) from the library copy without writi
 
 ## Phase 6: datalib reads it
 
-`datalib` in Stata, R and Python lists `<vNN>_A_IPUMS` for two surveys and loads a unit. (`Data/dat` appears only once datalib has the `data-dat` section.)
+`datalib` in Stata, R and Python lists `<vNN>_A_IPUMS` for two surveys and loads a unit, and lists the master's `Data/dat` with `kind(master) section(data-dat)` (datalib 1.16.0 or later).
 
 ## Phase 7: retire
 

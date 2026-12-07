@@ -7,7 +7,7 @@ description: File an IPUMS MICS extract (mics_00NN.zip downloads, one per unit, 
 
 > Canonical copy: datalib-dev, `.claude/skills/ipums-mics-to-datalib/`. The copy in the cso-toolkit plugin (`plugins/cso-toolkit/skills/ipums-mics-to-datalib/`) mirrors it file for file; change datalib-dev first, then copy.
 
-Turns an IPUMS MICS extract into datalib's archival layout: the original fixed-width `.dat` files with the survey's master data, IPUMS's syntax unchanged, and per survey x unit a generated Stata build file that rebuilds the harmonised `.dta` from them, with a provenance record for every file. Built and piloted on the 6 December 2026 extract (`v04_A_IPUMS`: 237 samples -> 215 surveys, 1,120 `.dta`).
+Turns an IPUMS MICS extract into datalib's archival layout: the original fixed-width `.dat` files with the survey's master data, IPUMS's syntax unchanged, and per survey x unit a generated Stata build file that rebuilds the harmonised `.dta` from them, with a provenance record for every file. Built and piloted on the 6 December 2026 extract (`v04_A_IPUMS`: 237 samples -> 216 surveys, 1,125 `.dta`).
 
 **Use it for:** a new IPUMS MICS extract or vintage; re-building or auditing a `vNN_A_IPUMS` file; explaining how one was made. **Not for:** MICS originals from the MICS website (those are plain deposits into `<S>_v01_M/Data/Original`), IPUMS-International census extracts, or analysis of the harmonised data.
 
@@ -18,7 +18,7 @@ Turns an IPUMS MICS extract into datalib's archival layout: the original fixed-w
 3. **Bytes unchanged:** `.dat` files, IPUMS syntax and the delivered zips are copied, never edited. The only change IPUMS's code gets is the one `using` line in the generated build file, and the reverse check proves it.
 4. **Judge runs by sentinels and checks,** never by Stata's exit code (`references/stata-execution.md`).
 5. **Never print data rows** (what you read goes to the AI service). Names, sizes, hashes, counts are fine. No `.dat`, `.dta`, zip or log in git or any public place.
-6. **Pass `vintage()` and `extract()` explicitly** to every `ipumsmics` call: the 0.1.0 defaults (`v04`, `2026-12-06`) belong to the first extract.
+6. **Pass `vintage()` explicitly** to every `ipumsmics` call, and `extract()` to every `ipumsmics build` (`place` has no `extract()`): the 0.1.0 defaults (`v04`, `2026-12-06`) belong to the first extract.
 7. Do not edit tools, do-files or the build root while a build runs; kill only the Stata PIDs you started.
 
 ## Checklist

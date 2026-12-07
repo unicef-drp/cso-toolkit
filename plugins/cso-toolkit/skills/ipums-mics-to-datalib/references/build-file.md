@@ -4,8 +4,8 @@
 
 ## Anatomy of `Programs/<S>_v01_M_<vNN>_A_IPUMS_<unit>.do`
 
-1. **Header** (`*!` lines and a comment block): generator and version, when generated, how to regenerate, the outputs it writes, and per sample: record count, `.dat` bytes and CRC, `.dat` sha256, syntax sha256, `ipums-syntax` version.
-2. **Preamble:** stops (198) if `${datalib}` is empty; `adopath ++ "${datalib}/_reference/ipums_mics/<vNN>_<extract>/ado"`; stops (111) if `dw_save` is not found there; `dw_mkdir` makes `Doc/build` and `Data/Stata`; opens its own text log `Doc/build/<name>.log` (named log `ipm_build`); prints the Stata version, flavour and OS.
+1. **Header** (`*!` lines and a comment block): generator and version, when generated, how to regenerate (0.1.0 writes `ipumsmics build <S>, vintage(vNN) replace`, leaving out `extract()` and `units()`: regenerate with `ipumsmics build <S>, vintage(vNN) extract(YYYY-MM-DD) units(<unit>) replace`), the outputs it writes, and per sample: record count, `.dat` bytes and CRC, `.dat` sha256, syntax sha256, `ipums-syntax` version.
+2. **Preamble:** stops (198) if `${datalib}` is empty; `adopath ++ "${datalib}/_reference/ipums_mics/<vNN>_<extract>/ado"`; stops (111) if `dw_save` is not found (0.1.0 tests this with `which`, which searches the whole adopath: an installed cso-toolkit would mask a missing `_reference` copy, so check the folder with `tools/vendor_cso_toolkit.py verify` before a rebuild); `dw_mkdir` makes `Doc/build` and `Data/Stata`; opens its own text log `Doc/build/<name>.log` (named log `ipm_build`); prints the Stata version, flavour and OS.
 3. **One section per sample**, in sorted stem order:
    - `checksum "${datalib}/<ISO>/<S>/<S>_v01_M/Data/dat/<stem>_<unit>.dat"` and stop (459) unless length and CRC equal the recorded ones;
    - `* ==== BEGIN IPUMS <stem>_<unit>_mics.do ====`, then the IPUMS syntax **byte for byte**, except its one input line: `using "data/<stem>_<unit>.dat"` becomes `using "${datalib}/<ISO>/<S>/<S>_v01_M/Data/dat/<stem>_<unit>.dat"`; then `* ==== END IPUMS ... ====`;
@@ -18,7 +18,7 @@ Every path in the file is `${datalib}`-relative: no machine path is written into
 
 ## The reverse check
 
-Before running anything, ipumsmics reads the build file back from disk and, for each sample, cuts the text between the BEGIN and END markers, swaps the one changed `using` line back, and compares the result with the syntax file in `Programs/ipums_syntax/`. Any difference stops with 459 and the file is not run. The generator record says `"reverse_check": "passed"` only after this. An agent reviewing a build file can rely on this: the only lines in it that IPUMS did not write are the header, preamble, checks, combine block and sentinel.
+Before running anything, ipumsmics reads the build file back from disk and, for each sample, cuts the text between the BEGIN and END markers, swaps the one changed `using` line back, and compares the result with the syntax file in `Programs/ipums_syntax/`. Any difference stops with 459 and the file is not run. The generator record says `"reverse_check": "passed"` only after this. `tools/check_build.py` does not trust that value: it repeats the comparison on the files as they are now, so an edit made after generation is caught. An agent reviewing a build file can rely on this: the only lines in it that IPUMS did not write are the header, preamble, checks, combine block and sentinel.
 
 ## `<build>.do.provenance.json` (schema `ipumsmics.build-file/1`)
 
