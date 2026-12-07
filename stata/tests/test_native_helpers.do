@@ -17,6 +17,7 @@ local repo = subinstr(c(pwd), "\", "/", .)
 adopath ++ "`repo'/stata/src/"
 global DW_TEST_NOSHELL ""
 global DW_TEST_NOCLOCK ""
+global DW_TEST_TZ ""
 global DW_SHELL_OK ""
 
 local d = subinstr(c(tmpdir), "\", "/", .)
@@ -148,6 +149,16 @@ _dw_utc
 assert "`r(now)'" == ""
 assert "`r(method)'" == "none"
 global DW_TEST_NOSHELL ""
+* TZ set on Windows: Stata's local time follows it and the registry's bias
+* does not, so the time comes from PowerShell. $DW_TEST_TZ stands in for TZ.
+if c(os) == "Windows" {
+    global DW_TEST_TZ "UTC"
+    _dw_utc
+    assert "`r(method)'" == "powershell"
+    assert ustrregexm("`r(now)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
+    assert abs(clock(substr("`r(now)'", 1, 10) + " " + substr("`r(now)'", 12, 8), "YMDhms") - `u') < 600000
+    global DW_TEST_TZ ""
+}
 * $DW_TEST_NOCLOCK: no time, even with a cached offset.
 _dw_utc
 global DW_TEST_NOCLOCK 1

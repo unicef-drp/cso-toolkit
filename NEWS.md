@@ -32,8 +32,9 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   files: `_dw_shell` (one command through `shell`), `_dw_sha256` (the
   operating system's hasher: `certutil`, `shasum` or `sha256sum`, with a
   SHA-256 in Mata for files up to 1 MB when the hasher fails), `_dw_utc`
-  (the time-zone offset from the registry on Windows, `date -u`
-  elsewhere), `_dw_json` (a JSON reader in Mata), `_dw_git` (branch,
+  (the time-zone offset from the registry on Windows, or PowerShell's
+  UTC clock when a `TZ` variable is set or the registry cannot be read;
+  `date -u` elsewhere), `_dw_json` (a JSON reader in Mata), `_dw_git` (branch,
   commit, and whether a write arrived through git) and `_dw_preflight`
   (the guards). The sidecar keeps the same keys and values. Where `shell`
   cannot run, a single-producer save still works (no `sha256`, local

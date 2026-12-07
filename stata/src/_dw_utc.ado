@@ -9,7 +9,10 @@
 *     Windows   reg query ...\TimeZoneInformation /v ActiveTimeBias: the
 *               minutes to add to local time to get UTC, daylight saving
 *               included (reg.exe is a signed System32 binary). Fallback:
-*               PowerShell [DateTime]::UtcNow.
+*               PowerShell [DateTime]::UtcNow, used directly when a TZ
+*               environment variable is set: Stata's local time comes from
+*               the C runtime, which follows TZ, and the registry's bias
+*               does not, so local + bias would be off.
 *     macOS,    date -u +%Y-%m-%dT%H:%M:%S+0000
 *     Linux
 *
@@ -24,6 +27,7 @@
 * and r(method) ("reg", "powershell", "date", "cached" or "none").
 *
 * $DW_TEST_NOCLOCK (tests only): when set, no route gives the time.
+* $DW_TEST_TZ (tests only): stands in for the TZ environment variable.
 
 cap program drop _dw_utc
 program define _dw_utc, rclass
@@ -57,31 +61,37 @@ program define _dw_utc, rclass
     local loc = clock("`d1' `t'", "DMYhms")
     local hourkey = "`d1' " + substr("`t'", 1, 2)
 
-    local method "cached"
-    if "$DW_UTC_HOUR" != "`hourkey'" | "$DW_UTC_BIAS" == "" {
-        local method "none"
-        global DW_UTC_BIAS ""
-        quietly _dw_shell, cmd(reg query "HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" /v ActiveTimeBias)
-        if r(ok) == 1 {
-            forvalues i = 1/`r(n)' {
-                if ustrregexm(`"`r(out`i')'"', "ActiveTimeBias\s+REG_DWORD\s+0x([0-9a-fA-F]+)") {
-                    local hex = lower(ustrregexs(1))
-                    mata: st_local("b", strofreal(_dw_utc_hex(st_local("hex")), "%12.0f"))
-                    * A DWORD: two's complement for a zone east of UTC.
-                    if `b' >= 2^31 local b = `b' - 2^32
-                    global DW_UTC_BIAS `b'
-                    global DW_UTC_HOUR "`hourkey'"
-                    local method "reg"
-                    continue, break
+    * TZ set: the C runtime's local time (c(current_time)) follows it, the
+    * registry's bias does not; go to PowerShell's UTC clock below.
+    local tz : env TZ
+    if `"$DW_TEST_TZ"' != "" local tz `"$DW_TEST_TZ"'
+    if `"`tz'"' == "" {
+        local method "cached"
+        if "$DW_UTC_HOUR" != "`hourkey'" | "$DW_UTC_BIAS" == "" {
+            local method "none"
+            global DW_UTC_BIAS ""
+            quietly _dw_shell, cmd(reg query "HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" /v ActiveTimeBias)
+            if r(ok) == 1 {
+                forvalues i = 1/`r(n)' {
+                    if ustrregexm(`"`r(out`i')'"', "ActiveTimeBias\s+REG_DWORD\s+0x([0-9a-fA-F]+)") {
+                        local hex = lower(ustrregexs(1))
+                        mata: st_local("b", strofreal(_dw_utc_hex(st_local("hex")), "%12.0f"))
+                        * A DWORD: two's complement for a zone east of UTC.
+                        if `b' >= 2^31 local b = `b' - 2^32
+                        global DW_UTC_BIAS `b'
+                        global DW_UTC_HOUR "`hourkey'"
+                        local method "reg"
+                        continue, break
+                    }
                 }
             }
         }
-    }
-    if "$DW_UTC_BIAS" != "" {
-        local now = string(`loc' + $DW_UTC_BIAS * 60000, "%tcCCYY-NN-DD!THH:MM:SS") + "+0000"
-        return local now "`now'"
-        return local method "`method'"
-        exit
+        if "$DW_UTC_BIAS" != "" {
+            local now = string(`loc' + $DW_UTC_BIAS * 60000, "%tcCCYY-NN-DD!THH:MM:SS") + "+0000"
+            return local now "`now'"
+            return local method "`method'"
+            exit
+        }
     }
 
     * Fallback: PowerShell's UTC clock (slow to start; not cached). The

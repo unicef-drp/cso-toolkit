@@ -115,8 +115,10 @@ the guards.{p_end}
 ISO-8601 UTC {bf:written_at} need no Python (#334). Through {help shell}
 they run the operating system's hasher ({bf:certutil} on Windows,
 {bf:shasum} on macOS, {bf:sha256sum} on Linux; a file up to 1 MB is
-hashed in Mata when the hasher fails), read the time-zone offset
-({bf:reg query} on Windows, {bf:date -u} elsewhere) and ask git; the
+hashed in Mata when the hasher fails), read the UTC time ({bf:reg query}
+for the time-zone offset on Windows, or PowerShell's UTC clock when the
+registry cannot be read or a {bf:TZ} variable is set; {bf:date -u}
+elsewhere) and ask git; the
 sidecar is read in Mata. They are internal {bf:_dw_*.ado} files, vendored
 with the others. Each {help shell} call takes about a second and may
 flash a console window on Windows. Where {help shell} cannot run, a
