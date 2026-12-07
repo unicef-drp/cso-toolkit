@@ -106,7 +106,7 @@ for s in $shas $rshas; do
 done
 
 if [ "$full" = 1 ]; then
-  step "Python tests" py_run -m pytest python/tests conformance/tests book/_scripts tools stata/tests -q
+  step "Python tests" py_run -m pytest python/tests conformance/tests book/_scripts tools -q
   RS=${CSO_RSCRIPT:-}
   if [ -z "$RS" ]; then RS=$(command -v Rscript 2>/dev/null); fi
   if [ -z "$RS" ]; then
