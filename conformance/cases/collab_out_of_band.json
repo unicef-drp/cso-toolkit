@@ -26,7 +26,7 @@
     "python",
     "stata"
   ],
-  "notes": "Stata's guards run through its Python integration (Stata 16+).",
+  "notes": "Stata's guards run without Python since #334: the OS hasher and git through shell, the sidecar read in Mata.",
   "gaps": {},
   "divergences": {}
 }

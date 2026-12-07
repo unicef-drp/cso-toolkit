@@ -36,7 +36,7 @@
     "python",
     "stata"
   ],
-  "notes": "Stata records sha256 through its Python integration (Stata 16+); without it the key is absent (#191). Each language saves with the key REF_AREA, INDICATOR, SEX, AGE, TIME_PERIOD and reports the sidecar's isid, which all three write as that list (Stata since step 4, decision 8). The drivers check required_keys, which this case lists.",
+  "notes": "Stata records sha256 with the OS hasher through shell (#334); where shell cannot run the key is absent (#191). Each language saves with the key REF_AREA, INDICATOR, SEX, AGE, TIME_PERIOD and reports the sidecar's isid, which all three write as that list (Stata since step 4, decision 8). The drivers check required_keys, which this case lists.",
   "gaps": {},
   "divergences": {}
 }

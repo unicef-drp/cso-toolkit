@@ -7,9 +7,10 @@
 * concurrent, a follow-on write only prints a note, reviewer mode skips the
 * guards, and a project without the file is single-producer. The lineage
 * (null on a first write; the replaced file's hash and the takeover's user
-* and time after one) is read back, and a session without Stata's Python
-* cannot write unguarded except by -takeover-. Needs Stata's
-* Python integration (Stata 16+) and git.
+* and time after one) is read back, and a session where -shell- cannot run
+* cannot write unguarded except by -takeover-. dw_save needs no Python
+* (#334); this suite reads the sidecars back and runs git through Stata's
+* Python integration (Stata 16+), as an independent check.
 *
 * A local gate (no Stata runner in CI, #133). From the repository root:
 *     do stata/tests/test_collab_guards.do
@@ -273,10 +274,9 @@ assert "`r(found)'" == "1"
 _log_has "`root'/bad.log" "Fix: correct the value"
 assert "`r(found)'" == "1"
 
-* 8. Without Stata's Python a multi-producer write cannot be guarded: it
-*    stops, file untouched, unless -takeover-, recorded as unguarded. A
-*    stand-in -_dw_py- reports no Python (a program in memory is used
-*    before the .ado on the adopath).
+* 8. Without -shell- a multi-producer write cannot be guarded: it stops,
+*    file untouched, unless -takeover-, recorded as unguarded.
+*    $DW_TEST_NOSHELL makes -_dw_shell- behave as if -shell- were disabled.
 local d "`root'/nopy"
 _proj "`d'" "multi-producer"
 cd "`d'"
@@ -284,29 +284,27 @@ dw_collaboration, refresh
 global dw_session_start "2999-01-01T00:00:00+0000"
 _data 2
 dw_save, filename(x) path("`d'") idvars(id)
-capture program drop _dw_py
-program define _dw_py, rclass
-    return scalar ok = 0
-end
+global DW_TEST_NOSHELL 1
 _data 3
 _logged "`root'/nopy.log" dw_save, filename(x) path("`d'") idvars(id)
 assert r(rc) == 459
 _log_has "`root'/nopy.log" "[cso_toolkit.dw_save] Multi-producer project: cannot guard the write to"
 assert "`r(found)'" == "1"
-_log_has "`root'/nopy.log" "Fix: point Stata at a Python"
+_log_has "`root'/nopy.log" "-shell- does not run in this session"
 assert "`r(found)'" == "1"
 use "`d'/x.dta", clear
 assert _N == 2                                       // untouched
 _data 3
 _logged "`root'/nopy2.log" dw_save, filename(x) path("`d'") idvars(id) takeover
 assert r(rc) == 0
-_log_has "`root'/nopy2.log" "without the multi-producer guards (no Python)"
+_log_has "`root'/nopy2.log" "without the multi-producer guards (no shell)"
 assert "`r(found)'" == "1"
-program drop _dw_py                                  // the .ado again
+global DW_TEST_NOSHELL ""
+global DW_SHELL_OK ""
 _sidecar "`d'/x.dta"
 assert "`r(overrode)'" == "unguarded"
 _lineage "`d'/x.dta"
-assert "`r(prev_sha)'" == "null"                     // nothing hashed without Python
+assert "`r(prev_sha)'" == "null"                     // nothing hashed without shell
 use "`d'/x.dta", clear
 assert _N == 3
 
