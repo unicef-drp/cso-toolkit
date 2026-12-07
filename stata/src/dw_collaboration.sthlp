@@ -34,8 +34,9 @@ people may {it:produce} is a property of the project, committed as
 directory and stopping at the repository root (the first folder holding
 {bf:.git}), validates it, and caches the result for the session in
 {bf:$dw_collaboration_model}, {bf:$dw_project_file} and
-{bf:$dw_session_start} (ISO-8601 UTC; it needs Stata's Python integration,
-Stata 16+). No file means {bf:single-producer}.{p_end}
+{bf:$dw_session_start} (ISO-8601 UTC, read from the operating system
+through {help shell}; empty where {help shell} cannot run). No file means
+{bf:single-producer}.{p_end}
 
 {pstd}
 {help dw_save} calls it. Call it in the profile do-file so the session start

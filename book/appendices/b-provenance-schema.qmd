@@ -40,10 +40,10 @@ The following fields appear in every sidecar. The table gives the JSON key, its 
 |---|---|---|---|
 | `path` | string | Absolute path of the primary file the sidecar describes. | R / Py / Stata |
 | `format` | string | In R/Python, the dispatch format of the primary file (`"csv"`, `"parquet"`, `"dta"`, …). In Stata, a literal schema-version tag `"dw_save.provenance/1"`. | R / Py / Stata (different meaning — see below) |
-| `written_at` | string | Write timestamp: ISO-8601 UTC, `YYYY-MM-DDTHH:MM:SS+0000`. Stata writes it through Stata's Python integration (Stata 16+); without it, its local `c(current_date) c(current_time)`, e.g. `28 Jun 2026 14:03:51`, which the concurrent-write guard cannot compare. | R / Py / Stata |
+| `written_at` | string | Write timestamp: ISO-8601 UTC, `YYYY-MM-DDTHH:MM:SS+0000`. Stata reads the UTC offset from the operating system through `shell` (#334); when `shell` cannot run, it writes its local `c(current_date) c(current_time)`, e.g. `28 Jun 2026 14:03:51`, which the concurrent-write guard cannot compare. | R / Py / Stata |
 | `user` | string | The writing user: `USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the operating system's user, in all three languages (Python: `USERNAME`, then `getpass.getuser()`, the same order). | R / Py / Stata |
 | `dw_mode` | string | The session mode at write time (`"producer"`, `"reviewer"`, or unset). A session property, never a per-call argument — see the roles and mode-contract chapter. | R / Py / Stata |
-| `sha256` | string \| null | Hex SHA-256 of the primary file's bytes, computed after the file is written. In R it is `null` when the optional `digest` package is not installed; Stata writes it through Stata's Python integration (Stata 16+) and omits the key without it (#191). | R / Py / Stata |
+| `sha256` | string \| null | Hex SHA-256 of the primary file's bytes, computed after the file is written. In R it is `null` when the optional `digest` package is not installed; Stata writes it with the operating system's hasher through `shell` (#334), or in Mata for a file up to 1 MB when the hasher fails, and omits the key when `shell` cannot run (#191). | R / Py / Stata |
 | `datasignature` | string | Stata's native `datasignature` content hash (a checksum of variable names and values), written alongside `sha256`. **Stata only.** | Stata |
 | `vintage` | string \| null | Optional vintage tag (e.g. `"2026-05"`), echoed from the `vintage` argument; `null` when not supplied (Python); R writes `{}`. **R/Python only** (Stata records vintage inside `metadata`, see below). | R / Py |
 | `isid` | array\<string\> \| null | The key columns asserted unique before the write (the `isid` quality contract). `null` (Python) / `{}` (R) when no uniqueness check was requested. Stata, where `idvars()` is required, writes the `idvars()` variables, abbreviations expanded (an `isid` option after a comma, such as `missok`, is not part of it). | R / Py / Stata |
@@ -176,7 +176,7 @@ An API-cache write made with `refresh = TRUE` over a cache fetched by another us
 | `baseline.at` | string | When the switch ran (ISO-8601 UTC). |
 | `baseline.by` | string | Who ran it. |
 
-The object is inserted as text, before the sidecar's closing brace, so `sha256` and every other field keep their bytes and the out-of-band check still holds. It marks the artefact as project-owned: the first multi-producer write over it does not report a change of producer, and that write's `previous_sha256` is the baselined hash, so the lineage chain starts from the last single-producer state. Sidecars that already carry a `baseline`, or that were written under the multi-producer rules (they have `collaboration`), are left alone, which is what makes the call idempotent. A new multi-producer sidecar never carries a `baseline`. Stata sidecars receive the object too, since it is added to every `*.provenance.json`. Stata writes the lineage fields too and runs the guards through its Python integration (#168); without Python a multi-producer Stata write stops unless `takeover` is passed, and its `takeover.overrode` is then `["unguarded"]`.
+The object is inserted as text, before the sidecar's closing brace, so `sha256` and every other field keep their bytes and the out-of-band check still holds. It marks the artefact as project-owned: the first multi-producer write over it does not report a change of producer, and that write's `previous_sha256` is the baselined hash, so the lineage chain starts from the last single-producer state. Sidecars that already carry a `baseline`, or that were written under the multi-producer rules (they have `collaboration`), are left alone, which is what makes the call idempotent. A new multi-producer sidecar never carries a `baseline`. Stata sidecars receive the object too, since it is added to every `*.provenance.json`. Stata writes the lineage fields too and runs the guards (#168), without Python since #334 (the operating system's hasher and git through `shell`); where `shell` cannot run, a multi-producer Stata write stops unless `takeover` is passed, and its `takeover.overrode` is then `["unguarded"]`.
 
 ## The Stata sidecar: same shape, one difference that matters
 
@@ -207,12 +207,12 @@ The `datasignature` value above — `"9:9(12345):..."` — is a colon-delimited 
 
 ::: {.callout-warning}
 ## `datasignature` is not comparable to `sha256`
-With Stata's Python integration (Stata 16+) a Stata sidecar records the file's `sha256` — a hash of the file's *bytes* — as R and Python do (#191), so byte-level checks such as `dw_verify_z(compare = "sha256")` and `dw_provenance_diff()` work across all three languages. `datasignature` is extra and Stata-only: a hash of the *dataset's variables and values*, computed by Stata's built-in `datasignature` command. It is not comparable to `sha256`: a `.dta` and a `.csv` of the same logical table have different bytes (so different `sha256`) but could share a `datasignature`; conversely the same `datasignature` says nothing about file-byte equality. `datasignature` is Stata-native, needs no external dependency, and survives the UNICEF-laptop AppLocker restrictions that would block a third-party hashing binary. Without Python, Stata records only `datasignature`, and that file's integrity can be checked only inside Stata, against *its own* `datasignature`.
+When `shell` can run (#334), a Stata sidecar records the file's `sha256` — a hash of the file's *bytes* — as R and Python do (#191), so byte-level checks such as `dw_verify_z(compare = "sha256")` and `dw_provenance_diff()` work across all three languages. `datasignature` is extra and Stata-only: a hash of the *dataset's variables and values*, computed by Stata's built-in `datasignature` command. It is not comparable to `sha256`: a `.dta` and a `.csv` of the same logical table have different bytes (so different `sha256`) but could share a `datasignature`; conversely the same `datasignature` says nothing about file-byte equality. `datasignature` is Stata-native, and needs nothing outside Stata. When `shell` cannot run, Stata records only `datasignature`, and that file's integrity can be checked only inside Stata, against *its own* `datasignature`.
 :::
 
 The other differences are smaller but worth cataloguing:
 
-- **`written_at` format.** R/Python emit ISO-8601 UTC (`2026-06-28T14:03:51+0000`). Stata emits the same through its Python integration; without it, its local human-readable clock (`28 Jun 2026 14:03:51`). A parser that wants a single timestamp type must normalise.
+- **`written_at` format.** R/Python emit ISO-8601 UTC (`2026-06-28T14:03:51+0000`). Stata emits the same when `shell` can run (#334); when it cannot, its local human-readable clock (`28 Jun 2026 14:03:51`). A parser that wants a single timestamp type must normalise.
 - **The uniqueness columns.** All three write `isid`, an array of column names. Stata also writes `idvars`, the `idvars()` string as passed (it wrote only `idvars` before step 4, decision 8).
 - **`format` field meaning.** In R/Python `format` is the file's dispatch format (`"csv"`, `"parquet"`, …). In Stata `format` is a literal schema-version tag, `"dw_save.provenance/1"`. The same key carries different semantics — do not assume `format` tells you the file type across all three languages.
 - **`schema.columns`.** Present in R/Python, absent in Stata (which records only `rows` and `cols`).
@@ -252,7 +252,7 @@ datasignature
 ```
 :::
 
-A `FALSE` / `False` result here means the file changed since it was written — the lineage record no longer describes the bytes on disk, so the sidecar can no longer vouch for the artifact. R and Python can run this byte-integrity check directly because the sidecar records a byte hash, which a Stata sidecar also carries when Stata's Python integration is available. Inside Stata itself, verification uses `datasignature`: re-open the dataset, recompute it, and compare against the value in the sidecar. There is no toolkit-provided JSON reader on the Stata side — a real coverage gap, consistent with Stata's lack of an API wrapper and parquet support documented in the cross-language coverage matrix appendix.
+A `FALSE` / `False` result here means the file changed since it was written — the lineage record no longer describes the bytes on disk, so the sidecar can no longer vouch for the artifact. R and Python can run this byte-integrity check directly because the sidecar records a byte hash, which a Stata sidecar also carries when Stata's `shell` can run (#334). Inside Stata itself, verification uses `datasignature`: re-open the dataset, recompute it, and compare against the value in the sidecar. Stata has no public command that reads a sidecar yet: `dw_save` reads one internally (`_dw_json`, #334), and `dw_read_provenance` is R and Python (see the cross-language coverage matrix appendix).
 
 ### Comparing the sidecars of two runs
 
@@ -273,7 +273,7 @@ Relevant source files (paths relative to the repository root):
 - `python/src/dw_io.py` — `_write_provenance()`, `_sha256_file()`, `_utc_now_iso()` (Python write sidecar); `_write_remote_provenance()` (remote-URL freeze sidecar)
 - `python/src/dw_provenance.py` and `python/src/dw_deposit.py` — the Python siblings of `dw_read_provenance()`, `dw_provenance_diff()` and `dw_fetch_inputs()`
 - `stata/src/dw_save.ado` — Stata sidecar emission (`datasignature`, `idvars`, `isid`, `format: dw_save.provenance/1`)
-- `stata/src/dw_stata_helpers.py` — the Python helpers Stata calls for `sha256`, the UTC `written_at` and the multi-producer guards
+- `stata/src/_dw_sha256.ado`, `_dw_utc.ado`, `_dw_json.ado`, `_dw_git.ado`, `_dw_preflight.ado` and `_dw_shell.ado` — the internal Stata helpers for `sha256`, the UTC `written_at` and the multi-producer guards (#334)
 - `docs/dw_io_reference.md` — sidecar field overview
 
 ::: {.callout-note}

@@ -557,7 +557,7 @@ Set the first two for the session with `dw_verbosity(verbose = , debug = )`, whi
 |---|---|---|
 | `USERNAME`, then `LOGNAME`, `USER`, `LNAME` | the profiles, `dw_save`, `dw_load_config` | Your user name, in this order and then the operating system's user: the block read from `user_config.yml`, the `user` in every sidecar, the identity the multi-producer guards compare, `pulled_by`, and the user in report preambles and generated headers. |
 | `USERPROFILE`, `HOME` | the profiles, `dw_load_config` | Where `~/.config/user_config.yml` is. R and Python try `USERPROFILE` first, Stata `HOME` first (see above). |
-| `CSO_GIT_TIMEOUT` | `dw_save` in all three languages | Seconds each git call may take in a multi-producer project; default 60, fractions round up to a whole second ([Roles and the mode contract](21-roles-and-modes.qmd)). |
+| `CSO_GIT_TIMEOUT` | `dw_save` in R and Python | Seconds each git call may take in a multi-producer project; default 60, fractions round up to a whole second ([Roles and the mode contract](21-roles-and-modes.qmd)). Stata has no timeout: its git calls go through `shell`, which waits, but they are local and cannot wait on a prompt or a lock. |
 | `CSO_TOOLKIT_ROOT` | `cso_toolkit_check`, `_diff`, `_pull`, `_sync`, `create_*_project(vendor = TRUE)` | A local cso-toolkit clone to read release tags from, when `toolkit_source` is not passed ([Vendoring and updates](vendoring-and-updates.qmd)). |
 | `CLAUDE_CODE_CHILD_SESSION` | the generated profiles | When `1` in a producer session, the profile prints that an AI agent is working as producer ([Working with AI coding agents](46-ai-agents.qmd)). |
 

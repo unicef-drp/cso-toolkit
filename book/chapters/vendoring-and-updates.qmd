@@ -85,7 +85,7 @@ The boundary is sharp, and keeping it sharp is what lets many repositories share
 |---|---|
 | `r/R/` | The R helpers (`dw_io.R`, `dw_api.R`, `cso_toolkit_sync.R`, aggregation, scaffolding, demographics) |
 | `python/src/` | The Python package with the same helpers, plus `_state.py` for session configuration |
-| `stata/src/` | The Stata `.ado` and `.sthlp` files, with `dw_stata_helpers.py` and `_dw_py.ado` |
+| `stata/src/` | The Stata `.ado` and `.sthlp` files, including the internal `_dw_*.ado` helpers |
 | `templates/` | `.toolkit_manifest.yml`, `cso_project.yml`, the project scaffolds (`project/`, `profile/`, `testthat/`, `agents/`), `tools/check.R` and the pre-push hook, the `.gitignore` and `.gitattributes` files, the opt-in workflows, `dbm_submission_template.md` |
 | `docs/` | Operational docs: roles and workflow, mode-contract integration, per-function references |
 | `r/tests/`, `python/tests/`, `stata/tests/`, `conformance/` | Tests of the helpers |
@@ -148,12 +148,12 @@ The sync helpers below then update the package copy like any other vendored file
 
 #### Stata {.unnumbered .unlisted}
 
-Copy the `.ado` and `.sthlp` files into the project's `ado/` folder (or the `PERSONAL` adopath), together with `dw_stata_helpers.py` and `_dw_py.ado`: they are the Python side of `dw_save` and `dw_collaboration` (hashes, UTC time, the sidecar JSON, git), and `_dw_py` finds the `.py` file on the adopath.
+Copy the `.ado` and `.sthlp` files into the project's `ado/` folder (or the `PERSONAL` adopath). The internal `_dw_*.ado` files (`_dw_shell`, `_dw_sha256`, `_dw_utc`, `_dw_json`, `_dw_git`, `_dw_preflight`) are part of the copy: `dw_save` and `dw_collaboration` call them for the file's hash, the UTC time, the sidecar and git. Since #334 there is no Python file to copy; a project that vendored `dw_stata_helpers.py` and `_dw_py.ado` can delete them.
 
 ```bash
 git -C "$TK" switch --detach v0.12.0
 mkdir -p ado
-cp "$TK"/stata/src/*.ado "$TK"/stata/src/*.sthlp "$TK"/stata/src/dw_stata_helpers.py ado/
+cp "$TK"/stata/src/*.ado "$TK"/stata/src/*.sthlp ado/
 ```
 
 :::
@@ -565,7 +565,7 @@ Stata `.ado` files carry their own `*! version` header instead (for example `dw_
 A Stata copy is updated by hand, and so is a Python package copy whose manifest does not list it as `cso_toolkit/`. Nothing detects drift for you, so make it a documented step of the repository's routine:
 
 1. Read `NEWS.md` from your `pulled_version` up to the new tag, as `cso_toolkit_sync()` would print it.
-2. Check out the new tag in a clone (`git -C "$TK" switch --detach <tag>`) and copy the files again: for Stata, the `.ado` and `.sthlp` files, `dw_stata_helpers.py` and `_dw_py.ado` into `ado/`; for Python, `python/src/` into `00_functions/cso_toolkit/`.
+2. Check out the new tag in a clone (`git -C "$TK" switch --detach <tag>`) and copy the files again: for Stata, the `.ado` and `.sthlp` files into `ado/` (from #334 on, delete any `dw_stata_helpers.py` and `_dw_py.ado` left there); for Python, `python/src/` into `00_functions/cso_toolkit/`.
 3. Edit `.toolkit_manifest.yml`: `pulled_version` (the tag), `pulled_commit` (`git -C "$TK" rev-list -n 1 <tag>`), `pulled_date` and `pulled_by`.
 4. Run the checks and the tests, and commit the files and the manifest in one commit naming the old and new tags.
 

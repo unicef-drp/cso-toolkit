@@ -15,10 +15,11 @@ siblings, scoped to the subset of helpers that fit Stata's idioms.
 ## Installation
 
 Vendoring is the **production model** (drop the `.ado` and `.sthlp`
-files, and `dw_stata_helpers.py`, into the consumer's `ado/` or extend
-the `adopath`). `dw_save`'s `sha256`, UTC `written_at` and multi-producer
-guards use Stata's Python integration (Stata 16+). Stata has
-no native package install path that matters here.
+files, the internal `_dw_*.ado` helpers included, into the consumer's
+`ado/` or extend the `adopath`). `dw_save`'s `sha256`, UTC `written_at`
+and multi-producer guards run the operating system's hasher, clock and
+git through `shell` (#334); no Python is needed. Stata has no native
+package install path that matters here.
 
 ### Option A — extend the adopath (development)
 
@@ -107,9 +108,9 @@ not by convention.
 
 `dw_save` emits `<path>.provenance.json` alongside the `.dta`. Schema
 matches the R + Python siblings: `path`, `format`, `written_at`,
-`user`, `dw_mode`, `vintage`, content hash via Stata-native
-`datasignature` (instead of file-level SHA-256; this keeps the
-helper AppLocker-safe by not shelling out).
+`user`, `dw_mode`, `vintage`, the file's `sha256` (through the
+operating system's hasher; absent when `shell` cannot run) and Stata's
+native content hash, `datasignature`.
 
 ## Lineage
 

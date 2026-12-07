@@ -58,10 +58,10 @@ enforces a four-step quality contract before writing:{p_end}
 After saving, {cmd:dw_save} emits a {bf:.provenance.json} sidecar next
 to the {bf:.dta} file recording when, who, mode, schema, idvars, isid
 (the id variables as a JSON array of names, the key R and Python write),
-and any caller-supplied metadata. The sidecar uses Stata's native
-{bf:datasignature} (content hash of variable values) rather than a
-file-level SHA-256 so no external dependency or AppLocker-restricted
-shell call is required.{p_end}
+and any caller-supplied metadata. It records Stata's native
+{bf:datasignature} (a hash of the variables and values) and, when
+{help shell} can run, the file's SHA-256 ({bf:sha256}), the key R and
+Python compare.{p_end}
 
 {marker options}{...}
 {title:Options}
@@ -111,12 +111,25 @@ it did not arrive through git). Without it, {cmd:dw_save} stops with error
 the guards.{p_end}
 
 {pstd}
-{bf:Python.} The multi-producer guards, the sidecar's {bf:sha256} and its
-ISO-8601 UTC {bf:written_at} use Stata's Python integration (Stata 16+;
-{help python}) through {bf:dw_stata_helpers.py}, shipped next to the
-{bf:.ado} files. Without Python a single-producer save still works (no
-{bf:sha256}; {bf:written_at} in local time), and a multi-producer save
-stops unless {cmd:takeover} is passed.{p_end}
+{bf:Shell.} The multi-producer guards, the sidecar's {bf:sha256} and its
+ISO-8601 UTC {bf:written_at} need no Python (#334). Through {help shell}
+they run the operating system's hasher ({bf:certutil} on Windows,
+{bf:shasum} on macOS, {bf:sha256sum} on Linux; a file up to 1 MB is
+hashed in Mata when the hasher fails), read the time-zone offset
+({bf:reg query} on Windows, {bf:date -u} elsewhere) and ask git; the
+sidecar is read in Mata. They are internal {bf:_dw_*.ado} files, vendored
+with the others. Each {help shell} call takes about a second and may
+flash a console window on Windows. Where {help shell} cannot run, a
+single-producer save still works (no {bf:sha256}; {bf:written_at} in
+local time), and a multi-producer save stops unless {cmd:takeover} is
+passed.{p_end}
+
+{pstd}
+Unlike R and Python, Stata gives git no time limit
+({bf:CSO_GIT_TIMEOUT} does not apply): {help shell} waits for the
+command. The git calls are local and run with {bf:GIT_TERMINAL_PROMPT=0}
+and {bf:--no-optional-locks}, so they cannot wait on a remote, a prompt
+or a lock.{p_end}
 
 {marker examples}{...}
 {title:Examples}

@@ -4,7 +4,7 @@
 * _dw_preflight -- the multi-producer guards for replacing a file (#168, #178).
 *
 * Internal (#334). The Stata port of R's .dw_collab_preflight() (and of the
-* preflight() that dw_stata_helpers.py ran in Stata's Python before #334),
+* preflight() that Stata ran in its Python integration before #334),
 * for dw_save in a multi-producer project:
 *
 *   - out_of_band: the file's SHA-256 no longer matches its sidecar's;

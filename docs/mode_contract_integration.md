@@ -174,8 +174,9 @@ Wiring:
    `user_config.yml` until they start producing; the project file decides
    the rest.
 5. **Stata.** `dw_save.ado` applies the same guards (`takeover` option)
-   through Stata's Python integration (Stata 16+; #168). Without Python a
-   multi-producer Stata write stops unless `takeover` is passed. Switch
+   (#168), without Python since #334: the OS hasher, clock and git
+   through `shell`. Where `shell` cannot run, a multi-producer Stata
+   write stops unless `takeover` is passed. Switch
    the project from R or Python (`dw_set_collaboration()`).
 
 See the handbook chapter "Roles and the mode contract", section

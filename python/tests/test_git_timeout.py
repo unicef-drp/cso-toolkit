@@ -2,11 +2,11 @@
 
 Under multi-producer, ``dw_save`` asks git whether the file and its sidecar
 arrived through git (``_git_settled``, #178) and records the branch and
-commit (``_git_info``). Python gave up after 10 s, Stata's helper after 15 s
-and R never. All three now use ``_git_timeout()``: 60 s by default, or the
-``CSO_GIT_TIMEOUT`` environment variable. A timeout counts as "not settled",
-so the concurrent-write check still runs (fail closed). R mirror:
-``r/tests/testthat/test-dw_git_timeout.R``.
+commit (``_git_info``). Python gave up after 10 s and R never. Both now use
+``_git_timeout()``: 60 s by default, or the ``CSO_GIT_TIMEOUT`` environment
+variable. A timeout counts as "not settled", so the concurrent-write check
+still runs (fail closed). Stata has no timeout (#334; see
+``stata/src/_dw_git.ado``). R mirror: ``r/tests/testthat/test-dw_git_timeout.R``.
 """
 
 from __future__ import annotations
