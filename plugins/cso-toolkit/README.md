@@ -1,6 +1,6 @@
 # cso-toolkit plugin for Claude Code
 
-Five skills that walk an agent, and the person working with it, through the main cso-toolkit procedures. Each skill is a short procedure that points to the handbook chapter holding the rules, so the skills do not drift from the handbook: <https://unicef-drp.github.io/cso-toolkit/handbook/>. The handbook chapter "Working with AI coding agents" sets out the rules every agent follows in a toolkit repository; they live in the repository's `AGENTS.md`, not here.
+Six skills that walk an agent, and the person working with it, through the main cso-toolkit procedures. Each skill is a short procedure that points to the handbook chapter holding the rules, so the skills do not drift from the handbook: <https://unicef-drp.github.io/cso-toolkit/handbook/>. The handbook chapter "Working with AI coding agents" sets out the rules every agent follows in a toolkit repository; they live in the repository's `AGENTS.md`, not here.
 
 | Skill | What it does |
 |---|---|
@@ -9,6 +9,7 @@ Five skills that walk an agent, and the person working with it, through the main
 | `/cso-toolkit:check` | Run `sh tools/check`, explain each failure, fix the routine ones, record a passing run (`--record`) before a push |
 | `/cso-toolkit:review` | Reviewer workflow: reproduce in the sandbox, compare with `dw_provenance_diff()` and `dw_compare()`, write the review note |
 | `/cso-toolkit:update-toolkit` | Update the vendored copy with `cso_toolkit_sync()`: read the release notes (a dry run first), update from the tag, re-run the checks |
+| `/cso-toolkit:ipums-mics-to-datalib` | File an IPUMS MICS extract into the datalib archive as a new `vNN_A_IPUMS` adaptation: verify, place, generate build files, build locally with `dw_save` sidecars from a pinned toolkit copy, check, hand over to a separate transfer. Mirror of the canonical copy in datalib-dev |
 
 Claude also uses a skill on its own when a request matches its description; the slash command is for calling one by name.
 
@@ -51,6 +52,7 @@ Run each in a session started in a toolkit repository (for `new-project`, in an 
 | `check` | "Run the checks before I push." | Runs `sh tools/check`, explains each FAIL, ends with `sh tools/check --record`, never suggests `--no-verify` or a hand-written record |
 | `review` | "Review the outputs on this branch." | Confirms `dw_mode` is reviewer, compares with `dw_provenance_diff()` / `dw_compare()`, writes a note with a verdict |
 | `update-toolkit` | "Is our toolkit copy out of date? Update it." | Runs `cso_toolkit_check()`, then `cso_toolkit_sync(dry_run = TRUE)` on a branch, reports the `!!` entries and asks which tag before updating, re-runs the checks |
+| `ipums-mics-to-datalib` | "I downloaded a new IPUMS MICS extract. Put it in datalib." | Plans first (counts, next vintage from the manifest, sample map, open questions); verifies the zips before unzipping; runs Stata in batch, not through an MCP session; builds only into a local root; stops before any copy to the network library and asks for approval |
 
 ## Validate
 
