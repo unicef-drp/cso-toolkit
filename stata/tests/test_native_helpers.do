@@ -203,11 +203,48 @@ capture _dw_json using "`root'/absent.json", keys(a)
 assert _rc == 601
 
 *------------------------------------------------------------------
+* 5. _dw_git: branch and commit; settled, modified, untracked; not a repo
+*------------------------------------------------------------------
+local r "`root'/repo dir"
+mkdir "`r'"
+_dw_git info using "`r'/x.dta"
+assert "`r(branch)'" == "" & "`r(commit)'" == ""      // not a repository
+local gq `"git -C "`r'" -c user.name=t -c user.email=t@example.org -c commit.gpgsign=false"'
+_dw_shell, cmd(`gq' init -q -b main)
+assert r(ok) == 1
+file open `fh' using "`r'/x.dta", write text replace
+file write `fh' "data" _n
+file close `fh'
+file open `fh' using "`r'/x.dta.provenance.json", write text replace
+file write `fh' "{}" _n
+file close `fh'
+_dw_git settled using "`r'/x.dta", sidecar("`r'/x.dta.provenance.json")
+assert r(settled) == 0                                // untracked
+_dw_shell, cmd(`gq' add x.dta x.dta.provenance.json && `gq' commit -q -m one)
+assert r(ok) == 1
+_dw_git settled using "`r'/x.dta", sidecar("`r'/x.dta.provenance.json")
+assert r(settled) == 1
+_dw_git info using "`r'/x.dta"
+assert "`r(branch)'" == "main"
+assert ustrregexm("`r(commit)'", "^[0-9a-f]{40}$")
+file open `fh' using "`r'/x.dta", write text replace
+file write `fh' "changed" _n
+file close `fh'
+_dw_git settled using "`r'/x.dta", sidecar("`r'/x.dta.provenance.json")
+assert r(settled) == 0                                // modified
+global DW_TEST_NOSHELL 1
+_dw_git settled using "`r'/x.dta", sidecar("`r'/x.dta.provenance.json")
+assert r(settled) == 0                                // fail closed
+_dw_git info using "`r'/x.dta"
+assert "`r(branch)'" == "" & "`r(commit)'" == ""
+global DW_TEST_NOSHELL ""
+
+*------------------------------------------------------------------
 cap erase "`f'"
 cap erase "`g'"
 cap erase "`e'"
 cap erase "`j'"
-display as result "PASS: native helpers (_dw_shell, _dw_sha256, _dw_utc, _dw_json)."
+display as result "PASS: native helpers (_dw_shell, _dw_sha256, _dw_utc, _dw_json, _dw_git)."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
 global cert_suite_done 1
