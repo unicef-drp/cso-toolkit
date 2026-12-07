@@ -254,8 +254,8 @@ program define   dw_save, rclass
     * (#334): the operating system's hasher, clock and git through -shell-
     * (-_dw_shell-, -_dw_sha256-, -_dw_utc-, -_dw_git-) and a JSON reader in
     * Mata (-_dw_json-), in -_dw_preflight-. Without -shell-, or when the
-    * file cannot be hashed, a multi-producer write stops: it cannot be
-    * guarded.
+    * file cannot be hashed, or the UTC clock cannot be read, a
+    * multi-producer write stops: it cannot be guarded.
     *----------------------------------------------------------
     local me : env USERNAME
     foreach v in LOGNAME USER LNAME {
@@ -268,13 +268,34 @@ program define   dw_save, rclass
     local multi = ("`r(model)'" == "multi-producer")
     local is_rev = ("$dw_mode" == "reviewer")
     local fired ""
-    * guard: the guards ran (shell works and the file, if any, was hashed).
+    * guard: the guards ran (shell works, the UTC clock was read and the
+    * file, if any, was hashed). nog: why not, for the message.
     local guard = `sh'
-    if `multi' & `sh' {
+    local nog "-shell- does not run in this session"
+    local nog_short "no shell"
+    local now0 ""
+    if `multi' & `sh' & !`is_rev' {
+        * The concurrent guard compares UTC times: this session's start
+        * (set by dw_collaboration) and the sidecar's written_at. Without a
+        * UTC clock it cannot tell a concurrent write from an earlier one,
+        * and this write's own written_at would be local time.
+        quietly _dw_utc
+        local now0 "`r(now)'"
+        if "$dw_session_start" == "" | "`now0'" == "" {
+            local guard 0
+            local nog "the UTC clock could not be read (reg query, PowerShell or date -u), so a concurrent write cannot be told from an earlier one"
+            local nog_short "no UTC clock"
+        }
+    }
+    if `multi' & `guard' {
         quietly _dw_preflight, path(`"`ospath'"') me(`"`me'"') start("$dw_session_start") `=cond(`is_rev', "reviewer", "")'
         * Reviewer mode runs no guards, so a file that cannot be hashed
         * does not stop it (Python's preflight(reviewer=True) writes).
-        if !`is_rev' local guard = r(hashed)
+        if !`is_rev' & !r(hashed) {
+            local guard 0
+            local nog "the file could not be hashed (no hasher, and too large for the Mata fallback)"
+            local nog_short "the file could not be hashed"
+        }
         foreach k in fired note previous_sha256 previous_user previous_written_at git_branch git_commit {
             local dwc_`k' `"`r(`k')'"'
         }
@@ -284,14 +305,13 @@ program define   dw_save, rclass
         }
     }
     if `multi' & !`guard' {
-        local nohash = cond(`sh', "the file could not be hashed (no hasher, and too large for the Mata fallback)", "-shell- does not run in this session")
         if "`takeover'" == "" {
             noi di as error "{phang}[cso_toolkit.dw_save] Multi-producer project: cannot guard the write to `fullpath'.{p_end}"
-            noi di as error "{phang}  Why: the guards hash the file with the operating system's hasher and ask git through -shell-, and `nohash'.{p_end}"
-            noi di as error "{phang}  Fix: allow -shell- (certutil, git) and re-run; or run this write from R or Python; or, having checked nobody else is writing it, pass -takeover- (the write is recorded as an unguarded takeover).{p_end}"
+            noi di as error "{phang}  Why: the guards hash the file with the operating system's hasher, read the UTC clock and ask git through -shell-, and `nog'.{p_end}"
+            noi di as error "{phang}  Fix: allow -shell- (certutil, reg, git) and re-run; or run this write from R or Python; or, having checked nobody else is writing it, pass -takeover- (the write is recorded as an unguarded takeover).{p_end}"
             error 459
         }
-        noi di as txt "{pstd}dw_save: takeover: writing `filename'.dta without the multi-producer guards (no shell).{p_end}"
+        noi di as txt "{pstd}dw_save: takeover: writing `filename'.dta without the multi-producer guards (`nog_short').{p_end}"
     }
     else if `multi' {
         local fired `"`dwc_fired'"'
@@ -354,6 +374,7 @@ program define   dw_save, rclass
             local sha "`r(sha256)'"
             quietly _dw_utc
             local now "`r(now)'"
+            if "`now'" == "" local now "`now0'"
         }
         if "`now'" == "" local now `"`c(current_date)' `c(current_time)'"'
         local user `"`me'"'

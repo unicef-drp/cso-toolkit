@@ -23,6 +23,7 @@ adopath ++ "`repo'/stata/src/"
 global dw_mode ""
 global DW_TEST_FAILHASH ""
 global DW_TEST_SHELLCWD ""
+global DW_TEST_NOCLOCK ""
 
 * Helpers --------------------------------------------------------------
 program define _proj
@@ -348,6 +349,42 @@ _sidecar "`d'/x.dta"
 assert "`r(overrode)'" == "unguarded"
 _lineage "`d'/x.dta"
 assert "`r(prev_sha)'" == "null"                     // nothing hashed without shell
+use "`d'/x.dta", clear
+assert _N == 3
+
+* 8b. Without a UTC clock a multi-producer write cannot be guarded either:
+*     the concurrent guard compares UTC times. It stops, file untouched,
+*     naming the clock, unless -takeover-, recorded as unguarded.
+*     $DW_TEST_NOCLOCK makes -_dw_utc- fail.
+local d "`root'/noclock"
+_proj "`d'" "multi-producer"
+cd "`d'"
+dw_collaboration, refresh
+global dw_session_start "2999-01-01T00:00:00+0000"
+_data 2
+dw_save, filename(x) path("`d'") idvars(id)
+global DW_TEST_NOCLOCK 1
+_data 3
+_logged "`root'/noclock.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 459
+_log_has "`root'/noclock.log" "[cso_toolkit.dw_save] Multi-producer project: cannot guard the write to"
+assert "`r(found)'" == "1"
+_log_has "`root'/noclock.log" "the UTC clock could not be read"
+assert "`r(found)'" == "1"
+use "`d'/x.dta", clear
+assert _N == 2                                       // untouched
+* The session start is empty when dw_collaboration could not read the clock.
+macro drop dw_session_start
+quietly dw_collaboration, refresh
+assert "$dw_session_start" == ""
+_data 3
+_logged "`root'/noclock2.log" dw_save, filename(x) path("`d'") idvars(id) takeover
+assert r(rc) == 0
+_log_has "`root'/noclock2.log" "without the multi-producer guards (no UTC clock)"
+assert "`r(found)'" == "1"
+global DW_TEST_NOCLOCK ""
+_sidecar "`d'/x.dta"
+assert "`r(overrode)'" == "unguarded"
 use "`d'/x.dta", clear
 assert _N == 3
 

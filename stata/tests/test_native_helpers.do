@@ -16,6 +16,7 @@ clear all
 local repo = subinstr(c(pwd), "\", "/", .)
 adopath ++ "`repo'/stata/src/"
 global DW_TEST_NOSHELL ""
+global DW_TEST_NOCLOCK ""
 global DW_SHELL_OK ""
 
 local d = subinstr(c(tmpdir), "\", "/", .)
@@ -147,6 +148,13 @@ _dw_utc
 assert "`r(now)'" == ""
 assert "`r(method)'" == "none"
 global DW_TEST_NOSHELL ""
+* $DW_TEST_NOCLOCK: no time, even with a cached offset.
+_dw_utc
+global DW_TEST_NOCLOCK 1
+_dw_utc
+assert "`r(now)'" == ""
+assert "`r(method)'" == "none"
+global DW_TEST_NOCLOCK ""
 
 *------------------------------------------------------------------
 * 4. _dw_json: nested objects and arrays, escapes, null, absent keys;

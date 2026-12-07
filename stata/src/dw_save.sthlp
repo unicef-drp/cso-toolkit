@@ -122,7 +122,8 @@ with the others. Each {help shell} call takes about a second and may
 flash a console window on Windows. Where {help shell} cannot run, a
 single-producer save still works (no {bf:sha256}; {bf:written_at} in
 local time), and a multi-producer save stops unless {cmd:takeover} is
-passed.{p_end}
+passed. It also stops when the UTC clock cannot be read: the concurrent
+guard compares UTC times.{p_end}
 
 {pstd}
 Unlike R and Python, Stata gives git no time limit

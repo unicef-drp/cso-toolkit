@@ -22,11 +22,18 @@
 *
 * Returns r(now) as YYYY-MM-DDTHH:MM:SS+0000 (empty when no route works)
 * and r(method) ("reg", "powershell", "date", "cached" or "none").
+*
+* $DW_TEST_NOCLOCK (tests only): when set, no route gives the time.
 
 cap program drop _dw_utc
 program define _dw_utc, rclass
     version 16
 
+    if "$DW_TEST_NOCLOCK" != "" {
+        return local now ""
+        return local method "none"
+        exit
+    }
     if c(os) != "Windows" {
         quietly _dw_shell, cmd(date -u +%Y-%m-%dT%H:%M:%S+0000)
         if r(ok) == 1 & ustrregexm(`"`r(out1)'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$") {
@@ -77,8 +84,10 @@ program define _dw_utc, rclass
         exit
     }
 
-    * Fallback: PowerShell's UTC clock (slow to start; not cached).
-    quietly _dw_shell, cmd(powershell -NoProfile -NonInteractive -Command "[DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss')")
+    * Fallback: PowerShell's UTC clock (slow to start; not cached). The
+    * sortable format "s" with the invariant culture: yyyy-MM-ddTHH:mm:ss
+    * with a literal ":" and the Gregorian calendar, whatever the locale.
+    quietly _dw_shell, cmd(powershell -NoProfile -NonInteractive -Command "[DateTime]::UtcNow.ToString('s', [Globalization.CultureInfo]::InvariantCulture)")
     if r(ok) == 1 & ustrregexm(`"`r(out1)'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$") {
         return local now `"`r(out1)'+0000"'
         return local method "powershell"
