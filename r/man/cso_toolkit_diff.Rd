@@ -39,8 +39,9 @@ Invisibly, a data frame with one row per vendored file: `file`,
 \description{
 Compares every file listed under `vendored:` in `.toolkit_manifest.yml`
 with the same file at a cso-toolkit release tag (`*.R` from `r/R/`,
-`*.py` from `python/src/`) and prints a short summary. Nothing is
-written.
+`*.py` from `python/src/`; the folder entry `cso_toolkit/` stands for
+every file of `python/src/`, the Python package copy) and prints a short
+summary. Nothing is written.
 }
 \details{
 The tag is read from git history, never from a working tree: from the
@@ -75,7 +76,8 @@ local `toolkit_source` the diff runs in reviewer mode too (no network).
 `[cso_toolkit.cso_toolkit_diff]` in reviewer mode without a local
 `toolkit_source`; when the manifest has no `source:`; when the tag does
 not exist or GitHub cannot be reached; for a vendored file that is
-neither `.R` nor `.py`.
+neither `.R` nor `.py` (outside the `cso_toolkit/` package copy), and for
+a folder entry other than `cso_toolkit/`.
 }
 
 \examples{

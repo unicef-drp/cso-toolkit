@@ -40,7 +40,14 @@ Pin the version in `.toolkit_manifest.yml` alongside the helpers:
 source: "unicef-drp/cso-toolkit"
 pulled_version: "vX.Y.Z"
 pulled_date: "YYYY-MM-DD"
+vendored:
+  - cso_toolkit/        # the whole package: python/src/ at the tag
 ```
+
+With the folder entry `cso_toolkit/`, `cso_toolkit_diff()`,
+`cso_toolkit_pull()` and `cso_toolkit_sync()` update the package copy
+from a release tag like any other vendored file: files new in the release
+are added, and files the release no longer has are kept and reported.
 
 See [`templates/.toolkit_manifest.yml`](../templates/.toolkit_manifest.yml)
 for the full schema and [`src/README.md`](src/README.md) for the

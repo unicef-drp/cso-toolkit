@@ -137,7 +137,14 @@ from cso_toolkit import dw_save, dw_use, dw_compare, dw_api_fetch
 from cso_toolkit import _state as cso_state
 ```
 
-The sync helpers below expect vendored files flat, next to the manifest, so syncing a package copy is not supported yet (issue #230). Until it is, update a package copy as you would a Stata one: copy `python/src/` again from the new tag and edit the manifest by hand ([Updating a copy by hand](#updating-a-copy-by-hand)).
+List the copy in the manifest as one folder entry, `cso_toolkit/`, rather than file by file:
+
+```yaml
+vendored:
+  - cso_toolkit/        # every file of python/src/ at the tag
+```
+
+The sync helpers below then update the package copy like any other vendored file (see [Where an update reads the release from](#where-an-update-reads-the-release-from)).
 
 #### Stata {.unnumbered .unlisted}
 
@@ -189,7 +196,7 @@ local_edits: []
 | `pulled_commit` | Optional. The 40-hex commit `pulled_version` pointed to, so a moved or re-created tag can be noticed. The scaffolders and `cso_toolkit_pull()` write it. |
 | `pulled_date` | ISO-8601 date of the pull. Some repositories call it `pulled_at`; an update keeps whichever the file has. No helper parses it. |
 | `pulled_by` | Who ran the pull. A breadcrumb; an update writes the current user (`USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the operating system's user). |
-| `vendored` | The files copied in: `*.R` from `r/R/`, `*.py` from `python/src/`. `README.md`, if listed, follows the other files (`r/R/README.md` when they are all R, `python/src/README.md` when they are all Python); leave it out when the repository keeps its own README, as scaffolded ones do. Diff, pull and sync iterate this list; `tools/check.R` confirms each listed file is present. |
+| `vendored` | The files copied in: `*.R` from `r/R/`, `*.py` from `python/src/`. `README.md`, if listed, follows the other files (`r/R/README.md` when they are all R, `python/src/README.md` when they are all Python); leave it out when the repository keeps its own README, as scaffolded ones do. The one folder entry, `cso_toolkit/`, is the Python package copy in `00_functions/cso_toolkit/`: every file of `python/src/` at the tag. Diff, pull and sync iterate this list; `tools/check.R` confirms each listed file (or folder) is present. |
 | `local_edits` | Files in `vendored` with deliberate local changes. An update skips them, and it also skips a file that differs from what `pulled_version` shipped, listed or not. |
 | `target_version` | Optional. The version this repository has decided it must run on, e.g. `"v0.9.1"`. `cso_toolkit_check()` compares `pulled_version` with it offline, in both modes, and warns loudly when the copy is behind. |
 | `files` | Optional, not in the template. A block of per-file sha256 values (DW-Production keeps one, `  dw_io.R: "<64-hex>"`). An update refreshes the hashes it finds there; it does not add the block. |
@@ -340,6 +347,8 @@ Git is run without a credential prompt and with a timeout. If no route gives a t
 With no tag given, the latest release is used: the clone's highest `vX.Y.Z` tag, or GitHub's latest release found as above. Pre-release tags such as `v1.0.0-rc1` are passed over. A tag written without its `v` (`"0.10.0"`) gets one.
 
 A vendored file's place in the toolkit follows from its extension: `*.R` from `r/R/`, `*.py` from `python/src/`, and `README.md` from the folder of the others (a `README.md` listed with both `.R` and `.py` files, or with neither, stops the call). Any other file under `vendored:`, an `.ado` for example, stops the call with an error naming it; vendor such files by hand.
+
+The folder entry `cso_toolkit/` stands for the Python package copy. It expands to every file under `python/src/` at the tag, whatever its type (templates and data files included), plus every file already in `00_functions/cso_toolkit/`; bytecode (`__pycache__/`, `*.pyc`, `*.pyo`) is not part of the copy. So a file new in the release reads `missing_local` and is added, and a file the release no longer has reads `missing_upstream` and is kept, with a warning naming it. The folder's files are reported as `cso_toolkit/<path>`, after the files listed one by one, and `local_edits` names them the same way (`cso_toolkit/dw_io.py`). A single package file can also be listed on its own, as `cso_toolkit/<path>`. Any other folder entry stops the call with an error naming it.
 
 ## What changed? `cso_toolkit_diff()`
 
@@ -553,7 +562,7 @@ Stata `.ado` files carry their own `*! version` header instead (for example `dw_
 
 ## Updating a copy by hand {#updating-a-copy-by-hand}
 
-A Stata copy, and a Python package copy until #230 is closed, is updated by hand. Nothing detects drift for you, so make it a documented step of the repository's routine:
+A Stata copy is updated by hand, and so is a Python package copy whose manifest does not list it as `cso_toolkit/`. Nothing detects drift for you, so make it a documented step of the repository's routine:
 
 1. Read `NEWS.md` from your `pulled_version` up to the new tag, as `cso_toolkit_sync()` would print it.
 2. Check out the new tag in a clone (`git -C "$TK" switch --detach <tag>`) and copy the files again: for Stata, the `.ado` and `.sthlp` files, `dw_stata_helpers.py` and `_dw_py.ado` into `ado/`; for Python, `python/src/` into `00_functions/cso_toolkit/`.
