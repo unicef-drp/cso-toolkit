@@ -240,11 +240,27 @@ assert "`r(branch)'" == "" & "`r(commit)'" == ""
 global DW_TEST_NOSHELL ""
 
 *------------------------------------------------------------------
+* 6. _dw_iso_ms: the zone is applied; what does not parse is missing
+*------------------------------------------------------------------
+_dw_iso_ms "2026-12-07T10:00:00+0000"
+local a = r(ms)
+_dw_iso_ms "2026-12-07T11:00:00+01:00"
+assert r(ms) == `a'
+_dw_iso_ms "2026-12-07T10:00:00Z"
+assert r(ms) == `a'
+_dw_iso_ms "2026-12-07T05:30:00-0430"
+assert r(ms) == `a'
+foreach bad in "2026-12-07 10:00:00" "2026-13-07T10:00:00+0000" "2026-12-07T10:00:00" "" {
+    _dw_iso_ms "`bad'"
+    assert missing(r(ms))
+}
+
+*------------------------------------------------------------------
 cap erase "`f'"
 cap erase "`g'"
 cap erase "`e'"
 cap erase "`j'"
-display as result "PASS: native helpers (_dw_shell, _dw_sha256, _dw_utc, _dw_json, _dw_git)."
+display as result "PASS: native helpers (_dw_shell, _dw_sha256, _dw_utc, _dw_json, _dw_git, _dw_iso_ms)."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
 global cert_suite_done 1
