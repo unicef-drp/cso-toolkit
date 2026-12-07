@@ -264,7 +264,9 @@ program define   dw_save, rclass
     local guard = `sh'
     if `multi' & `sh' {
         quietly _dw_preflight, path(`"`fullpath'"') me(`"`me'"') start("$dw_session_start") `=cond(`is_rev', "reviewer", "")'
-        local guard = r(hashed)
+        * Reviewer mode runs no guards, so a file that cannot be hashed
+        * does not stop it (Python's preflight(reviewer=True) writes).
+        if !`is_rev' local guard = r(hashed)
         foreach k in fired note previous_sha256 previous_user previous_written_at git_branch git_commit {
             local dwc_`k' `"`r(`k')'"'
         }

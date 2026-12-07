@@ -20,6 +20,10 @@
 *
 * Returns r(sha256) (64 lower-case hex digits, or empty) and r(method)
 * ("os", "mata" or "none").
+*
+* $DW_TEST_FAILHASH (tests only): a file whose path contains this text
+* cannot be hashed by any route, as if the hasher failed and the file were
+* too large for Mata.
 
 cap program drop _dw_sha256
 program define _dw_sha256, rclass
@@ -30,6 +34,11 @@ program define _dw_sha256, rclass
     local f = subinstr(`"`using'"', "\", "/", .)
     local sha ""
     local method "none"
+    if `"$DW_TEST_FAILHASH"' != "" & strpos(`"`f'"', `"$DW_TEST_FAILHASH"') {
+        return local sha256 ""
+        return local method "none"
+        exit
+    }
 
     if "`noos'" == "" {
         if c(os) == "Windows" local c `"certutil -hashfile "`f'" SHA256"'

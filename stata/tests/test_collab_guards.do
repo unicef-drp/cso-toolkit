@@ -21,6 +21,7 @@ set linesize 255
 local repo = subinstr(c(pwd), "\", "/", .)
 adopath ++ "`repo'/stata/src/"
 global dw_mode ""
+global DW_TEST_FAILHASH ""
 
 * Helpers --------------------------------------------------------------
 program define _proj
@@ -262,6 +263,29 @@ _sidecar "`d'/x.dta"
 assert "`r(sha_ok)'" == "1"
 assert "`r(overrode)'" == ""
 assert "`r(collaboration)'" == "multi-producer"
+
+* 6b. Reviewer mode writes even when the existing file cannot be hashed: no
+*     guard runs, so there is nothing to refuse (as Python's
+*     preflight(reviewer=True)). A producer cannot guard that write and stops.
+*     $DW_TEST_FAILHASH makes -_dw_sha256- fail on the file.
+global DW_TEST_FAILHASH "rev/x.dta"
+global dw_mode "reviewer"
+_data 6
+_logged "`root'/rev2.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 0
+global dw_mode ""
+_log_has "`root'/rev2.log" "cannot guard"
+assert "`r(found)'" == "0"
+use "`d'/x.dta", clear
+assert _N == 6
+_data 7
+_logged "`root'/rev3.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 459
+_log_has "`root'/rev3.log" "the file could not be hashed"
+assert "`r(found)'" == "1"
+use "`d'/x.dta", clear
+assert _N == 6                                       // untouched
+global DW_TEST_FAILHASH ""
 
 * 7. An invalid collaboration value stops.
 local d "`root'/bad"
