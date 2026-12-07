@@ -6,6 +6,69 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Added
+
+- **Syncing a Python package copy (#230).** The vendoring manifest takes
+  one folder entry, `cso_toolkit/`, for the package copy in
+  `00_functions/cso_toolkit/`. `cso_toolkit_diff()`, `cso_toolkit_pull()`
+  and `cso_toolkit_sync()`, in R and Python, expand it to every file of
+  `python/src/` at the tag plus every file already in the copy
+  (bytecode aside), so a file new in the release is added and one the
+  release dropped is kept and reported. Files are reported, and named in
+  `local_edits`, as `cso_toolkit/<path>`; a single package file can be
+  listed on its own the same way. Any other folder entry stops the call
+  with an envelope. The vintage check in `templates/tools/check.R`
+  accepts the folder entry, and a new parity case,
+  `vendor_package_folder`, holds R and Python to the same statuses,
+  actions and bytes. The scaffolders still vendor only the R helpers.
+
+## v0.14.0 (2026-12-06)
+
+The QA revisit is complete: the three languages' unit tests line up, and
+the fourteen behaviour differences it found were settled and carried out
+(#309–#319; the decisions are in `docs/qa-audit-2026-12-05/decisions.md`).
+Every public function now has a parity case in each language that has it,
+or a registered gap. Where the languages disagreed, one now follows the
+other: Python's reviewer re-save, R's blank text cells, one order for the
+current user, R's HTTP errors in the envelope, Python's `dw_compare()` on
+an empty side, Stata's `dw_compare` row count and its sidecar's `isid`,
+the auditor's rule names, and R's report statistics. `dw_stage()` no
+longer writes into the canonical deposit when the target does not map to
+a sandbox (#226), and thirty-six smaller faults found by the revisit are
+fixed. MINOR: no function is removed and no argument renamed, but several
+defaults and outputs change (see the Migration notes).
+
+### Migration notes
+
+- **R, `dw_use()`:** a blank cell in a text column reads as `NA`, not
+  `""`. Code that tests text cells with `== ""` should use `is.na()`;
+  `na.strings = NULL` restores `fread()`'s own handling.
+- **Python, `dw_save()`:** in reviewer mode a sandbox file is replaced
+  without `overwrite`, as in R. A canonical or Z: target still needs an
+  explicit `overwrite` in both languages.
+- **Recorded user:** every place now reads `USERNAME`, `LOGNAME`, `USER`,
+  `LNAME`, then the operating system's user. On a system where `LOGNAME`
+  and `USER` differ and `USERNAME` is unset, the user written into new
+  sidecars and profiles may change once.
+- **`dw_api_fetch(metadata = )`:** a key that collides with one the
+  toolkit sets is dropped with a warning in the envelope. Python used to
+  let it win.
+- **R, API fetchers:** HTTP status, timeout and connection failures come
+  back in the envelope; a nested UIS body is refused (use
+  `api = "json_get"`). Installing the R package now requires `httr`
+  (moved from Suggests to Imports).
+- **R, `generate_markdown_report()`:** numbers print as Python prints
+  them (`,.2f`, three significant digits below 1), `NA` is not a unique
+  case, N counts non-missing values and the SD of one value is blank. A
+  regenerated report differs from an older one.
+- **Python, `test_scripts()`:** the rule `io-open-write` is now `io-open`;
+  `cso-allow: io-open-write` still works.
+- **Stata:** `dw_compare` adds `r(n_changed_rows)` (`r(n_changed)` still
+  counts cells) and folds `""`, `NA`, `N/A`, `NULL` and `.` together;
+  `dw_save`'s sidecar adds `isid`.
+- **`dw_stage()`:** a target inside the canonical deposit or its Z: copy
+  now stops. The standard profiles never reach it.
+
 ### Changed
 
 - **Python's `dw_save()` replaces a reviewer's sandbox file without
@@ -189,6 +252,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **`dw_stage()` stops when the target is still the canonical deposit or
+  its Z: copy (#226, R and Python).** In a reviewer session that does not
+  redirect `teamsFolder` to the sandbox, a path under
+  `teamsFolderCanonical` but outside the Raw/Wrk roots did not map to a
+  sandbox, and a Z: path never does. Staging then wrote into the deposit:
+  R overwrote the Teams file with Z:'s bytes when the two differed and
+  `overwrite = TRUE`; Python copied the Teams file onto itself when Z:
+  lacked it; both left a `.staged.json` beside it. It now stops with an
+  envelope before any I/O, and a source that is the target itself is
+  dropped. The standard profiles redirect `teamsFolder`, so they never
+  reached it. Tests: `test-dw_stage.R`, `test_dw_stage.py`; parity case
+  `stage_canonical_target`.
 - **Stata's `dw_compare` compares the columns both files share**, as its
   help says. A column in the reference only stopped it with r(111); such
   columns are now listed and returned in `r(col_only_ref)` and
@@ -605,6 +680,20 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `dw_collaboration`, which `collab_out_of_band` already checks). R now has
   a case for 39 of its 44 functions and Python for 39 of 41.
 
+- **A per-function view of the parity cases.** Each case's `surface` now
+  names public functions only, by their exported names: a list, or an
+  object keyed by language when the languages test different functions,
+  with any prose in a new `surface_detail`. Five cases carried prose or
+  internal helper names there. `sh tools/docs-tables` builds
+  `book/_generated/parity-functions.md` from them, shown in *How the three
+  languages stay in step*: for each public function, the cases that check
+  it in each language. Today R has a case for 12 of its 44 functions,
+  Python for 12 of 41 and Stata for 6 of 8. `--check` fails when a
+  `surface` names a function a language the case runs does not export.
+  A `dw_` alias counts under the function it aliases, and a cell lists a
+  case's registered gap next to the cases that check the function.
+  Tests in `book/_scripts/test_gen_tables.py`.
+
 ### Documentation
 
 - **The QA revisit's step-4 decisions are recorded** in
@@ -645,22 +734,6 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
     `process_all_csv_files()` now have an owning chapter, so no public
     function is documented by its help page alone.
   - Python's `_state.configure()` docstring lists all 20 keys it accepts.
-
-### Checks
-
-- **A per-function view of the parity cases.** Each case's `surface` now
-  names public functions only, by their exported names: a list, or an
-  object keyed by language when the languages test different functions,
-  with any prose in a new `surface_detail`. Five cases carried prose or
-  internal helper names there. `sh tools/docs-tables` builds
-  `book/_generated/parity-functions.md` from them, shown in *How the three
-  languages stay in step*: for each public function, the cases that check
-  it in each language. Today R has a case for 12 of its 44 functions,
-  Python for 12 of 41 and Stata for 6 of 8. `--check` fails when a
-  `surface` names a function a language the case runs does not export.
-  A `dw_` alias counts under the function it aliases, and a cell lists a
-  case's registered gap next to the cases that check the function.
-  Tests in `book/_scripts/test_gen_tables.py`.
 
 ## v0.13.0 (2026-12-05)
 

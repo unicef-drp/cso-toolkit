@@ -1,6 +1,6 @@
 #-------------------------------------------------------------------
 # 00_functions/dw_io.R
-# Toolkit version: 0.13.0
+# Toolkit version: 0.14.0
 # Purpose: Uniform read/write helpers for DW-Production R scripts.
 # Auto-dispatch by file extension; supports every IO form the
 # sector scripts currently use; enforces the reviewer/producer
@@ -420,7 +420,7 @@ dw_is_canonical <- function(path, debug = NULL) {
 #' rely on a v0.4.0+ contract (e.g. network-first reviewer reads,
 #' mirror-to-both producer writes).
 #'
-#' @return Character. Currently `"0.13.0"`.
+#' @return Character. Currently `"0.14.0"`.
 #'
 #' @examples
 #' if (utils::compareVersion(dw_toolkit_version(), "0.4.0") < 0) {
@@ -435,8 +435,8 @@ dw_is_canonical <- function(path, debug = NULL) {
 #'   See [dw_verbosity()].
 #' @export
 dw_toolkit_version <- function(debug = NULL) {
-	.dw_dbg("dw_toolkit_version", "vendored tag = 0.13.0", d = .dw_d(debug))
-	"0.13.0"
+	.dw_dbg("dw_toolkit_version", "vendored tag = 0.14.0", d = .dw_d(debug))
+	"0.14.0"
 }
 
 # ============================================================================
@@ -1767,6 +1767,11 @@ dw_use <- function(path = NULL,
 #' canonical-integrity STOP. Reviewer-mode only; in producer mode the
 #' function is a no-op (returns `path` unchanged).
 #'
+#' A target that is still inside the canonical deposit or its Z: copy
+#' after the canonical-to-sandbox mapping (a session that does not
+#' redirect `teamsFolder` to the sandbox, or a Z: path) is a STOP before
+#' any I/O (#226): staging would write into the deposit.
+#'
 #' Sidecar suffix is `<path>.staged.json` (distinct from
 #' [dw_save()]'s `.provenance.json` slot, so a sandbox file written by
 #' dw_save and then staged by dw_stage carries both metadata blocks
@@ -1818,11 +1823,27 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	# would land next to the Teams source.
 	sandbox_path <- .dw_canonical_to_sandbox(path_n)
 	.dw_dbg("dw_stage", "sandbox=", sandbox_path, d = d)
+	# #226: the mapping does not apply when the session does not redirect the
+	# path's root to the sandbox (a hand-built reviewer session where
+	# teamsFolder == teamsFolderCanonical, for a path outside the Raw/Wrk
+	# roots), nor to a Z: path. The target is then the canonical deposit or
+	# its Z: copy, and staging would write there: copy the Z: bytes over the
+	# Teams file with overwrite = TRUE, and leave a .staged.json beside it.
+	# Stop before any I/O. dw_is_canonical() counts dwZDrive paths too.
+	if (isTRUE(dw_is_canonical(sandbox_path, debug = d))) {
+		stop(sprintf(
+			"[cso_toolkit.dw_stage] Refusing to stage '%s': the target is inside the canonical deposit or its Z: copy.\n Target: %s\n Why: dw_stage copies into the reviewer's sandbox, and this path does not map to one, so staging would write into the deposit.\n Fix: redirect teamsFolder, teamsRawData and teamsWrkData to the sandbox in reviewer mode (the standard profile does), or pass the sandbox path.",
+			basename(sandbox_path), sandbox_path), call. = FALSE)
+	}
 	# Derive the canonical source mirrors from the sandbox target.
 	# In reviewer mode teams*Data == sandbox; *Canonical == the real source.
 	mirrors <- .dw_remote_mirrors(sandbox_path)   # $teams (canonical), $z
 	src_candidates <- c(z = mirrors$z, teams = mirrors$teams)
 	src_candidates <- src_candidates[!is.na(src_candidates) & nzchar(src_candidates)]
+	# A source that is the target itself is no source (as Python, #226).
+	src_candidates <- src_candidates[vapply(src_candidates, function(p)
+		!identical(.normalize_for_comparison(p), .normalize_for_comparison(sandbox_path)),
+		logical(1))]
 
 	# Distinct suffix from dw_save's `.provenance.json`: a sandbox file
 	# can be both written by dw_save and staged by dw_stage, and the two

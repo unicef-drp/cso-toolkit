@@ -42,18 +42,20 @@
 | `save_line_endings` | json | dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes | checked | checked | gap |
 | `script_rules` | json | test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit | checked | checked | gap |
 | `sector_scripts` | json | create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit's input and output folders, a header naming the sector, code that parses, and the envelope when the script exists | checked | checked | gap |
+| `stage_canonical_target` | json | dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226) | checked | checked | gap |
 | `stage_lifecycle` | json | dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement | checked | checked | gap |
 | `time_window_latest` | values | apply_time_window keeps each country's latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones | checked | checked | gap |
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | gap |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | gap |
 | `use_blank_text_cell` | json | dw_use reads a blank cell and an empty quoted field in a text column as missing | checked | checked | checked |
 | `vendor_check_target` | json | cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically | checked | checked | gap |
+| `vendor_package_folder` | json | The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way | checked | checked | gap |
 | `vendor_update_path` | json | cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals | checked | checked | gap |
 | `verbosity_options` | json | dw_verbosity sets the dw.verbose and dw.debug options, leaves a setting it is not given unchanged, and invisibly returns the effective settings, where debug implies verbose | checked | gap | gap |
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | gap |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-50 cases: 108 language checks, 42 gaps, 0 divergences. A certificate records each check as a pass.
+52 cases: 112 language checks, 44 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
@@ -89,11 +91,13 @@ Gaps:
 - `save_line_endings`, Stata: Stata's dw_save writes .dta only; it has no CSV writer. (coverage matrix)
 - `script_rules`, Stata: Stata has no test_scripts: the Stata indent guard is a separate suite. (coverage matrix)
 - `sector_scripts`, Stata: Stata has no project or sector-script generators. (coverage matrix)
+- `stage_canonical_target`, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)
 - `stage_lifecycle`, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)
 - `time_window_latest`, Stata: Stata has no apply_time_window. (coverage matrix)
 - `toolkit_version_stamp`, Stata: Stata has no dw_toolkit_version; each .ado carries its own version line. (coverage matrix)
 - `unicef_allowlist`, Stata: Stata has no URL freeze. (coverage matrix)
 - `vendor_check_target`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)
+- `vendor_package_folder`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)
 - `vendor_update_path`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)
 - `verbosity_options`, Python: Python has no dw_verbosity; each function takes verbose. (coverage matrix)
 - `verbosity_options`, Stata: Stata has no dw_verbosity. (coverage matrix)

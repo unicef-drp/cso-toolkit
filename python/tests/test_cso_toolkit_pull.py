@@ -614,3 +614,122 @@ def test_github_path_deletes_its_temporary_clones(env, monkeypatch, tmp_path):
     with pytest.raises(ConnectionError):
         m.cso_toolkit_diff("v9.9.9", verbose=False)
     assert not list(scratch.glob("cso_upstream_*"))
+
+
+# --- the package folder entry (#230) ---------------------------------------
+
+PKG_MANIFEST = (
+    'source: "unicef-drp/cso-toolkit"\n'
+    'pulled_version: "v0.1.0"\n'
+    'pulled_date: "2026-01-02"\n'
+    'pulled_by: "someone"\n'
+    "\n"
+    "vendored:\n  - a.R\n  - README.md\n  - cso_toolkit/\n"
+    "\n"
+    "local_edits:\n  - cso_toolkit/edited.py\n"
+)
+
+
+def make_pkg_upstream(root: Path) -> Path:
+    """R files plus a Python package; v0.2.0 changes a module, removes
+    old.py and adds templates/new/b.txt."""
+    if shutil.which("git") is None:
+        pytest.skip("git not installed")
+    d = root / "pkg_upstream"
+    d.mkdir(parents=True)
+    put(d, "r/DESCRIPTION", "Package: csotoolkit\nVersion: 0.0.1\n")
+    put(d, "r/R/a.R", "# a at v0.1.0\n")
+    put(d, "r/R/README.md", "# R helpers v0.1.0\n")
+    for f in ("__init__", "mod", "old", "edited"):
+        put(d, f"python/src/{f}.py", f"# {f} at v0.1.0\n")
+    put(d, "python/src/templates/t.txt", "t at v0.1.0\n")
+    put(d, "NEWS.md", NEWS_010)
+    git(d, "init", "--quiet")
+    git(d, "add", "-A")
+    git(d, "commit", "--quiet", "-m", "v0.1.0")
+    git(d, "tag", "v0.1.0")
+    put(d, "r/R/a.R", "# a at v0.2.0\n")
+    put(d, "r/R/README.md", "# R helpers v0.2.0\n")
+    put(d, "python/src/mod.py", "# mod at v0.2.0\n")
+    put(d, "python/src/edited.py", "# edited at v0.2.0\n")
+    (d / "python/src/old.py").unlink()
+    put(d, "python/src/templates/new/b.txt", "b at v0.2.0\n")
+    put(d, "NEWS.md", NEWS_020)
+    git(d, "add", "-A")
+    git(d, "commit", "--quiet", "-m", "v0.2.0")
+    git(d, "tag", "v0.2.0")
+    return d
+
+
+def make_pkg_consumer(root: Path, up: Path, manifest: str = PKG_MANIFEST) -> Path:
+    d = root / "pkg_consumer"
+    fd = d / "00_functions"
+    sha = git(up, "rev-list", "-n", "1", "v0.1.0")
+    pk = fd / "cso_toolkit"
+    pk.mkdir(parents=True)
+    (fd / "a.R").write_bytes(sync._cso_git_blob(up, sha, "r/R/a.R"))
+    (fd / "README.md").write_bytes(sync._cso_git_blob(up, sha, "r/R/README.md"))
+    for f in ("__init__.py", "mod.py", "old.py", "edited.py", "templates/t.txt"):
+        (pk / f).parent.mkdir(parents=True, exist_ok=True)
+        (pk / f).write_bytes(sync._cso_git_blob(up, sha, f"python/src/{f}"))
+    put(pk, "edited.py", "# edited at v0.1.0, edited here\n")
+    put(pk, "__pycache__/mod.cpython-311.pyc", "bytecode")
+    put(fd, ".toolkit_manifest.yml", manifest)
+    put(d, ".gitignore", "__pycache__/\n")
+    git(d, "init", "--quiet")
+    git(d, "add", "-A")
+    git(d, "commit", "--quiet", "-m", "vendor-v0.1.0")
+    return fd
+
+
+def test_package_folder_entry(tmp_path, monkeypatch):
+    monkeypatch.delenv("CSO_TOOLKIT_ROOT", raising=False)
+    up = make_pkg_upstream(tmp_path)
+    fd = make_pkg_consumer(tmp_path, up)
+    monkeypatch.setattr(_state, "dwFunct", str(fd), raising=False)
+    monkeypatch.setattr(_state, "dw_apis_allowed", True, raising=False)
+    assert sync._cso_upstream_path("cso_toolkit/sub/x.txt", "t") == "python/src/sub/x.txt"
+
+    d = m.cso_toolkit_diff("v0.2.0", toolkit_source=up, verbose=False)
+    # Listed files keep their place; the folder's files follow, sorted; the
+    # flat README still follows the R files; bytecode is not part of the copy.
+    assert list(d["file"]) == [
+        "a.R", "README.md", "cso_toolkit/__init__.py", "cso_toolkit/edited.py",
+        "cso_toolkit/mod.py", "cso_toolkit/old.py", "cso_toolkit/templates/new/b.txt",
+        "cso_toolkit/templates/t.txt"]
+    assert list(d["status"]) == [
+        "changed", "changed", "unchanged", "local_edit", "changed", "missing_upstream",
+        "missing_local", "unchanged"]
+
+    old = mf(fd)
+    with pytest.warns(UserWarning, match="cso_toolkit/old.py"):
+        res = m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up, verbose=False)
+    act = by_file(res, "action")
+    assert (act["cso_toolkit/mod.py"], act["cso_toolkit/templates/new/b.txt"],
+            act["cso_toolkit/old.py"], act["cso_toolkit/edited.py"], act["README.md"]) == \
+        ("updated", "added", "kept", "skipped_local_edit", "updated")
+    pk = fd / "cso_toolkit"
+    assert (pk / "templates/new/b.txt").read_bytes() == b"b at v0.2.0\n"
+    assert (pk / "mod.py").read_bytes() == b"# mod at v0.2.0\n"
+    assert (pk / "old.py").is_file()
+    assert (pk / "edited.py").read_bytes() == b"# edited at v0.1.0, edited here\n"
+    assert (fd / "README.md").read_bytes() == b"# R helpers v0.2.0\n"
+    assert not list(pk.rglob("*.cso_tmp"))
+    new = mf(fd)
+    assert 'pulled_version: "v0.2.0"' in new
+    # The vendored: block is not rewritten: the folder entry stays one line.
+    blk = lambda ls: ls[ls.index("vendored:"):]
+    assert blk(new) == blk(old)
+    assert by_file(m.cso_toolkit_diff("v0.2.0", toolkit_source=up, verbose=False))[
+        "cso_toolkit/templates/new/b.txt"] == "unchanged"
+
+
+def test_other_folder_entry_is_refused(tmp_path, monkeypatch):
+    monkeypatch.delenv("CSO_TOOLKIT_ROOT", raising=False)
+    up = make_pkg_upstream(tmp_path)
+    fd = make_pkg_consumer(tmp_path, up, PKG_MANIFEST.replace("cso_toolkit/\n", "pkg/\n"))
+    monkeypatch.setattr(_state, "dwFunct", str(fd), raising=False)
+    monkeypatch.setattr(_state, "dw_apis_allowed", True, raising=False)
+    with pytest.raises(ValueError, match=r"\[cso_toolkit\.cso_toolkit_diff\] `vendored:` lists "
+                                         r"the folder pkg/"):
+        m.cso_toolkit_diff("v0.2.0", toolkit_source=up, verbose=False)

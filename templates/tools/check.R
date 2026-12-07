@@ -392,7 +392,11 @@ check[["vintage"]] <- function(name) {
   miss <- setdiff(c("source", "pulled_version", "vendored"), names(m))
   if (length(miss)) return(fail(paste("manifest lacks:", paste(miss, collapse = ", ")), "add the keys; see templates/.toolkit_manifest.yml."))
   vend <- unlist(m$vendored)
-  absent <- vend[!file.exists(file.path(td, vend))]
+  # A folder entry (cso_toolkit/, the Python package copy) must be a folder;
+  # file.exists() of a path ending in "/" is FALSE on Windows.
+  is_dir <- endsWith(vend, "/")
+  absent <- vend[ifelse(is_dir, !dir.exists(file.path(td, sub("/+$", "", vend))),
+                        !file.exists(file.path(td, vend)))]
   if (length(absent)) return(fail(paste("listed in vendored: but missing:", paste(absent, collapse = ", ")),
                                   "re-vendor the files or remove them from vendored:."))
   missing <- load_toolkit(c("dw_io.R", "cso_toolkit_sync.R"))

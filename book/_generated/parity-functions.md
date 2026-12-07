@@ -9,7 +9,7 @@
 | `dw_merge` | `merge_cardinality` | `merge_cardinality` | — |
 | `dw_isid` | `isid_keys` | `isid_keys` | — |
 | `dw_verify_z` | `verify_z_mirror` | `verify_z_mirror` | — |
-| `dw_stage` | `stage_lifecycle` | `stage_lifecycle` | — |
+| `dw_stage` | `stage_canonical_target`, `stage_lifecycle` | `stage_canonical_target`, `stage_lifecycle` | — |
 | `dw_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | — |
 | `dw_check_deposit` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | — |
 | `dw_read_provenance` | `provenance_diff_status` | `provenance_diff_status` | — |
@@ -37,8 +37,8 @@
 | `dw_pop` | `pop_from_cache` | `pop_from_cache` | — |
 | `dw_regions` | `regions_append` | — | — |
 | `cso_toolkit_check` | `vendor_check_target` | `vendor_check_target` | — |
-| `cso_toolkit_diff` | `vendor_update_path` | `vendor_update_path` | — |
-| `cso_toolkit_pull` | `vendor_update_path` | `vendor_update_path` | — |
+| `cso_toolkit_diff` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | — |
+| `cso_toolkit_pull` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | — |
 | `cso_toolkit_sync` | `vendor_update_path` | `vendor_update_path` | — |
 | `create_profile` | `config_user_block` | `config_user_block` | — |
 | `review_profile` | `review_profile_checks` | `review_profile_checks` | — |

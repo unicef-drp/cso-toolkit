@@ -42,8 +42,8 @@
     "Stata"
   ],
   "language": "eng",
-  "version": "0.13.0",
-  "publication_date": "2026-12-05",
+  "version": "0.14.0",
+  "publication_date": "2026-12-06",
   "related_identifiers": [
     { "identifier": "https://github.com/unicef-drp/cso-toolkit", "relation": "isSupplementTo" },
     { "identifier": "https://unicef-drp.github.io/cso-toolkit/handbook/", "relation": "isIdenticalTo" }

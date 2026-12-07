@@ -861,7 +861,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>Upstream changed.</strong> The canonical source has moved on: warn, but do not refresh, because rolling canonical inputs forward is the reviewer’s decision.</li>
 </ul>
 <p>When both Z: and Teams hold the file, they are hash-compared before either is used; if they disagree, staging stops with a canonical-integrity error.</p>
-<p>One known limit is tracked in open issue #226: in a reviewer session whose <code>teamsFolder</code> is not redirected to a sandbox, <code>dw_stage</code> can target the canonical folder itself. The standard profiles always redirect it.</p>
+<p>A target that stays inside the canonical deposit or its Z: copy stops <code>dw_stage</code> before it reads or writes anything (#226). That happens in a reviewer session whose <code>teamsFolder</code> is not redirected to a sandbox, for a path under the canonical folder outside the Raw/Wrk roots, and for any Z: path. The standard profiles always redirect <code>teamsFolder</code>.</p>
 <p>You rarely call <code>dw_stage</code> directly; <code>dw_use</code> calls it, per call or for the session:</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-8-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-8-1" role="tab" aria-controls="tabset-8-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-8-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-8-2" role="tab" aria-controls="tabset-8-2" aria-selected="false" href="">Python</a></li></ul>
