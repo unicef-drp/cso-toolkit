@@ -18,6 +18,7 @@ adopath ++ "`repo'/stata/src/"
 global DW_TEST_NOSHELL ""
 global DW_TEST_NOCLOCK ""
 global DW_TEST_TZ ""
+global DW_TEST_HOUR ""
 global DW_SHELL_OK ""
 
 local d = subinstr(c(tmpdir), "\", "/", .)
@@ -134,6 +135,7 @@ local l = clock("`c(current_date)' `c(current_time)'", "DMYhms")
 assert abs(`u' - `l') <= 14 * 3600000
 if c(os) == "Windows" {
     assert "`r(method)'" == "reg"
+    global DW_TEST_HOUR 12                            // a daytime hour: the cache is used
     _dw_utc
     assert "`r(method)'" == "cached"
     global DW_UTC_HOUR "1 Jan 1960 00"                // as if read in another hour
@@ -142,6 +144,17 @@ if c(os) == "Windows" {
     assert "`r(method)'" == "reg"
     assert "$DW_UTC_BIAS" != "999"
     assert abs(clock(substr("`r(now)'", 1, 10) + " " + substr("`r(now)'", 12, 8), "YMDhms") - `u') < 600000
+    * From 23:00 to 03:59 the cache is not used: an hour can repeat when
+    * the clocks go back.
+    foreach h in 23 0 1 2 3 {
+        global DW_TEST_HOUR `h'
+        _dw_utc
+        assert "`r(method)'" == "reg"
+    }
+    global DW_TEST_HOUR 4
+    _dw_utc
+    assert "`r(method)'" == "cached"
+    global DW_TEST_HOUR ""
 }
 global DW_TEST_NOSHELL 1
 global DW_UTC_BIAS ""

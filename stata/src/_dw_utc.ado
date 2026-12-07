@@ -18,8 +18,14 @@
 *
 * On Windows the offset is cached in $DW_UTC_BIAS with the local date and
 * hour it was read ($DW_UTC_HOUR) and read again when the hour changes, so
-* a session makes about one shell call an hour. The local time is read
-* date-time-date and read again if the date changed in between (midnight).
+* a session makes about one shell call an hour. From 23:00 to 03:59 local
+* time it is read on every call: when the clocks go back an hour repeats
+* (02 in central Europe, 01 in the UK and North America, 03 in eastern
+* Europe, 23 or 00 where the change is at midnight or 01:00), and a bias
+* cached in the first pass would make the second an hour early. (When the
+* clocks go forward the hour jumps, so the key changes.) The local time is
+* read date-time-date and read again if the date changed in between
+* (midnight).
 *
 *   _dw_utc
 *
@@ -28,6 +34,8 @@
 *
 * $DW_TEST_NOCLOCK (tests only): when set, no route gives the time.
 * $DW_TEST_TZ (tests only): stands in for the TZ environment variable.
+* $DW_TEST_HOUR (tests only): stands in for the local hour (0-23) when
+* deciding whether the cached bias may be used.
 
 cap program drop _dw_utc
 program define _dw_utc, rclass
@@ -66,8 +74,10 @@ program define _dw_utc, rclass
     local tz : env TZ
     if `"$DW_TEST_TZ"' != "" local tz `"$DW_TEST_TZ"'
     if `"`tz'"' == "" {
+        local hh = real(substr("`t'", 1, 2))
+        if "$DW_TEST_HOUR" != "" local hh = $DW_TEST_HOUR
         local method "cached"
-        if "$DW_UTC_HOUR" != "`hourkey'" | "$DW_UTC_BIAS" == "" {
+        if "$DW_UTC_HOUR" != "`hourkey'" | "$DW_UTC_BIAS" == "" | inlist(`hh', 23, 0, 1, 2, 3) {
             local method "none"
             global DW_UTC_BIAS ""
             quietly _dw_shell, cmd(reg query "HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" /v ActiveTimeBias)
