@@ -40,7 +40,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   time) and a multi-producer save stops unless `takeover`, as it did
   without Python; the message now names `shell`. A multi-producer save
   also stops when an existing file cannot be hashed (no hasher, and over
-  1 MB) or the UTC clock cannot be read. New suite:
+  1 MB) or the UTC clock cannot be read, and before saving when the
+  operating system's hasher does not run. If the new file cannot be
+  hashed after the save, the sidecar is written without `sha256` and the
+  save stops with error 459 (decision 16). New suite:
   `stata/tests/test_native_helpers.do`.
 - **Removed: `stata/src/dw_stata_helpers.py`, `stata/src/_dw_py.ado` and
   `stata/tests/test_dw_stata_helpers.py`.** A project that vendored the

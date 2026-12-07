@@ -388,6 +388,55 @@ assert "`r(overrode)'" == "unguarded"
 use "`d'/x.dta", clear
 assert _N == 3
 
+* 8c. The hasher (decision 16). Before the save: when the OS hasher does
+*     not run, Mata hashes only files up to 1 MB, a size not known before
+*     saving, so the write stops, nothing written, unless -takeover-. After
+*     the save: a new file that cannot be hashed keeps its data and a
+*     sidecar without sha256, and the write stops with 459; run again, the
+*     hash is recorded. $DW_TEST_FAILHASH makes -_dw_sha256- fail on a path.
+local d "`root'/nohash"
+_proj "`d'" "multi-producer"
+cd "`d'"
+dw_collaboration, refresh
+global dw_session_start "2999-01-01T00:00:00+0000"
+global DW_OSHASH_OK ""
+global DW_TEST_FAILHASH "_dw_sha256.ado"           // the file the hasher is tried on
+_data 2
+_logged "`root'/nohash.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 459
+_log_has "`root'/nohash.log" "the operating system's hasher does not run"
+assert "`r(found)'" == "1"
+capture confirm file "`d'/x.dta"
+assert _rc == 601                                    // nothing written
+_logged "`root'/nohash2.log" dw_save, filename(x) path("`d'") idvars(id) takeover
+assert r(rc) == 0
+_log_has "`root'/nohash2.log" "without the multi-producer guards (no hasher)"
+assert "`r(found)'" == "1"
+assert "$DW_OSHASH_OK" == ""                         // a failure is not kept
+_sidecar "`d'/x.dta"
+assert "`r(overrode)'" == "unguarded"
+local d "`root'/nohash_after"
+_proj "`d'" "multi-producer"
+cd "`d'"
+dw_collaboration, refresh
+global DW_TEST_FAILHASH "nohash_after/x.dta"
+_data 2
+_logged "`root'/nohash3.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 459
+assert "$DW_OSHASH_OK" == "1"                        // the hasher ran on the ado
+_log_has "`root'/nohash3.log" "could not hash it: its sidecar has no sha256"
+assert "`r(found)'" == "1"
+use "`d'/x.dta", clear
+assert _N == 2                                       // the data are written
+_sidecar "`d'/x.dta"
+assert !strpos(" `r(keys)' ", " sha256 ")            // and the sidecar, without sha256
+assert "`r(user)'" != ""
+global DW_TEST_FAILHASH ""
+_logged "`root'/nohash4.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 0
+_sidecar "`d'/x.dta"
+assert "`r(sha_ok)'" == "1"
+
 macro drop dw_collaboration_model dw_project_file dw_session_start
 cd "`repo'"
 display as result "PASS: Stata dw_save multi-producer guards (out-of-band, concurrent, git, follow-on, reviewer, takeover)."

@@ -122,8 +122,13 @@ with the others. Each {help shell} call takes about a second and may
 flash a console window on Windows. Where {help shell} cannot run, a
 single-producer save still works (no {bf:sha256}; {bf:written_at} in
 local time), and a multi-producer save stops unless {cmd:takeover} is
-passed. It also stops when the UTC clock cannot be read: the concurrent
-guard compares UTC times.{p_end}
+passed. It also stops when the UTC clock cannot be read (the concurrent
+guard compares UTC times) or the operating system's hasher does not run
+(Mata hashes only files up to 1 MB, and the new file's size is not known
+before saving). If the new file cannot be hashed after the save (another
+program holding it), its data and sidecar are kept, the sidecar without
+{bf:sha256}, and a multi-producer save stops with error 459: run it again
+once the file is free.{p_end}
 
 {pstd}
 Unlike R and Python, Stata gives git no time limit

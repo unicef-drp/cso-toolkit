@@ -286,6 +286,20 @@ program define   dw_save, rclass
             local nog "the UTC clock could not be read (reg query, PowerShell or date -u), so a concurrent write cannot be told from an earlier one"
             local nog_short "no UTC clock"
         }
+        else if "$DW_OSHASH_OK" != "1" {
+            * The new file is hashed after the save. Without the OS hasher
+            * only Mata can, and only up to 1 MB, a size not known before
+            * saving: find out now, on a small file of the toolkit's own,
+            * whether the OS hasher runs. A success is kept for the session.
+            quietly findfile _dw_sha256.ado
+            quietly _dw_sha256 using `"`r(fn)'"', nomata
+            if "`r(sha256)'" != "" global DW_OSHASH_OK 1
+            else {
+                local guard 0
+                local nog "the operating system's hasher does not run, and Mata can hash only files up to 1 MB, so the new file might not be hashed"
+                local nog_short "no hasher"
+            }
+        }
     }
     if `multi' & `guard' {
         quietly _dw_preflight, path(`"`ospath'"') me(`"`me'"') start("$dw_session_start") `=cond(`is_rev', "reviewer", "")'
@@ -370,8 +384,14 @@ program define   dw_save, rclass
         local sha ""
         local now ""
         if `sh' {
-            quietly _dw_sha256 using `"`ospath'"'
-            local sha "`r(sha256)'"
+            * Antivirus or a sync client can hold a file just written: try
+            * the hash again, four times in all, half a second apart.
+            forvalues try = 1/4 {
+                quietly _dw_sha256 using `"`ospath'"'
+                local sha "`r(sha256)'"
+                if "`sha'" != "" | `try' == 4 continue, break
+                sleep 500
+            }
             quietly _dw_utc
             local now "`r(now)'"
             if "`now'" == "" local now "`now0'"
@@ -497,6 +517,21 @@ program define   dw_save, rclass
         file close `fh'
 
         noi di as txt `"{pstd}dw_save: wrote provenance sidecar -> `sidecarpath'{p_end}"'
+
+        * The new file could not be hashed (decision 16,
+        * docs/qa-audit-2026-12-05/decisions.md). The data and the sidecar
+        * are in place, without "sha256". A guarded multi-producer write
+        * stops here: the next writer's out-of-band guard would have no hash
+        * to compare. Otherwise a warning.
+        if `sh' & "`sha'" == "" {
+            if `multi' & `guard' & !`is_rev' {
+                noi di as error "{phang}[cso_toolkit.dw_save] Wrote `fullpath' but could not hash it: its sidecar has no sha256.{p_end}"
+                noi di as error "{phang}  Why: the operating system's hasher failed on the new file four times; another program (antivirus, a sync client) may be holding it. Without the hash the next write's out-of-band guard, in any language, has nothing to compare.{p_end}"
+                noi di as error "{phang}  Fix: the data and the rest of the sidecar are written. Once the file is free, run this dw_save again: it rewrites the file and its sidecar with the hash.{p_end}"
+                error 459
+            }
+            noi di as txt `"{pstd}dw_save: warning: could not hash `filename'.dta; the sidecar has no sha256.{p_end}"'
+        }
     }
 
     *----------------------------------------------------------
