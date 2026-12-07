@@ -149,11 +149,65 @@ assert "`r(method)'" == "none"
 global DW_TEST_NOSHELL ""
 
 *------------------------------------------------------------------
+* 4. _dw_json: nested objects and arrays, escapes, null, absent keys;
+*    invalid documents
+*------------------------------------------------------------------
+local j "`root'/side.json"
+* Backslashes from char(92): Stata reads two in a row in a do-file as one.
+local bs = char(92)
+file open `fh' using "`j'", write text replace
+file write `fh' `"{"format": "dw_save.provenance/1", "user": "ana", "sha256": null,"' _n
+file write `fh' `"  "path": "C:`bs'`bs'data`bs'`bs'x.dta", "q": "say \"hi\"\ttab", "u": "\u00e7\u00e3o \ud83d\ude00 \/",  "n": -12.5e3,"' _n
+file write `fh' `" "ok": true, "no": false, "takeover": {"user": "bo", "overrode": ["out_of_band", "concurrent"]},"' _n
+file write `fh' `" "inputs": [{"path": "a.csv", "sha256": "abc"}, {"path": "b.csv"}], "empty": {}, "none": []}"' _n
+file close `fh'
+_dw_json using "`j'", keys(user sha256 path q u n ok no takeover.user takeover.overrode[2] inputs[2].path inputs[1].sha256 empty none absent takeover)
+assert r(ok) == 1
+assert "`r(top)'" == "object"
+assert r(nkeys) == 16
+assert "`r(t1)'" == "string" & `"`r(v1)'"' == "ana"
+assert "`r(t2)'" == "null" & `"`r(v2)'"' == ""
+assert `"`r(v3)'"' == "C:\data\x.dta"
+assert `"`r(v4)'"' == `"say "hi""' + char(9) + "tab"
+assert `"`r(v5)'"' == "ção " + uchar(128512) + " /"
+assert "`r(t6)'" == "number" & "`r(v6)'" == "-12.5e3"
+assert "`r(t7)'" == "true" & "`r(t8)'" == "false"
+assert `"`r(v9)'"' == "bo"
+assert `"`r(v10)'"' == "concurrent"
+assert `"`r(v11)'"' == "b.csv"
+assert `"`r(v12)'"' == "abc"
+assert "`r(t13)'" == "object" & "`r(t14)'" == "array"
+assert "`r(t15)'" == "" & "`r(v15)'" == ""
+assert "`r(t16)'" == "object"
+
+foreach bad in `"{"a": 1,}"' `"{"a": 1} x"' `"{"a": 01}"' `"{"a": "x"' `"{'a': 1}"' `"{"a": tru}"' `"{"a": "\ud83d"}"' {
+    file open `fh' using "`j'", write text replace
+    file write `fh' `"`bad'"' _n
+    file close `fh'
+    _dw_json using "`j'", keys(a)
+    assert r(ok) == 0
+    assert "`r(top)'" == "invalid" & "`r(t1)'" == ""
+}
+* A byte-order mark, as Python's json.load(encoding="utf-8") rejects it.
+erase "`j'"
+mata: fh = fopen(st_local("j"), "w"); fwrite(fh, char((239, 187, 191)) + `"{"a": 1}"'); fclose(fh)
+_dw_json using "`j'", keys(a)
+assert r(ok) == 0
+* A top-level array parses, but is not an object.
+file open `fh' using "`j'", write text replace
+file write `fh' `"[1, 2]"' _n
+file close `fh'
+_dw_json using "`j'", keys([2])
+assert r(ok) == 1 & "`r(top)'" == "array" & "`r(v1)'" == "2"
+capture _dw_json using "`root'/absent.json", keys(a)
+assert _rc == 601
+
+*------------------------------------------------------------------
 cap erase "`f'"
 cap erase "`g'"
 cap erase "`e'"
 cap erase "`j'"
-display as result "PASS: native helpers (_dw_shell, _dw_sha256, _dw_utc)."
+display as result "PASS: native helpers (_dw_shell, _dw_sha256, _dw_utc, _dw_json)."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
 global cert_suite_done 1

@@ -1,0 +1,266 @@
+*! version 1.0 07DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! Author: João Pedro Azevedo
+
+* _dw_json -- read values from a JSON file (a sidecar), without Python.
+*
+* Internal (#334). Stata 17 has no JSON reader, so this one is written in
+* Mata: a recursive-descent parser for RFC 8259 JSON that flattens the
+* document into path keys,
+*
+*     sha256                 a top-level key
+*     takeover.overrode[2]   the second element of an array in an object
+*     inputs[1].path         a key of the first object in an array
+*
+* (arrays count from 1). Strings are decoded: \" \\ \/ \b \f \n \r \t and
+* \uXXXX, surrogate pairs included, become UTF-8. A file that is not valid
+* JSON, is not UTF-8, or starts with a byte-order mark reads as invalid, as
+* Python's json.load() with encoding "utf-8" rejects it.
+*
+*   _dw_json using <file> , keys(<key> [<key> ...])
+*
+* Returns r(ok) (1 when the file parsed), r(top) (the type of the document)
+* and, for the i-th requested key, r(t<i>) (its type: string, number, true,
+* false, null, object, array; empty when absent) and r(v<i>) (a string's
+* decoded value, a number's text, true or false; empty otherwise).
+* r(nkeys) is the number of keys requested.
+*
+* The Mata functions below are private to this file (Mata defined in an
+* ado-file is local to it), so other commands read JSON through
+* -_dw_json-. Inside, _dw_json_read(file) flattens the whole document into
+* an asarray (key -> (type, value)), with "" -> ("invalid", "") when the
+* file does not parse.
+
+cap program drop _dw_json
+program define _dw_json, rclass
+    version 16
+    syntax using/ , Keys(string)
+
+    confirm file `"`using'"'
+    * Mata leaves the results in locals (__ok, __top, __n, __t<i>, __v<i>):
+    * r() set from Mata would be replaced when this rclass program returns.
+    mata: _dw_json_publish(st_local("using"), tokens(st_local("keys")))
+    return scalar ok = `__ok'
+    return local top "`__top'"
+    return scalar nkeys = `__n'
+    forvalues i = 1/`__n' {
+        return local t`i' "`__t`i''"
+        return local v`i' `"`__v`i''"'
+    }
+end
+
+capture mata: mata drop _dw_json_publish()
+capture mata: mata drop _dw_json_read()
+capture mata: mata drop _dw_json_parse()
+capture mata: mata drop _dw_json_value()
+capture mata: mata drop _dw_json_string()
+capture mata: mata drop _dw_json_ws()
+
+mata:
+
+/* Skip JSON whitespace (space, tab, LF, CR) from position i. */
+void _dw_json_ws(string scalar s, real scalar i)
+{
+    string scalar c
+    while (i <= strlen(s)) {
+        c = substr(s, i, 1)
+        if (c != " " & c != char(9) & c != char(10) & c != char(13)) return
+        i++
+    }
+}
+
+/* A string starting at the quote at i; on success i is past the closing
+   quote and the decoded bytes are in out. Returns 1/0. */
+real scalar _dw_json_string(string scalar s, real scalar i, string scalar out)
+{
+    string scalar c, e, h
+    real scalar n, cp, lo, j, k
+    n = strlen(s)
+    out = ""
+    i++
+    while (i <= n) {
+        /* copy a run of plain bytes at once */
+        j = i
+        while (j <= n) {
+            k = ascii(substr(s, j, 1))
+            if (k == 34 | k == 92 | k < 32) break
+            j++
+        }
+        if (j > i) out = out + substr(s, i, j - i)
+        i = j
+        if (i > n) return(0)
+        c = substr(s, i, 1)
+        if (c == `"""') {
+            i++
+            return(1)
+        }
+        if (ascii(c) < 32) return(0)             /* raw control character */
+        /* a backslash escape */
+        if (i + 1 > n) return(0)
+        e = substr(s, i + 1, 1)
+        if      (e == `"""') out = out + `"""'
+        else if (e == "\") out = out + "\"
+        else if (e == "/")  out = out + "/"
+        else if (e == "b")  out = out + char(8)
+        else if (e == "f")  out = out + char(12)
+        else if (e == "n")  out = out + char(10)
+        else if (e == "r")  out = out + char(13)
+        else if (e == "t")  out = out + char(9)
+        else if (e == "u") {
+            h = substr(s, i + 2, 4)
+            if (!ustrregexm(h, "^[0-9a-fA-F]{4}$")) return(0)
+            cp = 0
+            for (k = 1; k <= 4; k++) cp = cp * 16 + strpos("0123456789abcdef", strlower(substr(h, k, 1))) - 1
+            i = i + 4
+            if (cp >= 55296 & cp <= 56319) {      /* high surrogate: a low one must follow */
+                h = substr(s, i + 2, 6)
+                if (!ustrregexm(h, "^\\[uU][dD][c-fC-F][0-9a-fA-F]{2}$")) return(0)
+                lo = 0
+                for (k = 3; k <= 6; k++) lo = lo * 16 + strpos("0123456789abcdef", strlower(substr(h, k, 1))) - 1
+                cp = 65536 + (cp - 55296) * 1024 + (lo - 56320)
+                i = i + 6
+            }
+            else if (cp >= 56320 & cp <= 57343) return(0)
+            out = out + uchar(cp)
+        }
+        else return(0)
+        i = i + 2
+    }
+    return(0)
+}
+
+/* The value at i, stored under path in A. Returns 1/0. */
+real scalar _dw_json_value(string scalar s, real scalar i, string scalar path, transmorphic A)
+{
+    string scalar c, key, v, num
+    real scalar n, k, j
+    n = strlen(s)
+    _dw_json_ws(s, i)
+    if (i > n) return(0)
+    c = substr(s, i, 1)
+    if (c == "{") {
+        asarray(A, path, ("object", ""))
+        i++
+        _dw_json_ws(s, i)
+        if (substr(s, i, 1) == "}") {
+            i++
+            return(1)
+        }
+        while (1) {
+            _dw_json_ws(s, i)
+            if (substr(s, i, 1) != `"""') return(0)
+            if (!_dw_json_string(s, i, key)) return(0)
+            _dw_json_ws(s, i)
+            if (substr(s, i, 1) != ":") return(0)
+            i++
+            if (!_dw_json_value(s, i, (path == "" ? key : path + "." + key), A)) return(0)
+            _dw_json_ws(s, i)
+            c = substr(s, i, 1)
+            i++
+            if (c == "}") return(1)
+            if (c != ",") return(0)
+        }
+    }
+    if (c == "[") {
+        asarray(A, path, ("array", ""))
+        i++
+        _dw_json_ws(s, i)
+        if (substr(s, i, 1) == "]") {
+            i++
+            return(1)
+        }
+        k = 0
+        while (1) {
+            k++
+            if (!_dw_json_value(s, i, path + "[" + strofreal(k) + "]", A)) return(0)
+            _dw_json_ws(s, i)
+            c = substr(s, i, 1)
+            i++
+            if (c == "]") return(1)
+            if (c != ",") return(0)
+        }
+    }
+    if (c == `"""') {
+        if (!_dw_json_string(s, i, v)) return(0)
+        asarray(A, path, ("string", v))
+        return(1)
+    }
+    if (substr(s, i, 4) == "true") {
+        asarray(A, path, ("true", "true"))
+        i = i + 4
+        return(1)
+    }
+    if (substr(s, i, 5) == "false") {
+        asarray(A, path, ("false", "false"))
+        i = i + 5
+        return(1)
+    }
+    if (substr(s, i, 4) == "null") {
+        asarray(A, path, ("null", ""))
+        i = i + 4
+        return(1)
+    }
+    /* a number: take the run of number characters, then check its form */
+    j = i
+    while (j <= n & strpos("+-0123456789.eE", substr(s, j, 1))) j++
+    num = substr(s, i, j - i)
+    if (!ustrregexm(num, "^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$")) return(0)
+    asarray(A, path, ("number", num))
+    i = j
+    return(1)
+}
+
+/* Parse a document: the asarray of path -> (type, value); "" holds the
+   document's own type, or "invalid". */
+transmorphic _dw_json_parse(string scalar s)
+{
+    transmorphic A
+    real scalar i
+    A = asarray_create()
+    asarray_notfound(A, ("", ""))
+    i = 1
+    if (substr(s, 1, 3) == char(239) + char(187) + char(191) | ustrinvalidcnt(s) > 0 |
+        !_dw_json_value(s, i, "", A)) {
+        A = asarray_create()
+        asarray_notfound(A, ("", ""))
+        asarray(A, "", ("invalid", ""))
+        return(A)
+    }
+    _dw_json_ws(s, i)
+    if (i <= strlen(s)) {                          /* trailing text */
+        A = asarray_create()
+        asarray_notfound(A, ("", ""))
+        asarray(A, "", ("invalid", ""))
+    }
+    return(A)
+}
+
+transmorphic _dw_json_read(string scalar path)
+{
+    real scalar fh
+    string scalar s, buf
+    fh = fopen(path, "r")
+    buf = ""
+    while ((s = fread(fh, 1048576)) != J(0, 0, "")) buf = buf + s
+    fclose(fh)
+    return(_dw_json_parse(buf))
+}
+
+void _dw_json_publish(string scalar path, string rowvector keys)
+{
+    transmorphic A
+    string rowvector tv
+    real scalar k, ok
+    A = _dw_json_read(path)
+    tv = asarray(A, "")
+    st_local("__ok", strofreal(tv[1] != "invalid"))
+    st_local("__top", tv[1])
+    st_local("__n", strofreal(cols(keys)))
+    ok = (tv[1] != "invalid")
+    for (k = 1; k <= cols(keys); k++) {
+        tv = (ok ? asarray(A, keys[k]) : ("", ""))
+        st_local("__t" + strofreal(k), tv[1])
+        st_local("__v" + strofreal(k), tv[2])
+    }
+}
+
+end
