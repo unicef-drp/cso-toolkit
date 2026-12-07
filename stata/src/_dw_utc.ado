@@ -1,0 +1,100 @@
+*! version 1.0 07DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! Author: João Pedro Azevedo
+
+* _dw_utc -- the current UTC time, as R and Python write it in a sidecar.
+*
+* Internal (#334). Stata's clock is local time with no zone, so the offset
+* comes from the operating system through -_dw_shell-:
+*
+*     Windows   reg query ...\TimeZoneInformation /v ActiveTimeBias: the
+*               minutes to add to local time to get UTC, daylight saving
+*               included (reg.exe is a signed System32 binary). Fallback:
+*               PowerShell [DateTime]::UtcNow.
+*     macOS,    date -u +%Y-%m-%dT%H:%M:%S+0000
+*     Linux
+*
+* On Windows the offset is cached in $DW_UTC_BIAS with the local date and
+* hour it was read ($DW_UTC_HOUR) and read again when the hour changes, so
+* a session makes about one shell call an hour. The local time is read
+* date-time-date and read again if the date changed in between (midnight).
+*
+*   _dw_utc
+*
+* Returns r(now) as YYYY-MM-DDTHH:MM:SS+0000 (empty when no route works)
+* and r(method) ("reg", "powershell", "date", "cached" or "none").
+
+cap program drop _dw_utc
+program define _dw_utc, rclass
+    version 16
+
+    if c(os) != "Windows" {
+        quietly _dw_shell, cmd(date -u +%Y-%m-%dT%H:%M:%S+0000)
+        if r(ok) == 1 & ustrregexm(`"`r(out1)'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$") {
+            return local now `"`r(out1)'"'
+            return local method "date"
+        }
+        else {
+            return local now ""
+            return local method "none"
+        }
+        exit
+    }
+
+    * Local time, read twice around the date so midnight cannot split it.
+    forvalues try = 1/3 {
+        local d1 "`c(current_date)'"
+        local t "`c(current_time)'"
+        local d2 "`c(current_date)'"
+        if "`d1'" == "`d2'" continue, break
+    }
+    local loc = clock("`d1' `t'", "DMYhms")
+    local hourkey = "`d1' " + substr("`t'", 1, 2)
+
+    local method "cached"
+    if "$DW_UTC_HOUR" != "`hourkey'" | "$DW_UTC_BIAS" == "" {
+        local method "none"
+        global DW_UTC_BIAS ""
+        quietly _dw_shell, cmd(reg query "HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" /v ActiveTimeBias)
+        if r(ok) == 1 {
+            forvalues i = 1/`r(n)' {
+                if ustrregexm(`"`r(out`i')'"', "ActiveTimeBias\s+REG_DWORD\s+0x([0-9a-fA-F]+)") {
+                    local hex = lower(ustrregexs(1))
+                    mata: st_local("b", strofreal(_dw_utc_hex(st_local("hex")), "%12.0f"))
+                    * A DWORD: two's complement for a zone east of UTC.
+                    if `b' >= 2^31 local b = `b' - 2^32
+                    global DW_UTC_BIAS `b'
+                    global DW_UTC_HOUR "`hourkey'"
+                    local method "reg"
+                    continue, break
+                }
+            }
+        }
+    }
+    if "$DW_UTC_BIAS" != "" {
+        local now = string(`loc' + $DW_UTC_BIAS * 60000, "%tcCCYY-NN-DD!THH:MM:SS") + "+0000"
+        return local now "`now'"
+        return local method "`method'"
+        exit
+    }
+
+    * Fallback: PowerShell's UTC clock (slow to start; not cached).
+    quietly _dw_shell, cmd(powershell -NoProfile -NonInteractive -Command "[DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss')")
+    if r(ok) == 1 & ustrregexm(`"`r(out1)'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$") {
+        return local now `"`r(out1)'+0000"'
+        return local method "powershell"
+        exit
+    }
+    return local now ""
+    return local method "none"
+end
+
+capture mata: mata drop _dw_utc_hex()
+mata:
+real scalar _dw_utc_hex(string scalar h)
+{
+    real scalar v, i
+    v = 0
+    for (i = 1; i <= strlen(h); i++) v = v * 16 + strpos("0123456789abcdef", substr(h, i, 1)) - 1
+    return(v)
+}
+end

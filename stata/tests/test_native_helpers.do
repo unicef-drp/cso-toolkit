@@ -118,11 +118,42 @@ capture _dw_sha256 using "`root'"
 assert _rc != 0
 
 *------------------------------------------------------------------
+* 3. _dw_utc: the format; within 14 hours of the local clock; the cached
+*    offset is read again when the hour changes; no shell, no time
+*------------------------------------------------------------------
+global DW_UTC_BIAS ""
+global DW_UTC_HOUR ""
+_dw_utc
+local now "`r(now)'"
+assert ustrregexm("`now'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
+assert inlist("`r(method)'", "reg", "date", "powershell")
+local u = clock(substr("`now'", 1, 10) + " " + substr("`now'", 12, 8), "YMDhms")
+local l = clock("`c(current_date)' `c(current_time)'", "DMYhms")
+assert abs(`u' - `l') <= 14 * 3600000
+if c(os) == "Windows" {
+    assert "`r(method)'" == "reg"
+    _dw_utc
+    assert "`r(method)'" == "cached"
+    global DW_UTC_HOUR "1 Jan 1960 00"                // as if read in another hour
+    global DW_UTC_BIAS 999
+    _dw_utc
+    assert "`r(method)'" == "reg"
+    assert "$DW_UTC_BIAS" != "999"
+    assert abs(clock(substr("`r(now)'", 1, 10) + " " + substr("`r(now)'", 12, 8), "YMDhms") - `u') < 600000
+}
+global DW_TEST_NOSHELL 1
+global DW_UTC_BIAS ""
+_dw_utc
+assert "`r(now)'" == ""
+assert "`r(method)'" == "none"
+global DW_TEST_NOSHELL ""
+
+*------------------------------------------------------------------
 cap erase "`f'"
 cap erase "`g'"
 cap erase "`e'"
 cap erase "`j'"
-display as result "PASS: native helpers (_dw_shell, _dw_sha256)."
+display as result "PASS: native helpers (_dw_shell, _dw_sha256, _dw_utc)."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
 global cert_suite_done 1
