@@ -45,6 +45,7 @@ pulled_date: "2026-05-25"
 ```text
 stata/
 ├── README.md                   # this file
+├── field_check/                # one-off check that shell, the hasher, clock and git run (#334)
 └── src/
     ├── README.md               # per-helper catalogue + lineage table
     ├── dw_save.ado             # uniform save() wrapper + .provenance.json sidecar
