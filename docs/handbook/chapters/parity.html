@@ -963,6 +963,14 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 </tr>
 <tr class="odd">
+<td><code>save_overwrite_default</code></td>
+<td>json</td>
+<td>dw_save’s overwrite default: a reviewer’s re-save replaces a sandbox file; an explicit overwrite = FALSE, a reviewer’s canonical target and a session without dw_mode refuse, with the envelope (step 4, decision 1)</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="even">
 <td><code>script_rules</code></td>
 <td>json</td>
 <td>test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit</td>
@@ -970,7 +978,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>sector_scripts</code></td>
 <td>json</td>
 <td>create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit’s input and output folders, a header naming the sector, code that parses, and the envelope when the script exists</td>
@@ -978,7 +986,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>stage_canonical_target</code></td>
 <td>json</td>
 <td>dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226)</td>
@@ -986,7 +994,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>stage_lifecycle</code></td>
 <td>json</td>
 <td>dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement</td>
@@ -994,7 +1002,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>time_window_latest</code></td>
 <td>values</td>
 <td>apply_time_window keeps each country’s latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones</td>
@@ -1002,7 +1010,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>toolkit_version_stamp</code></td>
 <td>json</td>
 <td>dw_toolkit_version returns its own package’s version (R DESCRIPTION; Python pyproject.toml and <strong>version</strong>), in the release grammar of tools/check_versions.py</td>
@@ -1010,7 +1018,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>unicef_allowlist</code></td>
 <td>json</td>
 <td>dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https</td>
@@ -1018,7 +1026,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>use_blank_text_cell</code></td>
 <td>json</td>
 <td>dw_use reads a blank cell and an empty quoted field in a text column as missing</td>
@@ -1026,7 +1034,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>vendor_check_target</code></td>
 <td>json</td>
 <td>cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically</td>
@@ -1034,7 +1042,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>vendor_package_folder</code></td>
 <td>json</td>
 <td>The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way</td>
@@ -1042,7 +1050,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>vendor_update_path</code></td>
 <td>json</td>
 <td>cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals</td>
@@ -1050,7 +1058,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>verbosity_options</code></td>
 <td>json</td>
 <td>dw_verbosity sets the dw.verbose and dw.debug options, leaves a setting it is not given unchanged, and invisibly returns the effective settings, where debug implies verbose</td>
@@ -1058,7 +1066,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>verify_z_mirror</code></td>
 <td>json</td>
 <td>dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops</td>
@@ -1066,7 +1074,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>version_compare</code></td>
 <td>json</td>
 <td>Toolkit versions compare numerically (0.10.0 is newer than 0.9.1)</td>
@@ -1076,7 +1084,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>52 cases: 112 language checks, 44 gaps, 0 divergences. A certificate records each check as a pass.</p>
+<p>53 cases: 114 language checks, 45 gaps, 0 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
 <li><code>agg_footnote</code>, Stata: Stata has no generate_agg_footnote. (coverage matrix)</li>
@@ -1109,6 +1117,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <li><code>review_profile_checks</code>, Stata: Stata has no review_profile. (coverage matrix)</li>
 <li><code>root_resolve_paths</code>, Stata: Stata has no dw_root or dw_resolve_path; its paths come from the profile’s globals. (coverage matrix)</li>
 <li><code>save_line_endings</code>, Stata: Stata’s dw_save writes .dta only; it has no CSV writer. (coverage matrix)</li>
+<li><code>save_overwrite_default</code>, Stata: Stata’s dw_save has no overwrite option: it always replaces the file. (#320)</li>
 <li><code>script_rules</code>, Stata: Stata has no test_scripts: the Stata indent guard is a separate suite. (coverage matrix)</li>
 <li><code>sector_scripts</code>, Stata: Stata has no project or sector-script generators. (coverage matrix)</li>
 <li><code>stage_canonical_target</code>, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)</li>
@@ -1147,9 +1156,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <tbody>
 <tr class="odd">
 <td><code>dw_save</code></td>
-<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>provenance_sidecar</code>, <code>save_isid_duplicate</code>, <code>save_line_endings</code></td>
-<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>provenance_sidecar</code>, <code>save_isid_duplicate</code>, <code>save_line_endings</code></td>
-<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>provenance_sidecar</code>, <code>save_isid_duplicate</code>; gap: <code>save_line_endings</code></td>
+<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>provenance_sidecar</code>, <code>save_isid_duplicate</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code></td>
+<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>provenance_sidecar</code>, <code>save_isid_duplicate</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code></td>
+<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>provenance_sidecar</code>, <code>save_isid_duplicate</code>; gap: <code>save_line_endings</code>, <code>save_overwrite_default</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_use</code></td>
