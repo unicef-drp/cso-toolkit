@@ -38,8 +38,10 @@ Stata runs it, and then makes one end-to-end guarded `dw_save`.
    `FAIL`, and give the log's path. Send that log file back, whatever
    the result.
 
-The log names your user folder and the program paths on your computer.
-It contains no data and no passwords.
+The log names your user folder, your working folder and the program
+paths on your computer. It contains no data and no passwords. If your
+working folder is synced to a team (OneDrive, Teams, a shared drive),
+`cd` to a local folder first, or the log is shared with it.
 
 ## Reading the result
 
