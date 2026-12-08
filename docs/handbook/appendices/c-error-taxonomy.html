@@ -638,7 +638,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 data-number="C.4" class="anchored" data-anchor-id="api-failure-blocked"><span class="header-section-number">C.4</span> 3. API failure / blocked</h2>
 <p>Two distinct failure modes wear the <code>[cso_toolkit.dw_api]</code> prefix; separate them when debugging.</p>
 <p><strong>Blocked (policy):</strong> the reviewer-mode lockout from category 1. The network was never attempted; the toolkit refused on principle. The <code>Reason</code> line will say <code>cache missing</code>.</p>
-<p><strong>Failed (transport):</strong> a live call was attempted (you are in producer mode, the cache absent or <code>refresh = TRUE</code>) and the upstream HTTP call itself failed. In Python, every fetcher routes through a single internal HTTP layer (<code>_http_call</code>) that translates timeouts, connection errors, and non-2xx statuses into the same three-part envelope, annotated with the method, URL, status code, a truncated body snippet, and a fix hint:</p>
+<p><strong>Failed (transport):</strong> a live call was attempted (you are in producer mode, the cache absent or <code>refresh = TRUE</code>) and the upstream HTTP call itself failed. In Python, the fetchers that make their own requests (<code>uis</code>, <code>sdmx_codelist</code>, <code>unsd_sdg</code>, <code>github_raw</code>, <code>http</code>, <code>json_get</code>, <code>csv</code>) route through one internal HTTP layer (<code>_http_call</code>). It translates timeouts, connection errors and non-2xx statuses into the same three-part envelope, annotated with the method, URL, status code, a truncated body snippet and a fix hint:</p>
 <pre class="text"><code>[cso_toolkit.dw_api] HTTP GET &lt;url&gt; returned status 403.
   Body (truncated): '...'
   Fix: check the API's docs for that status code; common causes are bad
@@ -650,7 +650,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>R gives the same three messages, with the same prefix, method, URL and fix, as errors from its own HTTP helper, so the prefix can be matched in both languages.</p>
+<p>R’s HTTP helper gives the same three messages, with the same prefix, method and URL, for the same fetchers, so the prefix <code>[cso_toolkit.dw_api] HTTP</code> can be matched in both languages. R raises plain errors where Python raises <code>TimeoutError</code>, <code>ConnectionError</code> and <code>RuntimeError</code>; it prints the body snippet without quotes; its timeout fix names <code>config = httr::timeout(600)</code> where Python’s names <code>timeout=600</code>; and its 404 cause reads “a wrong path or cache_key”.</p>
+<p>The <code>sdmx</code>, <code>ilo</code>, <code>wb</code> and <code>wb_indicators</code> fetchers call client packages (<code>rsdmx</code> and <code>wbstats</code> in R, <code>sdmx1</code> and <code>wbgapi</code> in Python) that make their own requests. Their transport errors are those packages’ messages, without the prefix.</p>
 </div>
 </div>
 </div>
