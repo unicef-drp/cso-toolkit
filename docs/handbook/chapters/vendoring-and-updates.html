@@ -557,7 +557,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>stata/src/</code></td>
-<td>The Stata <code>.ado</code> and <code>.sthlp</code> files, with <code>dw_stata_helpers.py</code> and <code>_dw_py.ado</code></td>
+<td>The Stata <code>.ado</code> and <code>.sthlp</code> files, including the internal <code>_dw_*.ado</code> helpers</td>
 </tr>
 <tr class="even">
 <td><code>templates/</code></td>
@@ -613,10 +613,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The sync helpers below then update the package copy like any other vendored file (see <a href="#where-an-update-reads-the-release-from">Where an update reads the release from</a>).</p>
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
-<p>Copy the <code>.ado</code> and <code>.sthlp</code> files into the project’s <code>ado/</code> folder (or the <code>PERSONAL</code> adopath), together with <code>dw_stata_helpers.py</code> and <code>_dw_py.ado</code>: they are the Python side of <code>dw_save</code> and <code>dw_collaboration</code> (hashes, UTC time, the sidecar JSON, git), and <code>_dw_py</code> finds the <code>.py</code> file on the adopath.</p>
+<p>Copy the <code>.ado</code> and <code>.sthlp</code> files into the project’s <code>ado/</code> folder (or the <code>PERSONAL</code> adopath). The internal <code>_dw_*.ado</code> files (<code>_dw_shell</code>, <code>_dw_sha256</code>, <code>_dw_utc</code>, <code>_dw_json</code>, <code>_dw_git</code>, <code>_dw_preflight</code>) are part of the copy: <code>dw_save</code> and <code>dw_collaboration</code> call them for the file’s hash, the UTC time, the sidecar and git. Since #334 there is no Python file to copy; a project that vendored <code>dw_stata_helpers.py</code> and <code>_dw_py.ado</code> can delete them.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> <span class="at">-C</span> <span class="st">"</span><span class="va">$TK</span><span class="st">"</span> switch <span class="at">--detach</span> v0.12.0</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ado</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> <span class="st">"</span><span class="va">$TK</span><span class="st">"</span>/stata/src/<span class="pp">*</span>.ado <span class="st">"</span><span class="va">$TK</span><span class="st">"</span>/stata/src/<span class="pp">*</span>.sthlp <span class="st">"</span><span class="va">$TK</span><span class="st">"</span>/stata/src/dw_stata_helpers.py ado/</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> <span class="st">"</span><span class="va">$TK</span><span class="st">"</span>/stata/src/<span class="pp">*</span>.ado <span class="st">"</span><span class="va">$TK</span><span class="st">"</span>/stata/src/<span class="pp">*</span>.sthlp ado/</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -1145,7 +1145,7 @@ checks + tests  -&gt;  one commit: "Update cso-toolkit v0.11.1 -&gt; v0.12.0"</c
 <p>A Stata copy is updated by hand, and so is a Python package copy whose manifest does not list it as <code>cso_toolkit/</code>. Nothing detects drift for you, so make it a documented step of the repository’s routine:</p>
 <ol type="1">
 <li>Read <code>NEWS.md</code> from your <code>pulled_version</code> up to the new tag, as <code>cso_toolkit_sync()</code> would print it.</li>
-<li>Check out the new tag in a clone (<code>git -C "$TK" switch --detach &lt;tag&gt;</code>) and copy the files again: for Stata, the <code>.ado</code> and <code>.sthlp</code> files, <code>dw_stata_helpers.py</code> and <code>_dw_py.ado</code> into <code>ado/</code>; for Python, <code>python/src/</code> into <code>00_functions/cso_toolkit/</code>.</li>
+<li>Check out the new tag in a clone (<code>git -C "$TK" switch --detach &lt;tag&gt;</code>) and copy the files again: for Stata, the <code>.ado</code> and <code>.sthlp</code> files into <code>ado/</code> (from #334 on, delete any <code>dw_stata_helpers.py</code> and <code>_dw_py.ado</code> left there); for Python, <code>python/src/</code> into <code>00_functions/cso_toolkit/</code>.</li>
 <li>Edit <code>.toolkit_manifest.yml</code>: <code>pulled_version</code> (the tag), <code>pulled_commit</code> (<code>git -C "$TK" rev-list -n 1 &lt;tag&gt;</code>), <code>pulled_date</code> and <code>pulled_by</code>.</li>
 <li>Run the checks and the tests, and commit the files and the manifest in one commit naming the old and new tags.</li>
 </ol>
