@@ -198,6 +198,18 @@ foreach t in "[cso_toolkit.dw_compare] idvars [id] do not uniquely identify curr
     assert "`r(found)'" == "1"
 }
 
+*    f. no value column: r(198)
+use "`d'/ref.dta", clear
+keep id
+quietly save "`d'/ref_idonly.dta"
+quietly save "`d'/cur_idonly.dta"
+_run "`lf'" dw_compare, current("`d'/cur_idonly.dta") reference("`d'/ref_idonly.dta") idvars(id)
+assert r(rc) == 198
+foreach t in "[cso_toolkit.dw_compare] No value columns to compare" "Fix:" {
+    _log_has "`lf'" "`t'"
+    assert "`r(found)'" == "1"
+}
+
 * 9. an empty side is compared, with a warning, as in R and Python (step 4,
 *    decision 6, docs/qa-audit-2026-12-05/decisions.md): an empty reference
 *    is a first deposit (every current row added), an empty current reports
@@ -231,18 +243,22 @@ dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id)
 quietly log close _sg
 _log_has "`lf'" "Warning:"
 assert "`r(found)'" == "0"
-*    f. no value column: r(198)
-use "`d'/ref.dta", clear
-keep id
-quietly save "`d'/ref_idonly.dta"
-quietly save "`d'/cur_idonly.dta"
-_run "`lf'" dw_compare, current("`d'/cur_idonly.dta") reference("`d'/ref_idonly.dta") idvars(id)
-assert r(rc) == 198
-foreach t in "[cso_toolkit.dw_compare] No value columns to compare" "Fix:" {
+* Two empty files are compared too, with both warnings and nothing added or
+* removed, as R and Python compare two zero-row frames (only NULL / None on
+* both sides stops there) (#320).
+copy "`d'/ref_empty.dta" "`d'/ref_empty2.dta", replace
+quietly log using "`lf'", text replace name(_sg)
+capture noisily dw_compare, current("`d'/ref_empty.dta") reference("`d'/ref_empty2.dta") idvars(id)
+local rc = _rc
+local na = r(n_added)
+local nr = r(n_removed)
+quietly log close _sg
+assert `rc' == 0
+assert `na' == 0 & `nr' == 0
+foreach t in "[cso_toolkit.dw_compare] Warning: reference is empty" "[cso_toolkit.dw_compare] Warning: current is empty" {
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }
-
 * 10. changed rows beside changed cells; strings folded as in R and Python:
 *     trimmed, and "", "NA", "N/A", "NULL" and "." read as one value
 *     (step 4, decision 7). On the common ids: s "" vs "NA" (id 1), "NULL"
