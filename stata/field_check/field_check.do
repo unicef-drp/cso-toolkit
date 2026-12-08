@@ -13,8 +13,10 @@
 *     do "<clone>/stata/field_check/field_check.do" "<clone>/stata/src"
 *
 * What it changes: nothing outside one new folder under Stata's temporary
-* folder, which it deletes at the end, and its own log file. The data in
-* memory and the dw_* settings of the session are restored at the end.
+* folder, which it deletes at the end, and its own log file. At the end, also
+* after an error or Break, it restores the data in memory, the ado path, the
+* random-number state and the dw_* settings, and drops the toolkit programs
+* it loaded, so that the project's own copies load again on next use.
 
 args src
 
@@ -57,20 +59,36 @@ if _rc {
     log close cso_fc
     exit
 }
-adopath ++ `"`src'"'
-discard
 
-* Keep the session's state; restore it at the end --------------------------
-preserve
+* Keep the session's state; everything below is undone at the end ---------
+* The ado path, copied without expanding its compound quotes.
+local ado_was : copy global S_ADO
 local keep dw_mode dw_collaboration_model dw_project_file dw_session_start ///
     DW_SHELL_OK DW_UTC_BIAS DW_UTC_HOUR DW_OSHASH_OK DW_TEST_NOSHELL      ///
     DW_TEST_NOCLOCK DW_TEST_TZ DW_TEST_HOUR DW_TEST_FAILHASH DW_TEST_SHELLCWD
 foreach g of local keep {
-    local was_`g' `"${`g'}"'
+    local was_`g' : copy global `g'
     global `g' ""
 }
+* The toolkit's programs, by ado-file name. Copies already in memory (say, a
+* project's vendored ones) are dropped, so that this clone's load; they are
+* dropped again at the end, so that the project's load again. Subroutines of
+* an ado-file go with its main program, and each helper redefines its own
+* Mata functions when it loads. No -discard-: it would also clear stored
+* estimates, close graphs and drop every other loaded program.
+local tk : dir `"`src'"' files "*.ado"
+local tkprogs ""
+foreach f of local tk {
+    local p = substr(`"`f'"', 1, length(`"`f'"') - 4)
+    local tkprogs `tkprogs' `p'
+    capture program drop `p'
+}
+adopath ++ `"`src'"'
+preserve
 
-* Recording results ---------------------------------------------------------
+*===========================================================================
+* Programs
+*===========================================================================
 capture program drop _fc_rec
 program define _fc_rec
     * _fc_rec <id> <PASS|FAIL|WARN|INFO|SKIP> <detail>
@@ -91,182 +109,223 @@ program define _fc_show
     }
 end
 
-global FC_N 0
-local win = c(os) == "Windows"
-local seed = floor(1e6 * runiform())
-local t = subinstr(c(tmpdir), "\", "/", .)
-if substr("`t'", -1, 1) != "/" local t "`t'/"
-local root "`t'cso_field_check_`stamp'_`seed'"
-mkdir "`root'"
-
-*===========================================================================
-di as txt _n "1. Stata and the helpers"
-*===========================================================================
-_fc_rec "1a Stata version" PASS "Stata `c(stata_version)' (16 or later is needed)"
-quietly findfile _dw_shell.ado
-local found = subinstr(`"`r(fn)'"', "\", "/", .)
-if strpos(`"`found'"', `"`src'"') == 1 _fc_rec "1b helpers" PASS `"loaded from `src'"'
-else _fc_rec "1b helpers" FAIL `"_dw_shell.ado found at `found', not in `src'"'
-foreach a in _dw_shell _dw_sha256 _dw_utc _dw_git _dw_json _dw_preflight dw_save dw_collaboration {
-    quietly findfile `a'.ado
-    tempname fh
-    file open `fh' using `"`r(fn)'"', read text
-    file read `fh' line
-    file close `fh'
-    di as txt `"      `a': `macval(line)'"'
-}
-local pwd = subinstr(c(pwd), "\", "/", .)
-if substr(`"`pwd'"', 1, 2) == "//" _fc_rec "1c working folder" INFO "a network (UNC) path: the helpers pass absolute paths to the OS tools, so this is supported"
-else _fc_rec "1c working folder" INFO "a local or mapped-drive path"
-
-*===========================================================================
-di as txt _n "2. Stata's -shell-"
-*===========================================================================
-quietly _dw_shell, probe
-local shell_ok = r(ok) == 1
-if `shell_ok' _fc_rec "2a shell" PASS "-shell- runs commands in this session"
-else _fc_rec "2a shell" FAIL "-shell- does not run (disabled by policy?): dw_save cannot hash, time or guard its writes"
-
-*===========================================================================
-di as txt _n "3. The operating-system tools on the PATH that -shell- sees"
-*===========================================================================
-if `win' local tools certutil reg powershell git
-else if c(os) == "MacOSX" local tools shasum date git
-else local tools sha256sum date git
-foreach x of local tools {
-    if !`shell_ok' {
-        _fc_rec "3 `x'" SKIP "no -shell-"
-        continue
+capture program drop _fc_rmtree
+program define _fc_rmtree
+    * _fc_rmtree <folder>: delete a folder and its contents with Stata's own
+    * -erase- and -rmdir-, for when -shell- does not run.
+    args d
+    local fs : dir `"`d'"' files "*", respectcase
+    foreach f of local fs {
+        capture erase `"`d'/`f'"'
     }
-    if `win' quietly _dw_shell, cmd(where `x')
-    else quietly _dw_shell, cmd(command -v `x')
-    if r(ok) == 1 _fc_rec "3 `x'" PASS `"`r(out1)'"'
-    else if "`x'" == "powershell" _fc_rec "3 `x'" WARN "not found (needed only as a clock fallback; see 5b)"
-    else _fc_rec "3 `x'" FAIL "not found on the PATH that -shell- uses"
-}
+    local ds : dir `"`d'"' dirs "*", respectcase
+    foreach s of local ds {
+        _fc_rmtree `"`d'/`s'"'
+    }
+    capture rmdir `"`d'"'
+end
 
-*===========================================================================
-di as txt _n "4. SHA-256 (the operating system's hasher and Mata's)"
-*===========================================================================
-* Test files in folders with a space and with accented letters in the name,
-* as in a user name or a shared-drive folder.
-local abc_ref "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-local big_ref "9e5c630590af086d064e518b3c1d1cf98e9f4bc9df4fa7cfa32879079a250f62"
-local d1 "`root'/folder with spaces"
-local d2 = "`root'/pasta_" + uchar(231) + uchar(227) + "o"
-mkdir "`d1'"
-mkdir "`d2'"
-foreach d in "`d1'" "`d2'" {
-    tempname fh
-    file open `fh' using "`d'/abc file.txt", write binary replace
-    file write `fh' %3s "abc"
-    file close `fh'
-}
-* 2 MB, over Mata's 1 MB limit: only the OS hasher can hash it.
-tempname fh
-file open `fh' using "`d1'/big file.bin", write binary replace
-forvalues i = 1/131072 {
-    file write `fh' %16s "0123456789abcdef"
-}
-file close `fh'
+capture program drop _fc_main
+program define _fc_main
+    * _fc_main <src> <root> <win>: sections 1 to 7. An error that escapes a
+    * section ends this program only; the caller then restores the session.
+    args src root win
 
-capture noisily {
-    if `shell_ok' {
-        _dw_sha256 using "`d1'/abc file.txt", nomata
-        if "`r(sha256)'" == "`abc_ref'" & "`r(method)'" == "os" _fc_rec "4a OS hasher" PASS "correct hash of a 3-byte file (path with spaces)"
-        else _fc_rec "4a OS hasher" FAIL "got '`r(sha256)'' by '`r(method)''"
-        if "`r(sha256)'" != "`abc_ref'" & `win' {
-            quietly _dw_shell, cmd(certutil -hashfile "`d1'/abc file.txt" SHA256)
-            _fc_show
+    capture mkdir "`root'"
+    if _rc {
+        _fc_rec "0 test folder" FAIL "could not create `root' in Stata's temporary folder"
+        exit
+    }
+
+    *=======================================================================
+    di as txt _n "1. Stata and the helpers"
+    *=======================================================================
+    _fc_rec "1a Stata version" PASS "Stata `c(stata_version)' (16 or later is needed)"
+    quietly findfile _dw_shell.ado
+    local found = subinstr(`"`r(fn)'"', "\", "/", .)
+    if strpos(`"`found'"', `"`src'"') == 1 _fc_rec "1b helpers" PASS `"loaded from `src'"'
+    else _fc_rec "1b helpers" FAIL `"_dw_shell.ado found at `found', not in `src'"'
+    foreach a in _dw_shell _dw_sha256 _dw_utc _dw_git _dw_json _dw_preflight dw_save dw_collaboration {
+        capture quietly findfile `a'.ado
+        if _rc {
+            _fc_rec "1b helpers" FAIL "`a'.ado is missing from `src'"
+            continue
         }
-        _dw_sha256 using "`d1'/big file.bin", nomata
-        if "`r(sha256)'" == "`big_ref'" _fc_rec "4b OS hasher, 2 MB" PASS "correct hash of a file over Mata's 1 MB limit"
-        else _fc_rec "4b OS hasher, 2 MB" FAIL "got '`r(sha256)'' by '`r(method)''"
-        _dw_sha256 using "`d2'/abc file.txt", nomata
-        if "`r(sha256)'" == "`abc_ref'" _fc_rec "4c OS hasher, accents" PASS "correct hash in a folder with accented letters"
-        else _fc_rec "4c OS hasher, accents" WARN "no hash in a folder with accented letters (dw_save falls back to Mata up to 1 MB, then stops loudly)"
+        tempname fh
+        file open `fh' using `"`r(fn)'"', read text
+        file read `fh' line
+        file close `fh'
+        di as txt `"      `a': `macval(line)'"'
     }
-    else {
-        _fc_rec "4a OS hasher" SKIP "no -shell-"
-        _fc_rec "4b OS hasher, 2 MB" SKIP "no -shell-"
-        _fc_rec "4c OS hasher, accents" SKIP "no -shell-"
-    }
-    _dw_sha256 using "`d1'/abc file.txt", noos
-    if "`r(sha256)'" == "`abc_ref'" & "`r(method)'" == "mata" _fc_rec "4d Mata hasher" PASS "correct hash (the fallback for files up to 1 MB)"
-    else _fc_rec "4d Mata hasher" FAIL "got '`r(sha256)'' by '`r(method)''"
-}
-if _rc _fc_rec "4 SHA-256" FAIL "stopped with error r(`=_rc')"
+    local pwd = subinstr(c(pwd), "\", "/", .)
+    if substr(`"`pwd'"', 1, 2) == "//" _fc_rec "1c working folder" INFO "a network (UNC) path: the helpers pass absolute paths to the OS tools, so this is supported"
+    else _fc_rec "1c working folder" INFO "a local or mapped-drive path"
 
-*===========================================================================
-di as txt _n "5. The UTC clock"
-*===========================================================================
-local tz : env TZ
-local reg_ok 0
-local ps_ok 0
-local ps_now ""
-capture noisily {
-    if `win' & `shell_ok' {
-        quietly _dw_shell, cmd(reg query "HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" /v ActiveTimeBias)
-        _fc_show
-        forvalues i = 1/`r(n)' {
-            if ustrregexm(`"`r(out`i')'"', "ActiveTimeBias\s+REG_DWORD\s+0x[0-9a-fA-F]+") local reg_ok 1
-        }
-        if `reg_ok' _fc_rec "5a reg query" PASS "the time-zone offset is readable"
-        else _fc_rec "5a reg query" FAIL "the time-zone offset could not be read"
+    *=======================================================================
+    di as txt _n "2. Stata's -shell-"
+    *=======================================================================
+    quietly _dw_shell, probe
+    local shell_ok = r(ok) == 1
+    global FC_SHELLOK `shell_ok'
+    if `shell_ok' _fc_rec "2a shell" PASS "-shell- runs commands in this session"
+    else _fc_rec "2a shell" FAIL "-shell- does not run (disabled by policy?): dw_save cannot hash, time or guard its writes"
 
-        quietly _dw_shell, cmd(powershell -NoProfile -NonInteractive -Command "[DateTime]::UtcNow.ToString('s', [Globalization.CultureInfo]::InvariantCulture)")
-        _fc_show
-        if r(ok) == 1 & ustrregexm(`"`r(out1)'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$") {
-            local ps_ok 1
-            local ps_now `"`r(out1)'"'
-            _fc_rec "5b PowerShell" PASS "UTC `ps_now'"
+    *=======================================================================
+    di as txt _n "3. The operating-system tools on the PATH that -shell- sees"
+    *=======================================================================
+    if `win' local tools certutil reg powershell git
+    else if c(os) == "MacOSX" local tools shasum date git
+    else local tools sha256sum date git
+    foreach x of local tools {
+        if !`shell_ok' {
+            _fc_rec "3 `x'" SKIP "no -shell-"
+            continue
         }
-        else if `reg_ok' & `"`tz'"' == "" _fc_rec "5b PowerShell" WARN "PowerShell gave no UTC time; not needed here (reg query works, TZ unset)"
-        else _fc_rec "5b PowerShell" FAIL "PowerShell gave no UTC time, and it is needed here (reg query failed or TZ is set)"
+        if `win' quietly _dw_shell, cmd(where `x')
+        else quietly _dw_shell, cmd(command -v `x')
+        if r(ok) == 1 _fc_rec "3 `x'" PASS `"`r(out1)'"'
+        else if "`x'" == "powershell" _fc_rec "3 `x'" WARN "not found (needed only as a clock fallback; see 5b)"
+        else _fc_rec "3 `x'" FAIL "not found on the PATH that -shell- uses"
     }
-    else if `shell_ok' {
-        quietly _dw_shell, cmd(date -u +%Y-%m-%dT%H:%M:%S)
-        _fc_show
-        if r(ok) == 1 {
-            local ps_ok 1
-            local ps_now `"`r(out1)'"'
-            _fc_rec "5a date -u" PASS "UTC `ps_now'"
-        }
-        else _fc_rec "5a date -u" FAIL "date -u failed"
-    }
-    else _fc_rec "5a clock" SKIP "no -shell-"
 
-    if `"`tz'"' == "" _fc_rec "5c TZ variable" INFO "not set (the usual case)"
-    else _fc_rec "5c TZ variable" INFO `"set to `tz': the UTC time then comes from PowerShell"'
-    _dw_utc
-    local now `"`r(now)'"'
-    local how "`r(method)'"
-    if !ustrregexm(`"`now'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$") {
-        _fc_rec "5d _dw_utc" FAIL `"no UTC time (r(now) '`now'', method `how')"'
-    }
-    else {
-        local u = clock(subinstr(substr(`"`now'"', 1, 19), "T", " ", 1), "YMDhms")
-        if `ps_ok' {
-            local p = clock(subinstr(`"`ps_now'"', "T", " ", 1), "YMDhms")
-            local gap = abs(`u' - `p') / 1000
-            if `gap' <= 120 _fc_rec "5d _dw_utc" PASS `"`now' by `how'; `=round(`gap')' s from the independent UTC clock"'
-            else _fc_rec "5d _dw_utc" FAIL `"`now' by `how' is `=round(`gap')' s away from the independent UTC clock (`ps_now')"'
+    *=======================================================================
+    di as txt _n "4. SHA-256 (the operating system's hasher and Mata's)"
+    *=======================================================================
+    * Test files in folders with a space and with accented letters in the
+    * name, as in a user name or a shared-drive folder.
+    local abc_ref "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    local big_ref "9e5c630590af086d064e518b3c1d1cf98e9f4bc9df4fa7cfa32879079a250f62"
+    local d1 "`root'/folder with spaces"
+    local d2 = "`root'/pasta_" + uchar(231) + uchar(227) + "o"
+    capture noisily {
+        mkdir "`d1'"
+        mkdir "`d2'"
+        foreach d in "`d1'" "`d2'" {
+            tempname fh
+            file open `fh' using "`d'/abc file.txt", write binary replace
+            file write `fh' %3s "abc"
+            file close `fh'
+        }
+        * 2 MB, over Mata's 1 MB limit: only the OS hasher can hash it.
+        tempname fh
+        file open `fh' using "`d1'/big file.bin", write binary replace
+        forvalues i = 1/131072 {
+            file write `fh' %16s "0123456789abcdef"
+        }
+        file close `fh'
+
+        if `shell_ok' {
+            _dw_sha256 using "`d1'/abc file.txt", nomata
+            if "`r(sha256)'" == "`abc_ref'" & "`r(method)'" == "os" _fc_rec "4a OS hasher" PASS "correct hash of a 3-byte file (path with spaces)"
+            else _fc_rec "4a OS hasher" FAIL "got '`r(sha256)'' by '`r(method)''"
+            if "`r(sha256)'" != "`abc_ref'" & `win' {
+                quietly _dw_shell, cmd(certutil -hashfile "`d1'/abc file.txt" SHA256)
+                _fc_show
+            }
+            _dw_sha256 using "`d1'/big file.bin", nomata
+            if "`r(sha256)'" == "`big_ref'" _fc_rec "4b OS hasher, 2 MB" PASS "correct hash of a file over Mata's 1 MB limit"
+            else _fc_rec "4b OS hasher, 2 MB" FAIL "got '`r(sha256)'' by '`r(method)''"
+            _dw_sha256 using "`d2'/abc file.txt", nomata
+            if "`r(sha256)'" == "`abc_ref'" _fc_rec "4c OS hasher, accents" PASS "correct hash in a folder with accented letters"
+            else _fc_rec "4c OS hasher, accents" WARN "no hash in a folder with accented letters (dw_save falls back to Mata up to 1 MB, then stops loudly)"
         }
         else {
-            local l = clock("`c(current_date)' `c(current_time)'", "DMYhms")
-            local off = (`l' - `u') / 60000
-            if abs(`off') <= 14 * 60 & mod(round(`off'), 15) == 0 _fc_rec "5d _dw_utc" WARN `"`now' by `how', a plausible offset of `=round(`off')' min; not cross-checked"'
-            else _fc_rec "5d _dw_utc" FAIL `"`now' by `how' is `=round(`off')' min from local time"'
+            _fc_rec "4a OS hasher" SKIP "no -shell-"
+            _fc_rec "4b OS hasher, 2 MB" SKIP "no -shell-"
+            _fc_rec "4c OS hasher, accents" SKIP "no -shell-"
         }
-        quietly _dw_utc
-        di as txt "      a second call: `r(now)' by `r(method)'"
+        _dw_sha256 using "`d1'/abc file.txt", noos
+        if "`r(sha256)'" == "`abc_ref'" & "`r(method)'" == "mata" _fc_rec "4d Mata hasher" PASS "correct hash (the fallback for files up to 1 MB)"
+        else _fc_rec "4d Mata hasher" FAIL "got '`r(sha256)'' by '`r(method)''"
     }
-}
-if _rc _fc_rec "5 clock" FAIL "stopped with error r(`=_rc')"
+    if _rc _fc_rec "4 SHA-256" FAIL "stopped with error r(`=_rc')"
 
-*===========================================================================
-* Sections 6 and 7 are programs, so that -exit- ends only the section.
-*===========================================================================
+    *=======================================================================
+    di as txt _n "5. The UTC clock"
+    *=======================================================================
+    local tz : env TZ
+    local reg_ok 0
+    local ps_ok 0
+    local ps_now ""
+    capture noisily {
+        if `win' & `shell_ok' {
+            quietly _dw_shell, cmd(reg query "HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" /v ActiveTimeBias)
+            _fc_show
+            forvalues i = 1/`r(n)' {
+                if ustrregexm(`"`r(out`i')'"', "ActiveTimeBias\s+REG_DWORD\s+0x[0-9a-fA-F]+") local reg_ok 1
+            }
+            if `reg_ok' _fc_rec "5a reg query" PASS "the time-zone offset is readable"
+            else _fc_rec "5a reg query" FAIL "the time-zone offset could not be read"
+
+            quietly _dw_shell, cmd(powershell -NoProfile -NonInteractive -Command "[DateTime]::UtcNow.ToString('s', [Globalization.CultureInfo]::InvariantCulture)")
+            _fc_show
+            if r(ok) == 1 & ustrregexm(`"`r(out1)'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$") {
+                local ps_ok 1
+                local ps_now `"`r(out1)'"'
+                _fc_rec "5b PowerShell" PASS "UTC `ps_now'"
+            }
+            else if `reg_ok' & `"`tz'"' == "" _fc_rec "5b PowerShell" WARN "PowerShell gave no UTC time; not needed here (reg query works, TZ unset)"
+            else _fc_rec "5b PowerShell" FAIL "PowerShell gave no UTC time, and it is needed here (reg query failed or TZ is set)"
+        }
+        else if `shell_ok' {
+            quietly _dw_shell, cmd(date -u +%Y-%m-%dT%H:%M:%S)
+            _fc_show
+            if r(ok) == 1 {
+                local ps_ok 1
+                local ps_now `"`r(out1)'"'
+                _fc_rec "5a date -u" PASS "UTC `ps_now'"
+            }
+            else _fc_rec "5a date -u" FAIL "date -u failed"
+        }
+        else _fc_rec "5a clock" SKIP "no -shell-"
+
+        if `"`tz'"' == "" _fc_rec "5c TZ variable" INFO "not set (the usual case)"
+        else _fc_rec "5c TZ variable" INFO `"set to `tz': the UTC time then comes from PowerShell"'
+        _dw_utc
+        local now `"`r(now)'"'
+        local how "`r(method)'"
+        if !ustrregexm(`"`now'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$") {
+            _fc_rec "5d _dw_utc" FAIL `"no UTC time (r(now) '`now'', method `how')"'
+        }
+        else {
+            local u = clock(subinstr(substr(`"`now'"', 1, 19), "T", " ", 1), "YMDhms")
+            if `ps_ok' {
+                local p = clock(subinstr(`"`ps_now'"', "T", " ", 1), "YMDhms")
+                local gap = abs(`u' - `p') / 1000
+                if `gap' <= 120 _fc_rec "5d _dw_utc" PASS `"`now' by `how'; `=round(`gap')' s from the independent UTC clock"'
+                else _fc_rec "5d _dw_utc" FAIL `"`now' by `how' is `=round(`gap')' s away from the independent UTC clock (`ps_now')"'
+            }
+            else {
+                local l = clock("`c(current_date)' `c(current_time)'", "DMYhms")
+                local off = (`l' - `u') / 60000
+                if abs(`off') <= 14 * 60 & mod(round(`off'), 15) == 0 _fc_rec "5d _dw_utc" WARN `"`now' by `how', a plausible offset of `=round(`off')' min; not cross-checked"'
+                else _fc_rec "5d _dw_utc" FAIL `"`now' by `how' is `=round(`off')' min from local time"'
+            }
+            quietly _dw_utc
+            di as txt "      a second call: `r(now)' by `r(method)'"
+        }
+    }
+    if _rc _fc_rec "5 clock" FAIL "stopped with error r(`=_rc')"
+
+    *=======================================================================
+    di as txt _n "6. git, run by Stata"
+    *=======================================================================
+    global FC_GITOK 0
+    if `shell_ok' {
+        capture noisily _fc_git "`root'"
+        if _rc _fc_rec "6 git" FAIL "stopped with error r(`=_rc')"
+    }
+    else _fc_rec "6 git" SKIP "no -shell-"
+
+    *=======================================================================
+    di as txt _n "7. dw_save end to end, in a multi-producer project"
+    *=======================================================================
+    capture noisily _fc_save "`root'"
+    if _rc _fc_rec "7 dw_save" FAIL "stopped with error r(`=_rc')"
+end
+
+* Sections 6 and 7 are programs of their own, so that -exit- ends only the
+* section.
 capture program drop _fc_git
 program define _fc_git
     * _fc_git <root>: git through _dw_shell and _dw_git; sets $FC_GITOK.
@@ -357,33 +416,50 @@ program define _fc_save
 end
 
 *===========================================================================
-di as txt _n "6. git, run by Stata"
+* Run
 *===========================================================================
+global FC_N 0
+global FC_SHELLOK 0
 global FC_GITOK 0
-if `shell_ok' {
-    capture noisily _fc_git "`root'"
-    if _rc _fc_rec "6 git" FAIL "stopped with error r(`=_rc')"
-}
-else _fc_rec "6 git" SKIP "no -shell-"
+local win = c(os) == "Windows"
+* A random folder suffix, with the user's random-number state put back.
+local rng_was = c(rngstate)
+local seed = floor(1e6 * runiform())
+set rngstate `rng_was'
+local t = subinstr(c(tmpdir), "\", "/", .)
+if substr("`t'", -1, 1) != "/" local t "`t'/"
+local root "`t'cso_field_check_`stamp'_`seed'"
+
+capture noisily _fc_main "`src'" "`root'" `win'
+if _rc == 1 _fc_rec "stopped" FAIL "the check was stopped with Break; the items after this point did not run"
+else if _rc _fc_rec "stopped" FAIL "the check stopped early with error r(`=_rc'); the items after this point did not run"
 
 *===========================================================================
-di as txt _n "7. dw_save end to end, in a multi-producer project"
+* Clean up and restore (also after an error or Break above)
 *===========================================================================
-capture noisily _fc_save "`root'"
-if _rc _fc_rec "7 dw_save" FAIL "stopped with error r(`=_rc')"
-
-*===========================================================================
-* Clean up and restore
-*===========================================================================
-if `shell_ok' & strpos("`root'", "cso_field_check_") {
-    if `win' {
-        local rw = subinstr("`root'", "/", "\", .)
-        quietly _dw_shell, cmd(rmdir /s /q "`rw'")
+if strpos("`root'", "cso_field_check_") {
+    mata: st_local("left", strofreal(direxists(st_local("root"))))
+    if `left' & "$FC_SHELLOK" == "1" {
+        if `win' {
+            local rw = subinstr("`root'", "/", "\", .)
+            capture quietly _dw_shell, cmd(rmdir /s /q "`rw'")
+        }
+        else capture quietly _dw_shell, cmd(rm -rf "`root'")
+        mata: st_local("left", strofreal(direxists(st_local("root"))))
     }
-    else quietly _dw_shell, cmd(rm -rf "`root'")
+    if `left' {
+        capture _fc_rmtree "`root'"
+        mata: st_local("left", strofreal(direxists(st_local("root"))))
+    }
+    if `left' _fc_rec "8 clean-up" WARN "could not delete the test folder `root'; please delete it by hand"
+    else _fc_rec "8 clean-up" PASS "no test folder is left behind"
 }
 foreach g of local keep {
-    global `g' `"`was_`g''"'
+    global `g' : copy local was_`g'
+}
+global S_ADO : copy local ado_was
+foreach p of local tkprogs {
+    capture program drop `p'
 }
 restore
 
@@ -394,10 +470,12 @@ local nfail 0
 local nwarn 0
 di as txt _n "{hline 72}" _n "Summary" _n "{hline 72}"
 forvalues i = 1/$FC_N {
-    local st "${FC_ST`i'}"
+    local st : copy global FC_ST`i'
+    local id : copy global FC_ID`i'
+    local dt : copy global FC_DT`i'
     if "`st'" == "FAIL" local ++nfail
     if "`st'" == "WARN" local ++nwarn
-    di as txt %-6s "`st'" `"${FC_ID`i'}: ${FC_DT`i'}"'
+    di as txt %-6s "`st'" `"`macval(id)': `macval(dt)'"'
 }
 if `nfail' di as error _n "FIELD CHECK: FAIL (`nfail' failed, `nwarn' warnings)"
 else if `nwarn' di as result _n "FIELD CHECK: PASS with `nwarn' warning(s)"
@@ -407,6 +485,6 @@ di as txt "  `logf'"
 forvalues i = 1/$FC_N {
     macro drop FC_ID`i' FC_ST`i' FC_DT`i'
 }
-macro drop FC_N FC_GITOK
-capture program drop _fc_rec _fc_show _fc_git _fc_save
+macro drop FC_N FC_GITOK FC_SHELLOK
+capture program drop _fc_rec _fc_show _fc_rmtree _fc_main _fc_git _fc_save
 log close cso_fc

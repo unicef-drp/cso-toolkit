@@ -27,9 +27,13 @@ Stata runs it, and then makes one end-to-end guarded `dw_save`.
    ```
 
    It takes under a minute. It writes only to a new folder in Stata's
-   temporary folder, which it deletes at the end. It also writes its own
-   log in your working folder (or in the temporary folder if the working
-   folder is read-only). The data in memory is restored.
+   temporary folder, which it deletes at the end, and its own log in
+   your working folder (or in the temporary folder if the working folder
+   is read-only). At the end, even after an error or Break, it puts back
+   the data in memory, the ado path, the random-number state and the
+   `dw_*` settings, and unloads the toolkit programs it loaded, so your
+   project's own copies load again. It does not run `discard`, so stored
+   estimates and open graphs are kept.
 4. The last lines say `FIELD CHECK: PASS`, `PASS with N warning(s)` or
    `FAIL`, and give the log's path. Send that log file back, whatever
    the result.
@@ -50,6 +54,8 @@ It contains no data and no passwords.
 | 5d | `_dw_utc` agrees with an independent UTC clock to within 2 minutes | A wrong `written_at`: report it |
 | 6a–6c | git runs from Stata; `_dw_git` reads the branch and commit and tells a committed file from a changed one | The multi-producer guards cannot see git |
 | 7a–7c | `dw_collaboration` and two guarded `dw_save` writes in a multi-producer test project | The guarded save is broken on this computer |
+| 8 | The test folder is gone (deleted through `shell`, or with Stata's own `erase` and `rmdir`) | A warning: delete the folder it names by hand |
+| stopped | An error or Break ended the check early; the items after it did not run | Send the log: the error above it says where |
 
 Only Windows has been tried so far. On macOS and Linux the check uses
 `shasum` or `sha256sum` and `date -u`, and is untested.
