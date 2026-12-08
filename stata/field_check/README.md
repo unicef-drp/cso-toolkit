@@ -54,6 +54,7 @@ It contains no data and no passwords.
 | 5d | `_dw_utc` agrees with an independent UTC clock to within 2 minutes. Where the only second clock is the tool `_dw_utc` itself used (PowerShell when `TZ` is set; `date -u` on macOS and Linux), it checks instead that the offset from local time is plausible, and says so | A wrong `written_at`: report it |
 | 6a–6c | git runs from Stata; `_dw_git` reads the branch and commit and tells a committed file from a changed one | The multi-producer guards cannot see git |
 | 7a–7c | `dw_collaboration` and two guarded `dw_save` writes in a multi-producer test project | The guarded save is broken on this computer |
+| 7d | After the file is changed outside `dw_save`, the next `dw_save` refuses with error 459 (the out-of-band guard) | The guard does not fire: report it |
 | 8 | The test folder is gone (deleted through `shell`, or with Stata's own `erase` and `rmdir`) | A warning: delete the folder it names by hand |
 | stopped | An error or Break ended the check early; the items after it did not run | Send the log: the error above it says where |
 

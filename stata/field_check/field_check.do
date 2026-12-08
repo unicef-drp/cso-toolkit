@@ -425,8 +425,20 @@ program define _fc_save
     else _fc_rec "7b dw_save" FAIL "sidecar sha256 '`side_sha'' (file '`r(sha256)''), written_at '`side_at''"
     replace v = v + 1
     capture noisily dw_save, filename(fc) path("`proj'") idvars(id)
-    if _rc _fc_rec "7c dw_save again" FAIL "a second write in the same session stopped with error r(`=_rc')"
-    else _fc_rec "7c dw_save again" PASS "a second write in the same session goes through"
+    if _rc {
+        _fc_rec "7c dw_save again" FAIL "a second write in the same session stopped with error r(`=_rc')"
+        exit
+    }
+    _fc_rec "7c dw_save again" PASS "a second write in the same session goes through"
+
+    * The out-of-band guard: the file is changed without dw_save, so its
+    * hash no longer matches the sidecar's, and the next dw_save must refuse.
+    replace v = v + 1
+    quietly save "`proj'/fc.dta", replace
+    capture dw_save, filename(fc) path("`proj'") idvars(id)
+    if _rc == 459 _fc_rec "7d out-of-band guard" PASS "a file changed outside dw_save is not replaced (error 459, as expected)"
+    else if _rc _fc_rec "7d out-of-band guard" FAIL "dw_save stopped with error r(`=_rc'), not the guard's 459"
+    else _fc_rec "7d out-of-band guard" FAIL "dw_save replaced a file changed outside it: the guard did not fire"
 end
 
 *===========================================================================
