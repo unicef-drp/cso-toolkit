@@ -833,6 +833,30 @@ cases <- list(
 		              file_written = file.exists(p)), id)
 	},
 
+	save_overwrite_default = function(id) {
+		# Save a = 1, then try a = 9 over it with the same arguments.
+		d <- file.path(work, id)
+		twice <- function(where, ...) {
+			dir.create(where, recursive = TRUE, showWarnings = FALSE)
+			p <- file.path(where, "x.csv")
+			dw_save(data.frame(a = 1L), path = p, provenance = FALSE, verbose = FALSE, ...)
+			e <- tryCatch({dw_save(data.frame(a = 9L), path = p, provenance = FALSE,
+			                       verbose = FALSE, ...); NULL}, error = identity)
+			list(error = !is.null(e), envelope = !is.null(e) && is_envelope(e),
+			     value = utils::read.csv(p)$a)
+		}
+		res <- list()
+		set_state(dw_mode = "reviewer", teamsWrkData = file.path(d, "wrk"))
+		res$reviewer_sandbox <- twice(file.path(d, "wrk", "a"))
+		res$reviewer_explicit_false <- twice(file.path(d, "wrk", "b"), overwrite = FALSE)
+		set_state(teamsFolderCanonical = file.path(d, "canon"))
+		res$reviewer_canonical <- twice(file.path(d, "canon"), allow_canonical_write = TRUE)
+		plain()
+		set_state(teamsWrkData = NULL, teamsFolderCanonical = NULL)
+		res$no_mode <- twice(file.path(d, "plain"))
+		out_json(res, id)
+	},
+
 	reviewer_refuses_api = function(id) {
 		d <- file.path(work, id)
 		dir.create(d, showWarnings = FALSE)

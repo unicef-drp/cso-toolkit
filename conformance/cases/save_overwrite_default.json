@@ -1,0 +1,42 @@
+{
+  "id": "save_overwrite_default",
+  "title": "dw_save's overwrite default: a reviewer's re-save replaces a sandbox file; an explicit overwrite = FALSE, a reviewer's canonical target and a session without dw_mode refuse, with the envelope (step 4, decision 1)",
+  "surface": [
+    "dw_save"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "reviewer_sandbox": {
+      "error": false,
+      "envelope": false,
+      "value": 9
+    },
+    "reviewer_explicit_false": {
+      "error": true,
+      "envelope": true,
+      "value": 1
+    },
+    "reviewer_canonical": {
+      "error": true,
+      "envelope": true,
+      "value": 1
+    },
+    "no_mode": {
+      "error": true,
+      "envelope": true,
+      "value": 1
+    }
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "#320",
+      "reason": "Stata's dw_save has no overwrite option: it always replaces the file."
+    }
+  },
+  "divergences": {}
+}
