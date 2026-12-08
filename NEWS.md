@@ -22,6 +22,17 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `vendor_package_folder`, holds R and Python to the same statuses,
   actions and bytes. The scaffolders still vendor only the R helpers.
 
+- **A field check for the native Stata helpers (#334).**
+  `stata/field_check/field_check.do` checks, on a user's own computer,
+  that Stata's `shell` runs, that `certutil`, `reg`, PowerShell and
+  `git` are on the PATH it sees and give the right answers (known
+  SHA-256 vectors, a UTC time cross-checked against a second clock, a
+  throwaway git repository), and that a guarded `dw_save` works end to
+  end and refuses a file changed outside it. It leaves the session as it
+  found it, also after an error or Break. It prints PASS, WARN or FAIL
+  per item and an overall verdict. A
+  pass on a sector Stata user's laptop is a gate for the next release.
+
 ### Changed
 
 - **Stata's `dw_save` and `dw_collaboration` no longer need Python
