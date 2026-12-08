@@ -109,6 +109,16 @@ def test_a_language_that_did_not_run(tmp_path):
     assert "STATA_EXE" in res["c"]["results"]["stata"]["note"]
 
 
+def test_the_suites_get_the_stata_that_runs_them(monkeypatch):
+    # #320: test_config_user_block.do's check 9 starts a child Stata. Under
+    # certify it gets this Stata as STATA_EXE, and CERT_SUITE makes a skip a
+    # failure; before, it skipped with a note when STATA_EXE was unset.
+    monkeypatch.delenv("STATA_EXE", raising=False)
+    env = certify.suite_env("C:/Stata/StataMP-64.exe")
+    assert env["STATA_EXE"] == "C:/Stata/StataMP-64.exe"
+    assert env["CERT_SUITE"] == "1" and env["PYTHONUTF8"] == "1"
+
+
 def test_every_shipped_case_is_well_formed():
     assert list((HERE / "cases").glob("*.json"))
     assert certify.lint_cases(HERE.parent) == []
