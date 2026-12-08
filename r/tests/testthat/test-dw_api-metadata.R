@@ -69,3 +69,35 @@ test_that("every one of the seven reserved keys keeps the toolkit's value", {
     expect_false(identical(r$meta[[key]], "mine"), info = key)
   }
 })
+
+# #320: an entry without a name has no key to record under. R dropped it
+# without a word (an all-unnamed list vanished); now it warns, as Python does.
+test_that("metadata entries without a name are left out with a warning", {
+  d <- local_tempdir()
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
+  r <- fetch_with_metadata(d, list("a", "b"))
+  hit <- grep("without a name", r$warnings, value = TRUE, fixed = TRUE)
+  expect_length(hit, 1)
+  expect_envelope(hit, "dw_api_fetch")
+  expect_match(hit, "2 entries", fixed = TRUE)
+  expect_identical(r$meta$api, "csv")
+
+  d2 <- local_tempdir()
+  local_state(teamsRawData = d2, teamsRawDataCanonical = d2)
+  r2 <- fetch_with_metadata(d2, list(note = "kept", "loose"))
+  hit2 <- grep("without a name", r2$warnings, value = TRUE, fixed = TRUE)
+  expect_length(hit2, 1)
+  expect_match(hit2, "1 entry", fixed = TRUE)
+  expect_identical(r2$meta$note, "kept")
+  expect_false("loose" %in% unlist(r2$meta))
+})
+
+test_that("both metadata warnings indent Fix: by two spaces, as Python's", {
+  # #320: the reserved-key warning had one space.
+  d <- local_tempdir()
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
+  r <- fetch_with_metadata(d, list(api = "mine", "loose"))
+  hits <- grep("metadata", r$warnings, value = TRUE, fixed = TRUE)
+  expect_length(hits, 2)
+  for (h in hits) expect_match(h, "\n  Fix: ", fixed = TRUE)
+})

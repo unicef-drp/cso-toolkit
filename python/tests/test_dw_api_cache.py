@@ -188,6 +188,35 @@ def test_previous_fetch_is_reserved_and_no_clash_means_no_warning(producer, monk
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+0000", meta["fetched_at"])
 
 
+# #320: an entry without a name (a list, or an empty key) has no key to
+# record under; it is left out with a warning, as in R, where an all-unnamed
+# list vanished without one. Python stopped with an AttributeError on a list.
+def test_metadata_entries_without_a_name_are_left_out_with_a_warning(producer, monkeypatch):
+    _stub(monkeypatch, lambda **kw: pd.DataFrame({"a": [1, 2]}))
+    with pytest.warns(UserWarning) as rec:
+        _fetch("csv", cache_key="k", url="x.csv", metadata=["a", "b"])
+    hits = [str(w.message) for w in rec if "without a name" in str(w.message)]
+    assert len(hits) == 1
+    assert hits[0].startswith("[cso_toolkit.dw_api_fetch] ") and "2 entries" in hits[0]
+    assert _meta(producer / "_apis" / "csv" / "k.csv")["api"] == "csv"
+
+    with pytest.warns(UserWarning) as rec:
+        _fetch("csv", cache_key="k2", url="x.csv", metadata={"note": "kept", "": "loose"})
+    hits = [str(w.message) for w in rec if "without a name" in str(w.message)]
+    assert len(hits) == 1 and "1 entry" in hits[0]
+    meta = _meta(producer / "_apis" / "csv" / "k2.csv")
+    assert meta["note"] == "kept" and "" not in meta
+
+
+def test_both_metadata_warnings_indent_fix_by_two_spaces(producer, monkeypatch):
+    _stub(monkeypatch, lambda **kw: pd.DataFrame({"a": [1]}))
+    with pytest.warns(UserWarning) as rec:
+        _fetch("csv", cache_key="k", url="x.csv", metadata={"api": "mine", "": "loose"})
+    hits = [str(w.message) for w in rec if "metadata" in str(w.message)]
+    assert len(hits) == 2
+    assert all("\n  Fix: " in h for h in hits)
+
+
 def test_refresh_flag_is_true_after_a_refresh(producer, monkeypatch):
     _stub(monkeypatch, lambda **kw: pd.DataFrame({"a": [1]}))
     _fetch("csv", cache_key="k", url="x.csv")
