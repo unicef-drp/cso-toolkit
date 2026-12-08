@@ -284,21 +284,33 @@ program define _fc_main
         _dw_utc
         local now `"`r(now)'"'
         local how "`r(method)'"
+        * The second clock is independent of _dw_utc only when _dw_utc read
+        * another source: on Windows it is PowerShell, which _dw_utc also
+        * uses when TZ is set; elsewhere both use date -u.
+        local same = (`win' & "`how'" == "powershell") | (!`win' & "`how'" == "date")
         if !ustrregexm(`"`now'"', "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$") {
             _fc_rec "5d _dw_utc" FAIL `"no UTC time (r(now) '`now'', method `how')"'
         }
         else {
             local u = clock(subinstr(substr(`"`now'"', 1, 19), "T", " ", 1), "YMDhms")
+            local l = clock("`c(current_date)' `c(current_time)'", "DMYhms")
+            local off = (`l' - `u') / 60000
+            local plaus = abs(`off') <= 14 * 60 & mod(round(`off'), 15) == 0
             if `ps_ok' {
                 local p = clock(subinstr(`"`ps_now'"', "T", " ", 1), "YMDhms")
                 local gap = abs(`u' - `p') / 1000
+            }
+            if `ps_ok' & !`same' {
                 if `gap' <= 120 _fc_rec "5d _dw_utc" PASS `"`now' by `how'; `=round(`gap')' s from the independent UTC clock"'
                 else _fc_rec "5d _dw_utc" FAIL `"`now' by `how' is `=round(`gap')' s away from the independent UTC clock (`ps_now')"'
             }
+            else if `ps_ok' & `same' {
+                if `gap' > 120 _fc_rec "5d _dw_utc" FAIL `"`now' by `how' is `=round(`gap')' s away from a second call of the same tool (`ps_now')"'
+                else if `plaus' _fc_rec "5d _dw_utc" PASS `"`now' by `how', `=round(`off')' min from local time, a plausible offset (no independent clock here: the cross-check uses the same tool)"'
+                else _fc_rec "5d _dw_utc" FAIL `"`now' by `how' is `=round(`off')' min from local time"'
+            }
             else {
-                local l = clock("`c(current_date)' `c(current_time)'", "DMYhms")
-                local off = (`l' - `u') / 60000
-                if abs(`off') <= 14 * 60 & mod(round(`off'), 15) == 0 _fc_rec "5d _dw_utc" WARN `"`now' by `how', a plausible offset of `=round(`off')' min; not cross-checked"'
+                if `plaus' _fc_rec "5d _dw_utc" WARN `"`now' by `how', a plausible offset of `=round(`off')' min; not cross-checked"'
                 else _fc_rec "5d _dw_utc" FAIL `"`now' by `how' is `=round(`off')' min from local time"'
             }
             quietly _dw_utc
@@ -339,7 +351,8 @@ program define _fc_git
     global FC_GITOK 1
     _fc_rec "6a git --version" PASS `"`r(out1)'"'
 
-    * A throwaway repository; the user's own hooks are not run.
+    * A throwaway repository; the user's own hooks and line-ending settings
+    * do not apply.
     local repo "`root'/repo with spaces"
     mkdir "`repo'"
     foreach f in "x.dta" "x.dta.provenance.json" {
@@ -348,15 +361,16 @@ program define _fc_git
         file write `fh' "field check" _n
         file close `fh'
     }
-    local g `"git -C "`repo'" -c init.defaultBranch=main -c user.name=cso-field-check -c user.email=field-check@example.invalid -c commit.gpgsign=false -c core.hooksPath="`root'/no-hooks""'
+    local g `"git -C "`repo'" -c init.defaultBranch=main -c user.name=cso-field-check -c user.email=field-check@example.invalid -c commit.gpgsign=false -c core.autocrlf=false -c core.safecrlf=false -c core.hooksPath="`root'/no-hooks""'
     quietly _dw_shell, cmd(`g' init -q && `g' add -- x.dta x.dta.provenance.json && `g' commit -q -m "field check")
     if r(ok) != 1 {
         _fc_show
         _fc_rec "6b git repository" FAIL "could not create a test repository"
         exit
     }
+    * git before 2.28 ignores init.defaultBranch and names the branch master.
     _dw_git info using "`repo'/x.dta"
-    if "`r(branch)'" == "main" & ustrregexm("`r(commit)'", "^[0-9a-f]{40}$") {
+    if !inlist("`r(branch)'", "", "HEAD") & ustrregexm("`r(commit)'", "^[0-9a-f]{40}$") {
         _fc_rec "6b _dw_git info" PASS "branch `r(branch)', commit `=substr("`r(commit)'", 1, 12)'"
     }
     else _fc_rec "6b _dw_git info" FAIL "branch '`r(branch)'', commit '`r(commit)''"

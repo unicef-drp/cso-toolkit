@@ -51,7 +51,7 @@ It contains no data and no passwords.
 | 4a–4c | The OS hasher gives the right SHA-256, including for a 2 MB file and folders with spaces or accented letters | Without it, files over 1 MB get no `sha256` and a guarded save stops (decision 16) |
 | 4d | The Mata fallback hasher | A bug: report it |
 | 5a, 5b | The registry time-zone offset; PowerShell's UTC clock | 5b is a warning only when 5a works and `TZ` is unset |
-| 5d | `_dw_utc` agrees with an independent UTC clock to within 2 minutes | A wrong `written_at`: report it |
+| 5d | `_dw_utc` agrees with an independent UTC clock to within 2 minutes. Where the only second clock is the tool `_dw_utc` itself used (PowerShell when `TZ` is set; `date -u` on macOS and Linux), it checks instead that the offset from local time is plausible, and says so | A wrong `written_at`: report it |
 | 6a–6c | git runs from Stata; `_dw_git` reads the branch and commit and tells a committed file from a changed one | The multi-producer guards cannot see git |
 | 7a–7c | `dw_collaboration` and two guarded `dw_save` writes in a multi-producer test project | The guarded save is broken on this computer |
 | 8 | The test folder is gone (deleted through `shell`, or with Stata's own `erase` and `rmdir`) | A warning: delete the folder it names by hand |
