@@ -326,7 +326,7 @@ The Python rules target pandas (`read_*` and the `.to_*` methods), pickle, json,
 
 ### Extending the rule set
 
-Both implementations accept `custom_rules`, merged with the built-in registry. A consumer repository that wraps another data source adds a rule for it without editing the toolkit. Each custom rule supplies the same five fields, and may add `raw = TRUE` (`raw=True` in Python) to be matched against the line before its string literals are blanked.
+Both implementations accept `custom_rules`, merged with the built-in registry. A consumer repository that wraps another data source adds a rule for it without editing the toolkit. Each custom rule supplies the same five fields, and may add `raw = TRUE` (`raw=True` in Python) to be matched against the line before its string literals are blanked. The comment is removed first either way, from the first `#` on, even one inside a string: on `x <- "#1"; fromJSON("https://...")` a raw rule sees only `x <- "`, so the call is missed.
 
 ::: {.panel-tabset}
 

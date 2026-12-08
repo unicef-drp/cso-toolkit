@@ -122,7 +122,9 @@
 #'   list with `id`, `pattern`, `family`, `message`, `suggest`, and
 #'   optionally `raw = TRUE` to match the pattern against the line before
 #'   string literals are blanked (for a rule that looks inside a string, such
-#'   as a URL). Merged with the built-in registry.
+#'   as a URL). The comment is still removed first, from the first `#` on,
+#'   even a `#` inside a string, so a match after such a `#` is missed.
+#'   Merged with the built-in registry.
 #' @param error_on_violation Logical. If `TRUE`, `stop()` after reporting
 #'   when any `family == "io"` or `"api"` violation is found (useful in CI).
 #'   Default `FALSE`.
