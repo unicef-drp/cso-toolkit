@@ -100,6 +100,35 @@ def save_isid_duplicate(cid: str) -> None:
               "file_written": p.exists()}, cid)
 
 
+def save_overwrite_default(cid: str) -> None:
+    # Save a = 1, then try a = 9 over it with the same arguments.
+    d = work / cid
+
+    def twice(where: Path, **kw) -> dict:
+        where.mkdir(parents=True, exist_ok=True)
+        p = where / "x.csv"
+        m.dw_save(pd.DataFrame({"a": [1]}), path=str(p), provenance=False, **kw)
+        err = None
+        try:
+            m.dw_save(pd.DataFrame({"a": [9]}), path=str(p), provenance=False, **kw)
+        except Exception as e:  # noqa: BLE001
+            err = e
+        return {"error": err is not None, "envelope": err is not None and is_envelope(err),
+                "value": int(pd.read_csv(p)["a"].iloc[0])}
+
+    res = {}
+    plain()
+    state.configure(dw_mode="reviewer", teamsWrkData=str(d / "wrk"))
+    res["reviewer_sandbox"] = twice(d / "wrk" / "a")
+    res["reviewer_explicit_false"] = twice(d / "wrk" / "b", overwrite=False)
+    state.configure(teamsFolderCanonical=str(d / "canon"))
+    res["reviewer_canonical"] = twice(d / "canon", allow_canonical_write=True)
+    plain()
+    state.configure(teamsWrkData=None)
+    res["no_mode"] = twice(d / "plain")
+    out_json(res, cid)
+
+
 def reviewer_refuses_api(cid: str) -> None:
     d = work / cid
     d.mkdir(exist_ok=True)
@@ -1455,6 +1484,7 @@ CASES = {
     "io_roundtrip_dta": lambda cid: roundtrip("indicators.csv", "dta", cid),
     "io_edge_values": lambda cid: roundtrip("edge_values.csv", "csv", cid),
     "save_isid_duplicate": save_isid_duplicate,
+    "save_overwrite_default": save_overwrite_default,
     "reviewer_refuses_api": reviewer_refuses_api,
     "provenance_sidecar": provenance_sidecar,
     "compare_counts": compare_counts,

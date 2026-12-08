@@ -279,7 +279,9 @@ def test_scripts(
         Additional rules merged with the built-in registry: each a dict
         with ``id``, ``family``, ``pattern``, ``message`` and ``suggest``
         (R's named lists), and optionally ``raw=True`` to match the pattern
-        against the line before its string literals are blanked. A family
+        against the line before its string literals are blanked. The
+        comment is still removed first, from the first ``#`` on, even a
+        ``#`` inside a string, so a match after such a ``#`` is missed. A family
         other than ``"io"`` or ``"api"`` is reported but never fails the
         audit.
     error_on_violation

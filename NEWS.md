@@ -60,6 +60,30 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   coverage tables (`dw_save`, `dw_use`) and the IO chapter: Stata 17 has
   no reader for them, so that step runs in R or Python.
 
+### Fixed
+
+Small follow-ups from the review of the QA revisit's step 4 (#320):
+
+- **`generate_markdown_report` prints an infinite value as `inf` and
+  `-inf` in R**, as Python does (R printed `Inf`).
+- **R's `dw_use` applies the blank-cell and doubled-quote rules to a CSV
+  text column read as a factor** (`stringsAsFactors = TRUE`), which kept
+  `""` as a level.
+- **`dw_api_fetch` warns about `metadata=` entries without a name** and
+  leaves them out, in both languages. R dropped them without a word;
+  Python stopped on a list. R's reserved-key warning now indents `Fix:`
+  by two spaces.
+- **Python's current user falls back to `os.getlogin()`**, as R falls
+  back to the operating system's user. Python recorded `""` on Windows when
+  no user variable was set.
+- Tests: a parity case for `dw_save`'s `overwrite` default
+  (`save_overwrite_default`), `compare_fold_strings` now reaches R's own
+  trim and compares `.` with a blank, a missing current path in
+  `dw_compare` is pinned as an error, and Stata compares two empty files.
+  Under `sh tools/certify` the Stata suites get the running Stata as
+  `STATA_EXE`, and the config suite's child-Stata check fails rather than
+  skips.
+
 ### Documentation
 
 - **Plugin skill `ipums-mics-to-datalib`.** Files an IPUMS MICS extract into

@@ -38,11 +38,13 @@
 
 # The report's statistics follow Python's (step 4, decision 11,
 # docs/qa-audit-2026-12-05/decisions.md): two decimals with a thousands
-# separator, three significant digits below 1 (Python's `,.2f` / `.3g`), and
-# blank for a missing value (NA, NaN).
+# separator, three significant digits below 1 (Python's `,.2f` / `.3g`),
+# blank for a missing value (NA, NaN), and "inf" / "-inf" as Python prints
+# an infinite value (#320).
 .dw_report_fmt <- function(x) {
   vapply(as.numeric(x), function(v) {
     if (is.na(v)) return("")
+    if (is.infinite(v)) return(if (v > 0) "inf" else "-inf")
     if (abs(v) >= 1 || v == 0) formatC(v, format = "f", digits = 2, big.mark = ",")
     else sprintf("%.3g", v)
   }, character(1), USE.NAMES = FALSE)

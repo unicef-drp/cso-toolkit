@@ -144,9 +144,10 @@ and `dw_load_config.ado` are cso-toolkit-native (no upstream port). The
   on the Stata side covers `.dta` / `.csv` / `.xlsx` only. Pipelines
   needing the binary formats route through R or Python and
   `dw_save()` to `.dta` for Stata consumption.
-- **Content hash via `datasignature`**, not file-level SHA-256.
-  Cross-tool integrity checks should compare content hashes, not file
-  hashes.
+- **The file's `sha256` needs `shell`.** `dw_save` writes the SHA-256
+  that R and Python compare through the operating system's hasher
+  (#334). Where `shell` is disabled, the sidecar has only
+  `datasignature`, and a multi-producer save stops unless `takeover`.
 
 ## See also
 

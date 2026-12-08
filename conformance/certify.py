@@ -226,6 +226,13 @@ def lint_suites(repo: Path) -> list:
     return errs
 
 
+def suite_env(stata: str) -> dict:
+    """The suites' environment. STATA_EXE: a suite that starts a child Stata
+    uses this one; CERT_SUITE: a skip for want of Stata is then a failure
+    (test_config_user_block.do, check 9; #320)."""
+    return dict(os.environ, PYTHONUTF8="1", STATA_EXE=stata, CERT_SUITE="1")
+
+
 def run_suites(repo: Path, out: Path, stata: str, env: dict) -> None:
     """Run every suite in its own batch Stata; each leaves <out>/stata_suites/<name>.result."""
     d = out / "stata_suites"
@@ -676,7 +683,7 @@ def main() -> int:
                "only some cases requested (--cases)" if a.cases else
                None if stata else "Stata not found (set STATA_EXE)")
     if why_not is None:
-        run_suites(repo, out, stata, dict(os.environ, PYTHONUTF8="1"))
+        run_suites(repo, out, stata, suite_env(stata))
     suites = judge_suites(names, out / "stata_suites", why_not)
     results = judge(cases, out, ran)
     counts = report(results)

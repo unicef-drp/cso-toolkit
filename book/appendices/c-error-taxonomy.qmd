@@ -156,7 +156,7 @@ Two distinct failure modes wear the `[cso_toolkit.dw_api]` prefix; separate them
 
 **Blocked (policy):** the reviewer-mode lockout from category 1. The network was never attempted; the toolkit refused on principle. The `Reason` line will say `cache missing`.
 
-**Failed (transport):** a live call was attempted (you are in producer mode, the cache absent or `refresh = TRUE`) and the upstream HTTP call itself failed. In Python, every fetcher routes through a single internal HTTP layer (`_http_call`) that translates timeouts, connection errors, and non-2xx statuses into the same three-part envelope, annotated with the method, URL, status code, a truncated body snippet, and a fix hint:
+**Failed (transport):** a live call was attempted (you are in producer mode, the cache absent or `refresh = TRUE`) and the upstream HTTP call itself failed. In Python, the fetchers that make their own requests (`uis`, `sdmx_codelist`, `unsd_sdg`, `github_raw`, `http`, `json_get`, `csv`) route through one internal HTTP layer (`_http_call`). It translates timeouts, connection errors and non-2xx statuses into the same three-part envelope, annotated with the method, URL, status code, a truncated body snippet and a fix hint:
 
 ```text
 [cso_toolkit.dw_api] HTTP GET <url> returned status 403.
@@ -167,7 +167,9 @@ Two distinct failure modes wear the `[cso_toolkit.dw_api]` prefix; separate them
 ```
 
 ::: {.callout-note}
-R gives the same three messages, with the same prefix, method, URL and fix, as errors from its own HTTP helper, so the prefix can be matched in both languages.
+R's HTTP helper gives the same three messages, with the same prefix, method and URL, for the same fetchers, so the prefix `[cso_toolkit.dw_api] HTTP` can be matched in both languages. R raises plain errors where Python raises `TimeoutError`, `ConnectionError` and `RuntimeError`; it prints the body snippet without quotes; its timeout fix names `config = httr::timeout(600)` where Python's names `timeout=600`; and its 404 cause reads "a wrong path or cache_key".
+
+The `sdmx`, `ilo`, `wb` and `wb_indicators` fetchers call client packages (`rsdmx` and `wbstats` in R, `sdmx1` and `wbgapi` in Python) that make their own requests. Their transport errors are those packages' messages, without the prefix.
 :::
 
 Which path you are on depends on your role and the cache state:

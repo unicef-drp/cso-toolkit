@@ -192,10 +192,22 @@
 #' @noRd
 .dw_api_caller_metadata <- function(metadata) {
 	if (is.null(metadata) || !length(metadata)) return(NULL)
+	# An entry without a name has no key to record under: it was dropped
+	# without a word (#320). Python warns the same way.
+	nm <- names(metadata)
+	unnamed <- if (is.null(nm)) rep(TRUE, length(metadata)) else is.na(nm) | nm == ""
+	if (any(unnamed)) {
+		warning(sprintf(
+			"[cso_toolkit.dw_api_fetch] metadata= has %d entr%s without a name; the cache's provenance leaves %s out.\n  Fix: name every entry, e.g. metadata = list(note = \"...\").",
+			sum(unnamed), if (sum(unnamed) > 1) "ies" else "y",
+			if (sum(unnamed) > 1) "them" else "it"), call. = FALSE)
+		metadata <- metadata[!unnamed]
+		if (!length(metadata)) return(NULL)
+	}
 	clash <- intersect(names(metadata), .dw_api_reserved_keys)
 	if (length(clash)) {
 		warning(sprintf(
-			"[cso_toolkit.dw_api_fetch] metadata key(s) %s are set by the toolkit; the cache's provenance keeps the toolkit's value%s.\n Fix: rename your key(s), e.g. %s.",
+			"[cso_toolkit.dw_api_fetch] metadata key(s) %s are set by the toolkit; the cache's provenance keeps the toolkit's value%s.\n  Fix: rename your key(s), e.g. %s.",
 			paste(clash, collapse = ", "), if (length(clash) > 1) "s" else "",
 			paste0("my_", clash[[1]])), call. = FALSE)
 	}

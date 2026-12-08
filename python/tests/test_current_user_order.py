@@ -10,6 +10,7 @@ from __future__ import annotations
 import getpass
 import importlib
 import json
+import os
 from pathlib import Path
 
 import cso_toolkit as m
@@ -42,6 +43,28 @@ def test_pulled_by_falls_back_to_the_os_user(monkeypatch):
     assert cso_toolkit_sync._cso_user() == "osuser"
 
 
+def test_with_no_variable_and_no_password_database_the_os_login_is_used(monkeypatch):
+    # #320: on Windows getpass.getuser() fails when no variable is set (no
+    # pwd module); R falls back to Sys.info()[["user"]], Python to
+    # os.getlogin().
+    _env(monkeypatch)
+
+    def _no_pwd():
+        raise ImportError("No module named 'pwd'")
+
+    monkeypatch.setattr(getpass, "getuser", _no_pwd)
+    monkeypatch.setattr(os, "getlogin", lambda: "oslogin")
+    assert dw_project._current_user() == "oslogin"
+    assert cso_toolkit_sync._cso_user() == "oslogin"
+
+    def _no_login():
+        raise OSError("no controlling terminal")
+
+    monkeypatch.setattr(os, "getlogin", _no_login)
+    assert dw_project._current_user() == ""
+    assert cso_toolkit_sync._cso_user() == "unknown"
+
+
 def test_frozen_url_sidecar_records_the_same_user(monkeypatch, tmp_path):
     _env(monkeypatch, LOGNAME="lg", USER="us")
     f = tmp_path / "frozen.csv"
@@ -53,13 +76,15 @@ def test_frozen_url_sidecar_records_the_same_user(monkeypatch, tmp_path):
 
 def test_frozen_url_sidecar_survives_no_user_at_all(monkeypatch, tmp_path):
     # getpass.getuser() raises when no variable is set and there is no
-    # password database (Windows); the sidecar then records "".
+    # password database (Windows); with no OS login either, the sidecar then
+    # records "".
     _env(monkeypatch)
 
     def _no_user():
         raise OSError("no user")
 
     monkeypatch.setattr(getpass, "getuser", _no_user)
+    monkeypatch.setattr(os, "getlogin", _no_user)
     f = tmp_path / "frozen.csv"
     f.write_text("a,b\n", encoding="utf-8")
     dw_io._write_remote_provenance("https://example.com/frozen.csv", str(f))
@@ -93,6 +118,7 @@ def test_report_preamble_and_sector_script_survive_no_user_at_all(monkeypatch, t
         raise OSError("no user")
 
     monkeypatch.setattr(getpass, "getuser", _no_user)
+    monkeypatch.setattr(os, "getlogin", _no_user)
     f = tmp_path / "in.csv"
     f.write_text("REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE\nAAA,2019,ED_1,12.5\n",
                  encoding="utf-8")

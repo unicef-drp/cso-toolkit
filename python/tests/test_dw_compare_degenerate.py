@@ -46,6 +46,17 @@ def test_a_missing_reference_path_is_a_first_deposit(tmp_path):
     assert _counts(res) == (2, 0)
 
 
+def test_a_missing_current_path_still_stops_with_dw_uses_envelope(tmp_path):
+    # #320: only a missing *reference* is a first deposit. A missing current
+    # file is an error in the pipeline, not an empty side.
+    missing = tmp_path / "no_such_current.csv"
+    with pytest.raises(FileNotFoundError) as err:
+        m.dw_compare(str(missing), ROWS, by=["REF_AREA"])
+    msg = str(err.value)
+    assert msg.startswith("[cso_toolkit.dw_use] ") and "Fix:" in msg
+    assert "no_such_current.csv" in msg
+
+
 def test_a_none_side_is_empty_and_both_none_stops():
     with pytest.warns(UserWarning, match=r"`current` is empty"):
         res = m.dw_compare(None, ROWS, by=["REF_AREA"])

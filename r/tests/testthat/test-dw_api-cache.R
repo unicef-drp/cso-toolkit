@@ -83,8 +83,9 @@ test_that("dw_api_fetch's provenance holds metadata=, refresh_flag, and the ext=
   expect_false(file.exists(file.path(d, "_apis", "csv", "k.csv")))
   meta <- jsonlite::read_json(paste0(f, ".provenance.json"))$metadata
   expect_identical(meta$note, "from the test")
-  # A metadata= key that repeats one the toolkit sets (api, cache_key, ...)
-  # is dropped in R and wins in Python: a difference left for a decision.
+  # The keys the toolkit sets (api, cache_key, ...) keep its values; a
+  # caller's metadata= key that repeats one is dropped with a warning in both
+  # languages (step 4, decision 4; test-dw_api-metadata.R).
   expect_identical(meta$api, "csv")
   expect_identical(meta$cache_key, "k")
   expect_false(isTRUE(meta$refresh_flag))

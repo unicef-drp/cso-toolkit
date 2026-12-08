@@ -28,9 +28,11 @@ Bugs, fixed in the pull request that adds this audit, each with a test that fail
    - **`allow_canonical_write` never worked.** It was declared as `ALLOW_CANONICAL_write`, and Stata rejects a capitalised abbreviation containing underscores, so the option stopped with r(198). Fixed in the same pull request.
    - **`dw_use, nofallback_canonical` has no effect.** Because `FALLBACK_canonical` is declared beside it, Stata reads `nofallback_canonical` as switching that option off and sets neither macro, so the fallback always runs. Left for a later step, with a test.
 
-Confirmed and left for later steps: R's `dw_stage` has no test of the three refusals and the failed-copy retry that Python tests; `create_profile(overwrite = FALSE)` has no test in either language; `apply_time_window` has no unit test beyond its alias; R and Python use different cache extensions for `http`, `github_raw`, `json_get` and `wb_indicators` (`.rds` and `.pkl`), so neither reads a cache the other wrote.
+Confirmed and left for later steps, with where each went: R's `dw_stage` had no test of the three refusals and the failed-copy retry that Python tests (added in batch 2, #293); `apply_time_window` had no unit test beyond its alias (added in batch 5, #298); R and Python use different cache extensions for `http`, `github_raw`, `json_get` and `wb_indicators` (`.rds` and `.pkl`), so neither reads a cache the other wrote (recorded as a difference, decision 14; language-neutral files are #307). `create_profile(overwrite = FALSE)` still has no test in either language.
 
 ## Progress
+
+The batches below record what was left for a decision when each ran. Step 4 decided all of it on 2026-12-06: see [decisions.md](decisions.md).
 
 - **Step 1** (the fixes above): #287.
 - **Step 2a, R's weak tests** (#289): every R row in the three weak-test tables is fixed, except these, left as they are:
@@ -58,7 +60,7 @@ Confirmed and left for later steps: R's `dw_stage` has no test of the three refu
     - **R refused a bad `method`** (both versions) **and a missing column** (v1) without the envelope. Fixed.
     - **Python's `dw_nestweight` NA-stratum warning** lacked the envelope. Fixed.
 
-    The first two divergences listed in #280 were decided and fixed: R's weighted mean now leaves out a row whose weight is NA, as Python's does (it gave NA); Python's `apply_time_window` now treats fractional and non-numeric years as R does (it stopped on 2019.5 and dropped an exempt country whose only year is not a number). #280's items 3 (`dw_merge` suffixes) and 4 (`dw_use` blank text cell) still need a decision. `dw_regions` (gaps 27, 40, 41), `dw_pop` (26, 50–52) and `generate_markdown_report` (54–56) are left for a later batch.
+    The first two divergences listed in #280 were decided and fixed: R's weighted mean now leaves out a row whose weight is NA, as Python's does (it gave NA); Python's `apply_time_window` now treats fractional and non-numeric years as R does (it stopped on 2019.5 and dropped an exempt country whose only year is not a number). #280's items 3 (`dw_merge` suffixes) and 4 (`dw_use` blank text cell) were left for a decision; step 4 recorded the suffixes as a difference (decision 13) and made a blank text cell missing in R too (decision 2, #310). `dw_regions` (gaps 27, 40, 41), `dw_pop` (26, 50–52) and `generate_markdown_report` (54–56) are left for a later batch.
   - **Batch 6, vendoring** (#299): apis-aggregation-vendoring gaps 14–18, 30, 31, 59–63, 67 and 68 are closed. `test-cso_toolkit_pull.R` / `test_cso_toolkit_pull.py` and `test-cso-toolkit-check-target.R` / `test_cso_toolkit_check_target.py` now check the same things in both languages:
     - the refusals: a pull without `target_version`, a manifest without `source:` (diff, pull and sync), and a sync whose latest release cannot be found;
     - a sync that writes and re-pins, and a sync to an explicit target;

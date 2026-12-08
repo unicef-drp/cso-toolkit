@@ -69,8 +69,9 @@ A list with `summary` (one-row tibble) and `added`, `removed`,
 Three-way comparison of two data frames keyed on `by`, returning the
 rows added on the current side, removed on the reference side, and
 value-changed rows on the intersection. Numeric value columns can use a
-tolerance-based equality; string columns normalise to trimmed lowercase
-empty-equivalents (`""`, `"NA"`, `"N/A"`, `"NULL"`, `"."`).
+tolerance-based equality. Before comparing, every column on both sides
+is read as text and trimmed (case is kept), and the empty equivalents
+(`""`, `"NA"`, `"N/A"`, `"NULL"`, `"."`) are folded together.
 }
 \section{Errors}{
 

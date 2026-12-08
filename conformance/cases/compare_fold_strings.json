@@ -19,7 +19,7 @@
     "python",
     "stata"
   ],
-  "notes": "OBS_STATUS: blank vs NA (AAA), NULL vs N/A (BBB) and ' A' vs A (EEE) are the same; x vs . (CCC) differs. DDD changes OBS_VALUE and UNIT: one row. Step 4, decision 7.",
+  "notes": "OBS_STATUS: blank vs NA (AAA), NULL vs N/A (BBB) ' A' vs A (EEE, quoted so that R's fread keeps the space and dw_compare's own trim is tested) and . vs blank (FFF) are the same; x vs . (CCC) differs. DDD changes OBS_VALUE and UNIT: one row. Step 4, decision 7.",
   "gaps": {},
   "divergences": {}
 }
