@@ -1,5 +1,6 @@
-*! version 1.0 21NOV2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.1 07DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo
+*! v1.1: the session start comes from -_dw_utc- (the OS clock), not Python (#334)
 
 * dw_collaboration -- the project's collaboration model (#168).
 *
@@ -19,8 +20,8 @@
 *
 * The result is resolved once per session and cached in the globals
 * $dw_collaboration_model, $dw_project_file and $dw_session_start (the
-* ISO-8601 UTC time the session state was set up; it needs Stata's Python
-* integration, see -_dw_py-, and stays empty without it). root() or
+* ISO-8601 UTC time the session state was set up, from -_dw_utc-; it
+* stays empty when -shell- cannot run). root() or
 * -refresh- resolve again. dw_save calls it; a profile can call it first
 * so the session start is the start of the work.
 *
@@ -113,10 +114,8 @@ program define dw_collaboration, rclass
     global dw_collaboration_model "`model'"
     global dw_project_file `"`file'"'
     if "$dw_session_start" == "" {
-        quietly _dw_py
-        if r(ok) {
-            python: import sfi, dw_stata_helpers as _h; sfi.Macro.setGlobal("dw_session_start", _h.utc_now())
-        }
+        quietly _dw_utc
+        if "`r(now)'" != "" global dw_session_start "`r(now)'"
     }
     return local model "`model'"
     return local file `"`file'"'

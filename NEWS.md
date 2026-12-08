@@ -22,6 +22,44 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `vendor_package_folder`, holds R and Python to the same statuses,
   actions and bytes. The scaffolders still vendor only the R helpers.
 
+### Changed
+
+- **Stata's `dw_save` and `dw_collaboration` no longer need Python
+  (#334, phase 0 of three-language parity).** The file's `sha256`, the
+  ISO-8601 UTC `written_at` and `$dw_session_start`, and the
+  multi-producer guards ran in Stata's Python integration through
+  `dw_stata_helpers.py`. They now run in Stata, in six internal `.ado`
+  files: `_dw_shell` (one command through `shell`), `_dw_sha256` (the
+  operating system's hasher: `certutil`, `shasum` or `sha256sum`, with a
+  SHA-256 in Mata for files up to 1 MB when the hasher fails), `_dw_utc`
+  (the time-zone offset from the registry on Windows, or PowerShell's
+  UTC clock when a `TZ` variable is set or the registry cannot be read;
+  `date -u` elsewhere), `_dw_json` (a JSON reader in Mata), `_dw_git` (branch,
+  commit, and whether a write arrived through git) and `_dw_preflight`
+  (the guards). The sidecar keeps the same keys and values. Where `shell`
+  cannot run, a single-producer save still works (no `sha256`, local
+  time) and a multi-producer save stops unless `takeover`, as it did
+  without Python; the message now names `shell`. A multi-producer save
+  also stops when an existing file cannot be hashed (no hasher, and over
+  1 MB) or the UTC clock cannot be read, and before saving when the
+  operating system's hasher does not run. If the new file cannot be
+  hashed after the save, the sidecar is written without `sha256` and the
+  save stops with error 459 (decision 16). New suite:
+  `stata/tests/test_native_helpers.do`.
+- **Removed: `stata/src/dw_stata_helpers.py`, `stata/src/_dw_py.ado` and
+  `stata/tests/test_dw_stata_helpers.py`.** A project that vendored the
+  first two can delete them; copy the new `_dw_*.ado` files with the
+  others.
+- **Stata gives git no time limit** (decision 15 in
+  `docs/qa-audit-2026-12-05/decisions.md`). `CSO_GIT_TIMEOUT` applies to
+  R and Python only: Stata's `shell` waits for the command. Its git calls
+  are local and run with `GIT_TERMINAL_PROMPT=0` and
+  `--no-optional-locks`. A new R test (G4 in `test-dw_git_timeout.R`)
+  keeps the docs saying so.
+- **`.parquet` and `.rds` in Stata are recorded as a format gap** in the
+  coverage tables (`dw_save`, `dw_use`) and the IO chapter: Stata 17 has
+  no reader for them, so that step runs in R or Python.
+
 ### Documentation
 
 - **Plugin skill `ipums-mics-to-datalib`.** Files an IPUMS MICS extract into

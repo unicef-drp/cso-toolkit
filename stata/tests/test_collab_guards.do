@@ -7,9 +7,10 @@
 * concurrent, a follow-on write only prints a note, reviewer mode skips the
 * guards, and a project without the file is single-producer. The lineage
 * (null on a first write; the replaced file's hash and the takeover's user
-* and time after one) is read back, and a session without Stata's Python
-* cannot write unguarded except by -takeover-. Needs Stata's
-* Python integration (Stata 16+) and git.
+* and time after one) is read back, and a session where -shell- cannot run
+* cannot write unguarded except by -takeover-. dw_save needs no Python
+* (#334); this suite reads the sidecars back and runs git through Stata's
+* Python integration (Stata 16+), as an independent check.
 *
 * A local gate (no Stata runner in CI, #133). From the repository root:
 *     do stata/tests/test_collab_guards.do
@@ -20,6 +21,9 @@ set linesize 255
 local repo = subinstr(c(pwd), "\", "/", .)
 adopath ++ "`repo'/stata/src/"
 global dw_mode ""
+global DW_TEST_FAILHASH ""
+global DW_TEST_SHELLCWD ""
+global DW_TEST_NOCLOCK ""
 
 * Helpers --------------------------------------------------------------
 program define _proj
@@ -235,6 +239,24 @@ assert r(rc) == 459
 _log_has "`root'/git.log" "Why (concurrent write): karen wrote it at 2026-11-20T11:00:00+0000"
 assert "`r(found)'" == "1"
 
+* 5b. A relative path(): the hasher and git get it made absolute, so git
+*     answers for the right folder even when the shell starts elsewhere
+*     (cmd.exe cannot start in a UNC working folder and starts in
+*     C:\Windows). $DW_TEST_SHELLCWD starts the shell in another folder.
+python: import subprocess, sfi; d = sfi.Macro.getLocal("d"); [subprocess.run(["git", "-C", d] + a, check=True, capture_output=True) for a in (["add", "x.dta", "x.dta.provenance.json"], ["commit", "-q", "-m", "karen-output-2"])]
+global DW_TEST_SHELLCWD "`root'"
+cd "`d'"
+_data 4
+_logged "`root'/rel.log" dw_save, filename(x) path(.) idvars(id)    // committed: no takeover needed
+assert r(rc) == 0
+global DW_TEST_SHELLCWD ""
+_lineage "`d'/x.dta"
+assert "`r(prev_user)'" == "karen"
+_sidecar "`d'/x.dta"
+assert "`r(sha_ok)'" == "1"
+python: import json, sfi; d = json.load(open(sfi.Macro.getLocal("d") + "/x.dta.provenance.json", encoding="utf-8")); sfi.Macro.setLocal("gb", str(d.get("git_branch") or ""))
+assert "`gb'" != ""                                  // git ran in the repository
+
 * 6. Reviewer mode skips the guards.
 local d "`root'/rev"
 _proj "`d'" "multi-producer"
@@ -262,6 +284,29 @@ assert "`r(sha_ok)'" == "1"
 assert "`r(overrode)'" == ""
 assert "`r(collaboration)'" == "multi-producer"
 
+* 6b. Reviewer mode writes even when the existing file cannot be hashed: no
+*     guard runs, so there is nothing to refuse (as Python's
+*     preflight(reviewer=True)). A producer cannot guard that write and stops.
+*     $DW_TEST_FAILHASH makes -_dw_sha256- fail on the file.
+global DW_TEST_FAILHASH "rev/x.dta"
+global dw_mode "reviewer"
+_data 6
+_logged "`root'/rev2.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 0
+global dw_mode ""
+_log_has "`root'/rev2.log" "cannot guard"
+assert "`r(found)'" == "0"
+use "`d'/x.dta", clear
+assert _N == 6
+_data 7
+_logged "`root'/rev3.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 459
+_log_has "`root'/rev3.log" "the file could not be hashed"
+assert "`r(found)'" == "1"
+use "`d'/x.dta", clear
+assert _N == 6                                       // untouched
+global DW_TEST_FAILHASH ""
+
 * 7. An invalid collaboration value stops.
 local d "`root'/bad"
 _proj "`d'" "two-producer"
@@ -273,10 +318,9 @@ assert "`r(found)'" == "1"
 _log_has "`root'/bad.log" "Fix: correct the value"
 assert "`r(found)'" == "1"
 
-* 8. Without Stata's Python a multi-producer write cannot be guarded: it
-*    stops, file untouched, unless -takeover-, recorded as unguarded. A
-*    stand-in -_dw_py- reports no Python (a program in memory is used
-*    before the .ado on the adopath).
+* 8. Without -shell- a multi-producer write cannot be guarded: it stops,
+*    file untouched, unless -takeover-, recorded as unguarded.
+*    $DW_TEST_NOSHELL makes -_dw_shell- behave as if -shell- were disabled.
 local d "`root'/nopy"
 _proj "`d'" "multi-producer"
 cd "`d'"
@@ -284,31 +328,114 @@ dw_collaboration, refresh
 global dw_session_start "2999-01-01T00:00:00+0000"
 _data 2
 dw_save, filename(x) path("`d'") idvars(id)
-capture program drop _dw_py
-program define _dw_py, rclass
-    return scalar ok = 0
-end
+global DW_TEST_NOSHELL 1
 _data 3
 _logged "`root'/nopy.log" dw_save, filename(x) path("`d'") idvars(id)
 assert r(rc) == 459
 _log_has "`root'/nopy.log" "[cso_toolkit.dw_save] Multi-producer project: cannot guard the write to"
 assert "`r(found)'" == "1"
-_log_has "`root'/nopy.log" "Fix: point Stata at a Python"
+_log_has "`root'/nopy.log" "-shell- does not run in this session"
 assert "`r(found)'" == "1"
 use "`d'/x.dta", clear
 assert _N == 2                                       // untouched
 _data 3
 _logged "`root'/nopy2.log" dw_save, filename(x) path("`d'") idvars(id) takeover
 assert r(rc) == 0
-_log_has "`root'/nopy2.log" "without the multi-producer guards (no Python)"
+_log_has "`root'/nopy2.log" "without the multi-producer guards (no shell)"
 assert "`r(found)'" == "1"
-program drop _dw_py                                  // the .ado again
+global DW_TEST_NOSHELL ""
+global DW_SHELL_OK ""
 _sidecar "`d'/x.dta"
 assert "`r(overrode)'" == "unguarded"
 _lineage "`d'/x.dta"
-assert "`r(prev_sha)'" == "null"                     // nothing hashed without Python
+assert "`r(prev_sha)'" == "null"                     // nothing hashed without shell
 use "`d'/x.dta", clear
 assert _N == 3
+
+* 8b. Without a UTC clock a multi-producer write cannot be guarded either:
+*     the concurrent guard compares UTC times. It stops, file untouched,
+*     naming the clock, unless -takeover-, recorded as unguarded.
+*     $DW_TEST_NOCLOCK makes -_dw_utc- fail.
+local d "`root'/noclock"
+_proj "`d'" "multi-producer"
+cd "`d'"
+dw_collaboration, refresh
+global dw_session_start "2999-01-01T00:00:00+0000"
+_data 2
+dw_save, filename(x) path("`d'") idvars(id)
+global DW_TEST_NOCLOCK 1
+_data 3
+_logged "`root'/noclock.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 459
+_log_has "`root'/noclock.log" "[cso_toolkit.dw_save] Multi-producer project: cannot guard the write to"
+assert "`r(found)'" == "1"
+_log_has "`root'/noclock.log" "the UTC clock could not be read"
+assert "`r(found)'" == "1"
+use "`d'/x.dta", clear
+assert _N == 2                                       // untouched
+* The session start is empty when dw_collaboration could not read the clock.
+macro drop dw_session_start
+quietly dw_collaboration, refresh
+assert "$dw_session_start" == ""
+_data 3
+_logged "`root'/noclock2.log" dw_save, filename(x) path("`d'") idvars(id) takeover
+assert r(rc) == 0
+_log_has "`root'/noclock2.log" "without the multi-producer guards (no UTC clock)"
+assert "`r(found)'" == "1"
+global DW_TEST_NOCLOCK ""
+_sidecar "`d'/x.dta"
+assert "`r(overrode)'" == "unguarded"
+use "`d'/x.dta", clear
+assert _N == 3
+
+* 8c. The hasher (decision 16). Before the save: when the OS hasher does
+*     not run, Mata hashes only files up to 1 MB, a size not known before
+*     saving, so the write stops, nothing written, unless -takeover-. After
+*     the save: a new file that cannot be hashed keeps its data and a
+*     sidecar without sha256, and the write stops with 459; run again, the
+*     hash is recorded. $DW_TEST_FAILHASH makes -_dw_sha256- fail on a path.
+local d "`root'/nohash"
+_proj "`d'" "multi-producer"
+cd "`d'"
+dw_collaboration, refresh
+global dw_session_start "2999-01-01T00:00:00+0000"
+global DW_OSHASH_OK ""
+global DW_TEST_FAILHASH "_dw_sha256.ado"           // the file the hasher is tried on
+_data 2
+_logged "`root'/nohash.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 459
+_log_has "`root'/nohash.log" "the operating system's hasher does not run"
+assert "`r(found)'" == "1"
+capture confirm file "`d'/x.dta"
+assert _rc == 601                                    // nothing written
+_logged "`root'/nohash2.log" dw_save, filename(x) path("`d'") idvars(id) takeover
+assert r(rc) == 0
+_log_has "`root'/nohash2.log" "without the multi-producer guards (no hasher)"
+assert "`r(found)'" == "1"
+assert "$DW_OSHASH_OK" == ""                         // a failure is not kept
+_sidecar "`d'/x.dta"
+assert "`r(overrode)'" == "unguarded"
+local d "`root'/nohash_after"
+_proj "`d'" "multi-producer"
+cd "`d'"
+dw_collaboration, refresh
+global DW_TEST_FAILHASH "nohash_after/x.dta"
+_data 2
+_logged "`root'/nohash3.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 459
+assert "$DW_OSHASH_OK" == "1"                        // the hasher ran on the ado
+_log_has "`root'/nohash3.log" "could not hash it: its sidecar has no sha256"
+assert "`r(found)'" == "1"
+use "`d'/x.dta", clear
+assert _N == 2                                       // the data are written
+_sidecar "`d'/x.dta"
+assert !strpos(" `r(keys)' ", " sha256 ")            // and the sidecar, without sha256
+assert "`r(user)'" != ""
+global DW_TEST_FAILHASH ""
+_logged "`root'/nohash4.log" dw_save, filename(x) path("`d'") idvars(id)
+assert r(rc) == 0
+_sidecar "`d'/x.dta"
+assert "`r(sha_ok)'" == "1"
 
 macro drop dw_collaboration_model dw_project_file dw_session_start
 cd "`repo'"

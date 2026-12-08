@@ -1,9 +1,8 @@
 name: Python tests
 
 # The Python test suites on Windows, macOS and Linux: the package
-# (python/tests), the Python helpers Stata's dw_save calls
-# (stata/tests/test_dw_stata_helpers.py), the parity harness
-# (conformance/tests) and the repository tools. The same command as
+# (python/tests), the parity harness (conformance/tests) and the
+# repository tools. (Stata's dw_save no longer calls Python, #334.) The same command as
 # `sh tools/check --full`. R runs on the same three systems in r-check.yml.
 # Stata cannot run here (no licence on GitHub's runners, #133); run
 # `sh tools/certify` locally for it.
@@ -57,4 +56,4 @@ jobs:
         run: pip install -e "./python[yaml,excel,parquet,http,test]"
 
       - name: Run the tests
-        run: python -m pytest python/tests conformance/tests book/_scripts tools stata/tests -q -rs
+        run: python -m pytest python/tests conformance/tests book/_scripts tools -q -rs

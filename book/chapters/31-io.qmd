@@ -32,7 +32,7 @@ R's `.rds` and Python's `.pkl` play the same role, a fast native object dump. An
 
 ::: {.callout-warning}
 ## Stata reads `.dta`, `.csv` and `.xlsx`, and writes `.dta`
-Parquet, RDS and JSON do not dispatch on the Stata side. A pipeline that needs them routes that step through R or Python and hands Stata a `.dta` (or `.csv`). This is a design boundary: keeping the `.ado` helpers free of external binaries is what keeps them working under AppLocker, the Windows policy on UNICEF laptops that blocks unsigned executables.
+Parquet, RDS and JSON do not dispatch on the Stata side. A pipeline that needs them routes that step through R or Python and hands Stata a `.dta` (or `.csv`). This is a recorded format gap, not a parity bug: Stata 17 has no reader for `.parquet` or `.rds`, and the `.ado` helpers install no third-party binaries, which AppLocker, the Windows policy on UNICEF laptops, would block. The only programs they run are signed operating-system tools and git, through `shell`, for the sidecar's hash, clock and git checks (#334).
 :::
 
 ## Writing: `dw_save`
@@ -490,7 +490,7 @@ run["status"]                                # e.g. "reproduced"
 
 Two arguments change what it reads and says. `inputs_key` (default `"inputs"`) names the input record inside the sidecar's `metadata`, for a project that records its inputs under another name. `warn = FALSE` drops the warning on `output_changed`, for a caller that acts on the status itself. Besides `status`, the result carries `same_inputs` and `same_output` (`NA` / `None` when unknown), the three input lists `inputs_added`, `inputs_removed` and `inputs_changed`, and both hashes.
 
-Stata sidecars record `sha256` when Stata's Python integration is available, so `dw_provenance_diff` can compare Stata outputs too. It never stops on a difference; only a missing or invalid current sidecar is an error. The status is yours to act on: log it, fail a CI job on `output_changed`, or follow up with `dw_compare`.
+Stata sidecars record `sha256` when Stata's `shell` can run (#334), so `dw_provenance_diff` can compare Stata outputs too. It never stops on a difference; only a missing or invalid current sidecar is an error. The status is yours to act on: log it, fail a CI job on `output_changed`, or follow up with `dw_compare`.
 
 ### `dw_merge`: a join that checks its cardinality
 

@@ -2,7 +2,7 @@
   "id": "file_sha256",
   "title": "Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder",
   "surface": [],
-  "surface_detail": "the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata's helper sha256_file()",
+  "surface_detail": "the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256",
   "kind": "json",
   "fixtures": [
     "sha256"
@@ -20,7 +20,7 @@
     "python",
     "stata"
   ],
-  "notes": "The internal helper every sidecar, deposit check and staged copy takes its sha256 from: R .dw_sha256_file() (dw_io.R), Python _sha256_file() (dw_project.py), and for Stata dw_stata_helpers.sha256_file(), which dw_save calls through Stata's Python. The fixtures are byte-exact (.gitattributes: -text): all 256 byte values, CRLF text, the same text with LF, and an empty file. CRLF and LF differ on purpose: a hash is of the bytes, not the content.",
+  "notes": "The internal helper every sidecar, deposit check and staged copy takes its sha256 from: R .dw_sha256_file() (dw_io.R), Python _sha256_file() (dw_project.py), and for Stata _dw_sha256 (the operating system's hasher through -shell-, or SHA-256 in Mata for a file up to 1 MB), which dw_save calls (#334). The fixtures are byte-exact (.gitattributes: -text): all 256 byte values, CRLF text, the same text with LF, and an empty file. CRLF and LF differ on purpose: a hash is of the bytes, not the content.",
   "gaps": {},
   "divergences": {}
 }
