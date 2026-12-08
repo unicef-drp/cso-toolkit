@@ -87,3 +87,11 @@ test_that("floating-point noise is zero: a zero mean, a constant column's SD", {
   expect_identical(.dw_report_fmt(.dw_report_stats(c(0.001, 0.002))[["mean"]]), "0.0015")
 })
 
+# #320: R printed an infinite value as "Inf", Python as "inf".
+test_that("an infinite value prints as inf and -inf, as in Python", {
+  expect_identical(.dw_report_fmt(c(Inf, -Inf)), c("inf", "-inf"))
+  md <- stats_report(c("REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE",
+                       "AAA,2019,ED_1,1.5", "AAA,2020,ED_1,Inf", "BBB,2020,ED_1,-Inf"))
+  expect_true("| AAA | 2 | inf |  | 1.50 | inf |" %in% md)
+  expect_true("| BBB | 1 | -inf |  | -inf | -inf |" %in% md)
+})
