@@ -40,6 +40,20 @@ test_that("dw_compare treats a missing reference path as a first deposit", {
   expect_equal(res$summary$removed, 0)
 })
 
+test_that("a missing current path still stops, with dw_use's envelope", {
+  # #320: only a missing *reference* is a first deposit. A missing current
+  # file is an error in the pipeline, not an empty side.
+  local_state()
+  ref <- data.frame(REF_AREA = c("AGO", "BFA"), OBS_VALUE = c(1, 2),
+                    stringsAsFactors = FALSE)
+  missing_cur <- file.path(local_tempdir(), "no_such_current.csv")
+  err <- tryCatch(dw_compare(missing_cur, ref, by = "REF_AREA", verbose = FALSE),
+                  error = function(e) e)
+  expect_s3_class(err, "error")
+  expect_envelope(err, function_name = "dw_use")
+  expect_match(conditionMessage(err), "no_such_current.csv", fixed = TRUE)
+})
+
 test_that("dw_compare does not warn on a normal non-empty comparison", {
   local_state()
   cur <- data.frame(REF_AREA = c("AGO", "BFA"), OBS_VALUE = c(1, 2),
