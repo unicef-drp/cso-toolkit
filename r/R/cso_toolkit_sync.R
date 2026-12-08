@@ -27,7 +27,7 @@
 # corporate proxies block api.github.com.
 #
 # This file is self-contained apart from dw_io.R (`%||%`, .dw_vd(),
-# .dw_msg(), .dw_dbg(), .try_get()): a consumer vendors it without
+# .dw_msg(), .dw_dbg(), .try_get(), .dw_current_user()): a consumer vendors it without
 # create_project.R, which calls the git helpers defined here.
 #
 # Line endings: the toolkit pins LF (.gitattributes), so a vendored file
