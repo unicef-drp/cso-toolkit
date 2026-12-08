@@ -1307,8 +1307,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>CSO_GIT_TIMEOUT</code></td>
-<td><code>dw_save</code> in all three languages</td>
-<td>Seconds each git call may take in a multi-producer project; default 60, fractions round up to a whole second (<a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>).</td>
+<td><code>dw_save</code> in R and Python</td>
+<td>Seconds each git call may take in a multi-producer project; default 60, fractions round up to a whole second (<a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>). Stata has no timeout: its git calls go through <code>shell</code>, which waits, but they are local and cannot wait on a prompt or a lock.</td>
 </tr>
 <tr class="even">
 <td><code>CSO_TOOLKIT_ROOT</code></td>

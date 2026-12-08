@@ -570,7 +570,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Parquet, RDS and JSON do not dispatch on the Stata side. A pipeline that needs them routes that step through R or Python and hands Stata a <code>.dta</code> (or <code>.csv</code>). This is a design boundary: keeping the <code>.ado</code> helpers free of external binaries is what keeps them working under AppLocker, the Windows policy on UNICEF laptops that blocks unsigned executables.</p>
+<p>Parquet, RDS and JSON do not dispatch on the Stata side. A pipeline that needs them routes that step through R or Python and hands Stata a <code>.dta</code> (or <code>.csv</code>). This is a recorded format gap, not a parity bug: Stata 17 has no reader for <code>.parquet</code> or <code>.rds</code>, and the <code>.ado</code> helpers install no third-party binaries, which AppLocker, the Windows policy on UNICEF laptops, would block. The only programs they run are signed operating-system tools and git, through <code>shell</code>, for the sidecar’s hash, clock and git checks (#334).</p>
 </div>
 </div>
 </section>
@@ -1023,7 +1023,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>Two arguments change what it reads and says. <code>inputs_key</code> (default <code>"inputs"</code>) names the input record inside the sidecar’s <code>metadata</code>, for a project that records its inputs under another name. <code>warn = FALSE</code> drops the warning on <code>output_changed</code>, for a caller that acts on the status itself. Besides <code>status</code>, the result carries <code>same_inputs</code> and <code>same_output</code> (<code>NA</code> / <code>None</code> when unknown), the three input lists <code>inputs_added</code>, <code>inputs_removed</code> and <code>inputs_changed</code>, and both hashes.</p>
-<p>Stata sidecars record <code>sha256</code> when Stata’s Python integration is available, so <code>dw_provenance_diff</code> can compare Stata outputs too. It never stops on a difference; only a missing or invalid current sidecar is an error. The status is yours to act on: log it, fail a CI job on <code>output_changed</code>, or follow up with <code>dw_compare</code>.</p>
+<p>Stata sidecars record <code>sha256</code> when Stata’s <code>shell</code> can run (#334), so <code>dw_provenance_diff</code> can compare Stata outputs too. It never stops on a difference; only a missing or invalid current sidecar is an error. The status is yours to act on: log it, fail a CI job on <code>output_changed</code>, or follow up with <code>dw_compare</code>.</p>
 </section>
 <section id="dw_merge-a-join-that-checks-its-cardinality" class="level3" data-number="5.6.3">
 <h3 data-number="5.6.3" class="anchored" data-anchor-id="dw_merge-a-join-that-checks-its-cardinality"><span class="header-section-number">5.6.3</span> <code>dw_merge</code>: a join that checks its cardinality</h3>
