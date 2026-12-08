@@ -2034,6 +2034,19 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 		}
 		if (changed) data.table::set(dt, j = j, value = x)
 	}
+	# A text column read as a factor (stringsAsFactors = TRUE) gets the same
+	# two rules on its levels; it kept "" and doubled quotes (#320).
+	for (j in which(vapply(dt, is.factor, logical(1)))) {
+		x <- dt[[j]]
+		lv <- levels(x)
+		new <- lv
+		if (unescape) new <- gsub('""', '"', new, fixed = TRUE)
+		if (blank_na) new[new == ""] <- NA_character_
+		if (!identical(new, lv)) {
+			levels(x) <- new
+			data.table::set(dt, j = j, value = x)
+		}
+	}
 	dt
 }
 
