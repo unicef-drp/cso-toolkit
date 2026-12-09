@@ -226,8 +226,11 @@ program define _fc_main
             if "`r(sha256)'" == "`big_ref'" _fc_rec "4b OS hasher, 2 MB" PASS "correct hash of a file over Mata's 1 MB limit"
             else _fc_rec "4b OS hasher, 2 MB" FAIL "got '`r(sha256)'' by '`r(method)''"
             _dw_sha256 using "`d2'/abc file.txt", nomata
+            * No hash is a WARN: dw_save then falls back to Mata or stops.
+            * A wrong hash is a FAIL: dw_save would record it as the file's.
             if "`r(sha256)'" == "`abc_ref'" _fc_rec "4c OS hasher, accents" PASS "correct hash in a folder with accented letters"
-            else _fc_rec "4c OS hasher, accents" WARN "no hash in a folder with accented letters (dw_save falls back to Mata up to 1 MB, then stops loudly)"
+            else if "`r(sha256)'" == "" _fc_rec "4c OS hasher, accents" WARN "no hash in a folder with accented letters (dw_save falls back to Mata up to 1 MB, then stops loudly)"
+            else _fc_rec "4c OS hasher, accents" FAIL "wrong hash in a folder with accented letters: got '`r(sha256)'' by '`r(method)''; dw_save would record it"
         }
         else {
             _fc_rec "4a OS hasher" SKIP "no -shell-"
