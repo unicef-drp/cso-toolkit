@@ -35,7 +35,7 @@ Assembles state from four sources:
 
 Writes `data/state.json` (master) and a dated copy under `data/history/YYYY-MM-DD/state.json`.
 
-Each source has its own `tryCatch`; a missing source warns and is recorded as empty in `state.json`.
+Each source has its own `tryCatch`; a missing source warns and is recorded as empty in `state.json`. A token GitHub refuses (HTTP 401/403), a missing `DW_PROD_READ_TOKEN`, or an unreachable DW-Production is also recorded as a data-source problem: the dashboard is still built and deployed, but the workflow's `data-sources` job then fails the run, and the "Collect indicators" step lists the problems in its summary. Locally, `collect.R` only warns.
 
 ### `render.R`
 

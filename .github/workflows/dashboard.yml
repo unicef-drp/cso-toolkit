@@ -54,6 +54,10 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    outputs:
+      # Count of data-source problems collect.R recorded (refused token,
+      # missing DW_PROD_READ_TOKEN, unreachable DW-Production). Empty when none.
+      source_problems: ${{ steps.collect.outputs.source_problems }}
     permissions:
       contents: write
       pages: write
@@ -85,6 +89,7 @@ jobs:
         shell: Rscript {0}
 
       - name: Collect indicators
+        id: collect
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DW_PROD_READ_TOKEN: ${{ secrets.DW_PROD_READ_TOKEN }}
@@ -241,3 +246,21 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  data-sources:
+    # collect.R tolerates a failing source so the rest of the dashboard still
+    # publishes, which once hid an expired DW_PROD_READ_TOKEN behind green runs
+    # for about five months. This job runs after the deploy and fails the run
+    # whenever collect.R recorded a problem; the details are in the
+    # "Collect indicators" step's annotations and summary.
+    needs: [refresh, deploy]
+    if: ${{ !cancelled() && needs.refresh.outputs.source_problems != '' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Fail on data-source problems
+        env:
+          N: ${{ needs.refresh.outputs.source_problems }}
+        run: |
+          echo "::error::collect.R recorded $N data-source problem(s); see the refresh job's 'Collect indicators' summary. A refused token usually means DW_PROD_READ_TOKEN expired: rotate the secret and re-run."
+          exit 1
