@@ -71,6 +71,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   coverage tables (`dw_save`, `dw_use`) and the IO chapter: Stata 17 has
   no reader for them, so that step runs in R or Python.
 
+- **Stata's SHA-256 fallback in Mata is about four times faster (#334).**
+  `_dw_sha256` still asks the operating system's hasher first and hashes
+  in Mata only when that fails, for a file up to 1 MB; the hash and the
+  limit are unchanged. The Mata code now keeps each 32-bit word as a row
+  of bits and computes the message schedule for all blocks at once:
+  about 11 s per MB against 41 s for the byte-table version, measured in
+  one session on a busy laptop. The native-helpers suite also checks the
+  lengths around the padding boundaries and the 1 MB limit.
+
 ### Fixed
 
 - **The dashboard run fails when a data source's token is refused.** An
