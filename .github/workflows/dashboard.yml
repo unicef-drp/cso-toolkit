@@ -262,5 +262,5 @@ jobs:
         env:
           N: ${{ needs.refresh.outputs.source_problems }}
         run: |
-          echo "::error::collect.R recorded $N data-source problem(s); see the refresh job's 'Collect indicators' summary. A refused token usually means DW_PROD_READ_TOKEN expired: rotate the secret and re-run."
+          echo "::error::collect.R recorded $N data-source problem(s); see the annotations and the run's summary page. A refused token usually means DW_PROD_READ_TOKEN expired: rotate the secret, then use 'Re-run all jobs' or run the workflow again ('Re-run failed jobs' reuses the old result and fails again)."
           exit 1

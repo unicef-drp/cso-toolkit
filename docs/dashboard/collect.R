@@ -28,9 +28,10 @@
 # Idempotent. Tolerant to missing optional sources (each block has its
 # own tryCatch and logs a warning).
 #
-# Tolerant is not silent: a token GitHub refuses (HTTP 401/403), a missing
-# DW_PROD_READ_TOKEN, or an unreachable DW-Production is recorded as a
-# data-source problem. The dashboard is still built without that data, but
+# Tolerant is not silent: a token GitHub refuses or rate-limits (HTTP
+# 401/403/429), a missing DW_PROD_READ_TOKEN, an unreachable DW-Production,
+# or an unreadable DW-Production code tree is recorded as a data-source
+# problem. The dashboard is still built without that data, but
 # on GitHub Actions report_health() emits an error annotation, a step-summary
 # list and the step output `source_problems`, and the workflow's
 # `data-sources` job then fails the run. (Before this, an expired
@@ -163,14 +164,19 @@ gh_api <- function(endpoint, token = NULL, paginate = FALSE) {
       error = function(e) ""
     )
     # Defensive: never surface a token even if a future error echoes one.
-    err_msg <- gsub("gh[oprsu]_[A-Za-z0-9_]+", "<redacted>", err_msg)
+    err_msg <- gsub("gh[oprsu]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+", "<redacted>", err_msg)
     log_warn(sprintf("gh api %s failed (status %s): %s", endpoint, status, err_msg))
     # A refused token is not a transient glitch: record it so the run fails.
-    # (403 also covers SSO enforcement and rate limits; both need a person.)
-    refused <- regmatches(err_msg, regexpr("HTTP 40[13]", err_msg))
+    # 403 also covers SSO enforcement and primary rate limits, 429 secondary
+    # rate limits; a rate limit clears by itself, so the message says both.
+    # Name the token the endpoint used, so the advice points at the right one.
+    refused <- regmatches(err_msg, regexpr("HTTP 40[13]|HTTP 429", err_msg))
     if (length(refused) || grepl("Bad credentials|SAML", err_msg)) {
-      note_problem(sprintf("GitHub refused %s (%s); check the token",
-                           parts[1], if (length(refused)) refused else "auth"))
+      tok_name <- if (grepl("unicef-drp/DW-Production", parts[1], fixed = TRUE))
+        "DW_PROD_READ_TOKEN" else "GITHUB_TOKEN"
+      note_problem(sprintf("GitHub refused or rate-limited %s (%s): check %s",
+                           parts[1], if (length(refused)) refused else "auth",
+                           tok_name))
     }
     return(NULL)
   }
@@ -499,6 +505,12 @@ collect_topics <- function() {
   base <- "01_dw_prep/012_codes/"
   tree <- gh_api("repos/unicef-drp/DW-Production/git/trees/HEAD?recursive=1",
                  token, paginate = FALSE)
+  if (is.null(tree)) {
+    # e.g. a fine-grained PAT without Contents access gets 404 here while the
+    # PR/issue endpoints still work; without this the topics vanish silently.
+    log_warn("Topics: DW-Production code tree could not be read; topics are empty")
+    note_problem("DW-Production topics unavailable: the code tree could not be read with DW_PROD_READ_TOKEN")
+  }
   paths   <- vapply(tree$tree %||% list(), function(x) x$path %||% "", character(1))
   rel     <- sub(base, "", grep(paste0("^", base), paths, value = TRUE), fixed = TRUE)
   folders <- sort(unique(sub("/.*$", "", rel[grepl("/", rel)])))
@@ -550,9 +562,11 @@ report_health <- function() {
     summ <- Sys.getenv("GITHUB_STEP_SUMMARY")
     if (nzchar(summ)) {
       cat(c("### Dashboard data-source problems", "", paste0("- ", probs), "",
-            paste("The dashboard was still built and deployed, without this data;",
-                  "the `data-sources` job fails the run. If GitHub refused a token,",
-                  "rotate `DW_PROD_READ_TOKEN` and re-run the workflow."), ""),
+            paste("The dashboard is still built and deployed without this data,",
+                  "unless a later step fails; the `data-sources` job then fails the run.",
+                  "If GitHub refused a token, rotate the one named above, then use",
+                  "**Re-run all jobs** or run the workflow again: *Re-run failed jobs*",
+                  "reuses this step's old result and fails again."), ""),
           sep = "\n", file = summ, append = TRUE)
     }
   }
@@ -560,6 +574,7 @@ report_health <- function() {
 }
 
 main <- function() {
+  HEALTH_PROBLEMS <<- character()   # fresh per run, also when sourced twice
   state <- build_state()
   report_health()
 

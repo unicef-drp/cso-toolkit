@@ -76,11 +76,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 - **The dashboard run fails when a data source's token is refused.** An
   expired `DW_PROD_READ_TOKEN` left the nightly `dashboard` run green for
   about five months while every DW-Production call returned "Bad
-  credentials". `collect.R` now records a refused token (HTTP 401/403), a
-  missing `DW_PROD_READ_TOKEN` and an unreachable DW-Production. The
-  dashboard is still built and deployed without that data, and a new
-  `data-sources` job then fails the run, with the problems listed in the
-  "Collect indicators" step's summary. Local runs only warn, as before.
+  credentials". `collect.R` now records a refused or rate-limited token
+  (HTTP 401/403/429, naming the token to check), a missing
+  `DW_PROD_READ_TOKEN`, an unreachable DW-Production and an unreadable
+  DW-Production code tree. The dashboard is still built and deployed
+  without that data, and a new `data-sources` job then fails the run, with
+  the problems as error annotations and on the run's summary page. After
+  rotating a token, use *Re-run all jobs*: *Re-run failed jobs* reuses the
+  old result. Local runs only warn, as before. Error text from `gh` now
+  also masks fine-grained tokens (`github_pat_…`).
 
 Small follow-ups from the review of the QA revisit's step 4 (#320):
 
