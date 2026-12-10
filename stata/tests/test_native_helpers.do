@@ -57,7 +57,8 @@ assert _rc == 198
 
 *------------------------------------------------------------------
 * 2. _dw_sha256: the FIPS 180-4 vectors through Mata; the OS hasher and
-*    Mata agree; spaces and non-ASCII in the path; missing file, folder
+*    Mata agree; spaces and non-ASCII in the path; the padding boundaries;
+*    Mata's 1 MB limit; missing file, folder
 *------------------------------------------------------------------
 * The vectors as files, hashed in Mata (-noos-); Mata in an ado-file is
 * private to it, so the tests go through the command. 56 bytes is the
@@ -104,6 +105,34 @@ assert "`r(sha256)'" == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991
 _dw_sha256 using "`e'", noos
 assert "`r(method)'" == "mata"
 assert "`r(sha256)'" == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+* Lengths around the padding boundaries (55/56 and 63/64/65 bytes, then the
+* same one block on): Mata and the OS hasher agree.
+foreach L in 55 56 57 63 64 65 119 120 121 {
+    local p "`root'/len`L'.txt"
+    mata: fh = fopen(st_local("p"), "w"); fwrite(fh, `L' * "a"); fclose(fh)
+    _dw_sha256 using "`p'"
+    assert "`r(method)'" == "os"
+    local o "`r(sha256)'"
+    _dw_sha256 using "`p'", noos
+    assert "`r(method)'" == "mata"
+    assert "`r(sha256)'" == "`o'"
+}
+
+* Mata's limit: a file of exactly 1 MB is hashed, and agrees with the OS
+* hasher; one byte more is not hashed.
+local m "`root'/one_mb.bin"
+mata: fh = fopen(st_local("m"), "w"); fwrite(fh, char(mod((1..1048576) :* 7919, 256))); fclose(fh)
+_dw_sha256 using "`m'"
+assert "`r(method)'" == "os"
+local o "`r(sha256)'"
+_dw_sha256 using "`m'", noos
+assert "`r(method)'" == "mata"
+assert "`r(sha256)'" == "`o'"
+mata: fh = fopen(st_local("m"), "a"); fwrite(fh, "x"); fclose(fh)
+_dw_sha256 using "`m'", noos
+assert "`r(method)'" == "none"
+assert "`r(sha256)'" == ""
 
 * No shell: Mata for a small file, nothing for a large one.
 global DW_TEST_NOSHELL 1
