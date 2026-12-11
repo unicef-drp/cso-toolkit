@@ -8,6 +8,26 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **`dw_region_map()`: one region map for every sector (#40, #361; R
+  only).** It returns one row per region and member country for every
+  regional grouping of the Country and Region Metadata release: the
+  columns are `GROUPING`, `REGION`, `REGION_NAME`, `REF_AREA` and
+  `derived`. The map is read from `country_region.csv` at a pinned
+  commit. The default is the release of 7 November 2026 (157 regions in
+  20 groupings), and the file's SHA-256 is checked on every read. The
+  file is kept as a frozen remote file under `dw_frozen_root`, with a
+  `.provenance.json`. The repository is private: in producer mode a
+  missing file is fetched with the GitHub CLI or a token, and in reviewer
+  mode it must already be frozen. `ref`, or
+  `options(dw.region_ref = "<commit>")`, reads another release. Three
+  gaps of the release are filled by rule and marked `derived`, each only
+  while the release lacks the code or the member: `ESH` joins
+  `AU_NORTHERN_AFRICA`; `AU_AFRICA` is the union of the African Union
+  regions; `UNSDG_OCEANIAexAUSNZL` is `UNSDG_OCEANIA` without
+  `UNSDG_AUSTRALIANEWZEALAND`. `derive = FALSE` returns the release as
+  published. A new parity case, `region_map`, checks it. Python and
+  Stata ports are tracked in #339.
+
 - **Syncing a Python package copy (#230).** The vendoring manifest takes
   one folder entry, `cso_toolkit/`, for the package copy in
   `00_functions/cso_toolkit/`. `cso_toolkit_diff()`, `cso_toolkit_pull()`
@@ -34,6 +54,27 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   pass on a sector Stata user's laptop is a gate for the next release.
 
 ### Changed
+
+- **`dw_regions()` reads the region release and aggregates to every
+  grouping (#40, #361). Breaking.** The region map now comes from
+  `dw_region_map()`, not from one taxonomy file of
+  `unicef-drp/Country-and-Region-Metadata`. That fetch never worked
+  outside a cache: it asked for a path that returns 404 and looked for
+  column names the files do not have (#361). What changes for a caller:
+  - `taxonomy` now takes grouping codes of the release, and its default
+    is `NULL`, every grouping. A call without `taxonomy` returns a row
+    for each of the 159 regions (157 in the release and two derived),
+    not only the UNICEF reporting regions. Pass
+    `taxonomy = "UNICEF_REP_REG_GLOBAL"` for those alone.
+  - The old cache, `_apis/github_raw/regions_<taxonomy>.rds`, is no
+    longer read. The frozen release file is, as described under
+    `dw_region_map()`.
+  - A new argument, `ref`, names the commit of the release.
+  - The warning about unmapped countries now reads "in no region of any
+    grouping".
+  - Region codes and members are the release's. One code of the old
+    files has another name there: `SDGRC_ARAB` is `SDGRC_ESCWA_ARAB`,
+    with the same 22 members.
 
 - **Stata's `dw_save` and `dw_collaboration` no longer need Python
   (#334, phase 0 of three-language parity).** The file's `sha256`, the
