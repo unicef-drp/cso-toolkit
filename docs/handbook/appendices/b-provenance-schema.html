@@ -538,7 +538,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>sha256</code></td>
 <td>string | null</td>
-<td>Hex SHA-256 of the primary file’s bytes, computed after the file is written. In R it is <code>null</code> when the optional <code>digest</code> package is not installed; Stata writes it with the operating system’s hasher through <code>shell</code> (#334), or in Mata for a file up to 1 MB when the hasher fails, and omits the key when <code>shell</code> cannot run (#191).</td>
+<td>Hex SHA-256 of the primary file’s bytes, computed after the file is written. In R it is <code>null</code> when the optional <code>digest</code> package is not installed; Stata writes it with the operating system’s hasher through <code>shell</code> (#334), or, when the hasher fails, with Stata’s own Java (Stata 17 or later) or in Mata for a file up to 1 MB, and omits the key when none of the three gives a hash (#191).</td>
 <td>R / Py / Stata</td>
 </tr>
 <tr class="odd">
@@ -864,7 +864,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"_end"</span><span class="fu">:</span> <span class="st">"true"</span></span>
 <span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
 <span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The <code>datasignature</code> value above — <code>"9:9(12345):..."</code> — is a colon-delimited string of variable count, observation count, and two checksums, opaque by design. It is written alongside <code>sha256</code>, and is the only hash when Stata runs without Python: such a session writes no <code>sha256</code> key and a local <code>written_at</code> (<code>28 Jun 2026 14:03:51</code>).</p>
+<p>The <code>datasignature</code> value above — <code>"9:9(12345):..."</code> — is a colon-delimited string of variable count, observation count, and two checksums, opaque by design. It is written alongside <code>sha256</code>, and is the only hash when no route gives Stata a <code>sha256</code> (see the <code>sha256</code> row above): that sidecar has no <code>sha256</code> key. A session where <code>shell</code> cannot run writes a local <code>written_at</code> (<code>28 Jun 2026 14:03:51</code>).</p>
 <div class="callout callout-style-simple callout-warning callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -875,7 +875,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>When <code>shell</code> can run (#334), a Stata sidecar records the file’s <code>sha256</code> — a hash of the file’s <em>bytes</em> — as R and Python do (#191), so byte-level checks such as <code>dw_verify_z(compare = "sha256")</code> and <code>dw_provenance_diff()</code> work across all three languages. <code>datasignature</code> is extra and Stata-only: a hash of the <em>dataset’s variables and values</em>, computed by Stata’s built-in <code>datasignature</code> command. It is not comparable to <code>sha256</code>: a <code>.dta</code> and a <code>.csv</code> of the same logical table have different bytes (so different <code>sha256</code>) but could share a <code>datasignature</code>; conversely the same <code>datasignature</code> says nothing about file-byte equality. <code>datasignature</code> is Stata-native, and needs nothing outside Stata. When <code>shell</code> cannot run, Stata records only <code>datasignature</code>, and that file’s integrity can be checked only inside Stata, against <em>its own</em> <code>datasignature</code>.</p>
+<p>A Stata sidecar records the file’s <code>sha256</code> — a hash of the file’s <em>bytes</em> — as R and Python do (#191, #334), so byte-level checks such as <code>dw_verify_z(compare = "sha256")</code> and <code>dw_provenance_diff()</code> work across all three languages. <code>datasignature</code> is extra and Stata-only: a hash of the <em>dataset’s variables and values</em>, computed by Stata’s built-in <code>datasignature</code> command. It is not comparable to <code>sha256</code>: a <code>.dta</code> and a <code>.csv</code> of the same logical table have different bytes (so different <code>sha256</code>) but could share a <code>datasignature</code>; conversely the same <code>datasignature</code> says nothing about file-byte equality. <code>datasignature</code> is Stata-native, and needs nothing outside Stata. When no route gives a <code>sha256</code> (the operating system’s hasher, Stata’s Java, Mata for a file up to 1 MB), Stata records only <code>datasignature</code>, and that file’s integrity can be checked only inside Stata, against <em>its own</em> <code>datasignature</code>.</p>
 </div>
 </div>
 <p>The other differences are smaller but worth cataloguing:</p>
