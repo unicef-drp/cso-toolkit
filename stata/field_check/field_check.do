@@ -206,7 +206,7 @@ program define _fc_main
             file write `fh' %3s "abc"
             file close `fh'
         }
-        * 2 MB, over Mata's 1 MB limit: only the OS hasher can hash it.
+        * 2 MB, over Mata's 1 MB limit: only the OS hasher or Java can hash it.
         tempname fh
         file open `fh' using "`d1'/big file.bin", write binary replace
         forvalues i = 1/131072 {
@@ -215,21 +215,23 @@ program define _fc_main
         file close `fh'
 
         if `shell_ok' {
-            _dw_sha256 using "`d1'/abc file.txt", nomata
+            * -nojava nomata-: 4a to 4c test the OS hasher alone.
+            _dw_sha256 using "`d1'/abc file.txt", nojava nomata
             if "`r(sha256)'" == "`abc_ref'" & "`r(method)'" == "os" _fc_rec "4a OS hasher" PASS "correct hash of a 3-byte file (path with spaces)"
             else _fc_rec "4a OS hasher" FAIL "got '`r(sha256)'' by '`r(method)''"
             if "`r(sha256)'" != "`abc_ref'" & `win' {
                 quietly _dw_shell, cmd(certutil -hashfile "`d1'/abc file.txt" SHA256)
                 _fc_show
             }
-            _dw_sha256 using "`d1'/big file.bin", nomata
+            _dw_sha256 using "`d1'/big file.bin", nojava nomata
             if "`r(sha256)'" == "`big_ref'" _fc_rec "4b OS hasher, 2 MB" PASS "correct hash of a file over Mata's 1 MB limit"
             else _fc_rec "4b OS hasher, 2 MB" FAIL "got '`r(sha256)'' by '`r(method)''"
-            _dw_sha256 using "`d2'/abc file.txt", nomata
-            * No hash is a WARN: dw_save then falls back to Mata or stops.
+            _dw_sha256 using "`d2'/abc file.txt", nojava nomata
+            * No hash is a WARN: dw_save then falls back to Java or Mata, or
+            * stops.
             * A wrong hash is a FAIL: dw_save would record it as the file's.
             if "`r(sha256)'" == "`abc_ref'" _fc_rec "4c OS hasher, accents" PASS "correct hash in a folder with accented letters"
-            else if "`r(sha256)'" == "" _fc_rec "4c OS hasher, accents" WARN "no hash in a folder with accented letters (dw_save falls back to Mata up to 1 MB, then stops loudly)"
+            else if "`r(sha256)'" == "" _fc_rec "4c OS hasher, accents" WARN "no hash in a folder with accented letters (dw_save falls back to Java in Stata 17+, see 4e, or to Mata up to 1 MB, then stops loudly)"
             else _fc_rec "4c OS hasher, accents" FAIL "wrong hash in a folder with accented letters: got '`r(sha256)'' by '`r(method)''; dw_save would record it"
         }
         else {
@@ -237,9 +239,22 @@ program define _fc_main
             _fc_rec "4b OS hasher, 2 MB" SKIP "no -shell-"
             _fc_rec "4c OS hasher, accents" SKIP "no -shell-"
         }
-        _dw_sha256 using "`d1'/abc file.txt", noos
-        if "`r(sha256)'" == "`abc_ref'" & "`r(method)'" == "mata" _fc_rec "4d Mata hasher" PASS "correct hash (the fallback for files up to 1 MB)"
+        _dw_sha256 using "`d1'/abc file.txt", noos nojava
+        if "`r(sha256)'" == "`abc_ref'" & "`r(method)'" == "mata" _fc_rec "4d Mata hasher" PASS "correct hash (the last fallback, for files up to 1 MB)"
         else _fc_rec "4d Mata hasher" FAIL "got '`r(sha256)'' by '`r(method)''"
+        * 4e. Java, the fallback when the OS hasher gives no hash (Stata
+        * 17+). No hash is a WARN: it matters only when the OS hasher fails
+        * too. A wrong hash is a FAIL: dw_save would record it.
+        if c(stata_version) >= 17 {
+            _dw_sha256 using "`d1'/big file.bin", noos nomata
+            local j1 "`r(sha256)'"
+            _dw_sha256 using "`d2'/abc file.txt", noos nomata
+            local j2 "`r(sha256)'"
+            if "`j1'" == "`big_ref'" & "`j2'" == "`abc_ref'" _fc_rec "4e Java hasher" PASS "correct hash of a 2 MB file and in a folder with accented letters (the fallback when the OS hasher gives no hash)"
+            else if "`j1'" == "" & "`j2'" == "" _fc_rec "4e Java hasher" WARN "Stata's Java gave no hash; if the OS hasher fails, only files up to 1 MB are hashed (in Mata)"
+            else _fc_rec "4e Java hasher" FAIL "got '`j1'' for the 2 MB file and '`j2'' in the folder with accented letters; dw_save would record it"
+        }
+        else _fc_rec "4e Java hasher" INFO "Stata `c(stata_version)' has no -java:-; if the OS hasher fails, only files up to 1 MB are hashed (in Mata)"
     }
     if _rc _fc_rec "4 SHA-256" FAIL "stopped with error r(`=_rc')"
 
