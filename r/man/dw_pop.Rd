@@ -73,6 +73,7 @@ pop_sahel <- dw_pop(countries = c("BFA", "MLI", "NER", "TCD"))
   [dw_api_fetch()] for the underlying cache mechanics.
 
 Other demographics: 
+\code{\link{dw_region_map}()},
 \code{\link{dw_regions}()}
 }
 \concept{demographics}
