@@ -60,20 +60,28 @@ its source, and two Stata helper files that projects vendored are removed
 
 ### Added
 
-- **`dw_region_map()`: one region map for every sector (#40, #361; R
-  only).** It returns one row per region and member country for every
-  regional grouping of the Country and Region Metadata release: the
-  columns are `GROUPING`, `REGION`, `REGION_NAME`, `REF_AREA` and
-  `derived`. The map is read from `country_region.csv` at a pinned
-  commit. The default is the release of 7 November 2026 (157 regions in
-  20 groupings), and the file's SHA-256 is checked on every read. The
-  file is kept as a frozen remote file under `dw_frozen_root`, with a
-  `.provenance.json`. The repository is private: in producer mode a
-  missing file is fetched with the GitHub CLI or a token, and in reviewer
-  mode it must already be frozen. `ref`, or
-  `options(dw.region_ref = "<commit>")`, reads another release. Three
-  gaps of the release are filled by rule and marked `derived`, each only
-  while the release lacks the code or the member: `ESH` joins
+- **`dw_groupings()`: one map of groups and member countries for every
+  sector (#40, #361, #363; R only).** It returns one row per group and
+  member country for every grouping of the Country and Region Metadata
+  release: the columns are `GROUPING`, `GROUP`, `GROUP_NAME`, `REF_AREA`
+  and `derived`. A group is a geographic region or a thematic set of
+  countries (an income group, the small island developing States), hence
+  the name. The map is read from `country_region.csv` at a pinned
+  commit. The default is the release of 7 November 2026 (157 groups in
+  20 groupings); its SHA-256 is recorded in the toolkit and checked on
+  every read. The file is kept as a frozen remote file under
+  `dw_frozen_root`, with a `.provenance.json`. The repository is
+  private: in producer mode a missing file is fetched with the GitHub
+  CLI or a token, and in reviewer mode it must already be frozen. The
+  fetch follows the rule of a frozen remote file: reviewer mode alone
+  forbids it, and `dw_apis_allowed` is not consulted. `ref`, or
+  `options(dw.grouping_ref = "<commit>")`, reads another release; it
+  must be a full commit hash, and a file of another commit is checked
+  against the `sha256` of its `.provenance.json`. `GROUP_NAME` is one
+  name per group. A member the release lists without an ISO3 code is
+  left out (77 rows of the default release). Three gaps of the release
+  are filled by rule and marked `derived`, each only while the release
+  gives the group or the member no ISO3 code: `ESH` joins
   `AU_NORTHERN_AFRICA`; `AU_AFRICA` is the union of the African Union
   regions; `UNSDG_OCEANIAexAUSNZL` is `UNSDG_OCEANIA` without
   `UNSDG_AUSTRALIANEWZEALAND`. `derive = FALSE` returns the release as
@@ -107,24 +115,33 @@ its source, and two Stata helper files that projects vendored are removed
 
 ### Changed
 
-- **`dw_regions()` reads the region release and aggregates to every
-  grouping (#40, #361). Breaking.** The region map now comes from
-  `dw_region_map()`, not from one taxonomy file of
-  `unicef-drp/Country-and-Region-Metadata`. That fetch never worked
+- **`dw_regions()` is now `dw_aggregate_groupings()`, reads the release
+  file and aggregates to every grouping (#40, #361, #363). Breaking.**
+  The groups it aggregates to are not all regions (income groups, small
+  island developing States), so the function is renamed, and `taxonomy`
+  becomes `groupings`. `dw_regions()` stays for now as a deprecated
+  name: it warns once a session, passes `taxonomy` on as `groupings`,
+  and will be removed in a later minor release. The map of groups and
+  countries now comes from `dw_groupings()`, not from one taxonomy file
+  of `unicef-drp/Country-and-Region-Metadata`. That fetch never worked
   outside a cache: it asked for a path that returns 404 and looked for
-  column names the files do not have (#361). What changes for a caller:
-  - `taxonomy` now takes grouping codes of the release, and its default
-    is `NULL`, every grouping. A call without `taxonomy` returns a row
-    for each of the 159 regions (157 in the release and two derived),
-    not only the UNICEF reporting regions. Pass
-    `taxonomy = "UNICEF_REP_REG_GLOBAL"` for those alone.
+  column names the files do not have (#361). What changes for a caller,
+  under either name:
+  - `groupings` (`taxonomy` in `dw_regions()`) takes grouping codes of
+    the release, and its default is `NULL`, every grouping. A call
+    without it returns a row for each of the 159 groups (157 in the
+    release and two derived), not only the UNICEF reporting regions.
+    Pass `groupings = "UNICEF_REP_REG_GLOBAL"` for those alone. Every
+    grouping takes several times longer than one on a large table.
   - The old cache, `_apis/github_raw/regions_<taxonomy>.rds`, is no
     longer read. The frozen release file is, as described under
-    `dw_region_map()`.
+    `dw_groupings()`. Its fetch no longer goes through
+    `dw_api_fetch()`, so `dw_apis_allowed` does not gate it; reviewer
+    mode does.
   - A new argument, `ref`, names the commit of the release.
-  - The warning about unmapped countries now reads "in no region of any
+  - The warning about unmapped countries now reads "in no group of any
     grouping".
-  - Region codes and members are the release's. One code of the old
+  - Group codes and members are the release's. One code of the old
     files has another name there: `SDGRC_ARAB` is `SDGRC_ESCWA_ARAB`,
     with the same 22 members.
 

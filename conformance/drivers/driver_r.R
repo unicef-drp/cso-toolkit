@@ -53,13 +53,20 @@ roundtrip <- function(fixture, ext, id) {
 	out_csv(dw_use(p), id)
 }
 
-# Freeze a synthetic region release under <d>/_frozen, where dw_region_map()
-# reads the file of commit `ref`.
-.cert_region_release <- function(d, ref, frame) {
+# Freeze a synthetic release file under <d>/_frozen, where dw_groupings()
+# reads the file of commit `ref`, with the provenance record that a release
+# other than the toolkit's default is checked against (`record = FALSE`
+# leaves it out). `.cert_ref("c")` is a made-up full commit hash.
+.cert_ref <- function(ch) strrep(ch, 40)
+.cert_region_release <- function(d, ref, frame, record = TRUE) {
 	p <- file.path(d, "_frozen", "raw.githubusercontent.com", "unicef-drp",
 	               "Country-and-Region-Metadata-API-DB", ref, "country_region.csv")
 	dir.create(dirname(p), recursive = TRUE)
 	utils::write.csv(frame, p, row.names = FALSE)
+	if (record) {
+		jsonlite::write_json(list(sha256 = digest::digest(file = p, algo = "sha256")),
+		                     paste0(p, ".provenance.json"), auto_unbox = TRUE)
+	}
 }
 
 # A fresh work folder for a case (normalised, forward slashes).
@@ -249,7 +256,7 @@ cases <- list(
 
 	region_map = function(id) {
 		d <- .cert_fresh(id)
-		.cert_region_release(d, "certify", data.frame(
+		.cert_region_release(d, .cert_ref("c"), data.frame(
 			is_latest = c(rep("True", 10), "False"),
 			unicef_root_code = c(rep("AU_AFRICA", 4), rep("UNSDG_REGION_GLOBAL", 6), "UNSDG_REGION_GLOBAL"),
 			unicef_aggregate_code = c("AU_NORTHERN_AFRICA", "AU_NORTHERN_AFRICA", "AU_NORTHERN_AFRICA",
@@ -261,27 +268,32 @@ cases <- list(
 			native_country_name = c("Algeria", "Egypt", "Sahrawi Republic", "Kenya", "Australia",
 			                        "New Zealand", "Fiji", "Australia", "New Zealand", "Fiji", "France"),
 			stringsAsFactors = FALSE))
-		.cert_region_release(d, "badcolumns", data.frame(iso = "AAA", area = "R1", stringsAsFactors = FALSE))
+		.cert_region_release(d, .cert_ref("b"), data.frame(iso = "AAA", area = "R1", stringsAsFactors = FALSE))
+		.cert_region_release(d, .cert_ref("d"), data.frame(
+			is_latest = "True", unicef_root_code = "G", unicef_aggregate_code = "R1", country_iso3 = "AAA",
+			native_aggregate_name = "", native_country_name = "", stringsAsFactors = FALSE), record = FALSE)
 		refused <- function(expr) {
 			e <- tryCatch({force(expr); NULL}, error = identity)
 			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
 		}
-		pairs <- function(m) I(paste(m$REGION, m$REF_AREA))
+		pairs <- function(m) I(paste(m$GROUP, m$REF_AREA))
 		plain()
-		old <- options(dw.region_ref = "certify")
+		old <- options(dw.grouping_ref = .cert_ref("c"))
 		on.exit({options(old); set_state(dw_frozen_root = NULL); plain()})
 		set_state(dw_mode = "reviewer", dw_frozen_root = file.path(d, "_frozen"))
-		m <- dw_region_map(verbose = FALSE)
+		m <- dw_groupings(verbose = FALSE)
 		out_json(list(
 			columns = I(names(m)),
 			pairs = pairs(m),
 			groupings = I(unique(m$GROUPING)),
 			derived = pairs(m[m$derived, ]),
-			as_released = pairs(dw_region_map(derive = FALSE, verbose = FALSE)),
-			one_grouping = pairs(dw_region_map("AU_AFRICA", verbose = FALSE)),
-			unknown_grouping = refused(dw_region_map("NO_SUCH_GROUPING", verbose = FALSE)),
-			file_without_columns = refused(dw_region_map(ref = "badcolumns", verbose = FALSE)),
-			not_frozen_in_reviewer_mode = refused(dw_region_map(ref = "notfrozen", verbose = FALSE))
+			as_released = pairs(dw_groupings(derive = FALSE, verbose = FALSE)),
+			one_grouping = pairs(dw_groupings("AU_AFRICA", verbose = FALSE)),
+			unknown_grouping = refused(dw_groupings("NO_SUCH_GROUPING", verbose = FALSE)),
+			file_without_columns = refused(dw_groupings(ref = .cert_ref("b"), verbose = FALSE)),
+			not_frozen_in_reviewer_mode = refused(dw_groupings(ref = .cert_ref("0"), verbose = FALSE)),
+			file_without_provenance_record = refused(dw_groupings(ref = .cert_ref("d"), verbose = FALSE)),
+			ref_not_a_full_commit_hash = refused(dw_groupings(ref = "main", verbose = FALSE))
 		), id)
 	},
 
@@ -289,13 +301,13 @@ cases <- list(
 		d <- .cert_fresh(id)
 		dir.create(file.path(d, "_apis", "wb"), recursive = TRUE)
 		file.copy(fx("wb_population_cache.csv"), file.path(d, "_apis", "wb", "wb_population_sp_pop_totl.csv"))
-		# A synthetic region release, frozen where dw_region_map() reads it.
+		# A synthetic region release, frozen where dw_groupings() reads it.
 		release <- function(ref, frame) .cert_region_release(d, ref, frame)
-		release("certify", data.frame(
+		release(.cert_ref("c"), data.frame(
 			is_latest = "True", unicef_root_code = "G", unicef_aggregate_code = c("R1", "R1", "R2", ""),
 			country_iso3 = c("AAA", "BBB", "CCC", "EEE"), native_aggregate_name = "", native_country_name = "",
 			stringsAsFactors = FALSE))
-		release("badcolumns", data.frame(iso = "AAA", area = "R1", stringsAsFactors = FALSE))
+		release(.cert_ref("b"), data.frame(iso = "AAA", area = "R1", stringsAsFactors = FALSE))
 		x <- data.frame(INDICATOR = "X", TIME_PERIOD = 2020L, REF_AREA = c("AAA", "BBB", "CCC", "DDD"),
 		                value = c(10, 20, 30, 40), w = c(1, 3, 2, 5), stringsAsFactors = FALSE)
 		refused <- function(expr) {
@@ -308,30 +320,34 @@ cases <- list(
 			list(areas = I(r$REF_AREA), value = I(r$value))
 		}
 		plain()
-		old <- options(dw.region_ref = "certify")
+		old <- options(dw.grouping_ref = .cert_ref("c"))
 		on.exit({options(old)
 		         set_state(teamsRawDataCanonical = NULL, teamsRawData = NULL, dw_frozen_root = NULL); plain()})
 		set_state(teamsRawDataCanonical = d, teamsRawData = d, dw_mode = "reviewer", dw_apis_allowed = FALSE,
 		          dw_frozen_root = file.path(d, "_frozen"))
 		warned <- NULL
-		by_w <- withCallingHandlers(dw_regions(x, value = "value", weight = "w"),
+		by_w <- withCallingHandlers(dw_aggregate_groupings(x, value = "value", weight = "w"),
 		                            warning = function(w) {warned <<- conditionMessage(w); invokeRestart("muffleWarning")})
 		# 2021: AAA has 110 and BBB none, so BBB takes its latest year (55 in 2022).
 		# Unequal weights, so an unweighted mean (15) would not pass.
-		by_pop <- suppressWarnings(dw_regions(transform(x, TIME_PERIOD = 2021L), value = "value"))
+		by_pop <- suppressWarnings(dw_aggregate_groupings(transform(x, TIME_PERIOD = 2021L), value = "value"))
 		out_json(list(
 			weight_column = regional(by_w),
 			population = regional(by_pop),
 			rows = nrow(by_w),
 			country_rows_kept = identical(as.data.frame(by_w[seq_len(nrow(x)), names(x)]), x),
 			columns_include_input = all(names(x) %in% names(by_w)),
-			unmapped_warning_envelope = !is.null(warned) && grepl("^\\[cso_toolkit\\.dw_regions\\]", warned),
+			unmapped_warning_envelope = !is.null(warned) && grepl("^\\[cso_toolkit\\.dw_aggregate_groupings\\]", warned),
 			unmapped_warning_names_ddd = !is.null(warned) && grepl("DDD", warned, fixed = TRUE),
-			not_a_frame = refused(dw_regions(list(a = 1), value = "value")),
-			missing_column = refused(dw_regions(x[, c("REF_AREA", "value")], value = "value")),
-			reserved_value_name = refused(dw_regions(transform(x, Aggregate = value), value = "Aggregate", weight = "w")),
-			missing_weight_column = refused(dw_regions(x, value = "value", weight = "absent")),
-			taxonomy_without_columns = refused(dw_regions(x, value = "value", weight = "w", ref = "badcolumns"))
+			not_a_frame = refused(dw_aggregate_groupings(list(a = 1), value = "value")),
+			missing_column = refused(dw_aggregate_groupings(x[, c("REF_AREA", "value")], value = "value")),
+			reserved_value_name = refused(dw_aggregate_groupings(transform(x, Aggregate = value), value = "Aggregate", weight = "w")),
+			missing_weight_column = refused(dw_aggregate_groupings(x, value = "value", weight = "absent")),
+			release_without_columns = refused(dw_aggregate_groupings(x, value = "value", weight = "w", ref = .cert_ref("b"))),
+			one_grouping = regional(suppressWarnings(dw_aggregate_groupings(x, value = "value", weight = "w", groupings = "G"))),
+			old_name_same_rows = identical(
+				suppressWarnings(dw_regions(x, value = "value", weight = "w", taxonomy = "G")),
+				suppressWarnings(dw_aggregate_groupings(x, value = "value", weight = "w", groupings = "G")))
 		), id)
 	},
 

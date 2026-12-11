@@ -33,3 +33,7 @@ Thumbs.db
 *.bak
 *.swp
 *.tmp
+
+# Frozen remote files (dw_use() with a URL, dw_groupings()): a developer who
+# runs the toolkit from this checkout must not commit them.
+_frozen/
