@@ -1,9 +1,9 @@
 # Regression tests for dw_regions() (#18).
 #
-# Strategy: drop fixture CSVs at the cache paths for both the WB
-# population fetch and the GitHub-raw region taxonomy, then exercise
-# the merge / aggregate / concatenate pipeline without hitting the
-# network.
+# Strategy: drop a fixture CSV at the cache path of the WB population
+# fetch and freeze a synthetic region release (helper-regions.R), then
+# exercise the merge / aggregate / concatenate pipeline without
+# hitting the network.
 
 .dw_regions_pop_fixture <- function() {
   data.frame(
@@ -23,7 +23,7 @@
   )
 }
 
-.dw_regions_seed_caches <- function(root) {
+.dw_regions_seed_caches <- function(root, taxonomy = NULL, env = parent.frame()) {
   # WB population cache
   wb_dir <- file.path(root, "_apis", "wb")
   dir.create(wb_dir, recursive = TRUE)
@@ -31,11 +31,9 @@
             file = file.path(wb_dir, "wb_population_sp_pop_totl.csv"),
             row.names = FALSE)
 
-  # github_raw default extension is rds, so saveRDS at the rds cache path
-  gh_dir <- file.path(root, "_apis", "github_raw")
-  dir.create(gh_dir, recursive = TRUE)
-  saveRDS(.dw_regions_taxonomy_fixture(),
-          file = file.path(gh_dir, "regions_unicef_rep_reg_global.rds"))
+  # The region release, frozen for the calling test
+  if (is.null(taxonomy)) taxonomy <- .dw_regions_taxonomy_fixture()
+  local_region_release(taxonomy, root = root, .frame = env)
 }
 
 test_that("dw_regions appends regional aggregate rows to country-level input", {
@@ -175,14 +173,14 @@ test_that("dw_regions errors when value column is missing", {
   expect_match(conditionMessage(err), "OBS_VALUE")
 })
 
-test_that("dw_regions warns when a country code is missing from the taxonomy", {
+test_that("dw_regions warns when a country code is in no region", {
   d <- local_tempdir()
   .dw_regions_seed_caches(d)
   local_state(teamsRawData = d, teamsRawDataCanonical = d,
               dw_apis_allowed = FALSE)
 
   national <- data.frame(
-    REF_AREA    = c("BFA", "XXX"),   # XXX not in taxonomy
+    REF_AREA    = c("BFA", "XXX"),   # XXX is in no region
     INDICATOR   = rep("MyInd", 2),
     TIME_PERIOD = rep(2023, 2),
     OBS_VALUE   = c(0.50, 0.10),
@@ -190,7 +188,7 @@ test_that("dw_regions warns when a country code is missing from the taxonomy", {
   )
   expect_warning(
     out <- dw_regions(national, value = "OBS_VALUE"),
-    regexp = "taxonomy"
+    regexp = "in no region of any grouping"
   )
   # XXX still appears as a country row in the input echo
   expect_true("XXX" %in% out$REF_AREA)
@@ -247,6 +245,7 @@ test_that("dw_regions reviewer-mode with empty caches raises the envelope", {
   # NO seeding -- caches are missing on purpose.
   local_state(teamsRawData = d, teamsRawDataCanonical = d,
               dw_apis_allowed = FALSE,
+              dw_frozen_root = file.path(d, "_frozen"),
               dw_mode = "reviewer")
 
   national <- data.frame(
@@ -261,8 +260,8 @@ test_that("dw_regions reviewer-mode with empty caches raises the envelope", {
     error = identity
   )
   expect_s3_class(err, "error")
-  expect_envelope(err, function_name = "dw_api")
-  expect_match(conditionMessage(err), "Reviewer mode forbids live API calls", fixed = TRUE)
+  expect_envelope(err, function_name = "dw_region_map")
+  expect_match(conditionMessage(err), "Reviewer mode forbids fetching from the network", fixed = TRUE)
 })
 
 # ---- QA revisit, apis-aggregation-vendoring gaps 27, 40, 41 and 73 ----
@@ -280,12 +279,10 @@ reg_national <- function(...) {
   )
 }
 
-reg_setup <- function(taxonomy = NULL, env = parent.frame()) {
+reg_setup <- function(taxonomy = NULL, raw = NULL, env = parent.frame()) {
   d <- local_tempdir(.frame = env)
-  .dw_regions_seed_caches(d)
-  if (!is.null(taxonomy)) {
-    saveRDS(taxonomy, file.path(d, "_apis", "github_raw", "regions_unicef_rep_reg_global.rds"))
-  }
+  .dw_regions_seed_caches(d, taxonomy = taxonomy, env = env)
+  if (!is.null(raw)) local_region_release(raw = raw, root = d, .frame = env)
   local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = FALSE,
               .frame = env)
   d
@@ -293,29 +290,68 @@ reg_setup <- function(taxonomy = NULL, env = parent.frame()) {
 
 reg_value <- function(out, area, col = "OBS_VALUE") out[[col]][out$REF_AREA == area]
 
-test_that("dw_regions refuses a non-frame, and a taxonomy without recognised columns", {
+test_that("dw_regions refuses a non-frame, and a region file without recognised columns", {
   reg_setup()
   err <- expect_error(dw_regions(as.list(reg_national()), value = "OBS_VALUE", verbose = FALSE),
                       "`data` must be a data frame", fixed = TRUE)
   expect_envelope(err, "dw_regions")
-  reg_setup(taxonomy = data.frame(code = "BFA", grp = "WCA"))
+  reg_setup(raw = data.frame(code = "BFA", grp = "WCA"))
   err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE),
-                      "lacks recognised country / region columns", fixed = TRUE)
-  expect_envelope(err, "dw_regions")
+                      "lacks recognised columns", fixed = TRUE)
+  expect_envelope(err, "dw_region_map")
   expect_match(conditionMessage(err), "Got: code, grp", fixed = TRUE)
 })
 
-test_that("dw_regions reads alternate taxonomy column names and drops rows without a region", {
+test_that("rows of the release without a region code are dropped, and their countries are named", {
   reg_setup(taxonomy = data.frame(
-    ISO3          = c("BFA", "MLI", "NER", "TCD", "SEN"),
-    UNICEF_REGION = c("WCA", "WCA", "", "ESA", NA),
+    REF_AREA = c("BFA", "MLI", "NER", "TCD", "SEN"),
+    REGION   = c("WCA", "WCA", "", "ESA", NA),
     stringsAsFactors = FALSE))
   w <- expect_warning(out <- dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE),
-                      "2 country code(s) not in taxonomy 'UNICEF_REP_REG_GLOBAL'", fixed = TRUE)
+                      "2 country code(s) in no region of any grouping", fixed = TRUE)
   expect_envelope(w, "dw_regions")
   expect_match(conditionMessage(w), "NER, SEN", fixed = TRUE)
   expect_setequal(setdiff(out$REF_AREA, reg_national()$REF_AREA), c("WCA", "ESA"))
   expect_equal(reg_value(out, "WCA"), (0.50 * 23 + 0.45 * 23) / 46, tolerance = 1e-9)
+})
+
+test_that("every grouping is aggregated by default, and a country counts in each of its regions", {
+  # WCA and ESA split the five countries; SSA, in the same grouping, holds
+  # all of them; INC_LOW, in a second grouping, holds two.
+  reg_setup(taxonomy = data.frame(
+    REF_AREA = c("BFA", "MLI", "NER", "SEN", "TCD", "BFA", "MLI", "NER", "SEN", "TCD", "NER", "TCD"),
+    REGION   = c("WCA", "WCA", "WCA", "WCA", "ESA", rep("SSA", 5), "INC_LOW", "INC_LOW"),
+    GROUPING = c(rep("TEST_REGIONS", 10), "TEST_INCOME", "TEST_INCOME"),
+    stringsAsFactors = FALSE))
+  out <- dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE)
+  expect_setequal(setdiff(out$REF_AREA, reg_national()$REF_AREA), c("WCA", "ESA", "SSA", "INC_LOW"))
+  expect_identical(nrow(out), 9L)
+  expect_equal(reg_value(out, "WCA"), 47.4 / 90, tolerance = 1e-9)
+  expect_equal(reg_value(out, "ESA"), 0.30, tolerance = 1e-9)
+  expect_equal(reg_value(out, "SSA"), (47.4 + 0.30 * 18) / 108, tolerance = 1e-9)
+  expect_equal(reg_value(out, "INC_LOW"), (0.60 * 27 + 0.30 * 18) / 45, tolerance = 1e-9)
+  # One grouping only
+  expect_warning(
+    one <- dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = "TEST_INCOME", verbose = FALSE),
+    "3 country code(s) in no region of grouping(s) TEST_INCOME", fixed = TRUE)
+  expect_identical(setdiff(one$REF_AREA, reg_national()$REF_AREA), "INC_LOW")
+  # A grouping the release does not have
+  err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = "UNICEF_REP_REG_GLOBAL",
+                                 verbose = FALSE), "Unknown grouping(s): UNICEF_REP_REG_GLOBAL", fixed = TRUE)
+  expect_envelope(err, "dw_region_map")
+  expect_match(conditionMessage(err), "TEST_INCOME, TEST_REGIONS", fixed = TRUE)
+})
+
+test_that("ref reads another frozen release", {
+  d <- reg_setup()
+  local_region_release(data.frame(REF_AREA = c("BFA", "TCD"), REGION = "OTHER", stringsAsFactors = FALSE),
+                       root = d, ref = "otherrelease")
+  withr::local_options(list(dw.region_ref = "testrelease"))
+  expect_warning(
+    out <- dw_regions(reg_national(), value = "OBS_VALUE", ref = "otherrelease", verbose = FALSE),
+    "3 country code(s) in no region of any grouping", fixed = TRUE)
+  expect_identical(setdiff(out$REF_AREA, reg_national()$REF_AREA), "OTHER")
+  expect_equal(reg_value(out, "OTHER"), (0.50 * 23 + 0.30 * 18) / 41, tolerance = 1e-9)
 })
 
 test_that("the unmapped-country warning carries the envelope and the count", {
@@ -323,7 +359,7 @@ test_that("the unmapped-country warning carries the envelope and the count", {
   d <- reg_national()
   d$REF_AREA[2] <- "XXX"
   w <- expect_warning(out <- dw_regions(d, value = "OBS_VALUE", verbose = FALSE),
-                      "1 country code(s) not in taxonomy", fixed = TRUE)
+                      "1 country code(s) in no region of any grouping", fixed = TRUE)
   expect_envelope(w, "dw_regions")
   expect_match(conditionMessage(w), "excluded from regional aggregates: XXX", fixed = TRUE)
   expect_equal(reg_value(out, "WCA"), (0.50 * 23 + 0.60 * 27 + 0.55 * 17) / 67, tolerance = 1e-9)

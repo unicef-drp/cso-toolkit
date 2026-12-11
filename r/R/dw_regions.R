@@ -2,14 +2,14 @@
 # dw_regions -- UNICEF regional-aggregate convenience wrapper
 # =============================================================================
 #
-# Fetch the UNICEF region taxonomy (default `UNICEF_REP_REG_GLOBAL` from
-# the public `unicef-drp/Country-and-Region-Metadata` repo) and use it
+# Take the country-to-region map of the Country and Region Metadata
+# release from [dw_region_map()] (every grouping by default) and use it
 # to compute regional aggregates of a country-level dataset via
 # [aggregate_data_v2()].
 #
 # Default workflow:
-#   1. Resolve the country -> region map by fetching
-#      "<taxonomy>.csv" via `dw_api_fetch(api = "github_raw", ...)`.
+#   1. Resolve the country -> region map with `dw_region_map()`, which
+#      reads the frozen release file at a pinned commit.
 #   2. When `weight = "population"` (the default), pull population
 #      denominators via `dw_pop()` and merge them into `data`.
 #   3. For each region, run `aggregate_data_v2()` with
@@ -19,20 +19,24 @@
 #
 # TODO: Python sibling at `python/src/dw_regions.py`, Stata sibling
 # at `stata/src/dw_regions.ado`.  R-only since v0.4.0 (issue #18,
-# closed, shipped the R version only); no open issue tracks the
-# siblings.  The redesign against Country-and-Region-Metadata-API
-# (issue #40) comes first, so any port should follow it.
+# closed, shipped the R version only); the siblings are tracked in
+# issue #339.  The source was redesigned in issue #40: the map now
+# comes from the pinned release, not from one taxonomy file per call.
 
 #' UNICEF regional aggregates appended to a country-level tibble
 #'
-#' Convenience wrapper that fetches the UNICEF region taxonomy,
-#' computes regional aggregates of `data` via [aggregate_data_v2()],
-#' and returns the input tibble with the regional rows appended.
+#' Convenience wrapper that takes the country-to-region map from
+#' [dw_region_map()], computes regional aggregates of `data` via
+#' [aggregate_data_v2()], and returns the input tibble with the
+#' regional rows appended.
 #'
-#' The taxonomy is pulled (and cached) from the public
-#' `unicef-drp/Country-and-Region-Metadata` GitHub repo as
-#' `"<taxonomy>.csv"`.  Pass `refresh_metadata = TRUE` to force a
-#' live re-fetch.
+#' The map is the Country and Region Metadata release at a pinned
+#' commit, the same for every sector.  By default every grouping of the
+#' release is aggregated (UNICEF, UN SDG, World Bank, WHO, UNFPA,
+#' African Union, the regional commissions and others), with the three
+#' derived regions that [dw_region_map()] documents.  A country counts
+#' once in each region it belongs to.  See [dw_region_map()] for where
+#' the file is kept and how it is fetched.
 #'
 #' When `weight = "population"` (the default), [dw_pop()] is called
 #' to fetch World Bank total-population denominators and the result
@@ -50,15 +54,18 @@
 #'   treated as an existing column in `data`.
 #' @param method Character.  Aggregation method forwarded to
 #'   [aggregate_data_v2()].  Default `"weighted_mean"`.
-#' @param taxonomy Character.  Region-taxonomy CSV basename
-#'   (without extension) in `unicef-drp/Country-and-Region-Metadata`.
-#'   Default `"UNICEF_REP_REG_GLOBAL"`.
+#' @param taxonomy Character vector of grouping codes to aggregate to
+#'   (for example `"UNICEF_REP_REG_GLOBAL"`), or `NULL` (default) for
+#'   every grouping of the release.  See [dw_region_map()].
 #' @param by Character vector.  Grouping columns inside the region
 #'   that survive the aggregate (typically `INDICATOR` and
 #'   `TIME_PERIOD`).  Default `c("INDICATOR", "TIME_PERIOD")`.
 #' @param refresh_metadata Logical.  When `TRUE` and the session is
-#'   in producer mode, force a live re-fetch of the region taxonomy
-#'   and overwrite the cache.  Default `FALSE` (cache-first).
+#'   in producer mode, fetch the region release again and overwrite
+#'   the frozen copy.  Default `FALSE` (read the frozen copy).
+#' @param ref Character.  Commit hash of the region release to read.
+#'   `NULL` (default) reads the toolkit's default release.  See
+#'   [dw_region_map()].
 #'
 #' @return A tibble containing the original country-level rows of
 #'   `data` plus one row per region per `by` tuple.  Regional rows
@@ -71,14 +78,18 @@
 #' # Country-level tibble with INDICATOR + TIME_PERIOD + OBS_VALUE
 #' national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 #'
-#' # Add UNICEF region rows (population-weighted means)
+#' # Add a row for every region of every grouping (population-weighted means)
 #' enriched <- dw_regions(national, value = "OBS_VALUE")
+#'
+#' # The UNICEF reporting regions only
+#' unicef <- dw_regions(national, value = "OBS_VALUE",
+#'                      taxonomy = "UNICEF_REP_REG_GLOBAL")
 #'
 #' # Use a sector-specific weight column already in the data
 #' alt <- dw_regions(national, value = "OBS_VALUE", weight = "births_under5")
 #' }
-#' @seealso [dw_pop()] (population denominators); [aggregate_data_v2()]
-#'   (the underlying aggregator).
+#' @seealso [dw_region_map()] (the region map); [dw_pop()] (population
+#'   denominators); [aggregate_data_v2()] (the underlying aggregator).
 #' @family demographics
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -91,15 +102,18 @@ dw_regions <- function(data,
                        value,
                        weight           = "population",
                        method           = "weighted_mean",
-                       taxonomy         = "UNICEF_REP_REG_GLOBAL",
+                       taxonomy         = NULL,
                        by               = c("INDICATOR", "TIME_PERIOD"),
                        refresh_metadata = FALSE,
                        verbose          = NULL,
-                       debug            = NULL) {
+                       debug            = NULL,
+                       ref              = NULL) {
 
 	.cso_require(c("dplyr"), where = "dw_regions")
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-	.dw_msg("dw_regions", "aggregating value=", value, " | taxonomy=", taxonomy, " | method=", method, v = v)
+	scope <- if (is.null(taxonomy)) "every grouping" else paste(taxonomy, collapse = ", ")
+	scope_any <- if (is.null(taxonomy)) "any grouping" else paste("grouping(s)", scope)
+	.dw_msg("dw_regions", "aggregating value=", value, " | taxonomy=", scope, " | method=", method, v = v)
 
 	if (!is.data.frame(data)) {
 		stop("[cso_toolkit.dw_regions] `data` must be a data frame.\n  Fix: pass the tibble returned by your sector pipeline (e.g. dw_use(...)).",
@@ -138,34 +152,17 @@ dw_regions <- function(data,
 		), call. = FALSE)
 	}
 
-	# --- 1. Region taxonomy --------------------------------------------------
-	taxonomy_path <- paste0(taxonomy, ".csv")
-	region_map <- dw_api_fetch(
-		api        = "github_raw",
-		cache_key  = paste0("regions_", tolower(taxonomy)),
-		refresh    = refresh_metadata,
-		owner_repo = "unicef-drp/Country-and-Region-Metadata",
-		path       = taxonomy_path,
-		verbose    = v,
-		debug      = d
+	# --- 1. Region map ------------------------------------------------------
+	# The pinned release, the same for every sector (#40, #361).  Only
+	# the two columns the join needs are kept.
+	region_map <- dw_region_map(
+		groupings = taxonomy,
+		ref       = ref,
+		refresh   = refresh_metadata,
+		verbose   = FALSE,
+		debug     = d
 	)
-	# Expect columns: REF_AREA, REGION (or similar).  Try common alternates.
-	col_country <- intersect(c("REF_AREA", "ISO3", "iso3c", "country_code"),
-	                         names(region_map))[1]
-	col_region  <- intersect(c("REGION", "region", "REGION_CODE", "UNICEF_REGION"),
-	                         names(region_map))[1]
-	if (any(is.na(c(col_country, col_region)))) {
-		stop(sprintf(
-			"[cso_toolkit.dw_regions] Region taxonomy lacks recognised country / region columns.\n  Got: %s\n  Fix: confirm the taxonomy CSV in unicef-drp/Country-and-Region-Metadata uses one of: country = (REF_AREA | ISO3 | iso3c | country_code); region = (REGION | region | REGION_CODE | UNICEF_REGION).",
-			paste(names(region_map), collapse = ", ")
-		), call. = FALSE)
-	}
-	region_map <- dplyr::tibble(
-		REF_AREA = region_map[[col_country]],
-		REGION   = region_map[[col_region]]
-	)
-	region_map <- region_map[!is.na(region_map$REGION) & nzchar(region_map$REGION), ,
-	                         drop = FALSE]
+	region_map <- region_map[, c("REF_AREA", "REGION")]
 
 	# --- 2. Weight column ---------------------------------------------------
 	working <- data
@@ -237,8 +234,8 @@ dw_regions <- function(data,
 	missing_region <- unique(joined$REF_AREA[is.na(joined$REGION)])
 	if (length(missing_region) > 0) {
 		warning(sprintf(
-			"[cso_toolkit.dw_regions] %d country code(s) not in taxonomy '%s' -- excluded from regional aggregates: %s\n  Fix: if they belong to a region, check the codes (ISO3) or the taxonomy; otherwise nothing to do -- they stay in the output as country rows.",
-			length(missing_region), taxonomy,
+			"[cso_toolkit.dw_regions] %d country code(s) in no region of %s -- excluded from regional aggregates: %s\n  Fix: if they belong to a region, check the codes (ISO3) or the region map (dw_region_map()); otherwise nothing to do -- they stay in the output as country rows.",
+			length(missing_region), scope_any,
 			paste(utils::head(missing_region, 10), collapse = ", ")
 		), call. = FALSE)
 		joined <- joined[!is.na(joined$REGION), , drop = FALSE]
@@ -254,7 +251,7 @@ dw_regions <- function(data,
 		weight             = weight_col,
 		by                 = c("REGION", by),
 		country_id         = "REF_AREA",
-		global             = FALSE,            # caller can stack via dw_regions(taxonomy = "...WORLD...")
+		global             = FALSE,            # the WORLD_UNICEF grouping gives the world row
 		method             = method,
 		coverage_threshold = NULL,
 		validate           = FALSE
