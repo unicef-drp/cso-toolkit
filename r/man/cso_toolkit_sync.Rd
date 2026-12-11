@@ -61,7 +61,8 @@ The one call to keep a repository's vendored helpers current. It
 `[cso_toolkit.cso_toolkit_sync]` in the same cases as
 [cso_toolkit_pull()] (reviewer mode, no manifest, uncommitted changes,
 a downgrade, a missing tag, `confirm = TRUE` in a non-interactive
-session), and when the latest release cannot be found.
+session, a `files:` block that cannot be made to match), and when the
+latest release cannot be found.
 }
 
 \examples{
