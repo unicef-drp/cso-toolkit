@@ -300,7 +300,7 @@ program define case_file_sha256
         local f = substr("`f'", 2, .)
         quietly _dw_sha256 using "`d'/`f'"
         if "`r(sha256)'" == "" {
-            di as error "file_sha256: no hash for `f' (neither the operating system's hasher nor Mata ran)"
+            di as error "file_sha256: no hash for `f' (no route gave one: the operating system's hasher, Java, Mata)"
             exit 198
         }
         local s_`k' "`r(sha256)'"

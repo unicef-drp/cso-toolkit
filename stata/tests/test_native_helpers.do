@@ -1,8 +1,8 @@
 *! test_native_helpers.do -- the native Stata helpers that replace Stata's Python (#334).
 *
 * _dw_shell runs one operating-system command line; _dw_sha256 hashes a file
-* with the OS hasher (certutil, shasum, sha256sum) or, for a small file, a
-* SHA-256 written in Mata; _dw_utc gives the UTC time; _dw_json reads a JSON
+* with the OS hasher (certutil, shasum, sha256sum), then with Stata's Java
+* (Stata 17+) or, for a small file, a SHA-256 written in Mata; _dw_utc gives the UTC time; _dw_json reads a JSON
 * file; _dw_git asks git for a file's branch, commit and whether it is
 * settled; _dw_iso_ms reads an ISO-8601 time with its zone. dw_save and
 * dw_collaboration use them instead of Python, so the toolkit's Stata side
@@ -56,24 +56,35 @@ capture _dw_shell
 assert _rc == 198
 
 *------------------------------------------------------------------
-* 2. _dw_sha256: the FIPS 180-4 vectors through Mata; the OS hasher and
-*    Mata agree; spaces and non-ASCII in the path; missing file, folder
+* 2. _dw_sha256: the FIPS 180-4 vectors through Mata; the OS hasher, Java
+*    (Stata 17+) and Mata agree; spaces and non-ASCII in the path; the
+*    padding boundaries; Mata's 1 MB limit, which Java does not have; the
+*    order of the routes; missing file, folder; a path that starts with
+*    "~"; on Windows a path the shell would rewrite, and a file another
+*    program holds
 *------------------------------------------------------------------
-* The vectors as files, hashed in Mata (-noos-); Mata in an ado-file is
-* private to it, so the tests go through the command. 56 bytes is the
-* length that needs a second padding block.
+* The vectors as files, hashed in Mata (-noos nojava-); Mata in an ado-file
+* is private to it, so the tests go through the command. In Stata 17 and
+* later -noos- alone gives the Java route, which must agree. 56 bytes is
+* the length that needs a second padding block.
+local java = (c(stata_version) >= 17)
 local v1 "abc"
 local h1 "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 local v2 "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
 local h2 "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
 forvalues k = 1/2 {
     mata: fh = fopen(st_local("root") + "/v`k'.txt", "w"); fwrite(fh, st_local("v`k'")); fclose(fh)
-    _dw_sha256 using "`root'/v`k'.txt", noos
+    _dw_sha256 using "`root'/v`k'.txt", noos nojava
     assert "`r(method)'" == "mata"
     assert "`r(sha256)'" == "`h`k''"
     _dw_sha256 using "`root'/v`k'.txt"
     assert "`r(method)'" == "os"
     assert "`r(sha256)'" == "`h`k''"
+    if `java' {
+        _dw_sha256 using "`root'/v`k'.txt", noos
+        assert "`r(method)'" == "java"
+        assert "`r(sha256)'" == "`h`k''"
+    }
 }
 
 * A ~10 KB file with every byte value, written here.
@@ -83,9 +94,15 @@ _dw_sha256 using "`f'"
 assert "`r(method)'" == "os"
 local os_sha "`r(sha256)'"
 assert ustrregexm("`os_sha'", "^[0-9a-f]{64}$")
-_dw_sha256 using "`f'", noos
+_dw_sha256 using "`f'", noos nojava
 assert "`r(method)'" == "mata"
 assert "`r(sha256)'" == "`os_sha'"
+
+if `java' {
+    _dw_sha256 using "`f'", noos
+    assert "`r(method)'" == "java"
+    assert "`r(sha256)'" == "`os_sha'"
+}
 
 * Non-ASCII in the path (the console code page).
 local g "`root'/ação_ü.bin"
@@ -93,6 +110,13 @@ copy "`f'" "`g'"
 _dw_sha256 using "`g'"
 assert "`r(method)'" == "os"
 assert "`r(sha256)'" == "`os_sha'"
+if `java' {
+    _dw_sha256 using "`g'", noos
+    assert "`r(method)'" == "java"
+    assert "`r(sha256)'" == "`os_sha'"
+    * Java leaves the file free: it can be replaced at once.
+    copy "`f'" "`g'", replace
+}
 
 * An empty file.
 local e "`root'/empty.csv"
@@ -101,16 +125,64 @@ file open `fh' using "`e'", write text replace
 file close `fh'
 _dw_sha256 using "`e'"
 assert "`r(sha256)'" == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-_dw_sha256 using "`e'", noos
+_dw_sha256 using "`e'", noos nojava
 assert "`r(method)'" == "mata"
 assert "`r(sha256)'" == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+if `java' {
+    _dw_sha256 using "`e'", noos
+    assert "`r(method)'" == "java"
+    assert "`r(sha256)'" == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}
 
-* No shell: Mata for a small file, nothing for a large one.
+* Lengths around the padding boundaries (55/56 and 63/64/65 bytes, then the
+* same one block on): Mata and the OS hasher agree.
+foreach L in 55 56 57 63 64 65 119 120 121 {
+    local p "`root'/len`L'.txt"
+    mata: fh = fopen(st_local("p"), "w"); fwrite(fh, `L' * "a"); fclose(fh)
+    _dw_sha256 using "`p'"
+    assert "`r(method)'" == "os"
+    local o "`r(sha256)'"
+    _dw_sha256 using "`p'", noos nojava
+    assert "`r(method)'" == "mata"
+    assert "`r(sha256)'" == "`o'"
+}
+
+* Mata's limit: a file of exactly 1 MB is hashed, and agrees with the OS
+* hasher; one byte more is not hashed in Mata, and is in Java.
+local m "`root'/one_mb.bin"
+mata: fh = fopen(st_local("m"), "w"); fwrite(fh, char(mod((1..1048576) :* 7919, 256))); fclose(fh)
+_dw_sha256 using "`m'"
+assert "`r(method)'" == "os"
+local o "`r(sha256)'"
+_dw_sha256 using "`m'", noos nojava
+assert "`r(method)'" == "mata"
+assert "`r(sha256)'" == "`o'"
+mata: fh = fopen(st_local("m"), "a"); fwrite(fh, "x"); fclose(fh)
+_dw_sha256 using "`m'", noos nojava
+assert "`r(method)'" == "none"
+assert "`r(sha256)'" == ""
+if `java' {
+    _dw_sha256 using "`m'"
+    assert "`r(method)'" == "os"
+    local o "`r(sha256)'"
+    _dw_sha256 using "`m'", noos
+    assert "`r(method)'" == "java"
+    assert "`r(sha256)'" == "`o'"
+    _dw_sha256 using "`m'", noos nomata
+    assert "`r(method)'" == "java"
+    assert "`r(sha256)'" == "`o'"
+}
+
+* No shell: Java when Stata has it, then Mata for a small file, then
+* nothing.
 global DW_TEST_NOSHELL 1
 _dw_sha256 using "`f'"
+assert "`r(method)'" == cond(`java', "java", "mata")
+assert "`r(sha256)'" == "`os_sha'"
+_dw_sha256 using "`f'", nojava
 assert "`r(method)'" == "mata"
 assert "`r(sha256)'" == "`os_sha'"
-_dw_sha256 using "`f'", nomata
+_dw_sha256 using "`f'", nojava nomata
 assert "`r(method)'" == "none"
 assert "`r(sha256)'" == ""
 global DW_TEST_NOSHELL ""
@@ -118,7 +190,117 @@ global DW_TEST_NOSHELL ""
 capture _dw_sha256 using "`root'/absent.bin"
 assert _rc == 601
 capture _dw_sha256 using "`root'"
-assert _rc != 0
+assert _rc == 601
+
+* A path that starts with Stata's "~" (PERSONAL and PLUS are written that
+* way on macOS and Linux): the operating system's hasher and Java are
+* given the folder it stands for. The file goes in the home folder for a
+* moment and is erased before the results are judged.
+local tag = substr("`root'", strlen("`d'") + 1, .)
+local t "~/.`tag'.txt"
+capture copy "`root'/v1.txt" "`t'"
+if _rc display as text "note: the home folder cannot be written, so a path with ~ is not tested here."
+else {
+    capture noisily {
+        _dw_sha256 using "`t'"
+        local t_m "`r(method)'"
+        local t_s "`r(sha256)'"
+        _dw_sha256 using "`t'", noos
+        local t_m2 "`r(method)'"
+        local t_s2 "`r(sha256)'"
+        _dw_sha256 using "`t'", noos nojava
+        local t_m3 "`r(method)'"
+        local t_s3 "`r(sha256)'"
+    }
+    local t_rc = _rc
+    capture erase "`t'"
+    assert `t_rc' == 0
+    assert "`t_m'" == "os" & "`t_s'" == "`h1'"
+    assert "`t_m2'" == cond(`java', "java", "mata") & "`t_s2'" == "`h1'"
+    assert "`t_m3'" == "mata" & "`t_s3'" == "`h1'"
+}
+
+if c(os) == "Windows" {
+    * cmd reads %OS% in a path as a variable, so certutil would be given
+    * the file in the folder named by its value: such a path skips the
+    * operating system's hasher, and the hash is that of the file named.
+    local osv : environment OS
+    assert "`osv'" != ""
+    mkdir "`root'/%OS%"
+    mkdir "`root'/`osv'"
+    copy "`root'/v1.txt" "`root'/%OS%/a.txt"
+    copy "`root'/v2.txt" "`root'/`osv'/a.txt"
+    _dw_sha256 using "`root'/%OS%/a.txt"
+    assert "`r(method)'" == cond(`java', "java", "mata")
+    assert "`r(sha256)'" == "`h1'"
+    _dw_sha256 using "`root'/`osv'/a.txt"
+    assert "`r(method)'" == "os"
+    assert "`r(sha256)'" == "`h2'"
+
+    * A file another program holds (antivirus, a sync client): held.bin
+    * for its own use, so no route can open it; locked.bin with its bytes
+    * locked, so it opens and cannot be read. The hash is empty and
+    * nothing is raised; once they are let go the files are hashed, and
+    * locked.bin can be erased, so no route kept it open after the failed
+    * read. PowerShell holds them until the flag file release.flag
+    * appears (30 seconds at most).
+    local k "`root'/held.bin"
+    local k2 "`root'/locked.bin"
+    copy "`root'/v1.txt" "`k'"
+    copy "`root'/v1.txt" "`k2'"
+    local w = subinstr("`root'", "/", "\", .)
+    winexec powershell -NoProfile -WindowStyle Hidden -Command "\$s = [IO.File]::Open('`w'\held.bin', 'Open', 'Read', 'None'); \$r = [IO.File]::Open('`w'\locked.bin', 'Open', 'ReadWrite', 'ReadWrite'); \$r.Lock(0, \$r.Length); Set-Content -LiteralPath '`w'\held.flag' -Value 1; 1..150 | ForEach-Object { if (-not (Test-Path -LiteralPath '`w'\release.flag')) { Start-Sleep -Milliseconds 200 } }; \$s.Close(); \$r.Close(); Set-Content -LiteralPath '`w'\released.flag' -Value 1"
+    local held 0
+    forvalues i = 1/80 {
+        capture confirm file "`root'/held.flag"
+        if !_rc {
+            local held 1
+            continue, break
+        }
+        sleep 250
+    }
+    if !`held' display as text "note: PowerShell did not take the file within 20 seconds, so a held file is not tested here."
+    else {
+        capture noisily {
+            _dw_sha256 using "`k'"
+            local k_m "`r(method)'"
+            local k_s "`r(sha256)'"
+            _dw_sha256 using "`k'", noos nojava
+            local k_m2 "`r(method)'"
+            local k_s2 "`r(sha256)'"
+            _dw_sha256 using "`k2'"
+            local k_m3 "`r(method)'"
+            local k_s3 "`r(sha256)'"
+            _dw_sha256 using "`k2'", noos nomata
+            local k_m4 "`r(method)'"
+            local k_s4 "`r(sha256)'"
+            _dw_sha256 using "`k2'", noos nojava
+            local k_m5 "`r(method)'"
+            local k_s5 "`r(sha256)'"
+        }
+        local k_rc = _rc
+        mata: fh = fopen(st_local("root") + "/release.flag", "w"); fclose(fh)
+        forvalues i = 1/80 {
+            capture confirm file "`root'/released.flag"
+            if !_rc continue, break
+            sleep 250
+        }
+        assert `k_rc' == 0
+        assert "`k_m'" == "none" & "`k_s'" == ""
+        assert "`k_m2'" == "none" & "`k_s2'" == ""
+        assert "`k_m3'" == "none" & "`k_s3'" == ""
+        assert "`k_m4'" == "none" & "`k_s4'" == ""
+        assert "`k_m5'" == "none" & "`k_s5'" == ""
+        capture confirm file "`root'/released.flag"
+        assert _rc == 0
+        foreach x in k k2 {
+            _dw_sha256 using "``x''"
+            assert "`r(method)'" == "os"
+            assert "`r(sha256)'" == "`h1'"
+        }
+        erase "`k2'"
+    }
+}
 
 *------------------------------------------------------------------
 * 3. _dw_utc: the format; within 14 hours of the local clock; the cached
@@ -288,10 +470,16 @@ foreach bad in "2026-12-07 10:00:00" "2026-13-07T10:00:00+0000" "2026-12-07T10:0
 }
 
 *------------------------------------------------------------------
-cap erase "`f'"
-cap erase "`g'"
-cap erase "`e'"
-cap erase "`j'"
+* The suite's folder goes, with all that is in it (about 1 MB a run, and
+* a git repository, otherwise). It was made above, under a name of its own.
+assert strpos("`root'", "/cso_native_") > 0
+if c(os) == "Windows" {
+    local w = subinstr("`root'", "/", "\", .)
+    quietly _dw_shell, cmd(rmdir /s /q "`w'")
+}
+else quietly _dw_shell, cmd(rm -rf "`root'")
+mata: st_local("left", strofreal(direxists(st_local("root"))))
+if `left' display as text "note: could not remove `root'"
 display as result "PASS: native helpers (_dw_shell, _dw_sha256, _dw_utc, _dw_json, _dw_git, _dw_iso_ms)."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

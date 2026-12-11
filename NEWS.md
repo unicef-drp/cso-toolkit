@@ -71,7 +71,46 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   coverage tables (`dw_save`, `dw_use`) and the IO chapter: Stata 17 has
   no reader for them, so that step runs in R or Python.
 
+- **Stata hashes with its own Java when the operating system's hasher
+  gives no hash (#334).** In Stata 17 or later `_dw_sha256` now tries
+  three routes in order: the operating system's hasher, the Java that
+  ships with Stata (`java.security.MessageDigest`, any file size), and
+  Mata (up to 1 MB). Before, a file over 1 MB got no `sha256` when the
+  hasher failed on it, and a guarded multi-producer save stopped; Java
+  now hashes it. `dw_save`'s check before a guarded save passes when
+  either the hasher or Java runs. Stata 16 has no `java:` and behaves as
+  before. `r(method)` can be `java`, and a `nojava` option skips the
+  route. The field check gains item 4e for Java, and its items 4a to 4c
+  now test the operating system's hasher alone. A save where `shell`
+  does not run at all is unchanged: no `sha256`.
+- **Stata's SHA-256 fallback in Mata is about four times faster (#334).**
+  `_dw_sha256` still asks the operating system's hasher first and hashes
+  in Mata only when that fails, for a file up to 1 MB; the hash and the
+  limit are unchanged. The Mata code now keeps each 32-bit word as a row
+  of bits and computes the message schedule for all blocks at once:
+  about 11 s per MB against 41 s for the byte-table version, measured in
+  one session on a busy laptop. The native-helpers suite also checks the
+  lengths around the padding boundaries and the 1 MB limit.
+
 ### Fixed
+
+- **Stata's hash helper: a held file, a path with `~`, a path with `%`
+  (#334, #360).** Three faults in `_dw_sha256`, found in review and in no
+  release. A file that another program holds (antivirus, a sync client)
+  made the helper stop with an error, so `dw_save` stopped before
+  writing the sidecar; the helper now returns an empty hash, and
+  `dw_save` warns, or stops a guarded multi-producer write with error
+  459, after writing the sidecar without `sha256`, as documented. A
+  path that starts with Stata's `~` (as `PERSONAL` and `PLUS` do on macOS
+  and Linux) reached the operating system's hasher and Java unexpanded,
+  so neither could hash it; the helper now passes the folder `~` stands
+  for. On Windows `cmd` expands `%NAME%` in a path, so `certutil` could
+  hash another file; a path with `%` (or, elsewhere, with `$`, a backtick
+  or a double quote) now skips the operating system's hasher and goes to
+  Java or Mata. The native-helpers suite tests all three (the held file
+  and `%` on Windows only) and removes its temporary folder. In the
+  field check, item 4e is a warning, not a failure, when Java gives no
+  hash for one of its two files.
 
 - **The dashboard run fails when a data source's token is refused.** An
   expired `DW_PROD_READ_TOKEN` left the nightly `dashboard` run green for

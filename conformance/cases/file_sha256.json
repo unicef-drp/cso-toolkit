@@ -20,7 +20,7 @@
     "python",
     "stata"
   ],
-  "notes": "The internal helper every sidecar, deposit check and staged copy takes its sha256 from: R .dw_sha256_file() (dw_io.R), Python _sha256_file() (dw_project.py), and for Stata _dw_sha256 (the operating system's hasher through -shell-, or SHA-256 in Mata for a file up to 1 MB), which dw_save calls (#334). The fixtures are byte-exact (.gitattributes: -text): all 256 byte values, CRLF text, the same text with LF, and an empty file. CRLF and LF differ on purpose: a hash is of the bytes, not the content.",
+  "notes": "The internal helper every sidecar, deposit check and staged copy takes its sha256 from: R .dw_sha256_file() (dw_io.R), Python _sha256_file() (dw_project.py), and for Stata _dw_sha256 (the operating system's hasher through -shell-, then Stata's Java in Stata 17 or later, then SHA-256 in Mata for a file up to 1 MB), which dw_save calls (#334). The fixtures are byte-exact (.gitattributes: -text): all 256 byte values, CRLF text, the same text with LF, and an empty file. CRLF and LF differ on purpose: a hash is of the bytes, not the content.",
   "gaps": {},
   "divergences": {}
 }

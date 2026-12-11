@@ -21,7 +21,8 @@
 * Returns r(fired) ("out_of_band", "concurrent", both or empty), r(nwhy) and
 * r(why1)..., r(note), r(previous_sha256), r(previous_user),
 * r(previous_written_at), r(git_branch), r(git_commit), and r(hashed): 0
-* when the file exists but could not be hashed (no hasher and over 1 MB),
+* when the file exists but could not be hashed (no hasher, no Java, and
+* over 1 MB),
 * so the out-of-band guard cannot run.
 
 cap program drop _dw_preflight
