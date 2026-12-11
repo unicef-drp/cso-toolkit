@@ -253,7 +253,7 @@ The obvious alternative was a third session mode (say, `co-producer`) or a fourt
 Only `dw_save()` behaves differently, and only for an output that already exists and has a provenance sidecar. Reviewer sessions write to their sandbox and are not affected.
 
 1. **Out-of-band change.** If the file's SHA-256 no longer matches the `sha256` in its sidecar, someone changed it without `dw_save()`; replacing it would discard a change nobody recorded, so `dw_save()` stops. A text output that differs only in line endings (a Windows clone with `core.autocrlf=true` checks tracked files out with CRLF) is not a change: `dw_save()` prints a note instead. In R and Python "text" means the extensions `csv`, `tsv`, `txt`, `json`, `md`, `tex`, `yml`, `yaml`, `xml` and `html`; a compressed `.csv.gz` and the binary formats (`.rds`, `.pkl`, `.dta`, `.xlsx`, `.parquet`) never get the note, and Stata, which writes only `.dta`, has no such note. `output/** -text` in `.gitattributes`, which the scaffolders write, keeps tracked outputs byte-exact.
-2. **Concurrent write.** If the sidecar says another user wrote the file *after this session started* (its `written_at` is later than `dw_session_start`, above), two producers may be writing the same output at once, and one would silently overwrite the other, so `dw_save()` stops. The exception is an output whose file and sidecar are committed and unmodified in git: that write reached this session through a pull or merge, so this one builds on it. Outputs outside git, such as deposits, keep the check. So does an output whose git status cannot be read: `dw_save()` gives each git call 60 seconds (set the `CSO_GIT_TIMEOUT` environment variable to a positive number of seconds to change it, in R, Python and Stata alike; a fraction rounds up to a whole second), and a git that is missing, fails or runs out of time counts as "not settled", so the check runs rather than being skipped.
+2. **Concurrent write.** If the sidecar says another user wrote the file *after this session started* (its `written_at` is later than `dw_session_start`, above), two producers may be writing the same output at once, and one would silently overwrite the other, so `dw_save()` stops. The exception is an output whose file and sidecar are committed and unmodified in git: that write reached this session through a pull or merge, so this one builds on it. Outputs outside git, such as deposits, keep the check. So does an output whose git status cannot be read: `dw_save()` gives each git call 60 seconds in R and Python (set the `CSO_GIT_TIMEOUT` environment variable to a positive number of seconds to change it; a fraction rounds up to a whole second), and a git that is missing, fails or runs out of time counts as "not settled", so the check runs rather than being skipped. Stata's `dw_save` has no time limit, because Stata's `shell` waits for the command; its git calls are local (`rev-parse`, `ls-files`, `diff --quiet`) and run with `GIT_TERMINAL_PROMPT=0` and `--no-optional-locks`, so they cannot wait on a remote, a prompt or a lock. A git that is missing or fails counts as "not settled" there too.
 3. **Otherwise it writes.** When the previous writer was someone else, it prints a note, not an error. Handing the producer role back and forth is normal; a guard that fired on every handover would teach people to override it without reading it.
 
 Either stop can be overridden with `takeover = TRUE` once you have checked what happened, and the override is recorded in the new sidecar. Every sidecar written in a multi-producer project also records its lineage (the previous writer's hash, user and time, and the git branch and commit); the fields are in [Appendix B](../appendices/b-provenance-schema.qmd). Single-producer sidecars are unchanged.
@@ -310,13 +310,13 @@ dw_save(df, path="outputs/table2.csv", overwrite=True, takeover=True)
 
 #### Stata {.unnumbered .unlisted}
 ```stata
-* The same guards, through Stata's Python integration (Stata 16+):
+* The same guards (the OS hasher and git through -shell-, #334):
 dw_collaboration                       // $dw_collaboration_model, once per session
 dw_save, filename(table2) path("outputs") idvars(iso3 year)
 * [cso_toolkit.dw_save] Multi-producer project: refusing to replace ...
 *   Fix: ... pass -takeover-; the takeover is recorded in the new sidecar.
 dw_save, filename(table2) path("outputs") idvars(iso3 year) takeover
-* Without Python a multi-producer write stops unless -takeover- is passed.
+* Where -shell- cannot run, a multi-producer write stops unless -takeover-.
 ```
 :::
 

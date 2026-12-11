@@ -68,11 +68,13 @@ pop_sahel <- dw_pop(countries = c("BFA", "MLI", "NER", "TCD"))
 }
 }
 \seealso{
-[dw_regions()] for the standard regional-aggregate
+[dw_aggregate_groupings()] for the standard group-aggregate
   workflow that consumes `dw_pop()` output;
   [dw_api_fetch()] for the underlying cache mechanics.
 
 Other demographics: 
+\code{\link{dw_aggregate_groupings}()},
+\code{\link{dw_groupings}()},
 \code{\link{dw_regions}()}
 }
 \concept{demographics}

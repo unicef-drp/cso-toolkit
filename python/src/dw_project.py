@@ -77,15 +77,25 @@ def _current_user() -> str:
     follow the same order (step 4, decision 3).
 
     ``USERNAME`` (Windows), then :func:`getpass.getuser` (``LOGNAME``,
-    ``USER``, ``LNAME``, then the operating system's user): the same order as
-    R's ``.dw_current_user()`` (#178). ``""`` only when nothing is set.
+    ``USER``, ``LNAME``, then the password database), then
+    :func:`os.getlogin`: the same order as R's ``.dw_current_user()``
+    (#178). ``""`` only when nothing answers.
     """
     user = os.environ.get("USERNAME")
     if user:
         return user
     try:
-        return getpass.getuser() or ""
+        user = getpass.getuser() or ""
     except (OSError, KeyError, ImportError):  # no env var and no pwd entry
+        user = ""
+    if user:
+        return user
+    # Windows has no password database, so getpass.getuser() fails when no
+    # variable is set; R then asks the OS (Sys.info()[["user"]]), and
+    # os.getlogin() does the same here (#320).
+    try:
+        return os.getlogin() or ""
+    except OSError:
         return ""
 
 

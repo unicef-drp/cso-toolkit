@@ -2,7 +2,7 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `dw_save` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`; gap: `save_line_endings` |
+| `dw_save` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`; gap: `save_line_endings`, `save_overwrite_default` |
 | `dw_use` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `use_blank_text_cell`; gap: `save_line_endings` |
 | `dw_compare` | `compare_counts`, `compare_diagnose`, `compare_fold_strings`, `compare_same_file` | `compare_counts`, `compare_diagnose`, `compare_fold_strings`, `compare_same_file` | `compare_counts`, `compare_fold_strings`, `compare_same_file`; gap: `compare_diagnose` |
 | `dw_diff_profile` | `compare_diagnose` | `compare_diagnose` | — |
@@ -35,10 +35,12 @@
 | `generate_agg_footnote` | `agg_footnote` | `agg_footnote` | — |
 | `dw_nestweight` | `nestweight_redistribute` | `nestweight_redistribute` | — |
 | `dw_pop` | `pop_from_cache` | `pop_from_cache` | — |
+| `dw_groupings` | `region_map` | — | — |
+| `dw_aggregate_groupings` | `regions_append` | — | — |
 | `dw_regions` | `regions_append` | — | — |
 | `cso_toolkit_check` | `vendor_check_target` | `vendor_check_target` | — |
-| `cso_toolkit_diff` | `vendor_update_path` | `vendor_update_path` | — |
-| `cso_toolkit_pull` | `vendor_update_path` | `vendor_update_path` | — |
+| `cso_toolkit_diff` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | — |
+| `cso_toolkit_pull` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | — |
 | `cso_toolkit_sync` | `vendor_update_path` | `vendor_update_path` | — |
 | `create_profile` | `config_user_block` | `config_user_block` | — |
 | `review_profile` | `review_profile_checks` | `review_profile_checks` | — |
@@ -51,8 +53,8 @@
 | `test_scripts` | `script_rules` | `script_rules` | — |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 44 of 44; Python 41 of 41; Stata 8 of 8. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
+Functions with at least one case: R 46 of 46; Python 41 of 41; Stata 8 of 8. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
 
-Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata's helper sha256_file()); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
+Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 
-Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_dw_compare`, `test_dw_map_drive`, `test_dw_require_no_api`, `test_dw_save_contract`, `test_dw_use_guards`, `test_indent_guard`, `test_reviewer_guard`), and each language's unit tests.
+Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_dw_compare`, `test_dw_map_drive`, `test_dw_require_no_api`, `test_dw_save_contract`, `test_dw_use_guards`, `test_indent_guard`, `test_native_helpers`, `test_reviewer_guard`), and each language's unit tests.

@@ -53,6 +53,8 @@
         "generate_agg_footnote",
         "dw_nestweight",
         "dw_pop",
+        "dw_groupings",
+        "dw_aggregate_groupings",
         "dw_regions"
       ],
       "chapter": "33-aggregation"
@@ -87,6 +89,12 @@
     }
   ],
   "functions": {
+    "dw_save": {
+      "stata": "Yes; writes `.dta`. `.parquet` and `.rds` are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334)"
+    },
+    "dw_use": {
+      "stata": "Yes; reads `.dta`, `.csv` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)"
+    },
     "dw_diff_profile": {
       "label": "`dw_diff_profile` / `dw_compare(diagnose = TRUE)`",
       "stata": "No: `r(col_changed)` gives the per-column counts (#111)"
@@ -199,9 +207,17 @@
     "dw_pop": {
       "stata": "n/a"
     },
+    "dw_groupings": {
+      "python": "No (port tracked in #339)",
+      "stata": "No (port tracked in #339)"
+    },
+    "dw_aggregate_groupings": {
+      "python": "No (port tracked in #339)",
+      "stata": "No (port tracked in #339)"
+    },
     "dw_regions": {
-      "python": "No (redesign tracked in #40)",
-      "stata": "n/a"
+      "python": "No (deprecated name of dw_aggregate_groupings, kept in R only)",
+      "stata": "No (deprecated name of dw_aggregate_groupings, kept in R only)"
     },
     "cso_toolkit_check": {
       "stata": "n/a (update by hand; see Vendoring and updates)"
@@ -265,7 +281,7 @@
       "label": "`dw_save` multi-producer guards + lineage fields (`takeover`)",
       "r": "Yes",
       "python": "Yes",
-      "stata": "Yes, through Stata's Python integration (Stata 16+) (#168); without it a multi-producer write stops unless `takeover`"
+      "stata": "Yes (#168), without Python since #334: the OS hasher, clock and git through `shell`; where `shell` cannot run a multi-producer write stops unless `takeover`. No git timeout (`CSO_GIT_TIMEOUT` is R and Python only)"
     }
   },
   "api_keys": {

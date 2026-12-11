@@ -21,7 +21,8 @@ from .dw_project import _current_user
 
 
 def _fmt(x: float) -> str:
-    """Format a number with comma thousands separators and ~2 sig figs."""
+    """Two decimals with comma thousands separators; three significant
+    digits below 1; blank for a missing value."""
     if pd.isna(x):
         return ""
     if abs(x) >= 1 or x == 0:

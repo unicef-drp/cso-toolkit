@@ -15,10 +15,11 @@ siblings, scoped to the subset of helpers that fit Stata's idioms.
 ## Installation
 
 Vendoring is the **production model** (drop the `.ado` and `.sthlp`
-files, and `dw_stata_helpers.py`, into the consumer's `ado/` or extend
-the `adopath`). `dw_save`'s `sha256`, UTC `written_at` and multi-producer
-guards use Stata's Python integration (Stata 16+). Stata has
-no native package install path that matters here.
+files, the internal `_dw_*.ado` helpers included, into the consumer's
+`ado/` or extend the `adopath`). `dw_save`'s `sha256`, UTC `written_at`
+and multi-producer guards run the operating system's hasher, clock and
+git through `shell` (#334); no Python is needed. Stata has no native
+package install path that matters here.
 
 ### Option A — extend the adopath (development)
 
@@ -44,6 +45,7 @@ pulled_date: "2026-05-25"
 ```text
 stata/
 ├── README.md                   # this file
+├── field_check/                # one-off check that shell, the hasher, clock and git run (#334)
 └── src/
     ├── README.md               # per-helper catalogue + lineage table
     ├── dw_save.ado             # uniform save() wrapper + .provenance.json sidecar
@@ -107,9 +109,9 @@ not by convention.
 
 `dw_save` emits `<path>.provenance.json` alongside the `.dta`. Schema
 matches the R + Python siblings: `path`, `format`, `written_at`,
-`user`, `dw_mode`, `vintage`, content hash via Stata-native
-`datasignature` (instead of file-level SHA-256; this keeps the
-helper AppLocker-safe by not shelling out).
+`user`, `dw_mode`, `vintage`, the file's `sha256` (through the
+operating system's hasher; absent when `shell` cannot run) and Stata's
+native content hash, `datasignature`.
 
 ## Lineage
 
@@ -143,9 +145,10 @@ and `dw_load_config.ado` are cso-toolkit-native (no upstream port). The
   on the Stata side covers `.dta` / `.csv` / `.xlsx` only. Pipelines
   needing the binary formats route through R or Python and
   `dw_save()` to `.dta` for Stata consumption.
-- **Content hash via `datasignature`**, not file-level SHA-256.
-  Cross-tool integrity checks should compare content hashes, not file
-  hashes.
+- **The file's `sha256` needs `shell`.** `dw_save` writes the SHA-256
+  that R and Python compare through the operating system's hasher
+  (#334). Where `shell` is disabled, the sidecar has only
+  `datasignature`, and a multi-producer save stops unless `takeover`.
 
 ## See also
 

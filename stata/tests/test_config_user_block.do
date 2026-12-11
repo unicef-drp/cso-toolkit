@@ -131,6 +131,13 @@ if c(stata_version) >= 16 {
         version 16: python script "stata/tests/child_stata_user.py", ///
             args("`repo9'" "`cfg'" "`sys9'" "`c(edition_real)'" "USERNAME=" `set')
         if substr("$cub_child_user", 1, 5) == "SKIP:" {
+            * Under sh tools/certify (CERT_SUITE set) the suite's own Stata
+            * is passed as STATA_EXE, so a skip there is a failure (#320).
+            local under_certify : env CERT_SUITE
+            if "`under_certify'" != "" {
+                display as error "check 9 skipped under certify: $cub_child_user"
+                error 9
+            }
             display as text "NOTE: check 9 not run: $cub_child_user"
             continue, break
         }

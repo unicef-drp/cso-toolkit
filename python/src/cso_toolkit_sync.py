@@ -311,21 +311,29 @@ def _cso_local_source(toolkit_source) -> Optional[str]:
     return os.environ.get("CSO_TOOLKIT_ROOT") or None
 
 
+_CSO_PKG = "cso_toolkit/"
+
+
 def _cso_upstream_path(f: str, fn: str, files: Optional[List[str]] = None) -> str:
     """Where a vendored file lives in the toolkit repository.
 
-    ``*.R`` maps to ``r/R/``, ``*.py`` to ``python/src/``. ``README.md`` maps
-    to the folder of the other vendored files (``files``): ``r/R/README.md``
-    when they are all R, ``python/src/README.md`` when they are all Python.
-    A README is synced only when the manifest lists it: a scaffolded
-    repository's ``00_functions/README.md`` comes from the project template.
+    ``cso_toolkit/<path>`` (the Python package copy) maps to
+    ``python/src/<path>``, whatever the file type. A flat ``*.R`` maps to
+    ``r/R/``, a flat ``*.py`` to ``python/src/``. A flat ``README.md`` maps
+    to the folder of the other flat vendored files (``files``):
+    ``r/R/README.md`` when they are all R, ``python/src/README.md`` when they
+    are all Python. A README is synced only when the manifest lists it: a
+    scaffolded repository's ``00_functions/README.md`` comes from the
+    project template.
     """
+    if f.startswith(_CSO_PKG) and len(f) > len(_CSO_PKG) and not f.endswith("/"):
+        return "python/src/" + f[len(_CSO_PKG):]
     if re.search(r"\.[Rr]$", f):
         return f"r/R/{f}"
     if f.endswith(".py"):
         return f"python/src/{f}"
     if f == "README.md":
-        others = files if files is not None else [f]
+        others = [x for x in (files if files is not None else [f]) if "/" not in x]
         has_r = any(re.search(r"\.[Rr]$", x) for x in others)
         has_py = any(x.endswith(".py") for x in others)
         if has_r and not has_py:
@@ -343,10 +351,56 @@ def _cso_upstream_path(f: str, fn: str, files: Optional[List[str]] = None) -> st
     raise ValueError(
         f"[cso_toolkit.{fn}] Cannot tell where the vendored file {f} lives in cso-toolkit.\n"
         "  Why: vendored files are mapped by extension: *.R to r/R/, *.py to python/src/ "
-        "(and README.md to the folder of the others).\n"
+        "(and README.md to the folder of the others); cso_toolkit/<path> maps to "
+        "python/src/<path>.\n"
         f"  Fix: remove {f} from `vendored:` in .toolkit_manifest.yml (vendor it by "
         "hand), or fix the file name."
     )
+
+
+def _cso_pkg_local_files(pkg: Path) -> List[str]:
+    """The files of a vendored package copy, as ``cso_toolkit/<path>``.
+    Bytecode (``__pycache__/``, ``*.pyc``, ``*.pyo``) and the pull's own
+    temporary files are not part of the copy."""
+    if not pkg.is_dir():
+        return []
+    out = []
+    for p in pkg.rglob("*"):
+        rel = p.relative_to(pkg)
+        if not p.is_file() or "__pycache__" in rel.parts or p.suffix in (".pyc", ".pyo") \
+                or p.name.endswith(".cso_tmp"):
+            continue
+        out.append(_CSO_PKG + rel.as_posix())
+    return out
+
+
+def _cso_vendored_files(m: dict, mdir: Path, tree: "_Tree", fn: str) -> List[str]:
+    """The manifest's ``vendored:`` list, with the folder entry
+    ``cso_toolkit/`` expanded to every file under ``python/src/`` at the tag
+    and every file already in the local copy (so files new upstream are
+    added, and files removed upstream are kept and reported). Listed files
+    keep their order; the folder's files follow at its place, sorted by
+    code point (as R's ``sort(method = "radix")``)."""
+    out: List[str] = []
+    for e in [str(x) for x in (m.get("vendored") or [])]:
+        if e.endswith("/"):
+            if e != _CSO_PKG:
+                raise ValueError(
+                    f"[cso_toolkit.{fn}] `vendored:` lists the folder {e}, which the sync "
+                    "helpers cannot map.\n"
+                    "  Why: the one folder entry is cso_toolkit/, the Python package copy "
+                    "(python/src/ at the tag); every other entry names one file.\n"
+                    f"  Fix: list the files of {e} one by one, or rename the package copy's "
+                    "folder to cso_toolkit/."
+                )
+            up = _cso_git_out(tree.dir, "-c", "core.quotepath=off", "ls-tree", "-r",
+                              "--name-only", tree.sha, "--", "python/src") or []
+            files = {_CSO_PKG + p[len("python/src/"):] for p in up if p.startswith("python/src/")}
+            files |= set(_cso_pkg_local_files(mdir / _CSO_PKG.rstrip("/")))
+            out.extend(sorted(f for f in files if f not in out))
+        elif e not in out:
+            out.append(e)
+    return out
 
 
 def _cso_dbg(fn: str, debug: bool, msg: str) -> None:
@@ -476,7 +530,7 @@ def _cso_sha256(x: Optional[bytes]) -> Optional[str]:
 
 def _cso_diff_core(m: dict, mdir: Path, tree: _Tree, fn: str):
     """Compare every vendored file with the tag: (rows, target bytes)."""
-    files = [str(f) for f in (m.get("vendored") or [])]
+    files = _cso_vendored_files(m, mdir, tree, fn)
     up = [_cso_upstream_path(f, fn, files) for f in files]
     edits = [str(e) for e in (m.get("local_edits") or [])]
     edits = set(edits) | {os.path.basename(e) for e in edits}
@@ -557,7 +611,9 @@ def _cso_confirm_file(f: str, status: str, local, target, frm: str, to: str) -> 
 
 
 def _cso_write_atomic(data: bytes, dest: Path) -> None:
-    """A temporary file in the same folder, then a rename."""
+    """A temporary file in the same folder, then a rename. Creates the
+    folder when missing (a package file new upstream, in a new subfolder)."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.parent / f".{dest.name}.cso_tmp"
     tmp.write_bytes(data)
     os.replace(tmp, dest)
@@ -822,8 +878,9 @@ def cso_toolkit_diff(target_version: Optional[str] = None, *,
 
     Compares every file under ``vendored:`` in ``.toolkit_manifest.yml`` with
     the same file at a cso-toolkit release tag (``*.R`` from ``r/R/``,
-    ``*.py`` from ``python/src/``) and prints a short summary.  Nothing is
-    written.  Mirror of R ``cso_toolkit_diff()``.
+    ``*.py`` from ``python/src/``; the folder entry ``cso_toolkit/`` stands
+    for every file of ``python/src/``, the Python package copy) and prints a
+    short summary.  Nothing is written.  Mirror of R ``cso_toolkit_diff()``.
 
     The tag is read from git history: from the local clone ``toolkit_source``
     (or ``CSO_TOOLKIT_ROOT``) without fetching or changing it; otherwise from

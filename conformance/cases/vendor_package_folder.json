@@ -1,0 +1,168 @@
+{
+  "id": "vendor_package_folder",
+  "title": "The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way",
+  "surface": [
+    "cso_toolkit_diff",
+    "cso_toolkit_pull"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "upstream": [
+    {
+      "tag": "v0.1.0",
+      "annotated": false,
+      "write": {
+        "r/DESCRIPTION": "Package: csotoolkit\nVersion: 0.0.1\n",
+        "r/R/a.R": "# a at v0.1.0\n",
+        "r/R/README.md": "# R helpers v0.1.0\n",
+        "python/src/__init__.py": "# __init__ at v0.1.0\n",
+        "python/src/mod.py": "# mod at v0.1.0\n",
+        "python/src/old.py": "# old at v0.1.0\n",
+        "python/src/edited.py": "# edited at v0.1.0\n",
+        "python/src/templates/t.txt": "t at v0.1.0\n",
+        "NEWS.md": "# NEWS\n\n## v0.1.0 (2026-01-01)\n\n### Added\n\n- first release\n"
+      },
+      "delete": []
+    },
+    {
+      "tag": "v0.2.0",
+      "annotated": true,
+      "write": {
+        "r/R/a.R": "# a at v0.2.0\n",
+        "r/R/README.md": "# R helpers v0.2.0\n",
+        "python/src/mod.py": "# mod at v0.2.0\n",
+        "python/src/edited.py": "# edited at v0.2.0\n",
+        "python/src/templates/new/b.txt": "b at v0.2.0\n",
+        "NEWS.md": "# NEWS\n\n## v0.2.0 (2026-02-01)\n\n### Changed\n\n- mod.py, and old.py is removed\n\n## v0.1.0 (2026-01-01)\n\n### Added\n\n- first release\n"
+      },
+      "delete": [
+        "python/src/old.py"
+      ]
+    }
+  ],
+  "consumer": {
+    "from_tag": "v0.1.0",
+    "files": {
+      "a.R": "r/R/a.R",
+      "README.md": "r/R/README.md",
+      "cso_toolkit/__init__.py": "python/src/__init__.py",
+      "cso_toolkit/mod.py": "python/src/mod.py",
+      "cso_toolkit/old.py": "python/src/old.py",
+      "cso_toolkit/edited.py": "python/src/edited.py",
+      "cso_toolkit/templates/t.txt": "python/src/templates/t.txt"
+    },
+    "edited": {
+      "cso_toolkit/edited.py": "# edited at v0.1.0, edited here\n",
+      "cso_toolkit/__pycache__/mod.cpython-311.pyc": "bytecode\n"
+    },
+    "gitignore": "__pycache__/\n",
+    "manifest": "source: \"unicef-drp/cso-toolkit\"\npulled_version: \"v0.1.0\"\npulled_date: \"2026-01-02\"\npulled_by: \"someone\"\n\nvendored:\n  - a.R\n  - README.md\n  - cso_toolkit/\n\nlocal_edits:\n  - cso_toolkit/edited.py\n",
+    "other_folder": "pkg/"
+  },
+  "expect": {
+    "diff_files": [
+      "a.R",
+      "README.md",
+      "cso_toolkit/__init__.py",
+      "cso_toolkit/edited.py",
+      "cso_toolkit/mod.py",
+      "cso_toolkit/old.py",
+      "cso_toolkit/templates/new/b.txt",
+      "cso_toolkit/templates/t.txt"
+    ],
+    "diff_status": [
+      "changed",
+      "changed",
+      "unchanged",
+      "local_edit",
+      "changed",
+      "missing_upstream",
+      "missing_local",
+      "unchanged"
+    ],
+    "dry_run_action": {
+      "a.R": "would_update",
+      "README.md": "would_update",
+      "cso_toolkit/__init__.py": "none",
+      "cso_toolkit/edited.py": "skipped_local_edit",
+      "cso_toolkit/mod.py": "would_update",
+      "cso_toolkit/old.py": "kept",
+      "cso_toolkit/templates/new/b.txt": "would_add",
+      "cso_toolkit/templates/t.txt": "none"
+    },
+    "dry_run_wrote_nothing": true,
+    "pull_action": {
+      "a.R": "updated",
+      "README.md": "updated",
+      "cso_toolkit/__init__.py": "none",
+      "cso_toolkit/edited.py": "skipped_local_edit",
+      "cso_toolkit/mod.py": "updated",
+      "cso_toolkit/old.py": "kept",
+      "cso_toolkit/templates/new/b.txt": "added",
+      "cso_toolkit/templates/t.txt": "none"
+    },
+    "pull_warning_kept": [
+      "[cso_toolkit.cso_toolkit_pull] Not in cso-toolkit v0.2.0, kept as vendored: cso_toolkit/old.py"
+    ],
+    "pull_hashes": {
+      "README.md": "ed72cdde7449b3fd12cd20dab1c7fee493448d6030bafa11674dd8caaea9b0f2",
+      "a.R": "332cbfaea1a3affd370c6de2ecd36db31f4c11b25d0e35a2ae9d6ab1e6b6dfa2",
+      "cso_toolkit/__init__.py": "7e1d91c3cb16f2a3eb1f27780038bfcd162cf445cdad4c051b584e73928a44e1",
+      "cso_toolkit/__pycache__/mod.cpython-311.pyc": "f4185d07b1ea619f8fbc7368597ea29702d8590a9c80438bc1d6f76979b91b2b",
+      "cso_toolkit/edited.py": "a403d7b109e2f43d4cd539b697e3d80b378475c6c03a3fe3a0e30f01d12b09c9",
+      "cso_toolkit/mod.py": "7cf7c35fe0e42ad598ebbfc95eaea3089ca9da59897e902010497ae5489c89c5",
+      "cso_toolkit/old.py": "a9815d14e4e4f429bec0abcbc63c459fe73598b7403f32e25fbd6dcbfb253eac",
+      "cso_toolkit/templates/new/b.txt": "d28e0e9f05b72927696971606a21e7c8d8d6c76e00386c6cd9e6b7a030a104fd",
+      "cso_toolkit/templates/t.txt": "d8fc906baca60b85e3a589ac664212ccf2ee564d3c654b586db0a75f9bf1966a"
+    },
+    "pull_no_temp_files": true,
+    "pull_manifest": [
+      "source: \"unicef-drp/cso-toolkit\"",
+      "pulled_version: \"v0.2.0\"",
+      "pulled_commit: \"<the tag's commit>\"",
+      "pulled_date: \"<today>\"",
+      "pulled_by: \"certify\"",
+      "",
+      "vendored:",
+      "  - a.R",
+      "  - README.md",
+      "  - cso_toolkit/",
+      "",
+      "local_edits:",
+      "  - cso_toolkit/edited.py"
+    ],
+    "after_pull_status": {
+      "a.R": "unchanged",
+      "README.md": "unchanged",
+      "cso_toolkit/__init__.py": "unchanged",
+      "cso_toolkit/edited.py": "local_edit",
+      "cso_toolkit/mod.py": "unchanged",
+      "cso_toolkit/old.py": "missing_upstream",
+      "cso_toolkit/templates/new/b.txt": "unchanged",
+      "cso_toolkit/templates/t.txt": "unchanged"
+    },
+    "no_copy_status": {
+      "a.R": "changed",
+      "README.md": "changed",
+      "cso_toolkit/__init__.py": "missing_local",
+      "cso_toolkit/edited.py": "missing_local",
+      "cso_toolkit/mod.py": "missing_local",
+      "cso_toolkit/templates/new/b.txt": "missing_local",
+      "cso_toolkit/templates/t.txt": "missing_local"
+    },
+    "other_folder_refused": true,
+    "other_folder_envelope": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no vendoring helpers: a Stata consumer vendors by hand."
+    }
+  },
+  "notes": "Each driver builds the upstream repository from `upstream` (git; v0.2.0 changes mod.py, removes old.py and adds templates/new/b.txt) and consumer folders holding 00_functions/ at v0.1.0: two R files listed one by one and the package copy under cso_toolkit/, listed as the one folder entry. edited.py is edited and listed under local_edits; a bytecode file under __pycache__/ (ignored by git) is not part of the copy. The folder's files are those under python/src/ at the tag plus those already in the copy, sorted by code point after the listed files. no_copy_status is the diff of a consumer whose cso_toolkit/ folder is absent. Everything is read through toolkit_source: no network; pulled_by comes from USERNAME/USER, set to certify.",
+  "divergences": {}
+}

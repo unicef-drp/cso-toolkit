@@ -548,13 +548,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_save</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Yes</td>
+<td>Yes; writes <code>.dta</code>. <code>.parquet</code> and <code>.rds</code> are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334)</td>
 </tr>
 <tr class="even">
 <td><code>dw_use</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Yes</td>
+<td>Yes; reads <code>.dta</code>, <code>.csv</code> and <code>.xlsx</code>. <code>.parquet</code> and <code>.rds</code> are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)</td>
 </tr>
 <tr class="odd">
 <td><code>dw_compare</code></td>
@@ -632,7 +632,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_save</code> multi-producer guards + lineage fields (<code>takeover</code>)</td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Yes, through Stata’s Python integration (Stata 16+) (#168); without it a multi-producer write stops unless <code>takeover</code></td>
+<td>Yes (#168), without Python since #334: the OS hasher, clock and git through <code>shell</code>; where <code>shell</code> cannot run a multi-producer write stops unless <code>takeover</code>. No git timeout (<code>CSO_GIT_TIMEOUT</code> is R and Python only)</td>
 </tr>
 <tr class="even">
 <td><code>dw_root</code></td>
@@ -691,8 +691,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong><code>dw_mkdir</code> is the mirror image.</strong> It is a first-class <em>Stata</em> helper because Stata’s built-in <code>mkdir</code> does not accept nested paths; R and Python have no need for it because their standard libraries already create directories recursively.</li>
 <li><strong><code>dw_root</code> and <code>dw_stage</code> are R + Python.</strong> <code>dw_root</code> resolves the mode-aware repo/canonical root for a vendored <code>kind</code> (<code>"wrk"</code> / <code>"raw"</code> / <code>"meta"</code>) so a sector script can build paths without knowing whether the session is producer or reviewer; <code>dw_stage</code> copies a canonical input into the reviewer’s sandbox once and hash-guards the copy with a <code>.staged.json</code> sidecar (<code>dw_use(stage = TRUE)</code>, or the <code>dw_autostage</code> session key, calls it), the same in both languages. Neither has a Stata sibling.</li>
 <li><strong><code>dw_fetch_inputs</code> and <code>dw_check_deposit</code> are R and Python.</strong> They serve pipelines that keep raw inputs out of Git in a local folder mirroring a deposit folder: <code>dw_fetch_inputs</code> copies deposit-only inputs locally (or reads them in place), keeps the folder layout visible with <code>.gitkeep</code> placeholders, and returns an input manifest; <code>dw_check_deposit</code> proves every local input has an identical SHA-256 copy on Teams or Z:. Stata routes via R or Python (#152): the fetch and the check run once before the pipeline, and Stata reads the fetched inputs with <code>dw_use</code>. The parity case <code>deposit_fetch_inputs</code> checks R and Python return the same manifest.</li>
-<li><strong><code>dw_read_provenance</code> and <code>dw_provenance_diff</code> are R and Python.</strong> They read the <code>dw_save</code> sidecar and compare two runs of an output from their sidecars (<code>reproduced</code>, <code>output_changed</code>, <code>inputs_changed</code>, <code>first_run</code>, <code>no_input_record</code>). Stata routes via R or Python (#152); Stata sidecars carry <code>sha256</code> (through Stata’s Python integration), so R and Python can compare Stata outputs too. The parity case <code>provenance_diff_status</code> checks R and Python agree on all five statuses.</li>
-<li><strong>The collaboration model is in all three languages (Stata since #168).</strong> <code>dw_collaboration()</code> reads the project’s <code>cso_project.yml</code> (<code>single-producer</code> or <code>multi-producer</code>), <code>dw_set_collaboration()</code> writes it and baselines the existing sidecars, and in a multi-producer project <code>dw_save()</code> refuses out-of-band and concurrent writes (unless <code>takeover</code>) and records lineage fields in the sidecar. Stata’s <code>dw_collaboration.ado</code> and <code>dw_save.ado</code> apply the same rules (<code>takeover</code> option) and write the same lineage fields. Stata has no SHA-256, UTC clock, JSON reader or portable git call of its own, so the hashing, timestamps, sidecar reading and git checks run through Stata’s Python integration (Stata 16+), in <code>dw_stata_helpers.py</code> shipped next to the <code>.ado</code> files; with it, every Stata sidecar also records <code>sha256</code> and an ISO-8601 UTC <code>written_at</code>. Without Python a multi-producer write stops (it cannot be guarded) unless <code>takeover</code> is passed; single-producer projects are unaffected. <code>dw_set_collaboration</code> stays R and Python: the switch is a one-off, reviewed pull request. The parity certificate’s <code>collab_out_of_band</code> case checks the three agree. See the roles and mode-contract chapter.</li>
+<li><strong><code>dw_read_provenance</code> and <code>dw_provenance_diff</code> are R and Python.</strong> They read the <code>dw_save</code> sidecar and compare two runs of an output from their sidecars (<code>reproduced</code>, <code>output_changed</code>, <code>inputs_changed</code>, <code>first_run</code>, <code>no_input_record</code>). Stata routes via R or Python (#152); Stata sidecars carry <code>sha256</code> (#334: the operating system’s hasher, run through <code>shell</code>), so R and Python can compare Stata outputs too. The parity case <code>provenance_diff_status</code> checks R and Python agree on all five statuses.</li>
+<li><strong>The collaboration model is in all three languages (Stata since #168).</strong> <code>dw_collaboration()</code> reads the project’s <code>cso_project.yml</code> (<code>single-producer</code> or <code>multi-producer</code>), <code>dw_set_collaboration()</code> writes it and baselines the existing sidecars, and in a multi-producer project <code>dw_save()</code> refuses out-of-band and concurrent writes (unless <code>takeover</code>) and records lineage fields in the sidecar. Stata’s <code>dw_collaboration.ado</code> and <code>dw_save.ado</code> apply the same rules (<code>takeover</code> option) and write the same lineage fields. Stata has no SHA-256, UTC clock, JSON reader or git call built in, so internal <code>.ado</code> files supply them without Python (#334): <code>_dw_sha256</code> runs the operating system’s hasher through <code>shell</code> (<code>certutil</code> on Windows, <code>shasum</code> on macOS, <code>sha256sum</code> on Linux), with a Mata fallback for files up to 1 MB; <code>_dw_utc</code> reads the time-zone offset from the system; <code>_dw_json</code> reads the sidecar in Mata; and <code>_dw_git</code> asks git through <code>shell</code>. Every Stata sidecar then records <code>sha256</code> and an ISO-8601 UTC <code>written_at</code>. Where <code>shell</code> cannot run, a multi-producer write stops (it cannot be guarded) unless <code>takeover</code> is passed; single-producer projects are unaffected. One difference remains: R and Python give each git call <code>CSO_GIT_TIMEOUT</code> seconds, and Stata has no time limit (its git calls are local). <code>dw_set_collaboration</code> stays R and Python: the switch is a one-off, reviewed pull request. The parity certificate’s <code>collab_out_of_band</code> case checks the three agree. See the roles and mode-contract chapter.</li>
 </ul>
 <div class="callout callout-style-simple callout-note">
 <div class="callout-body d-flex">
@@ -815,6 +815,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 data-number="A.3.3" class="anchored" data-anchor-id="aggregation-and-survey-weights"><span class="header-section-number">A.3.3</span> Aggregation and survey weights</h3>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
 <thead>
 <tr class="header">
 <th>Function</th>
@@ -861,14 +867,26 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>n/a</td>
 </tr>
 <tr class="odd">
+<td><code>dw_groupings</code></td>
+<td>Yes</td>
+<td>No (port tracked in #339)</td>
+<td>No (port tracked in #339)</td>
+</tr>
+<tr class="even">
+<td><code>dw_aggregate_groupings</code></td>
+<td>Yes</td>
+<td>No (port tracked in #339)</td>
+<td>No (port tracked in #339)</td>
+</tr>
+<tr class="odd">
 <td><code>dw_regions</code></td>
 <td>Yes</td>
-<td>No (redesign tracked in #40)</td>
-<td>n/a</td>
+<td>No (deprecated name of dw_aggregate_groupings, kept in R only)</td>
+<td>No (deprecated name of dw_aggregate_groupings, kept in R only)</td>
 </tr>
 </tbody>
 </table>
-<p>Most of the aggregation family is R-and-Python; of the two demographics convenience wrappers added at v0.4.0, <code>dw_pop</code> now ships in R and Python while <code>dw_regions</code> remains R-only. None of these functions has a Stata sibling, and none is on the roadmap. This is a scope decision: Stata sector pipelines aggregate with native commands (<code>collapse</code>, <code>egen</code>). <code>dw_nestweight</code> ports the World Bank EduAnalyticsToolkit’s Stata command <code>edukit_nestweight</code> to R and Python; it was deliberately not ported back to Stata, since a Stata pipeline can call the upstream <code>edukit</code> command directly. <code>dw_pop</code> wraps <code>dw_api_fetch()</code> for the World Bank total-population indicator (<code>SP.POP.TOTL</code>); <code>dw_regions</code> fetches the UNICEF region taxonomy and appends regional aggregates computed via <code>aggregate_data_v2()</code>. <code>dw_regions</code> ships in the R package only; both still lack a Stata sibling.</p>
+<p>Most of the aggregation family is R-and-Python; of the two demographics convenience wrappers added at v0.4.0, <code>dw_pop</code> now ships in R and Python while <code>dw_aggregate_groupings</code> (<code>dw_regions</code> until v0.14.0) remains R-only, as does <code>dw_groupings</code>, the map of groups and countries it reads. None of these functions has a Stata sibling. Their Stata and Python ports are tracked in #339, which is on hold until a Stata or Python user asks for them; meanwhile Stata sector pipelines aggregate with native commands (<code>collapse</code>, <code>egen</code>). <code>dw_nestweight</code> ports the World Bank EduAnalyticsToolkit’s Stata command <code>edukit_nestweight</code> to R and Python; it was deliberately not ported back to Stata, since a Stata pipeline can call the upstream <code>edukit</code> command directly. <code>dw_pop</code> wraps <code>dw_api_fetch()</code> for the World Bank total-population indicator (<code>SP.POP.TOTL</code>); <code>dw_aggregate_groupings</code> reads the groups of countries from <code>dw_groupings()</code> and appends the aggregate of each group, computed via <code>aggregate_data_v2()</code>. Both ship in the R package only.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-3-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-1" role="tab" aria-controls="tabset-3-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-2" role="tab" aria-controls="tabset-3-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-3" role="tab" aria-controls="tabset-3-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
@@ -1161,12 +1179,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td>Stata</td>
-<td><code>datasignature</code> (Stata-native SHA-1 of variables and values), always; plus file-level SHA-256 when Stata’s Python integration is available (Stata 16+)</td>
-<td><code>datasignature</code>, and <code>sha256</code> when Python is available</td>
+<td><code>datasignature</code> (Stata-native SHA-1 of variables and values), always; plus file-level SHA-256 when <code>shell</code> can run (#334)</td>
+<td><code>datasignature</code>, and <code>sha256</code> when <code>shell</code> can run</td>
 </tr>
 </tbody>
 </table>
-<p>Stata deliberately uses <code>datasignature</code> rather than a file-level SHA-256 so the helper never has to shell out — which keeps it AppLocker-safe on UNICEF laptops. The mechanisms differ in two ways: Stata’s signature is SHA-1 over the dataset’s <em>content</em> (variables and values), whereas R and Python hash the <em>bytes of the file on disk</em>. The consequence is twofold — an R-written file and a Stata-written file of the same data share neither the byte-for-byte file hash nor the same field name in the sidecar. Cross-tool integrity comparisons should therefore compare like with like, and a comparison across the Stata/R-or-Python boundary can use <code>sha256</code> only when the Stata sidecar has one (written with Python available); otherwise compare like with like. See the provenance-sidecar appendix for the full schema and the integrity-check semantics.</p>
+<p>Stata’s <code>datasignature</code> needs nothing outside Stata. The file-level SHA-256 comes from the operating system’s hasher, run through <code>shell</code>: <code>certutil</code>, a signed Windows binary in <code>System32</code> that AppLocker’s default rules allow, or <code>shasum</code>/<code>sha256sum</code>; if the hasher fails, Stata 17 or later hashes the file with the Java that ships with Stata, and otherwise a file up to 1 MB is hashed in Mata. When <code>shell</code> cannot run at all, the sidecar has no <code>sha256</code>. The two mechanisms differ: Stata’s signature is SHA-1 over the dataset’s <em>content</em> (variables and values), whereas <code>sha256</code> hashes the <em>bytes of the file on disk</em>. An R-written file and a Stata-written file of the same data therefore never share a <code>sha256</code>, and only Stata writes <code>datasignature</code>. A comparison across the Stata/R-or-Python boundary can use <code>sha256</code> when the Stata sidecar has one; otherwise compare like with like. See the provenance-sidecar appendix for the full schema and the integrity-check semantics.</p>
 </section>
 <section id="supporting-machinery-documentation-tests-ci" class="level2" data-number="A.6">
 <h2 data-number="A.6" class="anchored" data-anchor-id="supporting-machinery-documentation-tests-ci"><span class="header-section-number">A.6</span> Supporting machinery: documentation, tests, CI</h2>
@@ -1242,8 +1260,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="summary-how-complete-is-each-sibling" class="level2" data-number="A.7">
 <h2 data-number="A.7" class="anchored" data-anchor-id="summary-how-complete-is-each-sibling"><span class="header-section-number">A.7</span> Summary: how complete is each sibling?</h2>
 <ul>
-<li><strong>R</strong> is the reference implementation: every capability family, the full format set including <code>.rds</code> and gzipped CSV/TSV, and the only generated reference (<code>.Rd</code> help pages). Its version stamp is v0.14.0, level with Python. If a behaviour is ambiguous, R defines it.</li>
-<li><strong>Python</strong> is a near-complete functional port — core IO (including <code>.pkl</code>), all eleven external-API dispatch keys, aggregation, vintage sync, and scaffolding — with full type hints, but no generated reference site and three R exports it lacks (<code>dw_regions</code>, <code>dw_verbosity</code> and the <code>dw_publish</code> stub; <code>dw_root</code> and <code>dw_stage</code> now ship in Python too). Its version stamp matches R at 0.14.0, though those gaps remain.</li>
+<li><strong>R</strong> is the reference implementation: every capability family, the full format set including <code>.rds</code> and gzipped CSV/TSV, and the only generated reference (<code>.Rd</code> help pages). Its version stamp is v0.15.0, level with Python. If a behaviour is ambiguous, R defines it.</li>
+<li><strong>Python</strong> is a near-complete functional port — core IO (including <code>.pkl</code>), all eleven external-API dispatch keys, aggregation, vintage sync, and scaffolding — with full type hints, but no generated reference site and the R exports it lacks (<code>dw_groupings</code>, <code>dw_aggregate_groupings</code>, <code>dw_verbosity</code> and the <code>dw_publish</code> stub; <code>dw_root</code> and <code>dw_stage</code> now ship in Python too). Its version stamp matches R at 0.15.0, though those gaps remain.</li>
 <li><strong>Stata</strong> is a deliberately scoped subset: the IO and mode contract for reading <code>.dta</code> / <code>.csv</code> / <code>.xlsx</code> and writing <code>.dta</code>, <code>dw_compare</code>, the collaboration model and multi-producer guards (<code>dw_collaboration</code>, <code>dw_save … takeover</code>), <code>dw_map_drive</code>, the reviewer no-API gate, recursive <code>mkdir</code>, and config loading — but <strong>no external-API wrapper, no aggregation, no vintage-sync helpers, no contract auditor, no Parquet/binary formats, and no CSV writer</strong>. Its tests (<code>stata/tests/</code>) run locally in the parity certificate, not in CI. It enforces every half of the mode contract it can reach, and routes everything else through R or Python.</li>
 </ul>
 <p>When you vendor, choose the language that fits the pipeline — and where a Stata pipeline needs a capability this matrix marks “Route via R/Python,” plan that crossing explicitly. <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a> and <a href="../chapters/40-new-repository.html">Starting a repository</a> walk through how to wire a multi-language sector so the crossings are clean.</p>

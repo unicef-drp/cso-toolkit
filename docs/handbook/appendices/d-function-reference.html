@@ -426,7 +426,7 @@ ul.task-list li input[type="checkbox"] {
 <h2 data-number="D.1" class="anchored" data-anchor-id="where-the-per-function-reference-lives"><span class="header-section-number">D.1</span> Where the per-function reference lives</h2>
 <p><strong>R — help pages.</strong> Every exported R function has a roxygen2-generated help page: <code>?dw_save</code> after installing the package or <code>devtools::load_all("r")</code>. They are the most complete reference of the three, and worth reading even if you work in Python or Stata, because the behaviour is shared. <code>r/_pkgdown.yml</code> groups the pages into families through each function’s roxygen <code>@family</code> tag, ready for a pkgdown site; none is published yet.</p>
 <p><strong>Python — docstrings.</strong> Every public function has a docstring and type hints (the package ships <code>py.typed</code>): <code>help(dw_save)</code> after <code>from cso_toolkit import dw_save</code>. There is no generated site. <code>docs/dw_io_python_reference.md</code> and <code>docs/dw_api_python_reference.md</code> are hand-written references for the IO and external-API functions.</p>
-<p><strong>Stata — help files.</strong> Each command has a <code>.sthlp</code> file next to its <code>.ado</code> in <code>stata/src/</code>: <code>help dw_save</code>. Two internal files sit beside them: <code>_dw_py.ado</code> and <code>dw_stata_helpers.py</code>, the Python helpers that <code>dw_save</code> and <code>dw_collaboration</code> call through Stata’s Python integration.</p>
+<p><strong>Stata — help files.</strong> Each command has a <code>.sthlp</code> file next to its <code>.ado</code> in <code>stata/src/</code>: <code>help dw_save</code>. Internal <code>.ado</code> files sit beside them, without help files: <code>_dw_shell</code>, <code>_dw_sha256</code>, <code>_dw_utc</code>, <code>_dw_json</code>, <code>_dw_git</code> and <code>_dw_preflight</code>, which <code>dw_save</code> and <code>dw_collaboration</code> call for the file’s SHA-256, the UTC time, the sidecar and git (#334).</p>
 </section>
 <section id="names" class="level2" data-number="D.2">
 <h2 data-number="D.2" class="anchored" data-anchor-id="names"><span class="header-section-number">D.2</span> Names</h2>
@@ -748,8 +748,24 @@ ul.task-list li input[type="checkbox"] {
 <td><a href="../chapters/33-aggregation.html">Aggregation</a></td>
 </tr>
 <tr class="odd">
+<td><code>dw_groupings</code></td>
+<td>The groups of countries of the Country and Region Metadata release</td>
+<td>✓</td>
+<td>—</td>
+<td>—</td>
+<td><a href="../chapters/33-aggregation.html">Aggregation</a></td>
+</tr>
+<tr class="even">
+<td><code>dw_aggregate_groupings</code></td>
+<td>Group aggregates appended to a country-level tibble</td>
+<td>✓</td>
+<td>—</td>
+<td>—</td>
+<td><a href="../chapters/33-aggregation.html">Aggregation</a></td>
+</tr>
+<tr class="odd">
 <td><code>dw_regions</code></td>
-<td>UNICEF regional aggregates appended to a country-level tibble</td>
+<td>Deprecated name of dw_aggregate_groupings()</td>
 <td>✓</td>
 <td>—</td>
 <td>—</td>

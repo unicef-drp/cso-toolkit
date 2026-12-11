@@ -2,8 +2,8 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `dw_save` | Yes | Yes | Yes |
-| `dw_use` | Yes | Yes | Yes |
+| `dw_save` | Yes | Yes | Yes; writes `.dta`. `.parquet` and `.rds` are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334) |
+| `dw_use` | Yes | Yes | Yes; reads `.dta`, `.csv` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334) |
 | `dw_compare` | Yes | Yes | Yes |
 | `dw_diff_profile` / `dw_compare(diagnose = TRUE)` | Yes | Yes | No: `r(col_changed)` gives the per-column counts (#111) |
 | `dw_merge` | Yes | Yes | n/a |
@@ -16,7 +16,7 @@
 | `dw_provenance_diff` | Yes | Yes | Route via R or Python (#152) |
 | `dw_collaboration` | Yes | Yes | Yes (`dw_collaboration.ado`, #168) |
 | `dw_set_collaboration` | Yes | Yes | No: switch from R or Python (one reviewed PR) |
-| `dw_save` multi-producer guards + lineage fields (`takeover`) | Yes | Yes | Yes, through Stata's Python integration (Stata 16+) (#168); without it a multi-producer write stops unless `takeover` |
+| `dw_save` multi-producer guards + lineage fields (`takeover`) | Yes | Yes | Yes (#168), without Python since #334: the OS hasher, clock and git through `shell`; where `shell` cannot run a multi-producer write stops unless `takeover`. No git timeout (`CSO_GIT_TIMEOUT` is R and Python only) |
 | `dw_root` | Yes | Yes | n/a |
 | `dw_resolve_path` | Yes | Yes | Internal to `dw_use` / `dw_save` |
 | `dw_is_canonical` | Yes | Yes | Internal to the mode guard |

@@ -100,6 +100,35 @@ def save_isid_duplicate(cid: str) -> None:
               "file_written": p.exists()}, cid)
 
 
+def save_overwrite_default(cid: str) -> None:
+    # Save a = 1, then try a = 9 over it with the same arguments.
+    d = work / cid
+
+    def twice(where: Path, **kw) -> dict:
+        where.mkdir(parents=True, exist_ok=True)
+        p = where / "x.csv"
+        m.dw_save(pd.DataFrame({"a": [1]}), path=str(p), provenance=False, **kw)
+        err = None
+        try:
+            m.dw_save(pd.DataFrame({"a": [9]}), path=str(p), provenance=False, **kw)
+        except Exception as e:  # noqa: BLE001
+            err = e
+        return {"error": err is not None, "envelope": err is not None and is_envelope(err),
+                "value": int(pd.read_csv(p)["a"].iloc[0])}
+
+    res = {}
+    plain()
+    state.configure(dw_mode="reviewer", teamsWrkData=str(d / "wrk"))
+    res["reviewer_sandbox"] = twice(d / "wrk" / "a")
+    res["reviewer_explicit_false"] = twice(d / "wrk" / "b", overwrite=False)
+    state.configure(teamsFolderCanonical=str(d / "canon"))
+    res["reviewer_canonical"] = twice(d / "canon", allow_canonical_write=True)
+    plain()
+    state.configure(teamsWrkData=None)
+    res["no_mode"] = twice(d / "plain")
+    out_json(res, cid)
+
+
 def reviewer_refuses_api(cid: str) -> None:
     d = work / cid
     d.mkdir(exist_ok=True)
@@ -986,6 +1015,90 @@ def vendor_update_path(cid: str) -> None:
         plain()
 
 
+def vendor_package_folder(cid: str) -> None:
+    import datetime as dt
+    case = _case(cid)
+    d = _fresh(cid).resolve()
+    old = {k: os.environ.get(k) for k in ("USERNAME", "USER", "CSO_TOOLKIT_ROOT")}
+    os.environ.update(USERNAME="certify", USER="certify")
+    os.environ.pop("CSO_TOOLKIT_ROOT", None)
+    plain()
+    state.configure(dw_apis_allowed=True)
+    try:
+        up = _vendor_upstream(case, d)
+        c = case["consumer"]
+        tag_sha = _git(up, "rev-list", "-n", "1", "v0.2.0")
+
+        def consumer(name: str, manifest: str, copy: bool = True) -> Path:
+            fd = d / name / "00_functions"
+            fd.mkdir(parents=True)
+            sha = _git(up, "rev-list", "-n", "1", c["from_tag"])
+            for f, src in c["files"].items():
+                if copy or not f.startswith("cso_toolkit/"):
+                    (fd / f).parent.mkdir(parents=True, exist_ok=True)
+                    (fd / f).write_bytes(sync._cso_git_blob(up, sha, src))
+            for f, text in c["edited"].items():
+                if copy or not f.startswith("cso_toolkit/"):
+                    _put(fd, f, text)
+            _put(fd, ".toolkit_manifest.yml", manifest)
+            _put(fd.parent, ".gitignore", c["gitignore"])
+            _git(fd.parent, "init", "--quiet")
+            _git(fd.parent, "add", "-A")
+            _git(fd.parent, "commit", "--quiet", "-m", "vendor")
+            state.configure(dwFunct=str(fd))
+            return fd
+
+        def frame(df, col="status") -> dict:
+            return dict(zip(df["file"], df[col]))
+
+        def tree(fd: Path) -> dict:
+            return {p.relative_to(fd).as_posix(): p.read_bytes()
+                    for p in sorted(fd.rglob("*")) if p.is_file()}
+
+        res: dict = {}
+        c1 = consumer("c1", c["manifest"])
+        df = m.cso_toolkit_diff("v0.2.0", toolkit_source=up, verbose=False)
+        res["diff_files"] = list(df["file"])
+        res["diff_status"] = list(df["status"])
+        before = tree(c1)
+        dry, _ = _warned(lambda: m.cso_toolkit_pull("v0.2.0", dry_run=True, toolkit_source=up,
+                                                    verbose=False))
+        res["dry_run_action"] = frame(dry, "action")
+        res["dry_run_wrote_nothing"] = tree(c1) == before
+        pull, w = _warned(lambda: m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up,
+                                                     verbose=False))
+        res["pull_action"] = frame(pull, "action")
+        res["pull_warning_kept"] = [t.split("\n")[0] for t in w if "kept as vendored" in t]
+        res["pull_hashes"] = {f: hashlib.sha256(b).hexdigest() for f, b in sorted(tree(c1).items())
+                              if f != ".toolkit_manifest.yml"}
+        res["pull_no_temp_files"] = not list(c1.rglob("*.cso_tmp"))
+        lines = []
+        for ln in (c1 / ".toolkit_manifest.yml").read_text(encoding="utf-8").split("\n"):
+            if ln == f'pulled_commit: "{tag_sha}"':
+                ln = 'pulled_commit: "<the tag\'s commit>"'
+            elif ln == f'pulled_date: "{dt.date.today().isoformat()}"':
+                ln = 'pulled_date: "<today>"'
+            lines.append(ln)
+        res["pull_manifest"] = lines[:-1] if lines and lines[-1] == "" else lines
+        res["after_pull_status"] = frame(m.cso_toolkit_diff("v0.2.0", toolkit_source=up,
+                                                            verbose=False))
+        consumer("c2", c["manifest"], copy=False)
+        res["no_copy_status"] = frame(m.cso_toolkit_diff("v0.2.0", toolkit_source=up,
+                                                         verbose=False))
+        consumer("c3", c["manifest"].replace("  - cso_toolkit/\n", f"  - {c['other_folder']}\n"))
+        other = _refused(lambda: m.cso_toolkit_diff("v0.2.0", toolkit_source=up, verbose=False))
+        res["other_folder_refused"], res["other_folder_envelope"] = other["refused"], other["envelope"]
+        out_json(res, cid)
+    finally:
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        state.configure(dwFunct=None)
+        plain()
+
+
 def vendor_check_target(cid: str) -> None:
     d = _fresh(cid).resolve()
     plain()
@@ -1351,6 +1464,7 @@ CASES = {
     "markdown_report": markdown_report,
     "markdown_report_noise": markdown_report_noise,
     "vendor_update_path": vendor_update_path,
+    "vendor_package_folder": vendor_package_folder,
     "vendor_check_target": vendor_check_target,
     "root_resolve_paths": root_resolve_paths,
     "canonical_paths": canonical_paths,
@@ -1370,6 +1484,7 @@ CASES = {
     "io_roundtrip_dta": lambda cid: roundtrip("indicators.csv", "dta", cid),
     "io_edge_values": lambda cid: roundtrip("edge_values.csv", "csv", cid),
     "save_isid_duplicate": save_isid_duplicate,
+    "save_overwrite_default": save_overwrite_default,
     "reviewer_refuses_api": reviewer_refuses_api,
     "provenance_sidecar": provenance_sidecar,
     "compare_counts": compare_counts,

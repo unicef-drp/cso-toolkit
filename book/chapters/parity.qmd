@@ -58,7 +58,7 @@ Only execution creates the result file, so a missing one means Stata stopped or 
 | `MISSING` | no result file: Stata stopped or timed out | **yes** |
 | `not run` | Stata not requested or not found, or `--cases` given | no, but `--record` refuses |
 
-`stata/tests/test_dw_stata_helpers.py` tests the Python helpers that Stata calls; it runs with pytest, not here.
+`stata/tests/test_native_helpers.do` tests the internal helpers behind Stata's `dw_save` guards (#334): the hasher against the FIPS vectors and against Mata, the UTC clock, the JSON reader and the git calls. It is one of the suites below.
 
 ## What a case checks
 
@@ -214,7 +214,7 @@ The first full run, in November 2026, found three defects that had been in the t
 - **R's `dw_api_fetch` lacked the envelope in reviewer mode:** it called a profile-only function with arguments the profile's version does not take, so the error said "could not find function" or "unused arguments".
 
 It also registered two divergences, both fixed since:
-- Stata's sidecar had no `sha256` (#191). Fixed with #168 through Stata's Python integration.
+- Stata's sidecar had no `sha256` (#191). Fixed with #168 through Stata's Python integration, and with #334 without Python (the operating system's hasher, through `shell`).
 - R read a doubled quote in CSV as two quotes (#192). `data.table::fread()` keeps them, a long-standing upstream limitation, so `dw_use()` now unescapes them.
 
 For v0.12.0, the new cases `aggregate_total` and `stage_lifecycle` came with the Python ports of `method = "total"` and `dw_stage`. The `stage_lifecycle` case also caught a mistake in its own first draft: it checked the staged file's hash after the test had already changed the source.

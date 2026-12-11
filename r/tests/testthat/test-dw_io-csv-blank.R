@@ -19,6 +19,18 @@ test_that("a blank, an empty quoted field and NA all read as missing text", {
   expect_identical(x$n, c(5L, 6L, 7L, 8L))
 })
 
+test_that("a text column read as a factor gets the same rules", {
+  # #320: with stringsAsFactors = TRUE the column is a factor, which kept ""
+  # as a level (and doubled quotes) where a character column has NA.
+  d <- local_tempdir()
+  p <- file.path(d, "f.csv")
+  write_lines_raw(p, c("id,s", "1,", '2,""', "3,x", '4,"say ""hi"""', "5,x"))
+  x <- dw_use(p, verbose = FALSE, stringsAsFactors = TRUE)
+  expect_true(is.factor(x$s))
+  expect_identical(as.character(x$s), c(NA, NA, "x", 'say "hi"', "x"))
+  expect_false("" %in% levels(x$s))
+})
+
 test_that("a blank numeric cell stays NA and a TSV blank is missing too", {
   d <- local_tempdir()
   p <- file.path(d, "b.tsv")

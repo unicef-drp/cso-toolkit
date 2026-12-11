@@ -577,3 +577,123 @@ test_that("dry_run skips the uncommitted-changes check", {
 	expect_identical(res$action[res$file == "a.R"], "would_update")
 	expect_identical(rbytes(file.path(fd, "a.R")), charToRaw("# a at v0.1.0\n"))
 })
+
+# --- the package folder entry (#230) ----------------------------------------
+
+PKG_MANIFEST <- paste0(
+	"source: \"unicef-drp/cso-toolkit\"\n",
+	"pulled_version: \"v0.1.0\"\n",
+	"pulled_date: \"2026-01-02\"\n",
+	"pulled_by: \"someone\"\n",
+	"\n",
+	"vendored:\n  - a.R\n  - README.md\n  - cso_toolkit/\n",
+	"\n",
+	"local_edits:\n  - cso_toolkit/edited.py\n")
+
+# R files plus a Python package; v0.2.0 changes a module, removes old.py and
+# adds templates/new/b.txt.
+fake_pkg_upstream <- function(.frame = parent.frame()) {
+	skip_if(!nzchar(Sys.which("git")), "git not installed")
+	d <- tempfile("pkg_upstream_")
+	withr::defer(unlink(d, recursive = TRUE, force = TRUE), envir = .frame)
+	dir.create(d)
+	put(d, "r/DESCRIPTION", "Package: csotoolkit\nVersion: 0.0.1\n")
+	put(d, "r/R/a.R", "# a at v0.1.0\n")
+	put(d, "r/R/README.md", "# R helpers v0.1.0\n")
+	for (f in c("__init__", "mod", "old", "edited")) {
+		put(d, paste0("python/src/", f, ".py"), sprintf("# %s at v0.1.0\n", f))
+	}
+	put(d, "python/src/templates/t.txt", "t at v0.1.0\n")
+	put(d, "NEWS.md", NEWS_010)
+	up_git(d, "init", "--quiet")
+	up_git(d, "add", "-A")
+	up_git(d, "commit", "--quiet", "-m", "v0.1.0")
+	up_git(d, "tag", "v0.1.0")
+	put(d, "r/R/a.R", "# a at v0.2.0\n")
+	put(d, "r/R/README.md", "# R helpers v0.2.0\n")
+	put(d, "python/src/mod.py", "# mod at v0.2.0\n")
+	put(d, "python/src/edited.py", "# edited at v0.2.0\n")
+	unlink(file.path(d, "python/src/old.py"))
+	put(d, "python/src/templates/new/b.txt", "b at v0.2.0\n")
+	put(d, "NEWS.md", NEWS_020)
+	up_git(d, "add", "-A")
+	up_git(d, "commit", "--quiet", "-m", "v0.2.0")
+	up_git(d, "tag", "v0.2.0")
+	d
+}
+
+fake_pkg_consumer <- function(up, manifest = PKG_MANIFEST, .frame = parent.frame()) {
+	d <- tempfile("pkg_consumer_")
+	withr::defer(unlink(d, recursive = TRUE, force = TRUE), envir = .frame)
+	fd <- file.path(d, "00_functions")
+	pk <- file.path(fd, "cso_toolkit")
+	dir.create(pk, recursive = TRUE)
+	sha <- up_git(up, "rev-list", "-n", "1", "v0.1.0")
+	writeBin(.cso_git_blob(up, sha, "r/R/a.R"), file.path(fd, "a.R"))
+	writeBin(.cso_git_blob(up, sha, "r/R/README.md"), file.path(fd, "README.md"))
+	for (f in c("__init__.py", "mod.py", "old.py", "edited.py", "templates/t.txt")) {
+		dir.create(dirname(file.path(pk, f)), recursive = TRUE, showWarnings = FALSE)
+		writeBin(.cso_git_blob(up, sha, paste0("python/src/", f)), file.path(pk, f))
+	}
+	put(pk, "edited.py", "# edited at v0.1.0, edited here\n")
+	put(pk, "__pycache__/mod.cpython-311.pyc", "bytecode")
+	put(fd, ".toolkit_manifest.yml", manifest)
+	put(d, ".gitignore", "__pycache__/\n")
+	up_git(d, "init", "--quiet")
+	up_git(d, "add", "-A")
+	up_git(d, "commit", "--quiet", "-m", "vendor-v0.1.0")
+	fd
+}
+
+test_that("the cso_toolkit/ folder entry syncs the package copy", {
+	up <- fake_pkg_upstream()
+	fd <- fake_pkg_consumer(up)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	withr::local_envvar(CSO_TOOLKIT_ROOT = "")
+	expect_identical(.cso_upstream_path("cso_toolkit/sub/x.txt", "t"), "python/src/sub/x.txt")
+
+	d <- cso_toolkit_diff("v0.2.0", toolkit_source = up, verbose = FALSE)
+	# Listed files keep their place; the folder's files follow, sorted; the
+	# flat README still follows the R files; bytecode is not part of the copy.
+	expect_identical(d$file, c(
+		"a.R", "README.md", "cso_toolkit/__init__.py", "cso_toolkit/edited.py",
+		"cso_toolkit/mod.py", "cso_toolkit/old.py", "cso_toolkit/templates/new/b.txt",
+		"cso_toolkit/templates/t.txt"))
+	expect_identical(d$status, c(
+		"changed", "changed", "unchanged", "local_edit", "changed", "missing_upstream",
+		"missing_local", "unchanged"))
+
+	old <- mf(fd)
+	expect_warning(
+		res <- cso_toolkit_pull("v0.2.0", confirm = FALSE, toolkit_source = up, verbose = FALSE),
+		"cso_toolkit/old.py", fixed = TRUE)
+	act <- stats::setNames(res$action, res$file)
+	expect_identical(unname(act[c("cso_toolkit/mod.py", "cso_toolkit/templates/new/b.txt",
+	                              "cso_toolkit/old.py", "cso_toolkit/edited.py", "README.md")]),
+	                 c("updated", "added", "kept", "skipped_local_edit", "updated"))
+	pk <- file.path(fd, "cso_toolkit")
+	expect_identical(rbytes(file.path(pk, "templates/new/b.txt")), charToRaw("b at v0.2.0\n"))
+	expect_identical(rbytes(file.path(pk, "mod.py")), charToRaw("# mod at v0.2.0\n"))
+	expect_true(file.exists(file.path(pk, "old.py")))
+	expect_identical(rbytes(file.path(pk, "edited.py")), charToRaw("# edited at v0.1.0, edited here\n"))
+	expect_identical(rbytes(file.path(fd, "README.md")), charToRaw("# R helpers v0.2.0\n"))
+	expect_length(list.files(pk, "\\.cso_tmp$", recursive = TRUE, all.files = TRUE), 0L)
+	new <- mf(fd)
+	expect_true("pulled_version: \"v0.2.0\"" %in% new)
+	# The vendored: block is not rewritten: the folder entry stays one line.
+	blk <- function(ls) ls[seq(match("vendored:", ls), length(ls))]
+	expect_identical(blk(new), blk(old))
+	d2 <- cso_toolkit_diff("v0.2.0", toolkit_source = up, verbose = FALSE)
+	expect_identical(d2$status[d2$file == "cso_toolkit/templates/new/b.txt"], "unchanged")
+})
+
+test_that("a folder entry other than cso_toolkit/ is refused with the envelope", {
+	up <- fake_pkg_upstream()
+	fd <- fake_pkg_consumer(up, sub("cso_toolkit/\n", "pkg/\n", PKG_MANIFEST, fixed = TRUE))
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	withr::local_envvar(CSO_TOOLKIT_ROOT = "")
+	err <- tryCatch(cso_toolkit_diff("v0.2.0", toolkit_source = up, verbose = FALSE),
+	                error = identity)
+	expect_envelope(err, "cso_toolkit_diff")
+	expect_match(conditionMessage(err), "`vendored:` lists the folder pkg/", fixed = TRUE)
+})

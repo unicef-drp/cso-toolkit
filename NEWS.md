@@ -6,6 +6,273 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.15.0 (2026-12-11)
+
+Stata's `dw_save` and `dw_collaboration` no longer need Python. The
+file's `sha256`, the UTC `written_at` and the multi-producer guards now
+run in Stata itself, through six internal `.ado` files (#334, phase 0 of
+three-language parity). The hash comes from the operating system's
+hasher, then from the Java that ships with Stata 17 or later, then from a
+SHA-256 in Mata for files up to 1 MB. A field check lets a Stata user
+confirm on their own computer that these tools run there. The vendoring
+manifest can carry the Python package copy as one folder entry, which
+`cso_toolkit_sync()` keeps up to date in R and Python (#230). The nightly
+dashboard run now fails when a data source's token is refused (#359), and
+four small faults from the review of the QA revisit are fixed (#320).
+A new R function, `dw_groupings()`, gives every sector one map of
+country groups and their members, read from the Country and Region
+Metadata release at a pinned commit. `dw_regions()` is renamed
+`dw_aggregate_groupings()` and now uses that map (#40, #361, #363).
+MINOR: no exported function is removed, and `dw_regions()` stays as a
+deprecated name; it changes its default and its source, and two Stata
+helper files that projects vendored are removed (see the Migration
+notes).
+
+### Migration notes
+
+- **R, `dw_regions()` is now `dw_aggregate_groupings()`:** replace the
+  name, and `taxonomy =` with `groupings =`. `dw_regions()` still works:
+  it warns once a session and passes `taxonomy` on as `groupings`. It
+  will be removed in a later release.
+- **R, the default of that function:** a call without `groupings` (or
+  `taxonomy`) now returns a row for every group of every grouping, not
+  only the UNICEF reporting regions. Pass
+  `groupings = "UNICEF_REP_REG_GLOBAL"` to keep those alone; that
+  grouping now also carries the all-countries total
+  `UNICEF_REPORTING_REGIONS`. The argument takes grouping codes of the
+  release, not a file name. The old cache,
+  `_apis/github_raw/regions_<taxonomy>.rds`, is no longer read.
+- **R, the release file:** `dw_groupings()` and
+  `dw_aggregate_groupings()` read `country_region.csv` from the frozen
+  folder. The repository that holds it is private. In producer mode the
+  first call fetches the file with the GitHub CLI (`gh auth login`) or a
+  token in `GH_TOKEN`, `GITHUB_TOKEN` or `GITHUB_PAT`; in reviewer mode
+  the file must already be frozen.
+- **R, vendored files:** `dw_regions.R` is gone. A project that vendors
+  it must replace it in its manifest with `dw_aggregate_groupings.R`
+  (which also defines `dw_regions()`) and `dw_groupings.R`, and copy
+  both.
+
+- **Stata, vendored files:** delete `dw_stata_helpers.py` and
+  `_dw_py.ado` from the project's copy, and copy the six new internal
+  files with the others: `_dw_shell.ado`, `_dw_sha256.ado`, `_dw_utc.ado`,
+  `_dw_json.ado`, `_dw_git.ado` and `_dw_preflight.ado`. `dw_save` and
+  `dw_collaboration` call them.
+- **Stata, `dw_save`:** Stata's Python integration is no longer used or
+  needed. The sidecar keeps the same keys and values. `shell` must be able
+  to run for the `sha256`, the UTC time and the multi-producer guards;
+  where it cannot, a single-producer save still works (no `sha256`, local
+  time) and a multi-producer save stops unless `takeover`, as before.
+- **Stata, `CSO_GIT_TIMEOUT`:** it has no effect in Stata; R and Python
+  still apply it.
+
+### Added
+
+- **`dw_groupings()`: one map of groups and member countries for every
+  sector (#40, #361, #363; R only).** It returns one row per group and
+  member country for every grouping of the Country and Region Metadata
+  release: the columns are `GROUPING`, `GROUP`, `GROUP_NAME`, `REF_AREA`
+  and `derived`. A group is a geographic region or a thematic set of
+  countries (an income group, the small island developing States), hence
+  the name. The map is read from `country_region.csv` at a pinned
+  commit. The default is the release of 7 November 2026 (157 groups in
+  20 groupings); its SHA-256 is recorded in the toolkit and checked on
+  every read. The file is kept as a frozen remote file under
+  `dw_frozen_root`, with a `.provenance.json`. The repository is
+  private: in producer mode a missing file is fetched with the GitHub
+  CLI or a token, and in reviewer mode it must already be frozen. The
+  fetch follows the rule of a frozen remote file: reviewer mode alone
+  forbids it, and `dw_apis_allowed` is not consulted. `ref`, or
+  `options(dw.grouping_ref = "<commit>")`, reads another release; it
+  must be a full commit hash, and a file of another commit is checked
+  against the `sha256` of its `.provenance.json`. `GROUP_NAME` is one
+  name per group. A member the release lists without an ISO3 code is
+  left out (77 rows of the default release). Three gaps of the release
+  are filled by rule and marked `derived`, each only while the release
+  gives the group or the member no ISO3 code: `ESH` joins
+  `AU_NORTHERN_AFRICA`; `AU_AFRICA` is the union of the African Union
+  regions; `UNSDG_OCEANIAexAUSNZL` is `UNSDG_OCEANIA` without
+  `UNSDG_AUSTRALIANEWZEALAND`. `derive = FALSE` returns the release as
+  published. A new parity case, `region_map`, checks it. Python and
+  Stata ports are tracked in #339.
+
+- **Syncing a Python package copy (#230).** The vendoring manifest takes
+  one folder entry, `cso_toolkit/`, for the package copy in
+  `00_functions/cso_toolkit/`. `cso_toolkit_diff()`, `cso_toolkit_pull()`
+  and `cso_toolkit_sync()`, in R and Python, expand it to every file of
+  `python/src/` at the tag plus every file already in the copy
+  (bytecode aside), so a file new in the release is added and one the
+  release dropped is kept and reported. Files are reported, and named in
+  `local_edits`, as `cso_toolkit/<path>`; a single package file can be
+  listed on its own the same way. Any other folder entry stops the call
+  with an envelope. The vintage check in `templates/tools/check.R`
+  accepts the folder entry, and a new parity case,
+  `vendor_package_folder`, holds R and Python to the same statuses,
+  actions and bytes. The scaffolders still vendor only the R helpers.
+
+- **A field check for the native Stata helpers (#334).**
+  `stata/field_check/field_check.do` checks, on a user's own computer,
+  that Stata's `shell` runs, that `certutil`, `reg`, PowerShell and
+  `git` are on the PATH it sees and give the right answers (known
+  SHA-256 vectors, a UTC time cross-checked against a second clock, a
+  throwaway git repository), and that a guarded `dw_save` works end to
+  end and refuses a file changed outside it. It leaves the session as it
+  found it, also after an error or Break. It prints PASS, WARN or FAIL
+  per item and an overall verdict. A
+  pass on a sector Stata user's laptop is a gate for this release.
+
+### Changed
+
+- **`dw_regions()` is now `dw_aggregate_groupings()`, reads the release
+  file and aggregates to every grouping (#40, #361, #363). Breaking.**
+  The groups it aggregates to are not all regions (income groups, small
+  island developing States), so the function is renamed, and `taxonomy`
+  becomes `groupings`. `dw_regions()` stays for now as a deprecated
+  name: it warns once a session, passes `taxonomy` on as `groupings`,
+  and will be removed in a later minor release. The map of groups and
+  countries now comes from `dw_groupings()`, not from one taxonomy file
+  of `unicef-drp/Country-and-Region-Metadata`. That fetch never worked
+  outside a cache: it asked for a path that returns 404 and looked for
+  column names the files do not have (#361). What changes for a caller,
+  under either name:
+  - `groupings` (`taxonomy` in `dw_regions()`) takes grouping codes of
+    the release, and its default is `NULL`, every grouping. A call
+    without it returns a row for each of the 159 groups (157 in the
+    release and two derived), not only the UNICEF reporting regions.
+    Pass `groupings = "UNICEF_REP_REG_GLOBAL"` for those alone. Every
+    grouping takes several times longer than one on a large table.
+  - The old cache, `_apis/github_raw/regions_<taxonomy>.rds`, is no
+    longer read. The frozen release file is, as described under
+    `dw_groupings()`. Its fetch no longer goes through
+    `dw_api_fetch()`, so `dw_apis_allowed` does not gate it; reviewer
+    mode does.
+  - A new argument, `ref`, names the commit of the release.
+  - The warning about unmapped countries now reads "in no group of any
+    grouping".
+  - Group codes and members are the release's. One code of the old
+    files has another name there: `SDGRC_ARAB` is `SDGRC_ESCWA_ARAB`,
+    with the same 22 members.
+
+- **Stata's `dw_save` and `dw_collaboration` no longer need Python
+  (#334, phase 0 of three-language parity).** The file's `sha256`, the
+  ISO-8601 UTC `written_at` and `$dw_session_start`, and the
+  multi-producer guards ran in Stata's Python integration through
+  `dw_stata_helpers.py`. They now run in Stata, in six internal `.ado`
+  files: `_dw_shell` (one command through `shell`), `_dw_sha256` (the
+  operating system's hasher: `certutil`, `shasum` or `sha256sum`; when it
+  gives no hash, Stata's own Java in Stata 17 or later, then a SHA-256 in
+  Mata for files up to 1 MB), `_dw_utc`
+  (the time-zone offset from the registry on Windows, or PowerShell's
+  UTC clock when a `TZ` variable is set or the registry cannot be read;
+  `date -u` elsewhere), `_dw_json` (a JSON reader in Mata), `_dw_git` (branch,
+  commit, and whether a write arrived through git) and `_dw_preflight`
+  (the guards). The sidecar keeps the same keys and values. Where `shell`
+  cannot run, a single-producer save still works (no `sha256`, local
+  time) and a multi-producer save stops unless `takeover`, as it did
+  without Python; the message now names `shell`. A multi-producer save
+  also stops when an existing file cannot be hashed (no hasher, no Java,
+  and over 1 MB) or the UTC clock cannot be read, and before saving when
+  neither the operating system's hasher nor Java runs. If the new file cannot be
+  hashed after the save, the sidecar is written without `sha256` and the
+  save stops with error 459 (decision 16). New suite:
+  `stata/tests/test_native_helpers.do`.
+- **Removed: `stata/src/dw_stata_helpers.py`, `stata/src/_dw_py.ado` and
+  `stata/tests/test_dw_stata_helpers.py`.** A project that vendored the
+  first two can delete them; copy the new `_dw_*.ado` files with the
+  others.
+- **Stata gives git no time limit** (decision 15 in
+  `docs/qa-audit-2026-12-05/decisions.md`). `CSO_GIT_TIMEOUT` applies to
+  R and Python only: Stata's `shell` waits for the command. Its git calls
+  are local and run with `GIT_TERMINAL_PROMPT=0` and
+  `--no-optional-locks`. A new R test (G4 in `test-dw_git_timeout.R`)
+  keeps the docs saying so.
+- **`.parquet` and `.rds` in Stata are recorded as a format gap** in the
+  coverage tables (`dw_save`, `dw_use`) and the IO chapter: Stata 17 has
+  no reader for them, so that step runs in R or Python.
+
+- **The three routes of Stata's file hash (#334, #360).** `_dw_sha256`
+  tries the operating system's hasher, then, in Stata 17 or later, the
+  Java that ships with Stata (`java.security.MessageDigest`, any file
+  size), then Mata (up to 1 MB). With Java a file over 1 MB is still
+  hashed when the hasher fails on it. Stata 16 has no `java:` and goes
+  from the hasher to Mata. `dw_save`'s check before a guarded save
+  passes when either the hasher or Java runs. `r(method)` is `os`,
+  `java`, `mata` or `none`; the options `noos`, `nojava` and `nomata`
+  skip a route. The field check tests each route on its own (items 4a to
+  4c the hasher, 4d Mata, 4e Java). A save where `shell` does not run at
+  all gets no `sha256`. The Mata code keeps each 32-bit word as a row of
+  bits and computes the message schedule for all blocks at once: about
+  11 s per MB, measured on a busy laptop, a quarter of the time of a
+  byte-table version. The native-helpers suite checks the three routes
+  against each other, the lengths around the padding boundaries and
+  Mata's 1 MB limit.
+
+### Fixed
+
+- **Stata's hash helper: a held file, a path with `~`, a path with `%`
+  (#334, #360).** Three faults in `_dw_sha256`, found in review and in no
+  release. A file that another program holds (antivirus, a sync client)
+  made the helper stop with an error, so `dw_save` stopped before
+  writing the sidecar; the helper now returns an empty hash, and
+  `dw_save` warns, or stops a guarded multi-producer write with error
+  459, after writing the sidecar without `sha256`, as documented. A
+  path that starts with Stata's `~` (as `PERSONAL` and `PLUS` do on macOS
+  and Linux) reached the operating system's hasher and Java unexpanded,
+  so neither could hash it; the helper now passes the folder `~` stands
+  for. On Windows `cmd` expands `%NAME%` in a path, so `certutil` could
+  hash another file; a path with `%` (or, elsewhere, with `$`, a backtick
+  or a double quote) now skips the operating system's hasher and goes to
+  Java or Mata. The native-helpers suite tests all three (the held file
+  and `%` on Windows only) and removes its temporary folder. In the
+  field check, item 4e is a warning, not a failure, when Java gives no
+  hash for one of its two files.
+
+- **The dashboard run fails when a data source's token is refused.** An
+  expired `DW_PROD_READ_TOKEN` left the nightly `dashboard` run green for
+  about five months while every DW-Production call returned "Bad
+  credentials". `collect.R` now records a refused or rate-limited token
+  (HTTP 401/403/429, naming the token to check), a missing
+  `DW_PROD_READ_TOKEN`, an unreachable DW-Production and an unreadable
+  DW-Production code tree. The dashboard is still built and deployed
+  without that data, and a new `data-sources` job then fails the run, with
+  the problems as error annotations and on the run's summary page. After
+  rotating a token, use *Re-run all jobs*: *Re-run failed jobs* reuses the
+  old result. Local runs only warn, as before. Error text from `gh` now
+  also masks fine-grained tokens (`github_pat_…`).
+
+Small follow-ups from the review of the QA revisit's step 4 (#320):
+
+- **`generate_markdown_report` prints an infinite value as `inf` and
+  `-inf` in R**, as Python does (R printed `Inf`).
+- **R's `dw_use` applies the blank-cell and doubled-quote rules to a CSV
+  text column read as a factor** (`stringsAsFactors = TRUE`), which kept
+  `""` as a level.
+- **`dw_api_fetch` warns about `metadata=` entries without a name** and
+  leaves them out, in both languages. R dropped them without a word;
+  Python stopped on a list. R's reserved-key warning now indents `Fix:`
+  by two spaces.
+- **Python's current user falls back to `os.getlogin()`**, as R falls
+  back to the operating system's user. Python recorded `""` on Windows when
+  no user variable was set.
+- Tests: a parity case for `dw_save`'s `overwrite` default
+  (`save_overwrite_default`), `compare_fold_strings` now reaches R's own
+  trim and compares `.` with a blank, a missing current path in
+  `dw_compare` is pinned as an error, and Stata compares two empty files.
+  Under `sh tools/certify` the Stata suites get the running Stata as
+  `STATA_EXE`, and the config suite's child-Stata check fails rather than
+  skips.
+
+### Documentation
+
+- **Plugin skill `ipums-mics-to-datalib`.** Files an IPUMS MICS extract into
+  the datalib archive as a new `vNN_A_IPUMS` adaptation: verify and unzip
+  the extract, place the original `.dat` files, generate one Stata build
+  file per survey and unit, build locally in parallel batch sessions with
+  `dw_save` sidecars from a vendored, checksum-pinned toolkit copy, check,
+  and hand over to a separate, approved transfer. The canonical copy lives
+  in datalib-dev (`.claude/skills/ipums-mics-to-datalib/`); the plugin
+  carries an identical mirror. No helper code changes.
+
 ## v0.14.0 (2026-12-06)
 
 The QA revisit is complete: the three languages' unit tests line up, and

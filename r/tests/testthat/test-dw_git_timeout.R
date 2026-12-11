@@ -3,12 +3,18 @@
 # Under multi-producer, dw_save asks git whether the file and its sidecar
 # arrived through git (.dw_git_settled, #178), and records the branch and
 # commit (.dw_git_info). R's system2() had no timeout, so a slow or hung git
-# could stall a save; Python gave up after 10 s and Stata's helper after 15 s.
-# All three now give up after .dw_git_timeout() seconds: 60 by default, or
-# the CSO_GIT_TIMEOUT environment variable. A timeout counts as "not
-# settled", so the concurrent-write check still runs (fail closed).
-# Python: python/tests/test_git_timeout.py; Stata's helper:
-# stata/tests/test_dw_stata_helpers.py.
+# could stall a save; Python gave up after 10 s. Both now give up after
+# .dw_git_timeout() seconds: 60 by default, or the CSO_GIT_TIMEOUT
+# environment variable. A timeout counts as "not settled", so the
+# concurrent-write check still runs (fail closed). Python:
+# python/tests/test_git_timeout.py.
+#
+# Stata has no timeout (#334, a recorded divergence): it asks git through
+# -shell-, which waits for the command, and Windows has no timeout wrapper.
+# Its calls are local (rev-parse, ls-files, diff --quiet) and run with
+# GIT_TERMINAL_PROMPT=0 and --no-optional-locks, so they cannot wait on a
+# remote, a prompt or a lock (stata/src/_dw_git.ado). G4 keeps the docs
+# saying so.
 
 git_calls <- function(f) {
   found <- list()
@@ -91,4 +97,22 @@ test_that("G3b: a timed-out git (status 124) counts as not settled, on every OS"
                    list(branch = NA_character_, commit = NA_character_))
   expect_true(with_system2(.dw_git_settled, 0L)(f, sc))
   expect_identical(with_system2(.dw_git_info, 0L, "abc123")(f)$commit, "abc123")
+})
+
+test_that("G4: CSO_GIT_TIMEOUT is documented as R and Python only", {
+  # The docs live outside the package, so this runs from a clone only
+  # (skipped under R CMD check, where the tests are copied).
+  root <- testthat::test_path("..", "..", "..")
+  qmd <- file.path(root, "book", "chapters", "profiles-and-modes.qmd")
+  ado <- file.path(root, "stata", "src", "_dw_git.ado")
+  skip_if_not(file.exists(qmd) && file.exists(ado), "not run from a clone")
+  row <- grep("^\\| `CSO_GIT_TIMEOUT` \\|", readLines(qmd, encoding = "UTF-8"),
+              value = TRUE)
+  expect_length(row, 1L)
+  read_by <- trimws(strsplit(row, "|", fixed = TRUE)[[1]][3])
+  expect_match(read_by, "R and Python", fixed = TRUE)
+  expect_no_match(read_by, "Stata|all three")
+  expect_match(row, "Stata has no timeout", fixed = TRUE)
+  expect_true(any(grepl("CSO_GIT_TIMEOUT applies to R and Python only",
+                        readLines(ado, encoding = "UTF-8"), fixed = TRUE)))
 })

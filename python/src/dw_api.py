@@ -172,7 +172,20 @@ _RESERVED_METADATA_KEYS = ("api", "cache_key", "fetched_at", "elapsed_secs",
 
 def _caller_metadata(metadata: Mapping[str, Any]) -> dict:
     """The caller's ``metadata=`` without the keys the toolkit sets, with a
-    warning naming any that were dropped."""
+    warning naming any that were dropped.  Entries without a name (a list,
+    or an empty key) are left out with a warning, as in R (#320)."""
+    if isinstance(metadata, Mapping):
+        n_unnamed = sum(1 for k in metadata if k is None or k == "")
+    else:
+        n_unnamed, metadata = len(list(metadata)), {}
+    if n_unnamed:
+        warnings.warn(
+            f"[cso_toolkit.dw_api_fetch] metadata= has {n_unnamed} "
+            f"entr{'ies' if n_unnamed > 1 else 'y'} without a name; the cache's "
+            f"provenance leaves {'them' if n_unnamed > 1 else 'it'} out.\n"
+            '  Fix: name every entry, e.g. metadata={"note": "..."}.',
+            UserWarning, stacklevel=3)
+        metadata = {k: v for k, v in metadata.items() if not (k is None or k == "")}
     clash = [k for k in metadata if k in _RESERVED_METADATA_KEYS]
     if clash:
         warnings.warn(

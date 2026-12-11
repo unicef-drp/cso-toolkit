@@ -1,4 +1,4 @@
-*! version 1.6 06DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.7 07DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax
@@ -15,6 +15,9 @@
 *!       names, as R and Python do; "idvars" and "datasignature" are kept.
 *!       The names are expanded before the save, without an -isid- option
 *!       such as idvars(id, missok)
+*! v1.7: no Python: the sha256, UTC written_at and multi-producer guards
+*!       use the operating system's hasher, clock and git through -shell-
+*!       and a JSON reader in Mata (#334)
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
@@ -211,6 +214,14 @@ program define   dw_save, rclass
     }
     local fullpath `"`path'/`filename'.dta"'
     local sidecarpath `"`fullpath'.provenance.json"'
+    * The operating system's tools get the path made absolute, as Python's
+    * os.path.abspath gave them (#334): -shell- runs cmd.exe, which cannot
+    * start in a UNC working folder and starts in C:\Windows instead, so a
+    * relative path would hash, or ask git about, the wrong place. The
+    * sidecar's "path" keeps the path as given.
+    local ospath `"`fullpath'"'
+    if !ustrregexm(`"`path'"', "^([A-Za-z]:|[/\\~])") local ospath `"`c(pwd)'/`fullpath'"'
+    local ospath = subinstr(`"`ospath'"', "\", "/", .)
 
     *----------------------------------------------------------
     * 4. isid contract
@@ -239,32 +250,85 @@ program define   dw_save, rclass
     * out-of-band change (the file's SHA-256 differs from the sidecar's)
     * or a concurrent write (another user wrote it after this session
     * started, and it did not arrive through git) stops unless -takeover-.
-    * The hashing, timestamps, sidecar reading and git checks run in
-    * Stata's Python (Stata 16+; -_dw_py-, dw_stata_helpers.py). Without
-    * it a multi-producer write stops: it cannot be guarded.
+    * The hashing, timestamps, sidecar reading and git checks run natively
+    * (#334): the operating system's hasher, clock and git through -shell-
+    * (-_dw_shell-, -_dw_sha256-, -_dw_utc-, -_dw_git-) and a JSON reader in
+    * Mata (-_dw_json-), in -_dw_preflight-. Without -shell-, or when the
+    * file cannot be hashed, or the UTC clock cannot be read, a
+    * multi-producer write stops: it cannot be guarded.
     *----------------------------------------------------------
     local me : env USERNAME
     foreach v in LOGNAME USER LNAME {
         if `"`me'"' == "" local me : env `v'
     }
     if `"`me'"' == "" local me `"`c(username)'"'
-    quietly _dw_py
-    local py = r(ok)
+    quietly _dw_shell, probe
+    local sh = r(ok)
     quietly dw_collaboration
     local multi = ("`r(model)'" == "multi-producer")
     local is_rev = ("$dw_mode" == "reviewer")
     local fired ""
-    if `multi' & !`py' {
+    * guard: the guards ran (shell works, the UTC clock was read and the
+    * file, if any, was hashed). nog: why not, for the message.
+    local guard = `sh'
+    local nog "-shell- does not run in this session"
+    local nog_short "no shell"
+    local now0 ""
+    if `multi' & `sh' & !`is_rev' {
+        * The concurrent guard compares UTC times: this session's start
+        * (set by dw_collaboration) and the sidecar's written_at. Without a
+        * UTC clock it cannot tell a concurrent write from an earlier one,
+        * and this write's own written_at would be local time.
+        quietly _dw_utc
+        local now0 "`r(now)'"
+        if "$dw_session_start" == "" | "`now0'" == "" {
+            local guard 0
+            local nog "the UTC clock could not be read (reg query, PowerShell or date -u), so a concurrent write cannot be told from an earlier one"
+            local nog_short "no UTC clock"
+        }
+        else if "$DW_OSHASH_OK" != "1" {
+            * The new file is hashed after the save. Without the OS hasher
+            * or Java (Stata 17+) only Mata can, and only up to 1 MB, a size
+            * not known before saving: find out now, on a small file of the
+            * toolkit's own, whether one of the two runs. A success is kept
+            * for the session.
+            quietly findfile _dw_sha256.ado
+            quietly _dw_sha256 using `"`r(fn)'"', nomata
+            if "`r(sha256)'" != "" global DW_OSHASH_OK 1
+            else {
+                local guard 0
+                local nog "the operating system's hasher does not run, nor does Java, and Mata can hash only files up to 1 MB, so the new file might not be hashed"
+                local nog_short "no hasher"
+            }
+        }
+    }
+    if `multi' & `guard' {
+        quietly _dw_preflight, path(`"`ospath'"') me(`"`me'"') start("$dw_session_start") `=cond(`is_rev', "reviewer", "")'
+        * Reviewer mode runs no guards, so a file that cannot be hashed
+        * does not stop it (Python's preflight(reviewer=True) writes).
+        if !`is_rev' & !r(hashed) {
+            local guard 0
+            local nog "the file could not be hashed (no hasher, no Java, and too large for the Mata fallback)"
+            local nog_short "the file could not be hashed"
+        }
+        foreach k in fired note previous_sha256 previous_user previous_written_at git_branch git_commit {
+            local dwc_`k' `"`r(`k')'"'
+        }
+        local dwc_nwhy = r(nwhy)
+        forvalues i = 1/`dwc_nwhy' {
+            local dwc_why`i' `"`r(why`i')'"'
+        }
+    }
+    if `multi' & !`guard' {
         if "`takeover'" == "" {
             noi di as error "{phang}[cso_toolkit.dw_save] Multi-producer project: cannot guard the write to `fullpath'.{p_end}"
-            noi di as error "{phang}  Why: the guards hash the file and read its sidecar through Stata's Python integration (Stata 16+), which is not available in this session.{p_end}"
-            noi di as error "{phang}  Fix: point Stata at a Python (-python search-, -set python_exec-) and re-run; or run this write from R or Python; or, having checked nobody else is writing it, pass -takeover- (the write is recorded as an unguarded takeover).{p_end}"
+            noi di as error "{phang}  Why: the guards hash the file with the operating system's hasher, read the UTC clock and ask git through -shell-, and `nog'.{p_end}"
+            noi di as error "{phang}  Fix: allow -shell- (certutil, reg, git) and re-run; or run this write from R or Python; or, having checked nobody else is writing it, pass -takeover- (the write is recorded as an unguarded takeover).{p_end}"
             error 459
         }
-        noi di as txt "{pstd}dw_save: takeover: writing `filename'.dta without the multi-producer guards (no Python).{p_end}"
+        noi di as txt "{pstd}dw_save: takeover: writing `filename'.dta without the multi-producer guards (`nog_short').{p_end}"
     }
     else if `multi' {
-        python: import sfi, dw_stata_helpers as _h; _h.to_stata("dwc_", _h.preflight(sfi.Macro.getLocal("fullpath"), sfi.Macro.getLocal("me"), sfi.Macro.getGlobal("dw_session_start"), sfi.Macro.getLocal("is_rev") == "1"))
         local fired `"`dwc_fired'"'
         if "`fired'" != "" & "`takeover'" == "" {
             noi di as error "{phang}[cso_toolkit.dw_save] Multi-producer project: refusing to replace `fullpath'.{p_end}"
@@ -314,15 +378,28 @@ program define   dw_save, rclass
     * 8. Provenance sidecar (unless suppressed)
     *----------------------------------------------------------
     if "`nosidecar'" == "" {
-        * With Stata's Python: the file's SHA-256 (the key every R/Python
+        * With -shell-: the file's SHA-256 (the key every R/Python
         * integrity check compares, #191) and an ISO-8601 UTC written_at
         * that the R/Python concurrent-write guard can compare. Without it,
         * no sha256 and the local date and time, as before.
         local sha ""
-        if `py' {
-            python: import sfi, dw_stata_helpers as _h; sfi.Macro.setLocal("sha", _h.sha256_file(sfi.Macro.getLocal("fullpath"))); sfi.Macro.setLocal("now", _h.utc_now())
+        local now ""
+        if `sh' {
+            * Antivirus or a sync client can hold a file just written: try
+            * the hash again, four times in all, half a second apart.
+            forvalues try = 1/4 {
+                capture quietly _dw_sha256 using `"`ospath'"'
+                local hrc = _rc
+                local sha ""
+                if `hrc' == 0 local sha "`r(sha256)'"
+                if "`sha'" != "" | `try' == 4 continue, break
+                sleep 500
+            }
+            quietly _dw_utc
+            local now "`r(now)'"
+            if "`now'" == "" local now "`now0'"
         }
-        else local now `"`c(current_date)' `c(current_time)'"'
+        if "`now'" == "" local now `"`c(current_date)' `c(current_time)'"'
         local user `"`me'"'
         local dwm  `"$dw_mode"'
 
@@ -364,9 +441,15 @@ program define   dw_save, rclass
         if "`sha'" != "" file write `fh' `"  "sha256": "`sha'","' _n
         if `multi' {
             * Lineage fields (multi-producer only, as R/Python): JSON
-            * literals built in Python (quotes included; null when empty).
-            if `py' {
-                python: import sfi, dw_stata_helpers as _h; L = sfi.Macro.getLocal; [sfi.Macro.setLocal("j_" + k, _h.json_str(L("dwc_" + k)) if L("dwc_" + k) else "null") for k in ("previous_sha256", "previous_user", "previous_written_at", "git_branch", "git_commit")]
+            * literals (quotes included; null when empty).
+            if `guard' {
+                foreach k in previous_sha256 previous_user previous_written_at git_branch git_commit {
+                    if `"`dwc_`k''"' == "" local j_`k' "null"
+                    else {
+                        _dwsave_jsonesc, string(`"`dwc_`k''"')
+                        local j_`k' `""`r(out)'""'
+                    }
+                }
             }
             else {
                 foreach k in previous_sha256 previous_user previous_written_at git_branch git_commit {
@@ -383,7 +466,7 @@ program define   dw_save, rclass
                     if `"`over'"' != "" local over `"`over', "'
                     local over `"`over'"`f'""'
                 }
-                if !`py' local over `""unguarded""'
+                if !`guard' local over `""unguarded""'
                 file write `fh' `"  "takeover": { "user": "`esc_user'", "at": "`esc_now'", "overrode": [`over'] },"' _n
             }
         }
@@ -437,6 +520,21 @@ program define   dw_save, rclass
         file close `fh'
 
         noi di as txt `"{pstd}dw_save: wrote provenance sidecar -> `sidecarpath'{p_end}"'
+
+        * The new file could not be hashed (decision 16,
+        * docs/qa-audit-2026-12-05/decisions.md). The data and the sidecar
+        * are in place, without "sha256". A guarded multi-producer write
+        * stops here: the next writer's out-of-band guard would have no hash
+        * to compare. Otherwise a warning.
+        if `sh' & "`sha'" == "" {
+            if `multi' & `guard' & !`is_rev' {
+                noi di as error "{phang}[cso_toolkit.dw_save] Wrote `fullpath' but could not hash it: its sidecar has no sha256.{p_end}"
+                noi di as error "{phang}  Why: no route could hash the new file in four tries (the operating system's hasher, Stata's Java, and Mata for files up to 1 MB); another program (antivirus, a sync client) may be holding it. Without the hash the next write's out-of-band guard, in any language, has nothing to compare.{p_end}"
+                noi di as error "{phang}  Fix: the data and the rest of the sidecar are written. Once the file is free, run this dw_save again: it rewrites the file and its sidecar with the hash.{p_end}"
+                error 459
+            }
+            noi di as txt `"{pstd}dw_save: warning: could not hash `filename'.dta; the sidecar has no sha256.{p_end}"'
+        }
     }
 
     *----------------------------------------------------------

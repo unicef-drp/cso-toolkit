@@ -28,6 +28,16 @@
 # Idempotent. Tolerant to missing optional sources (each block has its
 # own tryCatch and logs a warning).
 #
+# Tolerant is not silent: a token GitHub refuses or rate-limits (HTTP
+# 401/403/429), a missing DW_PROD_READ_TOKEN, an unreachable DW-Production,
+# or an unreadable DW-Production code tree is recorded as a data-source
+# problem. The dashboard is still built without that data, but
+# on GitHub Actions report_health() emits an error annotation, a step-summary
+# list and the step output `source_problems`, and the workflow's
+# `data-sources` job then fails the run. (Before this, an expired
+# DW_PROD_READ_TOKEN left the nightly run green for about five months while
+# every DW-Production call returned "Bad credentials".)
+#
 # Required:    gh, jsonlite
 # Recommended: rsdmx (SDMX section degrades to "cached" if absent)
 # -----------------------------------------------------------------------------
@@ -71,6 +81,14 @@ SECTORS <- c("nt", "hva", "im", "ws", "mnch", "cme", "ed", "wt", "ecd", "gn")
 
 log_info <- function(msg)  message(sprintf("[%s] %s", NOWUTC, msg))
 log_warn <- function(msg)  message(sprintf("[%s] WARN: %s", NOWUTC, msg))
+
+# Data-source problems that must turn the CI run red (see report_health()).
+# Messages name endpoints and causes only; never a token or private-repo text.
+HEALTH_PROBLEMS <- character()
+note_problem <- function(msg) {
+  HEALTH_PROBLEMS <<- c(HEALTH_PROBLEMS, msg)
+  invisible(msg)
+}
 
 # ----- helpers ------------------------------------------------------------- #
 
@@ -146,8 +164,20 @@ gh_api <- function(endpoint, token = NULL, paginate = FALSE) {
       error = function(e) ""
     )
     # Defensive: never surface a token even if a future error echoes one.
-    err_msg <- gsub("gh[oprsu]_[A-Za-z0-9_]+", "<redacted>", err_msg)
+    err_msg <- gsub("gh[oprsu]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+", "<redacted>", err_msg)
     log_warn(sprintf("gh api %s failed (status %s): %s", endpoint, status, err_msg))
+    # A refused token is not a transient glitch: record it so the run fails.
+    # 403 also covers SSO enforcement and primary rate limits, 429 secondary
+    # rate limits; a rate limit clears by itself, so the message says both.
+    # Name the token the endpoint used, so the advice points at the right one.
+    refused <- regmatches(err_msg, regexpr("HTTP 40[13]|HTTP 429", err_msg))
+    if (length(refused) || grepl("Bad credentials|SAML", err_msg)) {
+      tok_name <- if (grepl("unicef-drp/DW-Production", parts[1], fixed = TRUE))
+        "DW_PROD_READ_TOKEN" else "GITHUB_TOKEN"
+      note_problem(sprintf("GitHub refused or rate-limited %s (%s): check %s",
+                           parts[1], if (length(refused)) refused else "auth",
+                           tok_name))
+    }
     return(NULL)
   }
   if (!file.exists(out_file) || file.info(out_file)$size == 0) return(NULL)
@@ -290,6 +320,7 @@ collect_dw_production_github <- function() {
   token <- Sys.getenv("DW_PROD_READ_TOKEN", unset = NA)
   if (is.na(token) || !nzchar(token)) {
     log_warn("DW_PROD_READ_TOKEN not set; DW-Production will be empty")
+    note_problem("DW_PROD_READ_TOKEN is not set; DW-Production and topics are empty")
     return(list(repo = repo, fetched_at = NOWUTC, reachable = FALSE))
   }
 
@@ -317,6 +348,10 @@ collect_dw_production_github <- function() {
     !is.null(prs_raw) || !is.null(branches_raw) ||
     !is.null(issues_raw) || !is.null(milestones_raw)
   )
+  if (!truly_reachable) {
+    log_warn("DW-Production unreachable: every endpoint failed with a token set")
+    note_problem("DW-Production unreachable: every endpoint failed although DW_PROD_READ_TOKEN is set")
+  }
 
   # Best-effort sector tagging from titles / branch names (read in memory only;
   # never emitted). First-hit-wins on the alias dict ordering below — keep
@@ -470,6 +505,12 @@ collect_topics <- function() {
   base <- "01_dw_prep/012_codes/"
   tree <- gh_api("repos/unicef-drp/DW-Production/git/trees/HEAD?recursive=1",
                  token, paginate = FALSE)
+  if (is.null(tree)) {
+    # e.g. a fine-grained PAT without Contents access gets 404 here while the
+    # PR/issue endpoints still work; without this the topics vanish silently.
+    log_warn("Topics: DW-Production code tree could not be read; topics are empty")
+    note_problem("DW-Production topics unavailable: the code tree could not be read with DW_PROD_READ_TOKEN")
+  }
   paths   <- vapply(tree$tree %||% list(), function(x) x$path %||% "", character(1))
   rel     <- sub(base, "", grep(paste0("^", base), paths, value = TRUE), fixed = TRUE)
   folders <- sort(unique(sub("/.*$", "", rel[grepl("/", rel)])))
@@ -503,8 +544,39 @@ build_state <- function() {
   )
 }
 
+# Report recorded problems. Locally: warnings only (exit status unchanged).
+# On GitHub Actions: one error annotation per problem, a step-summary list,
+# and `source_problems=<n>` on $GITHUB_OUTPUT for the `data-sources` job.
+report_health <- function() {
+  probs <- unique(HEALTH_PROBLEMS)
+  if (!length(probs)) return(invisible(probs))
+  log_warn(sprintf("%d data-source problem(s); the dashboard was built without that data:",
+                   length(probs)))
+  for (p in probs) log_warn(paste0("  - ", p))
+  if (identical(Sys.getenv("GITHUB_ACTIONS"), "true")) {
+    for (p in probs) cat(sprintf("::error title=dashboard data source::%s\n", p))
+    out <- Sys.getenv("GITHUB_OUTPUT")
+    if (nzchar(out)) {
+      cat(sprintf("source_problems=%d\n", length(probs)), file = out, append = TRUE)
+    }
+    summ <- Sys.getenv("GITHUB_STEP_SUMMARY")
+    if (nzchar(summ)) {
+      cat(c("### Dashboard data-source problems", "", paste0("- ", probs), "",
+            paste("The dashboard is still built and deployed without this data,",
+                  "unless a later step fails; the `data-sources` job then fails the run.",
+                  "If GitHub refused a token, rotate the one named above, then use",
+                  "**Re-run all jobs** or run the workflow again: *Re-run failed jobs*",
+                  "reuses this step's old result and fails again."), ""),
+          sep = "\n", file = summ, append = TRUE)
+    }
+  }
+  invisible(probs)
+}
+
 main <- function() {
+  HEALTH_PROBLEMS <<- character()   # fresh per run, also when sourced twice
   state <- build_state()
+  report_health()
 
   write_json(state, STATE_PATH)
   log_info(sprintf("wrote %s", STATE_PATH))

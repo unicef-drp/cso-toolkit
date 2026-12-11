@@ -8,7 +8,7 @@ This appendix is a directory, not a manual. It lists every public function of th
 
 **Python — docstrings.** Every public function has a docstring and type hints (the package ships `py.typed`): `help(dw_save)` after `from cso_toolkit import dw_save`. There is no generated site. `docs/dw_io_python_reference.md` and `docs/dw_api_python_reference.md` are hand-written references for the IO and external-API functions.
 
-**Stata — help files.** Each command has a `.sthlp` file next to its `.ado` in `stata/src/`: `help dw_save`. Two internal files sit beside them: `_dw_py.ado` and `dw_stata_helpers.py`, the Python helpers that `dw_save` and `dw_collaboration` call through Stata's Python integration.
+**Stata — help files.** Each command has a `.sthlp` file next to its `.ado` in `stata/src/`: `help dw_save`. Internal `.ado` files sit beside them, without help files: `_dw_shell`, `_dw_sha256`, `_dw_utc`, `_dw_json`, `_dw_git` and `_dw_preflight`, which `dw_save` and `dw_collaboration` call for the file's SHA-256, the UTC time, the sidecar and git (#334).
 
 ## Names
 

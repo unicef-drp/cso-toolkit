@@ -8,4 +8,6 @@
 | `generate_agg_footnote` | Yes | Yes | n/a |
 | `dw_nestweight` | Yes | Yes | n/a |
 | `dw_pop` | Yes | Yes | n/a |
-| `dw_regions` | Yes | No (redesign tracked in #40) | n/a |
+| `dw_groupings` | Yes | No (port tracked in #339) | No (port tracked in #339) |
+| `dw_aggregate_groupings` | Yes | No (port tracked in #339) | No (port tracked in #339) |
+| `dw_regions` | Yes | No (deprecated name of dw_aggregate_groupings, kept in R only) | No (deprecated name of dw_aggregate_groupings, kept in R only) |

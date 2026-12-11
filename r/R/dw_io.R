@@ -1,6 +1,6 @@
 #-------------------------------------------------------------------
 # 00_functions/dw_io.R
-# Toolkit version: 0.14.0
+# Toolkit version: 0.15.0
 # Purpose: Uniform read/write helpers for DW-Production R scripts.
 # Auto-dispatch by file extension; supports every IO form the
 # sector scripts currently use; enforces the reviewer/producer
@@ -420,7 +420,7 @@ dw_is_canonical <- function(path, debug = NULL) {
 #' rely on a v0.4.0+ contract (e.g. network-first reviewer reads,
 #' mirror-to-both producer writes).
 #'
-#' @return Character. Currently `"0.14.0"`.
+#' @return Character. Currently `"0.15.0"`.
 #'
 #' @examples
 #' if (utils::compareVersion(dw_toolkit_version(), "0.4.0") < 0) {
@@ -435,8 +435,8 @@ dw_is_canonical <- function(path, debug = NULL) {
 #'   See [dw_verbosity()].
 #' @export
 dw_toolkit_version <- function(debug = NULL) {
-	.dw_dbg("dw_toolkit_version", "vendored tag = 0.14.0", d = .dw_d(debug))
-	"0.14.0"
+	.dw_dbg("dw_toolkit_version", "vendored tag = 0.15.0", d = .dw_d(debug))
+	"0.15.0"
 }
 
 # ============================================================================
@@ -2034,6 +2034,19 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 		}
 		if (changed) data.table::set(dt, j = j, value = x)
 	}
+	# A text column read as a factor (stringsAsFactors = TRUE) gets the same
+	# two rules on its levels; it kept "" and doubled quotes (#320).
+	for (j in which(vapply(dt, is.factor, logical(1)))) {
+		x <- dt[[j]]
+		lv <- levels(x)
+		new <- lv
+		if (unescape) new <- gsub('""', '"', new, fixed = TRUE)
+		if (blank_na) new[new == ""] <- NA_character_
+		if (!identical(new, lv)) {
+			levels(x) <- new
+			data.table::set(dt, j = j, value = x)
+		}
+	}
 	dt
 }
 
@@ -2520,8 +2533,9 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' Three-way comparison of two data frames keyed on `by`, returning the
 #' rows added on the current side, removed on the reference side, and
 #' value-changed rows on the intersection. Numeric value columns can use a
-#' tolerance-based equality; string columns normalise to trimmed lowercase
-#' empty-equivalents (`""`, `"NA"`, `"N/A"`, `"NULL"`, `"."`).
+#' tolerance-based equality. Before comparing, every column on both sides
+#' is read as text and trimmed (case is kept), and the empty equivalents
+#' (`""`, `"NA"`, `"N/A"`, `"NULL"`, `"."`) are folded together.
 #'
 #' @param current Data frame or character path. The "new" side. In REVIEWER
 #'   mode prefer an **in-memory** data frame: a wrk-rooted path is resolved

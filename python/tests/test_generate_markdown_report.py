@@ -3,9 +3,9 @@ variable table, the sections, absent columns, the output folder, the
 refusals, and one report per CSV.  Mirrors
 r/tests/testthat/test-generate_markdown_report.R (QA revisit,
 apis-aggregation-vendoring gaps 54-56).  The statistics' format, NA in
-unique counts, the summary N and the SD of one value differ by language
-and await a decision (see the markdown_report parity case); these tests
-avoid them.
+unique counts, the summary N and the SD of one value follow Python in
+both languages since step 4, decision 11 (R's twins of those checks are
+in test-generate_markdown_report-stats.R).
 """
 
 from __future__ import annotations
@@ -111,3 +111,11 @@ def test_floating_point_noise_prints_as_zero(tmp_path):
     assert "| OBS_VALUE | Numeric | 3 | 0.00 | 0.265 | -0.3 | 0.2 |" in md
     assert "| AAA | 3 | 0.00 | 0.265 | -0.3 | 0.2 |" in md
 
+
+def test_an_infinite_value_prints_as_inf_and_minus_inf(tmp_path):
+    # #320: R printed "Inf"; both now print Python's "inf" / "-inf".
+    csv = ("REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE\n"
+           "AAA,2019,ED_1,1.5\nAAA,2020,ED_1,Inf\nBBB,2020,ED_1,-Inf\n")
+    md = _report(tmp_path, *COLS, csv=csv)
+    assert "| AAA | 2 | inf |  | 1.50 | inf |" in md
+    assert "| BBB | 1 | -inf |  | -inf | -inf |" in md

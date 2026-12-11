@@ -557,7 +557,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>stata/src/</code></td>
-<td>The Stata <code>.ado</code> and <code>.sthlp</code> files, with <code>dw_stata_helpers.py</code> and <code>_dw_py.ado</code></td>
+<td>The Stata <code>.ado</code> and <code>.sthlp</code> files, including the internal <code>_dw_*.ado</code> helpers</td>
 </tr>
 <tr class="even">
 <td><code>templates/</code></td>
@@ -607,13 +607,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>sys.path.insert(<span class="dv">0</span>, <span class="st">"00_functions"</span>)           <span class="co"># makes `cso_toolkit` importable</span></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> dw_save, dw_use, dw_compare, dw_api_fetch</span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> _state <span class="im">as</span> cso_state</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The sync helpers below expect vendored files flat, next to the manifest, so syncing a package copy is not supported yet (issue #230). Until it is, update a package copy as you would a Stata one: copy <code>python/src/</code> again from the new tag and edit the manifest by hand (<a href="#updating-a-copy-by-hand">Updating a copy by hand</a>).</p>
+<p>List the copy in the manifest as one folder entry, <code>cso_toolkit/</code>, rather than file by file:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">vendored</span><span class="kw">:</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> cso_toolkit/</span><span class="co">        # every file of python/src/ at the tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The sync helpers below then update the package copy like any other vendored file (see <a href="#where-an-update-reads-the-release-from">Where an update reads the release from</a>).</p>
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
-<p>Copy the <code>.ado</code> and <code>.sthlp</code> files into the project’s <code>ado/</code> folder (or the <code>PERSONAL</code> adopath), together with <code>dw_stata_helpers.py</code> and <code>_dw_py.ado</code>: they are the Python side of <code>dw_save</code> and <code>dw_collaboration</code> (hashes, UTC time, the sidecar JSON, git), and <code>_dw_py</code> finds the <code>.py</code> file on the adopath.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> <span class="at">-C</span> <span class="st">"</span><span class="va">$TK</span><span class="st">"</span> switch <span class="at">--detach</span> v0.12.0</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ado</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> <span class="st">"</span><span class="va">$TK</span><span class="st">"</span>/stata/src/<span class="pp">*</span>.ado <span class="st">"</span><span class="va">$TK</span><span class="st">"</span>/stata/src/<span class="pp">*</span>.sthlp <span class="st">"</span><span class="va">$TK</span><span class="st">"</span>/stata/src/dw_stata_helpers.py ado/</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Copy the <code>.ado</code> and <code>.sthlp</code> files into the project’s <code>ado/</code> folder (or the <code>PERSONAL</code> adopath). The internal <code>_dw_*.ado</code> files (<code>_dw_shell</code>, <code>_dw_sha256</code>, <code>_dw_utc</code>, <code>_dw_json</code>, <code>_dw_git</code>, <code>_dw_preflight</code>) are part of the copy: <code>dw_save</code> and <code>dw_collaboration</code> call them for the file’s hash, the UTC time, the sidecar and git. Since #334 there is no Python file to copy; a project that vendored <code>dw_stata_helpers.py</code> and <code>_dw_py.ado</code> can delete them.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> <span class="at">-C</span> <span class="st">"</span><span class="va">$TK</span><span class="st">"</span> switch <span class="at">--detach</span> v0.12.0</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ado</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> <span class="st">"</span><span class="va">$TK</span><span class="st">"</span>/stata/src/<span class="pp">*</span>.ado <span class="st">"</span><span class="va">$TK</span><span class="st">"</span>/stata/src/<span class="pp">*</span>.sthlp ado/</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -623,26 +626,26 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 data-number="10.6" class="anchored" data-anchor-id="toolkit-manifest"><span class="header-section-number">10.6</span> The manifest: <code>.toolkit_manifest.yml</code></h2>
 <p>The manifest is the single record of which vintage a repository carries. It lives in <code>00_functions/</code>, next to the helpers it tracks, because that is where the sync helpers look: in R the folder named by the <code>dwFunct</code> global (read from the global environment only, so a local variable of that name in a sector script cannot redirect it), in Python the <code>dwFunct</code> value in <code>_state</code>; without it, <code>&lt;working directory&gt;/00_functions</code>. The profile sets <code>dwFunct</code> (<a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>).</p>
 <p>The template, as shipped:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span><span class="kw">:</span><span class="at"> </span><span class="st">"unicef-drp/cso-toolkit"</span></span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="fu">pulled_version</span><span class="kw">:</span><span class="at"> </span><span class="st">"v0.4.0"</span></span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">pulled_date</span><span class="kw">:</span><span class="at"> </span><span class="st">"2026-05-26"</span></span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="fu">pulled_by</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;your-name&gt;"</span></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="co"># target_version: "v0.4.0"   # optional: warn when pulled_version is behind</span></span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Files vendored from cso-toolkit/r/R/ into consumer's 00_functions/</span></span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="fu">vendored</span><span class="kw">:</span></span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> dw_io.R</span></span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> dw_api.R</span></span>
-<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> cso_toolkit_sync.R</span></span>
-<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="co">  # Optional — copy only the ones your pipeline uses:</span></span>
-<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="co">  # - dw_project.R</span></span>
-<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="co">  # - aggregate_data.R</span></span>
-<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="co">  # - test_scripts.R</span></span>
-<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a><span class="co">  # ...</span></span>
-<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="co"># Local edits applied on top of vendored files. List paths here so that</span></span>
-<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a><span class="co"># `cso_toolkit_pull()` skips them on update. (Empty by default.)</span></span>
-<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a><span class="fu">local_edits</span><span class="kw">:</span><span class="at"> </span><span class="kw">[]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span><span class="kw">:</span><span class="at"> </span><span class="st">"unicef-drp/cso-toolkit"</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">pulled_version</span><span class="kw">:</span><span class="at"> </span><span class="st">"v0.4.0"</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="fu">pulled_date</span><span class="kw">:</span><span class="at"> </span><span class="st">"2026-05-26"</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="fu">pulled_by</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;your-name&gt;"</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="co"># target_version: "v0.4.0"   # optional: warn when pulled_version is behind</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Files vendored from cso-toolkit/r/R/ into consumer's 00_functions/</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="fu">vendored</span><span class="kw">:</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> dw_io.R</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> dw_api.R</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> cso_toolkit_sync.R</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="co">  # Optional — copy only the ones your pipeline uses:</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="co">  # - dw_project.R</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="co">  # - aggregate_data.R</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="co">  # - test_scripts.R</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="co">  # ...</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a><span class="co"># Local edits applied on top of vendored files. List paths here so that</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a><span class="co"># `cso_toolkit_pull()` skips them on update. (Empty by default.)</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a><span class="fu">local_edits</span><span class="kw">:</span><span class="at"> </span><span class="kw">[]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 50%">
@@ -677,7 +680,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><code>vendored</code></td>
-<td>The files copied in: <code>*.R</code> from <code>r/R/</code>, <code>*.py</code> from <code>python/src/</code>. <code>README.md</code>, if listed, follows the other files (<code>r/R/README.md</code> when they are all R, <code>python/src/README.md</code> when they are all Python); leave it out when the repository keeps its own README, as scaffolded ones do. Diff, pull and sync iterate this list; <code>tools/check.R</code> confirms each listed file is present.</td>
+<td>The files copied in: <code>*.R</code> from <code>r/R/</code>, <code>*.py</code> from <code>python/src/</code>. <code>README.md</code>, if listed, follows the other files (<code>r/R/README.md</code> when they are all R, <code>python/src/README.md</code> when they are all Python); leave it out when the repository keeps its own README, as scaffolded ones do. The one folder entry, <code>cso_toolkit/</code>, is the Python package copy in <code>00_functions/cso_toolkit/</code>: every file of <code>python/src/</code> at the tag. Diff, pull and sync iterate this list; <code>tools/check.R</code> confirms each listed file (or folder) is present.</td>
 </tr>
 <tr class="odd">
 <td><code>local_edits</code></td>
@@ -730,23 +733,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-3-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-1" role="tab" aria-controls="tabset-3-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-2" role="tab" aria-controls="tabset-3-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">
 <div id="tabset-3-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-3-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>res <span class="ot">&lt;-</span> <span class="fu">cso_toolkit_check</span>()                    <span class="co"># silent; returns a list</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>res <span class="ot">&lt;-</span> <span class="fu">cso_toolkit_check</span>(<span class="at">quiet =</span> <span class="cn">FALSE</span>)       <span class="co"># logs the verdict</span></span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Require a version (overrides the manifest's target_version: key)</span></span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_check</span>(<span class="at">quiet =</span> <span class="cn">FALSE</span>, <span class="at">target_version =</span> <span class="st">"v0.9.1"</span>)</span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(res) <span class="sc">&amp;&amp;</span> <span class="fu">isTRUE</span>(res<span class="sc">$</span>updates_available)) <span class="fu">cso_toolkit_sync</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>res <span class="ot">&lt;-</span> <span class="fu">cso_toolkit_check</span>()                    <span class="co"># silent; returns a list</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>res <span class="ot">&lt;-</span> <span class="fu">cso_toolkit_check</span>(<span class="at">quiet =</span> <span class="cn">FALSE</span>)       <span class="co"># logs the verdict</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Require a version (overrides the manifest's target_version: key)</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_check</span>(<span class="at">quiet =</span> <span class="cn">FALSE</span>, <span class="at">target_version =</span> <span class="st">"v0.9.1"</span>)</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(res) <span class="sc">&amp;&amp;</span> <span class="fu">isTRUE</span>(res<span class="sc">$</span>updates_available)) <span class="fu">cso_toolkit_sync</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-3-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-3-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> cso_toolkit_check, cso_toolkit_sync</span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>res <span class="op">=</span> cso_toolkit_check()                     <span class="co"># silent; returns a dict</span></span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>res <span class="op">=</span> cso_toolkit_check(quiet<span class="op">=</span><span class="va">False</span>)          <span class="co"># logs the verdict</span></span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check(quiet<span class="op">=</span><span class="va">False</span>, target_version<span class="op">=</span><span class="st">"v0.9.1"</span>)</span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> res <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="kw">and</span> res[<span class="st">"updates_available"</span>]:</span>
-<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    cso_toolkit_sync()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> cso_toolkit_check, cso_toolkit_sync</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>res <span class="op">=</span> cso_toolkit_check()                     <span class="co"># silent; returns a dict</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>res <span class="op">=</span> cso_toolkit_check(quiet<span class="op">=</span><span class="va">False</span>)          <span class="co"># logs the verdict</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check(quiet<span class="op">=</span><span class="va">False</span>, target_version<span class="op">=</span><span class="st">"v0.9.1"</span>)</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> res <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="kw">and</span> res[<span class="st">"updates_available"</span>]:</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    cso_toolkit_sync()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -864,6 +867,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
 <p>With no tag given, the latest release is used: the clone’s highest <code>vX.Y.Z</code> tag, or GitHub’s latest release found as above. Pre-release tags such as <code>v1.0.0-rc1</code> are passed over. A tag written without its <code>v</code> (<code>"0.10.0"</code>) gets one.</p>
 <p>A vendored file’s place in the toolkit follows from its extension: <code>*.R</code> from <code>r/R/</code>, <code>*.py</code> from <code>python/src/</code>, and <code>README.md</code> from the folder of the others (a <code>README.md</code> listed with both <code>.R</code> and <code>.py</code> files, or with neither, stops the call). Any other file under <code>vendored:</code>, an <code>.ado</code> for example, stops the call with an error naming it; vendor such files by hand.</p>
+<p>The folder entry <code>cso_toolkit/</code> stands for the Python package copy. It expands to every file under <code>python/src/</code> at the tag, whatever its type (templates and data files included), plus every file already in <code>00_functions/cso_toolkit/</code>; bytecode (<code>__pycache__/</code>, <code>*.pyc</code>, <code>*.pyo</code>) is not part of the copy. So a file new in the release reads <code>missing_local</code> and is added, and a file the release no longer has reads <code>missing_upstream</code> and is kept, with a warning naming it. The folder’s files are reported as <code>cso_toolkit/&lt;path&gt;</code>, after the files listed one by one, and <code>local_edits</code> names them the same way (<code>cso_toolkit/dw_io.py</code>). A single package file can also be listed on its own, as <code>cso_toolkit/&lt;path&gt;</code>. Any other folder entry stops the call with an error naming it.</p>
 </section>
 <section id="what-changed-cso_toolkit_diff" class="level2" data-number="10.9">
 <h2 data-number="10.9" class="anchored" data-anchor-id="what-changed-cso_toolkit_diff"><span class="header-section-number">10.9</span> What changed? <code>cso_toolkit_diff()</code></h2>
@@ -874,22 +878,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-4-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-1" role="tab" aria-controls="tabset-4-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-2" role="tab" aria-controls="tabset-4-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">
 <div id="tabset-4-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-4-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">cso_toolkit_diff</span>()                              <span class="co"># the latest release</span></span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">cso_toolkit_diff</span>(<span class="at">target_version =</span> <span class="st">"v0.12.0"</span>)</span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>d[d<span class="sc">$</span>status <span class="sc">!=</span> <span class="st">"unchanged"</span>, ]</span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="fu">attr</span>(d, <span class="st">"target_commit"</span>)</span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_diff</span>(<span class="at">toolkit_source =</span> <span class="st">"C:/GitHub/cso-toolkit"</span>)   <span class="co"># offline</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">cso_toolkit_diff</span>()                              <span class="co"># the latest release</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">cso_toolkit_diff</span>(<span class="at">target_version =</span> <span class="st">"v0.12.0"</span>)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>d[d<span class="sc">$</span>status <span class="sc">!=</span> <span class="st">"unchanged"</span>, ]</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="fu">attr</span>(d, <span class="st">"target_commit"</span>)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_diff</span>(<span class="at">toolkit_source =</span> <span class="st">"C:/GitHub/cso-toolkit"</span>)   <span class="co"># offline</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> cso_toolkit_diff</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>d <span class="op">=</span> cso_toolkit_diff()                               <span class="co"># a pandas DataFrame</span></span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>d <span class="op">=</span> cso_toolkit_diff(<span class="st">"v0.12.0"</span>)</span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>d[d.status <span class="op">!=</span> <span class="st">"unchanged"</span>]</span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>d.attrs[<span class="st">"target_commit"</span>]</span>
-<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff(toolkit_source<span class="op">=</span><span class="st">"C:/GitHub/cso-toolkit"</span>)    <span class="co"># offline</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> cso_toolkit_diff</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>d <span class="op">=</span> cso_toolkit_diff()                               <span class="co"># a pandas DataFrame</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>d <span class="op">=</span> cso_toolkit_diff(<span class="st">"v0.12.0"</span>)</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>d[d.status <span class="op">!=</span> <span class="st">"unchanged"</span>]</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>d.attrs[<span class="st">"target_commit"</span>]</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff(toolkit_source<span class="op">=</span><span class="st">"C:/GitHub/cso-toolkit"</span>)    <span class="co"># offline</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -954,16 +958,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-5-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-1" role="tab" aria-controls="tabset-5-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-5-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-2" role="tab" aria-controls="tabset-5-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">
 <div id="tabset-5-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-5-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_sync</span>(<span class="at">dry_run =</span> <span class="cn">TRUE</span>)    <span class="co"># release notes and the diff; writes nothing</span></span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_sync</span>()                  <span class="co"># then update, asking per file</span></span>
-<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_sync</span>(<span class="at">target_version =</span> <span class="st">"v0.12.0"</span>, <span class="at">toolkit_source =</span> <span class="st">"C:/GitHub/cso-toolkit"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_sync</span>(<span class="at">dry_run =</span> <span class="cn">TRUE</span>)    <span class="co"># release notes and the diff; writes nothing</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_sync</span>()                  <span class="co"># then update, asking per file</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_sync</span>(<span class="at">target_version =</span> <span class="st">"v0.12.0"</span>, <span class="at">toolkit_source =</span> <span class="st">"C:/GitHub/cso-toolkit"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-5-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-5-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> cso_toolkit_sync</span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync(dry_run<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync()</span>
-<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync(<span class="st">"v0.12.0"</span>, toolkit_source<span class="op">=</span><span class="st">"C:/GitHub/cso-toolkit"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> cso_toolkit_sync</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync(dry_run<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync()</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync(<span class="st">"v0.12.0"</span>, toolkit_source<span class="op">=</span><span class="st">"C:/GitHub/cso-toolkit"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -987,18 +991,18 @@ flagged:
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-6-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-6-1" role="tab" aria-controls="tabset-6-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-6-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-6-2" role="tab" aria-controls="tabset-6-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">
 <div id="tabset-6-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-6-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.12.0"</span>, <span class="at">dry_run =</span> <span class="cn">TRUE</span>)      <span class="co"># what would change; writes nothing</span></span>
-<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.12.0"</span>)                      <span class="co"># asks per file</span></span>
-<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.12.0"</span>, <span class="at">confirm =</span> <span class="cn">FALSE</span>)     <span class="co"># in scripts and Rscript</span></span>
-<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.11.1"</span>, <span class="at">allow_downgrade =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.12.0"</span>, <span class="at">dry_run =</span> <span class="cn">TRUE</span>)      <span class="co"># what would change; writes nothing</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.12.0"</span>)                      <span class="co"># asks per file</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.12.0"</span>, <span class="at">confirm =</span> <span class="cn">FALSE</span>)     <span class="co"># in scripts and Rscript</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.11.1"</span>, <span class="at">allow_downgrade =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-6-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-6-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> cso_toolkit_pull</span>
-<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.12.0"</span>, dry_run<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.12.0"</span>)</span>
-<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.12.0"</span>, confirm<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.11.1"</span>, allow_downgrade<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> cso_toolkit_pull</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.12.0"</span>, dry_run<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.12.0"</span>)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.12.0"</span>, confirm<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.11.1"</span>, allow_downgrade<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -1108,18 +1112,18 @@ checks + tests  -&gt;  one commit: "Update cso-toolkit v0.11.1 -&gt; v0.12.0"</c
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-7-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-7-1" role="tab" aria-controls="tabset-7-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-7-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-7-2" role="tab" aria-controls="tabset-7-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">
 <div id="tabset-7-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-7-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (utils<span class="sc">::</span><span class="fu">compareVersion</span>(<span class="fu">dw_toolkit_version</span>(), <span class="st">"0.4.0"</span>) <span class="sc">&lt;</span> <span class="dv">0</span>) {</span>
-<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">"This script requires cso-toolkit &gt;= 0.4.0; "</span>,</span>
-<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>       <span class="st">"found "</span>, <span class="fu">dw_toolkit_version</span>(), <span class="st">". Update with cso_toolkit_sync()."</span>)</span>
-<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (utils<span class="sc">::</span><span class="fu">compareVersion</span>(<span class="fu">dw_toolkit_version</span>(), <span class="st">"0.4.0"</span>) <span class="sc">&lt;</span> <span class="dv">0</span>) {</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">"This script requires cso-toolkit &gt;= 0.4.0; "</span>,</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>       <span class="st">"found "</span>, <span class="fu">dw_toolkit_version</span>(), <span class="st">". Update with cso_toolkit_sync()."</span>)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-7-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-7-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> dw_toolkit_version</span>
-<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="bu">tuple</span>(<span class="bu">map</span>(<span class="bu">int</span>, dw_toolkit_version().split(<span class="st">"."</span>))) <span class="op">&lt;</span> (<span class="dv">0</span>, <span class="dv">4</span>, <span class="dv">0</span>):</span>
-<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">RuntimeError</span>(</span>
-<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"This script requires cso-toolkit &gt;= 0.4.0; found </span><span class="sc">{</span>dw_toolkit_version()<span class="sc">}</span><span class="ss">."</span></span>
-<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> dw_toolkit_version</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="bu">tuple</span>(<span class="bu">map</span>(<span class="bu">int</span>, dw_toolkit_version().split(<span class="st">"."</span>))) <span class="op">&lt;</span> (<span class="dv">0</span>, <span class="dv">4</span>, <span class="dv">0</span>):</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">RuntimeError</span>(</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"This script requires cso-toolkit &gt;= 0.4.0; found </span><span class="sc">{</span>dw_toolkit_version()<span class="sc">}</span><span class="ss">."</span></span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -1138,10 +1142,10 @@ checks + tests  -&gt;  one commit: "Update cso-toolkit v0.11.1 -&gt; v0.12.0"</c
 </section>
 <section id="updating-a-copy-by-hand" class="level2" data-number="10.13">
 <h2 data-number="10.13" class="anchored" data-anchor-id="updating-a-copy-by-hand"><span class="header-section-number">10.13</span> Updating a copy by hand</h2>
-<p>A Stata copy, and a Python package copy until #230 is closed, is updated by hand. Nothing detects drift for you, so make it a documented step of the repository’s routine:</p>
+<p>A Stata copy is updated by hand, and so is a Python package copy whose manifest does not list it as <code>cso_toolkit/</code>. Nothing detects drift for you, so make it a documented step of the repository’s routine:</p>
 <ol type="1">
 <li>Read <code>NEWS.md</code> from your <code>pulled_version</code> up to the new tag, as <code>cso_toolkit_sync()</code> would print it.</li>
-<li>Check out the new tag in a clone (<code>git -C "$TK" switch --detach &lt;tag&gt;</code>) and copy the files again: for Stata, the <code>.ado</code> and <code>.sthlp</code> files, <code>dw_stata_helpers.py</code> and <code>_dw_py.ado</code> into <code>ado/</code>; for Python, <code>python/src/</code> into <code>00_functions/cso_toolkit/</code>.</li>
+<li>Check out the new tag in a clone (<code>git -C "$TK" switch --detach &lt;tag&gt;</code>) and copy the files again: for Stata, the <code>.ado</code> and <code>.sthlp</code> files into <code>ado/</code> (from #334 on, delete any <code>dw_stata_helpers.py</code> and <code>_dw_py.ado</code> left there); for Python, <code>python/src/</code> into <code>00_functions/cso_toolkit/</code>.</li>
 <li>Edit <code>.toolkit_manifest.yml</code>: <code>pulled_version</code> (the tag), <code>pulled_commit</code> (<code>git -C "$TK" rev-list -n 1 &lt;tag&gt;</code>), <code>pulled_date</code> and <code>pulled_by</code>.</li>
 <li>Run the checks and the tests, and commit the files and the manifest in one commit naming the old and new tags.</li>
 </ol>
