@@ -12,7 +12,7 @@ troubleshooting. `NULL` (default) inherits `getOption("dw.debug", FALSE)`.
 See [dw_verbosity()].}
 }
 \value{
-Character. Currently `"0.14.0"`.
+Character. Currently `"0.15.0"`.
 }
 \description{
 Returns the upstream `cso-toolkit` tag the current `dw_io.R` /

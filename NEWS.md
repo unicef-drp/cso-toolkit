@@ -6,6 +6,66 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.15.0 (2026-12-11)
+
+Stata's `dw_save` and `dw_collaboration` no longer need Python. The
+file's `sha256`, the UTC `written_at` and the multi-producer guards now
+run in Stata itself, through six internal `.ado` files (#334, phase 0 of
+three-language parity). The hash comes from the operating system's
+hasher, then from the Java that ships with Stata 17 or later, then from a
+SHA-256 in Mata for files up to 1 MB. A field check lets a Stata user
+confirm on their own computer that these tools run there. The vendoring
+manifest can carry the Python package copy as one folder entry, which
+`cso_toolkit_sync()` keeps up to date in R and Python (#230). The nightly
+dashboard run now fails when a data source's token is refused (#359), and
+four small faults from the review of the QA revisit are fixed (#320).
+A new R function, `dw_groupings()`, gives every sector one map of
+country groups and their members, read from the Country and Region
+Metadata release at a pinned commit. `dw_regions()` is renamed
+`dw_aggregate_groupings()` and now uses that map (#40, #361, #363).
+MINOR: no exported function is removed, and `dw_regions()` stays as a
+deprecated name; it changes its default and its source, and two Stata
+helper files that projects vendored are removed (see the Migration
+notes).
+
+### Migration notes
+
+- **R, `dw_regions()` is now `dw_aggregate_groupings()`:** replace the
+  name, and `taxonomy =` with `groupings =`. `dw_regions()` still works:
+  it warns once a session and passes `taxonomy` on as `groupings`. It
+  will be removed in a later release.
+- **R, the default of that function:** a call without `groupings` (or
+  `taxonomy`) now returns a row for every group of every grouping, not
+  only the UNICEF reporting regions. Pass
+  `groupings = "UNICEF_REP_REG_GLOBAL"` to keep those alone; that
+  grouping now also carries the all-countries total
+  `UNICEF_REPORTING_REGIONS`. The argument takes grouping codes of the
+  release, not a file name. The old cache,
+  `_apis/github_raw/regions_<taxonomy>.rds`, is no longer read.
+- **R, the release file:** `dw_groupings()` and
+  `dw_aggregate_groupings()` read `country_region.csv` from the frozen
+  folder. The repository that holds it is private. In producer mode the
+  first call fetches the file with the GitHub CLI (`gh auth login`) or a
+  token in `GH_TOKEN`, `GITHUB_TOKEN` or `GITHUB_PAT`; in reviewer mode
+  the file must already be frozen.
+- **R, vendored files:** `dw_regions.R` is gone. A project that vendors
+  it must replace it in its manifest with `dw_aggregate_groupings.R`
+  (which also defines `dw_regions()`) and `dw_groupings.R`, and copy
+  both.
+
+- **Stata, vendored files:** delete `dw_stata_helpers.py` and
+  `_dw_py.ado` from the project's copy, and copy the six new internal
+  files with the others: `_dw_shell.ado`, `_dw_sha256.ado`, `_dw_utc.ado`,
+  `_dw_json.ado`, `_dw_git.ado` and `_dw_preflight.ado`. `dw_save` and
+  `dw_collaboration` call them.
+- **Stata, `dw_save`:** Stata's Python integration is no longer used or
+  needed. The sidecar keeps the same keys and values. `shell` must be able
+  to run for the `sha256`, the UTC time and the multi-producer guards;
+  where it cannot, a single-producer save still works (no `sha256`, local
+  time) and a multi-producer save stops unless `takeover`, as before.
+- **Stata, `CSO_GIT_TIMEOUT`:** it has no effect in Stata; R and Python
+  still apply it.
+
 ### Added
 
 - **`dw_groupings()`: one map of groups and member countries for every
@@ -59,7 +119,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   end and refuses a file changed outside it. It leaves the session as it
   found it, also after an error or Break. It prints PASS, WARN or FAIL
   per item and an overall verdict. A
-  pass on a sector Stata user's laptop is a gate for the next release.
+  pass on a sector Stata user's laptop is a gate for this release.
 
 ### Changed
 
@@ -99,8 +159,9 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   multi-producer guards ran in Stata's Python integration through
   `dw_stata_helpers.py`. They now run in Stata, in six internal `.ado`
   files: `_dw_shell` (one command through `shell`), `_dw_sha256` (the
-  operating system's hasher: `certutil`, `shasum` or `sha256sum`, with a
-  SHA-256 in Mata for files up to 1 MB when the hasher fails), `_dw_utc`
+  operating system's hasher: `certutil`, `shasum` or `sha256sum`; when it
+  gives no hash, Stata's own Java in Stata 17 or later, then a SHA-256 in
+  Mata for files up to 1 MB), `_dw_utc`
   (the time-zone offset from the registry on Windows, or PowerShell's
   UTC clock when a `TZ` variable is set or the registry cannot be read;
   `date -u` elsewhere), `_dw_json` (a JSON reader in Mata), `_dw_git` (branch,
@@ -109,9 +170,9 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   cannot run, a single-producer save still works (no `sha256`, local
   time) and a multi-producer save stops unless `takeover`, as it did
   without Python; the message now names `shell`. A multi-producer save
-  also stops when an existing file cannot be hashed (no hasher, and over
-  1 MB) or the UTC clock cannot be read, and before saving when the
-  operating system's hasher does not run. If the new file cannot be
+  also stops when an existing file cannot be hashed (no hasher, no Java,
+  and over 1 MB) or the UTC clock cannot be read, and before saving when
+  neither the operating system's hasher nor Java runs. If the new file cannot be
   hashed after the save, the sidecar is written without `sha256` and the
   save stops with error 459 (decision 16). New suite:
   `stata/tests/test_native_helpers.do`.
@@ -129,26 +190,22 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   coverage tables (`dw_save`, `dw_use`) and the IO chapter: Stata 17 has
   no reader for them, so that step runs in R or Python.
 
-- **Stata hashes with its own Java when the operating system's hasher
-  gives no hash (#334).** In Stata 17 or later `_dw_sha256` now tries
-  three routes in order: the operating system's hasher, the Java that
-  ships with Stata (`java.security.MessageDigest`, any file size), and
-  Mata (up to 1 MB). Before, a file over 1 MB got no `sha256` when the
-  hasher failed on it, and a guarded multi-producer save stopped; Java
-  now hashes it. `dw_save`'s check before a guarded save passes when
-  either the hasher or Java runs. Stata 16 has no `java:` and behaves as
-  before. `r(method)` can be `java`, and a `nojava` option skips the
-  route. The field check gains item 4e for Java, and its items 4a to 4c
-  now test the operating system's hasher alone. A save where `shell`
-  does not run at all is unchanged: no `sha256`.
-- **Stata's SHA-256 fallback in Mata is about four times faster (#334).**
-  `_dw_sha256` still asks the operating system's hasher first and hashes
-  in Mata only when that fails, for a file up to 1 MB; the hash and the
-  limit are unchanged. The Mata code now keeps each 32-bit word as a row
-  of bits and computes the message schedule for all blocks at once:
-  about 11 s per MB against 41 s for the byte-table version, measured in
-  one session on a busy laptop. The native-helpers suite also checks the
-  lengths around the padding boundaries and the 1 MB limit.
+- **The three routes of Stata's file hash (#334, #360).** `_dw_sha256`
+  tries the operating system's hasher, then, in Stata 17 or later, the
+  Java that ships with Stata (`java.security.MessageDigest`, any file
+  size), then Mata (up to 1 MB). With Java a file over 1 MB is still
+  hashed when the hasher fails on it. Stata 16 has no `java:` and goes
+  from the hasher to Mata. `dw_save`'s check before a guarded save
+  passes when either the hasher or Java runs. `r(method)` is `os`,
+  `java`, `mata` or `none`; the options `noos`, `nojava` and `nomata`
+  skip a route. The field check tests each route on its own (items 4a to
+  4c the hasher, 4d Mata, 4e Java). A save where `shell` does not run at
+  all gets no `sha256`. The Mata code keeps each 32-bit word as a row of
+  bits and computes the message schedule for all blocks at once: about
+  11 s per MB, measured on a busy laptop, a quarter of the time of a
+  byte-table version. The native-helpers suite checks the three routes
+  against each other, the lengths around the padding boundaries and
+  Mata's 1 MB limit.
 
 ### Fixed
 
