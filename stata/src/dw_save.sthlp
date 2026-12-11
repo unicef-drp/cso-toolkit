@@ -114,8 +114,10 @@ the guards.{p_end}
 {bf:Shell.} The multi-producer guards, the sidecar's {bf:sha256} and its
 ISO-8601 UTC {bf:written_at} need no Python (#334). Through {help shell}
 they run the operating system's hasher ({bf:certutil} on Windows,
-{bf:shasum} on macOS, {bf:sha256sum} on Linux; a file up to 1 MB is
-hashed in Mata when the hasher fails), read the UTC time ({bf:reg query}
+{bf:shasum} on macOS, {bf:sha256sum} on Linux; when the hasher fails,
+Stata 17 or later hashes the file with the Java that ships with Stata,
+and otherwise a file up to 1 MB is hashed in Mata), read the UTC time
+({bf:reg query}
 for the time-zone offset on Windows, or PowerShell's UTC clock when the
 registry cannot be read or a {bf:TZ} variable is set; {bf:date -u}
 elsewhere) and ask git; the
@@ -125,9 +127,9 @@ flash a console window on Windows. Where {help shell} cannot run, a
 single-producer save still works (no {bf:sha256}; {bf:written_at} in
 local time), and a multi-producer save stops unless {cmd:takeover} is
 passed. It also stops when the UTC clock cannot be read (the concurrent
-guard compares UTC times) or the operating system's hasher does not run
-(Mata hashes only files up to 1 MB, and the new file's size is not known
-before saving). If the new file cannot be hashed after the save (another
+guard compares UTC times) or neither the operating system's hasher nor
+Java runs (Mata hashes only files up to 1 MB, and the new file's size is
+not known before saving). If the new file cannot be hashed after the save (another
 program holding it), its data and sidecar are kept, the sidecar without
 {bf:sha256}, and a multi-producer save stops with error 459: run it again
 once the file is free.{p_end}

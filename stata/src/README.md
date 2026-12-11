@@ -28,7 +28,7 @@ sector that runs partly in Stata and partly in R uses the same producer
   help files; **vendor them with the other `.ado` files**:
   [`_dw_shell.ado`](_dw_shell.ado) (one command through `shell`),
   [`_dw_sha256.ado`](_dw_sha256.ado) (the file's SHA-256: the OS hasher,
-  or Mata up to 1 MB), [`_dw_utc.ado`](_dw_utc.ado) (UTC time),
+  then Stata's Java in Stata 17+, then Mata up to 1 MB), [`_dw_utc.ado`](_dw_utc.ado) (UTC time),
   [`_dw_json.ado`](_dw_json.ado) (a JSON reader in Mata),
   [`_dw_git.ado`](_dw_git.ado) (branch, commit, settled) and
   [`_dw_preflight.ado`](_dw_preflight.ado) (the multi-producer guards).

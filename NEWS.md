@@ -71,6 +71,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   coverage tables (`dw_save`, `dw_use`) and the IO chapter: Stata 17 has
   no reader for them, so that step runs in R or Python.
 
+- **Stata hashes with its own Java when the operating system's hasher
+  gives no hash (#334).** In Stata 17 or later `_dw_sha256` now tries
+  three routes in order: the operating system's hasher, the Java that
+  ships with Stata (`java.security.MessageDigest`, any file size), and
+  Mata (up to 1 MB). Before, a file over 1 MB got no `sha256` when the
+  hasher failed on it, and a guarded multi-producer save stopped; Java
+  now hashes it. `dw_save`'s check before a guarded save passes when
+  either the hasher or Java runs. Stata 16 has no `java:` and behaves as
+  before. `r(method)` can be `java`, and a `nojava` option skips the
+  route. The field check gains item 4e for Java, and its items 4a to 4c
+  now test the operating system's hasher alone. A save where `shell`
+  does not run at all is unchanged: no `sha256`.
 - **Stata's SHA-256 fallback in Mata is about four times faster (#334).**
   `_dw_sha256` still asks the operating system's hasher first and hashes
   in Mata only when that fails, for a file up to 1 MB; the hash and the
