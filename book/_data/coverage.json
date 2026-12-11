@@ -53,6 +53,7 @@
         "generate_agg_footnote",
         "dw_nestweight",
         "dw_pop",
+        "dw_region_map",
         "dw_regions"
       ],
       "chapter": "33-aggregation"
@@ -205,8 +206,12 @@
     "dw_pop": {
       "stata": "n/a"
     },
+    "dw_region_map": {
+      "python": "No (port tracked in #339)",
+      "stata": "No (port tracked in #339)"
+    },
     "dw_regions": {
-      "python": "No (redesign tracked in #40)",
+      "python": "No (port tracked in #339)",
       "stata": "n/a"
     },
     "cso_toolkit_check": {

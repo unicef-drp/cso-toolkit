@@ -53,6 +53,15 @@ roundtrip <- function(fixture, ext, id) {
 	out_csv(dw_use(p), id)
 }
 
+# Freeze a synthetic region release under <d>/_frozen, where dw_region_map()
+# reads the file of commit `ref`.
+.cert_region_release <- function(d, ref, frame) {
+	p <- file.path(d, "_frozen", "raw.githubusercontent.com", "unicef-drp",
+	               "Country-and-Region-Metadata-API-DB", ref, "country_region.csv")
+	dir.create(dirname(p), recursive = TRUE)
+	utils::write.csv(frame, p, row.names = FALSE)
+}
+
 # A fresh work folder for a case (normalised, forward slashes).
 .cert_fresh <- function(id) {
 	d <- file.path(work, id)
@@ -238,16 +247,55 @@ cases <- list(
 			refusals = checks), id)
 	},
 
+	region_map = function(id) {
+		d <- .cert_fresh(id)
+		.cert_region_release(d, "certify", data.frame(
+			is_latest = c(rep("True", 10), "False"),
+			unicef_root_code = c(rep("AU_AFRICA", 4), rep("UNSDG_REGION_GLOBAL", 6), "UNSDG_REGION_GLOBAL"),
+			unicef_aggregate_code = c("AU_NORTHERN_AFRICA", "AU_NORTHERN_AFRICA", "AU_NORTHERN_AFRICA",
+			                          "AU_EASTERN_AFRICA", "UNSDG_OCEANIA", "UNSDG_OCEANIA", "UNSDG_OCEANIA",
+			                          "UNSDG_AUSTRALIANEWZEALAND", "UNSDG_AUSTRALIANEWZEALAND",
+			                          "UNSDG_OCEANIA", "UNSDG_OCEANIA"),
+			country_iso3 = c("DZA", "EGY", "", "KEN", "AUS", "NZL", "FJI", "AUS", "NZL", "FJI", "FRA"),
+			native_aggregate_name = "",
+			native_country_name = c("Algeria", "Egypt", "Sahrawi Republic", "Kenya", "Australia",
+			                        "New Zealand", "Fiji", "Australia", "New Zealand", "Fiji", "France"),
+			stringsAsFactors = FALSE))
+		.cert_region_release(d, "badcolumns", data.frame(iso = "AAA", area = "R1", stringsAsFactors = FALSE))
+		refused <- function(expr) {
+			e <- tryCatch({force(expr); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+		pairs <- function(m) I(paste(m$REGION, m$REF_AREA))
+		plain()
+		old <- options(dw.region_ref = "certify")
+		on.exit({options(old); set_state(dw_frozen_root = NULL); plain()})
+		set_state(dw_mode = "reviewer", dw_frozen_root = file.path(d, "_frozen"))
+		m <- dw_region_map(verbose = FALSE)
+		out_json(list(
+			columns = I(names(m)),
+			pairs = pairs(m),
+			groupings = I(unique(m$GROUPING)),
+			derived = pairs(m[m$derived, ]),
+			as_released = pairs(dw_region_map(derive = FALSE, verbose = FALSE)),
+			one_grouping = pairs(dw_region_map("AU_AFRICA", verbose = FALSE)),
+			unknown_grouping = refused(dw_region_map("NO_SUCH_GROUPING", verbose = FALSE)),
+			file_without_columns = refused(dw_region_map(ref = "badcolumns", verbose = FALSE)),
+			not_frozen_in_reviewer_mode = refused(dw_region_map(ref = "notfrozen", verbose = FALSE))
+		), id)
+	},
+
 	regions_append = function(id) {
 		d <- .cert_fresh(id)
 		dir.create(file.path(d, "_apis", "wb"), recursive = TRUE)
-		dir.create(file.path(d, "_apis", "github_raw"), recursive = TRUE)
 		file.copy(fx("wb_population_cache.csv"), file.path(d, "_apis", "wb", "wb_population_sp_pop_totl.csv"))
-		saveRDS(data.frame(REF_AREA = c("AAA", "BBB", "CCC", "EEE"), REGION = c("R1", "R1", "R2", ""),
-		                   stringsAsFactors = FALSE),
-		        file.path(d, "_apis", "github_raw", "regions_unicef_rep_reg_global.rds"))
-		saveRDS(data.frame(iso = "AAA", area = "R1", stringsAsFactors = FALSE),
-		        file.path(d, "_apis", "github_raw", "regions_bad_columns.rds"))
+		# A synthetic region release, frozen where dw_region_map() reads it.
+		release <- function(ref, frame) .cert_region_release(d, ref, frame)
+		release("certify", data.frame(
+			is_latest = "True", unicef_root_code = "G", unicef_aggregate_code = c("R1", "R1", "R2", ""),
+			country_iso3 = c("AAA", "BBB", "CCC", "EEE"), native_aggregate_name = "", native_country_name = "",
+			stringsAsFactors = FALSE))
+		release("badcolumns", data.frame(iso = "AAA", area = "R1", stringsAsFactors = FALSE))
 		x <- data.frame(INDICATOR = "X", TIME_PERIOD = 2020L, REF_AREA = c("AAA", "BBB", "CCC", "DDD"),
 		                value = c(10, 20, 30, 40), w = c(1, 3, 2, 5), stringsAsFactors = FALSE)
 		refused <- function(expr) {
@@ -260,8 +308,11 @@ cases <- list(
 			list(areas = I(r$REF_AREA), value = I(r$value))
 		}
 		plain()
-		on.exit({set_state(teamsRawDataCanonical = NULL, teamsRawData = NULL); plain()})
-		set_state(teamsRawDataCanonical = d, teamsRawData = d, dw_mode = "reviewer", dw_apis_allowed = FALSE)
+		old <- options(dw.region_ref = "certify")
+		on.exit({options(old)
+		         set_state(teamsRawDataCanonical = NULL, teamsRawData = NULL, dw_frozen_root = NULL); plain()})
+		set_state(teamsRawDataCanonical = d, teamsRawData = d, dw_mode = "reviewer", dw_apis_allowed = FALSE,
+		          dw_frozen_root = file.path(d, "_frozen"))
 		warned <- NULL
 		by_w <- withCallingHandlers(dw_regions(x, value = "value", weight = "w"),
 		                            warning = function(w) {warned <<- conditionMessage(w); invokeRestart("muffleWarning")})
@@ -280,7 +331,7 @@ cases <- list(
 			missing_column = refused(dw_regions(x[, c("REF_AREA", "value")], value = "value")),
 			reserved_value_name = refused(dw_regions(transform(x, Aggregate = value), value = "Aggregate", weight = "w")),
 			missing_weight_column = refused(dw_regions(x, value = "value", weight = "absent")),
-			taxonomy_without_columns = refused(dw_regions(x, value = "value", weight = "w", taxonomy = "BAD_COLUMNS"))
+			taxonomy_without_columns = refused(dw_regions(x, value = "value", weight = "w", ref = "badcolumns"))
 		), id)
 	},
 

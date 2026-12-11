@@ -207,7 +207,7 @@ The function returns the input with one new column, `new_weight` (default `"weig
 - A non-numeric weight column stops in R. Python coerces it to numbers, so values that cannot be converted are treated as missing and get weight 0.
 - Verbose output reports the pooled mean of `value` under the original and the redistributed weights, but only for a numeric `value`; otherwise it prints a note and skips the comparison. In R, `verbose` and `debug` follow the global options; Python has `verbose` only, defaulting to `True`.
 
-## Demographics helpers: `dw_pop` and `dw_regions`
+## Demographics helpers: `dw_pop`, `dw_region_map` and `dw_regions`
 
 The last two helpers wrap the population-and-regions workflow. Both fetch through `dw_api_fetch`, so they inherit [the external-API contract](32-external-api.qmd) exactly: a producer session may fetch and cache, a reviewer session reads the cache and never goes to the network.
 
@@ -242,18 +242,52 @@ pop_sahel = dw_pop(countries=["BFA", "MLI", "NER", "TCD"])
 
 The arguments are `year` (a year or several; `NULL`/`None` returns the latest year per country), `indicator` (default `"SP.POP.TOTL"`), `countries` (a filter on ISO3 or M49 codes; `NULL`/`None` keeps all), `refresh` (force a live fetch and replace the cache, producer only) and `cache_key` (default `"wb_population_sp_pop_totl"`). Both languages use the same names, defaults and cache key. The function looks for the country, year and value columns under several names (`iso3c` or `iso2c`; `date` or `TIME_PERIOD`; `value`, `OBS_VALUE` or the indicator code), because World Bank client packages have changed their columns over time, and stops with a fix if any of the three cannot be found. It drops rows missing any of the three, so sparse World Bank aggregate rows do not leak through.
 
-### `dw_regions`: UNICEF regional aggregates
+### `dw_region_map`: the one region map
+
+{{< include ../_generated/badges/dw_region_map.md >}}
+
+Every sector aggregates with the same country-to-region map, so that a region means the same countries in every output. `dw_region_map()` returns that map: one row per region and member country, for every regional grouping of the Country and Region Metadata release.
+
+```r
+# Every grouping
+map <- dw_region_map()
+
+# The UNICEF reporting regions only
+unicef <- dw_region_map("UNICEF_REP_REG_GLOBAL")
+
+# The release as published, without the derived rows
+as_released <- dw_region_map(derive = FALSE)
+```
+
+The columns are `GROUPING`, `REGION`, `REGION_NAME`, `REF_AREA` (ISO3) and `derived`. A grouping is a family of regions, such as `UNICEF_REP_REG_GLOBAL`, `UNSDG_REGION_GLOBAL`, `WB_INCOME` or `WHO_REG_GLOBAL`. No region code belongs to two groupings. A country can be in several regions of one grouping: `UNICEF_SSA` holds the countries of `UNICEF_ESA` and `UNICEF_WCA`. The default release has 157 regions in 20 groupings.
+
+**Where the map comes from.** The function reads `country_region.csv` at one pinned commit of the release repository. The default is the release of 7 November 2026, and the file's SHA-256 is checked on every read, so a changed or damaged copy stops the run. Only current memberships are kept, and only rows with a region code and an ISO3 code. `ref` reads another commit; `options(dw.region_ref = "<commit>")` sets it for a session.
+
+**Where the file is kept.** It is a frozen remote file, like one read with `dw_use(<url>)`: it sits under `dw_frozen_root`, at `raw.githubusercontent.com/<repository>/<commit>/country_region.csv`, with a `.provenance.json` beside it. In reviewer mode the file must already be there. In producer mode a missing file is fetched once. The repository is private, so the fetch uses your own access: the GitHub CLI (`gh auth login`) or a token in `GH_TOKEN`, `GITHUB_TOKEN` or `GITHUB_PAT`. Deposit the frozen file and its sidecar so that reviewers read the same bytes.
+
+**Three derived regions.** The release has three gaps that sector outputs need. With `derive = TRUE` (the default) they are filled by rule, and the rows are marked `derived`:
+
+1. `ESH` joins `AU_NORTHERN_AFRICA`. The release lists the Sahrawi Republic without an ISO3 code.
+2. `AU_AFRICA` is the union of the five African Union regions. The release has `AU_AFRICA` only as the name of the grouping.
+3. `UNSDG_OCEANIAexAUSNZL` is `UNSDG_OCEANIA` without the members of `UNSDG_AUSTRALIANEWZEALAND`.
+
+The rules are temporary. Each applies only while the release lacks the code or the member, so it stops by itself when the release fills the gap. With them the default map has 159 regions.
+
+### `dw_regions`: regional aggregates
 
 {{< include ../_generated/badges/dw_regions.md >}}
 
-`dw_regions()` is the highest-level helper here. Give it a country-level table and it returns that table with UNICEF regional rows appended: one row per region in the taxonomy (and per `by` tuple), each carrying the aggregate and its coverage columns.
+`dw_regions()` is the highest-level helper here. Give it a country-level table and it returns that table with regional rows appended: one row per region of the map (and per `by` tuple), each carrying the aggregate and its coverage columns. By default it aggregates to every grouping.
 
 ```r
 # Country-level tibble with INDICATOR + TIME_PERIOD + OBS_VALUE
 national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 
-# Add population-weighted UNICEF region rows
+# Add a population-weighted row for every region of every grouping
 enriched <- dw_regions(national, value = "OBS_VALUE")
+
+# The UNICEF reporting regions only
+unicef <- dw_regions(national, value = "OBS_VALUE", taxonomy = "UNICEF_REP_REG_GLOBAL")
 
 # Or weight by a sector-specific column already in the data
 alt <- dw_regions(national, value = "OBS_VALUE", weight = "births_under5")
@@ -261,13 +295,13 @@ alt <- dw_regions(national, value = "OBS_VALUE", weight = "births_under5")
 
 It runs five steps:
 
-1. **Resolve the country-to-region map.** It fetches `"<taxonomy>.csv"` from the public `unicef-drp/Country-and-Region-Metadata` repository with `dw_api_fetch(api = "github_raw")`, cached as `regions_<taxonomy in lower case>`. The default taxonomy is `UNICEF_REP_REG_GLOBAL`; `refresh_metadata = TRUE` forces a re-fetch. The country column may be called `REF_AREA`, `ISO3`, `iso3c` or `country_code`, the region column `REGION`, `region`, `REGION_CODE` or `UNICEF_REGION`. Rows with a blank region are dropped.
+1. **Resolve the country-to-region map.** It calls `dw_region_map(groupings = taxonomy, ref = ref)`, with the three derived regions. `taxonomy = NULL` (the default) keeps every grouping; `refresh_metadata = TRUE` fetches the release again in producer mode.
 2. **Attach the weight.** With `weight = "population"` (the default), `dw_pop()` supplies World Bank denominators, merged on `REF_AREA` and `TIME_PERIOD` when the data has `TIME_PERIOD`, and on `REF_AREA` alone otherwise. Where the World Bank has not yet published a year, the country's latest population fills in. Any other string names a weight column that must already be in `data`.
-3. **Join the data to the region map.** Country codes missing from the taxonomy are excluded with a warning that names them, not dropped silently.
+3. **Join the data to the region map.** A country counts once in each region it belongs to. Country codes that are in no region are excluded with a warning that names them, not dropped silently.
 4. **Aggregate per region** with `aggregate_data_v2(by = c("REGION", by), global = FALSE, validate = FALSE, method = method)`. There is no global row and no `coverage_threshold`: every regional value is returned, so check `Pop_Covered` before you publish one.
 5. **Stack.** The regional rows are made to match the input (`REGION` becomes `REF_AREA`, `Aggregate` becomes your `value` column) and appended to the original rows. Regional rows also carry the coverage columns (`Pop_Covered`, `Country_Coverage`, ...), left missing on the country rows.
 
-The arguments are `data`, `value`, `weight` (default `"population"`), `method` (passed to the aggregator, default `"weighted_mean"`), `taxonomy` (default `"UNICEF_REP_REG_GLOBAL"`), `by` (the grouping columns kept within each region, default `c("INDICATOR", "TIME_PERIOD")`) and `refresh_metadata`.
+The arguments are `data`, `value`, `weight` (default `"population"`), `method` (passed to the aggregator, default `"weighted_mean"`), `taxonomy` (grouping codes; default `NULL`, every grouping), `by` (the grouping columns kept within each region, default `c("INDICATOR", "TIME_PERIOD")`), `refresh_metadata` and `ref` (the commit of the release; default `NULL`, the toolkit's default release).
 
 `dw_regions` adds two guards. It checks up front that `REF_AREA`, `value` and every `by` column are present, raising the toolkit envelope itself because it turns off the aggregator's validation. And it refuses a `value` that clashes with one of the aggregator's output names (`Aggregate`, `Pop_Covered`, `Country_Coverage`, `Total_Countries`, `Total_Population`, `Data_Population`, `Number_Affected`), which would otherwise fail obscurely inside the aggregator. If you hit it, rename the value column before the call.
 

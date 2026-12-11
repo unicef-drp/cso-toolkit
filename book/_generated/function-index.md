@@ -47,6 +47,7 @@
 | `generate_agg_footnote` | Generate standardized footnotes for aggregated estimates | ✓ | ✓ | — | [Aggregation](../chapters/33-aggregation.qmd) |
 | `dw_nestweight` | Redistribute survey weights from missing nested observations | ✓ | ✓ | — | [Aggregation](../chapters/33-aggregation.qmd) |
 | `dw_pop` | Latest country-level population numbers | ✓ | ✓ | — | [Aggregation](../chapters/33-aggregation.qmd) |
+| `dw_region_map` | The country-to-region map of the Country and Region Metadata release | ✓ | — | — | [Aggregation](../chapters/33-aggregation.qmd) |
 | `dw_regions` | UNICEF regional aggregates appended to a country-level tibble | ✓ | — | — | [Aggregation](../chapters/33-aggregation.qmd) |
 
 ### Vintage sync

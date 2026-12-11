@@ -9,11 +9,12 @@ dw_regions(
   value,
   weight = "population",
   method = "weighted_mean",
-  taxonomy = "UNICEF_REP_REG_GLOBAL",
+  taxonomy = NULL,
   by = c("INDICATOR", "TIME_PERIOD"),
   refresh_metadata = FALSE,
   verbose = NULL,
-  debug = NULL
+  debug = NULL,
+  ref = NULL
 )
 }
 \arguments{
@@ -31,17 +32,17 @@ treated as an existing column in `data`.}
 \item{method}{Character.  Aggregation method forwarded to
 [aggregate_data_v2()].  Default `"weighted_mean"`.}
 
-\item{taxonomy}{Character.  Region-taxonomy CSV basename
-(without extension) in `unicef-drp/Country-and-Region-Metadata`.
-Default `"UNICEF_REP_REG_GLOBAL"`.}
+\item{taxonomy}{Character vector of grouping codes to aggregate to
+(for example `"UNICEF_REP_REG_GLOBAL"`), or `NULL` (default) for
+every grouping of the release.  See [dw_region_map()].}
 
 \item{by}{Character vector.  Grouping columns inside the region
 that survive the aggregate (typically `INDICATOR` and
 `TIME_PERIOD`).  Default `c("INDICATOR", "TIME_PERIOD")`.}
 
 \item{refresh_metadata}{Logical.  When `TRUE` and the session is
-in producer mode, force a live re-fetch of the region taxonomy
-and overwrite the cache.  Default `FALSE` (cache-first).}
+in producer mode, fetch the region release again and overwrite
+the frozen copy.  Default `FALSE` (read the frozen copy).}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -50,6 +51,10 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
+
+\item{ref}{Character.  Commit hash of the region release to read.
+`NULL` (default) reads the toolkit's default release.  See
+[dw_region_map()].}
 }
 \value{
 A tibble containing the original country-level rows of
@@ -59,15 +64,19 @@ A tibble containing the original country-level rows of
   ...) propagate.
 }
 \description{
-Convenience wrapper that fetches the UNICEF region taxonomy,
-computes regional aggregates of `data` via [aggregate_data_v2()],
-and returns the input tibble with the regional rows appended.
+Convenience wrapper that takes the country-to-region map from
+[dw_region_map()], computes regional aggregates of `data` via
+[aggregate_data_v2()], and returns the input tibble with the
+regional rows appended.
 }
 \details{
-The taxonomy is pulled (and cached) from the public
-`unicef-drp/Country-and-Region-Metadata` GitHub repo as
-`"<taxonomy>.csv"`.  Pass `refresh_metadata = TRUE` to force a
-live re-fetch.
+The map is the Country and Region Metadata release at a pinned
+commit, the same for every sector.  By default every grouping of the
+release is aggregated (UNICEF, UN SDG, World Bank, WHO, UNFPA,
+African Union, the regional commissions and others), with the three
+derived regions that [dw_region_map()] documents.  A country counts
+once in each region it belongs to.  See [dw_region_map()] for where
+the file is kept and how it is fetched.
 
 When `weight = "population"` (the default), [dw_pop()] is called
 to fetch World Bank total-population denominators and the result
@@ -80,18 +89,23 @@ use a sector-specific weight instead.
 # Country-level tibble with INDICATOR + TIME_PERIOD + OBS_VALUE
 national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 
-# Add UNICEF region rows (population-weighted means)
+# Add a row for every region of every grouping (population-weighted means)
 enriched <- dw_regions(national, value = "OBS_VALUE")
+
+# The UNICEF reporting regions only
+unicef <- dw_regions(national, value = "OBS_VALUE",
+                     taxonomy = "UNICEF_REP_REG_GLOBAL")
 
 # Use a sector-specific weight column already in the data
 alt <- dw_regions(national, value = "OBS_VALUE", weight = "births_under5")
 }
 }
 \seealso{
-[dw_pop()] (population denominators); [aggregate_data_v2()]
-  (the underlying aggregator).
+[dw_region_map()] (the region map); [dw_pop()] (population
+  denominators); [aggregate_data_v2()] (the underlying aggregator).
 
 Other demographics: 
-\code{\link{dw_pop}()}
+\code{\link{dw_pop}()},
+\code{\link{dw_region_map}()}
 }
 \concept{demographics}

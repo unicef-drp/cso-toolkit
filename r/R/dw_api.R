@@ -981,7 +981,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #   api        = "github_raw",
 #   owner_repo = "unicef-drp/Country-and-Region-Metadata",
 #   ref        = "main",
-#   path       = "UNICEF_REP_REG_GLOBAL.csv",
+#   path       = "output/UNICEF_REP_REG_GLOBAL.csv",
 #   cache_key  = "github_unicef_regions_global"
 # )
 #
