@@ -1,6 +1,6 @@
 {
   "id": "region_map",
-  "title": "dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, keeps the groupings asked for, and refuses bad input with the envelope",
+  "title": "dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope",
   "surface": [
     "dw_groupings"
   ],
@@ -12,6 +12,7 @@
       "GROUP",
       "GROUP_NAME",
       "REF_AREA",
+      "REF_AREA_NAME",
       "derived"
     ],
     "pairs": [
@@ -41,6 +42,15 @@
       "AU_AFRICA KEN",
       "AU_NORTHERN_AFRICA ESH",
       "UNSDG_OCEANIAexAUSNZL FJI"
+    ],
+    "country_names": [
+      "DZA=Algeria",
+      "EGY=Egypt",
+      "ESH=",
+      "KEN=Kenya",
+      "AUS=Australia",
+      "NZL=New Zealand",
+      "FJI="
     ],
     "as_released": [
       "AU_EASTERN_AFRICA KEN",
@@ -96,6 +106,6 @@
       "reason": "Stata has no dw_groupings."
     }
   },
-  "notes": "The release is a synthetic file in the layout of country_region.csv, frozen under _frozen/ for the commit named by the option dw.grouping_ref; the session is in reviewer mode, so nothing is fetched. Its rows: Algeria and Egypt in AU_NORTHERN_AFRICA, the Sahrawi Republic there without an ISO3 code, Kenya in AU_EASTERN_AFRICA; Australia, New Zealand and Fiji in UNSDG_OCEANIA, with Fiji listed twice; Australia and New Zealand in UNSDG_AUSTRALIANEWZEALAND; and France in UNSDG_OCEANIA as a membership that is no longer current. The repeated pair gives one row and the old membership none. By rule, ESH joins AU_NORTHERN_AFRICA, AU_AFRICA is the union of the African Union regions, and UNSDG_OCEANIAexAUSNZL is Oceania without Australia and New Zealand. Rows are sorted by grouping, region and country, byte by byte. A release other than the toolkit's default is read only against the sha256 of its .provenance.json: file_without_provenance_record reads a frozen file that has none. ref_not_a_full_commit_hash passes a branch name.",
+  "notes": "The release is a synthetic file in the layout of country_region.csv, frozen under _frozen/ for the commit named by the option dw.grouping_ref; the session is in reviewer mode, so nothing is fetched. Its rows: Algeria and Egypt in AU_NORTHERN_AFRICA, the Sahrawi Republic there without an ISO3 code, Kenya in AU_EASTERN_AFRICA; Australia, New Zealand and Fiji in UNSDG_OCEANIA, with Fiji listed twice; Australia and New Zealand in UNSDG_AUSTRALIANEWZEALAND; and France in UNSDG_OCEANIA as a membership that is no longer current. The repeated pair gives one row and the old membership none. By rule, ESH joins AU_NORTHERN_AFRICA, AU_AFRICA is the union of the African Union regions, and UNSDG_OCEANIAexAUSNZL is Oceania without Australia and New Zealand. Rows are sorted by grouping, region and country, byte by byte. REF_AREA_NAME is the file's unicef_country_name, one name per ISO3 code: Australia has it on one of its two rows and a different native_country_name on the other, and both rows get it, as do the derived rows; Fiji and ESH have none and get an empty name. country_names lists each code with its name once, in the order of the map. A release other than the toolkit's default is read only against the sha256 of its .provenance.json: file_without_provenance_record reads a frozen file that has none. ref_not_a_full_commit_hash passes a branch name.",
   "divergences": {}
 }

@@ -266,12 +266,15 @@ cases <- list(
 			country_iso3 = c("DZA", "EGY", "", "KEN", "AUS", "NZL", "FJI", "AUS", "NZL", "FJI", "FRA"),
 			native_aggregate_name = "",
 			native_country_name = c("Algeria", "Egypt", "Sahrawi Republic", "Kenya", "Australia",
-			                        "New Zealand", "Fiji", "Australia", "New Zealand", "Fiji", "France"),
+			                        "New Zealand", "Fiji", "AUSTRALIA (source B)", "New Zealand", "Fiji", "France"),
+			unicef_country_name = c("Algeria", "Egypt", "", "Kenya", "Australia",
+			                        "New Zealand", "", "", "New Zealand", "", "France"),
 			stringsAsFactors = FALSE))
 		.cert_region_release(d, .cert_ref("b"), data.frame(iso = "AAA", area = "R1", stringsAsFactors = FALSE))
 		.cert_region_release(d, .cert_ref("d"), data.frame(
 			is_latest = "True", unicef_root_code = "G", unicef_aggregate_code = "R1", country_iso3 = "AAA",
-			native_aggregate_name = "", native_country_name = "", stringsAsFactors = FALSE), record = FALSE)
+			native_aggregate_name = "", native_country_name = "", unicef_country_name = "",
+			stringsAsFactors = FALSE), record = FALSE)
 		refused <- function(expr) {
 			e <- tryCatch({force(expr); NULL}, error = identity)
 			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
@@ -287,6 +290,7 @@ cases <- list(
 			pairs = pairs(m),
 			groupings = I(unique(m$GROUPING)),
 			derived = pairs(m[m$derived, ]),
+			country_names = I(unique(paste0(m$REF_AREA, "=", m$REF_AREA_NAME))),
 			as_released = pairs(dw_groupings(derive = FALSE, verbose = FALSE)),
 			one_grouping = pairs(dw_groupings("AU_AFRICA", verbose = FALSE)),
 			unknown_grouping = refused(dw_groupings("NO_SUCH_GROUPING", verbose = FALSE)),
@@ -306,7 +310,7 @@ cases <- list(
 		release(.cert_ref("c"), data.frame(
 			is_latest = "True", unicef_root_code = "G", unicef_aggregate_code = c("R1", "R1", "R2", ""),
 			country_iso3 = c("AAA", "BBB", "CCC", "EEE"), native_aggregate_name = "", native_country_name = "",
-			stringsAsFactors = FALSE))
+			unicef_country_name = "", stringsAsFactors = FALSE))
 		release(.cert_ref("b"), data.frame(iso = "AAA", area = "R1", stringsAsFactors = FALSE))
 		x <- data.frame(INDICATOR = "X", TIME_PERIOD = 2020L, REF_AREA = c("AAA", "BBB", "CCC", "DDD"),
 		                value = c(10, 20, 30, 40), w = c(1, 3, 2, 5), stringsAsFactors = FALSE)
