@@ -1,11 +1,11 @@
-# Regression tests for dw_regions() (#18).
+# Regression tests for dw_aggregate_groupings() (#18).
 #
 # Strategy: drop a fixture CSV at the cache path of the WB population
 # fetch and freeze a synthetic region release (helper-regions.R), then
 # exercise the merge / aggregate / concatenate pipeline without
 # hitting the network.
 
-.dw_regions_pop_fixture <- function() {
+.dw_aggregate_groupings_pop_fixture <- function() {
   data.frame(
     iso3c    = c("BFA", "MLI", "NER", "TCD", "SEN"),
     country  = c("Burkina Faso", "Mali", "Niger", "Chad", "Senegal"),
@@ -15,30 +15,30 @@
   )
 }
 
-.dw_regions_taxonomy_fixture <- function() {
+.dw_aggregate_groupings_taxonomy_fixture <- function() {
   data.frame(
     REF_AREA = c("BFA", "MLI", "NER", "TCD", "SEN", "AGO", "MOZ"),
-    REGION   = c("WCA", "WCA", "WCA", "ESA", "WCA", "ESA", "ESA"),
+    GROUP   = c("WCA", "WCA", "WCA", "ESA", "WCA", "ESA", "ESA"),
     stringsAsFactors = FALSE
   )
 }
 
-.dw_regions_seed_caches <- function(root, taxonomy = NULL, env = parent.frame()) {
+.dw_aggregate_groupings_seed_caches <- function(root, groupings = NULL, env = parent.frame()) {
   # WB population cache
   wb_dir <- file.path(root, "_apis", "wb")
   dir.create(wb_dir, recursive = TRUE)
-  write.csv(.dw_regions_pop_fixture(),
+  write.csv(.dw_aggregate_groupings_pop_fixture(),
             file = file.path(wb_dir, "wb_population_sp_pop_totl.csv"),
             row.names = FALSE)
 
   # The region release, frozen for the calling test
-  if (is.null(taxonomy)) taxonomy <- .dw_regions_taxonomy_fixture()
-  local_region_release(taxonomy, root = root, .frame = env)
+  if (is.null(groupings)) groupings <- .dw_aggregate_groupings_taxonomy_fixture()
+  local_region_release(groupings, root = root, .frame = env)
 }
 
-test_that("dw_regions appends regional aggregate rows to country-level input", {
+test_that("dw_aggregate_groupings appends regional aggregate rows to country-level input", {
   d <- local_tempdir()
-  .dw_regions_seed_caches(d)
+  .dw_aggregate_groupings_seed_caches(d)
   local_state(teamsRawData = d, teamsRawDataCanonical = d,
               dw_apis_allowed = FALSE)
 
@@ -49,7 +49,7 @@ test_that("dw_regions appends regional aggregate rows to country-level input", {
     OBS_VALUE   = c(0.50, 0.45, 0.60, 0.30, 0.55),
     stringsAsFactors = FALSE
   )
-  out <- dw_regions(national, value = "OBS_VALUE")
+  out <- dw_aggregate_groupings(national, value = "OBS_VALUE")
 
   expect_s3_class(out, "data.frame")
   expect_true(nrow(out) > nrow(national))
@@ -69,9 +69,9 @@ test_that("dw_regions appends regional aggregate rows to country-level input", {
   expect_equal(region_rows$OBS_VALUE[region_rows$REF_AREA == "ESA"], 0.30)
 })
 
-test_that("dw_regions renames Aggregate to caller's value column (#27)", {
+test_that("dw_aggregate_groupings renames Aggregate to caller's value column (#27)", {
   d <- local_tempdir()
-  .dw_regions_seed_caches(d)
+  .dw_aggregate_groupings_seed_caches(d)
   local_state(teamsRawData = d, teamsRawDataCanonical = d,
               dw_apis_allowed = FALSE)
 
@@ -82,21 +82,21 @@ test_that("dw_regions renames Aggregate to caller's value column (#27)", {
     OBS_VALUE   = c(0.50, 0.45, 0.60, 0.30, 0.55),
     stringsAsFactors = FALSE
   )
-  out <- dw_regions(national, value = "OBS_VALUE")
+  out <- dw_aggregate_groupings(national, value = "OBS_VALUE")
 
   # The caller's `value` column must exist on the output and carry the
   # regional aggregate values for the regional rows.
   expect_true("OBS_VALUE" %in% names(out))
   # The literal "Aggregate" column from aggregate_data_v2() must NOT
-  # leak through to the dw_regions output (pre-#27 it stayed because
-  # dw_regions never renamed it back to the caller's value name).
+  # leak through to the dw_aggregate_groupings output (pre-#27 it stayed because
+  # dw_aggregate_groupings never renamed it back to the caller's value name).
   expect_false("Aggregate" %in% names(out))
 
   region_rows <- out[out$REF_AREA %in% c("WCA", "ESA"), , drop = FALSE]
   # Anchor: the assertion below is meaningless without regional rows.
   # `any(is.na(empty))` returns FALSE and would vacuously pass; pin the
   # row count to the fixture's two regions (WCA + ESA) so future
-  # taxonomy changes that drop regional rows fail this test loudly
+  # groupings changes that drop regional rows fail this test loudly
   # rather than silently. (Copilot, PR #77.)
   expect_equal(nrow(region_rows), 2L)
   expect_false(
@@ -105,9 +105,9 @@ test_that("dw_regions renames Aggregate to caller's value column (#27)", {
   )
 })
 
-test_that("dw_regions errors on value-arg collision with metadata col (#27)", {
+test_that("dw_aggregate_groupings errors on value-arg collision with metadata col (#27)", {
   d <- local_tempdir()
-  .dw_regions_seed_caches(d)
+  .dw_aggregate_groupings_seed_caches(d)
   local_state(teamsRawData = d, teamsRawDataCanonical = d,
               dw_apis_allowed = FALSE)
 
@@ -121,17 +121,17 @@ test_that("dw_regions errors on value-arg collision with metadata col (#27)", {
     stringsAsFactors = FALSE
   )
   err <- tryCatch(
-    dw_regions(national, value = "Pop_Covered"),
+    dw_aggregate_groupings(national, value = "Pop_Covered"),
     error = identity
   )
   expect_s3_class(err, "error")
-  expect_envelope(err, function_name = "dw_regions")
+  expect_envelope(err, function_name = "dw_aggregate_groupings")
   expect_match(conditionMessage(err), "Pop_Covered")
 })
 
-test_that("dw_regions errors when a `by` column is missing (Copilot #21.2)", {
+test_that("dw_aggregate_groupings errors when a `by` column is missing (Copilot #21.2)", {
   d <- local_tempdir()
-  .dw_regions_seed_caches(d)
+  .dw_aggregate_groupings_seed_caches(d)
   local_state(teamsRawData = d, teamsRawDataCanonical = d,
               dw_apis_allowed = FALSE)
 
@@ -145,17 +145,17 @@ test_that("dw_regions errors when a `by` column is missing (Copilot #21.2)", {
     stringsAsFactors = FALSE
   )
   err <- tryCatch(
-    dw_regions(no_tp, value = "OBS_VALUE"),
+    dw_aggregate_groupings(no_tp, value = "OBS_VALUE"),
     error = identity
   )
   expect_s3_class(err, "error")
-  expect_envelope(err, function_name = "dw_regions")
+  expect_envelope(err, function_name = "dw_aggregate_groupings")
   expect_match(conditionMessage(err), "TIME_PERIOD")
 })
 
-test_that("dw_regions errors when value column is missing", {
+test_that("dw_aggregate_groupings errors when value column is missing", {
   d <- local_tempdir()
-  .dw_regions_seed_caches(d)
+  .dw_aggregate_groupings_seed_caches(d)
   local_state(teamsRawData = d, teamsRawDataCanonical = d,
               dw_apis_allowed = FALSE)
 
@@ -165,17 +165,17 @@ test_that("dw_regions errors when value column is missing", {
     stringsAsFactors = FALSE
   )
   err <- tryCatch(
-    dw_regions(bad, value = "OBS_VALUE"),
+    dw_aggregate_groupings(bad, value = "OBS_VALUE"),
     error = identity
   )
   expect_s3_class(err, "error")
-  expect_envelope(err, function_name = "dw_regions")
+  expect_envelope(err, function_name = "dw_aggregate_groupings")
   expect_match(conditionMessage(err), "OBS_VALUE")
 })
 
-test_that("dw_regions warns when a country code is in no region", {
+test_that("dw_aggregate_groupings warns when a country code is in no region", {
   d <- local_tempdir()
-  .dw_regions_seed_caches(d)
+  .dw_aggregate_groupings_seed_caches(d)
   local_state(teamsRawData = d, teamsRawDataCanonical = d,
               dw_apis_allowed = FALSE)
 
@@ -187,16 +187,16 @@ test_that("dw_regions warns when a country code is in no region", {
     stringsAsFactors = FALSE
   )
   expect_warning(
-    out <- dw_regions(national, value = "OBS_VALUE"),
-    regexp = "in no region of any grouping"
+    out <- dw_aggregate_groupings(national, value = "OBS_VALUE"),
+    regexp = "in no group of any grouping"
   )
   # XXX still appears as a country row in the input echo
   expect_true("XXX" %in% out$REF_AREA)
 })
 
-test_that("dw_regions accepts a sector-specific weight column", {
+test_that("dw_aggregate_groupings accepts a sector-specific weight column", {
   d <- local_tempdir()
-  .dw_regions_seed_caches(d)
+  .dw_aggregate_groupings_seed_caches(d)
   local_state(teamsRawData = d, teamsRawDataCanonical = d,
               dw_apis_allowed = FALSE)
 
@@ -208,7 +208,7 @@ test_that("dw_regions accepts a sector-specific weight column", {
     births_under5  = c(1.0e6, 0.9e6, 1.1e6, 0.6e6, 0.5e6),
     stringsAsFactors = FALSE
   )
-  out <- dw_regions(national, value = "OBS_VALUE",
+  out <- dw_aggregate_groupings(national, value = "OBS_VALUE",
                     weight = "births_under5")
   region_rows <- out[out$REF_AREA %in% c("WCA", "ESA"), , drop = FALSE]
   expect_equal(nrow(region_rows), 2L)
@@ -218,9 +218,9 @@ test_that("dw_regions accepts a sector-specific weight column", {
   expect_equal(wca, 1.84 / 3.5, tolerance = 1e-9)
 })
 
-test_that("dw_regions errors on an unknown weight column name", {
+test_that("dw_aggregate_groupings errors on an unknown weight column name", {
   d <- local_tempdir()
-  .dw_regions_seed_caches(d)
+  .dw_aggregate_groupings_seed_caches(d)
   local_state(teamsRawData = d, teamsRawDataCanonical = d,
               dw_apis_allowed = FALSE)
 
@@ -232,15 +232,15 @@ test_that("dw_regions errors on an unknown weight column name", {
     stringsAsFactors = FALSE
   )
   err <- tryCatch(
-    dw_regions(national, value = "OBS_VALUE", weight = "no_such_column"),
+    dw_aggregate_groupings(national, value = "OBS_VALUE", weight = "no_such_column"),
     error = identity
   )
   expect_s3_class(err, "error")
-  expect_envelope(err, function_name = "dw_regions")
+  expect_envelope(err, function_name = "dw_aggregate_groupings")
   expect_match(conditionMessage(err), "no_such_column")
 })
 
-test_that("dw_regions reviewer-mode with empty caches raises the envelope", {
+test_that("dw_aggregate_groupings reviewer-mode with empty caches raises the envelope", {
   d <- local_tempdir()
   # NO seeding -- caches are missing on purpose.
   local_state(teamsRawData = d, teamsRawDataCanonical = d,
@@ -256,11 +256,11 @@ test_that("dw_regions reviewer-mode with empty caches raises the envelope", {
     stringsAsFactors = FALSE
   )
   err <- tryCatch(
-    dw_regions(national, value = "OBS_VALUE"),
+    dw_aggregate_groupings(national, value = "OBS_VALUE"),
     error = identity
   )
   expect_s3_class(err, "error")
-  expect_envelope(err, function_name = "dw_region_map")
+  expect_envelope(err, function_name = "dw_groupings")
   expect_match(conditionMessage(err), "Reviewer mode forbids fetching from the network", fixed = TRUE)
 })
 
@@ -279,9 +279,9 @@ reg_national <- function(...) {
   )
 }
 
-reg_setup <- function(taxonomy = NULL, raw = NULL, env = parent.frame()) {
+reg_setup <- function(groupings = NULL, raw = NULL, env = parent.frame()) {
   d <- local_tempdir(.frame = env)
-  .dw_regions_seed_caches(d, taxonomy = taxonomy, env = env)
+  .dw_aggregate_groupings_seed_caches(d, groupings = groupings, env = env)
   if (!is.null(raw)) local_region_release(raw = raw, root = d, .frame = env)
   local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = FALSE,
               .frame = env)
@@ -290,26 +290,26 @@ reg_setup <- function(taxonomy = NULL, raw = NULL, env = parent.frame()) {
 
 reg_value <- function(out, area, col = "OBS_VALUE") out[[col]][out$REF_AREA == area]
 
-test_that("dw_regions refuses a non-frame, and a region file without recognised columns", {
+test_that("dw_aggregate_groupings refuses a non-frame, and a region file without recognised columns", {
   reg_setup()
-  err <- expect_error(dw_regions(as.list(reg_national()), value = "OBS_VALUE", verbose = FALSE),
+  err <- expect_error(dw_aggregate_groupings(as.list(reg_national()), value = "OBS_VALUE", verbose = FALSE),
                       "`data` must be a data frame", fixed = TRUE)
-  expect_envelope(err, "dw_regions")
+  expect_envelope(err, "dw_aggregate_groupings")
   reg_setup(raw = data.frame(code = "BFA", grp = "WCA"))
-  err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE),
+  err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE),
                       "lacks recognised columns", fixed = TRUE)
-  expect_envelope(err, "dw_region_map")
+  expect_envelope(err, "dw_groupings")
   expect_match(conditionMessage(err), "Got: code, grp", fixed = TRUE)
 })
 
 test_that("rows of the release without a region code are dropped, and their countries are named", {
-  reg_setup(taxonomy = data.frame(
+  reg_setup(groupings = data.frame(
     REF_AREA = c("BFA", "MLI", "NER", "TCD", "SEN"),
-    REGION   = c("WCA", "WCA", "", "ESA", NA),
+    GROUP   = c("WCA", "WCA", "", "ESA", NA),
     stringsAsFactors = FALSE))
-  w <- expect_warning(out <- dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE),
-                      "2 country code(s) in no region of any grouping", fixed = TRUE)
-  expect_envelope(w, "dw_regions")
+  w <- expect_warning(out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE),
+                      "2 country code(s) in no group of any grouping", fixed = TRUE)
+  expect_envelope(w, "dw_aggregate_groupings")
   expect_match(conditionMessage(w), "NER, SEN", fixed = TRUE)
   expect_setequal(setdiff(out$REF_AREA, reg_national()$REF_AREA), c("WCA", "ESA"))
   expect_equal(reg_value(out, "WCA"), (0.50 * 23 + 0.45 * 23) / 46, tolerance = 1e-9)
@@ -318,12 +318,12 @@ test_that("rows of the release without a region code are dropped, and their coun
 test_that("every grouping is aggregated by default, and a country counts in each of its regions", {
   # WCA and ESA split the five countries; SSA, in the same grouping, holds
   # all of them; INC_LOW, in a second grouping, holds two.
-  reg_setup(taxonomy = data.frame(
+  reg_setup(groupings = data.frame(
     REF_AREA = c("BFA", "MLI", "NER", "SEN", "TCD", "BFA", "MLI", "NER", "SEN", "TCD", "NER", "TCD"),
-    REGION   = c("WCA", "WCA", "WCA", "WCA", "ESA", rep("SSA", 5), "INC_LOW", "INC_LOW"),
+    GROUP   = c("WCA", "WCA", "WCA", "WCA", "ESA", rep("SSA", 5), "INC_LOW", "INC_LOW"),
     GROUPING = c(rep("TEST_REGIONS", 10), "TEST_INCOME", "TEST_INCOME"),
     stringsAsFactors = FALSE))
-  out <- dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE)
+  out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE)
   expect_setequal(setdiff(out$REF_AREA, reg_national()$REF_AREA), c("WCA", "ESA", "SSA", "INC_LOW"))
   expect_identical(nrow(out), 9L)
   expect_equal(reg_value(out, "WCA"), 47.4 / 90, tolerance = 1e-9)
@@ -332,24 +332,24 @@ test_that("every grouping is aggregated by default, and a country counts in each
   expect_equal(reg_value(out, "INC_LOW"), (0.60 * 27 + 0.30 * 18) / 45, tolerance = 1e-9)
   # One grouping only
   expect_warning(
-    one <- dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = "TEST_INCOME", verbose = FALSE),
-    "3 country code(s) in no region of grouping(s) TEST_INCOME", fixed = TRUE)
+    one <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = "TEST_INCOME", verbose = FALSE),
+    "3 country code(s) in no group of grouping(s) TEST_INCOME", fixed = TRUE)
   expect_identical(setdiff(one$REF_AREA, reg_national()$REF_AREA), "INC_LOW")
   # A grouping the release does not have
-  err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = "UNICEF_REP_REG_GLOBAL",
+  err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = "UNICEF_REP_REG_GLOBAL",
                                  verbose = FALSE), "Unknown grouping(s): UNICEF_REP_REG_GLOBAL", fixed = TRUE)
-  expect_envelope(err, "dw_region_map")
+  expect_envelope(err, "dw_groupings")
   expect_match(conditionMessage(err), "TEST_INCOME, TEST_REGIONS", fixed = TRUE)
 })
 
 test_that("ref reads another frozen release", {
   d <- reg_setup()
-  local_region_release(data.frame(REF_AREA = c("BFA", "TCD"), REGION = "OTHER", stringsAsFactors = FALSE),
-                       root = d, ref = region_ref("d"))
-  withr::local_options(list(dw.region_ref = region_ref("a")))
+  local_region_release(data.frame(REF_AREA = c("BFA", "TCD"), GROUP = "OTHER", stringsAsFactors = FALSE),
+                       root = d, ref = grouping_ref("d"))
+  withr::local_options(list(dw.grouping_ref = grouping_ref("a")))
   expect_warning(
-    out <- dw_regions(reg_national(), value = "OBS_VALUE", ref = region_ref("d"), verbose = FALSE),
-    "3 country code(s) in no region of any grouping", fixed = TRUE)
+    out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("d"), verbose = FALSE),
+    "3 country code(s) in no group of any grouping", fixed = TRUE)
   expect_identical(setdiff(out$REF_AREA, reg_national()$REF_AREA), "OTHER")
   expect_equal(reg_value(out, "OTHER"), (0.50 * 23 + 0.30 * 18) / 41, tolerance = 1e-9)
 })
@@ -358,17 +358,17 @@ test_that("the unmapped-country warning carries the envelope and the count", {
   reg_setup()
   d <- reg_national()
   d$REF_AREA[2] <- "XXX"
-  w <- expect_warning(out <- dw_regions(d, value = "OBS_VALUE", verbose = FALSE),
-                      "1 country code(s) in no region of any grouping", fixed = TRUE)
-  expect_envelope(w, "dw_regions")
-  expect_match(conditionMessage(w), "excluded from regional aggregates: XXX", fixed = TRUE)
+  w <- expect_warning(out <- dw_aggregate_groupings(d, value = "OBS_VALUE", verbose = FALSE),
+                      "1 country code(s) in no group of any grouping", fixed = TRUE)
+  expect_envelope(w, "dw_aggregate_groupings")
+  expect_match(conditionMessage(w), "excluded from the group aggregates: XXX", fixed = TRUE)
   expect_equal(reg_value(out, "WCA"), (0.50 * 23 + 0.60 * 27 + 0.55 * 17) / 67, tolerance = 1e-9)
 })
 
 test_that("country rows come back unchanged, first; no weight or Aggregate column is added", {
   reg_setup()
   national <- reg_national()
-  out <- as.data.frame(dw_regions(national, value = "OBS_VALUE", verbose = FALSE))
+  out <- as.data.frame(dw_aggregate_groupings(national, value = "OBS_VALUE", verbose = FALSE))
   expect_identical(out[seq_len(nrow(national)), names(national)], national)
   expect_identical(out$REF_AREA[-seq_len(nrow(national))], c("ESA", "WCA"))
   expect_false(any(c("Aggregate", "OBS_VALUE.pop") %in% names(out)))
@@ -380,7 +380,7 @@ test_that("a year without population takes each country's latest", {
   reg_setup()
   d <- reg_national()
   d$TIME_PERIOD <- 2024
-  out <- dw_regions(d, value = "OBS_VALUE", verbose = FALSE)
+  out <- dw_aggregate_groupings(d, value = "OBS_VALUE", verbose = FALSE)
   expect_equal(reg_value(out, "WCA"), 47.4 / 90, tolerance = 1e-9)
 })
 
@@ -388,7 +388,7 @@ test_that("without TIME_PERIOD the population merges on REF_AREA alone", {
   reg_setup()
   d <- reg_national()
   d$TIME_PERIOD <- NULL
-  out <- dw_regions(d, value = "OBS_VALUE", by = "INDICATOR", verbose = FALSE)
+  out <- dw_aggregate_groupings(d, value = "OBS_VALUE", by = "INDICATOR", verbose = FALSE)
   expect_equal(reg_value(out, "WCA"), 47.4 / 90, tolerance = 1e-9)
   expect_identical(nrow(out), 7L)
 })
@@ -397,7 +397,7 @@ test_that("years given as text give the same regional values", {
   reg_setup()
   d <- reg_national()
   d$TIME_PERIOD <- as.character(d$TIME_PERIOD)
-  out <- dw_regions(d, value = "OBS_VALUE", verbose = FALSE)
+  out <- dw_aggregate_groupings(d, value = "OBS_VALUE", verbose = FALSE)
   expect_equal(reg_value(out, "WCA"), 47.4 / 90, tolerance = 1e-9)
 })
 
@@ -406,11 +406,11 @@ test_that("a value column other than OBS_VALUE is weighted by population, not by
   d <- reg_national()
   names(d)[names(d) == "OBS_VALUE"] <- "rate"
   d$OBS_VALUE <- c(1, 1, 1, 1, 1000)   # an unrelated column in the data
-  out <- dw_regions(d, value = "rate", verbose = FALSE)
+  out <- dw_aggregate_groupings(d, value = "rate", verbose = FALSE)
   expect_equal(reg_value(out, "WCA", "rate"), 47.4 / 90, tolerance = 1e-9)
   # And with no OBS_VALUE in the data at all.
   d$OBS_VALUE <- NULL
-  out <- dw_regions(d, value = "rate", verbose = FALSE)
+  out <- dw_aggregate_groupings(d, value = "rate", verbose = FALSE)
   expect_equal(reg_value(out, "WCA", "rate"), 47.4 / 90, tolerance = 1e-9)
   expect_false("OBS_VALUE" %in% names(out))
 })
@@ -418,25 +418,25 @@ test_that("a value column other than OBS_VALUE is weighted by population, not by
 test_that("method is passed on to aggregate_data_v2", {
   reg_setup()
   w <- c(1, 1, 1, 1, 1)
-  out <- dw_regions(reg_national(units = w), value = "OBS_VALUE", weight = "units",
+  out <- dw_aggregate_groupings(reg_national(units = w), value = "OBS_VALUE", weight = "units",
                     method = "mean", verbose = FALSE)
   expect_equal(reg_value(out, "WCA"), 0.525, tolerance = 1e-9)
-  out <- dw_regions(reg_national(units = w), value = "OBS_VALUE", weight = "units",
+  out <- dw_aggregate_groupings(reg_national(units = w), value = "OBS_VALUE", weight = "units",
                     method = "total", verbose = FALSE)
   expect_equal(reg_value(out, "WCA"), 2.10, tolerance = 1e-9)
 })
 
-test_that("taxonomy and refresh_metadata are validated under dw_regions' own name", {
+test_that("groupings and refresh_metadata are validated under dw_aggregate_groupings' own name", {
   reg_setup()
   for (bad in list(character(0), 1L, NA_character_)) {
-    err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = bad, verbose = FALSE),
-                        "`taxonomy` must be a character vector of grouping codes", fixed = TRUE)
-    expect_envelope(err, "dw_regions")
+    err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = bad, verbose = FALSE),
+                        "`groupings` must be a character vector of grouping codes", fixed = TRUE)
+    expect_envelope(err, "dw_aggregate_groupings")
   }
   for (bad in list(1, "yes", NA, NULL)) {
-    err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", refresh_metadata = bad, verbose = FALSE),
+    err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", refresh_metadata = bad, verbose = FALSE),
                         "`refresh_metadata` must be TRUE or FALSE", fixed = TRUE)
-    expect_envelope(err, "dw_regions")
+    expect_envelope(err, "dw_aggregate_groupings")
   }
 })
 
@@ -444,21 +444,21 @@ test_that("refresh_metadata fetches the release again in producer mode, and only
   d <- reg_setup()
   local_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
   calls <- 0L
-  local_mocked_bindings(.dw_region_download = function(ref, dest) {
+  local_mocked_bindings(.dw_grouping_download = function(ref, dest) {
     calls <<- calls + 1L
     con <- file(dest, open = "wb")
-    utils::write.csv(region_release_frame(data.frame(REF_AREA = c("BFA", "TCD"), REGION = "FETCHED",
+    utils::write.csv(region_release_frame(data.frame(REF_AREA = c("BFA", "TCD"), GROUP = "FETCHED",
                                                      stringsAsFactors = FALSE)),
                      con, row.names = FALSE)
     close(con)
     TRUE
   })
-  out <- dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE)
+  out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE)
   expect_identical(calls, 0L)                                      # the frozen copy is read
   expect_true("WCA" %in% out$REF_AREA)
   expect_warning(
-    out <- dw_regions(reg_national(), value = "OBS_VALUE", refresh_metadata = TRUE, verbose = FALSE),
-    "3 country code(s) in no region of any grouping", fixed = TRUE)
+    out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", refresh_metadata = TRUE, verbose = FALSE),
+    "3 country code(s) in no group of any grouping", fixed = TRUE)
   expect_identical(calls, 1L)
   expect_identical(setdiff(out$REF_AREA, reg_national()$REF_AREA), "FETCHED")
 })
@@ -466,19 +466,19 @@ test_that("refresh_metadata fetches the release again in producer mode, and only
 test_that("a first fetch and the request to deposit are shown, and verbose = FALSE hides them", {
   d <- reg_setup()
   local_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
-  local_mocked_bindings(.dw_region_download = function(ref, dest) {
+  local_mocked_bindings(.dw_grouping_download = function(ref, dest) {
     con <- file(dest, open = "wb")
-    utils::write.csv(region_release_frame(.dw_regions_taxonomy_fixture()), con, row.names = FALSE)
+    utils::write.csv(region_release_frame(.dw_aggregate_groupings_taxonomy_fixture()), con, row.names = FALSE)
     close(con)
     TRUE
   })
   shown <- testthat::capture_messages(
-    dw_regions(reg_national(), value = "OBS_VALUE", ref = region_ref("c"), verbose = TRUE))
+    dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("c"), verbose = TRUE))
   expect_true(any(grepl("fetching the region release", shown, fixed = TRUE)))
   expect_true(any(grepl("deposit it with country_region.csv.provenance.json", shown, fixed = TRUE)))
   quiet <- testthat::capture_messages(
-    dw_regions(reg_national(), value = "OBS_VALUE", ref = region_ref("9"), verbose = FALSE))
-  expect_false(any(grepl("dw_region_map", quiet, fixed = TRUE)))
+    dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("9"), verbose = FALSE))
+  expect_false(any(grepl("dw_groupings", quiet, fixed = TRUE)))
 })
 
 test_that("the release is fetched without dw_apis_allowed, and never in reviewer mode", {
@@ -486,36 +486,56 @@ test_that("the release is fetched without dw_apis_allowed, and never in reviewer
   # the fetch. The population cache still needs no network here.
   d <- reg_setup()
   calls <- 0L
-  local_mocked_bindings(.dw_region_download = function(ref, dest) {
+  local_mocked_bindings(.dw_grouping_download = function(ref, dest) {
     calls <<- calls + 1L
     con <- file(dest, open = "wb")
-    utils::write.csv(region_release_frame(.dw_regions_taxonomy_fixture()), con, row.names = FALSE)
+    utils::write.csv(region_release_frame(.dw_aggregate_groupings_taxonomy_fixture()), con, row.names = FALSE)
     close(con)
     TRUE
   })
   local_state(dw_mode = "producer", dw_apis_allowed = FALSE, dw_frozen_root = file.path(d, "_frozen"))
-  dw_regions(reg_national(), value = "OBS_VALUE", ref = region_ref("c"), verbose = FALSE)
+  dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("c"), verbose = FALSE)
   expect_identical(calls, 1L)
   local_state(dw_mode = "reviewer", dw_apis_allowed = TRUE)
-  err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", ref = region_ref("9"), verbose = FALSE),
+  err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("9"), verbose = FALSE),
                       "Reviewer mode forbids fetching from the network", fixed = TRUE)
-  expect_envelope(err, "dw_region_map")
+  expect_envelope(err, "dw_groupings")
   expect_identical(calls, 1L)
 })
 
 test_that("a region code in two groupings is refused until one grouping is named", {
   shared <- data.frame(
     REF_AREA = c("BFA", "MLI", "BFA", "TCD"),
-    REGION   = "SHARED",
+    GROUP   = "SHARED",
     GROUPING = c("G_A", "G_A", "G_B", "G_B"),
     stringsAsFactors = FALSE
   )
-  reg_setup(taxonomy = shared)
-  err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE),
-                      "1 region code(s) belong to more than one grouping of this release: SHARED", fixed = TRUE)
-  expect_envelope(err, "dw_regions")
+  reg_setup(groupings = shared)
+  err <- expect_error(dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE),
+                      "1 group code(s) belong to more than one grouping of this release: SHARED", fixed = TRUE)
+  expect_envelope(err, "dw_aggregate_groupings")
   expect_warning(
-    out <- dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = "G_B", verbose = FALSE),
-    "3 country code(s) in no region of grouping(s) G_B", fixed = TRUE)
+    out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = "G_B", verbose = FALSE),
+    "3 country code(s) in no group of grouping(s) G_B", fixed = TRUE)
   expect_equal(reg_value(out, "SHARED"), (0.50 * 23 + 0.30 * 18) / 41, tolerance = 1e-9)
+})
+
+test_that("dw_regions() still works, warns once a session, and passes taxonomy on as groupings", {
+  reg_setup()
+  suppressWarnings(rm(list = "dw_regions", envir = .dw_deprecated_seen))
+  new <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE)
+  w <- expect_warning(old <- dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE),
+                      "dw_regions() is deprecated; use dw_aggregate_groupings()", fixed = TRUE)
+  expect_envelope(w, "dw_regions")
+  expect_identical(old, new)
+  # The second call of the session does not warn again.
+  expect_no_warning(again <- dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE))
+  expect_identical(again, new)
+  # taxonomy is the old name of groupings.
+  expect_identical(dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = "TEST_GROUPING", verbose = FALSE),
+                   dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = "TEST_GROUPING",
+                                          verbose = FALSE))
+  err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = "NO_SUCH", verbose = FALSE),
+                      "Unknown grouping(s): NO_SUCH", fixed = TRUE)
+  expect_envelope(err, "dw_groupings")
 })

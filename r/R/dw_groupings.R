@@ -1,9 +1,12 @@
 # =============================================================================
-# dw_region_map -- the one country-to-region map every sector uses
+# dw_groupings -- the one map of groups and member countries every sector uses
 # =============================================================================
 #
 # Reads `country_region.csv` of the Country and Region Metadata release at
-# a pinned commit and returns one row per region and member country.
+# a pinned commit and returns one row per group and member country.  A
+# group is a geographic region (a UNICEF or UN SDG region) or a thematic
+# set of countries (a World Bank income group, the small island developing
+# States); a grouping is one family of groups.
 #
 # Source and pinning:
 #   - The file is read from the frozen-file store, at
@@ -31,41 +34,41 @@
 # no ISO3 code, so it stops by itself once upstream fills the gap.
 #
 # TODO: Python and Stata siblings (R only for now; tracked with the
-# dw_regions ports in issue #339).
+# dw_aggregate_groupings ports in issue #339).
 
-.DW_REGION_REPO <- "unicef-drp/Country-and-Region-Metadata-API-DB"
-.DW_REGION_FILE <- "country_region.csv"
-.DW_REGION_REF  <- "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
+.DW_GROUPING_REPO <- "unicef-drp/Country-and-Region-Metadata-API-DB"
+.DW_GROUPING_FILE <- "country_region.csv"
+.DW_GROUPING_REF  <- "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
 
 # Releases whose bytes are known: commit -> release date and SHA-256.
-.DW_REGION_RELEASES <- list(
+.DW_GROUPING_RELEASES <- list(
 	efc7276f0592ef857caa4b2abd4cea10ff0d8c7f = list(
 		date   = "2026-11-07",
 		sha256 = "74a5512441d7e2b7d6c2402ed978fbe30ea71f8894eaa2a9701a2f8ed6a928bd"
 	)
 )
 
-.DW_REGION_COLUMNS <- c("is_latest", "unicef_root_code", "unicef_aggregate_code",
+.DW_GROUPING_COLUMNS <- c("is_latest", "unicef_root_code", "unicef_aggregate_code",
                         "country_iso3", "native_aggregate_name", "native_country_name")
 
 #' The commit of the region release to read
 #'
-#' `ref`, else `getOption("dw.region_ref")`, else the toolkit's default.
+#' `ref`, else `getOption("dw.grouping_ref")`, else the toolkit's default.
 #' Only a full commit hash is accepted, and it is returned in lower case:
 #' a branch or a tag can move, and a short or differently spelled hash
 #' would name another folder of the frozen-file store and so escape the
 #' check against the recorded SHA-256.
 #' @keywords internal
 #' @noRd
-.dw_region_ref <- function(ref = NULL) {
-	if (is.null(ref)) ref <- getOption("dw.region_ref", .DW_REGION_REF)
+.dw_grouping_ref <- function(ref = NULL) {
+	if (is.null(ref)) ref <- getOption("dw.grouping_ref", .DW_GROUPING_REF)
 	ok <- is.character(ref) && length(ref) == 1L && !is.na(ref)
 	if (ok) {
 		ref <- tolower(ref)
 		ok <- grepl("^[0-9a-f]{40}$", ref)
 	}
 	if (!ok) {
-		stop("[cso_toolkit.dw_region_map] `ref` must be the full commit hash of a release (40 hexadecimal characters).\n  Fix: pass the full commit hash of a Country and Region Metadata release, not a branch, a tag or a short hash; or leave `ref` out to read the toolkit's default release.",
+		stop("[cso_toolkit.dw_groupings] `ref` must be the full commit hash of a release (40 hexadecimal characters).\n  Fix: pass the full commit hash of a Country and Region Metadata release, not a branch, a tag or a short hash; or leave `ref` out to read the toolkit's default release.",
 		     call. = FALSE)
 	}
 	ref
@@ -74,7 +77,7 @@
 #' Stop unless a flag is `TRUE` or `FALSE`
 #' @keywords internal
 #' @noRd
-.dw_region_flag <- function(x, name, fn = "dw_region_map") {
+.dw_grouping_flag <- function(x, name, fn = "dw_groupings") {
 	if (!(is.logical(x) && length(x) == 1L && !is.na(x))) {
 		stop(sprintf(
 			"[cso_toolkit.%s] `%s` must be TRUE or FALSE.\n  Fix: pass %s = TRUE or %s = FALSE.",
@@ -87,8 +90,8 @@
 #' URL that names a release file in the frozen-file store
 #' @keywords internal
 #' @noRd
-.dw_region_url <- function(ref) {
-	sprintf("https://raw.githubusercontent.com/%s/%s/%s", .DW_REGION_REPO, ref, .DW_REGION_FILE)
+.dw_grouping_url <- function(ref) {
+	sprintf("https://raw.githubusercontent.com/%s/%s/%s", .DW_GROUPING_REPO, ref, .DW_GROUPING_FILE)
 }
 
 #' Stop unless a release file has the bytes it should have
@@ -101,20 +104,20 @@
 #' sidecar written at the freeze becomes its record).
 #' @keywords internal
 #' @noRd
-.dw_region_verify <- function(path, ref, fetched = FALSE) {
+.dw_grouping_verify <- function(path, ref, fetched = FALSE) {
 	.require("digest")
 	got <- tolower(.dw_sha256_file(path))
-	known <- .DW_REGION_RELEASES[[ref]]
+	known <- .DW_GROUPING_RELEASES[[ref]]
 	if (!is.null(known)) {
 		if (!identical(got, known$sha256) && isTRUE(fetched)) {
 			stop(sprintf(
-				"[cso_toolkit.dw_region_map] The fetched file is not the release of %s, so it was not frozen.\n  SHA-256 expected: %s\n  SHA-256 found:    %s\n  Fix: fetch again. If the hash differs again, something between this computer and GitHub changes the download (a proxy or a sign-in page): copy the frozen file and its .provenance.json from the deposit.",
+				"[cso_toolkit.dw_groupings] The fetched file is not the release of %s, so it was not frozen.\n  SHA-256 expected: %s\n  SHA-256 found:    %s\n  Fix: fetch again. If the hash differs again, something between this computer and GitHub changes the download (a proxy or a sign-in page): copy the frozen file and its .provenance.json from the deposit.",
 				known$date, known$sha256, got
 			), call. = FALSE)
 		}
 		if (!identical(got, known$sha256)) {
 			stop(sprintf(
-				"[cso_toolkit.dw_region_map] The region file is not the release of %s.\n  File: %s\n  SHA-256 expected: %s\n  SHA-256 found:    %s\n  Fix: delete the file and its .provenance.json, then fetch it again in producer mode, or copy the frozen file from the deposit.",
+				"[cso_toolkit.dw_groupings] The region file is not the release of %s.\n  File: %s\n  SHA-256 expected: %s\n  SHA-256 found:    %s\n  Fix: delete the file and its .provenance.json, then fetch it again in producer mode, or copy the frozen file from the deposit.",
 				known$date, path, known$sha256, got
 			), call. = FALSE)
 		}
@@ -129,13 +132,13 @@
 	}
 	if (!is.character(recorded) || length(recorded) != 1L || is.na(recorded) || !nzchar(recorded)) {
 		stop(sprintf(
-			"[cso_toolkit.dw_region_map] The region file has no provenance record to check it against.\n  File: %s\n  The toolkit records the SHA-256 of its default release only. A file of another commit is checked against the `sha256` in its .provenance.json, which is missing or cannot be read.\n  Fix: copy the file together with its .provenance.json from the deposit, or fetch it again in producer mode with refresh = TRUE.",
+			"[cso_toolkit.dw_groupings] The region file has no provenance record to check it against.\n  File: %s\n  The toolkit records the SHA-256 of its default release only. A file of another commit is checked against the `sha256` in its .provenance.json, which is missing or cannot be read.\n  Fix: copy the file together with its .provenance.json from the deposit, or fetch it again in producer mode with refresh = TRUE.",
 			path
 		), call. = FALSE)
 	}
 	if (!identical(tolower(recorded), got)) {
 		stop(sprintf(
-			"[cso_toolkit.dw_region_map] The region file does not match its provenance record.\n  File: %s\n  SHA-256 recorded: %s\n  SHA-256 found:    %s\n  Fix: delete the file and its .provenance.json, then fetch it again in producer mode.",
+			"[cso_toolkit.dw_groupings] The region file does not match its provenance record.\n  File: %s\n  SHA-256 recorded: %s\n  SHA-256 found:    %s\n  Fix: delete the file and its .provenance.json, then fetch it again in producer mode.",
 			path, tolower(recorded), got
 		), call. = FALSE)
 	}
@@ -148,11 +151,11 @@
 #' sign-in page: the first line names every column the map needs.
 #' @keywords internal
 #' @noRd
-.dw_region_layout_ok <- function(path) {
+.dw_grouping_layout_ok <- function(path) {
 	first <- tryCatch(suppressWarnings(readLines(path, n = 1L, warn = FALSE)),
 	                  error = function(e) character(0))
 	length(first) == 1L &&
-		all(vapply(.DW_REGION_COLUMNS, function(col) grepl(col, first, fixed = TRUE, useBytes = TRUE),
+		all(vapply(.DW_GROUPING_COLUMNS, function(col) grepl(col, first, fixed = TRUE, useBytes = TRUE),
 		           logical(1)))
 }
 
@@ -165,12 +168,12 @@
 #' turn to the next route.  Returns `TRUE` when `dest` holds the file.
 #' @keywords internal
 #' @noRd
-.dw_region_download <- function(ref, dest) {
-	api_path <- sprintf("repos/%s/contents/%s?ref=%s", .DW_REGION_REPO, .DW_REGION_FILE, ref)
+.dw_grouping_download <- function(ref, dest) {
+	api_path <- sprintf("repos/%s/contents/%s?ref=%s", .DW_GROUPING_REPO, .DW_GROUPING_FILE, ref)
 	got_file <- function() file.exists(dest) && isTRUE(file.size(dest) > 0) &&
-		.dw_region_layout_ok(dest)
+		.dw_grouping_layout_ok(dest)
 	ok <- tryCatch(
-		suppressWarnings(utils::download.file(.dw_region_url(ref), destfile = dest,
+		suppressWarnings(utils::download.file(.dw_grouping_url(ref), destfile = dest,
 		                                      mode = "wb", quiet = TRUE)) == 0L && got_file(),
 		error = function(e) FALSE
 	)
@@ -204,72 +207,72 @@
 #' Path of the frozen release file, fetching it once in producer mode
 #' @keywords internal
 #' @noRd
-.dw_region_file <- function(ref, refresh = FALSE, v = TRUE, d = FALSE) {
-	url <- .dw_region_url(ref)
+.dw_grouping_file <- function(ref, refresh = FALSE, v = TRUE, d = FALSE) {
+	url <- .dw_grouping_url(ref)
 	resolved <- .dw_frozen_root_resolved()
 	.dw_frozen_root_notify_once(resolved)
 	frozen <- file.path(resolved$path, sub("^https?://", "", url))
 	is_reviewer <- isTRUE(.try_get("dw_mode") == "reviewer")
-	.dw_dbg("dw_region_map", "frozen file: ", frozen, d = d)
+	.dw_dbg("dw_groupings", "frozen file: ", frozen, d = d)
 	if (file.exists(frozen) && (is_reviewer || !isTRUE(refresh))) {
-		.dw_region_verify(frozen, ref)
+		.dw_grouping_verify(frozen, ref)
 		return(frozen)
 	}
 	if (is_reviewer) {
 		stop(sprintf(
-			"[cso_toolkit.dw_region_map] Reviewer mode forbids fetching from the network.\n  Missing frozen copy: %s\n  Fix:\n   1. If the path above is wrong, set `dw_frozen_root <- '<your-canonical-frozen-path>'` in your profile.\n   2. Otherwise, a producer must call dw_region_map() once and deposit the frozen file and its .provenance.json.",
+			"[cso_toolkit.dw_groupings] Reviewer mode forbids fetching from the network.\n  Missing frozen copy: %s\n  Fix:\n   1. If the path above is wrong, set `dw_frozen_root <- '<your-canonical-frozen-path>'` in your profile.\n   2. Otherwise, a producer must call dw_groupings() once and deposit the frozen file and its .provenance.json.",
 			frozen
 		), call. = FALSE)
 	}
 	tmp <- tempfile(fileext = ".csv")
 	on.exit(unlink(tmp), add = TRUE)
-	.dw_msg("dw_region_map", "fetching the region release at ", ref, v = v)
-	if (!.dw_region_download(ref, tmp) || !.dw_region_layout_ok(tmp)) {
+	.dw_msg("dw_groupings", "fetching the region release at ", ref, v = v)
+	if (!.dw_grouping_download(ref, tmp) || !.dw_grouping_layout_ok(tmp)) {
 		stop(sprintf(
-			"[cso_toolkit.dw_region_map] Could not fetch the region release (%s at %s): no route returned a file with the header of %s.\n  The repository is private, so the fetch needs your GitHub access.\n  Fix: any one of\n   1. Sign in to the GitHub CLI (`gh auth login`) with an account that can read the repository.\n   2. Set GH_TOKEN to a token that can read it.\n   3. Copy the frozen file and its .provenance.json from the deposit to: %s",
-			.DW_REGION_REPO, ref, .DW_REGION_FILE, frozen
+			"[cso_toolkit.dw_groupings] Could not fetch the region release (%s at %s): no route returned a file with the header of %s.\n  The repository is private, so the fetch needs your GitHub access.\n  Fix: any one of\n   1. Sign in to the GitHub CLI (`gh auth login`) with an account that can read the repository.\n   2. Set GH_TOKEN to a token that can read it.\n   3. Copy the frozen file and its .provenance.json from the deposit to: %s",
+			.DW_GROUPING_REPO, ref, .DW_GROUPING_FILE, frozen
 		), call. = FALSE)
 	}
-	.dw_region_verify(tmp, ref, fetched = TRUE)
+	.dw_grouping_verify(tmp, ref, fetched = TRUE)
 	dir.create(dirname(frozen), recursive = TRUE, showWarnings = FALSE)
 	if (!file.copy(tmp, frozen, overwrite = TRUE)) {
 		stop(sprintf(
-			"[cso_toolkit.dw_region_map] Could not write the frozen region file.\n  Path: %s\n  Fix: check that the folder is writable, or set `dw_frozen_root` to one that is.",
+			"[cso_toolkit.dw_groupings] Could not write the frozen region file.\n  Path: %s\n  Fix: check that the folder is writable, or set `dw_frozen_root` to one that is.",
 			frozen
 		), call. = FALSE)
 	}
 	sidecar <- .write_remote_provenance(url, frozen)
-	.dw_msg("dw_region_map", "frozen to ", frozen, "; deposit it with ", basename(sidecar),
+	.dw_msg("dw_groupings", "frozen to ", frozen, "; deposit it with ", basename(sidecar),
 	        " so that later runs read the same bytes", v = v)
 	frozen
 }
 
 #' Apply the temporary derivations to the current rows of a release
 #'
-#' `x` has the columns GROUPING, REGION, REGION_NAME, REF_AREA and
+#' `x` has the columns GROUPING, GROUP, GROUP_NAME, REF_AREA and
 #' `country_name`.  Returns `x` with a logical `derived` column and the
 #' derived rows added.
 #' @keywords internal
 #' @noRd
-.dw_region_derive <- function(x) {
+.dw_grouping_derive <- function(x) {
 	x$derived <- rep(FALSE, nrow(x))
-	member <- function(code) x$REF_AREA[x$REGION == code & nzchar(x$REF_AREA)]
+	member <- function(code) x$REF_AREA[x$GROUP == code & nzchar(x$REF_AREA)]
 	# 1. The Sahrawi Republic has no ISO3 code in the release.  The name is
 	#    matched loosely, so a respelling does not switch the rule off.
-	esh <- x$GROUPING == "AU_AFRICA" & !nzchar(x$REF_AREA) & nzchar(x$REGION) &
+	esh <- x$GROUPING == "AU_AFRICA" & !nzchar(x$REF_AREA) & nzchar(x$GROUP) &
 		grepl("sahrawi|western sahara", tolower(x$country_name))
 	for (i in which(esh)) {
-		if (!"ESH" %in% member(x$REGION[i])) {
+		if (!"ESH" %in% member(x$GROUP[i])) {
 			x$REF_AREA[i] <- "ESH"
 			x$derived[i] <- TRUE
 		}
 	}
 	# 2. AU_AFRICA: every member of the African Union regions.
 	if (length(member("AU_AFRICA")) == 0L) {
-		au <- unique(x$REF_AREA[x$GROUPING == "AU_AFRICA" & nzchar(x$REF_AREA) & nzchar(x$REGION)])
+		au <- unique(x$REF_AREA[x$GROUPING == "AU_AFRICA" & nzchar(x$REF_AREA) & nzchar(x$GROUP)])
 		if (length(au) > 0) {
 			x <- rbind(x, data.frame(
-				GROUPING = "AU_AFRICA", REGION = "AU_AFRICA", REGION_NAME = "African Union",
+				GROUPING = "AU_AFRICA", GROUP = "AU_AFRICA", GROUP_NAME = "African Union",
 				REF_AREA = au, country_name = "", derived = TRUE, stringsAsFactors = FALSE
 			))
 		}
@@ -280,11 +283,11 @@
 		ausnzl <- unique(member("UNSDG_AUSTRALIANEWZEALAND"))
 		rest <- setdiff(oceania, ausnzl)
 		if (length(rest) > 0 && length(ausnzl) > 0) {
-			grouping <- sort(unique(x$GROUPING[x$REGION == "UNSDG_OCEANIA" & nzchar(x$REF_AREA)]),
+			grouping <- sort(unique(x$GROUPING[x$GROUP == "UNSDG_OCEANIA" & nzchar(x$REF_AREA)]),
 			                 method = "radix")[[1]]
 			x <- rbind(x, data.frame(
-				GROUPING = grouping, REGION = "UNSDG_OCEANIAexAUSNZL",
-				REGION_NAME = "Oceania (excluding Australia and New Zealand)",
+				GROUPING = grouping, GROUP = "UNSDG_OCEANIAexAUSNZL",
+				GROUP_NAME = "Oceania (excluding Australia and New Zealand)",
 				REF_AREA = rest, country_name = "", derived = TRUE,
 				stringsAsFactors = FALSE
 			))
@@ -293,16 +296,16 @@
 	x
 }
 
-#' One name per region
+#' One name per group
 #'
-#' The release names a region on every member row, and a few regions get
+#' The release names a group on every member row, and a few groups get
 #' several names (`UNSDG_LDC` is "LDC Africa" on some rows and "LDC Asia"
-#' on others).  A region with several names takes the words they share at
+#' on others).  A group with several names takes the words they share at
 #' the start ("LDC"), or no name when they share none.
 #' @keywords internal
 #' @noRd
-.dw_region_one_name <- function(x) {
-	key <- paste(x$GROUPING, x$REGION, sep = "\r")
+.dw_grouping_one_name <- function(x) {
+	key <- paste(x$GROUPING, x$GROUP, sep = "\r")
 	pick <- function(n) {
 		n <- unique(n[nzchar(n)])
 		if (length(n) == 0L) return("")
@@ -315,18 +318,20 @@
 		}
 		paste(words[[1]][seq_len(k)], collapse = " ")
 	}
-	chosen <- vapply(split(x$REGION_NAME, key), pick, character(1))
+	chosen <- vapply(split(x$GROUP_NAME, key), pick, character(1))
 	unname(chosen[key])
 }
 
-#' The country-to-region map of the Country and Region Metadata release
+#' The groups of countries of the Country and Region Metadata release
 #'
-#' Returns one row per region and member country, for every regional
-#' grouping of the release: UNICEF reporting and programme regions, UN SDG
-#' regions, the regional commissions, World Bank regions and income
-#' groups, WHO, UNFPA and African Union regions, and others.  Every sector
-#' aggregates with this one map, so that a region means the same countries
-#' in every output.
+#' Returns one row per group and member country, for every grouping of
+#' the release: UNICEF reporting and programme regions, UN SDG regions,
+#' the regional commissions, World Bank regions and income groups, WHO,
+#' UNFPA and African Union regions, and others.  A group is a geographic
+#' region or a thematic set of countries (an income group, the small
+#' island developing States); a grouping is one family of groups.  Every
+#' sector aggregates with this one map, so that a group means the same
+#' countries in every output.
 #'
 #' The map is read from `country_region.csv` at a pinned commit of the
 #' release repository.  The default is the release of 7 November 2026, and
@@ -344,20 +349,20 @@
 #' folder out of git in a public repository; the project templates do.
 #'
 #' Only current memberships are kept (`is_latest`), and only rows with a
-#' region code and an ISO3 code; a member the release lists without an
+#' group code and an ISO3 code; a member the release lists without an
 #' ISO3 code is left out (the default release has 77 such rows, and the
 #' first rule below fills one).  A grouping is the release's
-#' `unicef_root_code` and a region its `unicef_aggregate_code`.  In the
-#' default release no region code belongs to two groupings.  A country can
-#' be in several regions of one grouping (`UNICEF_SSA` holds the countries
-#' of `UNICEF_ESA` and `UNICEF_WCA`).  `REGION_NAME` is one name per
-#' region: where the release names a region differently on different rows
+#' `unicef_root_code` and a group its `unicef_aggregate_code`.  In the
+#' default release no group code belongs to two groupings.  A country can
+#' be in several groups of one grouping (`UNICEF_SSA` holds the countries
+#' of `UNICEF_ESA` and `UNICEF_WCA`).  `GROUP_NAME` is one name per
+#' group: where the release names a group differently on different rows
 #' (`UNSDG_LDC` is "LDC Africa", "LDC Asia" and so on), the name is the
 #' words those names share at the start ("LDC").
 #'
 #' With `derive = TRUE`, three gaps of the release are filled by rule, and
 #' the rows are marked `derived`.  The rules are temporary: each applies
-#' only while the release gives the region or the member no ISO3 code.
+#' only while the release gives the group or the member no ISO3 code.
 #' \itemize{
 #'   \item `ESH` joins `AU_NORTHERN_AFRICA`: the release lists the Sahrawi
 #'     Republic without an ISO3 code.
@@ -371,7 +376,7 @@
 #'   grouping.
 #' @param ref Character.  Full commit hash (40 hexadecimal characters) of
 #'   the release to read; a branch, a tag or a short hash is refused.
-#'   `NULL` (default) reads `getOption("dw.region_ref")`, else the
+#'   `NULL` (default) reads `getOption("dw.grouping_ref")`, else the
 #'   toolkit's default release.
 #' @param derive Logical.  Fill the three gaps described above.  Default
 #'   `TRUE`.
@@ -385,54 +390,54 @@
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
 #'
-#' @return A tibble with one row per region and member country, sorted by
-#'   grouping, region and country: `GROUPING`, `REGION`, `REGION_NAME`,
+#' @return A tibble with one row per group and member country, sorted by
+#'   grouping, group and country: `GROUPING`, `GROUP`, `GROUP_NAME`,
 #'   `REF_AREA` (ISO3) and `derived` (`TRUE` for a row made by one of the
 #'   three rules).
 #'
 #' @examples
 #' \dontrun{
 #' # Every grouping
-#' map <- dw_region_map()
+#' map <- dw_groupings()
 #'
 #' # The UNICEF reporting regions only
-#' unicef <- dw_region_map("UNICEF_REP_REG_GLOBAL")
+#' unicef <- dw_groupings("UNICEF_REP_REG_GLOBAL")
 #'
 #' # The release as published, without the derived rows
-#' as_released <- dw_region_map(derive = FALSE)
+#' as_released <- dw_groupings(derive = FALSE)
 #' }
-#' @seealso [dw_regions()], which aggregates a country-level table with
-#'   this map.
+#' @seealso [dw_aggregate_groupings()], which aggregates a country-level
+#'   table with this map.
 #' @family demographics
 #' @export
-dw_region_map <- function(groupings = NULL,
+dw_groupings <- function(groupings = NULL,
                           ref       = NULL,
                           derive    = TRUE,
                           refresh   = FALSE,
                           verbose   = NULL,
                           debug     = NULL) {
 
-	.cso_require(c("dplyr", "readr"), where = "dw_region_map")
+	.cso_require(c("dplyr", "readr"), where = "dw_groupings")
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (!is.null(groupings) &&
 	    (!is.character(groupings) || length(groupings) == 0L || anyNA(groupings))) {
-		stop("[cso_toolkit.dw_region_map] `groupings` must be a character vector of grouping codes, or NULL.\n  Fix: pass, for example, groupings = \"UNICEF_REP_REG_GLOBAL\", or leave it out for every grouping.",
+		stop("[cso_toolkit.dw_groupings] `groupings` must be a character vector of grouping codes, or NULL.\n  Fix: pass, for example, groupings = \"UNICEF_REP_REG_GLOBAL\", or leave it out for every grouping.",
 		     call. = FALSE)
 	}
-	derive <- .dw_region_flag(derive, "derive")
-	refresh <- .dw_region_flag(refresh, "refresh")
-	ref <- .dw_region_ref(ref)
-	path <- .dw_region_file(ref, refresh = refresh, v = v, d = d)
+	derive <- .dw_grouping_flag(derive, "derive")
+	refresh <- .dw_grouping_flag(refresh, "refresh")
+	ref <- .dw_grouping_ref(ref)
+	path <- .dw_grouping_file(ref, refresh = refresh, v = v, d = d)
 
 	raw <- readr::read_csv(path, col_types = readr::cols(.default = readr::col_character()),
 	                       na = character(), progress = FALSE)
-	lacking <- setdiff(.DW_REGION_COLUMNS, names(raw))
+	lacking <- setdiff(.DW_GROUPING_COLUMNS, names(raw))
 	if (length(lacking) > 0) {
 		stop(sprintf(
-			"[cso_toolkit.dw_region_map] The region file lacks recognised columns: %s\n  Got: %s\n  Fix: read a commit of the release whose country_region.csv has these columns: %s.",
+			"[cso_toolkit.dw_groupings] The region file lacks recognised columns: %s\n  Got: %s\n  Fix: read a commit of the release whose country_region.csv has these columns: %s.",
 			paste(lacking, collapse = ", "),
 			paste(utils::head(names(raw), 12), collapse = ", "),
-			paste(.DW_REGION_COLUMNS, collapse = ", ")
+			paste(.DW_GROUPING_COLUMNS, collapse = ", ")
 		), call. = FALSE)
 	}
 	n_rows <- nrow(raw)
@@ -440,46 +445,46 @@ dw_region_map <- function(groupings = NULL,
 	n_current <- nrow(raw)
 	x <- data.frame(
 		GROUPING     = raw$unicef_root_code,
-		REGION       = raw$unicef_aggregate_code,
-		REGION_NAME  = raw$native_aggregate_name,
+		GROUP       = raw$unicef_aggregate_code,
+		GROUP_NAME  = raw$native_aggregate_name,
 		REF_AREA     = raw$country_iso3,
 		country_name = raw$native_country_name,
 		stringsAsFactors = FALSE
 	)
 	if (derive) {
-		x <- .dw_region_derive(x)
+		x <- .dw_grouping_derive(x)
 	} else {
 		x$derived <- rep(FALSE, nrow(x))
 	}
-	x <- x[nzchar(x$REGION) & nzchar(x$REF_AREA), , drop = FALSE]
+	x <- x[nzchar(x$GROUP) & nzchar(x$REF_AREA), , drop = FALSE]
 	if (nrow(x) == 0L) {
 		stop(sprintf(
-			"[cso_toolkit.dw_region_map] The region file has no current membership.\n  Rows: %d. Rows with is_latest = True: %d. Of those, rows with a region code and an ISO3 code: 0.\n  Fix: read a commit of the release whose country_region.csv marks its current rows with is_latest = True and gives them unicef_aggregate_code and country_iso3.",
+			"[cso_toolkit.dw_groupings] The region file has no current membership.\n  Rows: %d. Rows with is_latest = True: %d. Of those, rows with a group code and an ISO3 code: 0.\n  Fix: read a commit of the release whose country_region.csv marks its current rows with is_latest = True and gives them unicef_aggregate_code and country_iso3.",
 			n_rows, n_current
 		), call. = FALSE)
 	}
-	x$REGION_NAME <- .dw_region_one_name(x)
-	# One row per grouping, region and country: the release repeats a pair
-	# when two trees of a grouping hold the same region.
+	x$GROUP_NAME <- .dw_grouping_one_name(x)
+	# One row per grouping, group and country: the release repeats a pair
+	# when two trees of a grouping hold the same group.
 	# Sorted byte by byte (method = "radix"), so the order does not depend
 	# on the session's locale.
-	x <- x[order(x$GROUPING, x$REGION, x$REF_AREA, method = "radix"), , drop = FALSE]
-	x <- x[!duplicated(x[, c("GROUPING", "REGION", "REF_AREA")]), , drop = FALSE]
+	x <- x[order(x$GROUPING, x$GROUP, x$REF_AREA, method = "radix"), , drop = FALSE]
+	x <- x[!duplicated(x[, c("GROUPING", "GROUP", "REF_AREA")]), , drop = FALSE]
 
 	if (!is.null(groupings)) {
 		unknown <- setdiff(groupings, x$GROUPING)
 		if (length(unknown) > 0) {
 			stop(sprintf(
-				"[cso_toolkit.dw_region_map] Unknown grouping(s): %s\n  Groupings of this release: %s\n  Fix: pass one or more of the groupings listed above, or NULL for all of them.",
+				"[cso_toolkit.dw_groupings] Unknown grouping(s): %s\n  Groupings of this release: %s\n  Fix: pass one or more of the groupings listed above, or NULL for all of them.",
 				paste(unknown, collapse = ", "),
 				paste(sort(unique(x$GROUPING)), collapse = ", ")
 			), call. = FALSE)
 		}
 		x <- x[x$GROUPING %in% groupings, , drop = FALSE]
 	}
-	out <- dplyr::as_tibble(x[, c("GROUPING", "REGION", "REGION_NAME", "REF_AREA", "derived")])
-	n_derived <- length(unique(out$REGION[out$derived]))
-	.dw_msg("dw_region_map", "returned ", length(unique(out$REGION)), " regions in ",
+	out <- dplyr::as_tibble(x[, c("GROUPING", "GROUP", "GROUP_NAME", "REF_AREA", "derived")])
+	n_derived <- length(unique(out$GROUP[out$derived]))
+	.dw_msg("dw_groupings", "returned ", length(unique(out$GROUP)), " groups in ",
 	        length(unique(out$GROUPING)), " groupings (", nrow(out), " memberships",
 	        if (n_derived > 0) paste0("; ", sum(out$derived), " derived by rule") else "",
 	        ")", v = v)

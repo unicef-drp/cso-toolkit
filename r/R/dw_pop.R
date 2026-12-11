@@ -57,7 +57,7 @@
 #' # Specific country list
 #' pop_sahel <- dw_pop(countries = c("BFA", "MLI", "NER", "TCD"))
 #' }
-#' @seealso [dw_regions()] for the standard regional-aggregate
+#' @seealso [dw_aggregate_groupings()] for the standard group-aggregate
 #'   workflow that consumes `dw_pop()` output;
 #'   [dw_api_fetch()] for the underlying cache mechanics.
 #' @family demographics

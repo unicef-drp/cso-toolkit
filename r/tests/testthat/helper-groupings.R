@@ -1,4 +1,4 @@
-# A synthetic region release for the dw_region_map() and dw_regions() tests.
+# A synthetic region release for the dw_groupings() and dw_aggregate_groupings() tests.
 #
 # The real release file is private, so no row of it is kept here. The
 # fixtures below have its column layout and made-up memberships.
@@ -14,7 +14,7 @@
 
 # A made-up commit hash for a synthetic release: one hexadecimal character,
 # forty times.
-region_ref <- function(ch = "a") strrep(ch, 40)
+grouping_ref <- function(ch = "a") strrep(ch, 40)
 
 # Where the toolkit keeps the release file of commit `ref` under `frozen_root`.
 region_release_path <- function(frozen_root, ref) {
@@ -23,7 +23,7 @@ region_release_path <- function(frozen_root, ref) {
 }
 
 # A data frame in the release layout from a short description: `map` needs
-# REF_AREA and REGION; GROUPING (default "TEST_GROUPING"), REGION_NAME,
+# REF_AREA and GROUP; GROUPING (default "TEST_GROUPING"), GROUP_NAME,
 # COUNTRY and is_latest (default "True") are optional.
 region_release_frame <- function(map) {
   n <- nrow(map)
@@ -38,8 +38,8 @@ region_release_frame <- function(map) {
   out$is_latest             <- pick("is_latest", "True")
   out$unicef_root_code      <- pick("GROUPING", "TEST_GROUPING")
   out$aggregate_type_id     <- out$unicef_root_code
-  out$unicef_aggregate_code <- pick("REGION", "")
-  out$native_aggregate_name <- if ("REGION_NAME" %in% names(map)) pick("REGION_NAME", "") else
+  out$unicef_aggregate_code <- pick("GROUP", "")
+  out$native_aggregate_name <- if ("GROUP_NAME" %in% names(map)) pick("GROUP_NAME", "") else
     paste("Region", out$unicef_aggregate_code)
   out$country_iso3          <- pick("REF_AREA", "")
   out$native_country_name   <- pick("COUNTRY", "")
@@ -51,7 +51,7 @@ region_release_frame <- function(map) {
 # is) with its provenance record, points `dw_frozen_root` at it and makes
 # `ref` the session's release. `sidecar = FALSE` leaves the record out.
 # Returns the path of the file.
-local_region_release <- function(map = NULL, root = NULL, ref = region_ref("a"),
+local_region_release <- function(map = NULL, root = NULL, ref = grouping_ref("a"),
                                  raw = NULL, sidecar = TRUE, .frame = parent.frame()) {
   if (is.null(root)) root <- withr::local_tempdir(.local_envir = .frame)
   frozen_root <- file.path(root, "_frozen")
@@ -75,6 +75,6 @@ local_region_release <- function(map = NULL, root = NULL, ref = region_ref("a"),
       rm("dw_frozen_root", envir = .GlobalEnv)
     }
   }, envir = .frame)
-  withr::local_options(list(dw.region_ref = ref), .local_envir = .frame)
+  withr::local_options(list(dw.grouping_ref = ref), .local_envir = .frame)
   path
 }

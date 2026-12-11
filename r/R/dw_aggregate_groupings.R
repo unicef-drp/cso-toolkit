@@ -1,55 +1,66 @@
 # =============================================================================
-# dw_regions -- UNICEF regional-aggregate convenience wrapper
+# dw_aggregate_groupings -- group aggregates appended to a country table
 # =============================================================================
 #
-# Take the country-to-region map of the Country and Region Metadata
-# release from [dw_region_map()] (every grouping by default) and use it
-# to compute regional aggregates of a country-level dataset via
-# [aggregate_data_v2()].
+# Take the map of groups and member countries from [dw_groupings()] (every
+# grouping by default) and use it to compute group aggregates of a
+# country-level dataset via [aggregate_data_v2()].  A group is a
+# geographic region (a UNICEF or UN SDG region) or a thematic set of
+# countries (a World Bank income group, the small island developing
+# States), which is why the function says "groupings" and not "regions".
 #
 # Default workflow:
-#   1. Resolve the country -> region map with `dw_region_map()`, which
+#   1. Resolve the group -> country map with `dw_groupings()`, which
 #      reads the frozen release file at a pinned commit.
 #   2. When `weight = "population"` (the default), pull population
 #      denominators via `dw_pop()` and merge them into `data`.
-#   3. For each region, run `aggregate_data_v2()` with
+#   3. For each group, run `aggregate_data_v2()` with
 #      `method = method` and the user-supplied `by` columns.
 #   4. Concatenate the original country-level rows with the new
-#      regional rows so downstream consumers see a single tibble.
+#      group rows so downstream consumers see a single tibble.
 #
-# TODO: Python sibling at `python/src/dw_regions.py`, Stata sibling
-# at `stata/src/dw_regions.ado`.  R-only since v0.4.0 (issue #18,
+# `dw_regions()`, the name this function had from v0.4.0 to v0.14.0, is
+# kept at the foot of this file as an alias that warns once a session
+# (naming scheme: issue #363).
+#
+# TODO: Python and Stata siblings.  R-only since v0.4.0 (issue #18,
 # closed, shipped the R version only); the siblings are tracked in
 # issue #339.  The source was redesigned in issue #40: the map now
 # comes from the pinned release, not from one taxonomy file per call.
 
-#' UNICEF regional aggregates appended to a country-level tibble
+#' Group aggregates appended to a country-level tibble
 #'
-#' Convenience wrapper that takes the country-to-region map from
-#' [dw_region_map()], computes regional aggregates of `data` via
-#' [aggregate_data_v2()], and returns the input tibble with the
-#' regional rows appended.
+#' Takes the map of groups and member countries from [dw_groupings()],
+#' computes the aggregate of `data` for each group via
+#' [aggregate_data_v2()], and returns the input tibble with the group
+#' rows appended.  A group is a geographic region (a UNICEF or UN SDG
+#' region) or a thematic set of countries (a World Bank income group,
+#' the small island developing States).
 #'
 #' The map is the Country and Region Metadata release at a pinned
 #' commit, the same for every sector.  By default every grouping of the
 #' release is aggregated (UNICEF, UN SDG, World Bank, WHO, UNFPA,
 #' African Union, the regional commissions and others), with the three
-#' derived regions that [dw_region_map()] documents.  A country counts
-#' once in each region it belongs to.  See [dw_region_map()] for where
+#' derived groups that [dw_groupings()] documents.  A country counts
+#' once in each group it belongs to.  See [dw_groupings()] for where
 #' the file is kept and how it is fetched.  The fetch follows the rule
 #' of a frozen remote file: reviewer mode alone forbids it, and
 #' `dw_apis_allowed` is not consulted (it still is for the population
 #' denominators).
 #'
-#' Every grouping means about 17 regions for each country, so the
+#' Every grouping means about 17 groups for each country, so the
 #' default takes several times longer than one grouping on a large
-#' table.  Pass `taxonomy` when one grouping is all that is needed.
+#' table.  Pass `groupings` when one grouping is all that is needed.
 #'
 #' When `weight = "population"` (the default), [dw_pop()] is called
 #' to fetch World Bank total-population denominators and the result
 #' is merged into `data` by `REF_AREA` + `TIME_PERIOD`.  Pass a
 #' different string (matching a column already present in `data`) to
 #' use a sector-specific weight instead.
+#'
+#' `dw_regions()` is the name this function had up to v0.14.0.  It is
+#' deprecated: it warns once a session, passes `taxonomy` on as
+#' `groupings`, and will be removed in a later minor release.
 #'
 #' @param data A country-level tibble that includes at least
 #'   `REF_AREA` (ISO3) and the column named in `value`.  May also
@@ -61,42 +72,43 @@
 #'   treated as an existing column in `data`.
 #' @param method Character.  Aggregation method forwarded to
 #'   [aggregate_data_v2()].  Default `"weighted_mean"`.
-#' @param taxonomy Character vector of grouping codes to aggregate to
+#' @param groupings Character vector of grouping codes to aggregate to
 #'   (for example `"UNICEF_REP_REG_GLOBAL"`), or `NULL` (default) for
-#'   every grouping of the release.  See [dw_region_map()].
-#' @param by Character vector.  Grouping columns inside the region
-#'   that survive the aggregate (typically `INDICATOR` and
+#'   every grouping of the release.  See [dw_groupings()].
+#' @param by Character vector.  Columns of `data` that survive the
+#'   aggregate inside each group (typically `INDICATOR` and
 #'   `TIME_PERIOD`).  Default `c("INDICATOR", "TIME_PERIOD")`.
 #' @param refresh_metadata Logical.  When `TRUE` and the session is
-#'   in producer mode, fetch the region release again and overwrite
+#'   in producer mode, fetch the release file again and overwrite
 #'   the frozen copy.  Default `FALSE` (read the frozen copy).
-#' @param ref Character.  Full commit hash of the region release to
-#'   read.  `NULL` (default) reads the toolkit's default release.  See
-#'   [dw_region_map()].
+#' @param ref Character.  Full commit hash of the release to read.
+#'   `NULL` (default) reads the toolkit's default release.  See
+#'   [dw_groupings()].
 #'
 #' @return A tibble containing the original country-level rows of
-#'   `data` plus one row per region per `by` tuple.  Regional rows
-#'   carry the region code in `REF_AREA`; coverage metadata columns
-#'   from `aggregate_data_v2()` (`Pop_Covered`, `Country_Coverage`,
-#'   ...) propagate.
+#'   `data` plus one row per group per `by` tuple.  Group rows carry
+#'   the group code in `REF_AREA`; coverage metadata columns from
+#'   `aggregate_data_v2()` (`Pop_Covered`, `Country_Coverage`, ...)
+#'   propagate.
 #'
 #' @examples
 #' \dontrun{
 #' # Country-level tibble with INDICATOR + TIME_PERIOD + OBS_VALUE
 #' national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 #'
-#' # Add a row for every region of every grouping (population-weighted means)
-#' enriched <- dw_regions(national, value = "OBS_VALUE")
+#' # Add a row for every group of every grouping (population-weighted means)
+#' enriched <- dw_aggregate_groupings(national, value = "OBS_VALUE")
 #'
 #' # The UNICEF reporting regions only
-#' unicef <- dw_regions(national, value = "OBS_VALUE",
-#'                      taxonomy = "UNICEF_REP_REG_GLOBAL")
+#' unicef <- dw_aggregate_groupings(national, value = "OBS_VALUE",
+#'                                  groupings = "UNICEF_REP_REG_GLOBAL")
 #'
 #' # Use a sector-specific weight column already in the data
-#' alt <- dw_regions(national, value = "OBS_VALUE", weight = "births_under5")
+#' alt <- dw_aggregate_groupings(national, value = "OBS_VALUE", weight = "births_under5")
 #' }
-#' @seealso [dw_region_map()] (the region map); [dw_pop()] (population
-#'   denominators); [aggregate_data_v2()] (the underlying aggregator).
+#' @seealso [dw_groupings()] (the map of groups and countries); [dw_pop()]
+#'   (population denominators); [aggregate_data_v2()] (the underlying
+#'   aggregator).
 #' @family demographics
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -105,31 +117,31 @@
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
 #' @export
-dw_regions <- function(data,
-                       value,
-                       weight           = "population",
-                       method           = "weighted_mean",
-                       taxonomy         = NULL,
-                       by               = c("INDICATOR", "TIME_PERIOD"),
-                       refresh_metadata = FALSE,
-                       verbose          = NULL,
-                       debug            = NULL,
-                       ref              = NULL) {
+dw_aggregate_groupings <- function(data,
+                                   value,
+                                   weight           = "population",
+                                   method           = "weighted_mean",
+                                   groupings        = NULL,
+                                   by               = c("INDICATOR", "TIME_PERIOD"),
+                                   refresh_metadata = FALSE,
+                                   verbose          = NULL,
+                                   debug            = NULL,
+                                   ref              = NULL) {
 
-	.cso_require(c("dplyr"), where = "dw_regions")
+	.cso_require(c("dplyr"), where = "dw_aggregate_groupings")
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-	if (!is.null(taxonomy) &&
-	    (!is.character(taxonomy) || length(taxonomy) == 0L || anyNA(taxonomy))) {
-		stop("[cso_toolkit.dw_regions] `taxonomy` must be a character vector of grouping codes, or NULL.\n  Fix: pass, for example, taxonomy = \"UNICEF_REP_REG_GLOBAL\", or leave it out for every grouping.",
+	if (!is.null(groupings) &&
+	    (!is.character(groupings) || length(groupings) == 0L || anyNA(groupings))) {
+		stop("[cso_toolkit.dw_aggregate_groupings] `groupings` must be a character vector of grouping codes, or NULL.\n  Fix: pass, for example, groupings = \"UNICEF_REP_REG_GLOBAL\", or leave it out for every grouping.",
 		     call. = FALSE)
 	}
-	refresh_metadata <- .dw_region_flag(refresh_metadata, "refresh_metadata", fn = "dw_regions")
-	scope <- if (is.null(taxonomy)) "every grouping" else paste(taxonomy, collapse = ", ")
-	scope_any <- if (is.null(taxonomy)) "any grouping" else paste("grouping(s)", scope)
-	.dw_msg("dw_regions", "aggregating value=", value, " | taxonomy=", scope, " | method=", method, v = v)
+	refresh_metadata <- .dw_grouping_flag(refresh_metadata, "refresh_metadata", fn = "dw_aggregate_groupings")
+	scope <- if (is.null(groupings)) "every grouping" else paste(groupings, collapse = ", ")
+	scope_any <- if (is.null(groupings)) "any grouping" else paste("grouping(s)", scope)
+	.dw_msg("dw_aggregate_groupings", "aggregating value=", value, " | groupings=", scope, " | method=", method, v = v)
 
 	if (!is.data.frame(data)) {
-		stop("[cso_toolkit.dw_regions] `data` must be a data frame.\n  Fix: pass the tibble returned by your sector pipeline (e.g. dw_use(...)).",
+		stop("[cso_toolkit.dw_aggregate_groupings] `data` must be a data frame.\n  Fix: pass the tibble returned by your sector pipeline (e.g. dw_use(...)).",
 		     call. = FALSE)
 	}
 	# Upfront validation: REF_AREA + `value` + every `by` column must be
@@ -141,7 +153,7 @@ dw_regions <- function(data,
 	missing <- setdiff(required_cols, names(data))
 	if (length(missing) > 0) {
 		stop(sprintf(
-			"[cso_toolkit.dw_regions] Missing required column(s): %s\n  Data columns: %s\n  Fix: ensure your tibble has REF_AREA (ISO3), the column named in `value =`, and every column listed in `by =`.",
+			"[cso_toolkit.dw_aggregate_groupings] Missing required column(s): %s\n  Data columns: %s\n  Fix: ensure your tibble has REF_AREA (ISO3), the column named in `value =`, and every column listed in `by =`.",
 			paste(missing, collapse = ", "),
 			paste(utils::head(names(data), 10), collapse = ", ")
 		), call. = FALSE)
@@ -159,35 +171,35 @@ dw_regions <- function(data,
 	)
 	if (value %in% aggregate_meta_cols) {
 		stop(sprintf(
-			"[cso_toolkit.dw_regions] `value = \"%s\"` collides with an aggregate_data_v2 metadata column.\n  Reserved names: %s\n  Fix: rename the value column on your input tibble before calling dw_regions(), then pass the new name as `value =`.",
+			"[cso_toolkit.dw_aggregate_groupings] `value = \"%s\"` collides with an aggregate_data_v2 metadata column.\n  Reserved names: %s\n  Fix: rename the value column on your input tibble before calling dw_aggregate_groupings(), then pass the new name as `value =`.",
 			value,
 			paste(aggregate_meta_cols, collapse = ", ")
 		), call. = FALSE)
 	}
 
-	# --- 1. Region map ------------------------------------------------------
+	# --- 1. Map of groups and countries -------------------------------------
 	# The pinned release, the same for every sector (#40, #361).  The
 	# caller's verbosity is passed on, so a first fetch and the request to
 	# deposit the frozen file are shown.  Only the two columns the join
 	# needs are kept.
-	region_map <- dw_region_map(
-		groupings = taxonomy,
+	region_map <- dw_groupings(
+		groupings = groupings,
 		ref       = ref,
 		refresh   = refresh_metadata,
 		verbose   = v,
 		debug     = d
 	)
-	# A region code is one set of countries.  The default release has no
+	# A group code is one set of countries.  The default release has no
 	# code in two groupings; another release might.
-	n_groupings <- tapply(region_map$GROUPING, region_map$REGION, function(g) length(unique(g)))
+	n_groupings <- tapply(region_map$GROUPING, region_map$GROUP, function(g) length(unique(g)))
 	shared <- names(n_groupings)[n_groupings > 1L]
 	if (length(shared) > 0) {
 		stop(sprintf(
-			"[cso_toolkit.dw_regions] %d region code(s) belong to more than one grouping of this release: %s\n  One code would then stand for two sets of countries.\n  Fix: pass `taxonomy` with the one grouping to aggregate to.",
+			"[cso_toolkit.dw_aggregate_groupings] %d group code(s) belong to more than one grouping of this release: %s\n  One code would then stand for two sets of countries.\n  Fix: pass `groupings` with the one grouping to aggregate to.",
 			length(shared), paste(utils::head(shared, 10), collapse = ", ")
 		), call. = FALSE)
 	}
-	region_map <- unique(region_map[, c("REF_AREA", "REGION")])
+	region_map <- unique(region_map[, c("REF_AREA", "GROUP")])
 
 	# --- 2. Weight column ---------------------------------------------------
 	working <- data
@@ -245,47 +257,47 @@ dw_regions <- function(data,
 	else {
 		if (!weight %in% names(working)) {
 			stop(sprintf(
-				"[cso_toolkit.dw_regions] Weight column '%s' not in data.\n  Available: %s\n  Fix: pass `weight = \"population\"` to fetch WB SP.POP.TOTL, or name an existing column.",
+				"[cso_toolkit.dw_aggregate_groupings] Weight column '%s' not in data.\n  Available: %s\n  Fix: pass `weight = \"population\"` to fetch WB SP.POP.TOTL, or name an existing column.",
 				weight, paste(utils::head(names(working), 10), collapse = ", ")
 			), call. = FALSE)
 		}
 		weight_col <- weight
 	}
 
-	# --- 3. Join data to region map -----------------------------------------
+	# --- 3. Join data to the map --------------------------------------------
 	joined <- merge(working, region_map, by = "REF_AREA", all.x = TRUE)
 	# Rows without a region map entry can't be aggregated; warn rather than
 	# silently drop them.
-	missing_region <- unique(joined$REF_AREA[is.na(joined$REGION)])
+	missing_region <- unique(joined$REF_AREA[is.na(joined$GROUP)])
 	if (length(missing_region) > 0) {
 		warning(sprintf(
-			"[cso_toolkit.dw_regions] %d country code(s) in no region of %s -- excluded from regional aggregates: %s\n  Fix: if they belong to a region, check the codes (ISO3) or the region map (dw_region_map()); otherwise nothing to do -- they stay in the output as country rows.",
+			"[cso_toolkit.dw_aggregate_groupings] %d country code(s) in no group of %s -- excluded from the group aggregates: %s\n  Fix: if they belong to a group, check the codes (ISO3) or the map (dw_groupings()); otherwise nothing to do -- they stay in the output as country rows.",
 			length(missing_region), scope_any,
 			paste(utils::head(missing_region, 10), collapse = ", ")
 		), call. = FALSE)
-		joined <- joined[!is.na(joined$REGION), , drop = FALSE]
+		joined <- joined[!is.na(joined$GROUP), , drop = FALSE]
 	}
 
-	# --- 4. Aggregate per region --------------------------------------------
-	# aggregate_data_v2 takes a single `by` and treats REGION as one of the
-	# grouping vars.  We pass `c(by, "REGION")` so each region/by tuple
+	# --- 4. Aggregate per group ---------------------------------------------
+	# aggregate_data_v2 takes a single `by` and treats GROUP as one of the
+	# grouping vars.  We pass `c(by, "GROUP")` so each region/by tuple
 	# gets its own row.
 	regional <- aggregate_data_v2(
 		data               = joined,
 		value              = value,
 		weight             = weight_col,
-		by                 = c("REGION", by),
+		by                 = c("GROUP", by),
 		country_id         = "REF_AREA",
 		global             = FALSE,            # the WORLD_UNICEF grouping gives the world row
 		method             = method,
 		coverage_threshold = NULL,
 		validate           = FALSE
 	)
-	# Rename REGION -> REF_AREA so the output is shape-compatible with
+	# Rename GROUP -> REF_AREA so the output is shape-compatible with
 	# country-level rows (a downstream consumer can `bind_rows()` without
 	# renaming).
-	if ("REGION" %in% names(regional)) {
-		names(regional)[names(regional) == "REGION"] <- "REF_AREA"
+	if ("GROUP" %in% names(regional)) {
+		names(regional)[names(regional) == "GROUP"] <- "REF_AREA"
 	}
 	# Rename Aggregate -> caller's `value` so regional rows carry the
 	# regional value in the same column as the country-level rows. Pre-#27
@@ -293,7 +305,7 @@ dw_regions <- function(data,
 	# named "Aggregate"; without this rename, `bind_rows(data, regional)`
 	# below would leave the caller's value column NA for regional rows
 	# and stash the regional value in a parallel `Aggregate` column. The
-	# upstream guard at the top of dw_regions() already refused the case
+	# upstream guard at the top of dw_aggregate_groupings() already refused the case
 	# where `value` matches one of aggregate_data_v2's metadata names,
 	# so this rename cannot create a duplicate column.
 	if ("Aggregate" %in% names(regional)) {
@@ -310,6 +322,45 @@ dw_regions <- function(data,
 	# coverage metadata columns surface in the regional rows but not the
 	# country-level rows.
 	out <- dplyr::bind_rows(data, regional)
-	.dw_msg("dw_regions", "returned ", nrow(out), " rows (", length(unique(out$REF_AREA)), " areas incl. regions)", v = v)
+	.dw_msg("dw_aggregate_groupings", "returned ", nrow(out), " rows (", length(unique(out$REF_AREA)), " areas incl. groups)", v = v)
 	out
+}
+
+# Deprecated names that have already warned in this session.
+.dw_deprecated_seen <- new.env(parent = emptyenv())
+
+#' Deprecated name of dw_aggregate_groupings()
+#'
+#' `dw_regions()` is the name [dw_aggregate_groupings()] had from v0.4.0
+#' to v0.14.0.  It still works: it warns once a session, passes
+#' `taxonomy` on as `groupings`, and returns what
+#' [dw_aggregate_groupings()] returns.  It will be removed in a later
+#' minor release.  The groups it aggregates to are not all regions
+#' (income groups, small island developing States), hence the new name.
+#'
+#' @inheritParams dw_aggregate_groupings
+#' @param taxonomy The old name of `groupings`: grouping codes to
+#'   aggregate to, or `NULL` (default) for every grouping.
+#' @return As [dw_aggregate_groupings()].
+#' @seealso [dw_aggregate_groupings()], the function to call.
+#' @family demographics
+#' @export
+dw_regions <- function(data,
+                       value,
+                       weight           = "population",
+                       method           = "weighted_mean",
+                       taxonomy         = NULL,
+                       by               = c("INDICATOR", "TIME_PERIOD"),
+                       refresh_metadata = FALSE,
+                       verbose          = NULL,
+                       debug            = NULL,
+                       ref              = NULL) {
+	if (!isTRUE(.dw_deprecated_seen$dw_regions)) {
+		.dw_deprecated_seen$dw_regions <- TRUE
+		warning("[cso_toolkit.dw_regions] dw_regions() is deprecated; use dw_aggregate_groupings().\n  Fix: call dw_aggregate_groupings() and pass `groupings` where you passed `taxonomy`. dw_regions() will be removed in a later minor release.",
+		        call. = FALSE)
+	}
+	dw_aggregate_groupings(data = data, value = value, weight = weight, method = method,
+	                       groupings = taxonomy, by = by, refresh_metadata = refresh_metadata,
+	                       verbose = verbose, debug = debug, ref = ref)
 }
