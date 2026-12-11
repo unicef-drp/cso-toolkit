@@ -19,31 +19,39 @@ manifest can carry the Python package copy as one folder entry, which
 `cso_toolkit_sync()` keeps up to date in R and Python (#230). The nightly
 dashboard run now fails when a data source's token is refused (#359), and
 four small faults from the review of the QA revisit are fixed (#320).
-A new R function, `dw_region_map()`, gives every sector one region map,
-read from the Country and Region Metadata release at a pinned commit, and
-`dw_regions()` now uses it (#40, #361). MINOR: no exported function is
-removed and no argument renamed; `dw_regions()` changes its default and
-its source, and two Stata helper files that projects vendored are removed
-(see the Migration notes).
+A new R function, `dw_groupings()`, gives every sector one map of
+country groups and their members, read from the Country and Region
+Metadata release at a pinned commit. `dw_regions()` is renamed
+`dw_aggregate_groupings()` and now uses that map (#40, #361, #363).
+MINOR: no exported function is removed, and `dw_regions()` stays as a
+deprecated name; it changes its default and its source, and two Stata
+helper files that projects vendored are removed (see the Migration
+notes).
 
 ### Migration notes
 
-- **R, `dw_regions()`:** a call without `taxonomy` now returns a row for
-  every region of every grouping, not only the UNICEF reporting regions.
-  Pass `taxonomy = "UNICEF_REP_REG_GLOBAL"` to keep those alone; that
+- **R, `dw_regions()` is now `dw_aggregate_groupings()`:** replace the
+  name, and `taxonomy =` with `groupings =`. `dw_regions()` still works:
+  it warns once a session and passes `taxonomy` on as `groupings`. It
+  will be removed in a later release.
+- **R, the default of that function:** a call without `groupings` (or
+  `taxonomy`) now returns a row for every group of every grouping, not
+  only the UNICEF reporting regions. Pass
+  `groupings = "UNICEF_REP_REG_GLOBAL"` to keep those alone; that
   grouping now also carries the all-countries total
-  `UNICEF_REPORTING_REGIONS`. `taxonomy` takes grouping codes of the
+  `UNICEF_REPORTING_REGIONS`. The argument takes grouping codes of the
   release, not a file name. The old cache,
   `_apis/github_raw/regions_<taxonomy>.rds`, is no longer read.
-- **R, the region release file:** `dw_region_map()` and `dw_regions()`
-  read `country_region.csv` from the frozen folder. The repository that
-  holds it is private. In producer mode the first call fetches the file
-  with the GitHub CLI (`gh auth login`) or a token in `GH_TOKEN`,
-  `GITHUB_TOKEN` or `GITHUB_PAT`; in reviewer mode the file must already
-  be frozen.
-- **R, vendored files:** a project that vendors `dw_regions.R` must add
-  the new `dw_region_map.R` to its manifest and copy it too;
-  `dw_regions()` calls it.
+- **R, the release file:** `dw_groupings()` and
+  `dw_aggregate_groupings()` read `country_region.csv` from the frozen
+  folder. The repository that holds it is private. In producer mode the
+  first call fetches the file with the GitHub CLI (`gh auth login`) or a
+  token in `GH_TOKEN`, `GITHUB_TOKEN` or `GITHUB_PAT`; in reviewer mode
+  the file must already be frozen.
+- **R, vendored files:** `dw_regions.R` is gone. A project that vendors
+  it must replace it in its manifest with `dw_aggregate_groupings.R`
+  (which also defines `dw_regions()`) and `dw_groupings.R`, and copy
+  both.
 
 - **Stata, vendored files:** delete `dw_stata_helpers.py` and
   `_dw_py.ado` from the project's copy, and copy the six new internal
