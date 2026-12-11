@@ -10,7 +10,14 @@
 *     macOS     shasum -a 256 <file>
 *     Linux     sha256sum <file>
 *
-* When the hasher cannot run (shell disabled, tool missing) a SHA-256 written
+* When the hasher gives no hash (tool missing, or it fails on this file),
+* Stata 17 and later ask the Java that ships with Stata
+* (java.security.MessageDigest, through single-line -java:- calls, so this
+* file still loads in Stata 16). Java reads the file in 1 MB pieces and has
+* no size limit; its first call in a session takes a few seconds, later
+* calls about one.
+*
+* When Java cannot run either (Stata 16, or Java not set up) a SHA-256 written
 * in Mata takes over for files up to 1 MB. Stata and Mata have no bitwise
 * operators, so each 32-bit word is kept as a number and as a row of 32
 * bits: XOR is "not equal", AND a product, a rotation a column subscript.
@@ -18,19 +25,19 @@
 * byte-table version it replaced): fine for a small file and as an
 * independent check in the tests, too slow for data files.
 *
-*   _dw_sha256 using <file> [, nomata noos]
+*   _dw_sha256 using <file> [, noos nojava nomata]
 *
 * Returns r(sha256) (64 lower-case hex digits, or empty) and r(method)
-* ("os", "mata" or "none").
+* ("os", "java", "mata" or "none").
 *
 * $DW_TEST_FAILHASH (tests only): a file whose path contains this text
-* cannot be hashed by any route, as if the hasher failed and the file were
-* too large for Mata.
+* cannot be hashed by any route, as if the hasher and Java failed and the
+* file were too large for Mata.
 
 cap program drop _dw_sha256
 program define _dw_sha256, rclass
     version 16
-    syntax using/ [, NOMATA NOOS]
+    syntax using/ [, NOMATA NOOS NOJAVA]
 
     confirm file `"`using'"'
     local f = subinstr(`"`using'"', "\", "/", .)
@@ -61,6 +68,21 @@ program define _dw_sha256, rclass
                     continue, break
                 }
             }
+        }
+    }
+
+    if "`sha'" == "" & "`nojava'" == "" & c(stata_version) >= 17 {
+        * One line and no braces: Stata 16 has no -java:- and must still be
+        * able to read this file. The path goes through sfi, never into the
+        * code. A failure (no Java, file missing or held) leaves sha empty.
+        local jsha ""
+        capture java: java.security.MessageDigest _dwmd = java.security.MessageDigest.getInstance("SHA-256"); java.io.FileInputStream _dwin = new java.io.FileInputStream(com.stata.sfi.Macro.getLocal("f")); byte[] _dwbuf = new byte[1048576]; int _dwn; while ((_dwn = _dwin.read(_dwbuf)) > 0) _dwmd.update(_dwbuf, 0, _dwn); _dwin.close(); StringBuilder _dwsb = new StringBuilder(); for (byte _dwb : _dwmd.digest()) _dwsb.append(String.format("%02x", _dwb)); com.stata.sfi.Macro.setLocal("jsha", _dwsb.toString());
+        local jrc = _rc
+        * After a read error the file would stay open: close it either way.
+        capture java: _dwin.close();
+        if `jrc' == 0 & ustrregexm("`jsha'", "^[0-9a-f]{64}$") {
+            local sha "`jsha'"
+            local method "java"
         }
     }
 

@@ -288,15 +288,16 @@ program define   dw_save, rclass
         }
         else if "$DW_OSHASH_OK" != "1" {
             * The new file is hashed after the save. Without the OS hasher
-            * only Mata can, and only up to 1 MB, a size not known before
-            * saving: find out now, on a small file of the toolkit's own,
-            * whether the OS hasher runs. A success is kept for the session.
+            * or Java (Stata 17+) only Mata can, and only up to 1 MB, a size
+            * not known before saving: find out now, on a small file of the
+            * toolkit's own, whether one of the two runs. A success is kept
+            * for the session.
             quietly findfile _dw_sha256.ado
             quietly _dw_sha256 using `"`r(fn)'"', nomata
             if "`r(sha256)'" != "" global DW_OSHASH_OK 1
             else {
                 local guard 0
-                local nog "the operating system's hasher does not run, and Mata can hash only files up to 1 MB, so the new file might not be hashed"
+                local nog "the operating system's hasher does not run, nor does Java, and Mata can hash only files up to 1 MB, so the new file might not be hashed"
                 local nog_short "no hasher"
             }
         }
@@ -307,7 +308,7 @@ program define   dw_save, rclass
         * does not stop it (Python's preflight(reviewer=True) writes).
         if !`is_rev' & !r(hashed) {
             local guard 0
-            local nog "the file could not be hashed (no hasher, and too large for the Mata fallback)"
+            local nog "the file could not be hashed (no hasher, no Java, and too large for the Mata fallback)"
             local nog_short "the file could not be hashed"
         }
         foreach k in fired note previous_sha256 previous_user previous_written_at git_branch git_commit {
