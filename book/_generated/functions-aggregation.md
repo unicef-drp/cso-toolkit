@@ -8,4 +8,5 @@
 | `generate_agg_footnote` | Yes | Yes | n/a |
 | `dw_nestweight` | Yes | Yes | n/a |
 | `dw_pop` | Yes | Yes | n/a |
-| `dw_regions` | Yes | No (redesign tracked in #40) | n/a |
+| `dw_region_map` | Yes | No (port tracked in #339) | No (port tracked in #339) |
+| `dw_regions` | Yes | No (port tracked in #339) | n/a |

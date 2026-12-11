@@ -35,6 +35,7 @@
 | `generate_agg_footnote` | `agg_footnote` | `agg_footnote` | — |
 | `dw_nestweight` | `nestweight_redistribute` | `nestweight_redistribute` | — |
 | `dw_pop` | `pop_from_cache` | `pop_from_cache` | — |
+| `dw_region_map` | `region_map` | — | — |
 | `dw_regions` | `regions_append` | — | — |
 | `cso_toolkit_check` | `vendor_check_target` | `vendor_check_target` | — |
 | `cso_toolkit_diff` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | — |
@@ -51,7 +52,7 @@
 | `test_scripts` | `script_rules` | `script_rules` | — |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 44 of 44; Python 41 of 41; Stata 8 of 8. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
+Functions with at least one case: R 45 of 45; Python 41 of 41; Stata 8 of 8. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 

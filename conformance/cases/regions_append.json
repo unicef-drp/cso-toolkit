@@ -1,6 +1,6 @@
 {
   "id": "regions_append",
-  "title": "dw_regions appends one row per region of the cached taxonomy, weighted by a column or by the cached World Bank population, warns with the envelope about countries the taxonomy lacks, and refuses bad input with the envelope",
+  "title": "dw_regions appends one row per region of the frozen region release, weighted by a column or by the cached World Bank population, warns with the envelope about countries the taxonomy lacks, and refuses bad input with the envelope",
   "surface": [
     "dw_regions"
   ],
@@ -68,6 +68,6 @@
       "reason": "Stata has no dw_regions."
     }
   },
-  "notes": "Taxonomy (cached as _apis/github_raw/regions_unicef_rep_reg_global.rds): AAA and BBB in R1, CCC in R2, EEE with a blank region. Data for 2020: AAA 10, BBB 20, CCC 30, DDD 40 (not in the taxonomy), weights 1, 3, 2, 5. By the weight column R1 is (10*1 + 20*3)/4 = 17.5. By population (the fixture of pop_from_cache) the same data is moved to 2021, where AAA has 110 and BBB has no value, so BBB takes its latest (55 in 2022): R1 is (10*110 + 20*55)/165 = 40/3. An unweighted mean would give 15. The country rows come back unchanged, ahead of the regional rows.",
+  "notes": "Region release (a synthetic file in the layout of country_region.csv, frozen under _frozen/ for the commit named by the option dw.region_ref): AAA and BBB in R1, CCC in R2, EEE with a blank region code. taxonomy_without_columns reads a second frozen file that lacks the release's columns. Data for 2020: AAA 10, BBB 20, CCC 30, DDD 40 (not in the taxonomy), weights 1, 3, 2, 5. By the weight column R1 is (10*1 + 20*3)/4 = 17.5. By population (the fixture of pop_from_cache) the same data is moved to 2021, where AAA has 110 and BBB has no value, so BBB takes its latest (55 in 2022): R1 is (10*110 + 20*55)/165 = 40/3. An unweighted mean would give 15. The country rows come back unchanged, ahead of the regional rows.",
   "divergences": {}
 }
