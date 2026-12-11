@@ -59,9 +59,11 @@ reference:
 - title: Demographics
   desc: >
     Convenience wrappers for the population denominators and the
-    UNICEF region taxonomy that almost every sector pipeline needs.
-    Pull World Bank `SP.POP.TOTL` via `dw_pop()` and append regional
-    aggregate rows to a country-level tibble via `dw_regions()`.
+    groups of countries that almost every sector pipeline needs.
+    Pull World Bank `SP.POP.TOTL` via `dw_pop()`, read the one map of
+    groups and member countries (regions, income groups and others) via
+    `dw_groupings()`, and append the aggregate of each group to a
+    country-level tibble via `dw_aggregate_groupings()`.
   contents:
   - has_concept("demographics")
 

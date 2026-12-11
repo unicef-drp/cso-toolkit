@@ -53,6 +53,8 @@
         "generate_agg_footnote",
         "dw_nestweight",
         "dw_pop",
+        "dw_groupings",
+        "dw_aggregate_groupings",
         "dw_regions"
       ],
       "chapter": "33-aggregation"
@@ -205,9 +207,17 @@
     "dw_pop": {
       "stata": "n/a"
     },
+    "dw_groupings": {
+      "python": "No (port tracked in #339)",
+      "stata": "No (port tracked in #339)"
+    },
+    "dw_aggregate_groupings": {
+      "python": "No (port tracked in #339)",
+      "stata": "No (port tracked in #339)"
+    },
     "dw_regions": {
-      "python": "No (redesign tracked in #40)",
-      "stata": "n/a"
+      "python": "No (deprecated name of dw_aggregate_groupings, kept in R only)",
+      "stata": "No (deprecated name of dw_aggregate_groupings, kept in R only)"
     },
     "cso_toolkit_check": {
       "stata": "n/a (update by hand; see Vendoring and updates)"
