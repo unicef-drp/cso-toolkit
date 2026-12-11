@@ -34,8 +34,8 @@
 | `provenance_diff_status` | json | dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart | checked | checked | gap |
 | `provenance_sidecar` | json | dw_save writes a sidecar with the shared keys, and its sha256 is the file's | checked | checked | checked |
 | `publish_dry_run` | json | dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission | checked | gap | gap |
-| `region_map` | json | dw_region_map returns one row per current region and country of the frozen region release, fills the three gaps by rule and marks them, keeps the groupings asked for, and refuses bad input with the envelope | checked | gap | gap |
-| `regions_append` | json | dw_regions appends one row per region of the frozen region release, weighted by a column or by the cached World Bank population, warns with the envelope about countries the taxonomy lacks, and refuses bad input with the envelope | checked | gap | gap |
+| `region_map` | json | dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, keeps the groupings asked for, and refuses bad input with the envelope | checked | gap | gap |
+| `regions_append` | json | dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the cached World Bank population, warns with the envelope about countries in no group, and refuses bad input with the envelope; dw_regions, its old name, returns the same rows | checked | gap | gap |
 | `review_profile_checks` | json | review_profile runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file | checked | checked | gap |
 | `reviewer_refuses_api` | json | Reviewer mode refuses a live API call with the envelope | checked | checked | checked |
 | `root_resolve_paths` | json | dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind | checked | checked | gap |
@@ -86,10 +86,10 @@ Gaps:
 - `provenance_diff_status`, Stata: Route via R or Python: run-level comparison of sidecars. (#152)
 - `publish_dry_run`, Python: Python has no dw_publish. (coverage matrix)
 - `publish_dry_run`, Stata: Stata has no dw_publish. (coverage matrix)
-- `region_map`, Python: Python has no dw_region_map. (#339)
-- `region_map`, Stata: Stata has no dw_region_map. (#339)
-- `regions_append`, Python: Python has no dw_regions. (coverage matrix)
-- `regions_append`, Stata: Stata has no dw_regions. (coverage matrix)
+- `region_map`, Python: Python has no dw_groupings. (#339)
+- `region_map`, Stata: Stata has no dw_groupings. (#339)
+- `regions_append`, Python: Python has no dw_aggregate_groupings. (#339)
+- `regions_append`, Stata: Stata has no dw_aggregate_groupings. (#339)
 - `review_profile_checks`, Stata: Stata has no review_profile. (coverage matrix)
 - `root_resolve_paths`, Stata: Stata has no dw_root or dw_resolve_path; its paths come from the profile's globals. (coverage matrix)
 - `save_line_endings`, Stata: Stata's dw_save writes .dta only; it has no CSV writer. (coverage matrix)
