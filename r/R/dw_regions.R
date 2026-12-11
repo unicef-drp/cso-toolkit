@@ -36,7 +36,14 @@
 #' African Union, the regional commissions and others), with the three
 #' derived regions that [dw_region_map()] documents.  A country counts
 #' once in each region it belongs to.  See [dw_region_map()] for where
-#' the file is kept and how it is fetched.
+#' the file is kept and how it is fetched.  The fetch follows the rule
+#' of a frozen remote file: reviewer mode alone forbids it, and
+#' `dw_apis_allowed` is not consulted (it still is for the population
+#' denominators).
+#'
+#' Every grouping means about 17 regions for each country, so the
+#' default takes several times longer than one grouping on a large
+#' table.  Pass `taxonomy` when one grouping is all that is needed.
 #'
 #' When `weight = "population"` (the default), [dw_pop()] is called
 #' to fetch World Bank total-population denominators and the result
@@ -63,8 +70,8 @@
 #' @param refresh_metadata Logical.  When `TRUE` and the session is
 #'   in producer mode, fetch the region release again and overwrite
 #'   the frozen copy.  Default `FALSE` (read the frozen copy).
-#' @param ref Character.  Commit hash of the region release to read.
-#'   `NULL` (default) reads the toolkit's default release.  See
+#' @param ref Character.  Full commit hash of the region release to
+#'   read.  `NULL` (default) reads the toolkit's default release.  See
 #'   [dw_region_map()].
 #'
 #' @return A tibble containing the original country-level rows of
@@ -111,6 +118,12 @@ dw_regions <- function(data,
 
 	.cso_require(c("dplyr"), where = "dw_regions")
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
+	if (!is.null(taxonomy) &&
+	    (!is.character(taxonomy) || length(taxonomy) == 0L || anyNA(taxonomy))) {
+		stop("[cso_toolkit.dw_regions] `taxonomy` must be a character vector of grouping codes, or NULL.\n  Fix: pass, for example, taxonomy = \"UNICEF_REP_REG_GLOBAL\", or leave it out for every grouping.",
+		     call. = FALSE)
+	}
+	refresh_metadata <- .dw_region_flag(refresh_metadata, "refresh_metadata", fn = "dw_regions")
 	scope <- if (is.null(taxonomy)) "every grouping" else paste(taxonomy, collapse = ", ")
 	scope_any <- if (is.null(taxonomy)) "any grouping" else paste("grouping(s)", scope)
 	.dw_msg("dw_regions", "aggregating value=", value, " | taxonomy=", scope, " | method=", method, v = v)
@@ -153,16 +166,28 @@ dw_regions <- function(data,
 	}
 
 	# --- 1. Region map ------------------------------------------------------
-	# The pinned release, the same for every sector (#40, #361).  Only
-	# the two columns the join needs are kept.
+	# The pinned release, the same for every sector (#40, #361).  The
+	# caller's verbosity is passed on, so a first fetch and the request to
+	# deposit the frozen file are shown.  Only the two columns the join
+	# needs are kept.
 	region_map <- dw_region_map(
 		groupings = taxonomy,
 		ref       = ref,
 		refresh   = refresh_metadata,
-		verbose   = FALSE,
+		verbose   = v,
 		debug     = d
 	)
-	region_map <- region_map[, c("REF_AREA", "REGION")]
+	# A region code is one set of countries.  The default release has no
+	# code in two groupings; another release might.
+	n_groupings <- tapply(region_map$GROUPING, region_map$REGION, function(g) length(unique(g)))
+	shared <- names(n_groupings)[n_groupings > 1L]
+	if (length(shared) > 0) {
+		stop(sprintf(
+			"[cso_toolkit.dw_regions] %d region code(s) belong to more than one grouping of this release: %s\n  One code would then stand for two sets of countries.\n  Fix: pass `taxonomy` with the one grouping to aggregate to.",
+			length(shared), paste(utils::head(shared, 10), collapse = ", ")
+		), call. = FALSE)
+	}
+	region_map <- unique(region_map[, c("REF_AREA", "REGION")])
 
 	# --- 2. Weight column ---------------------------------------------------
 	working <- data

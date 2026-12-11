@@ -12,6 +12,10 @@
   "source_of_data_type", "relevant_for"
 )
 
+# A made-up commit hash for a synthetic release: one hexadecimal character,
+# forty times.
+region_ref <- function(ch = "a") strrep(ch, 40)
+
 # Where the toolkit keeps the release file of commit `ref` under `frozen_root`.
 region_release_path <- function(frozen_root, ref) {
   file.path(frozen_root, "raw.githubusercontent.com", "unicef-drp",
@@ -44,10 +48,11 @@ region_release_frame <- function(map) {
 
 # Freeze a synthetic release for the rest of the calling test: writes the
 # file (a release-layout frame built from `map`, or `raw` written as it
-# is), points `dw_frozen_root` at it and makes `ref` the session's release.
+# is) with its provenance record, points `dw_frozen_root` at it and makes
+# `ref` the session's release. `sidecar = FALSE` leaves the record out.
 # Returns the path of the file.
-local_region_release <- function(map = NULL, root = NULL, ref = "testrelease",
-                                 raw = NULL, .frame = parent.frame()) {
+local_region_release <- function(map = NULL, root = NULL, ref = region_ref("a"),
+                                 raw = NULL, sidecar = TRUE, .frame = parent.frame()) {
   if (is.null(root)) root <- withr::local_tempdir(.local_envir = .frame)
   frozen_root <- file.path(root, "_frozen")
   path <- region_release_path(frozen_root, ref)
@@ -56,6 +61,10 @@ local_region_release <- function(map = NULL, root = NULL, ref = "testrelease",
   con <- file(path, open = "wb")
   utils::write.csv(frame, con, row.names = FALSE, na = "")
   close(con)
+  if (isTRUE(sidecar)) {
+    jsonlite::write_json(list(sha256 = digest::digest(file = path, algo = "sha256")),
+                         paste0(path, ".provenance.json"), auto_unbox = TRUE)
+  }
 
   had <- exists("dw_frozen_root", envir = .GlobalEnv, inherits = FALSE)
   old <- if (had) get("dw_frozen_root", envir = .GlobalEnv) else NULL

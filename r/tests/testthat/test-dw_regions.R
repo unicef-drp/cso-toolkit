@@ -345,10 +345,10 @@ test_that("every grouping is aggregated by default, and a country counts in each
 test_that("ref reads another frozen release", {
   d <- reg_setup()
   local_region_release(data.frame(REF_AREA = c("BFA", "TCD"), REGION = "OTHER", stringsAsFactors = FALSE),
-                       root = d, ref = "otherrelease")
-  withr::local_options(list(dw.region_ref = "testrelease"))
+                       root = d, ref = region_ref("d"))
+  withr::local_options(list(dw.region_ref = region_ref("a")))
   expect_warning(
-    out <- dw_regions(reg_national(), value = "OBS_VALUE", ref = "otherrelease", verbose = FALSE),
+    out <- dw_regions(reg_national(), value = "OBS_VALUE", ref = region_ref("d"), verbose = FALSE),
     "3 country code(s) in no region of any grouping", fixed = TRUE)
   expect_identical(setdiff(out$REF_AREA, reg_national()$REF_AREA), "OTHER")
   expect_equal(reg_value(out, "OTHER"), (0.50 * 23 + 0.30 * 18) / 41, tolerance = 1e-9)
@@ -424,4 +424,98 @@ test_that("method is passed on to aggregate_data_v2", {
   out <- dw_regions(reg_national(units = w), value = "OBS_VALUE", weight = "units",
                     method = "total", verbose = FALSE)
   expect_equal(reg_value(out, "WCA"), 2.10, tolerance = 1e-9)
+})
+
+test_that("taxonomy and refresh_metadata are validated under dw_regions' own name", {
+  reg_setup()
+  for (bad in list(character(0), 1L, NA_character_)) {
+    err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = bad, verbose = FALSE),
+                        "`taxonomy` must be a character vector of grouping codes", fixed = TRUE)
+    expect_envelope(err, "dw_regions")
+  }
+  for (bad in list(1, "yes", NA, NULL)) {
+    err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", refresh_metadata = bad, verbose = FALSE),
+                        "`refresh_metadata` must be TRUE or FALSE", fixed = TRUE)
+    expect_envelope(err, "dw_regions")
+  }
+})
+
+test_that("refresh_metadata fetches the release again in producer mode, and only then", {
+  d <- reg_setup()
+  local_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
+  calls <- 0L
+  local_mocked_bindings(.dw_region_download = function(ref, dest) {
+    calls <<- calls + 1L
+    con <- file(dest, open = "wb")
+    utils::write.csv(region_release_frame(data.frame(REF_AREA = c("BFA", "TCD"), REGION = "FETCHED",
+                                                     stringsAsFactors = FALSE)),
+                     con, row.names = FALSE)
+    close(con)
+    TRUE
+  })
+  out <- dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE)
+  expect_identical(calls, 0L)                                      # the frozen copy is read
+  expect_true("WCA" %in% out$REF_AREA)
+  expect_warning(
+    out <- dw_regions(reg_national(), value = "OBS_VALUE", refresh_metadata = TRUE, verbose = FALSE),
+    "3 country code(s) in no region of any grouping", fixed = TRUE)
+  expect_identical(calls, 1L)
+  expect_identical(setdiff(out$REF_AREA, reg_national()$REF_AREA), "FETCHED")
+})
+
+test_that("a first fetch and the request to deposit are shown, and verbose = FALSE hides them", {
+  d <- reg_setup()
+  local_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
+  local_mocked_bindings(.dw_region_download = function(ref, dest) {
+    con <- file(dest, open = "wb")
+    utils::write.csv(region_release_frame(.dw_regions_taxonomy_fixture()), con, row.names = FALSE)
+    close(con)
+    TRUE
+  })
+  shown <- testthat::capture_messages(
+    dw_regions(reg_national(), value = "OBS_VALUE", ref = region_ref("c"), verbose = TRUE))
+  expect_true(any(grepl("fetching the region release", shown, fixed = TRUE)))
+  expect_true(any(grepl("deposit it with country_region.csv.provenance.json", shown, fixed = TRUE)))
+  quiet <- testthat::capture_messages(
+    dw_regions(reg_national(), value = "OBS_VALUE", ref = region_ref("9"), verbose = FALSE))
+  expect_false(any(grepl("dw_region_map", quiet, fixed = TRUE)))
+})
+
+test_that("the release is fetched without dw_apis_allowed, and never in reviewer mode", {
+  # A frozen remote file follows dw_use(<url>): reviewer mode alone forbids
+  # the fetch. The population cache still needs no network here.
+  d <- reg_setup()
+  calls <- 0L
+  local_mocked_bindings(.dw_region_download = function(ref, dest) {
+    calls <<- calls + 1L
+    con <- file(dest, open = "wb")
+    utils::write.csv(region_release_frame(.dw_regions_taxonomy_fixture()), con, row.names = FALSE)
+    close(con)
+    TRUE
+  })
+  local_state(dw_mode = "producer", dw_apis_allowed = FALSE, dw_frozen_root = file.path(d, "_frozen"))
+  dw_regions(reg_national(), value = "OBS_VALUE", ref = region_ref("c"), verbose = FALSE)
+  expect_identical(calls, 1L)
+  local_state(dw_mode = "reviewer", dw_apis_allowed = TRUE)
+  err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", ref = region_ref("9"), verbose = FALSE),
+                      "Reviewer mode forbids fetching from the network", fixed = TRUE)
+  expect_envelope(err, "dw_region_map")
+  expect_identical(calls, 1L)
+})
+
+test_that("a region code in two groupings is refused until one grouping is named", {
+  shared <- data.frame(
+    REF_AREA = c("BFA", "MLI", "BFA", "TCD"),
+    REGION   = "SHARED",
+    GROUPING = c("G_A", "G_A", "G_B", "G_B"),
+    stringsAsFactors = FALSE
+  )
+  reg_setup(taxonomy = shared)
+  err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE),
+                      "1 region code(s) belong to more than one grouping of this release: SHARED", fixed = TRUE)
+  expect_envelope(err, "dw_regions")
+  expect_warning(
+    out <- dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = "G_B", verbose = FALSE),
+    "3 country code(s) in no region of grouping(s) G_B", fixed = TRUE)
+  expect_equal(reg_value(out, "SHARED"), (0.50 * 23 + 0.30 * 18) / 41, tolerance = 1e-9)
 })
