@@ -189,7 +189,7 @@ program define _fc_main
     }
 
     *=======================================================================
-    di as txt _n "4. SHA-256 (the operating system's hasher and Mata's)"
+    di as txt _n "4. SHA-256 (the operating system's hasher, Stata's Java and Mata)"
     *=======================================================================
     * Test files in folders with a space and with accented letters in the
     * name, as in a user name or a shared-drive folder.
@@ -251,7 +251,7 @@ program define _fc_main
             _dw_sha256 using "`d2'/abc file.txt", noos nomata
             local j2 "`r(sha256)'"
             if "`j1'" == "`big_ref'" & "`j2'" == "`abc_ref'" _fc_rec "4e Java hasher" PASS "correct hash of a 2 MB file and in a folder with accented letters (the fallback when the OS hasher gives no hash)"
-            else if "`j1'" == "" & "`j2'" == "" _fc_rec "4e Java hasher" WARN "Stata's Java gave no hash; if the OS hasher fails, only files up to 1 MB are hashed (in Mata)"
+            else if inlist("`j1'", "", "`big_ref'") & inlist("`j2'", "", "`abc_ref'") _fc_rec "4e Java hasher" WARN "Stata's Java gave no hash for the 2 MB file, for the folder with accented letters, or for both; if the OS hasher fails there, only files up to 1 MB are hashed (in Mata)"
             else _fc_rec "4e Java hasher" FAIL "got '`j1'' for the 2 MB file and '`j2'' in the folder with accented letters; dw_save would record it"
         }
         else _fc_rec "4e Java hasher" INFO "Stata `c(stata_version)' has no -java:-; if the OS hasher fails, only files up to 1 MB are hashed (in Mata)"

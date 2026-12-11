@@ -423,7 +423,7 @@ global DW_TEST_FAILHASH "nohash_after/x.dta"
 _data 2
 _logged "`root'/nohash3.log" dw_save, filename(x) path("`d'") idvars(id)
 assert r(rc) == 459
-assert "$DW_OSHASH_OK" == "1"                        // the hasher ran on the ado
+assert "$DW_OSHASH_OK" == "1"                        // the hasher (or Java) ran on the ado
 _log_has "`root'/nohash3.log" "could not hash it: its sidecar has no sha256"
 assert "`r(found)'" == "1"
 use "`d'/x.dta", clear

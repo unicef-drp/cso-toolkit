@@ -39,8 +39,30 @@ program define _dw_sha256, rclass
     version 16
     syntax using/ [, NOMATA NOOS NOJAVA]
 
-    confirm file `"`using'"'
+    * A missing file or a folder is the caller's mistake: error 601. A
+    * file that is there but cannot be opened or read (antivirus or a sync
+    * client holds it) is not: every route below then leaves the hash
+    * empty, and the caller decides what that means.
+    mata: st_local("there", strofreal(_dw_sha_there(st_local("using"))))
+    if !`there' {
+        display as error `"file `using' not found"'
+        exit 601
+    }
     local f = subinstr(`"`using'"', "\", "/", .)
+    * Only Stata knows its own "~": the operating system's hasher and Java
+    * need the folder it stands for.
+    if substr(`"`f'"', 1, 2) == "~/" {
+        local here `"`c(pwd)'"'
+        nobreak {
+            capture quietly cd "~"
+            if _rc == 0 {
+                local home = subinstr(`"`c(pwd)'"', "\", "/", .)
+                quietly cd `"`here'"'
+                local tail = substr(`"`f'"', 2, .)
+                local f `"`home'`tail'"'
+            }
+        }
+    }
     local sha ""
     local method "none"
     if `"$DW_TEST_FAILHASH"' != "" & strpos(`"`f'"', `"$DW_TEST_FAILHASH"') {
@@ -49,7 +71,15 @@ program define _dw_sha256, rclass
         exit
     }
 
-    if "`noos'" == "" {
+    * The shell reads some characters of a path as its own: cmd expands
+    * %NAME%, and sh expands $ and ` inside double quotes, so the hasher
+    * could be given another file. Such a path skips the operating
+    * system's hasher; Java and Mata take the path as it is.
+    local shellsafe 1
+    if c(os) == "Windows" & strpos(`"`f'"', "%") local shellsafe 0
+    if c(os) != "Windows" & (strpos(`"`f'"', char(36)) | strpos(`"`f'"', char(96)) | strpos(`"`f'"', char(34))) local shellsafe 0
+
+    if "`noos'" == "" & `shellsafe' {
         if c(os) == "Windows" local c `"certutil -hashfile "`f'" SHA256"'
         else if c(os) == "MacOSX" local c `"shasum -a 256 "`f'""'
         else local c `"sha256sum "`f'""'
@@ -87,10 +117,13 @@ program define _dw_sha256, rclass
     }
 
     if "`sha'" == "" & "`nomata'" == "" {
-        quietly checksum `"`f'"'
-        if r(filelen) <= 1048576 {
-            mata: st_local("sha", _dw_sha_file(st_local("f")))
-            local method "mata"
+        * A file that cannot be opened or read leaves the hash empty, as it
+        * does on the two routes above.
+        capture quietly checksum `"`f'"'
+        if _rc == 0 & r(filelen) <= 1048576 {
+            capture mata: st_local("sha", _dw_sha_file(st_local("f")))
+            if _rc local sha ""
+            if "`sha'" != "" local method "mata"
         }
     }
 
@@ -98,6 +131,7 @@ program define _dw_sha256, rclass
     return local method "`method'"
 end
 
+capture mata: mata drop _dw_sha_there()
 capture mata: mata drop _dw_sha_file()
 capture mata: mata drop _dw_sha_finish()
 capture mata: mata drop _dw_sha_blocks()
@@ -107,6 +141,21 @@ capture mata: mata drop _dw_sha_rot()
 capture mata: mata drop _dw_sha_shr()
 
 mata:
+
+/* 1 when path names a file, 0 for a folder or nothing. fileexists() opens
+   the file, so it answers 0 for one that another program holds for its
+   own use; the folder's listing still shows that file. */
+real scalar _dw_sha_there(string scalar path)
+{
+    string scalar d, b
+    if (direxists(path)) return(0)
+    if (fileexists(path)) return(1)
+    pathsplit(path, d, b)
+    if (b == "" | strpos(b, "*") | strpos(b, "?")) return(0)
+    if (d == "") d = "."
+    if (!direxists(d)) return(0)
+    return(sum(strlower(dir(d, "files", b)) :== strlower(b)) > 0)
+}
 
 /* Column j of a bit row holds bit 32-j (most significant first). */
 
@@ -240,20 +289,29 @@ string scalar _dw_sha_finish(real rowvector hh, real rowvector rest, real scalar
     return(s)
 }
 
-/* SHA-256 (FIPS 180-4) of a file, read in 1 MB chunks. */
+/* SHA-256 (FIPS 180-4) of a file, read in 1 MB chunks. "" when the file
+   cannot be opened or a read fails; the file is closed either way. */
 string scalar _dw_sha_file(string scalar path)
 {
     real rowvector hh, b, rest
     real matrix    BT
-    real scalar    fh, L, n
+    real scalar    fh, L, n, bad
     string scalar  s
 
     BT   = _dw_sha_bits16()
     hh   = _dw_sha_init()
     rest = J(1, 0, .)
     L    = 0
-    fh   = fopen(path, "r")
-    while ((s = fread(fh, 1048576)) != J(0, 0, "")) {
+    bad  = 0
+    fh   = _fopen(path, "r")
+    if (fh < 0) return("")
+    while (1) {
+        s = _fread(fh, 1048576)
+        if (fstatus(fh) < -1) {
+            bad = 1
+            break
+        }
+        if (s == J(0, 0, "")) break
         if (strlen(s) == 0) continue
         L = L + strlen(s)
         b = rest, ascii(s)
@@ -262,6 +320,7 @@ string scalar _dw_sha_file(string scalar path)
         rest = (cols(b) > n ? b[(n+1)..cols(b)] : J(1, 0, .))
     }
     fclose(fh)
+    if (bad) return("")
     return(_dw_sha_finish(hh, rest, L, BT))
 }
 

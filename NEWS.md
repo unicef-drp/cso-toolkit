@@ -209,6 +209,24 @@ notes).
 
 ### Fixed
 
+- **Stata's hash helper: a held file, a path with `~`, a path with `%`
+  (#334, #360).** Three faults in `_dw_sha256`, found in review and in no
+  release. A file that another program holds (antivirus, a sync client)
+  made the helper stop with an error, so `dw_save` stopped before
+  writing the sidecar; the helper now returns an empty hash, and
+  `dw_save` warns, or stops a guarded multi-producer write with error
+  459, after writing the sidecar without `sha256`, as documented. A
+  path that starts with Stata's `~` (as `PERSONAL` and `PLUS` do on macOS
+  and Linux) reached the operating system's hasher and Java unexpanded,
+  so neither could hash it; the helper now passes the folder `~` stands
+  for. On Windows `cmd` expands `%NAME%` in a path, so `certutil` could
+  hash another file; a path with `%` (or, elsewhere, with `$`, a backtick
+  or a double quote) now skips the operating system's hasher and goes to
+  Java or Mata. The native-helpers suite tests all three (the held file
+  and `%` on Windows only) and removes its temporary folder. In the
+  field check, item 4e is a warning, not a failure, when Java gives no
+  hash for one of its two files.
+
 - **The dashboard run fails when a data source's token is refused.** An
   expired `DW_PROD_READ_TOKEN` left the nightly `dashboard` run green for
   about five months while every DW-Production call returned "Bad

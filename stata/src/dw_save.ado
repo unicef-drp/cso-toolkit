@@ -388,8 +388,10 @@ program define   dw_save, rclass
             * Antivirus or a sync client can hold a file just written: try
             * the hash again, four times in all, half a second apart.
             forvalues try = 1/4 {
-                quietly _dw_sha256 using `"`ospath'"'
-                local sha "`r(sha256)'"
+                capture quietly _dw_sha256 using `"`ospath'"'
+                local hrc = _rc
+                local sha ""
+                if `hrc' == 0 local sha "`r(sha256)'"
                 if "`sha'" != "" | `try' == 4 continue, break
                 sleep 500
             }
@@ -527,7 +529,7 @@ program define   dw_save, rclass
         if `sh' & "`sha'" == "" {
             if `multi' & `guard' & !`is_rev' {
                 noi di as error "{phang}[cso_toolkit.dw_save] Wrote `fullpath' but could not hash it: its sidecar has no sha256.{p_end}"
-                noi di as error "{phang}  Why: the operating system's hasher failed on the new file four times; another program (antivirus, a sync client) may be holding it. Without the hash the next write's out-of-band guard, in any language, has nothing to compare.{p_end}"
+                noi di as error "{phang}  Why: no route could hash the new file in four tries (the operating system's hasher, Stata's Java, and Mata for files up to 1 MB); another program (antivirus, a sync client) may be holding it. Without the hash the next write's out-of-band guard, in any language, has nothing to compare.{p_end}"
                 noi di as error "{phang}  Fix: the data and the rest of the sidecar are written. Once the file is free, run this dw_save again: it rewrites the file and its sidecar with the hash.{p_end}"
                 error 459
             }
