@@ -26,6 +26,15 @@ Walks `teamsRawDataCanonical/_apis/<api>/` and returns a row per cache
 file (excluding `.provenance.json` sidecars). When a sidecar is present,
 its `metadata$fetched_at` is pulled into the result for auditability.
 }
+\examples{
+\dontrun{
+# Every cache under the canonical raw-data root, with its fetch time
+dw_api_inventory()
+
+# One API only
+dw_api_inventory(api = "wb")
+}
+}
 \seealso{
 [dw_api_fetch()] (populates caches); [dw_api_cached()] (reads
   a single cache).

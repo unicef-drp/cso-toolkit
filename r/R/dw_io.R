@@ -142,6 +142,17 @@
 #'   Because `debug` implies `verbose`, `verbose` reads `TRUE` whenever `debug`
 #'   is `TRUE`, even if you passed `verbose = FALSE` alongside it.
 #' @family io
+#' @examples
+#' # Quiet the progress messages for the session; keep what was in effect
+#' old <- list(verbose = getOption("dw.verbose", TRUE),
+#'             debug   = getOption("dw.debug", FALSE))
+#' dw_verbosity(verbose = FALSE)
+#'
+#' # Troubleshooting detail (debug implies verbose)
+#' dw_verbosity(debug = TRUE)
+#'
+#' # Put the session back
+#' dw_verbosity(verbose = old$verbose, debug = old$debug)
 #' @export
 dw_verbosity <- function(verbose = NULL, debug = NULL) {
 	if (!is.null(verbose)) options(dw.verbose = isTRUE(verbose))
@@ -282,6 +293,13 @@ dw_verbosity <- function(verbose = NULL, debug = NULL) {
 #' @param debug Logical or `NULL`. Emit resolution detail for
 #'   troubleshooting. `NULL` (default) inherits `getOption("dw.debug", FALSE)`.
 #'   See [dw_verbosity()].
+#' @examples
+#' \dontrun{
+#' # After the profile has run: the working-data root for this session's
+#' # mode (the canonical deposit for a producer, the sandbox for a reviewer)
+#' dw_root("wrk")
+#' file.path(dw_root("raw"), "_apis")
+#' }
 #' @export
 dw_root <- function(kind = c("wrk", "raw", "meta"), debug = NULL) {
 	r <- .dw_root_for(kind)
@@ -402,6 +420,15 @@ dw_resolve_path <- function(path = NULL, name = NULL, sector = NULL,
 #' @param debug Logical or `NULL`. Emit resolution detail for
 #'   troubleshooting. `NULL` (default) inherits `getOption("dw.debug", FALSE)`.
 #'   See [dw_verbosity()].
+#' @examples
+#' # A temporary file is never under a canonical root
+#' dw_is_canonical(tempfile(fileext = ".csv"))
+#'
+#' \dontrun{
+#' # After the profile has run: TRUE in a producer session
+#' dw_is_canonical(dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed",
+#'                                 kind = "wrk"))
+#' }
 #' @export
 dw_is_canonical <- function(path, debug = NULL) {
 	d <- .dw_d(debug)
@@ -764,6 +791,17 @@ dw_toolkit_version <- function(debug = NULL) {
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @examples
+#' \dontrun{
+#' p <- dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
+#'
+#' # Fast check: same size as the Z: copy?
+#' dw_verify_z(p)$status
+#'
+#' # Deep check: same bytes?
+#' res <- dw_verify_z(p, compare = "sha256")
+#' if (res$status == "sha256_mismatch") stop("Z: copy differs: ", p)
+#' }
 #' @export
 dw_verify_z <- function(path, compare = c("size", "sha256"), verbose = NULL, debug = NULL) {
 	compare <- match.arg(compare)
@@ -1850,6 +1888,17 @@ dw_use <- function(path = NULL,
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @examples
+#' \dontrun{
+#' # In a reviewer session: copy the canonical input to the sandbox on the
+#' # first run, check its hash on later runs, and read the sandbox copy
+#' p <- dw_stage(dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed",
+#'                               kind = "wrk"))
+#' df <- dw_use(path = p)
+#'
+#' # Take the canonical file again after it changed upstream
+#' p <- dw_stage(p, overwrite = TRUE)
+#' }
 #' @export
 dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	if (!isTRUE(.try_get("dw_mode") == "reviewer")) return(path)  # no-op outside reviewer
@@ -2629,6 +2678,17 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @examples
+#' current   <- data.frame(REF_AREA = c("AAA", "BBB", "CCC"),
+#'                         OBS_VALUE = c(1, 2.5, 3))
+#' reference <- data.frame(REF_AREA = c("AAA", "BBB", "DDD"),
+#'                         OBS_VALUE = c(1, 2, 4))
+#'
+#' # One row added (CCC), one removed (DDD), one changed (BBB)
+#' res <- dw_compare(current, reference, by = "REF_AREA",
+#'                   value_cols = "OBS_VALUE")
+#' res$summary
+#' res$changed
 #' @export
 dw_compare <- function(current, reference,
  by,
@@ -2968,6 +3028,15 @@ dw_diff_profile <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @examples
+#' obs <- data.frame(REF_AREA    = c("AAA", "AAA", "BBB"),
+#'                   TIME_PERIOD = c(2020, 2021, 2020),
+#'                   OBS_VALUE   = c(1, 2, 3))
+#' regions <- data.frame(REF_AREA = c("AAA", "BBB"),
+#'                       region   = c("North", "South"))
+#'
+#' # Many observations per country, one region per country
+#' dw_merge(obs, regions, by = "REF_AREA", how = "m:1")
 #' @export
 dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose = NULL, debug = NULL, ...) {
 	how <- match.arg(how)

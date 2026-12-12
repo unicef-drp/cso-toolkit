@@ -20,6 +20,18 @@ FALSE; implies verbose). Pass NULL to leave a setting unchanged.}
 \description{
 Set toolkit verbosity for the session
 }
+\examples{
+# Quiet the progress messages for the session; keep what was in effect
+old <- list(verbose = getOption("dw.verbose", TRUE),
+            debug   = getOption("dw.debug", FALSE))
+dw_verbosity(verbose = FALSE)
+
+# Troubleshooting detail (debug implies verbose)
+dw_verbosity(debug = TRUE)
+
+# Put the session back
+dw_verbosity(verbose = old$verbose, debug = old$debug)
+}
 \seealso{
 Other io: 
 \code{\link{dw_check_deposit}()},

@@ -427,6 +427,15 @@ dw_api_fetch <- function(api,
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @examples
+#' \dontrun{
+#' # Read what an earlier dw_api_fetch("wb", cache_key = "wb_population", ...)
+#' # stored; never touches the network, and stops when there is no cache
+#' pop <- dw_api_cached("wb", cache_key = "wb_population")
+#'
+#' # A cache stored in another format
+#' cl <- dw_api_cached("sdmx_codelist", cache_key = "cl_ref_area", ext = "rds")
+#' }
 #' @export
 dw_api_cached <- function(api, cache_key, ext = "csv", verbose = NULL, debug = NULL) {
 	cache_path <- .dw_api_canonical_cache_path(api, cache_key, ext)
@@ -468,6 +477,14 @@ dw_api_cached <- function(api, cache_key, ext = "csv", verbose = NULL, debug = N
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @examples
+#' \dontrun{
+#' # Every cache under the canonical raw-data root, with its fetch time
+#' dw_api_inventory()
+#'
+#' # One API only
+#' dw_api_inventory(api = "wb")
+#' }
 #' @export
 dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	root <- file.path(.try_get("teamsRawDataCanonical"), "_apis")

@@ -29,6 +29,16 @@ Cache-only counterpart to [dw_api_fetch()]. Always reads from the
 canonical cache root and stops if no cache exists — useful in analysis
 scripts that must remain reproducible without network access.
 }
+\examples{
+\dontrun{
+# Read what an earlier dw_api_fetch("wb", cache_key = "wb_population", ...)
+# stored; never touches the network, and stops when there is no cache
+pop <- dw_api_cached("wb", cache_key = "wb_population")
+
+# A cache stored in another format
+cl <- dw_api_cached("sdmx_codelist", cache_key = "cl_ref_area", ext = "rds")
+}
+}
 \seealso{
 [dw_api_fetch()] (populates the cache); [dw_api_inventory()]
   (lists all caches).

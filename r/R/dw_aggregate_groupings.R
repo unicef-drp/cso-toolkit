@@ -344,6 +344,18 @@ dw_aggregate_groupings <- function(data,
 #' @return As [dw_aggregate_groupings()].
 #' @seealso [dw_aggregate_groupings()], the function to call.
 #' @family demographics
+#' @examples
+#' \dontrun{
+#' national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
+#'
+#' # Old name: still works, and warns once a session
+#' out <- dw_regions(national, value = "OBS_VALUE",
+#'                   taxonomy = "UNICEF_REP_REG_GLOBAL")
+#'
+#' # The call to write instead
+#' out <- dw_aggregate_groupings(national, value = "OBS_VALUE",
+#'                               groupings = "UNICEF_REP_REG_GLOBAL")
+#' }
 #' @export
 dw_regions <- function(data,
                        value,

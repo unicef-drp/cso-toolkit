@@ -45,6 +45,16 @@ Thin wrapper around `dplyr::left_join` that warns when the actual
 cardinality of `by` on the left or right side disagrees with the
 declared `how`. Inspired by Stata's `merge m:1 / 1:1 / 1:m / m:m`.
 }
+\examples{
+obs <- data.frame(REF_AREA    = c("AAA", "AAA", "BBB"),
+                  TIME_PERIOD = c(2020, 2021, 2020),
+                  OBS_VALUE   = c(1, 2, 3))
+regions <- data.frame(REF_AREA = c("AAA", "BBB"),
+                      region   = c("North", "South"))
+
+# Many observations per country, one region per country
+dw_merge(obs, regions, by = "REF_AREA", how = "m:1")
+}
 \seealso{
 [dw_use()] (used to materialise `using` when a path is
 supplied); [dw_compare()] for a row-level diff.
