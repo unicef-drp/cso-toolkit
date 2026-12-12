@@ -518,6 +518,17 @@ def create_research_project(
         not at the tag.
     LookupError
         The tag does not exist in the clone, or the clone has no release tag.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> path = Path(tempfile.mkdtemp()) / "learning-mobility"
+    >>> res = create_research_project(path, "single-producer", title="A research project")
+    >>> set(res["status"])
+    {'written'}
+    >>> (path / "cso_project.yml").exists()
+    True
     """
     return _create_project("research", path, collaboration, members, title, vendor,
                            toolkit_source, toolkit_version, workflows, git, overwrite)
@@ -580,6 +591,18 @@ def create_official_stats_project(
     Parameters, return value and errors are those of
     :func:`create_research_project`. With ``vendor=True`` the default helper
     set adds ``profile_helpers.R`` and ``create_sector_script.R``.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> path = Path(tempfile.mkdtemp()) / "dw-nutrition"
+    >>> res = create_official_stats_project(path, "single-producer",
+    ...                                     title="Nutrition indicators pipeline")
+    >>> set(res["status"])
+    {'written'}
+    >>> dw_collaboration(root=path)
+    'single-producer'
     """
     return _create_project("official-stats", path, collaboration, members, title,
                            vendor, toolkit_source, toolkit_version, workflows, git, overwrite)

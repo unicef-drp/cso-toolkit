@@ -63,6 +63,18 @@ def dw_read_provenance(path: Union[str, os.PathLike], verbose: Optional[bool] = 
     ------
     ValueError
         The sidecar exists but is not valid JSON.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> out = Path(tempfile.mkdtemp()) / "consolidated.csv"
+    >>> _ = dw_save(pd.DataFrame({"REF_AREA": ["AAA"], "OBS_VALUE": [1.0]}), path=out,
+    ...             metadata={"source": "example"})
+    >>> prov = dw_read_provenance(out, verbose=False)
+    >>> len(prov["sha256"]), prov["metadata"]
+    (64, {'source': 'example'})
     """
     verbose, debug = _state._vd(verbose, debug)  # None follows dw_verbosity(); debug implies verbose
     path = str(path)
@@ -145,6 +157,24 @@ def dw_provenance_diff(previous: Any, current: Any, inputs_key: str = "inputs",
     ------
     FileNotFoundError
         The current output has no sidecar.
+
+    Examples
+    --------
+    Read the record before overwriting the output, then compare:
+
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> out = Path(tempfile.mkdtemp()) / "consolidated.csv"
+    >>> inputs = pd.DataFrame({"file": ["a.csv"], "sha256": ["0" * 64]})
+    >>> _ = dw_save(pd.DataFrame({"OBS_VALUE": [1.0]}), path=out, metadata={"inputs": inputs})
+    >>> previous = dw_read_provenance(out, verbose=False)
+    >>> inputs["sha256"] = "1" * 64
+    >>> _ = dw_save(pd.DataFrame({"OBS_VALUE": [2.0]}), path=out, overwrite=True,
+    ...             metadata={"inputs": inputs})
+    >>> run = dw_provenance_diff(previous, out, warn=False, verbose=False)
+    >>> run["status"], run["inputs_changed"]
+    ('inputs_changed', ['a.csv'])
     """
     verbose, debug = _state._vd(verbose, debug)  # None follows dw_verbosity(); debug implies verbose
     prev = _as_provenance(previous, verbose, debug)

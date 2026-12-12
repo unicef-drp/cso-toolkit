@@ -218,6 +218,19 @@ def dw_default_unicef_allowlist() -> tuple:
     -------
     tuple of str
         Two anchored regular expressions.
+
+    Examples
+    --------
+    The patterns a remote URL must match before ``dw_use`` freezes it:
+
+    >>> dw_default_unicef_allowlist()
+    ('^https://raw\\\\.githubusercontent\\\\.com/unicef-drp/', '^https://github\\\\.com/unicef-drp/')
+
+    Add project-specific ones in the profile:
+
+    >>> from cso_toolkit import _state
+    >>> _state.configure(dw_url_allowlist=[*dw_default_unicef_allowlist(),
+    ...                                    r"^https://yourorg\\.github\\.io/"])
     """
     return (
         r"^https://raw\.githubusercontent\.com/unicef-drp/",
@@ -339,6 +352,21 @@ def dw_is_canonical(path: Union[str, Path]) -> bool:
     -------
     bool
         ``True`` if ``path`` lies under a canonical root.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state
+    >>> root = Path(tempfile.mkdtemp())
+    >>> _state.configure(teamsWrkDataCanonical=str(root))
+
+    A file under a canonical root, and one outside every root:
+
+    >>> dw_is_canonical(root / "ed" / "dw_ed_edu.csv")
+    True
+    >>> dw_is_canonical(Path(tempfile.mkdtemp()) / "scratch.csv")
+    False
     """
     path_n = _normalize(path)
 
@@ -596,6 +624,24 @@ def dw_verify_z(path: Union[str, Path], compare: str = "size") -> dict:
     ------
     ValueError
         If ``compare`` is not ``"size"`` or ``"sha256"``.
+
+    Examples
+    --------
+    A Teams file and its Z: copy, both made here in a temporary folder:
+
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state
+    >>> root = Path(tempfile.mkdtemp())
+    >>> for side in ("teams", "z"):
+    ...     _ = (root / side).mkdir()
+    ...     _ = (root / side / "dw_ed_edu.csv").write_text("REF_AREA,OBS_VALUE\\nAAA,1\\n")
+    >>> _state.configure(teamsFolderCanonical=str(root / "teams"), dwZDrive=str(root / "z"),
+    ...                  dw_z_available=True)
+    >>> dw_verify_z(root / "teams" / "dw_ed_edu.csv")["status"]
+    'match_size'
+    >>> dw_verify_z(root / "teams" / "dw_ed_edu.csv", compare="sha256")["status"]
+    'match_sha256'
     """
     if compare not in ("size", "sha256"):
         raise ValueError(
@@ -1024,13 +1070,18 @@ def dw_save(
 
     Examples
     --------
+    >>> import tempfile
     >>> import pandas as pd
+    >>> from pathlib import Path
     >>> from cso_toolkit import _state, dw_save
-    >>> _state.configure(teamsWrkData="/tmp/wrk")
+    >>> wrk = Path(tempfile.mkdtemp()) / "wrk"
+    >>> _state.configure(teamsWrkData=str(wrk))
     >>> df = pd.DataFrame({"a": [1, 2], "b": ["x", "y"]})
     >>> out = dw_save(df, name="example.csv", sector="t", kind="wrk",
     ...               isid=["a"], metadata={"vintage": "2026-05"})
-    >>> out.endswith("/wrk/t/example.csv")
+    >>> Path(out).parts[-3:]
+    ('wrk', 't', 'example.csv')
+    >>> Path(out + ".provenance.json").exists()
     True
     """
     if path is None:
@@ -1632,9 +1683,22 @@ def dw_use(
 
     Examples
     --------
-    >>> from cso_toolkit import _state, dw_use  # doctest: +SKIP
-    >>> _state.configure(teamsWrkData="/tmp/wrk")  # doctest: +SKIP
-    >>> df = dw_use(name="example.csv", sector="t", kind="wrk")  # doctest: +SKIP
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state, dw_save, dw_use
+    >>> _state.configure(teamsWrkData=str(Path(tempfile.mkdtemp()) / "wrk"))
+    >>> _ = dw_save(pd.DataFrame({"REF_AREA": ["AAA", "BBB"], "OBS_VALUE": [1.0, 2.0]}),
+    ...             name="dw_ed_edu.csv", sector="ed", kind="wrk")
+    >>> print(dw_use(name="dw_ed_edu.csv", sector="ed", kind="wrk").to_string(index=False))
+    REF_AREA  OBS_VALUE
+         AAA        1.0
+         BBB        2.0
+
+    A strict column subset:
+
+    >>> list(dw_use(name="dw_ed_edu.csv", sector="ed", kind="wrk", cols=["OBS_VALUE"]).columns)
+    ['OBS_VALUE']
     """
     if path is None:
         path = dw_resolve_path(name=name, sector=sector, kind=kind)
@@ -1749,6 +1813,32 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
     str
         The normalised sandbox path (``path`` unchanged outside reviewer
         mode).
+
+    Examples
+    --------
+    A reviewer session whose sandbox, Teams and Z: folders are made here:
+
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state
+    >>> root = Path(tempfile.mkdtemp())
+    >>> for side in ("teams", "z"):
+    ...     _ = (root / side / "ed").mkdir(parents=True)
+    ...     _ = (root / side / "ed" / "dw_ed_edu.csv").write_text("REF_AREA,OBS_VALUE\\nAAA,1\\n")
+    >>> sandbox, teams = str(root / "sandbox"), str(root / "teams")
+    >>> _state.configure(dw_mode="reviewer", dwZDrive=str(root / "z"), dw_z_available=True,
+    ...                  teamsFolder=sandbox, teamsFolderCanonical=teams,
+    ...                  teamsRawData=sandbox, teamsRawDataCanonical=teams,
+    ...                  teamsWrkData=sandbox, teamsWrkDataCanonical=teams)
+
+    The first call copies the canonical file into the sandbox; later calls
+    check its hash.
+
+    >>> p = dw_stage(root / "teams" / "ed" / "dw_ed_edu.csv")
+    >>> Path(p).parts[-3:]
+    ('sandbox', 'ed', 'dw_ed_edu.csv')
+    >>> Path(p).read_text()
+    'REF_AREA,OBS_VALUE\\nAAA,1\\n'
     """
     if _state._get("dw_mode") != "reviewer":
         return str(path)
@@ -2019,6 +2109,20 @@ def dw_compare(
         ``dw_compare(sandbox_path, canonical_path)`` would compare the
         deposit with itself and report a false "0 changed". Pass
         ``current`` as a DataFrame.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> current = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "CCC"], "OBS_VALUE": [1.0, 2.5, 3.0]})
+    >>> reference = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "DDD"], "OBS_VALUE": [1.0, 2.0, 4.0]})
+
+    One row added (CCC), one removed (DDD), one changed (BBB):
+
+    >>> res = dw_compare(current, reference, by=["REF_AREA"], value_cols=["OBS_VALUE"])
+    >>> res["summary"][["added", "removed", "changed"]].values.tolist()
+    [[1, 1, 1]]
+    >>> res["changed"]["REF_AREA"].tolist()
+    ['BBB']
     """
     if isinstance(current, (str, Path)) and isinstance(reference, (str, Path)):
         def _res(p):
@@ -2216,6 +2320,20 @@ def dw_diff_profile(cmp: Mapping[str, Any], by: Sequence[str],
         rows where that column changed), ``keys`` (``key``, ``value``,
         ``n``, ``pct`` among the changed rows), ``added`` and ``removed``
         (``key``, ``value``, ``n``), and ``text`` (the printable lines).
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> current = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "CCC"], "OBS_VALUE": [1.0, 2.5, 3.0]})
+    >>> reference = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "DDD"], "OBS_VALUE": [1.0, 2.0, 4.0]})
+    >>> cmp = dw_compare(current, reference, by=["REF_AREA"], numeric_value_cols=["OBS_VALUE"])
+    >>> prof = dw_diff_profile(cmp, by=["REF_AREA"], numeric_value_cols=["OBS_VALUE"])
+    >>> print("\\n".join(prof["text"]))
+      diff columns: OBS_VALUE(1)
+      OBS_VALUE |abs| q50/q90/q99/max: 0.5 / 0.5 / 0.5 / 0.5 | rel: 0.25 / 0.25 / 0.25 / 0.25
+      changed by REF_AREA (1 distinct): BBB(100%)
+      added rows by key -- REF_AREA: CCC(1)
+      removed rows by key -- REF_AREA: DDD(1)
     """
     import numpy as np
 
@@ -2344,6 +2462,21 @@ def dw_merge(
     ValueError
         When ``how`` is not one of ``"m:1"`` / ``"1:1"`` / ``"1:m"`` /
         ``"m:m"``.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> obs = pd.DataFrame({"REF_AREA": ["AAA", "AAA", "BBB"], "TIME_PERIOD": [2020, 2021, 2020],
+    ...                     "OBS_VALUE": [1.0, 2.0, 3.0]})
+    >>> regions = pd.DataFrame({"REF_AREA": ["AAA", "BBB"], "region": ["North", "South"]})
+
+    Many observations per country, one region per country:
+
+    >>> print(dw_merge(obs, regions, by=["REF_AREA"], how="m:1").to_string(index=False))
+    REF_AREA  TIME_PERIOD  OBS_VALUE region
+         AAA         2020        1.0  North
+         AAA         2021        2.0  North
+         BBB         2020        3.0  South
     """
     if how not in ("m:1", "1:1", "1:m", "m:m"):
         raise ValueError(
