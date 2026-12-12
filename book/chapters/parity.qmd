@@ -12,7 +12,7 @@ The toolkit is written three times: in R (`r/R/`, the reference implementation),
 | | CI round trip | Parity certificate |
 |---|---|---|
 | Languages | R and Python | R, Python and Stata |
-| What it runs | one fixture through `dw_use` and `dw_save` | every case in `conformance/cases/` (17 at v0.12.0), and Stata's own suites in `stata/tests/` |
+| What it runs | one fixture through `dw_use` and `dw_save` | every case in `conformance/cases/` (listed under "The cases" below), and Stata's own suites in `stata/tests/` |
 | Where | GitHub Actions, workflow `Conformance`, on every push and pull request to `main` and `develop` | the producer's machine, `sh tools/certify` |
 | Files | `conformance/run_r.R`, `run_python.py`, `compare.py` | `conformance/certify.py`, `drivers/`, `cases/`, `fixtures/` |
 | Result | a pass or fail on the pull request | a committed record, `.parity/<content-hash>.json` |
@@ -109,7 +109,7 @@ The table is generated from `conformance/cases/*.json` by `sh tools/docs-tables`
 
 {{< include ../_generated/parity-cases.md >}}
 
-Every gap is in Stata, and each one is a scope decision or a documented route: Stata has no `aggregate_data_v2`, no `dw_stage` (a Stata reviewer reads canonical inputs in place), no vendoring helpers and no diagnostic profile in `dw_compare` (#111); deposit inputs and run-level provenance go through R or Python (#152).
+Gaps are registered for all three languages, and the table shows each one with its reason. Most are in Stata, and each is a scope decision or a documented route: Stata has no API, aggregation, scaffolding or vendoring helpers, no `dw_stage` (a Stata reviewer reads canonical inputs in place) and no diagnostic profile in `dw_compare` (#111); deposit inputs and run-level provenance go through R or Python (#152). Python's gaps are `dw_groupings` and `dw_aggregate_groupings` (#339), `dw_publish` and `dw_verbosity`. `dw_map_drive` and `dw_mkdir` are Stata commands, so the cases that check them register R and Python as gaps.
 
 ### Which functions the cases cover
 
