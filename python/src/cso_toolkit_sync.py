@@ -620,9 +620,11 @@ def _cso_write_atomic(data: bytes, dest: Path) -> None:
 
 
 def _cso_manifest_update(path: Path, tag: str, sha: str, date: str, user: str,
-                         hashes: Dict[str, str]) -> None:
+                         hashes: Dict[str, str], fn: str = "cso_toolkit_pull") -> None:
     """Re-pin the manifest by editing its lines in place (mirror of R
-    ``.cso_manifest_update()``; the same bytes)."""
+    ``.cso_manifest_update()``; the same bytes). An existing ``files:``
+    block is made to list exactly the files in ``hashes`` (every vendored
+    file on disk); it raises, writing nothing, when the block would not."""
     s = path.read_bytes().decode("utf-8")
     eol = "\r\n" if "\r\n" in s else "\n"
     ends = s.endswith("\n")
@@ -654,17 +656,106 @@ def _cso_manifest_update(path: Path, tag: str, sha: str, date: str, user: str,
     lines, at = set_key(lines, date_key, date, at)
     lines, at = set_key(lines, "pulled_by", user, at)
 
+    # An existing ``files:`` block of per-file hashes: made to list exactly
+    # the vendored files on disk (``hashes``), one line each. A manifest
+    # without the block stays without one.
     fb = next((i for i, ln in enumerate(lines) if re.fullmatch(r"files:[ \t]*(#.*)?", ln)), None)
-    if fb is not None and hashes:
-        i = fb + 1
-        while i < len(lines) and (re.match(r"[ \t]", lines[i]) or not lines[i].strip()):
-            km = re.match(r"^[ \t]+([^:]+?)[ \t]*:", lines[i])
-            h = hashes.get(km.group(1)) if km else None
-            if h and re.search(r"[0-9a-f]{64}", lines[i]):
-                lines[i] = re.sub(r'"?[0-9a-f]{64}"?', f'"{h}"', lines[i], count=1)
-            i += 1
+    if fb is not None:
+        lines = _cso_files_block_set(lines, fb, hashes)
+        got = _cso_files_block_read(lines, fb)
+        if got != dict(hashes):
+            miss = sorted(k for k in hashes if k not in got)
+            extra = sorted(k for k in got if k not in hashes)
+            wrong = sorted(k for k in hashes if k in got and got[k] != hashes[k])
+            raise RuntimeError(
+                f"[cso_toolkit.{fn}] The manifest's files: block would not match the "
+                "vendored files after the update.\n"
+                f"   no line: {', '.join(miss)}\n"
+                f"   not vendored: {', '.join(extra)}\n"
+                f"   wrong hash: {', '.join(wrong)}\n"
+                "  Why: a line of the block could not be read as `file: \"sha256\"`, so "
+                "the block cannot be made to list exactly the vendored files.\n"
+                "  Fix: the vendored files are written but the manifest is not re-pinned: "
+                "restore the folder with git checkout, write the files: block as one "
+                "`file: \"sha256\"` line per vendored file, and run the update again."
+            )
     out = eol.join(lines) + (eol if ends else "")
     _cso_write_atomic(out.encode("utf-8"), path)
+
+
+# One line of a ``files:`` block: indent, key (quotes allowed), padding, colon.
+_CSO_FILES_LINE = re.compile(r"^([ \t]+)([\"']?)([^\"':#][^\"':]*?)\2([ \t]*):([ \t]*)(.*)$")
+
+
+def _cso_block_end(lines: List[str], fb: int) -> int:
+    i = fb + 1
+    while i < len(lines) and (re.match(r"[ \t]", lines[i]) or not lines[i].strip()):
+        i += 1
+    return i
+
+
+def _cso_files_block_set(lines: List[str], fb: int, hashes: Dict[str, str]) -> List[str]:
+    """Make a manifest's ``files:`` block list exactly the files in
+    ``hashes`` (mirror of R ``.cso_files_block_set()``; the same bytes).
+
+    A line for a file in ``hashes`` gets that sha256 (the first line for a
+    file, when there are two; the rest go), a line for any other file is
+    removed, and comments and blank lines stay. A file with no line gets
+    one, after the block's last line, in the order of ``hashes`` and in the
+    layout of the block's first line (indent, key padding, space after the
+    colon; two spaces and ``file: "sha256"`` when the block is empty).
+    """
+    end = _cso_block_end(lines, fb)
+    block = lines[fb + 1:end]
+    first = None
+    seen: List[str] = []
+    kept: List[str] = []
+    for ln in block:
+        mt = None if (not ln.strip() or re.match(r"[ \t]*#", ln)) else _CSO_FILES_LINE.match(ln)
+        if mt is None:
+            kept.append(ln)
+            continue
+        if first is None:
+            first = mt
+        key = mt.group(3)
+        if key not in hashes or key in seen:
+            continue
+        seen.append(key)
+        h = hashes[key]
+        if re.search(r"[0-9a-f]{64}", ln):
+            kept.append(re.sub(r'"?[0-9a-f]{64}"?', f'"{h}"', ln, count=1))
+        else:
+            q = mt.group(2)
+            kept.append(f'{mt.group(1)}{q}{key}{q}{mt.group(4)}:{mt.group(5) or " "}"{h}"')
+    add = [k for k in hashes if k not in seen]
+    if add:
+        indent, width, sep = "  ", 0, " "
+        if first is not None:
+            indent = first.group(1)
+            if first.group(4):
+                width = len(first.group(2)) * 2 + len(first.group(3)) + len(first.group(4))
+            if first.group(5):
+                sep = first.group(5)
+        new = [f'{indent}{k}{" " * max(width - len(k), 1) if width > 0 else ""}:{sep}"{hashes[k]}"'
+               for k in add]
+        last = [j for j, ln in enumerate(kept) if ln.strip()]
+        at = last[-1] + 1 if last else 0
+        kept[at:at] = new
+    return lines[:fb + 1] + kept + lines[end:]
+
+
+def _cso_files_block_read(lines: List[str], fb: int) -> Dict[str, Optional[str]]:
+    """The entries of a manifest's ``files:`` block: file -> sha256."""
+    out: Dict[str, Optional[str]] = {}
+    for ln in lines[fb + 1:_cso_block_end(lines, fb)]:
+        if re.match(r"[ \t]*#", ln):
+            continue
+        mt = _CSO_FILES_LINE.match(ln)
+        if mt is None:
+            continue
+        h = re.search(r"[0-9a-f]{64}", mt.group(6))
+        out[mt.group(3)] = h.group(0) if h else None
+    return out
 
 
 def _cso_news_between(text: str, frm: Optional[str], to: str) -> Dict[str, List[str]]:
@@ -963,9 +1054,12 @@ def cso_toolkit_pull(target_version: Optional[str] = None, confirm: bool = True,
     ``missing_local`` ones atomically; with ``confirm=True`` asks per file
     (overwrite / skip / show diff) and, in a non-interactive session, stops
     before writing; re-pins the manifest in place (``pulled_version``,
-    ``pulled_commit``, ``pulled_date`` or ``pulled_at``, ``pulled_by``,
-    hashes of an existing ``files:`` block; ``vendored``, ``local_edits``,
-    ``target_version`` untouched).
+    ``pulled_commit``, ``pulled_date`` or ``pulled_at``, ``pulled_by``, and
+    an existing ``files:`` block, made to list exactly the vendored files on
+    disk with the sha256 of their bytes: a line is added for a file the
+    update adds and removed for a file no longer under ``vendored:``; it
+    stops before re-pinning when the block would not match; ``vendored``,
+    ``local_edits``, ``target_version`` untouched).
 
     Returns
     -------
@@ -1142,7 +1236,7 @@ def _cso_pull_impl(fn: str, target_version, confirm, dry_run, toolkit_source,
             hashes = {r["file"]: _cso_sha256((mdir / r["file"]).read_bytes())
                       for r in rows if (mdir / r["file"]).is_file()}
             _cso_manifest_update(mpath, tag, tree.sha, _dt.date.today().isoformat(),
-                                 _cso_user(), hashes)
+                                 _cso_user(), hashes, fn=fn)
 
         if verbose:
             def lst(*acts):

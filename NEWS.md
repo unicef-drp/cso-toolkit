@@ -6,6 +6,17 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Fixed
+
+- `cso_toolkit_sync()` and `cso_toolkit_pull()` now keep a manifest's
+  `files:` block equal to the vendored files, in R and Python (#369).
+  A file the update adds gets a hash line, the line of a file no longer
+  under `vendored:` is removed, and a renamed file does both. Before,
+  only existing lines were updated, so after a release that added or
+  dropped a file the block had to be fixed by hand. If the block would
+  still not match, the update now stops before re-pinning the manifest.
+  A manifest without a `files:` block is unchanged.
+
 ## v0.15.0 (2026-12-11)
 
 Stata's `dw_save` and `dw_collaboration` no longer need Python. The
