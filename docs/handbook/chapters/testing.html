@@ -428,7 +428,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#golden-outputs" id="toc-golden-outputs" class="nav-link" data-scroll-target="#golden-outputs"><span class="header-section-number">15.5</span> Golden outputs</a></li>
   <li><a href="#the-api-surface-lock" id="toc-the-api-surface-lock" class="nav-link" data-scroll-target="#the-api-surface-lock"><span class="header-section-number">15.6</span> The API-surface lock</a></li>
   <li><a href="#options-tables" id="toc-options-tables" class="nav-link" data-scroll-target="#options-tables"><span class="header-section-number">15.7</span> Options tables</a></li>
-  <li><a href="#rules-for-a-new-test" id="toc-rules-for-a-new-test" class="nav-link" data-scroll-target="#rules-for-a-new-test"><span class="header-section-number">15.8</span> Rules for a new test</a></li>
+  <li><a href="#coverage-floors" id="toc-coverage-floors" class="nav-link" data-scroll-target="#coverage-floors"><span class="header-section-number">15.8</span> Coverage floors</a></li>
+  <li><a href="#rules-for-a-new-test" id="toc-rules-for-a-new-test" class="nav-link" data-scroll-target="#rules-for-a-new-test"><span class="header-section-number">15.9</span> Rules for a new test</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/testing.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -633,8 +634,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Every expected value is worked out by hand from the input fixture, as for a golden output.</p>
 <p><code>python tools/arg_coverage.py</code> is the forgotten-argument report. For each argument of each function that has a table it says where a test sets it: a table row, the table’s <code>not_in_table</code> block (arguments such as <code>verbose</code> that change messages, never results, each with its reason), or nowhere. <code>--all</code> adds every other public function, where it guesses from the unit tests instead; <code>--never</code> lists only the arguments no test sets. The report itself always succeeds. <code>tools/test_arg_coverage.py</code> is the gate: for a function that has a table, every argument must be set by a row or named in <code>not_in_table</code>. A new argument to such a function therefore needs a new row in the same pull request.</p>
 </section>
-<section id="rules-for-a-new-test" class="level2" data-number="15.8">
-<h2 data-number="15.8" class="anchored" data-anchor-id="rules-for-a-new-test"><span class="header-section-number">15.8</span> Rules for a new test</h2>
+<section id="coverage-floors" class="level2" data-number="15.8">
+<h2 data-number="15.8" class="anchored" data-anchor-id="coverage-floors"><span class="header-section-number">15.8</span> Coverage floors</h2>
+<p>Every pull request measures how much of each package its tests run, once, on Linux: R’s share of source lines, from covr, and Python’s share of lines and branches, from coverage.py. A run fails when either share falls below its floor in <code>tools/coverage_floors.json</code>. The run’s summary page shows the share and the least-covered files. When coverage has risen two points above a floor, the report suggests raising the floor. Lower a floor only for a reason given in the pull request.</p>
+<p>Coverage says which lines ran, not whether the tests checked what those lines did, so a high share is no substitute for the golden outputs and options tables above. The floor’s job is to catch new code that ships with no tests at all.</p>
+<p>To measure it locally:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode sh code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> tools/coverage.R r coverage-r.json <span class="kw">&amp;&amp;</span> <span class="ex">python</span> tools/coverage_gate.py coverage-r.json</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> coverage run <span class="at">--branch</span> <span class="at">--source</span><span class="op">=</span>cso_toolkit <span class="at">-m</span> pytest python/tests conformance/tests book/_scripts tools <span class="at">-q</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> coverage json <span class="at">-o</span> coverage.json <span class="kw">&amp;&amp;</span> <span class="ex">python</span> tools/coverage_gate.py coverage.json</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>R needs covr, and Python needs coverage.py. Tests that skip on your machine are not counted, so a local share can differ a little from CI’s.</p>
+</section>
+<section id="rules-for-a-new-test" class="level2" data-number="15.9">
+<h2 data-number="15.9" class="anchored" data-anchor-id="rules-for-a-new-test"><span class="header-section-number">15.9</span> Rules for a new test</h2>
 <ul>
 <li>Name it after what it checks, as a sentence: “a reviewer session cannot write to Z:”.</li>
 <li>Touch nothing outside a temporary folder: no real Teams folder, Z: drive, network or user configuration. Mock what the test cannot reach.</li>

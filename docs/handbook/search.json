@@ -1765,11 +1765,22 @@
     ]
   },
   {
+    "objectID": "chapters/testing.html#coverage-floors",
+    "href": "chapters/testing.html#coverage-floors",
+    "title": "15  How the tests are organised",
+    "section": "15.8 Coverage floors",
+    "text": "15.8 Coverage floors\nEvery pull request measures how much of each package its tests run, once, on Linux: R’s share of source lines, from covr, and Python’s share of lines and branches, from coverage.py. A run fails when either share falls below its floor in tools/coverage_floors.json. The run’s summary page shows the share and the least-covered files. When coverage has risen two points above a floor, the report suggests raising the floor. Lower a floor only for a reason given in the pull request.\nCoverage says which lines ran, not whether the tests checked what those lines did, so a high share is no substitute for the golden outputs and options tables above. The floor’s job is to catch new code that ships with no tests at all.\nTo measure it locally:\nRscript tools/coverage.R r coverage-r.json && python tools/coverage_gate.py coverage-r.json\npython -m coverage run --branch --source=cso_toolkit -m pytest python/tests conformance/tests book/_scripts tools -q\npython -m coverage json -o coverage.json && python tools/coverage_gate.py coverage.json\nR needs covr, and Python needs coverage.py. Tests that skip on your machine are not counted, so a local share can differ a little from CI’s.",
+    "crumbs": [
+      "Part IV — Maintaining the Toolkit",
+      "<span class='chapter-number'>15</span>  <span class='chapter-title'>How the tests are organised</span>"
+    ]
+  },
+  {
     "objectID": "chapters/testing.html#rules-for-a-new-test",
     "href": "chapters/testing.html#rules-for-a-new-test",
     "title": "15  How the tests are organised",
-    "section": "15.8 Rules for a new test",
-    "text": "15.8 Rules for a new test\n\nName it after what it checks, as a sentence: “a reviewer session cannot write to Z:”.\nTouch nothing outside a temporary folder: no real Teams folder, Z: drive, network or user configuration. Mock what the test cannot reach.\nRestore any session state it sets (local_state() in R; Python’s fixture does it for you).\nCheck the refusal, not only the success: a wrong argument should fail with the envelope, and the test should say which part of the message it expects.\nIn Stata, stop on the first failed assert, run from the repository root, and end the suite with global cert_suite_done 1.",
+    "section": "15.9 Rules for a new test",
+    "text": "15.9 Rules for a new test\n\nName it after what it checks, as a sentence: “a reviewer session cannot write to Z:”.\nTouch nothing outside a temporary folder: no real Teams folder, Z: drive, network or user configuration. Mock what the test cannot reach.\nRestore any session state it sets (local_state() in R; Python’s fixture does it for you).\nCheck the refusal, not only the success: a wrong argument should fail with the envelope, and the test should say which part of the message it expects.\nIn Stata, stop on the first failed assert, run from the repository root, and end the suite with global cert_suite_done 1.",
     "crumbs": [
       "Part IV — Maintaining the Toolkit",
       "<span class='chapter-number'>15</span>  <span class='chapter-title'>How the tests are organised</span>"
