@@ -78,6 +78,7 @@ cso_toolkit_sync()                 # then update, asking per file
 Other sync: 
 \code{\link{cso_toolkit_check}()},
 \code{\link{cso_toolkit_diff}()},
-\code{\link{cso_toolkit_pull}()}
+\code{\link{cso_toolkit_pull}()},
+\code{\link{cso_toolkit_update}()}
 }
 \concept{sync}

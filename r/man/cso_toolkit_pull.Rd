@@ -108,6 +108,7 @@ cso_toolkit_pull("v0.10.0", confirm = FALSE)   # scripts, Rscript
 Other sync: 
 \code{\link{cso_toolkit_check}()},
 \code{\link{cso_toolkit_diff}()},
-\code{\link{cso_toolkit_sync}()}
+\code{\link{cso_toolkit_sync}()},
+\code{\link{cso_toolkit_update}()}
 }
 \concept{sync}

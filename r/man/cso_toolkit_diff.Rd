@@ -96,6 +96,7 @@ cso_toolkit_diff(toolkit_source = "C:/GitHub/cso-toolkit")  # offline
 Other sync: 
 \code{\link{cso_toolkit_check}()},
 \code{\link{cso_toolkit_pull}()},
-\code{\link{cso_toolkit_sync}()}
+\code{\link{cso_toolkit_sync}()},
+\code{\link{cso_toolkit_update}()}
 }
 \concept{sync}

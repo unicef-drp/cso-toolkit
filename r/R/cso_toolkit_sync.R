@@ -18,6 +18,9 @@
 #   - cso_toolkit_pull()   -- refreshes the vendored files to a release tag
 #                             and re-pins the manifest
 #   - cso_toolkit_sync()   -- the one call: latest tag, its NEWS, diff, pull
+#   - cso_toolkit_update() -- the whole update of a consumer: branch, drops
+#                             and adds, pull, verify, tests, commit; prints
+#                             the push and pull-request commands
 #
 # Where upstream files come from: a release tag, never a working tree or a
 # branch. With `toolkit_source` (or CSO_TOOLKIT_ROOT) the tag is read from
@@ -1170,18 +1173,23 @@ cso_toolkit_sync <- function(target_version = NULL,
 	               allow_downgrade = FALSE, verbose, debug, sync = TRUE)
 }
 
-#' Shared body of cso_toolkit_pull() and cso_toolkit_sync()
+#' Shared body of cso_toolkit_pull(), cso_toolkit_sync() and cso_toolkit_update()
+#'
+#' `ctx`, from cso_toolkit_update() only: `tree` (the release, already
+#' read; not cleaned up here), `m` (the manifest as edited in memory),
+#' `skip_dirty` (the caller checked the repository) and `drop` (files the
+#' update drops, left out of the frame).
 #' @keywords internal
 #' @noRd
 .cso_pull_impl <- function(fn, target_version, confirm, dry_run, toolkit_source,
-                           allow_downgrade, verbose, debug, sync) {
+                           allow_downgrade, verbose, debug, sync, ctx = NULL) {
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (!isTRUE(.try_get("dw_apis_allowed"))) {
 		stop(sprintf(
 			"[cso_toolkit.%s] Forbidden in reviewer mode.\n Why: an update changes the vendored helpers and re-pins the manifest, a producer's decision (and reading a release from GitHub is a network call, which reviewer mode forbids).\n Fix: switch the profile to producer mode (set dw_mode: producer in user_config.yml) before re-running; to inspect only, use cso_toolkit_diff(toolkit_source = \"<a local clone>\").",
 			fn), call. = FALSE)
 	}
-	m <- .cso_require_manifest(fn)
+	m <- if (!is.null(ctx$m)) ctx$m else .cso_require_manifest(fn)
 	mpath <- .cso_manifest_path()
 	mdir <- dirname(mpath)
 	local <- .cso_local_source(toolkit_source)
@@ -1207,7 +1215,7 @@ cso_toolkit_sync <- function(target_version = NULL,
 			"[cso_toolkit.%s] %s is older than the vendored %s (pulled_version).\n Why: moving back to an older release is a downgrade, which is refused unless asked for.\n Fix: pass a tag at or after %s, or cso_toolkit_pull(\"%s\", allow_downgrade = TRUE) if you mean to go back.",
 			fn, tag, .cso_tag(pinned), .cso_tag(pinned), tag), call. = FALSE)
 	}
-	if (!isTRUE(dry_run)) {
+	if (!isTRUE(dry_run) && !isTRUE(ctx$skip_dirty)) {
 		dirty <- .cso_dirty(mdir)
 		if (length(dirty) && !all(is.na(dirty))) {
 			stop(sprintf(
@@ -1217,28 +1225,18 @@ cso_toolkit_sync <- function(target_version = NULL,
 		if (isTRUE(is.na(dirty))) .dw_dbg(fn, mdir, " is not in a git repository: no uncommitted-change check", d = d)
 	}
 
-	tree <- .cso_upstream_tree(m$source, tag, local, fn, base = pinned,
-	                           base_commit = m$pulled_commit, d = d)
-	on.exit(tree$cleanup(), add = TRUE)
-
-	news <- character(0)
-	if (sync) {
-		nb <- .cso_git_blob(tree$dir, tree$sha, "NEWS.md")
-		if (is.null(nb)) {
-			.dw_msg(fn, "no NEWS.md at ", tag, v = v)
-		} else {
-			nw <- .cso_news_between(rawToChar(nb), pinned, tag)
-			news <- nw$lines
-			if (isTRUE(v)) {
-				head <- sprintf("[cso_toolkit.%s] release notes %s -> %s (NEWS.md at %s; !! = Breaking or Changed: read before updating)",
-				                fn, .cso_tag(pinned), tag, tag)
-				tail <- if (length(nw$flagged)) c("flagged:", paste0("   ", nw$flagged)) else "flagged: none"
-				message(paste(c(head, "", news, tail), collapse = "\n"))
-			}
-		}
+	if (!is.null(ctx$tree)) {
+		tree <- ctx$tree
+	} else {
+		tree <- .cso_upstream_tree(m$source, tag, local, fn, base = pinned,
+		                           base_commit = m$pulled_commit, d = d)
+		on.exit(tree$cleanup(), add = TRUE)
 	}
 
+	news <- if (sync) .cso_news_show(fn, tree, pinned, tag, v)$lines else character(0)
+
 	res <- .cso_diff_core(m, mdir, tree, fn)
+	if (length(ctx$drop)) res$frame <- res$frame[!res$frame$file %in% ctx$drop, , drop = FALSE]
 	df <- .cso_diff_attrs(res$frame, m, tree)
 	.cso_diff_report(df, m, tree, mdir, fn, v)
 	df$action <- ifelse(df$status == "local_edit", "skipped_local_edit",
@@ -1317,12 +1315,570 @@ cso_toolkit_sync <- function(target_version = NULL,
 				message(sprintf("[cso_toolkit.%s] declined files now differ from %s: list them under local_edits: in the manifest, or pull again.",
 				                fn, tag))
 			}
-			message(sprintf("[cso_toolkit.%s] next: read NEWS, run tools/check.R and the tests, commit %s/ in one commit naming old and new tags (\"Update cso-toolkit %s -> %s\").",
-			                fn, basename(mdir), .cso_tag(pinned), tag))
+			if (is.null(ctx)) {
+				message(sprintf("[cso_toolkit.%s] next: read NEWS, run tools/check.R and the tests, commit %s/ in one commit naming old and new tags (\"Update cso-toolkit %s -> %s\"), or let cso_toolkit_update() do all of it.",
+				                fn, basename(mdir), .cso_tag(pinned), tag))
+			}
 		}
 	}
 	if (sync) attr(df, "news") <- news
 	invisible(df)
+}
+
+# ---------------------------------------------------------------------------
+# cso_toolkit_update(): the whole update of a consumer, up to the commit
+# ---------------------------------------------------------------------------
+
+#' Whether a vendored file is listed under `local_edits:`
+#'
+#' An entry names the file as it is, by its last part, or as a path ending
+#' in it (e.g. `R/vendor/dw_log.R` for `dw_log.R`).
+#' @keywords internal
+#' @noRd
+.cso_in_edits <- function(f, local_edits) {
+	e <- as.character(unlist(local_edits))
+	any(e == f | sub(".*/", "", e) == f | endsWith(e, paste0("/", f)))
+}
+
+#' Run git in a folder: its output (stdout and stderr) and exit status
+#' @keywords internal
+#' @noRd
+.cso_git_run <- function(dir, ...) {
+	out <- suppressWarnings(system2("git", c("-C", shQuote(dir), ...), stdout = TRUE, stderr = TRUE))
+	list(status = as.integer(attr(out, "status") %||% 0L), out = as.character(out))
+}
+
+# One item of the manifest's `vendored:` list: indent, dash, space, file
+# (quotes allowed), an optional comment.
+.CSO_VENDORED_ITEM <- "^([ \t]*)-([ \t]+)([\"']?)([^\"'# \t][^\"'#]*?)\\3[ \t]*(#.*)?$"
+
+#' Drop and add entries of the manifest's `vendored:` list, line by line
+#'
+#' The list is the `vendored:` line and the `- file` lines after it
+#' (comments and blank lines between them stay). A dropped file's line is
+#' removed; an added file gets a line after the last one, in the layout of
+#' the first (two spaces, `- `, no quotes when the list is empty). Mirror of
+#' Python `_cso_vendored_edit()`: the same bytes.
+#' @param lines Character, the manifest's lines.
+#' @return Character, the edited lines.
+#' @keywords internal
+#' @noRd
+.cso_vendored_edit <- function(lines, drop, add, fn) {
+	k <- grep("^vendored:[ \t]*(#.*)?$", lines)
+	if (length(k) != 1L) {
+		stop(sprintf(
+			"[cso_toolkit.%s] The manifest's `vendored:` list cannot be edited line by line.\n Why: the update adds and drops files in place, so it needs one `vendored:` line followed by one `  - file` line per file (a block list, not `vendored: [a.R, b.R]`).\n Fix: write `vendored:` as a block list, commit, and run the update again.",
+			fn), call. = FALSE)
+	}
+	items <- integer(0)
+	j <- k + 1L
+	while (j <= length(lines)) {
+		if (grepl(.CSO_VENDORED_ITEM, lines[j], perl = TRUE)) {
+			items <- c(items, j)
+		} else if (!grepl("^[ \t]*(#.*)?$", lines[j])) {
+			break
+		}
+		j <- j + 1L
+	}
+	parts <- regmatches(lines[items], regexec(.CSO_VENDORED_ITEM, lines[items], perl = TRUE))
+	vals <- vapply(parts, function(p) p[5], character(1))
+	gone <- items[vals %in% drop]
+	if (length(add)) {
+		p <- if (length(parts)) parts[[1]] else c("", "  ", " ", "")
+		new <- paste0(p[2], "-", p[3], p[4], add, p[4])
+		lines <- append(lines, new, after = if (length(items)) max(items) else k)
+	}
+	if (length(gone)) lines <- lines[-gone]
+	lines
+}
+
+#' The manifest's bytes with its `vendored:` list edited, checked to read back right
+#'
+#' Writes nothing: the caller writes the bytes once the branch is made.
+#' @keywords internal
+#' @noRd
+.cso_manifest_vendored <- function(path, old, drop, add, fn) {
+	s <- rawToChar(.cso_bytes(path))
+	eol <- if (grepl("\r\n", s, fixed = TRUE)) "\r\n" else "\n"
+	ends <- grepl("\n$", s)
+	lines <- .cso_vendored_edit(strsplit(s, "\r?\n")[[1]], drop, add, fn)
+	out <- paste0(paste(lines, collapse = eol), if (ends) eol else "")
+	got <- as.character(unlist(yaml::yaml.load(out)$vendored))
+	want <- c(old[!old %in% drop], add)
+	if (!identical(got, want)) {
+		stop(sprintf(
+			"[cso_toolkit.%s] The manifest's `vendored:` list would not read back as expected after the edit.\n   expected: %s\n   read: %s\n Why: a line of the list could not be read as `  - file`.\n Fix: nothing is written; write `vendored:` as one `  - file` line per file and run the update again.",
+			fn, paste(want, collapse = ", "), paste(got, collapse = ", ")), call. = FALSE)
+	}
+	charToRaw(out)
+}
+
+#' Print the release notes between two tags (NEWS.md at the target)
+#' @return List: `lines` and `flagged` (both empty when the tag has no
+#'   NEWS.md).
+#' @keywords internal
+#' @noRd
+.cso_news_show <- function(fn, tree, pinned, tag, v) {
+	nb <- .cso_git_blob(tree$dir, tree$sha, "NEWS.md")
+	if (is.null(nb)) {
+		.dw_msg(fn, "no NEWS.md at ", tag, v = v)
+		return(list(lines = character(0), flagged = character(0)))
+	}
+	nw <- .cso_news_between(rawToChar(nb), pinned, tag)
+	if (isTRUE(v)) {
+		head <- sprintf("[cso_toolkit.%s] release notes %s -> %s (NEWS.md at %s; !! = Breaking or Changed: read before updating)",
+		                fn, .cso_tag(pinned), tag, tag)
+		tail <- if (length(nw$flagged)) c("flagged:", paste0("   ", nw$flagged)) else "flagged: none"
+		message(paste(c(head, "", nw$lines, tail), collapse = "\n"))
+	}
+	nw
+}
+
+#' Files the release has and `pulled_version` did not, beside the vendored ones
+#'
+#' Flat `*.R` files of `r/R/` when the consumer vendors flat `*.R` files,
+#' and flat `*.py` files of `python/src/` when it vendors flat `*.py` files
+#' (the `cso_toolkit/` package copy takes its new files by itself). `NULL`
+#' when the `pulled_version` tag cannot be read.
+#' @keywords internal
+#' @noRd
+.cso_new_upstream <- function(tree, files) {
+	if (is.null(tree$base_sha)) return(NULL)
+	flat <- files[!grepl("/", files, fixed = TRUE)]
+	out <- character(0)
+	for (dd in c(if (any(grepl("\\.[Rr]$", flat))) "r/R", if (any(grepl("\\.py$", flat))) "python/src")) {
+		ls <- function(sha) basename(.cso_git_out(tree$dir, "-c", "core.quotepath=off", "ls-tree",
+		                                         "--name-only", sha, paste0(dd, "/")) %||% character(0))
+		new <- setdiff(ls(tree$sha), ls(tree$base_sha))
+		out <- c(out, new[grepl(if (dd == "r/R") "\\.[Rr]$" else "\\.py$", new)])
+	}
+	sort(setdiff(out, files), method = "radix")
+}
+
+#' Run the consumer's tests from the repository root; the exit status
+#' @keywords internal
+#' @noRd
+.cso_run_tests <- function(root, cmd) {
+	old <- setwd(root)
+	on.exit(setwd(old))
+	prog <- if (grepl(" ", cmd[1], fixed = TRUE)) shQuote(cmd[1]) else cmd[1]
+	st <- tryCatch(suppressWarnings(system2(prog, shQuote(cmd[-1]), stdout = "", stderr = "")),
+	               error = function(e) 127L)
+	as.integer(st)
+}
+
+#' The commit message and pull-request body of an update
+#' @keywords internal
+#' @noRd
+.cso_update_text <- function(from, tag, sha, source, l, verified, tests, flagged) {
+	j <- function(x) if (length(x)) paste(x, collapse = ", ") else "none"
+	rows <- c(
+		paste0("Updated: ", j(l$updated)),
+		paste0("Added: ", j(l$added)),
+		paste0("Dropped: ", j(l$dropped)),
+		paste0("Skipped, local edits: ", j(l$skipped)),
+		paste0("Kept, not in ", tag, " (edited here, or not from ", from, "): ", j(l$kept)),
+		paste0("New in ", tag, ", not taken: ",
+		       if (is.null(l$not_taken)) "cannot tell (the pulled_version tag is not readable)" else j(l$not_taken)),
+		paste0("Verified: ", verified),
+		paste0("Tests: ", tests))
+	title <- sprintf("Update cso-toolkit %s -> %s", from, tag)
+	msg <- c(title, "", sprintf("Release: %s %s (%s)", source, tag, substr(sha, 1, 7)), rows)
+	body <- c(sprintf("Updates the vendored cso-toolkit from %s to %s (%s, commit `%s`), made with `cso_toolkit_update()`.",
+	                  from, tag, source, substr(sha, 1, 7)),
+	          "", paste0("- ", rows), "",
+	          if (length(flagged)) c("Release notes flagged Breaking or Changed (read them before merging):",
+	                                 paste0("- ", flagged)) else "Release notes flagged Breaking or Changed: none.")
+	list(title = title, message = paste0(paste(msg, collapse = "\n"), "\n"),
+	     body = paste0(paste(body, collapse = "\n"), "\n"))
+}
+
+#' Update a consumer's vendored cso-toolkit, up to the commit
+#'
+#' The whole update of a repository that vendors cso-toolkit, in one call
+#' started by hand: after reading the release notes and deciding to update,
+#' a producer runs it once. It never pushes. In order, it
+#' \enumerate{
+#'   \item refuses in reviewer mode, without a manifest or `source:`, for a
+#'     downgrade, outside a git repository, on a detached `HEAD`, when the
+#'     branch exists, with uncommitted changes (tracked files anywhere in
+#'     the repository, or anything in the vendored folder), when an `add`
+#'     file is already vendored, not in the release or already in the
+#'     vendored folder, when the manifest could not be rewritten for the
+#'     update (a `README.md` whose folder cannot be told, a `files:` block
+#'     line that cannot be read), and when the test
+#'     command cannot be found; and stops, saying so, when `pulled_version`
+#'     is already the target;
+#'   \item prints the release notes since `pulled_version`, as
+#'     [cso_toolkit_sync()] does, and the plan;
+#'   \item makes the branch (`chore/vendor-cso-toolkit-<tag>` unless
+#'     `branch` is given) from the current one;
+#'   \item handles the files the release drops: a file that
+#'     `pulled_version` shipped and that is unchanged since is deleted and
+#'     its `vendored:` line removed. A file listed under `local_edits:`,
+#'     edited here, or not shipped by `pulled_version` (or when that tag
+#'     cannot be read) is kept and listed;
+#'   \item adds the files named in `add` to `vendored:`. A file new in the
+#'     release is taken only when named there (a rename is a drop plus an
+#'     add); the others are listed as not taken;
+#'   \item pulls the release as [cso_toolkit_pull()] does with
+#'     `confirm = FALSE`: local edits are skipped and listed, and the
+#'     manifest is re-pinned (its `files:` block lists exactly the vendored
+#'     files);
+#'   \item verifies every vendored file against the tag (byte for byte,
+#'     line endings aside; local edits excepted) and the `files:` block
+#'     against the files on disk;
+#'   \item stages the vendored folder and runs the tests: `test_command`,
+#'     or `sh tools/check` when the repository has `tools/check`; none
+#'     otherwise (reported, not refused). A failure stops before the commit;
+#'   \item commits the staged update, `Update cso-toolkit <from> -> <to>`,
+#'     with the files changed, added and dropped and the checks in the
+#'     message;
+#'   \item prints, without running them, the `git push` and `gh pr create`
+#'     commands (after `sh tools/check --record` when the repository keeps
+#'     check records in `.checks/`), and writes the pull-request body to
+#'     `CSO_TOOLKIT_UPDATE_PR.md` in the repository's git folder.
+#' }
+#'
+#' When a step after the branch fails, nothing is committed: the branch
+#' and the changes stay for inspection, and the error says how to go back.
+#'
+#' @param target_version Character. Release tag to update to (e.g.
+#'   `"v0.16.0"`; `"0.16.0"` gets a `v`). Required.
+#' @param add Character or `NULL`. Files to start vendoring, by their
+#'   vendored names (e.g. `"dw_new.R"`); each must be in the release and not
+#'   vendored yet.
+#' @param branch Character or `NULL`. Branch to make; `NULL` (default)
+#'   names it `chore/vendor-cso-toolkit-<tag>`.
+#' @param test_command Character, `FALSE` or `NULL`. The program and its
+#'   arguments to run the consumer's tests from the repository root, e.g.
+#'   `c("sh", "tools/check")`; `FALSE` runs none; `NULL` (default) runs
+#'   `sh tools/check` when the repository has `tools/check`.
+#' @param dry_run Logical. Print the release notes, the plan and the
+#'   per-file diff, and what would stop a real run; write nothing, make no
+#'   branch. Default `FALSE`.
+#' @inheritParams cso_toolkit_pull
+#'
+#' @return Invisibly, `NULL` when already at the target; otherwise a list:
+#'   `from`, `to`, `branch`, `base`, `commit` (`NA` in a dry run), `files`
+#'   (the [cso_toolkit_pull()] data frame), `updated`, `added`, `dropped`,
+#'   `skipped`, `kept`, `not_taken` (`NULL` when it cannot tell),
+#'   `verified`, `tests`, `message`, `pr_body`, `pr_body_file`, `commands`,
+#'   `news`, and with `dry_run = TRUE` `problems` (what would stop a real
+#'   run).
+#'
+#' @section Errors:
+#' `[cso_toolkit.cso_toolkit_update]` in each refusal above; when the
+#' verification or the tests fail (nothing committed); when git cannot make
+#' the branch or the commit (a hook refused it, for example).
+#'
+#' @examples
+#' \dontrun{
+#' cso_toolkit_update("v0.16.0", dry_run = TRUE)            # the plan, no writes
+#' cso_toolkit_update("v0.16.0")                            # branch, update, commit
+#' cso_toolkit_update("v0.16.0", add = "dw_new.R")          # also start vendoring a new file
+#' cso_toolkit_update("v0.16.0", test_command = c("Rscript", "tests/run.R"))
+#' }
+#' @seealso [cso_toolkit_sync()] (updates the files only, without branch,
+#'   tests or commit); [cso_toolkit_diff()]; [cso_toolkit_check()].
+#' @family sync
+#' @export
+cso_toolkit_update <- function(target_version,
+                               add = NULL,
+                               branch = NULL,
+                               test_command = NULL,
+                               dry_run = FALSE,
+                               toolkit_source = NULL,
+                               verbose = NULL,
+                               debug = NULL) {
+	fn <- "cso_toolkit_update"
+	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
+	if (!isTRUE(.try_get("dw_apis_allowed"))) {
+		stop(sprintf(
+			"[cso_toolkit.%s] Forbidden in reviewer mode.\n Why: an update changes the vendored helpers, makes a branch and commits, a producer's decision.\n Fix: switch the profile to producer mode (set dw_mode: producer in user_config.yml) before re-running; to inspect only, use cso_toolkit_diff(toolkit_source = \"<a local clone>\").",
+			fn), call. = FALSE)
+	}
+	if (missing(target_version) || is.null(target_version)) {
+		stop(sprintf(
+			"[cso_toolkit.%s] `target_version` is required.\n Why: an update names the release it moves to, chosen after reading its notes.\n Fix: pass a tag, e.g. cso_toolkit_update(\"v0.16.0\"); cso_toolkit_check(quiet = FALSE) shows the latest.",
+			fn), call. = FALSE)
+	}
+	if (!is.null(add) && !(is.character(add) && !anyNA(add) && all(nzchar(add)) &&
+	                       !any(endsWith(add, "/")))) {
+		stop(sprintf(
+			"[cso_toolkit.%s] `add` must name files, e.g. add = c(\"dw_new.R\").\n Fix: pass the vendored names of the files to start vendoring (no folders, no NA).",
+			fn), call. = FALSE)
+	}
+	add <- unique(as.character(add))
+	tc <- test_command
+	if (!(is.null(tc) || isFALSE(tc) ||
+	      (is.character(tc) && length(tc) >= 1L && !anyNA(tc) && all(nzchar(tc))))) {
+		stop(sprintf(
+			"[cso_toolkit.%s] `test_command` must be a program and its arguments, FALSE or NULL.\n Fix: e.g. test_command = c(\"sh\", \"tools/check\"); FALSE runs no tests; NULL runs tools/check when the repository has it.",
+			fn), call. = FALSE)
+	}
+	m <- .cso_require_manifest(fn)
+	mpath <- .cso_manifest_path()
+	mdir <- dirname(mpath)
+	local <- .cso_local_source(toolkit_source)
+	tag <- .cso_target_tag(m, target_version, local, fn)
+	pinned <- m$pulled_version %||% NA_character_
+	# pulled_version that is not a version (e.g. inrepo) is shown as it is.
+	from <- if (is.na(pinned)) "v?" else if (grepl("^v?[0-9]", pinned)) .cso_tag(pinned) else as.character(pinned)
+	if (!is.na(pinned) && identical(.cso_norm_tag(pinned), tag)) {
+		.dw_msg(fn, "already at ", tag, ": nothing to update", v = v)
+		return(invisible(NULL))
+	}
+	if (isTRUE(.cso_version_behind(tag, pinned))) {
+		stop(sprintf(
+			"[cso_toolkit.%s] %s is older than the vendored %s (pulled_version).\n Why: the update command only moves forward.\n Fix: pass a tag after %s; to go back, use cso_toolkit_pull(\"%s\", allow_downgrade = TRUE) and commit by hand.",
+			fn, tag, from, from, tag), call. = FALSE)
+	}
+
+	# --- the repository: root, branch, cleanliness, tests ---------------------
+	if (!nzchar(Sys.which("git"))) {
+		stop(sprintf("[cso_toolkit.%s] The update makes a branch and a commit, but git is not on the PATH.\n Fix: install git, or use cso_toolkit_sync() and commit by hand.", fn),
+		     call. = FALSE)
+	}
+	root <- .cso_git_out(mdir, "rev-parse", "--show-toplevel")
+	if (is.null(root) || !length(root)) {
+		stop(sprintf(
+			"[cso_toolkit.%s] %s is not in a git repository.\n Why: the update ends in a commit on a new branch.\n Fix: run it in the consumer's clone, or use cso_toolkit_sync() where there is no git.",
+			fn, mdir), call. = FALSE)
+	}
+	root <- normalizePath(root[1], winslash = "/")
+	rel <- sub("/$", "", (.cso_git_out(mdir, "rev-parse", "--show-prefix") %||% "")[1] %||% "")
+	if (is.na(rel) || !nzchar(rel)) rel <- "."
+	br <- branch %||% paste0("chore/vendor-cso-toolkit-", tag)
+	if (!(is.character(br) && length(br) == 1L && !is.na(br) &&
+	      identical(.cso_git_run(root, "check-ref-format", "--branch", shQuote(br))$status, 0L))) {
+		stop(sprintf("[cso_toolkit.%s] `branch` must be one valid branch name.\n Fix: pass e.g. branch = \"chore/vendor-cso-toolkit-%s\", or leave it NULL.", fn, tag),
+		     call. = FALSE)
+	}
+	problems <- character(0)
+	refuse <- function(text) {
+		if (isTRUE(dry_run)) problems <<- c(problems, sub("^\\[[^]]*\\] ", "", strsplit(text, "\n", fixed = TRUE)[[1]][1]))
+		else stop(text, call. = FALSE)
+	}
+	base <- .cso_git_out(root, "symbolic-ref", "--quiet", "--short", "HEAD")
+	base <- if (length(base)) base[1] else NA_character_
+	if (is.na(base)) {
+		refuse(sprintf(
+			"[cso_toolkit.%s] HEAD is detached in %s.\n Why: the update branches from the branch its pull request will go into.\n Fix: switch to that branch (e.g. git switch main) and run it again.",
+			fn, root))
+	}
+	if (!is.null(.cso_git_out(root, "rev-parse", "--verify", "--quiet", paste0("refs/heads/", br)))) {
+		refuse(sprintf(
+			"[cso_toolkit.%s] Branch %s already exists.\n Why: the update makes its own branch, so an earlier attempt is never mixed in.\n Fix: delete or rename that branch if it is an abandoned attempt (git branch -D %s), or pass another `branch`.",
+			fn, br, br))
+	}
+	dirty <- unique(c(.cso_git_out(root, "status", "--porcelain", "--untracked-files=no") %||% character(0),
+	                  .cso_git_out(mdir, "status", "--porcelain", "--untracked-files=all", "--", ".") %||% character(0)))
+	if (length(dirty)) {
+		refuse(sprintf(
+			"[cso_toolkit.%s] %s has uncommitted changes:\n   %s\n Why: the update is one reviewable commit on a new branch, and the tests run on the working tree, so it starts from a clean one (tracked files, and everything in %s/).\n Fix: commit or stash those changes, then run it again (dry_run = TRUE to look first).",
+			fn, root, paste(utils::head(dirty, 10), collapse = "\n   "), rel))
+	}
+	tests <- if (isFALSE(tc)) {
+		list(cmd = NULL, text = "turned off")
+	} else if (is.null(tc)) {
+		if (file.exists(file.path(root, "tools", "check"))) list(cmd = c("sh", "tools/check")) else
+			list(cmd = NULL, text = "none found (no tools/check in the repository)")
+	} else {
+		list(cmd = tc)
+	}
+	if (!is.null(tests$cmd) && !nzchar(Sys.which(tests$cmd[1])) &&
+	    !file.exists(file.path(root, tests$cmd[1]))) {
+		refuse(sprintf(
+			"[cso_toolkit.%s] The test command's program, %s, is not on the PATH.\n Why: the update runs the tests before it commits.\n Fix: put it on the PATH (sh comes with Git for Windows), pass test_command = c(\"<program>\", ...), or test_command = FALSE to commit without tests.",
+			fn, tests$cmd[1]))
+	}
+
+	# --- the release, its notes and the plan -----------------------------------
+	tree <- .cso_upstream_tree(m$source, tag, local, fn, base = pinned,
+	                           base_commit = m$pulled_commit, d = d)
+	on.exit(tree$cleanup(), add = TRUE)
+	nw <- .cso_news_show(fn, tree, pinned, tag, v)
+	pre <- .cso_diff_core(m, mdir, tree, fn)$frame
+	# A file not in the release is deleted only when pulled_version shipped it
+	# and it is unchanged since: a file the release never had (the consumer's
+	# own, or ignored by git) or one edited here is kept and listed.
+	gone <- pre$file[pre$status == "missing_upstream"]
+	keep_gone <- vapply(gone, function(f) {
+		if (.cso_in_edits(f, m$local_edits) || is.null(tree$base_sha)) return(TRUE)
+		was <- .cso_git_blob(tree$dir, tree$base_sha, .cso_upstream_path(f, fn, files = pre$file))
+		lp <- file.path(mdir, f)
+		is.null(was) || (file.exists(lp) && !.cso_same(.cso_bytes(lp), was))
+	}, logical(1), USE.NAMES = FALSE)
+	kept <- gone[keep_gone]
+	drop <- gone[!keep_gone]
+	listed <- as.character(unlist(m$vendored))
+	drop_listed <- listed[listed %in% drop]
+	for (a in add) {
+		if (a %in% setdiff(pre$file, drop)) {
+			stop(sprintf("[cso_toolkit.%s] %s is already vendored.\n Fix: leave it out of `add`; the update refreshes it anyway.", fn, a),
+			     call. = FALSE)
+		}
+		up <- tryCatch(.cso_upstream_path(a, fn, files = c(listed[!listed %in% drop_listed], add)),
+		               error = function(e) NA_character_)
+		if (is.na(up) || is.null(.cso_git_blob(tree$dir, tree$sha, up))) {
+			stop(sprintf(
+				"[cso_toolkit.%s] %s is not a file of cso-toolkit %s%s.\n Why: `add` takes files of the release (*.R from r/R/, *.py from python/src/).\n Fix: check the name against the release notes; cso_toolkit_diff(\"%s\") lists what the release has for the files you vendor.",
+				fn, a, tag, if (is.na(up)) "" else paste0(" (looked for ", up, ")"), tag), call. = FALSE)
+		}
+		if (file.exists(file.path(mdir, a))) {
+			stop(sprintf(
+				"[cso_toolkit.%s] %s is already in %s, but not vendored.\n Why: the pull would overwrite it with the release's copy.\n Fix: move or rename that file first, or list it under `vendored:` by hand if it is the release's file.",
+				fn, a, mdir), call. = FALSE)
+		}
+	}
+	not_taken <- .cso_new_upstream(tree, c(pre$file, add))
+	m2 <- m
+	m2$vendored <- c(listed[!listed %in% drop_listed], add)
+	mbytes <- if (length(drop_listed) || length(add)) .cso_manifest_vendored(mpath, listed, drop_listed, add, fn)
+	# What the pull will need from the manifest, checked before the branch:
+	# every file maps to the release, and the files: block can be rewritten.
+	files2 <- setdiff(.cso_vendored_files(m2, mdir, tree, fn), drop)
+	for (f in files2) .cso_upstream_path(f, fn, files = files2)
+	mlines <- strsplit(rawToChar(if (is.null(mbytes)) .cso_bytes(mpath) else mbytes), "\r?\n")[[1]]
+	fb <- grep("^files:[ \t]*(#.*)?$", mlines)
+	if (length(fb)) {
+		dummy <- stats::setNames(rep(strrep("0", 64L), length(files2)), files2)
+		got <- .cso_files_block_read(.cso_files_block_set(mlines, fb[1], dummy), fb[1])
+		want <- dummy[order(names(dummy), method = "radix")]
+		if (!identical(unname(got), unname(want)) ||
+		    !identical(as.character(names(got)), as.character(names(want)))) {
+			stop(sprintf(
+				"[cso_toolkit.%s] The manifest's files: block cannot be rewritten for the update.\n Why: a line of the block cannot be read as `file: \"sha256\"`, so after the pull it would not list exactly the vendored files.\n Fix: write the block as one `file: \"sha256\"` line per vendored file (or remove it), commit, and run the update again. Nothing was changed.",
+				fn), call. = FALSE)
+		}
+	}
+	if (isTRUE(v)) {
+		j <- function(x) if (length(x)) paste(x, collapse = ", ") else "none"
+		message(paste(c(
+			sprintf("[cso_toolkit.%s] plan %s -> %s in %s, on a new branch %s from %s:",
+			        fn, from, tag, root, br, if (is.na(base)) "<detached HEAD>" else base),
+			paste0("   drop (not in ", tag, "): ", j(drop)),
+			paste0("   keep (not in ", tag, "; edited here, or not from ", from, "): ", j(kept)),
+			paste0("   add (add =): ", j(add)),
+			paste0("   new in ", tag, ", not taken: ",
+			       if (is.null(not_taken)) "cannot tell (the pulled_version tag is not readable)" else
+			       	paste0(j(not_taken), if (length(not_taken)) " (pass add = to take them)" else "")),
+			paste0("   tests: ", if (is.null(tests$cmd)) tests$text else paste(tests$cmd, collapse = " "))),
+			collapse = "\n"))
+	}
+	ctx <- list(tree = tree, m = m2, skip_dirty = TRUE, drop = drop)
+
+	if (isTRUE(dry_run)) {
+		df <- .cso_pull_impl(fn, tag, confirm = FALSE, dry_run = TRUE, toolkit_source, FALSE,
+		                     verbose, debug, sync = FALSE, ctx = ctx)
+		if (isTRUE(v)) {
+			message(sprintf("[cso_toolkit.%s] dry run: %s", fn,
+			                if (length(problems)) paste0("a real run would stop: ", paste(problems, collapse = "; ")) else
+			                	"a real run would go ahead. Nothing written, no branch made."))
+		}
+		return(invisible(list(from = from, to = tag, branch = br, base = base, commit = NA_character_,
+		                      files = df, dropped = drop, kept = kept, added = add, not_taken = not_taken,
+		                      tests = if (is.null(tests$cmd)) tests$text else paste(tests$cmd, collapse = " "),
+		                      news = nw$lines, problems = problems)))
+	}
+
+	# --- branch, drops and adds, pull ----------------------------------------------
+	r <- .cso_git_run(root, "checkout", "--quiet", "-b", shQuote(br))
+	if (r$status != 0L) {
+		stop(sprintf("[cso_toolkit.%s] git could not make the branch %s:\n   %s\n Fix: resolve what git reports and run it again; nothing was changed.",
+		             fn, br, paste(utils::tail(r$out, 3), collapse = "\n   ")), call. = FALSE)
+	}
+	back <- sprintf("nothing is committed. Inspect with git status on %s; to abandon, run git checkout -f %s, then git branch -D %s, and delete any file the update added (git status lists them)",
+	                br, if (is.na(base)) "<your branch>" else base, br)
+	if (!is.null(mbytes)) .cso_write_atomic(mbytes, mpath)
+	for (f in drop) unlink(file.path(mdir, f))
+	df <- .cso_pull_impl(fn, tag, confirm = FALSE, dry_run = FALSE, toolkit_source, FALSE,
+	                     verbose, debug, sync = FALSE, ctx = ctx)
+
+	# --- verify ---------------------------------------------------------------------
+	m3 <- .cso_load_manifest()
+	files <- .cso_vendored_files(m3, mdir, tree, fn)
+	check <- df$file[!df$action %in% c("skipped_local_edit", "kept")]
+	bad <- character(0)
+	for (f in check) {
+		lp <- file.path(mdir, f)
+		tgt <- .cso_git_blob(tree$dir, tree$sha, .cso_upstream_path(f, fn, files = files))
+		if (!file.exists(lp) || is.null(tgt) || !.cso_same(.cso_bytes(lp), tgt)) bad <- c(bad, f)
+	}
+	bad <- c(bad, setdiff(files, df$file))
+	lines <- strsplit(rawToChar(.cso_bytes(mpath)), "\r?\n")[[1]]
+	fb <- grep("^files:[ \t]*(#.*)?$", lines)
+	block <- "no files: block"
+	if (length(fb)) {
+		on_disk <- files[file.exists(file.path(mdir, files))]
+		want <- vapply(on_disk, function(f) .cso_sha256(.cso_bytes(file.path(mdir, f))), character(1))
+		want <- want[order(names(want), method = "radix")]
+		got <- .cso_files_block_read(lines, fb[1])
+		ok <- identical(unname(got), unname(want)) && identical(as.character(names(got)), as.character(names(want)))
+		block <- if (ok) "the files: block matches the files on disk" else "the files: block does NOT match the files on disk"
+	}
+	if (length(bad) || grepl("NOT", block, fixed = TRUE)) {
+		stop(sprintf(
+			"[cso_toolkit.%s] The update did not verify.\n   files that differ from %s: %s\n   %s\n Why: after the pull every vendored file (local edits aside) should be the tag's bytes, and the files: block should list the files on disk.\n Fix: %s.",
+			fn, tag, if (length(bad)) paste(bad, collapse = ", ") else "none", block, back), call. = FALSE)
+	}
+	verified <- sprintf("%d vendored file(s) match %s, line endings aside; %s", length(check), tag, block)
+
+	# --- stage, test, commit -----------------------------------------------------------
+	r <- .cso_git_run(root, "add", "-A", "--", shQuote(rel))
+	if (r$status != 0L) {
+		stop(sprintf("[cso_toolkit.%s] git add failed:\n   %s\n Fix: %s.", fn,
+		             paste(utils::tail(r$out, 3), collapse = "\n   "), back), call. = FALSE)
+	}
+	if (!is.null(tests$cmd)) {
+		.dw_msg(fn, "running the tests: ", paste(tests$cmd, collapse = " "), v = v)
+		st <- .cso_run_tests(root, tests$cmd)
+		if (!identical(st, 0L)) {
+			stop(sprintf(
+				"[cso_toolkit.%s] The tests failed (%s exited with %d).\n Why: the update commits only after the consumer's tests pass on it.\n Fix: the update is staged on %s; fix the failure there and commit by hand, or %s.",
+				fn, paste(tests$cmd, collapse = " "), st, br, sub("^nothing is committed. ", "", back)), call. = FALSE)
+		}
+		tests$text <- paste0("passed: ", paste(tests$cmd, collapse = " "))
+	}
+	l <- list(updated = df$file[df$action == "updated"], added = df$file[df$action == "added"],
+	          dropped = drop, skipped = df$file[df$action == "skipped_local_edit"], kept = kept,
+	          not_taken = not_taken)
+	txt <- .cso_update_text(from, tag, tree$sha, m$source, l, verified, tests$text, nw$flagged)
+	mf <- tempfile("cso_update_msg_")
+	on.exit(unlink(mf), add = TRUE)
+	writeBin(charToRaw(enc2utf8(txt$message)), mf)
+	r <- .cso_git_run(root, "commit", "--quiet", "-F", shQuote(mf))
+	if (r$status != 0L) {
+		stop(sprintf("[cso_toolkit.%s] git did not commit (a hook may have refused):\n   %s\n Fix: the update is staged on %s; resolve what git reports and commit by hand, or %s.",
+		             fn, paste(utils::tail(r$out, 5), collapse = "\n   "), br,
+		             sub("^nothing is committed. ", "", back)), call. = FALSE)
+	}
+	sha <- .cso_git_out(root, "rev-parse", "HEAD")[1]
+
+	# --- the next steps: printed, not run ---------------------------------------------
+	gitdir <- (.cso_git_out(root, "rev-parse", "--absolute-git-dir") %||% file.path(root, ".git"))[1]
+	body_file <- file.path(gitdir, "CSO_TOOLKIT_UPDATE_PR.md")
+	writeBin(charToRaw(enc2utf8(txt$body)), body_file)
+	remotes <- .cso_git_out(root, "remote") %||% character(0)
+	rem <- if ("origin" %in% remotes) "origin" else if (length(remotes)) remotes[1] else "<remote>"
+	# A repository that keeps check records (.checks/) refuses a push without one.
+	cmds <- c(if (dir.exists(file.path(root, ".checks"))) "sh tools/check --record",
+	          sprintf("git push -u %s %s", rem, br),
+	          sprintf("gh pr create --base %s --head %s --title \"%s\" --body-file \"%s\"",
+	                  base, br, txt$title, body_file))
+	if (isTRUE(v)) {
+		message(paste(c(
+			sprintf("[cso_toolkit.%s] committed %s on %s: \"%s\". Nothing pushed.", fn, substr(sha, 1, 7), br, txt$title),
+			"Read the change (git show --stat), then push and open the pull request:",
+			paste0("   ", cmds), "", sprintf("pull-request body (%s):", body_file), "", txt$body),
+			collapse = "\n"))
+	}
+	invisible(list(from = from, to = tag, branch = br, base = base, commit = sha, files = df,
+	               updated = l$updated, added = l$added, dropped = drop, skipped = l$skipped,
+	               kept = kept, not_taken = not_taken, verified = verified, tests = tests$text,
+	               message = txt$message, pr_body = txt$body, pr_body_file = body_file,
+	               commands = cmds, news = nw$lines))
 }
 
 #' Check whether the vendored toolkit is behind a target or upstream
