@@ -897,6 +897,17 @@
       "verbose=None",
       "debug=None"
     ],
+    "dw_publish": [
+      "path=None",
+      "indicator=None",
+      "vintage=None",
+      "sector=None",
+      "endpoint='helix'",
+      "dry_run=True",
+      "verbose=None",
+      "debug=None",
+      "**kwargs"
+    ],
     "dw_read_provenance": [
       "path",
       "verbose=None",

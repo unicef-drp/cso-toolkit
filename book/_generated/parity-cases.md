@@ -33,7 +33,7 @@
 | `project_scaffold_guards` | json | the project generators stop with the envelope on a missing or unknown collaboration model, on a file that differs (before writing anything), and when vendoring is pointed at a folder that is not a clone, or at a missing tag; a second run changes nothing; overwrite replaces | checked | checked | gap |
 | `provenance_diff_status` | json | dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart | checked | checked | gap |
 | `provenance_sidecar` | json | dw_save writes a sidecar with the shared keys, and its sha256 is the file's | checked | checked | checked |
-| `publish_dry_run` | json | dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission | checked | gap | gap |
+| `publish_dry_run` | json | dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission | checked | checked | gap |
 | `region_map` | json | dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope | checked | gap | gap |
 | `regions_append` | json | dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the cached World Bank population, warns with the envelope about countries in no group, and refuses bad input with the envelope; dw_regions, its old name, returns the same rows | checked | gap | gap |
 | `review_profile_checks` | json | review_profile runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file | checked | checked | gap |
@@ -58,7 +58,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | gap |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-55 cases: 122 language checks, 43 gaps, 0 divergences. A certificate records each check as a pass.
+55 cases: 123 language checks, 42 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
@@ -81,7 +81,6 @@ Gaps:
 - `project_scaffold`, Stata: Stata has no project or sector-script generators. (coverage matrix)
 - `project_scaffold_guards`, Stata: Stata has no project or sector-script generators. (coverage matrix)
 - `provenance_diff_status`, Stata: Route via R or Python: run-level comparison of sidecars. (#152)
-- `publish_dry_run`, Python: Python has no dw_publish. (coverage matrix)
 - `publish_dry_run`, Stata: Stata has no dw_publish. (coverage matrix)
 - `region_map`, Python: Python has no dw_groupings. (#339)
 - `region_map`, Stata: Stata has no dw_groupings. (#339)

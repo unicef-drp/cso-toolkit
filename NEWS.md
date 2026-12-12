@@ -8,6 +8,14 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **`dw_publish()` in Python, dry run only, as in R.** It checks the
+  file and the `indicator`, `vintage` and `sector` it is published
+  under, and returns the submission it would send (`status` `"dry_run"`,
+  the payload with the file's `sha256`, size, UTC build time, user and
+  toolkit version) without contacting any endpoint. Reviewer mode,
+  missing or empty arguments, a missing file or a folder, an endpoint
+  other than `"helix"` and `dry_run=False` are refused with the error
+  envelope. The parity case `publish_dry_run` now runs in R and Python.
 - **`dw_mkdir()` and `dw_map_drive()` in R and Python.** Both were Stata
   commands. `dw_mkdir(parent, newfolders)` creates every missing folder
   under an existing parent, accepts `/` or `\`, does nothing the second

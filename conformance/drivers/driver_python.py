@@ -627,6 +627,46 @@ def verbosity_options(cid: str) -> None:
               "debug_off": e, "debug_off_options": e_opt}, cid)
 
 
+def publish_dry_run(cid: str) -> None:
+    import re
+    d = _fresh(cid).resolve()
+    p = d / "artifact.csv"
+    p.write_bytes(b"a,b\n1,2\n")
+
+    def refused(call) -> dict:
+        try:
+            call()
+        except Exception as e:  # noqa: BLE001
+            return {"refused": True, "envelope": is_envelope(e)}
+        return {"refused": False, "envelope": False}
+
+    plain()
+    try:
+        q = lambda *a, **k: m.dw_publish(*a, verbose=False, **k)   # noqa: E731
+        r = q(str(p), indicator="IND_X", vintage="2026-01", sector="ws")
+        b = r["response_body"]
+        checks = {
+            "missing_args": refused(lambda: q(str(p))),
+            "empty_arg": refused(lambda: q(str(p), indicator="", vintage="2026-01", sector="ws")),
+            "vector_arg": refused(lambda: q(str(p), indicator="IND_X", vintage="2026-01", sector=["ws", "nt"])),
+            "missing_file": refused(lambda: q(str(d / "absent.csv"), "IND_X", "2026-01", "ws")),
+            "folder": refused(lambda: q(str(d), "IND_X", "2026-01", "ws")),
+            "endpoint": refused(lambda: q(str(p), "IND_X", "2026-01", "ws", endpoint="sdmx")),
+            "live": refused(lambda: q(str(p), "IND_X", "2026-01", "ws", dry_run=False)),
+        }
+        m._state.configure(dw_mode="reviewer", dw_apis_allowed=False)
+        checks["reviewer"] = refused(lambda: q(str(p), "IND_X", "2026-01", "ws"))
+    finally:
+        plain()
+    out_json({"names": list(r), "status": r["status"], "submission_id": r["submission_id"],
+              "idempotent": r["idempotent"], "payload_names": list(b),
+              "path_echoed": b["path"] == str(p), "indicator": b["indicator"], "vintage": b["vintage"],
+              "sector": b["sector"], "endpoint": b["endpoint"], "sha256": b["sha256"], "bytes": b["bytes"],
+              "built_at_utc": bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+0000", b["built_at"])),
+              "toolkit_is_version": b["toolkit"] == m.dw_toolkit_version(),
+              "refusals": checks}, cid)
+
+
 def mkdir_nested(cid: str) -> None:
     d = str(_fresh(cid).resolve()).replace("\\", "/")
     pre = os.path.isdir(f"{d}/a")
@@ -1697,6 +1737,7 @@ CASES = {
     "nestweight_redistribute": nestweight_redistribute,
     "toolkit_version_stamp": toolkit_version_stamp,
     "verbosity_options": verbosity_options,
+    "publish_dry_run": publish_dry_run,
     "mkdir_nested": mkdir_nested,
     "map_drive_dryrun": map_drive_dryrun,
     "unicef_allowlist": unicef_allowlist,
