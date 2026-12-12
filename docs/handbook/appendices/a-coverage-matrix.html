@@ -660,8 +660,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>dw_mkdir</code></td>
-<td>via base R <code>dir.create</code></td>
-<td>via <code>os.makedirs</code></td>
+<td>Yes (folders under an existing parent, as Stata’s)</td>
+<td>Yes (folders under an existing parent, as Stata’s)</td>
 <td>Yes (<code>dw_mkdir.ado</code>: Stata’s built-in cannot nest)</td>
 </tr>
 <tr class="even">
@@ -684,8 +684,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>dw_map_drive</code></td>
-<td>n/a</td>
-<td>n/a</td>
+<td>Yes (Windows; <code>net use</code>, from <code>dwZDrive</code> / <code>dwZDriveUNC</code>)</td>
+<td>Yes (Windows; <code>net use</code>, from <code>dwZDrive</code> / <code>dwZDriveUNC</code>)</td>
 <td>Yes (<code>dw_map_drive.ado</code>: maps the team network drive from <code>dwZDrive</code> / <code>dwZDriveUNC</code>; the port of datalib’s <code>mapzdrive</code>)</td>
 </tr>
 </tbody>
@@ -694,7 +694,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li><strong><code>dw_use</code> reached Stata at v0.4.0.</strong> The Stata package README and source catalogue confirm it shipped, scoped to <code>.dta</code> / <code>.csv</code> / <code>.xlsx</code>. Treat it as available.</li>
 <li><strong><code>dw_merge</code> and <code>dw_verify_z</code> are R-and-Python only.</strong> There is no Stata sibling and none is planned. <code>dw_merge</code> is a join-with-duplicate-key guard (it warns when left/right duplicate structure does not match the declared <code>how</code>); <code>dw_verify_z</code> compares a file against its Z:-drive mirror, by file size (default, fast) or by deep SHA-256. A Stata pipeline needing either routes through R or Python.</li>
-<li><strong><code>dw_mkdir</code> is the mirror image.</strong> It is a first-class <em>Stata</em> helper because Stata’s built-in <code>mkdir</code> does not accept nested paths; R and Python have no need for it because their standard libraries already create directories recursively.</li>
+<li><strong><code>dw_mkdir</code> started in Stata.</strong> Stata’s built-in <code>mkdir</code> does not accept nested paths, so Stata needed it first. R and Python now have it too, with the same rule: the parent must exist, and only the folders under it are created. Their standard libraries (<code>dir.create(recursive = TRUE)</code>, <code>os.makedirs</code>) would also create a mistyped parent without a word.</li>
 <li><strong><code>dw_root</code> and <code>dw_stage</code> are R + Python.</strong> <code>dw_root</code> resolves the mode-aware repo/canonical root for a vendored <code>kind</code> (<code>"wrk"</code> / <code>"raw"</code> / <code>"meta"</code>) so a sector script can build paths without knowing whether the session is producer or reviewer; <code>dw_stage</code> copies a canonical input into the reviewer’s sandbox once and hash-guards the copy with a <code>.staged.json</code> sidecar (<code>dw_use(stage = TRUE)</code>, or the <code>dw_autostage</code> session key, calls it), the same in both languages. Neither has a Stata sibling.</li>
 <li><strong><code>dw_fetch_inputs</code> and <code>dw_check_deposit</code> are R and Python.</strong> They serve pipelines that keep raw inputs out of Git in a local folder mirroring a deposit folder: <code>dw_fetch_inputs</code> copies deposit-only inputs locally (or reads them in place), keeps the folder layout visible with <code>.gitkeep</code> placeholders, and returns an input manifest; <code>dw_check_deposit</code> proves every local input has an identical SHA-256 copy on Teams or Z:. Stata routes via R or Python (#152): the fetch and the check run once before the pipeline, and Stata reads the fetched inputs with <code>dw_use</code>. The parity case <code>deposit_fetch_inputs</code> checks R and Python return the same manifest.</li>
 <li><strong><code>dw_read_provenance</code> and <code>dw_provenance_diff</code> are R and Python.</strong> They read the <code>dw_save</code> sidecar and compare two runs of an output from their sidecars (<code>reproduced</code>, <code>output_changed</code>, <code>inputs_changed</code>, <code>first_run</code>, <code>no_input_record</code>). Stata routes via R or Python (#152); Stata sidecars carry <code>sha256</code> (#334: the operating system’s hasher, run through <code>shell</code>), so R and Python can compare Stata outputs too. The parity case <code>provenance_diff_status</code> checks R and Python agree on all five statuses.</li>
