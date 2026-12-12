@@ -77,21 +77,59 @@
 # session default); functions resolve once via .dw_vd() and emit with .dw_msg()
 # (verbose) / .dw_dbg() (debug).
 
+#' Resolve a function's `verbose` argument
+#'
+#' @param verbose `TRUE`, `FALSE`, or `NULL` to take the session default
+#'   (`options(dw.verbose = )`, `TRUE` when unset).
+#' @return `TRUE` or `FALSE`.
+#' @keywords internal
+#' @noRd
 .dw_v <- function(verbose = NULL)
 	if (is.null(verbose)) isTRUE(getOption("dw.verbose", TRUE)) else isTRUE(verbose)
 
+#' Resolve a function's `debug` argument
+#'
+#' @param debug `TRUE`, `FALSE`, or `NULL` to take the session default
+#'   (`options(dw.debug = )`, `FALSE` when unset).
+#' @return `TRUE` or `FALSE`.
+#' @keywords internal
+#' @noRd
 .dw_d <- function(debug = NULL)
 	if (is.null(debug)) isTRUE(getOption("dw.debug", FALSE)) else isTRUE(debug)
 
-# Resolve both at once; debug implies verbose. Returns list(v=, d=).
+#' Resolve `verbose` and `debug` at once
+#'
+#' Debug implies verbose.
+#'
+#' @param verbose,debug As in [.dw_v()] and [.dw_d()].
+#' @return `list(v = , d = )`, both `TRUE` or `FALSE`.
+#' @keywords internal
+#' @noRd
 .dw_vd <- function(verbose = NULL, debug = NULL) {
 	d <- .dw_d(debug)
 	list(v = (.dw_v(verbose) || d), d = d)
 }
 
+#' Emit a progress message in the toolkit's envelope
+#'
+#' @param fn The calling function's name, for the `[cso_toolkit.<fn>]` prefix.
+#' @param ... The message parts, pasted as [message()] pastes them.
+#' @param v The resolved verbose flag; nothing is emitted unless it is `TRUE`.
+#' @return `NULL`, invisibly.
+#' @keywords internal
+#' @noRd
 .dw_msg <- function(fn, ..., v = TRUE)
 	if (isTRUE(v)) message("[cso_toolkit.", fn, "] ", ...)
 
+#' Emit a debug message in the toolkit's envelope
+#'
+#' @param fn The calling function's name, for the `[cso_toolkit.<fn>:debug]`
+#'   prefix.
+#' @param ... The message parts, pasted as [message()] pastes them.
+#' @param d The resolved debug flag; nothing is emitted unless it is `TRUE`.
+#' @return `NULL`, invisibly.
+#' @keywords internal
+#' @noRd
 .dw_dbg <- function(fn, ..., d = FALSE)
 	if (isTRUE(d)) message("[cso_toolkit.", fn, ":debug] ", ...)
 
@@ -113,6 +151,13 @@ dw_verbosity <- function(verbose = NULL, debug = NULL) {
 	invisible(list(verbose = eff$v, debug = eff$d))
 }
 
+#' Stop unless a package needed for a file format is installed
+#'
+#' @param pkg The package name.
+#' @return `TRUE`, invisibly; an error naming the package and the
+#'   `install.packages()` call when it is not installed.
+#' @keywords internal
+#' @noRd
 .require <- function(pkg) {
 	if (!requireNamespace(pkg, quietly = TRUE)) {
 		stop(sprintf(

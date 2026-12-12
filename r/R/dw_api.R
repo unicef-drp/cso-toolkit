@@ -104,6 +104,13 @@
 	x
 }
 
+#' Which names look like credentials
+#'
+#' @param keys Character vector of argument or list names.
+#' @return Logical, one per name: `TRUE` when the name, lower-cased, contains
+#'   one of `.DW_REDACT_SUBSTRINGS`. `NA` names give `FALSE`.
+#' @keywords internal
+#' @noRd
 .dw_redact_hit <- function(keys) {
 	k <- tolower(keys)
 	vapply(k, function(s) !is.na(s) && any(vapply(.DW_REDACT_SUBSTRINGS, grepl, logical(1),
