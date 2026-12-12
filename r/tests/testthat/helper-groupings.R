@@ -24,7 +24,8 @@ region_release_path <- function(frozen_root, ref) {
 
 # A data frame in the release layout from a short description: `map` needs
 # REF_AREA and GROUP; GROUPING (default "TEST_GROUPING"), GROUP_NAME,
-# COUNTRY and is_latest (default "True") are optional.
+# COUNTRY (the source's name of the country), UNICEF_NAME (its UNICEF
+# name) and is_latest (default "True") are optional.
 region_release_frame <- function(map) {
   n <- nrow(map)
   pick <- function(col, default) {
@@ -43,6 +44,7 @@ region_release_frame <- function(map) {
     paste("Region", out$unicef_aggregate_code)
   out$country_iso3          <- pick("REF_AREA", "")
   out$native_country_name   <- pick("COUNTRY", "")
+  out$unicef_country_name   <- pick("UNICEF_NAME", "")
   out
 }
 

@@ -41,8 +41,9 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \value{
 A tibble with one row per group and member country, sorted by
   grouping, group and country: `GROUPING`, `GROUP`, `GROUP_NAME`,
-  `REF_AREA` (ISO3) and `derived` (`TRUE` for a row made by one of the
-  three rules).
+  `REF_AREA` (ISO3), `REF_AREA_NAME` (the country's UNICEF name, or
+  `""`) and `derived` (`TRUE` for a row made by one of the three
+  rules).
 }
 \description{
 Returns one row per group and member country, for every grouping of
@@ -81,6 +82,15 @@ of `UNICEF_ESA` and `UNICEF_WCA`).  `GROUP_NAME` is one name per
 group: where the release names a group differently on different rows
 (`UNSDG_LDC` is "LDC Africa", "LDC Asia" and so on), the name is the
 words those names share at the start ("LDC").
+
+`REF_AREA_NAME` is the country's name in the release's
+`unicef_country_name`, one name per ISO3 code, the same on every row
+of the country and on the derived rows.  The name each source gives a
+country (`native_country_name`) is not used, because it differs
+between sources.  A code the release gives no UNICEF name has `""`,
+and no other name is put in its place: the default release has 16
+such codes, and `unique(map$REF_AREA[map$REF_AREA_NAME == ""])` lists
+them.
 
 With `derive = TRUE`, three gaps of the release are filled by rule, and
 the rows are marked `derived`.  The rules are temporary: each applies
