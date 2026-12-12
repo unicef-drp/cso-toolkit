@@ -621,7 +621,7 @@ r/tests/testthat/test-dw_io-mode-contract.R, test-dw_publish.R   pinned stamp</c
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push origin vX.Y.Z</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div></li>
 <li><p><strong>Publish the GitHub release</strong> from the tag, marked latest, with the release notes and a link to the certificate file at the tag.</p></li>
 <li><p><strong>Check that CI passes on <code>main</code></strong> after the merge.</p></li>
-<li><p><strong>Update the consumers</strong> with <code>cso_toolkit_sync(target_version = "vX.Y.Z")</code>, one pull request per consumer repository, and record which files changed.</p></li>
+<li><p><strong>Update the consumers</strong> with <code>cso_toolkit_update("vX.Y.Z")</code> (or <code>cso_toolkit_sync(target_version = "vX.Y.Z")</code> and a commit by hand), one pull request per consumer repository, and record which files changed.</p></li>
 </ol>
 </section>
 </section>
