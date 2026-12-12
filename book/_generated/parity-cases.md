@@ -54,11 +54,11 @@
 | `vendor_package_folder` | json | The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way | checked | checked | gap |
 | `vendor_update_command` | json | cso_toolkit_update against an offline upstream repository: the same branch, commit message, changed files, vendored bytes, manifest, pull-request body and printed commands, the same dry-run plan, and the same refusals | checked | checked | gap |
 | `vendor_update_path` | json | cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals | checked | checked | gap |
-| `verbosity_options` | json | dw_verbosity sets the dw.verbose and dw.debug options, leaves a setting it is not given unchanged, and invisibly returns the effective settings, where debug implies verbose | checked | gap | gap |
+| `verbosity_options` | json | dw_verbosity sets the session verbose and debug switches, leaves a setting it is not given unchanged, and returns the effective settings, where debug implies verbose | checked | checked | gap |
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | gap |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-55 cases: 117 language checks, 48 gaps, 0 divergences. A certificate records each check as a pass.
+55 cases: 118 language checks, 47 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
@@ -106,7 +106,6 @@ Gaps:
 - `vendor_package_folder`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)
 - `vendor_update_command`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)
 - `vendor_update_path`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)
-- `verbosity_options`, Python: Python has no dw_verbosity; each function takes verbose. (coverage matrix)
 - `verbosity_options`, Stata: Stata has no dw_verbosity. (coverage matrix)
 - `verify_z_mirror`, Stata: Stata has no dw_verify_z; dw_use compares the Z: copy itself. (coverage matrix)
 - `version_compare`, Stata: Stata has no vendoring helpers. (coverage matrix)

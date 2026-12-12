@@ -22,7 +22,7 @@
 | `dw_resolve_path` | Resolve a logical DW path to a filesystem path | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
 | `dw_is_canonical` | Test whether a path lives under a canonical deposit root | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
 | `dw_mkdir` | Recursive mkdir for the cso-toolkit Stata side | — | — | ✓ | [The IO contract](../chapters/31-io.qmd) |
-| `dw_verbosity` | Set toolkit verbosity for the session | ✓ | — | — | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
+| `dw_verbosity` | Set toolkit verbosity for the session | ✓ | ✓ | — | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `dw_toolkit_version` | Toolkit version that this `dw_io.R` was vendored from | ✓ | ✓ | — | [Vendoring and updates](../chapters/vendoring-and-updates.qmd) |
 | `dw_default_unicef_allowlist` | Standard URL-allowlist patterns for UNICEF-owned reference data | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
 | `dw_map_drive` | Map the configured network drive (default Z:) | — | — | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |

@@ -1,6 +1,6 @@
 {
   "id": "verbosity_options",
-  "title": "dw_verbosity sets the dw.verbose and dw.debug options, leaves a setting it is not given unchanged, and invisibly returns the effective settings, where debug implies verbose",
+  "title": "dw_verbosity sets the session verbose and debug switches, leaves a setting it is not given unchanged, and returns the effective settings, where debug implies verbose",
   "surface": [
     "dw_verbosity"
   ],
@@ -38,22 +38,18 @@
     "debug_off_options": {
       "verbose": false,
       "debug": false
-    },
-    "returns_invisibly": true
+    }
   },
   "languages": [
-    "r"
+    "r",
+    "python"
   ],
   "gaps": {
-    "python": {
-      "issue": "coverage matrix",
-      "reason": "Python has no dw_verbosity; each function takes verbose."
-    },
     "stata": {
       "issue": "coverage matrix",
       "reason": "Stata has no dw_verbosity."
     }
   },
-  "notes": "Calls in order, from unset options: (verbose TRUE, debug FALSE); (verbose FALSE, debug TRUE); no arguments; (debug FALSE). After the second call the option dw.verbose is FALSE but the returned verbose is TRUE, because debug implies verbose. The case restores the options it found.",
+  "notes": "Calls in order, from an unset switch: (verbose TRUE, debug FALSE); (verbose FALSE, debug TRUE); no arguments; (debug FALSE). The *_options keys are the switch as stored: R's options dw.verbose and dw.debug, Python's _state.dw_verbose and _state.dw_debug. After the second call the stored verbose is FALSE but the returned verbose is TRUE, because debug implies verbose. R returns invisibly, which its unit test checks; Python has no such notion. The case restores the switch it found.",
   "divergences": {}
 }
