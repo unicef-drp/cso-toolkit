@@ -71,7 +71,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../chapters/contributing.html" rel="next">
+<link href="../chapters/testing.html" rel="next">
 <link href="../chapters/44-versioning-release.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -309,8 +309,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../chapters/testing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">How the tests are organised</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../chapters/contributing.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Contributing</span></span></a>
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Contributing</span></span></a>
   </div>
 </li>
       </ul>
@@ -324,19 +330,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../chapters/51-microdata-archive.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">The microdata archive: archive, catalogue, tool</span></span></a>
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">The microdata archive: archive, catalogue, tool</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../chapters/52-ihsn-grammar.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">The IHSN convention and the folder grammar</span></span></a>
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">The IHSN convention and the folder grammar</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../chapters/53-datalib-api-conformance.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">The <code>datalib_*</code> API and its conformance suite</span></span></a>
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">The <code>datalib_*</code> API and its conformance suite</span></span></a>
   </div>
 </li>
       </ul>
@@ -350,13 +356,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../chapters/61-ecosystem.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">The UNICEF analytics ecosystem: three tiers</span></span></a>
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">The UNICEF analytics ecosystem: three tiers</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../chapters/62-unicefdata.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">unicefData: public child statistics in three languages</span></span></a>
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">unicefData: public child statistics in three languages</span></span></a>
   </div>
 </li>
       </ul>
@@ -570,7 +576,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <h2 data-number="14.3" class="anchored" data-anchor-id="what-a-case-checks"><span class="header-section-number">14.3</span> What a case checks</h2>
 <p>A case is a small JSON file. It gives: - <code>id</code> and <code>title</code>; - the <code>surface</code>: the public functions under test, by their exported names. It is a list when every language tests the same functions, or an object keyed by language when they differ (<code>reviewer_refuses_api</code> tests <code>dw_api_fetch</code> in R and Python and <code>dw_require_no_api</code> in Stata). An optional <code>surface_detail</code> says more in words. A case that tests an internal helper has an empty list and says which helper in <code>surface_detail</code>; - the <code>kind</code>; - the <code>fixtures</code> it reads; - <code>languages</code>: those expected to run it; - <code>gaps</code> and <code>divergences</code> (see below).</p>
 <p>There are two kinds.</p>
-<p><strong><code>values</code></strong>: the data a call returns. The case lists the <code>columns</code> to compare, the <code>keys</code> that identify a row, a numeric <code>tolerance</code> (default <code>1e-9</code>) and, optionally, the expected number of <code>rows</code>. - The <strong>reference</strong> is R’s output. A round-trip case sets <code>"reference": "fixture"</code> and compares every language, R included, with the input file itself. - <strong>Cells</strong> are compared after normalisation: - <code>""</code>, <code>NA</code>, <code>NaN</code>, <code>nan</code>, <code>.</code> and <code>None</code> all count as missing, since CSV cannot tell them apart and each language spells missing its own way; - numbers are equal when <code>|a − b| ≤ tolerance × max(1, |a|, |b|)</code>, so <code>1e+05</code> and <code>100000</code> agree; - anything else is a string and must match exactly; - column names are compared without regard to case. - Rows are sorted by the keys before comparing, so row order never matters. A different row count is a failure.</p>
+<p><strong><code>values</code></strong>: the data a call returns. The case lists the <code>columns</code> to compare, the <code>keys</code> that identify a row, a numeric <code>tolerance</code> (default <code>1e-9</code>) and, optionally, the expected number of <code>rows</code>. - The <strong>reference</strong> is R’s output. A round-trip case sets <code>"reference": "fixture"</code> and compares every language, R included, with the input file itself. A golden case sets <code>"reference": "expected"</code> and compares every language, R included, with a committed table, <code>conformance/fixtures/expected/&lt;id&gt;.csv</code>. Against R alone, a change that moved R and Python the same way would pass; against the committed table it fails, and the pull request that means it must change the table too. - <strong>Cells</strong> are compared after normalisation: - <code>""</code>, <code>NA</code>, <code>NaN</code>, <code>nan</code>, <code>.</code> and <code>None</code> all count as missing, since CSV cannot tell them apart and each language spells missing its own way; - numbers are equal when <code>|a − b| ≤ tolerance × max(1, |a|, |b|)</code>, so <code>1e+05</code> and <code>100000</code> agree; - anything else is a string and must match exactly; - column names are compared without regard to case. - Rows are sorted by the keys before comparing, so row order never matters. A different row count is a failure.</p>
 <p><strong><code>json</code></strong>: a small record of what happened, compared with the <code>expect</code> block of the case. Examples: did the call stop, did the message carry the <code>[cso_toolkit.&lt;fn&gt;]</code> envelope, was a file written, how many rows were added. - Each key in <code>expect</code> must match. - Numbers compare as numbers, so <code>1</code> and <code>1.0</code> agree, and nested objects compare without regard to key order. - Extra keys in the output are ignored.</p>
 <p>The json kind is how behaviour that has no data output is checked: refusals, guards, sidecars and lifecycle states.</p>
 </section>
@@ -1506,7 +1512,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">sh</span> tools/certify <span class="at">--record</span>                     <span class="co"># all three languages; write and commit the certificate</span></span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="fu">sh</span> tools/certify <span class="at">--verify</span>                     <span class="co"># is there a passing certificate for this tree?</span></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sh</span> tools/certify <span class="at">--lint</span>                       <span class="co"># are the case files well formed? (runs no language)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Every run first checks what <code>--lint</code> checks, and stops if anything is wrong: - each case file is a JSON object with the fields its kind needs (<code>id</code>, <code>title</code>, <code>kind</code>, <code>fixtures</code> and <code>languages</code>; <code>columns</code> and <code>keys</code> for a values case; a non-empty <code>expect</code> for a json case), each <code>gaps</code> and <code>divergences</code> entry has a string <code>issue</code> and <code>reason</code>, any <code>tolerance</code> is a non-negative number, and <code>"reference": "fixture"</code> comes with a fixture; - each id matches its file name, and no id is retired; - every case a committed certificate records still has a case file, or is retired; - each Stata suite ends with <code>global cert_suite_done 1</code>.</p>
+<p>Every run first checks what <code>--lint</code> checks, and stops if anything is wrong: - each case file is a JSON object with the fields its kind needs (<code>id</code>, <code>title</code>, <code>kind</code>, <code>fixtures</code> and <code>languages</code>; <code>columns</code> and <code>keys</code> for a values case; a non-empty <code>expect</code> for a json case), each <code>gaps</code> and <code>divergences</code> entry has a string <code>issue</code> and <code>reason</code>, any <code>tolerance</code> is a non-negative number, <code>reference</code> is <code>"fixture"</code> or <code>"expected"</code> if present, <code>"reference": "fixture"</code> comes with a fixture and <code>"reference": "expected"</code> with its table in <code>conformance/fixtures/expected/</code>; - each id matches its file name, and no id is retired; - every case a committed certificate records still has a case file, or is retired; - each Stata suite ends with <code>global cert_suite_done 1</code>.</p>
 <p>The <code>Conformance</code> workflow runs <code>--lint</code> on pull requests into <code>develop</code> and <code>main</code>, in its <code>compare</code> job (which runs once the R and Python jobs pass). <code>--record</code>, <code>--verify</code> and <code>--lint</code> are separate modes; give one.</p>
 <p>Environment variables: - <code>CSO_PYTHON</code>: a Python with the toolkit’s dependencies, for the Python driver; - <code>CSO_RSCRIPT</code>: Rscript, if it is not on the PATH; - <code>STATA_EXE</code>: the Stata executable, if it is not in a usual folder.</p>
 <p>On Windows, a typical call from Git Bash is:</p>
@@ -1520,7 +1526,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <ol type="1">
 <li><p>Write <code>conformance/cases/&lt;id&gt;.json</code>, copying a case of the same kind; the <code>id</code> is the file name. List every language either in <code>languages</code> or in <code>gaps</code>, with the issue (or “coverage matrix”) and a one-line reason. Name the functions under test in <code>surface</code>, by their exported names only, and run <code>sh tools/docs-tables</code> so the coverage table picks the case up.</p>
 <p><strong>An id is permanent.</strong> Certificates and the gap register name cases by id, so an id keeps one meaning for ever. When a case is removed, or changes so much that its old results no longer describe it, add its id to <code>conformance/retired_ids.txt</code> with the date and the reason, and give any replacement a new id. <code>--lint</code> fails when a case uses a retired id, and when a case some committed certificate records has disappeared without its id being retired.</p></li>
-<li><p>Add any input file to <code>conformance/fixtures/</code>. Prefer a small, purpose-built file that exercises the edge you care about: missing values, an all-missing group, a duplicate key.</p></li>
+<li><p>Add any input file to <code>conformance/fixtures/</code>. Prefer a small, purpose-built file that exercises the edge you care about: missing values, an all-missing group, a duplicate key. For a values case whose output does not depend on the day, the machine or the user, also commit the expected table as <code>conformance/fixtures/expected/&lt;id&gt;.csv</code> (the case’s columns, one row each, checked by hand) and set <code>"reference": "expected"</code>. Run <code>python tools/sync_fixtures.py</code> and describe each new file in the manifest.</p></li>
 <li><p>Add a function named after the id to each driver that implements it:</p>
 <ul>
 <li><code>driver_r.R</code>: an entry in the <code>cases</code> list;</li>
@@ -2031,8 +2037,8 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../chapters/contributing.html" class="pagination-link" aria-label="Contributing">
-        <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Contributing</span></span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../chapters/testing.html" class="pagination-link" aria-label="How the tests are organised">
+        <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">How the tests are organised</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
