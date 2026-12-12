@@ -183,6 +183,16 @@ def compare_fold_strings(cid: str) -> None:
               "changed": int(s["changed"])}, cid)
 
 
+def compare_float_text(cid: str) -> None:
+    plain()
+    cur = pd.DataFrame({"TIME_PERIOD": [2020.0, 2021.0], "OBS_VALUE": [1.0, 2.5], "x": [0.1 + 0.2, 1.0]})
+    ref = pd.DataFrame({"TIME_PERIOD": [2020, 2021], "OBS_VALUE": [1, 2], "x": [0.3, 1.0]})
+    r = m.dw_compare(cur, ref, by=["TIME_PERIOD"], value_cols=["OBS_VALUE", "x"])
+    s = r["summary"].iloc[0]
+    out_json({"added": int(s["added"]), "removed": int(s["removed"]), "changed": int(s["changed"]),
+              "changed_keys": [str(k) for k in r["changed"]["TIME_PERIOD"]]}, cid)
+
+
 def aggregate_weighted_mean(cid: str) -> None:
     plain()
     x = m.dw_use(fx("aggregate_input.csv"))
@@ -1889,6 +1899,7 @@ CASES = {
     "provenance_sidecar": provenance_sidecar,
     "compare_counts": compare_counts,
     "compare_fold_strings": compare_fold_strings,
+    "compare_float_text": compare_float_text,
     "aggregate_weighted_mean": aggregate_weighted_mean,
     "aggregate_total": aggregate_total,
     "version_compare": version_compare,

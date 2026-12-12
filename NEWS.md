@@ -86,6 +86,12 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **Python `dw_compare()` matches a float column with an integer or text
+  column of the same values, as R does (#399).** It wrote 2020.0 as
+  `"2020.0"`, so a `by` key stored as float reported every row as added
+  and removed, and an exact `value_cols` column reported equal values as
+  changed. Floats are now written with 15 significant digits, as R's
+  `as.character()` writes them. New parity case `compare_float_text`.
 - `cso_toolkit_sync()` and `cso_toolkit_pull()` now keep a manifest's
   `files:` block equal to the vendored files, in R and Python (#369).
   A file the update adds gets a hash line, the line of a file no longer
