@@ -73,7 +73,7 @@ A case is a small JSON file. It gives:
 There are two kinds.
 
 **`values`**: the data a call returns. The case lists the `columns` to compare, the `keys` that identify a row, a numeric `tolerance` (default `1e-9`) and, optionally, the expected number of `rows`.
-- The **reference** is R's output. A round-trip case sets `"reference": "fixture"` and compares every language, R included, with the input file itself.
+- The **reference** is R's output. A round-trip case sets `"reference": "fixture"` and compares every language, R included, with the input file itself. A golden case sets `"reference": "expected"` and compares every language, R included, with a committed table, `conformance/fixtures/expected/<id>.csv`. Against R alone, a change that moved R and Python the same way would pass; against the committed table it fails, and the pull request that means it must change the table too.
 - **Cells** are compared after normalisation:
   - `""`, `NA`, `NaN`, `nan`, `.` and `None` all count as missing, since CSV cannot tell them apart and each language spells missing its own way;
   - numbers are equal when `|a − b| ≤ tolerance × max(1, |a|, |b|)`, so `1e+05` and `100000` agree;
@@ -161,7 +161,7 @@ sh tools/certify --lint                       # are the case files well formed? 
 ```
 
 Every run first checks what `--lint` checks, and stops if anything is wrong:
-- each case file is a JSON object with the fields its kind needs (`id`, `title`, `kind`, `fixtures` and `languages`; `columns` and `keys` for a values case; a non-empty `expect` for a json case), each `gaps` and `divergences` entry has a string `issue` and `reason`, any `tolerance` is a non-negative number, and `"reference": "fixture"` comes with a fixture;
+- each case file is a JSON object with the fields its kind needs (`id`, `title`, `kind`, `fixtures` and `languages`; `columns` and `keys` for a values case; a non-empty `expect` for a json case), each `gaps` and `divergences` entry has a string `issue` and `reason`, any `tolerance` is a non-negative number, `reference` is `"fixture"` or `"expected"` if present, `"reference": "fixture"` comes with a fixture and `"reference": "expected"` with its table in `conformance/fixtures/expected/`;
 - each id matches its file name, and no id is retired;
 - every case a committed certificate records still has a case file, or is retired;
 - each Stata suite ends with `global cert_suite_done 1`.
@@ -188,7 +188,7 @@ The harness has its own tests in `conformance/tests/test_certify.py`. They write
 1. Write `conformance/cases/<id>.json`, copying a case of the same kind; the `id` is the file name. List every language either in `languages` or in `gaps`, with the issue (or "coverage matrix") and a one-line reason. Name the functions under test in `surface`, by their exported names only, and run `sh tools/docs-tables` so the coverage table picks the case up.
 
    **An id is permanent.** Certificates and the gap register name cases by id, so an id keeps one meaning for ever. When a case is removed, or changes so much that its old results no longer describe it, add its id to `conformance/retired_ids.txt` with the date and the reason, and give any replacement a new id. `--lint` fails when a case uses a retired id, and when a case some committed certificate records has disappeared without its id being retired.
-2. Add any input file to `conformance/fixtures/`. Prefer a small, purpose-built file that exercises the edge you care about: missing values, an all-missing group, a duplicate key.
+2. Add any input file to `conformance/fixtures/`. Prefer a small, purpose-built file that exercises the edge you care about: missing values, an all-missing group, a duplicate key. For a values case whose output does not depend on the day, the machine or the user, also commit the expected table as `conformance/fixtures/expected/<id>.csv` (the case's columns, one row each, checked by hand) and set `"reference": "expected"`. Run `python tools/sync_fixtures.py` and describe each new file in the manifest.
 3. Add a function named after the id to each driver that implements it:
    - `driver_r.R`: an entry in the `cases` list;
    - `driver_python.py`: a function plus an entry in `CASES`;

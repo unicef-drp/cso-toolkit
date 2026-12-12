@@ -62,6 +62,16 @@ adopath ++ "`repo'/stata/src/"
 run "`repo'/stata/tests/_helpers.do"
 ```
 
+## Golden outputs
+
+A test that compares two languages with each other cannot see a change that moves both the same way. So the output each check expects is committed:
+
+- a json parity case keeps it in its own `expect` field;
+- a values parity case whose output does not depend on the day, the machine or the user sets `"reference": "expected"`, and every language, R included, is compared with `conformance/fixtures/expected/<id>.csv`;
+- unit tests assert the values they expect.
+
+A change to an output therefore changes a committed file in the same pull request, and the diff shows the before and after. A table is written once from the reference implementation's output and checked by hand before it is committed; it is never regenerated just to make a test pass.
+
 ## The API-surface lock
 
 `conformance/fixtures/expected/api_surface.json` lists every exported function in R and Python with its arguments and their defaults, and every public Stata command with its `syntax` statement. A test in each language compares the code with the file: `test-api_surface.R`, `test_api_surface.py`, and, for Stata, `tools/test_api_surface.py`, which reads the `.ado` files and so runs in CI without Stata.
