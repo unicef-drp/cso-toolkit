@@ -22,18 +22,18 @@
 | `io_roundtrip_csv` | values, fixture | Read a CSV, save it with dw_save, read it back: the values survive | checked | checked | checked |
 | `io_roundtrip_dta` | values, fixture | Read a CSV, save it as .dta, read the .dta back: the values survive | checked | checked | checked |
 | `isid_keys` | json | dw_isid accepts unique keys and empty data, and refuses duplicates (NA keys included) and unknown keys with the envelope | checked | checked | gap |
-| `map_drive_dryrun` | json | dw_map_drive resolves the letter and share from its options or the user config, and a dry run maps nothing; a local disk counts as mapped, discover reports no share on it, and a missing share stops with the envelope | gap | gap | checked |
+| `map_drive_dryrun` | json | dw_map_drive resolves the letter and share from its options or the user config, and a dry run maps nothing; a local disk counts as mapped, discover reports no share on it, and a missing share stops with the envelope | checked | checked | checked |
 | `markdown_report` | json | generate_markdown_report and process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file | checked | checked | gap |
 | `markdown_report_noise` | json | generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages | checked | checked | gap |
 | `merge_cardinality` | json | dw_merge left-joins in left order, reads `using` from a path, warns on each side whose duplicates contradict `how`, and refuses an unknown `how` | checked | checked | gap |
-| `mkdir_nested` | json | dw_mkdir creates every missing folder of a nested path, accepts backslashes, runs again without error, and refuses a missing parent with the envelope, creating nothing | gap | gap | checked |
+| `mkdir_nested` | json | dw_mkdir creates every missing folder of a nested path, accepts backslashes, runs again without error, and refuses a missing parent with the envelope, creating nothing | checked | checked | checked |
 | `nestweight_redistribute` | values | dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0 | checked | checked | gap |
 | `pop_from_cache` | values | dw_pop reads the cached World Bank population, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for | checked | checked | gap |
 | `project_scaffold` | values | create_research_project and create_official_stats_project write the same files with the same bytes, vendored helpers and manifest included | checked | checked | gap |
 | `project_scaffold_guards` | json | the project generators stop with the envelope on a missing or unknown collaboration model, on a file that differs (before writing anything), and when vendoring is pointed at a folder that is not a clone, or at a missing tag; a second run changes nothing; overwrite replaces | checked | checked | gap |
 | `provenance_diff_status` | json | dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart | checked | checked | gap |
 | `provenance_sidecar` | json | dw_save writes a sidecar with the shared keys, and its sha256 is the file's | checked | checked | checked |
-| `publish_dry_run` | json | dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission | checked | gap | gap |
+| `publish_dry_run` | json | dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission | checked | checked | gap |
 | `region_map` | json | dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope | checked | gap | gap |
 | `regions_append` | json | dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the cached World Bank population, warns with the envelope about countries in no group, and refuses bad input with the envelope; dw_regions, its old name, returns the same rows | checked | gap | gap |
 | `review_profile_checks` | json | review_profile runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file | checked | checked | gap |
@@ -58,7 +58,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | gap |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-55 cases: 118 language checks, 47 gaps, 0 divergences. A certificate records each check as a pass.
+55 cases: 123 language checks, 42 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
@@ -73,19 +73,14 @@ Gaps:
 - `compare_diagnose`, Stata: Stata's dw_compare reports per-column counts (r(col_changed)), not the profile. (#111)
 - `deposit_fetch_inputs`, Stata: Route via R or Python: Stata reads the fetched inputs with dw_use. (#152)
 - `isid_keys`, Stata: Stata has no dw_isid; Stata's own isid does the check. (coverage matrix)
-- `map_drive_dryrun`, R: R has no dw_map_drive; the drive is mapped outside R. (coverage matrix)
-- `map_drive_dryrun`, Python: Python has no dw_map_drive; the drive is mapped outside Python. (coverage matrix)
 - `markdown_report`, Stata: Stata has no Markdown report helpers. (coverage matrix)
 - `markdown_report_noise`, Stata: Stata has no Markdown report helpers. (coverage matrix)
 - `merge_cardinality`, Stata: Stata has no dw_merge; Stata's own merge asserts the cardinality. (coverage matrix)
-- `mkdir_nested`, R: R uses dir.create(recursive = TRUE); it has no dw_mkdir. (coverage matrix)
-- `mkdir_nested`, Python: Python uses Path.mkdir(parents=True); it has no dw_mkdir. (coverage matrix)
 - `nestweight_redistribute`, Stata: Stata has no dw_nestweight. (coverage matrix)
 - `pop_from_cache`, Stata: Stata has no API helpers. (coverage matrix)
 - `project_scaffold`, Stata: Stata has no project or sector-script generators. (coverage matrix)
 - `project_scaffold_guards`, Stata: Stata has no project or sector-script generators. (coverage matrix)
 - `provenance_diff_status`, Stata: Route via R or Python: run-level comparison of sidecars. (#152)
-- `publish_dry_run`, Python: Python has no dw_publish. (coverage matrix)
 - `publish_dry_run`, Stata: Stata has no dw_publish. (coverage matrix)
 - `region_map`, Python: Python has no dw_groupings. (#339)
 - `region_map`, Stata: Stata has no dw_groupings. (#339)

@@ -6,4 +6,4 @@
 | `dw_api_cached` | Yes | Yes | Route via R or Python |
 | `dw_api_inventory` | Yes | Yes | Route via R or Python |
 | `dw_require_no_api` (reviewer gate) | defined by the generated profile | defined by the generated profile | Yes (`dw_require_no_api.ado`) |
-| `dw_publish` (Helix submission) | Yes: a dry-run stub (`dry_run = TRUE`, the default, returns a validated payload); `dry_run = FALSE` stops until live submission lands (#15) | Planned (#15) | n/a (API-side capability) |
+| `dw_publish` (Helix submission) | Yes: a dry-run stub (`dry_run = TRUE`, the default, returns a validated payload); `dry_run = FALSE` stops until live submission lands (#15) | Yes: the same dry-run stub (`dry_run=True` returns the validated payload); `dry_run=False` raises until live submission lands (#15) | n/a (API-side capability) |

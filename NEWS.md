@@ -8,6 +8,19 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **`dw_mkdir()` and `dw_map_drive()` in R and Python.** Both were Stata
+  commands. `dw_mkdir(parent, newfolders)` creates every missing folder
+  under an existing parent, accepts `/` or `\`, does nothing the second
+  time, and refuses a missing parent with the error envelope, creating
+  nothing (`dir.create(recursive = TRUE)` and `os.makedirs` would create
+  a mistyped parent too). `dw_map_drive()` maps the network drive with
+  `net use` on Windows, from `letter` and `unc` or from `dwZDrive` and
+  `dwZDriveUNC` in `user_config.yml` (the user's block, then the top
+  level), with `persistent`, `force`, `dryrun` and `discover` as in
+  Stata; it returns `status`, `letter` and `unc`. Off Windows it refuses
+  with the envelope. The parity cases `mkdir_nested` and
+  `map_drive_dryrun` now run in all three languages: R's two gaps and
+  two of Python's are closed.
 - **`dw_verbosity()` in Python.** The session switch for progress and
   troubleshooting messages, as in R: `dw_verbosity(verbose=, debug=)`
   stores it in `_state.dw_verbose` and `_state.dw_debug` (new

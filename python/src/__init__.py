@@ -38,6 +38,8 @@ from .dw_io import (
 # Inputs from the canonical deposit (dw_deposit.py) and run provenance
 # (dw_provenance.py); ports of the R helpers (#152)
 from .dw_deposit import dw_check_deposit, dw_fetch_inputs
+from .dw_mkdir import dw_mkdir
+from .dw_map_drive import dw_map_drive
 from .dw_provenance import dw_provenance_diff, dw_read_provenance
 
 # Collaboration model (dw_project.py)
@@ -127,6 +129,8 @@ __all__ = [
     "dw_root", "dw_default_unicef_allowlist",
     "dw_toolkit_version",
     "dw_verbosity",
+    "dw_mkdir",
+    "dw_map_drive",
     # Deposit inputs and run provenance
     "dw_fetch_inputs", "dw_check_deposit", "dw_read_provenance", "dw_provenance_diff",
     # Collaboration model

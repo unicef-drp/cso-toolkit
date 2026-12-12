@@ -220,6 +220,54 @@ cases <- list(
 		              debug_off = e, debug_off_options = e_opt), id)
 	},
 
+	mkdir_nested = function(id) {
+		d <- .cert_fresh(id)
+		pre <- dir.exists(file.path(d, "a"))
+		ret <- dw_mkdir(d, "a/b/c", verbose = FALSE)
+		made <- dir.exists(file.path(d, "a/b/c"))
+		again <- is.null(tryCatch({dw_mkdir(d, "a/b/c", verbose = FALSE); NULL}, error = identity))
+		dw_mkdir(d, "a/b/e", verbose = FALSE)
+		sib <- dir.exists(file.path(d, "a/b/e")) && dir.exists(file.path(d, "a/b/c"))
+		dw_mkdir(d, "x\\y", verbose = FALSE)
+		bs <- dir.exists(file.path(d, "x/y"))
+		e <- tryCatch({dw_mkdir(file.path(d, "absent"), "z", verbose = FALSE); NULL}, error = identity)
+		out_json(list(fresh_folder = !pre, created = made, returns_folder = identical(ret, paste0(d, "/a/b/c")),
+		              second_run_ok = again, sibling_added = sib, backslashes_split = bs,
+		              missing_parent_refused = !is.null(e),
+		              missing_parent_envelope = !is.null(e) && is_envelope(e),
+		              missing_parent_not_created = !dir.exists(file.path(d, "absent"))), id)
+	},
+
+	map_drive_dryrun = function(id) {
+		# Dry runs and discover only: no drive is mapped or removed. The letter is
+		# one with no drive behind it; C: is a local disk with no share behind it.
+		d <- .cert_fresh(id)
+		free <- ""
+		for (l in c("q", "r", "t", "u", "v", "w", "x", "y", "p", "o", "n", "m", "l", "k", "j", "i", "h", "g")) {
+			if (!dir.exists(paste0(l, ":/"))) { free <- l; break }
+		}
+		FREE <- paste0(toupper(free), ":")
+		q <- function(...) dw_map_drive(..., verbose = FALSE)
+		x <- q(letter = free, unc = "\\\\host\\share", dryrun = TRUE)
+		c0 <- q(letter = "c", unc = "\\\\host\\share", dryrun = TRUE)
+		cfg <- file.path(d, "map_drive_cfg.yml")
+		writeLines(c("dw_mode: reviewer", sprintf('dwZDrive: "%s:/"', free), "dwZDriveUNC: '\\\\srv\\dwshare'"), cfg)
+		g <- q(config = cfg, dryrun = TRUE)
+		o <- q(config = cfg, letter = "c", dryrun = TRUE)
+		cfg2 <- file.path(d, "map_drive_cfg2.yml")
+		writeLines(c("dw_mode: reviewer", sprintf('dwZDrive: "%s:/"', free)), cfg2)
+		e <- tryCatch({q(config = cfg2, dryrun = TRUE); NULL}, error = identity)
+		dsc <- q(letter = "c", discover = TRUE)
+		out_json(list(explicit_dryrun = x$status == "dryrun", explicit_letter_normalised = x$letter == FREE,
+		              explicit_unc = x$unc == "\\\\host\\share",
+		              local_disk_already_mapped = c0$status == "already-mapped", local_disk_letter = c0$letter == "C:",
+		              config_dryrun = g$status == "dryrun", config_letter = g$letter == FREE,
+		              config_unc = g$unc == "\\\\srv\\dwshare",
+		              option_overrides_config = o$letter == "C:" && o$unc == "\\\\srv\\dwshare",
+		              no_share_refused = !is.null(e), no_share_envelope = !is.null(e) && is_envelope(e),
+		              discover_letter = dsc$letter == "C:", discover_local_disk_has_no_share = dsc$unc == ""), id)
+	},
+
 	publish_dry_run = function(id) {
 		d <- .cert_fresh(id)
 		p <- file.path(d, "artifact.csv")

@@ -19,16 +19,16 @@
 | `dw_root` | `root_resolve_paths` | `root_resolve_paths` | — |
 | `dw_resolve_path` | `root_resolve_paths` | `root_resolve_paths` | — |
 | `dw_is_canonical` | `canonical_paths` | `canonical_paths` | — |
-| `dw_mkdir` | — | — | `mkdir_nested` |
+| `dw_mkdir` | `mkdir_nested` | `mkdir_nested` | `mkdir_nested` |
 | `dw_verbosity` | `verbosity_options` | `verbosity_options` | — |
 | `dw_toolkit_version` | `toolkit_version_stamp` | `toolkit_version_stamp` | — |
 | `dw_default_unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` | — |
-| `dw_map_drive` | — | — | `map_drive_dryrun` |
+| `dw_map_drive` | `map_drive_dryrun` | `map_drive_dryrun` | `map_drive_dryrun` |
 | `dw_api_fetch` | `reviewer_refuses_api` | `reviewer_refuses_api` | — |
 | `dw_api_cached` | `api_cached_read` | `api_cached_read` | — |
 | `dw_api_inventory` | `api_inventory` | `api_inventory` | — |
 | `dw_require_no_api` | — | — | `reviewer_refuses_api` |
-| `dw_publish` | `publish_dry_run` | — | — |
+| `dw_publish` | `publish_dry_run` | `publish_dry_run` | — |
 | `aggregate_data` | `aggregate_v1` | `aggregate_v1` | — |
 | `aggregate_data_v2` | `aggregate_total`, `aggregate_weighted_mean` | `aggregate_total`, `aggregate_weighted_mean` | — |
 | `apply_time_window` | `time_window_latest` | `time_window_latest` | — |
@@ -54,7 +54,7 @@
 | `test_scripts` | `script_rules` | `script_rules` | — |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 47 of 47; Python 43 of 43; Stata 8 of 8. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
+Functions with at least one case: R 49 of 49; Python 46 of 46; Stata 8 of 8. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 
