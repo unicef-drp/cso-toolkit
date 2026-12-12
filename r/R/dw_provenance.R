@@ -54,11 +54,13 @@
 #' @family io
 #' @export
 #' @examples
-#' \dontrun{
-#' prov <- dw_read_provenance("outputs/consolidated.csv")
-#' prov$sha256
-#' prov$metadata$inputs
-#' }
+#' out <- file.path(tempfile("prov_"), "consolidated.csv")
+#' dir.create(dirname(out))
+#' dw_save(data.frame(REF_AREA = "AAA", OBS_VALUE = 1), path = out,
+#'         metadata = list(source = "example"), verbose = FALSE)
+#' prov <- dw_read_provenance(out, verbose = FALSE)
+#' nchar(prov$sha256)
+#' prov$metadata$source
 dw_read_provenance <- function(path, verbose = NULL, debug = NULL) {
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	sidecar <- if (grepl("\\.provenance\\.json$", path)) path else paste0(path, ".provenance.json")
@@ -148,13 +150,19 @@ dw_read_provenance <- function(path, verbose = NULL, debug = NULL) {
 #' @family io
 #' @export
 #' @examples
-#' \dontrun{
-#' previous <- dw_read_provenance(out_csv)   # before overwriting
-#' dw_save(result, path = out_csv,
-#'         metadata = list(inputs = manifest[, c("file", "sha256", "origin")]))
-#' run <- dw_provenance_diff(previous, out_csv)
+#' # Read the record before overwriting the output, then compare
+#' out <- file.path(tempfile("prov_"), "consolidated.csv")
+#' dir.create(dirname(out))
+#' inputs <- data.frame(file = "a.csv", sha256 = strrep("0", 64))
+#' dw_save(data.frame(OBS_VALUE = 1), path = out,
+#'         metadata = list(inputs = inputs), verbose = FALSE)
+#' previous <- dw_read_provenance(out, verbose = FALSE)
+#' inputs$sha256 <- strrep("1", 64)
+#' dw_save(data.frame(OBS_VALUE = 2), path = out, overwrite = TRUE,
+#'         metadata = list(inputs = inputs), verbose = FALSE)
+#' run <- dw_provenance_diff(previous, out, warn = FALSE, verbose = FALSE)
 #' run$status
-#' }
+#' run$inputs_changed
 dw_provenance_diff <- function(previous, current, inputs_key = "inputs",
                                warn = TRUE, verbose = NULL, debug = NULL) {
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d

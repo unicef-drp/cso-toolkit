@@ -32,13 +32,24 @@ design: callers act on the returned `status` rather than seeing an
 immediate `stop()`.
 }
 \examples{
+# A Teams file and its Z: copy, both made here in a temporary folder
+root <- tempfile("verify_z_")
+for (side in c("teams", "z")) {
+  dir.create(file.path(root, side), recursive = TRUE)
+  writeLines(c("REF_AREA,OBS_VALUE", "AAA,1"),
+             file.path(root, side, "dw_ed_edu.csv"))
+}
+teamsFolderCanonical <- file.path(root, "teams")
+dwZDrive <- file.path(root, "z")
+dw_z_available <- TRUE
+p <- file.path(root, "teams", "dw_ed_edu.csv")
+dw_verify_z(p, verbose = FALSE)$status
+dw_verify_z(p, compare = "sha256", verbose = FALSE)$status
+rm(teamsFolderCanonical, dwZDrive, dw_z_available)
+
 \dontrun{
+# On a producer laptop, after the profile has run
 p <- dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
-
-# Fast check: same size as the Z: copy?
-dw_verify_z(p)$status
-
-# Deep check: same bytes?
 res <- dw_verify_z(p, compare = "sha256")
 if (res$status == "sha256_mismatch") stop("Z: copy differs: ", p)
 }

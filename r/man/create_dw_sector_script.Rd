@@ -47,10 +47,11 @@ the DW-Production layout: scripts land at
 DW-Production repo root.
 }
 \examples{
-\dontrun{
-# From the DW-Production repo root, scaffold the WASH sector:
-create_dw_sector_script("WASH", "ws")
-}
+# From the DW-Production repository root (here a temporary folder)
+d <- tempfile("dw_")
+dir.create(d)
+path <- create_dw_sector_script("WASH", "ws", project_root = d, verbose = FALSE)
+sub(d, "", path, fixed = TRUE)
 }
 \seealso{
 [create_sector_script()] (the generic underlying helper).

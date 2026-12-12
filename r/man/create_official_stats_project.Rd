@@ -148,14 +148,12 @@ As [create_research_project()], with the
 }
 
 \examples{
-\dontrun{
-create_official_stats_project("C:/GitHub/DW-Nutrition",
-                              collaboration = "single-producer",
-                              title = "Nutrition indicators pipeline",
-                              vendor = TRUE,
-                              toolkit_source = "C:/GitHub/cso-toolkit",
-                              toolkit_version = "v0.9.1")
-}
+path <- file.path(tempfile("official_"), "dw-nutrition")
+res <- create_official_stats_project(path, "single-producer",
+                                     title = "Nutrition indicators pipeline",
+                                     verbose = FALSE)
+table(res$status)
+dw_collaboration(root = path, verbose = FALSE)
 }
 \seealso{
 [create_research_project()]; [create_profile()];

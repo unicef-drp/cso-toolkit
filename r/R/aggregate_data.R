@@ -57,17 +57,11 @@ if (!exists(".cso_wmean", mode = "function", inherits = TRUE)) {
 #' @family aggregate
 #' @export
 #' @examples
-#' \dontrun{
-#' library(dplyr)
-#' library(tidyr)
-#' data <- data.frame(
-#'   region = rep(c("North", "South"), each = 5),
-#'   value  = c(1:10),
-#'   weight = c(5:14)
-#' )
-#' aggregate_data(data, value = "value", weight = "weight", by = "region",
+#' df <- data.frame(region = rep(c("North", "South"), each = 5),
+#'                  value  = 1:10,
+#'                  weight = 5:14)
+#' aggregate_data(df, value = "value", weight = "weight", by = "region",
 #'                global = TRUE, method = "mean")
-#' }
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 #'   set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].

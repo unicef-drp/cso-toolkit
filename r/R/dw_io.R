@@ -294,10 +294,13 @@ dw_verbosity <- function(verbose = NULL, debug = NULL) {
 #'   troubleshooting. `NULL` (default) inherits `getOption("dw.debug", FALSE)`.
 #'   See [dw_verbosity()].
 #' @examples
+#' teamsWrkData <- file.path(tempdir(), "wrk")
+#' dw_root("wrk")
+#' rm(teamsWrkData)
+#'
 #' \dontrun{
 #' # After the profile has run: the working-data root for this session's
 #' # mode (the canonical deposit for a producer, the sandbox for a reviewer)
-#' dw_root("wrk")
 #' file.path(dw_root("raw"), "_apis")
 #' }
 #' @export
@@ -333,10 +336,10 @@ dw_root <- function(kind = c("wrk", "raw", "meta"), debug = NULL) {
 #' @return Character. Absolute filesystem path.
 #'
 #' @examples
-#' \dontrun{
+#' teamsWrkData <- file.path(tempdir(), "wrk")
 #' dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 #' dw_resolve_path(path = "ed/dw_ed_edu.csv", kind = "wrk")
-#' }
+#' rm(teamsWrkData)
 #' @seealso [dw_is_canonical()] to test whether a resolved path lies under
 #' a canonical root; [dw_save()] and [dw_use()] which call this helper
 #' internally.
@@ -792,13 +795,24 @@ dw_toolkit_version <- function(debug = NULL) {
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
 #' @examples
+#' # A Teams file and its Z: copy, both made here in a temporary folder
+#' root <- tempfile("verify_z_")
+#' for (side in c("teams", "z")) {
+#'   dir.create(file.path(root, side), recursive = TRUE)
+#'   writeLines(c("REF_AREA,OBS_VALUE", "AAA,1"),
+#'              file.path(root, side, "dw_ed_edu.csv"))
+#' }
+#' teamsFolderCanonical <- file.path(root, "teams")
+#' dwZDrive <- file.path(root, "z")
+#' dw_z_available <- TRUE
+#' p <- file.path(root, "teams", "dw_ed_edu.csv")
+#' dw_verify_z(p, verbose = FALSE)$status
+#' dw_verify_z(p, compare = "sha256", verbose = FALSE)$status
+#' rm(teamsFolderCanonical, dwZDrive, dw_z_available)
+#'
 #' \dontrun{
+#' # On a producer laptop, after the profile has run
 #' p <- dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
-#'
-#' # Fast check: same size as the Z: copy?
-#' dw_verify_z(p)$status
-#'
-#' # Deep check: same bytes?
 #' res <- dw_verify_z(p, compare = "sha256")
 #' if (res$status == "sha256_mismatch") stop("Z: copy differs: ", p)
 #' }
@@ -854,12 +868,8 @@ dw_verify_z <- function(path, compare = c("size", "sha256"), verbose = NULL, deb
 #' of duplicates when it fails.
 #'
 #' @examples
-#' \dontrun{
-#' library(dplyr)
 #' df <- data.frame(REF_AREA = c("AGO", "BFA"), value = c(1, 2))
 #' dw_isid(df, keys = "REF_AREA")
-#' }
-#'
 #' @seealso [dw_save()] (auto-invokes `dw_isid` when an `isid =` argument
 #' is passed).
 #' @family io
@@ -1052,16 +1062,25 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' @return Invisibly, the resolved output `path`.
 #'
 #' @examples
+#' teamsWrkData <- file.path(tempfile("save_"), "wrk")
+#' out <- dw_save(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)),
+#'                name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
+#'                isid = "REF_AREA", metadata = list(vintage = "2026-05"),
+#'                verbose = FALSE)
+#' basename(out)
+#' file.exists(paste0(out, ".provenance.json"))
+#' rm(teamsWrkData)
+#'
 #' \dontrun{
 #' dw_save(edu_sdg_uis,
-#' name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
-#' isid = c("DATAFLOW", "REF_AREA", "INDICATOR", "TIME_PERIOD"),
-#' metadata = list(
-#' title = "Education indicators -- UNICEF DW format",
-#' producer = "01_dw_prep/012_codes/ed/02_aggregate_uis_sdg.R",
-#' sources = c("UIS bulk SDG_092025", "WPP 2024"),
-#' vintage = "2026-05"
-#' ))
+#'         name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
+#'         isid = c("DATAFLOW", "REF_AREA", "INDICATOR", "TIME_PERIOD"),
+#'         metadata = list(
+#'           title = "Education indicators -- UNICEF DW format",
+#'           producer = "01_dw_prep/012_codes/ed/02_aggregate_uis_sdg.R",
+#'           sources = c("UIS bulk SDG_092025", "WPP 2024"),
+#'           vintage = "2026-05"
+#'         ))
 #' }
 #' @seealso [dw_use()] for the read counterpart; [dw_isid()] for the
 #' uniqueness check; [dw_verify_z()] for the Z: mirror integrity check;
@@ -1674,20 +1693,18 @@ dw_save <- function(x,
 #' `as` shape.
 #'
 #' @examples
+#' teamsWrkData <- file.path(tempfile("use_"), "wrk")
+#' dw_save(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)),
+#'         name = "dw_ed_edu.csv", sector = "ed", kind = "wrk", verbose = FALSE)
+#' dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk", verbose = FALSE)
+#'
+#' # A strict column subset
+#' names(dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
+#'              cols = "OBS_VALUE", verbose = FALSE))
+#' rm(teamsWrkData)
+#'
 #' \dontrun{
-#' # Default: read everything
-#' warehouse <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
-#'
-#' # Strict column subset (v0.4.3+: parquet / dta now correctly pass through
-#' # to all columns when `cols` is NULL; explicit `cols` still errors if a
-#' # requested name is missing from the file's schema).
-#' df <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
-#'              cols = c("REF_AREA", "OBS_VALUE"))
-#'
-#' # Lenient column subset (v0.4.3+): intersect the request with the file's
-#' # actual schema before the read. Use this instead of
-#' # `cols = dplyr::any_of(c(...))` -- `any_of()` errors at the top level
-#' # under tidyselect >= 1.2.0.
+#' # Lenient column subset: intersect the request with the file's schema
 #' df <- dw_use(name = "dw_nut_country_series.parquet", sector = "nt",
 #'              cols = c("REF_AREA", "INDICATOR", "MAYBE_PRESENT_COL"),
 #'              cols_lenient = TRUE)
@@ -1889,13 +1906,30 @@ dw_use <- function(path = NULL,
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
 #' @examples
-#' \dontrun{
-#' # In a reviewer session: copy the canonical input to the sandbox on the
-#' # first run, check its hash on later runs, and read the sandbox copy
-#' p <- dw_stage(dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed",
-#'                               kind = "wrk"))
-#' df <- dw_use(path = p)
+#' # A reviewer session whose sandbox, Teams and Z: folders are made here
+#' root <- tempfile("stage_")
+#' for (side in c("teams", "z")) {
+#'   dir.create(file.path(root, side, "ed"), recursive = TRUE)
+#'   writeLines(c("REF_AREA,OBS_VALUE", "AAA,1"),
+#'              file.path(root, side, "ed", "dw_ed_edu.csv"))
+#' }
+#' sandbox <- file.path(root, "sandbox")
+#' teams   <- file.path(root, "teams")
+#' dw_mode <- "reviewer"
+#' dwZDrive <- file.path(root, "z")
+#' dw_z_available <- TRUE
+#' teamsFolder <- sandbox; teamsFolderCanonical <- teams
+#' teamsRawData <- sandbox; teamsRawDataCanonical <- teams
+#' teamsWrkData <- sandbox; teamsWrkDataCanonical <- teams
 #'
+#' # The first call copies the canonical file into the sandbox; later calls
+#' # check its hash
+#' p <- dw_stage(file.path(teams, "ed", "dw_ed_edu.csv"), verbose = FALSE)
+#' readLines(p)
+#' rm(dw_mode, dwZDrive, dw_z_available, teamsFolder, teamsFolderCanonical,
+#'    teamsRawData, teamsRawDataCanonical, teamsWrkData, teamsWrkDataCanonical)
+#'
+#' \dontrun{
 #' # Take the canonical file again after it changed upstream
 #' p <- dw_stage(p, overwrite = TRUE)
 #' }
@@ -2286,15 +2320,13 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #' @return Character vector of regex patterns.
 #'
 #' @examples
-#' \dontrun{
-#' # In profile_<consumer>.R, seed the allowlist from the helper:
-#' dw_url_allowlist <- c(
-#'   dw_default_unicef_allowlist(),
-#'   # Project-specific extras (org-controlled raw / SDMX endpoints, ...):
-#'   "^https://yourorg\\.github\\.io/"
-#' )
-#' }
+#' # The patterns a remote URL must match before dw_use() freezes it
+#' dw_default_unicef_allowlist()
 #'
+#' # Add project-specific ones in the profile
+#' dw_url_allowlist <- c(dw_default_unicef_allowlist(),
+#'                       "^https://yourorg\\.github\\.io/")
+#' rm(dw_url_allowlist)
 #' @seealso [dw_use()] for the consumer that reads `dw_url_allowlist`.
 #' @family io
 #' @param debug Logical or `NULL`. Emit resolution detail for
@@ -2913,12 +2945,14 @@ dw_compare <- function(current, reference,
 #' @family io
 #' @export
 #' @examples
-#' \dontrun{
-#' cmp <- dw_compare(result, canonical_path, by = c("REF_AREA", "TIME_PERIOD"),
+#' current   <- data.frame(REF_AREA = c("AAA", "BBB", "CCC"),
+#'                         OBS_VALUE = c(1, 2.5, 3))
+#' reference <- data.frame(REF_AREA = c("AAA", "BBB", "DDD"),
+#'                         OBS_VALUE = c(1, 2, 4))
+#' cmp <- dw_compare(current, reference, by = "REF_AREA",
 #'                   numeric_value_cols = "OBS_VALUE")
-#' dw_diff_profile(cmp, by = c("REF_AREA", "TIME_PERIOD"),
-#'                 numeric_value_cols = "OBS_VALUE")$text
-#' }
+#' cat(dw_diff_profile(cmp, by = "REF_AREA",
+#'                     numeric_value_cols = "OBS_VALUE")$text, sep = "\n")
 dw_diff_profile <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 	q <- function(x) {
 		x <- x[is.finite(x)]
@@ -3289,8 +3323,10 @@ dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose 
 #' @family collaboration
 #' @export
 #' @examples
+#' # A project without cso_project.yml is single-producer
+#' dw_collaboration(root = tempfile("project_"), verbose = FALSE)
+#'
 #' \dontrun{
-#' dw_collaboration()                     # "single-producer" without a file
 #' dw_collaboration(root = rootFolder)    # what a generated profile calls
 #' }
 dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug = NULL) {

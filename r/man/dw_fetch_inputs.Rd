@@ -95,15 +95,19 @@ when a local input is missing from the deposit or differs from it.
 }
 
 \examples{
-\dontrun{
-manifest <- dw_fetch_inputs(
-  local_root = file.path(projectFolder, "02_consultations/023_targets/inputs"),
-  rel_dir    = "02_consultations/023_targets/inputs",
-  pattern    = "_20(23|24|25)\\\\.(csv|txt)$"
-)
-data <- lapply(manifest$path, readr::read_csv)
+# A deposited input on Teams and an empty local folder, both made here
+root <- tempfile("fetch_")
+rel <- "02_inputs/targets"
+dir.create(file.path(root, "teams", rel), recursive = TRUE)
+writeLines(c("REF_AREA,target", "AAA,10"),
+           file.path(root, "teams", rel, "targets_2024.csv"))
+manifest <- dw_fetch_inputs(local_root = file.path(root, "local"), rel_dir = rel,
+                            pattern = "\\\\.csv$",
+                            teams_root = file.path(root, "teams"), verbose = FALSE)
+manifest[, c("file", "origin")]
 
-# record the exact inputs in the output's provenance sidecar
+\dontrun{
+# Record the exact inputs in the output's provenance sidecar
 dw_save(result, path = out_csv,
         metadata = list(inputs = manifest[, c("file", "sha256", "origin")]))
 }

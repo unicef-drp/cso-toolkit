@@ -92,19 +92,40 @@
 #'   propagate.
 #'
 #' @examples
+#' # A made-up release with one grouping, frozen in a temporary folder (the
+#' # real release is fetched once in producer mode and deposited)
+#' root <- tempfile("release_")
+#' ref <- strrep("a", 40)
+#' f <- file.path(root, "raw.githubusercontent.com", "unicef-drp",
+#'                "Country-and-Region-Metadata-API-DB", ref, "country_region.csv")
+#' dir.create(dirname(f), recursive = TRUE)
+#' write.csv(data.frame(is_latest = "True", unicef_root_code = "MY_REGIONS",
+#'                      unicef_aggregate_code = c("NORTH", "NORTH", "SOUTH"),
+#'                      country_iso3 = c("BFA", "MLI", "NER"),
+#'                      native_aggregate_name = c("North", "North", "South"),
+#'                      native_country_name = "",
+#'                      unicef_country_name = c("Burkina Faso", "Mali", "Niger")),
+#'           f, row.names = FALSE)
+#' jsonlite::write_json(list(sha256 = digest::digest(file = f, algo = "sha256")),
+#'                      paste0(f, ".provenance.json"), auto_unbox = TRUE)
+#' dw_frozen_root <- root
+#' old <- options(dw.grouping_ref = ref)
+#'
+#' national <- data.frame(REF_AREA = c("BFA", "MLI", "NER"), INDICATOR = "X",
+#'                        TIME_PERIOD = 2022, OBS_VALUE = c(10, 20, 30),
+#'                        w = c(1, 3, 2))
+#' out <- dw_aggregate_groupings(national, value = "OBS_VALUE", weight = "w",
+#'                               verbose = FALSE)
+#' out[, c("REF_AREA", "OBS_VALUE")]
+#' options(old)
+#' rm(dw_frozen_root)
+#'
 #' \dontrun{
-#' # Country-level tibble with INDICATOR + TIME_PERIOD + OBS_VALUE
+#' # With the default release and World Bank population weights
 #' national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
-#'
-#' # Add a row for every group of every grouping (population-weighted means)
 #' enriched <- dw_aggregate_groupings(national, value = "OBS_VALUE")
-#'
-#' # The UNICEF reporting regions only
 #' unicef <- dw_aggregate_groupings(national, value = "OBS_VALUE",
 #'                                  groupings = "UNICEF_REP_REG_GLOBAL")
-#'
-#' # Use a sector-specific weight column already in the data
-#' alt <- dw_aggregate_groupings(national, value = "OBS_VALUE", weight = "births_under5")
 #' }
 #' @seealso [dw_groupings()] (the map of groups and countries); [dw_pop()]
 #'   (population denominators); [aggregate_data_v2()] (the underlying

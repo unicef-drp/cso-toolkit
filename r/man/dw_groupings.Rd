@@ -104,15 +104,34 @@ only while the release gives the group or the member no ISO3 code.
 }
 }
 \examples{
+# A made-up release with one grouping, frozen in a temporary folder (the
+# real release is fetched once in producer mode and deposited)
+root <- tempfile("release_")
+ref <- strrep("a", 40)
+f <- file.path(root, "raw.githubusercontent.com", "unicef-drp",
+               "Country-and-Region-Metadata-API-DB", ref, "country_region.csv")
+dir.create(dirname(f), recursive = TRUE)
+write.csv(data.frame(is_latest = "True", unicef_root_code = "MY_REGIONS",
+                     unicef_aggregate_code = c("NORTH", "NORTH", "SOUTH"),
+                     country_iso3 = c("BFA", "MLI", "NER"),
+                     native_aggregate_name = c("North", "North", "South"),
+                     native_country_name = "",
+                     unicef_country_name = c("Burkina Faso", "Mali", "Niger")),
+          f, row.names = FALSE)
+jsonlite::write_json(list(sha256 = digest::digest(file = f, algo = "sha256")),
+                     paste0(f, ".provenance.json"), auto_unbox = TRUE)
+dw_frozen_root <- root
+old <- options(dw.grouping_ref = ref)
+
+dw_groupings(verbose = FALSE)
+options(old)
+rm(dw_frozen_root)
+
 \dontrun{
-# Every grouping
-map <- dw_groupings()
-
-# The UNICEF reporting regions only
-unicef <- dw_groupings("UNICEF_REP_REG_GLOBAL")
-
-# The release as published, without the derived rows
-as_released <- dw_groupings(derive = FALSE)
+# With the default release
+map <- dw_groupings()                              # every grouping
+unicef <- dw_groupings("UNICEF_REP_REG_GLOBAL")    # one grouping
+as_released <- dw_groupings(derive = FALSE)        # without the derived rows
 }
 }
 \seealso{
