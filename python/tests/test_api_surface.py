@@ -2,7 +2,7 @@
 must match conformance/fixtures/expected/api_surface.json. A change to a
 signature is then a change to that file too, and shows in review.
 
-Mirror: r/tests/testthat/test-api_surface.R. Stata's part: tools/test_api_surface.py.
+Mirror: r/tests/testthat/test-api_surface.R. Stata's part: tools/test_api_surface_stata.py.
 """
 from __future__ import annotations
 

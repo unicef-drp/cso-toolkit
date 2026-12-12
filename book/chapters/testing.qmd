@@ -74,7 +74,7 @@ A change to an output therefore changes a committed file in the same pull reques
 
 ## The API-surface lock
 
-`conformance/fixtures/expected/api_surface.json` lists every exported function in R and Python with its arguments and their defaults, and every public Stata command with its `syntax` statement. A test in each language compares the code with the file: `test-api_surface.R`, `test_api_surface.py`, and, for Stata, `tools/test_api_surface.py`, which reads the `.ado` files and so runs in CI without Stata.
+`conformance/fixtures/expected/api_surface.json` lists every exported function in R and Python with its arguments and their defaults, and every public Stata command with its `syntax` statement. A test in each language compares the code with the file: `test-api_surface.R`, `test_api_surface.py`, and, for Stata, `tools/test_api_surface_stata.py`, which reads the `.ado` files and so runs in CI without Stata.
 
 A new export, a removed one, a renamed argument or a changed default therefore fails a test until the file changes too, and the change shows in the pull request's diff. That is the point: no signature changes without someone seeing it. When the change is meant, run
 
