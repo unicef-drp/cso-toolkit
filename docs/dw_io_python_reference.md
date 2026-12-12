@@ -9,17 +9,31 @@ counterpart.
 
 ## Behaviour matrix
 
-| Function              | Producer session (v0.4.0)                                                                  | Reviewer session (v0.4.0)                                                                         |
+| Function              | Producer session                                                                           | Reviewer session                                                                                  |
 | --------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | `dw_save`             | Writes primary + fans out to BOTH Teams + Z: mirrors; hard-stops if neither is available    | Raises `PermissionError` on writes to canonical OR Z: paths (unless `allow_canonical_write=True`) |
 | `dw_use`              | Local-first; falls back to canonical when missing (v0.3.0 preserved)                       | Network-first: Teams → Z: → repo-local (with provenance `warning`) → hard-stop                    |
+| `dw_stage`            | Returns `path` unchanged; no I/O                                                           | Copies a canonical input (Z: first, else Teams) into the sandbox, hash-checked, and writes `<path>.staged.json`; later runs verify the copy and do not re-copy unless `overwrite=True` |
 | `dw_resolve_path`     | Resolves via mode-aware roots                                                              | Resolves via mode-aware roots                                                                     |
+| `dw_root`             | Returns the session's root for `kind` (`"wrk"`, `"raw"` or `"meta"`), or `None` when unset | Same                                                                                              |
 | `dw_compare`          | Pure compute; no side effects                                                              | Pure compute; no side effects                                                                     |
+| `dw_diff_profile`     | Pure compute on a `dw_compare` result: which columns changed, by how much, on which keys   | Same                                                                                              |
 | `dw_merge`            | Pure compute; no side effects                                                              | Pure compute; no side effects                                                                     |
 | `dw_isid`             | Pure compute; no side effects                                                              | Pure compute; no side effects                                                                     |
 | `dw_verify_z`         | Returns dict; no side effects                                                              | Returns dict; no side effects                                                                     |
 | `dw_is_canonical`     | Returns bool; no side effects                                                              | Returns bool; no side effects                                                                     |
-| `dw_toolkit_version`  | Returns `"0.4.0"` (the toolkit semver)                                                     | Returns `"0.4.0"` (the toolkit semver)                                                            |
+| `dw_default_unicef_allowlist` | Returns the default URL patterns for the remote-URL freeze; no side effects        | Same                                                                                              |
+| `dw_fetch_inputs`     | Reads the Teams / Z: deposit; copies missing inputs into `local_root` (with `copy=True`), verifies each by SHA-256, returns the input manifest | Same: it only reads the deposit and only writes under `local_root` |
+| `dw_check_deposit`    | Compares local inputs with their deposit copies by size and SHA-256; raises when one fails (unless `stop_on_fail=False`) | Same: read-only                                                   |
+| `dw_read_provenance`  | Reads an output's `.provenance.json`; `None` when there is none                             | Same                                                                                              |
+| `dw_provenance_diff`  | Compares the sidecars of two runs and returns a `status`; writes nothing                    | Same                                                                                              |
+| `dw_collaboration`    | Returns `"single-producer"` or `"multi-producer"` from `cso_project.yml` (no file: single-producer); cached for the session | Same                                                 |
+| `dw_set_collaboration`| Writes `cso_project.yml` and, with `baseline=True`, adds a `baseline` object to existing sidecars | Raises `PermissionError`: the call writes                                                   |
+| `dw_toolkit_version`  | Returns the toolkit version, `"0.15.0"` in this release                                    | Same                                                                                              |
+
+The package exports more than this file covers (`__all__` in
+[`python/src/__init__.py`](../python/src/__init__.py)); the API functions
+are in [`dw_api_python_reference.md`](dw_api_python_reference.md).
 
 ## Extension dispatch
 
@@ -34,7 +48,7 @@ counterpart.
 | `.json`                     | `json.dump` (DF: `to_json`)         | `json.load`                     | Pretty-printed; `default=str` fallback      |
 | `.yml` / `.yaml`            | `yaml.safe_dump`                    | `yaml.safe_load`                | Requires `PyYAML`                           |
 
-## Mode contract (v0.4.0 tightening)
+## Mode contract
 
 `dw_save` raises `PermissionError` when ALL of the following are true:
 
@@ -61,7 +75,7 @@ The intent: reviewer sessions keep the canonical deposit read-only, so
 vintage permanence is preserved. Reviewer writes go to the sandbox
 (which the profile resolves the same path-globals to).
 
-## Z: drive + Teams integration (v0.4.0)
+## Z: drive + Teams integration
 
 Every successful producer `dw_save` fans out the primary file AND its
 `.provenance.json` sidecar to two redundant mirrors:
@@ -89,7 +103,8 @@ reads as in v0.3.0.
 
 ## Provenance sidecar
 
-Every `dw_save` (except `.RData`) emits `<path>.provenance.json`:
+Every `dw_save` emits `<path>.provenance.json`, unless
+`provenance=False`:
 
 ```json
 {
@@ -106,7 +121,38 @@ Every `dw_save` (except `.RData`) emits `<path>.provenance.json`:
 }
 ```
 
-`metadata` is merged from the user-supplied `metadata=` argument.
+`metadata` is merged from the user-supplied `metadata=` argument; the
+key is absent when none is passed. `schema` is filled for a DataFrame
+and is `{}` for any other object.
+
+In a multi-producer project (`cso_project.yml` sets
+`collaboration: multi-producer`), `dw_save` adds these keys after
+`schema`. A single-producer project has none of them.
+
+```json
+{
+  "collaboration": "multi-producer",
+  "previous_sha256": "...",
+  "previous_user": "...",
+  "previous_written_at": "2026-05-24T09:10:11+0000",
+  "git_branch": "...",
+  "git_commit": "...",
+  "takeover": {"user": "...", "at": "...", "overrode": ["out_of_band"]}
+}
+```
+
+* `previous_sha256`, `previous_user` and `previous_written_at` describe
+  the file being replaced: its hash on disk (else the hash in its old
+  sidecar) and the old sidecar's `user` and `written_at`. They are
+  `null` for a new file.
+* `git_branch` and `git_commit` are those of the folder that holds the
+  output; `null` when git gives no answer.
+* `takeover` is written only with `takeover=True`. `overrode` lists the
+  guards that fired: `"out_of_band"`, `"concurrent"`, both or none.
+
+`dw_set_collaboration(baseline=True)` adds one more key, `baseline`
+(`collaboration`, `at`, `by`), to the sidecars that existed before the
+switch.
 
 ## Worked example
 
