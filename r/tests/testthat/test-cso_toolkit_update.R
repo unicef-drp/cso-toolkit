@@ -104,7 +104,7 @@ upd_repo <- function(up, files_block = FALSE, check = NULL, manifest = U_MANIFES
 umf <- function(fd) readLines(file.path(fd, ".toolkit_manifest.yml"))
 uhead <- function(fd) ugit(dirname(fd), "rev-parse", "HEAD")
 ubranch <- function(fd) ugit(dirname(fd), "symbolic-ref", "--short", "HEAD")
-ubranches <- function(fd) sort(ugit(dirname(fd), "for-each-ref", "--format=%(refname:short)", "refs/heads"))
+ubranches <- function(fd) sort(ugit(dirname(fd), "for-each-ref", shQuote("--format=%(refname:short)"), "refs/heads"))
 ucommit <- function(fd) sub("\n+$", "", paste(ugit(dirname(fd), "log", "-1", "--format=%B"), collapse = "\n"))
 uchanged <- function(fd) ugit(dirname(fd), "show", "--name-status", "--format=", "HEAD")
 
