@@ -16,6 +16,7 @@ version 16
 clear all
 local repo = subinstr(c(pwd), "\", "/", .)
 adopath ++ "`repo'/stata/src/"
+run "`repo'/stata/tests/_helpers.do"
 
 program define _mk
     * _mk <value> <obs> <file>: a dataset of <obs> rows, v = <value>.
@@ -27,6 +28,7 @@ program define _mk
     quietly save "`file'", replace
 end
 
+capture program drop _run
 program define _run, rclass
     * _run <logfile> <command>: run <command> under a text log; r(rc), and
     * dw_use's r(resolution) and r(z_status) when it succeeds.
@@ -40,14 +42,6 @@ program define _run, rclass
     return scalar rc = `rc'
     return local resolution "`res'"
     return local z_status "`zs'"
-end
-
-program define _log_has, rclass
-    * _log_has <logfile> <text>: r(found) = 1 if the log holds <text>, with
-    * the log's line wraps and runs of spaces read as one space.
-    args lf text
-    python: import sfi; t = " ".join(open(sfi.Macro.getLocal("lf"), encoding="utf-8", errors="replace").read().replace("> ", " ").split()); sfi.Macro.setLocal("found", "1" if " ".join(sfi.Macro.getLocal("text").split()) in t else "0")
-    return local found "`found'"
 end
 
 local d = subinstr(c(tmpdir), "\", "/", .)
