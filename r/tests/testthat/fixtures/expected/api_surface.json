@@ -936,6 +936,10 @@
       "overwrite=False",
       "**kwargs"
     ],
+    "dw_verbosity": [
+      "verbose=None",
+      "debug=None"
+    ],
     "dw_verify_z": [
       "path",
       "compare='size'"

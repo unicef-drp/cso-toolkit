@@ -134,6 +134,18 @@ dw_project_file: Optional[str] = None
 #: multi-producer concurrent-write guard in :func:`cso_toolkit.dw_save`.
 dw_session_start: Optional[str] = None
 
+# ---------------------------------------------------------------------------
+# Verbosity — see cso_toolkit.dw_verbosity
+# ---------------------------------------------------------------------------
+
+#: Session switch for progress messages; ``None`` means on.  Set by
+#: :func:`cso_toolkit.dw_verbosity`.  Mirrors R's ``dw.verbose`` option.
+dw_verbose: Optional[bool] = None
+
+#: Session switch for troubleshooting detail; ``None`` means off.  Set by
+#: :func:`cso_toolkit.dw_verbosity`.  Mirrors R's ``dw.debug`` option.
+dw_debug: Optional[bool] = None
+
 
 # ---------------------------------------------------------------------------
 # Configure helper
@@ -149,6 +161,7 @@ _PUBLIC_KEYS = (
     "dw_url_allowlist", "dw_frozen_root", "githubFolder",
     "rootFolder", "dw_collaboration_model", "dw_project_file",
     "dw_session_start",
+    "dw_verbose", "dw_debug",
 )
 
 
@@ -212,6 +225,14 @@ def configure(**kwargs: Any) -> None:
     ``dw_session_start``         ``str``              Set by
                                                       ``dw_collaboration()``;
                                                       not by hand.
+    ``dw_verbose``               ``bool``             Progress messages
+                                                      (``None``: on). Set
+                                                      with
+                                                      ``dw_verbosity()``.
+    ``dw_debug``                 ``bool``             Troubleshooting
+                                                      detail (``None``:
+                                                      off). Set with
+                                                      ``dw_verbosity()``.
     ===========================  ===================  =====================
 
     Raises
@@ -262,3 +283,20 @@ def _get(name: str, default: Any = None) -> Any:
     """
     value = globals().get(name)
     return value if value is not None else default
+
+
+def _vd(verbose: Optional[bool] = None, debug: Optional[bool] = None) -> "tuple[bool, bool]":
+    """Resolve one call's ``verbose`` and ``debug`` against the session.
+
+    ``None`` follows the session switch set by
+    :func:`cso_toolkit.dw_verbosity` (verbose on, debug off when unset).
+    Debug implies verbose.  Equivalent to R's ``.dw_vd()``.
+
+    Returns
+    -------
+    tuple of bool
+        ``(verbose, debug)``, both resolved.
+    """
+    d = bool(debug) if debug is not None else bool(_get("dw_debug", False))
+    v = bool(verbose) if verbose is not None else bool(_get("dw_verbose", True))
+    return (v or d), d
