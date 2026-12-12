@@ -1,0 +1,27 @@
+{
+  "id": "regions_old_name",
+  "title": "dw_regions, the deprecated name of dw_aggregate_groupings, returns the same rows when taxonomy names the grouping that groupings would",
+  "surface": [
+    "dw_regions"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "old_name_same_rows": true
+  },
+  "languages": [
+    "r"
+  ],
+  "gaps": {
+    "python": {
+      "issue": "#363",
+      "reason": "dw_regions is a deprecated name kept in R only; Python never had it and has dw_aggregate_groupings."
+    },
+    "stata": {
+      "issue": "#363",
+      "reason": "dw_regions is a deprecated name kept in R only."
+    }
+  },
+  "notes": "The release of regions_append (AAA and BBB in R1, CCC in R2 of grouping G) and its data, aggregated by the weight column: dw_regions(taxonomy = \"G\") and dw_aggregate_groupings(groupings = \"G\") must return identical tables. R's unit tests check the once-a-session deprecation warning.",
+  "divergences": {}
+}

@@ -1710,6 +1710,143 @@ def pop_from_cache(cid: str) -> None:
         plain()
 
 
+def _cert_ref(ch: str) -> str:
+    """A made-up full commit hash: one hexadecimal character, forty times."""
+    return ch * 40
+
+
+def _cert_region_release(d: Path, ref: str, frame: pd.DataFrame, record: bool = True) -> None:
+    """Freeze a synthetic release under <d>/_frozen, where dw_groupings() reads commit `ref`.
+
+    `record=False` leaves out the provenance record that a release other than
+    the toolkit's default is checked against.
+    """
+    p = (d / "_frozen" / "raw.githubusercontent.com" / "unicef-drp"
+         / "Country-and-Region-Metadata-API-DB" / ref / "country_region.csv")
+    p.parent.mkdir(parents=True)
+    frame.to_csv(p, index=False, encoding="utf-8", lineterminator="\n")
+    if record:
+        Path(f"{p}.provenance.json").write_text(
+            json.dumps({"sha256": hashlib.sha256(p.read_bytes()).hexdigest()}), encoding="utf-8")
+
+
+def _refused(call) -> dict:
+    try:
+        call()
+    except Exception as e:  # noqa: BLE001
+        return {"refused": True, "envelope": is_envelope(e)}
+    return {"refused": False, "envelope": False}
+
+
+def _num15(x: float) -> float:
+    """A number as R's JSON writer gives it: 15 significant digits."""
+    return float(f"{x:.15g}")
+
+
+def region_map(cid: str) -> None:
+    d = _fresh(cid).resolve()
+    _cert_region_release(d, _cert_ref("c"), pd.DataFrame({
+        "is_latest": ["True"] * 10 + ["False"],
+        "unicef_root_code": ["AU_AFRICA"] * 4 + ["UNSDG_REGION_GLOBAL"] * 7,
+        "unicef_aggregate_code": ["AU_NORTHERN_AFRICA", "AU_NORTHERN_AFRICA", "AU_NORTHERN_AFRICA",
+                                  "AU_EASTERN_AFRICA", "UNSDG_OCEANIA", "UNSDG_OCEANIA", "UNSDG_OCEANIA",
+                                  "UNSDG_AUSTRALIANEWZEALAND", "UNSDG_AUSTRALIANEWZEALAND",
+                                  "UNSDG_OCEANIA", "UNSDG_OCEANIA"],
+        "country_iso3": ["DZA", "EGY", "", "KEN", "AUS", "NZL", "FJI", "AUS", "NZL", "FJI", "FRA"],
+        "native_aggregate_name": "",
+        "native_country_name": ["Algeria", "Egypt", "Sahrawi Republic", "Kenya", "Australia",
+                                "New Zealand", "Fiji", "AUSTRALIA (source B)", "New Zealand", "Fiji",
+                                "France"],
+        "unicef_country_name": ["Algeria", "Egypt", "", "Kenya", "Australia", "New Zealand", "", "",
+                                "New Zealand", "", "France"],
+    }))
+    _cert_region_release(d, _cert_ref("b"), pd.DataFrame({"iso": ["AAA"], "area": ["R1"]}))
+    _cert_region_release(d, _cert_ref("d"), pd.DataFrame({
+        "is_latest": ["True"], "unicef_root_code": ["G"], "unicef_aggregate_code": ["R1"],
+        "country_iso3": ["AAA"], "native_aggregate_name": [""], "native_country_name": [""],
+        "unicef_country_name": [""]}), record=False)
+
+    def pairs(x: pd.DataFrame) -> list:
+        return [f"{g} {r}" for g, r in zip(x["GROUP"], x["REF_AREA"])]
+
+    plain()
+    try:
+        state.configure(dw_mode="reviewer", dw_frozen_root=str(d / "_frozen"),
+                        dw_grouping_ref=_cert_ref("c"))
+        q = lambda *a, **k: m.dw_groupings(*a, verbose=False, **k)   # noqa: E731
+        x = q()
+        out_json({
+            "columns": list(x.columns),
+            "pairs": pairs(x),
+            "groupings": list(dict.fromkeys(x["GROUPING"])),
+            "derived": pairs(x[x["derived"]]),
+            "country_names": list(dict.fromkeys(f"{a}={n}" for a, n in zip(x["REF_AREA"], x["REF_AREA_NAME"]))),
+            "as_released": pairs(q(derive=False)),
+            "one_grouping": pairs(q("AU_AFRICA")),
+            "unknown_grouping": _refused(lambda: q("NO_SUCH_GROUPING")),
+            "file_without_columns": _refused(lambda: q(ref=_cert_ref("b"))),
+            "not_frozen_in_reviewer_mode": _refused(lambda: q(ref=_cert_ref("0"))),
+            "file_without_provenance_record": _refused(lambda: q(ref=_cert_ref("d"))),
+            "ref_not_a_full_commit_hash": _refused(lambda: q(ref="main")),
+        }, cid)
+    finally:
+        state.configure(dw_frozen_root=None, dw_grouping_ref=None)
+        plain()
+
+
+def regions_append(cid: str) -> None:
+    d = _fresh(cid).resolve()
+    (d / "_apis" / "wb").mkdir(parents=True)
+    shutil.copyfile(fx("wb_population_cache.csv"), d / "_apis" / "wb" / "wb_population_sp_pop_totl.csv")
+    _cert_region_release(d, _cert_ref("c"), pd.DataFrame({
+        "is_latest": "True", "unicef_root_code": "G", "unicef_aggregate_code": ["R1", "R1", "R2", ""],
+        "country_iso3": ["AAA", "BBB", "CCC", "EEE"], "native_aggregate_name": "",
+        "native_country_name": "", "unicef_country_name": ""}))
+    _cert_region_release(d, _cert_ref("b"), pd.DataFrame({"iso": ["AAA"], "area": ["R1"]}))
+    x = pd.DataFrame({"INDICATOR": "X", "TIME_PERIOD": 2020, "REF_AREA": ["AAA", "BBB", "CCC", "DDD"],
+                      "value": [10.0, 20.0, 30.0, 40.0], "w": [1.0, 3.0, 2.0, 5.0]})
+
+    def regional(out: pd.DataFrame) -> dict:
+        r = out[~out["REF_AREA"].isin(x["REF_AREA"])].sort_values("REF_AREA")
+        return {"areas": list(r["REF_AREA"]), "value": [_num15(v) for v in r["value"]]}
+
+    q = lambda *a, **k: m.dw_aggregate_groupings(*a, verbose=False, **k)   # noqa: E731
+    plain()
+    try:
+        state.configure(teamsRawDataCanonical=str(d), teamsRawData=str(d), dw_mode="reviewer",
+                        dw_apis_allowed=False, dw_frozen_root=str(d / "_frozen"),
+                        dw_grouping_ref=_cert_ref("c"))
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            by_w = q(x, value="value", weight="w")
+        warned = next((str(w.message) for w in caught if "dw_aggregate_groupings" in str(w.message)), None)
+        # 2021: AAA has 110 and BBB none, so BBB takes its latest year (55 in 2022).
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            by_pop = q(x.assign(TIME_PERIOD=2021), value="value")
+            one = q(x, value="value", weight="w", groupings="G")
+        kept = by_w.iloc[:len(x)][list(x.columns)].reset_index(drop=True)
+        out_json({
+            "weight_column": regional(by_w),
+            "population": regional(by_pop),
+            "rows": len(by_w),
+            "country_rows_kept": bool(kept.equals(x)),
+            "columns_include_input": all(c in by_w.columns for c in x.columns),
+            "unmapped_warning_envelope": warned is not None and warned.startswith("[cso_toolkit.dw_aggregate_groupings]"),
+            "unmapped_warning_names_ddd": warned is not None and "DDD" in warned,
+            "not_a_frame": _refused(lambda: q({"a": 1}, value="value")),
+            "missing_column": _refused(lambda: q(x[["REF_AREA", "value"]], value="value")),
+            "reserved_value_name": _refused(lambda: q(x.assign(Aggregate=x["value"]), value="Aggregate", weight="w")),
+            "missing_weight_column": _refused(lambda: q(x, value="value", weight="absent")),
+            "release_without_columns": _refused(lambda: q(x, value="value", weight="w", ref=_cert_ref("b"))),
+            "one_grouping": regional(one),
+        }, cid)
+    finally:
+        state.configure(teamsRawDataCanonical=None, teamsRawData=None, dw_frozen_root=None,
+                        dw_grouping_ref=None)
+        plain()
+
+
 CASES = {
     "api_inventory": api_inventory,
     "pop_from_cache": pop_from_cache,
@@ -1738,6 +1875,8 @@ CASES = {
     "toolkit_version_stamp": toolkit_version_stamp,
     "verbosity_options": verbosity_options,
     "publish_dry_run": publish_dry_run,
+    "region_map": region_map,
+    "regions_append": regions_append,
     "mkdir_nested": mkdir_nested,
     "map_drive_dryrun": map_drive_dryrun,
     "unicef_allowlist": unicef_allowlist,
