@@ -8,6 +8,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **An example for every function, in every language, and a test that
+  runs them.** Every exported R function has a runnable `@examples`
+  section, every public Python function an `Examples` section in its
+  docstring, and every Stata help file an Examples section.
+  `test-examples.R`, `python/tests/test_examples.py` (doctest) and
+  `stata/tests/test_examples.do` run them offline in a temporary folder
+  and fail for a function without one. Calls that need the network, the
+  Z: drive or a canonical root stay in the help, marked as not run. The
+  testing chapter explains the rules.
 - **`dw_groupings()` and `dw_aggregate_groupings()` in Python (#339).**
   They read the same pinned region release as R, check its SHA-256,
   fill the same three derived groups and return the same columns;
