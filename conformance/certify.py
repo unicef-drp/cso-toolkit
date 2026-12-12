@@ -359,8 +359,16 @@ def lint_cases(repo: Path) -> list:
         tol = c.get("tolerance", 1e-9)
         if isinstance(tol, bool) or not isinstance(tol, (int, float)) or tol < 0:
             errs.append(f"{p.name}: `tolerance` must be a non-negative number")
-        if c.get("reference") == "fixture" and not c["fixtures"]:
+        ref = c.get("reference")
+        if ref is not None and ref not in ("fixture", "expected"):
+            errs.append(f"{p.name}: `reference` is {ref!r}: use \"fixture\" or \"expected\", "
+                        "or leave it out to compare with R")
+        if ref == "fixture" and not c["fixtures"]:
             errs.append(f"{p.name}: `reference: fixture` needs a fixture to compare with")
+        if ref == "expected" and not (repo / "conformance" / "fixtures" / "expected"
+                                      / f"{cid}.csv").exists():
+            errs.append(f"{p.name}: `reference: expected` needs "
+                        f"conformance/fixtures/expected/{cid}.csv")
         if cid != p.stem:
             errs.append(f"{p.name}: id {cid!r} is not the file name")
         if cid in retired:
@@ -449,6 +457,11 @@ def repo_fixture(case: dict) -> Path:
     return FIXTURES / case["fixtures"][0]
 
 
+def expected_output(case: dict) -> Path:
+    """The committed golden table of a `reference: expected` case."""
+    return FIXTURES / "expected" / f"{case['id']}.csv"
+
+
 def compare_values(case: dict, path: Path, ref, ref_name: str = REFERENCE) -> str | None:
     got, err = table(path, case)
     if err:
@@ -502,10 +515,14 @@ def judge(cases: list, out: Path, ran: dict) -> dict:
         cid, kind = case["id"], case["kind"]
         ext = "csv" if kind == "values" else "json"
         # The reference: the fixture itself for a round trip (every language,
-        # R included, must give back the input), else R's output.
+        # R included, must give back the input); the committed expected table
+        # for a golden case (R included, so a change in every language at once
+        # still fails); else R's output.
         ref, ref_name = None, REFERENCE
         if kind == "values" and case.get("reference") == "fixture":
             ref, ref_name = table(repo_fixture(case), case)[0], "the fixture"
+        elif kind == "values" and case.get("reference") == "expected":
+            ref, ref_name = table(expected_output(case), case)[0], "the expected output"
         elif kind == "values":
             rp = out / REFERENCE / f"{cid}.csv"
             if rp.exists():

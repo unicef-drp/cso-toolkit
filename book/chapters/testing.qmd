@@ -62,6 +62,45 @@ adopath ++ "`repo'/stata/src/"
 run "`repo'/stata/tests/_helpers.do"
 ```
 
+## Golden outputs
+
+A test that compares two languages with each other cannot see a change that moves both the same way. So the output each check expects is committed:
+
+- a json parity case keeps it in its own `expect` field;
+- a values parity case whose output does not depend on the day, the machine or the user sets `"reference": "expected"`, and every language, R included, is compared with `conformance/fixtures/expected/<id>.csv`;
+- unit tests assert the values they expect.
+
+A change to an output therefore changes a committed file in the same pull request, and the diff shows the before and after. A table is written once from the reference implementation's output and checked by hand before it is committed; it is never regenerated just to make a test pass.
+
+## The API-surface lock
+
+`conformance/fixtures/expected/api_surface.json` lists every exported function in R and Python with its arguments and their defaults, and every public Stata command with its `syntax` statement. A test in each language compares the code with the file: `test-api_surface.R`, `test_api_surface.py`, and, for Stata, `tools/test_api_surface_stata.py`, which reads the `.ado` files and so runs in CI without Stata.
+
+A new export, a removed one, a renamed argument or a changed default therefore fails a test until the file changes too, and the change shows in the pull request's diff. That is the point: no signature changes without someone seeing it. When the change is meant, run
+
+```bash
+python tools/api_surface.py --write
+```
+
+which rewrites the file from the code (it needs R and the package's Python dependencies) and then runs `tools/sync_fixtures.py`. Say in NEWS what changed for users. A change that removes or renames something users call follows "change only with a warning": the old name or default keeps working, warns, and is removed no sooner than the next MINOR release.
+
+The file also shows, in one place, how the languages differ: compare a function's `r` and `python` entries.
+
+## Options tables
+
+A function's arguments are easy to test one by one and easy to forget one by one. An options table lists, for a family of functions, one row per setting of an argument: the call, then the result it gives or the refusal it makes. `conformance/fixtures/options/aggregation.json` covers `aggregate_data_v2()`, `aggregate_data()`, `apply_time_window()`, `generate_agg_footnote()` and `dw_nestweight()`: each method, each output switch, the coverage threshold at and either side of its limits, renamed columns, and the refusals.
+
+R and Python run every row: `test-options.R` and `test_options.py`. A row that passes in one language and fails in the other is a divergence between them. Each table opens with a `format` block that says what a row may contain. In short:
+
+- `args` uses Python's argument names; the table's `names` block maps them to R's where they differ (`global_` is `global`, `pop_coverage` is `pop.coverage`);
+- `expect` gives the exact output columns and the values of some or all of them, row by row, or the exact string returned;
+- `error` gives a piece of the refusal that both languages share;
+- `warning` gives a piece of the one toolkit warning the call must give; a row without it must give none.
+
+Every expected value is worked out by hand from the input fixture, as for a golden output.
+
+`python tools/arg_coverage.py` is the forgotten-argument report. For each argument of each function that has a table it says where a test sets it: a table row, the table's `not_in_table` block (arguments such as `verbose` that change messages, never results, each with its reason), or nowhere. `--all` adds every other public function, where it guesses from the unit tests instead; `--never` lists only the arguments no test sets. The report itself always succeeds. `tools/test_arg_coverage.py` is the gate: for a function that has a table, every argument must be set by a row or named in `not_in_table`. A new argument to such a function therefore needs a new row in the same pull request.
+
 ## Rules for a new test
 
 - Name it after what it checks, as a sentence: "a reviewer session cannot write to Z:".

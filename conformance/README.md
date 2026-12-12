@@ -23,8 +23,9 @@ result file, and a missing file is a failure. `stata/tests` is a certified path.
 
 **Adding a case**
 1. Write `cases/<id>.json` with `id` (the file name), `title`, `surface`, `kind`
-   (`values`, with `columns`, `keys`, `rows`, `tolerance`; or `json`, with
-   `expect`), `fixtures`, `languages`, and `gaps` / `divergences` keyed by
+   (`values`, with `columns`, `keys`, `rows`, `tolerance` and, for a golden
+   case, `"reference": "expected"` with its table in
+   `fixtures/expected/<id>.csv`; or `json`, with `expect`), `fixtures`, `languages`, and `gaps` / `divergences` keyed by
    language with `issue` and `reason`. Each language is in `languages` or in
    `gaps`, never both. `surface` names the public functions under test by
    their exported names: a list, or an object keyed by language when the
@@ -71,6 +72,7 @@ asserts the three outputs are **value-equal within tolerance**.
 ```
 conformance/
   fixtures/indicators.csv   # shared canonical input (edge cases below)
+  fixtures/options/*.json   # options tables, run by test-options.R and test_options.py
   run_r.R                   # driver: dw_use -> dw_save -> dw_use -> out_r.csv
   run_python.py             # driver -> out_python.csv
   drivers/driver_stata.do   # the Stata driver is part of the parity certificate (no round-trip run_stata.do)

@@ -6,7 +6,11 @@
 - `testthat/helper-*.R` — sourced by testthat before every file:
   `helper-state.R` (`local_state()`, `expect_envelope()`), `helper-git.R`
   (`test_git()`), `helper-fixtures.R` (`fixture_path()`, `fixture_bytes()`,
-  `fixture_text()`), `helper-groupings.R`.
+  `fixture_text()`), `helper-api_surface.R` (the API-surface lock),
+  `helper-groupings.R`.
+- `testthat/test-options.R` — runs the options tables in
+  `conformance/fixtures/options/` (one row per argument setting); Python's
+  `test_options.py` runs the same rows.
 - `testthat/fixtures/` — a byte-for-byte copy of `conformance/fixtures/`, made
   by `python tools/sync_fixtures.py`. Do not edit it: edit
   `conformance/fixtures/` and run the tool. `sh tools/check` fails when the
