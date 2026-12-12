@@ -6,6 +6,24 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Added
+
+- **`dw_groupings()` returns each country's name (R only).** A new
+  column, `REF_AREA_NAME`, after `REF_AREA`, holds the country's name
+  in the release's `unicef_country_name`: one name per ISO3 code, the
+  same on every row of the country and on the derived rows, whatever
+  `groupings` asks for. The name each source gives a country
+  (`native_country_name`) is not used, because sources name some
+  countries differently. A code without a UNICEF name has `""` (16
+  codes in the default release); no other name is put in its place. A
+  release that gives a code two UNICEF names gets a warning, and the
+  first name in byte order. `dw_groupings()` now also refuses a release
+  file without the `unicef_country_name` column; the default release
+  has it. Code that checks the exact column list of `dw_groupings()`,
+  or selects its columns by position, sees one more column.
+  `dw_aggregate_groupings()` does not change. The parity case
+  `region_map` checks the names.
+
 ### Fixed
 
 - `cso_toolkit_sync()` and `cso_toolkit_pull()` now keep a manifest's
