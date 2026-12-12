@@ -44,6 +44,7 @@ book:
       chapters:
         - chapters/44-versioning-release.qmd
         - chapters/parity.qmd
+        - chapters/testing.qmd
         - chapters/contributing.qmd
     - part: "Part V — The Microdata Archive (datalib)"
       chapters:

@@ -1,0 +1,71 @@
+# How the tests are organised {#sec-testing}
+
+The toolkit is tested in three languages, and the tests follow one layout in all three, so a test in one language has an obvious counterpart in the others. This chapter describes that layout: where the tests live, the data they read, the helpers they share and the rules for adding one. How to run them is in "Tests" in [Contributing](contributing.qmd); how the languages are checked against each other is in [How the three languages stay in step](parity.qmd).
+
+## Three layers
+
+| Layer | What it checks | Where |
+|---|---|---|
+| Unit tests | Each function on its own, in one language: results, options, refusals and their error envelope | `r/tests/testthat/`, `python/tests/`, `stata/tests/` |
+| Parity cases | The same call gives the same result in every language that has the function | `conformance/cases/`, run by `sh tools/certify` |
+| Repository checks | Version stamps, case files, generated handbook tables and the shared fixtures agree with the code | `sh tools/check` (also in CI) |
+
+A behaviour the three languages must share belongs in a parity case as well as in each language's unit tests. A unit test can go further than a parity case: it can mock a download, a missing drive or a failing git, which a parity case cannot.
+
+## Where a test goes
+
+One test file per function or area, with the same name in each language:
+
+| R | Python | Stata |
+|---|---|---|
+| `r/tests/testthat/test-<area>.R` | `python/tests/test_<area>.py` | `stata/tests/test_<area>.do` |
+
+The first lines of a test file say what it covers and name its mirror in the other languages ("Mirror: python/tests/test_cso_toolkit_pull.py"). A file that exists in one language only says why.
+
+A new test for a fixed bug carries the issue number in its name, `REG-<issue>`: for issue 178, `test_that("REG-178: a write that arrived through git is not concurrent", ...)` in R, `def test_reg_178_write_arrived_through_git_is_not_concurrent` in Python, and a `* REG-178` comment above the check in Stata. Searching for `REG-178` (or `reg_178`) then finds the guard in every language. Older tests name the issue in other ways (`#178:`, `test_178_`). Other tests need no id: the file name and the test's sentence are enough.
+
+## The shared fixtures
+
+`conformance/fixtures/` holds the input files every language tests against: small CSV, YAML and byte files, all synthetic, with made-up area codes such as `AAA`. No row comes from a real release. The parity cases read them, and so do the unit tests.
+
+`conformance/fixtures/manifest.json` lists every file with its size, its SHA-256 and a line saying what it is for. `python tools/sync_fixtures.py` updates the sizes and hashes; `--check`, which `sh tools/check` and CI run, fails when a fixture changed without the manifest changing, when a new fixture has no description, or when R's copy differs. A changed fixture is therefore always a change someone made on purpose, and the commit that makes it shows the new hash.
+
+R reads a copy. `R CMD check` runs the R tests from the package alone, without the rest of the repository, so `tools/sync_fixtures.py` copies the folder, byte for byte, to `r/tests/testthat/fixtures/`. Edit the files in `conformance/fixtures/`, never the copy, then run the tool.
+
+Each language finds a fixture through one helper:
+
+| R | Python | Stata |
+|---|---|---|
+| `fixture_path("sha256", "crlf.csv")`, `fixture_bytes()`, `fixture_text()` | `fixture_path("sha256", "crlf.csv")`, `fixture_bytes()` | `_fixture "sha256/crlf.csv"` (returns `r(path)`), `$cso_fixtures` |
+| `r/tests/testthat/helper-fixtures.R` | `python/tests/cso_test_helpers.py` | `stata/tests/_helpers.do` |
+
+A missing fixture is an error, never a skip. A test that skipped when its input was gone would pass after someone deleted the input.
+
+Write data inline in a test when it is the point of that one test (a file with a stray quote, a cell that is only spaces) and no other test or language needs it. Put it in `conformance/fixtures/` when a parity case reads it, or when two languages' tests would otherwise each write the same bytes.
+
+## Shared helpers
+
+Each language has one place for the helpers its test files share; a test file does not define its own copy.
+
+| What | R | Python | Stata |
+|---|---|---|---|
+| git in a test repository, with a fixed identity and no line-ending conversion | `test_git(d, ...)` in `helper-git.R` | `git(d, *args)` in `cso_test_helpers.py` | — |
+| The session state, restored after each test | `local_state()` in `helper-state.R` | an automatic fixture in `conftest.py` | `clear all` at the top of each suite |
+| The error envelope (`[cso_toolkit.<function>] … Fix:`) | `expect_envelope()` in `helper-state.R` | `assert_envelope()` in `cso_test_helpers.py` | `_log_has` on the log |
+| Run a command and keep its log | — | — | `_run` in `_helpers.do` |
+
+testthat sources every `helper-*.R` file before the tests. Python's test files import from `cso_test_helpers` (pytest puts `python/tests/` on the import path). A Stata suite runs `_helpers.do` after `clear all` and the `adopath`:
+
+```stata
+local repo = subinstr(c(pwd), "\", "/", .)
+adopath ++ "`repo'/stata/src/"
+run "`repo'/stata/tests/_helpers.do"
+```
+
+## Rules for a new test
+
+- Name it after what it checks, as a sentence: "a reviewer session cannot write to Z:".
+- Touch nothing outside a temporary folder: no real Teams folder, Z: drive, network or user configuration. Mock what the test cannot reach.
+- Restore any session state it sets (`local_state()` in R; Python's fixture does it for you).
+- Check the refusal, not only the success: a wrong argument should fail with the envelope, and the test should say which part of the message it expects.
+- In Stata, stop on the first failed `assert`, run from the repository root, and end the suite with `global cert_suite_done 1`.
