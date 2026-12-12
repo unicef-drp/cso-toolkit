@@ -31,6 +31,18 @@ either a fast file-size check or a deep sha256 hash. Non-blocking by
 design: callers act on the returned `status` rather than seeing an
 immediate `stop()`.
 }
+\examples{
+\dontrun{
+p <- dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
+
+# Fast check: same size as the Z: copy?
+dw_verify_z(p)$status
+
+# Deep check: same bytes?
+res <- dw_verify_z(p, compare = "sha256")
+if (res$status == "sha256_mismatch") stop("Z: copy differs: ", p)
+}
+}
 \seealso{
 [dw_save()] (carbon-copies on canonical writes) and [dw_use()]
 (runs an automatic size check on canonical reads).

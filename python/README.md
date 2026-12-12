@@ -1,8 +1,10 @@
 # python/ — cso-toolkit (Python)
 
 Python implementation of the [cso-toolkit](../) IO + API + sync
-contract. Same behaviour matrix as the [R](../r/) and
-[Stata](../stata/) siblings.
+contract. It follows the [R](../r/) reference, except that Python has
+no `dw_groupings`, `dw_aggregate_groupings`, `dw_publish` or
+`dw_verbosity` today. The [Stata](../stata/) sibling covers a smaller
+subset.
 
 ## Package metadata
 
@@ -82,7 +84,7 @@ python/
 │   ├── dw_deposit.py       # dw_fetch_inputs, dw_check_deposit
 │   ├── dw_provenance.py    # dw_read_provenance, dw_provenance_diff
 │   ├── dw_project.py       # collaboration model (cso_project.yml)
-│   ├── cso_toolkit_sync.py # check / diff / pull / sync
+│   ├── cso_toolkit_sync.py # check / diff / pull / sync / update
 │   ├── aggregate_data.py   # aggregate_data_v2, apply_time_window, footnotes
 │   ├── dw_nestweight.py
 │   ├── dw_pop.py
@@ -163,10 +165,26 @@ redacted before they reach the `.provenance.json` sidecar.
 ## Testing
 
 ```bash
-# In-process smoke test (15 invariants)
+# The pytest suite, from the repository root
+pip install -e "python/[yaml,excel,parquet,http,test]"
+python -m pytest python/tests
+```
+
+The suite is `python/tests/test_*.py`. It imports `cso_toolkit`, so the
+package must be importable: the editable install above does that. CI
+(`.github/workflows/python-tests.yml`) runs it on `ubuntu-latest`,
+`macos-latest` and `windows-latest` with Python 3.11, on every push and
+pull request to `main` or `develop`, except a change that touches only
+`docs/`.
+
+The scripts in `python/tests/manual/` are run by hand; pytest does not
+collect them:
+
+```bash
+# In-process smoke test
 python python/tests/manual/smoke_test.py
 
-# Error-envelope contract test (30 raise paths)
+# Error-envelope contract test
 python python/tests/manual/error_envelope_test.py
 ```
 
@@ -178,8 +196,8 @@ exercise pure-function invariants.
 
 - [Top-level README](../README.md) — overview, three-role contract,
   vendoring rationale, versioning.
-- [NEWS.md / Changelog](../NEWS.md) — per-release notes
-  (`v0.1.0-rc1` → `v0.2.0` → `v0.3.0` → `v0.4.0`).
+- [NEWS.md / Changelog](../NEWS.md) — per-release notes; the Python
+  port first shipped in `v0.3.0`.
 - [`python/src/README.md`](src/README.md) — per-module catalogue (the
   vendoring view).
 - [`docs/dw_io_python_reference.md`](../docs/dw_io_python_reference.md)

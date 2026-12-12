@@ -99,6 +99,18 @@ if (!exists(".cso_wmean", mode = "function", inherits = TRUE)) {
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail.
 #'   `NULL` (default) inherits `getOption("dw.debug", FALSE)`; implies
 #'   `verbose`. See [dw_verbosity()].
+#' @examples
+#' df <- data.frame(REF_AREA = c("AAA", "BBB", "CCC", "DDD"),
+#'                  region   = c("North", "North", "South", "South"),
+#'                  value    = c(10, 20, 30, 40),
+#'                  pop      = c(1, 3, 2, 2))
+#'
+#' # Population-weighted mean per region, plus a WORLD row
+#' aggregate_data_v2(df, value = "value", weight = "pop", by = "region")
+#'
+#' # Plain totals per region, without the WORLD row
+#' aggregate_data_v2(df, value = "value", weight = "pop", by = "region",
+#'                   method = "total", global = FALSE)
 #' @export
 aggregate_data_v2 <- function(data,
                               value, 
@@ -286,6 +298,14 @@ aggregate_data_v2 <- function(data,
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail.
 #'   `NULL` (default) inherits `getOption("dw.debug", FALSE)`; implies
 #'   `verbose`. See [dw_verbosity()].
+#' @examples
+#' generate_agg_footnote(country_coverage = 42, total_countries = 54,
+#'                       pop_coverage = 0.87,
+#'                       start_year = 2018, end_year = 2023)
+#'
+#' # Name the countries kept outside the window, and those dropped
+#' generate_agg_footnote(42, 54, 0.87, 2018, 2023,
+#'                       exemptions = "AAA", exclusions = c("BBB", "CCC"))
 #' @export
 generate_agg_footnote <- function(country_coverage,
                                   total_countries,
@@ -349,6 +369,17 @@ generate_agg_footnote <- function(country_coverage,
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail.
 #'   `NULL` (default) inherits `getOption("dw.debug", FALSE)`; implies
 #'   `verbose`. See [dw_verbosity()].
+#' @examples
+#' df <- data.frame(REF_AREA    = c("AAA", "AAA", "BBB", "CCC"),
+#'                  TIME_PERIOD = c(2015, 2021, 2012, 2020),
+#'                  OBS_VALUE   = c(1, 2, 3, 4))
+#'
+#' # Latest observation per country, if it falls in 2018-2023: BBB drops out
+#' apply_time_window(df, start_year = 2018, end_year = 2023)
+#'
+#' # Keep BBB's latest value although it is older; drop CCC altogether
+#' apply_time_window(df, start_year = 2018, end_year = 2023,
+#'                   exemptions = "BBB", exclusions = "CCC")
 #' @export
 apply_time_window <- function(data,
                               country_col = "REF_AREA",

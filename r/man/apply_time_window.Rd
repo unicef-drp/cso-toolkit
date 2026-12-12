@@ -64,6 +64,18 @@ provided that latest year falls within `[start_year, end_year]`.
 Countries in `exemptions` keep their latest value regardless of the
 window; countries in `exclusions` are dropped before ranking.
 }
+\examples{
+df <- data.frame(REF_AREA    = c("AAA", "AAA", "BBB", "CCC"),
+                 TIME_PERIOD = c(2015, 2021, 2012, 2020),
+                 OBS_VALUE   = c(1, 2, 3, 4))
+
+# Latest observation per country, if it falls in 2018-2023: BBB drops out
+apply_time_window(df, start_year = 2018, end_year = 2023)
+
+# Keep BBB's latest value although it is older; drop CCC altogether
+apply_time_window(df, start_year = 2018, end_year = 2023,
+                  exemptions = "BBB", exclusions = "CCC")
+}
 \seealso{
 [aggregate_data_v2()] (typical downstream consumer of the
   windowed slice).
