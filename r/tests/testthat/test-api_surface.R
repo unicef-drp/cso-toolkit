@@ -3,7 +3,7 @@
 # (copied from conformance/fixtures/expected/). A change to a signature is
 # then a change to that file too, and shows in review.
 # Mirror: python/tests/test_api_surface.py; Stata's part is checked by
-# tools/test_api_surface.py.
+# tools/test_api_surface_stata.py.
 
 surface_file <- function() {
 	jsonlite::fromJSON(fixture_path("expected", "api_surface.json"), simplifyVector = FALSE)

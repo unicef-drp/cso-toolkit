@@ -6,7 +6,7 @@ test in each language compares the live code with it:
 
     R       r/tests/testthat/test-api_surface.R
     Python  python/tests/test_api_surface.py
-    Stata   tools/test_api_surface.py (reads each command's -syntax- line)
+    Stata   tools/test_api_surface_stata.py (reads each command's -syntax- line)
 
 so a change to a signature is also a change to this file, and shows in review.
 
@@ -38,7 +38,7 @@ ABOUT = ("The API-surface lock. For each language, every exported function or co
          "and its arguments with their defaults, as the code declares them. Written by "
          "python tools/api_surface.py --write; compared with the code by "
          "r/tests/testthat/test-api_surface.R, python/tests/test_api_surface.py and "
-         "tools/test_api_surface.py. R: \"arg\" has no default, \"arg = value\" has one. "
+         "tools/test_api_surface_stata.py. R: \"arg\" has no default, \"arg = value\" has one. "
          "Python: as in the signature without annotations, with a bare \"*\" before "
          "keyword-only parameters. "
          "Stata: the command's -syntax- statement, whitespace collapsed.")

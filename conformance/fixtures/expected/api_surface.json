@@ -1,5 +1,5 @@
 {
-  "about": "The API-surface lock. For each language, every exported function or command and its arguments with their defaults, as the code declares them. Written by python tools/api_surface.py --write; compared with the code by r/tests/testthat/test-api_surface.R, python/tests/test_api_surface.py and tools/test_api_surface.py. R: \"arg\" has no default, \"arg = value\" has one. Python: as in the signature without annotations, with a bare \"*\" before keyword-only parameters. Stata: the command's -syntax- statement, whitespace collapsed.",
+  "about": "The API-surface lock. For each language, every exported function or command and its arguments with their defaults, as the code declares them. Written by python tools/api_surface.py --write; compared with the code by r/tests/testthat/test-api_surface.R, python/tests/test_api_surface.py and tools/test_api_surface_stata.py. R: \"arg\" has no default, \"arg = value\" has one. Python: as in the signature without annotations, with a bare \"*\" before keyword-only parameters. Stata: the command's -syntax- statement, whitespace collapsed.",
   "r": {
     "aggregate_data": [
       "data",
