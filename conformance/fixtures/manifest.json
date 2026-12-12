@@ -96,6 +96,11 @@
       "sha256": "84f5361453e53d6fb100a4bddcee5b1ecc3ed9dbd09d613b0c0e0a8c1b11e72e",
       "about": "Quotes, commas, very small and very large numbers: the CSV round trip keeps them."
     },
+    "expected/api_surface.json": {
+      "bytes": 24263,
+      "sha256": "71edbf641bd02a134b62aa2e9948f30fc1e59fe84803fcf586892ec05708c2f4",
+      "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
+    },
     "indicators.csv": {
       "bytes": 280,
       "sha256": "d870c8900464919bdaa32dfd683d86e616e860ee066b16384d7d5233d6d8d11b",
