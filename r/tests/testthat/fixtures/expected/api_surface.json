@@ -328,6 +328,17 @@
       "verbose = NULL",
       "debug = NULL"
     ],
+    "dw_map_drive": [
+      "letter = NULL",
+      "unc = NULL",
+      "config = NULL",
+      "persistent = TRUE",
+      "force = FALSE",
+      "dryrun = FALSE",
+      "discover = FALSE",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
     "dw_merge": [
       "x",
       "using",
@@ -336,6 +347,12 @@
       "verbose = NULL",
       "debug = NULL",
       "..."
+    ],
+    "dw_mkdir": [
+      "parent",
+      "newfolders",
+      "verbose = NULL",
+      "debug = NULL"
     ],
     "dw_nestweight": [
       "data",
@@ -821,12 +838,31 @@
       "keys",
       "where='<unknown>'"
     ],
+    "dw_map_drive": [
+      "letter=None",
+      "unc=None",
+      "config=None",
+      "*",
+      "persistent=True",
+      "force=False",
+      "dryrun=False",
+      "discover=False",
+      "verbose=None",
+      "debug=None"
+    ],
     "dw_merge": [
       "x",
       "using",
       "by",
       "how='m:1'",
       "**kwargs"
+    ],
+    "dw_mkdir": [
+      "parent",
+      "newfolders",
+      "*",
+      "verbose=None",
+      "debug=None"
     ],
     "dw_nestweight": [
       "data",

@@ -18,18 +18,11 @@
     "missing_parent_not_created": true
   },
   "languages": [
+    "r",
+    "python",
     "stata"
   ],
-  "gaps": {
-    "r": {
-      "issue": "coverage matrix",
-      "reason": "R uses dir.create(recursive = TRUE); it has no dw_mkdir."
-    },
-    "python": {
-      "issue": "coverage matrix",
-      "reason": "Python uses Path.mkdir(parents=True); it has no dw_mkdir."
-    }
-  },
-  "notes": "Calls: a/b/c into an empty folder; a/b/c again; a/b/e beside it; x\\y; then a parent that does not exist. r(folder) is checked for the first call.",
+  "gaps": {},
+  "notes": "Calls: a/b/c into an empty folder; a/b/c again; a/b/e beside it; x\\y; then a parent that does not exist. r(folder) is checked for the first call. In R and Python the call is dw_mkdir(parent, newfolders); the returned folder is checked as r(folder) is in Stata.",
   "divergences": {}
 }
