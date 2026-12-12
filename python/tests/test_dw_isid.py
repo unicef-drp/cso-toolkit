@@ -11,13 +11,11 @@ import pandas as pd
 import pytest
 
 from cso_toolkit import dw_isid
+from cso_test_helpers import assert_envelope
 
 
 def _envelope(exc):
-    msg = str(exc)
-    assert msg.startswith("[cso_toolkit.dw_isid] "), msg[:160]
-    assert "Fix:" in msg, msg[:300]
-    return msg
+    return assert_envelope(exc, "dw_isid")
 
 
 def test_unique_keys_pass():

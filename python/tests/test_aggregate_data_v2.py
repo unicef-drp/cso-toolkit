@@ -14,6 +14,7 @@ import pandas as pd
 import pytest
 
 from cso_toolkit import aggregate_data_v2
+from cso_test_helpers import assert_envelope
 
 
 def _example() -> pd.DataFrame:
@@ -99,8 +100,7 @@ def test_without_the_country_id_column_it_warns_and_counts_rows():
 
 
 def _envelope(exc):
-    msg = exc.args[0] if exc.args else str(exc)
-    assert msg.startswith("[cso_toolkit.aggregate_data_v2]") and "Fix:" in msg
+    return assert_envelope(exc, "aggregate_data_v2")
 
 
 def test_refusals_carry_the_envelope():

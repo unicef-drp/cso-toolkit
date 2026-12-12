@@ -1,11 +1,11 @@
-"""Helpers the test files share: git in a test repository and the shared fixtures.
+"""Helpers the test files share: git, the shared fixtures and the error envelope.
 
 pytest puts this folder on sys.path (python/tests has no __init__.py), so a
 test file imports them with ``from cso_test_helpers import git, fixture_path``.
 The module name is long on purpose: tools/check runs several test folders in
 one pytest session, and a short name such as ``helpers`` could collide.
 Mirror: r/tests/testthat/helper-git.R, r/tests/testthat/helper-fixtures.R,
-stata/tests/_helpers.do.
+expect_envelope() in r/tests/testthat/helper-state.R, stata/tests/_helpers.do.
 """
 from __future__ import annotations
 
@@ -42,3 +42,22 @@ def fixture_path(*parts: str) -> Path:
 def fixture_bytes(*parts: str) -> bytes:
     """The bytes of a shared fixture, as written."""
     return fixture_path(*parts).read_bytes()
+
+
+def assert_envelope(exc, fn: str) -> str:
+    """Assert that an error or warning carries the toolkit's envelope; return its text.
+
+    The envelope starts ``[cso_toolkit.<fn>]`` and has a ``Fix:`` line. ``exc``
+    is an exception, a warning or the message itself. A KeyError's ``str()``
+    adds quotes, so the message is read from ``args[0]`` when there is one.
+    Mirror of R's ``expect_envelope()``.
+    """
+    if isinstance(exc, str):
+        msg = exc
+    elif getattr(exc, "args", None) and isinstance(exc.args[0], str):
+        msg = exc.args[0]
+    else:
+        msg = str(exc)
+    assert msg.startswith(f"[cso_toolkit.{fn}]"), msg[:160]
+    assert "Fix:" in msg, msg[:300]
+    return msg
