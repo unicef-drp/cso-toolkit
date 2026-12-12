@@ -606,6 +606,27 @@ def nestweight_redistribute(cid: str) -> None:
                           "unit_adj": u["unit_adj"], "only_adj": o["only_adj"]}), cid)
 
 
+def verbosity_options(cid: str) -> None:
+    import contextlib
+    import io
+    st = m._state
+    saved = (st.dw_verbose, st.dw_debug, logging.getLogger("cso_toolkit").level)
+    st.dw_verbose = st.dw_debug = None
+    state = lambda: {"verbose": st.dw_verbose, "debug": st.dw_debug}   # noqa: E731
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            a = m.dw_verbosity(verbose=True, debug=False); a_opt = state()
+            b = m.dw_verbosity(verbose=False, debug=True); b_opt = state()
+            c0 = m.dw_verbosity(); c_opt = state()
+            e = m.dw_verbosity(debug=False); e_opt = state()
+    finally:
+        st.dw_verbose, st.dw_debug = saved[0], saved[1]
+        logging.getLogger("cso_toolkit").setLevel(saved[2])
+    out_json({"on": a, "on_options": a_opt, "debug_on": b, "debug_on_options": b_opt,
+              "no_args": c0, "no_args_options": c_opt,
+              "debug_off": e, "debug_off_options": e_opt}, cid)
+
+
 def toolkit_version_stamp(cid: str) -> None:
     import re
     v = m.dw_toolkit_version()
@@ -1614,6 +1635,7 @@ CASES = {
     "agg_footnote": agg_footnote,
     "nestweight_redistribute": nestweight_redistribute,
     "toolkit_version_stamp": toolkit_version_stamp,
+    "verbosity_options": verbosity_options,
     "unicef_allowlist": unicef_allowlist,
     "io_roundtrip_csv": lambda cid: roundtrip("indicators.csv", "csv", cid),
     "io_roundtrip_dta": lambda cid: roundtrip("indicators.csv", "dta", cid),

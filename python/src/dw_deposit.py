@@ -39,7 +39,7 @@ _STATUS_COLS = ["file", "path", "sha256", "origin", "teams", "z"]
 
 
 def _say(fn: str, verbose: Optional[bool], *parts: str) -> None:
-    if verbose is None or verbose:
+    if _state._vd(verbose)[0]:
         print(f"[cso_toolkit.{fn}] " + "".join(parts))
 
 
@@ -174,7 +174,9 @@ def dw_check_deposit(
     stop_on_fail
         Raise when any file fails (default). ``False`` returns the report.
     verbose, debug
-        Progress messages (default on) and troubleshooting detail.
+        Progress messages and troubleshooting detail. ``None`` follows the
+        session switch set by :func:`dw_verbosity` (progress on, detail off
+        when unset); debug implies verbose.
 
     Returns
     -------
@@ -191,6 +193,7 @@ def dw_check_deposit(
         A path lies outside ``local_root``, or (with ``stop_on_fail``) a file
         is missing from the deposit or differs from a deposited copy.
     """
+    verbose, debug = _state._vd(verbose, debug)  # None follows dw_verbosity(); debug implies verbose
     dirs = _deposit_dirs(rel_dir, teams_root, z_root)
     if debug:
         _say("dw_check_deposit", True, f"teams={dirs['teams']} | z={dirs['z']}")
@@ -296,6 +299,7 @@ def dw_fetch_inputs(
     OSError
         A copy could not be verified.
     """
+    verbose, debug = _state._vd(verbose, debug)  # None follows dw_verbosity(); debug implies verbose
     local_root = str(local_root)
     dirs = _deposit_dirs(rel_dir, teams_root, z_root)
     if debug:

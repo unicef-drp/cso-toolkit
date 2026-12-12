@@ -148,7 +148,7 @@
     },
     "dw_verbosity": {
       "r": "Yes (session verbose/debug switch)",
-      "python": "No (Python logs through the standard `logging` module, `cso_toolkit.*` loggers)",
+      "python": "Yes (session verbose/debug switch in `_state`; also sets the `cso_toolkit` logger's level)",
       "stata": "n/a",
       "chapter": "profiles-and-modes"
     },

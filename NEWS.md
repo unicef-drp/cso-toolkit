@@ -8,6 +8,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **`dw_verbosity()` in Python.** The session switch for progress and
+  troubleshooting messages, as in R: `dw_verbosity(verbose=, debug=)`
+  stores it in `_state.dw_verbose` and `_state.dw_debug` (new
+  `configure()` keys) and returns the effective settings, where debug
+  implies verbose. `dw_read_provenance`, `dw_provenance_diff`,
+  `dw_fetch_inputs` and `dw_check_deposit` follow it when their
+  `verbose` or `debug` is left at `None`; before, `None` always meant
+  on for `verbose` and off for `debug`, which is still what an unset
+  switch gives. The call also sets the `cso_toolkit` logger's level
+  (`DEBUG`, `INFO` or `WARNING`). The parity case `verbosity_options`
+  now runs in Python; its `returns_invisibly` check, which only R can
+  make, moved to R's unit test. Python's gaps fall from six to five.
 - **`dw_groupings()` returns each country's name (R only).** A new
   column, `REF_AREA_NAME`, after `REF_AREA`, holds the country's name
   in the release's `unicef_country_name`: one name per ISO3 code, the

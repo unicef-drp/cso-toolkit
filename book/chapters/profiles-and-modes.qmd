@@ -549,7 +549,14 @@ In R these are variables in the global environment; in Python, keys of `cso_tool
 
 {{< include ../_generated/badges/dw_verbosity.md >}}
 
-Set the first two for the session with `dw_verbosity(verbose = , debug = )`, which returns the effective pair (`verbose` reads `TRUE` whenever `debug` is on), or for one call with the `verbose` and `debug` arguments most helpers take; `NULL` means "follow the option". Python has no `dw_verbosity()` and no session-wide switch, and its helpers report in two ways. The IO, project, API and sync modules (`dw_save`, `dw_use`, `dw_collaboration`, `dw_api_fetch` and the like) log through the standard `logging` module, under `cso_toolkit.*` loggers. The package adds no handler, so by default only warnings and errors appear; to see the rest, configure logging in the profile or script: `logging.basicConfig(format="%(message)s")`, then `logging.getLogger("cso_toolkit").setLevel(logging.INFO)`, or `logging.DEBUG` for the detail. Other helpers print instead, and logging does not affect them: `dw_read_provenance`, `dw_provenance_diff`, `dw_fetch_inputs` and `dw_check_deposit` print progress unless the call passes `verbose=False` (they also take `debug`), and the sync helpers, the contract auditor and the report functions print their results. Stata prints what it prints.
+Set the first two for the session with `dw_verbosity(verbose = , debug = )`, which returns the effective pair (`verbose` reads `TRUE` whenever `debug` is on), or for one call with the `verbose` and `debug` arguments most helpers take; `NULL` means "follow the option".
+
+Python has the same switch: `dw_verbosity(verbose=, debug=)` stores it in `_state.dw_verbose` and `_state.dw_debug` and returns the effective pair as a dict. Python helpers report in two ways, and the switch reaches both:
+
+- `dw_read_provenance`, `dw_provenance_diff`, `dw_fetch_inputs` and `dw_check_deposit` print. A `verbose` or `debug` argument left at `None` follows the switch, as in R.
+- The IO, project, API and sync modules (`dw_save`, `dw_use`, `dw_collaboration`, `dw_api_fetch` and the like) log through the standard `logging` module, under `cso_toolkit.*` loggers. `dw_verbosity()` sets the `cso_toolkit` logger's level: `DEBUG` with debug on, `INFO` with verbose on, `WARNING` with both off. The package adds no handler, so records below `WARNING` appear only once the profile or script configures logging, for example with `logging.basicConfig(format="%(message)s")`.
+
+The sync helpers, the contract auditor and the report functions keep their own `verbose=True` default and print their results whatever the switch says. Stata prints what it prints.
 
 ### Environment variables
 

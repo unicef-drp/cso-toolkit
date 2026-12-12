@@ -134,6 +134,59 @@ def dw_toolkit_version() -> str:
     return _TOOLKIT_VERSION
 
 
+def dw_verbosity(verbose: Optional[bool] = None, debug: Optional[bool] = None) -> dict:
+    """Set the toolkit's progress and troubleshooting messages for the session.
+
+    Mirrors R's ``dw_verbosity()``.  The settings live in
+    :mod:`cso_toolkit._state` (``dw_verbose``, ``dw_debug``); a helper whose
+    ``verbose`` or ``debug`` argument is left at ``None`` follows them.  The
+    call also sets the level of the ``cso_toolkit`` logger, which the IO,
+    project, API and sync modules log through: ``DEBUG`` when debug is on,
+    ``INFO`` when only verbose is on, ``WARNING`` when both are off.  The
+    package adds no handler, so records below ``WARNING`` appear only once
+    the script configures logging (``logging.basicConfig()``).
+
+    Parameters
+    ----------
+    verbose
+        ``True`` or ``False``: show progress and results.  ``None`` leaves
+        the setting unchanged (unset means on).
+    debug
+        ``True`` or ``False``: show troubleshooting detail; implies verbose.
+        ``None`` leaves the setting unchanged (unset means off).
+
+    Returns
+    -------
+    dict
+        The settings in effect after the call, ``{"verbose": bool, "debug":
+        bool}``.  Because debug implies verbose, ``verbose`` is ``True``
+        whenever ``debug`` is, even after ``verbose=False``.
+
+    Examples
+    --------
+    >>> from cso_toolkit import dw_verbosity
+    >>> old = dw_verbosity()                    # read without changing
+    [cso_toolkit.dw_verbosity] verbose=True | debug=False
+    >>> dw_verbosity(verbose=False)             # quiet for the session
+    [cso_toolkit.dw_verbosity] verbose=False | debug=False
+    {'verbose': False, 'debug': False}
+    >>> dw_verbosity(debug=True)                # detail; debug implies verbose
+    [cso_toolkit.dw_verbosity] verbose=True | debug=True
+    {'verbose': True, 'debug': True}
+    >>> _ = dw_verbosity(**old)                 # put the session back
+    [cso_toolkit.dw_verbosity] verbose=True | debug=False
+    """
+    if verbose is not None:
+        _state.dw_verbose = bool(verbose)
+    if debug is not None:
+        _state.dw_debug = bool(debug)
+    v, d = _state._vd()
+    logging.getLogger("cso_toolkit").setLevel(
+        logging.DEBUG if d else logging.INFO if v else logging.WARNING)
+    print(f"[cso_toolkit.dw_verbosity] verbose={v} | debug={d}")
+    return {"verbose": v, "debug": d}
+
+
 def dw_root(kind: str = "wrk") -> Optional[str]:
     """Return the profile-defined root for a logical ``kind``.
 

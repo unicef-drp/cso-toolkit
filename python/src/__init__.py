@@ -31,6 +31,7 @@ from .dw_io import (
     dw_stage,
     dw_toolkit_version,
     dw_use,
+    dw_verbosity,
     dw_verify_z,
 )
 
@@ -122,6 +123,7 @@ __all__ = [
     "dw_verify_z", "dw_resolve_path", "dw_is_canonical", "dw_stage",
     "dw_root", "dw_default_unicef_allowlist",
     "dw_toolkit_version",
+    "dw_verbosity",
     # Deposit inputs and run provenance
     "dw_fetch_inputs", "dw_check_deposit", "dw_read_provenance", "dw_provenance_diff",
     # Collaboration model

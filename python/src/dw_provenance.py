@@ -24,11 +24,13 @@ from typing import Any, Dict, Optional, Union
 
 import pandas as pd
 
+from . import _state
+
 __all__ = ["dw_read_provenance", "dw_provenance_diff"]
 
 
 def _say(fn: str, verbose: Optional[bool], msg: str) -> None:
-    if verbose is None or verbose:
+    if _state._vd(verbose)[0]:
         print(f"[cso_toolkit.{fn}] {msg}")
 
 
@@ -62,6 +64,7 @@ def dw_read_provenance(path: Union[str, os.PathLike], verbose: Optional[bool] = 
     ValueError
         The sidecar exists but is not valid JSON.
     """
+    verbose, debug = _state._vd(verbose, debug)  # None follows dw_verbosity(); debug implies verbose
     path = str(path)
     sidecar = path if path.endswith(".provenance.json") else path + ".provenance.json"
     if debug:
@@ -143,6 +146,7 @@ def dw_provenance_diff(previous: Any, current: Any, inputs_key: str = "inputs",
     FileNotFoundError
         The current output has no sidecar.
     """
+    verbose, debug = _state._vd(verbose, debug)  # None follows dw_verbosity(); debug implies verbose
     prev = _as_provenance(previous, verbose, debug)
     curr = _as_provenance(current, verbose, debug)
     if curr is None:

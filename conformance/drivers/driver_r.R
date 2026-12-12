@@ -214,12 +214,10 @@ cases <- list(
 		c_opt <- state()
 		e <- dw_verbosity(debug = FALSE)
 		e_opt <- state()
-		vis <- withVisible(dw_verbosity())$visible
 		out_json(list(on = a, on_options = a_opt,
 		              debug_on = b, debug_on_options = b_opt,
 		              no_args = c0, no_args_options = c_opt,
-		              debug_off = e, debug_off_options = e_opt,
-		              returns_invisibly = !vis), id)
+		              debug_off = e, debug_off_options = e_opt), id)
 	},
 
 	publish_dry_run = function(id) {

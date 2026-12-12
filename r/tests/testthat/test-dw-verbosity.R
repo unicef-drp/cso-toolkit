@@ -35,6 +35,7 @@ test_that("dw_verbosity() sets session options and returns the resolved state", 
   expect_true(getOption("dw.debug"))
   expect_true(res$verbose)                # effective verbose is TRUE: debug implies verbose
   expect_true(res$debug)
+  expect_false(withVisible(suppressMessages(dw_verbosity()))$visible)  # returns invisibly
 })
 
 test_that("entry-point verbosity: dw_isid announces, silences, and debugs", {

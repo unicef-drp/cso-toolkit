@@ -21,7 +21,7 @@
 | `dw_resolve_path` | Yes | Yes | Internal to `dw_use` / `dw_save` |
 | `dw_is_canonical` | Yes | Yes | Internal to the mode guard |
 | `dw_mkdir` | via base R `dir.create` | via `os.makedirs` | Yes (`dw_mkdir.ado`: Stata's built-in cannot nest) |
-| `dw_verbosity` | Yes (session verbose/debug switch) | No (Python logs through the standard `logging` module, `cso_toolkit.*` loggers) | n/a |
+| `dw_verbosity` | Yes (session verbose/debug switch) | Yes (session verbose/debug switch in `_state`; also sets the `cso_toolkit` logger's level) | n/a |
 | `dw_toolkit_version` | Yes | Yes | n/a (each `.ado` carries its own version header) |
 | `dw_default_unicef_allowlist` | Yes (remote-URL freeze allowlist) | Yes | n/a (no remote-URL reads in Stata) |
 | `dw_map_drive` | n/a | n/a | Yes (`dw_map_drive.ado`: maps the team network drive from `dwZDrive` / `dwZDriveUNC`; the port of datalib's `mapzdrive`) |
