@@ -14,6 +14,9 @@ from (``pulled_version``, ``pulled_commit``) and the vendored files.
 * :func:`cso_toolkit_pull` — refreshes the vendored files to a release tag
   and re-pins the manifest.
 * :func:`cso_toolkit_sync` — the one call: latest tag, its NEWS, diff, pull.
+* :func:`cso_toolkit_update` — the whole update of a consumer: branch, drops
+  and adds, pull, verify, tests, commit; prints the push and pull-request
+  commands.
 
 Upstream files always come from a release tag, never a working tree: with
 ``toolkit_source`` (or ``CSO_TOOLKIT_ROOT``) from that local clone's git
@@ -1096,7 +1099,12 @@ def cso_toolkit_sync(target_version: Optional[str] = None, confirm: bool = True,
 
 
 def _cso_pull_impl(fn: str, target_version, confirm, dry_run, toolkit_source,
-                   allow_downgrade, verbose, debug, sync: bool):
+                   allow_downgrade, verbose, debug, sync: bool, ctx: Optional[dict] = None):
+    """Shared body of cso_toolkit_pull(), cso_toolkit_sync() and
+    cso_toolkit_update(). ``ctx``, from cso_toolkit_update() only: ``tree``
+    (the release, already read; not cleaned up here), ``m`` (the manifest as
+    edited in memory), ``skip_dirty`` (the caller checked the repository)
+    and ``drop`` (files the update drops, left out of the frame)."""
     verbose = verbose or debug
     if not _state._get("dw_apis_allowed"):
         raise PermissionError(
@@ -1109,7 +1117,7 @@ def _cso_pull_impl(fn: str, target_version, confirm, dry_run, toolkit_source,
             "    _state.configure(dw_mode=\"producer\", dw_apis_allowed=True)\n"
             "  To inspect only, use cso_toolkit_diff(toolkit_source=\"<a local clone>\")."
         )
-    m = _cso_require_manifest(fn)
+    m = ctx["m"] if ctx else _cso_require_manifest(fn)
     mpath = _cso_manifest_path()
     mdir = mpath.parent
     local = _cso_local_source(toolkit_source)
@@ -1141,7 +1149,7 @@ def _cso_pull_impl(fn: str, target_version, confirm, dry_run, toolkit_source,
             f"  Fix: pass a tag at or after {_cso_tag(pinned_s)}, or "
             f"cso_toolkit_pull(\"{tag}\", allow_downgrade=True) if you mean to go back."
         )
-    if not dry_run:
+    if not dry_run and not (ctx and ctx.get("skip_dirty")):
         dirty = _cso_dirty(mdir)
         if dirty:
             raise RuntimeError(
@@ -1155,26 +1163,17 @@ def _cso_pull_impl(fn: str, target_version, confirm, dry_run, toolkit_source,
         if dirty is None:
             _cso_dbg(fn, debug, f"{mdir} is not in a git repository: no uncommitted-change check")
 
-    tree = _cso_upstream_tree(m["source"], tag, local, fn, base=pinned_s,
-                              base_commit=m.get("pulled_commit"), debug=debug)
+    own = not (ctx and ctx.get("tree") is not None)
+    tree = (_cso_upstream_tree(m["source"], tag, local, fn, base=pinned_s,
+                               base_commit=m.get("pulled_commit"), debug=debug)
+            if own else ctx["tree"])
     try:
-        news: List[str] = []
-        if sync:
-            nb = _cso_git_blob(tree.dir, tree.sha, "NEWS.md")
-            if nb is None:
-                if verbose:
-                    print(f"[cso_toolkit.{fn}] no NEWS.md at {tag}")
-            else:
-                nw = _cso_news_between(nb.decode("utf-8", "replace"), pinned_s, tag)
-                news = nw["lines"]
-                if verbose:
-                    head = (f"[cso_toolkit.{fn}] release notes {_cso_tag(pinned_s)} -> {tag} "
-                            f"(NEWS.md at {tag}; !! = Breaking or Changed: read before updating)")
-                    tail = (["flagged:"] + [f"   {x}" for x in nw["flagged"]]
-                            if nw["flagged"] else ["flagged: none"])
-                    print("\n".join([head, ""] + news + tail))
+        news: List[str] = (_cso_news_show(fn, tree, pinned_s, tag, verbose)["lines"]
+                           if sync else [])
 
         rows, target = _cso_diff_core(m, mdir, tree, fn)
+        if ctx and ctx.get("drop"):
+            rows = [r for r in rows if r["file"] not in ctx["drop"]]
         _cso_diff_report(rows, m, tree, mdir, fn, verbose)
         for r in rows:
             r["action"] = {"local_edit": "skipped_local_edit",
@@ -1257,12 +1256,571 @@ def _cso_pull_impl(fn: str, target_version, confirm, dry_run, toolkit_source,
                 if declined:
                     print(f"[cso_toolkit.{fn}] declined files now differ from {tag}: list "
                           "them under local_edits: in the manifest, or pull again.")
-                print(f"[cso_toolkit.{fn}] next: read NEWS, run tools/check.R and the tests, "
-                      f"commit {mdir.name}/ in one commit naming old and new tags "
-                      f"(\"Update cso-toolkit {frm} -> {tag}\").")
+                if not ctx:
+                    print(f"[cso_toolkit.{fn}] next: read NEWS, run tools/check.R and the tests, "
+                          f"commit {mdir.name}/ in one commit naming old and new tags "
+                          f"(\"Update cso-toolkit {frm} -> {tag}\"), or let "
+                          "cso_toolkit_update() do all of it.")
         df = _cso_frame(rows, m, tree, action=True)
         if sync:
             df.attrs["news"] = news
         return df
+    finally:
+        if own:
+            tree.cleanup()
+
+
+# ---------------------------------------------------------------------------
+# cso_toolkit_update(): the whole update of a consumer, up to the commit
+# ---------------------------------------------------------------------------
+
+def _cso_in_edits(f: str, local_edits: Any) -> bool:
+    """Whether a vendored file is listed under ``local_edits:``: by name, by
+    its last part, or as a path ending in it (mirror of R ``.cso_in_edits()``)."""
+    return any(e == f or e.rsplit("/", 1)[-1] == f or e.endswith("/" + f)
+               for e in (str(x) for x in (local_edits or [])))
+
+
+def _cso_git_run(d: Union[str, Path], *args: str) -> subprocess.CompletedProcess:
+    """Run git in a folder; stdout and stderr together, as text."""
+    return subprocess.run(["git", "-C", str(d), *args], stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT)
+
+
+def _cso_out_lines(res: subprocess.CompletedProcess) -> List[str]:
+    return (res.stdout or b"").decode("utf-8", "replace").splitlines()
+
+
+# One item of the manifest's ``vendored:`` list: indent, dash, space, file
+# (quotes allowed), an optional comment.
+_CSO_VENDORED_ITEM = re.compile(r"^([ \t]*)-([ \t]+)([\"']?)([^\"'# \t][^\"'#]*?)\3[ \t]*(#.*)?$")
+
+
+def _cso_vendored_edit(lines: List[str], drop: List[str], add: List[str], fn: str) -> List[str]:
+    """Drop and add entries of the ``vendored:`` list, line by line (mirror
+    of R ``.cso_vendored_edit()``; the same bytes)."""
+    ks = [i for i, ln in enumerate(lines) if re.fullmatch(r"vendored:[ \t]*(#.*)?", ln)]
+    if len(ks) != 1:
+        raise ValueError(
+            f"[cso_toolkit.{fn}] The manifest's `vendored:` list cannot be edited line by line.\n"
+            "  Why: the update adds and drops files in place, so it needs one `vendored:` line "
+            "followed by one `  - file` line per file (a block list, not `vendored: [a.R, b.R]`).\n"
+            "  Fix: write `vendored:` as a block list, commit, and run the update again."
+        )
+    k = ks[0]
+    items, parts = [], []
+    j = k + 1
+    while j < len(lines):
+        mt = _CSO_VENDORED_ITEM.match(lines[j])
+        if mt:
+            items.append(j)
+            parts.append(mt)
+        elif not re.fullmatch(r"[ \t]*(#.*)?", lines[j]):
+            break
+        j += 1
+    gone = {i for i, mt in zip(items, parts) if mt.group(4) in drop}
+    out = list(lines)
+    if add:
+        ind, sp, q = (parts[0].group(1), parts[0].group(2), parts[0].group(3)) if parts else ("  ", " ", "")
+        at = (max(items) if items else k) + 1
+        out[at:at] = [f"{ind}-{sp}{q}{a}{q}" for a in add]
+    return [ln for i, ln in enumerate(out) if i not in gone]
+
+
+def _cso_manifest_vendored(path: Path, old: List[str], drop: List[str], add: List[str],
+                           fn: str) -> bytes:
+    """The manifest's bytes with its ``vendored:`` list edited, checked to
+    read back right. Writes nothing: the caller writes the bytes once the
+    branch is made."""
+    import yaml
+    s = path.read_bytes().decode("utf-8")
+    eol = "\r\n" if "\r\n" in s else "\n"
+    ends = s.endswith("\n")
+    lines = re.split(r"\r?\n", s)
+    if ends:
+        lines = lines[:-1]
+    out = eol.join(_cso_vendored_edit(lines, drop, add, fn)) + (eol if ends else "")
+    got = [str(x) for x in ((yaml.safe_load(out) or {}).get("vendored") or [])]
+    want = [f for f in old if f not in drop] + list(add)
+    if got != want:
+        raise RuntimeError(
+            f"[cso_toolkit.{fn}] The manifest's `vendored:` list would not read back as expected "
+            "after the edit.\n"
+            f"   expected: {', '.join(want)}\n"
+            f"   read: {', '.join(got)}\n"
+            "  Why: a line of the list could not be read as `  - file`.\n"
+            "  Fix: nothing is written; write `vendored:` as one `  - file` line per file and run "
+            "the update again."
+        )
+    return out.encode("utf-8")
+
+
+def _cso_news_show(fn: str, tree: "_Tree", pinned: Optional[str], tag: str,
+                   verbose: bool) -> Dict[str, List[str]]:
+    """Print the release notes between two tags (NEWS.md at the target)."""
+    nb = _cso_git_blob(tree.dir, tree.sha, "NEWS.md")
+    if nb is None:
+        if verbose:
+            print(f"[cso_toolkit.{fn}] no NEWS.md at {tag}")
+        return {"lines": [], "flagged": []}
+    nw = _cso_news_between(nb.decode("utf-8", "replace"), pinned, tag)
+    if verbose:
+        head = (f"[cso_toolkit.{fn}] release notes {_cso_tag(pinned)} -> {tag} "
+                f"(NEWS.md at {tag}; !! = Breaking or Changed: read before updating)")
+        tail = (["flagged:"] + [f"   {x}" for x in nw["flagged"]]
+                if nw["flagged"] else ["flagged: none"])
+        print("\n".join([head, ""] + nw["lines"] + tail))
+    return nw
+
+
+def _cso_new_upstream(tree: "_Tree", files: List[str]) -> Optional[List[str]]:
+    """Files the release has and ``pulled_version`` did not, beside the
+    vendored ones (mirror of R ``.cso_new_upstream()``); ``None`` when the
+    ``pulled_version`` tag cannot be read."""
+    if tree.base_sha is None:
+        return None
+    flat = [f for f in files if "/" not in f]
+    dirs = ([("r/R", r"\.[Rr]$")] if any(re.search(r"\.[Rr]$", f) for f in flat) else []) + \
+        ([("python/src", r"\.py$")] if any(f.endswith(".py") for f in flat) else [])
+    out: List[str] = []
+    for dd, ext in dirs:
+        def ls(sha):
+            return {p.rsplit("/", 1)[-1] for p in (_cso_git_out(
+                tree.dir, "-c", "core.quotepath=off", "ls-tree", "--name-only", sha, dd + "/") or [])}
+        new = ls(tree.sha) - ls(tree.base_sha)
+        out += [f for f in new if re.search(ext, f)]
+    return sorted(f for f in set(out) if f not in files)
+
+
+def _cso_run_tests(root: Path, cmd: List[str]) -> int:
+    """Run the consumer's tests from the repository root; the exit status."""
+    prog = shutil.which(cmd[0]) or str(root / cmd[0])
+    try:
+        return subprocess.run([prog, *cmd[1:]], cwd=str(root)).returncode
+    except OSError:
+        return 127
+
+
+def _cso_update_text(frm: str, tag: str, sha: str, source: str, lst: Dict[str, Any],
+                     verified: str, tests: str, flagged: List[str]) -> Dict[str, str]:
+    """The commit message and pull-request body of an update (the same
+    bytes as R ``.cso_update_text()``)."""
+    def j(x):
+        return ", ".join(x) if x else "none"
+    nt = lst["not_taken"]
+    rows = [
+        f"Updated: {j(lst['updated'])}",
+        f"Added: {j(lst['added'])}",
+        f"Dropped: {j(lst['dropped'])}",
+        f"Skipped, local edits: {j(lst['skipped'])}",
+        f"Kept, not in {tag} (edited here, or not from {frm}): {j(lst['kept'])}",
+        f"New in {tag}, not taken: "
+        + ("cannot tell (the pulled_version tag is not readable)" if nt is None else j(nt)),
+        f"Verified: {verified}",
+        f"Tests: {tests}",
+    ]
+    title = f"Update cso-toolkit {frm} -> {tag}"
+    msg = [title, "", f"Release: {source} {tag} ({sha[:7]})"] + rows
+    body = [f"Updates the vendored cso-toolkit from {frm} to {tag} ({source}, commit "
+            f"`{sha[:7]}`), made with `cso_toolkit_update()`.", ""] + [f"- {r}" for r in rows] + [""]
+    body += (["Release notes flagged Breaking or Changed (read them before merging):"]
+             + [f"- {x}" for x in flagged]) if flagged else \
+        ["Release notes flagged Breaking or Changed: none."]
+    return {"title": title, "message": "\n".join(msg) + "\n", "body": "\n".join(body) + "\n"}
+
+
+def cso_toolkit_update(target_version: Optional[str] = None, add: Optional[List[str]] = None, *,
+                       branch: Optional[str] = None,
+                       test_command: Union[None, bool, str, List[str]] = None,
+                       dry_run: bool = False,
+                       toolkit_source: Optional[Union[str, Path]] = None,
+                       verbose: bool = True, debug: bool = False) -> Optional[dict]:
+    """Update a consumer's vendored cso-toolkit, up to the commit.
+
+    Mirror of R ``cso_toolkit_update()``: the whole update of a repository
+    that vendors cso-toolkit, in one call started by hand. It never pushes.
+    In order: refuses in reviewer mode, without a manifest or ``source:``,
+    for a downgrade, outside a git repository, on a detached ``HEAD``, when
+    the branch exists, with uncommitted changes (tracked files anywhere, or
+    anything in the vendored folder), when an ``add`` file is already
+    vendored, not in the release or already in the vendored folder, when
+    the manifest could not be rewritten for the update (a ``README.md``
+    whose folder cannot be told, a ``files:`` block line that cannot be
+    read), and when the test program cannot be found (``None`` when
+    ``pulled_version`` is already the target); prints the release notes and
+    the plan; makes the branch (``chore/vendor-cso-toolkit-<tag>`` unless
+    ``branch`` is given) from the current one; deletes each file the release
+    drops that ``pulled_version`` shipped and that is unchanged since, and
+    removes its ``vendored:`` line (a file under ``local_edits:``, edited
+    here, or not shipped by ``pulled_version``, or when that tag cannot be
+    read, is kept and listed); adds the ``add`` files to ``vendored:`` (a file new in the
+    release is taken only when named there; the others are listed as not
+    taken); pulls as :func:`cso_toolkit_pull` with ``confirm=False``;
+    verifies every vendored file against the tag (line endings aside; local
+    edits excepted) and the ``files:`` block against the files on disk;
+    stages the vendored folder and runs the tests (``test_command``, or
+    ``sh tools/check`` when the repository has ``tools/check``; none
+    otherwise; ``False`` turns them off), stopping on a failure; commits
+    ``Update cso-toolkit <from> -> <to>``; prints, without running them,
+    the ``git push`` and ``gh pr create`` commands (after ``sh tools/check
+    --record`` when the repository keeps check records in ``.checks/``) and
+    writes the pull-request body to ``CSO_TOOLKIT_UPDATE_PR.md`` in the
+    repository's git folder.  With ``dry_run=True`` it prints the notes, the plan and the
+    diff and lists what would stop a real run; it writes nothing.
+
+    Returns
+    -------
+    dict or None
+        ``from``, ``to``, ``branch``, ``base``, ``commit``, ``files`` (the
+        pull frame), ``updated``, ``added``, ``dropped``, ``skipped``,
+        ``kept``, ``not_taken``, ``verified``, ``tests``, ``message``,
+        ``pr_body``, ``pr_body_file``, ``commands``, ``news``; a dry run
+        returns ``problems`` and no ``message``.
+    """
+    fn = "cso_toolkit_update"
+    verbose = verbose or debug
+    if not _state._get("dw_apis_allowed"):
+        raise PermissionError(
+            f"[cso_toolkit.{fn}] Forbidden in reviewer mode.\n"
+            "  Why: an update changes the vendored helpers, makes a branch and commits, a "
+            "producer's decision.\n"
+            "  Fix: switch the profile to producer mode:\n"
+            "    from cso_toolkit import _state\n"
+            "    _state.configure(dw_mode=\"producer\", dw_apis_allowed=True)\n"
+            "  To inspect only, use cso_toolkit_diff(toolkit_source=\"<a local clone>\")."
+        )
+    if target_version is None:
+        raise ValueError(
+            f"[cso_toolkit.{fn}] `target_version` is required.\n"
+            "  Why: an update names the release it moves to, chosen after reading its notes.\n"
+            "  Fix: pass a tag, e.g. cso_toolkit_update(\"v0.16.0\"); "
+            "cso_toolkit_check(quiet=False) shows the latest."
+        )
+    if isinstance(add, str):
+        add = [add]
+    if add is not None and not (isinstance(add, (list, tuple))
+                                and all(isinstance(a, str) and a and not a.endswith("/") for a in add)):
+        raise ValueError(
+            f"[cso_toolkit.{fn}] `add` must name files, e.g. add=[\"dw_new.R\"].\n"
+            "  Fix: pass the vendored names of the files to start vendoring (no folders, no None)."
+        )
+    add = list(dict.fromkeys(add or []))
+    tc = [test_command] if isinstance(test_command, str) else test_command
+    if not (tc is None or tc is False or (isinstance(tc, (list, tuple)) and len(tc) >= 1
+                                          and all(isinstance(x, str) and x for x in tc))):
+        raise ValueError(
+            f"[cso_toolkit.{fn}] `test_command` must be a program and its arguments, False or None.\n"
+            "  Fix: e.g. test_command=[\"sh\", \"tools/check\"]; False runs no tests; None runs "
+            "tools/check when the repository has it."
+        )
+    m = _cso_require_manifest(fn)
+    mpath = _cso_manifest_path()
+    mdir = mpath.parent
+    local = _cso_local_source(toolkit_source)
+    tag = _cso_target_tag(m, target_version, local, fn)
+    pinned = m.get("pulled_version")
+    pinned_s = str(pinned) if pinned is not None else None
+    # pulled_version that is not a version (e.g. inrepo) is shown as it is.
+    frm = ("v?" if pinned_s is None else
+           _cso_tag(pinned_s) if re.match(r"v?[0-9]", pinned_s) else pinned_s)
+    if pinned_s is not None and _cso_norm_tag(pinned_s) == tag:
+        if verbose:
+            print(f"[cso_toolkit.{fn}] already at {tag}: nothing to update")
+        return None
+    if _cso_version_behind(tag, pinned_s):
+        raise ValueError(
+            f"[cso_toolkit.{fn}] {tag} is older than the vendored {frm} (pulled_version).\n"
+            "  Why: the update command only moves forward.\n"
+            f"  Fix: pass a tag after {frm}; to go back, use cso_toolkit_pull(\"{tag}\", "
+            "allow_downgrade=True) and commit by hand."
+        )
+
+    # --- the repository: root, branch, cleanliness, tests ----------------------------
+    if shutil.which("git") is None:
+        raise RuntimeError(
+            f"[cso_toolkit.{fn}] The update makes a branch and a commit, but git is not on the "
+            "PATH.\n  Fix: install git, or use cso_toolkit_sync() and commit by hand."
+        )
+    top = _cso_git_out(mdir, "rev-parse", "--show-toplevel")
+    if not top:
+        raise RuntimeError(
+            f"[cso_toolkit.{fn}] {mdir} is not in a git repository.\n"
+            "  Why: the update ends in a commit on a new branch.\n"
+            "  Fix: run it in the consumer's clone, or use cso_toolkit_sync() where there is no git."
+        )
+    root = Path(top[0]).resolve()
+    root_s = top[0]
+    rel = ((_cso_git_out(mdir, "rev-parse", "--show-prefix") or [""]) + [""])[0].rstrip("/") or "."
+    br = branch if branch is not None else f"chore/vendor-cso-toolkit-{tag}"
+    if not (isinstance(br, str) and br
+            and _cso_git_run(root, "check-ref-format", "--branch", br).returncode == 0):
+        raise ValueError(
+            f"[cso_toolkit.{fn}] `branch` must be one valid branch name.\n"
+            f"  Fix: pass e.g. branch=\"chore/vendor-cso-toolkit-{tag}\", or leave it None."
+        )
+    problems: List[str] = []
+
+    def refuse(text: str) -> None:
+        if dry_run:
+            problems.append(re.sub(r"^\[[^]]*\] ", "", text.split("\n", 1)[0]))
+        else:
+            raise RuntimeError(text)
+
+    b = _cso_git_out(root, "symbolic-ref", "--quiet", "--short", "HEAD")
+    base = b[0] if b else None
+    if base is None:
+        refuse(f"[cso_toolkit.{fn}] HEAD is detached in {root_s}.\n"
+               "  Why: the update branches from the branch its pull request will go into.\n"
+               "  Fix: switch to that branch (e.g. git switch main) and run it again.")
+    if _cso_git_out(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{br}") is not None:
+        refuse(f"[cso_toolkit.{fn}] Branch {br} already exists.\n"
+               "  Why: the update makes its own branch, so an earlier attempt is never mixed in.\n"
+               f"  Fix: delete or rename that branch if it is an abandoned attempt (git branch -D "
+               f"{br}), or pass another `branch`.")
+    dirty = list(dict.fromkeys(
+        (_cso_git_out(root, "status", "--porcelain", "--untracked-files=no") or [])
+        + (_cso_git_out(mdir, "status", "--porcelain", "--untracked-files=all", "--", ".") or [])))
+    if dirty:
+        refuse(f"[cso_toolkit.{fn}] {root_s} has uncommitted changes:\n   "
+               + "\n   ".join(dirty[:10]) + "\n"
+               "  Why: the update is one reviewable commit on a new branch, and the tests run on "
+               f"the working tree, so it starts from a clean one (tracked files, and everything in "
+               f"{rel}/).\n"
+               "  Fix: commit or stash those changes, then run it again (dry_run=True to look first).")
+    if tc is False:
+        tests: Dict[str, Any] = {"cmd": None, "text": "turned off"}
+    elif tc is None:
+        tests = ({"cmd": ["sh", "tools/check"], "text": ""} if (root / "tools" / "check").is_file()
+                 else {"cmd": None, "text": "none found (no tools/check in the repository)"})
+    else:
+        tests = {"cmd": list(tc), "text": ""}
+    if tests["cmd"] and shutil.which(tests["cmd"][0]) is None \
+            and not (root / tests["cmd"][0]).is_file():
+        refuse(f"[cso_toolkit.{fn}] The test command's program, {tests['cmd'][0]}, is not on the "
+               "PATH.\n"
+               "  Why: the update runs the tests before it commits.\n"
+               "  Fix: put it on the PATH (sh comes with Git for Windows), pass "
+               "test_command=[\"<program>\", ...], or test_command=False to commit without tests.")
+
+    # --- the release, its notes and the plan -------------------------------------------
+    tree = _cso_upstream_tree(m["source"], tag, local, fn, base=pinned_s,
+                              base_commit=m.get("pulled_commit"), debug=debug)
+    try:
+        nw = _cso_news_show(fn, tree, pinned_s, tag, verbose)
+        pre, _ = _cso_diff_core(m, mdir, tree, fn)
+        pre_files = [r["file"] for r in pre]
+        # A file not in the release is deleted only when pulled_version shipped
+        # it and it is unchanged since: a file the release never had (the
+        # consumer's own, or ignored by git) or one edited here is kept and listed.
+        gone = [r["file"] for r in pre if r["status"] == "missing_upstream"]
+
+        def keep_gone(f: str) -> bool:
+            if _cso_in_edits(f, m.get("local_edits")) or tree.base_sha is None:
+                return True
+            was = _cso_git_blob(tree.dir, tree.base_sha, _cso_upstream_path(f, fn, pre_files))
+            lp = mdir / f
+            return was is None or (lp.is_file() and not _cso_same(lp.read_bytes(), was))
+
+        kept = [f for f in gone if keep_gone(f)]
+        drop = [f for f in gone if f not in kept]
+        listed = [str(x) for x in (m.get("vendored") or [])]
+        drop_listed = [f for f in listed if f in drop]
+        for a in add:
+            if a in pre_files and a not in drop:
+                raise ValueError(
+                    f"[cso_toolkit.{fn}] {a} is already vendored.\n"
+                    "  Fix: leave it out of `add`; the update refreshes it anyway."
+                )
+            try:
+                up = _cso_upstream_path(a, fn, [f for f in listed if f not in drop_listed] + add)
+            except ValueError:
+                up = None
+            if up is None or _cso_git_blob(tree.dir, tree.sha, up) is None:
+                where = f" (looked for {up})" if up else ""
+                raise ValueError(
+                    f"[cso_toolkit.{fn}] {a} is not a file of cso-toolkit {tag}{where}.\n"
+                    "  Why: `add` takes files of the release (*.R from r/R/, *.py from python/src/).\n"
+                    "  Fix: check the name against the release notes; "
+                    f"cso_toolkit_diff(\"{tag}\") lists what the release has for the files you vendor."
+                )
+            if (mdir / a).exists():
+                raise ValueError(
+                    f"[cso_toolkit.{fn}] {a} is already in {mdir}, but not vendored.\n"
+                    "  Why: the pull would overwrite it with the release's copy.\n"
+                    "  Fix: move or rename that file first, or list it under `vendored:` by hand "
+                    "if it is the release's file."
+                )
+        not_taken = _cso_new_upstream(tree, pre_files + add)
+        m2 = dict(m)
+        m2["vendored"] = [f for f in listed if f not in drop_listed] + add
+        mbytes = (_cso_manifest_vendored(mpath, listed, drop_listed, add, fn)
+                  if (drop_listed or add) else None)
+        # What the pull will need from the manifest, checked before the branch:
+        # every file maps to the release, and the files: block can be rewritten.
+        files2 = [f for f in _cso_vendored_files(m2, mdir, tree, fn) if f not in drop]
+        for f in files2:
+            _cso_upstream_path(f, fn, files2)
+        s2 = (mbytes if mbytes is not None else mpath.read_bytes()).decode("utf-8")
+        mlines = re.split(r"\r?\n", s2)
+        if s2.endswith("\n"):
+            mlines = mlines[:-1]
+        fb2 = next((i for i, ln in enumerate(mlines) if re.fullmatch(r"files:[ \t]*(#.*)?", ln)), None)
+        if fb2 is not None:
+            dummy = {f: "0" * 64 for f in files2}
+            if _cso_files_block_read(_cso_files_block_set(mlines, fb2, dummy), fb2) != dummy:
+                raise RuntimeError(
+                    f"[cso_toolkit.{fn}] The manifest's files: block cannot be rewritten for the "
+                    "update.\n"
+                    "  Why: a line of the block cannot be read as `file: \"sha256\"`, so after the "
+                    "pull it would not list exactly the vendored files.\n"
+                    "  Fix: write the block as one `file: \"sha256\"` line per vendored file (or "
+                    "remove it), commit, and run the update again. Nothing was changed."
+                )
+        tests_s = " ".join(tests["cmd"]) if tests["cmd"] else tests["text"]
+        if verbose:
+            def j(x):
+                return ", ".join(x) if x else "none"
+            nts = ("cannot tell (the pulled_version tag is not readable)" if not_taken is None else
+                   j(not_taken) + (" (pass add= to take them)" if not_taken else ""))
+            print("\n".join([
+                f"[cso_toolkit.{fn}] plan {frm} -> {tag} in {root_s}, on a new branch {br} from "
+                f"{base or '<detached HEAD>'}:",
+                f"   drop (not in {tag}): {j(drop)}",
+                f"   keep (not in {tag}; edited here, or not from {frm}): {j(kept)}",
+                f"   add (add=): {j(add)}",
+                f"   new in {tag}, not taken: {nts}",
+                f"   tests: {tests_s}"]))
+        ctx = {"tree": tree, "m": m2, "skip_dirty": True, "drop": drop}
+
+        if dry_run:
+            df = _cso_pull_impl(fn, tag, False, True, toolkit_source, False, verbose, debug,
+                                sync=False, ctx=ctx)
+            if verbose:
+                print(f"[cso_toolkit.{fn}] dry run: "
+                      + ("a real run would stop: " + "; ".join(problems) if problems else
+                         "a real run would go ahead. Nothing written, no branch made."))
+            return {"from": frm, "to": tag, "branch": br, "base": base, "commit": None,
+                    "files": df, "dropped": drop, "kept": kept, "added": add,
+                    "not_taken": not_taken, "tests": tests_s, "news": nw["lines"],
+                    "problems": problems}
+
+        # --- branch, drops and adds, pull --------------------------------------------
+        r = _cso_git_run(root, "checkout", "--quiet", "-b", br)
+        if r.returncode != 0:
+            raise RuntimeError(
+                f"[cso_toolkit.{fn}] git could not make the branch {br}:\n   "
+                + "\n   ".join(_cso_out_lines(r)[-3:]) + "\n"
+                "  Fix: resolve what git reports and run it again; nothing was changed."
+            )
+        back = (f"nothing is committed. Inspect with git status on {br}; to abandon, run git "
+                f"checkout -f {base or '<your branch>'}, then git branch -D {br}, and delete any "
+                "file the update added (git status lists them)")
+        if mbytes is not None:
+            _cso_write_atomic(mbytes, mpath)
+        for f in drop:
+            (mdir / f).unlink(missing_ok=True)
+        df = _cso_pull_impl(fn, tag, False, False, toolkit_source, False, verbose, debug,
+                            sync=False, ctx=ctx)
+
+        # --- verify ------------------------------------------------------------------
+        m3 = _cso_load_manifest() or {}
+        files = _cso_vendored_files(m3, mdir, tree, fn)
+        acts = dict(zip(df["file"], df["action"]))
+        check = [f for f in df["file"] if acts[f] not in ("skipped_local_edit", "kept")]
+        bad = []
+        for f in check:
+            lp = mdir / f
+            tgt = _cso_git_blob(tree.dir, tree.sha, _cso_upstream_path(f, fn, files))
+            if not lp.is_file() or tgt is None or not _cso_same(lp.read_bytes(), tgt):
+                bad.append(f)
+        bad += [f for f in files if f not in acts]
+        s = mpath.read_bytes().decode("utf-8")
+        lines = re.split(r"\r?\n", s)
+        if s.endswith("\n"):
+            lines = lines[:-1]
+        fb = next((i for i, ln in enumerate(lines) if re.fullmatch(r"files:[ \t]*(#.*)?", ln)), None)
+        block = "no files: block"
+        if fb is not None:
+            want = {f: _cso_sha256((mdir / f).read_bytes()) for f in files if (mdir / f).is_file()}
+            ok = _cso_files_block_read(lines, fb) == want
+            block = ("the files: block matches the files on disk" if ok else
+                     "the files: block does NOT match the files on disk")
+        if bad or "NOT" in block:
+            raise RuntimeError(
+                f"[cso_toolkit.{fn}] The update did not verify.\n"
+                f"   files that differ from {tag}: {', '.join(bad) if bad else 'none'}\n"
+                f"   {block}\n"
+                "  Why: after the pull every vendored file (local edits aside) should be the tag's "
+                "bytes, and the files: block should list the files on disk.\n"
+                f"  Fix: {back}."
+            )
+        verified = f"{len(check)} vendored file(s) match {tag}, line endings aside; {block}"
+
+        # --- stage, test, commit -----------------------------------------------------
+        r = _cso_git_run(root, "add", "-A", "--", rel)
+        if r.returncode != 0:
+            raise RuntimeError(
+                f"[cso_toolkit.{fn}] git add failed:\n   "
+                + "\n   ".join(_cso_out_lines(r)[-3:]) + f"\n  Fix: {back}."
+            )
+        if tests["cmd"]:
+            if verbose:
+                print(f"[cso_toolkit.{fn}] running the tests: {tests_s}")
+            st = _cso_run_tests(root, tests["cmd"])
+            if st != 0:
+                raise RuntimeError(
+                    f"[cso_toolkit.{fn}] The tests failed ({tests_s} exited with {st}).\n"
+                    "  Why: the update commits only after the consumer's tests pass on it.\n"
+                    f"  Fix: the update is staged on {br}; fix the failure there and commit by "
+                    f"hand, or {back[len('nothing is committed. '):]}."
+                )
+            tests["text"] = f"passed: {tests_s}"
+        lst = {"updated": [f for f in df["file"] if acts[f] == "updated"],
+               "added": [f for f in df["file"] if acts[f] == "added"],
+               "dropped": drop,
+               "skipped": [f for f in df["file"] if acts[f] == "skipped_local_edit"],
+               "kept": kept, "not_taken": not_taken}
+        txt = _cso_update_text(frm, tag, tree.sha, m["source"], lst, verified, tests["text"],
+                               nw["flagged"])
+        fd_, mfile = tempfile.mkstemp(prefix="cso_update_msg_")
+        try:
+            with os.fdopen(fd_, "wb") as fh:
+                fh.write(txt["message"].encode("utf-8"))
+            r = _cso_git_run(root, "commit", "--quiet", "-F", mfile)
+        finally:
+            os.unlink(mfile)
+        if r.returncode != 0:
+            raise RuntimeError(
+                f"[cso_toolkit.{fn}] git did not commit (a hook may have refused):\n   "
+                + "\n   ".join(_cso_out_lines(r)[-5:]) + "\n"
+                f"  Fix: the update is staged on {br}; resolve what git reports and commit by "
+                f"hand, or {back[len('nothing is committed. '):]}."
+            )
+        sha = (_cso_git_out(root, "rev-parse", "HEAD") or [""])[0]
+
+        # --- the next steps: printed, not run ----------------------------------------
+        gitdir = (_cso_git_out(root, "rev-parse", "--absolute-git-dir") or [f"{root_s}/.git"])[0]
+        body_file = f"{gitdir}/CSO_TOOLKIT_UPDATE_PR.md"
+        Path(body_file).write_bytes(txt["body"].encode("utf-8"))
+        remotes = _cso_git_out(root, "remote") or []
+        rem = "origin" if "origin" in remotes else (remotes[0] if remotes else "<remote>")
+        # A repository that keeps check records (.checks/) refuses a push without one.
+        cmds = (["sh tools/check --record"] if (root / ".checks").is_dir() else []) + [
+                f"git push -u {rem} {br}",
+                f"gh pr create --base {base} --head {br} --title \"{txt['title']}\" "
+                f"--body-file \"{body_file}\""]
+        if verbose:
+            print("\n".join(
+                [f"[cso_toolkit.{fn}] committed {sha[:7]} on {br}: \"{txt['title']}\". Nothing "
+                 "pushed.",
+                 "Read the change (git show --stat), then push and open the pull request:"]
+                + [f"   {c}" for c in cmds]
+                + ["", f"pull-request body ({body_file}):", "", txt["body"]]))
+        return {"from": frm, "to": tag, "branch": br, "base": base, "commit": sha, "files": df,
+                "updated": lst["updated"], "added": lst["added"], "dropped": drop,
+                "skipped": lst["skipped"], "kept": kept, "not_taken": not_taken,
+                "verified": verified, "tests": tests["text"], "message": txt["message"],
+                "pr_body": txt["body"], "pr_body_file": body_file, "commands": cmds,
+                "news": nw["lines"]}
     finally:
         tree.cleanup()

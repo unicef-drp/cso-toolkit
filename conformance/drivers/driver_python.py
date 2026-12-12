@@ -1015,6 +1015,140 @@ def vendor_update_path(cid: str) -> None:
         plain()
 
 
+def vendor_update_command(cid: str) -> None:
+    import datetime as dt
+    case = _case(cid)
+    d = _fresh(cid).resolve()
+    old = {k: os.environ.get(k) for k in ("USERNAME", "USER", "CSO_TOOLKIT_ROOT")}
+    os.environ.update(USERNAME="certify", USER="certify")
+    os.environ.pop("CSO_TOOLKIT_ROOT", None)
+    plain()
+    state.configure(dw_apis_allowed=True)
+    try:
+        up = _vendor_upstream(case, d)
+        tag_sha = _git(up, "rev-list", "-n", "1", "v0.2.0")
+
+        def repo(name: str) -> Path:
+            fd = _vendor_consumer(case, up, d, name)
+            r = fd.parent
+            _put(r, "README.md", case["consumer"]["readme"])
+            _git(r, "branch", "-M", "main")
+            for k, v in (("user.name", "certify"), ("user.email", "certify@example.org"),
+                         ("core.autocrlf", "false"), ("commit.gpgsign", "false")):
+                _git(r, "config", k, v)
+            _git(r, "add", "-A")
+            _git(r, "commit", "--quiet", "-m", "readme")
+            return fd
+
+        def norm(text: str, fd: Path) -> list:
+            text = text.replace(tag_sha, "<the tag's commit>").replace(tag_sha[:7], "<sha7>")
+            text = text.replace(_git(fd.parent, "rev-parse", "--absolute-git-dir"), "<git-dir>")
+            text = text.replace(_git(fd.parent, "rev-parse", "--show-toplevel"), "<repo>")
+            text = text.replace(f'pulled_date: "{dt.date.today().isoformat()}"', 'pulled_date: "<today>"')
+            out = text.split("\n")
+            return out[:-1] if out and out[-1] == "" else out
+
+        def snap(fd: Path) -> dict:
+            return {p.name: p.read_bytes() for p in sorted(fd.iterdir())}
+
+        def heads(fd: Path) -> list:
+            return sorted(_git(fd.parent, "for-each-ref", "--format=%(refname:short)",
+                               "refs/heads").split("\n"))
+
+        res: dict = {}
+        # --- the update, end to end ----------------------------------------------------
+        c1 = repo("c1")
+        main = _git(c1.parent, "rev-parse", "HEAD")
+        u, _ = _warned(lambda: m.cso_toolkit_update("v0.2.0", add=["n.R"],
+                                                     test_command=["git", "--version"],
+                                                     toolkit_source=up, verbose=False))
+        res["update_branch"] = _git(c1.parent, "symbolic-ref", "--short", "HEAD")
+        res["update_base"] = u["base"]
+        res["update_main_untouched"] = _git(c1.parent, "rev-parse", "main") == main
+        res["update_one_commit_on_main"] = _git(c1.parent, "rev-parse", "HEAD~1") == main
+        res["update_commit_is_head"] = u["commit"] == _git(c1.parent, "rev-parse", "HEAD")
+        res["update_message"] = norm(_git(c1.parent, "log", "-1", "--format=%B") + "\n", c1)
+        res["update_message_is_returned"] = norm(u["message"], c1) == res["update_message"]
+        res["update_changed"] = sorted(_git(c1.parent, "show", "--name-status", "--format=",
+                                            "HEAD").split("\n"))
+        res["update_clean_after"] = _git(c1.parent, "status", "--porcelain") == ""
+        res["update_hashes"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                                for p in sorted(c1.iterdir()) if p.name != ".toolkit_manifest.yml"}
+        res["update_manifest"] = norm((c1 / ".toolkit_manifest.yml").read_text(encoding="utf-8"), c1)
+        res["update_lists"] = {k: u[k] for k in ("updated", "added", "dropped", "skipped", "kept",
+                                                  "not_taken")}
+        res["update_tests"] = u["tests"]
+        res["update_pr_body"] = norm(Path(u["pr_body_file"]).read_text(encoding="utf-8"), c1)
+        res["update_commands"] = [norm(c, c1)[0] for c in u["commands"]]
+        # --- dry run: a plan, no writes, what would stop a real run --------------------------
+        c2 = repo("c2")
+        _put(c2, "c.R", "# c, uncommitted\n")
+        before = snap(c2)
+        dry, _ = _warned(lambda: m.cso_toolkit_update("v0.2.0", add=["n.R"], dry_run=True,
+                                                       toolkit_source=up, verbose=False))
+        res["dry_run_action"] = dict(zip(dry["files"]["file"], dry["files"]["action"]))
+        res["dry_run_problems"] = [norm(p, c2)[0] for p in dry["problems"]]
+        res["dry_run_wrote_nothing"] = snap(c2) == before
+        res["dry_run_no_branch"] = heads(c2) == ["main"]
+        res["dry_run_news_first"] = dry["news"][0]
+        # --- a failing test stops before the commit ------------------------------------------
+        c3 = repo("c3")
+        h3 = _git(c3.parent, "rev-parse", "HEAD")
+        t = _refused(lambda: _warned(lambda: m.cso_toolkit_update(
+            "v0.2.0", test_command=["git", "no-such-subcommand"], toolkit_source=up, verbose=False)))
+        res["tests_fail_refused"] = t["refused"]
+        res["tests_fail_envelope"] = t["envelope"]
+        res["tests_fail_no_commit"] = _git(c3.parent, "rev-parse", "HEAD") == h3
+        res["tests_fail_branch_kept"] = heads(c3) == ["chore/vendor-cso-toolkit-v0.2.0", "main"]
+        # --- refusals: nothing written, no commit ---------------------------------------------
+        c4 = repo("c4")
+
+        def refusal(fn) -> list:
+            before4, h4 = snap(c4), _git(c4.parent, "rev-parse", "HEAD")
+            r = _refused(fn)
+            return [r["refused"], r["envelope"],
+                    snap(c4) == before4 and _git(c4.parent, "rev-parse", "HEAD") == h4]
+
+        def upd(*a, **kw):
+            kw.setdefault("test_command", False)
+            return m.cso_toolkit_update(*a, toolkit_source=up, verbose=False, **kw)
+
+        ref = {}
+        state.configure(dw_apis_allowed=False)
+        ref["reviewer"] = refusal(lambda: upd("v0.2.0"))
+        state.configure(dw_apis_allowed=True)
+        ref["no_target"] = refusal(lambda: upd())
+        ref["add_not_in_release"] = refusal(lambda: upd("v0.2.0", add=["nope.R"]))
+        ref["add_already_vendored"] = refusal(lambda: upd("v0.2.0", add=["a.R"]))
+        ref["downgrade"] = refusal(lambda: upd("v0.0.9"))
+        _git(c4.parent, "branch", "chore/vendor-cso-toolkit-v0.2.0")
+        ref["branch_exists"] = refusal(lambda: upd("v0.2.0"))
+        _git(c4.parent, "branch", "-D", "chore/vendor-cso-toolkit-v0.2.0")
+        _put(c4.parent, "README.md", "# consumer, edited\n")
+        ref["tracked_change_outside"] = refusal(lambda: upd("v0.2.0"))
+        _git(c4.parent, "checkout", "--quiet", "--", "README.md")
+        _put(c4, "scratch.R", "# untracked\n")
+        ref["untracked_in_folder"] = refusal(lambda: upd("v0.2.0"))
+        (c4 / "scratch.R").unlink()
+        _git(c4.parent, "checkout", "--quiet", "--detach")
+        ref["detached_head"] = refusal(lambda: upd("v0.2.0"))
+        _git(c4.parent, "checkout", "--quiet", "main")
+        res["refusals"] = ref
+        res["refusals_no_branch"] = heads(c4) == ["main"]
+        # --- already at the target -------------------------------------------------------------
+        res["already_at_target_is_null"] = m.cso_toolkit_update("v0.1.0", toolkit_source=up,
+                                                                verbose=False) is None
+        out_json(res, cid)
+    finally:
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        state.configure(dwFunct=None)
+        plain()
+
+
 def vendor_package_folder(cid: str) -> None:
     import datetime as dt
     case = _case(cid)
@@ -1465,6 +1599,7 @@ CASES = {
     "markdown_report_noise": markdown_report_noise,
     "vendor_update_path": vendor_update_path,
     "vendor_package_folder": vendor_package_folder,
+    "vendor_update_command": vendor_update_command,
     "vendor_check_target": vendor_check_target,
     "root_resolve_paths": root_resolve_paths,
     "canonical_paths": canonical_paths,

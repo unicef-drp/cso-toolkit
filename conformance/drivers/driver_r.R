@@ -728,6 +728,179 @@ cases <- list(
 		out_json(res, id)
 	},
 
+	vendor_update_command = function(id) {
+		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
+		                           simplifyVector = FALSE)
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(d, recursive = TRUE)
+		d <- normalizePath(d, winslash = "/")
+		old <- Sys.getenv(c("USERNAME", "USER", "CSO_TOOLKIT_ROOT"), unset = NA)
+		Sys.setenv(USERNAME = "certify", USER = "certify")
+		Sys.unsetenv("CSO_TOOLKIT_ROOT")
+		on.exit({
+			for (k in names(old)) if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, as.list(old[k]))
+			set_state(dwFunct = NULL)
+			plain()
+		})
+		plain()
+		set_state(dw_apis_allowed = TRUE)
+		git <- function(dir, ...) {
+			out <- suppressWarnings(system2("git", c("-C", shQuote(dir), "-c", "user.name=certify",
+			                                         "-c", "user.email=certify@example.org",
+			                                         "-c", "core.autocrlf=false", "-c", "tag.gpgsign=false",
+			                                         "-c", "commit.gpgsign=false", ...),
+			                                stdout = TRUE, stderr = TRUE))
+			if (!is.null(attr(out, "status"))) stop("git ", paste(c(...), collapse = " "), ": ",
+			                                        paste(out, collapse = "\n"))
+			paste(out, collapse = "\n")
+		}
+		put <- function(dir, rel, text) {
+			p <- file.path(dir, rel)
+			dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
+			writeBin(charToRaw(enc2utf8(text)), p)
+		}
+		bytes <- function(p) readBin(p, "raw", file.size(p))
+		up <- file.path(d, "upstream")
+		dir.create(up)
+		git(up, "init", "--quiet")
+		for (step in case$upstream) {
+			for (rel in names(step$write)) put(up, rel, step$write[[rel]])
+			for (rel in unlist(step$delete)) file.remove(file.path(up, rel))
+			git(up, "add", "-A")
+			git(up, "commit", "--quiet", "-m", step$tag)
+			if (isTRUE(step$annotated)) git(up, "tag", "-a", step$tag, "-m", step$tag) else git(up, "tag", step$tag)
+		}
+		tag_sha <- git(up, "rev-list", "-n", "1", "v0.2.0")
+		repo_of <- function(name) {
+			cc <- case$consumer
+			fd <- file.path(d, name, "00_functions")
+			dir.create(fd, recursive = TRUE)
+			sha <- git(up, "rev-list", "-n", "1", cc$from_tag)
+			for (f in unlist(cc$files)) {
+				src <- paste0(if (endsWith(f, ".py")) "python/src/" else "r/R/", f)
+				writeBin(.cso_git_blob(up, sha, src), file.path(fd, f))
+			}
+			for (f in names(cc$edited)) put(fd, f, cc$edited[[f]])
+			put(fd, ".toolkit_manifest.yml", cc$manifest)
+			r <- dirname(fd)
+			git(r, "init", "--quiet")
+			git(r, "add", "-A")
+			git(r, "commit", "--quiet", "-m", "vendor")
+			put(r, "README.md", cc$readme)
+			git(r, "branch", "-M", "main")
+			for (kv in list(c("user.name", "certify"), c("user.email", "certify@example.org"),
+			                c("core.autocrlf", "false"), c("commit.gpgsign", "false"))) {
+				git(r, "config", kv[1], kv[2])
+			}
+			git(r, "add", "-A")
+			git(r, "commit", "--quiet", "-m", "readme")
+			set_state(dwFunct = fd)
+			fd
+		}
+		norm <- function(text, fd) {
+			text <- gsub(tag_sha, "<the tag's commit>", text, fixed = TRUE)
+			text <- gsub(substr(tag_sha, 1, 7), "<sha7>", text, fixed = TRUE)
+			text <- gsub(git(dirname(fd), "rev-parse", "--absolute-git-dir"), "<git-dir>", text, fixed = TRUE)
+			text <- gsub(git(dirname(fd), "rev-parse", "--show-toplevel"), "<repo>", text, fixed = TRUE)
+			text <- gsub(sprintf('pulled_date: "%s"', format(Sys.Date(), "%Y-%m-%d")), 'pulled_date: "<today>"',
+			             text, fixed = TRUE)
+			strsplit(text, "\n", fixed = TRUE)[[1]]   # drops one trailing empty field, as the Python driver does
+		}
+		snap <- function(fd) {
+			fs <- sort(list.files(fd, all.files = TRUE, no.. = TRUE))
+			stats::setNames(lapply(file.path(fd, fs), bytes), fs)
+		}
+		heads <- function(fd) sort(strsplit(git(dirname(fd), "for-each-ref", "--format=%(refname:short)",
+		                                        "refs/heads"), "\n", fixed = TRUE)[[1]])
+		quiet <- function(expr) suppressWarnings(expr)
+		refused <- function(expr) {
+			e <- tryCatch({force(expr); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+
+		res <- list()
+		# --- the update, end to end ----------------------------------------------------
+		c1 <- repo_of("c1")
+		main <- git(dirname(c1), "rev-parse", "HEAD")
+		u <- quiet(cso_toolkit_update("v0.2.0", add = "n.R", test_command = c("git", "--version"),
+		                              toolkit_source = up, verbose = FALSE))
+		res$update_branch <- git(dirname(c1), "symbolic-ref", "--short", "HEAD")
+		res$update_base <- u$base
+		res$update_main_untouched <- identical(git(dirname(c1), "rev-parse", "main"), main)
+		res$update_one_commit_on_main <- identical(git(dirname(c1), "rev-parse", "HEAD~1"), main)
+		res$update_commit_is_head <- identical(u$commit, git(dirname(c1), "rev-parse", "HEAD"))
+		res$update_message <- I(norm(paste0(sub("\n+$", "", git(dirname(c1), "log", "-1", "--format=%B")), "\n"), c1))
+		res$update_message_is_returned <- identical(norm(u$message, c1), as.character(res$update_message))
+		res$update_changed <- I(sort(strsplit(git(dirname(c1), "show", "--name-status", "--format=", "HEAD"),
+		                                      "\n", fixed = TRUE)[[1]], method = "radix"))
+		res$update_clean_after <- !nzchar(git(dirname(c1), "status", "--porcelain"))
+		fs <- setdiff(sort(list.files(c1, all.files = TRUE, no.. = TRUE), method = "radix"), ".toolkit_manifest.yml")
+		res$update_hashes <- as.list(stats::setNames(vapply(file.path(c1, fs), function(p)
+			digest::digest(file = p, algo = "sha256"), character(1)), fs))
+		res$update_manifest <- I(norm(rawToChar(bytes(file.path(c1, ".toolkit_manifest.yml"))), c1))
+		res$update_lists <- lapply(u[c("updated", "added", "dropped", "skipped", "kept", "not_taken")], I)
+		res$update_tests <- u$tests
+		res$update_pr_body <- I(norm(rawToChar(bytes(u$pr_body_file)), c1))
+		res$update_commands <- I(vapply(u$commands, function(x) norm(x, c1)[1], character(1), USE.NAMES = FALSE))
+		# --- dry run: a plan, no writes, what would stop a real run --------------------------
+		c2 <- repo_of("c2")
+		put(c2, "c.R", "# c, uncommitted\n")
+		before <- snap(c2)
+		dry <- quiet(cso_toolkit_update("v0.2.0", add = "n.R", dry_run = TRUE, toolkit_source = up,
+		                                verbose = FALSE))
+		res$dry_run_action <- as.list(stats::setNames(dry$files$action, dry$files$file))
+		res$dry_run_problems <- I(vapply(dry$problems, function(x) norm(x, c2)[1], character(1), USE.NAMES = FALSE))
+		res$dry_run_wrote_nothing <- identical(snap(c2), before)
+		res$dry_run_no_branch <- identical(heads(c2), "main")
+		res$dry_run_news_first <- dry$news[1]
+		# --- a failing test stops before the commit ------------------------------------------
+		c3 <- repo_of("c3")
+		h3 <- git(dirname(c3), "rev-parse", "HEAD")
+		t <- refused(quiet(cso_toolkit_update("v0.2.0", test_command = c("git", "no-such-subcommand"),
+		                                      toolkit_source = up, verbose = FALSE)))
+		res$tests_fail_refused <- t$refused
+		res$tests_fail_envelope <- t$envelope
+		res$tests_fail_no_commit <- identical(git(dirname(c3), "rev-parse", "HEAD"), h3)
+		res$tests_fail_branch_kept <- identical(heads(c3), c("chore/vendor-cso-toolkit-v0.2.0", "main"))
+		# --- refusals: nothing written, no commit ---------------------------------------------
+		c4 <- repo_of("c4")
+		refusal <- function(expr) {
+			b4 <- snap(c4)
+			h4 <- git(dirname(c4), "rev-parse", "HEAD")
+			r <- refused(expr)
+			list(r$refused, r$envelope, identical(snap(c4), b4) && identical(git(dirname(c4), "rev-parse", "HEAD"), h4))
+		}
+		upd <- function(..., test_command = FALSE) cso_toolkit_update(..., test_command = test_command,
+		                                                              toolkit_source = up, verbose = FALSE)
+		ref <- list()
+		set_state(dw_apis_allowed = FALSE)
+		ref$reviewer <- refusal(upd("v0.2.0"))
+		set_state(dw_apis_allowed = TRUE)
+		ref$no_target <- refusal(upd())
+		ref$add_not_in_release <- refusal(upd("v0.2.0", add = "nope.R"))
+		ref$add_already_vendored <- refusal(upd("v0.2.0", add = "a.R"))
+		ref$downgrade <- refusal(upd("v0.0.9"))
+		git(dirname(c4), "branch", "chore/vendor-cso-toolkit-v0.2.0")
+		ref$branch_exists <- refusal(upd("v0.2.0"))
+		git(dirname(c4), "branch", "-D", "chore/vendor-cso-toolkit-v0.2.0")
+		put(dirname(c4), "README.md", "# consumer, edited\n")
+		ref$tracked_change_outside <- refusal(upd("v0.2.0"))
+		git(dirname(c4), "checkout", "--quiet", "--", "README.md")
+		put(c4, "scratch.R", "# untracked\n")
+		ref$untracked_in_folder <- refusal(upd("v0.2.0"))
+		unlink(file.path(c4, "scratch.R"))
+		git(dirname(c4), "checkout", "--quiet", "--detach")
+		ref$detached_head <- refusal(upd("v0.2.0"))
+		git(dirname(c4), "checkout", "--quiet", "main")
+		res$refusals <- ref
+		res$refusals_no_branch <- identical(heads(c4), "main")
+		# --- already at the target -------------------------------------------------------------
+		res$already_at_target_is_null <- is.null(cso_toolkit_update("v0.1.0", toolkit_source = up,
+		                                                            verbose = FALSE))
+		out_json(res, id)
+	},
+
 	vendor_package_folder = function(id) {
 		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
 		                           simplifyVector = FALSE)

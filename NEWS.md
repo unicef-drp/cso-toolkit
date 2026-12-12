@@ -23,6 +23,21 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   or selects its columns by position, sees one more column.
   `dw_aggregate_groupings()` does not change. The parity case
   `region_map` checks the names.
+- `cso_toolkit_update(target_version)`, in R and Python: the whole update
+  of a repository that vendors the toolkit, from a new branch to the
+  commit (#372). It prints the release notes and a plan, makes the branch
+  `chore/vendor-cso-toolkit-<tag>`, deletes the files the release drops
+  (only those `pulled_version` shipped and nobody edited since; the rest
+  are kept and listed), adds the files you name
+  in `add`, pulls with `confirm = FALSE`, checks every vendored file and
+  the `files:` block against the tag, runs `tools/check` or your
+  `test_command`, and commits `Update cso-toolkit <from> -> <to>`. It
+  never pushes: it prints the `git push` and `gh pr create` commands and
+  writes the pull-request body to the repository's git folder. A file
+  new in the release is taken only when named in `add`. `dry_run = TRUE`
+  shows the plan and what would stop it. Not in Stata, which has no
+  vendoring helpers. `cso_toolkit_pull()` and `cso_toolkit_sync()` now
+  name it in their closing "next:" message.
 
 ### Fixed
 

@@ -88,6 +88,7 @@ if (!is.null(res) && isTRUE(res$updates_available)) {
 Other sync: 
 \code{\link{cso_toolkit_diff}()},
 \code{\link{cso_toolkit_pull}()},
-\code{\link{cso_toolkit_sync}()}
+\code{\link{cso_toolkit_sync}()},
+\code{\link{cso_toolkit_update}()}
 }
 \concept{sync}

@@ -15,7 +15,9 @@ sector pipeline you are vendoring into.
   `cso_toolkit_check()` (am I behind?), `cso_toolkit_diff()`,
   `cso_toolkit_pull()` and the one-call `cso_toolkit_sync()` (latest tag,
   its NEWS, diff, pull) against the release tag pinned in your consumer's
-  `.toolkit_manifest.yml`. Self-contained apart from `dw_io.R`.
+  `.toolkit_manifest.yml`, and `cso_toolkit_update()`, the whole update of
+  a repository from a new branch to the commit. Self-contained apart from
+  `dw_io.R`.
 
 **Aggregation + scaffolding helpers (added post-v0.1.0-rc1):**
 
@@ -71,7 +73,8 @@ pulled_date: "2026-05-25"
 tag, and warns if the consumer is behind. `cso_toolkit_sync()` then
 updates: it prints the release notes since `pulled_version`, compares
 every vendored file with the new tag, writes the changed ones (asking per
-file) and re-pins the manifest. See
+file) and re-pins the manifest. `cso_toolkit_update()` does all of that
+on a new branch, runs the tests and commits. See
 [`templates/.toolkit_manifest.yml`](https://github.com/unicef-drp/cso-toolkit/blob/main/templates/.toolkit_manifest.yml)
 for the full schema (fields, optional helpers, `local_edits` opt-out).
 
