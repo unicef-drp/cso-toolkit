@@ -124,57 +124,10 @@ ambient `dplyr` version skew.
 
 ## Architecture at a glance
 
-```mermaid
-flowchart TD
-    subgraph EXT["External data sources"]
-        direction LR
-        UIS[UIS]
-        SDMX[SDMX]
-        WB[World Bank]
-        ILO[ILO]
-        SDG[UNSD-SDG]
-        GHR[GitHub-raw]
-    end
-
-    subgraph TK["cso-toolkit (this repo)"]
-        direction TB
-        IO["IO contract<br/>dw_save · dw_use<br/>dw_compare · dw_merge<br/>dw_isid · dw_verify_z<br/>dw_fetch_inputs · dw_check_deposit<br/>dw_read_provenance · dw_provenance_diff"]
-        API["API contract<br/>dw_api_fetch<br/>dw_api_cached<br/>dw_api_inventory"]
-        SYNC["Sync contract<br/>cso_toolkit_check<br/>cso_toolkit_pull"]
-        AGG["Aggregation<br/>aggregate_data_v2<br/>apply_time_window<br/>dw_nestweight"]
-        SCAF["Scaffolding<br/>create_profile<br/>create_sector_script<br/>review_profile · test_scripts"]
-    end
-
-    subgraph LANG["Language siblings (same contract)"]
-        direction LR
-        R["R<br/>r/R/"]
-        PY["Python<br/>python/src/"]
-        ST["Stata<br/>stata/src/"]
-    end
-
-    subgraph CONS["Consumer repos (vendored)"]
-        direction TB
-        DWP["DW-Production<br/>00_functions/"]
-        SEC["Sector pipelines<br/>(ed, ws, nt, hva, pv, im, ...)"]
-        CCRI["CCRI / geospatial<br/>(Python-side)"]
-    end
-
-    subgraph CANON["Canonical deposit"]
-        direction LR
-        TEAMS["Teams folder<br/>060.DW-MASTER/"]
-        ZDRIVE["Z: drive<br/>(carbon-copy mirror)"]
-        HELIX["data.unicef.org<br/>+ SDMX downstream"]
-    end
-
-    EXT -->|"producer mode<br/>(cached)"| API
-    API --> TK
-    IO --> TK
-    SYNC --> TK
-    TK -.->|"language-parallel<br/>implementations"| LANG
-    LANG -->|"vendored<br/>.toolkit_manifest.yml"| CONS
-    CONS -->|"producer<br/>deposits"| CANON
-    CANON -.->|"reviewer<br/>reads (frozen)"| CONS
-```
+<p align="center">
+  <img src="book/images/readme-architecture.svg" width="100%"
+       alt="External data sources feed the toolkit in producer mode. The toolkit encodes one contract in five capability families, implemented in R, Python and Stata and checked by tests, the parity certificate, coverage floors and the API lock; the CSO Handbook documents it. Analysis repositories vendor the helpers and deposit their outputs in the canonical deposit, which reviewers read frozen.">
+</p>
 
 Three layered ideas:
 
@@ -198,27 +151,10 @@ The toolkit's mode contract distinguishes **three roles** that touch
 the data warehouse, each with a strict capability boundary the toolkit
 enforces at every wrapped call site:
 
-```mermaid
-flowchart TD
-    A["UNICEF data sources<br/>(UIS · SDMX · WB · ILO · ...)"]
-    B[("Teams folder<br/>+ Z: drive mirror<br/>(canonical deposit)")]
-    C[("data.unicef.org<br/>+ SDMX feed<br/>+ Helix")]
-
-    P["PRODUCER<br/>(Database Manager)<br/><br/>· runs sector pipeline<br/>· pulls live APIs (cached)<br/>· deposits dw_&lt;sector&gt;.&lt;ext&gt;<br/>· writes submission template"]
-    R["REVIEWER<br/>(audit / repro)<br/><br/>· re-runs from canonical<br/>· compares to canonical<br/>· files issues<br/>· NEVER calls APIs"]
-    I["PUBLISHER (DBP)<br/>(downstream products)<br/><br/>· pulls signed-off deposits<br/>· publishes to data.unicef.org<br/>· feeds SDMX downstream"]
-
-    A -->|fetch + cache| P
-    P -->|deposit| B
-    B -->|read-only| R
-    R -.->|files issue| P
-    B -->|publish| I
-    I --> C
-
-    style P fill:#1cabe2,color:#fff
-    style R fill:#374ea2,color:#fff
-    style I fill:#8a8d8f,color:#fff
-```
+<p align="center">
+  <img src="book/images/readme-roles.svg" width="100%"
+       alt="The producer fetches from data sources and deposits outputs in the canonical deposit. The reviewer reads the deposit read-only, with no network access, and files issues back to the producer. The publisher takes signed-off deposits to data.unicef.org and the SDMX feed.">
+</p>
 
 | Role | What they do | Where they write | Network access |
 |---|---|---|---|
