@@ -86,6 +86,21 @@ which rewrites the file from the code (it needs R and the package's Python depen
 
 The file also shows, in one place, how the languages differ: compare a function's `r` and `python` entries.
 
+## Options tables
+
+A function's arguments are easy to test one by one and easy to forget one by one. An options table lists, for a family of functions, one row per setting of an argument: the call, then the result it gives or the refusal it makes. `conformance/fixtures/options/aggregation.json` covers `aggregate_data_v2()`, `aggregate_data()`, `apply_time_window()`, `generate_agg_footnote()` and `dw_nestweight()`: each method, each output switch, the coverage threshold at and either side of its limits, renamed columns, and the refusals.
+
+R and Python run every row: `test-options.R` and `test_options.py`. A row that passes in one language and fails in the other is a divergence between them. Each table opens with a `format` block that says what a row may contain. In short:
+
+- `args` uses Python's argument names; the table's `names` block maps them to R's where they differ (`global_` is `global`, `pop_coverage` is `pop.coverage`);
+- `expect` gives the exact output columns and the values of some or all of them, row by row, or the exact string returned;
+- `error` gives a piece of the refusal that both languages share;
+- `warning` gives a piece of the one toolkit warning the call must give; a row without it must give none.
+
+Every expected value is worked out by hand from the input fixture, as for a golden output.
+
+`python tools/arg_coverage.py` is the forgotten-argument report. For each argument of each function that has a table it says where a test sets it: a table row, the table's `not_in_table` block (arguments such as `verbose` that change messages, never results, each with its reason), or nowhere. `--all` adds every other public function, where it guesses from the unit tests instead; `--never` lists only the arguments no test sets. The report itself always succeeds. `tools/test_arg_coverage.py` is the gate: for a function that has a table, every argument must be set by a row or named in `not_in_table`. A new argument to such a function therefore needs a new row in the same pull request.
+
 ## Rules for a new test
 
 - Name it after what it checks, as a sentence: "a reviewer session cannot write to Z:".
