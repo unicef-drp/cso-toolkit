@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import re
 import shutil
 import subprocess
+import types
 from pathlib import Path
 
 import pytest
@@ -423,3 +425,156 @@ def test_update_already_there_and_downgrade(env, capsys):
     with pytest.raises(ValueError, match="v0.1.0 is older than the vendored v0.2.0"):
         cso_toolkit_update("v0.1.0", toolkit_source=up, verbose=False)
     assert branches(fd) == ["main"]
+
+
+# --- regression tests for the paths the tests above do not reach ------------------------
+
+def test_update_refuses_bad_arguments_and_a_folder_outside_git(env, monkeypatch, tmp_path):
+    up, repo = env
+    fd = repo()
+    before, h = snap(fd), head(fd)
+    with pytest.raises(ValueError, match="`test_command` must be a program and its arguments"):
+        cso_toolkit_update("v0.2.0", toolkit_source=up, test_command=3, verbose=False)
+    with pytest.raises(ValueError, match="`test_command` must be a program and its arguments"):
+        cso_toolkit_update("v0.2.0", toolkit_source=up, test_command=[], verbose=False)
+    with pytest.raises(ValueError, match="`branch` must be one valid branch name"):
+        cso_toolkit_update("v0.2.0", toolkit_source=up, branch="bad..name", test_command=False,
+                           verbose=False)
+    real_which = shutil.which
+    monkeypatch.setattr(shutil, "which", lambda p, *a, **k: None if p == "git" else real_which(p, *a, **k))
+    with pytest.raises(RuntimeError, match="The update makes a branch and a commit, but git is not on the PATH"):
+        cso_toolkit_update("v0.2.0", toolkit_source=up, test_command=False, verbose=False)
+    monkeypatch.setattr(shutil, "which", real_which)
+    assert snap(fd) == before and head(fd) == h and branches(fd) == ["main"]
+    # The same vendored folder, but not in a git repository.
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    loose = tmp_path / "loose" / "00_functions"
+    loose.mkdir(parents=True)
+    for f in fd.iterdir():
+        if f.is_file():
+            (loose / f.name).write_bytes(f.read_bytes())
+    monkeypatch.setattr(_state, "dwFunct", str(loose), raising=False)
+    with pytest.raises(RuntimeError, match="is not in a git repository"):
+        cso_toolkit_update("v0.2.0", toolkit_source=up, test_command=False, verbose=False)
+    assert not (loose.parent / ".git").exists()
+
+
+@pytest.mark.filterwarnings("ignore::UserWarning")
+def test_update_stops_when_the_pull_does_not_verify(env, monkeypatch):
+    up, repo = env
+    real = sync._cso_pull_impl
+    target = {}
+
+    def pull_then_spoil(*a, **kw):
+        out = real(*a, **kw)
+        if not a[3] and "spoil" in target:      # the real pull, not the dry run
+            target["spoil"]()
+        return out
+    monkeypatch.setattr(sync, "_cso_pull_impl", pull_then_spoil)
+
+    # A vendored file that does not end up as the tag's bytes.
+    fd = repo()
+    main = head(fd)
+    target["spoil"] = lambda: (fd / "a.R").write_bytes(b"# not the release's a.R\n")
+    with pytest.raises(RuntimeError) as e:
+        cso_toolkit_update("v0.2.0", toolkit_source=up, test_command=False, verbose=False)
+    msg = str(e.value)
+    assert "[cso_toolkit.cso_toolkit_update] The update did not verify." in msg
+    assert "files that differ from v0.2.0: a.R\n" in msg
+    assert "no files: block" in msg
+    assert "git checkout -f main, then git branch -D chore/vendor-cso-toolkit-v0.2.0" in msg
+    assert head(fd) == main
+    assert branch(fd) == "chore/vendor-cso-toolkit-v0.2.0"
+
+    # A files: block that no longer lists the files on disk.
+    fd2 = repo(files_block=True)
+    main2 = head(fd2)
+
+    def spoil_block():
+        p = fd2 / ".toolkit_manifest.yml"
+        p.write_bytes(re.sub(rb'(\n  a\.R: ")[0-9a-f]{64}', rb"\g<1>" + b"0" * 64,
+                             p.read_bytes()))
+    target["spoil"] = spoil_block
+    with pytest.raises(RuntimeError) as e:
+        cso_toolkit_update("v0.2.0", toolkit_source=up, test_command=False, verbose=False)
+    msg = str(e.value)
+    assert "files that differ from v0.2.0: none\n" in msg
+    assert "the files: block does NOT match the files on disk" in msg
+    assert head(fd2) == main2
+
+
+@pytest.mark.filterwarnings("ignore::UserWarning")
+def test_update_reports_a_commit_a_hook_refuses(env):
+    if shutil.which("sh") is None:
+        pytest.skip("sh not on the PATH")
+    up, repo = env
+    fd = repo()
+    main = head(fd)
+    hooks = fd.parent / "hooks"
+    put(hooks, "pre-commit", "#!/bin/sh\necho refused-by-hook >&2\nexit 1\n")
+    (hooks / "pre-commit").chmod(0o755)
+    git(fd.parent, "config", "core.hooksPath", str(hooks))
+    with pytest.raises(RuntimeError) as e:
+        cso_toolkit_update("v0.2.0", toolkit_source=up, test_command=False, verbose=False)
+    msg = str(e.value)
+    assert "[cso_toolkit.cso_toolkit_update] git did not commit (a hook may have refused):" in msg
+    assert "refused-by-hook" in msg
+    assert "the update is staged on chore/vendor-cso-toolkit-v0.2.0" in msg
+    assert head(fd) == main
+    assert branch(fd) == "chore/vendor-cso-toolkit-v0.2.0"
+    assert "M  00_functions/a.R" in git(fd.parent, "status", "--porcelain").split("\n")
+
+
+@pytest.mark.filterwarnings("ignore::UserWarning")
+def test_update_prints_notes_plan_and_next_steps(env, capsys):
+    up, repo = env
+    repo()
+    res = cso_toolkit_update("v0.2.0", toolkit_source=up, test_command=["git", "--version"],
+                             dry_run=True)
+    out = capsys.readouterr().out
+    assert "[cso_toolkit.cso_toolkit_update] release notes v0.1.0 -> v0.2.0" in out
+    assert "!! " in out
+    assert "[cso_toolkit.cso_toolkit_update] plan v0.1.0 -> v0.2.0 in " in out
+    assert "   drop (not in v0.2.0): gone.R\n" in out
+    assert "   keep (not in v0.2.0; edited here, or not from v0.1.0): kept.R\n" in out
+    assert "   add (add=): none\n" in out
+    assert "   new in v0.2.0, not taken: n.R, x.R (pass add= to take them)\n" in out
+    assert "   tests: git --version\n" in out
+    assert "dry run: a real run would go ahead. Nothing written, no branch made." in out
+    assert res["commit"] is None
+    res = cso_toolkit_update("v0.2.0", toolkit_source=up, test_command=["git", "--version"])
+    out = capsys.readouterr().out
+    assert "[cso_toolkit.cso_toolkit_update] running the tests: git --version" in out
+    assert (f"[cso_toolkit.cso_toolkit_update] committed {res['commit'][:7]} on "
+            "chore/vendor-cso-toolkit-v0.2.0: \"Update cso-toolkit v0.1.0 -> v0.2.0\". "
+            "Nothing pushed.") in out
+    assert "   git push -u <remote> chore/vendor-cso-toolkit-v0.2.0\n" in out
+    assert f"pull-request body ({res['pr_body_file']}):" in out
+
+
+def test_news_show_without_news(tmp_path, capsys):
+    if shutil.which("git") is None:
+        pytest.skip("git not installed")
+    d = tmp_path / "nonews"
+    put(d, "r/R/a.R", "# a\n")
+    git(d, "init", "--quiet")
+    git(d, "add", "-A")
+    git(d, "commit", "--quiet", "-m", "one")
+    tree = types.SimpleNamespace(dir=d, sha=git(d, "rev-parse", "HEAD"))
+    assert sync._cso_news_show("f", tree, "v0.1.0", "v0.2.0", False) == {"lines": [], "flagged": []}
+    assert capsys.readouterr().out == ""
+    assert sync._cso_news_show("f", tree, "v0.1.0", "v0.2.0", True) == {"lines": [], "flagged": []}
+    assert capsys.readouterr().out == "[cso_toolkit.f] no NEWS.md at v0.2.0\n"
+
+
+def test_files_block_helpers_on_odd_lines():
+    a, b, c = "a" * 64, "b" * 64, "c" * 64
+    lines = ["pulled_version: \"v0.1.0\"", "files:", "  # hashes", '  "a.R": "pending"',
+             "  stray text", f'  b.R: "{a}"', f'  c.R: "{b}"', "next: 1"]
+    out = sync._cso_files_block_set(lines, 1, {"a.R": "1" * 64, "b.R": c, "n.R": "2" * 64})
+    assert out == ["pulled_version: \"v0.1.0\"", "files:", "  # hashes",
+                   '  "a.R": "' + "1" * 64 + '"', "  stray text", f'  b.R: "{c}"',
+                   '  n.R: "' + "2" * 64 + '"', "next: 1"]
+    assert sync._cso_files_block_read(out, 1) == {"a.R": "1" * 64, "b.R": c, "n.R": "2" * 64}
+    # A line with no hash reads as None; the stray line is not an entry.
+    assert sync._cso_files_block_read(lines, 1) == {"a.R": None, "b.R": a, "c.R": b}

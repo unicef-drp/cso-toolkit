@@ -375,3 +375,151 @@ test_that("update: already at the target returns NULL; a downgrade is refused", 
 	expect_match(conditionMessage(err), "v0.1.0 is older than the vendored v0.2.0", fixed = TRUE)
 	expect_identical(ubranches(fd), "main")
 })
+
+# --- regression tests for the paths the tests above do not reach -----------------------
+
+test_that("update refuses bad arguments and a folder outside git", {
+	up <- upd_upstream()
+	fd <- upd_repo(up)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	h <- uhead(fd)
+	expect_error(cso_toolkit_update("v0.2.0", toolkit_source = up, test_command = 3, verbose = FALSE),
+	             "`test_command` must be a program and its arguments", fixed = TRUE)
+	expect_error(cso_toolkit_update("v0.2.0", toolkit_source = up, test_command = character(0), verbose = FALSE),
+	             "`test_command` must be a program and its arguments", fixed = TRUE)
+	expect_error(cso_toolkit_update("v0.2.0", toolkit_source = up, branch = "bad..name", test_command = FALSE,
+	                                verbose = FALSE),
+	             "`branch` must be one valid branch name", fixed = TRUE)
+	expect_identical(uhead(fd), h)
+	expect_identical(ubranches(fd), "main")
+	# The same vendored folder, but not in a git repository.
+	top <- tempfile("upd_loose_")
+	withr::defer(unlink(top, recursive = TRUE, force = TRUE))
+	loose <- file.path(top, "00_functions")
+	dir.create(loose, recursive = TRUE)
+	file.copy(list.files(fd, full.names = TRUE, all.files = TRUE, no.. = TRUE), loose)
+	withr::local_envvar(GIT_CEILING_DIRECTORIES = normalizePath(tempdir(), winslash = "/"))
+	local_state(dwFunct = loose)
+	expect_error(cso_toolkit_update("v0.2.0", toolkit_source = up, test_command = FALSE, verbose = FALSE),
+	             "is not in a git repository", fixed = TRUE)
+	expect_false(dir.exists(file.path(top, ".git")))
+})
+
+test_that("update stops when the pull does not verify", {
+	up <- upd_upstream()
+	real <- .cso_pull_impl
+	spoil <- NULL
+	local_mocked_bindings(.cso_pull_impl = function(fn, target_version, confirm, dry_run, ...) {
+		out <- real(fn, target_version, confirm, dry_run, ...)
+		if (!isTRUE(dry_run) && !is.null(spoil)) spoil()
+		out
+	})
+	# A vendored file that does not end up as the tag's bytes.
+	fd <- upd_repo(up)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	main <- uhead(fd)
+	spoil <- function() uput(fd, "a.R", "# not the release's a.R\n")
+	e <- expect_error(suppressWarnings(cso_toolkit_update("v0.2.0", toolkit_source = up, test_command = FALSE,
+	                                                      verbose = FALSE)))
+	msg <- conditionMessage(e)
+	expect_match(msg, "[cso_toolkit.cso_toolkit_update] The update did not verify.", fixed = TRUE)
+	expect_match(msg, "files that differ from v0.2.0: a.R\n", fixed = TRUE)
+	expect_match(msg, "no files: block", fixed = TRUE)
+	expect_match(msg, "git checkout -f main, then git branch -D chore/vendor-cso-toolkit-v0.2.0", fixed = TRUE)
+	expect_identical(uhead(fd), main)
+	expect_identical(ubranch(fd), "chore/vendor-cso-toolkit-v0.2.0")
+	# A files: block that no longer lists the files on disk.
+	fd2 <- upd_repo(up, files_block = TRUE)
+	local_state(dwFunct = fd2)
+	main2 <- uhead(fd2)
+	spoil <- function() {
+		p <- file.path(fd2, ".toolkit_manifest.yml")
+		writeBin(charToRaw(sub("(\n  a\\.R: \")[0-9a-f]{64}", paste0("\\1", strrep("0", 64)),
+		                       rawToChar(ubytes(p)))), p)
+	}
+	e <- expect_error(suppressWarnings(cso_toolkit_update("v0.2.0", toolkit_source = up, test_command = FALSE,
+	                                                      verbose = FALSE)))
+	msg <- conditionMessage(e)
+	expect_match(msg, "files that differ from v0.2.0: none\n", fixed = TRUE)
+	expect_match(msg, "the files: block does NOT match the files on disk", fixed = TRUE)
+	expect_identical(uhead(fd2), main2)
+})
+
+test_that("update reports a commit that a hook refuses", {
+	skip_if(!nzchar(Sys.which("sh")), "sh not on the PATH")
+	up <- upd_upstream()
+	fd <- upd_repo(up)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	main <- uhead(fd)
+	hooks <- file.path(dirname(fd), "hooks")
+	uput(hooks, "pre-commit", "#!/bin/sh\necho refused-by-hook >&2\nexit 1\n")
+	Sys.chmod(file.path(hooks, "pre-commit"), "755")
+	ugit(dirname(fd), "config", "core.hooksPath", shQuote(normalizePath(hooks, winslash = "/")))
+	e <- expect_error(suppressWarnings(cso_toolkit_update("v0.2.0", toolkit_source = up, test_command = FALSE,
+	                                                      verbose = FALSE)))
+	msg <- conditionMessage(e)
+	expect_match(msg, "[cso_toolkit.cso_toolkit_update] git did not commit (a hook may have refused):", fixed = TRUE)
+	expect_match(msg, "refused-by-hook", fixed = TRUE)
+	expect_match(msg, "the update is staged on chore/vendor-cso-toolkit-v0.2.0", fixed = TRUE)
+	expect_identical(uhead(fd), main)
+	expect_identical(ubranch(fd), "chore/vendor-cso-toolkit-v0.2.0")
+	expect_true("M  00_functions/a.R" %in% ugit(dirname(fd), "status", "--porcelain"))
+})
+
+test_that("update prints the notes, the plan and the next steps", {
+	up <- upd_upstream()
+	fd <- upd_repo(up)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	out <- paste(capture_messages(suppressWarnings(
+		res <- cso_toolkit_update("v0.2.0", toolkit_source = up, test_command = c("git", "--version"),
+		                          dry_run = TRUE))), collapse = "")
+	expect_match(out, "[cso_toolkit.cso_toolkit_update] release notes v0.1.0 -> v0.2.0", fixed = TRUE)
+	expect_match(out, "!! ", fixed = TRUE)
+	expect_match(out, "[cso_toolkit.cso_toolkit_update] plan v0.1.0 -> v0.2.0 in ", fixed = TRUE)
+	expect_match(out, "   drop (not in v0.2.0): gone.R\n", fixed = TRUE)
+	expect_match(out, "   keep (not in v0.2.0; edited here, or not from v0.1.0): kept.R\n", fixed = TRUE)
+	expect_match(out, "   add (add =): none\n", fixed = TRUE)
+	expect_match(out, "   new in v0.2.0, not taken: n.R, x.R (pass add = to take them)\n", fixed = TRUE)
+	expect_match(out, "   tests: git --version\n", fixed = TRUE)
+	expect_match(out, "dry run: a real run would go ahead. Nothing written, no branch made.", fixed = TRUE)
+	expect_identical(res$commit, NA_character_)
+	out <- paste(capture_messages(suppressWarnings(
+		res <- cso_toolkit_update("v0.2.0", toolkit_source = up, test_command = c("git", "--version")))),
+		collapse = "")
+	expect_match(out, "[cso_toolkit.cso_toolkit_update] running the tests: git --version", fixed = TRUE)
+	expect_match(out, sprintf(paste0("[cso_toolkit.cso_toolkit_update] committed %s on chore/vendor-cso-toolkit-v0.2.0: ",
+	                                 "\"Update cso-toolkit v0.1.0 -> v0.2.0\". Nothing pushed."),
+	                          substr(res$commit, 1, 7)), fixed = TRUE)
+	expect_match(out, "   git push -u <remote> chore/vendor-cso-toolkit-v0.2.0\n", fixed = TRUE)
+	expect_match(out, sprintf("pull-request body (%s):", res$pr_body_file), fixed = TRUE)
+})
+
+test_that(".cso_news_show: a release without NEWS.md shows nothing", {
+	skip_if(!nzchar(Sys.which("git")), "git not installed")
+	d <- tempfile("upd_nonews_")
+	withr::defer(unlink(d, recursive = TRUE, force = TRUE))
+	uput(d, "r/R/a.R", "# a\n")
+	ugit(d, "init", "--quiet")
+	ugit(d, "add", "-A")
+	ugit(d, "commit", "--quiet", "-m", "one")
+	tree <- list(dir = d, sha = ugit(d, "rev-parse", "HEAD"))
+	empty <- list(lines = character(0), flagged = character(0))
+	expect_silent(r <- .cso_news_show("f", tree, "v0.1.0", "v0.2.0", FALSE))
+	expect_identical(r, empty)
+	expect_message(r <- .cso_news_show("f", tree, "v0.1.0", "v0.2.0", TRUE),
+	               "[cso_toolkit.f] no NEWS.md at v0.2.0", fixed = TRUE)
+	expect_identical(r, empty)
+})
+
+test_that(".cso_files_block_set and _read on odd lines", {
+	a <- strrep("a", 64); b <- strrep("b", 64); c <- strrep("c", 64)
+	lines <- c("pulled_version: \"v0.1.0\"", "files:", "  # hashes", "  \"a.R\": \"pending\"",
+	           "  stray text", sprintf("  b.R: \"%s\"", a), sprintf("  c.R: \"%s\"", b), "next: 1")
+	out <- .cso_files_block_set(lines, 2L, c(a.R = strrep("1", 64), b.R = c, n.R = strrep("2", 64)))
+	expect_identical(out, c("pulled_version: \"v0.1.0\"", "files:", "  # hashes",
+	                        sprintf("  \"a.R\": \"%s\"", strrep("1", 64)), "  stray text",
+	                        sprintf("  b.R: \"%s\"", c), sprintf("  n.R: \"%s\"", strrep("2", 64)), "next: 1"))
+	expect_identical(.cso_files_block_read(out, 2L), c(a.R = strrep("1", 64), b.R = c, n.R = strrep("2", 64)))
+	# A line with no hash reads as NA; the stray line is not an entry.
+	expect_identical(.cso_files_block_read(lines, 2L), c(a.R = NA_character_, b.R = a, c.R = b))
+})
