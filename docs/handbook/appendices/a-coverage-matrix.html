@@ -950,6 +950,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes</td>
 <td>n/a</td>
 </tr>
+<tr class="odd">
+<td><code>cso_toolkit_update</code></td>
+<td>Yes</td>
+<td>Yes</td>
+<td>n/a</td>
+</tr>
 </tbody>
 </table>
 <p>The version-drift helpers are R-and-Python only. They read the consumer’s <code>.toolkit_manifest.yml</code>, ask GitHub for the latest tag, and warn when the pin is behind; <code>cso_toolkit_sync</code> (or <code>_diff</code> + <code>_pull</code>) refreshes the vendored files from a release tag and re-pins the manifest. Stata vendoring pins the same manifest, but the drift check has no Stata sibling — a Stata-only consumer either runs the check from R/Python or compares its <code>pulled_version</code> against the upstream tag list by hand. See <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a> for the manifest schema and upgrade flow.</p>
