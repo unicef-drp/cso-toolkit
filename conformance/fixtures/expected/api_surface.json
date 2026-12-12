@@ -721,6 +721,18 @@
       "global_label='WORLD'",
       "validate=True"
     ],
+    "dw_aggregate_groupings": [
+      "data",
+      "value",
+      "weight='population'",
+      "method='weighted_mean'",
+      "groupings=None",
+      "by=('INDICATOR', 'TIME_PERIOD')",
+      "refresh_metadata=False",
+      "verbose=None",
+      "debug=None",
+      "ref=None"
+    ],
     "dw_api_cached": [
       "api",
       "cache_key",
@@ -829,6 +841,14 @@
       "indicator_column",
       "value_column",
       "output_path=None"
+    ],
+    "dw_groupings": [
+      "groupings=None",
+      "ref=None",
+      "derive=True",
+      "refresh=False",
+      "verbose=None",
+      "debug=None"
     ],
     "dw_is_canonical": [
       "path"
