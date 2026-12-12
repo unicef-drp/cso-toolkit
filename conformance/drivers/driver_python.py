@@ -627,6 +627,67 @@ def verbosity_options(cid: str) -> None:
               "debug_off": e, "debug_off_options": e_opt}, cid)
 
 
+def mkdir_nested(cid: str) -> None:
+    d = str(_fresh(cid).resolve()).replace("\\", "/")
+    pre = os.path.isdir(f"{d}/a")
+    ret = m.dw_mkdir(d, "a/b/c", verbose=False)
+    made = os.path.isdir(f"{d}/a/b/c")
+    try:
+        m.dw_mkdir(d, "a/b/c", verbose=False)
+        again = True
+    except Exception:  # noqa: BLE001
+        again = False
+    m.dw_mkdir(d, "a/b/e", verbose=False)
+    sib = os.path.isdir(f"{d}/a/b/e") and os.path.isdir(f"{d}/a/b/c")
+    m.dw_mkdir(d, "x\\y", verbose=False)
+    bs = os.path.isdir(f"{d}/x/y")
+    err = None
+    try:
+        m.dw_mkdir(f"{d}/absent", "z", verbose=False)
+    except Exception as e:  # noqa: BLE001
+        err = e
+    out_json({"fresh_folder": not pre, "created": made, "returns_folder": ret == f"{d}/a/b/c",
+              "second_run_ok": again, "sibling_added": sib, "backslashes_split": bs,
+              "missing_parent_refused": err is not None,
+              "missing_parent_envelope": err is not None and is_envelope(err),
+              "missing_parent_not_created": not os.path.isdir(f"{d}/absent")}, cid)
+
+
+def map_drive_dryrun(cid: str) -> None:
+    # Dry runs and discover only: no drive is mapped or removed. The letter is
+    # one with no drive behind it; C: is a local disk with no share behind it.
+    d = _fresh(cid).resolve()
+    free = next(l for l in "qrtuvwxyponmlkjihg" if not os.path.isdir(f"{l}:/"))
+    FREE = free.upper() + ":"
+
+    def q(**kw):
+        return m.dw_map_drive(verbose=False, **kw)
+
+    x = q(letter=free, unc=r"\\host\share", dryrun=True)
+    c0 = q(letter="c", unc=r"\\host\share", dryrun=True)
+    cfg = d / "map_drive_cfg.yml"
+    cfg.write_text(f'dw_mode: reviewer\ndwZDrive: "{free}:/"\n' + "dwZDriveUNC: '\\\\srv\\dwshare'\n",
+                   encoding="utf-8")
+    g = q(config=cfg, dryrun=True)
+    o = q(config=cfg, letter="c", dryrun=True)
+    cfg2 = d / "map_drive_cfg2.yml"
+    cfg2.write_text(f'dw_mode: reviewer\ndwZDrive: "{free}:/"\n', encoding="utf-8")
+    err = None
+    try:
+        q(config=cfg2, dryrun=True)
+    except Exception as e:  # noqa: BLE001
+        err = e
+    dsc = q(letter="c", discover=True)
+    out_json({"explicit_dryrun": x["status"] == "dryrun", "explicit_letter_normalised": x["letter"] == FREE,
+              "explicit_unc": x["unc"] == r"\\host\share",
+              "local_disk_already_mapped": c0["status"] == "already-mapped", "local_disk_letter": c0["letter"] == "C:",
+              "config_dryrun": g["status"] == "dryrun", "config_letter": g["letter"] == FREE,
+              "config_unc": g["unc"] == r"\\srv\dwshare",
+              "option_overrides_config": o["letter"] == "C:" and o["unc"] == r"\\srv\dwshare",
+              "no_share_refused": err is not None, "no_share_envelope": err is not None and is_envelope(err),
+              "discover_letter": dsc["letter"] == "C:", "discover_local_disk_has_no_share": dsc["unc"] == ""}, cid)
+
+
 def toolkit_version_stamp(cid: str) -> None:
     import re
     v = m.dw_toolkit_version()
@@ -1636,6 +1697,8 @@ CASES = {
     "nestweight_redistribute": nestweight_redistribute,
     "toolkit_version_stamp": toolkit_version_stamp,
     "verbosity_options": verbosity_options,
+    "mkdir_nested": mkdir_nested,
+    "map_drive_dryrun": map_drive_dryrun,
     "unicef_allowlist": unicef_allowlist,
     "io_roundtrip_csv": lambda cid: roundtrip("indicators.csv", "csv", cid),
     "io_roundtrip_dta": lambda cid: roundtrip("indicators.csv", "dta", cid),
