@@ -113,6 +113,6 @@ Jobs: `r-conformance`, `python-conformance` — each runs its driver and uploads
       (#190); CI still needs #133
 - [x] `compare.py`
 - [x] `.github/workflows/conformance.yml` (R + Python + compare)
-- [ ] Python unit tests (`python/tests/`, pytest) in CI — not planned; they
-      run locally
+- [x] Python unit tests (`python/tests/`, pytest) in CI: `.github/workflows/python-tests.yml`,
+      on Windows, macOS and Linux
 - [ ] `STATA_LIC` secret / self-hosted runner provisioned (admin — issue #133)
