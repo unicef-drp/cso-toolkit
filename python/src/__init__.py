@@ -53,6 +53,9 @@ from .dw_api import (
     dw_api_inventory,
 )
 
+# Helix submission, dry run only (dw_publish.py)
+from .dw_publish import dw_publish
+
 # Sync helpers (cso_toolkit_sync.py)
 from .cso_toolkit_sync import (
     cso_toolkit_check,
@@ -129,7 +132,7 @@ __all__ = [
     # Collaboration model
     "dw_collaboration", "dw_set_collaboration",
     # API
-    "dw_api_fetch", "dw_api_cached", "dw_api_inventory",
+    "dw_api_fetch", "dw_api_cached", "dw_api_inventory", "dw_publish",
     # Sync
     "cso_toolkit_check", "cso_toolkit_diff", "cso_toolkit_pull", "cso_toolkit_sync",
     "cso_toolkit_update",
