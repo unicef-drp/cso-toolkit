@@ -1,16 +1,34 @@
-# cso-toolkit — UNICEF Chief Statistician Office toolkit
-
-> Shared helpers, templates, and operating-model documentation for the
-> **UNICEF Chief Statistician Office (CSO)**, within the **Office of
-> Strategy and Evidence (OSE)**. One IO + API contract, one mode
-> contract, three implementations (R · Python · Stata), one vendoring
-> model.
+# cso-toolkit
 
 [![R CMD check](https://github.com/unicef-drp/cso-toolkit/actions/workflows/r-check.yml/badge.svg?branch=develop)](https://github.com/unicef-drp/cso-toolkit/actions/workflows/r-check.yml)
+[![Python tests](https://github.com/unicef-drp/cso-toolkit/actions/workflows/python-tests.yml/badge.svg?branch=develop)](https://github.com/unicef-drp/cso-toolkit/actions/workflows/python-tests.yml)
+[![Conformance](https://github.com/unicef-drp/cso-toolkit/actions/workflows/conformance.yml/badge.svg?branch=develop)](https://github.com/unicef-drp/cso-toolkit/actions/workflows/conformance.yml)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![Stata 16+](https://img.shields.io/badge/Stata-16+-1a5276.svg)](https://www.stata.com/)
 [![License: MIT (code) + CC BY 4.0 (docs)](https://img.shields.io/badge/license-MIT%20%2B%20CC--BY--4.0-blue)](LICENSE)
 [![Tag](https://img.shields.io/github/v/tag/unicef-drp/cso-toolkit?label=tag)](https://github.com/unicef-drp/cso-toolkit/releases)
+[![Handbook](https://img.shields.io/badge/handbook-online-0b7a75.svg)](https://unicef-drp.github.io/cso-toolkit/handbook/)
 
-📖 **[The CSO Handbook](https://unicef-drp.github.io/cso-toolkit/handbook/)** — the cross-language guide to the contract (R · Python · Stata).
+**Trilingual R, Python and Stata library, with its handbook, for reproducible official statistics at the UNICEF Chief Statistician Office**
+
+The **cso-toolkit** gives the UNICEF Chief Statistician Office (CSO),
+within the Office of Strategy and Evidence (OSE), one contract for
+reading, writing, comparing and merging data, calling external APIs,
+and keeping producer and reviewer work apart, implemented in **R**,
+**Python** and **Stata** and vendored into the repositories that use it.
+**[The CSO Handbook](https://unicef-drp.github.io/cso-toolkit/handbook/)**
+documents the contract once for all three languages.
+
+| Component | Folder | Version | Requires | README | Changelog |
+|---|---|---|---|---|---|
+| **R** package `csotoolkit` | [`r/`](r/) | 0.15.0 | R | [r/README.md](r/README.md) | [NEWS.md](NEWS.md) |
+| **Python** package `cso_toolkit` | [`python/`](python/) | 0.15.0 | Python 3.9+ | [python/README.md](python/README.md) | [NEWS.md](NEWS.md) |
+| **Stata** commands | [`stata/`](stata/) | 0.15.0 | Stata 16+ | [stata/README.md](stata/README.md) | [NEWS.md](NEWS.md) |
+| **The CSO Handbook** | [`book/`](book/) | 0.15.0 | — | [online](https://unicef-drp.github.io/cso-toolkit/handbook/) | [NEWS.md](NEWS.md) |
+
+The three libraries and the handbook ship together in one release and
+carry one version number. What each language implements is in the
+handbook's [coverage matrix](https://unicef-drp.github.io/cso-toolkit/handbook/appendices/a-coverage-matrix.html).
 
 ---
 
@@ -30,8 +48,32 @@
   into consumer repos via a 1-line manifest pin, not installed over
   the network.
 
+## Quality control
+
+All three libraries are held to the same checks. Pull requests run
+them, and a release is tagged only on a commit whose parity
+certificate passes. The table says which check covers which library
+and where it runs; [Testing and CI](#testing-and-ci) and the handbook
+chapters [How the tests are organised](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/testing.html)
+and [How the three languages stay in step](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/parity.html)
+give the detail.
+
+| Check | R | Python | Stata | Where it runs |
+|---|---|---|---|---|
+| **Unit tests**: each function's results, options and refusals | `testthat` (`r/tests/testthat/`) | `pytest` (`python/tests/`) | do-file suites (`stata/tests/`) | R and Python: CI on Windows, macOS and Linux. Stata: locally, in the parity certificate (CI runners have no Stata licence) |
+| **Regression tests**: a fixed bug stays fixed; new ones are named `REG-<issue>` in every language | ✓ | ✓ | ✓ | With the unit tests |
+| **Error envelopes**: every refusal says what failed, why, and how to fix it (`[cso_toolkit.<function>] …`) | ✓ | ✓ | — | With the unit tests |
+| **Package check** | `R CMD check`, target 0 errors / 0 warnings / 0 notes, on R release and devel | — | — | CI |
+| **Coverage floor**: the share of code the tests run, which CI will not let fall | ≥ 90% of lines (`covr`) | ≥ 85% of lines and branches (`coverage.py`) | not measured | CI, Linux ([`tools/coverage_floors.json`](tools/coverage_floors.json)) |
+| **Parity cases**: the same call gives the same result in every language that has the function | ✓ | ✓ | ✓ | `sh tools/certify --record` commits a certificate (`.parity/`); CI requires a passing one on pull requests into `main` |
+| **Golden outputs**: expected results are committed files, so a change that moves every language the same way still shows | ✓ | ✓ | ✓ | In the parity cases ([`conformance/fixtures/expected/`](conformance/fixtures/expected/)) |
+| **Conformance round trip**: R and Python process the shared fixture and agree within 1e-9 | ✓ | ✓ | — | CI |
+| **API-surface lock**: a public function or argument cannot change without the lock file changing in the same pull request | ✓ | ✓ | ✓ | CI ([`api_surface.json`](conformance/fixtures/expected/api_surface.json)) |
+| **Repository checks**: version stamps, parity case files, the handbook's generated tables and the shared test fixtures agree with the code | ✓ | ✓ | ✓ | `sh tools/check`, the pre-push hook, and CI |
+
 ## Table of contents
 
+- [Quality control](#quality-control)
 - [Motivation](#motivation)
 - [Architecture at a glance](#architecture-at-a-glance)
 - [Three roles, one contract](#three-roles-one-contract)
@@ -490,6 +532,8 @@ layer runs.
 | **Stata suites** (`stata/tests/test_*.do`) | Stata's own behaviour: the `dw_save` contract and guards, `dw_collaboration`, `dw_use`, `dw_compare`, `dw_load_config`, `dw_require_no_api`, `dw_map_drive` and the internal helpers. **Not run in CI** (GitHub's runners have no Stata licence): `sh tools/certify` runs them where Stata is installed and records them in the parity certificate. |
 | **Conformance harness** (`conformance/`, `.github/workflows/conformance.yml`) | R and Python round-trip the shared fixture and must agree within 1e-9; runs on push / PR to `main` and `develop`. Stata has no CI job ([#133](https://github.com/unicef-drp/cso-toolkit/issues/133)). |
 | **Parity certificate** (`sh tools/certify`, `.github/workflows/parity-certificate.yml`) | The cross-language cases in `conformance/cases/` run in R, Python and Stata locally; `--record` commits `.parity/<hash>.json`; CI verifies a passing certificate on PRs into `main`. |
+| **Coverage floors** (`tools/coverage.R`, `tools/coverage_gate.py`) | CI measures how much of the R and Python code the tests run, on Linux, and fails below the floors in `tools/coverage_floors.json` (R 90% of lines, Python 85% of lines and branches). Stata is not measured. |
+| **API-surface lock** (`conformance/fixtures/expected/api_surface.json`) | Every public R and Python function and Stata command, with its arguments; a change to the public surface must change the lock in the same pull request. |
 | **Python smoke test** (`python/tests/manual/smoke_test.py`) | Round-trip behaviour, provenance sidecar, mode contract, B1–B4 regressions. **Manual-only** — run via `python python/tests/manual/smoke_test.py`. |
 | **Python error-envelope test** (`python/tests/manual/error_envelope_test.py`) | Every public raise carries the standard envelope. **Manual-only.** |
 | **R manual smoke** (`r/tests/manual/check_consumer_side.R`) | End-to-end vendoring scenario against `api.github.com`. **Manual-only.** |
