@@ -1,5 +1,5 @@
 {
   "about": "Minimum test coverage, in percent, below which CI fails (tools/coverage_gate.py). R: lines, from covr. Python: lines and branches, from coverage.py. Raise a floor when coverage has risen; lower one only with a reason in the pull request.",
   "r": 90,
-  "python": 83
+  "python": 85
 }
