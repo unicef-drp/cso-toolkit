@@ -2,8 +2,7 @@
 
 Python implementation of the [cso-toolkit](../) IO + API + sync
 contract. It follows the [R](../r/) reference, except that Python has
-no `dw_groupings`, `dw_aggregate_groupings`, `dw_publish` or
-`dw_verbosity` today. The [Stata](../stata/) sibling covers a smaller
+no `dw_groupings` or `dw_aggregate_groupings` today. The [Stata](../stata/) sibling covers a smaller
 subset.
 
 ## Package metadata
