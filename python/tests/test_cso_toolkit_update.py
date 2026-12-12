@@ -15,13 +15,13 @@ import hashlib
 import importlib
 import re
 import shutil
-import subprocess
 import types
 from pathlib import Path
 
 import pytest
 
 from cso_toolkit import _state, cso_toolkit_update
+from cso_test_helpers import git
 
 sync = importlib.import_module("cso_toolkit.cso_toolkit_sync")
 
@@ -57,14 +57,6 @@ MESSAGE = [
     "the files on disk",
     "Tests: passed: git --version",
 ]
-
-
-def git(d: Path, *args: str) -> str:
-    res = subprocess.run(["git", "-C", str(d), "-c", "user.name=test",
-                          "-c", "user.email=test@example.org", "-c", "core.autocrlf=false",
-                          *args], capture_output=True, text=True)
-    assert res.returncode == 0, res.stderr
-    return res.stdout.strip()
 
 
 def put(d: Path, rel: str, text: str) -> None:

@@ -13,6 +13,7 @@ import pandas as pd
 import pytest
 
 from cso_toolkit import dw_nestweight
+from cso_test_helpers import assert_envelope
 
 
 def _example() -> pd.DataFrame:
@@ -30,8 +31,7 @@ def _nw(**kw) -> pd.DataFrame:
 
 
 def _envelope(exc):
-    msg = exc.args[0] if exc.args else str(exc)
-    assert msg.startswith("[cso_toolkit.dw_nestweight]") and "Fix:" in msg
+    return assert_envelope(exc, "dw_nestweight")
 
 
 def test_redistributes_within_each_stratum_zeroing_what_it_cannot_use():

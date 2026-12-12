@@ -25,15 +25,15 @@ digest_routes <- function(code) {
   routes
 }
 
+# The byte files are the shared fixtures the parity case file_sha256 hashes
+# (tests/testthat/fixtures/sha256/); copied, because some tests rename them.
 sha_fixture <- function(env = parent.frame()) {
   d <- local_tempdir(.frame = env)
-  bin <- file.path(d, "all_bytes.bin")
-  writeBin(as.raw(0:255), bin)
-  crlf <- file.path(d, "crlf.csv")
-  writeBin(charToRaw("iso3,value\r\nAFG,1\r\nBGD,2\r\n"), crlf)
-  empty <- file.path(d, "empty.csv")
-  file.create(empty)
-  list(dir = d, bin = bin, crlf = crlf, empty = empty)
+  for (f in c("all_bytes.bin", "crlf.csv", "empty.csv")) {
+    file.copy(fixture_path("sha256", f), file.path(d, f))
+  }
+  list(dir = d, bin = file.path(d, "all_bytes.bin"), crlf = file.path(d, "crlf.csv"),
+       empty = file.path(d, "empty.csv"))
 }
 
 test_that("S1: same hash as digest(file = ) for binary, CRLF text and an empty file", {

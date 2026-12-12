@@ -7,15 +7,6 @@
 # and lists both under local_edits.
 # Mirror: python/tests/test_cso_toolkit_update.py.
 
-ugit <- function(d, ...) {
-	out <- suppressWarnings(system2("git", c("-C", shQuote(d), "-c", "user.name=test",
-	                                         "-c", "user.email=test@example.org",
-	                                         "-c", "core.autocrlf=false", ...),
-	                                stdout = TRUE, stderr = TRUE))
-	if ((attr(out, "status") %||% 0L) != 0L) stop(paste(out, collapse = "\n"))
-	out
-}
-
 uput <- function(d, rel, text) {
 	p <- file.path(d, rel)
 	dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
@@ -38,18 +29,18 @@ upd_upstream <- function(.frame = parent.frame()) {
 	for (f in c("a", "b", "c", "gone", "kept")) uput(d, paste0("r/R/", f, ".R"), sprintf("# %s at v0.1.0\n", f))
 	uput(d, "python/src/p.py", "# p at v0.1.0\n")
 	uput(d, "NEWS.md", U_NEWS_1)
-	ugit(d, "init", "--quiet")
-	ugit(d, "add", "-A")
-	ugit(d, "commit", "--quiet", "-m", "v0.1.0")
-	ugit(d, "tag", "v0.1.0")
+	test_git(d, "init", "--quiet")
+	test_git(d, "add", "-A")
+	test_git(d, "commit", "--quiet", "-m", "v0.1.0")
+	test_git(d, "tag", "v0.1.0")
 	for (f in c("a", "b")) uput(d, paste0("r/R/", f, ".R"), sprintf("# %s at v0.2.0\n", f))
 	for (f in c("n", "x")) uput(d, paste0("r/R/", f, ".R"), sprintf("# %s, new in v0.2.0\n", f))
 	uput(d, "python/src/p.py", "# p at v0.2.0\n")
 	unlink(file.path(d, c("r/R/gone.R", "r/R/kept.R")))
 	uput(d, "NEWS.md", U_NEWS_2)
-	ugit(d, "add", "-A")
-	ugit(d, "commit", "--quiet", "-m", "v0.2.0")
-	ugit(d, "tag", "-a", "v0.2.0", "-m", "v0.2.0")
+	test_git(d, "add", "-A")
+	test_git(d, "commit", "--quiet", "-m", "v0.2.0")
+	test_git(d, "tag", "-a", "v0.2.0", "-m", "v0.2.0")
 	d
 }
 
@@ -74,7 +65,7 @@ upd_repo <- function(up, files_block = FALSE, check = NULL, manifest = U_MANIFES
 	withr::defer(unlink(d, recursive = TRUE, force = TRUE), envir = .frame)
 	fd <- file.path(d, "00_functions")
 	dir.create(fd, recursive = TRUE)
-	sha <- ugit(up, "rev-list", "-n", "1", "v0.1.0")
+	sha <- test_git(up, "rev-list", "-n", "1", "v0.1.0")
 	for (f in c("a.R", "b.R", "c.R", "gone.R", "kept.R")) {
 		writeBin(.cso_git_blob(up, sha, paste0("r/R/", f)), file.path(fd, f))
 	}
@@ -90,23 +81,23 @@ upd_repo <- function(up, files_block = FALSE, check = NULL, manifest = U_MANIFES
 	uput(fd, ".toolkit_manifest.yml", manifest)
 	uput(d, "README.md", "# consumer\n")
 	if (!is.null(check)) uput(d, "tools/check", check)
-	ugit(d, "init", "--quiet")
-	ugit(d, "symbolic-ref", "HEAD", "refs/heads/main")
+	test_git(d, "init", "--quiet")
+	test_git(d, "symbolic-ref", "HEAD", "refs/heads/main")
 	for (kv in list(c("user.name", "test"), c("user.email", "test@example.org"),
 	                c("core.autocrlf", "false"), c("commit.gpgsign", "false"))) {
-		ugit(d, "config", kv[1], kv[2])
+		test_git(d, "config", kv[1], kv[2])
 	}
-	ugit(d, "add", "-A")
-	ugit(d, "commit", "--quiet", "-m", "vendor-v0.1.0")
+	test_git(d, "add", "-A")
+	test_git(d, "commit", "--quiet", "-m", "vendor-v0.1.0")
 	fd
 }
 
 umf <- function(fd) readLines(file.path(fd, ".toolkit_manifest.yml"))
-uhead <- function(fd) ugit(dirname(fd), "rev-parse", "HEAD")
-ubranch <- function(fd) ugit(dirname(fd), "symbolic-ref", "--short", "HEAD")
-ubranches <- function(fd) sort(ugit(dirname(fd), "for-each-ref", shQuote("--format=%(refname:short)"), "refs/heads"))
-ucommit <- function(fd) sub("\n+$", "", paste(ugit(dirname(fd), "log", "-1", "--format=%B"), collapse = "\n"))
-uchanged <- function(fd) ugit(dirname(fd), "show", "--name-status", "--format=", "HEAD")
+uhead <- function(fd) test_git(dirname(fd), "rev-parse", "HEAD")
+ubranch <- function(fd) test_git(dirname(fd), "symbolic-ref", "--short", "HEAD")
+ubranches <- function(fd) sort(test_git(dirname(fd), "for-each-ref", shQuote("--format=%(refname:short)"), "refs/heads"))
+ucommit <- function(fd) sub("\n+$", "", paste(test_git(dirname(fd), "log", "-1", "--format=%B"), collapse = "\n"))
+uchanged <- function(fd) test_git(dirname(fd), "show", "--name-status", "--format=", "HEAD")
 
 UPD_MESSAGE <- c(
 	"Update cso-toolkit v0.1.0 -> v0.2.0",
@@ -128,11 +119,11 @@ test_that("update: branch, drop, add, pull, verify, tests, commit; push and PR p
 	main <- uhead(fd)
 	res <- suppressWarnings(cso_toolkit_update("v0.2.0", add = "n.R", test_command = c("git", "--version"),
 	                                           toolkit_source = up, verbose = FALSE))
-	sha7 <- substr(ugit(up, "rev-list", "-n", "1", "v0.2.0"), 1, 7)
+	sha7 <- substr(test_git(up, "rev-list", "-n", "1", "v0.2.0"), 1, 7)
 	# The branch, made from main, which is untouched.
 	expect_identical(ubranch(fd), "chore/vendor-cso-toolkit-v0.2.0")
-	expect_identical(ugit(dirname(fd), "rev-parse", "main"), main)
-	expect_identical(ugit(dirname(fd), "rev-parse", "HEAD~1"), main)
+	expect_identical(test_git(dirname(fd), "rev-parse", "main"), main)
+	expect_identical(test_git(dirname(fd), "rev-parse", "HEAD~1"), main)
 	expect_identical(res$commit, uhead(fd))
 	expect_identical(res$base, "main")
 	# The commit: message and files.
@@ -140,7 +131,7 @@ test_that("update: branch, drop, add, pull, verify, tests, commit; push and PR p
 	expect_identical(sort(uchanged(fd)), sort(c("M\t00_functions/.toolkit_manifest.yml", "M\t00_functions/a.R",
 	                                            "D\t00_functions/gone.R", "A\t00_functions/n.R",
 	                                            "M\t00_functions/p.py")))
-	expect_identical(length(ugit(dirname(fd), "status", "--porcelain")), 0L)
+	expect_identical(length(test_git(dirname(fd), "status", "--porcelain")), 0L)
 	# The files: the tag's bytes; local edits kept.
 	expect_identical(ubytes(file.path(fd, "a.R")), charToRaw("# a at v0.2.0\n"))
 	expect_identical(ubytes(file.path(fd, "n.R")), charToRaw("# n, new in v0.2.0\n"))
@@ -162,7 +153,7 @@ test_that("update: branch, drop, add, pull, verify, tests, commit; push and PR p
 	expect_identical(res$skipped, "b.R")
 	expect_identical(res$kept, "kept.R")
 	expect_identical(res$not_taken, "x.R")
-	gitdir <- ugit(dirname(fd), "rev-parse", "--absolute-git-dir")
+	gitdir <- test_git(dirname(fd), "rev-parse", "--absolute-git-dir")
 	expect_identical(res$pr_body_file, file.path(gitdir, "CSO_TOOLKIT_UPDATE_PR.md"))
 	body <- rawToChar(ubytes(res$pr_body_file))
 	expect_identical(body, res$pr_body)
@@ -175,13 +166,13 @@ test_that("update: branch, drop, add, pull, verify, tests, commit; push and PR p
 		sprintf("gh pr create --base main --head chore/vendor-cso-toolkit-v0.2.0 --title \"Update cso-toolkit v0.1.0 -> v0.2.0\" --body-file \"%s\"",
 		        res$pr_body_file)))
 	# Nothing pushed: the repository has no remote at all.
-	expect_identical(length(ugit(dirname(fd), "remote")), 0L)
+	expect_identical(length(test_git(dirname(fd), "remote")), 0L)
 })
 
 test_that("update: the printed push names origin when there is one", {
 	up <- upd_upstream()
 	fd <- upd_repo(up)
-	ugit(dirname(fd), "remote", "add", "origin", "https://example.org/never-contacted.git")
+	test_git(dirname(fd), "remote", "add", "origin", "https://example.org/never-contacted.git")
 	dir.create(file.path(dirname(fd), ".checks"))                      # keeps check records
 	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
 	res <- suppressWarnings(cso_toolkit_update("v0.2.0", test_command = FALSE, toolkit_source = up,
@@ -217,7 +208,7 @@ test_that("update: tools/check runs by default; a failure stops before the commi
 	             fixed = TRUE)
 	expect_identical(uhead(fd2), main)                            # no commit
 	expect_identical(ubranch(fd2), "chore/vendor-cso-toolkit-v0.2.0")
-	expect_true(any(grepl("^M  00_functions/a.R$", ugit(dirname(fd2), "status", "--porcelain"))))   # staged
+	expect_true(any(grepl("^M  00_functions/a.R$", test_git(dirname(fd2), "status", "--porcelain"))))   # staged
 })
 
 test_that("update: no tools/check and no test_command runs no tests, and says so", {
@@ -276,30 +267,30 @@ test_that("update refuses, writing nothing and making no branch", {
 	refused(fd, upd("v0.2.0", add = "a.R"), "a.R is already vendored.")
 	refused(fd, upd("v0.2.0", add = "sub/"), "`add` must name files")
 	refused(fd, upd("v0.2.0", test_command = "no-such-program-here"), "The test command's program, no-such-program-here, is not on the PATH.")
-	ugit(dirname(fd), "branch", "chore/vendor-cso-toolkit-v0.2.0")
+	test_git(dirname(fd), "branch", "chore/vendor-cso-toolkit-v0.2.0")
 	refused(fd, upd("v0.2.0"), "Branch chore/vendor-cso-toolkit-v0.2.0 already exists.")
-	ugit(dirname(fd), "branch", "-D", "chore/vendor-cso-toolkit-v0.2.0")
+	test_git(dirname(fd), "branch", "-D", "chore/vendor-cso-toolkit-v0.2.0")
 	uput(dirname(fd), "README.md", "# consumer, edited\n")              # tracked, outside 00_functions/
 	refused(fd, upd("v0.2.0"), "has uncommitted changes:")
-	ugit(dirname(fd), "checkout", "--quiet", "--", "README.md")
-	ugit(dirname(fd), "config", "status.showUntrackedFiles", "no")      # must not hide it
+	test_git(dirname(fd), "checkout", "--quiet", "--", "README.md")
+	test_git(dirname(fd), "config", "status.showUntrackedFiles", "no")      # must not hide it
 	uput(fd, "scratch.R", "# untracked, in the vendored folder\n")
 	refused(fd, upd("v0.2.0"), "?? 00_functions/scratch.R")
 	unlink(file.path(fd, "scratch.R"))
-	ugit(dirname(fd), "checkout", "--quiet", "--detach")
+	test_git(dirname(fd), "checkout", "--quiet", "--detach")
 	refused(fd, upd("v0.2.0"), "HEAD is detached")
-	ugit(dirname(fd), "checkout", "--quiet", "main")
+	test_git(dirname(fd), "checkout", "--quiet", "main")
 	expect_identical(ubranches(fd), "main")
 	# An add file already in the folder (here committed, not vendored).
 	uput(fd, "x.R", "# the consumer's own x.R\n")
-	ugit(dirname(fd), "add", "-A")
-	ugit(dirname(fd), "commit", "--quiet", "-m", "own-x.R")
+	test_git(dirname(fd), "add", "-A")
+	test_git(dirname(fd), "commit", "--quiet", "-m", "own-x.R")
 	refused(fd, upd("v0.2.0", add = "x.R"), "x.R is already in ")
 	expect_identical(ubranches(fd), "main")
 	# A README.md that the update would make ambiguous (*.R and, added, *.py).
 	fd3 <- upd_repo(up, manifest = sub("  - p.py\n", "  - README.md\n", U_MANIFEST, fixed = TRUE))
-	ugit(dirname(fd3), "rm", "--quiet", "00_functions/p.py")
-	ugit(dirname(fd3), "commit", "--quiet", "-m", "no-p.py")
+	test_git(dirname(fd3), "rm", "--quiet", "00_functions/p.py")
+	test_git(dirname(fd3), "commit", "--quiet", "-m", "no-p.py")
 	local_state(dw_apis_allowed = TRUE, dwFunct = fd3)
 	refused(fd3, upd("v0.2.0", add = "p.py"), "Cannot tell which README.md the vendored copy follows.")
 	expect_identical(ubranches(fd3), "main")
@@ -310,7 +301,7 @@ test_that("update refuses, writing nothing and making no branch", {
 	err <- tryCatch(suppressWarnings(upd("v0.2.0")), error = identity)
 	expect_match(conditionMessage(err), "The manifest's `vendored:` list cannot be edited line by line.", fixed = TRUE)
 	expect_identical(ubranches(fd2), "main")
-	expect_identical(length(ugit(dirname(fd2), "status", "--porcelain")), 0L)
+	expect_identical(length(test_git(dirname(fd2), "status", "--porcelain")), 0L)
 })
 
 test_that("update deletes only files pulled_version shipped and that are unchanged", {
@@ -320,14 +311,14 @@ test_that("update deletes only files pulled_version shipped and that are unchang
 	# local_config.py is the consumer's own and ignored by git: kept.
 	fd <- upd_repo(up, manifest = sub("  - p.py\n", "  - own.R\n  - cso_toolkit/\n",
 	                                  sub("  - kept.R\n$", "  - 00_functions/kept.R\n", U_MANIFEST), fixed = TRUE))
-	sha <- ugit(up, "rev-list", "-n", "1", "v0.1.0")
+	sha <- test_git(up, "rev-list", "-n", "1", "v0.1.0")
 	writeBin(.cso_git_blob(up, sha, "r/R/kept.R"), file.path(fd, "kept.R"))
 	uput(fd, "own.R", "# the consumer's own\n")
 	dir.create(file.path(fd, "cso_toolkit"))
 	writeBin(.cso_git_blob(up, sha, "python/src/p.py"), file.path(fd, "cso_toolkit", "p.py"))
 	uput(dirname(fd), ".gitignore", "00_functions/cso_toolkit/local_config.py\n")
-	ugit(dirname(fd), "add", "-A")
-	ugit(dirname(fd), "commit", "--quiet", "-m", "own-files")
+	test_git(dirname(fd), "add", "-A")
+	test_git(dirname(fd), "commit", "--quiet", "-m", "own-files")
 	uput(fd, "cso_toolkit/local_config.py", "TOKEN_FILE = 'here'\n")
 	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
 	res <- suppressWarnings(cso_toolkit_update("v0.2.0", test_command = FALSE, toolkit_source = up,
@@ -454,7 +445,7 @@ test_that("update reports a commit that a hook refuses", {
 	hooks <- file.path(dirname(fd), "hooks")
 	uput(hooks, "pre-commit", "#!/bin/sh\necho refused-by-hook >&2\nexit 1\n")
 	Sys.chmod(file.path(hooks, "pre-commit"), "755")
-	ugit(dirname(fd), "config", "core.hooksPath", shQuote(normalizePath(hooks, winslash = "/")))
+	test_git(dirname(fd), "config", "core.hooksPath", shQuote(normalizePath(hooks, winslash = "/")))
 	e <- expect_error(suppressWarnings(cso_toolkit_update("v0.2.0", toolkit_source = up, test_command = FALSE,
 	                                                      verbose = FALSE)))
 	msg <- conditionMessage(e)
@@ -463,7 +454,7 @@ test_that("update reports a commit that a hook refuses", {
 	expect_match(msg, "the update is staged on chore/vendor-cso-toolkit-v0.2.0", fixed = TRUE)
 	expect_identical(uhead(fd), main)
 	expect_identical(ubranch(fd), "chore/vendor-cso-toolkit-v0.2.0")
-	expect_true("M  00_functions/a.R" %in% ugit(dirname(fd), "status", "--porcelain"))
+	expect_true("M  00_functions/a.R" %in% test_git(dirname(fd), "status", "--porcelain"))
 })
 
 test_that("update prints the notes, the plan and the next steps", {
@@ -499,10 +490,10 @@ test_that(".cso_news_show: a release without NEWS.md shows nothing", {
 	d <- tempfile("upd_nonews_")
 	withr::defer(unlink(d, recursive = TRUE, force = TRUE))
 	uput(d, "r/R/a.R", "# a\n")
-	ugit(d, "init", "--quiet")
-	ugit(d, "add", "-A")
-	ugit(d, "commit", "--quiet", "-m", "one")
-	tree <- list(dir = d, sha = ugit(d, "rev-parse", "HEAD"))
+	test_git(d, "init", "--quiet")
+	test_git(d, "add", "-A")
+	test_git(d, "commit", "--quiet", "-m", "one")
+	tree <- list(dir = d, sha = test_git(d, "rev-parse", "HEAD"))
 	empty <- list(lines = character(0), flagged = character(0))
 	expect_silent(r <- .cso_news_show("f", tree, "v0.1.0", "v0.2.0", FALSE))
 	expect_identical(r, empty)
