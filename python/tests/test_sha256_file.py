@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from cso_toolkit import dw_deposit, dw_io, dw_project
+from cso_test_helpers import fixture_bytes
 
 sha_file = dw_project._sha256_file
 SRC = Path(dw_project.__file__).resolve().parent
@@ -31,13 +32,11 @@ def ref(p: Path) -> str:
 
 @pytest.fixture
 def fx(tmp_path):
-    files = {
-        "all_bytes.bin": bytes(range(256)),
-        "crlf.csv": b"iso3,value\r\nAFG,1\r\nBGD,2\r\n",
-        "lf.csv": b"iso3,value\nAFG,1\nBGD,2\n",
-        "empty.csv": b"",
-        "abc.txt": b"abc",
-    }
+    # The byte files are the shared fixtures the parity case file_sha256 hashes
+    # (conformance/fixtures/sha256/); copied, because some tests rename them.
+    files = {name: fixture_bytes("sha256", name)
+             for name in ("all_bytes.bin", "crlf.csv", "lf.csv", "empty.csv")}
+    files["abc.txt"] = b"abc"
     for name, data in files.items():
         (tmp_path / name).write_bytes(data)
     return tmp_path
