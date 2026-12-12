@@ -1,0 +1,19 @@
+# python/tests — the Python package's tests
+
+- `test_<area>.py` — one file per function or area, named after its R mirror
+  in `r/tests/testthat/`.
+- `cso_test_helpers.py` — the helpers the files share: `git()`,
+  `fixture_path()`, `fixture_bytes()` and `assert_envelope()`. Import them
+  with `from cso_test_helpers import ...`.
+- `conftest.py` — restores the session state after every test, and keeps
+  pytest out of `manual/`.
+- `manual/` — scripts run by hand (a smoke test and the error-envelope check).
+
+The tests read the shared fixtures in `conformance/fixtures/` directly.
+
+Run from the repository root, with the package importable (for example
+`pip install -e "python/[yaml,excel,parquet,http,test]"`):
+`python -m pytest python/tests`.
+
+The layout, the shared fixtures and the rules for a new test are in the
+handbook chapter [How the tests are organised](../../book/chapters/testing.qmd).
