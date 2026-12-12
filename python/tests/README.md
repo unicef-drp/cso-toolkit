@@ -18,6 +18,8 @@ The tests read the shared fixtures in `conformance/fixtures/` directly.
 Run from the repository root, with the package importable (for example
 `pip install -e "python/[yaml,excel,parquet,http,test]"`):
 `python -m pytest python/tests`.
+CI also measures line and branch coverage and fails below the floor in
+`tools/coverage_floors.json`; see the handbook's testing chapter.
 
 The layout, the shared fixtures and the rules for a new test are in the
 handbook chapter [How the tests are organised](../../book/chapters/testing.qmd).

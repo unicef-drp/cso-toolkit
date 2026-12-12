@@ -18,6 +18,8 @@
 - `manual/` — scripts run by hand; `R CMD check` skips them (`.Rbuildignore`).
 
 Run from the repository root: `Rscript --no-init-file -e 'devtools::test("r")'`.
+CI also measures line coverage (`tools/coverage.R`) and fails below the floor
+in `tools/coverage_floors.json`; see the handbook's testing chapter.
 
 The layout, the shared fixtures and the rules for a new test are in the
 handbook chapter [How the tests are organised](../../book/chapters/testing.qmd).

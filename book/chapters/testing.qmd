@@ -101,6 +101,22 @@ Every expected value is worked out by hand from the input fixture, as for a gold
 
 `python tools/arg_coverage.py` is the forgotten-argument report. For each argument of each function that has a table it says where a test sets it: a table row, the table's `not_in_table` block (arguments such as `verbose` that change messages, never results, each with its reason), or nowhere. `--all` adds every other public function, where it guesses from the unit tests instead; `--never` lists only the arguments no test sets. The report itself always succeeds. `tools/test_arg_coverage.py` is the gate: for a function that has a table, every argument must be set by a row or named in `not_in_table`. A new argument to such a function therefore needs a new row in the same pull request.
 
+## Coverage floors
+
+Every pull request measures how much of each package its tests run, once, on Linux: R's share of source lines, from covr, and Python's share of lines and branches, from coverage.py. A run fails when either share falls below its floor in `tools/coverage_floors.json`. The run's summary page shows the share and the least-covered files. When coverage has risen two points above a floor, the report suggests raising the floor. Lower a floor only for a reason given in the pull request.
+
+Coverage says which lines ran, not whether the tests checked what those lines did, so a high share is no substitute for the golden outputs and options tables above. The floor's job is to catch new code that ships with no tests at all.
+
+To measure it locally:
+
+```sh
+Rscript tools/coverage.R r coverage-r.json && python tools/coverage_gate.py coverage-r.json
+python -m coverage run --branch --source=cso_toolkit -m pytest python/tests conformance/tests book/_scripts tools -q
+python -m coverage json -o coverage.json && python tools/coverage_gate.py coverage.json
+```
+
+R needs covr, and Python needs coverage.py. Tests that skip on your machine are not counted, so a local share can differ a little from CI's.
+
 ## Rules for a new test
 
 - Name it after what it checks, as a sentence: "a reviewer session cannot write to Z:".
