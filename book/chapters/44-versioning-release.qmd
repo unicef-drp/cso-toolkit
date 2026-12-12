@@ -145,7 +145,7 @@ This is the sequence the v0.11 and v0.12 releases followed. Each step is a pull 
    ```
 6. **Publish the GitHub release** from the tag, marked latest, with the release notes and a link to the certificate file at the tag.
 7. **Check that CI passes on `main`** after the merge.
-8. **Update the consumers** with `cso_toolkit_sync(target_version = "vX.Y.Z")`, one pull request per consumer repository, and record which files changed.
+8. **Update the consumers** with `cso_toolkit_update("vX.Y.Z")` (or `cso_toolkit_sync(target_version = "vX.Y.Z")` and a commit by hand), one pull request per consumer repository, and record which files changed.
 
 ## The road to v1.0.0
 

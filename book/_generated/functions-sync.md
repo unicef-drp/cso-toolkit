@@ -6,3 +6,4 @@
 | `cso_toolkit_diff` | Yes | Yes | n/a |
 | `cso_toolkit_pull` | Yes | Yes | n/a |
 | `cso_toolkit_sync` | Yes | Yes | n/a |
+| `cso_toolkit_update` | Yes | Yes | n/a |

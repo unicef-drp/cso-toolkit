@@ -44,7 +44,7 @@ cso_state.configure(
 | `dw_api.py`                     | `dw_api_fetch`, `dw_api_cached`, `dw_api_inventory` |
 | `dw_deposit.py`                 | `dw_fetch_inputs`, `dw_check_deposit` (inputs kept out of Git, from the Teams / Z: deposit) |
 | `dw_provenance.py`              | `dw_read_provenance`, `dw_provenance_diff` (did this run reproduce the last one?) |
-| `cso_toolkit_sync.py`           | `cso_toolkit_check`, `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync` |
+| `cso_toolkit_sync.py`           | `cso_toolkit_check`, `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync`, `cso_toolkit_update` |
 | `aggregate_data.py`             | `aggregate_data`, `aggregate_data_v2`, `generate_agg_footnote`, `apply_time_window` |
 | `dw_nestweight.py`              | `dw_nestweight` |
 | `dw_pop.py`                     | `dw_pop` (World Bank population wrapper) |

@@ -59,6 +59,7 @@
 | `cso_toolkit_diff` | Show per-file differences between the vendored copy and a release | ✓ | ✓ | — | [Vendoring and updates](../chapters/vendoring-and-updates.qmd) |
 | `cso_toolkit_pull` | Refresh the vendored copies to a cso-toolkit release | ✓ | ✓ | — | [Vendoring and updates](../chapters/vendoring-and-updates.qmd) |
 | `cso_toolkit_sync` | Update the vendored cso-toolkit in one call | ✓ | ✓ | — | [Vendoring and updates](../chapters/vendoring-and-updates.qmd) |
+| `cso_toolkit_update` | Update a consumer's vendored cso-toolkit, up to the commit | ✓ | ✓ | — | [Vendoring and updates](../chapters/vendoring-and-updates.qmd) |
 
 ### Scaffolding and contract auditor
 

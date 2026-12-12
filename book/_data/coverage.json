@@ -66,7 +66,8 @@
         "cso_toolkit_check",
         "cso_toolkit_diff",
         "cso_toolkit_pull",
-        "cso_toolkit_sync"
+        "cso_toolkit_sync",
+        "cso_toolkit_update"
       ],
       "chapter": "vendoring-and-updates"
     },
@@ -229,6 +230,9 @@
       "stata": "n/a"
     },
     "cso_toolkit_sync": {
+      "stata": "n/a"
+    },
+    "cso_toolkit_update": {
       "stata": "n/a"
     },
     "create_profile": {
