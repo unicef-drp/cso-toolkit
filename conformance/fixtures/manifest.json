@@ -156,6 +156,16 @@
       "sha256": "ec670897fce55c027e9e20ccb16fe15ed7e29390df9e6b454ac83441c0e9e407",
       "about": "Strata with missing values: dw_nestweight() moves each stratum's weight onto its observed rows."
     },
+    "options/aggregation.json": {
+      "bytes": 17947,
+      "sha256": "978ec24529a70ba56e970977bcfedde435b813e5f472bedf7e48a4303dbb2499",
+      "about": "Options table for the aggregation family (aggregate_data_v2, aggregate_data, apply_time_window, generate_agg_footnote, dw_nestweight): one row per argument setting with its hand-worked result or refusal, run by test-options.R and test_options.py."
+    },
+    "options_aggregate_input.csv": {
+      "bytes": 104,
+      "sha256": "f58ef0bb3bbac7587c433f7fe0e70c0676dca73de39ac46ff3dd5182a8c96ac4",
+      "about": "Five areas in two regions plus one without a region, one value missing: population coverage below one, so the coverage threshold bites, and the mean, weighted mean, sum and total differ (options table)."
+    },
     "report_input.csv": {
       "bytes": 194,
       "sha256": "c95fa1aceb98b038fef55e4ac37cb0cb1381cd828e95ab8e3399cc62a4c7664f",

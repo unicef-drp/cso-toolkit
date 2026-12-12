@@ -72,6 +72,7 @@ asserts the three outputs are **value-equal within tolerance**.
 ```
 conformance/
   fixtures/indicators.csv   # shared canonical input (edge cases below)
+  fixtures/options/*.json   # options tables, run by test-options.R and test_options.py
   run_r.R                   # driver: dw_use -> dw_save -> dw_use -> out_r.csv
   run_python.py             # driver -> out_python.csv
   drivers/driver_stata.do   # the Stata driver is part of the parity certificate (no round-trip run_stata.do)
