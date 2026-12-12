@@ -67,6 +67,8 @@ Other io:
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
 \code{\link{dw_isid}()},
+\code{\link{dw_map_drive}()},
+\code{\link{dw_mkdir}()},
 \code{\link{dw_provenance_diff}()},
 \code{\link{dw_read_provenance}()},
 \code{\link{dw_resolve_path}()},
