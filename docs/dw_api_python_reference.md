@@ -17,6 +17,14 @@ counterpart.
 `refresh=True` on `dw_api_fetch` forces a live fetch even when a cache
 exists (producer only).
 
+`takeover=True` on `dw_api_fetch` matters only in a multi-producer
+project (`cso_project.yml`). It is passed on to `dw_save`, so that a
+refresh can replace a cache that was changed outside `dw_save` or
+written by another user after this session started. A cache is only
+ever replaced through `refresh=True`; in a multi-producer project the
+new sidecar keeps the previous fetch in `metadata["previous_fetch"]`
+(`sha256`, `user`, `fetched_at`).
+
 ## Supported APIs
 
 | `api=` value         | Helper                       | Lazy-imported package | Default `ext` |
@@ -31,6 +39,7 @@ exists (producer only).
 | `"github_raw"`       | Pinned-commit raw.githubusercontent.com | `requests` | `csv` (by ext) |
 | `"http"`             | Generic HTTP GET → text      | `requests`            | `csv`         |
 | `"json_get"`         | Generic JSON GET → parsed    | `requests`            | `pkl`         |
+| `"csv"`              | Flat CSV at a URL → data frame | `requests`          | `csv`         |
 
 `refresh=False` (default) checks the sandbox path first, then the
 canonical path as a read fallback.

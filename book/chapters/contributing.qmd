@@ -102,7 +102,7 @@ The hook runs only when git runs inside this working tree. It does not run when 
 
 ## Tests
 
-Run the tests of every language your change touches before you push. CI repeats the R suite, inside `R CMD check`; the Python suite runs only on your machine. `sh tools/check --full` runs both in one go.
+Run the tests of every language your change touches before you push. CI repeats the R suite, inside `R CMD check`, and the Python suites, in the `Python tests` workflow (`python-tests.yml`); the Stata suites run only on your machine. `sh tools/check --full` runs the R and Python suites in one go.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -143,7 +143,7 @@ Each fact in this book has one home; other chapters link to it by title. When yo
 |---|---|---|
 | `R CMD check` (`r-check.yml`) | Push and pull request to `main` or `develop`, unless the change is only in `docs/`, `book/`, `.parity/`, `conformance/`, `NEWS.md` or `README.md` | The R package on four platform and version combinations. |
 | `Conformance` (`conformance.yml`) | Push and pull request to `main` or `develop`, unless the change is only in `docs/` or `.parity/` | R and Python round-trip the shared fixture and must agree; the handbook's generated tables must be current; every version stamp must name the same release (`tools/check_versions.py`); the parity case files must be well formed (`certify.py --lint`). |
-| `Python tests` (`python-tests.yml`) | Push and pull request to `main` or `develop`, unless every changed file is under `docs/` (the suites read most of the repository, from version stamps to handbook chapters and `.parity/`) | The Python suites of `sh tools/check --full` (`python/tests`, `conformance/tests`, `book/_scripts`, `tools`, `stata/tests`) on Windows, macOS and Linux, with Python 3.11. |
+| `Python tests` (`python-tests.yml`) | Push and pull request to `main` or `develop`, unless every changed file is under `docs/` (the suites read most of the repository, from version stamps to handbook chapters and `.parity/`) | The Python suites of `sh tools/check --full` (`python/tests`, `conformance/tests`, `book/_scripts`, `tools`) on Windows, macOS and Linux, with Python 3.11. |
 | `Handbook (Quarto book)` (`publish-book.yml`) | Changes under `book/` | Pull requests: the book renders. Pushes to `develop`: renders and refreshes `docs/handbook/` through a pull request that merges itself. |
 | `Parity certificate` (`parity-certificate.yml`) | Pull requests into `main`, or by hand | A passing certificate exists for the commit (runs no language). |
 | `dashboard` (`dashboard.yml`) | Nightly, and after a handbook refresh | Publishes `docs/` to GitHub Pages. |

@@ -204,18 +204,18 @@ Parity is about more than the functions. The scaffolding around each language �
 | Capability | R | Python | Stata |
 |---|---|---|---|
 | Native package install | `devtools::install_local("r/")` | `pip install -e python/` | n/a (vendoring only; no native install) |
-| Generated API reference | Yes (Roxygen → 44 `.Rd` files; `r/_pkgdown.yml` groups them, but no pkgdown site is built or published) | No autodoc; prose reference in `docs/` only | `.sthlp` help file per command |
-| Type/interface metadata | NAMESPACE exports (54, incl. aliases) | PEP 561 `py.typed`, full type hints | n/a |
-| Unit/regression test suite | Yes (`testthat`: 44 test files, 880+ `expect_*` assertions) | pytest suite (`python/tests/`, 17 files) + manual smoke and error-envelope scripts (`python/tests/manual/`) | No automated suite |
+| Generated API reference | Yes (Roxygen → a help page in `r/man/` for every exported function; `r/_pkgdown.yml` groups them, but no pkgdown site is built or published) | No autodoc; prose reference in `docs/` only | `.sthlp` help file per command |
+| Type/interface metadata | NAMESPACE exports (the functions and their `dw_` aliases) | PEP 561 `py.typed`, full type hints | n/a |
+| Unit/regression test suite | Yes (`testthat` suite in `r/tests/testthat/`) | pytest suite (`python/tests/`) + manual smoke and error-envelope scripts (`python/tests/manual/`) | Suites in `stata/tests/` (`test_*.do`), run by `sh tools/certify` and recorded in the parity certificate |
 | Wired into CI | Yes (`r-check.yml`: Ubuntu release+devel, macOS, Windows) | Yes (`python-tests.yml`: Windows, macOS, Linux, Python 3.11), plus the conformance round-trip (`conformance.yml`) | No (Stata conformance driver pending license provisioning, issue #133) |
 | Cross-language conformance gate | Yes (driver + comparator in `conformance.yml`; parity certificate) | Yes (driver + comparator in `conformance.yml`; parity certificate) | Parity certificate, run locally (`sh tools/certify`, #190); CI pending (issue #133) |
-| Error-envelope verification | `expect_envelope()` helper used across the suite | dedicated `tests/manual/error_envelope_test.py` | Enforced at call site; not separately tested |
+| Error-envelope verification | `expect_envelope()` helper used across the suite | dedicated `tests/manual/error_envelope_test.py` | Checked in the Stata suites (`stata/tests/`), which assert the envelope on each refusal |
 
 The headline gaps:
 
 - **Stata is the only sibling whose tests do not run in CI.** GitHub Actions runs `R CMD check` (which invokes the `testthat` suite) on every push and pull request to `main`/`develop` across four configurations: Ubuntu on R-release and R-devel, macOS, and Windows. It runs the Python suites (`python-tests.yml`) on Windows, macOS and Linux; the two scripts in `python/tests/manual/` are run by hand. Stata's suites (`stata/tests/`) need a Stata licence, so they run locally, through the parity certificate (issue #133).
 - **Cross-language parity is now executed, not just asserted.** The `Conformance` workflow (`conformance.yml`, on every push and PR to `main`/`develop`) runs the R and Python drivers over the shared fixture — a `dw_use → dw_save → dw_use` round-trip — and a comparator asserts the outputs are value-equal within `1e-9`. The Stata leg of the same harness waits on a `STATA_LIC` secret or self-hosted runner (issue #133); until provisioned, Stata parity remains a local release gate, through the parity certificate ([How the three languages stay in step](../chapters/parity.qmd)).
-- **Python lacks a generated reference site.** R ships Roxygen-generated help pages (44 `.Rd` files, read with `?name`; no pkgdown site is published); Python has no equivalent pkgdown/Sphinx-style autodoc. Its public surface is documented in prose under `docs/` and in the per-module catalogue, and its interfaces are machine-readable via full type hints and a PEP 561 `py.typed` marker, but there is no rendered API site.
+- **Python lacks a generated reference site.** R ships Roxygen-generated help pages (a help page for every export, read with `?name`; no pkgdown site is published); Python has no equivalent pkgdown/Sphinx-style autodoc. Its public surface is documented in prose under `docs/` and in the per-module catalogue, and its interfaces are machine-readable via full type hints and a PEP 561 `py.typed` marker, but there is no rendered API site.
 - **Stata documents per-command via `.sthlp`.** Each Stata `.ado` ships a companion `.sthlp` help file, accessible with `help dw_save` and friends. There is no aggregated reference site.
 
 ## Summary: how complete is each sibling?
