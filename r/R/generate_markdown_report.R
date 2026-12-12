@@ -36,11 +36,18 @@
 # (generate_markdown_report) below, not at file source-time, so
 # vendoring this file does not force the dependency at source().
 
-# The report's statistics follow Python's (step 4, decision 11,
-# docs/qa-audit-2026-12-05/decisions.md): two decimals with a thousands
-# separator, three significant digits below 1 (Python's `,.2f` / `.3g`),
-# blank for a missing value (NA, NaN), and "inf" / "-inf" as Python prints
-# an infinite value (#320).
+#' Format the report's statistics
+#'
+#' The report's statistics follow Python's (step 4, decision 11,
+#' docs/qa-audit-2026-12-05/decisions.md): two decimals with a thousands
+#' separator, three significant digits below 1 (Python's `,.2f` / `.3g`),
+#' blank for a missing value (NA, NaN), and "inf" / "-inf" as Python prints
+#' an infinite value (#320).
+#'
+#' @param x Numeric vector (or values `as.numeric()` can read).
+#' @return Character vector, one formatted value per element of `x`.
+#' @keywords internal
+#' @noRd
 .dw_report_fmt <- function(x) {
   vapply(as.numeric(x), function(v) {
     if (is.na(v)) return("")
@@ -50,8 +57,15 @@
   }, character(1), USE.NAMES = FALSE)
 }
 
-# Mean, SD, min and max of the non-missing values: NA (printed blank) when
-# there are none; stats::sd() of one value is NA, as pandas gives.
+#' Mean, SD, min and max of the non-missing values
+#'
+#' `NA` (printed blank) when there are none; `stats::sd()` of one value is
+#' `NA`, as pandas gives.
+#'
+#' @param x Numeric vector.
+#' @return Named numeric vector: `mean`, `sd`, `min`, `max`.
+#' @keywords internal
+#' @noRd
 .dw_report_stats <- function(x) {
   x <- x[!is.na(x)]
   if (!length(x)) return(c(mean = NA_real_, sd = NA_real_, min = NA_real_, max = NA_real_))
@@ -59,11 +73,18 @@
                     min = min(x), max = max(x)))
 }
 
-# Floating-point noise is 0, as Python's _tidy() makes it: a mean or SD
-# below 1e-9 of the largest absolute value. R's and pandas' arithmetic leave
-# different noise (9.25e-18 and 1.85e-17 for the mean of 0.1, 0.2, -0.3),
-# which printed differently. The SD of equal values is such noise (about
-# 1e-16 of the value), so it is 0 too; one value's SD stays NA (blank).
+#' Set floating-point noise in the mean and SD to 0
+#'
+#' Floating-point noise is 0, as Python's `_tidy()` makes it: a mean or SD
+#' below 1e-9 of the largest absolute value. R's and pandas' arithmetic leave
+#' different noise (9.25e-18 and 1.85e-17 for the mean of 0.1, 0.2, -0.3),
+#' which printed differently. The SD of equal values is such noise (about
+#' 1e-16 of the value), so it is 0 too; one value's SD stays NA (blank).
+#'
+#' @param s Named numeric vector with `mean`, `sd`, `min` and `max`.
+#' @return `s`, with a noise-level `mean` or `sd` replaced by 0.
+#' @keywords internal
+#' @noRd
 .dw_report_tidy <- function(s) {
   scale <- max(abs(s[["min"]]), abs(s[["max"]]))
   for (k in c("mean", "sd")) {

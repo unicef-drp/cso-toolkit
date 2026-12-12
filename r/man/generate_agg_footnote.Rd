@@ -67,6 +67,15 @@ and charts: `"N/M countries (P % population coverage)"` with an
 optional `"Based on latest estimates from YYYY to YYYY."` prefix and
 optional exemption / exclusion suffixes.
 }
+\examples{
+generate_agg_footnote(country_coverage = 42, total_countries = 54,
+                      pop_coverage = 0.87,
+                      start_year = 2018, end_year = 2023)
+
+# Name the countries kept outside the window, and those dropped
+generate_agg_footnote(42, 54, 0.87, 2018, 2023,
+                      exemptions = "AAA", exclusions = c("BBB", "CCC"))
+}
 \seealso{
 [aggregate_data_v2()] (typically the producer of the
   coverage numbers fed into this footnote).

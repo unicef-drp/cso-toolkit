@@ -83,6 +83,18 @@ read the deposit twice and report a false `0 changed`), stops with a
 in-memory data frame.
 }
 
+\examples{
+current   <- data.frame(REF_AREA = c("AAA", "BBB", "CCC"),
+                        OBS_VALUE = c(1, 2.5, 3))
+reference <- data.frame(REF_AREA = c("AAA", "BBB", "DDD"),
+                        OBS_VALUE = c(1, 2, 4))
+
+# One row added (CCC), one removed (DDD), one changed (BBB)
+res <- dw_compare(current, reference, by = "REF_AREA",
+                  value_cols = "OBS_VALUE")
+res$summary
+res$changed
+}
 \seealso{
 [dw_use()] (used to materialise the inputs when paths are
 supplied); [dw_merge()] for a Stata-style join with cardinality

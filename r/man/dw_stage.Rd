@@ -80,6 +80,18 @@ writes `<path>.staged.json`. Drift / integrity failures emit a
 emits a \code{warning()}.
 }
 
+\examples{
+\dontrun{
+# In a reviewer session: copy the canonical input to the sandbox on the
+# first run, check its hash on later runs, and read the sandbox copy
+p <- dw_stage(dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed",
+                              kind = "wrk"))
+df <- dw_use(path = p)
+
+# Take the canonical file again after it changed upstream
+p <- dw_stage(p, overwrite = TRUE)
+}
+}
 \seealso{
 [dw_use()] (which forwards `stage = TRUE` here when the
 caller opts in); [dw_save()] (writes its own `.provenance.json`

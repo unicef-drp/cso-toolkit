@@ -87,6 +87,19 @@ A data frame with aggregated data including requested metadata columns.
 This function aggregates data by specified grouping variables with support for
 multiple aggregation methods, coverage thresholds, and automatic metadata generation.
 }
+\examples{
+df <- data.frame(REF_AREA = c("AAA", "BBB", "CCC", "DDD"),
+                 region   = c("North", "North", "South", "South"),
+                 value    = c(10, 20, 30, 40),
+                 pop      = c(1, 3, 2, 2))
+
+# Population-weighted mean per region, plus a WORLD row
+aggregate_data_v2(df, value = "value", weight = "pop", by = "region")
+
+# Plain totals per region, without the WORLD row
+aggregate_data_v2(df, value = "value", weight = "pop", by = "region",
+                  method = "total", global = FALSE)
+}
 \seealso{
 [aggregate_data()] for the v1 signature kept for back-compat;
   [generate_agg_footnote()] for the standard footnote string;

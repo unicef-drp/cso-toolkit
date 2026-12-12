@@ -22,6 +22,14 @@ Public wrapper around the internal `.dw_root_for()`. Sector scripts use
 this to build paths like `file.path(dw_root("wrk"), "<sector>", "<vintage>")`
 without needing to know whether the session is producer or reviewer mode.
 }
+\examples{
+\dontrun{
+# After the profile has run: the working-data root for this session's
+# mode (the canonical deposit for a producer, the sandbox for a reviewer)
+dw_root("wrk")
+file.path(dw_root("raw"), "_apis")
+}
+}
 \seealso{
 `.dw_root_for()` (internal helper, not exported);
   [dw_resolve_path()] for the full sector/vintage/name path.
