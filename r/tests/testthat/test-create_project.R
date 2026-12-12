@@ -506,21 +506,29 @@ test_that("git = TRUE initialises develop, sets the hook path and the hook's mod
 })
 
 test_that("the package's template copies match the repository's templates/", {
+	# The repository root: CSO_TOOLKIT_ROOT, then GITHUB_WORKSPACE, then
+	# walking up from here, as in test-gitignore-templates.R. covr runs the
+	# tests from a temporary library, outside the repository.
 	src <- NULL
+	candidates <- c(Sys.getenv("CSO_TOOLKIT_ROOT"), Sys.getenv("GITHUB_WORKSPACE"))
+	candidates <- candidates[nzchar(candidates)]
 	dir <- normalizePath(getwd(), winslash = "/", mustWork = FALSE)
 	for (i in seq_len(10)) {
-		if (file.exists(file.path(dir, "templates", "project", "README.md")) &&
-		    file.exists(file.path(dir, "tools", "sync_templates.py"))) {
-			src <- file.path(dir, "templates")
-			break
-		}
+		candidates <- c(candidates, dir)
 		parent <- dirname(dir)
 		if (identical(parent, dir)) break
 		dir <- parent
 	}
+	for (root in candidates) {
+		if (file.exists(file.path(root, "templates", "project", "README.md")) &&
+		    file.exists(file.path(root, "tools", "sync_templates.py"))) {
+			src <- file.path(root, "templates")
+			break
+		}
+	}
 	if (is.null(src)) {
 		skip_on_ci_or_fail <- if (nzchar(Sys.getenv("CI"))) fail else skip
-		return(skip_on_ci_or_fail("repository templates/ not found from here (R CMD check runs outside the repository)"))
+		return(skip_on_ci_or_fail("repository templates/ not found from here (set CSO_TOOLKIT_ROOT to the repository root)"))
 	}
 	pkg <- scaffold_tpl()
 	shipped <- list.files(pkg, recursive = TRUE, all.files = TRUE)
