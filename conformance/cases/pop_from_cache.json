@@ -21,6 +21,7 @@
   ],
   "tolerance": 1e-09,
   "rows": 10,
+  "reference": "expected",
   "languages": [
     "r",
     "python"

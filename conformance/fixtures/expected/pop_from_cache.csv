@@ -1,0 +1,11 @@
+call,REF_AREA,TIME_PERIOD,OBS_VALUE
+countries_aaa_ccc,AAA,2021,110
+countries_aaa_ccc,CCC,2019,70
+latest,AAA,2021,110
+latest,BBB,2022,55
+latest,CCC,2019,70
+year_2020,AAA,2020,100
+year_2020,BBB,2020,100
+years_2019_2022,BBB,2019,50
+years_2019_2022,BBB,2022,55
+years_2019_2022,CCC,2019,70
