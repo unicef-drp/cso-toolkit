@@ -104,3 +104,9 @@ jobs:
       # (conformance/retired_ids.txt). Runs no language.
       - name: Parity cases are well formed
         run: python3 conformance/certify.py --lint
+
+      # The shared fixtures match their manifest (size, SHA-256, a description
+      # each) and the R package's copy in r/tests/testthat/fixtures/ is
+      # byte-identical (tools/sync_fixtures.py). Standard library only.
+      - name: Test fixtures match their manifest and the R copy
+        run: python3 tools/sync_fixtures.py --check
