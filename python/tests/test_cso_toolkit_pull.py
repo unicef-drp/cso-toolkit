@@ -24,6 +24,7 @@ import yaml
 
 import cso_toolkit as m
 from cso_toolkit import _state
+from cso_test_helpers import git
 # The package exports the function cso_toolkit_sync(), which shadows the
 # submodule of the same name as an attribute: take the module itself.
 sync = importlib.import_module("cso_toolkit.cso_toolkit_sync")
@@ -55,14 +56,6 @@ MANIFEST = (
     "\n"
     "local_edits:\n  - e.R\n"
 )
-
-
-def git(d: Path, *args: str) -> str:
-    res = subprocess.run(["git", "-C", str(d), "-c", "user.name=test",
-                          "-c", "user.email=test@example.org", "-c", "core.autocrlf=false",
-                          *args], capture_output=True, text=True)
-    assert res.returncode == 0, res.stderr
-    return res.stdout.strip()
 
 
 def put(d: Path, rel: str, text: str) -> None:

@@ -5,15 +5,6 @@
 # 00_functions/ at v0.1.0. One test reads the real repository on GitHub.
 # Mirror: python/tests/test_cso_toolkit_pull.py.
 
-up_git <- function(d, ...) {
-	out <- suppressWarnings(system2("git", c("-C", shQuote(d), "-c", "user.name=test",
-	                                         "-c", "user.email=test@example.org",
-	                                         "-c", "core.autocrlf=false", ...),
-	                                stdout = TRUE, stderr = TRUE))
-	if ((attr(out, "status") %||% 0L) != 0L) stop(paste(out, collapse = "\n"))
-	out
-}
-
 put <- function(d, rel, text) {
 	p <- file.path(d, rel)
 	dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
@@ -44,25 +35,25 @@ fake_upstream <- function(.frame = parent.frame()) {
 	for (f in c("a", "b", "c", "e", "m", "gone")) put(d, paste0("r/R/", f, ".R"), sprintf("# %s at v0.1.0\n", f))
 	put(d, "python/src/p.py", "# p at v0.1.0\n")
 	put(d, "NEWS.md", NEWS_010)
-	up_git(d, "init", "--quiet")
-	up_git(d, "add", "-A")
-	up_git(d, "commit", "--quiet", "-m", "v0.1.0")
-	up_git(d, "tag", "v0.1.0")
+	test_git(d, "init", "--quiet")
+	test_git(d, "add", "-A")
+	test_git(d, "commit", "--quiet", "-m", "v0.1.0")
+	test_git(d, "tag", "v0.1.0")
 	for (f in c("a", "b", "e", "m")) put(d, paste0("r/R/", f, ".R"), sprintf("# %s at v0.2.0\n", f))
 	put(d, "python/src/p.py", "# p at v0.2.0\n")
 	unlink(file.path(d, "r/R/gone.R"))
 	put(d, "NEWS.md", NEWS_020)
-	up_git(d, "add", "-A")
-	up_git(d, "commit", "--quiet", "-m", "v0.2.0")
-	up_git(d, "tag", "v0.2.0")
+	test_git(d, "add", "-A")
+	test_git(d, "commit", "--quiet", "-m", "v0.2.0")
+	test_git(d, "tag", "v0.2.0")
 	put(d, "r/R/a.R", "# a at v0.10.0\n")
 	put(d, "NEWS.md", NEWS_0100)
-	up_git(d, "add", "-A")
-	up_git(d, "commit", "--quiet", "-m", "v0.10.0")
-	up_git(d, "tag", "-a", "v0.10.0", "-m", "v0.10.0")   # annotated, like a release
+	test_git(d, "add", "-A")
+	test_git(d, "commit", "--quiet", "-m", "v0.10.0")
+	test_git(d, "tag", "-a", "v0.10.0", "-m", "v0.10.0")   # annotated, like a release
 	put(d, "r/R/a.R", "# a at v0.11.0-rc1\n")
-	up_git(d, "commit", "--quiet", "-a", "-m", "rc")
-	up_git(d, "tag", "v0.11.0-rc1")
+	test_git(d, "commit", "--quiet", "-a", "-m", "rc")
+	test_git(d, "tag", "v0.11.0-rc1")
 	put(d, "r/R/a.R", "# a in the working tree, never read\n")
 	d
 }
@@ -90,20 +81,20 @@ fake_consumer <- function(up, date = "pulled_date: \"2026-01-02\"", extra = "",
 	withr::defer(unlink(d, recursive = TRUE, force = TRUE), envir = .frame)
 	fd <- file.path(d, "00_functions")
 	dir.create(fd, recursive = TRUE)
-	sha <- up_git(up, "rev-list", "-n", "1", "v0.1.0")
+	sha <- test_git(up, "rev-list", "-n", "1", "v0.1.0")
 	for (f in c("a.R", "b.R", "c.R", "e.R", "gone.R")) {
 		writeBin(.cso_git_blob(up, sha, paste0("r/R/", f)), file.path(fd, f))
 	}
 	writeBin(.cso_git_blob(up, sha, "python/src/p.py"), file.path(fd, "p.py"))
 	put(fd, "b.R", "# b at v0.1.0, edited here\n")
 	put(fd, ".toolkit_manifest.yml", paste0(sub("%DATE%", date, MANIFEST, fixed = TRUE), extra))
-	up_git(d, "init", "--quiet")
-	up_git(d, "add", "-A")
-	up_git(d, "commit", "--quiet", "-m", "vendor-v0.1.0")
+	test_git(d, "init", "--quiet")
+	test_git(d, "add", "-A")
+	test_git(d, "commit", "--quiet", "-m", "vendor-v0.1.0")
 	fd
 }
 
-tag_blob <- function(up, tag, path) .cso_git_blob(up, up_git(up, "rev-list", "-n", "1", tag), path)
+tag_blob <- function(up, tag, path) .cso_git_blob(up, test_git(up, "rev-list", "-n", "1", tag), path)
 mf <- function(fd) readLines(file.path(fd, ".toolkit_manifest.yml"))
 
 test_that("diff reports every status against a tag of a local clone", {
@@ -120,7 +111,7 @@ test_that("diff reports every status against a tag of a local clone", {
 	expect_identical(st[["gone.R"]], "missing_upstream")
 	expect_identical(st[["m.R"]], "missing_local")
 	expect_identical(attr(d, "target_version"), "v0.2.0")
-	expect_identical(attr(d, "target_commit"), up_git(up, "rev-list", "-n", "1", "v0.2.0"))
+	expect_identical(attr(d, "target_commit"), test_git(up, "rev-list", "-n", "1", "v0.2.0"))
 	expect_true(all(grepl("^[0-9a-f]{64}$", d$sha256_target[d$file != "gone.R"])))
 	expect_true(is.na(d$sha256_local[d$file == "m.R"]))
 	# CRLF-only differences are not changes.
@@ -178,11 +169,11 @@ test_that("a listed README.md follows the folder of the other vendored files", {
 	put(up, "r/R/README.md", "# R helpers v1\n")
 	put(up, "python/src/README.md", "# Python helpers v1\n")
 	put(up, "NEWS.md", NEWS_010)
-	up_git(up, "init", "--quiet"); up_git(up, "add", "-A")
-	up_git(up, "commit", "--quiet", "-m", "v0.1.0"); up_git(up, "tag", "v0.1.0")
+	test_git(up, "init", "--quiet"); test_git(up, "add", "-A")
+	test_git(up, "commit", "--quiet", "-m", "v0.1.0"); test_git(up, "tag", "v0.1.0")
 	put(up, "r/R/README.md", "# R helpers v2\n")
 	put(up, "python/src/README.md", "# Python helpers v2\n")
-	up_git(up, "commit", "--quiet", "-a", "-m", "v0.2.0"); up_git(up, "tag", "v0.2.0")
+	test_git(up, "commit", "--quiet", "-a", "-m", "v0.2.0"); test_git(up, "tag", "v0.2.0")
 
 	te <- environment()
 	consumer <- function(files) {
@@ -190,7 +181,7 @@ test_that("a listed README.md follows the folder of the other vendored files", {
 		withr::defer(unlink(d, recursive = TRUE, force = TRUE), envir = te)
 		fd <- file.path(d, "00_functions")
 		dir.create(fd, recursive = TRUE)
-		sha <- up_git(up, "rev-list", "-n", "1", "v0.1.0")
+		sha <- test_git(up, "rev-list", "-n", "1", "v0.1.0")
 		for (f in files) {
 			src <- if (f == "README.md") "r/R/README.md" else .cso_upstream_path(f, "test")
 			writeBin(.cso_git_blob(up, sha, src), file.path(fd, f))
@@ -199,8 +190,8 @@ test_that("a listed README.md follows the folder of the other vendored files", {
 			"source: \"unicef-drp/cso-toolkit\"\npulled_version: \"v0.1.0\"\n",
 			"pulled_date: \"2026-01-02\"\npulled_by: \"someone\"\nvendored:\n",
 			paste0("  - ", files, "\n", collapse = ""), "local_edits: []\n"))
-		up_git(d, "init", "--quiet"); up_git(d, "add", "-A")
-		up_git(d, "commit", "--quiet", "-m", "vendor")
+		test_git(d, "init", "--quiet"); test_git(d, "add", "-A")
+		test_git(d, "commit", "--quiet", "-m", "vendor")
 		fd
 	}
 
@@ -261,7 +252,7 @@ test_that("pull writes the tag's bytes and re-pins the manifest in place (pulled
 	expect_false(any(file.exists(list.files(fd, pattern = "cso_tmp$", all.files = TRUE))))
 
 	new <- mf(fd)
-	sha <- up_git(up, "rev-list", "-n", "1", "v0.2.0")
+	sha <- test_git(up, "rev-list", "-n", "1", "v0.2.0")
 	expect_identical(new[3], "pulled_version: \"v0.2.0\"   # the pin")   # comment kept
 	expect_identical(new[4], sprintf("pulled_commit: \"%s\"", sha))      # added after it
 	expect_identical(new[5], sprintf("pulled_date: \"%s\"", format(Sys.Date(), "%Y-%m-%d")))
@@ -283,7 +274,7 @@ test_that("pull keeps a pulled_at key and updates an existing files: block", {
 	suppressWarnings(cso_toolkit_pull("v0.2.0", confirm = FALSE, toolkit_source = up, verbose = FALSE))
 	new <- mf(fd)
 	expect_identical(new[4], sprintf("pulled_at: \"%s\"", format(Sys.Date(), "%Y-%m-%d")))
-	expect_identical(new[5], sprintf("pulled_commit: \"%s\"", up_git(up, "rev-list", "-n", "1", "v0.2.0")))
+	expect_identical(new[5], sprintf("pulled_commit: \"%s\"", test_git(up, "rev-list", "-n", "1", "v0.2.0")))
 	expect_false(any(grepl("^pulled_date:", new)))
 	ha <- digest::digest(rbytes(file.path(fd, "a.R")), algo = "sha256", serialize = FALSE)
 	hc <- digest::digest(rbytes(file.path(fd, "c.R")), algo = "sha256", serialize = FALSE)
@@ -338,8 +329,8 @@ test_that("files: block: a renamed file swaps its line, and the old file's line 
 	mp <- file.path(fd, ".toolkit_manifest.yml")
 	writeBin(charToRaw(sub("  - gone.R\n", "", rawToChar(rbytes(mp)), fixed = TRUE)), mp)
 	unlink(file.path(fd, "gone.R"))
-	up_git(dirname(fd), "add", "-A")
-	up_git(dirname(fd), "commit", "--quiet", "-m", "swap-gone-for-m")
+	test_git(dirname(fd), "add", "-A")
+	test_git(dirname(fd), "commit", "--quiet", "-m", "swap-gone-for-m")
 	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
 	res <- cso_toolkit_pull("v0.2.0", confirm = FALSE, toolkit_source = up, verbose = FALSE)
 	expect_false("gone.R" %in% res$file)
@@ -388,8 +379,8 @@ test_that("a downgrade is refused unless allow_downgrade = TRUE", {
 	fd <- fake_consumer(up)
 	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
 	suppressWarnings(cso_toolkit_pull("v0.10.0", confirm = FALSE, toolkit_source = up, verbose = FALSE))
-	up_git(dirname(fd), "add", "-A")
-	up_git(dirname(fd), "commit", "--quiet", "-m", "v0.10.0")
+	test_git(dirname(fd), "add", "-A")
+	test_git(dirname(fd), "commit", "--quiet", "-m", "v0.10.0")
 	err <- tryCatch(cso_toolkit_pull("v0.2.0", confirm = FALSE, toolkit_source = up, verbose = FALSE),
 	                error = identity)
 	expect_envelope(err, "cso_toolkit_pull")
@@ -685,10 +676,10 @@ fake_pkg_upstream <- function(.frame = parent.frame()) {
 	}
 	put(d, "python/src/templates/t.txt", "t at v0.1.0\n")
 	put(d, "NEWS.md", NEWS_010)
-	up_git(d, "init", "--quiet")
-	up_git(d, "add", "-A")
-	up_git(d, "commit", "--quiet", "-m", "v0.1.0")
-	up_git(d, "tag", "v0.1.0")
+	test_git(d, "init", "--quiet")
+	test_git(d, "add", "-A")
+	test_git(d, "commit", "--quiet", "-m", "v0.1.0")
+	test_git(d, "tag", "v0.1.0")
 	put(d, "r/R/a.R", "# a at v0.2.0\n")
 	put(d, "r/R/README.md", "# R helpers v0.2.0\n")
 	put(d, "python/src/mod.py", "# mod at v0.2.0\n")
@@ -696,9 +687,9 @@ fake_pkg_upstream <- function(.frame = parent.frame()) {
 	unlink(file.path(d, "python/src/old.py"))
 	put(d, "python/src/templates/new/b.txt", "b at v0.2.0\n")
 	put(d, "NEWS.md", NEWS_020)
-	up_git(d, "add", "-A")
-	up_git(d, "commit", "--quiet", "-m", "v0.2.0")
-	up_git(d, "tag", "v0.2.0")
+	test_git(d, "add", "-A")
+	test_git(d, "commit", "--quiet", "-m", "v0.2.0")
+	test_git(d, "tag", "v0.2.0")
 	d
 }
 
@@ -708,7 +699,7 @@ fake_pkg_consumer <- function(up, manifest = PKG_MANIFEST, .frame = parent.frame
 	fd <- file.path(d, "00_functions")
 	pk <- file.path(fd, "cso_toolkit")
 	dir.create(pk, recursive = TRUE)
-	sha <- up_git(up, "rev-list", "-n", "1", "v0.1.0")
+	sha <- test_git(up, "rev-list", "-n", "1", "v0.1.0")
 	writeBin(.cso_git_blob(up, sha, "r/R/a.R"), file.path(fd, "a.R"))
 	writeBin(.cso_git_blob(up, sha, "r/R/README.md"), file.path(fd, "README.md"))
 	for (f in c("__init__.py", "mod.py", "old.py", "edited.py", "templates/t.txt")) {
@@ -719,9 +710,9 @@ fake_pkg_consumer <- function(up, manifest = PKG_MANIFEST, .frame = parent.frame
 	put(pk, "__pycache__/mod.cpython-311.pyc", "bytecode")
 	put(fd, ".toolkit_manifest.yml", manifest)
 	put(d, ".gitignore", "__pycache__/\n")
-	up_git(d, "init", "--quiet")
-	up_git(d, "add", "-A")
-	up_git(d, "commit", "--quiet", "-m", "vendor-v0.1.0")
+	test_git(d, "init", "--quiet")
+	test_git(d, "add", "-A")
+	test_git(d, "commit", "--quiet", "-m", "vendor-v0.1.0")
 	fd
 }
 

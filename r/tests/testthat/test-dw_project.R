@@ -187,11 +187,7 @@ test_that("multi-producer: the same user re-writing in the session is not concur
 local_git_repo <- function(.frame = parent.frame()) {
   skip_if(!nzchar(Sys.which("git")), "git not available")
   d <- withr::local_tempdir(.local_envir = .frame)
-  git <- function(...) {
-    st <- suppressWarnings(system2("git", c("-C", shQuote(d), ...), stdout = TRUE, stderr = TRUE))
-    if (!is.null(attr(st, "status")) && attr(st, "status") != 0) stop(paste(st, collapse = "\n"))
-    invisible(st)
-  }
+  git <- function(...) invisible(test_git(d, ...))
   git("init", "-q")
   git("config", "user.name", "test")
   git("config", "user.email", "test@example.org")

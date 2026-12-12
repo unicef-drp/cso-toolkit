@@ -13,17 +13,6 @@ new_root <- function(.frame = parent.frame()) {
 
 bytes <- function(f) readBin(f, "raw", n = file.info(f)$size)
 
-# git in a test clone, with a fixed identity and no line-ending conversion;
-# stops on failure.
-clone_git <- function(d, ...) {
-	out <- suppressWarnings(system2("git", c("-C", shQuote(d), "-c", "user.name=test",
-	                                         "-c", "user.email=test@example.org",
-	                                         "-c", "core.autocrlf=false", ...),
-	                                stdout = TRUE, stderr = TRUE))
-	if ((attr(out, "status") %||% 0L) != 0L) stop(paste(out, collapse = "\n"))
-	out
-}
-
 # The bytes a stub helper has at `tag` (LF, written with writeBin).
 stub_bytes <- function(f, tag) charToRaw(sprintf("# stub %s at %s\n", f, tag))
 
@@ -41,10 +30,10 @@ fake_clone <- function(files, tag = "v9.8.7", .frame = parent.frame()) {
 	dir.create(file.path(d, "r", "R"), recursive = TRUE)
 	writeBin(charToRaw("Package: csotoolkit\nVersion: 9.9.9\n"), file.path(d, "r", "DESCRIPTION"))
 	write_stubs(d, files, if (is.null(tag)) "untagged" else tag)
-	clone_git(d, "init", "--quiet")
-	clone_git(d, "add", "--", "r")
-	clone_git(d, "commit", "--quiet", "-m", "stubs")
-	if (!is.null(tag)) clone_git(d, "tag", tag)
+	test_git(d, "init", "--quiet")
+	test_git(d, "add", "--", "r")
+	test_git(d, "commit", "--quiet", "-m", "stubs")
+	if (!is.null(tag)) test_git(d, "tag", tag)
 	d
 }
 
@@ -389,7 +378,7 @@ test_that("vendor = TRUE copies the helpers of the latest tag and records it", {
 	expect_identical(m$source, "unicef-drp/cso-toolkit")
 	# The tag, not r/DESCRIPTION's version (9.9.9 here).
 	expect_identical(m$pulled_version, "v9.8.7")
-	expect_identical(m$pulled_commit, clone_git(clone, "rev-list", "-n", "1", "v9.8.7"))
+	expect_identical(m$pulled_commit, test_git(clone, "rev-list", "-n", "1", "v9.8.7"))
 	expect_identical(unlist(m$vendored), k)
 	expect_length(m$local_edits, 0)
 	# Vendored: check.R keeps every default check.
@@ -400,9 +389,9 @@ test_that("vendoring reads the tag, whatever the clone's branch and working tree
 	k <- .CSO_PROJECT_KINDS$research$vendor
 	clone <- fake_clone(k)
 	# Another branch with a newer commit, then uncommitted edits on top.
-	clone_git(clone, "checkout", "--quiet", "-b", "feature/other")
+	test_git(clone, "checkout", "--quiet", "-b", "feature/other")
 	write_stubs(clone, k, "feature/other")
-	clone_git(clone, "commit", "--quiet", "-a", "-m", "newer")
+	test_git(clone, "commit", "--quiet", "-a", "-m", "newer")
 	write_stubs(clone, k, "local edit")
 	root <- new_root()
 	create_research_project(root, collaboration = "single-producer", vendor = TRUE,
@@ -411,8 +400,8 @@ test_that("vendoring reads the tag, whatever the clone's branch and working tree
 		expect_identical(bytes(file.path(root, "00_functions", f)), stub_bytes(f, "v9.8.7"))
 	}
 	m <- yaml::read_yaml(file.path(root, "00_functions", ".toolkit_manifest.yml"))
-	expect_identical(m$pulled_commit, clone_git(clone, "rev-list", "-n", "1", "v9.8.7"))
-	expect_false(identical(m$pulled_commit, clone_git(clone, "rev-parse", "HEAD")))
+	expect_identical(m$pulled_commit, test_git(clone, "rev-list", "-n", "1", "v9.8.7"))
+	expect_false(identical(m$pulled_commit, test_git(clone, "rev-parse", "HEAD")))
 })
 
 test_that("toolkit_version picks the tag; the default is the latest release tag", {
@@ -420,8 +409,8 @@ test_that("toolkit_version picks the tag; the default is the latest release tag"
 	clone <- fake_clone(k, tag = "v1.2.0")
 	for (tag in c("v1.10.0", "v2.0.0-rc1")) {
 		write_stubs(clone, k, tag)
-		clone_git(clone, "commit", "--quiet", "-a", "-m", tag)
-		clone_git(clone, "tag", tag)
+		test_git(clone, "commit", "--quiet", "-a", "-m", tag)
+		test_git(clone, "tag", tag)
 	}
 	pulled <- function(...) {
 		root <- new_root(.frame = parent.frame())
