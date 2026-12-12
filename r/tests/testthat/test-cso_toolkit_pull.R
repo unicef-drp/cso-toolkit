@@ -291,6 +291,86 @@ test_that("pull keeps a pulled_at key and updates an existing files: block", {
 	expect_true(sprintf("  c.R    : \"%s\"", hc) %in% new)
 })
 
+# The files: block lists exactly the vendored files on disk after a pull
+# (#369): a line is added for a file the pull adds, a line goes for a file
+# no longer under vendored:, and a rename (one entry swapped for another)
+# does both. Mirror: test_files_block_* in test_cso_toolkit_pull.py.
+fblock <- function(fd) {
+	l <- mf(fd)
+	i <- grep("^files:", l)
+	l[seq(i + 1L, length(l))]
+}
+fhash <- function(fd, f) digest::digest(rbytes(file.path(fd, f)), algo = "sha256", serialize = FALSE)
+fline <- function(fd, f, width = 7L) {
+	sprintf("  %s%s: \"%s\"", f, strrep(" ", max(width - nchar(f), 1L)), fhash(fd, f))
+}
+
+test_that("files: block: a file the pull adds gets a line, in the block's layout", {
+	up <- fake_upstream()
+	z <- strrep("0", 64)
+	fd <- fake_consumer(up, extra = sprintf("\nfiles:\n  a.R    : \"%s\"\n  c.R    : \"%s\"\n", z, z))
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	res <- suppressWarnings(cso_toolkit_pull("v0.2.0", confirm = FALSE, toolkit_source = up, verbose = FALSE))
+	expect_identical(res$action[res$file == "m.R"], "added")
+	expect_identical(fblock(fd), vapply(c("a.R", "c.R", "b.R", "e.R", "gone.R", "m.R", "p.py"),
+	                                    fline, character(1), fd = fd, USE.NAMES = FALSE))
+})
+
+test_that("files: block: the line of a file no longer vendored is removed", {
+	up <- fake_upstream()
+	z <- strrep("0", 64)
+	fd <- fake_consumer(up, extra = sprintf("\nfiles:\n  a.R    : \"%s\"\n  old.R  : \"%s\"\n  # kept comment\n", z, z))
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	suppressWarnings(cso_toolkit_pull("v0.2.0", confirm = FALSE, toolkit_source = up, verbose = FALSE))
+	b <- fblock(fd)
+	expect_false(any(grepl("old.R", b, fixed = TRUE)))
+	expect_identical(b[1:2], c(fline(fd, "a.R"), "  # kept comment"))
+	expect_identical(sort(sub("^  ([^ :]+).*$", "\\1", b[-2])),
+	                 sort(c("a.R", "b.R", "c.R", "e.R", "gone.R", "m.R", "p.py")))
+})
+
+test_that("files: block: a renamed file swaps its line, and the old file's line goes", {
+	up <- fake_upstream()
+	z <- strrep("0", 64)
+	fd <- fake_consumer(up, extra = sprintf("\nfiles:\n  a.R    : \"%s\"\n  gone.R : \"%s\"\n", z, z))
+	# The release drops gone.R; the producer lists m.R in its place and
+	# deletes gone.R, then commits, as the release notes would ask.
+	mp <- file.path(fd, ".toolkit_manifest.yml")
+	writeBin(charToRaw(sub("  - gone.R\n", "", rawToChar(rbytes(mp)), fixed = TRUE)), mp)
+	unlink(file.path(fd, "gone.R"))
+	up_git(dirname(fd), "add", "-A")
+	up_git(dirname(fd), "commit", "--quiet", "-m", "swap-gone-for-m")
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	res <- cso_toolkit_pull("v0.2.0", confirm = FALSE, toolkit_source = up, verbose = FALSE)
+	expect_false("gone.R" %in% res$file)
+	expect_identical(fblock(fd), vapply(c("a.R", "b.R", "c.R", "e.R", "m.R", "p.py"),
+	                                    fline, character(1), fd = fd, USE.NAMES = FALSE))
+})
+
+test_that("files: block: a manifest without one gets none", {
+	up <- fake_upstream()
+	fd <- fake_consumer(up)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	suppressWarnings(cso_toolkit_pull("v0.2.0", confirm = FALSE, toolkit_source = up, verbose = FALSE))
+	expect_false(any(grepl("^files:", mf(fd))))
+})
+
+test_that("files: block: a block that would not match stops before the manifest is written", {
+	up <- fake_upstream()
+	z <- strrep("0", 64)
+	fd <- fake_consumer(up, extra = sprintf("\nfiles:\n  a.R    : \"%s\"\n", z))
+	before <- rbytes(file.path(fd, ".toolkit_manifest.yml"))
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	local_mocked_bindings(.cso_files_block_set = function(lines, fb, hashes) lines)
+	err <- tryCatch(suppressWarnings(cso_toolkit_sync("v0.2.0", confirm = FALSE, toolkit_source = up,
+	                                                  verbose = FALSE)), error = identity)
+	expect_s3_class(err, "error")
+	expect_match(conditionMessage(err), "[cso_toolkit.cso_toolkit_sync] The manifest's files: block would not match", fixed = TRUE)
+	expect_match(conditionMessage(err), "no line: b.R, c.R, e.R, gone.R, m.R, p.py", fixed = TRUE)
+	expect_match(conditionMessage(err), "wrong hash: a.R", fixed = TRUE)
+	expect_identical(rbytes(file.path(fd, ".toolkit_manifest.yml")), before)
+})
+
 test_that("uncommitted changes in 00_functions/ stop the pull", {
 	up <- fake_upstream()
 	fd <- fake_consumer(up)

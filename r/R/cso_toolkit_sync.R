@@ -701,14 +701,19 @@
 #'
 #' Sets `pulled_version`, `pulled_commit` (added after `pulled_version`),
 #' the date key that exists (`pulled_date` or `pulled_at`; `pulled_date` is
-#' added if neither), `pulled_by`, and the sha256 values of an existing
-#' `files:` block. Every other line -- comments, `vendored`, `local_edits`,
+#' added if neither), `pulled_by`, and an existing `files:` block, which is
+#' made to list exactly the files in `hashes` (see
+#' `.cso_files_block_set()`); it stops, writing nothing, when the block
+#' would not. Every other line -- comments, `vendored`, `local_edits`,
 #' `target_version`, unknown keys -- is left as it is, and so are the line
 #' endings.
-#' @param hashes Named character: file -> sha256 of the vendored bytes now.
+#' @param hashes Named character: file -> sha256 of the vendored bytes now,
+#'   for every vendored file on disk.
+#' @param fn Character, the calling function, for the error prefix.
 #' @keywords internal
 #' @noRd
-.cso_manifest_update <- function(path, tag, sha, date, user, hashes = character(0)) {
+.cso_manifest_update <- function(path, tag, sha, date, user, hashes = character(0),
+                                fn = "cso_toolkit_pull") {
 	s <- rawToChar(.cso_bytes(path))
 	eol <- if (grepl("\r\n", s, fixed = TRUE)) "\r\n" else "\n"
 	ends <- grepl("\n$", s)
@@ -737,21 +742,112 @@
 	r <- set_key(r$lines, "pulled_by", user, r$at)
 	lines <- r$lines
 
-	# An existing `files:` block of per-file hashes (DW-Production keeps one).
+	# An existing `files:` block of per-file hashes: made to list exactly the
+	# vendored files on disk (`hashes`), one line each. A manifest without
+	# the block stays without one.
 	fb <- grep("^files:[ \t]*(#.*)?$", lines)
-	if (length(fb) && length(hashes)) {
-		i <- fb[1] + 1L
-		while (i <= length(lines) && (grepl("^[ \t]", lines[i]) || !nzchar(trimws(lines[i])))) {
-			key <- sub("^[ \t]+([^:]+?)[ \t]*:.*$", "\\1", lines[i], perl = TRUE)
-			h <- hashes[key]
-			if (!is.na(h) && grepl("[0-9a-f]{64}", lines[i])) {
-				lines[i] <- sub("\"?[0-9a-f]{64}\"?", paste0("\"", h, "\""), lines[i])
-			}
-			i <- i + 1L
+	if (length(fb)) {
+		lines <- .cso_files_block_set(lines, fb[1], hashes)
+		got <- .cso_files_block_read(lines, fb[1])
+		want <- hashes[order(names(hashes), method = "radix")]
+		if (!identical(unname(got), unname(want)) ||
+		    !identical(as.character(names(got)), as.character(names(want)))) {
+			miss <- setdiff(names(want), names(got))
+			extra <- setdiff(names(got), names(want))
+			wrong <- intersect(names(want), names(got))
+			wrong <- wrong[is.na(got[wrong]) | want[wrong] != got[wrong]]
+			stop(sprintf(
+				"[cso_toolkit.%s] The manifest's files: block would not match the vendored files after the update.\n   no line: %s\n   not vendored: %s\n   wrong hash: %s\n Why: a line of the block could not be read as `file: \"sha256\"`, so the block cannot be made to list exactly the vendored files.\n Fix: the vendored files are written but the manifest is not re-pinned: restore the folder with git checkout, write the files: block as one `file: \"sha256\"` line per vendored file, and run the update again.",
+				fn, paste(miss, collapse = ", "), paste(extra, collapse = ", "),
+				paste(wrong, collapse = ", ")), call. = FALSE)
 		}
 	}
 	out <- paste0(paste(lines, collapse = eol), if (ends) eol else "")
 	.cso_write_atomic(charToRaw(out), path)
+}
+
+# One line of a `files:` block: indent, key (quotes allowed), padding, colon.
+.CSO_FILES_LINE <- "^([ \t]+)([\"']?)([^\"':#][^\"':]*?)\\2([ \t]*):([ \t]*)(.*)$"
+
+#' Make a manifest's `files:` block list exactly the files in `hashes`
+#'
+#' Walks the block (the indented and blank lines after `files:`): a line
+#' for a file in `hashes` gets that sha256 (the first line for a file, when
+#' there are two; the rest go), a line for any other file is removed, and
+#' comments and blank lines stay. A file with no line gets one, after the
+#' block's last line, in the order of `hashes` and in the layout of the
+#' block's first line (indent, key padding, space after the colon; two
+#' spaces and `file: "sha256"` when the block is empty). Mirror of Python
+#' `_cso_files_block_set()`: the same bytes.
+#' @param lines Character, the manifest's lines.
+#' @param fb Integer, the index of the `files:` line.
+#' @param hashes Named character: file -> sha256.
+#' @keywords internal
+#' @noRd
+.cso_files_block_set <- function(lines, fb, hashes) {
+	i <- fb + 1L
+	while (i <= length(lines) && (grepl("^[ \t]", lines[i]) || !nzchar(trimws(lines[i])))) i <- i + 1L
+	block <- if (i > fb + 1L) lines[(fb + 1L):(i - 1L)] else character(0)
+	after <- if (i <= length(lines)) lines[i:length(lines)] else character(0)
+
+	first <- NULL
+	seen <- character(0)
+	keep <- logical(length(block))
+	for (j in seq_along(block)) {
+		ln <- block[j]
+		if (!nzchar(trimws(ln)) || grepl("^[ \t]*#", ln) || !grepl(.CSO_FILES_LINE, ln, perl = TRUE)) {
+			keep[j] <- TRUE
+			next
+		}
+		p <- regmatches(ln, regexec(.CSO_FILES_LINE, ln, perl = TRUE))[[1]]
+		if (is.null(first)) first <- p
+		key <- p[4]
+		if (!(key %in% names(hashes)) || key %in% seen) next
+		seen <- c(seen, key)
+		keep[j] <- TRUE
+		h <- hashes[[key]]
+		block[j] <- if (grepl("[0-9a-f]{64}", ln)) {
+			sub("\"?[0-9a-f]{64}\"?", paste0("\"", h, "\""), ln)
+		} else {
+			paste0(p[2], p[3], key, p[3], p[5], ":", if (nzchar(p[6])) p[6] else " ", "\"", h, "\"")
+		}
+	}
+	block <- block[keep]
+
+	add <- setdiff(names(hashes), seen)
+	if (length(add)) {
+		indent <- "  "; width <- 0L; sep <- " "
+		if (!is.null(first)) {
+			indent <- first[2]
+			if (nzchar(first[5])) width <- nchar(first[3]) * 2L + nchar(first[4]) + nchar(first[5])
+			if (nzchar(first[6])) sep <- first[6]
+		}
+		new <- vapply(add, function(k) {
+			pad <- if (width > 0L) strrep(" ", max(width - nchar(k), 1L)) else ""
+			paste0(indent, k, pad, ":", sep, "\"", hashes[[k]], "\"")
+		}, character(1), USE.NAMES = FALSE)
+		last <- which(nzchar(trimws(block)))
+		at <- if (length(last)) max(last) else 0L
+		block <- append(block, new, after = at)
+	}
+	c(lines[seq_len(fb)], block, after)
+}
+
+#' The entries of a manifest's `files:` block: file -> sha256, sorted
+#' @keywords internal
+#' @noRd
+.cso_files_block_read <- function(lines, fb) {
+	out <- character(0)
+	i <- fb + 1L
+	while (i <= length(lines) && (grepl("^[ \t]", lines[i]) || !nzchar(trimws(lines[i])))) {
+		ln <- lines[i]
+		i <- i + 1L
+		if (grepl("^[ \t]*#", ln) || !grepl(.CSO_FILES_LINE, ln, perl = TRUE)) next
+		p <- regmatches(ln, regexec(.CSO_FILES_LINE, ln, perl = TRUE))[[1]]
+		h <- regmatches(p[7], regexpr("[0-9a-f]{64}", p[7]))
+		out[[p[4]]] <- if (length(h)) h else NA_character_
+	}
+	out[order(names(out), method = "radix")]
 }
 
 #' The NEWS.md sections after `from`, up to and including `to`
@@ -961,7 +1057,11 @@ cso_toolkit_diff <- function(target_version = NULL, toolkit_source = NULL,
 #'     unknown keys survive): `pulled_version`, `pulled_commit` (added after
 #'     `pulled_version` if absent), the date key it already has
 #'     (`pulled_date` or `pulled_at`; `pulled_date` if neither), `pulled_by`,
-#'     and the hashes of an existing `files:` block. `vendored`,
+#'     and an existing `files:` block, made to list exactly the vendored
+#'     files on disk, each with the sha256 of its bytes: a line is added
+#'     for a file the update adds and removed for a file no longer under
+#'     `vendored:`. When the block would not match, it stops before
+#'     re-pinning. A manifest without the block gets none. `vendored`,
 #'     `local_edits` and `target_version` are never touched.
 #' }
 #'
@@ -994,7 +1094,8 @@ cso_toolkit_diff <- function(target_version = NULL, toolkit_source = NULL,
 #' or `source:`; with uncommitted changes in the vendored folder; for a
 #' downgrade without `allow_downgrade = TRUE`; for a tag that does not
 #' exist (Fix: `git -C <clone> fetch --tags`, for a local clone); with
-#' `confirm = TRUE` in a non-interactive session.
+#' `confirm = TRUE` in a non-interactive session; when the manifest's
+#' `files:` block cannot be made to list exactly the vendored files.
 #'
 #' @examples
 #' \dontrun{
@@ -1047,7 +1148,8 @@ cso_toolkit_pull <- function(target_version,
 #' `[cso_toolkit.cso_toolkit_sync]` in the same cases as
 #' [cso_toolkit_pull()] (reviewer mode, no manifest, uncommitted changes,
 #' a downgrade, a missing tag, `confirm = TRUE` in a non-interactive
-#' session), and when the latest release cannot be found.
+#' session, a `files:` block that cannot be made to match), and when the
+#' latest release cannot be found.
 #'
 #' @examples
 #' \dontrun{
@@ -1193,7 +1295,7 @@ cso_toolkit_sync <- function(target_version = NULL,
 		}, character(1))
 		hashes <- hashes[!is.na(hashes)]
 		.cso_manifest_update(mpath, tag, tree$sha, format(Sys.Date(), "%Y-%m-%d"),
-		                     .cso_user(), hashes)
+		                     .cso_user(), hashes, fn = fn)
 	}
 
 	if (isTRUE(v)) {

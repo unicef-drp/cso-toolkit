@@ -76,7 +76,11 @@ In order:
     unknown keys survive): `pulled_version`, `pulled_commit` (added after
     `pulled_version` if absent), the date key it already has
     (`pulled_date` or `pulled_at`; `pulled_date` if neither), `pulled_by`,
-    and the hashes of an existing `files:` block. `vendored`,
+    and an existing `files:` block, made to list exactly the vendored
+    files on disk, each with the sha256 of its bytes: a line is added
+    for a file the update adds and removed for a file no longer under
+    `vendored:`. When the block would not match, it stops before
+    re-pinning. A manifest without the block gets none. `vendored`,
     `local_edits` and `target_version` are never touched.
 }
 }
@@ -86,7 +90,8 @@ In order:
 or `source:`; with uncommitted changes in the vendored folder; for a
 downgrade without `allow_downgrade = TRUE`; for a tag that does not
 exist (Fix: `git -C <clone> fetch --tags`, for a local clone); with
-`confirm = TRUE` in a non-interactive session.
+`confirm = TRUE` in a non-interactive session; when the manifest's
+`files:` block cannot be made to list exactly the vendored files.
 }
 
 \examples{

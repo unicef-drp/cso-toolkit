@@ -311,6 +311,79 @@ def test_pull_keeps_pulled_at_and_files_block(env):
     assert f'  c.R    : "{hashlib.sha256((fd / "c.R").read_bytes()).hexdigest()}"' in new
 
 
+# The files: block lists exactly the vendored files on disk after a pull
+# (#369). Mirror: the "files: block" tests in test-cso_toolkit_pull.R.
+def fblock(fd: Path) -> list:
+    lines = mf(fd)
+    i = next(j for j, ln in enumerate(lines) if ln.startswith("files:"))
+    return lines[i + 1:]
+
+
+def fline(fd: Path, f: str, width: int = 7) -> str:
+    h = hashlib.sha256((fd / f).read_bytes()).hexdigest()
+    return f'  {f}{" " * max(width - len(f), 1)}: "{h}"'
+
+
+def test_files_block_adds_a_line(env):
+    up, consumer = env
+    z = "0" * 64
+    fd = consumer(extra=f'\nfiles:\n  a.R    : "{z}"\n  c.R    : "{z}"\n')
+    with pytest.warns(UserWarning):
+        res = m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up, verbose=False)
+    assert by_file(res, "action")["m.R"] == "added"
+    assert fblock(fd) == [fline(fd, f) for f in ("a.R", "c.R", "b.R", "e.R", "gone.R", "m.R", "p.py")]
+
+
+def test_files_block_drops_a_line(env):
+    up, consumer = env
+    z = "0" * 64
+    fd = consumer(extra=f'\nfiles:\n  a.R    : "{z}"\n  old.R  : "{z}"\n  # kept comment\n')
+    with pytest.warns(UserWarning):
+        m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up, verbose=False)
+    b = fblock(fd)
+    assert not any("old.R" in ln for ln in b)
+    assert b[:2] == [fline(fd, "a.R"), "  # kept comment"]
+    keys = sorted(ln.split()[0] for ln in b if not ln.lstrip().startswith("#"))
+    assert keys == sorted(["a.R", "b.R", "c.R", "e.R", "gone.R", "m.R", "p.py"])
+
+
+def test_files_block_rename(env):
+    up, consumer = env
+    z = "0" * 64
+    fd = consumer(extra=f'\nfiles:\n  a.R    : "{z}"\n  gone.R : "{z}"\n')
+    mp = fd / ".toolkit_manifest.yml"
+    mp.write_bytes(mp.read_bytes().replace(b"  - gone.R\n", b"", 1))
+    (fd / "gone.R").unlink()
+    git(fd.parent, "add", "-A")
+    git(fd.parent, "commit", "--quiet", "-m", "swap-gone-for-m")
+    res = m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up, verbose=False)
+    assert "gone.R" not in by_file(res)
+    assert fblock(fd) == [fline(fd, f) for f in ("a.R", "b.R", "c.R", "e.R", "m.R", "p.py")]
+
+
+def test_files_block_absent_stays_absent(env):
+    up, consumer = env
+    fd = consumer()
+    with pytest.warns(UserWarning):
+        m.cso_toolkit_pull("v0.2.0", confirm=False, toolkit_source=up, verbose=False)
+    assert not any(ln.startswith("files:") for ln in mf(fd))
+
+
+def test_files_block_mismatch_refused(env, monkeypatch):
+    up, consumer = env
+    fd = consumer(extra='\nfiles:\n  a.R    : "' + "0" * 64 + '"\n')
+    before = (fd / ".toolkit_manifest.yml").read_bytes()
+    monkeypatch.setattr(sync, "_cso_files_block_set", lambda lines, fb, hashes: lines)
+    with pytest.warns(UserWarning):
+        with pytest.raises(RuntimeError) as ei:
+            m.cso_toolkit_sync("v0.2.0", confirm=False, toolkit_source=up, verbose=False)
+    msg = str(ei.value)
+    assert "[cso_toolkit.cso_toolkit_sync] The manifest's files: block would not match" in msg
+    assert "no line: b.R, c.R, e.R, gone.R, m.R, p.py" in msg
+    assert "wrong hash: a.R" in msg
+    assert (fd / ".toolkit_manifest.yml").read_bytes() == before
+
+
 def test_dirty_folder_refused(env):
     up, consumer = env
     fd = consumer()
@@ -470,7 +543,9 @@ def test_r_python_parity(tmp_path, monkeypatch):
     """R and Python pull the same consumer to the same bytes, manifest included."""
     monkeypatch.delenv("CSO_TOOLKIT_ROOT", raising=False)
     up = make_upstream(tmp_path)
-    extra = '\nfiles:\n  a.R    : "' + "0" * 64 + '"\n'
+    # A files: block with a line for a vendored file and one for a file no
+    # longer vendored: the pull adds lines and removes one (#369).
+    extra = '\nfiles:\n  a.R    : "' + "0" * 64 + '"\n  old.R  : "' + "1" * 64 + '"\n'
     py = make_consumer(tmp_path, up, extra=extra, name="py")
     r = make_consumer(tmp_path, up, extra=extra, name="r")
     monkeypatch.setattr(_state, "dwFunct", str(py), raising=False)
