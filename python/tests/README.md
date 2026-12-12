@@ -3,7 +3,8 @@
 - `test_<area>.py` — one file per function or area, named after its R mirror
   in `r/tests/testthat/`.
 - `cso_test_helpers.py` — the helpers the files share: `git()`,
-  `fixture_path()`, `fixture_bytes()` and `assert_envelope()`. Import them
+  `fixture_path()`, `fixture_bytes()`, `assert_envelope()` and the API-surface
+  helpers. Import them
   with `from cso_test_helpers import ...`.
 - `conftest.py` — restores the session state after every test, and keeps
   pytest out of `manual/`.

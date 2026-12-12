@@ -61,3 +61,49 @@ def assert_envelope(exc, fn: str) -> str:
     assert msg.startswith(f"[cso_toolkit.{fn}]"), msg[:160]
     assert "Fix:" in msg, msg[:300]
     return msg
+
+
+# --- The API-surface lock ----------------------------------------------------
+# tools/api_surface.py imports these to write the "python" section of
+# conformance/fixtures/expected/api_surface.json; test_api_surface.py compares
+# the live package with it. Mirror: r/tests/testthat/helper-api_surface.R.
+
+def api_surface_args(func) -> list:
+    """One function's parameters as text: ``x``, ``path=None``, ``*args``, ``**kwargs``.
+
+    A bare ``*`` marks where keyword-only parameters start, as in the signature.
+    Annotations are left out: the lock is about names and defaults, and how
+    Python prints an annotation changes between versions.
+    """
+    import inspect
+
+    out, star = [], False
+    for p in inspect.signature(func).parameters.values():
+        if p.kind is inspect.Parameter.VAR_POSITIONAL:
+            star = True
+            out.append("*" + p.name)
+            continue
+        if p.kind is inspect.Parameter.VAR_KEYWORD:
+            out.append("**" + p.name)
+            continue
+        if p.kind is inspect.Parameter.KEYWORD_ONLY and not star:
+            out.append("*")
+            star = True
+        out.append(p.name if p.default is inspect.Parameter.empty else f"{p.name}={p.default!r}")
+    return out
+
+
+def api_surface_python(module) -> dict:
+    """Every name in ``module.__all__`` that is callable, with its parameters, sorted."""
+    return {name: api_surface_args(getattr(module, name))
+            for name in sorted(module.__all__) if callable(getattr(module, name))}
+
+
+def api_surface_diff(have: dict, want: dict) -> list:
+    """What differs between the live surface (``have``) and the file's (``want``)."""
+    out = [f"new export, not in the file: {f}({', '.join(have[f])})"
+           for f in sorted(set(have) - set(want))]
+    out += [f"in the file, no longer exported: {f}" for f in sorted(set(want) - set(have))]
+    out += [f"{f}: the file has ({', '.join(want[f])}), the code has ({', '.join(have[f])})"
+            for f in sorted(set(have) & set(want)) if list(have[f]) != list(want[f])]
+    return out
