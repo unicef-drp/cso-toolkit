@@ -1,0 +1,243 @@
+{
+  "id": "vendor_update_command",
+  "title": "cso_toolkit_update against an offline upstream repository: the same branch, commit message, changed files, vendored bytes, manifest, pull-request body and printed commands, the same dry-run plan, and the same refusals",
+  "surface": [
+    "cso_toolkit_update"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "upstream": [
+    {
+      "tag": "v0.1.0",
+      "annotated": false,
+      "write": {
+        "r/DESCRIPTION": "Package: csotoolkit\nVersion: 0.0.1\n",
+        "r/R/a.R": "# a at v0.1.0\n",
+        "r/R/b.R": "# b at v0.1.0\n",
+        "r/R/c.R": "# c at v0.1.0\n",
+        "r/R/gone.R": "# gone at v0.1.0\n",
+        "r/R/kept.R": "# kept at v0.1.0\n",
+        "python/src/p.py": "# p at v0.1.0\n",
+        "NEWS.md": "# NEWS\n\n## v0.1.0 (2026-01-01)\n\n### Added\n\n- first release\n"
+      },
+      "delete": []
+    },
+    {
+      "tag": "v0.2.0",
+      "annotated": true,
+      "write": {
+        "r/R/a.R": "# a at v0.2.0\n",
+        "r/R/b.R": "# b at v0.2.0\n",
+        "r/R/n.R": "# n, new in v0.2.0\n",
+        "r/R/x.R": "# x, new in v0.2.0\n",
+        "python/src/p.py": "# p at v0.2.0\n",
+        "NEWS.md": "# NEWS\n\n## v0.2.0 (2026-02-01)\n\n### Changed\n\n- a.R now returns a list\n\n### Removed\n\n- gone.R, replaced by n.R; kept.R\n\n## v0.1.0 (2026-01-01)\n\n### Added\n\n- first release\n"
+      },
+      "delete": [
+        "r/R/gone.R",
+        "r/R/kept.R"
+      ]
+    }
+  ],
+  "consumer": {
+    "from_tag": "v0.1.0",
+    "files": [
+      "a.R",
+      "b.R",
+      "c.R",
+      "gone.R",
+      "kept.R",
+      "p.py"
+    ],
+    "edited": {
+      "b.R": "# b at v0.1.0, edited here\n",
+      "kept.R": "# kept at v0.1.0, edited here\n"
+    },
+    "manifest": "# Vendoring manifest\nsource: \"unicef-drp/cso-toolkit\"\npulled_version: \"v0.1.0\"\npulled_date: \"2026-01-02\"\npulled_by: \"someone\"\n\nvendored:\n  - a.R\n  - b.R\n  - c.R\n  - gone.R   # replaced upstream\n  - kept.R\n  - p.py\n\nlocal_edits:\n  - b.R\n  - kept.R\n\nfiles:\n  a.R: \"bf931453dae98c566443bf181cf0357103f1d4f886cf8a893787087cf6288a45\"\n  b.R: \"416c00f2cc043130e14819165e88ad51c1453c094c5befaddf58043b0c1ec861\"\n  c.R: \"5d5ea3601e1547ef4e68b057eee651a58f85a6e280e2706ccb670cc60155adc7\"\n  gone.R: \"6a194492c674dc2b85be9fe94ccf758ba3c62fbac870063a1ea5bda11d65a4cc\"\n  kept.R: \"5ceb054ad2c0d7826aae93687a298cb0735b4c953b5767ab2bc99e2730914ac9\"\n  p.py: \"2d7da5da69a7c066f3cb4a4930b5944f867e6021c01fdab79fe38bd27eb2aee7\"\n",
+    "readme": "# consumer\n"
+  },
+  "expect": {
+    "update_branch": "chore/vendor-cso-toolkit-v0.2.0",
+    "update_base": "main",
+    "update_main_untouched": true,
+    "update_one_commit_on_main": true,
+    "update_commit_is_head": true,
+    "update_message": [
+      "Update cso-toolkit v0.1.0 -> v0.2.0",
+      "",
+      "Release: unicef-drp/cso-toolkit v0.2.0 (<sha7>)",
+      "Updated: a.R, p.py",
+      "Added: n.R",
+      "Dropped: gone.R",
+      "Skipped, local edits: b.R",
+      "Kept, not in v0.2.0 (edited here, or not from v0.1.0): kept.R",
+      "New in v0.2.0, not taken: x.R",
+      "Verified: 4 vendored file(s) match v0.2.0, line endings aside; the files: block matches the files on disk",
+      "Tests: passed: git --version"
+    ],
+    "update_message_is_returned": true,
+    "update_changed": [
+      "A\t00_functions/n.R",
+      "D\t00_functions/gone.R",
+      "M\t00_functions/.toolkit_manifest.yml",
+      "M\t00_functions/a.R",
+      "M\t00_functions/p.py"
+    ],
+    "update_clean_after": true,
+    "update_hashes": {
+      "a.R": "332cbfaea1a3affd370c6de2ecd36db31f4c11b25d0e35a2ae9d6ab1e6b6dfa2",
+      "b.R": "416c00f2cc043130e14819165e88ad51c1453c094c5befaddf58043b0c1ec861",
+      "c.R": "5d5ea3601e1547ef4e68b057eee651a58f85a6e280e2706ccb670cc60155adc7",
+      "kept.R": "5ceb054ad2c0d7826aae93687a298cb0735b4c953b5767ab2bc99e2730914ac9",
+      "n.R": "e4b455004b4231e22ef88d8d5a307fcc156b75fee9f17f8f30b93f0350d231c9",
+      "p.py": "66f54144d9f18fc0aec3c8eef93bf950bdc7290e7181b3d9ffe658bc5ac03ab1"
+    },
+    "update_manifest": [
+      "# Vendoring manifest",
+      "source: \"unicef-drp/cso-toolkit\"",
+      "pulled_version: \"v0.2.0\"",
+      "pulled_commit: \"<the tag's commit>\"",
+      "pulled_date: \"<today>\"",
+      "pulled_by: \"certify\"",
+      "",
+      "vendored:",
+      "  - a.R",
+      "  - b.R",
+      "  - c.R",
+      "  - kept.R",
+      "  - p.py",
+      "  - n.R",
+      "",
+      "local_edits:",
+      "  - b.R",
+      "  - kept.R",
+      "",
+      "files:",
+      "  a.R: \"332cbfaea1a3affd370c6de2ecd36db31f4c11b25d0e35a2ae9d6ab1e6b6dfa2\"",
+      "  b.R: \"416c00f2cc043130e14819165e88ad51c1453c094c5befaddf58043b0c1ec861\"",
+      "  c.R: \"5d5ea3601e1547ef4e68b057eee651a58f85a6e280e2706ccb670cc60155adc7\"",
+      "  kept.R: \"5ceb054ad2c0d7826aae93687a298cb0735b4c953b5767ab2bc99e2730914ac9\"",
+      "  p.py: \"66f54144d9f18fc0aec3c8eef93bf950bdc7290e7181b3d9ffe658bc5ac03ab1\"",
+      "  n.R: \"e4b455004b4231e22ef88d8d5a307fcc156b75fee9f17f8f30b93f0350d231c9\""
+    ],
+    "update_lists": {
+      "updated": [
+        "a.R",
+        "p.py"
+      ],
+      "added": [
+        "n.R"
+      ],
+      "dropped": [
+        "gone.R"
+      ],
+      "skipped": [
+        "b.R"
+      ],
+      "kept": [
+        "kept.R"
+      ],
+      "not_taken": [
+        "x.R"
+      ]
+    },
+    "update_tests": "passed: git --version",
+    "update_pr_body": [
+      "Updates the vendored cso-toolkit from v0.1.0 to v0.2.0 (unicef-drp/cso-toolkit, commit `<sha7>`), made with `cso_toolkit_update()`.",
+      "",
+      "- Updated: a.R, p.py",
+      "- Added: n.R",
+      "- Dropped: gone.R",
+      "- Skipped, local edits: b.R",
+      "- Kept, not in v0.2.0 (edited here, or not from v0.1.0): kept.R",
+      "- New in v0.2.0, not taken: x.R",
+      "- Verified: 4 vendored file(s) match v0.2.0, line endings aside; the files: block matches the files on disk",
+      "- Tests: passed: git --version",
+      "",
+      "Release notes flagged Breaking or Changed (read them before merging):",
+      "- v0.2.0: ### Changed"
+    ],
+    "update_commands": [
+      "git push -u <remote> chore/vendor-cso-toolkit-v0.2.0",
+      "gh pr create --base main --head chore/vendor-cso-toolkit-v0.2.0 --title \"Update cso-toolkit v0.1.0 -> v0.2.0\" --body-file \"<git-dir>/CSO_TOOLKIT_UPDATE_PR.md\""
+    ],
+    "dry_run_action": {
+      "a.R": "would_update",
+      "b.R": "skipped_local_edit",
+      "c.R": "skipped_local_edit",
+      "kept.R": "kept",
+      "p.py": "would_update",
+      "n.R": "would_add"
+    },
+    "dry_run_problems": [
+      "<repo> has uncommitted changes:"
+    ],
+    "dry_run_wrote_nothing": true,
+    "dry_run_no_branch": true,
+    "dry_run_news_first": "   ## v0.2.0 (2026-02-01)",
+    "tests_fail_refused": true,
+    "tests_fail_envelope": true,
+    "tests_fail_no_commit": true,
+    "tests_fail_branch_kept": true,
+    "refusals": {
+      "reviewer": [
+        true,
+        true,
+        true
+      ],
+      "no_target": [
+        true,
+        true,
+        true
+      ],
+      "add_not_in_release": [
+        true,
+        true,
+        true
+      ],
+      "add_already_vendored": [
+        true,
+        true,
+        true
+      ],
+      "downgrade": [
+        true,
+        true,
+        true
+      ],
+      "branch_exists": [
+        true,
+        true,
+        true
+      ],
+      "tracked_change_outside": [
+        true,
+        true,
+        true
+      ],
+      "untracked_in_folder": [
+        true,
+        true,
+        true
+      ],
+      "detached_head": [
+        true,
+        true,
+        true
+      ]
+    },
+    "refusals_no_branch": true,
+    "already_at_target_is_null": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata has no vendoring helpers: a Stata consumer vendors by hand."
+    }
+  },
+  "notes": "Each driver builds the upstream repository from `upstream` (v0.2.0 changes a.R, b.R and p.py, drops gone.R and kept.R, adds n.R and x.R) and consumer repositories on branch main holding 00_functions/ at v0.1.0, with b.R and kept.R edited and listed under local_edits and a files: block. Everything is read through toolkit_source: no network, and no remote, so nothing can be pushed. The update runs with add = n.R and the test command `git --version`; a failing test is `git no-such-subcommand`. Commit hashes, dates and paths are replaced by placeholders: <sha7>, <the tag's commit>, <today>, <repo>, <git-dir>."
+}
