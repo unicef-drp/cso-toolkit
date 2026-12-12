@@ -33,8 +33,9 @@
 # Each rule applies only while the release gives the region or the member
 # no ISO3 code, so it stops by itself once upstream fills the gap.
 #
-# TODO: Python and Stata siblings (R only for now; tracked with the
-# dw_aggregate_groupings ports in issue #339).
+# Python sibling: python/src/dw_groupings.py (dw_groupings).
+# TODO: the Stata sibling, tracked with the dw_aggregate_groupings port in
+# issue #339.
 
 .DW_GROUPING_REPO <- "unicef-drp/Country-and-Region-Metadata-API-DB"
 .DW_GROUPING_FILE <- "country_region.csv"

@@ -23,9 +23,9 @@
 # kept at the foot of this file as an alias that warns once a session
 # (naming scheme: issue #363).
 #
-# TODO: Python and Stata siblings.  R-only since v0.4.0 (issue #18,
-# closed, shipped the R version only); the siblings are tracked in
-# issue #339.  The source was redesigned in issue #40: the map now
+# Python sibling: python/src/dw_groupings.py (dw_aggregate_groupings;
+# no dw_regions alias).  TODO: the Stata sibling, tracked in issue #339.
+# Issue #18 shipped the R version, in v0.4.0.  The source was redesigned in issue #40: the map now
 # comes from the pinned release, not from one taxonomy file per call.
 
 #' Group aggregates appended to a country-level tibble

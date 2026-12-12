@@ -8,6 +8,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **`dw_groupings()` and `dw_aggregate_groupings()` in Python (#339).**
+  They read the same pinned region release as R, check its SHA-256,
+  fill the same three derived groups and return the same columns;
+  `dw_aggregate_groupings()` weights by a column or by the cached World
+  Bank population, as R does. `_state.configure(dw_grouping_ref=...)`
+  sets the release for a session, like R's `dw.grouping_ref` option.
+  Refusals carry the error envelope (`TypeError` for a `data` that is
+  not a frame, `PermissionError` for a fetch in reviewer mode,
+  `ValueError` otherwise). The deprecated name `dw_regions()` stays in
+  R only. The parity cases `region_map` and `regions_append` now run in
+  R and Python; the new case `regions_old_name` checks `dw_regions()` in
+  R.
 - **`dw_publish()` in Python, dry run only, as in R.** It checks the
   file and the `indicator`, `vintage` and `sector` it is published
   under, and returns the submission it would send (`status` `"dry_run"`,

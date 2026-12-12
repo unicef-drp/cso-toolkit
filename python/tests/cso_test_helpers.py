@@ -107,3 +107,82 @@ def api_surface_diff(have: dict, want: dict) -> list:
     out += [f"{f}: the file has ({', '.join(want[f])}), the code has ({', '.join(have[f])})"
             for f in sorted(set(have) & set(want)) if list(have[f]) != list(want[f])]
     return out
+
+
+# --- A synthetic region release ----------------------------------------------
+# For the dw_groupings() and dw_aggregate_groupings() tests. The real release
+# file is private, so no row of it is kept here: these have its column layout
+# and made-up memberships. Mirror: r/tests/testthat/helper-groupings.R.
+
+REGION_RELEASE_COLUMNS = [
+    "source_agency", "aggregate_type", "aggregate_type_id", "aggregate_version",
+    "valid_from", "valid_to", "is_latest", "native_aggregate_name",
+    "native_aggregate_code", "native_country_name", "unicef_root_code",
+    "unicef_aggregate_code", "unicef_country_name", "country_iso3",
+    "country_iso2", "country_m49", "unicef_iso3_ext", "source_of_data",
+    "source_of_data_type", "relevant_for",
+]
+
+
+def grouping_ref(ch: str = "a") -> str:
+    """A made-up commit hash for a synthetic release: one hexadecimal character, forty times."""
+    return ch * 40
+
+
+def region_release_path(frozen_root, ref: str) -> Path:
+    """Where the toolkit keeps the release file of commit ``ref`` under ``frozen_root``."""
+    return (Path(frozen_root) / "raw.githubusercontent.com" / "unicef-drp"
+            / "Country-and-Region-Metadata-API-DB" / ref / "country_region.csv")
+
+
+def region_release_frame(**cols):
+    """A frame in the release layout from a short description.
+
+    ``REF_AREA`` and ``GROUP`` are needed; ``GROUPING`` (default
+    ``"TEST_GROUPING"``), ``GROUP_NAME`` (default ``"Region <GROUP>"``),
+    ``COUNTRY`` (the source's name), ``UNICEF_NAME`` and ``is_latest``
+    (default ``"True"``) are optional. A single value is repeated.
+    """
+    import pandas as pd
+    n = max(len(v) if isinstance(v, (list, tuple)) else 1 for v in cols.values())
+
+    def pick(name, default):
+        v = cols.get(name, default)
+        return list(v) if isinstance(v, (list, tuple)) else [v] * n
+
+    out = pd.DataFrame({c: [""] * n for c in REGION_RELEASE_COLUMNS})
+    out["is_latest"] = pick("is_latest", "True")
+    out["unicef_root_code"] = pick("GROUPING", "TEST_GROUPING")
+    out["aggregate_type_id"] = out["unicef_root_code"]
+    out["unicef_aggregate_code"] = pick("GROUP", "")
+    out["native_aggregate_name"] = (pick("GROUP_NAME", "") if "GROUP_NAME" in cols
+                                    else [f"Region {g}" for g in out["unicef_aggregate_code"]])
+    out["country_iso3"] = pick("REF_AREA", "")
+    out["native_country_name"] = pick("COUNTRY", "")
+    out["unicef_country_name"] = pick("UNICEF_NAME", "")
+    return out
+
+
+def write_region_release(root, frame=None, ref: str = "a" * 40, raw=None, sidecar: bool = True,
+                         set_session: bool = True) -> Path:
+    """Freeze a synthetic release under ``<root>/_frozen`` for commit ``ref``.
+
+    Writes ``frame`` (or ``raw`` as it is) with its provenance record
+    (``sidecar=False`` leaves the record out), and, with ``set_session``,
+    points ``dw_frozen_root`` at it and makes ``ref`` the session's release.
+    The test session's state is restored after each test (conftest.py).
+    Returns the path of the file.
+    """
+    import hashlib
+    import json
+    from cso_toolkit import _state
+    frozen_root = Path(root) / "_frozen"
+    path = region_release_path(frozen_root, ref)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    (raw if raw is not None else frame).to_csv(path, index=False, encoding="utf-8", lineterminator="\n")
+    if sidecar:
+        Path(f"{path}.provenance.json").write_text(
+            json.dumps({"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}), encoding="utf-8")
+    if set_session:
+        _state.configure(dw_frozen_root=str(frozen_root), dw_grouping_ref=ref)
+    return path

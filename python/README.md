@@ -1,9 +1,9 @@
 # python/ — cso-toolkit (Python)
 
 Python implementation of the [cso-toolkit](../) IO + API + sync
-contract. It follows the [R](../r/) reference, except that Python has
-no `dw_groupings` or `dw_aggregate_groupings` today. The [Stata](../stata/) sibling covers a smaller
-subset.
+contract. It follows the [R](../r/) reference; the one R export it
+lacks is `dw_regions`, the deprecated name of `dw_aggregate_groupings`.
+The [Stata](../stata/) sibling covers a smaller subset.
 
 ## Package metadata
 

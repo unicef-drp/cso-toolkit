@@ -209,11 +209,9 @@
       "stata": "n/a"
     },
     "dw_groupings": {
-      "python": "No (port tracked in #339)",
       "stata": "No (port tracked in #339)"
     },
     "dw_aggregate_groupings": {
-      "python": "No (port tracked in #339)",
       "stata": "No (port tracked in #339)"
     },
     "dw_regions": {

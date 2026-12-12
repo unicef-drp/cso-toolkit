@@ -80,6 +80,7 @@ from .dw_nestweight import dw_nestweight
 
 # Demographics helpers
 from .dw_pop import dw_pop
+from .dw_groupings import dw_groupings, dw_aggregate_groupings
 
 # Markdown reporter
 from .generate_markdown_report import (
@@ -145,7 +146,7 @@ __all__ = [
     "apply_time_window", "generate_agg_footnote",
     # Other
     "dw_nestweight",
-    "dw_pop",
+    "dw_pop", "dw_groupings", "dw_aggregate_groupings",
     "generate_markdown_report", "process_all_csv_files",
     "create_sector_script", "create_dw_sector_script",
     "create_profile", "review_profile",

@@ -146,6 +146,11 @@ dw_verbose: Optional[bool] = None
 #: :func:`cso_toolkit.dw_verbosity`.  Mirrors R's ``dw.debug`` option.
 dw_debug: Optional[bool] = None
 
+#: Full commit hash of the Country and Region Metadata release that
+#: :func:`cso_toolkit.dw_groupings` reads; ``None`` means the toolkit's
+#: default release.  Mirrors R's ``dw.grouping_ref`` option.
+dw_grouping_ref: Optional[str] = None
+
 
 # ---------------------------------------------------------------------------
 # Configure helper
@@ -161,7 +166,7 @@ _PUBLIC_KEYS = (
     "dw_url_allowlist", "dw_frozen_root", "githubFolder",
     "rootFolder", "dw_collaboration_model", "dw_project_file",
     "dw_session_start",
-    "dw_verbose", "dw_debug",
+    "dw_verbose", "dw_debug", "dw_grouping_ref",
 )
 
 
@@ -233,6 +238,10 @@ def configure(**kwargs: Any) -> None:
                                                       detail (``None``:
                                                       off). Set with
                                                       ``dw_verbosity()``.
+    ``dw_grouping_ref``          ``str``              Release commit that
+                                                      ``dw_groupings()``
+                                                      reads (``None``: the
+                                                      default release).
     ===========================  ===================  =====================
 
     Raises
