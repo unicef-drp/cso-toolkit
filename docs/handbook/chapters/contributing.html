@@ -543,7 +543,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="tests" class="level2" data-number="15.5">
 <h2 data-number="15.5" class="anchored" data-anchor-id="tests"><span class="header-section-number">15.5</span> Tests</h2>
-<p>Run the tests of every language your change touches before you push. CI repeats the R suite, inside <code>R CMD check</code>; the Python suite runs only on your machine. <code>sh tools/check --full</code> runs both in one go.</p>
+<p>Run the tests of every language your change touches before you push. CI repeats the R suite, inside <code>R CMD check</code>, and the Python suites, in the <code>Python tests</code> workflow (<code>python-tests.yml</code>); the Stata suites run only on your machine. <code>sh tools/check --full</code> runs the R and Python suites in one go.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-1-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-1" role="tab" aria-controls="tabset-1-1" aria-selected="true" href="" aria-current="page">R</a></li></ul>
 <div class="tab-content">
@@ -602,7 +602,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>Python tests</code> (<code>python-tests.yml</code>)</td>
 <td>Push and pull request to <code>main</code> or <code>develop</code>, unless every changed file is under <code>docs/</code> (the suites read most of the repository, from version stamps to handbook chapters and <code>.parity/</code>)</td>
-<td>The Python suites of <code>sh tools/check --full</code> (<code>python/tests</code>, <code>conformance/tests</code>, <code>book/_scripts</code>, <code>tools</code>, <code>stata/tests</code>) on Windows, macOS and Linux, with Python 3.11.</td>
+<td>The Python suites of <code>sh tools/check --full</code> (<code>python/tests</code>, <code>conformance/tests</code>, <code>book/_scripts</code>, <code>tools</code>) on Windows, macOS and Linux, with Python 3.11.</td>
 </tr>
 <tr class="even">
 <td><code>Handbook (Quarto book)</code> (<code>publish-book.yml</code>)</td>

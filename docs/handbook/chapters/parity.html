@@ -481,7 +481,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>What it runs</td>
 <td>one fixture through <code>dw_use</code> and <code>dw_save</code></td>
-<td>every case in <code>conformance/cases/</code> (17 at v0.12.0), and Stata’s own suites in <code>stata/tests/</code></td>
+<td>every case in <code>conformance/cases/</code> (listed under “The cases” below), and Stata’s own suites in <code>stata/tests/</code></td>
 </tr>
 <tr class="odd">
 <td>Where</td>
@@ -1152,7 +1152,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <li><code>verify_z_mirror</code>, Stata: Stata has no dw_verify_z; dw_use compares the Z: copy itself. (coverage matrix)</li>
 <li><code>version_compare</code>, Stata: Stata has no vendoring helpers. (coverage matrix)</li>
 </ul>
-<p>Every gap is in Stata, and each one is a scope decision or a documented route: Stata has no <code>aggregate_data_v2</code>, no <code>dw_stage</code> (a Stata reviewer reads canonical inputs in place), no vendoring helpers and no diagnostic profile in <code>dw_compare</code> (#111); deposit inputs and run-level provenance go through R or Python (#152).</p>
+<p>Gaps are registered for all three languages, and the table shows each one with its reason. Most are in Stata, and each is a scope decision or a documented route: Stata has no API, aggregation, scaffolding or vendoring helpers, no <code>dw_stage</code> (a Stata reviewer reads canonical inputs in place) and no diagnostic profile in <code>dw_compare</code> (#111); deposit inputs and run-level provenance go through R or Python (#152). Python’s gaps are <code>dw_groupings</code> and <code>dw_aggregate_groupings</code> (#339), <code>dw_publish</code> and <code>dw_verbosity</code>. <code>dw_map_drive</code> and <code>dw_mkdir</code> are Stata commands, so the cases that check them register R and Python as gaps.</p>
 <section id="which-functions-the-cases-cover" class="level3" data-number="14.5.1">
 <h3 data-number="14.5.1" class="anchored" data-anchor-id="which-functions-the-cases-cover"><span class="header-section-number">14.5.1</span> Which functions the cases cover</h3>
 <p>The same cases, read the other way: for each public function, the cases whose <code>surface</code> names it, in each language. <code>sh tools/docs-tables</code> builds the table from the cases’ <code>surface</code> fields and the list of exported functions, and <code>--check</code> fails when a <code>surface</code> names something a language the case runs does not export, so the table cannot claim coverage that is not there. A <code>dw_</code> alias, such as <code>dw_aggregate_data_v2</code>, counts under the function it aliases. A cell lists the cases that check the function in that language, then, after “gap:”, any case that registers the language as a gap; only the checking cases count towards the totals. A function marked <strong>none</strong> exists in that language but no case checks it yet: until it has a case, or a registered gap, nothing but the unit tests holds it to its siblings.</p>
