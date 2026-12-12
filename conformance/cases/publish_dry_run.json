@@ -73,18 +73,15 @@
     }
   },
   "languages": [
-    "r"
+    "r",
+    "python"
   ],
   "gaps": {
-    "python": {
-      "issue": "coverage matrix",
-      "reason": "Python has no dw_publish."
-    },
     "stata": {
       "issue": "coverage matrix",
       "reason": "Stata has no dw_publish."
     }
   },
-  "notes": "The artifact is the 8 bytes a,b\\n1,2\\n. built_at is checked for its UTC format and toolkit against dw_toolkit_version(), since both vary; built_by is the session user and is not checked. Live submission is not implemented (#15), so dry_run = FALSE stops with the envelope.",
+  "notes": "The artifact is the 8 bytes a,b\\n1,2\\n. built_at is checked for its UTC format and toolkit against dw_toolkit_version(), since both vary; built_by is the session user and is not checked. Live submission is not implemented (#15), so dry_run = FALSE stops with the envelope. In Python the payload is a dict and the missing values (submission_id, idempotent) are None, written as null like R's NA.",
   "divergences": {}
 }

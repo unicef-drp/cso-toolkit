@@ -185,7 +185,7 @@
     "dw_publish": {
       "label": "`dw_publish` (Helix submission)",
       "r": "Yes: a dry-run stub (`dry_run = TRUE`, the default, returns a validated payload); `dry_run = FALSE` stops until live submission lands (#15)",
-      "python": "Planned (#15)",
+      "python": "Yes: the same dry-run stub (`dry_run=True` returns the validated payload); `dry_run=False` raises until live submission lands (#15)",
       "stata": "n/a (API-side capability)",
       "chapter": "21-roles-and-modes"
     },
