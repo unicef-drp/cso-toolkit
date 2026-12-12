@@ -1,0 +1,7 @@
+method,Region_Code,Aggregate,Pop_Covered,Country_Coverage
+mean,R1,15,0.666666666666667,2
+mean,R2,6.5,1,2
+mean,World,10.75,0.833333333333333,4
+weighted_mean,R1,17.5,0.666666666666667,2
+weighted_mean,R2,7,1,2
+weighted_mean,World,11.2,0.833333333333333,4

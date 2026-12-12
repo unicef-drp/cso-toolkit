@@ -23,8 +23,9 @@ result file, and a missing file is a failure. `stata/tests` is a certified path.
 
 **Adding a case**
 1. Write `cases/<id>.json` with `id` (the file name), `title`, `surface`, `kind`
-   (`values`, with `columns`, `keys`, `rows`, `tolerance`; or `json`, with
-   `expect`), `fixtures`, `languages`, and `gaps` / `divergences` keyed by
+   (`values`, with `columns`, `keys`, `rows`, `tolerance` and, for a golden
+   case, `"reference": "expected"` with its table in
+   `fixtures/expected/<id>.csv`; or `json`, with `expect`), `fixtures`, `languages`, and `gaps` / `divergences` keyed by
    language with `issue` and `reason`. Each language is in `languages` or in
    `gaps`, never both. `surface` names the public functions under test by
    their exported names: a list, or an object keyed by language when the
