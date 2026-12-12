@@ -96,6 +96,46 @@
       "sha256": "84f5361453e53d6fb100a4bddcee5b1ecc3ed9dbd09d613b0c0e0a8c1b11e72e",
       "about": "Quotes, commas, very small and very large numbers: the CSV round trip keeps them."
     },
+    "expected/aggregate_total.csv": {
+      "bytes": 102,
+      "sha256": "fa19291805f149a0da008ffdb2dff3c2102f95d5833b275af006a0cd4e1c38e3",
+      "about": "Golden output of the parity case aggregate_total: regional and world totals with population coverage."
+    },
+    "expected/aggregate_v1.csv": {
+      "bytes": 252,
+      "sha256": "67873d7d90cd0618553a59e31d0877071526b45560a66baff2f3e2a0e6ab0298",
+      "about": "Golden output of the parity case aggregate_v1: means and weighted means with coverage, by region and for the world."
+    },
+    "expected/aggregate_weighted_mean.csv": {
+      "bytes": 46,
+      "sha256": "d36fbebeaccdf52fad32ec1644a32a80bc861f220a44a724163c2b89385c1872",
+      "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
+    },
+    "expected/api_surface.json": {
+      "bytes": 24263,
+      "sha256": "71edbf641bd02a134b62aa2e9948f30fc1e59fe84803fcf586892ec05708c2f4",
+      "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
+    },
+    "expected/deposit_fetch_inputs.csv": {
+      "bytes": 268,
+      "sha256": "823bb9536dad51b4dc5606adad6066c6d3b189467144cffa082e29d4526c46c3",
+      "about": "Golden output of the parity case deposit_fetch_inputs: the input manifest (file, SHA-256, origin, Teams and Z: status)."
+    },
+    "expected/nestweight_redistribute.csv": {
+      "bytes": 130,
+      "sha256": "e7ff1c1974ad0d557d0b282b3bd5a1f5f41ef7a081ede9fa37bfca0ebab25a12",
+      "about": "Golden output of the parity case nestweight_redistribute: weights after redistribution, three ways."
+    },
+    "expected/pop_from_cache.csv": {
+      "bytes": 285,
+      "sha256": "540e117693a45d198b2bbd8769c159a092b72f5d7e3414d70892897772583fa8",
+      "about": "Golden output of the parity case pop_from_cache: population by country and year for four calls."
+    },
+    "expected/time_window_latest.csv": {
+      "bytes": 76,
+      "sha256": "cc6dbe07a45ca161889979594719ee007f9c8c9205aa6ecbc82e1693c692da07",
+      "about": "Golden output of the parity case time_window_latest: each country's latest year in the window."
+    },
     "indicators.csv": {
       "bytes": 280,
       "sha256": "d870c8900464919bdaa32dfd683d86e616e860ee066b16384d7d5233d6d8d11b",

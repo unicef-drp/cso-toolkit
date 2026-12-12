@@ -100,6 +100,58 @@ def test_values_against_r_and_against_the_fixture(tmp_path, monkeypatch):
     assert st == {"r": "fail", "python": "fail", "stata": "pass"}
 
 
+def test_values_against_the_expected_output_judge_r_too(tmp_path, monkeypatch):
+    # A golden case: every language, R included, is compared with the committed
+    # table, so a change that moves R and Python together still fails.
+    head = "K,V\n"
+    write(tmp_path, "r", "g.csv", head + "a,1\nb,9\n")                # both moved the same way
+    write(tmp_path, "python", "g.csv", head + "b,9\na,1.0\n")
+    fix = tmp_path / "fixtures"
+    (fix / "expected").mkdir(parents=True)
+    (fix / "expected" / "g.csv").write_text(head + "a,1\nb,2\n", encoding="utf-8")
+    monkeypatch.setattr(certify, "FIXTURES", fix)
+    c = case(id="g", kind="values", keys=["K"], columns=["K", "V"], reference="expected",
+             languages=["r", "python"], gaps={"stata": {"issue": "i", "reason": "r"}})
+    del c["expect"]
+    res = certify.judge([c], tmp_path, ALL_RAN)
+    assert statuses(res, "g") == {"r": "fail", "python": "fail", "stata": "gap"}
+    assert "in the expected output" in res["g"]["results"]["r"]["note"]
+    # Without the reference, the same outputs agree with each other and pass.
+    del c["reference"]
+    assert statuses(certify.judge([c], tmp_path, ALL_RAN), "g")["python"] == "pass"
+    # Back in line with the committed table: both pass.
+    write(tmp_path, "r", "g.csv", head + "a,1\nb,2\n")
+    write(tmp_path, "python", "g.csv", head + "b,2\na,1\n")
+    c["reference"] = "expected"
+    assert statuses(certify.judge([c], tmp_path, ALL_RAN), "g") == {
+        "r": "pass", "python": "pass", "stata": "gap"}
+
+
+def test_lint_checks_an_expected_reference(tmp_path):
+    errs = lint_repo(tmp_path, {
+        "g": case(id="g", kind="values", columns=["k"], keys=["k"], reference="expected"),
+        "h": case(id="h", kind="values", columns=["k"], keys=["k"], reference="golden"),
+        "ok": case(id="ok", kind="values", columns=["k"], keys=["k"], reference="expected"),
+    })
+    by = {e.split(":")[0]: e for e in errs}
+    assert "needs conformance/fixtures/expected/g.csv" in by["g.json"]
+    assert "`reference` is 'golden'" in by["h.json"]
+    assert "ok.json" in by          # its table is missing too
+    exp = tmp_path / "conformance" / "fixtures" / "expected"
+    exp.mkdir()
+    (exp / "ok.csv").write_text("k\n1\n", encoding="utf-8")
+    assert not [e for e in certify.lint_cases(tmp_path) if e.startswith("ok.json")]
+
+
+def test_every_golden_case_has_its_table_and_the_table_its_case():
+    repo = HERE.parent
+    golden = sorted(json.loads(p.read_text(encoding="utf-8"))["id"]
+                    for p in (repo / "conformance" / "cases").glob("*.json")
+                    if json.loads(p.read_text(encoding="utf-8")).get("reference") == "expected")
+    tables = sorted(p.stem for p in (repo / "conformance" / "fixtures" / "expected").glob("*.csv"))
+    assert golden and golden == tables
+
+
 def test_a_language_that_did_not_run(tmp_path):
     write(tmp_path, "r", "c.json", '{"ok": true}')
     write(tmp_path, "python", "c.json", '{"ok": true}')
