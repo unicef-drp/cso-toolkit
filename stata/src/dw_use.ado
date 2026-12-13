@@ -1,8 +1,12 @@
-*! version 1.2 05DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.3 13DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo
 *! v1.1: the Z: size check reads sizes with -checksum- (it called a
 *!       filesize() function Stata does not have, and stopped the read)
 *! v1.2: -nofallback_canonical- turns the fallback off (it did nothing)
+*! v1.3: reads .tsv, .csv.gz and .tsv.gz, as dw_save now writes them; the
+*!       progress line follows dw_verbosity. A CSV or TSV header keeps its
+*!       case, as in R and Python (it was lower-cased): case(lower) for the
+*!       old names
 
 * dw_use -- Stata sibling of the R / Python dw_use() helper.
 *
@@ -15,6 +19,8 @@
 * Supported extensions:
 *   .dta   -> use
 *   .csv   -> import delimited
+*   .tsv   -> import delimited, delimiters(tab)
+*   .csv.gz / .tsv.gz -> decompressed with Java (Stata 17+), then as above
 *   .xlsx  -> import excel, firstrow
 *
 * For each canonical read the helper also runs a non-blocking Z:
@@ -39,6 +45,7 @@ program define   dw_use, rclass
           AS(string)          ///
           COLs(string)        ///
           VERIFY_z(string)    ///
+          CASE(string)        ///
           noFALLBACK_canonical ]
 
     *---------------------------------------------------------------
@@ -61,6 +68,15 @@ program define   dw_use, rclass
     * verify_z accepts: empty (default = size), "size", "sha256",
     * or "off". Anything else errors.
     if "`verify_z'" == "" local verify_z "size"
+    * case(): the variable names of a CSV or TSV, as -import delimited-'s
+    * option. preserve (the default) keeps the header's case, as R and
+    * Python do; lower was the default before v1.3.
+    if "`case'" == "" local case "preserve"
+    if !inlist("`case'", "preserve", "lower", "upper") {
+        noi di as error `"{phang}[cso_toolkit.dw_use] case() must be preserve, lower or upper; got `case'.{p_end}"'
+        noi di as error "{phang}  Fix: drop case() to keep the header's case, or pass case(lower) for lower-case names.{p_end}"
+        error 198
+    }
     if !inlist("`verify_z'", "size", "sha256", "off") {
         noi di as error ///
             `"{phang}[cso_toolkit.dw_use] verify_z() must be one of "size", "sha256", or "off"; got `verify_z'.{p_end}"'
@@ -259,6 +275,39 @@ program define   dw_use, rclass
     if `dot' > 0 {
         local ext = substr(`"`fname_lc'"', `dot' + 1, .)
     }
+    * A gzipped CSV or TSV (.csv.gz, .tsv.gz): decompress it to a temporary
+    * file with Java's GZIPInputStream, then read that.
+    local readpath `"`resolved'"'
+    if "`ext'" == "gz" {
+        local inner = substr(`"`fname_lc'"', 1, `dot' - 1)
+        local ext ""
+        if substr(`"`inner'"', -4, 4) == ".csv" local ext "csv"
+        if substr(`"`inner'"', -4, 4) == ".tsv" local ext "tsv"
+        if "`ext'" == "" {
+            noi di as error "{phang}[cso_toolkit.dw_use] Unsupported file extension (path: `resolved').{p_end}"
+            noi di as error "{phang}  Why: of gzipped files, the Stata side reads .csv.gz and .tsv.gz only.{p_end}"
+            noi di as error "{phang}  Fix: decompress the file first, or read it from R or Python.{p_end}"
+            error 198
+        }
+        tempfile gunz
+        local src `"`resolved'"'
+        local dst `"`gunz'"'
+        local gzok ""
+        if c(stata_version) >= 17 {
+            * One line and no braces: Stata 16 has no -java:-. The paths go
+            * through sfi.
+            capture java: java.util.zip.GZIPInputStream _dwui = new java.util.zip.GZIPInputStream(new java.io.FileInputStream(com.stata.sfi.Macro.getLocal("src"))); java.io.FileOutputStream _dwuo = new java.io.FileOutputStream(com.stata.sfi.Macro.getLocal("dst")); byte[] _dwub = new byte[1048576]; int _dwun; while ((_dwun = _dwui.read(_dwub)) > 0) _dwuo.write(_dwub, 0, _dwun); _dwui.close(); _dwuo.close(); com.stata.sfi.Macro.setLocal("gzok", "1");
+            capture java: _dwui.close();
+            capture java: _dwuo.close();
+        }
+        if "`gzok'" != "1" {
+            noi di as error "{phang}[cso_toolkit.dw_use] Could not decompress `resolved'.{p_end}"
+            noi di as error "{phang}  Why: Stata decompresses with Java (Stata 17 or later), and Java did not run or the file is not gzip.{p_end}"
+            noi di as error "{phang}  Fix: decompress the file first, or read it in Stata 17 or later with Java available.{p_end}"
+            error 693
+        }
+        local readpath `"`gunz'"'
+    }
 
     local cols_clause ""
     if `"`cols'"' != "" {
@@ -273,8 +322,10 @@ program define   dw_use, rclass
             quietly use `"`resolved'"', clear
         }
     }
-    else if "`ext'" == "csv" {
-        quietly import delimited `"`resolved'"', clear varnames(1) bindquote(strict) stringcols(_all)
+    else if inlist("`ext'", "csv", "tsv") {
+        local delim ""
+        if "`ext'" == "tsv" local delim "delimiters(tab)"
+        quietly import delimited `"`readpath'"', clear varnames(1) bindquote(strict) stringcols(_all) case(`case') `delim'
         * Promote each numeric-looking column independently. Wrapping
         * `destring _all` in a single `capture` would let one
         * non-convertible variable abort the whole pass, leaving every
@@ -293,7 +344,7 @@ program define   dw_use, rclass
         noi di as error ///
             "{phang}[cso_toolkit.dw_use] Unsupported file extension .`ext' (path: `resolved').{p_end}"
         noi di as error ///
-            "{phang}  Supported on the Stata side: .dta, .csv, .xlsx. For .parquet / .rds route through R / Python and dw_save() to .dta.{p_end}"
+            "{phang}  Supported on the Stata side: .dta, .csv, .tsv, .csv.gz, .tsv.gz, .xlsx. For .parquet / .rds route through R / Python and dw_save() to .dta.{p_end}"
         error 198
     }
 
@@ -415,6 +466,8 @@ program define   dw_use, rclass
     return scalar n_rows           = `n_rows'
     return scalar n_cols           = `n_cols'
 
-    noi di as txt `"{pstd}dw_use: read `n_rows' x `n_cols' from `resolved' (resolution=`resolution', z=`z_status').{p_end}"'
+    if ("$dw_verbose" != "0" | "$dw_debug" == "1") {
+        noi di as txt `"{pstd}dw_use: read `n_rows' x `n_cols' from `resolved' (resolution=`resolution', z=`z_status').{p_end}"'
+    }
 
 end
