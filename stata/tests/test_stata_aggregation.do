@@ -107,7 +107,7 @@ local argnames "value weight by method global_ pop_coverage country_coverage tot
 local nrun 0
 forvalues i = 1/200 {
     local p "rows[`i']"
-    local keys "`p'.id `p'.fn `p'.data `p'.error `p'.warning `p'.rename.REF_AREA `p'.rename.TIME_PERIOD `p'.args.only.mask `p'.expect.value"
+    local keys "`p'.id `p'.fn `p'.data `p'.error `p'.warning `p'.rename.REF_AREA `p'.rename.TIME_PERIOD `p'.args.only.mask `p'.expect.value `p'.args.exemptions `p'.args.exclusions"
     foreach a of local argnames {
         local keys "`keys' `p'.args.`a'"
     }
@@ -143,12 +143,18 @@ forvalues i = 1/200 {
             if "`x'" != "" local a_by "`a_by' `x'"
         }
     }
+    * exemptions, exclusions: a string (one code), or an array of codes
     foreach l in exemptions exclusions {
         mata: st_local("t_`l'", _t_type("`p'.args.`l'"))
         local a_`l' ""
-        forvalues k = 1/5 {
-            mata: st_local("x", _t_v("`p'.args.`l'[`k']"))
-            if "`x'" != "" local a_`l' "`a_`l'' `x'"
+        if "`t_`l''" == "string" {
+            mata: st_local("a_`l'", _t_v("`p'.args.`l'"))
+        }
+        else {
+            forvalues k = 1/5 {
+                mata: st_local("x", _t_v("`p'.args.`l'[`k']"))
+                if "`x'" != "" local a_`l' "`a_`l'' `x'"
+            }
         }
     }
     mata: st_local("mask", _t_v("`p'.args.only.mask"))
