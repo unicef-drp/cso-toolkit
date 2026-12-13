@@ -182,28 +182,19 @@
     },
     "dw_aggregate_data": {
       "label": "`dw_aggregate_data` (v1, back-compat)",
-      "stata": "n/a"
+      "stata": "Yes (replaces the data in memory, as `collapse` does)"
     },
     "dw_aggregate_data_v2": {
-      "stata": "n/a"
-    },
-    "dw_apply_time_window": {
-      "stata": "n/a"
-    },
-    "dw_generate_agg_footnote": {
-      "stata": "n/a"
-    },
-    "dw_nestweight": {
-      "stata": "n/a"
+      "stata": "Yes (replaces the data in memory, as `collapse` does)"
     },
     "dw_pop": {
-      "stata": "n/a"
+      "stata": "No (Stata has no API fetch: merge a population variable before `dw_aggregate_groupings`)"
     },
     "dw_groupings": {
-      "stata": "No (port tracked in #339)"
+      "stata": "Yes (reads the frozen release file only; a producer fetches it with R or Python)"
     },
     "dw_aggregate_groupings": {
-      "stata": "No (port tracked in #339)"
+      "stata": "Yes (`weight()` names a variable: Stata has no `dw_pop`)"
     },
     "dw_regions": {
       "python": "No (deprecated name of dw_aggregate_groupings, kept in R only)",

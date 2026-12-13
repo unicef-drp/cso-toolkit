@@ -228,6 +228,94 @@ global teamsFolderCanonical ""
 global dwZDrive ""
 global dw_z_available ""
 
+* dw_apply_time_window
+clear
+set obs 4
+gen str3 REF_AREA = word("AAA AAA BBB CCC", _n)
+gen TIME_PERIOD = real(word("2015 2021 2012 2020", _n))
+gen OBS_VALUE = _n
+dw_apply_time_window, startyear(2018) endyear(2023) exemptions(BBB) exclusions(CCC)
+list
+assert _N == 2 & REF_AREA[1] == "AAA" & TIME_PERIOD[1] == 2021 & REF_AREA[2] == "BBB"
+
+* dw_generate_agg_footnote
+dw_generate_agg_footnote, countrycoverage(42) totalcountries(54) popcoverage(0.87) startyear(2018) endyear(2023)
+display r(footnote)
+assert "`r(footnote)'" == "Based on latest estimates from 2018 to 2023. 42/54 countries (87 % population coverage)"
+dw_generate_agg_footnote, countrycoverage(42) totalcountries(54) popcoverage(0.87) exemptions(AAA) exclusions(BBB CCC)
+assert "`r(footnote)'" == "42/54 countries (87 % population coverage). Exemptions: AAA. Exclusions: BBB, CCC"
+
+* dw_nestweight
+clear
+set obs 5
+gen str2 stratum = word("s1 s1 s1 s2 s2", _n)
+gen stunting = real(word("1 . 0 1 0", _n))
+gen w = real(word("2 1 1 1 3", _n))
+dw_nestweight stunting, by(stratum) weight(w) newweight(w_adj)
+list
+assert abs(w_adj[1] - 8/3) < 1e-12 & w_adj[2] == 0 & abs(w_adj[3] - 4/3) < 1e-12 & w_adj[4] == 1 & w_adj[5] == 3
+
+* dw_aggregate_data
+clear
+set obs 4
+gen str2 Region_Code = word("R1 R1 R2 R2", _n)
+gen value = real(word("10 20 5 8", _n))
+gen weight = real(word("1 3 2 4", _n))
+dw_aggregate_data, value(value) weight(weight) by(Region_Code) method(weighted_mean) popcoverage countrycoverage
+list
+assert _N == 3 & Aggregate[1] == 17.5 & Aggregate[2] == 7 & Region_Code[3] == "World"
+
+* dw_aggregate_data_v2
+clear
+set obs 5
+gen str3 REF_AREA = word("AAA BBB CCC DDD EEE", _n)
+gen str2 Region_Code = word("R1 R1 R1 R2 R2", _n)
+gen value = real(word("10 20 . 5 8", _n))
+gen weight = real(word("1 3 2 2 4", _n))
+dw_aggregate_data_v2, value(value) weight(weight) by(Region_Code) coveragethreshold(0.5)
+list
+assert _N == 3 & Aggregate[1] == 17.5 & Country_Coverage[1] == 2 & Total_Countries[1] == 3 & Region_Code[3] == "WORLD"
+
+* dw_groupings and dw_aggregate_groupings: a synthetic release, frozen
+* where dw_groupings reads it, with its provenance record
+local ref = 40 * "a"
+local fz "`d'/_frozen/raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB/`ref'"
+local acc ""
+foreach part in _frozen raw.githubusercontent.com unicef-drp Country-and-Region-Metadata-API-DB `ref' {
+    local acc "`acc'/`part'"
+    capture mkdir "`d'`acc'"
+}
+tempname fh
+file open `fh' using "`fz'/country_region.csv", write text replace
+file write `fh' "is_latest,unicef_root_code,unicef_aggregate_code,country_iso3,native_aggregate_name,native_country_name,unicef_country_name" _n
+file write `fh' "True,UNICEF_REP_REG_GLOBAL,UNICEF_ESA,AAA,Eastern and Southern Africa,Alpha,Alpha" _n
+file write `fh' "True,UNICEF_REP_REG_GLOBAL,UNICEF_ESA,BBB,Eastern and Southern Africa,Beta,Beta" _n
+file write `fh' "True,UNICEF_REP_REG_GLOBAL,UNICEF_WCA,CCC,West and Central Africa,Gamma,Gamma" _n
+file close `fh'
+_dw_sha256 using "`fz'/country_region.csv"
+file open `fh' using "`fz'/country_region.csv.provenance.json", write text replace
+file write `fh' `"{"sha256": "`r(sha256)'"}"' _n
+file close `fh'
+global dw_frozen_root "`d'/_frozen"
+global dw_grouping_ref "`ref'"
+dw_groupings
+assert _N == 3 & GROUP[1] == "UNICEF_ESA" & REF_AREA_NAME[3] == "Gamma"
+dw_groupings, groupings(UNICEF_REP_REG_GLOBAL)
+tabulate GROUP
+assert r(r) == 2
+clear
+set obs 3
+gen str3 REF_AREA = word("AAA BBB CCC", _n)
+gen str1 INDICATOR = "X"
+gen TIME_PERIOD = 2020
+gen value = real(word("10 20 30", _n))
+gen w = real(word("1 3 2", _n))
+dw_aggregate_groupings, value(value) weight(w) groupings(UNICEF_REP_REG_GLOBAL)
+list
+assert _N == 5 & REF_AREA[4] == "UNICEF_ESA" & value[4] == 17.5 & REF_AREA[5] == "UNICEF_WCA" & value[5] == 30
+global dw_frozen_root ""
+global dw_grouping_ref ""
+
 display as result "PASS: the help-file examples run."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

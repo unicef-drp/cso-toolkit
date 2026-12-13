@@ -757,6 +757,322 @@ program define case_verify_z_mirror
     _cert_json, id(`id') body(`"{"size": [`size'], "sha256": [`sha'], "sizes": [`sizes'], "z_unavailable": "`unav'", `r(s)'}"')
 end
 
+* ---- Aggregation and groupings (v0.16.0) ---------------------------------
+
+* "NA" in a fixture is a missing value, as R's and Python's readers take it;
+* Stata's dw_use keeps it as text.
+program define _cert_na
+    quietly ds, has(type string)
+    foreach v in `r(varlist)' {
+        quietly replace `v' = "" if `v' == "NA"
+        capture quietly destring `v', replace
+    }
+end
+
+program define _cert_fixture
+    args f
+    dw_use, filename(`f') path("$CERT_FIX")
+    _cert_na
+end
+
+program define case_time_window_latest
+    _cert_fixture time_window_input.csv
+    dw_apply_time_window, startyear(2016) endyear(2020) exemptions(CCC) exclusions(DDD)
+    _cert_export time_window_latest
+end
+
+program define case_agg_footnote
+    local t ""
+    foreach call in ///
+        `"countrycoverage(12) totalcountries(20) popcoverage(0.625)"' ///
+        `"countrycoverage(12) totalcountries(20) popcoverage(0.375)"' ///
+        `"countrycoverage(12) totalcountries(20) popcoverage(0.8) startyear(2015) endyear(2020)"' ///
+        `"countrycoverage(12) totalcountries(20) popcoverage(0.8) startyear(2015)"' ///
+        `"countrycoverage(12) totalcountries(20) popcoverage(0.8) startyear(2015) endyear(2020) exemptions(AAA BBB) exclusions(CCC)"' ///
+        `"countrycoverage(12) totalcountries(20) popcoverage(0.8) exemptions()"' {
+        quietly dw_generate_agg_footnote, `call'
+        local t = cond(`"`t'"' == "", `""`r(footnote)'""', `"`t', "`r(footnote)'""')
+    }
+    _cert_json, id(agg_footnote) body(`"{"text": [`t']}"')
+end
+
+program define case_aggregate_v1
+    tempfile acc
+    foreach m in mean weighted_mean {
+        _cert_fixture aggregate_v1_input.csv
+        dw_aggregate_data, value(value) weight(weight) by(Region_Code) method(`m') popcoverage countrycoverage
+        gen method = "`m'"
+        order method
+        if "`m'" == "weighted_mean" append using `acc'
+        quietly save `acc', replace
+    }
+    _cert_export aggregate_v1
+end
+
+program define case_aggregate_total
+    _cert_fixture aggregate_total_input.csv
+    dw_aggregate_data_v2, value(value) weight(weight) by(Region_Code) method(total) globallabel(WORLD)
+    _cert_export aggregate_total
+end
+
+program define case_aggregate_weighted_mean
+    _cert_fixture aggregate_input.csv
+    dw_aggregate_data_v2, value(value) weight(weight) by(Region_Code) method(weighted_mean) globallabel(WORLD)
+    _cert_export aggregate_weighted_mean
+end
+
+program define case_nestweight_redistribute
+    _cert_fixture nestweight_input.csv
+    dw_nestweight value, by(stratum) weight(weight)
+    dw_nestweight value, by(stratum) newweight(unit_adj)
+    dw_nestweight value, by(stratum) weight(weight) newweight(only_adj) only(asked == 1)
+    keep id weight_adj unit_adj only_adj
+    _cert_export nestweight_redistribute
+end
+
+* A synthetic region release, frozen where dw_groupings reads it: lines()
+* are the lines of its CSV; with its .provenance.json unless norecord.
+program define _cert_release
+    syntax , dir(string) ref(string) lines(string asis) [norecord]
+    local p "`dir'/_frozen/raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB/`ref'"
+    _cert_mkdirs "`p'"
+    tempname fh
+    file open `fh' using "`p'/country_region.csv", write text replace
+    foreach l of local lines {
+        file write `fh' `"`l'"' _n
+    }
+    file close `fh'
+    if "`record'" == "" {
+        quietly _dw_sha256 using "`p'/country_region.csv"
+        file open `fh' using "`p'/country_region.csv.provenance.json", write text replace
+        file write `fh' `"{"sha256": "`r(sha256)'"}"' _n
+        file close `fh'
+    }
+end
+
+program define _cert_mkdirs
+    args p
+    local acc ""
+    local rest `"`p'"'
+    while `"`rest'"' != "" {
+        local i = strpos(`"`rest'"', "/")
+        if `i' == 0 {
+            local part `"`rest'"'
+            local rest ""
+        }
+        else {
+            local part = substr(`"`rest'"', 1, `i' - 1)
+            local rest = substr(`"`rest'"', `i' + 1, .)
+        }
+        local acc = cond(`"`acc'"' == "" & `"`part'"' == "", "/", cond(`"`acc'"' == "", `"`part'"', `"`acc'/`part'"'))
+        if `"`part'"' != "" & !strpos(`"`part'"', ":") capture mkdir `"`acc'"'
+    }
+end
+
+* A work folder for a case, in Stata's temporary folder: the frozen-file path
+* under it is long, and $CERT_WORK can push it past Windows' 260 characters.
+program define _cert_fresh, rclass
+    args id
+    local d = subinstr("`c(tmpdir)'", "\", "/", .)
+    if substr("`d'", -1, 1) != "/" local d "`d'/"
+    local d "`d'cso_cert_`id'"
+    capture mkdir "`d'"
+    return local d "`d'"
+end
+
+* "GROUP REF_AREA" of each row (optionally if <exp>), as a JSON array.
+program define _cert_pairs, rclass
+    syntax [if]
+    local s ""
+    forvalues i = 1/`=_N' {
+        local keep 1
+        if `"`if'"' != "" {
+            local cond = substr(`"`if'"', 4, .)
+            local keep = (`cond'[`i'])
+        }
+        if `keep' local s = cond(`"`s'"' == "", `""`=GROUP[`i']' `=REF_AREA[`i']'""', `"`s', "`=GROUP[`i']' `=REF_AREA[`i']'""')
+    }
+    return local s `"[`s']"'
+end
+
+* {"refused": .., "envelope": ..} for a command run under _cert_try.
+program define _cert_refused, rclass
+    syntax , id(string) cmd(string asis)
+    preserve
+    _cert_try, id(`id') cmd(`cmd')
+    local r = cond(r(rc) != 0, "true", "false")
+    local e = cond(r(rc) != 0 & r(envelope), "true", "false")
+    restore
+    return local s `"{"refused": `r', "envelope": `e'}"'
+end
+
+program define case_region_map
+    _cert_fresh region_map
+    local d "`r(d)'"
+    local c = 40 * "c"
+    local b = 40 * "b"
+    local dd = 40 * "d"
+    local z = 40 * "0"
+    _cert_release, dir(`d') ref(`c') lines( ///
+        `"is_latest,unicef_root_code,unicef_aggregate_code,country_iso3,native_aggregate_name,native_country_name,unicef_country_name"' ///
+        `"True,AU_AFRICA,AU_NORTHERN_AFRICA,DZA,,Algeria,Algeria"' ///
+        `"True,AU_AFRICA,AU_NORTHERN_AFRICA,EGY,,Egypt,Egypt"' ///
+        `"True,AU_AFRICA,AU_NORTHERN_AFRICA,,,Sahrawi Republic,"' ///
+        `"True,AU_AFRICA,AU_EASTERN_AFRICA,KEN,,Kenya,Kenya"' ///
+        `"True,UNSDG_REGION_GLOBAL,UNSDG_OCEANIA,AUS,,Australia,Australia"' ///
+        `"True,UNSDG_REGION_GLOBAL,UNSDG_OCEANIA,NZL,,New Zealand,New Zealand"' ///
+        `"True,UNSDG_REGION_GLOBAL,UNSDG_OCEANIA,FJI,,Fiji,"' ///
+        `"True,UNSDG_REGION_GLOBAL,UNSDG_AUSTRALIANEWZEALAND,AUS,,AUSTRALIA (source B),"' ///
+        `"True,UNSDG_REGION_GLOBAL,UNSDG_AUSTRALIANEWZEALAND,NZL,,New Zealand,New Zealand"' ///
+        `"True,UNSDG_REGION_GLOBAL,UNSDG_OCEANIA,FJI,,Fiji,"' ///
+        `"False,UNSDG_REGION_GLOBAL,UNSDG_OCEANIA,FRA,,France,France"')
+    _cert_release, dir(`d') ref(`b') lines(`"iso,area"' `"AAA,R1"')
+    _cert_release, dir(`d') ref(`dd') lines(`"is_latest,unicef_root_code,unicef_aggregate_code,country_iso3,native_aggregate_name,native_country_name,unicef_country_name"' `"True,G,R1,AAA,,,"') norecord
+    global dw_grouping_ref "`c'"
+    global dw_mode "reviewer"
+    global dw_frozen_root "`d'/_frozen"
+    global dw_verbose "0"
+    dw_groupings
+    quietly describe, varlist
+    local cols ""
+    foreach v in `r(varlist)' {
+        local cols = cond(`"`cols'"' == "", `""`v'""', `"`cols', "`v'""')
+    }
+    _cert_pairs
+    local pairs `"`r(s)'"'
+    _cert_pairs if derived
+    local derived `"`r(s)'"'
+    local gs ""
+    local names ""
+    forvalues i = 1/`=_N' {
+        local g = GROUPING[`i']
+        if !strpos(`"`gs'"', `""`g'""') local gs = cond(`"`gs'"' == "", `""`g'""', `"`gs', "`g'""')
+        local n = REF_AREA[`i'] + "=" + REF_AREA_NAME[`i']
+        if !strpos(`"`names'"', `""`n'""') local names = cond(`"`names'"' == "", `""`n'""', `"`names', "`n'""')
+    }
+    dw_groupings, noderive
+    _cert_pairs
+    local asrel `"`r(s)'"'
+    dw_groupings, groupings(AU_AFRICA)
+    _cert_pairs
+    local one `"`r(s)'"'
+    _cert_refused, id(region_map_unknown) cmd(dw_groupings, groupings(NO_SUCH_GROUPING))
+    local unknown `"`r(s)'"'
+    _cert_refused, id(region_map_cols) cmd(dw_groupings, ref(`b'))
+    local nocols `"`r(s)'"'
+    _cert_refused, id(region_map_frozen) cmd(dw_groupings, ref(`z'))
+    local notfrozen `"`r(s)'"'
+    _cert_refused, id(region_map_record) cmd(dw_groupings, ref(`dd'))
+    local norecord `"`r(s)'"'
+    _cert_refused, id(region_map_ref) cmd(dw_groupings, ref(main))
+    local badref `"`r(s)'"'
+    _cert_unset dw_grouping_ref dw_mode dw_frozen_root dw_verbose
+    _cert_json, id(region_map) body(`"{"columns": [`cols'], "pairs": `pairs', "groupings": [`gs'], "derived": `derived', "country_names": [`names'], "as_released": `asrel', "one_grouping": `one', "unknown_grouping": `unknown', "file_without_columns": `nocols', "not_frozen_in_reviewer_mode": `notfrozen', "file_without_provenance_record": `norecord', "ref_not_a_full_commit_hash": `badref'}"')
+end
+
+* Group rows (REF_AREA not among the data's countries), sorted: areas and values.
+program define _cert_regional, rclass
+    preserve
+    quietly keep if !inlist(REF_AREA, "AAA", "BBB", "CCC", "DDD")
+    sort REF_AREA
+    local a ""
+    local v ""
+    forvalues i = 1/`=_N' {
+        local a = cond(`"`a'"' == "", `""`=REF_AREA[`i']'""', `"`a', "`=REF_AREA[`i']'""')
+        local x = strtrim(strofreal(value[`i'], "%24.15g"))
+        local v = cond(`"`v'"' == "", "`x'", "`v', `x'")
+    }
+    restore
+    return local s `"{"areas": [`a'], "value": [`v']}"'
+end
+
+program define _cert_regions_data
+    clear
+    quietly set obs 4
+    gen str1 INDICATOR = "X"
+    gen int TIME_PERIOD = 2020
+    gen str3 REF_AREA = word("AAA BBB CCC DDD", _n)
+    gen double value = 10 * _n
+    gen double w = real(word("1 3 2 5", _n))
+end
+
+program define case_regions_append
+    local ls = c(linesize)
+    set linesize 255
+    _cert_fresh regions_append
+    local d "`r(d)'"
+    local c = 40 * "c"
+    local b = 40 * "b"
+    _cert_release, dir(`d') ref(`c') lines(`"is_latest,unicef_root_code,unicef_aggregate_code,country_iso3,native_aggregate_name,native_country_name,unicef_country_name"' `"True,G,R1,AAA,,,"' ///
+        `"True,G,R1,BBB,,,"' `"True,G,R2,CCC,,,"' `"True,G,,EEE,,,"')
+    _cert_release, dir(`d') ref(`b') lines(`"iso,area"' `"AAA,R1"')
+    global dw_grouping_ref "`c'"
+    global dw_mode "reviewer"
+    global dw_frozen_root "`d'/_frozen"
+    global dw_verbose "0"
+    _cert_regions_data
+    tempfile x
+    quietly save `x'
+    _cert_try, id(regions_append_warn) cmd(dw_aggregate_groupings, value(value) weight(w))
+    local warn_env 0
+    local warn_ddd 0
+    tempname fh
+    file open `fh' using "$CERT_WORK/regions_append_warn_try.log", read text
+    file read `fh' line
+    while r(eof) == 0 {
+        if strpos(`"`macval(line)'"', "[cso_toolkit.dw_aggregate_groupings] Warning:") local warn_env 1
+        if strpos(`"`macval(line)'"', "excluded from the group aggregates") & strpos(`"`macval(line)'"', "DDD") local warn_ddd 1
+        file read `fh' line
+    }
+    file close `fh'
+    local rows = _N
+    _cert_regional
+    local byw `"`r(s)'"'
+    preserve
+    quietly keep in 1/4
+    quietly keep INDICATOR TIME_PERIOD REF_AREA value w
+    capture cf _all using `x'
+    local kept = (_rc == 0)
+    restore
+    local incl 1
+    foreach v in INDICATOR TIME_PERIOD REF_AREA value w {
+        capture confirm variable `v', exact
+        if _rc local incl 0
+    }
+    use `x', clear
+    quietly replace TIME_PERIOD = 2021
+    _cert_refused, id(regions_append_pop) cmd(dw_aggregate_groupings, value(value) weight(population))
+    local pop `"`r(s)'"'
+    use `x', clear
+    preserve
+    quietly keep REF_AREA value
+    _cert_refused, id(regions_append_cols) cmd(dw_aggregate_groupings, value(value) weight(w))
+    local misscol `"`r(s)'"'
+    restore
+    gen Aggregate = value
+    _cert_refused, id(regions_append_reserved) cmd(dw_aggregate_groupings, value(Aggregate) weight(w))
+    local reserved `"`r(s)'"'
+    use `x', clear
+    _cert_refused, id(regions_append_weight) cmd(dw_aggregate_groupings, value(value) weight(absent))
+    local missw `"`r(s)'"'
+    _cert_refused, id(regions_append_release) cmd(dw_aggregate_groupings, value(value) weight(w) ref(`b'))
+    local norel `"`r(s)'"'
+    quietly dw_aggregate_groupings, value(value) weight(w) groupings(G)
+    _cert_regional
+    local one `"`r(s)'"'
+    _cert_unset dw_grouping_ref dw_mode dw_frozen_root dw_verbose
+    _cert_bool `kept'
+    local kept `r(s)'
+    _cert_bool `incl'
+    local incl `r(s)'
+    _cert_bool `warn_env'
+    local warn_env `r(s)'
+    _cert_bool `warn_ddd'
+    local warn_ddd `r(s)'
+    set linesize `ls'
+    _cert_json, id(regions_append) body(`"{"weight_column": `byw', "population": `pop', "rows": `rows', "country_rows_kept": `kept', "columns_include_input": `incl', "unmapped_warning_envelope": `warn_env', "unmapped_warning_names_ddd": `warn_ddd', "not_a_frame": null, "missing_column": `misscol', "reserved_value_name": `reserved', "missing_weight_column": `missw', "release_without_columns": `norel', "one_grouping": `one'}"')
+end
+
 * ---- run -----------------------------------------------------------
 
 foreach id of global CERT_CASES {

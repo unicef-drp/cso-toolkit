@@ -34,8 +34,8 @@
 # no ISO3 code, so it stops by itself once upstream fills the gap.
 #
 # Python sibling: python/src/dw_groupings.py (dw_groupings).
-# TODO: the Stata sibling, tracked with the dw_aggregate_groupings port in
-# issue #339.
+# Stata sibling: stata/src/dw_groupings.ado (reads the frozen file only; it
+# does not fetch).
 
 .DW_GROUPING_REPO <- "unicef-drp/Country-and-Region-Metadata-API-DB"
 .DW_GROUPING_FILE <- "country_region.csv"

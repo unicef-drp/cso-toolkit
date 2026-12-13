@@ -190,9 +190,10 @@ See the handbook chapter
 ## What's inside — by capability
 
 R and Python implement every capability family below; a few functions
-are R only. Stata implements the IO contract, the collaboration model
-and the reviewer no-API gate, and has no API fetchers and no
-aggregation, scaffolding, contract-audit or sync helpers. The
+are R only. Stata implements the IO contract, the collaboration model,
+the reviewer no-API gate and the aggregation helpers (without `dw_pop`),
+and has no API fetchers and no scaffolding, contract-audit or sync
+helpers. The
 [coverage matrix](book/appendices/a-coverage-matrix.qmd) lists every
 function by language. Per-function reference docs are linked in the
 right column.
@@ -257,7 +258,9 @@ per country within an inclusive year window. `dw_nestweight()` is a
 port of World Bank EduAnalyticsToolkit's
 [`edukit_nestweight`](https://github.com/worldbank/EduAnalyticsToolkit)
 (Diana Goldemberg) — redistributes survey weights from missing nested
-observations so per-stratum totals are preserved (R + Python).
+observations so per-stratum totals are preserved. All four are in R,
+Python and Stata, as are `dw_groupings` and `dw_aggregate_groupings`;
+`dw_pop` is R and Python only.
 
 ### Project scaffolding — `create_research_project`, `create_official_stats_project`, `dw_profile_create`, `dw_create_sector_script`, `dw_profile_review`
 

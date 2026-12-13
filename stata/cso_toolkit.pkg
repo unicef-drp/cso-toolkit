@@ -6,7 +6,10 @@ d write warehouse files with the R and Python contract (dw_use, dw_save),
 d compare releases (dw_compare), resolve and test paths (dw_root,
 d dw_resolve_path, dw_is_canonical, dw_verify_z), check keys and join
 d (dw_isid, dw_merge), and set up a session (dw_load_config, dw_map_drive,
-d dw_verbosity, dw_collaboration, dw_require_no_api).
+d dw_verbosity, dw_collaboration, dw_require_no_api), and aggregate to
+d regions and groups (dw_aggregate_data_v2, dw_aggregate_data,
+d dw_apply_time_window, dw_generate_agg_footnote, dw_nestweight,
+d dw_groupings, dw_aggregate_groupings).
 d
 d Version: 0.15.0
 d Distribution-Date: 20261211
@@ -24,10 +27,22 @@ f src/_dw_preflight.ado
 f src/_dw_sha256.ado
 f src/_dw_shell.ado
 f src/_dw_utc.ado
+f src/dw_aggregate_data.ado
+f src/dw_aggregate_data.sthlp
+f src/dw_aggregate_data_v2.ado
+f src/dw_aggregate_data_v2.sthlp
+f src/dw_aggregate_groupings.ado
+f src/dw_aggregate_groupings.sthlp
+f src/dw_apply_time_window.ado
+f src/dw_apply_time_window.sthlp
 f src/dw_collaboration.ado
 f src/dw_collaboration.sthlp
 f src/dw_compare.ado
 f src/dw_compare.sthlp
+f src/dw_generate_agg_footnote.ado
+f src/dw_generate_agg_footnote.sthlp
+f src/dw_groupings.ado
+f src/dw_groupings.sthlp
 f src/dw_is_canonical.ado
 f src/dw_is_canonical.sthlp
 f src/dw_isid.ado
@@ -40,6 +55,8 @@ f src/dw_merge.ado
 f src/dw_merge.sthlp
 f src/dw_mkdir.ado
 f src/dw_mkdir.sthlp
+f src/dw_nestweight.ado
+f src/dw_nestweight.sthlp
 f src/dw_require_no_api.ado
 f src/dw_require_no_api.sthlp
 f src/dw_resolve_path.ado

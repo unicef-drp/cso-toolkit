@@ -21,14 +21,10 @@
   "reference": "expected",
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no dw_apply_time_window."
-    }
-  },
+  "gaps": {},
   "notes": "Window 2016-2020, CCC exempt, DDD excluded. Kept: AAA 2019, CCC 2013, FFF 2020 (first row), GGG 2016.",
   "divergences": {}
 }

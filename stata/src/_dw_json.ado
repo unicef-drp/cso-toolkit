@@ -1,4 +1,5 @@
-*! version 1.0 07DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.1 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! v1.1: a string value holding a backquote no longer stops the reader.
 *! Author: João Pedro Azevedo
 
 * _dw_json -- read values from a JSON file (a sidecar), without Python.
@@ -44,7 +45,8 @@ program define _dw_json, rclass
     return scalar nkeys = `__n'
     forvalues i = 1/`__n' {
         return local t`i' "`__t`i''"
-        return local v`i' `"`__v`i''"'
+        * macval(): a value holding a backquote is returned as it is, not expanded.
+        return local v`i' `"`macval(__v`i')'"'
     }
 end
 
