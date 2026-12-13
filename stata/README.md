@@ -11,7 +11,7 @@ sync commands.
 ## Status
 
 - **First Stata release** — `v0.2.0` (2026-05-24).
-- **Current release** — `v0.15.0`.
+- **Current release** — `v0.16.0`.
 - **Public commands** — the `.ado` files in [`src/`](src/) whose names
   do not start with `_`, each with a `.sthlp` help file: `dw_save`,
   `dw_use`, `dw_compare`, `dw_collaboration`, `dw_require_no_api`,

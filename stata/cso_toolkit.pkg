@@ -11,8 +11,8 @@ d regions and groups (dw_aggregate_data_v2, dw_aggregate_data,
 d dw_apply_time_window, dw_generate_agg_footnote, dw_nestweight,
 d dw_groupings, dw_aggregate_groupings).
 d
-d Version: 0.15.0
-d Distribution-Date: 20261211
+d Version: 0.16.0
+d Distribution-Date: 20261213
 d License: MIT
 d
 d Author: UNICEF Chief Statistician Office
