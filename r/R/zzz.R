@@ -51,7 +51,7 @@
 #-------------------------------------------------------------------
 
 # magrittr pipe used in aggregate_data.R and aggregate_data_v2.R
-# (which also hosts `apply_time_window()` — there is no separate
+# (which also hosts `dw_apply_time_window()` — there is no separate
 # apply_time_window.R file). In the installed-package context the
 # pipe is bound via NAMESPACE's `importFrom(magrittr, "%>%")`, which
 # is declared on `.cso_require` above. In STANDALONE-SOURCE mode

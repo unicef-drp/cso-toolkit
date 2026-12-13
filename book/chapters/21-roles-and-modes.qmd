@@ -199,7 +199,7 @@ The same functions serve all three roles, but each role uses a different subset 
 | `dw_compare` | runs on every production run | runs on every reviewer run | reads compare reports as a publication gate |
 | `dw_verify_z` | confirms the mirror landed after a canonical write | verifies integrity on canonical reads | final pre-publication check |
 | `dw_fetch_inputs` / `dw_check_deposit` | fetch gitignored inputs from the deposit and verify them (read only on the deposit) | same: reproduce from the deposited inputs, never write to Teams or Z: | n/a |
-| `dw_read_provenance` / `dw_provenance_diff` | check each run against the previous one | confirm a reproduction is byte-identical | read the sidecars as lineage evidence |
+| `dw_provenance_read` / `dw_provenance_diff` | check each run against the previous one | confirm a reproduction is byte-identical | read the sidecars as lineage evidence |
 | `dw_publish` | submits to Helix (dry-run stub today) | refused | n/a |
 
 Which language has each helper is shown under its heading in [The IO contract](31-io.qmd) and [The external-API contract](32-external-api.qmd), and in full in [Appendix A](../appendices/a-coverage-matrix.qmd).

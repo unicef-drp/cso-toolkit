@@ -8,14 +8,14 @@
         "dw_save",
         "dw_use",
         "dw_compare",
-        "dw_diff_profile",
+        "dw_profile_diff",
         "dw_merge",
         "dw_isid",
         "dw_verify_z",
         "dw_stage",
         "dw_fetch_inputs",
         "dw_check_deposit",
-        "dw_read_provenance",
+        "dw_provenance_read",
         "dw_provenance_diff",
         "dw_collaboration",
         "dw_set_collaboration",
@@ -47,10 +47,10 @@
       "id": "aggregation",
       "title": "Aggregation and survey weights",
       "rows": [
-        "aggregate_data",
-        "aggregate_data_v2",
-        "apply_time_window",
-        "generate_agg_footnote",
+        "dw_aggregate_data",
+        "dw_aggregate_data_v2",
+        "dw_apply_time_window",
+        "dw_generate_agg_footnote",
         "dw_nestweight",
         "dw_pop",
         "dw_groupings",
@@ -75,15 +75,15 @@
       "id": "scaffolding",
       "title": "Scaffolding and contract auditor",
       "rows": [
-        "create_profile",
-        "review_profile",
-        "create_sector_script",
+        "dw_profile_create",
+        "dw_profile_review",
+        "dw_create_sector_script",
         "create_dw_sector_script",
         "create_research_project",
         "create_official_stats_project",
-        "generate_markdown_report",
-        "process_all_csv_files",
-        "test_scripts",
+        "dw_generate_markdown_report",
+        "dw_process_all_csv_files",
+        "dw_test_scripts",
         "dw_load_config"
       ],
       "chapter": "profiles-and-modes"
@@ -96,8 +96,8 @@
     "dw_use": {
       "stata": "Yes; reads `.dta`, `.csv` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)"
     },
-    "dw_diff_profile": {
-      "label": "`dw_diff_profile` / `dw_compare(diagnose = TRUE)`",
+    "dw_profile_diff": {
+      "label": "`dw_profile_diff` / `dw_compare(diagnose = TRUE)`",
       "stata": "No: `r(col_changed)` gives the per-column counts (#111)"
     },
     "dw_merge": {
@@ -118,7 +118,7 @@
     "dw_check_deposit": {
       "stata": "Route via R or Python (#152)"
     },
-    "dw_read_provenance": {
+    "dw_provenance_read": {
       "stata": "Route via R or Python (#152)"
     },
     "dw_provenance_diff": {
@@ -177,8 +177,8 @@
     },
     "dw_require_no_api": {
       "label": "`dw_require_no_api` (reviewer gate)",
-      "r": "defined by the generated profile",
-      "python": "defined by the generated profile",
+      "r": "Yes (also defined by the generated profile)",
+      "python": "Yes (also defined by the generated profile)",
       "stata": "Yes (`dw_require_no_api.ado`)",
       "chapter": "profiles-and-modes"
     },
@@ -189,17 +189,17 @@
       "stata": "n/a (API-side capability)",
       "chapter": "21-roles-and-modes"
     },
-    "aggregate_data": {
-      "label": "`aggregate_data` (v1, back-compat)",
+    "dw_aggregate_data": {
+      "label": "`dw_aggregate_data` (v1, back-compat)",
       "stata": "n/a"
     },
-    "aggregate_data_v2": {
+    "dw_aggregate_data_v2": {
       "stata": "n/a"
     },
-    "apply_time_window": {
+    "dw_apply_time_window": {
       "stata": "n/a"
     },
-    "generate_agg_footnote": {
+    "dw_generate_agg_footnote": {
       "stata": "n/a"
     },
     "dw_nestweight": {
@@ -233,13 +233,13 @@
     "cso_toolkit_update": {
       "stata": "n/a"
     },
-    "create_profile": {
+    "dw_profile_create": {
       "stata": "n/a"
     },
-    "review_profile": {
+    "dw_profile_review": {
       "stata": "n/a"
     },
-    "create_sector_script": {
+    "dw_create_sector_script": {
       "stata": "n/a"
     },
     "create_dw_sector_script": {
@@ -255,17 +255,17 @@
       "stata": "n/a (run once from R or Python)",
       "chapter": "40-new-repository"
     },
-    "generate_markdown_report": {
+    "dw_generate_markdown_report": {
       "stata": "n/a",
       "chapter": "checks-and-ci"
     },
-    "process_all_csv_files": {
+    "dw_process_all_csv_files": {
       "r": "Yes (folder mode of the report)",
       "stata": "n/a",
       "chapter": "checks-and-ci"
     },
-    "test_scripts": {
-      "label": "`test_scripts` (contract auditor)",
+    "dw_test_scripts": {
+      "label": "`dw_test_scripts` (contract auditor)",
       "r": "Yes (`.R` scripts)",
       "python": "Yes (`.py` scripts)",
       "stata": "n/a (no Stata auditor)",
@@ -273,8 +273,8 @@
     },
     "dw_load_config": {
       "label": "`dw_load_config` (profile config loader)",
-      "r": "inside `create_profile` output",
-      "python": "inside `create_profile` output",
+      "r": "inside `dw_profile_create` output",
+      "python": "inside `dw_profile_create` output",
       "stata": "Yes (`dw_load_config.ado`)"
     }
   },

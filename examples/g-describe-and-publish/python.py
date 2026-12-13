@@ -23,7 +23,7 @@ from pathlib import Path
 import pandas as pd
 
 from cso_toolkit import (_state, dw_api_inventory, dw_default_unicef_allowlist, dw_publish,
-                         dw_verbosity, generate_markdown_report, process_all_csv_files)
+                         dw_verbosity, dw_generate_markdown_report, dw_process_all_csv_files)
 
 fixtures = Path(os.environ.get("CSO_FIXTURES", "conformance/fixtures"))
 dw_verbosity(verbose=False)
@@ -42,10 +42,10 @@ for api in ("wb", "unsd_sdg"):
 _state.configure(teamsRawData=str(raw), teamsRawDataCanonical=str(raw), dw_mode="producer")
 
 # 2. A report for one output, then one for every output in the folder
-generate_markdown_report(str(outputs / "dw_xx_example.csv"), country_column="REF_AREA",
+dw_generate_markdown_report(str(outputs / "dw_xx_example.csv"), country_column="REF_AREA",
                          year_column="TIME_PERIOD", indicator_column="INDICATOR",
                          value_column="OBS_VALUE", output_path=str(root / "report"))
-process_all_csv_files(str(outputs), country_column="REF_AREA", year_column="TIME_PERIOD",
+dw_process_all_csv_files(str(outputs), country_column="REF_AREA", year_column="TIME_PERIOD",
                       indicator_column="INDICATOR", value_column="OBS_VALUE",
                       output_path=str(root / "reports"))
 reports = sorted(p.name for p in (root / "reports").glob("*.md"))

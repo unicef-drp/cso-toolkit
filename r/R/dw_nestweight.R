@@ -68,7 +68,7 @@
 #'
 #' # The stratum totals are kept
 #' tapply(out$w_adj, out$stratum, sum)
-#' @seealso [aggregate_data_v2()] for the downstream weighted aggregation
+#' @seealso [dw_aggregate_data_v2()] for the downstream weighted aggregation
 #'   that typically consumes `new_weight`.
 #' @family survey-weights
 #' @export

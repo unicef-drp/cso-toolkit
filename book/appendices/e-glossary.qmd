@@ -10,7 +10,7 @@ A harmonised derivative of a master vintage, built for one collection and named 
 
 ## Aggregation contract
 
-The capability family that turns country-level observations into regional and global figures while accounting for the share of population the data cover. Its core is `aggregate_data_v2()`, with helpers for time windows, coverage footnotes and survey weights. See [Aggregation](../chapters/33-aggregation.qmd).
+The capability family that turns country-level observations into regional and global figures while accounting for the share of population the data cover. Its core is `dw_aggregate_data_v2()`, with helpers for time windows, coverage footnotes and survey weights. See [Aggregation](../chapters/33-aggregation.qmd).
 
 ## Cache key
 
@@ -34,11 +34,11 @@ The harmonisation code in the last token of an adaptation folder name (for examp
 
 ## Contract auditor
 
-The static check, `test_scripts()`, that flags direct calls to the raw file-IO and API functions the toolkit wraps, so a repository does not drift back to unwrapped IO. A trailing `# cso-allow: <rule-id>` comment exempts a deliberate exception. See [Checks and CI](../chapters/checks-and-ci.qmd#contract-auditor).
+The static check, `dw_test_scripts()`, that flags direct calls to the raw file-IO and API functions the toolkit wraps, so a repository does not drift back to unwrapped IO. A trailing `# cso-allow: <rule-id>` comment exempts a deliberate exception. See [Checks and CI](../chapters/checks-and-ci.qmd#contract-auditor).
 
 ## Coverage threshold
 
-The minimum population share, a fraction in `[0, 1]`, that countries with data must cover for an aggregate to be reported; below it `aggregate_data_v2()` returns a missing value instead. The default is no threshold; 0.5 is the common UNICEF choice. See [Aggregation](../chapters/33-aggregation.qmd).
+The minimum population share, a fraction in `[0, 1]`, that countries with data must cover for an aggregate to be reported; below it `dw_aggregate_data_v2()` returns a missing value instead. The default is no threshold; 0.5 is the common UNICEF choice. See [Aggregation](../chapters/33-aggregation.qmd).
 
 ## Cross-language parity
 
@@ -150,7 +150,7 @@ The per-user folder a reviewer session writes into instead of the canonical depo
 
 ## Scaffolding
 
-The capability family that writes a project's standard parts: a profile (`create_profile()`), a sector script, or a whole repository with its checks, hooks and agent files (`create_official_stats_project()`, `create_research_project()`). See [Starting a repository](../chapters/40-new-repository.qmd).
+The capability family that writes a project's standard parts: a profile (`dw_profile_create()`), a sector script, or a whole repository with its checks, hooks and agent files (`create_official_stats_project()`, `create_research_project()`). See [Starting a repository](../chapters/40-new-repository.qmd).
 
 ## Sentinel object
 

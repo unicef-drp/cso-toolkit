@@ -55,6 +55,9 @@ dw_save(the_step(deposited), path = file.path(teams, "out", "totals.csv"),
 # 3. The reviewer's session: reads canonical folders, writes to the sandbox
 dw_mode <- "reviewer"
 teamsFolder <- teamsRawData <- teamsWrkData <- sandbox
+# A reviewer never calls a live API: the guard stops the session first
+live_api_refused <- inherits(try(dw_require_no_api(context = "xx/live_fetch"), silent = TRUE),
+                             "try-error")
 
 # 4. Copy the inputs from the deposit, then check them against it
 manifest <- dw_fetch_inputs(local_root = local_inputs, rel_dir = "inputs",
@@ -76,17 +79,17 @@ rerun <- dw_save(the_step(file.path(local_inputs, manifest$file)),
 # 7. Same inputs? Same values? The two files are read here and passed as
 #    data frames: given a sandbox path, a reviewer's dw_use() reads the
 #    canonical copy first.
-previous <- dw_read_provenance(canonical_out)
+previous <- dw_provenance_read(canonical_out)
 inputs <- dw_provenance_diff(previous, rerun)
 cmp <- dw_compare(read.csv(rerun), read.csv(staged), by = "REF_AREA",
                   numeric_value_cols = "OBS_VALUE")
-profile <- dw_diff_profile(cmp, by = "REF_AREA", numeric_value_cols = "OBS_VALUE")
+profile <- dw_profile_diff(cmp, by = "REF_AREA", numeric_value_cols = "OBS_VALUE")
 
 result <- data.frame(
-  step = c("inputs_fetched", "inputs_match_deposit", "staged_in_sandbox",
+  step = c("live_api_refused", "inputs_fetched", "inputs_match_deposit", "staged_in_sandbox",
            "inputs_status", "inputs_changed", "rows_in_rerun", "added",
            "removed", "changed"),
-  value = c(nrow(manifest), tolower(all(check$ok)),
+  value = c(tolower(live_api_refused), nrow(manifest), tolower(all(check$ok)),
             tolower(startsWith(normalizePath(staged), normalizePath(sandbox))),
             inputs$status, tolower(isTRUE(inputs$inputs_changed)),
             cmp$summary$current_rows, cmp$summary$added, cmp$summary$removed,

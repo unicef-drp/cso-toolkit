@@ -1,4 +1,4 @@
-# generate_markdown_report: a numeric grouping column (a year) is a label in
+# dw_generate_markdown_report: a numeric grouping column (a year) is a label in
 # its summary table, not a number to format: 2019, never "2,019".
 
 test_that("a numeric year is printed as the year in its summary table", {
@@ -9,7 +9,7 @@ test_that("a numeric year is printed as the year in its summary table", {
   f <- file.path(d, "in.csv")
   writeLines(c("REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE",
                "AAA,2019,ED_1,12.5", "AAA,2020,ED_1,1234.25", "BBB,2020,ED_2,7"), f)
-  generate_markdown_report(f, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
+  dw_generate_markdown_report(f, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
                            output_path = d, verbose = FALSE)
   md <- readLines(file.path(d, "in.md"))
   by_year <- md[(which(md == "## Summary by Year") + 4):length(md)]
@@ -24,9 +24,9 @@ test_that("a missing CSV stops with the envelope", {
   skip_if_not_installed("readr")
   d <- withr::local_tempdir()
   expect_error(
-    generate_markdown_report(file.path(d, "absent.csv"), "REF_AREA", "TIME_PERIOD",
+    dw_generate_markdown_report(file.path(d, "absent.csv"), "REF_AREA", "TIME_PERIOD",
                              "INDICATOR", "OBS_VALUE", output_path = d, verbose = FALSE),
-    "^\\[cso_toolkit\\.generate_markdown_report\\] Input CSV not found")
+    "^\\[cso_toolkit\\.dw_generate_markdown_report\\] Input CSV not found")
   expect_false(file.exists(file.path(d, "absent.md")))
 })
 
@@ -42,7 +42,7 @@ MD_CSV <- c("REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE",
 md_report <- function(d, ..., csv = MD_CSV, name = "in.csv", output_path = d) {
   f <- file.path(d, name)
   writeLines(csv, f)
-  generate_markdown_report(f, ..., output_path = output_path, verbose = FALSE)
+  dw_generate_markdown_report(f, ..., output_path = output_path, verbose = FALSE)
   readLines(file.path(if (is.null(output_path)) "." else output_path,
                       sub("\\.csv$", ".md", name)))
 }
@@ -83,7 +83,7 @@ test_that("an absent value column warns with the envelope and skips the summarie
     md_report(d, "REF_AREA", "TIME_PERIOD", "INDICATOR", "nope"),
     warning = function(w) { msgs <<- c(msgs, conditionMessage(w)); invokeRestart("muffleWarning") })
   expect_length(msgs, 3)
-  for (m in msgs) expect_envelope(m, "generate_markdown_report")
+  for (m in msgs) expect_envelope(m, "dw_generate_markdown_report")
   expect_match(msgs[1], "Column 'nope' not found in data. Skipping summary statistics for 'REF_AREA'.",
                fixed = TRUE)
   expect_match(msgs[1], "Data columns: REF_AREA, TIME_PERIOD, INDICATOR, OBS_VALUE", fixed = TRUE)
@@ -102,13 +102,13 @@ test_that("the report goes to the working folder by default, and a missing outpu
   expect_true("- **Number of Observations**: 3" %in% md)
 })
 
-test_that("process_all_csv_files writes one report per .csv in the folder, not below it", {
+test_that("dw_process_all_csv_files writes one report per .csv in the folder, not below it", {
   skip_if_not_installed("readr")
   d <- withr::local_tempdir()
   src <- file.path(d, "src"); out <- file.path(d, "out")
   dir.create(file.path(src, "sub"), recursive = TRUE); dir.create(out)
   for (f in c("a.csv", "b.csv", "a.csv.bak", "notes.txt", file.path("sub", "c.csv"))) writeLines(MD_CSV, file.path(src, f))
-  process_all_csv_files(src, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
+  dw_process_all_csv_files(src, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
                         output_path = out, verbose = FALSE)
   expect_identical(sort(list.files(out)), c("a.md", "b.md"))
   expect_true("- **Filename**: b.csv" %in% readLines(file.path(out, "b.md")))

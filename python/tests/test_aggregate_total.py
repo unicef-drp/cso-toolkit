@@ -1,4 +1,4 @@
-"""Tests for ``aggregate_data_v2(method="total")``.
+"""Tests for ``dw_aggregate_data_v2(method="total")``.
 
 Python mirror of ``r/tests/testthat/test-aggregate-data-v2-total.R``.
 ``"total"`` returns an additive count or stock total (``sum(value)``) for
@@ -38,7 +38,7 @@ def _bootstrap_package() -> None:
 
 _bootstrap_package()
 
-from cso_toolkit import aggregate_data_v2  # noqa: E402
+from cso_toolkit import dw_aggregate_data_v2  # noqa: E402
 
 
 def _agg(out: pd.DataFrame, code: str) -> float:
@@ -52,7 +52,7 @@ def test_total_sums_values_per_group_and_global() -> None:
         "value": [100, 200, 50, 25],
         "weight": [10, 20, 5, 5],
     })
-    out = aggregate_data_v2(df, value="value", weight="weight",
+    out = dw_aggregate_data_v2(df, value="value", weight="weight",
                             by=["Region_Code"], method="total",
                             global_=True, global_label="WORLD")
     assert _agg(out, "R1") == 300    # 100 + 200
@@ -67,7 +67,7 @@ def test_total_ignores_the_weight_scale() -> None:
         "value": [40, 60],
         "weight": [1, 1000],
     })
-    out = aggregate_data_v2(df, value="value", weight="weight",
+    out = dw_aggregate_data_v2(df, value="value", weight="weight",
                             by=["Region_Code"], method="total", global_=False)
     assert _agg(out, "R1") == 100
 
@@ -79,7 +79,7 @@ def test_sum_still_returns_the_weighted_rate() -> None:
         "value": [50, 50],
         "weight": [10, 30],
     })
-    out = aggregate_data_v2(df, value="value", weight="weight",
+    out = dw_aggregate_data_v2(df, value="value", weight="weight",
                             by=["Region_Code"], method="sum", global_=False)
     # (50 + 50) / (10 + 30) * 100 = 250
     assert _agg(out, "R1") == 250
@@ -92,7 +92,7 @@ def test_total_drops_missing_values() -> None:
         "value": [100, None, 200],
         "weight": [10, 10, 10],
     })
-    out = aggregate_data_v2(df, value="value", weight="weight",
+    out = dw_aggregate_data_v2(df, value="value", weight="weight",
                             by=["Region_Code"], method="total", global_=False)
     assert _agg(out, "R1") == 300
 
@@ -105,7 +105,7 @@ def test_total_of_a_group_with_no_values_is_zero() -> None:
         "value": [None, None, 5],
         "weight": [10, 10, 10],
     })
-    out = aggregate_data_v2(df, value="value", weight="weight",
+    out = dw_aggregate_data_v2(df, value="value", weight="weight",
                             by=["Region_Code"], method="total", global_=False)
     assert _agg(out, "R1") == 0
     assert _agg(out, "R2") == 5
@@ -119,7 +119,7 @@ def test_total_respects_the_coverage_threshold() -> None:
         "value": [7, None, 5],
         "weight": [10, 30, 10],
     })
-    out = aggregate_data_v2(df, value="value", weight="weight",
+    out = dw_aggregate_data_v2(df, value="value", weight="weight",
                             by=["Region_Code"], method="total",
                             global_=False, coverage_threshold=0.5)
     assert pd.isna(_agg(out, "R1"))
@@ -129,5 +129,5 @@ def test_total_respects_the_coverage_threshold() -> None:
 def test_unknown_method_names_total_in_the_message() -> None:
     df = pd.DataFrame({"Region_Code": ["R1"], "value": [1], "weight": [1]})
     with pytest.raises(ValueError, match="total"):
-        aggregate_data_v2(df, value="value", weight="weight",
+        dw_aggregate_data_v2(df, value="value", weight="weight",
                           by=["Region_Code"], method="count")

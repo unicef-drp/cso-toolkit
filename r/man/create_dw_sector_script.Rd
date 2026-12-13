@@ -39,7 +39,7 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 Invisibly, the path of the file written.
 }
 \description{
-Thin convenience wrapper around [`create_sector_script()`] that fills in
+Thin convenience wrapper around [`dw_create_sector_script()`] that fills in
 the DW-Production layout: scripts land at
 `01_dw_prep/012_codes/<sector_code>/00_run_<sector_code>.R`, input under
 `01_dw_prep/011_rawdata/<sector_code>`, output under
@@ -54,13 +54,13 @@ path <- create_dw_sector_script("WASH", "ws", project_root = d, verbose = FALSE)
 sub(d, "", path, fixed = TRUE)
 }
 \seealso{
-[create_sector_script()] (the generic underlying helper).
+[dw_create_sector_script()] (the generic underlying helper).
 
 Other scaffolding: 
 \code{\link{create_official_stats_project}()},
-\code{\link{create_profile}()},
+\code{\link{dw_profile_create}()},
 \code{\link{create_research_project}()},
-\code{\link{create_sector_script}()},
-\code{\link{review_profile}()}
+\code{\link{dw_create_sector_script}()},
+\code{\link{dw_profile_review}()}
 }
 \concept{scaffolding}

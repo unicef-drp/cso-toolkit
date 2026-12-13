@@ -249,30 +249,30 @@ expect(
     lambda: cso_toolkit.dw_api_cached(api="uis", cache_key="never_cached_anything"),
 )
 
-# --- aggregate_data: bad method ---
+# --- dw_aggregate_data: bad method ---
 df_agg = pd.DataFrame({"by": ["A"], "val": [1.0], "wt": [1.0]})
 expect(
-    "aggregate_data bad method",
+    "dw_aggregate_data bad method",
     ValueError,
-    lambda: cso_toolkit.aggregate_data(
+    lambda: cso_toolkit.dw_aggregate_data(
         df_agg, value="val", weight="wt", by=["by"], method="bogus",
     ),
 )
 
-# --- aggregate_data: missing column ---
+# --- dw_aggregate_data: missing column ---
 expect(
-    "aggregate_data missing column",
+    "dw_aggregate_data missing column",
     KeyError,
-    lambda: cso_toolkit.aggregate_data(
+    lambda: cso_toolkit.dw_aggregate_data(
         df_agg, value="missing_col", weight="wt", by=["by"],
     ),
 )
 
-# --- aggregate_data_v2: bad threshold ---
+# --- dw_aggregate_data_v2: bad threshold ---
 expect(
-    "aggregate_data_v2 bad threshold",
+    "dw_aggregate_data_v2 bad threshold",
     ValueError,
-    lambda: cso_toolkit.aggregate_data_v2(
+    lambda: cso_toolkit.dw_aggregate_data_v2(
         df_agg, value="val", weight="wt", by=["by"], coverage_threshold=2.5,
     ),
 )
@@ -295,59 +295,59 @@ expect(
     ),
 )
 
-# --- generate_markdown_report: missing input file ---
+# --- dw_generate_markdown_report: missing input file ---
 expect(
-    "generate_markdown_report missing file",
+    "dw_generate_markdown_report missing file",
     FileNotFoundError,
-    lambda: cso_toolkit.generate_markdown_report(
+    lambda: cso_toolkit.dw_generate_markdown_report(
         "/nonexistent/foo.csv",
         country_column="c", year_column="y",
         indicator_column="i", value_column="v",
     ),
 )
 
-# --- create_sector_script: overwrite=False existing ---
+# --- dw_create_sector_script: overwrite=False existing ---
 with tempfile.TemporaryDirectory() as tdir:
-    cso_toolkit.create_sector_script("WASH", "ws", base_dir=tdir)
+    cso_toolkit.dw_create_sector_script("WASH", "ws", base_dir=tdir)
     expect(
-        "create_sector_script overwrite=False existing",
+        "dw_create_sector_script overwrite=False existing",
         FileExistsError,
-        lambda: cso_toolkit.create_sector_script(
+        lambda: cso_toolkit.dw_create_sector_script(
             "WASH", "ws", base_dir=tdir, overwrite=False,
         ),
     )
 
-# --- create_profile: overwrite=False existing ---
+# --- dw_profile_create: overwrite=False existing ---
 with tempfile.TemporaryDirectory() as tdir:
-    cso_toolkit.create_profile("X", output_path=tdir)
+    cso_toolkit.dw_profile_create("X", output_path=tdir)
     expect(
-        "create_profile overwrite=False existing",
+        "dw_profile_create overwrite=False existing",
         FileExistsError,
-        lambda: cso_toolkit.create_profile("X", output_path=tdir, overwrite=False),
+        lambda: cso_toolkit.dw_profile_create("X", output_path=tdir, overwrite=False),
     )
 
-# --- review_profile: missing file ---
+# --- dw_profile_review: missing file ---
 expect(
-    "review_profile missing file",
+    "dw_profile_review missing file",
     FileNotFoundError,
-    lambda: cso_toolkit.review_profile("/nonexistent/profile.py", verbose=False),
+    lambda: cso_toolkit.dw_profile_review("/nonexistent/profile.py", verbose=False),
 )
 
-# --- test_scripts: missing path ---
+# --- dw_test_scripts: missing path ---
 expect(
-    "test_scripts missing path",
+    "dw_test_scripts missing path",
     FileNotFoundError,
-    lambda: cso_toolkit.test_scripts("/nonexistent/dir", verbose=False),
+    lambda: cso_toolkit.dw_test_scripts("/nonexistent/dir", verbose=False),
 )
 
-# --- test_scripts: error_on_violation triggers ---
+# --- dw_test_scripts: error_on_violation triggers ---
 with tempfile.TemporaryDirectory() as tdir:
     bad = Path(tdir) / "bad.py"
     bad.write_text("import pandas as pd\ndf = pd.read_csv('x.csv')\n", encoding="utf-8")
     expect(
-        "test_scripts error_on_violation",
+        "dw_test_scripts error_on_violation",
         RuntimeError,
-        lambda: cso_toolkit.test_scripts(
+        lambda: cso_toolkit.dw_test_scripts(
             bad, error_on_violation=True, verbose=False,
         ),
     )

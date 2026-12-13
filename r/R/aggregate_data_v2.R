@@ -2,7 +2,7 @@
 # Aggregate Data Function v2.0 - PROPOSED IMPROVEMENTS
 # =============================================================================
 #
-# This file contains the proposed improved version of aggregate_data()
+# This file contains the proposed improved version of dw_aggregate_data()
 # designed to be relevant for ALL sectors in DW-Production.
 #
 # Author: D&A Team
@@ -12,14 +12,14 @@
 
 # NOTE: `.cso_require()` lives in zzz.R as a single shared helper.
 # Dependency checks happen INSIDE the public function bodies (see
-# aggregate_data_v2() below), not at file source-time, so vendoring
+# dw_aggregate_data_v2() below), not at file source-time, so vendoring
 # this file into a consumer's 00_functions/ without dplyr installed
 # only fails on first call -- not at source().
 #
 # v0.4.4 (#36): we also define a local fallback for `.cso_require()`
 # so this file is safe to source STANDALONE (without `zzz.R` having
 # been sourced first). Without the fallback, calling
-# `aggregate_data_v2(...)` after a bare `source("aggregate_data_v2.R")`
+# `dw_aggregate_data_v2(...)` after a bare `source("aggregate_data_v2.R")`
 # errored with "could not find function .cso_require". The check is
 # `exists(..., inherits = TRUE)`, so when `zzz.R` has already been
 # sourced into `.GlobalEnv` the shared helper wins and nothing is
@@ -51,7 +51,7 @@ if (!exists(".cso_require", mode = "function", inherits = TRUE)) {
 # installed package already provides the pipe via its NAMESPACE
 # importFrom.
 if (!exists("%>%", mode = "function", inherits = TRUE)) {
-	.cso_require("magrittr", where = "aggregate_data_v2")
+	.cso_require("magrittr", where = "dw_aggregate_data_v2")
 	`%>%` <- magrittr::`%>%`
 }
 
@@ -89,9 +89,9 @@ if (!exists(".cso_wmean", mode = "function", inherits = TRUE)) {
 #' @param validate Logical. Perform input validation? Default TRUE.
 #'
 #' @return A data frame with aggregated data including requested metadata columns.
-#' @seealso [aggregate_data()] for the v1 signature kept for back-compat;
-#'   [generate_agg_footnote()] for the standard footnote string;
-#'   [apply_time_window()] to filter to the latest observation in a window.
+#' @seealso [dw_aggregate_data()] for the v1 signature kept for back-compat;
+#'   [dw_generate_agg_footnote()] for the standard footnote string;
+#'   [dw_apply_time_window()] to filter to the latest observation in a window.
 #' @family aggregate
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -106,13 +106,13 @@ if (!exists(".cso_wmean", mode = "function", inherits = TRUE)) {
 #'                  pop      = c(1, 3, 2, 2))
 #'
 #' # Population-weighted mean per region, plus a WORLD row
-#' aggregate_data_v2(df, value = "value", weight = "pop", by = "region")
+#' dw_aggregate_data_v2(df, value = "value", weight = "pop", by = "region")
 #'
 #' # Plain totals per region, without the WORLD row
-#' aggregate_data_v2(df, value = "value", weight = "pop", by = "region",
+#' dw_aggregate_data_v2(df, value = "value", weight = "pop", by = "region",
 #'                   method = "total", global = FALSE)
 #' @export
-aggregate_data_v2 <- function(data,
+dw_aggregate_data_v2 <- function(data,
                               value, 
                               weight, 
                               by, 
@@ -129,7 +129,7 @@ aggregate_data_v2 <- function(data,
                               verbose = NULL,
                               debug = NULL) {
 
-  .cso_require(c("dplyr", "tidyr", "rlang"), where = "aggregate_data_v2")
+  .cso_require(c("dplyr", "tidyr", "rlang"), where = "dw_aggregate_data_v2")
 
   if (validate) {
     required_cols <- unique(c(value, weight, by))
@@ -138,20 +138,20 @@ aggregate_data_v2 <- function(data,
       present <- paste(utils::head(names(data), 10), collapse = ", ")
       if (length(names(data)) > 10) present <- paste0(present, "...")
       stop(sprintf(
-        "[cso_toolkit.aggregate_data_v2] Missing required column(s): %s\n  Data columns: %s\n  Fix: check column spelling / casing for `value =`, `weight =`, and each entry of `by =`.",
+        "[cso_toolkit.dw_aggregate_data_v2] Missing required column(s): %s\n  Data columns: %s\n  Fix: check column spelling / casing for `value =`, `weight =`, and each entry of `by =`.",
         paste(missing_cols, collapse = ", "), present
       ), call. = FALSE)
     }
     if (country.coverage && !country_id %in% names(data)) {
       warning(sprintf(
-        "[cso_toolkit.aggregate_data_v2] `country_id` column '%s' not found. Country coverage will use row count instead, which may overcount when a country has multiple rows.",
+        "[cso_toolkit.dw_aggregate_data_v2] `country_id` column '%s' not found. Country coverage will use row count instead, which may overcount when a country has multiple rows.",
         country_id
       ), call. = FALSE)
     }
     if (!is.null(coverage_threshold)) {
       if (coverage_threshold < 0 || coverage_threshold > 1) {
         stop(sprintf(
-          "[cso_toolkit.aggregate_data_v2] `coverage_threshold` must be between 0 and 1; got %s.\n  Fix: pass a fraction in [0, 1]; common UNICEF default is 0.5 (50%% population coverage required).",
+          "[cso_toolkit.dw_aggregate_data_v2] `coverage_threshold` must be between 0 and 1; got %s.\n  Fix: pass a fraction in [0, 1]; common UNICEF default is 0.5 (50%% population coverage required).",
           format(coverage_threshold)
         ), call. = FALSE)
       }
@@ -160,13 +160,13 @@ aggregate_data_v2 <- function(data,
 
   # match.arg()'s own error has no envelope; give Python's.
   method <- tryCatch(match.arg(method), error = function(e) stop(sprintf(
-    "[cso_toolkit.aggregate_data_v2] `method` must be one of ('weighted_mean', 'mean', 'sum', 'proportion', 'total'); got '%s'.\n  Fix: pick the aggregation method that matches the indicator semantics -- weighted_mean for rates, total for additive counts (sum returns a population-weighted rate), proportion for indicators expressed as percentages.",
+    "[cso_toolkit.dw_aggregate_data_v2] `method` must be one of ('weighted_mean', 'mean', 'sum', 'proportion', 'total'); got '%s'.\n  Fix: pick the aggregation method that matches the indicator semantics -- weighted_mean for rates, total for additive counts (sum returns a population-weighted rate), proportion for indicators expressed as percentages.",
     paste(method, collapse = "', '")
   ), call. = FALSE))
 
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-  .dw_msg("aggregate_data_v2", "aggregating '", value, "' by [", paste(by, collapse = ", "), "] (method=", method, ")", v = v)
-  .dw_dbg("aggregate_data_v2", "input ", nrow(data), " x ", ncol(data), " | weight=", weight, " | country_id=", country_id, " | global=", global, " | coverage_threshold=", if (is.null(coverage_threshold)) "NULL" else format(coverage_threshold), d = d)
+  .dw_msg("dw_aggregate_data_v2", "aggregating '", value, "' by [", paste(by, collapse = ", "), "] (method=", method, ")", v = v)
+  .dw_dbg("dw_aggregate_data_v2", "input ", nrow(data), " x ", ncol(data), " | weight=", weight, " | country_id=", country_id, " | global=", global, " | coverage_threshold=", if (is.null(coverage_threshold)) "NULL" else format(coverage_threshold), d = d)
 
   value_sym   <- rlang::sym(value)
   weight_sym  <- rlang::sym(weight)
@@ -260,8 +260,8 @@ aggregate_data_v2 <- function(data,
   if (number.affected && method == "proportion") output_cols <- c(output_cols, "Number_Affected")
 
   result <- aggregated_data %>% dplyr::select(dplyr::all_of(output_cols))
-  .dw_dbg("aggregate_data_v2", "output cols: ", paste(output_cols, collapse = ", "), d = d)
-  .dw_msg("aggregate_data_v2", "produced ", nrow(result), " x ", ncol(result), " aggregate row(s)", v = v)
+  .dw_dbg("dw_aggregate_data_v2", "output cols: ", paste(output_cols, collapse = ", "), d = d)
+  .dw_msg("dw_aggregate_data_v2", "produced ", nrow(result), " x ", ncol(result), " aggregate row(s)", v = v)
   result
 }
 
@@ -289,7 +289,7 @@ aggregate_data_v2 <- function(data,
 #'
 #' @return Character. A single-line footnote.
 #'
-#' @seealso [aggregate_data_v2()] (typically the producer of the
+#' @seealso [dw_aggregate_data_v2()] (typically the producer of the
 #'   coverage numbers fed into this footnote).
 #' @family aggregate
 #' @param verbose Logical or `NULL`. Show high-level progress and result
@@ -299,15 +299,15 @@ aggregate_data_v2 <- function(data,
 #'   `NULL` (default) inherits `getOption("dw.debug", FALSE)`; implies
 #'   `verbose`. See [dw_verbosity()].
 #' @examples
-#' generate_agg_footnote(country_coverage = 42, total_countries = 54,
+#' dw_generate_agg_footnote(country_coverage = 42, total_countries = 54,
 #'                       pop_coverage = 0.87,
 #'                       start_year = 2018, end_year = 2023)
 #'
 #' # Name the countries kept outside the window, and those dropped
-#' generate_agg_footnote(42, 54, 0.87, 2018, 2023,
+#' dw_generate_agg_footnote(42, 54, 0.87, 2018, 2023,
 #'                       exemptions = "AAA", exclusions = c("BBB", "CCC"))
 #' @export
-generate_agg_footnote <- function(country_coverage,
+dw_generate_agg_footnote <- function(country_coverage,
                                   total_countries,
                                   pop_coverage,
                                   start_year = NULL,
@@ -317,8 +317,8 @@ generate_agg_footnote <- function(country_coverage,
                                   verbose = NULL,
                                   debug = NULL) {
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-  .dw_msg("generate_agg_footnote", "building footnote for ", country_coverage, "/", total_countries, " countries", v = v)
-  .dw_dbg("generate_agg_footnote", "pop_coverage=", round(pop_coverage * 100), "% | years=", if (is.null(start_year)) "NA" else start_year, "-", if (is.null(end_year)) "NA" else end_year, " | exemptions=", length(exemptions), " | exclusions=", length(exclusions), d = d)
+  .dw_msg("dw_generate_agg_footnote", "building footnote for ", country_coverage, "/", total_countries, " countries", v = v)
+  .dw_dbg("dw_generate_agg_footnote", "pop_coverage=", round(pop_coverage * 100), "% | years=", if (is.null(start_year)) "NA" else start_year, "-", if (is.null(end_year)) "NA" else end_year, " | exemptions=", length(exemptions), " | exclusions=", length(exclusions), d = d)
   footnote <- paste0(
     country_coverage, "/", total_countries, " countries (",
     round(pop_coverage * 100), " % population coverage)"
@@ -335,7 +335,7 @@ generate_agg_footnote <- function(country_coverage,
   if (!is.null(exclusions) && length(exclusions) > 0) {
     footnote <- paste0(footnote, ". Exclusions: ", paste(exclusions, collapse = ", "))
   }
-  .dw_msg("generate_agg_footnote", "footnote: ", footnote, v = v)
+  .dw_msg("dw_generate_agg_footnote", "footnote: ", footnote, v = v)
   footnote
 }
 
@@ -360,7 +360,7 @@ generate_agg_footnote <- function(country_coverage,
 #' @return A data frame with one row per country (or none for countries
 #'   that failed both window and exemption tests).
 #'
-#' @seealso [aggregate_data_v2()] (typical downstream consumer of the
+#' @seealso [dw_aggregate_data_v2()] (typical downstream consumer of the
 #'   windowed slice).
 #' @family aggregate
 #' @param verbose Logical or `NULL`. Show high-level progress and result
@@ -375,13 +375,13 @@ generate_agg_footnote <- function(country_coverage,
 #'                  OBS_VALUE   = c(1, 2, 3, 4))
 #'
 #' # Latest observation per country, if it falls in 2018-2023: BBB drops out
-#' apply_time_window(df, start_year = 2018, end_year = 2023)
+#' dw_apply_time_window(df, start_year = 2018, end_year = 2023)
 #'
 #' # Keep BBB's latest value although it is older; drop CCC altogether
-#' apply_time_window(df, start_year = 2018, end_year = 2023,
+#' dw_apply_time_window(df, start_year = 2018, end_year = 2023,
 #'                   exemptions = "BBB", exclusions = "CCC")
 #' @export
-apply_time_window <- function(data,
+dw_apply_time_window <- function(data,
                               country_col = "REF_AREA",
                               time_col = "TIME_PERIOD",
                               start_year,
@@ -390,12 +390,12 @@ apply_time_window <- function(data,
                               exclusions = NULL,
                               verbose = NULL,
                               debug = NULL) {
-  .cso_require(c("dplyr", "rlang"), where = "apply_time_window")
+  .cso_require(c("dplyr", "rlang"), where = "dw_apply_time_window")
   country_sym <- rlang::sym(country_col)
   time_sym <- rlang::sym(time_col)
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-  .dw_msg("apply_time_window", "selecting latest obs per '", country_col, "' within [", start_year, ", ", end_year, "]", v = v)
-  .dw_dbg("apply_time_window", "input ", nrow(data), " rows | time_col=", time_col, " | exemptions=", length(exemptions), " | exclusions=", length(exclusions), d = d)
+  .dw_msg("dw_apply_time_window", "selecting latest obs per '", country_col, "' within [", start_year, ", ", end_year, "]", v = v)
+  .dw_dbg("dw_apply_time_window", "input ", nrow(data), " rows | time_col=", time_col, " | exemptions=", length(exemptions), " | exclusions=", length(exclusions), d = d)
   out <- data %>%
     dplyr::filter(!(!!country_sym %in% exclusions)) %>%
     dplyr::group_by(!!country_sym) %>%
@@ -410,40 +410,37 @@ apply_time_window <- function(data,
     # Drop only the four helper columns: a user column whose name starts
     # with "." was dropped too (Python dropped "_" names the same way).
     dplyr::select(-dplyr::all_of(c(".year_rank", ".in_window", ".is_exempt", ".eligible")))
-  .dw_msg("apply_time_window", "kept ", nrow(out), " row(s) (", nrow(data), " in)", v = v)
+  .dw_msg("dw_apply_time_window", "kept ", nrow(out), " row(s) (", nrow(data), " in)", v = v)
   out
 }
 
-## Note on `aggregate_data()` (the v1 signature):
-## A legacy `aggregate_data()` is provided by `aggregate_data.R` (separate
+## Note on `dw_aggregate_data()` (the v1 signature):
+## A legacy `dw_aggregate_data()` is provided by `aggregate_data.R` (separate
 ## file). Defining it here too would shadow the legacy definition based on
 ## source order, which is fragile. If you want the v2 behaviour through the
-## v1 signature, call `aggregate_data_v2(..., global_label = "World",
+## v1 signature, call `dw_aggregate_data_v2(..., global_label = "World",
 ## validate = FALSE)` explicitly.
 
-# =============================================================================
-# v0.4.4 — dw_-prefixed canonical alias (issue #36)
-# =============================================================================
-# Toolkit-export naming consolidates around the `dw_` prefix in v0.4.x;
-# the non-prefixed names here predate that convention. Adding the alias
-# lets consumers migrate at their own pace. The follow-up issue (filed
-# alongside this PR) tracks the rest of the un-prefixed exports
-# (aggregate_data, generate_markdown_report, apply_time_window,
-# generate_agg_footnote, create_profile, review_profile, test_scripts,
-# create_dw_sector_script).
+# -----------------------------------------------------------------------------
+# Old names (#363): each is a copy of the function under its new name, whose
+# body first warns once a session that the old name is deprecated. Defined in
+# this file so that a repository that vendors only this file keeps them.
+# -----------------------------------------------------------------------------
 
-#' @rdname aggregate_data_v2
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
 #' @export
-dw_aggregate_data_v2 <- aggregate_data_v2
+aggregate_data_v2 <- dw_aggregate_data_v2
+body(aggregate_data_v2) <- call("{", quote(.dw_deprecate_once("aggregate_data_v2", "dw_aggregate_data_v2")), body(dw_aggregate_data_v2))
 
-# =============================================================================
-# v0.4.5 — dw_-prefixed canonical aliases for the other two exports in this file (#42)
-# =============================================================================
-
-#' @rdname generate_agg_footnote
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
 #' @export
-dw_generate_agg_footnote <- generate_agg_footnote
+generate_agg_footnote <- dw_generate_agg_footnote
+body(generate_agg_footnote) <- call("{", quote(.dw_deprecate_once("generate_agg_footnote", "dw_generate_agg_footnote")), body(dw_generate_agg_footnote))
 
-#' @rdname apply_time_window
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
 #' @export
-dw_apply_time_window <- apply_time_window
+apply_time_window <- dw_apply_time_window
+body(apply_time_window) <- call("{", quote(.dw_deprecate_once("apply_time_window", "dw_apply_time_window")), body(dw_apply_time_window))

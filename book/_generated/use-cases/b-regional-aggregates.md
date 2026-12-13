@@ -54,7 +54,7 @@ regions <- data.frame(REF_AREA = regions$REF_AREA, region = regions$GROUP)
 # 3. The latest value per country in 2018-2023; CCC's older value is kept
 #    on purpose (an exemption) and FFF has none in the window
 national <- read.csv(file.path(fixtures, "national.csv"))
-latest <- apply_time_window(national, start_year = 2018, end_year = 2023,
+latest <- dw_apply_time_window(national, start_year = 2018, end_year = 2023,
                             exemptions = "CCC")
 latest$TIME_PERIOD <- 2023L  # reported as the window's last year
 
@@ -68,9 +68,9 @@ latest <- dw_merge(latest, regions, by = "REF_AREA", how = "1:1")
 frame <- merge(regions, pop[, c("REF_AREA", "population")], by = "REF_AREA")
 frame <- merge(frame, latest[, c("REF_AREA", "OBS_VALUE")], by = "REF_AREA",
                all.x = TRUE)
-agg <- as.data.frame(aggregate_data_v2(frame, value = "OBS_VALUE",
+agg <- as.data.frame(dw_aggregate_data_v2(frame, value = "OBS_VALUE",
                                        weight = "population", by = "region"))
-first <- as.data.frame(aggregate_data(frame, value = "OBS_VALUE",
+first <- as.data.frame(dw_aggregate_data(frame, value = "OBS_VALUE",
                                       weight = "population", by = "region",
                                       method = "weighted_mean"))
 
@@ -81,7 +81,7 @@ one_call <- dw_aggregate_groupings(latest, value = "OBS_VALUE",
 
 # 7. The footnote for the world aggregate
 world <- agg[agg$region == "WORLD", ]
-footnote <- generate_agg_footnote(country_coverage = world$Country_Coverage,
+footnote <- dw_generate_agg_footnote(country_coverage = world$Country_Coverage,
                                   total_countries = world$Total_Countries,
                                   pop_coverage = world$Pop_Covered,
                                   start_year = 2018, end_year = 2023,
@@ -153,9 +153,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from cso_toolkit import (_state, aggregate_data, aggregate_data_v2, apply_time_window,
+from cso_toolkit import (_state, dw_aggregate_data, dw_aggregate_data_v2, dw_apply_time_window,
                          dw_aggregate_groupings, dw_groupings, dw_merge, dw_nestweight, dw_pop,
-                         dw_save, dw_verbosity, generate_agg_footnote)
+                         dw_save, dw_verbosity, dw_generate_agg_footnote)
 
 fixtures = Path(os.environ.get("CSO_FIXTURES", "conformance/fixtures")) / "use_cases"
 
@@ -188,7 +188,7 @@ regions = pd.DataFrame({"REF_AREA": regions["REF_AREA"], "region": regions["GROU
 # 3. The latest value per country in 2018-2023; CCC's older value is kept
 #    on purpose (an exemption) and FFF has none in the window
 national = pd.read_csv(fixtures / "national.csv")
-latest = apply_time_window(national, start_year=2018, end_year=2023, exemptions=["CCC"])
+latest = dw_apply_time_window(national, start_year=2018, end_year=2023, exemptions=["CCC"])
 latest["TIME_PERIOD"] = 2023  # reported as the window's last year
 
 # 4. Weights and regions, one row each per country
@@ -199,8 +199,8 @@ latest = dw_merge(latest, regions, by=["REF_AREA"], how="1:1")
 #    FFF has a population but no value, so it lowers the coverage.
 frame = regions.merge(pop[["REF_AREA", "population"]], on="REF_AREA")
 frame = frame.merge(latest[["REF_AREA", "OBS_VALUE"]], on="REF_AREA", how="left")
-agg = aggregate_data_v2(frame, value="OBS_VALUE", weight="population", by=["region"])
-first = aggregate_data(frame, value="OBS_VALUE", weight="population", by=["region"],
+agg = dw_aggregate_data_v2(frame, value="OBS_VALUE", weight="population", by=["region"])
+first = dw_aggregate_data(frame, value="OBS_VALUE", weight="population", by=["region"],
                        method="weighted_mean")
 
 # 6. The same regional means in one call, from the release and the cached
@@ -209,7 +209,7 @@ one_call = dw_aggregate_groupings(latest, value="OBS_VALUE", groupings="MY_REGIO
 
 # 7. The footnote for the world aggregate
 world = agg[agg["region"] == "WORLD"].iloc[0]
-footnote = generate_agg_footnote(country_coverage=world["Country_Coverage"],
+footnote = dw_generate_agg_footnote(country_coverage=world["Country_Coverage"],
                                  total_countries=world["Total_Countries"],
                                  pop_coverage=world["Pop_Covered"],
                                  start_year=2018, end_year=2023, exemptions=["CCC"])

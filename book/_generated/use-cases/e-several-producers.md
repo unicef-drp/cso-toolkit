@@ -45,7 +45,7 @@ refused <- tryCatch({
 # 5. After checking the file, the producer takes it over; the sidecar says so
 dw_save(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 5)), path = out,
         overwrite = TRUE, takeover = TRUE)
-sidecar <- dw_read_provenance(out)
+sidecar <- dw_provenance_read(out)
 
 result <- data.frame(
   step = c("model_before", "model_after", "out_of_band_write_refused",
@@ -83,7 +83,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from cso_toolkit import (_state, dw_collaboration, dw_read_provenance, dw_save,
+from cso_toolkit import (_state, dw_collaboration, dw_provenance_read, dw_save,
                          dw_set_collaboration, dw_verbosity)
 
 dw_verbosity(verbose=False)
@@ -115,7 +115,7 @@ except Exception as e:  # the refusal names the out-of-band change
 # 5. After checking the file, the producer takes it over; the sidecar says so
 dw_save(pd.DataFrame({"REF_AREA": ["AAA", "BBB"], "OBS_VALUE": [1, 5]}), out,
         overwrite=True, takeover=True)
-sidecar = dw_read_provenance(out)
+sidecar = dw_provenance_read(out)
 
 result = pd.DataFrame({
     "step": ["model_before", "model_after", "out_of_band_write_refused",

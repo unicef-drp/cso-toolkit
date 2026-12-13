@@ -1,0 +1,56 @@
+"""Tests for tools/check_names.py: the tree passes, and each rule catches a break."""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+_spec = importlib.util.spec_from_file_location("check_names", Path(__file__).with_name("check_names.py"))
+cn = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(cn)
+
+
+def test_this_tree_follows_the_naming_scheme():
+    assert cn.problems() == []
+
+
+def test_the_rename_tables_are_found_in_both_languages():
+    r, py = cn.r_renamed(), cn.python_renamed()
+    assert r == py
+    assert r["dw_read_provenance"] == "dw_provenance_read"
+    assert len(r) == 14
+
+
+def test_a_name_outside_the_scheme_is_reported():
+    out = cn.scheme_problems({"r": {"dw_ok", "cso_toolkit_ok", "bare_name", "old_one"}},
+                             old_names={"old_one"})
+    assert len(out) == 1 and "`bare_name`" in out[0]
+
+
+def test_tables_that_disagree_are_reported():
+    exports = {"r": {"a", "dw_a", "b", "dw_b"}, "python": {"a", "dw_a", "dw_b"}}
+    out = cn.renamed_problems({"a": "dw_a", "b": "dw_b"}, {"a": "dw_x"}, exports)
+    assert any("`b` is an old name in R only" in p for p in out)
+    assert any("renamed dw_a in R but dw_x in Python" in p for p in out)
+    assert any("python: `a` is renamed `dw_x`, which is not exported" in p for p in out)
+
+
+def test_an_old_name_that_is_not_exported_is_reported():
+    out = cn.renamed_problems({"a": "dw_a"}, {"a": "dw_a"}, {"r": {"dw_a"}, "python": {"a", "dw_a"}})
+    assert out == ["r: the old name `a` is not exported"]
+
+
+def test_a_name_defined_in_two_files_is_reported(tmp_path):
+    (tmp_path / "r" / "R").mkdir(parents=True)
+    (tmp_path / "python" / "src").mkdir(parents=True)
+    (tmp_path / "stata" / "src").mkdir(parents=True)
+    (tmp_path / "r" / "R" / "a.R").write_text("dw_x <- function() 1\n.helper <- function() 2\n")
+    (tmp_path / "r" / "R" / "b.R").write_text(".helper <- function() 3\n  dw_x <- 4  # indented: not top level\n")
+    (tmp_path / "python" / "src" / "a.py").write_text("def dw_y():\n    pass\n\ndef _private():\n    pass\n")
+    (tmp_path / "python" / "src" / "b.py").write_text("def dw_y():\n    pass\n\ndef _private():\n    pass\n")
+    (tmp_path / "stata" / "src" / "dw_z.ado").write_text("program define dw_z\nend\n")
+    (tmp_path / "stata" / "src" / "other.ado").write_text("cap program drop dw_z\nprogram define dw_z\nend\n")
+    out = cn.duplicate_problems(tmp_path)
+    assert any(p.startswith("R: `.helper` is defined in 2 files") for p in out)
+    assert any(p.startswith("Python: `dw_y` is defined in 2 files") for p in out)
+    assert any(p.startswith("Stata: `dw_z` is defined in 2 files") for p in out)
+    assert not any("_private" in p or "`dw_x`" in p for p in out)

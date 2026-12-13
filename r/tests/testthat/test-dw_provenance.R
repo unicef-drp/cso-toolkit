@@ -1,4 +1,4 @@
-# Regression suite for dw_read_provenance() and dw_provenance_diff() --
+# Regression suite for dw_provenance_read() and dw_provenance_diff() --
 # run-level comparison of two dw_save() outputs through their
 # .provenance.json sidecars (input record + output SHA-256).
 
@@ -15,34 +15,34 @@ INPUTS <- data.frame(file = c("2024/A_2024.csv", "2025/B_2025.csv"),
                      stringsAsFactors = FALSE)
 DF <- data.frame(k = c("x", "y"), v = c(1, 2), stringsAsFactors = FALSE)
 
-test_that("P1: dw_read_provenance reads the sidecar from the output or sidecar path", {
+test_that("P1: dw_provenance_read reads the sidecar from the output or sidecar path", {
   local_state()
   tdir <- local_tempdir()
   out <- save_run(tdir, DF, INPUTS)
-  p1 <- dw_read_provenance(out, verbose = FALSE)
-  p2 <- dw_read_provenance(paste0(out, ".provenance.json"), verbose = FALSE)
+  p1 <- dw_provenance_read(out, verbose = FALSE)
+  p2 <- dw_provenance_read(paste0(out, ".provenance.json"), verbose = FALSE)
   expect_identical(p1$sha256, p2$sha256)
   expect_s3_class(p1$metadata$inputs, "data.frame")
   expect_identical(p1$metadata$inputs$file, INPUTS$file)
 })
 
-test_that("P2: dw_read_provenance returns NULL when there is no sidecar", {
+test_that("P2: dw_provenance_read returns NULL when there is no sidecar", {
   tdir <- local_tempdir()
-  expect_null(dw_read_provenance(file.path(tdir, "none.csv"), verbose = FALSE))
+  expect_null(dw_provenance_read(file.path(tdir, "none.csv"), verbose = FALSE))
 })
 
 test_that("P3: an invalid sidecar stops with an envelope", {
   tdir <- local_tempdir()
   writeLines("{ not json", file.path(tdir, "bad.csv.provenance.json"))
-  err <- expect_error(dw_read_provenance(file.path(tdir, "bad.csv"), verbose = FALSE))
-  expect_envelope(err, "dw_read_provenance")
+  err <- expect_error(dw_provenance_read(file.path(tdir, "bad.csv"), verbose = FALSE))
+  expect_envelope(err, "dw_provenance_read")
 })
 
 test_that("P4: same inputs and same data -> reproduced", {
   local_state()
   tdir <- local_tempdir()
   out <- save_run(tdir, DF, INPUTS)
-  prev <- dw_read_provenance(out, verbose = FALSE)
+  prev <- dw_provenance_read(out, verbose = FALSE)
   save_run(tdir, DF, INPUTS)
   run <- dw_provenance_diff(prev, out, verbose = FALSE)
   expect_identical(run$status, "reproduced")
@@ -54,7 +54,7 @@ test_that("P5: same inputs, different data -> output_changed with a warning enve
   local_state()
   tdir <- local_tempdir()
   out <- save_run(tdir, DF, INPUTS)
-  prev <- dw_read_provenance(out, verbose = FALSE)
+  prev <- dw_provenance_read(out, verbose = FALSE)
   save_run(tdir, transform(DF, v = v * 10), INPUTS)
   w <- expect_warning(run <- dw_provenance_diff(prev, out, verbose = FALSE))
   expect_envelope(w, "dw_provenance_diff")
@@ -68,7 +68,7 @@ test_that("P6: inputs added, removed and changed are listed", {
   local_state()
   tdir <- local_tempdir()
   out <- save_run(tdir, DF, INPUTS)
-  prev <- dw_read_provenance(out, verbose = FALSE)
+  prev <- dw_provenance_read(out, verbose = FALSE)
   new_inputs <- data.frame(file = c("2024/A_2024.csv", "2023/C_2023.csv"),
                            sha256 = c("aaa-changed", "ccc"), origin = "local",
                            stringsAsFactors = FALSE)
@@ -94,7 +94,7 @@ test_that("P8: a sidecar without an input record -> no_input_record, outputs sti
   local_state()
   tdir <- local_tempdir()
   out <- save_run(tdir, DF)                    # no inputs record
-  prev <- dw_read_provenance(out, verbose = FALSE)
+  prev <- dw_provenance_read(out, verbose = FALSE)
   save_run(tdir, DF, INPUTS)
   run <- dw_provenance_diff(prev, out, verbose = FALSE)
   expect_identical(run$status, "no_input_record")

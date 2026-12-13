@@ -363,7 +363,7 @@ check[["contract-audit"]] <- function(name) {
   }
   ign <- c(".git", "renv", "packrat", "node_modules", ".Rproj.user", basename(td))
   hits <- do.call(rbind, lapply(paths, function(p) {
-    get("test_scripts", globalenv())(p, ignore_dirs = ign, verbose = FALSE)
+    get("dw_test_scripts", globalenv())(p, ignore_dirs = ign, verbose = FALSE)
   }))
   if (!is.null(hits) && nrow(hits) > 0) {
     cols <- intersect(c("file", "line", "rule"), names(hits))
@@ -376,7 +376,7 @@ check[["contract-audit"]] <- function(name) {
            why = "raw IO and HTTP calls bypass the dw_* wrappers, so they leave no provenance and ignore reviewer mode.",
            fix = "route the call through the dw_* wrapper the rule names, or mark a documented exception with `# cso-allow: <rule>` (handbook chapter 'Checks and CI').")
   } else {
-    report("PASS", name, sprintf("test_scripts(): no violations in %s", paste(paths, collapse = ", ")))
+    report("PASS", name, sprintf("dw_test_scripts(): no violations in %s", paste(paths, collapse = ", ")))
   }
 }
 

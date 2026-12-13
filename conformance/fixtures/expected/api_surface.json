@@ -383,11 +383,40 @@
       "verbose = NULL",
       "debug = NULL"
     ],
+    "dw_profile_create": [
+      "repo_name",
+      "project_title = repo_name",
+      "output_path = \".\"",
+      "include_dw_mode = TRUE",
+      "include_z_drive_check = FALSE",
+      "author = .dw_current_user()",
+      "overwrite = FALSE",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
+    "dw_profile_diff": [
+      "cmp",
+      "by",
+      "numeric_value_cols = NULL",
+      "top_n = 5L"
+    ],
+    "dw_profile_review": [
+      "path",
+      "require_dw_mode = TRUE",
+      "require_z_drive_check = FALSE",
+      "verbose = TRUE",
+      "debug = NULL"
+    ],
     "dw_provenance_diff": [
       "previous",
       "current",
       "inputs_key = \"inputs\"",
       "warn = TRUE",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
+    "dw_provenance_read": [
+      "path",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -418,6 +447,9 @@
       "verbose = NULL",
       "debug = NULL",
       "ref = NULL"
+    ],
+    "dw_require_no_api": [
+      "context = NULL"
     ],
     "dw_resolve_path": [
       "path = NULL",
@@ -909,11 +941,39 @@
       "value_column",
       "output_path=None"
     ],
+    "dw_profile_create": [
+      "repo_name",
+      "*",
+      "project_title=None",
+      "output_path='.'",
+      "include_dw_mode=True",
+      "include_z_drive_check=False",
+      "author=None",
+      "overwrite=False"
+    ],
+    "dw_profile_diff": [
+      "cmp",
+      "by",
+      "numeric_value_cols=None",
+      "top_n=5"
+    ],
+    "dw_profile_review": [
+      "path",
+      "*",
+      "require_dw_mode=True",
+      "require_z_drive_check=False",
+      "verbose=True"
+    ],
     "dw_provenance_diff": [
       "previous",
       "current",
       "inputs_key='inputs'",
       "warn=True",
+      "verbose=None",
+      "debug=None"
+    ],
+    "dw_provenance_read": [
+      "path",
       "verbose=None",
       "debug=None"
     ],
@@ -932,6 +992,9 @@
       "path",
       "verbose=None",
       "debug=None"
+    ],
+    "dw_require_no_api": [
+      "context=None"
     ],
     "dw_resolve_path": [
       "path=None",

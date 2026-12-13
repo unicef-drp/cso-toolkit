@@ -87,7 +87,7 @@ test_that("dw_aggregate_groupings renames Aggregate to caller's value column (#2
   # The caller's `value` column must exist on the output and carry the
   # regional aggregate values for the regional rows.
   expect_true("OBS_VALUE" %in% names(out))
-  # The literal "Aggregate" column from aggregate_data_v2() must NOT
+  # The literal "Aggregate" column from dw_aggregate_data_v2() must NOT
   # leak through to the dw_aggregate_groupings output (pre-#27 it stayed because
   # dw_aggregate_groupings never renamed it back to the caller's value name).
   expect_false("Aggregate" %in% names(out))
@@ -115,7 +115,7 @@ test_that("dw_aggregate_groupings errors on value-arg collision with metadata co
     REF_AREA    = c("BFA", "MLI"),
     INDICATOR   = c("A", "A"),
     TIME_PERIOD = c(2023, 2023),
-    # User unwisely names their value column after aggregate_data_v2's
+    # User unwisely names their value column after dw_aggregate_data_v2's
     # built-in metadata column.
     Pop_Covered = c(0.5, 0.5),
     stringsAsFactors = FALSE
@@ -415,7 +415,7 @@ test_that("a value column other than OBS_VALUE is weighted by population, not by
   expect_false("OBS_VALUE" %in% names(out))
 })
 
-test_that("method is passed on to aggregate_data_v2", {
+test_that("method is passed on to dw_aggregate_data_v2", {
   reg_setup()
   w <- c(1, 1, 1, 1, 1)
   out <- dw_aggregate_groupings(reg_national(units = w), value = "OBS_VALUE", weight = "units",

@@ -1,8 +1,8 @@
-# create_profile(): the generated profile reads the user's block of
+# dw_profile_create(): the generated profile reads the user's block of
 # ~/.config/user_config.yml (DW-Production's template nests each person's
 # settings under their user name), falls back to top-level keys, resolves
 # dw_mode as dw_mode_by_project[[repo]] then dw_mode, stops with the YAML to
-# add when neither is set, and never installs packages. review_profile()
+# add when neither is set, and never installs packages. dw_profile_review()
 # warns on a profile that reads top-level keys only.
 
 profile_rscript <- function() {
@@ -13,7 +13,7 @@ profile_rscript <- function() {
 # template's dplyr / tidyr / readr are placeholders for the pipeline's own).
 make_profile <- function(repo = "proj-x", .frame = parent.frame()) {
   out <- withr::local_tempdir(.local_envir = .frame)
-  p <- create_profile(repo, output_path = out, verbose = FALSE)
+  p <- dw_profile_create(repo, output_path = out, verbose = FALSE)
   src <- readLines(p, warn = FALSE)
   src <- sub('^required_pkgs <- c\\(.*\\)$', 'required_pkgs <- c("yaml")', src)
   writeLines(src, p)
@@ -96,7 +96,7 @@ test_that("no dw_mode stops with the YAML to add, the user name filled in", {
 
 test_that("the profile never installs packages; a missing one stops with the list", {
   out <- withr::local_tempdir()
-  p <- create_profile("proj-x", output_path = out, verbose = FALSE)
+  p <- dw_profile_create("proj-x", output_path = out, verbose = FALSE)
   expect_false("install.packages" %in% all.names(parse(p)))
   src <- readLines(p, warn = FALSE)
   src <- sub('^required_pkgs <- c\\(.*\\)$',
@@ -109,10 +109,10 @@ test_that("the profile never installs packages; a missing one stops with the lis
   expect_match(r$out, 'install.packages(c("notapackage.cso123"))', fixed = TRUE)
 })
 
-test_that("review_profile passes the user-block read and warns on top-level only", {
+test_that("dw_profile_review passes the user-block read and warns on top-level only", {
   out <- withr::local_tempdir()
-  p <- create_profile("proj-x", output_path = out, verbose = FALSE)
-  rev <- review_profile(p, verbose = FALSE)
+  p <- dw_profile_create("proj-x", output_path = out, verbose = FALSE)
+  rev <- dw_profile_review(p, verbose = FALSE)
   expect_identical(rev$status[rev$check == "User block in user_config.yml"], "pass")
   expect_false(any(rev$status == "fail"))
 
@@ -124,7 +124,7 @@ test_that("review_profile passes the user-block read and warns on top-level only
                'if (!dw_mode %in% c("producer", "reviewer")) stop("x")',
                "dw_require_no_api <- function() NULL",
                "library(yaml)", "profile_old <- TRUE"), old)
-  rev_old <- review_profile(old, verbose = FALSE)
+  rev_old <- dw_profile_review(old, verbose = FALSE)
   row <- rev_old[rev_old$check == "User block in user_config.yml", ]
   expect_identical(row$status, "warn")
   expect_match(row$detail, "top-level keys only", fixed = TRUE)

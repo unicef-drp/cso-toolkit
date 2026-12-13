@@ -112,8 +112,8 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 25686,
-      "sha256": "24f52a74869b4add8ce8d7d479f6d64d36cce4ce45755578e7fc09c884871cd1",
+      "bytes": 27036,
+      "sha256": "c6da8ca3be1a742623eab5608f31cf7c22b97bbe7b081dece1b5f1cbc8b673d6",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/deposit_fetch_inputs.csv": {
@@ -157,8 +157,8 @@
       "about": "Strata with missing values: dw_nestweight() moves each stratum's weight onto its observed rows."
     },
     "options/aggregation.json": {
-      "bytes": 19879,
-      "sha256": "e16168661f98c9270e9ba33256c19307ceb6ade68402e32b489312ea039f93ef",
+      "bytes": 19999,
+      "sha256": "84352b46fdd832c1a1eb8e4bc334d5cfe06c784e809fc75cbe22bc76d97c423f",
       "about": "Options table for the aggregation family (aggregate_data_v2, aggregate_data, apply_time_window, generate_agg_footnote, dw_nestweight): one row per argument setting with its hand-worked result or refusal, run by test-options.R and test_options.py."
     },
     "options_aggregate_input.csv": {

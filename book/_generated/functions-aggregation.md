@@ -2,10 +2,10 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `aggregate_data` (v1, back-compat) | Yes | Yes | n/a |
-| `aggregate_data_v2` | Yes | Yes | n/a |
-| `apply_time_window` | Yes | Yes | n/a |
-| `generate_agg_footnote` | Yes | Yes | n/a |
+| `dw_aggregate_data` (v1, back-compat) | Yes | Yes | n/a |
+| `dw_aggregate_data_v2` | Yes | Yes | n/a |
+| `dw_apply_time_window` | Yes | Yes | n/a |
+| `dw_generate_agg_footnote` | Yes | Yes | n/a |
 | `dw_nestweight` | Yes | Yes | n/a |
 | `dw_pop` | Yes | Yes | n/a |
 | `dw_groupings` | Yes | Yes | No (port tracked in #339) |

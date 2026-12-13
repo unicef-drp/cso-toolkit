@@ -1,8 +1,8 @@
 {
   "id": "markdown_report_noise",
-  "title": "generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages",
+  "title": "dw_generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages",
   "surface": [
-    "generate_markdown_report"
+    "dw_generate_markdown_report"
   ],
   "kind": "json",
   "fixtures": [

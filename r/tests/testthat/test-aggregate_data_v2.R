@@ -1,4 +1,4 @@
-# aggregate_data_v2(): every method's value, the coverage columns, the
+# dw_aggregate_data_v2(): every method's value, the coverage columns, the
 # threshold, the output flags and the refusals, against one hand-computed
 # example. Mirrors python/tests/test_aggregate_data_v2.py (QA revisit,
 # apis-aggregation-vendoring gaps 19-21, 32-37).
@@ -31,7 +31,7 @@ agg_example <- function() {
 }
 
 agg <- function(...) {
-  out <- aggregate_data_v2(agg_example(), value = "value", weight = "pop",
+  out <- dw_aggregate_data_v2(agg_example(), value = "value", weight = "pop",
                            by = "region", verbose = FALSE, ...)
   as.data.frame(out)
 }
@@ -83,7 +83,7 @@ test_that("a coverage threshold blanks groups and the world row below it", {
 test_that("total of a group with no values is 0", {
   d <- rbind(agg_example(),
              data.frame(REF_AREA = "G", region = "R3", value = NA, pop = 50))
-  out <- as.data.frame(aggregate_data_v2(d, "value", "pop", "region",
+  out <- as.data.frame(dw_aggregate_data_v2(d, "value", "pop", "region",
                                          method = "total", verbose = FALSE))
   expect_identical(row_of(out, "R3")$Aggregate, 0)
 })
@@ -104,23 +104,23 @@ test_that("without the country_id column it warns and counts rows", {
   d <- agg_example()
   d$REF_AREA <- NULL
   expect_warning(
-    out <- as.data.frame(aggregate_data_v2(d, "value", "pop", "region", verbose = FALSE)),
+    out <- as.data.frame(dw_aggregate_data_v2(d, "value", "pop", "region", verbose = FALSE)),
     "`country_id` column 'REF_AREA' not found", fixed = TRUE)
   expect_equal(out$Country_Coverage, c(3, 2, 5))   # rows, not countries with data
   expect_equal(out$Total_Countries, c(3, 2, 5))
 })
 
 test_that("a missing column, a threshold outside [0, 1] and an unknown method are refused with the envelope", {
-  err <- expect_error(aggregate_data_v2(agg_example(), "nope", "pop", "region"),
+  err <- expect_error(dw_aggregate_data_v2(agg_example(), "nope", "pop", "region"),
                       "Missing required column(s): nope", fixed = TRUE)
-  expect_envelope(err, "aggregate_data_v2")
+  expect_envelope(err, "dw_aggregate_data_v2")
   for (t in c(-0.1, 1.5)) {
     err <- expect_error(agg(coverage_threshold = t),
                         "`coverage_threshold` must be between 0 and 1", fixed = TRUE)
-    expect_envelope(err, "aggregate_data_v2")
+    expect_envelope(err, "dw_aggregate_data_v2")
   }
   err <- expect_error(agg(method = "count"), "`method` must be one of", fixed = TRUE)
-  expect_envelope(err, "aggregate_data_v2")
+  expect_envelope(err, "dw_aggregate_data_v2")
   expect_match(conditionMessage(err), "'count'", fixed = TRUE)
 })
 
@@ -132,7 +132,7 @@ test_that("a missing column, a threshold outside [0, 1] and an unknown method ar
 test_that("a row whose weight is NA is left out of the weighted mean", {
   x <- data.frame(REF_AREA = c("A", "B", "C"), region = c("R1", "R1", "R2"),
                   value = c(5, 8, 20), pop = c(2, NA, 2), stringsAsFactors = FALSE)
-  out <- as.data.frame(aggregate_data_v2(x, value = "value", weight = "pop", by = "region",
+  out <- as.data.frame(dw_aggregate_data_v2(x, value = "value", weight = "pop", by = "region",
                                          method = "weighted_mean", verbose = FALSE))
   expect_identical(out$region, c("R1", "R2", "WORLD"))
   expect_equal(out$Aggregate, c(5, 20, 12.5))

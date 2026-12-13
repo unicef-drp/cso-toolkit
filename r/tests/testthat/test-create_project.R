@@ -137,7 +137,7 @@ test_that("AUDIT_MODE: a violation warns in a research project, fails in officia
 		# one violation.
 		td <- file.path(root, "00_functions")
 		writeLines("# dw_io stand-in", file.path(td, "dw_io.R"))
-		writeLines(c("test_scripts <- function(path, ...) {",
+		writeLines(c("dw_test_scripts <- function(path, ...) {",
 		             "  data.frame(file = file.path(path, 'a.R'), line = 1L, rule = 'io-read-csv')",
 		             "}"), file.path(td, "test_scripts.R"))
 		dir.create(file.path(root, code_dir), recursive = TRUE, showWarnings = FALSE)
@@ -190,7 +190,7 @@ test_that("official stats: the deposit stages are ignored, their sidecars kept",
 	}
 })
 
-test_that("both kinds get profile_<project>.R, and review_profile() passes it", {
+test_that("both kinds get profile_<project>.R, and dw_profile_review() passes it", {
 	r <- new_root()
 	create_research_project(r, collaboration = "multi-producer", verbose = FALSE)
 	o <- new_root()
@@ -203,13 +203,13 @@ test_that("both kinds get profile_<project>.R, and review_profile() passes it", 
 		expect_true("profile_proj <- TRUE" %in% src)
 		expect_true('repo_name <- "proj"' %in% src)
 		expect_false("install.packages" %in% all.names(parse(p)))
-		rev <- review_profile(p, verbose = FALSE)
+		rev <- dw_profile_review(p, verbose = FALSE)
 		expect_false(any(rev$status == "fail"), info = paste(rev$check[rev$status == "fail"], collapse = ", "))
 		expect_identical(rev$status[rev$check == "User block in user_config.yml"], "pass")
 		expect_identical(rev$status[rev$check == "Collaboration model block"], "pass")
 	}
 	# Official statistics add the deposit paths and the Z: check.
-	ro <- review_profile(file.path(o, "profile_proj.R"), require_z_drive_check = TRUE, verbose = FALSE)
+	ro <- dw_profile_review(file.path(o, "profile_proj.R"), require_z_drive_check = TRUE, verbose = FALSE)
 	expect_false(any(ro$status == "fail"))
 	osrc <- readLines(file.path(o, "profile_proj.R"))
 	rsrc <- readLines(file.path(r, "profile_proj.R"))

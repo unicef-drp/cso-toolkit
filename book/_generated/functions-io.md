@@ -5,14 +5,14 @@
 | `dw_save` | Yes | Yes | Yes; writes `.dta`. `.parquet` and `.rds` are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334) |
 | `dw_use` | Yes | Yes | Yes; reads `.dta`, `.csv` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334) |
 | `dw_compare` | Yes | Yes | Yes |
-| `dw_diff_profile` / `dw_compare(diagnose = TRUE)` | Yes | Yes | No: `r(col_changed)` gives the per-column counts (#111) |
+| `dw_profile_diff` / `dw_compare(diagnose = TRUE)` | Yes | Yes | No: `r(col_changed)` gives the per-column counts (#111) |
 | `dw_merge` | Yes | Yes | n/a |
 | `dw_isid` | Yes | Yes | Embedded in `dw_save` (no standalone command) |
 | `dw_verify_z` | Yes | Yes | n/a (integrity via `datasignature` inside `dw_use`) |
 | `dw_stage` | Yes | Yes | n/a (a Stata reviewer reads canonical inputs in place) |
 | `dw_fetch_inputs` | Yes | Yes | Route via R or Python (#152) |
 | `dw_check_deposit` | Yes | Yes | Route via R or Python (#152) |
-| `dw_read_provenance` | Yes | Yes | Route via R or Python (#152) |
+| `dw_provenance_read` | Yes | Yes | Route via R or Python (#152) |
 | `dw_provenance_diff` | Yes | Yes | Route via R or Python (#152) |
 | `dw_collaboration` | Yes | Yes | Yes (`dw_collaboration.ado`, #168) |
 | `dw_set_collaboration` | Yes | Yes | No: switch from R or Python (one reviewed PR) |

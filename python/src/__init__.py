@@ -20,7 +20,7 @@ from . import _state  # re-export the configuration module
 # IO helpers (dw_io.py)
 from .dw_io import (
     dw_compare,
-    dw_diff_profile,
+    dw_profile_diff,
     dw_default_unicef_allowlist,
     dw_is_canonical,
     dw_isid,
@@ -40,13 +40,14 @@ from .dw_io import (
 from .dw_deposit import dw_check_deposit, dw_fetch_inputs
 from .dw_mkdir import dw_mkdir
 from .dw_map_drive import dw_map_drive
-from .dw_provenance import dw_provenance_diff, dw_read_provenance
+from .dw_provenance import dw_provenance_diff, dw_provenance_read
 
 # Collaboration model (dw_project.py)
 from .dw_project import (
     dw_collaboration,
     dw_set_collaboration,
 )
+from .dw_require_no_api import dw_require_no_api
 
 # API helpers (dw_api.py)
 from .dw_api import (
@@ -69,10 +70,10 @@ from .cso_toolkit_sync import (
 
 # Aggregation helpers (aggregate_data.py)
 from .aggregate_data import (
-    aggregate_data,
-    aggregate_data_v2,
-    apply_time_window,
-    generate_agg_footnote,
+    dw_aggregate_data,
+    dw_aggregate_data_v2,
+    dw_apply_time_window,
+    dw_generate_agg_footnote,
 )
 
 # Survey-weight redistribution
@@ -84,18 +85,18 @@ from .dw_groupings import dw_groupings, dw_aggregate_groupings
 
 # Markdown reporter
 from .generate_markdown_report import (
-    generate_markdown_report,
-    process_all_csv_files,
+    dw_generate_markdown_report,
+    dw_process_all_csv_files,
 )
 
 # Scaffolding
 from .create_sector_script import (
     create_dw_sector_script,
-    create_sector_script,
+    dw_create_sector_script,
 )
 from .profile_helpers import (
-    create_profile,
-    review_profile,
+    dw_profile_create,
+    dw_profile_review,
 )
 
 # Repository scaffolding (create_project.py)
@@ -105,27 +106,20 @@ from .create_project import (
 )
 
 # Contract auditor
-from .test_scripts import test_scripts
+from .test_scripts import dw_test_scripts
 
-# dw_-prefixed aliases of the bare-named helpers, mirroring the R package
-# (R exports both names since v0.4.5). Same objects, not separate functions,
-# so a caller can `from cso_toolkit import dw_aggregate_data` and the canonical
-# dw_* spelling resolves identically across R and Python.
-dw_aggregate_data = aggregate_data
-dw_aggregate_data_v2 = aggregate_data_v2
-dw_apply_time_window = apply_time_window
-dw_generate_agg_footnote = generate_agg_footnote
-dw_generate_markdown_report = generate_markdown_report
-dw_process_all_csv_files = process_all_csv_files
-dw_create_sector_script = create_sector_script
-dw_create_profile = create_profile
-dw_review_profile = review_profile
-dw_test_scripts = test_scripts
+# Old names of renamed functions (#363): each warns once a session, then
+# runs the function under its new name (_deprecation.py).
+from ._deprecation import RENAMED as _RENAMED, renamed as _renamed  # noqa: E402
+
+for _old, _new in _RENAMED.items():
+    globals()[_old] = _renamed(_old, globals()[_new])
+del _old, _new
 
 __all__ = [
     "_state",
     # IO
-    "dw_save", "dw_use", "dw_compare", "dw_diff_profile", "dw_merge", "dw_isid",
+    "dw_save", "dw_use", "dw_compare", "dw_profile_diff", "dw_merge", "dw_isid",
     "dw_verify_z", "dw_resolve_path", "dw_is_canonical", "dw_stage",
     "dw_root", "dw_default_unicef_allowlist",
     "dw_toolkit_version",
@@ -133,7 +127,7 @@ __all__ = [
     "dw_mkdir",
     "dw_map_drive",
     # Deposit inputs and run provenance
-    "dw_fetch_inputs", "dw_check_deposit", "dw_read_provenance", "dw_provenance_diff",
+    "dw_fetch_inputs", "dw_check_deposit", "dw_provenance_read", "dw_provenance_diff",
     # Collaboration model
     "dw_collaboration", "dw_set_collaboration",
     # API
@@ -142,21 +136,23 @@ __all__ = [
     "cso_toolkit_check", "cso_toolkit_diff", "cso_toolkit_pull", "cso_toolkit_sync",
     "cso_toolkit_update",
     # Aggregation
-    "aggregate_data", "aggregate_data_v2",
-    "apply_time_window", "generate_agg_footnote",
+    "dw_aggregate_data", "dw_aggregate_data_v2",
+    "dw_apply_time_window", "dw_generate_agg_footnote",
     # Other
     "dw_nestweight",
     "dw_pop", "dw_groupings", "dw_aggregate_groupings",
-    "generate_markdown_report", "process_all_csv_files",
-    "create_sector_script", "create_dw_sector_script",
-    "create_profile", "review_profile",
+    "dw_generate_markdown_report", "dw_process_all_csv_files",
+    "dw_create_sector_script", "create_dw_sector_script",
+    "dw_profile_create", "dw_profile_review",
     "create_research_project", "create_official_stats_project",
-    "test_scripts",
-    # dw_-prefixed aliases (mirror the R dual names)
-    "dw_aggregate_data", "dw_aggregate_data_v2", "dw_apply_time_window",
-    "dw_generate_agg_footnote", "dw_generate_markdown_report",
-    "dw_process_all_csv_files", "dw_create_sector_script",
-    "dw_create_profile", "dw_review_profile", "dw_test_scripts",
+    "dw_test_scripts",
+    "dw_require_no_api",
+    # Old names of renamed functions; each warns once a session (#363).
+    # The same names as _deprecation.RENAMED (a test checks).
+    "aggregate_data", "aggregate_data_v2", "apply_time_window", "generate_agg_footnote",
+    "generate_markdown_report", "process_all_csv_files", "create_sector_script",
+    "test_scripts", "create_profile", "dw_create_profile", "review_profile",
+    "dw_review_profile", "dw_read_provenance", "dw_diff_profile",
 ]
 
 __version__ = "0.15.0"

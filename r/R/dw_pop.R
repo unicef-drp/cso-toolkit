@@ -23,7 +23,7 @@
 #'
 #' Convenience wrapper around [dw_api_fetch()] for the World Bank
 #' total-population indicator (`SP.POP.TOTL`).  Returns a tidy tibble
-#' suitable for use as a weight column in [aggregate_data_v2()] or for
+#' suitable for use as a weight column in [dw_aggregate_data_v2()] or for
 #' merging directly into a country-level dataset.
 #'
 #' When `year` is `NULL` (the default), only the latest available year

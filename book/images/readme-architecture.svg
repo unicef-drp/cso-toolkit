@@ -72,11 +72,11 @@
 
   <rect x="296" y="216" width="300" height="40" rx="4" fill="#ffffff" stroke="#1f2a37" stroke-width="0.8"/>
   <text x="308" y="232" class="sans name">Aggregation and groupings</text>
-  <text x="308" y="247" class="mono sub">aggregate_data_v2 · dw_groupings</text>
+  <text x="308" y="247" class="mono sub">dw_aggregate_data_v2 · dw_groupings</text>
 
   <rect x="296" y="264" width="300" height="40" rx="4" fill="#ffffff" stroke="#1f2a37" stroke-width="0.8"/>
   <text x="308" y="280" class="sans name">Scaffolding and audit</text>
-  <text x="308" y="295" class="mono sub">create_research_project · test_scripts</text>
+  <text x="308" y="295" class="mono sub">create_research_project · dw_test_scripts</text>
 
   <rect x="296" y="312" width="300" height="40" rx="4" fill="#ffffff" stroke="#1f2a37" stroke-width="0.8"/>
   <text x="308" y="328" class="sans name">Vintage sync</text>

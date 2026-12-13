@@ -52,17 +52,17 @@
 #' @examples
 #' d <- tempfile("sector_")
 #' dir.create(d)
-#' path <- create_sector_script("WASH", "ws", base_dir = d, verbose = FALSE)
+#' path <- dw_create_sector_script("WASH", "ws", base_dir = d, verbose = FALSE)
 #' basename(path)
 #'
 #' \dontrun{
 #' # Generic usage: writes ./ws/00_run_ws.R relative to the working folder
-#' create_sector_script("WASH", "ws")
+#' dw_create_sector_script("WASH", "ws")
 #' }
 #' @seealso [create_dw_sector_script()] for the DW-Production-conventions
-#'   wrapper; [create_profile()] for the profile-script scaffold; the
+#'   wrapper; [dw_profile_create()] for the profile-script scaffold; the
 #'   generated script's logging and try-catch are designed to work with
-#'   the profile sentinel set by [create_profile()].
+#'   the profile sentinel set by [dw_profile_create()].
 #' @family scaffolding
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -71,7 +71,7 @@
 #'   `NULL` (default) inherits `getOption("dw.debug", FALSE)`; implies
 #'   `verbose`. See [dw_verbosity()].
 #' @export
-create_sector_script <- function(sector_name,
+dw_create_sector_script <- function(sector_name,
                                  sector_code,
                                  base_dir = ".",
                                  profile_name = "projectFolder",
@@ -82,14 +82,14 @@ create_sector_script <- function(sector_name,
                                  verbose = NULL,
                                  debug = NULL) {
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-  .dw_msg("create_sector_script", "generating run script for sector '", sector_code, "' (", sector_name, ") under ", base_dir, v = v)
+  .dw_msg("dw_create_sector_script", "generating run script for sector '", sector_code, "' (", sector_name, ") under ", base_dir, v = v)
   user <- .dw_current_user()
   timestamp <- format(Sys.time(), "%Y-%m-%d %H:%M")
 
   script_dir <- file.path(base_dir, sector_code)
   script_path <- file.path(script_dir, paste0("00_run_", sector_code, ".R"))
-  .dw_dbg("create_sector_script", "script_path=", script_path, " | profile_name=", profile_name, " | profile_file=", profile_file, d = d)
-  .dw_dbg("create_sector_script", "input_subpath=[", paste(input_subpath, collapse = ", "), "] output_subpath=[", paste(output_subpath, collapse = ", "), "] overwrite=", overwrite, d = d)
+  .dw_dbg("dw_create_sector_script", "script_path=", script_path, " | profile_name=", profile_name, " | profile_file=", profile_file, d = d)
+  .dw_dbg("dw_create_sector_script", "input_subpath=[", paste(input_subpath, collapse = ", "), "] output_subpath=[", paste(output_subpath, collapse = ", "), "] overwrite=", overwrite, d = d)
 
   if (!dir.exists(script_dir)) {
     dir.create(script_dir, recursive = TRUE)
@@ -97,7 +97,7 @@ create_sector_script <- function(sector_name,
 
   if (file.exists(script_path) && !overwrite) {
     stop(sprintf(
-      "[cso_toolkit.create_sector_script] File already exists: %s\n  Fix: pass overwrite = TRUE to replace it, or delete the existing script first.",
+      "[cso_toolkit.dw_create_sector_script] File already exists: %s\n  Fix: pass overwrite = TRUE to replace it, or delete the existing script first.",
       script_path
     ), call. = FALSE)
   }
@@ -196,21 +196,21 @@ create_sector_script <- function(sector_name,
   )
 
   writeLines(template, con = script_path)
-  .dw_msg("create_sector_script", "wrote ", length(template), "-line run script: ", script_path, v = v)
+  .dw_msg("dw_create_sector_script", "wrote ", length(template), "-line run script: ", script_path, v = v)
   if (v) message("[OK] Sector script created: ", script_path)
   invisible(script_path)
 }
 
 #' Generate a prefilled sector-run script using DW-Production conventions
 #'
-#' Thin convenience wrapper around [`create_sector_script()`] that fills in
+#' Thin convenience wrapper around [`dw_create_sector_script()`] that fills in
 #' the DW-Production layout: scripts land at
 #' `01_dw_prep/012_codes/<sector_code>/00_run_<sector_code>.R`, input under
 #' `01_dw_prep/011_rawdata/<sector_code>`, output under
 #' `01_dw_prep/013_wrkdata/<sector_code>`. Suitable for use inside the
 #' DW-Production repo root.
 #'
-#' @inheritParams create_sector_script
+#' @inheritParams dw_create_sector_script
 #' @param project_root Character. Project root the relative `base_dir` is
 #'   resolved against. Defaults to `"."` (assumes you are at the
 #'   DW-Production repo root when calling).
@@ -223,7 +223,7 @@ create_sector_script <- function(sector_name,
 #' dir.create(d)
 #' path <- create_dw_sector_script("WASH", "ws", project_root = d, verbose = FALSE)
 #' sub(d, "", path, fixed = TRUE)
-#' @seealso [create_sector_script()] (the generic underlying helper).
+#' @seealso [dw_create_sector_script()] (the generic underlying helper).
 #' @family scaffolding
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -241,7 +241,7 @@ create_dw_sector_script <- function(sector_name,
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
   .dw_msg("create_dw_sector_script", "scaffolding DW-Production sector '", sector_code, "' under ", project_root, v = v)
   .dw_dbg("create_dw_sector_script", "base_dir=", file.path(project_root, "01_dw_prep", "012_codes"), d = d)
-  create_sector_script(
+  dw_create_sector_script(
     sector_name    = sector_name,
     sector_code    = sector_code,
     base_dir       = file.path(project_root, "01_dw_prep", "012_codes"),
@@ -255,12 +255,14 @@ create_dw_sector_script <- function(sector_name,
   )
 }
 
-# =============================================================================
-# v0.4.4 — dw_-prefixed canonical alias (issue #36)
-# =============================================================================
-# See aggregate_data_v2.R tail for the rationale + the follow-up issue
-# that tracks the rest of the un-prefixed exports.
+# -----------------------------------------------------------------------------
+# Old names (#363): each is a copy of the function under its new name, whose
+# body first warns once a session that the old name is deprecated. Defined in
+# this file so that a repository that vendors only this file keeps them.
+# -----------------------------------------------------------------------------
 
-#' @rdname create_sector_script
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
 #' @export
-dw_create_sector_script <- create_sector_script
+create_sector_script <- dw_create_sector_script
+body(create_sector_script) <- call("{", quote(.dw_deprecate_once("create_sector_script", "dw_create_sector_script")), body(dw_create_sector_script))

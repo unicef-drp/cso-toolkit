@@ -81,11 +81,12 @@ The fast checks are:
 - `tools/check_versions.py`: every version stamp names the same release;
 - `conformance/certify.py --lint`: the parity case files are well formed;
 - `book/_scripts/gen_tables.py --check`: the handbook's generated tables match the code;
+- `tools/check_names.py`: the public names follow the naming scheme (see [Naming a function](#naming-a-function));
 - `conformance/certify.py --verify`: this tree has a parity certificate.
 
 A missing certificate is only a warning while you work, because the certificate is recorded after the code is committed. It must be there before the pull request merges, if the branch touches the certified paths. `--full` needs a `CSO_PYTHON` with pytest and the toolkit's dependencies, and an Rscript with devtools.
 
-The first three checks read the working tree; `tools/check` notes it when you have uncommitted changes. The certificate check reads git: it checks `HEAD`, or each commit given with `--rev <commit>` (a missing certificate warns) or `--release-rev <commit>` (it fails). A release commit must also be the clean checkout, since the file checks cannot see any other commit: release from `git switch --detach <commit>`.
+The file checks read the working tree; `tools/check` notes it when you have uncommitted changes. The certificate check reads git: it checks `HEAD`, or each commit given with `--rev <commit>` (a missing certificate warns) or `--release-rev <commit>` (it fails). A release commit must also be the clean checkout, since the file checks cannot see any other commit: release from `git switch --detach <commit>`.
 
 **The pre-push hook** runs `sh tools/check` before every push. It passes each commit being pushed, not what is checked out:
 - a commit pushed to `main` or as a `v*` tag is a release (`--release-rev`);
@@ -127,6 +128,19 @@ do stata/tests/test_config_user_block.do
 :::
 
 Behaviour the three languages must share belongs in a parity case as well as in each language's suite: see "Adding a case" in [How the three languages stay in step](parity.qmd).
+
+## Naming a function
+
+A name says who owns a function and what it does (#363):
+
+- every exported function starts with `dw_`; toolkit maintenance starts with `cso_toolkit_`;
+- the core verbs of the deposit stay bare: `dw_use`, `dw_save`, `dw_stage`, `dw_merge`, `dw_compare`, `dw_publish`;
+- a family puts the family first: `dw_api_fetch`, `dw_provenance_read`, `dw_profile_review`;
+- reference data is a plain noun: `dw_pop`, `dw_groupings`, `dw_root`;
+- internals start with `.dw_` or `.cso_` in R and `_` in Python and Stata, and are never redefined by a consuming repository;
+- a public name exists in R, Python and Stata, or the coverage notes (`book/_data/coverage.json`) say why not.
+
+A rename never breaks a caller on the day. The old name stays for at least one minor release: in R it is defined next to its function, as a copy whose body first calls `.dw_deprecate_once()`, and listed in `?csotoolkit-deprecated`; in Python it is added to `RENAMED` in `_deprecation.py` and to `__all__`. NEWS lists the rename. `tools/check_names.py` fails when an exported name breaks the scheme without a reason in its `EXCEPTIONS`, when R and Python disagree on what was renamed, when a name is defined in two files, or when a function is missing from a language without a note.
 
 ## The handbook
 

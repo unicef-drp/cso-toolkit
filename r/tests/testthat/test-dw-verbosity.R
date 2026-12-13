@@ -66,14 +66,14 @@ test_that("pure lookups expose debug only (no verbose output)", {
                  "\\[cso_toolkit\\.dw_toolkit_version:debug\\]")
 })
 
-test_that("worker functions honour the convention (generate_agg_footnote)", {
+test_that("worker functions honour the convention (dw_generate_agg_footnote)", {
   op <- options(dw.verbose = TRUE, dw.debug = FALSE); on.exit(options(op), add = TRUE)
-  expect_message(generate_agg_footnote(120, 195, 0.92, 2015, 2023),
-                 "[cso_toolkit.generate_agg_footnote]", fixed = TRUE)
-  expect_silent(fn <- generate_agg_footnote(120, 195, 0.92, 2015, 2023, verbose = FALSE))
+  expect_message(dw_generate_agg_footnote(120, 195, 0.92, 2015, 2023),
+                 "[cso_toolkit.dw_generate_agg_footnote]", fixed = TRUE)
+  expect_silent(fn <- dw_generate_agg_footnote(120, 195, 0.92, 2015, 2023, verbose = FALSE))
   expect_identical(fn, "Based on latest estimates from 2015 to 2023. 120/195 countries (92 % population coverage)")
-  expect_message(generate_agg_footnote(120, 195, 0.92, 2015, 2023),
+  expect_message(dw_generate_agg_footnote(120, 195, 0.92, 2015, 2023),
                  paste0("footnote: ", fn), fixed = TRUE)
-  expect_message(generate_agg_footnote(120, 195, 0.92, 2015, 2023, debug = TRUE),
-                 "[cso_toolkit.generate_agg_footnote:debug]", fixed = TRUE)
+  expect_message(dw_generate_agg_footnote(120, 195, 0.92, 2015, 2023, debug = TRUE),
+                 "[cso_toolkit.dw_generate_agg_footnote:debug]", fixed = TRUE)
 })

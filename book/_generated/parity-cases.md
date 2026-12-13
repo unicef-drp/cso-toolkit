@@ -2,10 +2,10 @@
 
 | Case | Kind | What it checks | R | Python | Stata |
 |---|---|---|---|---|---|
-| `agg_footnote` | json | generate_agg_footnote builds the same text: coverage rounded half to even, year prefix only with both years, exemption and exclusion suffixes only when non-empty | checked | checked | gap |
-| `aggregate_total` | values | aggregate_data_v2 method = "total": additive counts by region and for the world, missing values dropped | checked | checked | gap |
-| `aggregate_v1` | values | aggregate_data (v1) means and weighted means by region and for the world, with population and country coverage | checked | checked | gap |
-| `aggregate_weighted_mean` | values | aggregate_data_v2 weighted means by region and for the world | checked | checked | gap |
+| `agg_footnote` | json | dw_generate_agg_footnote builds the same text: coverage rounded half to even, year prefix only with both years, exemption and exclusion suffixes only when non-empty | checked | checked | gap |
+| `aggregate_total` | values | dw_aggregate_data_v2 method = "total": additive counts by region and for the world, missing values dropped | checked | checked | gap |
+| `aggregate_v1` | values | dw_aggregate_data (v1) means and weighted means by region and for the world, with population and country coverage | checked | checked | gap |
+| `aggregate_weighted_mean` | values | dw_aggregate_data_v2 weighted means by region and for the world | checked | checked | gap |
 | `api_cached_read` | json | dw_api_cached reads <teamsRawDataCanonical>/_apis/<api>/<cache_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing | checked | checked | gap |
 | `api_inventory` | json | dw_api_inventory lists each cache file under <teamsRawDataCanonical>/_apis as api, cache_key (the name without its last extension), ext, size and fetched_at, skipping sidecars and dotfiles; every key it lists reads back with dw_api_cached | checked | checked | gap |
 | `canonical_paths` | json | dw_is_canonical: a canonical root and its descendants, the Z: copy (dwZDrive) and the OneDrive-synced Teams library are canonical; siblings of a root and other folders are not | checked | checked | gap |
@@ -24,8 +24,8 @@
 | `io_roundtrip_dta` | values, fixture | Read a CSV, save it as .dta, read the .dta back: the values survive | checked | checked | checked |
 | `isid_keys` | json | dw_isid accepts unique keys and empty data, and refuses duplicates (NA keys included) and unknown keys with the envelope | checked | checked | gap |
 | `map_drive_dryrun` | json | dw_map_drive resolves the letter and share from its options or the user config, and a dry run maps nothing; a local disk counts as mapped, discover reports no share on it, and a missing share stops with the envelope | checked | checked | checked |
-| `markdown_report` | json | generate_markdown_report and process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file | checked | checked | gap |
-| `markdown_report_noise` | json | generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages | checked | checked | gap |
+| `markdown_report` | json | dw_generate_markdown_report and dw_process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file | checked | checked | gap |
+| `markdown_report_noise` | json | dw_generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages | checked | checked | gap |
 | `merge_cardinality` | json | dw_merge left-joins in left order, reads `using` from a path, warns on each side whose duplicates contradict `how`, and refuses an unknown `how` | checked | checked | gap |
 | `mkdir_nested` | json | dw_mkdir creates every missing folder of a nested path, accepts backslashes, runs again without error, and refuses a missing parent with the envelope, creating nothing | checked | checked | checked |
 | `nestweight_redistribute` | values | dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0 | checked | checked | gap |
@@ -38,17 +38,17 @@
 | `region_map` | json | dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope | checked | checked | gap |
 | `regions_append` | json | dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the cached World Bank population, warns with the envelope about countries in no group, and refuses bad input with the envelope | checked | checked | gap |
 | `regions_old_name` | json | dw_regions, the deprecated name of dw_aggregate_groupings, returns the same rows when taxonomy names the grouping that groupings would | checked | gap | gap |
-| `review_profile_checks` | json | review_profile runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file | checked | checked | gap |
+| `review_profile_checks` | json | dw_profile_review runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file | checked | checked | gap |
 | `reviewer_refuses_api` | json | Reviewer mode refuses a live API call with the envelope | checked | checked | checked |
 | `root_resolve_paths` | json | dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind | checked | checked | gap |
 | `save_isid_duplicate` | json | dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope | checked | checked | checked |
 | `save_line_endings` | json | dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes | checked | checked | gap |
 | `save_overwrite_default` | json | dw_save's overwrite default: a reviewer's re-save replaces a sandbox file; an explicit overwrite = FALSE, a reviewer's canonical target and a session without dw_mode refuse, with the envelope (step 4, decision 1) | checked | checked | gap |
-| `script_rules` | json | test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit | checked | checked | gap |
-| `sector_scripts` | json | create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit's input and output folders, a header naming the sector, code that parses, and the envelope when the script exists | checked | checked | gap |
+| `script_rules` | json | dw_test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit | checked | checked | gap |
+| `sector_scripts` | json | dw_create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit's input and output folders, a header naming the sector, code that parses, and the envelope when the script exists | checked | checked | gap |
 | `stage_canonical_target` | json | dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226) | checked | checked | gap |
 | `stage_lifecycle` | json | dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement | checked | checked | gap |
-| `time_window_latest` | values | apply_time_window keeps each country's latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones | checked | checked | gap |
+| `time_window_latest` | values | dw_apply_time_window keeps each country's latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones | checked | checked | gap |
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | gap |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | gap |
 | `use_blank_text_cell` | json | dw_use reads a blank cell and an empty quoted field in a text column as missing | checked | checked | checked |
@@ -64,10 +64,10 @@
 
 Gaps:
 
-- `agg_footnote`, Stata: Stata has no generate_agg_footnote. (coverage matrix)
-- `aggregate_total`, Stata: Stata has no aggregate_data_v2. (coverage matrix)
-- `aggregate_v1`, Stata: Stata has no aggregate_data. (coverage matrix)
-- `aggregate_weighted_mean`, Stata: Stata has no aggregate_data_v2. (coverage matrix)
+- `agg_footnote`, Stata: Stata has no dw_generate_agg_footnote. (coverage matrix)
+- `aggregate_total`, Stata: Stata has no dw_aggregate_data_v2. (coverage matrix)
+- `aggregate_v1`, Stata: Stata has no dw_aggregate_data. (coverage matrix)
+- `aggregate_weighted_mean`, Stata: Stata has no dw_aggregate_data_v2. (coverage matrix)
 - `api_cached_read`, Stata: Stata has no API helpers. (coverage matrix)
 - `api_inventory`, Stata: Stata has no API helpers. (coverage matrix)
 - `canonical_paths`, Stata: Stata has no dw_is_canonical. (coverage matrix)
@@ -89,15 +89,15 @@ Gaps:
 - `regions_append`, Stata: Stata has no dw_aggregate_groupings. (#339)
 - `regions_old_name`, Python: dw_regions is a deprecated name kept in R only; Python never had it and has dw_aggregate_groupings. (#363)
 - `regions_old_name`, Stata: dw_regions is a deprecated name kept in R only. (#363)
-- `review_profile_checks`, Stata: Stata has no review_profile. (coverage matrix)
+- `review_profile_checks`, Stata: Stata has no dw_profile_review. (coverage matrix)
 - `root_resolve_paths`, Stata: Stata has no dw_root or dw_resolve_path; its paths come from the profile's globals. (coverage matrix)
 - `save_line_endings`, Stata: Stata's dw_save writes .dta only; it has no CSV writer. (coverage matrix)
 - `save_overwrite_default`, Stata: Stata's dw_save has no overwrite option: it always replaces the file. (#320)
-- `script_rules`, Stata: Stata has no test_scripts: the Stata indent guard is a separate suite. (coverage matrix)
+- `script_rules`, Stata: Stata has no dw_test_scripts: the Stata indent guard is a separate suite. (coverage matrix)
 - `sector_scripts`, Stata: Stata has no project or sector-script generators. (coverage matrix)
 - `stage_canonical_target`, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)
 - `stage_lifecycle`, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)
-- `time_window_latest`, Stata: Stata has no apply_time_window. (coverage matrix)
+- `time_window_latest`, Stata: Stata has no dw_apply_time_window. (coverage matrix)
 - `toolkit_version_stamp`, Stata: Stata has no dw_toolkit_version; each .ado carries its own version line. (coverage matrix)
 - `unicef_allowlist`, Stata: Stata has no URL freeze. (coverage matrix)
 - `vendor_check_target`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)

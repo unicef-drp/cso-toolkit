@@ -54,7 +54,7 @@ jobs:
           r-version: 'release'
           use-public-rspm: true
 
-      # test_scripts() needs base R only; yaml is for the vintage check.
+      # dw_test_scripts() needs base R only; yaml is for the vintage check.
       - name: Install yaml
         shell: Rscript {0}
         run: install.packages("yaml")

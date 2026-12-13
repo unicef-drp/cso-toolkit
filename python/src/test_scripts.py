@@ -211,7 +211,7 @@ def _as_rule(r) -> _Rule:
         missing = [k for k in _RULE_KEYS if k not in r]
         if missing:
             raise ValueError(
-                f"[cso_toolkit.test_scripts] A custom rule lacks {', '.join(missing)}.\n"
+                f"[cso_toolkit.dw_test_scripts] A custom rule lacks {', '.join(missing)}.\n"
                 f"  Why: every rule needs {', '.join(_RULE_KEYS)}.\n"
                 "  Fix: pass custom_rules=[{'id': ..., 'family': ..., 'pattern': ..., "
                 "'message': ..., 'suggest': ...}]."
@@ -220,7 +220,7 @@ def _as_rule(r) -> _Rule:
         # rule raw, as R's isTRUE(rule$raw): "false" or 1 does not.
         return _Rule(**{k: r[k] for k in _RULE_KEYS}, raw=r.get("raw") is True)
     raise TypeError(
-        f"[cso_toolkit.test_scripts] A custom rule must be a dict, not {type(r).__name__}.\n"
+        f"[cso_toolkit.dw_test_scripts] A custom rule must be a dict, not {type(r).__name__}.\n"
         f"  Fix: pass custom_rules=[{{'id': ..., 'family': ..., 'pattern': ..., "
         "'message': ..., 'suggest': ...}]."
     )
@@ -238,7 +238,7 @@ def _allowed_ids(line: str) -> set[str]:
     return ids | {_RULE_ALIASES[x] for x in ids if x in _RULE_ALIASES}
 
 
-def test_scripts(
+def dw_test_scripts(
     path: Union[str, Path],
     pattern: str = r"\.py$",
     *,
@@ -309,7 +309,7 @@ def test_scripts(
     >>> from pathlib import Path
     >>> d = Path(tempfile.mkdtemp())
     >>> _ = (d / "run.py").write_text("import pandas as pd\\nx = pd.read_csv('a.csv')\\n")
-    >>> res = test_scripts(d, verbose=False)
+    >>> res = dw_test_scripts(d, verbose=False)
     >>> res[["line", "rule"]].values.tolist()
     [[2, 'io-read-csv']]
     """
@@ -317,7 +317,7 @@ def test_scripts(
     if not p.exists():
         import os as _os
         raise FileNotFoundError(
-            f"[cso_toolkit.test_scripts] Path not found: {path}\n"
+            f"[cso_toolkit.dw_test_scripts] Path not found: {path}\n"
             "  Fix: pass an existing file or directory. Relative paths "
             f"resolve against {_os.getcwd()}."
         )
@@ -399,7 +399,7 @@ def test_scripts(
         more = f" (and {len(set(out['file'])) - 5} more)" if len(set(out["file"])) > 5 else ""
         offending_list = "\n    ".join(offenders)
         raise RuntimeError(
-            f"[cso_toolkit.test_scripts] Contract audit failed: "
+            f"[cso_toolkit.dw_test_scripts] Contract audit failed: "
             f"{len(out)} violation(s) across "
             f"{out['file'].nunique()} file(s).\n"
             f"  Offending files{more}:\n    {offending_list}\n"

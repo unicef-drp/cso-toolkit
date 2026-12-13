@@ -1,4 +1,4 @@
-"""aggregate_data_v2: every method's value, the coverage columns, the
+"""dw_aggregate_data_v2: every method's value, the coverage columns, the
 threshold, the output flags and the refusals, against one hand-computed
 example.  Mirrors r/tests/testthat/test-aggregate_data_v2.R (QA revisit,
 apis-aggregation-vendoring gaps 19-21, 32-37); the arithmetic is written
@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cso_toolkit import aggregate_data_v2, generate_agg_footnote
+from cso_toolkit import dw_aggregate_data_v2, dw_generate_agg_footnote
 from cso_test_helpers import assert_envelope
 
 
@@ -27,7 +27,7 @@ def _example() -> pd.DataFrame:
 
 
 def _agg(**kw) -> pd.DataFrame:
-    return aggregate_data_v2(_example(), "value", "pop", ["region"], **kw)
+    return dw_aggregate_data_v2(_example(), "value", "pop", ["region"], **kw)
 
 
 def _row(out, g):
@@ -80,7 +80,7 @@ def test_total_of_a_group_with_no_values_is_zero():
     d = pd.concat([_example(), pd.DataFrame(
         {"REF_AREA": ["G"], "region": ["R3"], "value": [np.nan], "pop": [50]})],
         ignore_index=True)
-    out = aggregate_data_v2(d, "value", "pop", ["region"], method="total")
+    out = dw_aggregate_data_v2(d, "value", "pop", ["region"], method="total")
     assert _row(out, "R3")["Aggregate"] == 0
 
 
@@ -94,18 +94,18 @@ def test_global_false_and_the_column_flags():
 def test_without_the_country_id_column_it_warns_and_counts_rows():
     d = _example().drop(columns=["REF_AREA"])
     with pytest.warns(UserWarning, match="`country_id` column 'REF_AREA' not found"):
-        out = aggregate_data_v2(d, "value", "pop", ["region"])
+        out = dw_aggregate_data_v2(d, "value", "pop", ["region"])
     assert out["Country_Coverage"].tolist() == [3, 2, 5]
     assert out["Total_Countries"].tolist() == [3, 2, 5]
 
 
 def _envelope(exc):
-    return assert_envelope(exc, "aggregate_data_v2")
+    return assert_envelope(exc, "dw_aggregate_data_v2")
 
 
 def test_refusals_carry_the_envelope():
     with pytest.raises(KeyError, match=r"Missing required column\(s\): nope") as err:
-        aggregate_data_v2(_example(), "nope", "pop", ["region"])
+        dw_aggregate_data_v2(_example(), "nope", "pop", ["region"])
     _envelope(err.value)
     for t in (-0.1, 1.5):
         with pytest.raises(ValueError, match="must be between 0 and 1") as err:
@@ -121,7 +121,7 @@ def test_a_row_whose_weight_is_na_is_left_out_of_the_weighted_mean():
     # R follows this since 2026-12-05 (it gave NA); see the R twin.
     x = pd.DataFrame({"REF_AREA": ["A", "B", "C"], "region": ["R1", "R1", "R2"],
                       "value": [5, 8, 20], "pop": [2, np.nan, 2]})
-    out = aggregate_data_v2(x, "value", "pop", ["region"], method="weighted_mean")
+    out = dw_aggregate_data_v2(x, "value", "pop", ["region"], method="weighted_mean")
     assert out["region"].tolist() == ["R1", "R2", "WORLD"]
     assert out["Aggregate"].tolist() == pytest.approx([5, 20, 12.5])
 
@@ -133,11 +133,11 @@ def test_reg_403_the_country_counts_are_integers_and_read_as_such_in_the_footnot
     assert out["Country_Coverage"].dtype == np.int64
     assert out["Total_Countries"].dtype == np.int64
     world = out[out["region"] == "WORLD"].iloc[0]
-    note = generate_agg_footnote(world["Country_Coverage"], world["Total_Countries"],
-                                 world["Pop_Covered"])
+    note = dw_generate_agg_footnote(world["Country_Coverage"], world["Total_Countries"],
+                                    world["Pop_Covered"])
     assert note.startswith(f"{int(world['Country_Coverage'])}/{int(world['Total_Countries'])} countries")
 
 
 def test_reg_403_by_may_be_one_column_name_as_a_string():
     pd.testing.assert_frame_equal(
-        aggregate_data_v2(_example(), "value", "pop", "region"), _agg())
+        dw_aggregate_data_v2(_example(), "value", "pop", "region"), _agg())

@@ -1,4 +1,4 @@
-# generate_markdown_report's statistics follow Python's (step 4, decision 11,
+# dw_generate_markdown_report's statistics follow Python's (step 4, decision 11,
 # docs/qa-audit-2026-12-05/decisions.md):
 #   1. the format: two decimals with a thousands separator, three significant
 #      digits below 1 (Python's `,.2f` / `.3g`);
@@ -15,7 +15,7 @@ stats_report <- function(csv) {
   d <- withr::local_tempdir(.local_envir = parent.frame())
   f <- file.path(d, "in.csv")
   writeLines(csv, f)
-  generate_markdown_report(f, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
+  dw_generate_markdown_report(f, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
                            output_path = d, verbose = FALSE)
   readLines(file.path(d, "in.md"), encoding = "UTF-8")
 }

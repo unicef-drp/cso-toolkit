@@ -25,20 +25,20 @@ script <- create_dw_sector_script("Example sector", "xx", project_root = project
 
 # 2. Audit the sector's scripts for reads and writes that bypass the toolkit
 codes <- dirname(script)
-audit <- test_scripts(codes)
+audit <- dw_test_scripts(codes)
 
 # 3. A script that reads a file directly is flagged
 writeLines("x <- read.csv(\"inputs/a.csv\")", file.path(codes, "quick.R"))
-audit_after <- test_scripts(codes)
+audit_after <- dw_test_scripts(codes)
 
 # 4. An existing repository: a profile and a generic sector script, then a
 #    check of the profile against the toolkit's rules
 existing <- file.path(root, "existing-repo")
 dir.create(existing)
-profile <- create_profile("existing-repo", project_title = "An existing repository",
+profile <- dw_profile_create("existing-repo", project_title = "An existing repository",
                           output_path = existing)
-create_sector_script("Example sector", "xx", base_dir = existing)
-review_existing <- review_profile(profile, verbose = FALSE)
+dw_create_sector_script("Example sector", "xx", base_dir = existing)
+review_existing <- dw_profile_review(profile, verbose = FALSE)
 
 # 5. A research project is scaffolded the same way
 research <- file.path(root, "xx-research")

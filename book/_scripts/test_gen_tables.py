@@ -123,8 +123,8 @@ def test_a_surface_with_prose_or_an_unknown_name_is_an_error():
 
 
 def test_a_list_surface_is_checked_only_in_the_languages_the_case_runs():
-    # aggregate_data_v2 is not in Stata, but Stata is a gap here: no error.
-    assert gt.surface_errors([_case(surface=["aggregate_data_v2"])]) == []
+    # dw_aggregate_data_v2 is not in Stata, but Stata is a gap here: no error.
+    assert gt.surface_errors([_case(surface=["dw_aggregate_data_v2"])]) == []
 
 
 def test_a_surface_keyed_by_language_checks_each_language():
@@ -148,14 +148,16 @@ def test_an_empty_surface_needs_a_detail():
     assert gt.surface_errors([_case(surface=[], surface_detail="an internal helper")]) == []
 
 
-def test_an_exported_alias_is_accepted_and_counted_under_its_function():
-    # dw_aggregate_data_v2 is exported in R and Python as an alias of aggregate_data_v2.
-    c = _case(id="c1", surface=["dw_aggregate_data_v2"])
+def test_an_old_name_is_accepted_and_counted_under_its_new_name():
+    # aggregate_data_v2 is still exported in R and Python, as the old name of
+    # dw_aggregate_data_v2 (#363).
+    assert gt.renamed()["aggregate_data_v2"] == "dw_aggregate_data_v2"
+    c = _case(id="c1", surface=["aggregate_data_v2"])
     assert gt.surface_errors([c]) == []
     n = copy.deepcopy(NOTES)
     sections, cells, _ = gt.coverage(n)
     text = gt.render_parity_functions(sections, cells, [c], set(n.get("extra_rows", {})))
-    assert "| `aggregate_data_v2` | `c1` | `c1` |" in text
+    assert "| `dw_aggregate_data_v2` | `c1` | `c1` |" in text
 
 
 def test_a_malformed_keyed_surface_is_reported_not_raised():

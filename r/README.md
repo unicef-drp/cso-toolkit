@@ -79,7 +79,7 @@ r/
 │   ├── zzz.R           # single shared `.cso_require()` + globalVariables
 │   ├── dw_io.R         # IO contract; dw_collaboration; dw_verbosity
 │   ├── dw_deposit.R    # dw_fetch_inputs, dw_check_deposit
-│   ├── dw_provenance.R # dw_read_provenance, dw_provenance_diff
+│   ├── dw_provenance.R # dw_provenance_read, dw_provenance_diff
 │   ├── dw_project.R    # dw_set_collaboration (cso_project.yml)
 │   ├── dw_api.R        # cached external API
 │   ├── dw_pop.R        # World Bank population through dw_api_fetch
@@ -148,7 +148,7 @@ frozen-file store. A producer session fetches the file when it is
 missing; a reviewer session needs it already frozen.
 
 `dw_aggregate_groupings()` takes that map, computes the aggregate of a
-country-level table for each group with `aggregate_data_v2()`, and
+country-level table for each group with `dw_aggregate_data_v2()`, and
 returns the table with the group rows appended. It aggregates to every
 grouping unless `groupings` names some. `dw_regions()` is the name it
 had up to v0.14.0: it is deprecated and warns once a session.

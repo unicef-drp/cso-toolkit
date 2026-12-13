@@ -1,8 +1,8 @@
 {
   "id": "review_profile_checks",
-  "title": "review_profile runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file",
+  "title": "dw_profile_review runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file",
   "surface": [
-    "review_profile"
+    "dw_profile_review"
   ],
   "kind": "json",
   "fixtures": [],
@@ -65,9 +65,9 @@
   "gaps": {
     "stata": {
       "issue": "coverage matrix",
-      "reason": "Stata has no review_profile."
+      "reason": "Stata has no dw_profile_review."
     }
   },
-  "notes": "Each language audits its own profile: R's create_profile() writes profile_<repo>.R, Python's profile_<repo>.py. R calls its last check \"Packages block\" and Python \"Imports block\"; the drivers report both as \"dependencies block\". A generated profile warns only on the optional Z: advisory; a bare one passes the collaboration check because there is no cso_project.yml.",
+  "notes": "Each language audits its own profile: R's dw_profile_create() writes profile_<repo>.R, Python's profile_<repo>.py. R calls its last check \"Packages block\" and Python \"Imports block\"; the drivers report both as \"dependencies block\". A generated profile warns only on the optional Z: advisory; a bare one passes the collaboration check because there is no cso_project.yml.",
   "divergences": {}
 }

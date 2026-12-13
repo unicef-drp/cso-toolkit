@@ -48,7 +48,7 @@ filenames. Default `"compare"`.}
 `<label>_removed_rows.csv`, `<label>_changed_rows.csv` (and, with
 `diagnose = TRUE`, `<label>_profile.txt`). Default `NULL` (don't write).}
 
-\item{diagnose}{Logical. `TRUE` adds `profile`, from [dw_diff_profile()]:
+\item{diagnose}{Logical. `TRUE` adds `profile`, from [dw_profile_diff()]:
 which columns differ, how far the numeric values moved, and which key
 values the changed, added and removed rows concentrate on; and prints
 it. Default `FALSE`.}
@@ -103,7 +103,7 @@ assertion.
 Other io: 
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_default_unicef_allowlist}()},
-\code{\link{dw_diff_profile}()},
+\code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
 \code{\link{dw_isid}()},
@@ -111,7 +111,7 @@ Other io:
 \code{\link{dw_merge}()},
 \code{\link{dw_mkdir}()},
 \code{\link{dw_provenance_diff}()},
-\code{\link{dw_read_provenance}()},
+\code{\link{dw_provenance_read}()},
 \code{\link{dw_resolve_path}()},
 \code{\link{dw_root}()},
 \code{\link{dw_save}()},

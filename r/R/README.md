@@ -21,30 +21,30 @@ sector pipeline you are vendoring into.
 
 **Aggregation + scaffolding helpers (added post-v0.1.0-rc1):**
 
-- [`aggregate_data.R`](aggregate_data.R) — original `aggregate_data()`
+- [`aggregate_data.R`](aggregate_data.R) — original `dw_aggregate_data()`
   (mean / weighted_mean, optional global aggregate, population + country
   coverage). Kept for back-compat.
-- [`aggregate_data_v2.R`](aggregate_data_v2.R) — `aggregate_data_v2()` with
+- [`aggregate_data_v2.R`](aggregate_data_v2.R) — `dw_aggregate_data_v2()` with
   `weighted_mean`, `mean`, `sum`, `proportion`; coverage threshold;
-  metadata columns. Also ships `generate_agg_footnote()` and
-  `apply_time_window()`, plus a back-compat wrapper that delegates the v1
+  metadata columns. Also ships `dw_generate_agg_footnote()` and
+  `dw_apply_time_window()`, plus a back-compat wrapper that delegates the v1
   signature to v2.
 - [`generate_markdown_report.R`](generate_markdown_report.R) — turn a CSV (or
   a folder of CSVs) into a Markdown descriptive-statistics report with
   variable details and optional country / year / indicator summaries.
 - [`create_sector_script.R`](create_sector_script.R) —
-  `create_sector_script(sector_name, sector_code, base_dir = ".", ...)`
+  `dw_create_sector_script(sector_name, sector_code, base_dir = ".", ...)`
   scaffolds a `<base_dir>/<code>/00_run_<code>.R` template with profile
   verification, logging, runtime tracking, and try-catch. Ships a
   DW-Production convenience wrapper `create_dw_sector_script()`.
 - [`profile_helpers.R`](profile_helpers.R) —
-  `create_profile(repo_name, ...)` scaffolds a `profile_<repo>.R` template
+  `dw_profile_create(repo_name, ...)` scaffolds a `profile_<repo>.R` template
   with the standard CSO building blocks (cross-platform user identification,
   YAML config load, optional producer / reviewer `dw_mode` block, optional
   Z: drive advisory, packages block, profile sentinel).
-  `review_profile(path, ...)` audits an existing profile for the same
+  `dw_profile_review(path, ...)` audits an existing profile for the same
   blocks and reports `pass` / `warn` / `fail` per check.
-- [`test_scripts.R`](test_scripts.R) — `test_scripts(path, ...)` recursively
+- [`test_scripts.R`](test_scripts.R) — `dw_test_scripts(path, ...)` recursively
   scans a directory of `.R` scripts and flags any direct call to a raw
   file-IO or external-API command that `dw_io.R` / `dw_api.R` is meant to
   wrap (e.g. `read_csv`, `saveRDS`, `httr::GET`, `rsdmx::readSDMX`,

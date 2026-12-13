@@ -1,4 +1,4 @@
-"""test_scripts(custom_rules=...): a rule is a plain mapping, as in R.
+"""dw_test_scripts(custom_rules=...): a rule is a plain mapping, as in R.
 
 R's ``custom_rules`` is a list of named lists (``id``, ``family``,
 ``pattern``, ``message``, ``suggest``). Python took only instances of the
@@ -42,7 +42,7 @@ def test_a_rule_instance_still_works(script):
 
 def test_a_dict_rule_missing_a_key_stops_with_the_envelope(script):
     bad = {k: v for k, v in RULE.items() if k != "pattern"}
-    with pytest.raises(ValueError, match=r"\[cso_toolkit\.test_scripts\].*pattern"):
+    with pytest.raises(ValueError, match=r"\[cso_toolkit\.dw_test_scripts\].*pattern"):
         m.test_scripts(str(script), custom_rules=[bad], verbose=False)
 
 

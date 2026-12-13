@@ -434,7 +434,7 @@
 #' then `dw_mode` and stops, showing the YAML to add, when neither is set;
 #' sources the vendored helpers from `00_functions/` (`zzz.R` first); never
 #' installs packages; and sets the sentinel `profile_<project> <- TRUE`.
-#' [review_profile()] passes it. The official-statistics profile also
+#' [dw_profile_review()] passes it. The official-statistics profile also
 #' derives the deposit paths from `dw_mode` and checks the Z: mirror.
 #'
 #' @param path Character. Folder of the new repository; created if missing.
@@ -504,7 +504,7 @@
 #' git is not installed.
 #'
 #' @seealso [create_official_stats_project()]; [dw_set_collaboration()];
-#'   [cso_toolkit_check()]; [test_scripts()].
+#'   [cso_toolkit_check()]; [dw_test_scripts()].
 #' @family scaffolding
 #' @export
 #' @examples
@@ -582,7 +582,7 @@ create_research_project <- function(path, collaboration, members = NULL,
 #'
 #' The arguments, the refusal to replace existing files and the returned
 #' table are those of [create_research_project()]. With `vendor = TRUE`,
-#' the default helper set adds `profile_helpers.R` (for [create_profile()])
+#' the default helper set adds `profile_helpers.R` (for [dw_profile_create()])
 #' and `create_sector_script.R` (for [create_dw_sector_script()]).
 #'
 #' @inheritParams create_research_project
@@ -595,7 +595,7 @@ create_research_project <- function(path, collaboration, members = NULL,
 #' As [create_research_project()], with the
 #' `[cso_toolkit.create_official_stats_project]` prefix.
 #'
-#' @seealso [create_research_project()]; [create_profile()];
+#' @seealso [create_research_project()]; [dw_profile_create()];
 #'   [create_dw_sector_script()]; [dw_fetch_inputs()].
 #' @family scaffolding
 #' @export

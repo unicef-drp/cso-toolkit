@@ -81,16 +81,16 @@ python/
 │   ├── dw_io.py            # IO contract: dw_save, dw_use, dw_compare, dw_stage, ...
 │   ├── dw_api.py           # cached external APIs (the api= keys)
 │   ├── dw_deposit.py       # dw_fetch_inputs, dw_check_deposit
-│   ├── dw_provenance.py    # dw_read_provenance, dw_provenance_diff
+│   ├── dw_provenance.py    # dw_provenance_read, dw_provenance_diff
 │   ├── dw_project.py       # collaboration model (cso_project.yml)
 │   ├── cso_toolkit_sync.py # check / diff / pull / sync / update
-│   ├── aggregate_data.py   # aggregate_data_v2, apply_time_window, footnotes
+│   ├── aggregate_data.py   # dw_aggregate_data_v2, dw_apply_time_window, footnotes
 │   ├── dw_nestweight.py
 │   ├── dw_pop.py
 │   ├── generate_markdown_report.py
 │   ├── create_project.py   # create_research_project, create_official_stats_project
 │   ├── create_sector_script.py
-│   ├── profile_helpers.py  # create_profile, review_profile
+│   ├── profile_helpers.py  # dw_profile_create, dw_profile_review
 │   ├── test_scripts.py     # the contract auditor
 │   └── templates/          # copied from the repository's templates/ by tools/sync_templates.py
 └── tests/                  # pytest suite: python -m pytest python/tests

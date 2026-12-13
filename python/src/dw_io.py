@@ -2095,7 +2095,7 @@ def dw_compare(
         ``<label>_changed_rows.csv`` (and, with ``diagnose=True``,
         ``<label>_profile.txt``).
     diagnose
-        ``True`` adds ``"profile"``, from :func:`dw_diff_profile`: which
+        ``True`` adds ``"profile"``, from :func:`dw_profile_diff`: which
         columns differ, how far the numeric values moved, and which key
         values the changed, added and removed rows concentrate on; and
         prints it. Default ``False``.
@@ -2292,7 +2292,7 @@ def dw_compare(
         changed.to_csv(out / f"{label}_changed_rows.csv", index=False)
     result = {"summary": summary, "added": added, "removed": removed, "changed": changed}
     if diagnose:
-        result["profile"] = dw_diff_profile(result, by=by, numeric_value_cols=numeric_value_cols)
+        result["profile"] = dw_profile_diff(result, by=by, numeric_value_cols=numeric_value_cols)
         if result["profile"]["text"]:
             print(f"[cso_toolkit.dw_compare] {label} profile:\n" + "\n".join(result["profile"]["text"]))
         if write_report_to is not None:
@@ -2311,12 +2311,12 @@ def _same_file(a: Optional[str], b: Optional[str]) -> bool:
     return na == nb
 
 
-def dw_diff_profile(cmp: Mapping[str, Any], by: Sequence[str],
+def dw_profile_diff(cmp: Mapping[str, Any], by: Sequence[str],
                     numeric_value_cols: Optional[Sequence[str]] = None,
                     top_n: int = 5) -> dict:
     """Profile where a :func:`dw_compare` mismatch comes from (#111).
 
-    Mirror of R ``dw_diff_profile()``, lifted from DW-Production's
+    Mirror of R ``dw_profile_diff()``, lifted from DW-Production's
     ``.dw_diff_profile()``: turns "36,334 changed" into which columns
     differ, how far the numeric values moved and which key values the
     changes concentrate on.
@@ -2336,7 +2336,7 @@ def dw_diff_profile(cmp: Mapping[str, Any], by: Sequence[str],
     >>> current = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "CCC"], "OBS_VALUE": [1.0, 2.5, 3.0]})
     >>> reference = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "DDD"], "OBS_VALUE": [1.0, 2.0, 4.0]})
     >>> cmp = dw_compare(current, reference, by=["REF_AREA"], numeric_value_cols=["OBS_VALUE"])
-    >>> prof = dw_diff_profile(cmp, by=["REF_AREA"], numeric_value_cols=["OBS_VALUE"])
+    >>> prof = dw_profile_diff(cmp, by=["REF_AREA"], numeric_value_cols=["OBS_VALUE"])
     >>> print("\\n".join(prof["text"]))
       diff columns: OBS_VALUE(1)
       OBS_VALUE |abs| q50/q90/q99/max: 0.5 / 0.5 / 0.5 / 0.5 | rel: 0.25 / 0.25 / 0.25 / 0.25

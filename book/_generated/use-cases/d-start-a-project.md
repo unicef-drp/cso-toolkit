@@ -32,20 +32,20 @@ script <- create_dw_sector_script("Example sector", "xx", project_root = project
 
 # 2. Audit the sector's scripts for reads and writes that bypass the toolkit
 codes <- dirname(script)
-audit <- test_scripts(codes)
+audit <- dw_test_scripts(codes)
 
 # 3. A script that reads a file directly is flagged
 writeLines("x <- read.csv(\"inputs/a.csv\")", file.path(codes, "quick.R"))
-audit_after <- test_scripts(codes)
+audit_after <- dw_test_scripts(codes)
 
 # 4. An existing repository: a profile and a generic sector script, then a
 #    check of the profile against the toolkit's rules
 existing <- file.path(root, "existing-repo")
 dir.create(existing)
-profile <- create_profile("existing-repo", project_title = "An existing repository",
+profile <- dw_profile_create("existing-repo", project_title = "An existing repository",
                           output_path = existing)
-create_sector_script("Example sector", "xx", base_dir = existing)
-review_existing <- review_profile(profile, verbose = FALSE)
+dw_create_sector_script("Example sector", "xx", base_dir = existing)
+review_existing <- dw_profile_review(profile, verbose = FALSE)
 
 # 5. A research project is scaffolded the same way
 research <- file.path(root, "xx-research")
@@ -93,8 +93,8 @@ from pathlib import Path
 import pandas as pd
 
 from cso_toolkit import (create_dw_sector_script, create_official_stats_project,
-                         create_profile, create_research_project, create_sector_script,
-                         dw_collaboration, dw_verbosity, review_profile, test_scripts)
+                         dw_profile_create, create_research_project, dw_create_sector_script,
+                         dw_collaboration, dw_verbosity, dw_profile_review, dw_test_scripts)
 
 dw_verbosity(verbose=False)
 root = Path(tempfile.mkdtemp(prefix="use_case_d_"))
@@ -108,20 +108,20 @@ script = create_dw_sector_script("Example sector", "xx", project_root=str(projec
 
 # 2. Audit the sector's scripts for reads and writes that bypass the toolkit
 codes = Path(script).parent
-audit = test_scripts(str(codes))
+audit = dw_test_scripts(str(codes))
 
 # 3. A script that reads a file directly is flagged
 (codes / "quick.py").write_text('import pandas as pd\nx = pd.read_csv("inputs/a.csv")\n')
-audit_after = test_scripts(str(codes))
+audit_after = dw_test_scripts(str(codes))
 
 # 4. An existing repository: a profile and a generic sector script, then a
 #    check of the profile against the toolkit's rules
 existing = root / "existing-repo"
 existing.mkdir()
-profile = create_profile("existing-repo", project_title="An existing repository",
+profile = dw_profile_create("existing-repo", project_title="An existing repository",
                          output_path=str(existing))
-create_sector_script("Example sector", "xx", base_dir=str(existing))
-review_existing = review_profile(str(profile), verbose=False)
+dw_create_sector_script("Example sector", "xx", base_dir=str(existing))
+review_existing = dw_profile_review(str(profile), verbose=False)
 
 # 5. A research project is scaffolded the same way
 research = root / "xx-research"

@@ -4,7 +4,7 @@ Pipeline code, one folder per sector (`012_codes/<sector>/`), each driven
 by `00_run_<sector>.R`. Scaffold a sector from the repository root:
 
 ```r
-create_sector_script("<Sector name>", "<code>",
+dw_create_sector_script("<Sector name>", "<code>",
                      base_dir     = "01_dw_prep/012_codes",
                      profile_file = "profile_{{project_name}}.R")
 ```

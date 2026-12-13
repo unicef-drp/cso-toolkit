@@ -60,7 +60,8 @@ global teamsWrkData "`root'/sandbox"
 
 * 4. A reviewer never calls a live API: the guard stops the session
 capture dw_require_no_api , context("xx/live_fetch")
-assert _rc == 459
+local live_api_refused = cond(_rc == 459, "true", "false")
+assert "`live_api_refused'" == "true"
 
 * 5. Rerun the step on the deposited inputs and save it in the sandbox
 the_step "`deposit'"
@@ -84,7 +85,7 @@ if "`out'" != "" {
     tempname fh
     file open `fh' using "`out'", write text replace
     file write `fh' `""step","value""' _n
-    foreach s in rows_in_rerun added removed changed {
+    foreach s in live_api_refused rows_in_rerun added removed changed {
         file write `fh' `""`s'","``s''""' _n
     }
     file close `fh'

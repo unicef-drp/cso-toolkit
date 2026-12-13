@@ -1,8 +1,8 @@
 {
   "id": "aggregate_v1",
-  "title": "aggregate_data (v1) means and weighted means by region and for the world, with population and country coverage",
+  "title": "dw_aggregate_data (v1) means and weighted means by region and for the world, with population and country coverage",
   "surface": [
-    "aggregate_data"
+    "dw_aggregate_data"
   ],
   "kind": "values",
   "fixtures": [
@@ -29,7 +29,7 @@
   "gaps": {
     "stata": {
       "issue": "coverage matrix",
-      "reason": "Stata has no aggregate_data."
+      "reason": "Stata has no dw_aggregate_data."
     }
   },
   "divergences": {}

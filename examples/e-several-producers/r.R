@@ -38,7 +38,7 @@ refused <- tryCatch({
 # 5. After checking the file, the producer takes it over; the sidecar says so
 dw_save(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 5)), path = out,
         overwrite = TRUE, takeover = TRUE)
-sidecar <- dw_read_provenance(out)
+sidecar <- dw_provenance_read(out)
 
 result <- data.frame(
   step = c("model_before", "model_after", "out_of_band_write_refused",

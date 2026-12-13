@@ -8,7 +8,7 @@
 # per input, e.g. the manifest returned by dw_fetch_inputs()), the sidecar
 # ties the output to the exact inputs it was built from.
 #
-#   dw_read_provenance()  reads the sidecar of an output;
+#   dw_provenance_read()  reads the sidecar of an output;
 #   dw_provenance_diff()  compares the sidecars of two runs of the same
 #                         output and says whether the new run reproduced the
 #                         previous one (same inputs, byte-identical output),
@@ -45,7 +45,7 @@
 #'   `NULL` when the sidecar does not exist.
 #'
 #' @section Errors:
-#' Stops with a `[cso_toolkit.dw_read_provenance]` envelope when the sidecar
+#' Stops with a `[cso_toolkit.dw_provenance_read]` envelope when the sidecar
 #' exists but is not valid JSON.
 #'
 #' @seealso [dw_save()] (writes the sidecar); [dw_provenance_diff()]
@@ -58,22 +58,22 @@
 #' dir.create(dirname(out))
 #' dw_save(data.frame(REF_AREA = "AAA", OBS_VALUE = 1), path = out,
 #'         metadata = list(source = "example"), verbose = FALSE)
-#' prov <- dw_read_provenance(out, verbose = FALSE)
+#' prov <- dw_provenance_read(out, verbose = FALSE)
 #' nchar(prov$sha256)
 #' prov$metadata$source
-dw_read_provenance <- function(path, verbose = NULL, debug = NULL) {
+dw_provenance_read <- function(path, verbose = NULL, debug = NULL) {
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	sidecar <- if (grepl("\\.provenance\\.json$", path)) path else paste0(path, ".provenance.json")
-	.dw_dbg("dw_read_provenance", "sidecar=", sidecar, d = d)
+	.dw_dbg("dw_provenance_read", "sidecar=", sidecar, d = d)
 	if (!file.exists(sidecar)) {
-		.dw_msg("dw_read_provenance", "no provenance sidecar for ", basename(path), v = v)
+		.dw_msg("dw_provenance_read", "no provenance sidecar for ", basename(path), v = v)
 		return(NULL)
 	}
 	.require("jsonlite")
 	tryCatch(
 		jsonlite::read_json(sidecar, simplifyVector = TRUE),
 		error = function(e) stop(sprintf(
-			"[cso_toolkit.dw_read_provenance] The provenance sidecar is not valid JSON: %s\n Parser said: %s\n Fix: rewrite the output with dw_save() to regenerate its sidecar, or restore the sidecar from version control.",
+			"[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON: %s\n Parser said: %s\n Fix: rewrite the output with dw_save() to regenerate its sidecar, or restore the sidecar from version control.",
 			sidecar, conditionMessage(e)), call. = FALSE)
 	)
 }
@@ -85,8 +85,8 @@ dw_read_provenance <- function(path, verbose = NULL, debug = NULL) {
 .dw_as_provenance <- function(x, v, d) {
 	if (is.null(x)) return(NULL)
 	if (is.list(x)) return(x)
-	if (is.character(x) && length(x) == 1) return(dw_read_provenance(x, verbose = v, debug = d))
-	stop("[cso_toolkit.dw_provenance_diff] `previous` and `current` must be a path, a parsed sidecar (list), or NULL.\n Fix: pass the output path or the result of dw_read_provenance().",
+	if (is.character(x) && length(x) == 1) return(dw_provenance_read(x, verbose = v, debug = d))
+	stop("[cso_toolkit.dw_provenance_diff] `previous` and `current` must be a path, a parsed sidecar (list), or NULL.\n Fix: pass the output path or the result of dw_provenance_read().",
 	 call. = FALSE)
 }
 
@@ -125,7 +125,7 @@ dw_read_provenance <- function(path, verbose = NULL, debug = NULL) {
 #' Use [dw_compare()] next to see which records changed.
 #'
 #' @param previous Path of the previous output (or its sidecar), a parsed
-#'   sidecar from [dw_read_provenance()], or `NULL`. Read it **before** the
+#'   sidecar from [dw_provenance_read()], or `NULL`. Read it **before** the
 #'   new run overwrites the output.
 #' @param current Path of the new output (or its sidecar), or a parsed
 #'   sidecar.
@@ -145,7 +145,7 @@ dw_read_provenance <- function(path, verbose = NULL, debug = NULL) {
 #'   `inputs_changed` (character vectors of input file names), and
 #'   `previous_sha256` / `current_sha256`.
 #'
-#' @seealso [dw_read_provenance()]; [dw_compare()] (record-level diff);
+#' @seealso [dw_provenance_read()]; [dw_compare()] (record-level diff);
 #'   [dw_fetch_inputs()] (input manifest); [dw_save()].
 #' @family io
 #' @export
@@ -156,7 +156,7 @@ dw_read_provenance <- function(path, verbose = NULL, debug = NULL) {
 #' inputs <- data.frame(file = "a.csv", sha256 = strrep("0", 64))
 #' dw_save(data.frame(OBS_VALUE = 1), path = out,
 #'         metadata = list(inputs = inputs), verbose = FALSE)
-#' previous <- dw_read_provenance(out, verbose = FALSE)
+#' previous <- dw_provenance_read(out, verbose = FALSE)
 #' inputs$sha256 <- strrep("1", 64)
 #' dw_save(data.frame(OBS_VALUE = 2), path = out, overwrite = TRUE,
 #'         metadata = list(inputs = inputs), verbose = FALSE)
@@ -228,3 +228,15 @@ dw_provenance_diff <- function(previous, current, inputs_key = "inputs",
 	}
 	out
 }
+
+# -----------------------------------------------------------------------------
+# Old names (#363): each is a copy of the function under its new name, whose
+# body first warns once a session that the old name is deprecated. Defined in
+# this file so that a repository that vendors only this file keeps them.
+# -----------------------------------------------------------------------------
+
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
+#' @export
+dw_read_provenance <- dw_provenance_read
+body(dw_read_provenance) <- call("{", quote(.dw_deprecate_once("dw_read_provenance", "dw_provenance_read")), body(dw_provenance_read))

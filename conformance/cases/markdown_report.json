@@ -1,9 +1,9 @@
 {
   "id": "markdown_report",
-  "title": "generate_markdown_report and process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file",
+  "title": "dw_generate_markdown_report and dw_process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file",
   "surface": [
-    "generate_markdown_report",
-    "process_all_csv_files"
+    "dw_generate_markdown_report",
+    "dw_process_all_csv_files"
   ],
   "kind": "json",
   "fixtures": [
