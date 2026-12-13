@@ -95,12 +95,15 @@ The profile never installs packages: a missing one stops the session
 with the list to install.
 }
 \examples{
+d <- tempfile("profile_")
+dir.create(d)
+path <- create_profile("My-Sector-Project", project_title = "My Sector Project",
+                       output_path = d, verbose = FALSE)
+basename(path)
+
 \dontrun{
-create_profile("My-Sector-Project", project_title = "My Sector Project")
-create_profile("DW-Production",
-               project_title = "UNICEF DW Production",
-               include_z_drive_check = TRUE,
-               overwrite = TRUE)
+create_profile("DW-Production", project_title = "UNICEF DW Production",
+               include_z_drive_check = TRUE, overwrite = TRUE)
 }
 }
 \seealso{

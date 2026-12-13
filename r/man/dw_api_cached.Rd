@@ -30,14 +30,15 @@ canonical cache root and stops if no cache exists — useful in analysis
 scripts that must remain reproducible without network access.
 }
 \examples{
-\dontrun{
-# Read what an earlier dw_api_fetch("wb", cache_key = "wb_population", ...)
-# stored; never touches the network, and stops when there is no cache
-pop <- dw_api_cached("wb", cache_key = "wb_population")
-
-# A cache stored in another format
-cl <- dw_api_cached("sdmx_codelist", cache_key = "cl_ref_area", ext = "rds")
-}
+# Read a cache that an earlier dw_api_fetch() stored; this never touches
+# the network. Here the cache is written by hand in a temporary root.
+root <- tempfile("apis_")
+dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
+write.csv(data.frame(iso3c = "AAA", date = 2020, value = 1),
+          file.path(root, "_apis", "wb", "wb_population.csv"), row.names = FALSE)
+teamsRawData <- root; teamsRawDataCanonical <- root
+dw_api_cached("wb", cache_key = "wb_population", verbose = FALSE)
+rm(teamsRawData, teamsRawDataCanonical)
 }
 \seealso{
 [dw_api_fetch()] (populates the cache); [dw_api_inventory()]

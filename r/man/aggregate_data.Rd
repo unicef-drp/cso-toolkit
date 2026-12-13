@@ -65,17 +65,11 @@ weighted aggregation and global aggregation. It calculates coverage of non-NA
 values and allows for mean or weighted mean aggregation methods.
 }
 \examples{
-\dontrun{
-library(dplyr)
-library(tidyr)
-data <- data.frame(
-  region = rep(c("North", "South"), each = 5),
-  value  = c(1:10),
-  weight = c(5:14)
-)
-aggregate_data(data, value = "value", weight = "weight", by = "region",
+df <- data.frame(region = rep(c("North", "South"), each = 5),
+                 value  = 1:10,
+                 weight = 5:14)
+aggregate_data(df, value = "value", weight = "weight", by = "region",
                global = TRUE, method = "mean")
-}
 }
 \seealso{
 [aggregate_data_v2()] for the enhanced cross-sector variant;

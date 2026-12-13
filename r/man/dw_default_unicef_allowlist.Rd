@@ -34,15 +34,13 @@ it into their `dw_url_allowlist` (the URL-freeze safety contract is
 unchanged -- no URL is fetchable without explicit ratification).
 }
 \examples{
-\dontrun{
-# In profile_<consumer>.R, seed the allowlist from the helper:
-dw_url_allowlist <- c(
-  dw_default_unicef_allowlist(),
-  # Project-specific extras (org-controlled raw / SDMX endpoints, ...):
-  "^https://yourorg\\\\.github\\\\.io/"
-)
-}
+# The patterns a remote URL must match before dw_use() freezes it
+dw_default_unicef_allowlist()
 
+# Add project-specific ones in the profile
+dw_url_allowlist <- c(dw_default_unicef_allowlist(),
+                      "^https://yourorg\\\\.github\\\\.io/")
+rm(dw_url_allowlist)
 }
 \seealso{
 [dw_use()] for the consumer that reads `dw_url_allowlist`.

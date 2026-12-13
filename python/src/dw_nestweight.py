@@ -74,6 +74,24 @@ def dw_nestweight(
     -------
     pd.DataFrame
         Input ``data`` with one new column (``new_weight``) appended.
+
+    Examples
+    --------
+    Redistribute each stratum's weight over the rows that have the outcome:
+
+    >>> import pandas as pd
+    >>> svy = pd.DataFrame({"stratum": ["s1", "s1", "s1", "s2", "s2"],
+    ...                     "stunting": [1, None, 0, 1, 0],
+    ...                     "w": [2.0, 1.0, 1.0, 1.0, 3.0]})
+    >>> out = dw_nestweight(svy, value="stunting", by="stratum", weight="w",
+    ...                     new_weight="w_adj", verbose=False)
+    >>> out["w_adj"].round(3).tolist()
+    [2.667, 0.0, 1.333, 1.0, 3.0]
+
+    The stratum totals are kept:
+
+    >>> out.groupby("stratum")[["w", "w_adj"]].sum().round(3).values.tolist()
+    [[4.0, 4.0], [4.0, 4.0]]
     """
     if not isinstance(data, pd.DataFrame):
         raise TypeError(

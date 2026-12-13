@@ -8,6 +8,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **An example for every function, in every language, and a test that
+  runs them.** Every exported R function has a runnable `@examples`
+  section, every public Python function an `Examples` section in its
+  docstring, and every Stata help file an Examples section.
+  `test-examples.R`, `python/tests/test_examples.py` (doctest) and
+  `stata/tests/test_examples.do` run them offline in a temporary folder
+  and fail for a function without one. Calls that need the network, the
+  Z: drive or a canonical root stay in the help, marked as not run. The
+  testing chapter explains the rules.
 - **`dw_groupings()` and `dw_aggregate_groupings()` in Python (#339).**
   They read the same pinned region release as R, check its SHA-256,
   fill the same three derived groups and return the same columns;
@@ -92,6 +101,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   and removed, and an exact `value_cols` column reported equal values as
   changed. Floats are now written with 15 significant digits, as R's
   `as.character()` writes them. New parity case `compare_float_text`.
+- Python's aggregation functions now take a single string where R takes
+  a length-one vector (#403): `by="region"` in `aggregate_data()` and
+  `aggregate_data_v2()` was split into characters, `exemptions="AAA"` in
+  `apply_time_window()` raised a pandas error, and in
+  `generate_agg_footnote()` it read `A, A, A`. `aggregate_data_v2()`
+  returns `Country_Coverage` and `Total_Countries` as integers, as R
+  does, and `aggregate_data()` its `Country_Coverage`; a footnote built
+  from them read `5.0/6.0 countries`, and now reads `5/6`, as in R. New
+  rows in the aggregation options table run the string forms in both
+  languages.
 - `cso_toolkit_sync()` and `cso_toolkit_pull()` now keep a manifest's
   `files:` block equal to the vendored files, in R and Python (#369).
   A file the update adds gets a hash line, the line of a file no longer

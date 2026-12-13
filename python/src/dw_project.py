@@ -255,6 +255,14 @@ def dw_collaboration(root: Optional[Union[str, Path]] = None,
     ValueError
         ``[cso_toolkit.dw_collaboration]`` envelope when the file is not
         valid YAML, declares another schema, or sets an unknown model.
+
+    Examples
+    --------
+    A project without ``cso_project.yml`` is single-producer:
+
+    >>> import tempfile
+    >>> dw_collaboration(root=tempfile.mkdtemp())
+    'single-producer'
     """
     cached = _state._get("dw_collaboration_model")
     if root is None and not refresh and cached in _COLLAB_MODELS:
@@ -587,6 +595,18 @@ def dw_set_collaboration(
         For an unknown ``model``.
     FileNotFoundError
         When ``root`` does not exist.
+
+    Examples
+    --------
+    Switch a project to several producers (one reviewed pull request):
+
+    >>> import tempfile
+    >>> root = tempfile.mkdtemp()
+    >>> res = dw_set_collaboration("multi-producer", root=root, members=["alice", "bob"])
+    >>> res["collaboration"], res["project_file_changed"]
+    ('multi-producer', True)
+    >>> dw_collaboration(root=root, refresh=True)
+    'multi-producer'
     """
     if model not in _COLLAB_MODELS:
         raise ValueError(

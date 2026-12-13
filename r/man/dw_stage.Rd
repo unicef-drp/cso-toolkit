@@ -81,13 +81,30 @@ emits a \code{warning()}.
 }
 
 \examples{
-\dontrun{
-# In a reviewer session: copy the canonical input to the sandbox on the
-# first run, check its hash on later runs, and read the sandbox copy
-p <- dw_stage(dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed",
-                              kind = "wrk"))
-df <- dw_use(path = p)
+# A reviewer session whose sandbox, Teams and Z: folders are made here
+root <- tempfile("stage_")
+for (side in c("teams", "z")) {
+  dir.create(file.path(root, side, "ed"), recursive = TRUE)
+  writeLines(c("REF_AREA,OBS_VALUE", "AAA,1"),
+             file.path(root, side, "ed", "dw_ed_edu.csv"))
+}
+sandbox <- file.path(root, "sandbox")
+teams   <- file.path(root, "teams")
+dw_mode <- "reviewer"
+dwZDrive <- file.path(root, "z")
+dw_z_available <- TRUE
+teamsFolder <- sandbox; teamsFolderCanonical <- teams
+teamsRawData <- sandbox; teamsRawDataCanonical <- teams
+teamsWrkData <- sandbox; teamsWrkDataCanonical <- teams
 
+# The first call copies the canonical file into the sandbox; later calls
+# check its hash
+p <- dw_stage(file.path(teams, "ed", "dw_ed_edu.csv"), verbose = FALSE)
+readLines(p)
+rm(dw_mode, dwZDrive, dw_z_available, teamsFolder, teamsFolderCanonical,
+   teamsRawData, teamsRawDataCanonical, teamsWrkData, teamsWrkDataCanonical)
+
+\dontrun{
 # Take the canonical file again after it changed upstream
 p <- dw_stage(p, overwrite = TRUE)
 }

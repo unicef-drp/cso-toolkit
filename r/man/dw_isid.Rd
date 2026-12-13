@@ -33,12 +33,8 @@ key columns. Inspired by Stata's `isid` (and World Bank's `edukit_save`).
 Used by [dw_save()] when an `isid =` argument is supplied.
 }
 \examples{
-\dontrun{
-library(dplyr)
 df <- data.frame(REF_AREA = c("AGO", "BFA"), value = c(1, 2))
 dw_isid(df, keys = "REF_AREA")
-}
-
 }
 \seealso{
 [dw_save()] (auto-invokes `dw_isid` when an `isid =` argument

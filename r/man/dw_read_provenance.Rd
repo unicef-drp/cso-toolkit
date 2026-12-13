@@ -36,11 +36,13 @@ exists but is not valid JSON.
 }
 
 \examples{
-\dontrun{
-prov <- dw_read_provenance("outputs/consolidated.csv")
-prov$sha256
-prov$metadata$inputs
-}
+out <- file.path(tempfile("prov_"), "consolidated.csv")
+dir.create(dirname(out))
+dw_save(data.frame(REF_AREA = "AAA", OBS_VALUE = 1), path = out,
+        metadata = list(source = "example"), verbose = FALSE)
+prov <- dw_read_provenance(out, verbose = FALSE)
+nchar(prov$sha256)
+prov$metadata$source
 }
 \seealso{
 [dw_save()] (writes the sidecar); [dw_provenance_diff()]

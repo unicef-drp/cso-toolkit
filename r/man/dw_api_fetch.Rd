@@ -76,7 +76,18 @@ sibling `.provenance.json` recording endpoint, params, `fetched_at`,
 user, mode, and sha256.
 }
 \examples{
+# A cached response is read without the network; here the cache is
+# written by hand in a temporary root
+root <- tempfile("apis_")
+dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
+write.csv(data.frame(iso3c = "BFA", date = 2022, value = 22e6),
+          file.path(root, "_apis", "wb", "wb_population.csv"), row.names = FALSE)
+teamsRawData <- root; teamsRawDataCanonical <- root; dw_apis_allowed <- FALSE
+dw_api_fetch(api = "wb", cache_key = "wb_population", verbose = FALSE)
+rm(teamsRawData, teamsRawDataCanonical, dw_apis_allowed)
+
 \dontrun{
+# A first fetch needs a producer session with dw_apis_allowed (network)
 entrance_age_primary <- dw_api_fetch(
   api      = "uis",
   endpoint = "indicators",

@@ -27,13 +27,15 @@ file (excluding `.provenance.json` sidecars). When a sidecar is present,
 its `metadata$fetched_at` is pulled into the result for auditability.
 }
 \examples{
-\dontrun{
-# Every cache under the canonical raw-data root, with its fetch time
-dw_api_inventory()
-
-# One API only
-dw_api_inventory(api = "wb")
-}
+# Every cache under the canonical raw-data root
+root <- tempfile("apis_")
+dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
+write.csv(data.frame(iso3c = "AAA", value = 1),
+          file.path(root, "_apis", "wb", "wb_population.csv"), row.names = FALSE)
+teamsRawData <- root; teamsRawDataCanonical <- root
+dw_api_inventory(verbose = FALSE)[, c("api", "cache_key", "ext")]
+nrow(dw_api_inventory(api = "unsd_sdg", verbose = FALSE))
+rm(teamsRawData, teamsRawDataCanonical)
 }
 \seealso{
 [dw_api_fetch()] (populates caches); [dw_api_cached()] (reads

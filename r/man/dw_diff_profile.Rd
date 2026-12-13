@@ -42,12 +42,14 @@ DW-Production's `.dw_diff_profile()` (#111). `dw_compare(diagnose = TRUE)`
 calls it.
 }
 \examples{
-\dontrun{
-cmp <- dw_compare(result, canonical_path, by = c("REF_AREA", "TIME_PERIOD"),
+current   <- data.frame(REF_AREA = c("AAA", "BBB", "CCC"),
+                        OBS_VALUE = c(1, 2.5, 3))
+reference <- data.frame(REF_AREA = c("AAA", "BBB", "DDD"),
+                        OBS_VALUE = c(1, 2, 4))
+cmp <- dw_compare(current, reference, by = "REF_AREA",
                   numeric_value_cols = "OBS_VALUE")
-dw_diff_profile(cmp, by = c("REF_AREA", "TIME_PERIOD"),
-                numeric_value_cols = "OBS_VALUE")$text
-}
+cat(dw_diff_profile(cmp, by = "REF_AREA",
+                    numeric_value_cols = "OBS_VALUE")$text, sep = "\n")
 }
 \seealso{
 [dw_compare()]

@@ -196,16 +196,25 @@ producer's only prints a note. The sidecar gains the lineage fields
 used). Single-producer projects are unaffected.
 }
 \examples{
+teamsWrkData <- file.path(tempfile("save_"), "wrk")
+out <- dw_save(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)),
+               name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
+               isid = "REF_AREA", metadata = list(vintage = "2026-05"),
+               verbose = FALSE)
+basename(out)
+file.exists(paste0(out, ".provenance.json"))
+rm(teamsWrkData)
+
 \dontrun{
 dw_save(edu_sdg_uis,
-name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
-isid = c("DATAFLOW", "REF_AREA", "INDICATOR", "TIME_PERIOD"),
-metadata = list(
-title = "Education indicators -- UNICEF DW format",
-producer = "01_dw_prep/012_codes/ed/02_aggregate_uis_sdg.R",
-sources = c("UIS bulk SDG_092025", "WPP 2024"),
-vintage = "2026-05"
-))
+        name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
+        isid = c("DATAFLOW", "REF_AREA", "INDICATOR", "TIME_PERIOD"),
+        metadata = list(
+          title = "Education indicators -- UNICEF DW format",
+          producer = "01_dw_prep/012_codes/ed/02_aggregate_uis_sdg.R",
+          sources = c("UIS bulk SDG_092025", "WPP 2024"),
+          vintage = "2026-05"
+        ))
 }
 }
 \seealso{

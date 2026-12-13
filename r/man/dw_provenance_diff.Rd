@@ -64,13 +64,19 @@ The returned `status` is one of:
 Use [dw_compare()] next to see which records changed.
 }
 \examples{
-\dontrun{
-previous <- dw_read_provenance(out_csv)   # before overwriting
-dw_save(result, path = out_csv,
-        metadata = list(inputs = manifest[, c("file", "sha256", "origin")]))
-run <- dw_provenance_diff(previous, out_csv)
+# Read the record before overwriting the output, then compare
+out <- file.path(tempfile("prov_"), "consolidated.csv")
+dir.create(dirname(out))
+inputs <- data.frame(file = "a.csv", sha256 = strrep("0", 64))
+dw_save(data.frame(OBS_VALUE = 1), path = out,
+        metadata = list(inputs = inputs), verbose = FALSE)
+previous <- dw_read_provenance(out, verbose = FALSE)
+inputs$sha256 <- strrep("1", 64)
+dw_save(data.frame(OBS_VALUE = 2), path = out, overwrite = TRUE,
+        metadata = list(inputs = inputs), verbose = FALSE)
+run <- dw_provenance_diff(previous, out, warn = FALSE, verbose = FALSE)
 run$status
-}
+run$inputs_changed
 }
 \seealso{
 [dw_read_provenance()]; [dw_compare()] (record-level diff);

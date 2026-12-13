@@ -116,20 +116,18 @@ fallback with `fallback_canonical = FALSE`.
 }
 }
 \examples{
+teamsWrkData <- file.path(tempfile("use_"), "wrk")
+dw_save(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)),
+        name = "dw_ed_edu.csv", sector = "ed", kind = "wrk", verbose = FALSE)
+dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk", verbose = FALSE)
+
+# A strict column subset
+names(dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
+             cols = "OBS_VALUE", verbose = FALSE))
+rm(teamsWrkData)
+
 \dontrun{
-# Default: read everything
-warehouse <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
-
-# Strict column subset (v0.4.3+: parquet / dta now correctly pass through
-# to all columns when `cols` is NULL; explicit `cols` still errors if a
-# requested name is missing from the file's schema).
-df <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
-             cols = c("REF_AREA", "OBS_VALUE"))
-
-# Lenient column subset (v0.4.3+): intersect the request with the file's
-# actual schema before the read. Use this instead of
-# `cols = dplyr::any_of(c(...))` -- `any_of()` errors at the top level
-# under tidyselect >= 1.2.0.
+# Lenient column subset: intersect the request with the file's schema
 df <- dw_use(name = "dw_nut_country_series.parquet", sector = "nt",
              cols = c("REF_AREA", "INDICATOR", "MAYBE_PRESENT_COL"),
              cols_lenient = TRUE)

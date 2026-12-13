@@ -86,6 +86,17 @@ def create_profile(
     -------
     str
         Absolute path of the file written.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> d = tempfile.mkdtemp()
+    >>> path = create_profile("My-Sector-Project", project_title="My Sector Project",
+    ...                       output_path=d)
+    [OK] Profile written: ...profile_My-Sector-Project.py
+    >>> Path(path).name
+    'profile_My-Sector-Project.py'
     """
     project_title = project_title or repo_name
     author = author or _current_user()
@@ -378,6 +389,18 @@ def review_profile(
     -------
     pd.DataFrame
         Columns ``check``, ``status``, ``detail``.
+
+    Examples
+    --------
+    Review a profile that ``create_profile`` wrote:
+
+    >>> import tempfile
+    >>> d = tempfile.mkdtemp()
+    >>> path = create_profile("My-Sector-Project", output_path=d)
+    [OK] Profile written: ...profile_My-Sector-Project.py
+    >>> res = review_profile(path, verbose=False)
+    >>> int((res["status"] == "fail").sum())
+    0
     """
     path = Path(path)
     if not path.exists():

@@ -151,14 +151,19 @@ git is not installed.
 }
 
 \examples{
+path <- file.path(tempfile("research_"), "learning-mobility")
+res <- create_research_project(path, "single-producer",
+                               title = "A research project", verbose = FALSE)
+table(res$status)
+file.exists(file.path(path, "cso_project.yml"))
+
 \dontrun{
+# Vendor the toolkit from a local checkout and start a git repository
 create_research_project("C:/GitHub/learning-mobility",
                         collaboration = "multi-producer",
-                        members = c("jpazvd", "kavanesian"),
-                        title = "Schooling Mobility Is Not Learning Mobility",
+                        members = c("alice", "bob"),
                         vendor = TRUE, toolkit_source = "C:/GitHub/cso-toolkit",
-                        toolkit_version = "v0.9.1",
-                        git = TRUE)
+                        toolkit_version = "v0.15.0", git = TRUE)
 }
 }
 \seealso{

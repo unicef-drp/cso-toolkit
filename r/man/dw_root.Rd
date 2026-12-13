@@ -23,10 +23,13 @@ this to build paths like `file.path(dw_root("wrk"), "<sector>", "<vintage>")`
 without needing to know whether the session is producer or reviewer mode.
 }
 \examples{
+teamsWrkData <- file.path(tempdir(), "wrk")
+dw_root("wrk")
+rm(teamsWrkData)
+
 \dontrun{
 # After the profile has run: the working-data root for this session's
 # mode (the canonical deposit for a producer, the sandbox for a reviewer)
-dw_root("wrk")
 file.path(dw_root("raw"), "_apis")
 }
 }
