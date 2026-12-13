@@ -149,6 +149,85 @@ capture dw_require_no_api , context("ed/06_pull_uis")
 assert _rc == 459
 global dw_mode "producer"
 
+* dw_save: the same data as CSV, replacing an earlier run's file
+use "$teamsWrkData/ws/dw_ws_water.dta", clear
+dw_save, filename(dw_ws_water.csv) path("$teamsWrkData/ws") idvars(REF_AREA INDICATOR TIME_PERIOD) overwrite
+dw_save, filename(dw_ws_water.csv) path("$teamsWrkData/ws") idvars(REF_AREA INDICATOR TIME_PERIOD) overwrite
+assert "`r(format)'" == "csv"
+
+* dw_verbosity
+dw_verbosity, noverbose
+assert r(verbose) == 0
+dw_verbosity, debug
+assert r(verbose) == 1 & r(debug) == 1
+dw_verbosity, verbose nodebug
+assert r(verbose) == 1 & r(debug) == 0
+
+* dw_toolkit_version
+dw_toolkit_version
+display "made with cso-toolkit `r(version)'"
+assert "`r(version)'" != ""
+
+* dw_root
+dw_root wrk
+display "`r(root)'"
+assert "`r(root)'" == "$teamsWrkData"
+dw_root raw
+assert "`r(root)'" == "$teamsRawData"
+
+* dw_resolve_path
+dw_resolve_path, name(dw_ed_edu.csv) sector(ed) kind(wrk)
+assert "`r(path)'" == "$teamsWrkData/ed/dw_ed_edu.csv"
+dw_resolve_path, name(uis.csv) sector(ed) vintage(2026-05) kind(raw)
+assert "`r(path)'" == "$teamsRawData/ed/2026-05/uis.csv"
+dw_resolve_path, path(ed/dw_ed_edu.csv)
+display "`r(path)'"
+
+* dw_is_canonical
+dw_is_canonical "$teamsWrkDataCanonical/ed/dw_ed_edu.csv"
+if r(canonical) == 1 display "in the deposit"
+assert r(canonical) == 1
+dw_is_canonical "`c(tmpdir)'/x.csv"
+assert r(canonical) == 0
+
+* dw_isid
+clear
+set obs 2
+gen str3 REF_AREA = cond(_n == 1, "AAA", "BBB")
+dw_isid REF_AREA
+capture dw_isid REF_AREA TIME_PERIOD, where("ed/dw_ed_edu.csv")
+assert _rc == 111
+
+* dw_merge
+clear
+set obs 2
+gen str3 REF_AREA = cond(_n == 1, "AAA", "BBB")
+gen region = cond(_n == 1, "North", "South")
+save "`c(tmpdir)'/regions.dta", replace
+replace REF_AREA = "AAA"
+drop region
+gen OBS_VALUE = _n
+dw_merge m:1 REF_AREA using "`c(tmpdir)'/regions.dta"
+assert _N == 2 & region[1] == "North" & region[2] == "North"
+
+* dw_verify_z: a Teams file and its Z: copy, made here
+global teamsFolderCanonical "`d'/teams"
+global dwZDrive "`d'/z"
+global dw_z_available "1"
+foreach side in teams z teams/ed z/ed {
+    capture mkdir "`d'/`side'"
+}
+copy "$teamsWrkData/ws/dw_ws_water.csv" "`d'/teams/ed/dw_ed_edu.csv", replace
+copy "$teamsWrkData/ws/dw_ws_water.csv" "`d'/z/ed/dw_ed_edu.csv", replace
+dw_verify_z "$teamsFolderCanonical/ed/dw_ed_edu.csv"
+assert "`r(status)'" == "match_size"
+dw_verify_z "$teamsFolderCanonical/ed/dw_ed_edu.csv", compare(sha256)
+if "`r(status)'" == "sha256_mismatch" display as error "the Z: copy differs"
+assert "`r(status)'" == "match_sha256"
+global teamsFolderCanonical ""
+global dwZDrive ""
+global dw_z_available ""
+
 display as result "PASS: the help-file examples run."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
