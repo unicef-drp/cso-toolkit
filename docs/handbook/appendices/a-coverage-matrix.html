@@ -578,7 +578,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_profile_diff</code> / <code>dw_compare(diagnose = TRUE)</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>No: <code>r(col_changed)</code> gives the per-column counts (#111)</td>
+<td>Yes: <code>dw_compare, diagnose</code> (or <code>dw_profile_diff</code> on the same files) returns the profile in <code>r(diag_*)</code>; Stata’s <code>dw_compare</code> returns no frames</td>
 </tr>
 <tr class="odd">
 <td><code>dw_merge</code></td>
@@ -620,13 +620,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_provenance_read</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Route via R or Python (#152)</td>
+<td>Yes: <code>dw_provenance_read "path"</code> returns the sidecar in <code>r()</code>; <code>saving()</code> keeps a copy for the next comparison</td>
 </tr>
 <tr class="even">
 <td><code>dw_provenance_diff</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Route via R or Python (#152)</td>
+<td>Yes: <code>dw_provenance_diff, previous() current()</code>, the same five statuses; <code>dw_save</code>’s <code>inputs()</code> records the input files and their SHA-256</td>
 </tr>
 <tr class="odd">
 <td><code>dw_collaboration</code></td>
@@ -703,7 +703,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong><code>dw_mkdir</code> started in Stata.</strong> Stata’s built-in <code>mkdir</code> does not accept nested paths, so Stata needed it first. R and Python now have it too, with the same rule: the parent must exist, and only the folders under it are created. Their standard libraries (<code>dir.create(recursive = TRUE)</code>, <code>os.makedirs</code>) would also create a mistyped parent without a word.</li>
 <li><strong><code>dw_root</code> and <code>dw_stage</code> are R + Python.</strong> <code>dw_root</code> resolves the mode-aware repo/canonical root for a vendored <code>kind</code> (<code>"wrk"</code> / <code>"raw"</code> / <code>"meta"</code>) so a sector script can build paths without knowing whether the session is producer or reviewer; <code>dw_stage</code> copies a canonical input into the reviewer’s sandbox once and hash-guards the copy with a <code>.staged.json</code> sidecar (<code>dw_use(stage = TRUE)</code>, or the <code>dw_autostage</code> session key, calls it), the same in both languages. Neither has a Stata sibling.</li>
 <li><strong><code>dw_fetch_inputs</code> and <code>dw_check_deposit</code> are R and Python.</strong> They serve pipelines that keep raw inputs out of Git in a local folder mirroring a deposit folder: <code>dw_fetch_inputs</code> copies deposit-only inputs locally (or reads them in place), keeps the folder layout visible with <code>.gitkeep</code> placeholders, and returns an input manifest; <code>dw_check_deposit</code> proves every local input has an identical SHA-256 copy on Teams or Z:. Stata routes via R or Python (#152): the fetch and the check run once before the pipeline, and Stata reads the fetched inputs with <code>dw_use</code>. The parity case <code>deposit_fetch_inputs</code> checks R and Python return the same manifest.</li>
-<li><strong><code>dw_provenance_read</code> and <code>dw_provenance_diff</code> are R and Python.</strong> They read the <code>dw_save</code> sidecar and compare two runs of an output from their sidecars (<code>reproduced</code>, <code>output_changed</code>, <code>inputs_changed</code>, <code>first_run</code>, <code>no_input_record</code>). Stata routes via R or Python (#152); Stata sidecars carry <code>sha256</code> (#334: the operating system’s hasher, run through <code>shell</code>), so R and Python can compare Stata outputs too. The parity case <code>provenance_diff_status</code> checks R and Python agree on all five statuses.</li>
+<li><strong><code>dw_provenance_read</code> and <code>dw_provenance_diff</code> run in all three languages.</strong> They read the <code>dw_save</code> sidecar and compare two runs of an output from their sidecars (<code>reproduced</code>, <code>output_changed</code>, <code>inputs_changed</code>, <code>first_run</code>, <code>no_input_record</code>). Stata’s <code>dw_save</code> writes the input record with <code>inputs()</code>, and Stata sidecars carry <code>sha256</code> (#334: the operating system’s hasher, run through <code>shell</code>), so each language can compare the others’ outputs. Stata returns the sidecar and the status in <code>r()</code>. The parity case <code>provenance_diff_status</code> checks the three agree on all five statuses.</li>
 <li><strong>The collaboration model is in all three languages (Stata since #168).</strong> <code>dw_collaboration()</code> reads the project’s <code>cso_project.yml</code> (<code>single-producer</code> or <code>multi-producer</code>), <code>dw_set_collaboration()</code> writes it and baselines the existing sidecars, and in a multi-producer project <code>dw_save()</code> refuses out-of-band and concurrent writes (unless <code>takeover</code>) and records lineage fields in the sidecar. Stata’s <code>dw_collaboration.ado</code> and <code>dw_save.ado</code> apply the same rules (<code>takeover</code> option) and write the same lineage fields. Stata has no SHA-256, UTC clock, JSON reader or git call built in, so internal <code>.ado</code> files supply them without Python (#334): <code>_dw_sha256</code> runs the operating system’s hasher through <code>shell</code> (<code>certutil</code> on Windows, <code>shasum</code> on macOS, <code>sha256sum</code> on Linux), with a Mata fallback for files up to 1 MB; <code>_dw_utc</code> reads the time-zone offset from the system; <code>_dw_json</code> reads the sidecar in Mata; and <code>_dw_git</code> asks git through <code>shell</code>. Every Stata sidecar then records <code>sha256</code> and an ISO-8601 UTC <code>written_at</code>. Where <code>shell</code> cannot run, a multi-producer write stops (it cannot be guarded) unless <code>takeover</code> is passed; single-producer projects are unaffected. One difference remains: R and Python give each git call <code>CSO_GIT_TIMEOUT</code> seconds, and Stata has no time limit (its git calls are local). <code>dw_set_collaboration</code> stays R and Python: the switch is a one-off, reviewed pull request. The parity certificate’s <code>collab_out_of_band</code> case checks the three agree. See the roles and mode-contract chapter.</li>
 </ul>
 <div class="callout callout-style-simple callout-note">
