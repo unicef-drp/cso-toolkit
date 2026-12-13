@@ -10,9 +10,11 @@
 #                                    checkout, since the file checks read the tree (repeatable)
 #   sh tools/check --release         the same for HEAD, or for every --rev given
 # The fast checks: version stamps, parity case files, generated handbook
-# tables and the shared test fixtures, which read the working tree, and the
-# parity certificate, read from git.
-# CI repeats the first four on pull requests. The pre-push hook passes the
+# tables, the public names (tools/check_names.py, #363) and the shared test
+# fixtures, which read the working tree, and the parity certificate, read
+# from git.
+# CI repeats the first five on pull requests (the name check through the
+# Python tests, tools/test_check_names.py). The pre-push hook passes the
 # pushed commits: --release-rev for main and v* tags, --rev for the rest.
 # CSO_PYTHON: the Python to use (for --full, one with pytest and the toolkit's
 # dependencies). CSO_RSCRIPT: Rscript, if it is not on the PATH.
@@ -75,6 +77,7 @@ step() {
 step "version stamps" py_run tools/check_versions.py
 step "parity case files" py_run conformance/certify.py --lint
 step "handbook tables" py_run book/_scripts/gen_tables.py --check
+step "public names" py_run tools/check_names.py
 step "test fixtures" py_run tools/sync_fixtures.py --check
 
 # The four checks above read the working tree. For an ordinary push that is a
