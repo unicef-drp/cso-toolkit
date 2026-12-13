@@ -31,7 +31,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   one language verifies in the others; a canonical or Z: target stops
   before any I/O. The parity cases `deposit_fetch_inputs`,
   `stage_lifecycle` and `stage_canonical_target` now run in Stata, and the
-  help-file examples of the five Stata commands added since v0.16.0 run in
+  help-file examples of the six Stata commands added since v0.16.0 run in
   `test_examples.do`. Additive.
 
 ## v0.16.0 (2026-12-13)
