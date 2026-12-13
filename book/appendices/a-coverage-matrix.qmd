@@ -91,12 +91,12 @@ Note the surface difference in how metadata is passed: R and Python accept a sin
 
 {{< include ../_generated/functions-api.md >}}
 
-The largest gap in the toolkit: **Stata does not fetch from external APIs.** There is no `dw_api_fetch` in Stata. External data must be pulled in R or Python, which writes the result into the deposit cache (`teamsRawData/_apis/<api>/<cache_key>.<ext>`, the canonical landing place for fetched upstream data, mirrored to the Z: drive); the Stata pipeline then reads that cache with `dw_api_cached`, lists it with `dw_api_inventory`, and reads population with `dw_pop`.
+The largest gap in the toolkit: **Stata fetches only two of the eleven sources.** Stata's `dw_api_fetch` keeps the same cache and mode contract, and reads any source's CSV cache, but it fetches only `csv` (a CSV at a URL) and `github_raw` itself. The other sources must be pulled in R or Python, which writes the result into the deposit cache (`teamsRawData/_apis/<api>/<cache_key>.<ext>`, the canonical landing place for fetched upstream data, mirrored to the Z: drive). The Stata pipeline then reads that cache with `dw_api_fetch` or `dw_api_cached`, lists it with `dw_api_inventory`, and reads population with `dw_pop`.
 
 What Stata *does* provide is the reviewer-side guard. `dw_require_no_api` is a preflight gate you place at the top of any `.do` script that would otherwise reach a live API; in a reviewer session it aborts with error 459 before any network code runs, naming the failing call site via its `context()` option. So Stata enforces the no-network half of the mode contract even though it cannot perform the network half.
 
 ::: {.callout-warning}
-A Stata-only pipeline cannot acquire fresh upstream data on its own. If your sector runs entirely in Stata, the producer step that hits UIS, SDMX, the World Bank, ILO, UNSD-SDG, or GitHub-raw must be written in R or Python. Plan the language split at design time, not after the fact.
+A Stata-only pipeline can fetch a CSV at a URL or a file from GitHub, but nothing else. If your sector runs entirely in Stata, the producer step that hits UIS, SDMX, the World Bank, ILO or UNSD-SDG must be written in R or Python. Plan the language split at design time, not after the fact.
 :::
 
 R and Python share all **eleven** `api=` dispatch keys — `uis`, `sdmx`, `sdmx_codelist`, `wb`, `wb_indicators`, `ilo`, `unsd_sdg`, `github_raw`, `http`, `json_get` and `csv` — with complete parity. `csv` (flat CSV-at-a-URL: SDMX REST-CSV, World Bank Data360 file URLs, ILOSTAT rplumber `format=.csv`) came to R in v0.6.0 and to Python in v0.12.0.
@@ -114,8 +114,8 @@ df = dw_api_fetch(api="wb", cache_key="wb_SI.POV.DDAY",
 ```
 #### Stata {.unnumbered .unlisted}
 ```stata
-* No dw_api_fetch in Stata. Pull in R/Python, then:
-dw_api_cached wb wb_SI.POV.DDAY
+* Stata does not fetch from the World Bank. Pull in R/Python, then:
+dw_api_fetch wb, cachekey(wb_SI.POV.DDAY)
 ```
 :::
 

@@ -1,4 +1,4 @@
-*! version 1.3 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.4 13DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo
 *! v1.1: the Z: size check reads sizes with -checksum- (it called a
 *!       filesize() function Stata does not have, and stopped the read)
@@ -8,6 +8,9 @@
 *!       case, as in R and Python (it was lower-cased): case(lower) for the
 *!       old names. A CSV or TSV cell that is exactly NA is read as missing,
 *!       as in R and Python (#410)
+*! v1.4: a path that starts with http:// or https:// goes through the
+*!       remote-URL freeze (_dw_url_freeze), as in R and Python: allowlisted
+*!       URLs only, a frozen copy read as is, a reviewer never fetches
 
 * dw_use -- Stata sibling of the R / Python dw_use() helper.
 *
@@ -107,7 +110,14 @@ program define   dw_use, rclass
     local resolved ""
     local resolution "literal"
 
-    if "$dw_mode" == "reviewer" {
+    if ustrregexm(`"`fullpath'"', "^[Hh][Tt][Tt][Pp][Ss]?://") {
+        * Remote-URL freeze: the allowlist, then the frozen copy (fetched
+        * once by a producer, never by a reviewer).
+        _dw_url_freeze `"`fullpath'"'
+        local resolved `"`r(path)'"'
+        local resolution "frozen_url"
+    }
+    else if "$dw_mode" == "reviewer" {
         * Network-first: Teams canonical -> Z: drive -> repo-local.
         * If the caller passed a path that is ALREADY canonical or Z:,
         * skip the prefix-swap and accept the literal first so a

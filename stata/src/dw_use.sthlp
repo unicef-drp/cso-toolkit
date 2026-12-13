@@ -1,10 +1,11 @@
 {smcl}
-{* *! version 1.3 13DEC2026}{...}
+{* *! version 1.4 13DEC2026}{...}
 {viewerjumpto "Syntax" "dw_use##syntax"}{...}
 {viewerjumpto "Description" "dw_use##description"}{...}
 {viewerjumpto "Options" "dw_use##options"}{...}
 {viewerjumpto "Mode contract" "dw_use##mode"}{...}
 {viewerjumpto "Z: integrity" "dw_use##z_integrity"}{...}
+{viewerjumpto "Remote URLs" "dw_use##remote"}{...}
 {viewerjumpto "Examples" "dw_use##examples"}{...}
 {viewerjumpto "Returns" "dw_use##returns"}{...}
 {viewerjumpto "Author" "dw_use##author"}{...}
@@ -80,6 +81,30 @@ The sibling {bf:.provenance.json} sidecar (when present) is parsed
 for the recorded {bf:datasignature}; the helper computes the live
 signature post-read and reports mismatches via {bf:r(prov_status)}.
 This is also non-blocking.{p_end}
+
+{marker remote}{...}
+{title:Remote URLs (the URL freeze)}
+
+{pstd}
+A {cmd:filename()} (or {cmd:path()}{bf:/}{cmd:filename()}) that starts
+with {bf:http://} or {bf:https://} is read through the remote-URL freeze,
+as in R and Python:{p_end}
+
+{phang2}- The URL must match a pattern in {bf:$dw_url_allowlist}, a list of
+quoted regular expressions; an empty list reads no URL. {helpb dw_default_unicef_allowlist}{cmd:, set}
+puts the two unicef-drp GitHub patterns there. Otherwise it stops with
+error 459.{p_end}
+{phang2}- The frozen copy is {it:root}{bf:/}{it:URL without its scheme},
+where {it:root} is {bf:$dw_frozen_root}, else
+{bf:$githubFolder/_frozen}, else {it:<pwd>}{bf:/_frozen}. A frozen copy
+on disk is read as it is ({bf:r(resolution)} = {bf:frozen_url}).{p_end}
+{phang2}- In reviewer mode a missing copy stops with error 459: a reviewer
+never fetches.{p_end}
+{phang2}- Otherwise the URL is downloaded once with Stata's {cmd:copy}, and a
+{it:copy}{bf:.provenance.json} sidecar records {bf:url}, {bf:sha256},
+{bf:bytes}, {bf:fetched_at}, {bf:fetched_by} and {bf:dw_mode}, as R and
+Python write it. Commit the frozen file and its sidecar so later runs
+read the same bytes.{p_end}
 
 {marker options}{...}
 {title:Options}

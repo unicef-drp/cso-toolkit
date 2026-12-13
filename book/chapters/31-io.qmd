@@ -212,6 +212,16 @@ _state.configure(dw_url_allowlist=[*dw_default_unicef_allowlist(),
                                    r"^https://yourorg\.github\.io/"])
 codes = dw_use("https://raw.githubusercontent.com/unicef-drp/<repo>/main/codes.csv")
 ```
+#### Stata {.unnumbered .unlisted}
+```stata
+* In the profile: the allowlist is a list of quoted patterns
+dw_default_unicef_allowlist, set
+global dw_url_allowlist `"$dw_url_allowlist "^https://yourorg\.github\.io/""'
+global dw_frozen_root "$githubFolder/_frozen"
+
+* In a do-file:
+dw_use, filename("https://raw.githubusercontent.com/unicef-drp/<repo>/main/codes.csv")
+```
 :::
 
 `dw_default_unicef_allowlist()` returns the patterns for UNICEF DRP repositories on GitHub. Live API calls are a different mechanism, covered in [The external-API contract](32-external-api.qmd).
