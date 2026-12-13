@@ -201,6 +201,21 @@
       "sha256": "510fc4099a9aa37f7ce28181eac7fb40f4e1a19deffc68255d898bb6927fb68c",
       "about": "Observations over a decade: the latest value inside a time window."
     },
+    "use_cases/groupings_release.csv": {
+      "bytes": 382,
+      "sha256": "ca9f39bc0dca8e014439540e28f4bbbb9405773f3ef9f572f345c11d80a88c6b",
+      "about": "Use cases (examples/): a made-up groupings release in the country_region layout, six countries AAA-FFF in two regions of a made-up MY_REGIONS grouping (NORTH: AAA, BBB, CCC; SOUTH: DDD, EEE, FFF)."
+    },
+    "use_cases/national.csv": {
+      "bytes": 225,
+      "sha256": "40f0550adb0d14624562a2f2c56874cc52f7c2ee355ee876c1b82368f124217b",
+      "about": "Use cases (examples/): made-up national values of indicator XX_EXAMPLE for AAA-FFF, one or two years each between 2014 and 2023. A 2018-2023 window keeps AAA, BBB, DDD and EEE; CCC (2014) is kept only as an exemption and FFF (2015) drops out."
+    },
+    "use_cases/population.csv": {
+      "bytes": 160,
+      "sha256": "6cea2de55bfe8f0b09eea85f9102e5fe66fbb7bfcb59a9e8b1ab894014989f69",
+      "about": "Use cases (examples/): made-up population weights for AAA-FFF in 2022 and 2023, in the cached World Bank layout (iso3c, date, value)."
+    },
     "wb_population_cache.csv": {
       "bytes": 238,
       "sha256": "f02ecce0349a958c190569d7ff0df562108164505e9436257ecd755817e62b43",

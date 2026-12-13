@@ -1,0 +1,7 @@
+is_latest,unicef_root_code,unicef_aggregate_code,country_iso3,native_aggregate_name,native_country_name,unicef_country_name
+True,MY_REGIONS,NORTH,AAA,North,,Country A
+True,MY_REGIONS,NORTH,BBB,North,,Country B
+True,MY_REGIONS,NORTH,CCC,North,,Country C
+True,MY_REGIONS,SOUTH,DDD,South,,Country D
+True,MY_REGIONS,SOUTH,EEE,South,,Country E
+True,MY_REGIONS,SOUTH,FFF,South,,Country F
