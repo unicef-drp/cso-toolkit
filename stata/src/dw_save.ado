@@ -1,4 +1,4 @@
-*! version 1.8 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.9 13DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax
@@ -26,6 +26,9 @@
 *!       .csv.gz, .tsv.gz), LF line endings, as R and Python write them.
 *!       The canonical test is the public dw_is_canonical. Progress lines
 *!       follow dw_verbosity
+*! v1.9: -inputs()- records the input files and their SHA-256 in the
+*!       sidecar's metadata, as R and Python's metadata = list(inputs = ...),
+*!       so dw_provenance_diff can tell whether a new run reproduced the last
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
@@ -95,6 +98,7 @@ program define   dw_save, rclass
     local 0 `"`zero'"'
     syntax , FILEname(string) Path(string) IDvars(string) ///
         [ METAdata(string asis)              ///
+          INPuts(string asis)                ///
           TItle(string asis)                 ///
           PROducer(string asis)              ///
           SOurces(string asis)               ///
@@ -113,6 +117,25 @@ program define   dw_save, rclass
     * wrote as literal quotes or lost. Strip one level of quoting (#190).
     foreach o in metadata title producer sources {
         local `o' ``o''
+    }
+
+    * inputs(file sha256 [file sha256 ...]): pairs, a name with spaces in
+    * double quotes. Checked before anything is written.
+    local n_inputs = 0
+    if `"`inputs'"' != "" {
+        local rest `"`inputs'"'
+        while `"`rest'"' != "" {
+            gettoken f rest : rest
+            gettoken h rest : rest
+            if `"`h'"' == "" {
+                noi di as error `"{phang}[cso_toolkit.dw_save] inputs() takes pairs of a file name and its SHA-256; `f' has no SHA-256.{p_end}"'
+                noi di as error `"{phang}  Fix: inputs("a.csv" <sha256> "b.csv" <sha256>), as dw_fetch_inputs or _dw_sha256 give them.{p_end}"'
+                error 198
+            }
+            local ++n_inputs
+            local in_f`n_inputs' `"`f'"'
+            local in_h`n_inputs' `"`h'"'
+        }
     }
 
     *----------------------------------------------------------
@@ -491,6 +514,20 @@ program define   dw_save, rclass
                 }
                 local meta_remainder = subinstr(`"`meta_remainder'"', ";", "", 1)
             }
+        }
+        * The input record, as R and Python write metadata$inputs: an array
+        * of objects with "file" and "sha256".
+        if `n_inputs' {
+            local recs ""
+            forvalues k = 1/`n_inputs' {
+                _dwsave_jsonesc, string(`"`in_f`k''"')
+                local ef `"`r(out)'"'
+                _dwsave_jsonesc, string(`"`in_h`k''"')
+                local eh `"`r(out)'"'
+                if `k' > 1 local recs `"`recs', "'
+                local recs `"`recs'{"file": "`ef'", "sha256": "`eh'"}"'
+            }
+            file write `fh' `"    "inputs": [`recs'],"' _n
         }
         file write `fh' `"    "_end": "true""' _n
         file write `fh' "  }" _n

@@ -21,8 +21,10 @@
 # Mode contract: read-only; behaves identically in producer and reviewer
 # sessions.
 #
-# R and Python (python/src/dw_provenance.py); Stata routes via R or Python
-# (#152). Parity case: conformance/cases/provenance_diff_status.json.
+# R, Python (python/src/dw_provenance.py) and Stata
+# (stata/src/dw_provenance_read.ado, dw_provenance_diff.ado; dw_save's
+# inputs() writes the input record). Parity case:
+# conformance/cases/provenance_diff_status.json.
 
 #' Read the provenance sidecar of an output
 #'

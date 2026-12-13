@@ -6,6 +6,22 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+- **Stata: run-level provenance and the compare profile.** Stata gains
+  `dw_provenance_read` and `dw_provenance_diff`, which give the same five
+  statuses as R and Python (`reproduced`, `output_changed`,
+  `inputs_changed`, `first_run`, `no_input_record`) from the `dw_save`
+  sidecars, read in Mata without Python. `dw_save` gains `inputs()`, which
+  records the input files and their SHA-256 as `metadata.inputs`, the
+  record R and Python write; `dw_provenance_read, saving()` keeps the
+  previous sidecar for the next comparison. `dw_compare` gains
+  `diagnose`, `numericvars()` and `top()`: the profile R's
+  `dw_profile_diff()` gives (the columns that differ, the drift of the
+  numeric columns, the key values most affected), printed, added to
+  `report()` and returned in `r(diag_*)`; `dw_profile_diff` runs it. The
+  parity cases `provenance_diff_status` and `compare_diagnose` now run in
+  Stata. The internal JSON reader returns an array's length. Additive:
+  no default changes.
+
 ## v0.16.0 (2026-12-13)
 
 Stata catches up with R and Python on the paths, the keys, the session

@@ -1,4 +1,5 @@
-*! version 1.1 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.2 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! v1.2: an array's value is its number of elements, so a caller can walk it.
 *! v1.1: a string value holding a backquote no longer stops the reader.
 *! Author: João Pedro Azevedo
 
@@ -22,7 +23,8 @@
 * Returns r(ok) (1 when the file parsed), r(top) (the type of the document)
 * and, for the i-th requested key, r(t<i>) (its type: string, number, true,
 * false, null, object, array; empty when absent) and r(v<i>) (a string's
-* decoded value, a number's text, true or false; empty otherwise).
+* decoded value, a number's text, true or false, an array's number of
+* elements; empty otherwise).
 * r(nkeys) is the number of keys requested.
 *
 * The Mata functions below are private to this file (Mata defined in an
@@ -163,7 +165,7 @@ real scalar _dw_json_value(string scalar s, real scalar i, string scalar path, t
         }
     }
     if (c == "[") {
-        asarray(A, path, ("array", ""))
+        asarray(A, path, ("array", "0"))
         i++
         _dw_json_ws(s, i)
         if (substr(s, i, 1) == "]") {
@@ -177,7 +179,10 @@ real scalar _dw_json_value(string scalar s, real scalar i, string scalar path, t
             _dw_json_ws(s, i)
             c = substr(s, i, 1)
             i++
-            if (c == "]") return(1)
+            if (c == "]") {
+                asarray(A, path, ("array", strofreal(k)))
+                return(1)
+            }
             if (c != ",") return(0)
         }
     }

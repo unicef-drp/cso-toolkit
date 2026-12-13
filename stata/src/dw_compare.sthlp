@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.5 06DEC2026}{...}
+{* *! version 1.6 13DEC2026}{...}
 {viewerjumpto "Syntax" "dw_compare##syntax"}{...}
 {viewerjumpto "Description" "dw_compare##description"}{...}
 {viewerjumpto "Options" "dw_compare##options"}{...}
@@ -18,7 +18,8 @@
 
 {p 8 17 2}
 {cmd:dw_compare} {cmd:,} {cmdab:cur:rent(}{it:string}{cmd:)} {cmdab:ref:erence(}{it:string}{cmd:)} {cmdab:id:vars(}{it:string}{cmd:)}
-{break}    [ {cmdab:val:uevars(}{it:string}{cmd:)} {cmd:tol(}{it:#}{cmd:)} {cmdab:rep:ort(}{it:string}{cmd:)} {cmdab:lab:el(}{it:string}{cmd:)} ]
+{break}    [ {cmdab:val:uevars(}{it:string}{cmd:)} {cmd:tol(}{it:#}{cmd:)} {cmdab:rep:ort(}{it:string}{cmd:)} {cmdab:lab:el(}{it:string}{cmd:)}
+{break}      {cmdab:diag:nose} {cmdab:num:ericvars(}{it:varlist}{cmd:)} {cmd:top(}{it:#}{cmd:)} ]
 
 {marker description}{...}
 {title:Description}
@@ -82,6 +83,27 @@ file (row counts, changed rows and cells, per-column n_diff).{p_end}
 {cmdab:label(}{it:string}{cmd:)} — label printed in the summary header
 and the Markdown report title (default {bf:dw_compare}).{p_end}
 
+{phang}
+{cmdab:diagnose} — profile where the mismatch comes from, as R's
+{bf:dw_compare(diagnose = TRUE)} and {bf:dw_profile_diff()} do (#111): the
+value columns that differ, most first; the drift of {cmd:numericvars()}
+over the rows where each changed (absolute and relative quantiles 0.5,
+0.9, 0.99 and the maximum, by linear interpolation; relative to the
+reference value, missing where it is 0); and, for each id variable, the
+values most common among the changed, added and removed rows. The profile
+is printed with the summary, added to {cmd:report()} and returned in
+{cmd:r(diag_*)}. {help dw_profile_diff:dw_profile_diff} runs it.{p_end}
+
+{phang}
+{cmdab:numericvars(}{it:varlist}{cmd:)} — with {cmd:diagnose}, the value
+columns whose drift is measured, as R's {bf:numeric_value_cols}; a string
+column is read as numbers. Omitted, no drift is measured.{p_end}
+
+{phang}
+{cmd:top(}{it:#}{cmd:)} — with {cmd:diagnose}, how many values of each id
+variable to list (default 5), most common first, ties in alphabetical
+order.{p_end}
+
 {marker examples}{...}
 {title:Examples}
 
@@ -133,11 +155,29 @@ as R and Python count changed rows{break}
 {cmd:r(col_only_ref)}  — columns in reference only (not compared){break}
 {cmd:r(col_only_cur)}  — columns in current only (not compared){p_end}
 
+{pstd}
+With {cmd:diagnose}, also:{p_end}
+
+{pstd}
+{cmd:r(diag_columns)}, {cmd:r(diag_columns_n)} — the value columns that differ, most first, and their counts of changed rows{break}
+{cmd:r(diag_magnitude)} — a matrix, one row per {cmd:numericvars()} column that differs, columns {bf:abs_q50 abs_q90 abs_q99 abs_max rel_q50 rel_q90 rel_q99 rel_max}{break}
+{cmd:r(diag_keys)} — the id variables; the {it:i}-th is described by:{break}
+{cmd:r(diag_changed_}{it:i}{cmd:)}, {cmd:r(diag_changed_n_}{it:i}{cmd:)}, {cmd:r(diag_changed_pct_}{it:i}{cmd:)} — its most common values among the changed rows, their counts and percentages{break}
+{cmd:r(diag_added_}{it:i}{cmd:)}, {cmd:r(diag_added_n_}{it:i}{cmd:)} — the same among the added rows{break}
+{cmd:r(diag_removed_}{it:i}{cmd:)}, {cmd:r(diag_removed_n_}{it:i}{cmd:)} — the same among the removed rows{break}
+{cmd:r(diag_nlines)}, {cmd:r(diag_line1)} ... — the profile as printed{p_end}
+{pstd}
+A value with spaces is listed in double quotes.{p_end}
+
 {marker seealso}{...}
 {title:See also}
 
 {phang}
 {help dw_save:dw_save} — the IO contract writer this helper validates against.{p_end}
+{phang}
+{help dw_profile_diff:dw_profile_diff} — the profile alone ({cmd:dw_compare, diagnose}).{p_end}
+{phang}
+{help dw_provenance_diff:dw_provenance_diff} — did a new run reproduce the previous one, from the sidecars.{p_end}
 {phang}
 {help dw_mkdir:dw_mkdir} — recursive mkdir, for staging compare-report output folders.{p_end}
 {phang}

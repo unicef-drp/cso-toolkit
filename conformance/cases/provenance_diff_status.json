@@ -27,14 +27,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "#152",
-      "reason": "Route via R or Python: run-level comparison of sidecars."
-    }
-  },
+  "gaps": {},
   "notes": "Five runs of one output saved with dw_save; inputs a.csv/b.csv, then a.csv changed, b.csv removed, c.csv added; the last run has no input record.",
   "divergences": {}
 }

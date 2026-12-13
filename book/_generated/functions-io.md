@@ -5,15 +5,15 @@
 | `dw_save` | Yes | Yes | Yes; writes `.dta`, `.csv`, `.tsv`, `.csv.gz` and `.tsv.gz`. `.parquet` and `.rds` are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334) |
 | `dw_use` | Yes | Yes | Yes; reads `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334) |
 | `dw_compare` | Yes | Yes | Yes |
-| `dw_profile_diff` / `dw_compare(diagnose = TRUE)` | Yes | Yes | No: `r(col_changed)` gives the per-column counts (#111) |
+| `dw_profile_diff` / `dw_compare(diagnose = TRUE)` | Yes | Yes | Yes: `dw_compare, diagnose` (or `dw_profile_diff` on the same files) returns the profile in `r(diag_*)`; Stata's `dw_compare` returns no frames |
 | `dw_merge` | Yes | Yes | Yes |
 | `dw_isid` | Yes | Yes | Yes; also run by `dw_save` through Stata's `isid` on `idvars()` |
 | `dw_verify_z` | Yes | Yes | Yes; `dw_use` also checks the Z: copy on canonical reads |
 | `dw_stage` | Yes | Yes | n/a (a Stata reviewer reads canonical inputs in place) |
 | `dw_fetch_inputs` | Yes | Yes | Route via R or Python (#152) |
 | `dw_check_deposit` | Yes | Yes | Route via R or Python (#152) |
-| `dw_provenance_read` | Yes | Yes | Route via R or Python (#152) |
-| `dw_provenance_diff` | Yes | Yes | Route via R or Python (#152) |
+| `dw_provenance_read` | Yes | Yes | Yes: `dw_provenance_read "path"` returns the sidecar in `r()`; `saving()` keeps a copy for the next comparison |
+| `dw_provenance_diff` | Yes | Yes | Yes: `dw_provenance_diff, previous() current()`, the same five statuses; `dw_save`'s `inputs()` records the input files and their SHA-256 |
 | `dw_collaboration` | Yes | Yes | Yes (`dw_collaboration.ado`, #168) |
 | `dw_set_collaboration` | Yes | Yes | No: switch from R or Python (one reviewed PR) |
 | `dw_save` multi-producer guards + lineage fields (`takeover`) | Yes | Yes | Yes (#168), without Python since #334: the OS hasher, clock and git through `shell`; where `shell` cannot run a multi-producer write stops unless `takeover`. No git timeout (`CSO_GIT_TIMEOUT` is R and Python only) |

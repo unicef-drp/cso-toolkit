@@ -41,8 +41,22 @@ sector that runs partly in Stata and partly in R uses the same producer
   the declared id key and classifies each value column as identical,
   numerically-equivalent (within `tol()`), or different. Reports
   `added` / `removed` / `common` / `changed cells` counts plus a
-  per-column breakdown. Optional Markdown summary via `report()`.
+  per-column breakdown. Optional Markdown summary via `report()`;
+  `diagnose` profiles the mismatch (the columns, the drift of
+  `numericvars()`, the key values most affected), as R's
+  `dw_profile_diff()` does.
   Companion help: [`dw_compare.sthlp`](dw_compare.sthlp).
+- [`dw_profile_diff.ado`](dw_profile_diff.ado) — the profile alone:
+  `dw_compare, diagnose` on the same files and options.
+  Companion help: [`dw_profile_diff.sthlp`](dw_profile_diff.sthlp).
+- [`dw_provenance_read.ado`](dw_provenance_read.ado) and
+  [`dw_provenance_diff.ado`](dw_provenance_diff.ado) — read an output's
+  `.provenance.json` sidecar into `r()`, and say from two sidecars
+  whether a new run reproduced the previous one (`reproduced`,
+  `output_changed`, `inputs_changed`, `first_run`, `no_input_record`).
+  `dw_save`'s `inputs()` records the input files and their SHA-256.
+  Companion help: [`dw_provenance_read.sthlp`](dw_provenance_read.sthlp),
+  [`dw_provenance_diff.sthlp`](dw_provenance_diff.sthlp).
 - [`dw_mkdir.ado`](dw_mkdir.ado) — recursive `mkdir` for Stata (the
   built-in `mkdir` does not accept nested paths). Idempotent.
   Companion help: [`dw_mkdir.sthlp`](dw_mkdir.sthlp).
