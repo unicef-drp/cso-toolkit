@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import inspect
+import os
 import warnings
 from pathlib import Path
 
@@ -77,4 +78,5 @@ def test_an_old_name_does_what_its_new_name_does():
     pd.testing.assert_frame_equal(old, new)
     pd.testing.assert_frame_equal(again, new)
     assert [x.category for x in w] == [FutureWarning]  # once, not twice
-    assert w[0].filename == __file__  # points at the caller's line
+    # points at the caller's line (paths compared as the OS does: drive-letter case)
+    assert os.path.normcase(os.path.realpath(w[0].filename)) == os.path.normcase(os.path.realpath(__file__))
