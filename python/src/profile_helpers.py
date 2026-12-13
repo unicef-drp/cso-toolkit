@@ -18,6 +18,7 @@ from typing import List, Optional, Union
 
 import pandas as pd
 
+from . import _state
 from .dw_project import _current_user
 
 
@@ -354,7 +355,7 @@ def dw_profile_review(
     *,
     require_dw_mode: bool = True,
     require_z_drive_check: bool = False,
-    verbose: bool = True,
+    verbose: Optional[bool] = None,
 ) -> pd.DataFrame:
     """Audit a profile script for the blocks the cso-toolkit contract expects.
 
@@ -384,6 +385,9 @@ def dw_profile_review(
         ``False`` → ``"warn"``).
     verbose
         Print a formatted summary.
+        ``None`` (default) follows the session's setting, which
+        :func:`dw_verbosity` sets (on when unset); ``True`` / ``False``
+        overrides it for this call.
 
     Returns
     -------
@@ -402,6 +406,7 @@ def dw_profile_review(
     >>> int((res["status"] == "fail").sum())
     0
     """
+    verbose = _state._vd(verbose)[0]
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(

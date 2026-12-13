@@ -207,6 +207,11 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- `dw_profile_review()` and `dw_test_scripts()` (R and Python) and Python's
+  `dw_pop()` and `dw_nestweight()` follow the session's verbosity when
+  `verbose` is left out, as the other functions do (#411). Their default
+  was `TRUE`, so they printed after `dw_verbosity(FALSE)`; `verbose = TRUE`
+  still overrides the session.
 - Stata's `dw_use` reads a CSV or TSV cell that is exactly `NA` as
   missing, as R and Python do (#410). It was kept as the text `"NA"`, so a
   numeric column with one `NA` came back as text. The Stata conformance

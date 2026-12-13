@@ -128,7 +128,9 @@
 #' @param error_on_violation Logical. If `TRUE`, `stop()` after reporting
 #'   when any `family == "io"` or `"api"` violation is found (useful in CI).
 #'   Default `FALSE`.
-#' @param verbose Logical. Print a formatted summary. Default `TRUE`.
+#' @param verbose Logical or `NULL`. Print a formatted summary. `NULL` (default)
+#'   inherits `getOption("dw.verbose", TRUE)`, which [dw_verbosity()] sets;
+#'   `TRUE`/`FALSE` overrides it for this call.
 #' @param debug Logical or NULL. Print internal diagnostics (file count,
 #'   rule count, per-family violation tallies). `NULL` (default) inherits
 #'   `options(dw.debug)`. `TRUE` implies `verbose`. See [dw_verbosity()].
@@ -164,7 +166,7 @@ dw_test_scripts <- function(path,
                                          "node_modules", ".Rproj.user"),
                          custom_rules = NULL,
                          error_on_violation = FALSE,
-                         verbose = TRUE,
+                         verbose = NULL,
                          debug = NULL) {
   if (!file.exists(path)) {
     stop(sprintf(

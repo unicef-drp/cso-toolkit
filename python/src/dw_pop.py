@@ -21,6 +21,7 @@ from typing import Optional, Sequence, Union
 
 import pandas as pd
 
+from . import _state
 from .dw_api import dw_api_fetch
 
 
@@ -30,7 +31,7 @@ def dw_pop(
     countries: Optional[Union[str, Sequence[str]]] = None,
     refresh: bool = False,
     cache_key: str = "wb_population_sp_pop_totl",
-    verbose: bool = True,
+    verbose: Optional[bool] = None,
 ) -> pd.DataFrame:
     """Latest country-level population numbers.
 
@@ -63,6 +64,9 @@ def dw_pop(
         Default ``"wb_population_sp_pop_totl"``.
     verbose
         Print a one-line progress / result message.
+        ``None`` (default) follows the session's setting, which
+        :func:`dw_verbosity` sets (on when unset); ``True`` / ``False``
+        overrides it for this call.
 
     Returns
     -------
@@ -107,6 +111,7 @@ def dw_pop(
     --------
     dw_api_fetch : the underlying cache mechanics.
     """
+    verbose = _state._vd(verbose)[0]
     if verbose:
         span = "(latest/country)" if year is None else (
             f"year={','.join(str(y) for y in _as_list(year))}"

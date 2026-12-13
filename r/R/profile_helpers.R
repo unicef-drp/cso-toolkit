@@ -344,8 +344,9 @@ dw_profile_create <- function(repo_name,
 #'   that do not interact with `dw_io.R` / `dw_api.R`).
 #' @param require_z_drive_check Logical. Default `FALSE` -- most CSO projects
 #'   do not need the Z: advisory; flag as a warning only when missing.
-#' @param verbose Logical. Print a formatted summary to the console (default
-#'   `TRUE`).
+#' @param verbose Logical or `NULL`. Print a formatted summary. `NULL` (default)
+#'   inherits `getOption("dw.verbose", TRUE)`, which [dw_verbosity()] sets;
+#'   `TRUE`/`FALSE` overrides it for this call.
 #'
 #' @return A data frame with columns `check`, `status`
 #'   (`"pass"` / `"warn"` / `"fail"`), and `detail`, invisibly.
@@ -367,7 +368,7 @@ dw_profile_create <- function(repo_name,
 dw_profile_review <- function(path,
                            require_dw_mode = TRUE,
                            require_z_drive_check = FALSE,
-                           verbose = TRUE,
+                           verbose = NULL,
                            debug = NULL) {
   if (!file.exists(path)) {
     stop(sprintf(
