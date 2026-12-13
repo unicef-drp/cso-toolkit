@@ -1,0 +1,58 @@
+v 3
+d 'CSO_TOOLKIT': the cso-toolkit Stata commands
+d
+d The Stata side of cso-toolkit (UNICEF Chief Statistician Office): read and
+d write warehouse files with the R and Python contract (dw_use, dw_save),
+d compare releases (dw_compare), resolve and test paths (dw_root,
+d dw_resolve_path, dw_is_canonical, dw_verify_z), check keys and join
+d (dw_isid, dw_merge), and set up a session (dw_load_config, dw_map_drive,
+d dw_verbosity, dw_collaboration, dw_require_no_api).
+d
+d Version: 0.15.0
+d Distribution-Date: 20261211
+d License: MIT
+d
+d Author: UNICEF Chief Statistician Office
+d Support: https://github.com/unicef-drp/cso-toolkit/issues
+d
+f src/_dw_csv_write.ado
+f src/_dw_git.ado
+f src/_dw_iso_ms.ado
+f src/_dw_json.ado
+f src/_dw_normpath.ado
+f src/_dw_preflight.ado
+f src/_dw_sha256.ado
+f src/_dw_shell.ado
+f src/_dw_utc.ado
+f src/dw_collaboration.ado
+f src/dw_collaboration.sthlp
+f src/dw_compare.ado
+f src/dw_compare.sthlp
+f src/dw_is_canonical.ado
+f src/dw_is_canonical.sthlp
+f src/dw_isid.ado
+f src/dw_isid.sthlp
+f src/dw_load_config.ado
+f src/dw_load_config.sthlp
+f src/dw_map_drive.ado
+f src/dw_map_drive.sthlp
+f src/dw_merge.ado
+f src/dw_merge.sthlp
+f src/dw_mkdir.ado
+f src/dw_mkdir.sthlp
+f src/dw_require_no_api.ado
+f src/dw_require_no_api.sthlp
+f src/dw_resolve_path.ado
+f src/dw_resolve_path.sthlp
+f src/dw_root.ado
+f src/dw_root.sthlp
+f src/dw_save.ado
+f src/dw_save.sthlp
+f src/dw_toolkit_version.ado
+f src/dw_toolkit_version.sthlp
+f src/dw_use.ado
+f src/dw_use.sthlp
+f src/dw_verbosity.ado
+f src/dw_verbosity.sthlp
+f src/dw_verify_z.ado
+f src/dw_verify_z.sthlp

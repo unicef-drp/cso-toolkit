@@ -54,3 +54,18 @@ def test_a_name_defined_in_two_files_is_reported(tmp_path):
     assert any(p.startswith("Python: `dw_y` is defined in 2 files") for p in out)
     assert any(p.startswith("Stata: `dw_z` is defined in 2 files") for p in out)
     assert not any("_private" in p or "`dw_x`" in p for p in out)
+
+
+def test_the_stata_package_must_list_every_file_and_every_command_needs_help(tmp_path):
+    src = tmp_path / "stata" / "src"
+    src.mkdir(parents=True)
+    for n in ("dw_a.ado", "dw_a.sthlp", "dw_b.ado", "_dw_helper.ado"):
+        (src / n).write_text("")
+    pkg = tmp_path / "stata" / "cso_toolkit.pkg"
+    pkg.write_text("v 3\nd x\nf src/dw_a.ado\nf src/dw_a.sthlp\nf src/gone.ado\n")
+    out = cn.stata_package_problems(tmp_path)
+    assert "stata: `dw_b` has no help file (dw_b.sthlp)" in out
+    assert "stata: cso_toolkit.pkg does not list src/dw_b.ado" in out
+    assert "stata: cso_toolkit.pkg does not list src/_dw_helper.ado" in out
+    assert "stata: cso_toolkit.pkg lists src/gone.ado, which is not in stata/src" in out
+    assert len(out) == 4

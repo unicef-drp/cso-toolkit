@@ -18,8 +18,8 @@ The same function names and the same behaviour hold across the languages, so a s
 
 | Extension | R writer / reader | Python writer / reader | Stata |
 | --- | --- | --- | --- |
-| `.csv` / `.tsv` / `.txt` | `data.table::fwrite` / `fread` | `to_csv` / `read_csv` | `.csv` read only |
-| `.csv.gz` / `.tsv.gz` | `fwrite(compress = "gzip")` | `to_csv(compression="gzip")` | — |
+| `.csv` / `.tsv` / `.txt` | `data.table::fwrite` / `fread` | `to_csv` / `read_csv` | `.csv` and `.tsv`, read and write |
+| `.csv.gz` / `.tsv.gz` | `fwrite(compress = "gzip")` | `to_csv(compression="gzip")` | read and write (Java, Stata 17 or later) |
 | `.xlsx` | `writexl` (or `openxlsx` for a `Workbook`) / `readxl` | `openpyxl` via pandas | read only |
 | `.dta` | `haven::write_dta` / `read_dta` | `to_stata` / `read_stata` | read and write |
 | `.rds` (R) / `.pkl`, `.pickle` (Python) | `saveRDS` / `readRDS` | `pickle.dump` / `load` | — |
@@ -31,8 +31,8 @@ The same function names and the same behaviour hold across the languages, so a s
 R's `.rds` and Python's `.pkl` play the same role, a fast native object dump. An `.xlsx` write takes a data frame, a named list or dict of data frames (one sheet each) or a pre-built workbook; in R, `dw_use(..., sheet = NULL)` reads every sheet into a named list.
 
 ::: {.callout-warning}
-## Stata reads `.dta`, `.csv` and `.xlsx`, and writes `.dta`
-Parquet, RDS and JSON do not dispatch on the Stata side. A pipeline that needs them routes that step through R or Python and hands Stata a `.dta` (or `.csv`). This is a recorded format gap, not a parity bug: Stata 17 has no reader for `.parquet` or `.rds`, and the `.ado` helpers install no third-party binaries, which AppLocker, the Windows policy on UNICEF laptops, would block. The only programs they run are signed operating-system tools and git, through `shell`, for the sidecar's hash, clock and git checks (#334).
+## Stata reads and writes `.dta`, `.csv` and `.tsv`, and reads `.xlsx`
+Stata writes CSV and TSV, gzipped or not, with the bytes R and Python write: LF line endings on every system, a field quoted only when it needs it, numbers to 15 significant digits. Its CSV and TSV headers keep their case, as in R and Python (before v0.16.0, `dw_use` lower-cased them; `case(lower)` keeps that). Parquet, RDS and JSON do not dispatch on the Stata side. A pipeline that needs them routes that step through R or Python and hands Stata a `.dta` (or `.csv`). This is a recorded format gap, not a parity bug: Stata 17 has no reader for `.parquet` or `.rds`, and the `.ado` helpers install no third-party binaries, which AppLocker, the Windows policy on UNICEF laptops, would block. The only programs they run are signed operating-system tools and git, through `shell`, for the sidecar's hash, clock and git checks (#334).
 :::
 
 ## Writing: `dw_save`
@@ -141,7 +141,7 @@ In a project set to `collaboration: multi-producer`, `dw_save` also refuses to r
 `dw_save` will not silently replace an existing deposit:
 
 - **R and Python.** `overwrite = NULL` (`None` in Python), the default, resolves to `TRUE` in reviewer mode for a sandbox target, because the sandbox is gitignored and safe to re-run, and to `FALSE` in producer mode, when no mode is set, and for a canonical or Z: target, even with `allow_canonical_write = TRUE`.
-- **Stata.** No `overwrite` option: `save, replace` always replaces the primary, and the canonical deposits are protected by the reviewer-mode guard instead.
+- **Stata.** The same default, with the options `overwrite` and `nooverwrite` (since v0.16.0; before, Stata always replaced the file). A refusal is error 602. Stata writes no mirrors, so it checks only the primary.
 
 When the gate is closed, it checks every destination the write will touch (the primary and, for a producer, the Teams and Z: mirrors) and stops if any already exists (Python raises `FileExistsError`). Pass `overwrite = TRUE` to replace.
 

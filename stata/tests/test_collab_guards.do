@@ -111,7 +111,7 @@ cd "`d'"
 dw_collaboration, refresh
 assert "`r(model)'" == "single-producer"
 _data 3
-dw_save, filename(x) path("`d'") idvars(id)
+dw_save, filename(x) path("`d'") idvars(id) overwrite
 _sidecar "`d'/x.dta"
 assert "`r(sha_ok)'" == "1"
 * Exactly the single-producer keys: no lineage fields, nothing else.
@@ -127,7 +127,7 @@ dw_collaboration, refresh
 assert "`r(model)'" == "multi-producer"
 global dw_session_start "2999-01-01T00:00:00+0000"
 _data 2
-dw_save, filename(x) path("`d'") idvars(id)
+dw_save, filename(x) path("`d'") idvars(id) overwrite
 * A first write has nothing before it: the previous_* fields are null.
 _lineage "`d'/x.dta"
 assert "`r(prev_sha)'" == "null" & "`r(prev_user)'" == "null" & "`r(prev_at)'" == "null"
@@ -137,7 +137,7 @@ quietly save "`d'/x.dta", replace                   // changed without dw_save
 _sha "`d'/x.dta"
 local oob_sha "`r(sha)'"
 _data 1
-_logged "`root'/oob.log" dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/oob.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 * The out-of-band guard fired, alone, with the envelope and the Fix.
 _log_has "`root'/oob.log" "[cso_toolkit.dw_save] Multi-producer project: refusing to replace"
@@ -151,7 +151,7 @@ assert "`r(found)'" == "1"
 use "`d'/x.dta", clear
 assert _N == 5                                       // the out-of-band bytes are still there
 _data 1
-dw_save, filename(x) path("`d'") idvars(id) takeover
+dw_save, filename(x) path("`d'") idvars(id) overwrite takeover
 _sidecar "`d'/x.dta"
 assert "`r(overrode)'" == "out_of_band"
 assert strpos("`r(keys)'", "previous_sha256") & strpos("`r(keys)'", "collaboration")
@@ -167,7 +167,7 @@ global dw_mode "producer"
 _data 5
 quietly save "`d'/x.dta", replace                   // changed without dw_save again
 _data 2
-_logged "`root'/prod.log" dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/prod.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 _log_has "`root'/prod.log" "Why (out-of-band change)"
 assert "`r(found)'" == "1"
@@ -180,17 +180,17 @@ cd "`d'"
 dw_collaboration, refresh
 global dw_session_start "2000-01-01T00:00:00+0000"
 _data 2
-dw_save, filename(x) path("`d'") idvars(id)
+dw_save, filename(x) path("`d'") idvars(id) overwrite
 _set_sidecar_user "`d'/x.dta" "karen" "2026-11-20T10:00:00+0000"
 _data 3
-_logged "`root'/conc.log" dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/conc.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 * The concurrent guard fired, alone, and names who wrote it and when.
 _log_has "`root'/conc.log" "Why (concurrent write): karen wrote it at 2026-11-20T10:00:00+0000, after this session started"
 assert "`r(found)'" == "1"
 _log_has "`root'/conc.log" "Why (out-of-band change)"
 assert "`r(found)'" == "0"
-dw_save, filename(x) path("`d'") idvars(id) takeover
+dw_save, filename(x) path("`d'") idvars(id) overwrite takeover
 _sidecar "`d'/x.dta"
 assert "`r(overrode)'" == "concurrent"
 
@@ -198,7 +198,7 @@ assert "`r(overrode)'" == "concurrent"
 global dw_session_start "2999-01-01T00:00:00+0000"
 _set_sidecar_user "`d'/x.dta" "karen" "2026-11-20T10:00:00+0000"
 _data 4
-_logged "`root'/note.log" dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/note.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 0
 _log_has "`root'/note.log" "dw_save: note: x.dta was last written by karen at 2026-11-20T10:00:00+0000; your write follows theirs in its lineage."
 assert "`r(found)'" == "1"
@@ -219,15 +219,15 @@ python: import subprocess, sfi; d = sfi.Macro.getLocal("d"); [subprocess.run(["g
 dw_collaboration, refresh
 global dw_session_start "2000-01-01T00:00:00+0000"
 _data 2
-dw_save, filename(x) path("`d'") idvars(id)
+dw_save, filename(x) path("`d'") idvars(id) overwrite
 _set_sidecar_user "`d'/x.dta" "karen" "2026-11-20T10:00:00+0000"
 python: import subprocess, sfi; d = sfi.Macro.getLocal("d"); [subprocess.run(["git", "-C", d] + a, check=True, capture_output=True) for a in (["add", "x.dta", "x.dta.provenance.json"], ["commit", "-q", "-m", "karen-output"])]
 _data 3
-dw_save, filename(x) path("`d'") idvars(id)                // no takeover needed
+dw_save, filename(x) path("`d'") idvars(id) overwrite                // no takeover needed
 * ...but the same write, uncommitted, is concurrent again.
 _set_sidecar_user "`d'/x.dta" "karen" "2026-11-20T11:00:00+0000"
 _data 4
-_logged "`root'/git.log" dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/git.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 _log_has "`root'/git.log" "Why (concurrent write): karen wrote it at 2026-11-20T11:00:00+0000"
 assert "`r(found)'" == "1"
@@ -240,7 +240,7 @@ python: import subprocess, sfi; d = sfi.Macro.getLocal("d"); [subprocess.run(["g
 global DW_TEST_SHELLCWD "`root'"
 cd "`d'"
 _data 4
-_logged "`root'/rel.log" dw_save, filename(x) path(.) idvars(id)    // committed: no takeover needed
+_logged "`root'/rel.log" dw_save, filename(x) path(.) idvars(id) overwrite    // committed: no takeover needed
 assert r(rc) == 0
 global DW_TEST_SHELLCWD ""
 _lineage "`d'/x.dta"
@@ -257,12 +257,12 @@ cd "`d'"
 dw_collaboration, refresh
 global dw_session_start "2999-01-01T00:00:00+0000"
 _data 2
-dw_save, filename(x) path("`d'") idvars(id)
+dw_save, filename(x) path("`d'") idvars(id) overwrite
 _data 5
 quietly save "`d'/x.dta", replace
 global dw_mode "reviewer"
 _data 1
-_logged "`root'/rev.log" dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/rev.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 0
 global dw_mode ""
 * The out-of-band change would have stopped a producer: the guards were
@@ -284,7 +284,7 @@ assert "`r(collaboration)'" == "multi-producer"
 global DW_TEST_FAILHASH "rev/x.dta"
 global dw_mode "reviewer"
 _data 6
-_logged "`root'/rev2.log" dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/rev2.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 0
 global dw_mode ""
 _log_has "`root'/rev2.log" "cannot guard"
@@ -292,7 +292,7 @@ assert "`r(found)'" == "0"
 use "`d'/x.dta", clear
 assert _N == 6
 _data 7
-_logged "`root'/rev3.log" dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/rev3.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 _log_has "`root'/rev3.log" "the file could not be hashed"
 assert "`r(found)'" == "1"
@@ -320,10 +320,10 @@ cd "`d'"
 dw_collaboration, refresh
 global dw_session_start "2999-01-01T00:00:00+0000"
 _data 2
-dw_save, filename(x) path("`d'") idvars(id)
+dw_save, filename(x) path("`d'") idvars(id) overwrite
 global DW_TEST_NOSHELL 1
 _data 3
-_logged "`root'/nopy.log" dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/nopy.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 _log_has "`root'/nopy.log" "[cso_toolkit.dw_save] Multi-producer project: cannot guard the write to"
 assert "`r(found)'" == "1"
@@ -332,7 +332,7 @@ assert "`r(found)'" == "1"
 use "`d'/x.dta", clear
 assert _N == 2                                       // untouched
 _data 3
-_logged "`root'/nopy2.log" dw_save, filename(x) path("`d'") idvars(id) takeover
+_logged "`root'/nopy2.log" dw_save, filename(x) path("`d'") idvars(id) overwrite takeover
 assert r(rc) == 0
 _log_has "`root'/nopy2.log" "without the multi-producer guards (no shell)"
 assert "`r(found)'" == "1"
@@ -355,10 +355,10 @@ cd "`d'"
 dw_collaboration, refresh
 global dw_session_start "2999-01-01T00:00:00+0000"
 _data 2
-dw_save, filename(x) path("`d'") idvars(id)
+dw_save, filename(x) path("`d'") idvars(id) overwrite
 global DW_TEST_NOCLOCK 1
 _data 3
-_logged "`root'/noclock.log" dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/noclock.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 _log_has "`root'/noclock.log" "[cso_toolkit.dw_save] Multi-producer project: cannot guard the write to"
 assert "`r(found)'" == "1"
@@ -371,7 +371,7 @@ macro drop dw_session_start
 quietly dw_collaboration, refresh
 assert "$dw_session_start" == ""
 _data 3
-_logged "`root'/noclock2.log" dw_save, filename(x) path("`d'") idvars(id) takeover
+_logged "`root'/noclock2.log" dw_save, filename(x) path("`d'") idvars(id) overwrite takeover
 assert r(rc) == 0
 _log_has "`root'/noclock2.log" "without the multi-producer guards (no UTC clock)"
 assert "`r(found)'" == "1"
@@ -395,13 +395,13 @@ global dw_session_start "2999-01-01T00:00:00+0000"
 global DW_OSHASH_OK ""
 global DW_TEST_FAILHASH "_dw_sha256.ado"           // the file the hasher is tried on
 _data 2
-_logged "`root'/nohash.log" dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/nohash.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 _log_has "`root'/nohash.log" "the operating system's hasher does not run"
 assert "`r(found)'" == "1"
 capture confirm file "`d'/x.dta"
 assert _rc == 601                                    // nothing written
-_logged "`root'/nohash2.log" dw_save, filename(x) path("`d'") idvars(id) takeover
+_logged "`root'/nohash2.log" dw_save, filename(x) path("`d'") idvars(id) overwrite takeover
 assert r(rc) == 0
 _log_has "`root'/nohash2.log" "without the multi-producer guards (no hasher)"
 assert "`r(found)'" == "1"
@@ -414,7 +414,7 @@ cd "`d'"
 dw_collaboration, refresh
 global DW_TEST_FAILHASH "nohash_after/x.dta"
 _data 2
-_logged "`root'/nohash3.log" dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/nohash3.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 assert "$DW_OSHASH_OK" == "1"                        // the hasher (or Java) ran on the ado
 _log_has "`root'/nohash3.log" "could not hash it: its sidecar has no sha256"
@@ -425,7 +425,7 @@ _sidecar "`d'/x.dta"
 assert !strpos(" `r(keys)' ", " sha256 ")            // and the sidecar, without sha256
 assert "`r(user)'" != ""
 global DW_TEST_FAILHASH ""
-_logged "`root'/nohash4.log" dw_save, filename(x) path("`d'") idvars(id)
+_logged "`root'/nohash4.log" dw_save, filename(x) path("`d'") idvars(id) overwrite
 assert r(rc) == 0
 _sidecar "`d'/x.dta"
 assert "`r(sha_ok)'" == "1"

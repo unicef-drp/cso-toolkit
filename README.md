@@ -406,7 +406,8 @@ version in `.toolkit_manifest.yml`. Why not `source()` /
 
 For local development, each language also supports a native install
 path (`devtools::install_local("r/")`, `pip install -e python/`,
-`adopath ++ "stata/src"`). Vendoring stays the production model.
+`adopath ++ "stata/src"`, or `net install cso_toolkit, from("<clone>/stata")`).
+Vendoring stays the production model.
 
 See [`docs/toolkit_strategy.md`](docs/toolkit_strategy.md) for the full
 rationale + upgrade flow, and

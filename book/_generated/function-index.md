@@ -8,9 +8,9 @@
 | `dw_use` | Read a file from disk, dispatching on the file extension | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_compare` | Compare a current dataset against a reference (added / removed / changed) | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_profile_diff` | Profile where a dw_compare() mismatch comes from | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
-| `dw_merge` | Stata-style merge with cardinality assertion | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
-| `dw_isid` | Stata-style uniqueness check on a key tuple | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
-| `dw_verify_z` | Verify a canonical Teams file matches its Z: drive mirror | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
+| `dw_merge` | Stata-style merge with cardinality assertion | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_isid` | Stata-style uniqueness check on a key tuple | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_verify_z` | Verify a canonical Teams file matches its Z: drive mirror | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_stage` | Stage a canonical input into the reviewer sandbox with hash-guard | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
 | `dw_fetch_inputs` | Fetch pipeline inputs from the canonical deposit, then verify them | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
 | `dw_check_deposit` | Check that local input files are deposited on Teams or Z: | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
@@ -18,12 +18,12 @@
 | `dw_provenance_diff` | Compare the provenance of two runs of the same output | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
 | `dw_collaboration` | Resolve the collaboration model of the current project | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
 | `dw_set_collaboration` | Set the project's collaboration model (cso_project.yml) | ✓ | ✓ | — | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
-| `dw_root` | Resolve the mode-aware repo / canonical root for a vendored kind | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
-| `dw_resolve_path` | Resolve a logical DW path to a filesystem path | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
-| `dw_is_canonical` | Test whether a path lives under a canonical deposit root | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
+| `dw_root` | Resolve the mode-aware repo / canonical root for a vendored kind | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_resolve_path` | Resolve a logical DW path to a filesystem path | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_is_canonical` | Test whether a path lives under a canonical deposit root | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_mkdir` | Create nested folders under an existing parent | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
-| `dw_verbosity` | Set toolkit verbosity for the session | ✓ | ✓ | — | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
-| `dw_toolkit_version` | Toolkit version that this `dw_io.R` was vendored from | ✓ | ✓ | — | [Vendoring and updates](../chapters/vendoring-and-updates.qmd) |
+| `dw_verbosity` | Set toolkit verbosity for the session | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
+| `dw_toolkit_version` | Toolkit version that this `dw_io.R` was vendored from | ✓ | ✓ | ✓ | [Vendoring and updates](../chapters/vendoring-and-updates.qmd) |
 | `dw_default_unicef_allowlist` | Standard URL-allowlist patterns for UNICEF-owned reference data | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
 | `dw_map_drive` | Map the network drive from the user config (Windows) | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 

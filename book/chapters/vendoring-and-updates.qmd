@@ -71,6 +71,12 @@ which dw_save
 
 * Production: copy the files into the project's ado/ (or the PERSONAL
 * adopath); Stata finds them once they are on the path.
+
+* Also possible: net install from a release tag or a local copy
+* (stata/cso_toolkit.pkg). The files go to your PLUS folder, outside the
+* project, so the project no longer pins the release.
+net install cso_toolkit, from("https://raw.githubusercontent.com/unicef-drp/cso-toolkit/vX.Y.Z/stata") replace
+dw_toolkit_version
 ```
 
 :::

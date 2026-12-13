@@ -17,7 +17,10 @@ Fails when:
    class in python/src/, a program in stata/src/;
 4. a function is missing from a language without a note saying why
    (book/_data/coverage.json; the same check `sh tools/docs-tables --check`
-   makes).
+   makes);
+5. a public Stata command has no help file, or stata/cso_toolkit.pkg (what
+   `net install` copies) does not list exactly the .ado and .sthlp files in
+   stata/src/.
 
 Standard library only. Run by python/tests via tools/test_check_names.py,
 so CI runs it with the Python tests.
@@ -146,6 +149,20 @@ def coverage_problems(root: Path = ROOT) -> list:
     return gt.coverage(notes)[2]
 
 
+def stata_package_problems(root: Path = ROOT) -> list:
+    src = root / "stata" / "src"
+    files = {p.name for p in src.iterdir() if p.suffix in (".ado", ".sthlp")}
+    out = [f"stata: `{c}` has no help file ({c}.sthlp)"
+           for c in sorted(stata_exports(root)) if f"{c}.sthlp" not in files]
+    pkg = root / "stata" / "cso_toolkit.pkg"
+    if not pkg.exists():
+        return out + ["stata: stata/cso_toolkit.pkg is missing"]
+    listed = set(re.findall(r"^[fF] src/(\S+)\s*$", pkg.read_text(encoding="utf-8"), re.M))
+    out += [f"stata: cso_toolkit.pkg does not list src/{n}" for n in sorted(files - listed)]
+    out += [f"stata: cso_toolkit.pkg lists src/{n}, which is not in stata/src" for n in sorted(listed - files)]
+    return out
+
+
 def problems(root: Path = ROOT) -> list:
     exports = {"r": r_exports(root), "python": python_exports(root), "stata": stata_exports(root)}
     r_table, py_table = r_renamed(root), python_renamed(root)
@@ -153,7 +170,7 @@ def problems(root: Path = ROOT) -> list:
     old_names = set(r_table) | set(py_table)
     r_table = {k: v for k, v in r_table.items() if v is not None}
     return (scheme_problems(exports, old_names) + renamed_problems(r_table, py_table, exports)
-            + duplicate_problems(root) + coverage_problems(root))
+            + duplicate_problems(root) + coverage_problems(root) + stata_package_problems(root))
 
 
 def main() -> int:

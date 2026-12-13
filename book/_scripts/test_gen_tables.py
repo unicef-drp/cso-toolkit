@@ -189,9 +189,9 @@ def test_the_function_table_counts_cases_gaps_and_none():
                 surface=["dw_merge"])]
     text = gt.render_parity_functions(sections, cells, cs, set(n.get("extra_rows", {})))
     assert "| `dw_save` | `c1` | `c1` | gap: `c1` |" in text     # Stata has dw_save; c1 gaps it
-    assert "| `dw_isid` | **none** | **none** | — |" in text     # no case names it
+    assert "| `dw_isid` | **none** | **none** | **none** |" in text  # all three have it; no case names it
     assert "| `dw_stage` | `c2` | `c2` | — |" in text           # Stata has no dw_stage
-    assert "| `dw_merge` | `c3` | gap: `c3` | — |" in text
+    assert "| `dw_merge` | `c3` | gap: `c3` | gap: `c3` |" in text  # Stata has dw_merge; c3 gaps it
     assert "Functions with at least one case: R 3 of" in text
 
 

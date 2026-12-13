@@ -49,11 +49,11 @@ quietly save "`root'/output/totals.dta", replace
 
 * 4. The next write is refused: nobody recorded that change
 quietly replace OBS_VALUE = 5 in 2
-capture dw_save, filename(totals) path("`root'/output") idvars(REF_AREA)
+capture dw_save, filename(totals) path("`root'/output") idvars(REF_AREA) overwrite
 local out_of_band_write_refused = cond(_rc == 459, "true", "false")
 
 * 5. After checking the file, the producer takes it over; the sidecar says so
-dw_save, filename(totals) path("`root'/output") idvars(REF_AREA) takeover
+dw_save, filename(totals) path("`root'/output") idvars(REF_AREA) overwrite takeover
 local sidecar = fileread("`root'/output/totals.dta.provenance.json")
 local takeover_recorded = cond(ustrregexm(`"`sidecar'"', `""takeover" *:"'), "true", "false")
 local takeover_overrode = cond(ustrregexm(`"`sidecar'"', `""overrode" *: *\[ *"out_of_band" *\]"'), "out_of_band", "")

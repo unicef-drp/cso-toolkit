@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 26MAY2026}{...}
+{* *! version 1.3 13DEC2026}{...}
 {viewerjumpto "Syntax" "dw_use##syntax"}{...}
 {viewerjumpto "Description" "dw_use##description"}{...}
 {viewerjumpto "Options" "dw_use##options"}{...}
@@ -20,7 +20,7 @@
 {p 8 17 2}
 {cmd:dw_use} {cmd:,} {cmdab:file:name(}{it:string}{cmd:)}
 {break}    [ {cmdab:p:ath(}{it:string}{cmd:)} {cmd:as(}{it:string}{cmd:)} {cmdab:col:s(}{it:string}{cmd:)}
-{break}      {cmdab:verify_z(}{it:string}{cmd:)} {cmd:nofallback_canonical} ]
+{break}      {cmdab:verify_z(}{it:string}{cmd:)} {cmd:case(}{it:string}{cmd:)} {cmd:nofallback_canonical} ]
 
 {marker description}{...}
 {title:Description}
@@ -33,7 +33,8 @@ Z: drive integrity check on canonical reads.{p_end}
 
 {pstd}
 Supported extensions on the Stata side: {bf:.dta}, {bf:.csv},
-{bf:.xlsx}. For {bf:.parquet} / {bf:.rds} route the producer pipeline
+{bf:.tsv}, {bf:.csv.gz} and {bf:.tsv.gz} (decompressed with Java, Stata 17
+or later; {help dw_save} writes all four), and {bf:.xlsx}. For {bf:.parquet} / {bf:.rds} route the producer pipeline
 through R or Python and {bf:dw_save()} the result to {bf:.dta} before
 calling {cmd:dw_use} from Stata.{p_end}
 
@@ -101,6 +102,13 @@ variables to keep. Only honoured for {bf:.dta} reads (passed as the
 {phang}
 {cmdab:verify_z(}{it:string}{cmd:)} -- one of {bf:size} (default),
 {bf:sha256}, or {bf:off}. Controls the Z: drive integrity check.{p_end}
+
+{phang}
+{cmd:case(}{it:string}{cmd:)} -- the variable names of a CSV or TSV:
+{bf:preserve} (the default) keeps the header's case, as R and Python do;
+{bf:lower} or {bf:upper} change it. {bf:Changed in v1.3} (cso-toolkit
+0.16.0): the names used to be lower-cased; pass {bf:case(lower)} to keep a
+script that relies on that working.{p_end}
 
 {phang}
 {cmd:nofallback_canonical} -- in producer mode, skip the canonical
