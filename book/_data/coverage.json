@@ -91,23 +91,21 @@
   ],
   "functions": {
     "dw_save": {
-      "stata": "Yes; writes `.dta`. `.parquet` and `.rds` are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334)"
+      "stata": "Yes; writes `.dta`, `.csv`, `.tsv`, `.csv.gz` and `.tsv.gz`. `.parquet` and `.rds` are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334)"
     },
     "dw_use": {
-      "stata": "Yes; reads `.dta`, `.csv` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)"
+      "stata": "Yes; reads `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)"
     },
     "dw_profile_diff": {
       "label": "`dw_profile_diff` / `dw_compare(diagnose = TRUE)`",
       "stata": "No: `r(col_changed)` gives the per-column counts (#111)"
     },
-    "dw_merge": {
-      "stata": "n/a"
-    },
+    "dw_merge": {},
     "dw_isid": {
-      "stata": "Embedded in `dw_save` (no standalone command)"
+      "stata": "Yes; also run by `dw_save` through Stata's `isid` on `idvars()`"
     },
     "dw_verify_z": {
-      "stata": "n/a (integrity via `datasignature` inside `dw_use`)"
+      "stata": "Yes; `dw_use` also checks the Z: copy on canonical reads"
     },
     "dw_stage": {
       "stata": "n/a (a Stata reviewer reads canonical inputs in place)"
@@ -132,15 +130,9 @@
       "stata": "No: switch from R or Python (one reviewed PR)",
       "chapter": "21-roles-and-modes"
     },
-    "dw_root": {
-      "stata": "n/a"
-    },
-    "dw_resolve_path": {
-      "stata": "Internal to `dw_use` / `dw_save`"
-    },
-    "dw_is_canonical": {
-      "stata": "Internal to the mode guard"
-    },
+    "dw_root": {},
+    "dw_resolve_path": {},
+    "dw_is_canonical": {},
     "dw_mkdir": {
       "r": "Yes (folders under an existing parent, as Stata's)",
       "python": "Yes (folders under an existing parent, as Stata's)",
@@ -149,11 +141,10 @@
     "dw_verbosity": {
       "r": "Yes (session verbose/debug switch)",
       "python": "Yes (session verbose/debug switch in `_state`; also sets the `cso_toolkit` logger's level)",
-      "stata": "n/a",
+      "stata": "Yes (session switches `$dw_verbose` and `$dw_debug`; the `dw_*` commands follow them)",
       "chapter": "profiles-and-modes"
     },
     "dw_toolkit_version": {
-      "stata": "n/a (each `.ado` carries its own version header)",
       "chapter": "vendoring-and-updates"
     },
     "dw_default_unicef_allowlist": {

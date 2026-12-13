@@ -8,7 +8,37 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
-- **An example for every function, in every language, and a test that
+- **Eight Stata commands: the paths, keys and session helpers of R and
+  Python.** `dw_root`, `dw_resolve_path`, `dw_is_canonical`,
+  `dw_verify_z`, `dw_isid`, `dw_merge`, `dw_verbosity` and
+  `dw_toolkit_version` behave as the functions of the same names: the same
+  results, refusals with the error envelope, and Stata's stored results in
+  place of return values. `dw_isid` counts missing keys as R and Python do
+  (one is accepted, two are duplicates), unlike Stata's `isid`. `dw_merge`
+  is a left join that keeps the order of the data in memory and warns,
+  instead of stopping as `merge` does, when a side's duplicates contradict
+  `m:1`, `1:1`, `1:m` or `m:m`. `dw_verbosity` sets `$dw_verbose` and
+  `$dw_debug`, and `dw_save` and `dw_use` follow them. Each has a help file
+  with examples that `test_examples.do` runs, and `test_stata_core.do`
+  covers the edges. The parity cases `root_resolve_paths`,
+  `canonical_paths`, `verify_z_mirror`, `isid_keys`, `merge_cardinality`,
+  `verbosity_options` and `toolkit_version_stamp` now run in Stata.
+- **Stata's `dw_save` writes CSV and TSV, gzipped or not, and `dw_use`
+  reads them.** A filename ending in `.csv`, `.tsv`, `.csv.gz` or
+  `.tsv.gz` is written as text with the bytes R and Python write: LF line
+  endings on every system (Stata's `export delimited` writes CR LF on
+  Windows), a field quoted only when it needs it, numbers to 15
+  significant digits, and a gzip header with no time or name, so two saves
+  of the same data are the same bytes. Gzip needs Java (Stata 17 or
+  later). The parity case `save_line_endings` now runs in Stata.
+- **`net install` for the Stata commands.**
+  `stata/cso_toolkit.pkg` and `stata/stata.toc` let
+  `net install cso_toolkit, from(...)` copy every command, from a release
+  tag or a local folder. Vendoring stays the production model: a
+  `net install`ed copy lives outside the project. `tools/check_names.py`
+  fails when the `.pkg` misses a file or a command has no help file, and
+  `tools/check_versions.py` checks the `.pkg`'s version and date.
+
   runs them.** Every exported R function has a runnable `@examples`
   section, every public Python function an `Examples` section in its
   docstring, and every Stata help file an Examples section.
@@ -132,6 +162,22 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   file keeps them; `?csotoolkit-deprecated` lists them. Error messages now
   carry the new names. Rename the calls in your scripts to silence the
   warnings.
+- **Stata's `dw_save` no longer replaces every existing file (#320).**
+  It follows R's and Python's rule (step 4, decision 1): `overwrite`
+  replaces a file and `nooverwrite` refuses to; with neither, a
+  reviewer's sandbox write replaces it, and a producer write, a session
+  without `dw_mode`, or a canonical target (even with
+  `allow_canonical_write`) stops with error 602 and writes nothing.
+  **Migration:** add `overwrite` to a Stata `dw_save` that re-runs over
+  its own output outside reviewer mode. The parity case
+  `save_overwrite_default` now runs in Stata.
+- **Stata's `dw_use` keeps the case of a CSV header**, as R and Python do
+  (`REF_AREA` stays `REF_AREA`; it was `ref_area`). **Migration:** pass
+  `case(lower)` where a script relies on the lower-case names.
+- **The Stata API-surface lock records both `syntax` statements** of a
+  command that reads its `no-` options on a first pass (`dw_save`,
+  `dw_verbosity`): declared beside `overwrite`, Stata takes `nooverwrite`
+  as turning it off and sets no macro.
 - **`dw_require_no_api()` in the R and Python packages.** It stops a
   reviewer session before a live API call, with the message and the
   behaviour of the Stata command; until now only a generated profile

@@ -2,13 +2,13 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `dw_save` | Yes | Yes | Yes; writes `.dta`. `.parquet` and `.rds` are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334) |
-| `dw_use` | Yes | Yes | Yes; reads `.dta`, `.csv` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334) |
+| `dw_save` | Yes | Yes | Yes; writes `.dta`, `.csv`, `.tsv`, `.csv.gz` and `.tsv.gz`. `.parquet` and `.rds` are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334) |
+| `dw_use` | Yes | Yes | Yes; reads `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334) |
 | `dw_compare` | Yes | Yes | Yes |
 | `dw_profile_diff` / `dw_compare(diagnose = TRUE)` | Yes | Yes | No: `r(col_changed)` gives the per-column counts (#111) |
-| `dw_merge` | Yes | Yes | n/a |
-| `dw_isid` | Yes | Yes | Embedded in `dw_save` (no standalone command) |
-| `dw_verify_z` | Yes | Yes | n/a (integrity via `datasignature` inside `dw_use`) |
+| `dw_merge` | Yes | Yes | Yes |
+| `dw_isid` | Yes | Yes | Yes; also run by `dw_save` through Stata's `isid` on `idvars()` |
+| `dw_verify_z` | Yes | Yes | Yes; `dw_use` also checks the Z: copy on canonical reads |
 | `dw_stage` | Yes | Yes | n/a (a Stata reviewer reads canonical inputs in place) |
 | `dw_fetch_inputs` | Yes | Yes | Route via R or Python (#152) |
 | `dw_check_deposit` | Yes | Yes | Route via R or Python (#152) |
@@ -17,11 +17,11 @@
 | `dw_collaboration` | Yes | Yes | Yes (`dw_collaboration.ado`, #168) |
 | `dw_set_collaboration` | Yes | Yes | No: switch from R or Python (one reviewed PR) |
 | `dw_save` multi-producer guards + lineage fields (`takeover`) | Yes | Yes | Yes (#168), without Python since #334: the OS hasher, clock and git through `shell`; where `shell` cannot run a multi-producer write stops unless `takeover`. No git timeout (`CSO_GIT_TIMEOUT` is R and Python only) |
-| `dw_root` | Yes | Yes | n/a |
-| `dw_resolve_path` | Yes | Yes | Internal to `dw_use` / `dw_save` |
-| `dw_is_canonical` | Yes | Yes | Internal to the mode guard |
+| `dw_root` | Yes | Yes | Yes |
+| `dw_resolve_path` | Yes | Yes | Yes |
+| `dw_is_canonical` | Yes | Yes | Yes |
 | `dw_mkdir` | Yes (folders under an existing parent, as Stata's) | Yes (folders under an existing parent, as Stata's) | Yes (`dw_mkdir.ado`: Stata's built-in cannot nest) |
-| `dw_verbosity` | Yes (session verbose/debug switch) | Yes (session verbose/debug switch in `_state`; also sets the `cso_toolkit` logger's level) | n/a |
-| `dw_toolkit_version` | Yes | Yes | n/a (each `.ado` carries its own version header) |
+| `dw_verbosity` | Yes (session verbose/debug switch) | Yes (session verbose/debug switch in `_state`; also sets the `cso_toolkit` logger's level) | Yes (session switches `$dw_verbose` and `$dw_debug`; the `dw_*` commands follow them) |
+| `dw_toolkit_version` | Yes | Yes | Yes |
 | `dw_default_unicef_allowlist` | Yes (remote-URL freeze allowlist) | Yes | n/a (no remote-URL reads in Stata) |
 | `dw_map_drive` | Yes (Windows; `net use`, from `dwZDrive` / `dwZDriveUNC`) | Yes (Windows; `net use`, from `dwZDrive` / `dwZDriveUNC`) | Yes (`dw_map_drive.ado`: maps the team network drive from `dwZDrive` / `dwZDriveUNC`; the port of datalib's `mapzdrive`) |

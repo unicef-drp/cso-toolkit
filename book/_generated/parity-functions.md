@@ -2,13 +2,13 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `dw_save` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`; gap: `save_line_endings`, `save_overwrite_default` |
-| `dw_use` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `use_blank_text_cell`; gap: `save_line_endings` |
+| `dw_save` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_line_endings`, `save_overwrite_default` |
+| `dw_use` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell` |
 | `dw_compare` | `compare_counts`, `compare_diagnose`, `compare_fold_strings`, `compare_same_file` | `compare_counts`, `compare_diagnose`, `compare_fold_strings`, `compare_same_file` | `compare_counts`, `compare_fold_strings`, `compare_same_file`; gap: `compare_diagnose` |
 | `dw_profile_diff` | `compare_diagnose` | `compare_diagnose` | — |
-| `dw_merge` | `merge_cardinality` | `merge_cardinality` | — |
-| `dw_isid` | `isid_keys` | `isid_keys` | — |
-| `dw_verify_z` | `verify_z_mirror` | `verify_z_mirror` | — |
+| `dw_merge` | `merge_cardinality` | `merge_cardinality` | `merge_cardinality` |
+| `dw_isid` | `isid_keys` | `isid_keys` | `isid_keys` |
+| `dw_verify_z` | `verify_z_mirror` | `verify_z_mirror` | `verify_z_mirror` |
 | `dw_stage` | `stage_canonical_target`, `stage_lifecycle` | `stage_canonical_target`, `stage_lifecycle` | — |
 | `dw_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | — |
 | `dw_check_deposit` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | — |
@@ -16,12 +16,12 @@
 | `dw_provenance_diff` | `provenance_diff_status` | `provenance_diff_status` | — |
 | `dw_collaboration` | `collab_project_file` | `collab_project_file` | `collab_out_of_band`; gap: `collab_project_file` |
 | `dw_set_collaboration` | `collab_project_file` | `collab_project_file` | — |
-| `dw_root` | `root_resolve_paths` | `root_resolve_paths` | — |
-| `dw_resolve_path` | `root_resolve_paths` | `root_resolve_paths` | — |
-| `dw_is_canonical` | `canonical_paths` | `canonical_paths` | — |
+| `dw_root` | `root_resolve_paths` | `root_resolve_paths` | `root_resolve_paths` |
+| `dw_resolve_path` | `root_resolve_paths` | `root_resolve_paths` | `root_resolve_paths` |
+| `dw_is_canonical` | `canonical_paths` | `canonical_paths` | `canonical_paths` |
 | `dw_mkdir` | `mkdir_nested` | `mkdir_nested` | `mkdir_nested` |
-| `dw_verbosity` | `verbosity_options` | `verbosity_options` | — |
-| `dw_toolkit_version` | `toolkit_version_stamp` | `toolkit_version_stamp` | — |
+| `dw_verbosity` | `verbosity_options` | `verbosity_options` | `verbosity_options` |
+| `dw_toolkit_version` | `toolkit_version_stamp` | `toolkit_version_stamp` | `toolkit_version_stamp` |
 | `dw_default_unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` | — |
 | `dw_map_drive` | `map_drive_dryrun` | `map_drive_dryrun` | `map_drive_dryrun` |
 | `dw_api_fetch` | `reviewer_refuses_api` | `reviewer_refuses_api` | — |
@@ -54,8 +54,8 @@
 | `dw_test_scripts` | `script_rules` | `script_rules` | — |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 49 of 50; Python 48 of 49; Stata 8 of 8. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
+Functions with at least one case: R 49 of 50; Python 48 of 49; Stata 16 of 16. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 
-Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_dw_compare`, `test_dw_map_drive`, `test_dw_require_no_api`, `test_dw_save_contract`, `test_dw_use_guards`, `test_examples`, `test_indent_guard`, `test_native_helpers`, `test_reviewer_guard`, `test_use_cases`), and each language's unit tests.
+Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_dw_compare`, `test_dw_map_drive`, `test_dw_require_no_api`, `test_dw_save_contract`, `test_dw_use_guards`, `test_examples`, `test_indent_guard`, `test_native_helpers`, `test_reviewer_guard`, `test_stata_core`, `test_use_cases`), and each language's unit tests.

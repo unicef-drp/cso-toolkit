@@ -15,6 +15,9 @@ sector that runs partly in Stata and partly in R uses the same producer
   sidecar with the same shape the R `dw_save()` helper emits. Honours
   the producer / reviewer mode contract via `$dw_mode`; canonical writes
   in reviewer mode are BLOCKED unless `allow_canonical_write` is passed.
+  An existing file is replaced only with `overwrite`, or by default for a
+  reviewer's sandbox write (R's and Python's rule, v0.16.0); a filename
+  ending in `.csv`, `.tsv`, `.csv.gz` or `.tsv.gz` is written as text.
   The sidecar records Stata's `datasignature` and, when `shell` can run,
   the file's `sha256` and an ISO-8601 UTC `written_at`, the keys R and
   Python compare (#334). In a multi-producer project
@@ -44,10 +47,33 @@ sector that runs partly in Stata and partly in R uses the same producer
   built-in `mkdir` does not accept nested paths). Idempotent.
   Companion help: [`dw_mkdir.sthlp`](dw_mkdir.sthlp).
 
+### Paths, keys and the session (v0.16.0)
+
+The Stata siblings of R's and Python's functions of the same names, with
+the same behaviour, checked by the parity certificate:
+
+- [`dw_root.ado`](dw_root.ado) and [`dw_resolve_path.ado`](dw_resolve_path.ado)
+  — the root of a kind of data (`$teamsWrkData`, `$teamsRawData`,
+  `$dwMetaData`) and a warehouse path built under it.
+- [`dw_is_canonical.ado`](dw_is_canonical.ado) — is a path in the canonical
+  deposit (the test `dw_save`'s reviewer guard runs), and
+  [`dw_verify_z.ado`](dw_verify_z.ado) — does a Teams file match its Z:
+  copy, by size or SHA-256.
+- [`dw_isid.ado`](dw_isid.ado) — stop unless keys identify every
+  observation (missing keys counted as R and Python count them), and
+  [`dw_merge.ado`](dw_merge.ado) — a left join that warns when a side's
+  duplicates contradict `m:1` / `1:1` / `1:m` / `m:m`.
+- [`dw_verbosity.ado`](dw_verbosity.ado) — the session's `$dw_verbose` and
+  `$dw_debug` switches, and [`dw_toolkit_version.ado`](dw_toolkit_version.ado)
+  — the release.
+- Internal: [`_dw_normpath.ado`](_dw_normpath.ado) (a path in one form,
+  for comparing) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
+  CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).
+
 ### Mode-contract helpers (v0.4.0, new)
 
 - [`dw_use.ado`](dw_use.ado) — uniform Stata read wrapper. Auto-dispatches
-  on `.dta` / `.csv` / `.xlsx`. Applies the v0.4.0 mode-branched read
+  on `.dta` / `.csv` / `.tsv` (gzipped too) / `.xlsx`. Applies the v0.4.0 mode-branched read
   order — producer mode is local-first with canonical fallback (v0.3.0
   preserved), reviewer mode is network-first (Teams → Z: → repo-local
   with provenance warning → hard-stop). Parses the sibling
