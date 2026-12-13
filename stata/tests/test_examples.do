@@ -385,6 +385,17 @@ dw_stage "$teamsRawDataCanonical/nt/regions.csv"
 import delimited using "`r(path)'", clear
 assert _N == 1 & id == "AAA"
 
+* dw_set_collaboration: a project folder of its own
+global rootFolder "`d'/proj"
+_dw_files mkdir "$rootFolder"
+dw_set_collaboration multi-producer, root("$rootFolder") members(ann bob)
+display "`r(project_file)': `r(sidecars_updated)' of `r(sidecars_found)' sidecar(s) baselined"
+assert r(project_file_changed) == 1
+confirm file "$rootFolder/cso_project.yml"
+global rootFolder ""
+global dw_collaboration_model ""
+global dw_project_file ""
+
 display as result "PASS: the help-file examples run."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

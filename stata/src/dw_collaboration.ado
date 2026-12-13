@@ -1,5 +1,6 @@
-*! version 1.1 07DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.2 13DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo
+*! v1.2: the bad-value message points to Stata's dw_set_collaboration
 *! v1.1: the session start comes from -_dw_utc- (the OS clock), not Python (#334)
 
 * dw_collaboration -- the project's collaboration model (#168).
@@ -101,7 +102,7 @@ program define dw_collaboration, rclass
         if `"`collab'"' != "" {
             if !inlist(`"`collab'"', "single-producer", "multi-producer") {
                 noi di as error `"{phang}[cso_toolkit.dw_collaboration] `file' sets -collaboration: `collab'-; it must be 'single-producer' or 'multi-producer'.{p_end}"'
-                noi di as error "{phang}  Fix: correct the value, or set it with R or Python dw_set_collaboration().{p_end}"
+                noi di as error "{phang}  Fix: correct the value, or set it with dw_set_collaboration.{p_end}"
                 error 459
             }
             local model `"`collab'"'

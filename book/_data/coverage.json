@@ -127,7 +127,7 @@
       "chapter": "21-roles-and-modes"
     },
     "dw_set_collaboration": {
-      "stata": "No: switch from R or Python (one reviewed PR)",
+      "stata": "Yes: `dw_set_collaboration multi-producer, root() members()`; results in `r()`",
       "chapter": "21-roles-and-modes"
     },
     "dw_root": {},

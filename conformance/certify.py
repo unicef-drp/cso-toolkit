@@ -150,7 +150,10 @@ def run_drivers(repo: Path, cases: list, out: Path, langs: list) -> dict:
                 f'global CERT_ADO "{(repo / "stata" / "src").as_posix()}/"',
                 f'do "{(drv / "driver_stata.do").as_posix()}"', ""]), encoding="utf-8")
             flag = "/e" if os.name == "nt" else "-b"
-            rc = run([st, flag, "do", str(do)], d, env, out / "stata.console.log")
+            # The user the R and Python drivers set per case (USERNAME, USER):
+            # Stata reads its environment once, at startup, so it is set here.
+            senv = dict(env, USERNAME="certify", USER="certify")
+            rc = run([st, flag, "do", str(do)], d, senv, out / "stata.console.log")
             if (d / "_run.log").exists():
                 shutil.copyfile(d / "_run.log", out / "stata.log")
         status[lang] = None if rc == 0 else f"driver exited {rc} (see {out / (lang + '.log')})"

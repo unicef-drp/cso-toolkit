@@ -1331,6 +1331,143 @@ program define case_stage_canonical_target
     _cert_json, id(`id') body(`"{`r(s)'}"')
 end
 
+* ---- The project's collaboration model -----------------------------------
+
+mata:
+// The top-level keys of a JSON object, sorted, as a JSON list's items
+// (strings are skipped over, so a nested object's keys are not listed).
+string scalar _cert_json_top_keys(string scalar f)
+{
+    string scalar b, ch, q, k, out
+    string colvector ks
+    real scalar i, n, depth, instr, start, j
+    b = _cert_bytes(f)
+    q = char(34)
+    ks = J(0, 1, "")
+    depth = instr = 0
+    n = strlen(b)
+    for (i = 1; i <= n; i++) {
+        ch = substr(b, i, 1)
+        if (instr) {
+            if (ch == "\") i++
+            else if (ch == q) instr = 0
+            continue
+        }
+        if (ch == "{" | ch == "[") depth++
+        else if (ch == "}" | ch == "]") depth--
+        else if (ch == q) {
+            start = i + 1
+            j = start
+            while (j <= n) {
+                if (substr(b, j, 1) == "\") j = j + 2
+                else if (substr(b, j, 1) == q) break
+                else j++
+            }
+            k = substr(b, start, j - start)
+            i = j
+            // a key: the next non-space character is a colon
+            j = i + 1
+            while (j <= n & strpos(" " + char(9) + char(10) + char(13), substr(b, j, 1))) j++
+            if (depth == 1 & substr(b, j, 1) == ":") ks = ks \ k
+        }
+    }
+    ks = sort(ks, 1)
+    out = ""
+    for (i = 1; i <= rows(ks); i++) out = out + (out == "" ? "" : ", ") + q + ks[i] + q
+    return(out)
+}
+// The lines of a text file as JSON list items, LF-split (a final empty
+// field dropped), skipping lines that start with skip.
+string scalar _cert_json_lines(string scalar f, string scalar skip)
+{
+    string scalar t, ln, q, out
+    real scalar c
+    t = _cert_bytes(f)
+    q = char(34)
+    out = ""
+    while (strlen(t)) {
+        c = strpos(t, char(10))
+        if (c == 0) {
+            ln = t
+            t = ""
+        }
+        else {
+            ln = substr(t, 1, c - 1)
+            t = substr(t, c + 1, .)
+        }
+        if (skip != "" & substr(ln, 1, strlen(skip)) == skip) continue
+        ln = subinstr(subinstr(ln, "\", "\\"), q, "\" + q)
+        out = out + (out == "" ? "" : ", ") + q + ln + q
+    }
+    return(out)
+}
+end
+
+program define case_collab_project_file
+    local id collab_project_file
+    _cert_fresh `id'
+    local w "`r(d)'"
+    mata: _cert_rmtree("`w'")
+    foreach s in outer/repo/.git outer/repo/sub/deeper outer/repo/out bad/.git {
+        _dw_files mkdir "`w'/`s'"
+    }
+    local repo "`w'/outer/repo"
+    local sc "`repo'/out/x.csv.provenance.json"
+    local nl = char(10)
+    mata: _cert_put("`sc'", "{" + char(10) + `"  "path": "x.csv","' + char(10) + `"  "sha256": "abc""' + char(10) + "}" + char(10))
+    mata: _cert_put("`w'/bad/cso_project.yml", "collaboration: weird`nl'")
+    _cert_unset dw_mode dw_collaboration_model dw_project_file
+    local deeper "`repo'/sub/deeper"
+    dw_collaboration, root("`deeper'")
+    local before "`r(model)'"
+    quietly dw_set_collaboration multi-producer, root("`w'/outer") nobaseline
+    local outer = r(sidecars_updated)
+    dw_collaboration, root("`deeper'")
+    local stops "`r(model)'"
+    quietly dw_set_collaboration multi-producer, root("`repo'") members(ann bob)
+    local f_c = r(project_file_changed)
+    local f_f = r(sidecars_found)
+    local f_u = r(sidecars_updated)
+    dw_collaboration, root("`deeper'")
+    local after "`r(model)'"
+    quietly dw_set_collaboration multi-producer, root("`repo'") members(ann bob)
+    local s_c = r(project_file_changed)
+    local s_f = r(sidecars_found)
+    local s_u = r(sidecars_updated)
+    local pf "`repo'/cso_project.yml"
+    mata: st_local("lines", _cert_json_lines(st_local("pf"), "collaboration_since:"))
+    _cert_cr "`pf'"
+    local cr = r(n)
+    mata: st_local("keys", _cert_json_top_keys(st_local("sc")))
+    quietly _dw_json using "`sc'", keys(sha256 baseline.collaboration baseline.by baseline.at)
+    local sha "`r(v1)'"
+    local blc "`r(v2)'"
+    local blb "`r(v3)'"
+    local at_ok = ustrregexm("`r(v4)'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9][+-][0-9][0-9][0-9][0-9]$")
+    _cert_try, id(`id'_model) cmd(dw_set_collaboration solo, root("`repo'"))
+    local bm_r = r(rc) != 0
+    local bm_e = r(rc) != 0 & r(envelope)
+    _cert_try, id(`id'_root) cmd(dw_set_collaboration multi-producer, root("`w'/absent"))
+    local nr_r = r(rc) != 0
+    local nr_e = r(rc) != 0 & r(envelope)
+    _cert_try, id(`id'_file) cmd(dw_collaboration, root("`w'/bad"))
+    local bf_r = r(rc) != 0
+    local bf_e = r(rc) != 0 & r(envelope)
+    global dw_mode "reviewer"
+    _cert_try, id(`id'_rev) cmd(dw_set_collaboration single-producer, root("`repo'"))
+    local rv_r = r(rc) != 0
+    local rv_e = r(rc) != 0 & r(envelope)
+    _cert_unset dw_mode dw_collaboration_model dw_project_file dw_session_start
+    foreach x in f_c s_c {
+        _cert_bool ``x''
+        local `x' `r(s)'
+    }
+    _cert_flags baseline_at_ok `at_ok' bad_model_refused `bm_r' bad_model_envelope `bm_e' ///
+        no_root_refused `nr_r' no_root_envelope `nr_e' bad_file_refused `bf_r' bad_file_envelope `bf_e' ///
+        reviewer_refused `rv_r' reviewer_envelope `rv_e'
+    _cert_json, id(`id') body(`"{"before": "`before'", "outer_sidecars_updated": `outer', "stops_at_git": "`stops'", "after": "`after'", "first": {"changed": `f_c', "found": `f_f', "updated": `f_u'}, "second": {"changed": `s_c', "found": `s_f', "updated": `s_u'}, "project_file": [`lines'], "project_file_cr_bytes": `cr', "sidecar_keys": [`keys'], "sidecar_sha256": "`sha'", "baseline_collaboration": "`blc'", "baseline_by": "`blb'", `r(s)'}"')
+end
+
 * ---- run -----------------------------------------------------------
 
 foreach id of global CERT_CASES {

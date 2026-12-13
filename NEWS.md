@@ -33,6 +33,13 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `stage_lifecycle` and `stage_canonical_target` now run in Stata, and the
   help-file examples of the six Stata commands added since v0.16.0 run in
   `test_examples.do`. Additive.
+- **Stata: `dw_set_collaboration`.** Stata can now switch a project
+  between single- and multi-producer: it writes the `cso_project.yml`
+  bytes R and Python write and adds the same `baseline` object to the
+  existing provenance sidecars, once each, keeping every other byte. It is
+  refused in reviewer mode. The parity case `collab_project_file` now runs
+  in Stata; `certify` starts the Stata driver with `USERNAME=certify`, the
+  user the R and Python drivers set for that case. Additive.
 
 ## v0.16.0 (2026-12-13)
 

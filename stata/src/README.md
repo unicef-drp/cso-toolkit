@@ -27,6 +27,10 @@ sector that runs partly in Stata and partly in R uses the same producer
   collaboration model from `cso_project.yml` (`single-producer` |
   `multi-producer`), resolved once per session. Companion help:
   [`dw_collaboration.sthlp`](dw_collaboration.sthlp).
+- [`dw_set_collaboration.ado`](dw_set_collaboration.ado) — switch the
+  project between single- and multi-producer: writes `cso_project.yml` and
+  baselines the existing provenance sidecars, as R and Python do.
+  Companion help: [`dw_set_collaboration.sthlp`](dw_set_collaboration.sthlp).
 - Internal helpers for `dw_save` and `dw_collaboration` (#334), without
   help files; **vendor them with the other `.ado` files**:
   [`_dw_shell.ado`](_dw_shell.ado) (one command through `shell`),

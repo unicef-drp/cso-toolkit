@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 21NOV2026}{...}
+{* *! version 1.1 13DEC2026}{...}
 {viewerjumpto "Syntax" "dw_collaboration##syntax"}{...}
 {viewerjumpto "Description" "dw_collaboration##description"}{...}
 {viewerjumpto "Options" "dw_collaboration##options"}{...}
@@ -43,8 +43,8 @@ through {help shell}; empty where {help shell} cannot run). No file means
 {help dw_save} calls it. Call it in the profile do-file so the session start
 is the start of the work. In a multi-producer project {cmd:dw_save} refuses
 out-of-band and concurrent writes unless {cmd:takeover}. The switch itself
-({bf:dw_set_collaboration()}, which also baselines the existing sidecars) is
-made from R or Python in one reviewed pull request. Mirrors R/Python
+({help dw_set_collaboration:dw_set_collaboration}, which also baselines the
+existing sidecars) is made in one reviewed pull request. Mirrors R/Python
 {bf:dw_collaboration()} (#168).{p_end}
 
 {marker options}{...}

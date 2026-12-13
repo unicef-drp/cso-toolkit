@@ -340,6 +340,11 @@ dw_set_collaboration("multi-producer", root = rootFolder,
 dw_set_collaboration("multi-producer", root=root_folder,
                      members=["jpazevedo", "kbarnes"])
 ```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_set_collaboration multi-producer, root("$rootFolder") members(jpazevedo kbarnes)
+```
 :::
 
 The call writes `cso_project.yml` and adds a `baseline` object (`collaboration`, `at`, `by`) to every existing `*.provenance.json` under the root, inserted as text so `sha256` and every other field keep their bytes. It refuses to run in reviewer mode, because it writes, and a second call changes nothing. Switching back is the same call with the other value.
@@ -347,7 +352,7 @@ The call writes `cso_project.yml` and adds a `baseline` object (`collaboration`,
 Its other arguments:
 
 - **`root`**: the folder that holds, or will hold, `cso_project.yml`; default the profile's `rootFolder`, else the working directory.
-- **`members`**: the informational list of collaborators. Leaving it out (`NULL` / `None`) keeps the list already in the file; passing it replaces the list, and a changed list alone rewrites the file. The toolkit never checks writers against it.
+- **`members`**: the informational list of collaborators. Leaving it out (`NULL` / `None`; in Stata, no `members()`) keeps the list already in the file; passing it replaces the list, and a changed list alone rewrites the file. The toolkit never checks writers against it.
 - **`baseline`**: `TRUE` by default. `FALSE` writes the project file and leaves the sidecars alone, so the first multi-producer write over each pre-switch output by someone else prints the "last written by" note. Sidecars that already carry a `baseline`, or were written under a multi-producer project, are never touched.
 
 `collaboration_since` is set to the day the model changes and kept while it stays the same; keys the toolkit does not know are kept as they were. The call returns the project file, the model, whether the file changed, and how many sidecars it found and updated, with their paths.
