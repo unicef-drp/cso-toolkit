@@ -111,7 +111,7 @@ ambient `dplyr` version skew.
 
 <p align="center">
   <img src="book/images/readme-architecture.svg" width="100%"
-       alt="Other agencies' APIs feed the toolkit in producer mode. datalib supplies survey microdata to both kinds of analysis repository: the pipelines that build the indicator warehouse and analytical pipelines such as research projects. The toolkit encodes one contract in five capability families, implemented in R, Python and Stata and checked by tests, the parity certificate, coverage floors and the API lock; the CSO Handbook documents it. Both kinds of repository vendor the helpers. Warehouse pipelines deposit their outputs in the canonical deposit, which reviewers read frozen. Signed-off deposits are published as UNICEF indicators, which unicefData reads as an input to analytical pipelines. datalib and unicefData are UNICEF-supported packages that serve provenance and dissemination.">
+       alt="Other agencies' APIs feed the toolkit in producer mode. datalib supplies survey microdata to both kinds of analysis repository, which run the toolkit's contract: the pipelines that turn microdata into country indicators for the warehouse, and analytical pipelines such as research projects and other analysis. The toolkit encodes one contract in five capability families, implemented in R, Python and Stata and checked by tests, the parity certificate, coverage floors and the API lock; the CSO Handbook documents it. Both kinds of repository vendor the helpers. Warehouse pipelines deposit their outputs in the canonical deposit, which reviewers read frozen. Signed-off deposits are published as UNICEF indicators, which unicefData reads as an input to analytical pipelines. datalib and unicefData are UNICEF-supported packages that serve provenance and dissemination.">
 </p>
 
 Three layered ideas:
@@ -162,9 +162,10 @@ data layer:
   provenance, the untouched source is kept next to every derived file,
   so an estimate can be traced to the records it rests on; for
   dissemination, it is how those records are shared under the archive's
-  governance. It is an input to both kinds of pipeline: the sector
-  pipelines that compute the indicators of the warehouse, and analytical
-  pipelines such as research projects. See
+  governance. It is an input to both kinds of pipeline, which run the toolkit's
+  contract: the sector pipelines that turn microdata into country
+  indicators for the warehouse, and analytical pipelines such as research
+  projects and other analysis. See
   [Part V](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/51-microdata-archive.html)
   of the handbook. The indicators computed from microdata enter the
   warehouse; the microdata themselves never enter the indicator deposit,
@@ -189,12 +190,12 @@ enforces at every wrapped call site:
 
 <p align="center">
   <img src="book/images/readme-roles.svg" width="100%"
-       alt="The producer fetches from data sources and deposits outputs in the canonical deposit. The reviewer reads the deposit read-only, with no network access, and files issues back to the producer. The publisher takes signed-off deposits to data.unicef.org and the SDMX feed.">
+       alt="The producer fetches from partner agencies' data warehouses (network calls, producer mode only), reads the microdata archive through datalib, and deposits outputs in the canonical deposit. The reviewer reads the deposit read-only, with no network access, and files issues back to the producer. The publisher takes signed-off deposits to data.unicef.org and the SDMX feed.">
 </p>
 
 | Role | What they do | Where they write | Network access |
 |---|---|---|---|
-| **PRODUCER** (DBM) | Runs the sector pipeline, pulls upstream APIs, deposits final `dw_<sector>.<ext>` into the warehouse, writes a submission template. | The canonical deposit (`060.DW-MASTER`). | **Yes** — `dw_apis_allowed = TRUE`. |
+| **PRODUCER** (DBM) | Runs the sector pipeline, pulls partner agencies' APIs, reads the microdata archive through datalib, deposits final `dw_<sector>.<ext>` into the warehouse, writes a submission template. | The canonical deposit (`060.DW-MASTER`). | **Yes** — `dw_apis_allowed = TRUE`. |
 | **REVIEWER** (DBR) | Re-runs the sector pipeline from pre-deposited inputs, compares against the canonical deposit, files issues. | A sandbox (`sandboxRoot`). Never touches canonical. | **No** — `dw_apis_allowed = FALSE`. Every API call site raises with a mode-lock message. |
 | **PUBLISHER** (DBP) | Pulls signed-off deposits into `data.unicef.org`, SDMX, and downstream products. | Internal infrastructure outside this repo. | N/A. |
 
