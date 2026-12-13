@@ -463,7 +463,35 @@ def dw_groupings(
 
     Examples
     --------
-    >>> world = dw_groupings()                                 # doctest: +SKIP
+    A made-up release with one grouping, frozen in a temporary folder (the real
+    release is fetched once in producer mode and deposited):
+
+    >>> import hashlib, json, tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state
+    >>> root, ref = Path(tempfile.mkdtemp()), "a" * 40
+    >>> f = (root / "raw.githubusercontent.com" / "unicef-drp"
+    ...      / "Country-and-Region-Metadata-API-DB" / ref / "country_region.csv")
+    >>> f.parent.mkdir(parents=True)
+    >>> pd.DataFrame({"is_latest": "True", "unicef_root_code": "MY_REGIONS",
+    ...               "unicef_aggregate_code": ["NORTH", "NORTH", "SOUTH"],
+    ...               "country_iso3": ["BFA", "MLI", "NER"],
+    ...               "native_aggregate_name": ["North", "North", "South"],
+    ...               "native_country_name": "",
+    ...               "unicef_country_name": ["Burkina Faso", "Mali", "Niger"]}).to_csv(f, index=False)
+    >>> _ = Path(f"{f}.provenance.json").write_text(
+    ...     json.dumps({"sha256": hashlib.sha256(f.read_bytes()).hexdigest()}))
+    >>> _state.configure(dw_frozen_root=str(root), dw_grouping_ref=ref)
+    >>> print(dw_groupings(verbose=False).to_string(index=False))
+      GROUPING GROUP GROUP_NAME REF_AREA REF_AREA_NAME  derived
+    MY_REGIONS NORTH      North      BFA  Burkina Faso    False
+    MY_REGIONS NORTH      North      MLI          Mali    False
+    MY_REGIONS SOUTH      South      NER         Niger    False
+
+    With the default release:
+
+    >>> groupings_map = dw_groupings()                         # doctest: +SKIP
     >>> unicef = dw_groupings("UNICEF_REP_REG_GLOBAL")         # doctest: +SKIP
     >>> as_released = dw_groupings(derive=False)               # doctest: +SKIP
     """
@@ -635,6 +663,39 @@ def dw_aggregate_groupings(
 
     Examples
     --------
+    A made-up release with one grouping, frozen in a temporary folder:
+
+    >>> import hashlib, json, tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state
+    >>> root, ref = Path(tempfile.mkdtemp()), "a" * 40
+    >>> f = (root / "raw.githubusercontent.com" / "unicef-drp"
+    ...      / "Country-and-Region-Metadata-API-DB" / ref / "country_region.csv")
+    >>> f.parent.mkdir(parents=True)
+    >>> pd.DataFrame({"is_latest": "True", "unicef_root_code": "MY_REGIONS",
+    ...               "unicef_aggregate_code": ["NORTH", "NORTH", "SOUTH"],
+    ...               "country_iso3": ["BFA", "MLI", "NER"],
+    ...               "native_aggregate_name": ["North", "North", "South"],
+    ...               "native_country_name": "",
+    ...               "unicef_country_name": ["Burkina Faso", "Mali", "Niger"]}).to_csv(f, index=False)
+    >>> _ = Path(f"{f}.provenance.json").write_text(
+    ...     json.dumps({"sha256": hashlib.sha256(f.read_bytes()).hexdigest()}))
+    >>> _state.configure(dw_frozen_root=str(root), dw_grouping_ref=ref)
+    >>> national = pd.DataFrame({"REF_AREA": ["BFA", "MLI", "NER"], "INDICATOR": "X",
+    ...                          "TIME_PERIOD": 2022, "OBS_VALUE": [10.0, 20.0, 30.0],
+    ...                          "w": [1.0, 3.0, 2.0]})
+    >>> out = dw_aggregate_groupings(national, value="OBS_VALUE", weight="w", verbose=False)
+    >>> print(out[["REF_AREA", "OBS_VALUE"]].to_string(index=False))
+    REF_AREA  OBS_VALUE
+         BFA       10.0
+         MLI       20.0
+         NER       30.0
+       NORTH       17.5
+       SOUTH       30.0
+
+    With the default release and World Bank population weights:
+
     >>> out = dw_aggregate_groupings(national, value="OBS_VALUE")           # doctest: +SKIP
     >>> unicef = dw_aggregate_groupings(national, value="OBS_VALUE",
     ...                                 groupings="UNICEF_REP_REG_GLOBAL")  # doctest: +SKIP

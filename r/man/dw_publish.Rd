@@ -102,18 +102,18 @@ a Helix submission ID, you want `dw_publish()`.
 }
 
 \examples{
-\dontrun{
-# Dry-run validation (the v0.4.0-supported path)
-out <- dw_publish(
-  path      = "/data/wrk/hva/dw_hva_u5mr.csv",
-  indicator = "U5MR",
-  vintage   = "2025",
-  sector    = "hva"
-)
-stopifnot(out$status == "dry_run")
+# A dry run checks the file and returns the submission it would send
+f <- file.path(tempfile("publish_"), "dw_hva_u5mr.csv")
+dir.create(dirname(f))
+write.csv(data.frame(REF_AREA = "AAA", OBS_VALUE = 1), f, row.names = FALSE)
+out <- dw_publish(path = f, indicator = "U5MR", vintage = "2025", sector = "hva",
+                  verbose = FALSE)
+out$status
 
-# Live submission -- raises in v0.4.0 (and any v0.4.x patch)
-# dw_publish(..., dry_run = FALSE)  # -> [cso_toolkit.dw_publish] error
+\dontrun{
+# Live submission is not available yet: it stops with the error envelope
+dw_publish(path = f, indicator = "U5MR", vintage = "2025", sector = "hva",
+           dry_run = FALSE)
 }
 }
 \seealso{

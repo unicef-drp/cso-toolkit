@@ -48,8 +48,10 @@ not valid YAML, declares another schema, or sets an unknown model.
 }
 
 \examples{
+# A project without cso_project.yml is single-producer
+dw_collaboration(root = tempfile("project_"), verbose = FALSE)
+
 \dontrun{
-dw_collaboration()                     # "single-producer" without a file
 dw_collaboration(root = rootFolder)    # what a generated profile calls
 }
 }

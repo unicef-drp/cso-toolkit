@@ -89,12 +89,14 @@ template that includes profile verification, time-stamped logging, runtime
 tracking, try-catch error handling, and placeholder input/output paths.
 }
 \examples{
-\dontrun{
-# Generic usage -- writes ./ws/00_run_ws.R relative to cwd:
-create_sector_script("WASH", "ws")
+d <- tempfile("sector_")
+dir.create(d)
+path <- create_sector_script("WASH", "ws", base_dir = d, verbose = FALSE)
+basename(path)
 
-# Targeting a specific subtree of your project:
-create_sector_script("Nutrition", "nt", base_dir = "pipelines/sectors")
+\dontrun{
+# Generic usage: writes ./ws/00_run_ws.R relative to the working folder
+create_sector_script("WASH", "ws")
 }
 }
 \seealso{

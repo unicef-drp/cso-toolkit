@@ -44,10 +44,10 @@ Two call styles are supported:
 }
 }
 \examples{
-\dontrun{
+teamsWrkData <- file.path(tempdir(), "wrk")
 dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 dw_resolve_path(path = "ed/dw_ed_edu.csv", kind = "wrk")
-}
+rm(teamsWrkData)
 }
 \seealso{
 [dw_is_canonical()] to test whether a resolved path lies under

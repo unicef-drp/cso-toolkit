@@ -73,8 +73,34 @@ def dw_pop(
 
     Examples
     --------
+    Read the cached World Bank population; here the cache is written by hand
+    in a temporary root, and the network is off:
+
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state
+    >>> root = Path(tempfile.mkdtemp())
+    >>> _ = (root / "_apis" / "wb").mkdir(parents=True)
+    >>> pd.DataFrame({"iso3c": ["BFA", "MLI", "BFA"], "date": [2022, 2022, 2023],
+    ...               "value": [22e6, 22e6, 23e6]}).to_csv(
+    ...     root / "_apis" / "wb" / "wb_population_sp_pop_totl.csv", index=False)
+    >>> _state.configure(teamsRawData=str(root), teamsRawDataCanonical=str(root),
+    ...                  dw_apis_allowed=False)
+
+    The latest year per country, then one year and one country:
+
+    >>> print(dw_pop(verbose=False).to_string(index=False))
+    REF_AREA  TIME_PERIOD  OBS_VALUE
+         BFA         2023 23000000.0
+         MLI         2022 22000000.0
+    >>> print(dw_pop(year=2022, countries=["MLI"], verbose=False).to_string(index=False))
+    REF_AREA  TIME_PERIOD  OBS_VALUE
+         MLI         2022 22000000.0
+
+    In a producer session with ``dw_apis_allowed``, a missing cache is fetched:
+
     >>> pop = dw_pop()                                   # doctest: +SKIP
-    >>> pop_2023 = dw_pop(year=2023)                     # doctest: +SKIP
     >>> sahel = dw_pop(countries=["BFA", "MLI", "NER", "TCD"])  # doctest: +SKIP
 
     See Also

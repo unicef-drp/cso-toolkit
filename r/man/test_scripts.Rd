@@ -83,15 +83,16 @@ on the line you genuinely need to allow (e.g. the YAML config loader in
 a project profile is exempt: `yaml::read_yaml(config_path)  # cso-allow: io-yaml`).
 }
 \examples{
+# Audit a folder of scripts for reads and writes that bypass the toolkit
+d <- tempfile("scripts_")
+dir.create(d)
+writeLines(c("library(readr)", "x <- read_csv(\"a.csv\")"), file.path(d, "run.R"))
+res <- test_scripts(d, verbose = FALSE)
+res[, c("line", "rule")]
+
 \dontrun{
-# Audit a sector codebase:
-test_scripts("01_dw_prep/012_codes/nt")
-
-# CI-mode: stop with a non-zero exit if any violations found:
+# CI mode: stop with a non-zero exit if any violation is found
 test_scripts("01_dw_prep/012_codes", error_on_violation = TRUE)
-
-# Allow a specific line:
-# config <- yaml::read_yaml(config_path)  # cso-allow: io-yaml
 }
 }
 \seealso{

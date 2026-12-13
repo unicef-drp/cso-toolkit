@@ -1933,11 +1933,14 @@ cso_toolkit_update <- function(target_version,
 #' target version, with the `cso_toolkit_sync()` command in its `Fix:`.
 #'
 #' @examples
-#' \dontrun{
-#' # in a profile: fail loudly (warning) if this repo runs below its target
-#' cso_toolkit_check(quiet = FALSE)                      # manifest target_version
-#' cso_toolkit_check(quiet = FALSE, target_version = "v0.9.1")
+#' # Outside a project with a vendor manifest there is nothing to check
+#' old <- setwd(tempdir())
+#' is.null(cso_toolkit_check())
+#' setwd(old)
 #'
+#' \dontrun{
+#' # In a vendored repository: compare the manifest's version with the
+#' # newest upstream tag (network)
 #' res <- cso_toolkit_check(quiet = FALSE)
 #' if (!is.null(res) && isTRUE(res$updates_available)) {
 #'   cso_toolkit_sync()

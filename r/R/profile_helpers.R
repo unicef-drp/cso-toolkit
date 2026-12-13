@@ -64,12 +64,15 @@
 #' @return Invisibly, the absolute path of the file written.
 #'
 #' @examples
+#' d <- tempfile("profile_")
+#' dir.create(d)
+#' path <- create_profile("My-Sector-Project", project_title = "My Sector Project",
+#'                        output_path = d, verbose = FALSE)
+#' basename(path)
+#'
 #' \dontrun{
-#' create_profile("My-Sector-Project", project_title = "My Sector Project")
-#' create_profile("DW-Production",
-#'                project_title = "UNICEF DW Production",
-#'                include_z_drive_check = TRUE,
-#'                overwrite = TRUE)
+#' create_profile("DW-Production", project_title = "UNICEF DW Production",
+#'                include_z_drive_check = TRUE, overwrite = TRUE)
 #' }
 #' @seealso [review_profile()] to audit the generated profile against the
 #'   toolkit contract; [create_sector_script()] for sector-level
@@ -348,10 +351,12 @@ create_profile <- function(repo_name,
 #'   (`"pass"` / `"warn"` / `"fail"`), and `detail`, invisibly.
 #'
 #' @examples
-#' \dontrun{
-#' review_profile("profile_DW-Production.R")
-#' review_profile("profile_my-project.R", require_dw_mode = FALSE)
-#' }
+#' # Review a profile that create_profile() wrote
+#' d <- tempfile("profile_")
+#' dir.create(d)
+#' path <- create_profile("My-Sector-Project", output_path = d, verbose = FALSE)
+#' res <- review_profile(path, verbose = FALSE)
+#' sum(res$status == "fail")
 #' @seealso [create_profile()] (generates a profile that passes every
 #'   check by construction); [test_scripts()] for the script-level audit.
 #' @family scaffolding

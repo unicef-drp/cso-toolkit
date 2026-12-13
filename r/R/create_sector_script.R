@@ -50,12 +50,14 @@
 #'   message.
 #'
 #' @examples
-#' \dontrun{
-#' # Generic usage -- writes ./ws/00_run_ws.R relative to cwd:
-#' create_sector_script("WASH", "ws")
+#' d <- tempfile("sector_")
+#' dir.create(d)
+#' path <- create_sector_script("WASH", "ws", base_dir = d, verbose = FALSE)
+#' basename(path)
 #'
-#' # Targeting a specific subtree of your project:
-#' create_sector_script("Nutrition", "nt", base_dir = "pipelines/sectors")
+#' \dontrun{
+#' # Generic usage: writes ./ws/00_run_ws.R relative to the working folder
+#' create_sector_script("WASH", "ws")
 #' }
 #' @seealso [create_dw_sector_script()] for the DW-Production-conventions
 #'   wrapper; [create_profile()] for the profile-script scaffold; the
@@ -216,10 +218,11 @@ create_sector_script <- function(sector_name,
 #' @return Invisibly, the path of the file written.
 #'
 #' @examples
-#' \dontrun{
-#' # From the DW-Production repo root, scaffold the WASH sector:
-#' create_dw_sector_script("WASH", "ws")
-#' }
+#' # From the DW-Production repository root (here a temporary folder)
+#' d <- tempfile("dw_")
+#' dir.create(d)
+#' path <- create_dw_sector_script("WASH", "ws", project_root = d, verbose = FALSE)
+#' sub(d, "", path, fixed = TRUE)
 #' @seealso [create_sector_script()] (the generic underlying helper).
 #' @family scaffolding
 #' @param verbose Logical or `NULL`. Show high-level progress and result

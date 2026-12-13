@@ -508,14 +508,19 @@
 #' @family scaffolding
 #' @export
 #' @examples
+#' path <- file.path(tempfile("research_"), "learning-mobility")
+#' res <- create_research_project(path, "single-producer",
+#'                                title = "A research project", verbose = FALSE)
+#' table(res$status)
+#' file.exists(file.path(path, "cso_project.yml"))
+#'
 #' \dontrun{
+#' # Vendor the toolkit from a local checkout and start a git repository
 #' create_research_project("C:/GitHub/learning-mobility",
 #'                         collaboration = "multi-producer",
-#'                         members = c("jpazvd", "kavanesian"),
-#'                         title = "Schooling Mobility Is Not Learning Mobility",
+#'                         members = c("alice", "bob"),
 #'                         vendor = TRUE, toolkit_source = "C:/GitHub/cso-toolkit",
-#'                         toolkit_version = "v0.9.1",
-#'                         git = TRUE)
+#'                         toolkit_version = "v0.15.0", git = TRUE)
 #' }
 create_research_project <- function(path, collaboration, members = NULL,
                                     title = NULL, vendor = FALSE,
@@ -595,14 +600,12 @@ create_research_project <- function(path, collaboration, members = NULL,
 #' @family scaffolding
 #' @export
 #' @examples
-#' \dontrun{
-#' create_official_stats_project("C:/GitHub/DW-Nutrition",
-#'                               collaboration = "single-producer",
-#'                               title = "Nutrition indicators pipeline",
-#'                               vendor = TRUE,
-#'                               toolkit_source = "C:/GitHub/cso-toolkit",
-#'                               toolkit_version = "v0.9.1")
-#' }
+#' path <- file.path(tempfile("official_"), "dw-nutrition")
+#' res <- create_official_stats_project(path, "single-producer",
+#'                                      title = "Nutrition indicators pipeline",
+#'                                      verbose = FALSE)
+#' table(res$status)
+#' dw_collaboration(root = path, verbose = FALSE)
 create_official_stats_project <- function(path, collaboration, members = NULL,
                                           title = NULL, vendor = FALSE,
                                           toolkit_source = NULL,

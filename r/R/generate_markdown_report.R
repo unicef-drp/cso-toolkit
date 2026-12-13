@@ -137,16 +137,15 @@
 #' @return Invisibly, `NULL`. Side effect: writes a `.md` file.
 #'
 #' @examples
-#' \dontrun{
-#' generate_markdown_report(
-#'   "input.csv",
-#'   country_column   = "countrycode",
-#'   year_column      = "year",
-#'   indicator_column = "indicator",
-#'   value_column     = "value",
-#'   output_path      = "reports/"
-#' )
-#' }
+#' d <- tempfile("report_")
+#' dir.create(d)
+#' write.csv(data.frame(countrycode = c("AAA", "AAA", "BBB"), year = c(2020, 2021, 2020),
+#'                      indicator = "X", value = c(1, 2, 3)),
+#'           file.path(d, "input.csv"), row.names = FALSE)
+#' generate_markdown_report(file.path(d, "input.csv"), country_column = "countrycode",
+#'                          year_column = "year", indicator_column = "indicator",
+#'                          value_column = "value", output_path = d)
+#' file.exists(file.path(d, "input.md"))
 #' @seealso [process_all_csv_files()] to loop over a folder of CSVs.
 #' @family reporting
 #' @export
@@ -356,16 +355,16 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
 #' @return Invisibly, `NULL`.
 #'
 #' @examples
-#' \dontrun{
-#' process_all_csv_files(
-#'   folder_path     = "data/raw/",
-#'   country_column   = "countrycode",
-#'   year_column      = "year",
-#'   indicator_column = "indicator",
-#'   value_column     = "value",
-#'   output_path      = "reports/"
-#' )
+#' d <- tempfile("reports_")
+#' dir.create(d)
+#' for (name in c("ed.csv", "nt.csv")) {
+#'   write.csv(data.frame(countrycode = "AAA", year = 2020, indicator = "X", value = 1),
+#'             file.path(d, name), row.names = FALSE)
 #' }
+#' process_all_csv_files(d, country_column = "countrycode", year_column = "year",
+#'                       indicator_column = "indicator", value_column = "value",
+#'                       output_path = file.path(d, "reports"))
+#' list.files(file.path(d, "reports"))
 #' @seealso [generate_markdown_report()] (single-file engine).
 #' @family reporting
 #' @export

@@ -80,16 +80,15 @@ absolute value prints as 0, so floating-point noise reads the same in
 both languages.
 }
 \examples{
-\dontrun{
-generate_markdown_report(
-  "input.csv",
-  country_column   = "countrycode",
-  year_column      = "year",
-  indicator_column = "indicator",
-  value_column     = "value",
-  output_path      = "reports/"
-)
-}
+d <- tempfile("report_")
+dir.create(d)
+write.csv(data.frame(countrycode = c("AAA", "AAA", "BBB"), year = c(2020, 2021, 2020),
+                     indicator = "X", value = c(1, 2, 3)),
+          file.path(d, "input.csv"), row.names = FALSE)
+generate_markdown_report(file.path(d, "input.csv"), country_column = "countrycode",
+                         year_column = "year", indicator_column = "indicator",
+                         value_column = "value", output_path = d)
+file.exists(file.path(d, "input.md"))
 }
 \seealso{
 [process_all_csv_files()] to loop over a folder of CSVs.

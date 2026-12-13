@@ -80,10 +80,16 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
 
     Examples
     --------
+    A dry run checks the file and returns the submission it would send:
+
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
     >>> from cso_toolkit import dw_publish
-    >>> out = dw_publish("dw_hva_u5mr.csv", indicator="U5MR",   # doctest: +SKIP
-    ...                  vintage="2025", sector="hva")
-    >>> out["status"]                                          # doctest: +SKIP
+    >>> f = Path(tempfile.mkdtemp()) / "dw_hva_u5mr.csv"
+    >>> pd.DataFrame({"REF_AREA": ["AAA"], "OBS_VALUE": [1.0]}).to_csv(f, index=False)
+    >>> out = dw_publish(str(f), indicator="U5MR", vintage="2025", sector="hva", verbose=False)
+    >>> out["status"]
     'dry_run'
     """
     if _state._get("dw_mode") == "reviewer":

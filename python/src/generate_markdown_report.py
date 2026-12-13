@@ -134,6 +134,22 @@ def generate_markdown_report(
         Directory to write ``<basename>.md`` into; a missing folder is
         created.  ``None`` writes to
         the current working directory.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> d = Path(tempfile.mkdtemp())
+    >>> pd.DataFrame({"countrycode": ["AAA", "AAA", "BBB"], "year": [2020, 2021, 2020],
+    ...               "indicator": ["X", "X", "X"], "value": [1.0, 2.0, 3.0]}).to_csv(
+    ...     d / "input.csv", index=False)
+    >>> generate_markdown_report(d / "input.csv", country_column="countrycode",
+    ...                          year_column="year", indicator_column="indicator",
+    ...                          value_column="value", output_path=d)
+    Markdown report saved to ...input.md
+    >>> (d / "input.md").exists()
+    True
     """
     csv_file_path = Path(csv_file_path)
     if not csv_file_path.exists():
@@ -240,6 +256,25 @@ def process_all_csv_files(
         Forwarded to :func:`generate_markdown_report`.
     output_path
         Output directory for ``.md`` files.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> d = Path(tempfile.mkdtemp())
+    >>> for name in ("ed.csv", "nt.csv"):
+    ...     pd.DataFrame({"countrycode": ["AAA"], "year": [2020], "indicator": ["X"],
+    ...                   "value": [1.0]}).to_csv(d / name, index=False)
+    >>> process_all_csv_files(d, country_column="countrycode", year_column="year",
+    ...                       indicator_column="indicator", value_column="value",
+    ...                       output_path=d / "reports")
+    Processing file: ...ed.csv
+    Markdown report saved to ...ed.md
+    Processing file: ...nt.csv
+    Markdown report saved to ...nt.md
+    >>> sorted(p.name for p in (d / "reports").iterdir())
+    ['ed.md', 'nt.md']
     """
     folder = Path(folder_path)
     for csv_file in sorted(folder.glob("*.csv")):

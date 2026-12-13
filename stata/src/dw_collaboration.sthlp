@@ -3,6 +3,7 @@
 {viewerjumpto "Syntax" "dw_collaboration##syntax"}{...}
 {viewerjumpto "Description" "dw_collaboration##description"}{...}
 {viewerjumpto "Options" "dw_collaboration##options"}{...}
+{viewerjumpto "Examples" "dw_collaboration##examples"}{...}
 {viewerjumpto "Returns" "dw_collaboration##returns"}{...}
 
 {title:Title}
@@ -55,6 +56,23 @@ working directory; implies {cmd:refresh}.{p_end}
 
 {phang}
 {cmd:refresh} -- resolve again instead of returning the cached model.{p_end}
+
+{marker examples}{...}
+{title:Examples}
+
+{phang}
+In the profile do-file, at the start of the work:{p_end}
+{phang2}
+{cmd:. dw_collaboration}{p_end}
+{phang2}
+{cmd:. display "`r(model)'"}{p_end}
+
+{phang}
+A project folder without {bf:cso_project.yml} is single-producer:{p_end}
+{phang2}
+{cmd:. dw_collaboration, root("`c(tmpdir)'")}{p_end}
+{phang2}
+{cmd:. assert "`r(model)'" == "single-producer"}{p_end}
 
 {marker returns}{...}
 {title:Returns}

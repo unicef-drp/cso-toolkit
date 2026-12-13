@@ -300,6 +300,18 @@ def test_scripts(
     ------
     RuntimeError
         When ``error_on_violation=True`` and violations are found.
+
+    Examples
+    --------
+    Audit a folder of scripts for reads and writes that bypass the toolkit:
+
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> d = Path(tempfile.mkdtemp())
+    >>> _ = (d / "run.py").write_text("import pandas as pd\\nx = pd.read_csv('a.csv')\\n")
+    >>> res = test_scripts(d, verbose=False)
+    >>> res[["line", "rule"]].values.tolist()
+    [[2, 'io-read-csv']]
     """
     p = Path(path)
     if not p.exists():

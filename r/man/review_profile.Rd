@@ -60,10 +60,12 @@ that were hand-written before this helper existed. Each check reports
 `"pass"`, `"warn"`, or `"fail"`.
 }
 \examples{
-\dontrun{
-review_profile("profile_DW-Production.R")
-review_profile("profile_my-project.R", require_dw_mode = FALSE)
-}
+# Review a profile that create_profile() wrote
+d <- tempfile("profile_")
+dir.create(d)
+path <- create_profile("My-Sector-Project", output_path = d, verbose = FALSE)
+res <- review_profile(path, verbose = FALSE)
+sum(res$status == "fail")
 }
 \seealso{
 [create_profile()] (generates a profile that passes every

@@ -76,6 +76,19 @@ def aggregate_data(
     -------
     pd.DataFrame
         Aggregated data.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> df = pd.DataFrame({"region": ["North"] * 5 + ["South"] * 5,
+    ...                    "value": list(range(1, 11)), "weight": list(range(5, 15))})
+    >>> out = aggregate_data(df, value="value", weight="weight", by=["region"],
+    ...                      global_=True, method="mean")
+    >>> print(out.to_string(index=False))
+    region  Aggregate
+     North        3.0
+     South        8.0
+     World        5.5
     """
     if method not in ("mean", "weighted_mean"):
         raise ValueError(
@@ -230,6 +243,31 @@ def aggregate_data_v2(
     Returns
     -------
     pd.DataFrame
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> df = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "CCC", "DDD"],
+    ...                    "region": ["North", "North", "South", "South"],
+    ...                    "value": [10.0, 20.0, 30.0, 40.0], "pop": [1.0, 3.0, 2.0, 2.0]})
+
+    Population-weighted mean per region, plus a WORLD row:
+
+    >>> out = aggregate_data_v2(df, value="value", weight="pop", by=["region"])
+    >>> print(out[["region", "Aggregate"]].to_string(index=False))
+    region  Aggregate
+     North      17.50
+     South      35.00
+     WORLD      26.25
+
+    Plain totals per region, without the WORLD row:
+
+    >>> out = aggregate_data_v2(df, value="value", weight="pop", by=["region"],
+    ...                         method="total", global_=False)
+    >>> print(out[["region", "Aggregate"]].to_string(index=False))
+    region  Aggregate
+     North       30.0
+     South       70.0
     """
     valid_methods = ("weighted_mean", "mean", "sum", "proportion", "total")
     if method not in valid_methods:
@@ -414,6 +452,18 @@ def generate_agg_footnote(
     Returns
     -------
     str
+
+    Examples
+    --------
+    >>> generate_agg_footnote(country_coverage=42, total_countries=54, pop_coverage=0.87,
+    ...                       start_year=2018, end_year=2023)
+    'Based on latest estimates from 2018 to 2023. 42/54 countries (87 % population coverage)'
+
+    Name the countries kept outside the window, and those dropped:
+
+    >>> generate_agg_footnote(42, 54, 0.87, 2018, 2023,
+    ...                       exemptions=["AAA"], exclusions=["BBB", "CCC"])
+    'Based on latest estimates from 2018 to 2023. 42/54 countries (87 % population coverage). Exemptions: AAA. Exclusions: BBB, CCC'
     """
     text = (
         f"{country_coverage}/{total_countries} countries "
@@ -469,6 +519,28 @@ def apply_time_window(
     Returns
     -------
     pd.DataFrame
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> df = pd.DataFrame({"REF_AREA": ["AAA", "AAA", "BBB", "CCC"],
+    ...                    "TIME_PERIOD": [2015, 2021, 2012, 2020],
+    ...                    "OBS_VALUE": [1.0, 2.0, 3.0, 4.0]})
+
+    Latest observation per country, if it falls in 2018-2023: BBB drops out.
+
+    >>> print(apply_time_window(df, start_year=2018, end_year=2023).to_string(index=False))
+    REF_AREA  TIME_PERIOD  OBS_VALUE
+         AAA         2021        2.0
+         CCC         2020        4.0
+
+    Keep BBB's latest value although it is older; drop CCC altogether.
+
+    >>> print(apply_time_window(df, start_year=2018, end_year=2023,
+    ...                         exemptions=["BBB"], exclusions=["CCC"]).to_string(index=False))
+    REF_AREA  TIME_PERIOD  OBS_VALUE
+         AAA         2021        2.0
+         BBB         2012        3.0
     """
     df = data.copy()
     if exclusions:

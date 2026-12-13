@@ -62,6 +62,16 @@ def create_sector_script(
     -------
     str
         The absolute path of the file written.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> d = tempfile.mkdtemp()
+    >>> path = create_sector_script("WASH", "ws", base_dir=d)
+    [OK] Sector script created: ...00_run_ws.py
+    >>> Path(path).parts[-2:]
+    ('ws', '00_run_ws.py')
     """
     user = _current_user()
     timestamp = _dt.datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -229,6 +239,18 @@ def create_dw_sector_script(
     Returns
     -------
     str
+
+    Examples
+    --------
+    From the DW-Production repository root (here a temporary folder):
+
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> d = tempfile.mkdtemp()
+    >>> path = create_dw_sector_script("WASH", "ws", project_root=d)
+    [OK] Sector script created: ...00_run_ws.py
+    >>> Path(path).parts[-4:]
+    ('01_dw_prep', '012_codes', 'ws', '00_run_ws.py')
     """
     return create_sector_script(
         sector_name=sector_name,

@@ -192,6 +192,23 @@ def dw_check_deposit(
     ValueError
         A path lies outside ``local_root``, or (with ``stop_on_fail``) a file
         is missing from the deposit or differs from a deposited copy.
+
+    Examples
+    --------
+    The local inputs match the copies deposited on Teams:
+
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> root = Path(tempfile.mkdtemp())
+    >>> rel = "02_inputs/targets"
+    >>> for side in ("teams", "local"):
+    ...     _ = (root / side / rel).mkdir(parents=True)
+    ...     _ = (root / side / rel / "targets_2024.csv").write_text("REF_AREA,target\\nAAA,10\\n")
+    >>> res = dw_check_deposit([root / "local" / rel / "targets_2024.csv"],
+    ...                        local_root=root / "local" / rel, rel_dir=rel,
+    ...                        teams_root=str(root / "teams"), verbose=False)
+    >>> res[["file", "teams", "ok"]].values.tolist()
+    [['targets_2024.csv', 'match', True]]
     """
     verbose, debug = _state._vd(verbose, debug)  # None follows dw_verbosity(); debug implies verbose
     dirs = _deposit_dirs(rel_dir, teams_root, z_root)
@@ -298,6 +315,23 @@ def dw_fetch_inputs(
         deposit or differs from it (from :func:`dw_check_deposit`).
     OSError
         A copy could not be verified.
+
+    Examples
+    --------
+    A deposited input on Teams, an empty local folder, both made here:
+
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> root = Path(tempfile.mkdtemp())
+    >>> rel = "02_inputs/targets"
+    >>> _ = (root / "teams" / rel).mkdir(parents=True)
+    >>> _ = (root / "teams" / rel / "targets_2024.csv").write_text("REF_AREA,target\\nAAA,10\\n")
+    >>> manifest = dw_fetch_inputs(local_root=root / "local", rel_dir=rel, pattern=r"\\.csv$",
+    ...                            teams_root=str(root / "teams"), verbose=False)
+    >>> manifest[["file", "origin"]].values.tolist()
+    [['targets_2024.csv', 'copied from Teams']]
+    >>> (root / "local" / "targets_2024.csv").exists()
+    True
     """
     verbose, debug = _state._vd(verbose, debug)  # None follows dw_verbosity(); debug implies verbose
     local_root = str(local_root)

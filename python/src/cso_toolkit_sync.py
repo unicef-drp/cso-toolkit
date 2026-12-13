@@ -872,6 +872,22 @@ def cso_toolkit_check(quiet: bool = True,
         Keys: ``source``, ``pinned_version``, ``upstream_version``,
         ``updates_available``, ``target_version``, ``target_source``,
         ``behind_target``, ``updated_files``.
+
+    Examples
+    --------
+    Outside a project with a vendor manifest there is nothing to check:
+
+    >>> import os, tempfile
+    >>> here = os.getcwd()
+    >>> os.chdir(tempfile.mkdtemp())
+    >>> cso_toolkit_check() is None
+    True
+    >>> os.chdir(here)
+
+    In a vendored repository it compares the manifest's version with the
+    newest upstream tag (network):
+
+    >>> cso_toolkit_check(quiet=False, target_version="v0.15.0")   # doctest: +SKIP
     """
     reviewer = not _state._get("dw_apis_allowed")
     m = _cso_load_manifest()
@@ -1008,6 +1024,16 @@ def cso_toolkit_diff(target_version: Optional[str] = None, *,
         ``df.attrs`` holds ``source``, ``pulled_version``,
         ``target_version`` and ``target_commit``.  ``None`` without a
         manifest.
+
+    Examples
+    --------
+    Compare the vendored files with a release (network), or with a local
+    checkout of the toolkit (offline):
+
+    >>> d = cso_toolkit_diff()                                     # doctest: +SKIP
+    >>> d = cso_toolkit_diff(target_version="v0.15.0")             # doctest: +SKIP
+    >>> d[d["status"] != "unchanged"]                              # doctest: +SKIP
+    >>> cso_toolkit_diff(toolkit_source="C:/GitHub/cso-toolkit")   # doctest: +SKIP
     """
     fn = "cso_toolkit_diff"
     m = _cso_load_manifest()
@@ -1070,6 +1096,12 @@ def cso_toolkit_pull(target_version: Optional[str] = None, confirm: bool = True,
         The diff frame with an ``action`` column: ``updated``, ``added``,
         ``skipped``, ``skipped_local_edit``, ``kept``, ``none``,
         ``would_update``, ``would_add``.
+
+    Examples
+    --------
+    >>> cso_toolkit_pull("v0.15.0", dry_run=True)     # doctest: +SKIP
+    >>> cso_toolkit_pull("v0.15.0")                   # doctest: +SKIP
+    >>> cso_toolkit_pull("v0.15.0", confirm=False)    # doctest: +SKIP
     """
     return _cso_pull_impl("cso_toolkit_pull", target_version, confirm, dry_run,
                           toolkit_source, allow_downgrade, verbose, debug, sync=False)
@@ -1093,6 +1125,11 @@ def cso_toolkit_sync(target_version: Optional[str] = None, confirm: bool = True,
     pandas.DataFrame or None
         ``None`` when up to date; otherwise the pull frame, with
         ``df.attrs["news"]`` (the printed release-note lines).
+
+    Examples
+    --------
+    >>> cso_toolkit_sync(dry_run=True)   # doctest: +SKIP
+    >>> cso_toolkit_sync()               # doctest: +SKIP
     """
     return _cso_pull_impl("cso_toolkit_sync", target_version, confirm, dry_run,
                           toolkit_source, False, verbose, debug, sync=True)
@@ -1476,6 +1513,13 @@ def cso_toolkit_update(target_version: Optional[str] = None, add: Optional[List[
         ``kept``, ``not_taken``, ``verified``, ``tests``, ``message``,
         ``pr_body``, ``pr_body_file``, ``commands``, ``news``; a dry run
         returns ``problems`` and no ``message``.
+
+    Examples
+    --------
+    >>> cso_toolkit_update("v0.16.0", dry_run=True)                       # doctest: +SKIP
+    >>> cso_toolkit_update("v0.16.0")                                     # doctest: +SKIP
+    >>> cso_toolkit_update("v0.16.0", add=["dw_new.py"])                  # doctest: +SKIP
+    >>> cso_toolkit_update("v0.16.0", test_command=["pytest", "tests"])   # doctest: +SKIP
     """
     fn = "cso_toolkit_update"
     verbose = verbose or debug
