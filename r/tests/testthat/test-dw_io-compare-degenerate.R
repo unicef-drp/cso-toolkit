@@ -91,3 +91,13 @@ test_that("a side with no columns, data.frame(), is treated like NULL", {
   expect_envelope(err, function_name = "dw_compare")
   expect_match(conditionMessage(err), "both `current` and `reference` are empty", fixed = TRUE)
 })
+
+test_that("REG-399: a double column matches an integer column of the same values", {
+  # Python wrote 2020.0 as "2020.0"; R writes "2020". This pins R's side.
+  local_state()
+  cur <- data.frame(TIME_PERIOD = c(2020, 2021), OBS_VALUE = c(1, 2.5), x = c(0.1 + 0.2, 1))
+  ref <- data.frame(TIME_PERIOD = c(2020L, 2021L), OBS_VALUE = c(1L, 2L), x = c(0.3, 1))
+  res <- dw_compare(cur, ref, by = "TIME_PERIOD", value_cols = c("OBS_VALUE", "x"))
+  expect_equal(c(res$summary$added, res$summary$removed, res$summary$changed), c(0, 0, 1))
+  expect_identical(as.character(res$changed$TIME_PERIOD), "2021")
+})
