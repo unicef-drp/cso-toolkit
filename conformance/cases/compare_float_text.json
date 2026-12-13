@@ -1,0 +1,29 @@
+{
+  "id": "compare_float_text",
+  "title": "dw_compare matches a float column with an integer column of the same values, as a key and as a value, and writes floats with 15 significant digits",
+  "surface": [
+    "dw_compare"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "added": 0,
+    "removed": 0,
+    "changed": 1,
+    "changed_keys": [
+      "2021"
+    ]
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "notes": "In memory: current TIME_PERIOD 2020.0, 2021.0 (float) against reference 2020, 2021 (integer); OBS_VALUE 1.0 and 2.5 against 1 and 2; x 0.1 + 0.2 against 0.3, equal at 15 significant digits. Regression for #399.",
+  "gaps": {
+    "stata": {
+      "issue": "#399",
+      "reason": "The case builds data frames of two column types in memory; Stata's dw_compare reads the reference from a file and sets the types itself."
+    }
+  },
+  "divergences": {}
+}

@@ -87,3 +87,22 @@ def test_a_side_with_no_columns_is_treated_like_none():
     assert _counts(res) == (0, 2)
     with pytest.raises(ValueError, match="both `current` and `reference` are empty"):
         m.dw_compare(pd.DataFrame(), None, by=["REF_AREA"])
+
+
+def test_reg_399_float_columns_match_integer_and_text_columns(tmp_path):
+    # A float column wrote 2020.0 as "2020.0" and matched nothing on an
+    # integer or text side. Floats are now written as R writes them.
+    cur = pd.DataFrame({"TIME_PERIOD": [2020.0, 2021.0, float("nan")], "OBS_VALUE": [1.0, 2.5, 3.0],
+                        "x": [0.1 + 0.2, 1.0, 2.0]})
+    ref = pd.DataFrame({"TIME_PERIOD": [2020, 2021, None], "OBS_VALUE": [1, 2, 3],
+                        "x": [0.3, 1.0, 2.0]}).astype({"TIME_PERIOD": "Int64"})
+    res = m.dw_compare(cur, ref, by=["TIME_PERIOD"], value_cols=["OBS_VALUE", "x"])
+    s = res["summary"].iloc[0]
+    assert (int(s["added"]), int(s["removed"]), int(s["changed"])) == (0, 0, 1)
+    assert res["changed"]["TIME_PERIOD"].tolist() == ["2021"]
+    # The same against a file, which dw_compare reads as text.
+    path = tmp_path / "ref.csv"
+    path.write_text("TIME_PERIOD,OBS_VALUE\n2020,1\n2021,2\n", encoding="utf-8")
+    res = m.dw_compare(cur.iloc[:2], path, by=["TIME_PERIOD"], value_cols=["OBS_VALUE"])
+    s = res["summary"].iloc[0]
+    assert (int(s["added"]), int(s["removed"]), int(s["changed"])) == (0, 0, 1)
