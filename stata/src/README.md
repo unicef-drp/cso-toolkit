@@ -70,6 +70,29 @@ the same behaviour, checked by the parity certificate:
   for comparing) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
   CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).
 
+### Aggregation and groupings (v0.16.0)
+
+The Stata siblings of R's and Python's aggregation helpers, checked by the
+parity certificate. Like `collapse`, the aggregators replace the data in
+memory, and every command leaves the data as they were on error:
+
+- [`dw_aggregate_data_v2.ado`](dw_aggregate_data_v2.ado) — one row per
+  group with the aggregate and its coverage columns, and a world row;
+  [`dw_aggregate_data.ado`](dw_aggregate_data.ado) — the first version,
+  kept for older code.
+- [`dw_apply_time_window.ado`](dw_apply_time_window.ado) — each country's
+  latest row within a window of years, with exemptions and exclusions, and
+  [`dw_generate_agg_footnote.ado`](dw_generate_agg_footnote.ado) — the
+  coverage footnote in `r(footnote)`, rounded half to even as R and Python
+  round.
+- [`dw_nestweight.ado`](dw_nestweight.ado) — moves each stratum's weight
+  onto its observed rows.
+- [`dw_groupings.ado`](dw_groupings.ado) — the map of groups and member
+  countries from the frozen release file, its SHA-256 checked; it never
+  fetches. [`dw_aggregate_groupings.ado`](dw_aggregate_groupings.ado) —
+  group rows appended to a country table; `weight()` names a variable,
+  since Stata has no `dw_pop`.
+
 ### Mode-contract helpers (v0.4.0, new)
 
 - [`dw_use.ado`](dw_use.ado) — uniform Stata read wrapper. Auto-dispatches

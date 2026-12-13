@@ -2,9 +2,10 @@
 
 Stata implementation of the [cso-toolkit](../) IO and mode contract:
 reading, writing and comparing files, paths and keys, the collaboration
-model, the reviewer no-API gate and config loading. It is a scoped subset of the
+model, the reviewer no-API gate, config loading, and aggregation with the
+map of country groups. It is a scoped subset of the
 [R](../r/) and [Python](../python/) siblings. Stata has no API
-fetchers, no aggregation or scaffolding helpers and no `cso_toolkit_*`
+fetchers (so no `dw_pop`), no scaffolding helpers and no `cso_toolkit_*`
 sync commands.
 
 ## Status
@@ -217,6 +218,11 @@ and `dw_load_config.ado` are cso-toolkit-native (no upstream port). The
   to a path Stata can `use`. `dw_require_no_api` enforces this for
   reviewer sessions; producer pipelines wanting Stata-native HTTP
   should call R / Python and hand back the cache via `dw_use`.
+- **No Stata `dw_pop`, and `dw_groupings` never fetches.** Merge a
+  population variable before `dw_aggregate_groupings` and name it in
+  `weight()`. `dw_groupings` reads the frozen release file that a
+  producer fetched with R or Python and deposited with its
+  `.provenance.json`; when the file is missing it stops (error 601).
 - **Stata `.parquet` / `.rds` reads are out of scope.** Auto-dispatch
   on the Stata side covers `.dta`, `.csv`, `.tsv` (gzipped too) and
   `.xlsx` only. Pipelines

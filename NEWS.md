@@ -38,6 +38,23 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `net install`ed copy lives outside the project. `tools/check_names.py`
   fails when the `.pkg` misses a file or a command has no help file, and
   `tools/check_versions.py` checks the `.pkg`'s version and date.
+- **Seven Stata commands for aggregation and the map of country
+  groups.** `dw_aggregate_data_v2`, `dw_aggregate_data`,
+  `dw_apply_time_window`, `dw_generate_agg_footnote`, `dw_nestweight`,
+  `dw_groupings` and `dw_aggregate_groupings` give the results of the R
+  and Python functions of the same names, with the same refusals and
+  warnings. Like `collapse`, the aggregators replace the data in memory,
+  and every command leaves the data as they were on error. The footnote
+  rounds half to even, as R and Python do. Stata has no `dw_pop`, so
+  `dw_aggregate_groupings` takes the weight from a variable
+  (`weight(population)` stops when there is no such variable), and
+  `dw_groupings` reads the frozen release file a producer fetched with R
+  or Python: it checks the file's SHA-256 and never fetches. The parity
+  cases `time_window_latest`, `agg_footnote`, `aggregate_v1`,
+  `aggregate_total`, `aggregate_weighted_mean`, `nestweight_redistribute`,
+  `region_map` and `regions_append` now run in Stata; `regions_append`
+  records the `dw_pop` difference. `test_stata_aggregation.do` runs the
+  options table of the aggregation fixtures and the edge cases.
 
   runs them.** Every exported R function has a runnable `@examples`
   section, every public Python function an `Examples` section in its
@@ -190,6 +207,8 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- Stata's internal JSON reader returned an error for a string value
+  holding a backquote; it now returns the value.
 - `cso_toolkit_sync()` and `cso_toolkit_pull()` now keep a manifest's
   `files:` block equal to the vendored files, in R and Python (#369).
   A file the update adds gets a hash line, the line of a file no longer

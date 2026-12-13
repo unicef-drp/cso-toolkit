@@ -2,12 +2,12 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `dw_aggregate_data` (v1, back-compat) | Yes | Yes | n/a |
-| `dw_aggregate_data_v2` | Yes | Yes | n/a |
-| `dw_apply_time_window` | Yes | Yes | n/a |
-| `dw_generate_agg_footnote` | Yes | Yes | n/a |
-| `dw_nestweight` | Yes | Yes | n/a |
-| `dw_pop` | Yes | Yes | n/a |
-| `dw_groupings` | Yes | Yes | No (port tracked in #339) |
-| `dw_aggregate_groupings` | Yes | Yes | No (port tracked in #339) |
+| `dw_aggregate_data` (v1, back-compat) | Yes | Yes | Yes (replaces the data in memory, as `collapse` does) |
+| `dw_aggregate_data_v2` | Yes | Yes | Yes (replaces the data in memory, as `collapse` does) |
+| `dw_apply_time_window` | Yes | Yes | Yes |
+| `dw_generate_agg_footnote` | Yes | Yes | Yes |
+| `dw_nestweight` | Yes | Yes | Yes |
+| `dw_pop` | Yes | Yes | No (Stata has no API fetch: merge a population variable before `dw_aggregate_groupings`) |
+| `dw_groupings` | Yes | Yes | Yes (reads the frozen release file only; a producer fetches it with R or Python) |
+| `dw_aggregate_groupings` | Yes | Yes | Yes (`weight()` names a variable: Stata has no `dw_pop`) |
 | `dw_regions` | Yes | No (deprecated name of dw_aggregate_groupings, kept in R only) | No (deprecated name of dw_aggregate_groupings, kept in R only) |
