@@ -219,6 +219,96 @@ program define case_compare_fold_strings
     _cert_json, id(`id') body(`"{"added": `=r(n_added)', "removed": `=r(n_removed)', "changed": `=r(n_changed_rows)'}"')
 end
 
+* A JSON array of strings from a Stata list (a name with spaces quoted).
+program define _cert_jlist, rclass
+    local out ""
+    foreach x of local 0 {
+        if `"`out'"' != "" local out `"`out', "'
+        local out `"`out'"`x'""'
+    }
+    return local s `"[`out']"'
+end
+
+* dw_compare, diagnose (what dw_profile_diff runs): the profile R and
+* Python's dw_profile_diff give for the same two files.
+program define case_compare_diagnose
+    local id compare_diagnose
+    import delimited using "$CERT_FIX/compare_reference.csv", clear varnames(1) case(preserve) asdouble
+    quietly save "$CERT_WORK/cmpd_ref.dta", replace
+    import delimited using "$CERT_FIX/compare_current.csv", clear varnames(1) case(preserve) asdouble
+    quietly save "$CERT_WORK/cmpd_cur.dta", replace
+    dw_profile_diff, current("$CERT_WORK/cmpd_cur.dta") reference("$CERT_WORK/cmpd_ref.dta") ///
+        idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE) numericvars(OBS_VALUE) tol(1e-6)
+    * Every r() first: the helper below replaces them. REF_AREA is the
+    * first id variable.
+    local cols `"`r(diag_columns)'"'
+    local ncols = subinstr(trim("`r(diag_columns_n)'"), " ", ", ", .)
+    tempname m
+    matrix `m' = r(diag_magnitude)
+    local rel = strtrim(string(`m'[rownumb(`m', "OBS_VALUE"), colnumb(`m', "rel_q50")], "%21.17g"))
+    * JSON needs the leading zero Stata's %g leaves out.
+    if substr("`rel'", 1, 1) == "." local rel "0`rel'"
+    if substr("`rel'", 1, 2) == "-." local rel = "-0" + substr("`rel'", 2, .)
+    local keys `"`r(diag_changed_1)'"'
+    local add `"`r(diag_added_1)'"'
+    local rem `"`r(diag_removed_1)'"'
+    foreach k in cols keys add rem {
+        _cert_jlist ``k''
+        local `k' `"`r(s)'"'
+    }
+    _cert_json, id(`id') body(`"{"columns": `cols', "n_changed": [`ncols'], "rel_q50": `rel', "keys": `keys', "added": `add', "removed": `rem'}"')
+end
+
+* Five runs of one output with dw_save: first run, reproduced, output
+* changed, inputs changed (a.csv changed, b.csv removed, c.csv added), and
+* no input record. The previous sidecar is kept with dw_provenance_read,
+* saving() before each new run replaces the output.
+program define case_provenance_diff_status
+    local id provenance_diff_status
+    local d "$CERT_WORK/`id'"
+    capture mkdir "`d'"
+    foreach f in out.csv out.csv.provenance.json prev.provenance.json {
+        capture erase "`d'/`f'"
+    }
+    * (no -input ... end- here: its end would close the program)
+    clear
+    quietly set obs 2
+    quietly gen str1 k = cond(_n == 1, "x", "y")
+    quietly gen double v = _n
+    local in1 `"a.csv aaa b.csv bbb"'
+    local st ""
+    quietly dw_save, filename(out.csv) path("`d'") idvars(k) title("parity") overwrite inputs(`in1')
+    quietly dw_provenance_diff, current("`d'/out.csv")
+    local st `"`st' `r(status)'"'
+    quietly dw_provenance_read "`d'/out.csv", saving("`d'/prev") replace
+    quietly dw_save, filename(out.csv) path("`d'") idvars(k) title("parity") overwrite inputs(`in1')
+    quietly dw_provenance_diff, current("`d'/out.csv") previous("`d'/prev")
+    local st `"`st' `r(status)'"'
+    quietly dw_provenance_read "`d'/out.csv", saving("`d'/prev") replace
+    preserve
+    quietly replace v = v * 10
+    quietly dw_save, filename(out.csv) path("`d'") idvars(k) title("parity") overwrite inputs(`in1')
+    restore
+    quietly dw_provenance_diff, current("`d'/out.csv") previous("`d'/prev") nowarn
+    local st `"`st' `r(status)'"'
+    quietly dw_provenance_read "`d'/out.csv", saving("`d'/prev") replace
+    quietly dw_save, filename(out.csv) path("`d'") idvars(k) title("parity") overwrite inputs(a.csv aaa2 c.csv ccc)
+    quietly dw_provenance_diff, current("`d'/out.csv") previous("`d'/prev")
+    local st `"`st' `r(status)'"'
+    local added `"`r(inputs_added)'"'
+    local removed `"`r(inputs_removed)'"'
+    local changed `"`r(inputs_changed)'"'
+    quietly dw_provenance_read "`d'/out.csv", saving("`d'/prev") replace
+    quietly dw_save, filename(out.csv) path("`d'") idvars(k) title("parity") overwrite
+    quietly dw_provenance_diff, current("`d'/out.csv") previous("`d'/prev")
+    local st `"`st' `r(status)'"'
+    foreach k in st added removed changed {
+        _cert_jlist ``k''
+        local `k' `"`r(s)'"'
+    }
+    _cert_json, id(`id') body(`"{"statuses": `st', "inputs_added": `added', "inputs_removed": `removed', "inputs_changed": `changed'}"')
+end
+
 program define case_config_user_block
     * The fixtures, user and project of cases/config_user_block.json, in
     * its order (Stata reads no JSON; a reordered case fails visibly).

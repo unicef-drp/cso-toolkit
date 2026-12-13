@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.8 13DEC2026}{...}
+{* *! version 1.9 13DEC2026}{...}
 {viewerjumpto "Syntax" "dw_save##syntax"}{...}
 {viewerjumpto "Description" "dw_save##description"}{...}
 {viewerjumpto "Options" "dw_save##options"}{...}
@@ -20,7 +20,7 @@
 
 {p 8 17 2}
 {cmd:dw_save} {cmd:,} {cmdab:file:name(}{it:string}{cmd:)} {cmdab:p:ath(}{it:string}{cmd:)} {cmdab:id:vars(}{it:string}{cmd:)}
-{break}    [ {cmdab:meta:data(}{it:string asis}{cmd:)} {cmdab:ti:tle(}{it:string asis}{cmd:)} {cmdab:pro:ducer(}{it:string asis}{cmd:)}
+{break}    [ {cmdab:meta:data(}{it:string asis}{cmd:)} {cmdab:inp:uts(}{it:file sha256} [{it:file sha256} ...]{cmd:)} {cmdab:ti:tle(}{it:string asis}{cmd:)} {cmdab:pro:ducer(}{it:string asis}{cmd:)}
 {break}      {cmdab:so:urces(}{it:string asis}{cmd:)} {cmdab:con:tact(}{it:string}{cmd:)} {cmdab:vi:ntage(}{it:string}{cmd:)}
 {break}      {cmdab:over:write}|{cmd:nooverwrite} {cmd:allow_canonical_write} {cmd:nocompress} {cmd:nosidecar} {cmdab:take:over} ]
 
@@ -101,6 +101,17 @@ row. Stata's {bf:isid} runs against these; failure aborts the save.{p_end}
 {cmdab:metadata(}{it:string asis}{cmd:)} — pass-through key/value pairs,
 semicolon-separated. Example: {cmd:metadata("key1 value1; key2 value2")}.
 Written verbatim into the {bf:metadata} block of the sidecar.{p_end}
+
+{phang}
+{cmdab:inputs(}{it:file sha256} [{it:file sha256} ...]{cmd:)} — the input
+files this output was built from, each followed by its SHA-256 (a name with
+spaces in double quotes). Written to the sidecar as {bf:metadata.inputs},
+an array of {bf:{"file": ..., "sha256": ...}} records, the record R and
+Python write from {bf:metadata = list(inputs = ...)}.
+{help dw_provenance_diff:dw_provenance_diff} compares it between two runs
+to say whether the new run reproduced the previous one. The hashes can come
+from the manifest of R or Python's {bf:dw_fetch_inputs()}, or from the
+internal {cmd:_dw_sha256 using} {it:file}, which returns {cmd:r(sha256)}.{p_end}
 
 {phang}
 {cmdab:title(}{it:string asis}{cmd:)},

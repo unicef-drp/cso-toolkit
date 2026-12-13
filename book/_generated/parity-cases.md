@@ -12,7 +12,7 @@
 | `collab_out_of_band` | json | Multi-producer: dw_save stops on an out-of-band change; takeover overrides | checked | checked | checked |
 | `collab_project_file` | json | dw_set_collaboration writes the same cso_project.yml (LF) and baselines existing sidecars once; dw_collaboration finds it from a subfolder, stops at the repository root, and both stop with the envelope on bad input or in reviewer mode | checked | checked | gap |
 | `compare_counts` | json | dw_compare counts added, removed and changed rows the same way (tolerance 1e-6) | checked | checked | checked |
-| `compare_diagnose` | json | dw_compare(diagnose = TRUE) profiles the mismatch the same way | checked | checked | gap |
+| `compare_diagnose` | json | dw_compare(diagnose = TRUE) profiles the mismatch the same way | checked | checked | checked |
 | `compare_float_text` | json | dw_compare matches a float column with an integer column of the same values, as a key and as a value, and writes floats with 15 significant digits | checked | checked | gap |
 | `compare_fold_strings` | json | dw_compare folds the missing-equivalent strings and counts a row with two changed cells once | checked | checked | checked |
 | `compare_same_file` | json | dw_compare refuses to compare a file with itself | checked | checked | checked |
@@ -32,7 +32,7 @@
 | `pop_from_cache` | values | dw_pop reads the cached World Bank population, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for | checked | checked | gap |
 | `project_scaffold` | values | create_research_project and create_official_stats_project write the same files with the same bytes, vendored helpers and manifest included | checked | checked | gap |
 | `project_scaffold_guards` | json | the project generators stop with the envelope on a missing or unknown collaboration model, on a file that differs (before writing anything), and when vendoring is pointed at a folder that is not a clone, or at a missing tag; a second run changes nothing; overwrite replaces | checked | checked | gap |
-| `provenance_diff_status` | json | dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart | checked | checked | gap |
+| `provenance_diff_status` | json | dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart | checked | checked | checked |
 | `provenance_sidecar` | json | dw_save writes a sidecar with the shared keys, and its sha256 is the file's | checked | checked | checked |
 | `publish_dry_run` | json | dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission | checked | checked | gap |
 | `region_map` | json | dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope | checked | checked | checked |
@@ -60,14 +60,13 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-57 cases: 144 language checks, 26 gaps, 1 divergences. A certificate records each check as a pass.
+57 cases: 146 language checks, 24 gaps, 1 divergences. A certificate records each check as a pass.
 
 Gaps:
 
 - `api_cached_read`, Stata: Stata has no API helpers. (coverage matrix)
 - `api_inventory`, Stata: Stata has no API helpers. (coverage matrix)
 - `collab_project_file`, Stata: Stata has no dw_set_collaboration; its dw_collaboration is checked by collab_out_of_band. (coverage matrix)
-- `compare_diagnose`, Stata: Stata's dw_compare reports per-column counts (r(col_changed)), not the profile. (#111)
 - `compare_float_text`, Stata: The case builds data frames of two column types in memory; Stata's dw_compare reads the reference from a file and sets the types itself. (#399)
 - `deposit_fetch_inputs`, Stata: Route via R or Python: Stata reads the fetched inputs with dw_use. (#152)
 - `markdown_report`, Stata: Stata has no Markdown report helpers. (coverage matrix)
@@ -75,7 +74,6 @@ Gaps:
 - `pop_from_cache`, Stata: Stata has no API helpers. (coverage matrix)
 - `project_scaffold`, Stata: Stata has no project or sector-script generators. (coverage matrix)
 - `project_scaffold_guards`, Stata: Stata has no project or sector-script generators. (coverage matrix)
-- `provenance_diff_status`, Stata: Route via R or Python: run-level comparison of sidecars. (#152)
 - `publish_dry_run`, Stata: Stata has no dw_publish. (coverage matrix)
 - `regions_old_name`, Python: dw_regions is a deprecated name kept in R only; Python never had it and has dw_aggregate_groupings. (#363)
 - `regions_old_name`, Stata: dw_regions is a deprecated name kept in R only. (#363)

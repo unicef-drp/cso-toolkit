@@ -98,7 +98,7 @@
     },
     "dw_profile_diff": {
       "label": "`dw_profile_diff` / `dw_compare(diagnose = TRUE)`",
-      "stata": "No: `r(col_changed)` gives the per-column counts (#111)"
+      "stata": "Yes: `dw_compare, diagnose` (or `dw_profile_diff` on the same files) returns the profile in `r(diag_*)`; Stata's `dw_compare` returns no frames"
     },
     "dw_merge": {},
     "dw_isid": {
@@ -117,10 +117,10 @@
       "stata": "Route via R or Python (#152)"
     },
     "dw_provenance_read": {
-      "stata": "Route via R or Python (#152)"
+      "stata": "Yes: `dw_provenance_read \"path\"` returns the sidecar in `r()`; `saving()` keeps a copy for the next comparison"
     },
     "dw_provenance_diff": {
-      "stata": "Route via R or Python (#152)"
+      "stata": "Yes: `dw_provenance_diff, previous() current()`, the same five statuses; `dw_save`'s `inputs()` records the input files and their SHA-256"
     },
     "dw_collaboration": {
       "stata": "Yes (`dw_collaboration.ado`, #168)",

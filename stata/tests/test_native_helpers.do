@@ -390,9 +390,12 @@ assert `"`r(v9)'"' == "bo"
 assert `"`r(v10)'"' == "concurrent"
 assert `"`r(v11)'"' == "b.csv"
 assert `"`r(v12)'"' == "abc"
-assert "`r(t13)'" == "object" & "`r(t14)'" == "array"
+assert "`r(t13)'" == "object" & "`r(t14)'" == "array" & "`r(v14)'" == "0"
 assert "`r(t15)'" == "" & "`r(v15)'" == ""
 assert "`r(t16)'" == "object"
+* An array's value is its number of elements.
+_dw_json using "`j'", keys(inputs takeover.overrode)
+assert "`r(t1)'" == "array" & "`r(v1)'" == "2" & "`r(v2)'" == "2"
 
 foreach bad in `"{"a": 1,}"' `"{"a": 1} x"' `"{"a": 01}"' `"{"a": "x"' `"{'a': 1}"' `"{"a": tru}"' `"{"a": "\ud83d"}"' {
     file open `fh' using "`j'", write text replace

@@ -1,4 +1,9 @@
-*! version 1.5 06DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.6 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! v1.6: -diagnose- profiles where the mismatch comes from, as R's
+*!       dw_compare(diagnose = TRUE) and dw_profile_diff() do: the columns
+*!       that differ, the drift of numericvars() (absolute and relative
+*!       quantiles), and the key values most common among the changed,
+*!       added and removed rows (#111). Returned as r(diag_*).
 *! v1.5: returns r(n_changed_rows), the common rows with at least one
 *!       changed value, as R and Python count them; r(n_changed) stays the
 *!       changed cells. Strings are compared as in R and Python: trimmed,
@@ -41,7 +46,13 @@ cap program drop dw_compare
 program define   dw_compare, rclass
 
     syntax , CURrent(string) REFerence(string) IDvars(string) ///
-        [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) ]
+        [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) ///
+          DIAGnose NUMericvars(string) TOP(integer 5) ]
+    if `top' < 1 {
+        noi di as error "{phang}[cso_toolkit.dw_compare] top() must be 1 or more; it was `top'.{p_end}"
+        noi di as error "{phang}  Fix: pass top(5), the default, or another positive number.{p_end}"
+        error 198
+    }
 
     *----------------------------------------------------------
     * 1. Validate inputs
@@ -193,7 +204,10 @@ program define   dw_compare, rclass
     local col_identical
     tempvar row_changed cell_diff norm_cur norm_ref
     quietly gen byte `row_changed' = 0
+    local cdvars ""
+    local j 0
     foreach v of local valuevars {
+        local ++j
         local n_diff = 0
         capture confirm numeric variable `v'
         if !_rc {
@@ -217,7 +231,13 @@ program define   dw_compare, rclass
         quietly count if `cell_diff'
         local n_diff = r(N)
         quietly replace `row_changed' = 1 if `cell_diff'
-        drop `cell_diff'
+        if "`diagnose'" != "" {
+            * -diagnose- keeps each column's flag for the profile below.
+            tempvar cd`j'
+            rename `cell_diff' `cd`j''
+            local cdvars `cdvars' `cd`j''
+        }
+        else drop `cell_diff'
         local _dwcmp_`v' = `n_diff'
         if `n_diff' > 0 {
             local col_changed `"`col_changed' `v'(`n_diff')"'
@@ -229,6 +249,16 @@ program define   dw_compare, rclass
     }
     quietly count if `row_changed'
     local n_changed_rows = r(N)
+
+    *----------------------------------------------------------
+    * 4b. -diagnose-: profile the mismatch (R's dw_profile_diff)
+    *----------------------------------------------------------
+    if "`diagnose'" != "" {
+        tempname mag
+        local nid : word count `idvars'
+        mata: _dwcmp_profile("`valuevars'", "`cdvars'", "`numericvars'", ///
+            "`idvars'", "`row_changed'", `top', "`mag'")
+    }
 
     * An empty side makes added / removed a mass delta (all added or all
     * removed): say so, as R and Python warn (step 4, decision 6,
@@ -271,6 +301,12 @@ program define   dw_compare, rclass
     if "`col_only_cur'" != "" {
         noi di as txt "  columns only in current   : `col_only_cur'"
     }
+    if "`diagnose'" != "" {
+        if `diag_nlines' > 0 noi di as txt "  profile:"
+        forvalues k = 1/`diag_nlines' {
+            noi di as txt `"    `diag_line`k''"'
+        }
+    }
     noi di as txt "{hline 60}"
 
     *----------------------------------------------------------
@@ -303,6 +339,17 @@ program define   dw_compare, rclass
             * for the per-column comparison rule.
             file write `mh' "| `v' | `_dwcmp_`v'' |" _n
         }
+        if "`diagnose'" != "" {
+            file write `mh' _n "## Profile" _n _n
+            if `diag_nlines' == 0 file write `mh' "No difference." _n
+            else {
+                file write `mh' _char(96) _char(96) _char(96) _n
+                forvalues k = 1/`diag_nlines' {
+                    file write `mh' `"`diag_line`k''"' _n
+                }
+                file write `mh' _char(96) _char(96) _char(96) _n
+            }
+        }
         file close `mh'
         noi di as txt "  report written -> `report'"
     }
@@ -321,6 +368,226 @@ program define   dw_compare, rclass
     return local  col_identical `"`col_identical'"'
     return local  col_only_ref "`col_only_ref'"
     return local  col_only_cur "`col_only_cur'"
+    if "`diagnose'" != "" {
+        return local diag_columns `"`diag_columns'"'
+        return local diag_columns_n "`diag_columns_n'"
+        if `diag_nmag' > 0 return matrix diag_magnitude = `mag'
+        return local diag_keys "`idvars'"
+        forvalues i = 1/`nid' {
+            foreach s in changed changed_n changed_pct added added_n removed removed_n {
+                return local diag_`s'_`i' `"`diag_`s'_`i''"'
+            }
+        }
+        forvalues k = 1/`diag_nlines' {
+            return local diag_line`k' `"`diag_line`k''"'
+        }
+        return scalar diag_nlines = `diag_nlines'
+    }
 
     restore
+end
+
+capture mata: mata drop _dwcmp_profile()
+capture mata: mata drop _dwcmp_q7()
+capture mata: mata drop _dwcmp_top()
+capture mata: mata drop _dwcmp_str()
+capture mata: mata drop _dwcmp_g3()
+capture mata: mata drop _dwcmp_list()
+
+mata:
+
+/* Quantiles 0.5, 0.9, 0.99, 1 of the non-missing x, by linear interpolation
+   (R's type 7, numpy's default). */
+real rowvector _dwcmp_q7(real colvector x)
+{
+    real colvector y
+    real rowvector p, out
+    real scalar k, h, lo, n
+    y = select(x, x :< .)
+    n = rows(y)
+    if (n == 0) return(J(1, 4, .))
+    y = sort(y, 1)
+    p = (0.5, 0.9, 0.99, 1)
+    out = J(1, 4, .)
+    for (k = 1; k <= 4; k++) {
+        h = (n - 1) * p[k] + 1
+        lo = floor(h)
+        out[k] = (lo >= n ? y[n] : y[lo] + (h - lo) * (y[lo + 1] - y[lo]))
+    }
+    return(out)
+}
+
+/* A variable's values among the selected rows, as text: numbers in up to 15
+   significant digits ("2020", "2.5"), as R's as.character() gives them. */
+string colvector _dwcmp_str(string scalar v, real colvector sel)
+{
+    real scalar ix
+    real colvector x
+    string colvector s
+    if (sum(sel) == 0) return(J(0, 1, ""))
+    ix = st_varindex(v)
+    if (st_isstrvar(ix)) return(select(st_sdata(., ix), sel))
+    x = select(st_data(., ix), sel)
+    s = strtrim(strofreal(x, "%21.15g"))
+    return(s)
+}
+
+/* The n most common values of s: (value, count), most first, ties in
+   alphabetical order (as R's sorted table gives them). */
+string matrix _dwcmp_top(string colvector s, real scalar n)
+{
+    string colvector u
+    real colvector cnt, o
+    real scalar i, k
+    if (rows(s) == 0) return(J(0, 2, ""))
+    s = sort(s, 1)
+    u = J(0, 1, "")
+    cnt = J(0, 1, .)
+    for (i = 1; i <= rows(s); i++) {
+        if (i == 1) k = 1
+        else k = (s[i] != s[i - 1])
+        if (k) {
+            u = u \ s[i]
+            cnt = cnt \ 1
+        }
+        else cnt[rows(cnt)] = cnt[rows(cnt)] + 1
+    }
+    o = order((-cnt, (1::rows(cnt))), (1, 2))
+    if (rows(o) > n) o = o[1::n]
+    return((u[o], strofreal(cnt[o])))
+}
+
+/* A list of values, one with a space in double quotes. */
+string scalar _dwcmp_list(string colvector v)
+{
+    string scalar out
+    real scalar i
+    out = ""
+    for (i = 1; i <= rows(v); i++) {
+        out = out + (i > 1 ? " " : "") + (strpos(v[i], " ") ? char(34) + v[i] + char(34) : v[i])
+    }
+    return(out)
+}
+
+/* A number in 3 significant digits, as R's format(signif(x, 3)); n/a when
+   missing. */
+string scalar _dwcmp_g3(real scalar x)
+{
+    string scalar s
+    if (x >= .) return("n/a")
+    s = strtrim(strofreal(x, "%10.3g"))
+    if (substr(s, 1, 1) == ".") s = "0" + s
+    if (substr(s, 1, 2) == "-.") s = "-0" + substr(s, 2, .)
+    return(s)
+}
+
+void _dwcmp_profile(string scalar valuevars, string scalar cdvars,
+                    string scalar numvars, string scalar idvars,
+                    string scalar rowchg, real scalar top, string scalar magname)
+{
+    string rowvector vv, cd, nv, ids, mcols
+    string matrix t
+    string colvector lines, vals
+    real colvector cnt, o, sel, ch, mg, rv, cv, ad, rel
+    real matrix M
+    real rowvector qa, qr
+    real scalar j, i, k, nch, jx
+    string scalar s, side
+
+    vv = tokens(valuevars)
+    cd = tokens(cdvars)
+    nv = tokens(numvars)
+    ids = tokens(idvars)
+    lines = J(0, 1, "")
+
+    /* Which value columns differ, most first (ties in valuevars order). */
+    cnt = J(cols(vv), 1, 0)
+    for (j = 1; j <= cols(vv); j++) cnt[j] = sum(st_data(., cd[j]))
+    o = order((-cnt, (1::cols(vv))), (1, 2))
+    o = select(o, cnt[o] :> 0)
+    st_local("diag_columns", rows(o) ? invtokens(vv[o']) : "")
+    st_local("diag_columns_n", rows(o) ? invtokens(strofreal(cnt[o]')) : "")
+    if (rows(o)) {
+        s = ""
+        for (i = 1; i <= rows(o); i++) s = s + (i > 1 ? " " : "") + vv[o[i]] + "(" + strofreal(cnt[o[i]]) + ")"
+        lines = lines \ ("diff columns: " + s)
+    }
+
+    /* The drift of numericvars() that differ, in the order given. */
+    M = J(0, 8, .)
+    mcols = J(1, 0, "")
+    for (k = 1; k <= cols(nv); k++) {
+        jx = selectindex(vv :== nv[k])
+        if (length(jx) == 0) continue
+        j = jx[1]
+        if (cnt[j] == 0) continue
+        sel = st_data(., cd[j]) :== 1
+        if (st_isstrvar(st_varindex(vv[j]))) {
+            cv = strtoreal(select(st_sdata(., vv[j]), sel))
+            rv = strtoreal(select(st_sdata(., vv[j] + "_ref"), sel))
+        }
+        else {
+            cv = select(st_data(., vv[j]), sel)
+            rv = select(st_data(., vv[j] + "_ref"), sel)
+        }
+        ad = abs(cv - rv)
+        rel = J(rows(ad), 1, .)
+        for (i = 1; i <= rows(ad); i++) if (rv[i] < . & abs(rv[i]) > 1e-9) rel[i] = ad[i] / abs(rv[i])
+        qa = _dwcmp_q7(ad)
+        qr = _dwcmp_q7(rel)
+        M = M \ (qa, qr)
+        mcols = mcols, vv[j]
+        lines = lines \ (vv[j] + " |abs| q50/q90/q99/max: " +
+            _dwcmp_g3(qa[1]) + " / " + _dwcmp_g3(qa[2]) + " / " + _dwcmp_g3(qa[3]) + " / " + _dwcmp_g3(qa[4]) +
+            " | rel: " + _dwcmp_g3(qr[1]) + " / " + _dwcmp_g3(qr[2]) + " / " + _dwcmp_g3(qr[3]) + " / " + _dwcmp_g3(qr[4]))
+    }
+    st_local("diag_nmag", strofreal(rows(M)))
+    if (rows(M)) {
+        st_matrix(magname, M)
+        st_matrixrowstripe(magname, (J(cols(mcols), 1, ""), mcols'))
+        st_matrixcolstripe(magname, (J(8, 1, ""),
+            ("abs_q50", "abs_q90", "abs_q99", "abs_max", "rel_q50", "rel_q90", "rel_q99", "rel_max")'))
+    }
+
+    /* The key values most common among the changed rows. */
+    ch = st_data(., rowchg) :== 1
+    nch = sum(ch)
+    for (i = 1; i <= cols(ids); i++) {
+        t = _dwcmp_top(_dwcmp_str(ids[i], ch), top)
+        st_local("diag_changed_" + strofreal(i), _dwcmp_list(t[., 1]))
+        st_local("diag_changed_n_" + strofreal(i), rows(t) ? invtokens(t[., 2]') : "")
+        if (rows(t)) {
+            vals = strtrim(strofreal(round(100 :* strtoreal(t[., 2]) :/ nch, 0.1), "%9.1f"))
+            vals = subinstr(vals, ".0", "")
+            st_local("diag_changed_pct_" + strofreal(i), invtokens(vals'))
+            s = ""
+            for (k = 1; k <= rows(t); k++) s = s + (k > 1 ? " " : "") + t[k, 1] + "(" + vals[k] + "%)"
+            lines = lines \ ("changed by " + ids[i] + " (" +
+                strofreal(rows(uniqrows(_dwcmp_str(ids[i], ch)))) + " distinct): " + s)
+        }
+        else st_local("diag_changed_pct_" + strofreal(i), "")
+    }
+
+    /* The same for the added (_merge 1) and removed (_merge 2) rows. */
+    mg = st_data(., "_merge")
+    for (k = 1; k <= 2; k++) {
+        side = (k == 1 ? "added" : "removed")
+        sel = mg :== k
+        s = ""
+        for (i = 1; i <= cols(ids); i++) {
+            t = _dwcmp_top(_dwcmp_str(ids[i], sel), top)
+            st_local("diag_" + side + "_" + strofreal(i), _dwcmp_list(t[., 1]))
+            st_local("diag_" + side + "_n_" + strofreal(i), rows(t) ? invtokens(t[., 2]') : "")
+            if (rows(t)) {
+                s = s + (s != "" ? " | " : "") + ids[i] + ": "
+                for (j = 1; j <= rows(t); j++) s = s + (j > 1 ? "," : "") + t[j, 1] + "(" + t[j, 2] + ")"
+            }
+        }
+        if (s != "") lines = lines \ (side + " rows by key -- " + s)
+    }
+
+    st_local("diag_nlines", strofreal(rows(lines)))
+    for (i = 1; i <= rows(lines); i++) st_local("diag_line" + strofreal(i), lines[i])
+}
+
 end

@@ -443,7 +443,7 @@ In the value columns, all three trim strings and read `""`, `"NA"`, `"N/A"`, `"N
 
 {{< include ../_generated/badges/dw_profile_diff.md >}}
 
-It turns "36,334 changed" into a diagnosis: which value columns differ, most first; how far each numeric column moved where it changed (absolute and relative q50, q90, q99 and max); and which key values the changed, added and removed rows concentrate on. It prints these and, with `write_report_to`, also writes `<label>_profile.txt`. In DW-Production's `ed` sector this showed that an alarming mismatch was a population-weight difference, not an aggregation regression: the top column was `POP_COVERAGE`, every changed row was a regional aggregate, and the median relative drift was 0.01%. Stata returns the per-column counts in `r(col_changed)`.
+It turns "36,334 changed" into a diagnosis: which value columns differ, most first; how far each numeric column moved where it changed (absolute and relative q50, q90, q99 and max); and which key values the changed, added and removed rows concentrate on. It prints these and, with `write_report_to`, also writes `<label>_profile.txt`. In DW-Production's `ed` sector this showed that an alarming mismatch was a population-weight difference, not an aggregation regression: the top column was `POP_COVERAGE`, every changed row was a regional aggregate, and the median relative drift was 0.01%. Stata's `dw_compare, diagnose` (or `dw_profile_diff` on the same files) prints the same profile, adds it to the `report()` file, and returns it in `r(diag_*)`.
 
 ```r
 report <- dw_compare(result, canonical_path, by = key,
@@ -451,6 +451,13 @@ report <- dw_compare(result, canonical_path, by = key,
 report$profile$columns     # column, n_changed
 report$profile$magnitude   # abs_/rel_ q50, q90, q99, max per numeric column
 report$profile$keys        # key, value, n, pct among the changed rows
+```
+
+```stata
+dw_compare, current("result.dta") reference("canonical.dta") ///
+    idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE) diagnose
+matrix list r(diag_magnitude)   // abs_/rel_ q50, q90, q99, max per numeric column
+display "`r(diag_columns)'"      // the value columns that differ, most first
 ```
 
 **Never compare a file with itself.** In reviewer mode `dw_use` reads a sandbox path network-first from the canonical deposit, so `dw_compare(sandbox_path, canonical_path)` would read the deposit on both sides and report a false "0 changed". When both arguments resolve to the same file, `dw_compare` stops with an envelope (#111); Stata compares the literal paths. Pass the new output as an in-memory data frame instead.
@@ -486,11 +493,18 @@ dw_save(result, path=out_csv, isid=key,
 run = dw_provenance_diff(previous, out_csv)
 run["status"]                                # e.g. "reproduced"
 ```
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_provenance_read "`out'", saving("`c(tmpdir)'/previous") replace
+dw_save, filename(out.csv) path("$teamsWrkData/ed") idvars(REF_AREA) inputs(`inputs')
+dw_provenance_diff, previous("`c(tmpdir)'/previous") current("`out'")
+display "`r(status)'"                        // e.g. "reproduced"
+```
 :::
 
-Two arguments change what it reads and says. `inputs_key` (default `"inputs"`) names the input record inside the sidecar's `metadata`, for a project that records its inputs under another name. `warn = FALSE` drops the warning on `output_changed`, for a caller that acts on the status itself. Besides `status`, the result carries `same_inputs` and `same_output` (`NA` / `None` when unknown), the three input lists `inputs_added`, `inputs_removed` and `inputs_changed`, and both hashes.
+Two arguments change what it reads and says (in Stata, `inputskey()` and `nowarn`). `inputs_key` (default `"inputs"`) names the input record inside the sidecar's `metadata`, for a project that records its inputs under another name. `warn = FALSE` drops the warning on `output_changed`, for a caller that acts on the status itself. Besides `status`, the result carries `same_inputs` and `same_output` (`NA` / `None` when unknown), the three input lists `inputs_added`, `inputs_removed` and `inputs_changed`, and both hashes.
 
-Stata sidecars record `sha256` when Stata's `shell` can run (#334), so `dw_provenance_diff` can compare Stata outputs too. It never stops on a difference; only a missing or invalid current sidecar is an error. The status is yours to act on: log it, fail a CI job on `output_changed`, or follow up with `dw_compare`.
+Stata's `dw_save` writes the input record with `inputs()` (file and SHA-256 pairs), and its sidecars record `sha256` (#334), so the three languages compare each other's outputs. Stata returns the status, the flags and the three lists in `r()`. It never stops on a difference; only a missing or invalid current sidecar is an error. The status is yours to act on: log it, fail a CI job on `output_changed`, or follow up with `dw_compare`.
 
 ### `dw_merge`: a join that checks its cardinality
 

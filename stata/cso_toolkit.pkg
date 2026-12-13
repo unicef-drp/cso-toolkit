@@ -3,7 +3,8 @@ d 'CSO_TOOLKIT': the cso-toolkit Stata commands
 d
 d The Stata side of cso-toolkit (UNICEF Chief Statistician Office): read and
 d write warehouse files with the R and Python contract (dw_use, dw_save),
-d compare releases (dw_compare), resolve and test paths (dw_root,
+d compare releases and runs (dw_compare, dw_profile_diff, dw_provenance_read,
+d dw_provenance_diff), resolve and test paths (dw_root,
 d dw_resolve_path, dw_is_canonical, dw_verify_z), check keys and join
 d (dw_isid, dw_merge), and set up a session (dw_load_config, dw_map_drive,
 d dw_verbosity, dw_collaboration, dw_require_no_api), and aggregate to
@@ -57,6 +58,12 @@ f src/dw_mkdir.ado
 f src/dw_mkdir.sthlp
 f src/dw_nestweight.ado
 f src/dw_nestweight.sthlp
+f src/dw_profile_diff.ado
+f src/dw_profile_diff.sthlp
+f src/dw_provenance_diff.ado
+f src/dw_provenance_diff.sthlp
+f src/dw_provenance_read.ado
+f src/dw_provenance_read.sthlp
 f src/dw_require_no_api.ado
 f src/dw_require_no_api.sthlp
 f src/dw_resolve_path.ado

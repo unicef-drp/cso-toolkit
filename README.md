@@ -250,15 +250,15 @@ run-level comparison of two outputs from their sidecars.
 | `dw_save` | Write a file by its extension, with a `.provenance.json` sidecar, a uniqueness check and the Z: mirror | ✅ | ✅ | ✅ |
 | `dw_use` | Read a file by its extension; integrity check on canonical reads | ✅ | ✅ | ✅ |
 | `dw_compare` | Compare a dataset with a reference: rows added, removed and changed | ✅ | ✅ | ✅ |
-| `dw_profile_diff` | Where a `dw_compare()` mismatch comes from, column by column | ✅ | ✅ | — (`r(col_changed)`) |
+| `dw_profile_diff` | Where a `dw_compare()` mismatch comes from, column by column | ✅ | ✅ | ✅ (`dw_compare, diagnose`) |
 | `dw_merge` | Merge with a declared cardinality (`m:1`, `1:1`, `1:m`, `m:m`), checked against the data | ✅ | ✅ | ✅ |
 | `dw_isid` | Check that a key identifies the rows uniquely | ✅ | ✅ | ✅ |
 | `dw_verify_z` | Check a canonical Teams file against its Z: mirror | ✅ | ✅ | ✅ |
 | `dw_stage` | Reviewer: copy a canonical input into the sandbox under a hash guard (`.staged.json`); also `dw_use(stage = TRUE)` or the `dw_autostage` session key | ✅ | ✅ | — |
 | `dw_fetch_inputs` | Fill a gitignored inputs folder from the Teams / Z: deposit, SHA-256-verified | ✅ | ✅ | R/Py |
 | `dw_check_deposit` | Check that every local input has an identical copy on Teams or Z: | ✅ | ✅ | R/Py |
-| `dw_provenance_read` | Read an output's `.provenance.json` sidecar | ✅ | ✅ | R/Py |
-| `dw_provenance_diff` | Compare two runs' sidecars: did this run reproduce the last one? | ✅ | ✅ | R/Py |
+| `dw_provenance_read` | Read an output's `.provenance.json` sidecar | ✅ | ✅ | ✅ |
+| `dw_provenance_diff` | Compare two runs' sidecars: did this run reproduce the last one? | ✅ | ✅ | ✅ |
 
 `dw_use` accepts **HTTPS URLs** since v0.4.0 — producer downloads
 once and freezes the response under `_frozen/<host>/<path>` with a
