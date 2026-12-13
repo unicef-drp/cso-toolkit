@@ -252,7 +252,9 @@ defaults change, and Stata's `dw_save` and `dw_use` change behaviour
   not list before, and Stata's new commands. Architecture at a glance now
   shows the two UNICEF-supported packages, unicefData and datalib, as
   tools for provenance and dissemination, with other agencies' APIs as a
-  main input. Quality control moves to the end of the README.
+  main input. Its diagram splits the analysis repositories into the
+  pipelines that build the indicator warehouse and analytical pipelines,
+  with datalib's microdata an input to both. Quality control moves to the end of the README.
   `tools/check_names.py` fails when a public function is not named in the
   README.
 
