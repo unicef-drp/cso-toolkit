@@ -1,5 +1,5 @@
 {
-  "about": "The API-surface lock. For each language, every exported function or command and its arguments with their defaults, as the code declares them. Written by python tools/api_surface.py --write; compared with the code by r/tests/testthat/test-api_surface.R, python/tests/test_api_surface.py and tools/test_api_surface_stata.py. R: \"arg\" has no default, \"arg = value\" has one. Python: as in the signature without annotations, with a bare \"*\" before keyword-only parameters. Stata: the command's -syntax- statement, whitespace collapsed.",
+  "about": "The API-surface lock. For each language, every exported function or command and its arguments with their defaults, as the code declares them. Written by python tools/api_surface.py --write; compared with the code by r/tests/testthat/test-api_surface.R, python/tests/test_api_surface.py and tools/test_api_surface_stata.py. R: \"arg\" has no default, \"arg = value\" has one. Python: as in the signature without annotations, with a bare \"*\" before keyword-only parameters. Stata: the command's -syntax- statement, whitespace collapsed; two, joined by \" | \", for a command that reads its no- options on a first pass.",
   "r": {
     "aggregate_data": [
       "data",
@@ -1121,11 +1121,19 @@
   "stata": {
     "dw_collaboration": "syntax , [ ROOT(string) REFRESH ]",
     "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) ]",
+    "dw_is_canonical": "syntax [anything(name=p everything)]",
+    "dw_isid": "syntax anything(name=keys) [, WHERE(string)]",
     "dw_load_config": "syntax , [ FILEpath(string) USER(string) PROJect(string) ]",
     "dw_map_drive": "syntax [, LETTER(string) UNC(string) CONFIG(string) PERSISTENT(string) FORCE DRYrun DISCover]",
+    "dw_merge": "syntax anything(name=spec) using/",
     "dw_mkdir": "syntax , parent(string) newfolders(string)",
     "dw_require_no_api": "syntax , [ CONtext(string) ]",
-    "dw_save": "syntax , FILEname(string) Path(string) IDvars(string) [ METAdata(string asis) TItle(string asis) PROducer(string asis) SOurces(string asis) CONtact(string) VIntage(string) allow_canonical_write NOCompress NOSidecar TAKEover ]",
-    "dw_use": "syntax , FILEname(string) [ Path(string) AS(string) COLs(string) VERIFY_z(string) noFALLBACK_canonical ]"
+    "dw_resolve_path": "syntax , [KINd(string) Path(string) Name(string) SECtor(string) VIntage(string)]",
+    "dw_root": "syntax [anything(name=kind)]",
+    "dw_save": "syntax , [noOVERwrite *] | syntax , FILEname(string) Path(string) IDvars(string) [ METAdata(string asis) TItle(string asis) PROducer(string asis) SOurces(string asis) CONtact(string) VIntage(string) allow_canonical_write NOCompress NOSidecar TAKEover OVERwrite ]",
+    "dw_toolkit_version": "syntax",
+    "dw_use": "syntax , FILEname(string) [ Path(string) AS(string) COLs(string) VERIFY_z(string) CASE(string) noFALLBACK_canonical ]",
+    "dw_verbosity": "syntax [, noVERbose noDEBug] | syntax [, VERbose DEBug]",
+    "dw_verify_z": "syntax [anything(name=p everything)] [, COMPare(string)]"
   }
 }

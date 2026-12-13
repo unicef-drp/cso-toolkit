@@ -58,6 +58,18 @@ def test_the_syntax_of_the_program_named_after_the_file_is_read(tmp_path):
     assert api.stata_syntax(ado) == "syntax , FILEname(string) [ TOL(real 1e-8) NOSidecar ]"
 
 
+def test_a_two_pass_syntax_is_read_whole(tmp_path):
+    ado = tmp_path / "dw_two.ado"
+    ado.write_text(
+        "program define dw_two\n"
+        "    local zero `\"`0'\"'\n"
+        "    syntax , [noOVERwrite *]\n"
+        "    local 0 `\"`zero'\"'\n"
+        "    syntax , FILEname(string) [ OVERwrite ]\n"
+        "end\n", encoding="utf-8")
+    assert api.stata_syntax(ado) == "syntax , [noOVERwrite *] | syntax , FILEname(string) [ OVERwrite ]"
+
+
 def test_a_command_with_no_syntax_statement_is_an_error(tmp_path):
     ado = tmp_path / "dw_none.ado"
     ado.write_text("program define dw_none\n    display 1\nend\n", encoding="utf-8")

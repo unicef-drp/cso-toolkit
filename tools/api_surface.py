@@ -41,7 +41,8 @@ ABOUT = ("The API-surface lock. For each language, every exported function or co
          "tools/test_api_surface_stata.py. R: \"arg\" has no default, \"arg = value\" has one. "
          "Python: as in the signature without annotations, with a bare \"*\" before "
          "keyword-only parameters. "
-         "Stata: the command's -syntax- statement, whitespace collapsed.")
+         "Stata: the command's -syntax- statement, whitespace collapsed; two, joined by \" | \", "
+         "for a command that reads its no- options on a first pass.")
 
 
 # --- Stata ------------------------------------------------------------------
@@ -68,9 +69,16 @@ def logical_lines(text: str) -> list[str]:
 
 
 def stata_syntax(path: Path) -> str:
-    """The -syntax- statement of the program named after the file, whitespace collapsed."""
+    """The -syntax- statements of the program named after the file, whitespace collapsed.
+
+    A program that parses its options in two passes (to tell -nooverwrite- from
+    no option at all: declared beside -overwrite-, Stata reads it as turning
+    -overwrite- off and sets no macro) has two statements; they are joined
+    with " | ", in order.
+    """
     name = path.stem
     inside = False
+    found = []
     for ln in logical_lines(path.read_text(encoding="utf-8", errors="replace")):
         s = ln.strip()
         if re.match(rf"program\s+(define\s+)?{re.escape(name)}\b", s):
@@ -80,8 +88,10 @@ def stata_syntax(path: Path) -> str:
             break
         if inside and re.match(r"syntax\b", s):
             s = re.sub(r"\s+//.*$", "", s)
-            return " ".join(s.split())
-    raise ValueError(f"{path.name}: no syntax statement in program {name}")
+            found.append(" ".join(s.split()))
+    if not found:
+        raise ValueError(f"{path.name}: no syntax statement in program {name}")
+    return " | ".join(found)
 
 
 def surface_stata(root: Path = ROOT) -> dict:
