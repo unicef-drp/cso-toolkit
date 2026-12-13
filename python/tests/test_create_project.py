@@ -146,7 +146,7 @@ def test_profile(tmp_path):
         assert "profile_proj <- TRUE" in src
         assert 'repo_name <- "proj"' in src
         # An R profile, the same bytes as R writes (test_r_python_parity);
-        # R's review_profile() audits it in test-create_project.R.
+        # R's dw_profile_review() audits it in test-create_project.R.
         assert "user_block <- " in "\n".join(src)
     assert any(line.strip().startswith("teamsWrkData <- ") for line in
                (o / "profile_proj.R").read_text(encoding="utf-8").splitlines())

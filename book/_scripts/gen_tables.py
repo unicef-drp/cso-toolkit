@@ -54,20 +54,33 @@ class NotesError(Exception):
 # reading the code
 # --------------------------------------------------------------------------
 
+def renamed() -> dict:
+    """{old name: new name} for the renamed functions (python/src/_deprecation.py,
+    the same table as R's ?csotoolkit-deprecated)."""
+    tree = ast.parse((REPO / "python" / "src" / "_deprecation.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        target = node.target if isinstance(node, ast.AnnAssign) else (
+            node.targets[0] if isinstance(node, ast.Assign) else None)
+        if isinstance(target, ast.Name) and target.id == "RENAMED":
+            return ast.literal_eval(node.value)
+    raise SystemExit("[docs-tables] python/src/_deprecation.py has no RENAMED table.")
+
+
 def _collapse_aliases(names: set) -> set:
-    """Drop dw_<x> when <x> is also exported: it is an alias, not a function."""
-    return {n for n in names if not (n.startswith("dw_") and n[3:] in names)}
+    """Drop the old names of renamed functions: each is its new name's alias."""
+    old = renamed()
+    return {n for n in names if not (n in old and old[n] in names)}
 
 
 def r_exports(aliases: bool = False) -> set:
-    """R's exported functions; with aliases=True, the dw_<x> aliases too."""
+    """R's exported functions; with aliases=True, the old names of renamed ones too."""
     text = (REPO / "r" / "NAMESPACE").read_text(encoding="utf-8")
     names = set(re.findall(r"^export\(([^)]+)\)", text, flags=re.M))
     return names if aliases else _collapse_aliases(names)
 
 
 def python_exports(aliases: bool = False) -> set:
-    """Python's exported functions; with aliases=True, the dw_<x> aliases too."""
+    """Python's exported functions; with aliases=True, the old names of renamed ones too."""
     tree = ast.parse((REPO / "python" / "src" / "__init__.py").read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
@@ -85,8 +98,9 @@ def all_exports() -> dict:
 
 
 def canonical(name: str, exported: set) -> str:
-    """The table row for an exported name: dw_<x> is an alias of <x> when both exist."""
-    return name[3:] if name.startswith("dw_") and name[3:] in exported else name
+    """The table row for an exported name: an old name's row is its new name's."""
+    new = renamed().get(name)
+    return new if new is not None and new in exported else name
 
 
 def stata_exports() -> set:

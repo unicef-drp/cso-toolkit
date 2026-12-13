@@ -31,8 +31,11 @@ test_that("every export has an example that runs outside \\dontrun{}", {
   })
   exports <- sort(getNamespaceExports("csotoolkit"))
   exports <- exports[vapply(exports, function(n) is.function(getExportedValue("csotoolkit", n)), TRUE)]
+  # Old names of renamed functions (?csotoolkit-deprecated): shown by their
+  # new names' examples.
+  deprecated <- aliases[["csotoolkit-deprecated.Rd"]]
   missing <- character()
-  for (n in setdiff(exports, .examples_network_only)) {
+  for (n in setdiff(exports, c(.examples_network_only, deprecated))) {
     hit <- names(aliases)[vapply(aliases, function(a) n %in% a, TRUE)]
     if (length(hit) == 0 || length(.examples_runnable_lines(db[[hit[1]]])) == 0) missing <- c(missing, n)
   }

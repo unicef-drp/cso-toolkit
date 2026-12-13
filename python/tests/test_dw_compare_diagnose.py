@@ -1,4 +1,4 @@
-"""dw_compare(diagnose=True) / dw_diff_profile() and the same-file guard (#111).
+"""dw_compare(diagnose=True) / dw_profile_diff() and the same-file guard (#111).
 Mirror of r/tests/testthat/test-dw_compare-diagnose.R."""
 from __future__ import annotations
 

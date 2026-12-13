@@ -12,7 +12,7 @@ fixture_path <- function(...) testthat::test_path("fixtures", ...)
 #'
 #' Raw read on purpose: fixtures are test inputs, not deposits, so they do
 #' not go through dw_use(). The trailing allow comment tells the contract
-#' auditor (test_scripts) this line is a documented exception.
+#' auditor (dw_test_scripts) this line is a documented exception.
 read_fixture <- function(name) {
   utils::read.csv(fixture_path(name), stringsAsFactors = FALSE, strip.white = FALSE)  # cso-allow: io-read-csv
 }

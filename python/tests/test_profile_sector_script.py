@@ -1,5 +1,5 @@
-"""A sector script scaffolded by create_sector_script() runs against a profile
-scaffolded by create_profile() (#236): the profile sets rootFolder (the
+"""A sector script scaffolded by dw_create_sector_script() runs against a profile
+scaffolded by dw_profile_create() (#236): the profile sets rootFolder (the
 working directory unless set first) and projectFolder. Mirror of
 r/tests/testthat/test-profile-sector-script.R.
 """

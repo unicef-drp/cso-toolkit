@@ -1,8 +1,8 @@
-"""create_profile(): the generated profile reads the user's block of
+"""dw_profile_create(): the generated profile reads the user's block of
 ~/.config/user_config.yml (DW-Production's template nests each person's
 settings under their user name), falls back to top-level keys, resolves
 dw_mode as dw_mode_by_project[repo] then dw_mode, and stops with the YAML to
-add when neither is set. review_profile() warns on a profile that reads
+add when neither is set. dw_profile_review() warns on a profile that reads
 top-level keys only. Mirror of
 r/tests/testthat/test-create-profile-user-block.R.
 """

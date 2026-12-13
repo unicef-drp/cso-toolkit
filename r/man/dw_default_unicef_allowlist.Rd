@@ -48,7 +48,7 @@ rm(dw_url_allowlist)
 Other io: 
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
-\code{\link{dw_diff_profile}()},
+\code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
 \code{\link{dw_isid}()},
@@ -56,7 +56,7 @@ Other io:
 \code{\link{dw_merge}()},
 \code{\link{dw_mkdir}()},
 \code{\link{dw_provenance_diff}()},
-\code{\link{dw_read_provenance}()},
+\code{\link{dw_provenance_read}()},
 \code{\link{dw_resolve_path}()},
 \code{\link{dw_root}()},
 \code{\link{dw_save}()},

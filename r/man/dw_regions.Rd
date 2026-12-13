@@ -30,7 +30,7 @@ by `by`.}
 treated as an existing column in `data`.}
 
 \item{method}{Character.  Aggregation method forwarded to
-[aggregate_data_v2()].  Default `"weighted_mean"`.}
+[dw_aggregate_data_v2()].  Default `"weighted_mean"`.}
 
 \item{taxonomy}{The old name of `groupings`: grouping codes to
 aggregate to, or `NULL` (default) for every grouping.}

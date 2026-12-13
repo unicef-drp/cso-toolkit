@@ -461,28 +461,28 @@ test_that("multi-producer: refresh over another user's cache keeps the previous 
 
 # --- profiles ----------------------------------------------------------------
 
-test_that("create_profile emits the collaboration block and review_profile passes it", {
+test_that("dw_profile_create emits the collaboration block and dw_profile_review passes it", {
   d <- local_tempdir()
   dir.create(file.path(d, ".git"))
   write_project(d, "multi-producer")
-  p <- suppressMessages(create_profile("collab", output_path = d))
+  p <- suppressMessages(dw_profile_create("collab", output_path = d))
   src <- readLines(p)
   expect_true(any(grepl("dw_collaboration(", src, fixed = TRUE)))
   expect_true(any(grepl("Collaboration model", src, fixed = TRUE)))
-  rev <- review_profile(p, verbose = FALSE)
+  rev <- dw_profile_review(p, verbose = FALSE)
   expect_identical(rev$status[rev$check == "Collaboration model block"], "pass")
 })
 
-test_that("review_profile warns when a multi-producer project's profile lacks the block", {
+test_that("dw_profile_review warns when a multi-producer project's profile lacks the block", {
   d <- local_tempdir()
   dir.create(file.path(d, ".git"))
-  p <- suppressMessages(create_profile("old", output_path = d))
+  p <- suppressMessages(dw_profile_create("old", output_path = d))
   src <- readLines(p)
   writeLines(src[!grepl("dw_collaboration", src)], p)      # a pre-existing profile
-  rev <- review_profile(p, verbose = FALSE)                  # no cso_project.yml
+  rev <- dw_profile_review(p, verbose = FALSE)                  # no cso_project.yml
   expect_identical(rev$status[rev$check == "Collaboration model block"], "pass")
   write_project(d, "multi-producer")
-  rev <- review_profile(p, verbose = FALSE)
+  rev <- dw_profile_review(p, verbose = FALSE)
   row <- rev[rev$check == "Collaboration model block", ]
   expect_identical(row$status, "warn")
   expect_match(row$detail, "multi-producer")

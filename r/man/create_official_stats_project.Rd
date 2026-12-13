@@ -138,7 +138,7 @@ decisions.md              decisions and the record of AI use
 
 The arguments, the refusal to replace existing files and the returned
 table are those of [create_research_project()]. With `vendor = TRUE`,
-the default helper set adds `profile_helpers.R` (for [create_profile()])
+the default helper set adds `profile_helpers.R` (for [dw_profile_create()])
 and `create_sector_script.R` (for [create_dw_sector_script()]).
 }
 \section{Errors}{
@@ -156,14 +156,14 @@ table(res$status)
 dw_collaboration(root = path, verbose = FALSE)
 }
 \seealso{
-[create_research_project()]; [create_profile()];
+[create_research_project()]; [dw_profile_create()];
   [create_dw_sector_script()]; [dw_fetch_inputs()].
 
 Other scaffolding:
 \code{\link{create_dw_sector_script}()},
-\code{\link{create_profile}()},
+\code{\link{dw_profile_create}()},
 \code{\link{create_research_project}()},
-\code{\link{create_sector_script}()},
-\code{\link{review_profile}()}
+\code{\link{dw_create_sector_script}()},
+\code{\link{dw_profile_review}()}
 }
 \concept{scaffolding}

@@ -1,4 +1,4 @@
-test_that("test_scripts returns an empty frame on a clean directory", {
+test_that("dw_test_scripts returns an empty frame on a clean directory", {
   tdir <- local_tempdir()
   # A file that uses only the toolkit wrappers:
   writeLines(
@@ -6,54 +6,54 @@ test_that("test_scripts returns an empty frame on a clean directory", {
       "warehouse <- dw_use(name = 'x.csv', sector = 'ed', kind = 'wrk')"),
     con = file.path(tdir, "clean.R")
   )
-  out <- test_scripts(tdir, verbose = FALSE)
+  out <- dw_test_scripts(tdir, verbose = FALSE)
   expect_equal(nrow(out), 0)
 })
 
-test_that("test_scripts catches direct read_csv usage", {
+test_that("dw_test_scripts catches direct read_csv usage", {
   tdir <- local_tempdir()
   writeLines(
     c("df <- read_csv('x.csv')"),
     con = file.path(tdir, "bad.R")
   )
-  out <- test_scripts(tdir, verbose = FALSE)
+  out <- dw_test_scripts(tdir, verbose = FALSE)
   expect_true("io-read-csv" %in% out$rule)
 })
 
-test_that("test_scripts catches direct httr::GET usage", {
+test_that("dw_test_scripts catches direct httr::GET usage", {
   tdir <- local_tempdir()
   writeLines("resp <- httr::GET('https://example.com')",
              con = file.path(tdir, "bad.R"))
-  out <- test_scripts(tdir, verbose = FALSE)
+  out <- dw_test_scripts(tdir, verbose = FALSE)
   expect_true("api-httr" %in% out$rule)
 })
 
-test_that("test_scripts honors per-line `# cso-allow:` escape hatch", {
+test_that("dw_test_scripts honors per-line `# cso-allow:` escape hatch", {
   tdir <- local_tempdir()
   writeLines(
     "config <- yaml::read_yaml(p)  # cso-allow: io-yaml",
     con = file.path(tdir, "exempt.R")
   )
-  out <- test_scripts(tdir, verbose = FALSE)
+  out <- dw_test_scripts(tdir, verbose = FALSE)
   expect_equal(nrow(out), 0)
 })
 
-test_that("test_scripts(error_on_violation = TRUE) raises the envelope", {
+test_that("dw_test_scripts(error_on_violation = TRUE) raises the envelope", {
   tdir <- local_tempdir()
   writeLines("df <- read_csv('x.csv')", con = file.path(tdir, "bad.R"))
   err <- tryCatch(
-    test_scripts(tdir, error_on_violation = TRUE, verbose = FALSE),
+    dw_test_scripts(tdir, error_on_violation = TRUE, verbose = FALSE),
     error = identity
   )
   expect_s3_class(err, "error")
-  expect_envelope(err, function_name = "test_scripts")
+  expect_envelope(err, function_name = "dw_test_scripts")
 })
 
-test_that("test_scripts errors with the envelope on missing path", {
-  err <- tryCatch(test_scripts("/nonexistent/path/here", verbose = FALSE),
+test_that("dw_test_scripts errors with the envelope on missing path", {
+  err <- tryCatch(dw_test_scripts("/nonexistent/path/here", verbose = FALSE),
                   error = identity)
   expect_s3_class(err, "error")
-  expect_envelope(err, function_name = "test_scripts")
+  expect_envelope(err, function_name = "dw_test_scripts")
 })
 
 test_that("api-fromjson-url fires on a URL string, not on other fromJSON calls (#237)", {
@@ -65,7 +65,7 @@ test_that("api-fromjson-url fires on a URL string, not on other fromJSON calls (
     "w <- fromJSON('{\"a\": 1}')",
     "v <- fromJSON('https://example.org/c.json')  # cso-allow: api-fromjson-url"
   ), file.path(tdir, "s.R"))
-  out <- test_scripts(tdir, verbose = FALSE)
+  out <- dw_test_scripts(tdir, verbose = FALSE)
   hits <- out$line[out$rule == "api-fromjson-url"]
   expect_identical(sort(hits), c(1L, 2L))
 })
@@ -106,7 +106,7 @@ TS_RULE_LINES <- c(
 )
 
 test_that("a clean folder gives an empty frame with the seven columns", {
-  out <- test_scripts(ts_dir(list("clean.R" = "x <- dw_use(name = 'x.csv')")), verbose = FALSE)
+  out <- dw_test_scripts(ts_dir(list("clean.R" = "x <- dw_use(name = 'x.csv')")), verbose = FALSE)
   expect_identical(names(out), TS_COLUMNS)
   expect_identical(nrow(out), 0L)
 })
@@ -114,7 +114,7 @@ test_that("a clean folder gives an empty frame with the seven columns", {
 test_that("every built-in rule fires on its own call, and no other rule does", {
   expect_setequal(names(TS_RULE_LINES), vapply(.cso_test_rules, `[[`, "", "id"))
   d <- ts_dir(list("all.R" = unname(TS_RULE_LINES)))
-  out <- test_scripts(d, verbose = FALSE)
+  out <- dw_test_scripts(d, verbose = FALSE)
   expect_identical(names(out), TS_COLUMNS)
   expect_identical(out$rule, names(TS_RULE_LINES))
   expect_identical(out$line, seq_along(TS_RULE_LINES))
@@ -124,7 +124,7 @@ test_that("every built-in rule fires on its own call, and no other rule does", {
 })
 
 test_that("look-alikes, string literals and comments are not flagged", {
-  out <- test_scripts(ts_dir(list("s.R" = c(
+  out <- dw_test_scripts(ts_dir(list("s.R" = c(
     "x <- my_read_csv(p)",
     "x <- pkg.read_csv(p)",
     "msg <- 'do not call read_csv( here'",
@@ -135,7 +135,7 @@ test_that("look-alikes, string literals and comments are not flagged", {
 })
 
 test_that("cso-allow takes several ids, silences only those, and ignores a reason after them", {
-  out <- test_scripts(ts_dir(list("s.R" = c(
+  out <- dw_test_scripts(ts_dir(list("s.R" = c(
     "x <- yaml::read_yaml(p); y <- read_csv(q)  # cso-allow: io-yaml, io-read-csv",
     "x <- yaml::read_yaml(p); y <- read_csv(q)  # cso-allow: io-yaml",
     "x <- yaml::read_yaml(p)  # cso-allow: io-yaml -- the profile config"
@@ -145,33 +145,33 @@ test_that("cso-allow takes several ids, silences only those, and ignores a reaso
 })
 
 test_that("ignored files and folders are skipped; a project under such a folder is still read", {
-  out <- test_scripts(ts_dir(list("node_modules/skip.R" = "read_csv(p)",
+  out <- dw_test_scripts(ts_dir(list("node_modules/skip.R" = "read_csv(p)",
                                   "dw_io.R" = "read_csv(p)")), verbose = FALSE)
   expect_identical(nrow(out), 0L)
   # The ignore list applies below the scanned folder, not to the folders above it.
   d <- ts_dir(list("renv/project/bad.R" = "read_csv(p)"))
-  out <- test_scripts(file.path(d, "renv", "project"), verbose = FALSE)
+  out <- dw_test_scripts(file.path(d, "renv", "project"), verbose = FALSE)
   expect_identical(out$rule, "io-read-csv")
 })
 
 test_that("recursive = FALSE reads only the top folder; a file path reads that file", {
   d <- ts_dir(list("top.R" = "read_csv(p)", "sub/deep.R" = "read_csv(p)", "x.txt" = "read_csv(p)"))
-  expect_identical(basename(test_scripts(d, recursive = FALSE, verbose = FALSE)$file), "top.R")
-  expect_setequal(basename(test_scripts(d, verbose = FALSE)$file), c("top.R", "deep.R"))
-  one <- test_scripts(file.path(d, "sub", "deep.R"), verbose = FALSE)
+  expect_identical(basename(dw_test_scripts(d, recursive = FALSE, verbose = FALSE)$file), "top.R")
+  expect_setequal(basename(dw_test_scripts(d, verbose = FALSE)$file), c("top.R", "deep.R"))
+  one <- dw_test_scripts(file.path(d, "sub", "deep.R"), verbose = FALSE)
   expect_identical(one$file, file.path(d, "sub", "deep.R"))
 })
 
 test_that("error_on_violation names the files; a style rule alone does not fail", {
   d <- ts_dir(list("bad.R" = "read_csv(p)"))
-  err <- expect_error(test_scripts(d, error_on_violation = TRUE, verbose = FALSE),
+  err <- expect_error(dw_test_scripts(d, error_on_violation = TRUE, verbose = FALSE),
                       "Contract audit failed: 1 violation(s) across 1 file(s)", fixed = TRUE)
-  expect_envelope(err, "test_scripts")
+  expect_envelope(err, "dw_test_scripts")
   expect_match(conditionMessage(err), "bad.R", fixed = TRUE)
   style <- list(list(id = "style-print", family = "style", pattern = "\\bprint\\s*\\(",
                      message = "print() left in.", suggest = "Remove it."))
   d2 <- ts_dir(list("s.R" = "print(x)"))
-  out <- test_scripts(d2, custom_rules = style, error_on_violation = TRUE, verbose = FALSE)
+  out <- dw_test_scripts(d2, custom_rules = style, error_on_violation = TRUE, verbose = FALSE)
   expect_identical(out$rule, "style-print")
   expect_identical(out$family, "style")
 })
@@ -180,20 +180,20 @@ test_that("a custom rule is applied; one lacking a key is refused with the envel
   rule <- list(id = "no-browser", family = "io", pattern = "\\bbrowser\\s*\\(",
                message = "browser() left in.", suggest = "Remove it.")
   d <- ts_dir(list("s.R" = c("x <- 1", "browser()")))
-  out <- test_scripts(d, custom_rules = list(rule), verbose = FALSE)
+  out <- dw_test_scripts(d, custom_rules = list(rule), verbose = FALSE)
   expect_identical(out$rule, "no-browser")
   expect_identical(out$line, 2L)
   bad <- rule[c("id", "family", "message")]
-  err <- expect_error(test_scripts(d, custom_rules = list(bad), verbose = FALSE),
+  err <- expect_error(dw_test_scripts(d, custom_rules = list(bad), verbose = FALSE),
                       "A custom rule lacks pattern, suggest", fixed = TRUE)
-  expect_envelope(err, "test_scripts")
+  expect_envelope(err, "dw_test_scripts")
 })
 
 test_that("a custom rule with raw = TRUE sees string literals; without it, it does not", {
   rule <- list(id = "url-literal", family = "api", pattern = "[\"']https?://",
                message = "URL literal.", suggest = "Use dw_api_fetch().")
   d <- ts_dir(list("s.R" = "u <- 'https://example.org'"))
-  expect_identical(nrow(test_scripts(d, custom_rules = list(rule), verbose = FALSE)), 0L)
+  expect_identical(nrow(dw_test_scripts(d, custom_rules = list(rule), verbose = FALSE)), 0L)
   rule$raw <- TRUE
-  expect_identical(test_scripts(d, custom_rules = list(rule), verbose = FALSE)$rule, "url-literal")
+  expect_identical(dw_test_scripts(d, custom_rules = list(rule), verbose = FALSE)$rule, "url-literal")
 })

@@ -2,7 +2,7 @@
   "id": "provenance_diff_status",
   "title": "dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart",
   "surface": [
-    "dw_read_provenance",
+    "dw_provenance_read",
     "dw_provenance_diff"
   ],
   "kind": "json",

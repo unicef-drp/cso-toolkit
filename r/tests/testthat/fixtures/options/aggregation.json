@@ -8,21 +8,21 @@
     "warning": "A piece of the one toolkit warning the call must give. A row without it must give no toolkit warning."
   },
   "names": {
-    "aggregate_data": {
+    "dw_aggregate_data": {
       "r": {"global_": "global", "pop_coverage": "pop.coverage", "country_coverage": "country.coverage"}
     },
-    "aggregate_data_v2": {
+    "dw_aggregate_data_v2": {
       "r": {"global_": "global", "pop_coverage": "pop.coverage", "country_coverage": "country.coverage", "total_population": "total.population", "number_affected": "number.affected"}
     }
   },
   "not_in_table": {
-    "verbose": "Changes messages, never the result. The convention is tested in test-dw-verbosity.R, on generate_agg_footnote.",
+    "verbose": "Changes messages, never the result. The convention is tested in test-dw-verbosity.R, on dw_generate_agg_footnote.",
     "debug": "Changes messages, never the result. Tested the same way as verbose."
   },
   "rows": [
     {
       "id": "v2_defaults",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"]},
       "expect": {
@@ -37,7 +37,7 @@
     },
     {
       "id": "v2_method_mean",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "method": "mean"},
       "expect": {
@@ -48,7 +48,7 @@
     },
     {
       "id": "v2_method_sum",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "method": "sum"},
       "expect": {
@@ -59,7 +59,7 @@
     },
     {
       "id": "v2_method_total",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "method": "total"},
       "expect": {
@@ -70,7 +70,7 @@
     },
     {
       "id": "v2_method_proportion_number_affected",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "method": "proportion", "number_affected": true},
       "expect": {
@@ -81,7 +81,7 @@
     },
     {
       "id": "v2_number_affected_needs_proportion",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "number_affected": true},
       "expect": {
@@ -92,14 +92,14 @@
     },
     {
       "id": "v2_method_unknown",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "method": "median"},
       "error": "`method` must be one of"
     },
     {
       "id": "v2_no_world_and_metadata_switched",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "global_": false, "pop_coverage": false, "country_coverage": false, "total_population": true},
       "expect": {
@@ -110,7 +110,7 @@
     },
     {
       "id": "v2_global_label",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "global_label": "ALL", "total_population": true},
       "expect": {
@@ -121,7 +121,7 @@
     },
     {
       "id": "v2_coverage_threshold_blanks_low_coverage",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "coverage_threshold": 0.6},
       "expect": {
@@ -132,7 +132,7 @@
     },
     {
       "id": "v2_coverage_threshold_is_inclusive",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "coverage_threshold": 0.75},
       "expect": {
@@ -143,21 +143,21 @@
     },
     {
       "id": "v2_coverage_threshold_above_one",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "coverage_threshold": 1.5},
       "error": "`coverage_threshold` must be between 0 and 1"
     },
     {
       "id": "v2_coverage_threshold_below_zero",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "coverage_threshold": -0.1},
       "error": "`coverage_threshold` must be between 0 and 1"
     },
     {
       "id": "v2_validate_false_skips_the_checks",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "coverage_threshold": 1.5, "country_id": "ISO", "validate": false},
       "expect": {
@@ -168,14 +168,14 @@
     },
     {
       "id": "v2_missing_column",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "nope", "weight": "weight", "by": ["Region_Code"]},
       "error": "Missing required column(s): nope"
     },
     {
       "id": "v2_country_id_renamed",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "rename": {"REF_AREA": "iso3"},
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "country_id": "iso3"},
@@ -187,7 +187,7 @@
     },
     {
       "id": "v2_country_id_absent_counts_rows",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "country_id": "ISO"},
       "warning": "`country_id` column 'ISO' not found",
@@ -199,7 +199,7 @@
     },
     {
       "id": "v2_country_id_absent_no_warning_without_country_coverage",
-      "fn": "aggregate_data_v2",
+      "fn": "dw_aggregate_data_v2",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "country_id": "ISO", "country_coverage": false},
       "expect": {
@@ -211,7 +211,7 @@
 
     {
       "id": "v1_defaults",
-      "fn": "aggregate_data",
+      "fn": "dw_aggregate_data",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"]},
       "expect": {
@@ -222,7 +222,7 @@
     },
     {
       "id": "v1_weighted_with_coverage",
-      "fn": "aggregate_data",
+      "fn": "dw_aggregate_data",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "method": "weighted_mean", "pop_coverage": true, "country_coverage": true},
       "expect": {
@@ -233,7 +233,7 @@
     },
     {
       "id": "v1_no_world",
-      "fn": "aggregate_data",
+      "fn": "dw_aggregate_data",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "global_": false},
       "expect": {
@@ -244,14 +244,14 @@
     },
     {
       "id": "v1_method_unknown",
-      "fn": "aggregate_data",
+      "fn": "dw_aggregate_data",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "weight", "by": ["Region_Code"], "method": "total"},
       "error": "`method` must be 'mean' or 'weighted_mean'"
     },
     {
       "id": "v1_missing_column",
-      "fn": "aggregate_data",
+      "fn": "dw_aggregate_data",
       "data": "options_aggregate_input.csv",
       "args": {"value": "value", "weight": "nope", "by": ["Region_Code"]},
       "error": "Missing required column(s): nope"
@@ -259,7 +259,7 @@
 
     {
       "id": "window_defaults",
-      "fn": "apply_time_window",
+      "fn": "dw_apply_time_window",
       "data": "time_window_input.csv",
       "args": {"start_year": 2016, "end_year": 2020},
       "expect": {
@@ -270,7 +270,7 @@
     },
     {
       "id": "window_exemptions_keep_latest_outside",
-      "fn": "apply_time_window",
+      "fn": "dw_apply_time_window",
       "data": "time_window_input.csv",
       "args": {"start_year": 2016, "end_year": 2020, "exemptions": ["BBB", "EEE"]},
       "expect": {
@@ -281,7 +281,7 @@
     },
     {
       "id": "window_exclusions_drop_first",
-      "fn": "apply_time_window",
+      "fn": "dw_apply_time_window",
       "data": "time_window_input.csv",
       "args": {"start_year": 2016, "end_year": 2020, "exclusions": ["AAA", "GGG"]},
       "expect": {
@@ -292,7 +292,7 @@
     },
     {
       "id": "window_other_column_names",
-      "fn": "apply_time_window",
+      "fn": "dw_apply_time_window",
       "data": "time_window_input.csv",
       "rename": {"REF_AREA": "iso3", "TIME_PERIOD": "year"},
       "args": {"country_col": "iso3", "time_col": "year", "start_year": 2019, "end_year": 2021},
@@ -305,35 +305,35 @@
 
     {
       "id": "footnote_defaults",
-      "fn": "generate_agg_footnote",
+      "fn": "dw_generate_agg_footnote",
       "data": null,
       "args": {"country_coverage": 12, "total_countries": 20, "pop_coverage": 0.8},
       "expect": {"value": "12/20 countries (80 % population coverage)"}
     },
     {
       "id": "footnote_one_year_gives_no_prefix",
-      "fn": "generate_agg_footnote",
+      "fn": "dw_generate_agg_footnote",
       "data": null,
       "args": {"country_coverage": 12, "total_countries": 20, "pop_coverage": 0.8, "start_year": 2015},
       "expect": {"value": "12/20 countries (80 % population coverage)"}
     },
     {
       "id": "footnote_end_year_alone_gives_no_prefix",
-      "fn": "generate_agg_footnote",
+      "fn": "dw_generate_agg_footnote",
       "data": null,
       "args": {"country_coverage": 12, "total_countries": 20, "pop_coverage": 0.8, "end_year": 2020},
       "expect": {"value": "12/20 countries (80 % population coverage)"}
     },
     {
       "id": "footnote_all_parts",
-      "fn": "generate_agg_footnote",
+      "fn": "dw_generate_agg_footnote",
       "data": null,
       "args": {"country_coverage": 12, "total_countries": 20, "pop_coverage": 0.8, "start_year": 2015, "end_year": 2020, "exemptions": ["AAA", "BBB"], "exclusions": ["CCC"]},
       "expect": {"value": "Based on latest estimates from 2015 to 2020. 12/20 countries (80 % population coverage). Exemptions: AAA, BBB. Exclusions: CCC"}
     },
     {
       "id": "footnote_empty_lists_give_no_suffix",
-      "fn": "generate_agg_footnote",
+      "fn": "dw_generate_agg_footnote",
       "data": null,
       "args": {"country_coverage": 12, "total_countries": 20, "pop_coverage": 0.8, "exemptions": [], "exclusions": []},
       "expect": {"value": "12/20 countries (80 % population coverage)"}

@@ -13,7 +13,7 @@
 # Usage:
 # - Set the folder path containing CSV files and the output path for saving Markdown reports.
 # - Define the column names for country, year, indicator, and value.
-# - Call the `process_all_csv_files` function with the specified parameters.
+# - Call the `dw_process_all_csv_files` function with the specified parameters.
 #
 # Dependencies:
 # - R packages: dplyr, readr, rlang (all calls are namespace-qualified; the
@@ -27,13 +27,13 @@
 # Example:
 # folder_path <- "path/to/csv/folder"
 # output_path <- "path/to/output/directory"
-# process_all_csv_files(folder_path, "countrycode", "year", "indicator", "value", output_path)
+# dw_process_all_csv_files(folder_path, "countrycode", "year", "indicator", "value", output_path)
 #
 ################################################################################
 
 # NOTE: `.cso_require()` lives in zzz.R as a single shared helper.
 # Dependency checks happen INSIDE the public function body
-# (generate_markdown_report) below, not at file source-time, so
+# (dw_generate_markdown_report) below, not at file source-time, so
 # vendoring this file does not force the dependency at source().
 
 #' Format the report's statistics
@@ -110,7 +110,7 @@
 #' Columns that are not present are skipped silently — the preamble still
 #' renders.
 #'
-#' The statistics are printed as in Python's `generate_markdown_report()`:
+#' The statistics are printed as in Python's `dw_generate_markdown_report()`:
 #' two decimals with a thousands separator, three significant digits below
 #' 1. A missing value is not counted as a unique case, a summary's `N` counts
 #' the non-missing values, and a statistic with too few values (the SD of
@@ -142,24 +142,24 @@
 #' write.csv(data.frame(countrycode = c("AAA", "AAA", "BBB"), year = c(2020, 2021, 2020),
 #'                      indicator = "X", value = c(1, 2, 3)),
 #'           file.path(d, "input.csv"), row.names = FALSE)
-#' generate_markdown_report(file.path(d, "input.csv"), country_column = "countrycode",
+#' dw_generate_markdown_report(file.path(d, "input.csv"), country_column = "countrycode",
 #'                          year_column = "year", indicator_column = "indicator",
 #'                          value_column = "value", output_path = d)
 #' file.exists(file.path(d, "input.md"))
-#' @seealso [process_all_csv_files()] to loop over a folder of CSVs.
+#' @seealso [dw_process_all_csv_files()] to loop over a folder of CSVs.
 #' @family reporting
 #' @export
-generate_markdown_report <- function(csv_file_path, country_column, year_column, indicator_column, value_column, output_path = NULL, verbose = NULL, debug = NULL) {
+dw_generate_markdown_report <- function(csv_file_path, country_column, year_column, indicator_column, value_column, output_path = NULL, verbose = NULL, debug = NULL) {
 
-  .cso_require(c("dplyr", "readr", "rlang"), where = "generate_markdown_report")
+  .cso_require(c("dplyr", "readr", "rlang"), where = "dw_generate_markdown_report")
 
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-  .dw_msg("generate_markdown_report", "reading ", basename(csv_file_path), v = v)
-  .dw_dbg("generate_markdown_report", "csv_file_path=", csv_file_path, " output_path=", if (is.null(output_path)) "<cwd>" else output_path, d = d)
+  .dw_msg("dw_generate_markdown_report", "reading ", basename(csv_file_path), v = v)
+  .dw_dbg("dw_generate_markdown_report", "csv_file_path=", csv_file_path, " output_path=", if (is.null(output_path)) "<cwd>" else output_path, d = d)
 
   if (!file.exists(csv_file_path)) {
     stop(sprintf(
-      "[cso_toolkit.generate_markdown_report] Input CSV not found: %s\n  Fix: confirm the path; relative paths are resolved against the current working directory (%s).",
+      "[cso_toolkit.dw_generate_markdown_report] Input CSV not found: %s\n  Fix: confirm the path; relative paths are resolved against the current working directory (%s).",
       csv_file_path, getwd()
     ), call. = FALSE)
   }
@@ -178,7 +178,7 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
   num_unique_indicators <- if (indicator_column %in% names(data)) dplyr::n_distinct(data[[indicator_column]], na.rm = TRUE) else NA
   num_variables <- ncol(data)
   num_observations <- nrow(data)  # Number of observations (rows) in the dataset
-  .dw_dbg("generate_markdown_report", "rows=", num_observations, " cols=", num_variables, " countries=", num_unique_countries, " years=", num_unique_years, " indicators=", num_unique_indicators, d = d)
+  .dw_dbg("dw_generate_markdown_report", "rows=", num_observations, " cols=", num_variables, " countries=", num_unique_countries, " years=", num_unique_years, " indicators=", num_unique_indicators, d = d)
 
   # Function to get variable details
   get_variable_details <- function(data) {
@@ -227,7 +227,7 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
                       dplyr::across(c("Mean", "SD", "Min", "Max"), .dw_report_fmt))
     } else {
       warning(sprintf(
-        paste0("[cso_toolkit.generate_markdown_report] Column '%s' not found in data. Skipping summary statistics for '%s'.\n",
+        paste0("[cso_toolkit.dw_generate_markdown_report] Column '%s' not found in data. Skipping summary statistics for '%s'.\n",
                "  Data columns: %s\n",
                "  Fix: pass value_column as one of the data columns; the preamble and the variable table are still written."),
         value_var, group_var, paste(names(data), collapse = ", ")
@@ -331,18 +331,18 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
 
   # Save the markdown content to the output file
   writeLines(markdown_content, con = output_file)
-  .dw_msg("generate_markdown_report", "report saved to ", output_file, v = v)
+  .dw_msg("dw_generate_markdown_report", "report saved to ", output_file, v = v)
 }
 
 #' Generate descriptive-statistics Markdown reports for every CSV in a folder
 #'
 #' Lists every `.csv` file in `folder_path` and calls
-#' [generate_markdown_report()] on each. A thin convenience wrapper.
+#' [dw_generate_markdown_report()] on each. A thin convenience wrapper.
 #'
 #' @param folder_path Character. Directory containing input CSVs (not
 #'   recursed).
 #' @param country_column,year_column,indicator_column,value_column
-#'   Column names — see [generate_markdown_report()].
+#'   Column names — see [dw_generate_markdown_report()].
 #' @param output_path Character. Output directory for `.md` files. Default
 #'   `NULL` writes into the current working directory.
 #' @param verbose Logical or `NULL`. Show high-level progress and result
@@ -361,36 +361,42 @@ generate_markdown_report <- function(csv_file_path, country_column, year_column,
 #'   write.csv(data.frame(countrycode = "AAA", year = 2020, indicator = "X", value = 1),
 #'             file.path(d, name), row.names = FALSE)
 #' }
-#' process_all_csv_files(d, country_column = "countrycode", year_column = "year",
+#' dw_process_all_csv_files(d, country_column = "countrycode", year_column = "year",
 #'                       indicator_column = "indicator", value_column = "value",
 #'                       output_path = file.path(d, "reports"))
 #' list.files(file.path(d, "reports"))
-#' @seealso [generate_markdown_report()] (single-file engine).
+#' @seealso [dw_generate_markdown_report()] (single-file engine).
 #' @family reporting
 #' @export
-process_all_csv_files <- function(folder_path, country_column, year_column, indicator_column, value_column, output_path = NULL, verbose = NULL, debug = NULL) {
+dw_process_all_csv_files <- function(folder_path, country_column, year_column, indicator_column, value_column, output_path = NULL, verbose = NULL, debug = NULL) {
   # List all CSV files in the folder
   csv_files <- list.files(path = folder_path, pattern = "\\.csv$", full.names = TRUE)
 
   # Loop through each CSV file and generate a Markdown report
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-  .dw_msg("process_all_csv_files", "found ", length(csv_files), " CSV file(s) in ", folder_path, v = v)
-  .dw_dbg("process_all_csv_files", "folder_path=", folder_path, " output_path=", if (is.null(output_path)) "<cwd>" else output_path, d = d)
+  .dw_msg("dw_process_all_csv_files", "found ", length(csv_files), " CSV file(s) in ", folder_path, v = v)
+  .dw_dbg("dw_process_all_csv_files", "folder_path=", folder_path, " output_path=", if (is.null(output_path)) "<cwd>" else output_path, d = d)
 
   for (csv_file in csv_files) {
-    .dw_msg("process_all_csv_files", "processing ", csv_file, v = v)
-    generate_markdown_report(csv_file, country_column, year_column, indicator_column, value_column, output_path, verbose = v, debug = d)
+    .dw_msg("dw_process_all_csv_files", "processing ", csv_file, v = v)
+    dw_generate_markdown_report(csv_file, country_column, year_column, indicator_column, value_column, output_path, verbose = v, debug = d)
   }
 }
 
-# =============================================================================
-# v0.4.5 — dw_-prefixed canonical aliases (issue #42)
-# =============================================================================
+# -----------------------------------------------------------------------------
+# Old names (#363): each is a copy of the function under its new name, whose
+# body first warns once a session that the old name is deprecated. Defined in
+# this file so that a repository that vendors only this file keeps them.
+# -----------------------------------------------------------------------------
 
-#' @rdname generate_markdown_report
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
 #' @export
-dw_generate_markdown_report <- generate_markdown_report
+generate_markdown_report <- dw_generate_markdown_report
+body(generate_markdown_report) <- call("{", quote(.dw_deprecate_once("generate_markdown_report", "dw_generate_markdown_report")), body(dw_generate_markdown_report))
 
-#' @rdname process_all_csv_files
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
 #' @export
-dw_process_all_csv_files <- process_all_csv_files
+process_all_csv_files <- dw_process_all_csv_files
+body(process_all_csv_files) <- call("{", quote(.dw_deprecate_once("process_all_csv_files", "dw_process_all_csv_files")), body(dw_process_all_csv_files))

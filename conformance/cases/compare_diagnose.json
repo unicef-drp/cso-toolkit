@@ -3,7 +3,7 @@
   "title": "dw_compare(diagnose = TRUE) profiles the mismatch the same way",
   "surface": [
     "dw_compare",
-    "dw_diff_profile"
+    "dw_profile_diff"
   ],
   "kind": "json",
   "fixtures": [

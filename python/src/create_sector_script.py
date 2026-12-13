@@ -6,7 +6,7 @@ Python port of ``r/R/create_sector_script.R``.  Unlike the R version
 
 Public entry points:
 
-* :func:`create_sector_script` — generic; configurable layout.
+* :func:`dw_create_sector_script` — generic; configurable layout.
 * :func:`create_dw_sector_script` — DW-Production convention wrapper.
 """
 
@@ -19,7 +19,7 @@ from typing import List, Optional, Sequence, Union
 from .dw_project import _current_user
 
 
-def create_sector_script(
+def dw_create_sector_script(
     sector_name: str,
     sector_code: str,
     base_dir: Union[str, Path] = ".",
@@ -68,7 +68,7 @@ def create_sector_script(
     >>> import tempfile
     >>> from pathlib import Path
     >>> d = tempfile.mkdtemp()
-    >>> path = create_sector_script("WASH", "ws", base_dir=d)
+    >>> path = dw_create_sector_script("WASH", "ws", base_dir=d)
     [OK] Sector script created: ...00_run_ws.py
     >>> Path(path).parts[-2:]
     ('ws', '00_run_ws.py')
@@ -82,7 +82,7 @@ def create_sector_script(
         script_dir.mkdir(parents=True, exist_ok=True)
     except PermissionError as exc:
         raise PermissionError(
-            f"[cso_toolkit.create_sector_script] Cannot create "
+            f"[cso_toolkit.dw_create_sector_script] Cannot create "
             f"{script_dir}.\n"
             f"  Underlying error: {exc.strerror or exc}\n"
             "  Fix: check filesystem permissions, or pass a writable "
@@ -90,7 +90,7 @@ def create_sector_script(
         ) from exc
     if script_path.exists() and not overwrite:
         raise FileExistsError(
-            f"[cso_toolkit.create_sector_script] File already exists: "
+            f"[cso_toolkit.dw_create_sector_script] File already exists: "
             f"{script_path}\n"
             "  Fix: pass overwrite=True to replace it, or delete the "
             "existing script first."
@@ -152,7 +152,7 @@ if not {profile_name}:
 if log_message is None or projectFolder is None:
     raise RuntimeError(
         "[X] Project profile missing required exports (log_message, "
-        "projectFolder). A profile from create_profile() defines both; "
+        "projectFolder). A profile from dw_profile_create() defines both; "
         "add them to a hand-written profile (projectFolder is the folder "
         "the input and output subpaths hang from)."
     )
@@ -223,7 +223,7 @@ def create_dw_sector_script(
 ) -> str:
     """Generate a prefilled sector-run script using DW-Production conventions.
 
-    Thin convenience wrapper around :func:`create_sector_script` that
+    Thin convenience wrapper around :func:`dw_create_sector_script` that
     fills in the DW-Production layout: scripts land at
     ``01_dw_prep/012_codes/<sector_code>/00_run_<sector_code>.py``, input
     under ``01_dw_prep/011_rawdata/<sector_code>``, output under
@@ -232,7 +232,7 @@ def create_dw_sector_script(
     Parameters
     ----------
     sector_name, sector_code, overwrite
-        Forwarded to :func:`create_sector_script`.
+        Forwarded to :func:`dw_create_sector_script`.
     project_root
         Project root that ``base_dir`` is resolved against.
 
@@ -252,7 +252,7 @@ def create_dw_sector_script(
     >>> Path(path).parts[-4:]
     ('01_dw_prep', '012_codes', 'ws', '00_run_ws.py')
     """
-    return create_sector_script(
+    return dw_create_sector_script(
         sector_name=sector_name,
         sector_code=sector_code,
         base_dir=Path(project_root) / "01_dw_prep" / "012_codes",

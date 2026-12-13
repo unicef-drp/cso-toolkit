@@ -62,6 +62,9 @@ dw_save(the_step(deposited), path = file.path(teams, "out", "totals.csv"),
 # 3. The reviewer's session: reads canonical folders, writes to the sandbox
 dw_mode <- "reviewer"
 teamsFolder <- teamsRawData <- teamsWrkData <- sandbox
+# A reviewer never calls a live API: the guard stops the session first
+live_api_refused <- inherits(try(dw_require_no_api(context = "xx/live_fetch"), silent = TRUE),
+                             "try-error")
 
 # 4. Copy the inputs from the deposit, then check them against it
 manifest <- dw_fetch_inputs(local_root = local_inputs, rel_dir = "inputs",
@@ -83,17 +86,17 @@ rerun <- dw_save(the_step(file.path(local_inputs, manifest$file)),
 # 7. Same inputs? Same values? The two files are read here and passed as
 #    data frames: given a sandbox path, a reviewer's dw_use() reads the
 #    canonical copy first.
-previous <- dw_read_provenance(canonical_out)
+previous <- dw_provenance_read(canonical_out)
 inputs <- dw_provenance_diff(previous, rerun)
 cmp <- dw_compare(read.csv(rerun), read.csv(staged), by = "REF_AREA",
                   numeric_value_cols = "OBS_VALUE")
-profile <- dw_diff_profile(cmp, by = "REF_AREA", numeric_value_cols = "OBS_VALUE")
+profile <- dw_profile_diff(cmp, by = "REF_AREA", numeric_value_cols = "OBS_VALUE")
 
 result <- data.frame(
-  step = c("inputs_fetched", "inputs_match_deposit", "staged_in_sandbox",
+  step = c("live_api_refused", "inputs_fetched", "inputs_match_deposit", "staged_in_sandbox",
            "inputs_status", "inputs_changed", "rows_in_rerun", "added",
            "removed", "changed"),
-  value = c(nrow(manifest), tolower(all(check$ok)),
+  value = c(tolower(live_api_refused), nrow(manifest), tolower(all(check$ok)),
             tolower(startsWith(normalizePath(staged), normalizePath(sandbox))),
             inputs$status, tolower(isTRUE(inputs$inputs_changed)),
             cmp$summary$current_rows, cmp$summary$added, cmp$summary$removed,
@@ -133,9 +136,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from cso_toolkit import (_state, dw_check_deposit, dw_compare, dw_diff_profile,
-                         dw_fetch_inputs, dw_provenance_diff, dw_read_provenance, dw_save,
-                         dw_stage, dw_verbosity)
+from cso_toolkit import (_state, dw_check_deposit, dw_compare, dw_profile_diff,
+                         dw_fetch_inputs, dw_provenance_diff, dw_provenance_read,
+                         dw_require_no_api, dw_save, dw_stage, dw_verbosity)
 
 fixtures = Path(os.environ.get("CSO_FIXTURES", "conformance/fixtures"))
 dw_verbosity(verbose=False)
@@ -175,6 +178,12 @@ dw_save(the_step(deposited), str(teams / "out" / "totals.csv"),
 # 3. The reviewer's session: reads canonical folders, writes to the sandbox
 _state.configure(dw_mode="reviewer", teamsFolder=str(sandbox), teamsRawData=str(sandbox),
                  teamsWrkData=str(sandbox))
+# A reviewer never calls a live API: the guard stops the session first
+try:
+    dw_require_no_api(context="xx/live_fetch")
+    live_api_refused = False
+except PermissionError:
+    live_api_refused = True
 
 # 4. Copy the inputs from the deposit, then check them against it
 manifest = dw_fetch_inputs(local_root=str(local_inputs), rel_dir="inputs",
@@ -196,18 +205,18 @@ rerun = dw_save(the_step([local_inputs / f for f in manifest["file"]]),
 # 7. Same inputs? Same values? The two files are read here and passed as
 #    data frames: given a sandbox path, a reviewer's dw_use() reads the
 #    canonical copy first.
-previous = dw_read_provenance(str(canonical_out))
+previous = dw_provenance_read(str(canonical_out))
 inputs = dw_provenance_diff(previous, rerun)
 cmp = dw_compare(pd.read_csv(rerun), pd.read_csv(staged), by=["REF_AREA"],
                  numeric_value_cols=["OBS_VALUE"])
-profile = dw_diff_profile(cmp, by=["REF_AREA"], numeric_value_cols=["OBS_VALUE"])
+profile = dw_profile_diff(cmp, by=["REF_AREA"], numeric_value_cols=["OBS_VALUE"])
 
 summary = cmp["summary"].iloc[0]
 result = pd.DataFrame({
-    "step": ["inputs_fetched", "inputs_match_deposit", "staged_in_sandbox",
+    "step": ["live_api_refused", "inputs_fetched", "inputs_match_deposit", "staged_in_sandbox",
              "inputs_status", "inputs_changed", "rows_in_rerun", "added",
              "removed", "changed"],
-    "value": [len(manifest), str(bool(check["ok"].all())).lower(),
+    "value": [str(live_api_refused).lower(), len(manifest), str(bool(check["ok"].all())).lower(),
               str(Path(staged).resolve().is_relative_to(sandbox.resolve())).lower(),
               inputs["status"], str(bool(inputs["inputs_changed"])).lower(),
               summary["current_rows"], summary["added"], summary["removed"],
@@ -283,7 +292,8 @@ global teamsWrkData "`root'/sandbox"
 
 * 4. A reviewer never calls a live API: the guard stops the session
 capture dw_require_no_api , context("xx/live_fetch")
-assert _rc == 459
+local live_api_refused = cond(_rc == 459, "true", "false")
+assert "`live_api_refused'" == "true"
 
 * 5. Rerun the step on the deposited inputs and save it in the sandbox
 the_step "`deposit'"
@@ -307,7 +317,7 @@ if "`out'" != "" {
     tempname fh
     file open `fh' using "`out'", write text replace
     file write `fh' `""step","value""' _n
-    foreach s in rows_in_rerun added removed changed {
+    foreach s in live_api_refused rows_in_rerun added removed changed {
         file write `fh' `""`s'","``s''""' _n
     }
     file close `fh'
@@ -318,6 +328,7 @@ if "`out'" != "" {
 
 | Step | Result | Stata |
 |---|---|---|
+| `live_api_refused` | true | yes |
 | `inputs_fetched` | 2 | |
 | `inputs_match_deposit` | true | |
 | `staged_in_sandbox` | true | |

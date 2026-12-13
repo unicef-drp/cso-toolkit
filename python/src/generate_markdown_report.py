@@ -2,8 +2,8 @@
 
 Python port of ``r/R/generate_markdown_report.R``.
 
-* :func:`generate_markdown_report` — process a single CSV.
-* :func:`process_all_csv_files` — loop over a folder of CSVs.
+* :func:`dw_generate_markdown_report` — process a single CSV.
+* :func:`dw_process_all_csv_files` — loop over a folder of CSVs.
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ def _summarize(data: pd.DataFrame, group_var: str,
     """Summarise ``value_var`` grouped by ``group_var``."""
     if value_var not in data.columns:
         warnings.warn(
-            f"[cso_toolkit.generate_markdown_report] Column '{value_var}' not found in data. "
+            f"[cso_toolkit.dw_generate_markdown_report] Column '{value_var}' not found in data. "
             f"Skipping summary statistics for '{group_var}'.\n"
             f"  Data columns: {', '.join(map(str, data.columns))}\n"
             "  Fix: pass value_column as one of the data columns; the preamble "
@@ -105,7 +105,7 @@ def _md_table(df: pd.DataFrame) -> str:
     return "\n".join([header, sep, *rows])
 
 
-def generate_markdown_report(
+def dw_generate_markdown_report(
     csv_file_path: Union[str, Path],
     country_column: str,
     year_column: str,
@@ -144,7 +144,7 @@ def generate_markdown_report(
     >>> pd.DataFrame({"countrycode": ["AAA", "AAA", "BBB"], "year": [2020, 2021, 2020],
     ...               "indicator": ["X", "X", "X"], "value": [1.0, 2.0, 3.0]}).to_csv(
     ...     d / "input.csv", index=False)
-    >>> generate_markdown_report(d / "input.csv", country_column="countrycode",
+    >>> dw_generate_markdown_report(d / "input.csv", country_column="countrycode",
     ...                          year_column="year", indicator_column="indicator",
     ...                          value_column="value", output_path=d)
     Markdown report saved to ...input.md
@@ -154,7 +154,7 @@ def generate_markdown_report(
     csv_file_path = Path(csv_file_path)
     if not csv_file_path.exists():
         raise FileNotFoundError(
-            f"[cso_toolkit.generate_markdown_report] Input CSV not found: "
+            f"[cso_toolkit.dw_generate_markdown_report] Input CSV not found: "
             f"{csv_file_path}\n"
             "  Fix: confirm the path; relative paths are resolved against "
             f"the current working directory ({os.getcwd()})."
@@ -163,7 +163,7 @@ def generate_markdown_report(
         data = pd.read_csv(csv_file_path)  # cso-allow: io-read-csv
     except pd.errors.ParserError as exc:
         raise RuntimeError(
-            f"[cso_toolkit.generate_markdown_report] Could not parse "
+            f"[cso_toolkit.dw_generate_markdown_report] Could not parse "
             f"{csv_file_path} as CSV.\n"
             f"  Underlying error: {exc}\n"
             "  Fix: open the file and check for stray quotes / "
@@ -171,7 +171,7 @@ def generate_markdown_report(
         ) from exc
     except UnicodeDecodeError as exc:
         raise RuntimeError(
-            f"[cso_toolkit.generate_markdown_report] {csv_file_path} is "
+            f"[cso_toolkit.dw_generate_markdown_report] {csv_file_path} is "
             "not UTF-8.\n"
             f"  Underlying error: {exc}\n"
             "  Fix: re-export the CSV as UTF-8 or call pd.read_csv with an "
@@ -235,7 +235,7 @@ def generate_markdown_report(
     print(f"Markdown report saved to {out_file}")
 
 
-def process_all_csv_files(
+def dw_process_all_csv_files(
     folder_path: Union[str, Path],
     country_column: str,
     year_column: str,
@@ -246,14 +246,14 @@ def process_all_csv_files(
     """Generate descriptive-statistics reports for every CSV in a folder.
 
     Lists every ``.csv`` file in ``folder_path`` (non-recursive) and
-    calls :func:`generate_markdown_report` on each.
+    calls :func:`dw_generate_markdown_report` on each.
 
     Parameters
     ----------
     folder_path
         Directory containing input CSVs.
     country_column, year_column, indicator_column, value_column
-        Forwarded to :func:`generate_markdown_report`.
+        Forwarded to :func:`dw_generate_markdown_report`.
     output_path
         Output directory for ``.md`` files.
 
@@ -266,7 +266,7 @@ def process_all_csv_files(
     >>> for name in ("ed.csv", "nt.csv"):
     ...     pd.DataFrame({"countrycode": ["AAA"], "year": [2020], "indicator": ["X"],
     ...                   "value": [1.0]}).to_csv(d / name, index=False)
-    >>> process_all_csv_files(d, country_column="countrycode", year_column="year",
+    >>> dw_process_all_csv_files(d, country_column="countrycode", year_column="year",
     ...                       indicator_column="indicator", value_column="value",
     ...                       output_path=d / "reports")
     Processing file: ...ed.csv
@@ -279,7 +279,7 @@ def process_all_csv_files(
     folder = Path(folder_path)
     for csv_file in sorted(folder.glob("*.csv")):
         print(f"Processing file: {csv_file}")
-        generate_markdown_report(
+        dw_generate_markdown_report(
             csv_file, country_column, year_column,
             indicator_column, value_column, output_path,
         )

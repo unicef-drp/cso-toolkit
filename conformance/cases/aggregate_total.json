@@ -1,8 +1,8 @@
 {
   "id": "aggregate_total",
-  "title": "aggregate_data_v2 method = \"total\": additive counts by region and for the world, missing values dropped",
+  "title": "dw_aggregate_data_v2 method = \"total\": additive counts by region and for the world, missing values dropped",
   "surface": [
-    "aggregate_data_v2"
+    "dw_aggregate_data_v2"
   ],
   "kind": "values",
   "fixtures": [
@@ -26,7 +26,7 @@
   "gaps": {
     "stata": {
       "issue": "coverage matrix",
-      "reason": "Stata has no aggregate_data_v2."
+      "reason": "Stata has no dw_aggregate_data_v2."
     }
   },
   "divergences": {}

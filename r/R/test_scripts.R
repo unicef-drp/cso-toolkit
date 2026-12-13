@@ -7,7 +7,7 @@
 #           access). The contract is: scripts should call dw_save /
 #           dw_use / dw_compare / dw_merge for file IO and
 #           dw_api_fetch / dw_api_cached for external access -- never
-#           the raw underlying calls. test_scripts() reports
+#           the raw underlying calls. dw_test_scripts() reports
 #           violations so reviewers can enforce the contract in CI.
 #---------------------------------------------------------------------
 
@@ -141,19 +141,19 @@
 #' d <- tempfile("scripts_")
 #' dir.create(d)
 #' writeLines(c("library(readr)", "x <- read_csv(\"a.csv\")"), file.path(d, "run.R"))
-#' res <- test_scripts(d, verbose = FALSE)
+#' res <- dw_test_scripts(d, verbose = FALSE)
 #' res[, c("line", "rule")]
 #'
 #' \dontrun{
 #' # CI mode: stop with a non-zero exit if any violation is found
-#' test_scripts("01_dw_prep/012_codes", error_on_violation = TRUE)
+#' dw_test_scripts("01_dw_prep/012_codes", error_on_violation = TRUE)
 #' }
-#' @seealso [review_profile()] for the profile-level audit; [dw_save()] /
+#' @seealso [dw_profile_review()] for the profile-level audit; [dw_save()] /
 #'   [dw_use()] and [dw_api_fetch()] (the toolkit functions whose direct
 #'   bypasses this auditor catches).
 #' @family audit
 #' @export
-test_scripts <- function(path,
+dw_test_scripts <- function(path,
                          pattern = "\\.R$",
                          recursive = TRUE,
                          ignore_files = c("dw_io.R", "dw_api.R",
@@ -168,14 +168,14 @@ test_scripts <- function(path,
                          debug = NULL) {
   if (!file.exists(path)) {
     stop(sprintf(
-      "[cso_toolkit.test_scripts] Path not found: %s\n  Fix: pass an existing file or directory. Relative paths resolve against %s.",
+      "[cso_toolkit.dw_test_scripts] Path not found: %s\n  Fix: pass an existing file or directory. Relative paths resolve against %s.",
       path, getwd()
     ), call. = FALSE)
   }
 
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-  .dw_msg("test_scripts", "auditing scripts under ", path, v = v)
-  .dw_dbg("test_scripts", "pattern=", pattern, " recursive=", recursive,
+  .dw_msg("dw_test_scripts", "auditing scripts under ", path, v = v)
+  .dw_dbg("dw_test_scripts", "pattern=", pattern, " recursive=", recursive,
           " custom_rules=", length(if (is.null(custom_rules)) list() else custom_rules), d = d)
 
   # A custom rule lacking a key failed inside grepl() without the envelope;
@@ -185,7 +185,7 @@ test_scripts <- function(path,
     missing_keys <- setdiff(rule_keys, names(r))
     if (length(missing_keys) > 0) {
       stop(sprintf(
-        "[cso_toolkit.test_scripts] A custom rule lacks %s.\n  Why: every rule needs %s.\n  Fix: pass custom_rules = list(list(id = ..., family = ..., pattern = ..., message = ..., suggest = ...)).",
+        "[cso_toolkit.dw_test_scripts] A custom rule lacks %s.\n  Why: every rule needs %s.\n  Fix: pass custom_rules = list(list(id = ..., family = ..., pattern = ..., message = ..., suggest = ...)).",
         paste(missing_keys, collapse = ", "), paste(rule_keys, collapse = ", ")
       ), call. = FALSE)
     }
@@ -208,7 +208,7 @@ test_scripts <- function(path,
   }
 
   rules <- c(.cso_test_rules, if (is.null(custom_rules)) list() else custom_rules)
-  .dw_dbg("test_scripts", "files=", length(files), " rules=", length(rules), d = d)
+  .dw_dbg("dw_test_scripts", "files=", length(files), " rules=", length(rules), d = d)
 
   violations <- vector("list", 0)
 
@@ -281,30 +281,28 @@ test_scripts <- function(path,
     offenders <- utils::head(unique(out$file), 5)
     more <- if (length(unique(out$file)) > 5) sprintf(" (and %d more)", length(unique(out$file)) - 5) else ""
     stop(sprintf(
-      "[cso_toolkit.test_scripts] Contract audit failed: %d violation(s) across %d file(s).\n  Offending files%s:\n    %s\n  Fix: replace raw IO / HTTP calls with their cso-toolkit equivalents (`dw_save` / `dw_use` / `dw_api_fetch`). For the rare legitimate exceptions, append `# cso-allow: <rule-id>` to the offending line.",
+      "[cso_toolkit.dw_test_scripts] Contract audit failed: %d violation(s) across %d file(s).\n  Offending files%s:\n    %s\n  Fix: replace raw IO / HTTP calls with their cso-toolkit equivalents (`dw_save` / `dw_use` / `dw_api_fetch`). For the rare legitimate exceptions, append `# cso-allow: <rule-id>` to the offending line.",
       nrow(out), length(unique(out$file)), more,
       paste(offenders, collapse = "\n    ")
     ), call. = FALSE)
   }
 
-  .dw_msg("test_scripts", "done: ", nrow(out), " violation(s) across ",
+  .dw_msg("dw_test_scripts", "done: ", nrow(out), " violation(s) across ",
           length(unique(out$file)), " file(s)", v = v)
-  .dw_dbg("test_scripts", "by family: io=", sum(out$family == "io"),
+  .dw_dbg("dw_test_scripts", "by family: io=", sum(out$family == "io"),
           " api=", sum(out$family == "api"), d = d)
 
   invisible(out)
 }
 
-# =============================================================================
-# v0.4.5 — dw_-prefixed canonical alias (issue #42)
-# =============================================================================
-# The `test_` prefix collides cosmetically with `testthat::test_*` test
-# naming. A future v0.5.x cycle may rename to `dw_audit_scripts` to
-# surface the intent more clearly (the function audits 00_functions/
-# call sites against the toolkit contract — it is not a unit-test
-# runner). For now, the prefix-only alias keeps the v0.4.5 cleanup
-# additive and back-compat.
+# -----------------------------------------------------------------------------
+# Old names (#363): each is a copy of the function under its new name, whose
+# body first warns once a session that the old name is deprecated. Defined in
+# this file so that a repository that vendors only this file keeps them.
+# -----------------------------------------------------------------------------
 
-#' @rdname test_scripts
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
 #' @export
-dw_test_scripts <- test_scripts
+test_scripts <- dw_test_scripts
+body(test_scripts) <- call("{", quote(.dw_deprecate_once("test_scripts", "dw_test_scripts")), body(dw_test_scripts))

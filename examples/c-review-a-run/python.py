@@ -23,9 +23,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from cso_toolkit import (_state, dw_check_deposit, dw_compare, dw_diff_profile,
-                         dw_fetch_inputs, dw_provenance_diff, dw_read_provenance, dw_save,
-                         dw_stage, dw_verbosity)
+from cso_toolkit import (_state, dw_check_deposit, dw_compare, dw_profile_diff,
+                         dw_fetch_inputs, dw_provenance_diff, dw_provenance_read,
+                         dw_require_no_api, dw_save, dw_stage, dw_verbosity)
 
 fixtures = Path(os.environ.get("CSO_FIXTURES", "conformance/fixtures"))
 dw_verbosity(verbose=False)
@@ -65,6 +65,12 @@ dw_save(the_step(deposited), str(teams / "out" / "totals.csv"),
 # 3. The reviewer's session: reads canonical folders, writes to the sandbox
 _state.configure(dw_mode="reviewer", teamsFolder=str(sandbox), teamsRawData=str(sandbox),
                  teamsWrkData=str(sandbox))
+# A reviewer never calls a live API: the guard stops the session first
+try:
+    dw_require_no_api(context="xx/live_fetch")
+    live_api_refused = False
+except PermissionError:
+    live_api_refused = True
 
 # 4. Copy the inputs from the deposit, then check them against it
 manifest = dw_fetch_inputs(local_root=str(local_inputs), rel_dir="inputs",
@@ -86,18 +92,18 @@ rerun = dw_save(the_step([local_inputs / f for f in manifest["file"]]),
 # 7. Same inputs? Same values? The two files are read here and passed as
 #    data frames: given a sandbox path, a reviewer's dw_use() reads the
 #    canonical copy first.
-previous = dw_read_provenance(str(canonical_out))
+previous = dw_provenance_read(str(canonical_out))
 inputs = dw_provenance_diff(previous, rerun)
 cmp = dw_compare(pd.read_csv(rerun), pd.read_csv(staged), by=["REF_AREA"],
                  numeric_value_cols=["OBS_VALUE"])
-profile = dw_diff_profile(cmp, by=["REF_AREA"], numeric_value_cols=["OBS_VALUE"])
+profile = dw_profile_diff(cmp, by=["REF_AREA"], numeric_value_cols=["OBS_VALUE"])
 
 summary = cmp["summary"].iloc[0]
 result = pd.DataFrame({
-    "step": ["inputs_fetched", "inputs_match_deposit", "staged_in_sandbox",
+    "step": ["live_api_refused", "inputs_fetched", "inputs_match_deposit", "staged_in_sandbox",
              "inputs_status", "inputs_changed", "rows_in_rerun", "added",
              "removed", "changed"],
-    "value": [len(manifest), str(bool(check["ok"].all())).lower(),
+    "value": [str(live_api_refused).lower(), len(manifest), str(bool(check["ok"].all())).lower(),
               str(Path(staged).resolve().is_relative_to(sandbox.resolve())).lower(),
               inputs["status"], str(bool(inputs["inputs_changed"])).lower(),
               summary["current_rows"], summary["added"], summary["removed"],

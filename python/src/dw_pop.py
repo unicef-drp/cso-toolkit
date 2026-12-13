@@ -37,7 +37,7 @@ def dw_pop(
     Convenience wrapper around :func:`cso_toolkit.dw_api_fetch` for the
     World Bank total-population indicator (``SP.POP.TOTL``).  Returns a
     tidy frame suitable for use as a weight column in
-    :func:`aggregate_data_v2` or for merging directly into a
+    :func:`dw_aggregate_data_v2` or for merging directly into a
     country-level dataset.
 
     When ``year`` is ``None`` (the default), only the latest available

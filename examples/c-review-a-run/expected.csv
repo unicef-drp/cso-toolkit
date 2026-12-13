@@ -1,4 +1,5 @@
 step,value
+live_api_refused,true
 inputs_fetched,2
 inputs_match_deposit,true
 staged_in_sandbox,true

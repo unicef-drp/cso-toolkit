@@ -10,7 +10,7 @@ import logging
 
 import pytest
 
-from cso_toolkit import _state, dw_read_provenance, dw_verbosity
+from cso_toolkit import _state, dw_provenance_read, dw_verbosity
 
 
 @pytest.fixture(autouse=True)
@@ -60,18 +60,18 @@ def test_dw_verbosity_sets_the_logger_level(_logger_level, capsys):
 
 def test_a_helper_left_at_none_follows_the_session(tmp_path, capsys):
     missing = tmp_path / "out.csv"   # no sidecar: the helper says so when verbose
-    assert dw_read_provenance(missing) is None
-    assert "[cso_toolkit.dw_read_provenance] no provenance sidecar" in capsys.readouterr().out
+    assert dw_provenance_read(missing) is None
+    assert "[cso_toolkit.dw_provenance_read] no provenance sidecar" in capsys.readouterr().out
 
     dw_verbosity(verbose=False)
     capsys.readouterr()
-    dw_read_provenance(missing)
+    dw_provenance_read(missing)
     assert capsys.readouterr().out == ""                            # quiet session
-    dw_read_provenance(missing, verbose=True)
+    dw_provenance_read(missing, verbose=True)
     assert "no provenance sidecar" in capsys.readouterr().out       # the call overrides
 
     dw_verbosity(debug=True)
     capsys.readouterr()
-    dw_read_provenance(missing)
+    dw_provenance_read(missing)
     out = capsys.readouterr().out
     assert "sidecar=" in out and "no provenance sidecar" in out     # detail, and verbose implied

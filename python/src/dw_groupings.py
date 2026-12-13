@@ -9,7 +9,7 @@ thematic set of countries (a World Bank income group, the small island
 developing States); a grouping is one family of groups.
 
 :func:`dw_aggregate_groupings` uses that map to append one aggregate row per
-group to a country-level table, through :func:`aggregate_data_v2`.
+group to a country-level table, through :func:`dw_aggregate_data_v2`.
 
 Source and pinning (as in R):
 
@@ -43,7 +43,7 @@ from typing import Dict, List, Optional, Sequence, Union
 import pandas as pd
 
 from . import _state
-from .aggregate_data import aggregate_data_v2
+from .aggregate_data import dw_aggregate_data_v2
 from .dw_io import _url_to_frozen_path, _write_remote_provenance
 from .dw_pop import dw_pop
 from .dw_project import _sha256_file
@@ -66,7 +66,7 @@ _COLUMNS = ("is_latest", "unicef_root_code", "unicef_aggregate_code",
             "country_iso3", "native_aggregate_name", "native_country_name",
             "unicef_country_name")
 
-#: aggregate_data_v2's output columns, which `value` must not be named.
+#: dw_aggregate_data_v2's output columns, which `value` must not be named.
 _AGGREGATE_META_COLS = ("Aggregate", "Pop_Covered", "Country_Coverage", "Total_Countries",
                         "Total_Population", "Data_Population", "Number_Affected")
 
@@ -610,7 +610,7 @@ def dw_aggregate_groupings(
 
     Takes the map of groups and member countries from :func:`dw_groupings`,
     computes the aggregate of ``data`` for each group via
-    :func:`aggregate_data_v2`, and returns the input rows with the group rows
+    :func:`dw_aggregate_data_v2`, and returns the input rows with the group rows
     appended.  By default every grouping of the release is aggregated, with
     the three derived groups :func:`dw_groupings` documents; a country counts
     once in each group it belongs to.  Pass ``groupings`` when one grouping is
@@ -633,12 +633,12 @@ def dw_aggregate_groupings(
         Country-level frame with ``REF_AREA`` (ISO3), the ``value`` column
         and every column in ``by``.
     value
-        Column to aggregate.  Must not be one of aggregate_data_v2's output
+        Column to aggregate.  Must not be one of dw_aggregate_data_v2's output
         names (``Aggregate``, ``Pop_Covered``, ...).
     weight
         ``"population"`` (default) or the name of a weight column in ``data``.
     method
-        Aggregation method passed to :func:`aggregate_data_v2`.
+        Aggregation method passed to :func:`dw_aggregate_data_v2`.
     groupings
         Grouping code(s) to aggregate to, or ``None`` (default) for every
         grouping of the release.
@@ -659,7 +659,7 @@ def dw_aggregate_groupings(
     pd.DataFrame
         The rows of ``data``, unchanged and first, then one row per group and
         ``by`` tuple, with the group code in ``REF_AREA``, the aggregate in the
-        ``value`` column and aggregate_data_v2's coverage columns.
+        ``value`` column and dw_aggregate_data_v2's coverage columns.
 
     Examples
     --------
@@ -725,7 +725,7 @@ def dw_aggregate_groupings(
         )
     if value in _AGGREGATE_META_COLS:
         raise ValueError(
-            f"[cso_toolkit.{fn}] `value=\"{value}\"` collides with an aggregate_data_v2 metadata "
+            f"[cso_toolkit.{fn}] `value=\"{value}\"` collides with an dw_aggregate_data_v2 metadata "
             "column.\n"
             f"  Reserved names: {', '.join(_AGGREGATE_META_COLS)}\n"
             f"  Fix: rename the value column on your input frame before calling {fn}(), then pass "
@@ -774,7 +774,7 @@ def dw_aggregate_groupings(
         joined = joined[joined["GROUP"].notna()]
 
     # 4. Aggregate per group and `by` tuple.
-    regional = aggregate_data_v2(joined, value=value, weight=weight_col, by=["GROUP", *by],
+    regional = dw_aggregate_data_v2(joined, value=value, weight=weight_col, by=["GROUP", *by],
                                  country_id="REF_AREA", global_=False, method=method,
                                  coverage_threshold=None, validate=False)
     regional = regional.rename(columns={"GROUP": "REF_AREA", "Aggregate": value})

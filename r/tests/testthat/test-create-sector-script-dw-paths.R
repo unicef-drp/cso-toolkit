@@ -1,4 +1,4 @@
-# #28 regression: the DW-Production wrapper of create_sector_script
+# #28 regression: the DW-Production wrapper of dw_create_sector_script
 # must scaffold sector scripts whose input/output paths point at the
 # canonical DW layout (011_rawdata / 013_wrkdata), and whose profile
 # sentinel references a global that actually exists in

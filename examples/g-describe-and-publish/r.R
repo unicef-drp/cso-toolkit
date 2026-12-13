@@ -32,11 +32,11 @@ for (api in c("wb", "unsd_sdg")) {
 dw_mode <- "producer"
 
 # 2. A report for one output, then one for every output in the folder
-generate_markdown_report(file.path(outputs, "dw_xx_example.csv"),
+dw_generate_markdown_report(file.path(outputs, "dw_xx_example.csv"),
                          country_column = "REF_AREA", year_column = "TIME_PERIOD",
                          indicator_column = "INDICATOR", value_column = "OBS_VALUE",
                          output_path = file.path(root, "report"))
-process_all_csv_files(outputs, country_column = "REF_AREA", year_column = "TIME_PERIOD",
+dw_process_all_csv_files(outputs, country_column = "REF_AREA", year_column = "TIME_PERIOD",
                       indicator_column = "INDICATOR", value_column = "OBS_VALUE",
                       output_path = file.path(root, "reports"))
 reports <- sort(list.files(file.path(root, "reports"), pattern = "\\.md$"))

@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 import cso_toolkit
+from cso_toolkit._deprecation import RENAMED
 
 REPO = Path(__file__).resolve().parents[2]
 EXAMPLES = REPO / "examples"
@@ -68,8 +69,8 @@ def test_the_use_cases_call_every_public_function():
     used: set[str] = set()
     for script in EXAMPLES.glob("*/python.py"):
         used |= set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", script.read_text(encoding="utf-8")))
-    # An alias counts as its function: dw_aggregate_data is aggregate_data.
+    # An alias counts as its function: dw_aggregate_data is dw_aggregate_data.
     seen = {id(getattr(cso_toolkit, n)) for n in used if hasattr(cso_toolkit, n)}
     missing = [n for n in cso_toolkit.__all__
-               if callable(getattr(cso_toolkit, n)) and n not in used and id(getattr(cso_toolkit, n)) not in seen]
+               if callable(getattr(cso_toolkit, n)) and n not in RENAMED and n not in used and id(getattr(cso_toolkit, n)) not in seen]
     assert missing == []

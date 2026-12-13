@@ -30,7 +30,7 @@ by `by`.}
 treated as an existing column in `data`.}
 
 \item{method}{Character.  Aggregation method forwarded to
-[aggregate_data_v2()].  Default `"weighted_mean"`.}
+[dw_aggregate_data_v2()].  Default `"weighted_mean"`.}
 
 \item{groupings}{Character vector of grouping codes to aggregate to
 (for example `"UNICEF_REP_REG_GLOBAL"`), or `NULL` (default) for
@@ -60,13 +60,13 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 A tibble containing the original country-level rows of
   `data` plus one row per group per `by` tuple.  Group rows carry
   the group code in `REF_AREA`; coverage metadata columns from
-  `aggregate_data_v2()` (`Pop_Covered`, `Country_Coverage`, ...)
+  `dw_aggregate_data_v2()` (`Pop_Covered`, `Country_Coverage`, ...)
   propagate.
 }
 \description{
 Takes the map of groups and member countries from [dw_groupings()],
 computes the aggregate of `data` for each group via
-[aggregate_data_v2()], and returns the input tibble with the group
+[dw_aggregate_data_v2()], and returns the input tibble with the group
 rows appended.  A group is a geographic region (a UNICEF or UN SDG
 region) or a thematic set of countries (a World Bank income group,
 the small island developing States).
@@ -136,7 +136,7 @@ unicef <- dw_aggregate_groupings(national, value = "OBS_VALUE",
 }
 \seealso{
 [dw_groupings()] (the map of groups and countries); [dw_pop()]
-  (population denominators); [aggregate_data_v2()] (the underlying
+  (population denominators); [dw_aggregate_data_v2()] (the underlying
   aggregator).
 
 Other demographics: 

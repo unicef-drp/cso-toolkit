@@ -4,7 +4,7 @@
 #
 # Take the map of groups and member countries from [dw_groupings()] (every
 # grouping by default) and use it to compute group aggregates of a
-# country-level dataset via [aggregate_data_v2()].  A group is a
+# country-level dataset via [dw_aggregate_data_v2()].  A group is a
 # geographic region (a UNICEF or UN SDG region) or a thematic set of
 # countries (a World Bank income group, the small island developing
 # States), which is why the function says "groupings" and not "regions".
@@ -14,7 +14,7 @@
 #      reads the frozen release file at a pinned commit.
 #   2. When `weight = "population"` (the default), pull population
 #      denominators via `dw_pop()` and merge them into `data`.
-#   3. For each group, run `aggregate_data_v2()` with
+#   3. For each group, run `dw_aggregate_data_v2()` with
 #      `method = method` and the user-supplied `by` columns.
 #   4. Concatenate the original country-level rows with the new
 #      group rows so downstream consumers see a single tibble.
@@ -32,7 +32,7 @@
 #'
 #' Takes the map of groups and member countries from [dw_groupings()],
 #' computes the aggregate of `data` for each group via
-#' [aggregate_data_v2()], and returns the input tibble with the group
+#' [dw_aggregate_data_v2()], and returns the input tibble with the group
 #' rows appended.  A group is a geographic region (a UNICEF or UN SDG
 #' region) or a thematic set of countries (a World Bank income group,
 #' the small island developing States).
@@ -71,7 +71,7 @@
 #'   `"population"` triggers a [dw_pop()] merge; any other string is
 #'   treated as an existing column in `data`.
 #' @param method Character.  Aggregation method forwarded to
-#'   [aggregate_data_v2()].  Default `"weighted_mean"`.
+#'   [dw_aggregate_data_v2()].  Default `"weighted_mean"`.
 #' @param groupings Character vector of grouping codes to aggregate to
 #'   (for example `"UNICEF_REP_REG_GLOBAL"`), or `NULL` (default) for
 #'   every grouping of the release.  See [dw_groupings()].
@@ -88,7 +88,7 @@
 #' @return A tibble containing the original country-level rows of
 #'   `data` plus one row per group per `by` tuple.  Group rows carry
 #'   the group code in `REF_AREA`; coverage metadata columns from
-#'   `aggregate_data_v2()` (`Pop_Covered`, `Country_Coverage`, ...)
+#'   `dw_aggregate_data_v2()` (`Pop_Covered`, `Country_Coverage`, ...)
 #'   propagate.
 #'
 #' @examples
@@ -128,7 +128,7 @@
 #'                                  groupings = "UNICEF_REP_REG_GLOBAL")
 #' }
 #' @seealso [dw_groupings()] (the map of groups and countries); [dw_pop()]
-#'   (population denominators); [aggregate_data_v2()] (the underlying
+#'   (population denominators); [dw_aggregate_data_v2()] (the underlying
 #'   aggregator).
 #' @family demographics
 #' @param verbose Logical or `NULL`. Show high-level progress and result
@@ -166,7 +166,7 @@ dw_aggregate_groupings <- function(data,
 		     call. = FALSE)
 	}
 	# Upfront validation: REF_AREA + `value` + every `by` column must be
-	# present in `data` before the aggregator runs.  `aggregate_data_v2`
+	# present in `data` before the aggregator runs.  `dw_aggregate_data_v2`
 	# is called with `validate = FALSE` below for performance, so missing
 	# `by` columns would otherwise surface as a low-level tidyselect
 	# error instead of the toolkit envelope -- catch them here.
@@ -180,9 +180,9 @@ dw_aggregate_groupings <- function(data,
 		), call. = FALSE)
 	}
 	# Guard against the value-arg colliding with one of
-	# aggregate_data_v2's hardcoded output column names. Without this
+	# dw_aggregate_data_v2's hardcoded output column names. Without this
 	# check, the collision would surface as an obscure dplyr::if_else()
-	# error from inside the aggregator (because aggregate_data_v2 would
+	# error from inside the aggregator (because dw_aggregate_data_v2 would
 	# try to compute a metadata column under the same name as the value
 	# column it's also referencing). Fire the envelope here, before the
 	# aggregator gets called. (Copilot, PR #77.)
@@ -192,7 +192,7 @@ dw_aggregate_groupings <- function(data,
 	)
 	if (value %in% aggregate_meta_cols) {
 		stop(sprintf(
-			"[cso_toolkit.dw_aggregate_groupings] `value = \"%s\"` collides with an aggregate_data_v2 metadata column.\n  Reserved names: %s\n  Fix: rename the value column on your input tibble before calling dw_aggregate_groupings(), then pass the new name as `value =`.",
+			"[cso_toolkit.dw_aggregate_groupings] `value = \"%s\"` collides with an dw_aggregate_data_v2 metadata column.\n  Reserved names: %s\n  Fix: rename the value column on your input tibble before calling dw_aggregate_groupings(), then pass the new name as `value =`.",
 			value,
 			paste(aggregate_meta_cols, collapse = ", ")
 		), call. = FALSE)
@@ -300,10 +300,10 @@ dw_aggregate_groupings <- function(data,
 	}
 
 	# --- 4. Aggregate per group ---------------------------------------------
-	# aggregate_data_v2 takes a single `by` and treats GROUP as one of the
+	# dw_aggregate_data_v2 takes a single `by` and treats GROUP as one of the
 	# grouping vars.  We pass `c(by, "GROUP")` so each region/by tuple
 	# gets its own row.
-	regional <- aggregate_data_v2(
+	regional <- dw_aggregate_data_v2(
 		data               = joined,
 		value              = value,
 		weight             = weight_col,
@@ -322,12 +322,12 @@ dw_aggregate_groupings <- function(data,
 	}
 	# Rename Aggregate -> caller's `value` so regional rows carry the
 	# regional value in the same column as the country-level rows. Pre-#27
-	# `aggregate_data_v2()` always produces an output column literally
+	# `dw_aggregate_data_v2()` always produces an output column literally
 	# named "Aggregate"; without this rename, `bind_rows(data, regional)`
 	# below would leave the caller's value column NA for regional rows
 	# and stash the regional value in a parallel `Aggregate` column. The
 	# upstream guard at the top of dw_aggregate_groupings() already refused the case
-	# where `value` matches one of aggregate_data_v2's metadata names,
+	# where `value` matches one of dw_aggregate_data_v2's metadata names,
 	# so this rename cannot create a duplicate column.
 	if ("Aggregate" %in% names(regional)) {
 		names(regional)[names(regional) == "Aggregate"] <- value
@@ -346,9 +346,6 @@ dw_aggregate_groupings <- function(data,
 	.dw_msg("dw_aggregate_groupings", "returned ", nrow(out), " rows (", length(unique(out$REF_AREA)), " areas incl. groups)", v = v)
 	out
 }
-
-# Deprecated names that have already warned in this session.
-.dw_deprecated_seen <- new.env(parent = emptyenv())
 
 #' Deprecated name of dw_aggregate_groupings()
 #'

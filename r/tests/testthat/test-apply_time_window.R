@@ -1,4 +1,4 @@
-# apply_time_window(): each country's latest year if it falls in the window
+# dw_apply_time_window(): each country's latest year if it falls in the window
 # (bounds inclusive, the first of tied rows), exempt countries kept whatever
 # their year, excluded countries dropped, and every user column kept.
 # Mirrors python/tests/test_apply_time_window.py (QA revisit,
@@ -26,7 +26,7 @@ tw_example <- function() {
 }
 
 tw <- function(d = tw_example(), ...) {
-  out <- as.data.frame(apply_time_window(d, start_year = 2016, end_year = 2020,
+  out <- as.data.frame(dw_apply_time_window(d, start_year = 2016, end_year = 2020,
                                          exemptions = "CCC", exclusions = "DDD",
                                          verbose = FALSE, ...))
   out[order(out$REF_AREA), , drop = FALSE]
@@ -50,7 +50,7 @@ test_that("other column names, and years given as text, work the same", {
   d <- tw_example()
   names(d)[1:2] <- c("iso3", "year")
   d$year <- as.character(d$year)
-  out <- as.data.frame(apply_time_window(d, country_col = "iso3", time_col = "year",
+  out <- as.data.frame(dw_apply_time_window(d, country_col = "iso3", time_col = "year",
                                          start_year = 2016, end_year = 2020,
                                          exemptions = "CCC", exclusions = "DDD",
                                          verbose = FALSE))
@@ -60,7 +60,7 @@ test_that("other column names, and years given as text, work the same", {
 })
 
 test_that("without exemptions an out-of-window country is dropped", {
-  out <- as.data.frame(apply_time_window(tw_example(), start_year = 2016, end_year = 2020,
+  out <- as.data.frame(dw_apply_time_window(tw_example(), start_year = 2016, end_year = 2020,
                                          verbose = FALSE))
   expect_identical(sort(unique(out$REF_AREA)), c("AAA", "DDD", "EEE", "FFF"))
 })
@@ -74,7 +74,7 @@ test_that("fractional years: rounded down for the window, ranked as given", {
   d <- data.frame(REF_AREA = c("HHH", "HHH", "III", "JJJ"),
                   TIME_PERIOD = c(2019.2, 2019.8, 2015.9, 2020.5),
                   OBS_VALUE = c(1, 2, 3, 4), stringsAsFactors = FALSE)
-  out <- as.data.frame(apply_time_window(d, start_year = 2016, end_year = 2020,
+  out <- as.data.frame(dw_apply_time_window(d, start_year = 2016, end_year = 2020,
                                          verbose = FALSE))
   expect_identical(out$REF_AREA, c("HHH", "JJJ"))
   expect_identical(out$TIME_PERIOD, c(2019.8, 2020.5))
@@ -84,7 +84,7 @@ test_that("a year that is not a number ranks last; an exempt country keeps it", 
   d <- data.frame(REF_AREA = c("AAA", "KKK", "LLL", "MMM", "MMM"),
                   TIME_PERIOD = c("2019", "unknown", "unknown", "2018", "unknown"),
                   OBS_VALUE = c(1, 2, 3, 4, 5), stringsAsFactors = FALSE)
-  out <- suppressWarnings(as.data.frame(apply_time_window(
+  out <- suppressWarnings(as.data.frame(dw_apply_time_window(
     d, start_year = 2016, end_year = 2020, exemptions = "KKK", verbose = FALSE)))
   out <- out[order(out$REF_AREA), ]
   expect_identical(out$REF_AREA, c("AAA", "KKK", "MMM"))

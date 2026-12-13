@@ -133,6 +133,60 @@
 .dw_dbg <- function(fn, ..., d = FALSE)
 	if (isTRUE(d)) message("[cso_toolkit.", fn, ":debug] ", ...)
 
+#' Old names of renamed functions
+#'
+#' Up to v0.15.0 these functions had other names. They were renamed so that
+#' every exported function starts with \code{dw_} and a family of functions puts
+#' the family first (\code{dw_profile_*}, \code{dw_provenance_*}). The old names still
+#' work: each runs the function under its new name, with the same arguments,
+#' and warns once a session. They will be removed in a later minor release.
+#'
+#' \tabular{ll}{
+#'    Old name \tab New name \cr
+#'    \code{aggregate_data()} \tab \code{\link[=dw_aggregate_data]{dw_aggregate_data()}} \cr
+#'    \code{aggregate_data_v2()} \tab \code{\link[=dw_aggregate_data_v2]{dw_aggregate_data_v2()}} \cr
+#'    \code{apply_time_window()} \tab \code{\link[=dw_apply_time_window]{dw_apply_time_window()}} \cr
+#'    \code{generate_agg_footnote()} \tab \code{\link[=dw_generate_agg_footnote]{dw_generate_agg_footnote()}} \cr
+#'    \code{generate_markdown_report()} \tab \code{\link[=dw_generate_markdown_report]{dw_generate_markdown_report()}} \cr
+#'    \code{process_all_csv_files()} \tab \code{\link[=dw_process_all_csv_files]{dw_process_all_csv_files()}} \cr
+#'    \code{create_sector_script()} \tab \code{\link[=dw_create_sector_script]{dw_create_sector_script()}} \cr
+#'    \code{test_scripts()} \tab \code{\link[=dw_test_scripts]{dw_test_scripts()}} \cr
+#'    \code{create_profile()} \tab \code{\link[=dw_profile_create]{dw_profile_create()}} \cr
+#'    \code{dw_create_profile()} \tab \code{\link[=dw_profile_create]{dw_profile_create()}} \cr
+#'    \code{review_profile()} \tab \code{\link[=dw_profile_review]{dw_profile_review()}} \cr
+#'    \code{dw_review_profile()} \tab \code{\link[=dw_profile_review]{dw_profile_review()}} \cr
+#'    \code{dw_read_provenance()} \tab \code{\link[=dw_provenance_read]{dw_provenance_read()}} \cr
+#'    \code{dw_diff_profile()} \tab \code{\link[=dw_profile_diff]{dw_profile_diff()}} \cr
+#' }
+#'
+#' @name csotoolkit-deprecated
+#' @keywords internal
+NULL
+
+# Old names that have already warned in this session (dw_regions() and the
+# names renamed in #363). Here because dw_io.R is always loaded, also when a
+# consuming repository sources the files it vendors one by one.
+.dw_deprecated_seen <- new.env(parent = emptyenv())
+
+#' Warn, once a session, that a function's old name is deprecated
+#'
+#' Each old name is defined next to its function as a copy of it whose body
+#' starts with this call, so it takes the same arguments and does the same.
+#'
+#' @param old,new The old and the new name, without parentheses.
+#' @return `NULL`, invisibly.
+#' @keywords internal
+#' @noRd
+.dw_deprecate_once <- function(old, new) {
+	if (!isTRUE(.dw_deprecated_seen[[old]])) {
+		assign(old, TRUE, envir = .dw_deprecated_seen)
+		warning(sprintf(paste0("[cso_toolkit.%s] %s() is deprecated; use %s(), the same function under its new name.\n",
+		                       "  Fix: rename the call to %s(). %s() will be removed in a later minor release."),
+		                old, old, new, new, old), call. = FALSE)
+	}
+	invisible(NULL)
+}
+
 #' Set toolkit verbosity for the session
 #'
 #' @param verbose TRUE/FALSE -- show high-level progress + results (default TRUE).
@@ -2684,7 +2738,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' `<label>_summary.csv`, `<label>_added_rows.csv`,
 #' `<label>_removed_rows.csv`, `<label>_changed_rows.csv` (and, with
 #' `diagnose = TRUE`, `<label>_profile.txt`). Default `NULL` (don't write).
-#' @param diagnose Logical. `TRUE` adds `profile`, from [dw_diff_profile()]:
+#' @param diagnose Logical. `TRUE` adds `profile`, from [dw_profile_diff()]:
 #'   which columns differ, how far the numeric values moved, and which key
 #'   values the changed, added and removed rows concentrate on; and prints
 #'   it. Default `FALSE`.
@@ -2886,7 +2940,7 @@ dw_compare <- function(current, reference,
 
 	out <- list(summary = summary_tbl, added = added, removed = removed, changed = changed)
 	if (isTRUE(diagnose)) {
-		out$profile <- dw_diff_profile(out, by = by, numeric_value_cols = numeric_value_cols)
+		out$profile <- dw_profile_diff(out, by = by, numeric_value_cols = numeric_value_cols)
 		if (length(out$profile$text)) {
 			.dw_msg("dw_compare", label, " profile:\n", paste(out$profile$text, collapse = "\n"), v = v)
 		}
@@ -2951,9 +3005,9 @@ dw_compare <- function(current, reference,
 #'                         OBS_VALUE = c(1, 2, 4))
 #' cmp <- dw_compare(current, reference, by = "REF_AREA",
 #'                   numeric_value_cols = "OBS_VALUE")
-#' cat(dw_diff_profile(cmp, by = "REF_AREA",
+#' cat(dw_profile_diff(cmp, by = "REF_AREA",
 #'                     numeric_value_cols = "OBS_VALUE")$text, sep = "\n")
-dw_diff_profile <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
+dw_profile_diff <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 	q <- function(x) {
 		x <- x[is.finite(x)]
 		if (!length(x)) return(rep(NA_real_, 4))
@@ -3528,3 +3582,15 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 	}
 	lineage
 }
+
+# -----------------------------------------------------------------------------
+# Old names (#363): each is a copy of the function under its new name, whose
+# body first warns once a session that the old name is deprecated. Defined in
+# this file so that a repository that vendors only this file keeps them.
+# -----------------------------------------------------------------------------
+
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
+#' @export
+dw_diff_profile <- dw_profile_diff
+body(dw_diff_profile) <- call("{", quote(.dw_deprecate_once("dw_diff_profile", "dw_profile_diff")), body(dw_profile_diff))
