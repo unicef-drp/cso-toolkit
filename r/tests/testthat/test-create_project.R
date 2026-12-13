@@ -161,6 +161,17 @@ test_that("AUDIT_MODE: a violation warns in a research project, fails in officia
 	expect_true(any(grepl("AUDIT_MODE is \"strict\"", bad$out, fixed = TRUE)))
 })
 
+test_that("REG-413: a fresh project of each kind has no contract-audit findings", {
+	# The template's tools/check.R and tests read YAML and JSON directly on
+	# purpose (they run without the toolkit), so those lines carry
+	# `# cso-allow:`. Mirror: python/tests/test_create_project.py.
+	for (create in list(create_research_project, create_official_stats_project)) {
+		root <- new_root()
+		create(root, collaboration = "single-producer", verbose = FALSE)
+		expect_identical(nrow(dw_test_scripts(root, verbose = FALSE)), 0L)
+	}
+})
+
 test_that("official stats: the deposit stages are ignored, their sidecars kept", {
 	skip_if(!nzchar(Sys.which("git")), "git not installed")
 	root <- new_root()
