@@ -316,6 +316,75 @@ assert _N == 5 & REF_AREA[4] == "UNICEF_ESA" & value[4] == 17.5 & REF_AREA[5] ==
 global dw_frozen_root ""
 global dw_grouping_ref ""
 
+* dw_provenance_read and dw_provenance_diff: an output saved with its inputs
+clear
+quietly set obs 2
+gen str3 REF_AREA = cond(_n == 1, "AAA", "BBB")
+gen str5 INDICATOR = "ED_01"
+gen double OBS_VALUE = _n
+dw_save, filename(dw_ed_edu.csv) path("$teamsWrkData/ed") idvars(REF_AREA INDICATOR) inputs(a.csv aaa) overwrite
+dw_provenance_read "$teamsWrkData/ed/dw_ed_edu.csv"
+display "`r(sha256)'  `r(n_inputs)' inputs: `r(inputs_files)'"
+assert "`r(inputs_files)'" == "a.csv"
+dw_provenance_read "$teamsWrkData/ed/dw_ed_edu.csv", saving("`c(tmpdir)'/previous") replace
+local out "$teamsWrkData/ed/dw_ed_edu.csv"
+dw_provenance_read "`out'", saving("`c(tmpdir)'/previous") replace
+* ... the pipeline runs and saves `out' again with dw_save, inputs() ...
+dw_save, filename(dw_ed_edu.csv) path("$teamsWrkData/ed") idvars(REF_AREA INDICATOR) inputs(a.csv aaa2) overwrite
+dw_provenance_diff, previous("`c(tmpdir)'/previous") current("`out'")
+if "`r(status)'" == "inputs_changed" display "changed: `r(inputs_changed)'"
+assert "`r(status)'" == "inputs_changed" & "`r(inputs_changed)'" == "a.csv"
+
+* dw_profile_diff: two files in the working folder
+local here "`c(pwd)'"
+quietly cd "`d'/tmp"
+clear
+quietly set obs 2
+gen str3 REF_AREA = cond(_n == 1, "AAA", "BBB")
+gen TIME_PERIOD = 2020
+gen double OBS_VALUE = _n
+quietly save deposit.dta, replace
+quietly replace OBS_VALUE = OBS_VALUE * 2
+quietly save new.dta, replace
+dw_profile_diff, current("new.dta") reference("deposit.dta") idvars(REF_AREA TIME_PERIOD) numericvars(OBS_VALUE)
+matrix list r(diag_magnitude)
+assert "`r(diag_columns)'" == "OBS_VALUE"
+quietly cd "`here'"
+
+* dw_check_deposit, dw_fetch_inputs: a deposit on Teams, made here
+global repo "`d'/repo"
+global teamsFolderCanonical "`d'/teams"
+_dw_files mkdir "$teamsFolderCanonical/02_inputs/targets/2024"
+_dw_files mkdir "$repo/inputs/2024"
+clear
+quietly set obs 2
+gen str3 REF_AREA = cond(_n == 1, "AAA", "BBB")
+gen double target = _n
+quietly export delimited using "$teamsFolderCanonical/02_inputs/targets/2024/targets.csv", replace
+copy "$teamsFolderCanonical/02_inputs/targets/2024/targets.csv" "$repo/inputs/2024/targets.csv"
+dw_check_deposit "$repo/inputs/2024/targets.csv", localroot("$repo/inputs") reldir("02_inputs/targets")
+assert r(n_ok) == 1
+capture frame drop inputs
+dw_fetch_inputs, localroot("$repo/02_inputs/targets") reldir("02_inputs/targets") pattern("\.csv$") frame(inputs)
+local in `"`r(inputs)'"'
+* ... the pipeline ...
+dw_save, filename(targets.csv) path("$teamsWrkData/ed") idvars(REF_AREA) inputs(`in')
+confirm file "$repo/02_inputs/targets/2024/targets.csv"
+frame drop inputs
+global repo ""
+global teamsFolderCanonical ""
+
+* dw_stage: outside reviewer mode it returns the path it is given
+_dw_files mkdir "$teamsRawDataCanonical/nt"
+clear
+quietly set obs 1
+gen str3 id = "AAA"
+gen value = 1
+quietly export delimited using "$teamsRawDataCanonical/nt/regions.csv", replace
+dw_stage "$teamsRawDataCanonical/nt/regions.csv"
+import delimited using "`r(path)'", clear
+assert _N == 1 & id == "AAA"
+
 display as result "PASS: the help-file examples run."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

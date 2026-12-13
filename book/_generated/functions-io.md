@@ -9,9 +9,9 @@
 | `dw_merge` | Yes | Yes | Yes |
 | `dw_isid` | Yes | Yes | Yes; also run by `dw_save` through Stata's `isid` on `idvars()` |
 | `dw_verify_z` | Yes | Yes | Yes; `dw_use` also checks the Z: copy on canonical reads |
-| `dw_stage` | Yes | Yes | n/a (a Stata reviewer reads canonical inputs in place) |
-| `dw_fetch_inputs` | Yes | Yes | Route via R or Python (#152) |
-| `dw_check_deposit` | Yes | Yes | Route via R or Python (#152) |
+| `dw_stage` | Yes | Yes | Yes: `dw_stage "path"` stages into the sandbox in reviewer mode; its `.staged.json` sidecar verifies in R and Python too |
+| `dw_fetch_inputs` | Yes | Yes | Yes: the manifest in `r()` and, with `frame()`, a frame; `r(inputs)` feeds `dw_save, inputs()` |
+| `dw_check_deposit` | Yes | Yes | Yes: the report in `r()` and, with `frame()`, a frame |
 | `dw_provenance_read` | Yes | Yes | Yes: `dw_provenance_read "path"` returns the sidecar in `r()`; `saving()` keeps a copy for the next comparison |
 | `dw_provenance_diff` | Yes | Yes | Yes: `dw_provenance_diff, previous() current()`, the same five statuses; `dw_save`'s `inputs()` records the input files and their SHA-256 |
 | `dw_collaboration` | Yes | Yes | Yes (`dw_collaboration.ado`, #168) |

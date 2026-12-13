@@ -21,6 +21,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   parity cases `provenance_diff_status` and `compare_diagnose` now run in
   Stata. The internal JSON reader returns an array's length. Additive:
   no default changes.
+- **Stata: inputs kept in the deposit, and reviewer staging.** Stata gains
+  `dw_fetch_inputs` and `dw_check_deposit`, which give the manifest and the
+  per-file report R and Python give (`match`, `differs`, `missing`,
+  `no access`), in `r()` and, with `frame()`, as a frame;
+  `dw_fetch_inputs`' `r(inputs)` feeds `dw_save, inputs()`. Stata also
+  gains `dw_stage`: a reviewer stages a canonical input into the sandbox,
+  with the `.staged.json` sidecar R and Python write, so a file staged in
+  one language verifies in the others; a canonical or Z: target stops
+  before any I/O. The parity cases `deposit_fetch_inputs`,
+  `stage_lifecycle` and `stage_canonical_target` now run in Stata, and the
+  help-file examples of the six Stata commands added since v0.16.0 run in
+  `test_examples.do`. Additive.
 
 ## v0.16.0 (2026-12-13)
 

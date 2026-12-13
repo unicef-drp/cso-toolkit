@@ -11,9 +11,9 @@
 | `dw_merge` | Stata-style merge with cardinality assertion | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_isid` | Stata-style uniqueness check on a key tuple | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_verify_z` | Verify a canonical Teams file matches its Z: drive mirror | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
-| `dw_stage` | Stage a canonical input into the reviewer sandbox with hash-guard | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
-| `dw_fetch_inputs` | Fetch pipeline inputs from the canonical deposit, then verify them | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
-| `dw_check_deposit` | Check that local input files are deposited on Teams or Z: | ✓ | ✓ | — | [The IO contract](../chapters/31-io.qmd) |
+| `dw_stage` | Stage a canonical input into the reviewer sandbox with hash-guard | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_fetch_inputs` | Fetch pipeline inputs from the canonical deposit, then verify them | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_check_deposit` | Check that local input files are deposited on Teams or Z: | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_provenance_read` | Read the provenance sidecar of an output | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_provenance_diff` | Compare the provenance of two runs of the same output | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_collaboration` | Resolve the collaboration model of the current project | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |

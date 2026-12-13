@@ -182,6 +182,8 @@ def test_a_cell_shows_gaps_next_to_the_cases_that_check_it():
 def test_the_function_table_counts_cases_gaps_and_none():
     n = copy.deepcopy(NOTES)
     sections, cells, _ = gt.coverage(n)
+    # A function Stata lacks, whatever the code holds today: the cell says so.
+    cells["dw_stage"]["stata"] = "No: a note for this test"
     cs = [_case(id="c1", surface=["dw_save"]),
           _case(id="c2", surface={"r": ["dw_stage"], "python": ["dw_stage"]}),
           _case(id="c3", languages=["r"], gaps={"python": {"issue": "i", "reason": "r"},
@@ -190,7 +192,7 @@ def test_the_function_table_counts_cases_gaps_and_none():
     text = gt.render_parity_functions(sections, cells, cs, set(n.get("extra_rows", {})))
     assert "| `dw_save` | `c1` | `c1` | gap: `c1` |" in text     # Stata has dw_save; c1 gaps it
     assert "| `dw_isid` | **none** | **none** | **none** |" in text  # all three have it; no case names it
-    assert "| `dw_stage` | `c2` | `c2` | — |" in text           # Stata has no dw_stage
+    assert "| `dw_stage` | `c2` | `c2` | — |" in text           # the cell above: Stata lacks it
     assert "| `dw_merge` | `c3` | gap: `c3` | gap: `c3` |" in text  # Stata has dw_merge; c3 gaps it
     assert "Functions with at least one case: R 3 of" in text
 

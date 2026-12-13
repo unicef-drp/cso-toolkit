@@ -318,7 +318,7 @@ Lower-level helpers exposed for standalone use. `dw_isid` is the uniqueness
 check invoked automatically by `dw_save(..., isid = ...)`. `dw_verify_z` is
 the integrity check invoked automatically by `dw_use` on canonical reads.
 
-## `dw_fetch_inputs(local_root, rel_dir, pattern, copy, gitkeep)` and `dw_check_deposit(paths, local_root, rel_dir)` (Unreleased, R only)
+## `dw_fetch_inputs(local_root, rel_dir, pattern, copy, gitkeep)` and `dw_check_deposit(paths, local_root, rel_dir)`
 
 For pipelines whose raw inputs are kept out of Git in a local folder that
 mirrors a deposit folder: `<repo>/<rel_dir>` locally corresponds to
@@ -354,7 +354,10 @@ they behave identically in producer and reviewer sessions. For a gitignored
 inputs folder, add `!<rel_dir>/**/` and `!<rel_dir>/**/.gitkeep` exceptions so
 Git tracks the placeholders. Python: the same functions and arguments
 (`cso_toolkit.dw_fetch_inputs`, `dw_check_deposit`), returning DataFrames.
-Stata: route via R or Python (#152).
+Stata: `dw_fetch_inputs, localroot() reldir()` and `dw_check_deposit`
+(`nocopy`, `nogitkeep`, `nostop`), results in `r()` and, with `frame()`, a
+frame; `r(inputs)` feeds `dw_save, inputs()`. `dw_stage` stages a canonical
+input into a Stata reviewer's sandbox with the same `.staged.json` sidecar.
 
 ## `dw_provenance_read(path)` and `dw_provenance_diff(previous, current)`
 

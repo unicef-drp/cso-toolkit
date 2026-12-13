@@ -20,8 +20,8 @@
 # `<repo>/<rel_dir>` corresponds to `<teamsFolderCanonical>/<rel_dir>` on
 # Teams and `<dwZDrive>/<rel_dir>` on Z:.
 #
-# R and Python (python/src/dw_deposit.py); Stata routes via R or Python
-# (#152). Parity case: conformance/cases/deposit_fetch_inputs.json.
+# R, Python (python/src/dw_deposit.py) and Stata (stata/src/dw_fetch_inputs.ado,
+# dw_check_deposit.ado). Parity case: conformance/cases/deposit_fetch_inputs.json.
 
 # -----------------------------------------------------------------------------
 # Internal helpers
