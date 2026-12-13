@@ -27,6 +27,8 @@ from typing import Iterable, List, Optional, Sequence, Union
 
 import pandas as pd
 
+from . import _state
+
 
 # ---------------------------------------------------------------------------
 # Rule registry
@@ -254,7 +256,7 @@ def dw_test_scripts(
     ),
     custom_rules: Optional[Iterable[Union[Mapping, _Rule]]] = None,
     error_on_violation: bool = False,
-    verbose: bool = True,
+    verbose: Optional[bool] = None,
 ) -> pd.DataFrame:
     """Audit Python scripts for direct calls to commands wrapped by cso-toolkit.
 
@@ -289,6 +291,9 @@ def dw_test_scripts(
         ``"api"`` violation is found (useful in CI).
     verbose
         Print a formatted summary.
+        ``None`` (default) follows the session's setting, which
+        :func:`dw_verbosity` sets (on when unset); ``True`` / ``False``
+        overrides it for this call.
 
     Returns
     -------
@@ -313,6 +318,7 @@ def dw_test_scripts(
     >>> res[["line", "rule"]].values.tolist()
     [[2, 'io-read-csv']]
     """
+    verbose = _state._vd(verbose)[0]
     p = Path(path)
     if not p.exists():
         import os as _os

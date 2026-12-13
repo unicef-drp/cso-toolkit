@@ -247,6 +247,25 @@ confirm variable mixedcase
 capture dw_use, filename(case.csv) path("`d'") case(title)
 assert _rc == 198
 
+* 12. A CSV or TSV cell that is exactly NA is missing, as in R and Python
+* (#410): a numeric column with an NA stays numeric; NA in a text column
+* is missing; a cell that only contains NA is kept.
+foreach ext in csv tsv {
+    local sep = cond("`ext'" == "csv", ",", char(9))
+    tempname fh
+    file open `fh' using "`d'/na.`ext'", write text replace
+    file write `fh' "id`sep'num`sep'txt" _n
+    file write `fh' "1`sep'2.5`sep'a" _n
+    file write `fh' "2`sep'NA`sep'NA" _n
+    file write `fh' "3`sep'4`sep'NAN" _n
+    file close `fh'
+    dw_use, filename(na.`ext') path("`d'")
+    confirm numeric variable num
+    confirm string variable txt
+    assert missing(num[2]) & num[3] == 4
+    assert txt[2] == "" & txt[3] == "NAN" & txt[1] == "a"
+}
+
 display as result "PASS: the Stata core (dw_verbosity ... dw_verify_z, dw_save overwrite and text output)."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

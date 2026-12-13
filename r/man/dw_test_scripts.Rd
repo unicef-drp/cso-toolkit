@@ -13,7 +13,7 @@ dw_test_scripts(
   ignore_dirs = c(".git", "renv", "packrat", "node_modules", ".Rproj.user"),
   custom_rules = NULL,
   error_on_violation = FALSE,
-  verbose = TRUE,
+  verbose = NULL,
   debug = NULL
 )
 }
@@ -43,7 +43,9 @@ Merged with the built-in registry.}
 when any `family == "io"` or `"api"` violation is found (useful in CI).
 Default `FALSE`.}
 
-\item{verbose}{Logical. Print a formatted summary. Default `TRUE`.}
+\item{verbose}{Logical or `NULL`. Print a formatted summary. `NULL` (default)
+inherits `getOption("dw.verbose", TRUE)`, which [dw_verbosity()] sets;
+`TRUE`/`FALSE` overrides it for this call.}
 
 \item{debug}{Logical or NULL. Print internal diagnostics (file count,
 rule count, per-family violation tallies). `NULL` (default) inherits

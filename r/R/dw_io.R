@@ -1422,7 +1422,7 @@ dw_save <- function(x,
 	if (is_producer) {
 		sidecar <- paste0(path, ".provenance.json")
 		if (!is.na(teams_mirror)) {
-			.dw_mirror_to_teams(path, teams_mirror)
+			.dw_mirror_to_teams(path, teams_mirror, verbose = v)
 			if (file.exists(sidecar)) {
 				.dw_mirror_to_teams(sidecar,
 				 paste0(teams_mirror, ".provenance.json"),
@@ -1430,7 +1430,7 @@ dw_save <- function(x,
 			}
 		}
 		if (!is.na(z_mirror)) {
-			.dw_copy_to_z(path, z_mirror)
+			.dw_copy_to_z(path, z_mirror, verbose = v)
 			if (file.exists(sidecar)) {
 				.dw_copy_to_z(sidecar,
 				 paste0(z_mirror, ".provenance.json"),
@@ -1443,7 +1443,7 @@ dw_save <- function(x,
 	# When `allow_canonical_write = TRUE` and `is_canon`, the primary
 	# IS the canonical artifact; only Z: needs a separate mirror.
 	if (is_canon && isTRUE(allow_canonical_write)) {
-		.dw_mirror_to_z(path)
+		.dw_mirror_to_z(path, verbose = v)
 	}
 
 	invisible(path)

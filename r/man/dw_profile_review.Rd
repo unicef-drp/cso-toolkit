@@ -8,7 +8,7 @@ dw_profile_review(
   path,
   require_dw_mode = TRUE,
   require_z_drive_check = FALSE,
-  verbose = TRUE,
+  verbose = NULL,
   debug = NULL
 )
 }
@@ -22,8 +22,9 @@ that do not interact with `dw_io.R` / `dw_api.R`).}
 \item{require_z_drive_check}{Logical. Default `FALSE` -- most CSO projects
 do not need the Z: advisory; flag as a warning only when missing.}
 
-\item{verbose}{Logical. Print a formatted summary to the console (default
-`TRUE`).}
+\item{verbose}{Logical or `NULL`. Print a formatted summary. `NULL` (default)
+inherits `getOption("dw.verbose", TRUE)`, which [dw_verbosity()] sets;
+`TRUE`/`FALSE` overrides it for this call.}
 
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail.
 `NULL` (default) inherits `getOption("dw.debug", FALSE)`; implies

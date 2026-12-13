@@ -387,7 +387,7 @@ check[["vintage"]] <- function(name) {
                                      why = "the manifest is the record of which toolkit vintage this repo runs.", fix = fix)
   if (!requireNamespace("yaml", quietly = TRUE)) return(fail("the yaml package is not installed", "install.packages(\"yaml\")"))
   if (!file.exists(mpath)) return(fail(paste("no manifest at", mpath), "copy templates/.toolkit_manifest.yml from cso-toolkit and fill it in."))
-  m <- tryCatch(yaml::read_yaml(mpath), error = function(e) e)
+  m <- tryCatch(yaml::read_yaml(mpath), error = function(e) e)  # cso-allow: io-yaml (runs without the toolkit)
   if (inherits(m, "error")) return(fail(paste("manifest does not parse:", conditionMessage(m)), "fix the YAML syntax."))
   miss <- setdiff(c("source", "pulled_version", "vendored"), names(m))
   if (length(miss)) return(fail(paste("manifest lacks:", paste(miss, collapse = ", ")), "add the keys; see templates/.toolkit_manifest.yml."))
@@ -503,13 +503,13 @@ if (RECORD && n_fail == 0) {
     quit(status = 1L)
   }
   f <- file.path(".checks", paste0(h, ".json"))
-  prior <- if (file.exists(f)) tryCatch(jsonlite::read_json(f)$result, error = function(e) NULL)
+  prior <- if (file.exists(f)) tryCatch(jsonlite::read_json(f)$result, error = function(e) NULL)  # cso-allow: io-json-file
   if (identical(prior, "pass")) {
     cat("[check] check record already present:", f, "\n")
   } else {
     manifest <- file.path(cfg("TOOLKIT_DIR"), ".toolkit_manifest.yml")
     toolkit <- if (file.exists(manifest) && requireNamespace("yaml", quietly = TRUE))
-      tryCatch(yaml::read_yaml(manifest)$pulled_version %||% NA, error = function(e) NA) else NA
+      tryCatch(yaml::read_yaml(manifest)$pulled_version %||% NA, error = function(e) NA) else NA  # cso-allow: io-yaml
     status_of <- c(PASS = "pass", WARN = "advisory", SKIP = "skipped", FAIL = "fail")
     user <- git("config", "user.name")
     rec <- list(
@@ -531,7 +531,7 @@ if (RECORD && n_fail == 0) {
       checked_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
       check_script_sha = git("hash-object", "tools/check.R")[1])
     dir.create(".checks", showWarnings = FALSE)
-    jsonlite::write_json(rec, f, auto_unbox = TRUE, pretty = TRUE)
+    jsonlite::write_json(rec, f, auto_unbox = TRUE, pretty = TRUE)  # cso-allow: io-json-file
     git("add", "--", f)
     mf <- tempfile()                        # message via a file: system2 does not quote arguments
     writeLines(c(paste("Check record", substr(h, 1, 12)), "",

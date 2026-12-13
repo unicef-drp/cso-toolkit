@@ -33,6 +33,8 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+from . import _state
+
 
 def dw_nestweight(
     data: pd.DataFrame,
@@ -41,7 +43,7 @@ def dw_nestweight(
     weight: Optional[str] = None,
     new_weight: str = "weight_adj",
     only: Optional[pd.Series] = None,
-    verbose: bool = True,
+    verbose: Optional[bool] = None,
 ) -> pd.DataFrame:
     """Redistribute survey weights from missing nested observations.
 
@@ -69,6 +71,9 @@ def dw_nestweight(
     verbose
         Report per-stratum mean of ``value`` under original vs.
         redistributed weights, plus the pooled mean.
+        ``None`` (default) follows the session's setting, which
+        :func:`dw_verbosity` sets (on when unset); ``True`` / ``False``
+        overrides it for this call.
 
     Returns
     -------
@@ -93,6 +98,7 @@ def dw_nestweight(
     >>> out.groupby("stratum")[["w", "w_adj"]].sum().round(3).values.tolist()
     [[4.0, 4.0], [4.0, 4.0]]
     """
+    verbose = _state._vd(verbose)[0]
     if not isinstance(data, pd.DataFrame):
         raise TypeError(
             "[cso_toolkit.dw_nestweight] `data` must be a pandas DataFrame; "

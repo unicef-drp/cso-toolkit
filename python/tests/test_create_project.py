@@ -156,6 +156,17 @@ def test_profile(tmp_path):
         tmp_path / "my-paper.v2" / "profile_my-paper.v2.R").read_text(encoding="utf-8").splitlines()
 
 
+def test_reg_413_fresh_project_has_no_audit_findings(tmp_path):
+    # Python's auditor reads .py files and a new project has none, so it
+    # finds nothing; R audits the same project's .R files
+    # (r/tests/testthat/test-create_project.R), and the template's direct
+    # YAML and JSON reads carry `# cso-allow:`.
+    for name, create in (("r", m.create_research_project), ("o", m.create_official_stats_project)):
+        root = tmp_path / name / "proj"
+        create(root, "single-producer")
+        assert len(m.dw_test_scripts(root, verbose=False)) == 0
+
+
 def test_cso_project_yml(tmp_path):
     root = tmp_path / "proj"
     m.create_research_project(root, "multi-producer", members=["jpazvd", "kbarnes"])

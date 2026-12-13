@@ -6,7 +6,8 @@
 *! v1.3: reads .tsv, .csv.gz and .tsv.gz, as dw_save now writes them; the
 *!       progress line follows dw_verbosity. A CSV or TSV header keeps its
 *!       case, as in R and Python (it was lower-cased): case(lower) for the
-*!       old names
+*!       old names. A CSV or TSV cell that is exactly NA is read as missing,
+*!       as in R and Python (#410)
 
 * dw_use -- Stata sibling of the R / Python dw_use() helper.
 *
@@ -332,7 +333,14 @@ program define   dw_use, rclass
         * later column as a string -- so loop instead so each variable
         * gets its own try.  Variables that can't be cleanly converted
         * stay as strings (no data loss).
+        * A cell that is exactly NA is missing, as R's and Python's
+        * readers read it (#410); Stata's missing string is "". It is
+        * cleared before the numeric pass, so a numeric column with an NA
+        * cell still becomes numeric.
         quietly describe, varlist
+        foreach v of varlist `r(varlist)' {
+            quietly replace `v' = "" if `v' == "NA"
+        }
         foreach v of varlist `r(varlist)' {
             capture quietly destring `v', replace
         }

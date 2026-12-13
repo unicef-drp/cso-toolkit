@@ -14,7 +14,7 @@ root <- if (exists(".test_root")) .test_root else
 
 test_that("cso_project.yml declares the project's collaboration model", {
   testthat::skip_if_not_installed("yaml")
-  p <- yaml::read_yaml(file.path(root, "cso_project.yml"))
+  p <- yaml::read_yaml(file.path(root, "cso_project.yml"))  # cso-allow: io-yaml (runs without the toolkit)
   expect_identical(p$schema, "cso_project/1")
   expect_true(p$collaboration %in% c("single-producer", "multi-producer"))
 })
@@ -28,7 +28,7 @@ test_that("every input in the manifest has a sidecar with the same sha256", {
     sc <- file.path(root, man$sidecar[i])
     expect_true(file.exists(sc), info = man$sidecar[i])
     if (!file.exists(sc)) next
-    j <- jsonlite::read_json(sc)
+    j <- jsonlite::read_json(sc)  # cso-allow: io-json-file
     expect_match(j$sha256, "^[0-9a-f]{64}$", info = sc)
     expect_identical(j$sha256, man$sha256[i], info = sc)
   }

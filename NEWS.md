@@ -218,6 +218,34 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- `dw_profile_review()` and `dw_test_scripts()` (R and Python) and Python's
+  `dw_pop()` and `dw_nestweight()` follow the session's verbosity when
+  `verbose` is left out, as the other functions do (#411). Their default
+  was `TRUE`, so they printed after `dw_verbosity(FALSE)`; `verbose = TRUE`
+  still overrides the session.
+- R's `dw_save()` passes its verbosity to the Teams and Z: mirror copies
+  (#412). The "Teams mirror ->" and "Z: mirror ->" lines printed even with
+  `verbose = FALSE` or after `dw_verbosity(FALSE)`; a failed copy still
+  warns. Python already followed the session through the `cso_toolkit`
+  logger's level; both languages now have tests for it.
+- R's `dw_test_scripts()` finds nothing in a project that
+  `create_research_project()` or `create_official_stats_project()` has
+  just made (#413). The template's `tools/check.R` and
+  `tests/testthat/test-project.R` read YAML and JSON directly, on purpose,
+  since they run without the toolkit; the six lines now carry
+  `# cso-allow: io-yaml` or `# cso-allow: io-json-file`, and a test
+  creates a project of each kind and audits it in both languages. A
+  project made before this release keeps those findings until it takes
+  the new templates.
+- A correction to the v0.15.0 notes below and the README's v0.15.0 row:
+  Stata's `dw_save` and `dw_collaboration` run through seven internal
+  `.ado` files, not six. The notes name six; the seventh is `_dw_iso_ms`,
+  which reads an ISO-8601 time for `_dw_preflight`'s concurrent-write
+  guard.
+- Stata's `dw_use` reads a CSV or TSV cell that is exactly `NA` as
+  missing, as R and Python do (#410). It was kept as the text `"NA"`, so a
+  numeric column with one `NA` came back as text. The Stata conformance
+  driver and the aggregation tests no longer need their own workaround.
 - Stata's internal JSON reader returned an error for a string value
   holding a backquote; it now returns the value.
 - **Python `dw_compare()` matches a float column with an integer or text
