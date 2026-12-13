@@ -1,0 +1,13 @@
+step,value
+countries_in_window,5
+north,47.5000
+south,13.3333
+world,30.4167
+world_pop_covered,0.8000
+world_countries,5/6
+north_first_version,47.5000
+north_one_call,47.5000
+south_one_call,13.3333
+survey_rate,0.4583
+footnote,Based on latest estimates from 2018 to 2023. 5/6 countries (80 % population coverage). Exemptions: CCC
+saved,dw_xx_regions.csv

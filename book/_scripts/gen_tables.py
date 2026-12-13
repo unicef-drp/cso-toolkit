@@ -10,6 +10,7 @@ Reads, without running R, Python or Stata:
 - the API dispatch tables in r/R/dw_api.R and python/src/dw_api.py;
 - the auditor rule registries in r/R/test_scripts.R and python/src/test_scripts.py;
 - conformance/cases/*.json;
+- examples/*/ (the use cases' scripts and expected.csv);
 - book/_data/coverage.json, the hand-kept row order and notes.
 
 Writes, under book/_generated/ (included by the handbook, never edited by hand):
@@ -20,7 +21,9 @@ Writes, under book/_generated/ (included by the handbook, never edited by hand):
 - parity-cases.md          the parity certificate's cases;
 - parity-functions.md      for each public function, the cases that check it in
                            each language (from each case's `surface`, which
-                           must name exported functions only).
+                           must name exported functions only);
+- use-cases/<folder>.md    one use case of examples/: its scripts side by side
+                           and its expected result.
 
 Standard library only (Python 3.8+), like conformance/certify.py.
 """
@@ -28,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import csv
 import json
 import re
 import sys
@@ -501,6 +505,48 @@ def render_parity_functions(sections, cells, cs: list, extra_ids: set) -> str:
     return "\n".join(lines) + "\n"
 
 
+USE_CASE_SCRIPTS = (("r.R", "R", "r"), ("python.py", "Python", "python"), ("stata.do", "Stata", "stata"))
+
+
+def use_case_stata_steps(text: str) -> list:
+    """The steps a stata.do writes to its result: the list its last loop runs over."""
+    text = re.sub(r"\s*///[^\n]*\n\s*", " ", text)  # join continued lines
+    m = re.findall(r"^\s*(?:foreach s in|local steps)\s+([a-z_ ]+?)\s*\{?\s*$", text, re.M)
+    return m[-1].split() if m else []
+
+
+def render_use_cases() -> dict:
+    """use-cases/<folder>.md: the scripts of one use case, side by side, and its result."""
+    files = {}
+    for folder in sorted(p for p in (REPO / "examples").iterdir() if (p / "expected.csv").is_file()):
+        lines = [HEADER, "::: {.panel-tabset}", ""]
+        stata_steps = []
+        for name, label, lang in USE_CASE_SCRIPTS:
+            script = folder / name
+            if not script.is_file():
+                continue
+            text = script.read_text(encoding="utf-8")
+            if lang == "stata":
+                stata_steps = use_case_stata_steps(text)
+            lines += [f"#### {label} {{.unnumbered .unlisted}}", "",
+                      f'```{{.{lang} filename="examples/{folder.name}/{name}"}}',
+                      text.rstrip("\n"), "```", ""]
+        lines += [":::", ""]
+        with open(folder / "expected.csv", newline="", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        stata = (folder / "stata.do").is_file()
+        lines.append("| Step | Result |" + (" Stata |" if stata else ""))
+        lines.append("|---|---|" + ("---|" if stata else ""))
+        for r in rows:
+            cell = (" yes |" if r["step"] in stata_steps else " |") if stata else ""
+            lines.append(f"| `{r['step']}` | {md_escape(r['value'])} |{cell}")
+        lines.append("")
+        lines.append(f"The result every version gives, from `examples/{folder.name}/expected.csv`"
+                     + ("; the Stata version reports the steps marked." if stata else "."))
+        files[f"use-cases/{folder.name}.md"] = "\n".join(lines) + "\n"
+    return files
+
+
 def build() -> tuple:
     notes = json.loads(NOTES.read_text(encoding="utf-8"))
     sections, cells, errors = coverage(notes)
@@ -516,6 +562,7 @@ def build() -> tuple:
     files["api-keys.md"] = render_api(api_keys(), notes, errors)
     files["audit-rules.md"] = render_rules(audit_rules())
     files["parity-cases.md"] = render_cases(cs)
+    files.update(render_use_cases())
     return files, errors
 
 

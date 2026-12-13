@@ -46,6 +46,10 @@ jobs:
             coverage: true
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The release tags: use case F (examples/) updates a project from
+          # v0.14.0 to v0.15.0, read from this checkout. Without them it skips.
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:

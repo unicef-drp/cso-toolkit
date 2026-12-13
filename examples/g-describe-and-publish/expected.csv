@@ -1,0 +1,10 @@
+step,value
+report_written,true
+reports,"dw_xx_education.md,dw_xx_example.md"
+caches,2
+apis,"unsd_sdg,wb"
+unicef_url_allowed,true
+other_url_allowed,false
+publish_status,dry_run
+payload_hash_is_the_file,true
+payload_indicator,XX_EXAMPLE

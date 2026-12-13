@@ -17,6 +17,21 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   and fail for a function without one. Calls that need the network, the
   Z: drive or a canonical root stay in the help, marked as not run. The
   testing chapter explains the rules.
+- **Seven worked examples, tested in every language, and a handbook
+  chapter that shows them.** `examples/` holds seven everyday tasks done
+  end to end with the toolkit: produce an indicator file, regional and
+  global aggregates, review someone's run, start a project, work with
+  several producers, keep the vendored toolkit current, and describe and
+  publish outputs. Each has the same script in R and Python, and in Stata
+  for the first, third and fifth, all offline, reading made-up files from
+  the new `conformance/fixtures/use_cases/`. Each folder's `expected.csv`
+  holds what every version must find, and `test_use_cases.py`,
+  `test-use_cases.R` and `stata/tests/test_use_cases.do` check it. The R
+  and Python tests also fail when an exported function is in no use case.
+  The new chapter "Worked examples" shows the scripts side by side; its
+  code is generated from them by `sh tools/docs-tables`. The Python
+  workflow now fetches the release tags, which the vendoring example
+  reads.
 - **`dw_groupings()` and `dw_aggregate_groupings()` in Python (#339).**
   They read the same pinned region release as R, check its SHA-256,
   fill the same three derived groups and return the same columns;

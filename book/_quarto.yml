@@ -33,6 +33,7 @@ book:
         - chapters/31-io.qmd
         - chapters/32-external-api.qmd
         - chapters/33-aggregation.qmd
+        - chapters/34-worked-examples.qmd
     - part: "Part III — Setting Up and Running a Repository"
       chapters:
         - chapters/40-new-repository.qmd
