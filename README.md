@@ -111,7 +111,7 @@ ambient `dplyr` version skew.
 
 <p align="center">
   <img src="book/images/readme-architecture.svg" width="100%"
-       alt="Other agencies' APIs feed the toolkit in producer mode, and datalib supplies survey microdata to the analysis repositories. The toolkit encodes one contract in five capability families, implemented in R, Python and Stata and checked by tests, the parity certificate, coverage floors and the API lock; the CSO Handbook documents it. Analysis repositories vendor the helpers and deposit their outputs in the canonical deposit, which reviewers read frozen. Signed-off deposits are published as UNICEF indicators, which unicefData reads back. datalib and unicefData are UNICEF-supported packages that serve provenance and dissemination.">
+       alt="Other agencies' APIs feed the toolkit in producer mode. datalib supplies survey microdata to both kinds of analysis repository: the pipelines that build the indicator warehouse and analytical pipelines such as research projects. The toolkit encodes one contract in five capability families, implemented in R, Python and Stata and checked by tests, the parity certificate, coverage floors and the API lock; the CSO Handbook documents it. Both kinds of repository vendor the helpers. Warehouse pipelines deposit their outputs in the canonical deposit, which reviewers read frozen. Signed-off deposits are published as UNICEF indicators, which unicefData reads as an input to analytical pipelines. datalib and unicefData are UNICEF-supported packages that serve provenance and dissemination.">
 </p>
 
 Three layered ideas:
@@ -123,8 +123,11 @@ Three layered ideas:
   contract in idiomatic form for each language. Same function names,
   same `.provenance.json` schema, same mode-aware path routing, same
   error-envelope shape (`[cso_toolkit.<func>] WHAT / Why / Fix`).
-- **Consumer repos** (DW-Production, sector pipelines, CCRI / geospatial)
-  vendor the helpers into their own `00_functions/`. The producer
+- **Consumer repos** are of two kinds: the pipelines that build the
+  indicator warehouse (DW-Production sector pipelines, CCRI / geospatial)
+  and analytical pipelines (research projects, papers, briefs). Both
+  vendor the helpers into their own `00_functions/`. In a warehouse
+  pipeline the producer
   deposits artefacts into the canonical Teams / Z: store; reviewers
   re-run against the frozen deposit without ever calling out.
 
@@ -149,7 +152,8 @@ data layer:
   [data.unicef.org](https://data.unicef.org), as a tidy table in R,
   Python and Stata. For provenance, it gives the released figure that a
   pipeline's aggregate can be checked against; for dissemination, it is
-  how analysts and the public get those figures. See the handbook
+  how analysts and the public get those figures, and an input to
+  analytical pipelines. See the handbook
   chapter
   [unicefData](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/62-unicefdata.html).
 - **datalib** is the tool of the survey-microdata archive: it finds,
@@ -158,10 +162,13 @@ data layer:
   provenance, the untouched source is kept next to every derived file,
   so an estimate can be traced to the records it rests on; for
   dissemination, it is how those records are shared under the archive's
-  governance. See
+  governance. It is an input to both kinds of pipeline: the sector
+  pipelines that compute the indicators of the warehouse, and analytical
+  pipelines such as research projects. See
   [Part V](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/51-microdata-archive.html)
-  of the handbook. Microdata never enter the indicator deposit, and
-  indicator deposits never enter the microdata archive.
+  of the handbook. The indicators computed from microdata enter the
+  warehouse; the microdata themselves never enter the indicator deposit,
+  and indicator deposits never enter the microdata archive.
 
 **Other agencies' APIs remain a main input.** UIS, the World Bank,
 ILO, UNSD-SDG and any SDMX source are read through the toolkit's
