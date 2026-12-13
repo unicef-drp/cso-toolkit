@@ -252,16 +252,16 @@ program define case_collab_out_of_band
     clear
     set obs 2
     gen a = _n
-    dw_save, filename(x) path("`d'") idvars(a)
+    dw_save, filename(x) path("`d'") idvars(a) overwrite
     gen b = 9
     quietly save "`d'/x.dta", replace                  // changed without dw_save
     clear
     set obs 1
     gen a = 5
-    _cert_try, id(`id') cmd(dw_save, filename(x) path("`d'") idvars(a))
+    _cert_try, id(`id') cmd(dw_save, filename(x) path("`d'") idvars(a) overwrite)
     local blocked = r(rc) != 0
     local env = r(envelope)
-    dw_save, filename(x) path("`d'") idvars(a) takeover
+    dw_save, filename(x) path("`d'") idvars(a) overwrite takeover
     use "`d'/x.dta", clear
     local ok = (_N == 1 & a[1] == 5)
     * Back to the plain session the other cases expect.
@@ -411,6 +411,350 @@ program define case_map_drive_dryrun
         no_share_refused `n_r' no_share_envelope `n_e' ///
         discover_letter `d_l' discover_local_disk_has_no_share `d_u'
     _cert_json, id(`id') body(`"{`r(s)'}"')
+end
+
+* ---- The Stata core (v0.16.0) (dw_root ... dw_verify_z, dw_save CSV) ------
+
+* Clear session globals (dw_* commands read them).
+program define _cert_unset
+    foreach g of local 0 {
+        global `g' ""
+    }
+end
+
+* A JSON value from a Stata value: a string in quotes, missing as null.
+program define _cert_jstr, rclass
+    args x
+    if `"`x'"' == "" return local s "null"
+    else return local s `""`x'""'
+end
+
+* The CR bytes in a file; -gz- decompresses it first (Java).
+program define _cert_cr, rclass
+    syntax anything(name=f) [, gz]
+    local f `f'
+    if "`gz'" != "" {
+        tempfile raw
+        local src `"`f'"'
+        local dst `"`raw'"'
+        java: java.util.zip.GZIPInputStream _cgi = new java.util.zip.GZIPInputStream(new java.io.FileInputStream(com.stata.sfi.Macro.getLocal("src"))); java.io.FileOutputStream _cgo = new java.io.FileOutputStream(com.stata.sfi.Macro.getLocal("dst")); byte[] _cgb = new byte[65536]; int _cgn; while ((_cgn = _cgi.read(_cgb)) > 0) _cgo.write(_cgb, 0, _cgn); _cgi.close(); _cgo.close();
+        local f `"`raw'"'
+    }
+    mata: st_local("n", strofreal(_cert_count_cr(st_local("f"))))
+    return scalar n = `n'
+end
+mata:
+string scalar _cert_bytes(string scalar f)
+{
+    real scalar fh, n
+    string scalar b
+    fh = fopen(f, "r")
+    fseek(fh, 0, 1)
+    n = ftell(fh)
+    fseek(fh, 0, -1)
+    b = (n > 0 ? fread(fh, n) : "")
+    fclose(fh)
+    return(b)
+}
+real scalar _cert_count_cr(string scalar f)
+{
+    string scalar b
+    b = _cert_bytes(f)
+    return(strlen(b) - strlen(subinstr(b, char(13), "", .)))
+}
+void _cert_put(string scalar f, string scalar text)
+{
+    real scalar fh
+    if (fileexists(f)) unlink(f)
+    fh = fopen(f, "w")
+    fwrite(fh, text)
+    fclose(fh)
+}
+end
+
+program define case_verbosity_options
+    local id verbosity_options
+    local sv "$dw_verbose"
+    local sd "$dw_debug"
+    _cert_unset dw_verbose dw_debug
+    local body ""
+    local i 0
+    foreach k in on debug_on no_args debug_off {
+        local ++i
+        local call : word `i' of "verbose nodebug" "noverbose debug" "" "nodebug"
+        if `"`call'"' == "" dw_verbosity
+        else dw_verbosity, `call'
+        _cert_flags verbose `r(verbose)' debug `r(debug)'
+        local ret `"{`r(s)'}"'
+        local ov = cond("$dw_verbose" == "", "null", cond("$dw_verbose" == "1", "true", "false"))
+        local od = cond("$dw_debug" == "", "null", cond("$dw_debug" == "1", "true", "false"))
+        if `"`body'"' != "" local body `"`body', "'
+        local body `"`body'"`k'": `ret', "`k'_options": {"verbose": `ov', "debug": `od'}"'
+    }
+    global dw_verbose "`sv'"
+    global dw_debug "`sd'"
+    _cert_json, id(`id') body(`"{`body'}"')
+end
+
+* The release in the .pkg, as net install shows it ("d Version: x.y.z").
+program define case_toolkit_version_stamp
+    local id toolkit_version_stamp
+    dw_toolkit_version
+    local v "`r(version)'"
+    local pkg ""
+    tempname fh
+    file open `fh' using "$CERT_ADO/../cso_toolkit.pkg", read text
+    file read `fh' line
+    while r(eof) == 0 {
+        if ustrregexm(`"`line'"', "^d Version: (.+)$") local pkg = strtrim(ustrregexs(1))
+        file read `fh' line
+    }
+    file close `fh'
+    local ok = "`v'" == "`pkg'"
+    local wf = ustrregexm("`v'", "^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-rc[0-9]+)?$")
+    _cert_flags matches_package `ok' well_formed `wf'
+    _cert_json, id(`id') body(`"{`r(s)'}"')
+end
+
+program define case_root_resolve_paths
+    local id root_resolve_paths
+    global teamsWrkData "/cert/wrk"
+    global teamsRawData "/cert/raw"
+    global dwMetaData ""
+    local roots ""
+    foreach k in wrk raw meta {
+        dw_root `k'
+        _cert_jstr `"`r(root)'"'
+        local roots = cond(`"`roots'"' == "", `"`r(s)'"', `"`roots', `r(s)'"')
+    }
+    local res ""
+    foreach call in `"name(x.csv) sector(ed) kind(wrk)"' `"name(x.csv) sector(ed) vintage(2026-05) kind(raw)"' ///
+        `"path(ed//sub/x.csv) kind(wrk)"' `"path(/ed/x.csv) kind(wrk)"' `"name(x.csv) kind(wrk)"' {
+        dw_resolve_path, `call'
+        local res = cond(`"`res'"' == "", `""`r(path)'""', `"`res', "`r(path)'""')
+    }
+    _cert_try, id(`id'_meta) cmd(dw_resolve_path, name(x.csv) sector(ed) kind(meta))
+    local m_r = r(rc) != 0
+    local m_e = r(envelope)
+    _cert_try, id(`id'_none) cmd(dw_resolve_path, kind(wrk))
+    local n_r = r(rc) != 0
+    local n_e = r(envelope)
+    _cert_try, id(`id'_kind) cmd(dw_resolve_path, path(x.csv) kind(tmp))
+    local k_r = r(rc) != 0
+    _cert_unset teamsWrkData teamsRawData
+    _cert_flags unset_root_refused `m_r' unset_root_envelope `m_e' no_name_or_path_refused `n_r' ///
+        no_name_or_path_envelope `n_e' bad_kind_refused `k_r'
+    _cert_json, id(`id') body(`"{"roots": [`roots'], "resolved": [`res'], `r(s)'}"')
+end
+
+* The paths are the case's (conformance/cases/canonical_paths.json), with
+* {w} the case's work folder.
+program define case_canonical_paths
+    local id canonical_paths
+    local w "$CERT_WORK/`id'"
+    capture mkdir "`w'"
+    local keys teamsWrkDataCanonical teamsRawDataCanonical teamsFolderCanonical dwZDrive
+    _cert_unset `keys'
+    local p1 "`w'/can/wrk"
+    local p2 "`w'/can/wrk/ed/x.csv"
+    local p3 "`w'/can/wrk-canary/x.csv"
+    local p4 "`w'/z/060.DW-MASTER/ed/x.csv"
+    local p5 "`w'/z/060.DW-MASTER-other/x.csv"
+    local p6 "`w'/elsewhere/x.csv"
+    local p7 "`w'/home/UNICEF/DW Team - Documents/060.DW-MASTER/x.csv"
+    local p8 "`w'/home/UNICEF/DW Team - Documents/060.DW-MASTER-copy/x.csv"
+    dw_is_canonical "`p2'"
+    _cert_bool `r(canonical)'
+    local none `r(s)'
+    global teamsWrkDataCanonical "`w'/can/wrk"
+    global dwZDrive "`w'/z/060.DW-MASTER"
+    local out ""
+    forvalues i = 1/8 {
+        dw_is_canonical "`p`i''"
+        _cert_bool `r(canonical)'
+        local out = cond(`i' == 1, "`r(s)'", "`out', `r(s)'")
+    }
+    _cert_unset `keys'
+    _cert_json, id(`id') body(`"{"no_roots": `none', "canonical": [`out']}"')
+end
+
+program define case_isid_keys
+    local id isid_keys
+    dw_use, filename(indicators.csv) path("$CERT_FIX")
+    capture dw_isid REF_AREA SEX TIME_PERIOD
+    local u = _rc == 0
+    _cert_try, id(`id'_missing) cmd(dw_isid REF_AREA NO_SUCH_KEY)
+    local m_r = r(rc) != 0
+    local m_e = r(envelope)
+    quietly keep if 0
+    capture dw_isid REF_AREA
+    local empty = _rc == 0
+    dw_use, filename(duplicate_keys.csv) path("$CERT_FIX")
+    _cert_try, id(`id'_dup) cmd(dw_isid REF_AREA TIME_PERIOD)
+    local d_r = r(rc) != 0
+    local d_e = r(envelope)
+    clear
+    quietly set obs 2
+    quietly gen k = .
+    quietly gen v = _n
+    capture dw_isid k
+    local na = _rc != 0
+    _cert_flags unique_ok `u' dup_refused `d_r' dup_envelope `d_e' missing_key_refused `m_r' ///
+        missing_key_envelope `m_e' empty_ok `empty' na_keys_are_duplicates `na'
+    _cert_json, id(`id') body(`"{`r(s)'}"')
+end
+
+program define case_merge_cardinality
+    local id merge_cardinality
+    local right "$CERT_WORK/`id'_right.dta"
+    local left "$CERT_WORK/`id'_left.dta"
+    dw_use, filename(merge_right.csv) path("$CERT_FIX")
+    quietly save "`right'", replace
+    dw_use, filename(merge_left.csv) path("$CERT_FIX")
+    quietly save "`left'", replace
+    * The m:1 result: rows, columns, v and name.
+    dw_merge m:1 REF_AREA using "`right'"
+    quietly describe, varlist
+    local cols ""
+    foreach c in `r(varlist)' {
+        local cols = cond(`"`cols'"' == "", `""`c'""', `"`cols', "`c'""')
+    }
+    local vs ""
+    local ns ""
+    forvalues i = 1/`=_N' {
+        local vs = cond(`i' == 1, "`=v[`i']'", "`vs', `=v[`i']'")
+        _cert_jstr `"`=name[`i']'"'
+        local ns = cond(`i' == 1, `"`r(s)'"', `"`ns', `r(s)'"')
+    }
+    local rows = _N
+    local sig_v `"`vs'"'
+    local sig_n `"`ns'"'
+    * The warnings, by cardinality.
+    local warns ""
+    foreach how in m:1 1:1 1:m m:m {
+        use "`left'", clear
+        dw_merge `how' REF_AREA using "`right'"
+        local w ""
+        foreach s in `r(warnings)' {
+            local w = cond(`"`w'"' == "", `""`s'""', `"`w', "`s'""')
+        }
+        local warns = cond(`"`warns'"' == "", `""`how'": [`w']"', `"`warns', "`how'": [`w']"')
+    }
+    * using as a CSV path, read with dw_use.
+    use "`left'", clear
+    dw_merge m:1 REF_AREA using "$CERT_FIX/merge_right.csv"
+    local pv ""
+    local pn ""
+    forvalues i = 1/`=_N' {
+        local pv = cond(`i' == 1, "`=v[`i']'", "`pv', `=v[`i']'")
+        _cert_jstr `"`=name[`i']'"'
+        local pn = cond(`i' == 1, `"`r(s)'"', `"`pn', `r(s)'"')
+    }
+    local same = (`"`pv'"' == `"`sig_v'"') & (`"`pn'"' == `"`sig_n'"')
+    use "`left'", clear
+    _cert_try, id(`id'_bad) cmd(dw_merge 2:2 REF_AREA using "`right'")
+    local bad = r(rc) != 0
+    _cert_flags using_path_same `same' bad_how_refused `bad'
+    _cert_json, id(`id') body(`"{"rows": `rows', "columns": [`cols'], "v": [`sig_v'], "name": [`sig_n'], "warnings": {`warns'}, `r(s)'}"')
+end
+
+* Save a = 1, then try a = 9 over it with the same options; report the
+* refusal and the value left in the file.
+program define _cert_twice, rclass
+    syntax , id(string) where(string) [opts(string)]
+    capture mkdir "`where'"
+    clear
+    quietly set obs 1
+    quietly gen a = 1
+    dw_save, filename(x.csv) path("`where'") idvars(a) nosidecar `opts'
+    quietly replace a = 9
+    _cert_try, id(`id') cmd(dw_save, filename(x.csv) path("`where'") idvars(a) nosidecar `opts')
+    local err = r(rc) != 0
+    local env = r(envelope)
+    dw_use, filename(x.csv) path("`where'")
+    local val = a[1]
+    _cert_flags error `err' envelope `env'
+    return local s `"{`r(s)', "value": `val'}"'
+end
+
+program define case_save_overwrite_default
+    local id save_overwrite_default
+    local d "$CERT_WORK/`id'"
+    capture mkdir "`d'"
+    capture mkdir "`d'/wrk"
+    global dw_mode "reviewer"
+    global teamsWrkData "`d'/wrk"
+    _cert_twice, id(`id'_a) where("`d'/wrk/a")
+    local a `"`r(s)'"'
+    _cert_twice, id(`id'_b) where("`d'/wrk/b") opts(nooverwrite)
+    local b `"`r(s)'"'
+    global teamsFolderCanonical "`d'/canon"
+    _cert_twice, id(`id'_c) where("`d'/canon") opts(allow_canonical_write)
+    local c `"`r(s)'"'
+    _cert_unset dw_mode teamsWrkData teamsFolderCanonical
+    _cert_twice, id(`id'_d) where("`d'/plain")
+    local n `"`r(s)'"'
+    _cert_json, id(`id') body(`"{"reviewer_sandbox": `a', "reviewer_explicit_false": `b', "reviewer_canonical": `c', "no_mode": `n'}"')
+end
+
+program define case_save_line_endings
+    local id save_line_endings
+    local d "$CERT_WORK/`id'"
+    capture mkdir "`d'"
+    dw_use, filename(lf.csv) path("$CERT_FIX/sha256")
+    dw_save, filename(small.csv) path("`d'") idvars(iso3) nosidecar overwrite
+    quietly _dw_sha256 using "`d'/small.csv"
+    local sha "`r(sha256)'"
+    dw_use, filename(indicators.csv) path("$CERT_FIX")
+    foreach f in ind.csv ind.tsv ind.csv.gz ind2.csv.gz {
+        dw_save, filename(`f') path("`d'") idvars(REF_AREA INDICATOR SEX AGE TIME_PERIOD) nosidecar overwrite
+    }
+    _cert_cr "`d'/ind.csv"
+    local cr_csv = r(n)
+    _cert_cr "`d'/ind.tsv"
+    local cr_tsv = r(n)
+    _cert_cr "`d'/ind.csv.gz", gz
+    local cr_gz = r(n)
+    mata: _b = ascii(substr(_cert_bytes("`d'/ind.csv.gz"), 1, 8)); st_local("mtime", strofreal(_b[5] + 256*_b[6] + 65536*_b[7] + 16777216*_b[8])); st_local("fname", strofreal(mod(floor(_b[4]/8), 2)))
+    mata: st_local("same", strofreal(_cert_bytes("`d'/ind.csv.gz") == _cert_bytes("`d'/ind2.csv.gz")))
+    _cert_flags gz_has_name `fname' gz_saves_identical `same'
+    _cert_json, id(`id') body(`"{"small_csv_sha256": "`sha'", "csv_cr_bytes": `cr_csv', "tsv_cr_bytes": `cr_tsv', "gz_cr_bytes": `cr_gz', "gz_mtime": `mtime', `r(s)'}"')
+end
+
+program define case_verify_z_mirror
+    local id verify_z_mirror
+    local w "$CERT_WORK/`id'"
+    foreach s in "" /teams /z /other {
+        capture mkdir "`w'`s'"
+    }
+    local nl = char(10)
+    mata: _cert_put("`w'/teams/a.csv", "id`nl'1`nl'"); _cert_put("`w'/z/a.csv", "id`nl'1`nl'")
+    mata: _cert_put("`w'/teams/b.csv", "id`nl'1`nl'"); _cert_put("`w'/z/b.csv", "id`nl'2`nl'")
+    mata: _cert_put("`w'/teams/c.csv", "id`nl'1`nl'"); _cert_put("`w'/z/c.csv", "id`nl'10`nl'")
+    mata: _cert_put("`w'/teams/d.csv", "id`nl'1`nl'"); _cert_put("`w'/other/e.csv", "id`nl'1`nl'")
+    global teamsFolderCanonical "`w'/teams"
+    global dwZDrive "`w'/z"
+    global dw_z_available "1"
+    local size ""
+    foreach f in teams/a teams/b teams/c teams/d other/e {
+        dw_verify_z "`w'/`f'.csv", compare(size)
+        local size = cond(`"`size'"' == "", `""`r(status)'""', `"`size', "`r(status)'""')
+        if "`f'" == "teams/a" local copy = substr(`"`r(z_path)'"', -8, 8) == "/z/a.csv"
+        if "`f'" == "teams/c" local sizes "`r(primary_size)', `r(z_size)'"
+    }
+    local sha ""
+    foreach f in a b {
+        dw_verify_z "`w'/teams/`f'.csv", compare(sha256)
+        local sha = cond(`"`sha'"' == "", `""`r(status)'""', `"`sha', "`r(status)'""')
+    }
+    _cert_try, id(`id'_md5) cmd(dw_verify_z "`w'/teams/a.csv", compare(md5))
+    local bad = r(rc) != 0
+    global dw_z_available "0"
+    dw_verify_z "`w'/teams/a.csv"
+    local unav "`r(status)'"
+    _cert_unset teamsFolderCanonical dwZDrive dw_z_available
+    _cert_flags z_path_is_the_copy `copy' bad_compare_refused `bad'
+    _cert_json, id(`id') body(`"{"size": [`size'], "sha256": [`sha'], "sizes": [`sizes'], "z_unavailable": "`unav'", `r(s)'}"')
 end
 
 * ---- run -----------------------------------------------------------

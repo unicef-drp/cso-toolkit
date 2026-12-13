@@ -31,14 +31,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no dw_is_canonical."
-    }
-  },
   "notes": "{w} is the case's work folder. Roots: teamsWrkDataCanonical = {w}/can/wrk, dwZDrive = {w}/z/060.DW-MASTER.",
+  "gaps": {},
   "divergences": {}
 }

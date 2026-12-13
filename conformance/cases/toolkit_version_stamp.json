@@ -12,13 +12,9 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no dw_toolkit_version; each .ado carries its own version line."
-    }
-  },
+  "gaps": {},
   "divergences": {}
 }

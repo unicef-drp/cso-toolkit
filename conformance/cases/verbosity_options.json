@@ -42,14 +42,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no dw_verbosity."
-    }
-  },
   "notes": "Calls in order, from an unset switch: (verbose TRUE, debug FALSE); (verbose FALSE, debug TRUE); no arguments; (debug FALSE). The *_options keys are the switch as stored: R's options dw.verbose and dw.debug, Python's _state.dw_verbose and _state.dw_debug. After the second call the stored verbose is FALSE but the returned verbose is TRUE, because debug implies verbose. R returns invisibly, which its unit test checks; Python has no such notion. The case restores the switch it found.",
+  "gaps": {},
   "divergences": {}
 }

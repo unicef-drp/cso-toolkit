@@ -28,14 +28,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no dw_verify_z; dw_use compares the Z: copy itself."
-    }
-  },
   "notes": "b.csv differs from its copy in one byte but not in size, so only sha256 sees it.",
+  "gaps": {},
   "divergences": {}
 }
