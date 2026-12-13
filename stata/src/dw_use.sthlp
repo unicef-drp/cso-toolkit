@@ -38,6 +38,11 @@ or later; {help dw_save} writes all four), and {bf:.xlsx}. For {bf:.parquet} / {
 through R or Python and {bf:dw_save()} the result to {bf:.dta} before
 calling {cmd:dw_use} from Stata.{p_end}
 
+{pstd}
+In a CSV or TSV, a cell that is exactly {bf:NA} is read as missing, as R and
+Python read it, and each column that is then wholly numeric becomes
+numeric.{p_end}
+
 {marker mode}{...}
 {title:Mode contract (v0.4.0)}
 

@@ -207,6 +207,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- Stata's `dw_use` reads a CSV or TSV cell that is exactly `NA` as
+  missing, as R and Python do (#410). It was kept as the text `"NA"`, so a
+  numeric column with one `NA` came back as text. The Stata conformance
+  driver and the aggregation tests no longer need their own workaround.
 - Stata's internal JSON reader returned an error for a string value
   holding a backquote; it now returns the value.
 - **Python `dw_compare()` matches a float column with an integer or text

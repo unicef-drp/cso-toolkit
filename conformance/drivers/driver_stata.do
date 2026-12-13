@@ -759,20 +759,11 @@ end
 
 * ---- Aggregation and groupings (v0.16.0) ---------------------------------
 
-* "NA" in a fixture is a missing value, as R's and Python's readers take it;
-* Stata's dw_use keeps it as text.
-program define _cert_na
-    quietly ds, has(type string)
-    foreach v in `r(varlist)' {
-        quietly replace `v' = "" if `v' == "NA"
-        capture quietly destring `v', replace
-    }
-end
-
+* A fixture is read as R and Python read it; dw_use reads an NA cell as
+* missing (#410).
 program define _cert_fixture
     args f
     dw_use, filename(`f') path("$CERT_FIX")
-    _cert_na
 end
 
 program define case_time_window_latest

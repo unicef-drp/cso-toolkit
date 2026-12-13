@@ -30,16 +30,6 @@ local stamp = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%1
 local d = regexr("`d'", "/$", "") + "/cso_agg_`stamp'"
 capture mkdir "`d'"
 
-* "NA" in a fixture is a missing value, as R's and Python's readers take it.
-capture program drop _t_na
-program define _t_na
-    quietly ds, has(type string)
-    foreach v in `r(varlist)' {
-        quietly replace `v' = "" if `v' == "NA"
-        capture quietly destring `v', replace
-    }
-end
-
 mata:
 // The keys of the row just read by _dw_json, kept here so that a value with
 // a backquote (the error pieces) never passes through a Stata macro.
@@ -163,7 +153,6 @@ forvalues i = 1/200 {
     clear
     if "`data'" != "" {
         quietly dw_use, filename(`data') path("$cso_fixtures")
-        _t_na
     }
     foreach c in REF_AREA TIME_PERIOD {
         mata: st_local("to", _t_v("`p'.rename.`c'"))
