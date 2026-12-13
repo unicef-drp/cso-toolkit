@@ -15,9 +15,8 @@
 # reviewer sessions read the cached deposit only (no live fetch).
 #
 # Python sibling ships at `python/src/dw_pop.py`.
-# TODO: Stata sibling at `stata/src/dw_pop.ado` still pending;
-# issue #17 (closed) shipped the R version, and no open issue
-# tracks the sibling.
+# Stata sibling ships at `stata/src/dw_pop.ado`; it reads the cache
+# only (a producer fetches it with R or Python).
 
 #' Latest country-level population numbers
 #'

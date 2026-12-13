@@ -40,6 +40,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   refused in reviewer mode. The parity case `collab_project_file` now runs
   in Stata; `certify` starts the Stata driver with `USERNAME=certify`, the
   user the R and Python drivers set for that case. Additive.
+- **Stata: cached API fetches and `dw_pop`.** Stata gains
+  `dw_api_cached`, which reads `_apis/<api>/<cache_key>.<ext>` under
+  `$teamsRawDataCanonical` with `dw_use` in any mode, and
+  `dw_api_inventory`, which lists the cache files with the columns R and
+  Python give (`api`, `cache_key`, `ext`, `size_bytes`, `mtime`,
+  `fetched_at`). `dw_pop` gives population by country and year from the
+  cached World Bank fetch, with the same filters and the same dropped rows
+  as R and Python; Stata reads the cache only and never fetches. The parity
+  cases `api_cached_read`, `api_inventory` and `pop_from_cache` now run in
+  Stata. Additive.
 
 ## v0.16.0 (2026-12-13)
 
