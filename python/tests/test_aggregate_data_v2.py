@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cso_toolkit import dw_aggregate_data_v2
+from cso_toolkit import dw_aggregate_data_v2, dw_generate_agg_footnote
 from cso_test_helpers import assert_envelope
 
 
@@ -124,3 +124,20 @@ def test_a_row_whose_weight_is_na_is_left_out_of_the_weighted_mean():
     out = dw_aggregate_data_v2(x, "value", "pop", ["region"], method="weighted_mean")
     assert out["region"].tolist() == ["R1", "R2", "WORLD"]
     assert out["Aggregate"].tolist() == pytest.approx([5, 20, 12.5])
+
+
+def test_reg_403_the_country_counts_are_integers_and_read_as_such_in_the_footnote():
+    # groupby().apply() returned the counts as floats, so a footnote built
+    # from them read "2.0/3.0 countries"; R returns integers (#403).
+    out = _agg()
+    assert out["Country_Coverage"].dtype == np.int64
+    assert out["Total_Countries"].dtype == np.int64
+    world = out[out["region"] == "WORLD"].iloc[0]
+    note = dw_generate_agg_footnote(world["Country_Coverage"], world["Total_Countries"],
+                                    world["Pop_Covered"])
+    assert note.startswith(f"{int(world['Country_Coverage'])}/{int(world['Total_Countries'])} countries")
+
+
+def test_reg_403_by_may_be_one_column_name_as_a_string():
+    pd.testing.assert_frame_equal(
+        dw_aggregate_data_v2(_example(), "value", "pop", "region"), _agg())
