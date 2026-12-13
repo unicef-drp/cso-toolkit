@@ -55,3 +55,17 @@ def test_a_row_whose_weight_is_na_is_left_out_of_the_weighted_mean():
     out = aggregate_data(x, "value", "weight", ["region"], method="weighted_mean")
     assert out["region"].tolist() == ["R1", "R2", "World"]
     assert out["Aggregate"].tolist() == pytest.approx([5, 20, 12.5])
+
+
+def test_reg_403_by_may_be_one_column_name_and_the_coverage_count_is_an_integer():
+    # A string `by` was iterated character by character, and the count came
+    # back as a float; R takes a length-one vector and returns an integer (#403).
+    df = pd.DataFrame({"region": ["N", "N", "S"], "value": [1.0, np.nan, 3.0],
+                       "weight": [1, 1, 1]})
+    out = aggregate_data(df, value="value", weight="weight", by="region",
+                         country_coverage=True)
+    pd.testing.assert_frame_equal(
+        out, aggregate_data(df, value="value", weight="weight", by=["region"],
+                            country_coverage=True))
+    assert out["Country_Coverage"].dtype == np.int64
+    assert out["Country_Coverage"].tolist() == [1, 1, 2]

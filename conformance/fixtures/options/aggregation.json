@@ -36,6 +36,21 @@
       }
     },
     {
+      "id": "v2_by_as_string",
+      "fn": "aggregate_data_v2",
+      "data": "options_aggregate_input.csv",
+      "args": {"value": "value", "weight": "weight", "by": "Region_Code"},
+      "expect": {
+        "columns": ["Region_Code", "Aggregate", "Pop_Covered", "Country_Coverage", "Total_Countries"],
+        "keys": ["Region_Code"],
+        "rows": [
+          ["R1", 17.5, 0.5, 2, 3],
+          ["R2", 7.25, 1, 2, 2],
+          ["WORLD", 10.666666666666666, 0.75, 4, 5]
+        ]
+      }
+    },
+    {
       "id": "v2_method_mean",
       "fn": "aggregate_data_v2",
       "data": "options_aggregate_input.csv",
@@ -221,6 +236,13 @@
       }
     },
     {
+      "id": "v1_by_as_string",
+      "fn": "aggregate_data",
+      "data": "options_aggregate_input.csv",
+      "args": {"value": "value", "weight": "weight", "by": "Region_Code"},
+      "expect": {"columns": ["Region_Code", "Aggregate"], "keys": ["Region_Code"], "rows": [["R1", 15], ["R2", 6.5], ["World", 10.75]]}
+    },
+    {
       "id": "v1_weighted_with_coverage",
       "fn": "aggregate_data",
       "data": "options_aggregate_input.csv",
@@ -280,6 +302,13 @@
       }
     },
     {
+      "id": "window_exemption_as_string",
+      "fn": "apply_time_window",
+      "data": "time_window_input.csv",
+      "args": {"start_year": 2016, "end_year": 2020, "exemptions": "BBB"},
+      "expect": {"columns": ["REF_AREA", "TIME_PERIOD", "OBS_VALUE"], "keys": ["REF_AREA"], "rows": [["AAA", 2019, 2], ["BBB", 2014, 3], ["DDD", 2018, 5], ["FFF", 2020, 8], ["GGG", 2016, 10]]}
+    },
+    {
       "id": "window_exclusions_drop_first",
       "fn": "apply_time_window",
       "data": "time_window_input.csv",
@@ -330,6 +359,20 @@
       "data": null,
       "args": {"country_coverage": 12, "total_countries": 20, "pop_coverage": 0.8, "start_year": 2015, "end_year": 2020, "exemptions": ["AAA", "BBB"], "exclusions": ["CCC"]},
       "expect": {"value": "Based on latest estimates from 2015 to 2020. 12/20 countries (80 % population coverage). Exemptions: AAA, BBB. Exclusions: CCC"}
+    },
+    {
+      "id": "footnote_lists_as_strings",
+      "fn": "generate_agg_footnote",
+      "data": null,
+      "args": {"country_coverage": 12, "total_countries": 20, "pop_coverage": 0.8, "start_year": 2015, "end_year": 2020, "exemptions": "AAA", "exclusions": "CCC"},
+      "expect": {"value": "Based on latest estimates from 2015 to 2020. 12/20 countries (80 % population coverage). Exemptions: AAA. Exclusions: CCC"}
+    },
+    {
+      "id": "footnote_whole_number_counts",
+      "fn": "generate_agg_footnote",
+      "data": null,
+      "args": {"country_coverage": 12.0, "total_countries": 20.0, "pop_coverage": 0.8},
+      "expect": {"value": "12/20 countries (80 % population coverage)"}
     },
     {
       "id": "footnote_empty_lists_give_no_suffix",
