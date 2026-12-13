@@ -254,7 +254,11 @@ defaults change, and Stata's `dw_save` and `dw_use` change behaviour
   tools for provenance and dissemination, with other agencies' APIs as a
   main input. Its diagram splits the analysis repositories into the
   pipelines that build the indicator warehouse and analytical pipelines,
-  with datalib's microdata an input to both. Quality control moves to the end of the README.
+  with datalib's microdata an input to both: both run the toolkit's
+  contract, turning microdata into country indicators for the warehouse
+  and serving other analysis. The roles diagram shows two data sources,
+  partner agencies' data warehouses (fetched, producer only) and the
+  microdata archive read through datalib. Quality control moves to the end of the README.
   `tools/check_names.py` fails when a public function is not named in the
   README.
 

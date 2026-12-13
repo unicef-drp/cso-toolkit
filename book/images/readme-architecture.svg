@@ -22,8 +22,8 @@
   <!-- Analysis repositories: container first, so arrows draw over its fill -->
   <rect x="672" y="124" width="160" height="256" rx="8" fill="#fbfcfd"/>
   <rect x="672" y="124" width="160" height="256" rx="8" fill="rgba(31,42,55,0.02)" stroke="#1f2a37"/>
-  <rect x="680" y="132" width="56" height="12" rx="2" fill="none" stroke="rgba(31,42,55,0.40)" stroke-width="0.8"/>
-  <text x="708" y="141" class="mono tag" text-anchor="middle" fill="#5b6878">VENDORED</text>
+  <rect x="680" y="132" width="88" height="12" rx="2" fill="none" stroke="rgba(31,42,55,0.40)" stroke-width="0.8"/>
+  <text x="724" y="141" class="mono tag" text-anchor="middle" fill="#5b6878">TOOLKIT VENDORED</text>
   <text x="752" y="162" class="sans name" text-anchor="middle">Analysis repositories</text>
 
   <!-- ============ ARROWS (behind boxes) ============ -->
@@ -146,14 +146,14 @@
   <rect x="680" y="172" width="144" height="80" rx="6" fill="#ffffff" stroke="#1f2a37"/>
   <text x="752" y="200" class="sans name" text-anchor="middle">Indicator warehouse</text>
   <text x="752" y="216" class="sans name" text-anchor="middle">pipelines</text>
-  <text x="752" y="236" class="mono sub" text-anchor="middle">sector pipelines</text>
+  <text x="752" y="236" class="mono sub" text-anchor="middle">country indicators</text>
 
   <!-- Analytical pipelines -->
   <rect x="680" y="284" width="144" height="80" rx="6" fill="#fbfcfd"/>
   <rect x="680" y="284" width="144" height="80" rx="6" fill="#ffffff" stroke="#1f2a37"/>
   <text x="752" y="312" class="sans name" text-anchor="middle">Analytical pipelines</text>
   <text x="752" y="332" class="mono sub" text-anchor="middle">research projects</text>
-  <text x="752" y="348" class="mono sub" text-anchor="middle">papers, briefs</text>
+  <text x="752" y="348" class="mono sub" text-anchor="middle">other analysis</text>
 
   <!-- Canonical deposit -->
   <rect x="888" y="172" width="120" height="160" rx="6" fill="#fbfcfd"/>
