@@ -256,7 +256,7 @@ A `FALSE` / `False` result here means the file changed since it was written — 
 
 ### Comparing the sidecars of two runs
 
-Two sidecars of the same output answer a fourth question: did the new run reproduce the previous one? In R and Python, `dw_provenance_diff(previous, current)` compares the `metadata.inputs` records (inputs) and the `sha256` fields (outputs) and returns `reproduced`, `inputs_changed` (with the input files added, removed, and changed), `output_changed` (same inputs, different output; warns), `first_run`, or `no_input_record`. Read the previous sidecar with `dw_provenance_read()` before the new run overwrites the output. Stata has no sibling (#152, closed: Stata routes through R or Python).
+Two sidecars of the same output answer a fourth question: did the new run reproduce the previous one? `dw_provenance_diff(previous, current)` compares the `metadata.inputs` records (inputs) and the `sha256` fields (outputs) and returns `reproduced`, `inputs_changed` (with the input files added, removed, and changed), `output_changed` (same inputs, different output; warns), `first_run`, or `no_input_record`. Read the previous sidecar with `dw_provenance_read()` before the new run overwrites the output. Stata has both: `dw_provenance_read ..., saving()` keeps a copy of the previous sidecar, `dw_provenance_diff, previous() current()` returns the status in `r()`, and `dw_save`'s `inputs()` writes the `metadata.inputs` record.
 
 ## Summary
 

@@ -286,7 +286,9 @@ numeric_value_cols)`): `columns` (which value columns differ), `magnitude`
 over the rows where it changed), `keys` (the top values of each key among the
 changed rows, with their share), `added` / `removed` (the same for those
 rows) and `text` (the printed lines; `<label>_profile.txt` with
-`write_report_to`). Python: the same, as a dict of DataFrames.
+`write_report_to`). Python: the same, as a dict of DataFrames. Stata:
+`dw_compare, diagnose` (or `dw_profile_diff`) prints the profile, adds it to
+`report()`, and returns it in `r(diag_*)`.
 
 When `current` and `reference` are both paths that resolve to the same file
 (in reviewer mode a sandbox path is read network-first from the canonical
@@ -354,7 +356,7 @@ Git tracks the placeholders. Python: the same functions and arguments
 (`cso_toolkit.dw_fetch_inputs`, `dw_check_deposit`), returning DataFrames.
 Stata: route via R or Python (#152).
 
-## `dw_provenance_read(path)` and `dw_provenance_diff(previous, current)` (Unreleased, R only)
+## `dw_provenance_read(path)` and `dw_provenance_diff(previous, current)`
 
 Run-level comparison of two `dw_save()` outputs through their
 `.provenance.json` sidecars. Read the previous sidecar **before** the new run
@@ -376,4 +378,6 @@ output) warns with a `[cso_toolkit.dw_provenance_diff]` envelope;
 `inputs_changed` returns `inputs_added`, `inputs_removed` and
 `inputs_changed`. Follow with `dw_compare()` for the records that moved.
 Python: the same functions (`dw_provenance_read` returns a dict, with
-`metadata["inputs"]` as a DataFrame). Stata: route via R or Python (#152).
+`metadata["inputs"]` as a DataFrame). Stata: `dw_provenance_read` and
+`dw_provenance_diff`, results in `r()`; `dw_save, inputs()` writes the input
+record.
