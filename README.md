@@ -21,10 +21,10 @@ documents the contract once for all three languages.
 
 | Component | Folder | Version | Requires | README | Changelog |
 |---|---|---|---|---|---|
-| **R** package `csotoolkit` | [`r/`](r/) | 0.15.0 | R | [r/README.md](r/README.md) | [NEWS.md](NEWS.md) |
-| **Python** package `cso_toolkit` | [`python/`](python/) | 0.15.0 | Python 3.9+ | [python/README.md](python/README.md) | [NEWS.md](NEWS.md) |
-| **Stata** commands | [`stata/`](stata/) | 0.15.0 | Stata 16+ | [stata/README.md](stata/README.md) | [NEWS.md](NEWS.md) |
-| **The CSO Handbook** | [`book/`](book/) | 0.15.0 | — | [online](https://unicef-drp.github.io/cso-toolkit/handbook/) | [NEWS.md](NEWS.md) |
+| **R** package `csotoolkit` | [`r/`](r/) | 0.16.0 | R | [r/README.md](r/README.md) | [NEWS.md](NEWS.md) |
+| **Python** package `cso_toolkit` | [`python/`](python/) | 0.16.0 | Python 3.9+ | [python/README.md](python/README.md) | [NEWS.md](NEWS.md) |
+| **Stata** commands | [`stata/`](stata/) | 0.16.0 | Stata 16+ | [stata/README.md](stata/README.md) | [NEWS.md](NEWS.md) |
+| **The CSO Handbook** | [`book/`](book/) | 0.16.0 | — | [online](https://unicef-drp.github.io/cso-toolkit/handbook/) | [NEWS.md](NEWS.md) |
 
 The three libraries and the handbook ship together in one release and
 carry one version number. What each language implements is in the
@@ -530,6 +530,7 @@ Semantic versioning (MAJOR.MINOR.PATCH).
 | `v0.13.0` | 2026-12-05 | Same bytes and hashes on every system: `dw_save()` writes CSV, TSV and TXT with LF line endings in R and Python ([#266](https://github.com/unicef-drp/cso-toolkit/pull/266)) and Python's gzipped CSVs hash the same on every save ([#269](https://github.com/unicef-drp/cso-toolkit/pull/269)); hashing a file on Z: no longer warns or slows down in R ([#262](https://github.com/unicef-drp/cso-toolkit/pull/262)); a parity case for file hashes ([#263](https://github.com/unicef-drp/cso-toolkit/pull/263)); the Python suites run in CI on Windows, macOS and Linux ([#264](https://github.com/unicef-drp/cso-toolkit/pull/264)); Stata's suites in the parity certificate and checked version stamps ([#256](https://github.com/unicef-drp/cso-toolkit/pull/256)); `sh tools/check` and a pre-push hook ([#257](https://github.com/unicef-drp/cso-toolkit/pull/257)). MINOR: a CSV re-saved on Windows gets a new `sha256` once. |
 | `v0.14.0` | 2026-12-06 | The QA revisit is complete: the three languages' tests line up and its fourteen behaviour decisions are carried out ([#309](https://github.com/unicef-drp/cso-toolkit/pull/309)–[#319](https://github.com/unicef-drp/cso-toolkit/pull/319)); every function has a parity case or a registered gap; `dw_stage()` no longer writes into the canonical deposit ([#226](https://github.com/unicef-drp/cso-toolkit/issues/226)); thirty-six smaller fixes. MINOR: several defaults and outputs change (see NEWS, Migration notes). |
 | `v0.15.0` | 2026-12-11 | Stata without Python: `dw_save` and `dw_collaboration` take the hash, the UTC time and the multi-producer guards from seven internal `.ado` files ([#351](https://github.com/unicef-drp/cso-toolkit/pull/351)), the hash from the OS hasher, then Stata's own Java, then Mata ([#360](https://github.com/unicef-drp/cso-toolkit/pull/360)), with a field check to run on a user's own computer ([#354](https://github.com/unicef-drp/cso-toolkit/pull/354)); the vendoring manifest carries the Python package as one folder entry, in R and Python ([#348](https://github.com/unicef-drp/cso-toolkit/pull/348)); the dashboard run fails when a data source's token is refused ([#359](https://github.com/unicef-drp/cso-toolkit/pull/359)); one map of country groups for every sector, in R only: `dw_groupings()` reads the Country and Region Metadata release at a pinned commit, and `dw_aggregate_groupings()` (the new name of `dw_regions()`, which stays as a deprecated name) aggregates to every grouping by default ([#362](https://github.com/unicef-drp/cso-toolkit/pull/362)). MINOR: `dw_regions()` is renamed and changes its default (see NEWS, Migration notes). |
+| `v0.16.0` | 2026-12-13 | Stata catches up on paths, keys, session switches and aggregation: fifteen new commands (`dw_merge`, `dw_isid`, `dw_verify_z`, `dw_resolve_path`, `dw_groupings`, `dw_aggregate_groupings` and others), CSV and TSV in `dw_save` and `dw_use`, and `net install` ([#407](https://github.com/unicef-drp/cso-toolkit/pull/407), [#408](https://github.com/unicef-drp/cso-toolkit/pull/408)); Python gains `dw_groupings()`, `dw_aggregate_groupings()`, `dw_publish()` and `dw_verbosity()`; one naming scheme, with the old names kept as deprecated ([#406](https://github.com/unicef-drp/cso-toolkit/pull/406)); seven worked examples tested in every language ([#405](https://github.com/unicef-drp/cso-toolkit/pull/405)); the README lists every function and shows unicefData and datalib ([#418](https://github.com/unicef-drp/cso-toolkit/pull/418)); fixes [#410](https://github.com/unicef-drp/cso-toolkit/issues/410)–[#413](https://github.com/unicef-drp/cso-toolkit/issues/413). MINOR: old names warn, four `verbose` defaults change, and Stata's `dw_save` and `dw_use` change behaviour (see NEWS, Migration notes). |
 | `v1.0.0` | _committed API_ | After the `ed` sector pilot lands and a second sector vendors the helpers without modification. |
 
 **Changelog.** Per-release notes — including breaking-change migration
@@ -614,7 +615,7 @@ give the detail.
 Code under [MIT](LICENSE); documentation under CC BY 4.0.
 
 > UNICEF Chief Statistician Office, *cso-toolkit: Shared helpers and
-> operating model for child-indicator data warehousing*, v0.15.0 (2026),
+> operating model for child-indicator data warehousing*, v0.16.0 (2026),
 > <https://github.com/unicef-drp/cso-toolkit>
 
 ---

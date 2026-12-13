@@ -6,6 +6,46 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.16.0 (2026-12-13)
+
+Stata catches up with R and Python on the paths, the keys, the session
+switches and the aggregation family. Fifteen new Stata commands behave as
+the R and Python functions of the same names, including `dw_merge`,
+`dw_isid`, `dw_groupings` and `dw_aggregate_groupings`. Stata's `dw_save`
+writes CSV and TSV, gzipped or not, with the bytes R and Python write, and
+`net install` installs the commands. Python gains `dw_groupings()`,
+`dw_aggregate_groupings()`, `dw_publish()` (dry run) and `dw_verbosity()`,
+and R and Python gain `dw_mkdir()` and `dw_map_drive()`. Every exported
+name now follows one scheme (#363): twelve functions are renamed, and
+their fourteen old names still work with a warning. Seven worked examples run in every language. The
+README lists every public function and shows unicefData and datalib, the
+two UNICEF-supported packages, as tools for provenance and
+dissemination. Fixes include Stata `NA` cells, four verbosity defaults,
+R's mirror messages and the contract audit of a new project
+(#410-#413). MINOR: no function is removed, but old names warn, four
+defaults change, and Stata's `dw_save` and `dw_use` change behaviour
+(see the Migration notes).
+
+### Migration notes
+
+- **Renamed functions (R and Python):** rename the calls listed under
+  Changed to their `dw_` names. The old names still work, warn once a
+  session, and will be removed in a later minor release.
+- **Stata `dw_save`:** add `overwrite` to a `dw_save` that re-runs over
+  its own output outside reviewer mode; without it, a producer write over
+  an existing file now stops with error 602 (#320).
+- **Stata `dw_use`:** a CSV header keeps its case (`REF_AREA`, not
+  `ref_area`); pass `case(lower)` where a script relies on lower-case
+  names. A CSV or TSV cell that is exactly `NA` is now missing, not the
+  text `"NA"` (#410).
+- **`verbose` defaults:** `dw_profile_review()` and `dw_test_scripts()`
+  (R and Python) and Python's `dw_pop()` and `dw_nestweight()` follow
+  `dw_verbosity()` when `verbose` is left out (#411). Pass
+  `verbose = TRUE` to keep the old output in a quiet session.
+- **Projects made before this release:** take the new
+  `tools/check.R` and `tests/testthat/test-project.R` templates to clear
+  R's contract-audit findings on them (#413).
+
 ### Added
 
 - **Eight Stata commands: the paths, keys and session helpers of R and
