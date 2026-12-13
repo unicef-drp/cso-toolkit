@@ -209,8 +209,8 @@ the lineage of every write in its sidecar. Switch with
 existing sidecars so the switch is a non-event. Stata applies the same
 guards ([#168](https://github.com/unicef-drp/cso-toolkit/issues/168)),
 without Python since
-[#334](https://github.com/unicef-drp/cso-toolkit/issues/334); the switch
-itself is made from R or Python.
+[#334](https://github.com/unicef-drp/cso-toolkit/issues/334), and its
+`dw_set_collaboration` makes the switch too.
 See the handbook chapter
 [Roles and the mode contract](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/21-roles-and-modes.html#collaboration-model-single--and-multi-producer-projects).
 
@@ -274,7 +274,7 @@ project (see [Three roles, one contract](#three-roles-one-contract)).
 | `dw_toolkit_version` | The toolkit version the vendored copy came from | ✅ | ✅ | ✅ |
 | `dw_default_unicef_allowlist` | The standard UNICEF-owned URLs that `dw_use()` may freeze | ✅ | ✅ | — |
 | `dw_collaboration` | Read the project's collaboration model from `cso_project.yml` | ✅ | ✅ | ✅ |
-| `dw_set_collaboration` | Switch between single- and multi-producer, in one reviewed pull request | ✅ | ✅ | R/Py |
+| `dw_set_collaboration` | Switch between single- and multi-producer, in one reviewed pull request | ✅ | ✅ | ✅ |
 
 ### Cached external APIs — other agencies' data as input
 

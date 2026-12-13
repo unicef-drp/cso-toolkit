@@ -17,7 +17,7 @@
 | `dw_provenance_read` | Read the provenance sidecar of an output | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_provenance_diff` | Compare the provenance of two runs of the same output | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_collaboration` | Resolve the collaboration model of the current project | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
-| `dw_set_collaboration` | Set the project's collaboration model (cso_project.yml) | ✓ | ✓ | — | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
+| `dw_set_collaboration` | Set the project's collaboration model (cso_project.yml) | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
 | `dw_root` | Resolve the mode-aware repo / canonical root for a vendored kind | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_resolve_path` | Resolve a logical DW path to a filesystem path | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_is_canonical` | Test whether a path lives under a canonical deposit root | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |

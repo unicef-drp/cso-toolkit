@@ -15,7 +15,7 @@
 | `dw_provenance_read` | Yes | Yes | Yes: `dw_provenance_read "path"` returns the sidecar in `r()`; `saving()` keeps a copy for the next comparison |
 | `dw_provenance_diff` | Yes | Yes | Yes: `dw_provenance_diff, previous() current()`, the same five statuses; `dw_save`'s `inputs()` records the input files and their SHA-256 |
 | `dw_collaboration` | Yes | Yes | Yes (`dw_collaboration.ado`, #168) |
-| `dw_set_collaboration` | Yes | Yes | No: switch from R or Python (one reviewed PR) |
+| `dw_set_collaboration` | Yes | Yes | Yes: `dw_set_collaboration multi-producer, root() members()`; results in `r()` |
 | `dw_save` multi-producer guards + lineage fields (`takeover`) | Yes | Yes | Yes (#168), without Python since #334: the OS hasher, clock and git through `shell`; where `shell` cannot run a multi-producer write stops unless `takeover`. No git timeout (`CSO_GIT_TIMEOUT` is R and Python only) |
 | `dw_root` | Yes | Yes | Yes |
 | `dw_resolve_path` | Yes | Yes | Yes |

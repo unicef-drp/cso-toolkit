@@ -14,8 +14,8 @@
 | `dw_check_deposit` | `deposit_fetch_inputs` | `deposit_fetch_inputs` | `deposit_fetch_inputs` |
 | `dw_provenance_read` | `provenance_diff_status` | `provenance_diff_status` | `provenance_diff_status` |
 | `dw_provenance_diff` | `provenance_diff_status` | `provenance_diff_status` | `provenance_diff_status` |
-| `dw_collaboration` | `collab_project_file` | `collab_project_file` | `collab_out_of_band`; gap: `collab_project_file` |
-| `dw_set_collaboration` | `collab_project_file` | `collab_project_file` | — |
+| `dw_collaboration` | `collab_project_file` | `collab_project_file` | `collab_out_of_band`, `collab_project_file` |
+| `dw_set_collaboration` | `collab_project_file` | `collab_project_file` | `collab_project_file` |
 | `dw_root` | `root_resolve_paths` | `root_resolve_paths` | `root_resolve_paths` |
 | `dw_resolve_path` | `root_resolve_paths` | `root_resolve_paths` | `root_resolve_paths` |
 | `dw_is_canonical` | `canonical_paths` | `canonical_paths` | `canonical_paths` |
@@ -54,8 +54,8 @@
 | `dw_test_scripts` | `script_rules` | `script_rules` | — |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 49 of 50; Python 48 of 49; Stata 29 of 29. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
+Functions with at least one case: R 49 of 50; Python 48 of 49; Stata 30 of 30. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 
-Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_dw_compare`, `test_dw_deposit`, `test_dw_map_drive`, `test_dw_provenance`, `test_dw_require_no_api`, `test_dw_save_contract`, `test_dw_use_guards`, `test_examples`, `test_indent_guard`, `test_native_helpers`, `test_reviewer_guard`, `test_stata_aggregation`, `test_stata_core`, `test_use_cases`), and each language's unit tests.
+Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_dw_compare`, `test_dw_deposit`, `test_dw_map_drive`, `test_dw_provenance`, `test_dw_require_no_api`, `test_dw_save_contract`, `test_dw_set_collaboration`, `test_dw_use_guards`, `test_examples`, `test_indent_guard`, `test_native_helpers`, `test_reviewer_guard`, `test_stata_aggregation`, `test_stata_core`, `test_use_cases`), and each language's unit tests.
