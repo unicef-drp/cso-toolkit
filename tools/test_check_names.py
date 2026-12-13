@@ -69,3 +69,10 @@ def test_the_stata_package_must_list_every_file_and_every_command_needs_help(tmp
     assert "stata: cso_toolkit.pkg does not list src/_dw_helper.ado" in out
     assert "stata: cso_toolkit.pkg lists src/gone.ado, which is not in stata/src" in out
     assert len(out) == 4
+
+
+def test_a_function_missing_from_the_readme_is_reported(tmp_path):
+    (tmp_path / "README.md").write_text("Uses `dw_a`, `dw_b()` and dw_c without backticks; `dw_dx`.\n",
+                                        encoding="utf-8")
+    out = cn.readme_problems({"dw_a", "dw_b", "dw_c", "dw_d"}, tmp_path)
+    assert [p.split("`")[1] for p in out] == ["dw_c", "dw_d"]

@@ -204,6 +204,17 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   without a listed reason, when R and Python disagree on what was renamed,
   when a name is defined in two files, or when a function is missing from a
   language without a note saying why.
+- **The README names every public function and shows the wider
+  ecosystem.** Its "What's inside" section lists every function by family,
+  with what it does and the languages that have it, among them
+  `dw_aggregate_data`, `dw_groupings`, `dw_aggregate_groupings`, `dw_pop`,
+  `dw_resolve_path`, `dw_verbosity` and the report helpers, which it did
+  not list before, and Stata's new commands. Architecture at a glance now
+  shows the two UNICEF-supported packages, unicefData and datalib, as
+  tools for provenance and dissemination, with other agencies' APIs as a
+  main input. Quality control moves to the end of the README.
+  `tools/check_names.py` fails when a public function is not named in the
+  README.
 
 ### Fixed
 
