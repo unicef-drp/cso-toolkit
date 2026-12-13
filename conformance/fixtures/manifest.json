@@ -157,8 +157,8 @@
       "about": "Strata with missing values: dw_nestweight() moves each stratum's weight onto its observed rows."
     },
     "options/aggregation.json": {
-      "bytes": 18052,
-      "sha256": "9155e163bde46f8c7bf87118339384902aa93fbdcdc44d8c3195fdeb010d19ce",
+      "bytes": 19999,
+      "sha256": "84352b46fdd832c1a1eb8e4bc334d5cfe06c784e809fc75cbe22bc76d97c423f",
       "about": "Options table for the aggregation family (aggregate_data_v2, aggregate_data, apply_time_window, generate_agg_footnote, dw_nestweight): one row per argument setting with its hand-worked result or refusal, run by test-options.R and test_options.py."
     },
     "options_aggregate_input.csv": {

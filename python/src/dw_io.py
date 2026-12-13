@@ -2031,8 +2031,17 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
 # ---------------------------------------------------------------------------
 
 def _norm_str(s: pd.Series) -> pd.Series:
-    """Trim, coerce to string, normalise missing-equivalents to ``""``."""
-    out = s.astype(str).str.strip()
+    """Trim, coerce to string, normalise missing-equivalents to ``""``.
+
+    Floats are written as R's ``as.character()`` writes them, with 15
+    significant digits, so ``2020.0`` reads ``"2020"`` and matches an integer
+    or text ``2020`` on the other side (#399).
+    """
+    if pd.api.types.is_float_dtype(s):
+        out = s.map(lambda x: format(x, ".15g") if pd.notna(x) else "").astype(object)
+    else:
+        out = s.astype(str)
+    out = out.str.strip()
     out = out.where(~out.isin({"NA", "N/A", "NULL", ".", "nan", "None"}), "")
     out = out.where(~s.isna(), "")
     return out

@@ -1214,6 +1214,16 @@ cases <- list(
 		              changed = r$summary$changed), id)
 	},
 
+	compare_float_text = function(id) {
+		plain()
+		cur <- data.frame(TIME_PERIOD = c(2020, 2021), OBS_VALUE = c(1, 2.5), x = c(0.1 + 0.2, 1))
+		ref <- data.frame(TIME_PERIOD = c(2020L, 2021L), OBS_VALUE = c(1L, 2L), x = c(0.3, 1))
+		r <- dw_compare(cur, ref, by = "TIME_PERIOD", value_cols = c("OBS_VALUE", "x"))
+		out_json(list(added = r$summary$added, removed = r$summary$removed,
+		              changed = r$summary$changed,
+		              changed_keys = I(as.character(r$changed$TIME_PERIOD))), id)
+	},
+
 	aggregate_weighted_mean = function(id) {
 		plain()
 		x <- as.data.frame(dw_use(fx("aggregate_input.csv")))
