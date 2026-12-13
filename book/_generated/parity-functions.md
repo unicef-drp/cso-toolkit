@@ -25,8 +25,8 @@
 | `dw_default_unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` | — |
 | `dw_map_drive` | `map_drive_dryrun` | `map_drive_dryrun` | `map_drive_dryrun` |
 | `dw_api_fetch` | `reviewer_refuses_api` | `reviewer_refuses_api` | — |
-| `dw_api_cached` | `api_cached_read` | `api_cached_read` | — |
-| `dw_api_inventory` | `api_inventory` | `api_inventory` | — |
+| `dw_api_cached` | `api_cached_read` | `api_cached_read` | `api_cached_read` |
+| `dw_api_inventory` | `api_inventory` | `api_inventory` | `api_inventory` |
 | `dw_require_no_api` | **none** | **none** | `reviewer_refuses_api` |
 | `dw_publish` | `publish_dry_run` | `publish_dry_run` | — |
 | `dw_aggregate_data` | `aggregate_v1` | `aggregate_v1` | `aggregate_v1` |
@@ -34,7 +34,7 @@
 | `dw_apply_time_window` | `time_window_latest` | `time_window_latest` | `time_window_latest` |
 | `dw_generate_agg_footnote` | `agg_footnote` | `agg_footnote` | `agg_footnote` |
 | `dw_nestweight` | `nestweight_redistribute` | `nestweight_redistribute` | `nestweight_redistribute` |
-| `dw_pop` | `pop_from_cache` | `pop_from_cache` | — |
+| `dw_pop` | `pop_from_cache` | `pop_from_cache` | `pop_from_cache` |
 | `dw_groupings` | `region_map` | `region_map` | `region_map` |
 | `dw_aggregate_groupings` | `regions_append` | `regions_append` | `regions_append` |
 | `dw_regions` | `regions_old_name` | — | — |
@@ -54,8 +54,8 @@
 | `dw_test_scripts` | `script_rules` | `script_rules` | — |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 49 of 50; Python 48 of 49; Stata 30 of 30. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
+Functions with at least one case: R 49 of 50; Python 48 of 49; Stata 33 of 33. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 
-Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_dw_compare`, `test_dw_deposit`, `test_dw_map_drive`, `test_dw_provenance`, `test_dw_require_no_api`, `test_dw_save_contract`, `test_dw_set_collaboration`, `test_dw_use_guards`, `test_examples`, `test_indent_guard`, `test_native_helpers`, `test_reviewer_guard`, `test_stata_aggregation`, `test_stata_core`, `test_use_cases`), and each language's unit tests.
+Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_dw_api_cache`, `test_dw_compare`, `test_dw_deposit`, `test_dw_map_drive`, `test_dw_provenance`, `test_dw_require_no_api`, `test_dw_save_contract`, `test_dw_set_collaboration`, `test_dw_use_guards`, `test_examples`, `test_indent_guard`, `test_native_helpers`, `test_reviewer_guard`, `test_stata_aggregation`, `test_stata_core`, `test_use_cases`), and each language's unit tests.

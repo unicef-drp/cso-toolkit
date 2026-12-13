@@ -1229,7 +1229,7 @@ program define case_stage_lifecycle
     local d "`r(d)'"
     mata: _cert_rmtree("`d'")
     foreach r in teams z sandbox {
-        _dw_files mkdir "`d'/`r'/nt"
+        _cert_mkdirs "`d'/`r'/nt"
     }
     local nl = char(10)
     mata: _cert_put("`d'/teams/nt/regions.csv", "id,value`nl'AFG,1`nl'"); _cert_put("`d'/z/nt/regions.csv", "id,value`nl'AFG,1`nl'")
@@ -1295,7 +1295,7 @@ program define case_stage_canonical_target
     local d "`r(d)'"
     mata: _cert_rmtree("`d'")
     foreach r in teams/doc z/doc sandbox {
-        _dw_files mkdir "`d'/`r'"
+        _cert_mkdirs "`d'/`r'"
     }
     local nl = char(10)
     mata: _cert_put("`d'/teams/doc/only_teams.csv", "id`nl'A`nl'"); _cert_put("`d'/teams/doc/differs.csv", "id`nl'A`nl'")
@@ -1409,7 +1409,7 @@ program define case_collab_project_file
     local w "`r(d)'"
     mata: _cert_rmtree("`w'")
     foreach s in outer/repo/.git outer/repo/sub/deeper outer/repo/out bad/.git {
-        _dw_files mkdir "`w'/`s'"
+        _cert_mkdirs "`w'/`s'"
     }
     local repo "`w'/outer/repo"
     local sc "`repo'/out/x.csv.provenance.json"
@@ -1466,6 +1466,129 @@ program define case_collab_project_file
         no_root_refused `nr_r' no_root_envelope `nr_e' bad_file_refused `bf_r' bad_file_envelope `bf_e' ///
         reviewer_refused `rv_r' reviewer_envelope `rv_e'
     _cert_json, id(`id') body(`"{"before": "`before'", "outer_sidecars_updated": `outer', "stops_at_git": "`stops'", "after": "`after'", "first": {"changed": `f_c', "found": `f_f', "updated": `f_u'}, "second": {"changed": `s_c', "found": `s_f', "updated": `s_u'}, "project_file": [`lines'], "project_file_cr_bytes": `cr', "sidecar_keys": [`keys'], "sidecar_sha256": "`sha'", "baseline_collaboration": "`blc'", "baseline_by": "`blb'", `r(s)'}"')
+end
+
+* ---- API cache reads ------------------------------------------------------
+
+program define case_api_cached_read
+    local id api_cached_read
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'/_apis/wb"
+    local nl = char(10)
+    mata: _cert_put("`d'/_apis/wb/pop.csv", "REF_AREA,value`nl'AAA,1`nl'BBB,2`nl'")
+    _cert_unset dw_mode teamsRawDataCanonical dw_apis_allowed
+    _cert_try, id(`id'_unset) cmd(dw_api_cached wb pop)
+    local un_r = r(rc) != 0
+    local un_e = r(rc) != 0 & r(envelope)
+    global teamsRawDataCanonical "`d'"
+    dw_api_cached wb pop
+    local rows = _N
+    quietly ds
+    local cols ""
+    foreach v in `r(varlist)' {
+        local cols = cond(`"`cols'"' == "", `""`v'""', `"`cols', "`v'""')
+    }
+    local vals ""
+    forvalues i = 1/`=_N' {
+        local vals = cond("`vals'" == "", "`=value[`i']'", "`vals', `=value[`i']'")
+    }
+    _cert_try, id(`id'_missing) cmd(dw_api_cached wb absent)
+    local mi_r = r(rc) != 0
+    local mi_e = r(rc) != 0 & r(envelope)
+    _cert_try, id(`id'_ext) cmd(dw_api_cached wb pop, ext(parquet))
+    local we_r = r(rc) != 0
+    global dw_mode "reviewer"
+    global dw_apis_allowed "FALSE"
+    clear
+    dw_api_cached wb pop
+    local rv = _N == 2
+    _cert_unset dw_mode teamsRawDataCanonical dw_apis_allowed
+    _cert_flags reviewer_reads `rv' missing_refused `mi_r' missing_envelope `mi_e' wrong_ext_refused `we_r' ///
+        unset_root_refused `un_r' unset_root_envelope `un_e'
+    _cert_json, id(`id') body(`"{"rows": `rows', "columns": [`cols'], "value": [`vals'], `r(s)'}"')
+end
+
+program define case_api_inventory
+    local id api_inventory
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    foreach a in un wb {
+        _cert_mkdirs "`d'/_apis/`a'"
+    }
+    local nl = char(10)
+    mata: _cert_put("`d'/_apis/un/un.csv.v2.csv", "a`nl'1`nl'"); _cert_put("`d'/_apis/un/rates.pkl_2024.csv", "a`nl'22`nl'"); _cert_put("`d'/_apis/un/.gitkeep", "")
+    mata: _cert_put("`d'/_apis/wb/pop.csv", "a`nl'333`nl'"); _cert_put("`d'/_apis/wb/old.csv", "a`nl'4444`nl'")
+    mata: _cert_put("`d'/_apis/wb/pop.csv.provenance.json", `"{"metadata": {"fetched_at": "2026-01-02T03:04:05+0000"}}"')
+    mata: _cert_put("`d'/_apis/wb/old.csv.provenance.json", `"{"written_at": "2025-06-07T08:09:10+0000"}"')
+    _cert_unset teamsRawDataCanonical teamsRawData
+    dw_api_inventory
+    local unset = _N
+    global teamsRawDataCanonical "`d'"
+    global teamsRawData "`d'"
+    dw_api_inventory
+    quietly ds
+    local cols ""
+    foreach v in `r(varlist)' {
+        local cols = cond(`"`cols'"' == "", `""`v'""', `"`cols', "`v'""')
+    }
+    tempfile inv
+    quietly save `inv'
+    local n = _N
+    local all ""
+    forvalues i = 1/`n' {
+        use `inv' in `i', clear
+        local a = api[1]
+        local k = cache_key[1]
+        local e = ext[1]
+        local s = size_bytes[1]
+        local f = fetched_at[1]
+        local fj = cond(`"`f'"' == "", "null", `""`f'""')
+        quietly dw_api_cached `a' `k', ext(`e')
+        local rb = cond(_N == 1, "true", "false")
+        local row `"{"api": "`a'", "cache_key": "`k'", "ext": "`e'", "size_bytes": `s', "fetched_at": `fj', "reads_back": `rb'}"'
+        local all = cond(`"`all'"' == "", `"`row'"', `"`all', `row'"')
+    }
+    dw_api_inventory wb
+    local wb ""
+    forvalues i = 1/`=_N' {
+        local wb = cond(`"`wb'"' == "", `""`=cache_key[`i']'""', `"`wb', "`=cache_key[`i']'""')
+    }
+    dw_api_inventory absent
+    local unk = _N
+    _cert_unset teamsRawDataCanonical teamsRawData
+    _cert_json, id(`id') body(`"{"all": [`all'], "columns": [`cols'], "wb_only": [`wb'], "unknown_api_rows": `unk', "unset_root_rows": `unset'}"')
+end
+
+program define case_pop_from_cache
+    local id pop_from_cache
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'/_apis/wb"
+    copy "$CERT_FIX/wb_population_cache.csv" "`d'/_apis/wb/wb_population_sp_pop_totl.csv"
+    global teamsRawDataCanonical "`d'"
+    global teamsRawData "`d'"
+    global dw_mode "reviewer"
+    global dw_apis_allowed "FALSE"
+    tempfile all
+    local first 1
+    foreach call in latest year_2020 years_2019_2022 countries_aaa_ccc bbb_2021 {
+        if "`call'" == "latest" dw_pop
+        if "`call'" == "year_2020" dw_pop, year(2020)
+        if "`call'" == "years_2019_2022" dw_pop, year(2019 2022)
+        if "`call'" == "countries_aaa_ccc" dw_pop, countries(AAA CCC)
+        if "`call'" == "bbb_2021" dw_pop, countries(BBB) year(2021)
+        quietly gen strL call = "`call'"
+        order call
+        if !`first' quietly append using `all'
+        quietly save `all', replace
+        local first 0
+    }
+    _cert_unset teamsRawDataCanonical teamsRawData dw_mode dw_apis_allowed
+    _cert_export `id'
 end
 
 * ---- run -----------------------------------------------------------

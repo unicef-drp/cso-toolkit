@@ -290,13 +290,15 @@ Other agencies' APIs are a main input to the warehouse. A mode-aware
 wrapper covers 11 external data sources, the same in R and Python.
 Producer hits the live API and caches under `_apis/<api>/<cache_key>.<ext>`;
 reviewer reads only from the cache. Secrets in caller kwargs are
-redacted before they reach the provenance sidecar.
+redacted before they reach the provenance sidecar. Stata reads the cache
+(`dw_api_cached`, `dw_api_inventory`, and `dw_pop` for population) and
+never fetches.
 
 | Function | What it does | R | Python | Stata |
 |---|---|---|---|---|
 | `dw_api_fetch` | Fetch from one of the sources below: producer calls the API and caches, reviewer reads the cache | ✅ | ✅ | R/Py |
-| `dw_api_cached` | Read a cached fetch without the network | ✅ | ✅ | R/Py |
-| `dw_api_inventory` | List every cached fetch under the canonical root | ✅ | ✅ | R/Py |
+| `dw_api_cached` | Read a cached fetch without the network | ✅ | ✅ | ✅ |
+| `dw_api_inventory` | List every cached fetch under the canonical root | ✅ | ✅ | ✅ |
 | `dw_require_no_api` | Stop a reviewer session before a live API call | ✅ | ✅ | ✅ |
 | `dw_publish` | Submit a deposit to the Helix data platform: a dry-run stub until live submission lands ([#15](https://github.com/unicef-drp/cso-toolkit/issues/15)) | ✅ | ✅ | — |
 
@@ -327,7 +329,7 @@ each aggregate.
 | `dw_apply_time_window` | Keep each country's latest observation within an inclusive year window, with exemptions | ✅ | ✅ | ✅ |
 | `dw_generate_agg_footnote` | The standard footnote for an aggregate | ✅ | ✅ | ✅ |
 | `dw_nestweight` | Redistribute survey weights from missing nested observations, so per-stratum totals are preserved | ✅ | ✅ | ✅ |
-| `dw_pop` | The latest population of each country, from the World Bank through `dw_api_fetch()` | ✅ | ✅ | — (merge a population variable) |
+| `dw_pop` | The latest population of each country, from the World Bank through `dw_api_fetch()` | ✅ | ✅ | ✅ (reads the cache) |
 | `dw_groupings` | The country groups of the Country and Region Metadata release, at a pinned commit | ✅ | ✅ | ✅ (reads the frozen file) |
 | `dw_aggregate_groupings` | Aggregate to every grouping, or the ones named (formerly `dw_regions()`) | ✅ | ✅ | ✅ |
 

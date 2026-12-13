@@ -161,10 +161,10 @@
       "stata": "Route via R or Python"
     },
     "dw_api_cached": {
-      "stata": "Route via R or Python"
+      "stata": "Yes: `dw_api_cached api key [, ext()]` reads the cache file into memory (no fetch)"
     },
     "dw_api_inventory": {
-      "stata": "Route via R or Python"
+      "stata": "Yes: replaces the data in memory with one row per cache file"
     },
     "dw_require_no_api": {
       "label": "`dw_require_no_api` (reviewer gate)",
@@ -188,13 +188,13 @@
       "stata": "Yes (replaces the data in memory, as `collapse` does)"
     },
     "dw_pop": {
-      "stata": "No (Stata has no API fetch: merge a population variable before `dw_aggregate_groupings`)"
+      "stata": "Yes: reads the cache only (no fetch); a producer fetches it with R or Python"
     },
     "dw_groupings": {
       "stata": "Yes (reads the frozen release file only; a producer fetches it with R or Python)"
     },
     "dw_aggregate_groupings": {
-      "stata": "Yes (`weight()` names a variable: Stata has no `dw_pop`)"
+      "stata": "Yes (`weight()` names a variable: merge the `dw_pop` result first)"
     },
     "dw_regions": {
       "python": "No (deprecated name of dw_aggregate_groupings, kept in R only)",

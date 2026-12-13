@@ -106,6 +106,21 @@ the same behaviour, checked by the parity certificate:
   deposit folders) and [`_dw_deposit_compare.ado`](_dw_deposit_compare.ado)
   (one side's status).
 
+### Cached API fetches (Unreleased)
+
+- [`dw_api_cached.ado`](dw_api_cached.ado) — read
+  `$teamsRawDataCanonical/_apis/<api>/<cache_key>.<ext>` with `dw_use`, in
+  any mode; it never touches the network.
+  [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per cache file
+  (api, cache key, extension, size, time, `fetched_at` from the sidecar).
+  Companion help: [`dw_api_cached.sthlp`](dw_api_cached.sthlp),
+  [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
+- [`dw_pop.ado`](dw_pop.ado) — population by country and year from the
+  cached World Bank fetch; a producer writes the cache with R or Python.
+  Companion help: [`dw_pop.sthlp`](dw_pop.sthlp).
+- Internal: [`_dw_api_cache_path.ado`](_dw_api_cache_path.ado) (the cache
+  file's path).
+
 ### Aggregation and groupings (v0.16.0)
 
 The Stata siblings of R's and Python's aggregation helpers, checked by the
@@ -126,8 +141,8 @@ memory, and every command leaves the data as they were on error:
 - [`dw_groupings.ado`](dw_groupings.ado) — the map of groups and member
   countries from the frozen release file, its SHA-256 checked; it never
   fetches. [`dw_aggregate_groupings.ado`](dw_aggregate_groupings.ado) —
-  group rows appended to a country table; `weight()` names a variable,
-  since Stata has no `dw_pop`.
+  group rows appended to a country table; `weight()` names a variable
+  (merge the `dw_pop` result first).
 
 ### Mode-contract helpers (v0.4.0, new)
 

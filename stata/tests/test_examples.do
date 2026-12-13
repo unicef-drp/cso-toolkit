@@ -396,6 +396,37 @@ global rootFolder ""
 global dw_collaboration_model ""
 global dw_project_file ""
 
+* dw_api_cached, dw_api_inventory, dw_pop: a cache written here, as a
+* producer's dw_api_fetch would
+_dw_files mkdir "$teamsRawDataCanonical/_apis/wb"
+_dw_files mkdir "$teamsRawDataCanonical/_apis/un"
+clear
+quietly set obs 8
+gen str3 iso3c = cond(_n <= 4, "AFG", "BGD")
+gen date = 2018 + mod(_n - 1, 4) + 1
+gen double value = 1000 * _n
+quietly export delimited using "$teamsRawDataCanonical/_apis/wb/wb_population_sp_pop_totl.csv", replace
+clear
+quietly set obs 1
+gen str3 REF_AREA = "AFG"
+gen double rate = 0.5
+quietly export delimited using "$teamsRawDataCanonical/_apis/un/rates.tsv", delimiter(tab) replace
+dw_api_cached wb wb_population_sp_pop_totl
+assert r(N) == 8
+dw_api_cached un rates, ext(tsv)
+assert r(N) == 1 & rate == 0.5
+dw_api_inventory
+* bootstrap/seed (dw_save, above), un/rates and the wb cache
+assert r(N) == 3
+dw_api_inventory wb
+assert r(N) == 1 & cache_key == "wb_population_sp_pop_totl"
+dw_pop
+assert _N == 2 & TIME_PERIOD == 2022
+dw_pop, year(2019 2022)
+assert _N == 4
+dw_pop, countries(AFG BGD) year(2020)
+assert _N == 2 & OBS_VALUE[2] == 6000
+
 display as result "PASS: the help-file examples run."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

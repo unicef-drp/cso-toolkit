@@ -14,7 +14,7 @@ A direct API call ties together three concerns that belong apart: *what* you wan
 
 {{< include ../_generated/badges/dw_api_fetch.md >}}
 
-`dw_api_cached(api, cache_key, ext = "csv")` reads a cache and never touches the network, whatever the mode. It reads only the canonical root (`teamsRawDataCanonical`), never the reviewer sandbox. Its `ext` defaults to `"csv"`, not to the source's default format, so a cache stored as RDS or pickle needs `ext = "rds"` (R) or `ext="pkl"` (Python). A missing cache stops in R and raises `FileNotFoundError` in Python; the message says that an `ext` mismatch is a common cause.
+`dw_api_cached(api, cache_key, ext = "csv")` reads a cache and never touches the network, whatever the mode. It reads only the canonical root (`teamsRawDataCanonical`), never the reviewer sandbox. Its `ext` defaults to `"csv"`, not to the source's default format, so a cache stored as RDS or pickle needs `ext = "rds"` (R) or `ext="pkl"` (Python). A missing cache stops in R and raises `FileNotFoundError` in Python; the message says that an `ext` mismatch is a common cause. Stata's `dw_api_cached api cache_key [, ext()]` reads the same file into memory with `dw_use` and stops with error 601.
 
 {{< include ../_generated/badges/dw_api_cached.md >}}
 
@@ -55,6 +55,16 @@ entrance_age_primary = dw_api_fetch(
 lp = dw_api_cached(api="wb", cache_key="wb_learning_poverty_primary")
 
 dw_api_inventory("wb")
+```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+* No dw_api_fetch in Stata: a producer fetches with R or Python.
+* Cache-only read; never hits the network, error 601 if absent.
+dw_api_cached wb wb_learning_poverty_primary
+
+* What is already cached? (replaces the data in memory)
+dw_api_inventory wb
 ```
 :::
 

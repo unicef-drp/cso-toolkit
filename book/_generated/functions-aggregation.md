@@ -7,7 +7,7 @@
 | `dw_apply_time_window` | Yes | Yes | Yes |
 | `dw_generate_agg_footnote` | Yes | Yes | Yes |
 | `dw_nestweight` | Yes | Yes | Yes |
-| `dw_pop` | Yes | Yes | No (Stata has no API fetch: merge a population variable before `dw_aggregate_groupings`) |
+| `dw_pop` | Yes | Yes | Yes: reads the cache only (no fetch); a producer fetches it with R or Python |
 | `dw_groupings` | Yes | Yes | Yes (reads the frozen release file only; a producer fetches it with R or Python) |
-| `dw_aggregate_groupings` | Yes | Yes | Yes (`weight()` names a variable: Stata has no `dw_pop`) |
+| `dw_aggregate_groupings` | Yes | Yes | Yes (`weight()` names a variable: merge the `dw_pop` result first) |
 | `dw_regions` | Yes | No (deprecated name of dw_aggregate_groupings, kept in R only) | No (deprecated name of dw_aggregate_groupings, kept in R only) |

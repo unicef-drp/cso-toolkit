@@ -58,14 +58,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no API helpers."
-    }
-  },
+  "gaps": {},
   "notes": "Cache files un/un.csv.v2.csv, un/rates.pkl_2024.csv, un/.gitkeep, wb/pop.csv (sidecar with metadata.fetched_at) and wb/old.csv (sidecar with written_at only). Rows are sorted by api and cache_key before they are written; mtime is left out because it is the time the case ran. An unset root and an api with no folder give no rows.",
   "divergences": {}
 }

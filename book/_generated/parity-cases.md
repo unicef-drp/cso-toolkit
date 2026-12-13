@@ -6,8 +6,8 @@
 | `aggregate_total` | values | dw_aggregate_data_v2 method = "total": additive counts by region and for the world, missing values dropped | checked | checked | checked |
 | `aggregate_v1` | values | dw_aggregate_data (v1) means and weighted means by region and for the world, with population and country coverage | checked | checked | checked |
 | `aggregate_weighted_mean` | values | dw_aggregate_data_v2 weighted means by region and for the world | checked | checked | checked |
-| `api_cached_read` | json | dw_api_cached reads <teamsRawDataCanonical>/_apis/<api>/<cache_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing | checked | checked | gap |
-| `api_inventory` | json | dw_api_inventory lists each cache file under <teamsRawDataCanonical>/_apis as api, cache_key (the name without its last extension), ext, size and fetched_at, skipping sidecars and dotfiles; every key it lists reads back with dw_api_cached | checked | checked | gap |
+| `api_cached_read` | json | dw_api_cached reads <teamsRawDataCanonical>/_apis/<api>/<cache_key>.<ext>, in reviewer mode too, and stops with the envelope when the cache or the root is missing | checked | checked | checked |
+| `api_inventory` | json | dw_api_inventory lists each cache file under <teamsRawDataCanonical>/_apis as api, cache_key (the name without its last extension), ext, size and fetched_at, skipping sidecars and dotfiles; every key it lists reads back with dw_api_cached | checked | checked | checked |
 | `canonical_paths` | json | dw_is_canonical: a canonical root and its descendants, the Z: copy (dwZDrive) and the OneDrive-synced Teams library are canonical; siblings of a root and other folders are not | checked | checked | checked |
 | `collab_out_of_band` | json | Multi-producer: dw_save stops on an out-of-band change; takeover overrides | checked | checked | checked |
 | `collab_project_file` | json | dw_set_collaboration writes the same cso_project.yml (LF) and baselines existing sidecars once; dw_collaboration finds it from a subfolder, stops at the repository root, and both stop with the envelope on bad input or in reviewer mode | checked | checked | checked |
@@ -29,7 +29,7 @@
 | `merge_cardinality` | json | dw_merge left-joins in left order, reads `using` from a path, warns on each side whose duplicates contradict `how`, and refuses an unknown `how` | checked | checked | checked |
 | `mkdir_nested` | json | dw_mkdir creates every missing folder of a nested path, accepts backslashes, runs again without error, and refuses a missing parent with the envelope, creating nothing | checked | checked | checked |
 | `nestweight_redistribute` | values | dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0 | checked | checked | checked |
-| `pop_from_cache` | values | dw_pop reads the cached World Bank population, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for | checked | checked | gap |
+| `pop_from_cache` | values | dw_pop reads the cached World Bank population, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for | checked | checked | checked |
 | `project_scaffold` | values | create_research_project and create_official_stats_project write the same files with the same bytes, vendored helpers and manifest included | checked | checked | gap |
 | `project_scaffold_guards` | json | the project generators stop with the envelope on a missing or unknown collaboration model, on a file that differs (before writing anything), and when vendoring is pointed at a folder that is not a clone, or at a missing tag; a second run changes nothing; overwrite replaces | checked | checked | gap |
 | `provenance_diff_status` | json | dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart | checked | checked | checked |
@@ -60,16 +60,13 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-57 cases: 150 language checks, 20 gaps, 1 divergences. A certificate records each check as a pass.
+57 cases: 153 language checks, 17 gaps, 1 divergences. A certificate records each check as a pass.
 
 Gaps:
 
-- `api_cached_read`, Stata: Stata has no API helpers. (coverage matrix)
-- `api_inventory`, Stata: Stata has no API helpers. (coverage matrix)
 - `compare_float_text`, Stata: The case builds data frames of two column types in memory; Stata's dw_compare reads the reference from a file and sets the types itself. (#399)
 - `markdown_report`, Stata: Stata has no Markdown report helpers. (coverage matrix)
 - `markdown_report_noise`, Stata: Stata has no Markdown report helpers. (coverage matrix)
-- `pop_from_cache`, Stata: Stata has no API helpers. (coverage matrix)
 - `project_scaffold`, Stata: Stata has no project or sector-script generators. (coverage matrix)
 - `project_scaffold_guards`, Stata: Stata has no project or sector-script generators. (coverage matrix)
 - `publish_dry_run`, Stata: Stata has no dw_publish. (coverage matrix)
