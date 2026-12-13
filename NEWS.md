@@ -212,6 +212,11 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `verbose` is left out, as the other functions do (#411). Their default
   was `TRUE`, so they printed after `dw_verbosity(FALSE)`; `verbose = TRUE`
   still overrides the session.
+- R's `dw_save()` passes its verbosity to the Teams and Z: mirror copies
+  (#412). The "Teams mirror ->" and "Z: mirror ->" lines printed even with
+  `verbose = FALSE` or after `dw_verbosity(FALSE)`; a failed copy still
+  warns. Python already followed the session through the `cso_toolkit`
+  logger's level; both languages now have tests for it.
 - Stata's `dw_use` reads a CSV or TSV cell that is exactly `NA` as
   missing, as R and Python do (#410). It was kept as the text `"NA"`, so a
   numeric column with one `NA` came back as text. The Stata conformance
