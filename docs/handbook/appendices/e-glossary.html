@@ -469,7 +469,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="aggregation-contract" class="level2" data-number="E.2">
 <h2 data-number="E.2" class="anchored" data-anchor-id="aggregation-contract"><span class="header-section-number">E.2</span> Aggregation contract</h2>
-<p>The capability family that turns country-level observations into regional and global figures while accounting for the share of population the data cover. Its core is <code>aggregate_data_v2()</code>, with helpers for time windows, coverage footnotes and survey weights. See <a href="../chapters/33-aggregation.html">Aggregation</a>.</p>
+<p>The capability family that turns country-level observations into regional and global figures while accounting for the share of population the data cover. Its core is <code>dw_aggregate_data_v2()</code>, with helpers for time windows, coverage footnotes and survey weights. See <a href="../chapters/33-aggregation.html">Aggregation</a>.</p>
 </section>
 <section id="cache-key" class="level2" data-number="E.3">
 <h2 data-number="E.3" class="anchored" data-anchor-id="cache-key"><span class="header-section-number">E.3</span> Cache key</h2>
@@ -493,11 +493,11 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="contract-auditor" class="level2" data-number="E.8">
 <h2 data-number="E.8" class="anchored" data-anchor-id="contract-auditor"><span class="header-section-number">E.8</span> Contract auditor</h2>
-<p>The static check, <code>test_scripts()</code>, that flags direct calls to the raw file-IO and API functions the toolkit wraps, so a repository does not drift back to unwrapped IO. A trailing <code># cso-allow: &lt;rule-id&gt;</code> comment exempts a deliberate exception. See <a href="../chapters/checks-and-ci.html#contract-auditor">Checks and CI</a>.</p>
+<p>The static check, <code>dw_test_scripts()</code>, that flags direct calls to the raw file-IO and API functions the toolkit wraps, so a repository does not drift back to unwrapped IO. A trailing <code># cso-allow: &lt;rule-id&gt;</code> comment exempts a deliberate exception. See <a href="../chapters/checks-and-ci.html#contract-auditor">Checks and CI</a>.</p>
 </section>
 <section id="coverage-threshold" class="level2" data-number="E.9">
 <h2 data-number="E.9" class="anchored" data-anchor-id="coverage-threshold"><span class="header-section-number">E.9</span> Coverage threshold</h2>
-<p>The minimum population share, a fraction in <code>[0, 1]</code>, that countries with data must cover for an aggregate to be reported; below it <code>aggregate_data_v2()</code> returns a missing value instead. The default is no threshold; 0.5 is the common UNICEF choice. See <a href="../chapters/33-aggregation.html">Aggregation</a>.</p>
+<p>The minimum population share, a fraction in <code>[0, 1]</code>, that countries with data must cover for an aggregate to be reported; below it <code>dw_aggregate_data_v2()</code> returns a missing value instead. The default is no threshold; 0.5 is the common UNICEF choice. See <a href="../chapters/33-aggregation.html">Aggregation</a>.</p>
 </section>
 <section id="cross-language-parity" class="level2" data-number="E.10">
 <h2 data-number="E.10" class="anchored" data-anchor-id="cross-language-parity"><span class="header-section-number">E.10</span> Cross-language parity</h2>
@@ -609,7 +609,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="scaffolding" class="level2" data-number="E.37">
 <h2 data-number="E.37" class="anchored" data-anchor-id="scaffolding"><span class="header-section-number">E.37</span> Scaffolding</h2>
-<p>The capability family that writes a project’s standard parts: a profile (<code>create_profile()</code>), a sector script, or a whole repository with its checks, hooks and agent files (<code>create_official_stats_project()</code>, <code>create_research_project()</code>). See <a href="../chapters/40-new-repository.html">Starting a repository</a>.</p>
+<p>The capability family that writes a project’s standard parts: a profile (<code>dw_profile_create()</code>), a sector script, or a whole repository with its checks, hooks and agent files (<code>create_official_stats_project()</code>, <code>create_research_project()</code>). See <a href="../chapters/40-new-repository.html">Starting a repository</a>.</p>
 </section>
 <section id="sentinel-object" class="level2" data-number="E.38">
 <h2 data-number="E.38" class="anchored" data-anchor-id="sentinel-object"><span class="header-section-number">E.38</span> Sentinel object</h2>

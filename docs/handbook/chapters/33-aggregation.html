@@ -456,7 +456,7 @@ window.Quarto = {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#the-core-aggregator-aggregate_data_v2" id="toc-the-core-aggregator-aggregate_data_v2" class="nav-link active" data-scroll-target="#the-core-aggregator-aggregate_data_v2"><span class="header-section-number">7.1</span> The core aggregator: <code>aggregate_data_v2</code></a>
+  <li><a href="#the-core-aggregator-dw_aggregate_data_v2" id="toc-the-core-aggregator-dw_aggregate_data_v2" class="nav-link active" data-scroll-target="#the-core-aggregator-dw_aggregate_data_v2"><span class="header-section-number">7.1</span> The core aggregator: <code>dw_aggregate_data_v2</code></a>
   <ul class="collapse">
   <li><a href="#arguments" id="toc-arguments" class="nav-link" data-scroll-target="#arguments"><span class="header-section-number">7.1.1</span> Arguments</a></li>
   <li><a href="#methods" id="toc-methods" class="nav-link" data-scroll-target="#methods"><span class="header-section-number">7.1.2</span> Methods</a></li>
@@ -464,8 +464,8 @@ window.Quarto = {
   <li><a href="#the-global-row" id="toc-the-global-row" class="nav-link" data-scroll-target="#the-global-row"><span class="header-section-number">7.1.4</span> The global row</a></li>
   <li><a href="#validation-and-the-error-envelope" id="toc-validation-and-the-error-envelope" class="nav-link" data-scroll-target="#validation-and-the-error-envelope"><span class="header-section-number">7.1.5</span> Validation and the error envelope</a></li>
   </ul></li>
-  <li><a href="#building-the-standard-footnote-generate_agg_footnote" id="toc-building-the-standard-footnote-generate_agg_footnote" class="nav-link" data-scroll-target="#building-the-standard-footnote-generate_agg_footnote"><span class="header-section-number">7.2</span> Building the standard footnote: <code>generate_agg_footnote</code></a></li>
-  <li><a href="#picking-the-latest-observation-apply_time_window" id="toc-picking-the-latest-observation-apply_time_window" class="nav-link" data-scroll-target="#picking-the-latest-observation-apply_time_window"><span class="header-section-number">7.3</span> Picking the latest observation: <code>apply_time_window</code></a></li>
+  <li><a href="#building-the-standard-footnote-dw_generate_agg_footnote" id="toc-building-the-standard-footnote-dw_generate_agg_footnote" class="nav-link" data-scroll-target="#building-the-standard-footnote-dw_generate_agg_footnote"><span class="header-section-number">7.2</span> Building the standard footnote: <code>dw_generate_agg_footnote</code></a></li>
+  <li><a href="#picking-the-latest-observation-dw_apply_time_window" id="toc-picking-the-latest-observation-dw_apply_time_window" class="nav-link" data-scroll-target="#picking-the-latest-observation-dw_apply_time_window"><span class="header-section-number">7.3</span> Picking the latest observation: <code>dw_apply_time_window</code></a></li>
   <li><a href="#redistributing-weights-over-missing-rows-dw_nestweight" id="toc-redistributing-weights-over-missing-rows-dw_nestweight" class="nav-link" data-scroll-target="#redistributing-weights-over-missing-rows-dw_nestweight"><span class="header-section-number">7.4</span> Redistributing weights over missing rows: <code>dw_nestweight</code></a></li>
   <li><a href="#demographics-helpers-dw_pop-dw_groupings-and-dw_aggregate_groupings" id="toc-demographics-helpers-dw_pop-dw_groupings-and-dw_aggregate_groupings" class="nav-link" data-scroll-target="#demographics-helpers-dw_pop-dw_groupings-and-dw_aggregate_groupings"><span class="header-section-number">7.5</span> Demographics helpers: <code>dw_pop</code>, <code>dw_groupings</code> and <code>dw_aggregate_groupings</code></a>
   <ul class="collapse">
@@ -500,18 +500,18 @@ window.Quarto = {
 
 
 <p>Aggregation is the step where many country-level observations collapse into a few regional or global numbers. It is also where most reproducibility bugs hide: an unweighted mean where a population-weighted one was intended, a “global” figure built from countries that hold a third of the world’s children, a regional rate that silently dropped every country missing the denominator. The aggregation contract exists to make these decisions explicit, auditable and the same in every language a sector team uses.</p>
-<p>The contract has two layers. At the bottom sits <code>aggregate_data_v2()</code>, a grouped aggregator that returns each value together with the coverage figures needed to judge whether it can be trusted. On top sit helpers, each pairing one recurring problem with one function: <code>apply_time_window()</code> picks the latest observation in a window, <code>dw_nestweight()</code> redistributes weights over missing rows, <code>dw_pop()</code> fetches population denominators, <code>dw_groupings()</code> gives the groups of countries (regions, income groups and others) and <code>dw_aggregate_groupings()</code> produces the aggregate of each group. <code>generate_agg_footnote()</code> turns the coverage figures into the caption that travels with the result.</p>
-<section id="the-core-aggregator-aggregate_data_v2" class="level2" data-number="7.1">
-<h2 data-number="7.1" class="anchored" data-anchor-id="the-core-aggregator-aggregate_data_v2"><span class="header-section-number">7.1</span> The core aggregator: <code>aggregate_data_v2</code></h2>
+<p>The contract has two layers. At the bottom sits <code>dw_aggregate_data_v2()</code>, a grouped aggregator that returns each value together with the coverage figures needed to judge whether it can be trusted. On top sit helpers, each pairing one recurring problem with one function: <code>dw_apply_time_window()</code> picks the latest observation in a window, <code>dw_nestweight()</code> redistributes weights over missing rows, <code>dw_pop()</code> fetches population denominators, <code>dw_groupings()</code> gives the groups of countries (regions, income groups and others) and <code>dw_aggregate_groupings()</code> produces the aggregate of each group. <code>dw_generate_agg_footnote()</code> turns the coverage figures into the caption that travels with the result.</p>
+<section id="the-core-aggregator-dw_aggregate_data_v2" class="level2" data-number="7.1">
+<h2 data-number="7.1" class="anchored" data-anchor-id="the-core-aggregator-dw_aggregate_data_v2"><span class="header-section-number">7.1</span> The core aggregator: <code>dw_aggregate_data_v2</code></h2>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R, Python. Stata: n/a. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
-<p><code>aggregate_data_v2()</code> takes a long data frame, one observation per row, and returns one row per group, a group being defined by the <code>by</code> columns. Each output row carries the aggregated value and a configurable set of coverage columns. Rows with a missing value in any <code>by</code> column are dropped before grouping.</p>
+<p><code>dw_aggregate_data_v2()</code> takes a long data frame, one observation per row, and returns one row per group, a group being defined by the <code>by</code> columns. Each output row carries the aggregated value and a configurable set of coverage columns. Rows with a missing value in any <code>by</code> column are dropped before grouping.</p>
 <p>The arguments match across the two languages apart from spelling. Python makes everything after <code>by</code> keyword-only, renames <code>global</code> to <code>global_</code>, and turns R’s dotted flags (<code>pop.coverage</code>) into underscored ones (<code>pop_coverage</code>).</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-1-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-1" role="tab" aria-controls="tabset-1-1" aria-selected="true" href="" aria-current="page">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-1-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-2" role="tab" aria-controls="tabset-1-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">
 <div id="tabset-1-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-1-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>agg <span class="ot">&lt;-</span> <span class="fu">aggregate_data_v2</span>(</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>agg <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_data_v2</span>(</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  data,</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">value  =</span> <span class="st">"OBS_VALUE"</span>,</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">weight =</span> <span class="st">"population"</span>,</span>
@@ -521,7 +521,7 @@ window.Quarto = {
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-1-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-1-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>agg <span class="op">=</span> aggregate_data_v2(</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>agg <span class="op">=</span> dw_aggregate_data_v2(</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    data,</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    value<span class="op">=</span><span class="st">"OBS_VALUE"</span>,</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    weight<span class="op">=</span><span class="st">"population"</span>,</span>
@@ -705,19 +705,19 @@ window.Quarto = {
 </section>
 <section id="validation-and-the-error-envelope" class="level3" data-number="7.1.5">
 <h3 data-number="7.1.5" class="anchored" data-anchor-id="validation-and-the-error-envelope"><span class="header-section-number">7.1.5</span> Validation and the error envelope</h3>
-<p>With <code>validate</code> on (the default), the function checks that <code>value</code>, <code>weight</code> and every <code>by</code> column exist. If one is missing it stops with the toolkit’s standard envelope, <code>[cso_toolkit.aggregate_data_v2] Missing required column(s): ...</code>, followed by the first ten data columns and a one-line fix (<a href="../appendices/c-error-taxonomy.html">Appendix C</a>). R raises it with <code>stop()</code>, Python with <code>KeyError</code>. An unknown <code>method</code> is refused whether or not validation is on. Set <code>validate = FALSE</code> on hot paths where you have already checked the schema; <code>dw_aggregate_groupings()</code> does so and runs its own checks first.</p>
+<p>With <code>validate</code> on (the default), the function checks that <code>value</code>, <code>weight</code> and every <code>by</code> column exist. If one is missing it stops with the toolkit’s standard envelope, <code>[cso_toolkit.dw_aggregate_data_v2] Missing required column(s): ...</code>, followed by the first ten data columns and a one-line fix (<a href="../appendices/c-error-taxonomy.html">Appendix C</a>). R raises it with <code>stop()</code>, Python with <code>KeyError</code>. An unknown <code>method</code> is refused whether or not validation is on. Set <code>validate = FALSE</code> on hot paths where you have already checked the schema; <code>dw_aggregate_groupings()</code> does so and runs its own checks first.</p>
 </section>
 </section>
-<section id="building-the-standard-footnote-generate_agg_footnote" class="level2" data-number="7.2">
-<h2 data-number="7.2" class="anchored" data-anchor-id="building-the-standard-footnote-generate_agg_footnote"><span class="header-section-number">7.2</span> Building the standard footnote: <code>generate_agg_footnote</code></h2>
+<section id="building-the-standard-footnote-dw_generate_agg_footnote" class="level2" data-number="7.2">
+<h2 data-number="7.2" class="anchored" data-anchor-id="building-the-standard-footnote-dw_generate_agg_footnote"><span class="header-section-number">7.2</span> Building the standard footnote: <code>dw_generate_agg_footnote</code></h2>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R, Python. Stata: n/a. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
-<p>Coverage numbers only help if they reach the reader. <code>generate_agg_footnote()</code> turns them into the one-line caption that sits under aggregated tables and charts: <code>"N/M countries (P % population coverage)"</code>, with an optional <code>"Based on latest estimates from YYYY to YYYY."</code> prefix and optional <code>Exemptions:</code> and <code>Exclusions:</code> suffixes.</p>
+<p>Coverage numbers only help if they reach the reader. <code>dw_generate_agg_footnote()</code> turns them into the one-line caption that sits under aggregated tables and charts: <code>"N/M countries (P % population coverage)"</code>, with an optional <code>"Based on latest estimates from YYYY to YYYY."</code> prefix and optional <code>Exemptions:</code> and <code>Exclusions:</code> suffixes.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-2-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-1" role="tab" aria-controls="tabset-2-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-2" role="tab" aria-controls="tabset-2-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">
 <div id="tabset-2-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-2-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>note <span class="ot">&lt;-</span> <span class="fu">generate_agg_footnote</span>(</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>note <span class="ot">&lt;-</span> <span class="fu">dw_generate_agg_footnote</span>(</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">country_coverage =</span> <span class="dv">41</span>,</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">total_countries  =</span> <span class="dv">48</span>,</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">pop_coverage     =</span> <span class="fl">0.87</span>,</span>
@@ -726,7 +726,7 @@ window.Quarto = {
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co"># "Based on latest estimates from 2015 to 2023. 41/48 countries (87 % population coverage)"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>note <span class="op">=</span> generate_agg_footnote(</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>note <span class="op">=</span> dw_generate_agg_footnote(</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    country_coverage<span class="op">=</span><span class="dv">41</span>,</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    total_countries<span class="op">=</span><span class="dv">48</span>,</span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    pop_coverage<span class="op">=</span><span class="fl">0.87</span>,</span>
@@ -735,18 +735,18 @@ window.Quarto = {
 </div>
 </div>
 </div>
-<p><code>pop_coverage</code> is a fraction in <code>[0, 1]</code>, printed as a whole percent. The prefix appears only when both years are given. <code>exemptions</code> and <code>exclusions</code> take country codes and append them as notes: the same codes you pass to <code>apply_time_window()</code>, so a windowed aggregate and its footnote agree.</p>
+<p><code>pop_coverage</code> is a fraction in <code>[0, 1]</code>, printed as a whole percent. The prefix appears only when both years are given. <code>exemptions</code> and <code>exclusions</code> take country codes and append them as notes: the same codes you pass to <code>dw_apply_time_window()</code>, so a windowed aggregate and its footnote agree.</p>
 </section>
-<section id="picking-the-latest-observation-apply_time_window" class="level2" data-number="7.3">
-<h2 data-number="7.3" class="anchored" data-anchor-id="picking-the-latest-observation-apply_time_window"><span class="header-section-number">7.3</span> Picking the latest observation: <code>apply_time_window</code></h2>
+<section id="picking-the-latest-observation-dw_apply_time_window" class="level2" data-number="7.3">
+<h2 data-number="7.3" class="anchored" data-anchor-id="picking-the-latest-observation-dw_apply_time_window"><span class="header-section-number">7.3</span> Picking the latest observation: <code>dw_apply_time_window</code></h2>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R, Python. Stata: n/a. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
-<p>Most regional aggregates use the latest available estimate per country within a window. <code>apply_time_window()</code> makes that selection. Within each country it keeps the single row with the most recent <code>time_col</code>, but only if that year falls inside the inclusive window <code>[start_year, end_year]</code>.</p>
+<p>Most regional aggregates use the latest available estimate per country within a window. <code>dw_apply_time_window()</code> makes that selection. Within each country it keeps the single row with the most recent <code>time_col</code>, but only if that year falls inside the inclusive window <code>[start_year, end_year]</code>.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-3-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-1" role="tab" aria-controls="tabset-3-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-2" role="tab" aria-controls="tabset-3-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">
 <div id="tabset-3-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-3-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> <span class="fu">apply_time_window</span>(</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> <span class="fu">dw_apply_time_window</span>(</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  data,</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">country_col =</span> <span class="st">"REF_AREA"</span>,</span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">time_col    =</span> <span class="st">"TIME_PERIOD"</span>,</span>
@@ -756,7 +756,7 @@ window.Quarto = {
 <span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-3-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-3-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>latest <span class="op">=</span> apply_time_window(</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>latest <span class="op">=</span> dw_apply_time_window(</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    data,</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    country_col<span class="op">=</span><span class="st">"REF_AREA"</span>,</span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    time_col<span class="op">=</span><span class="st">"TIME_PERIOD"</span>,</span>
@@ -801,7 +801,7 @@ window.Quarto = {
 </div>
 </div>
 </div>
-<p>The function returns the input with one new column, <code>new_weight</code> (default <code>"weight_adj"</code>); it does not aggregate. Pass that column to <code>aggregate_data_v2(weight = "hh_weight_adj", method = "weighted_mean")</code> for the estimate itself. The details:</p>
+<p>The function returns the input with one new column, <code>new_weight</code> (default <code>"weight_adj"</code>); it does not aggregate. Pass that column to <code>dw_aggregate_data_v2(weight = "hh_weight_adj", method = "weighted_mean")</code> for the estimate itself. The details:</p>
 <ul>
 <li><code>weight = NULL</code> (R) / <code>weight=None</code> (Python) uses a unit weight, so the helper reduces to per-stratum counts of observed rows.</li>
 <li><code>only</code> takes a logical mask with one entry per row (a boolean Series in Python) that restricts which rows count as observed, for example only respondents who were asked the question.</li>
@@ -917,7 +917,7 @@ window.Quarto = {
 <li><strong>Resolve the map.</strong> It calls <code>dw_groupings(groupings = groupings, ref = ref)</code>, with the three derived groups. <code>groupings = NULL</code> (the default) keeps every grouping; <code>refresh_metadata = TRUE</code> fetches the release again in producer mode. A group code that sits in two groupings of a release is refused until you name one grouping.</li>
 <li><strong>Attach the weight.</strong> With <code>weight = "population"</code> (the default), <code>dw_pop()</code> supplies World Bank denominators, merged on <code>REF_AREA</code> and <code>TIME_PERIOD</code> when the data has <code>TIME_PERIOD</code>, and on <code>REF_AREA</code> alone otherwise. Where the World Bank has not yet published a year, the country’s latest population fills in. Any other string names a weight column that must already be in <code>data</code>.</li>
 <li><strong>Join the data to the map.</strong> A country counts once in each group it belongs to. Country codes that are in no group are excluded with a warning that names them, not dropped silently.</li>
-<li><strong>Aggregate per group</strong> with <code>aggregate_data_v2(by = c("GROUP", by), global = FALSE, validate = FALSE, method = method)</code>. The aggregator adds no global row of its own; with every grouping, the world rows come from the map (<code>WORLD_UNICEF</code>, <code>UNICEF_REPORTING_REGIONS</code>). There is no <code>coverage_threshold</code>: every group value is returned, so check <code>Pop_Covered</code> before you publish one.</li>
+<li><strong>Aggregate per group</strong> with <code>dw_aggregate_data_v2(by = c("GROUP", by), global = FALSE, validate = FALSE, method = method)</code>. The aggregator adds no global row of its own; with every grouping, the world rows come from the map (<code>WORLD_UNICEF</code>, <code>UNICEF_REPORTING_REGIONS</code>). There is no <code>coverage_threshold</code>: every group value is returned, so check <code>Pop_Covered</code> before you publish one.</li>
 <li><strong>Stack.</strong> The group rows are made to match the input (<code>GROUP</code> becomes <code>REF_AREA</code>, <code>Aggregate</code> becomes your <code>value</code> column) and appended to the original rows. Group rows also carry the coverage columns (<code>Pop_Covered</code>, <code>Country_Coverage</code>, …), left missing on the country rows.</li>
 </ol>
 <p>The arguments are <code>data</code>, <code>value</code>, <code>weight</code> (default <code>"population"</code>), <code>method</code> (passed to the aggregator, default <code>"weighted_mean"</code>), <code>groupings</code> (grouping codes; default <code>NULL</code>/<code>None</code>, every grouping), <code>by</code> (the columns kept within each group, default <code>c("INDICATOR", "TIME_PERIOD")</code>), <code>refresh_metadata</code> and <code>ref</code> (the full commit hash of the release; default <code>NULL</code>/<code>None</code>, the toolkit’s default release). Both languages use the same names and defaults. Python raises <code>TypeError</code> for a <code>data</code> that is not a data frame and <code>ValueError</code> for the other refusals; the release fetch refused in reviewer mode is a <code>PermissionError</code>.</p>
@@ -929,20 +929,20 @@ window.Quarto = {
 <section id="putting-it-together" class="level2" data-number="7.6">
 <h2 data-number="7.6" class="anchored" data-anchor-id="putting-it-together"><span class="header-section-number">7.6</span> Putting it together</h2>
 <p>The helpers chain. <code>dw_nestweight()</code> belongs at the survey stage, where it adjusts the weights behind each country’s estimate. Once you have one row per country and year, a regional pipeline in R reads:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> <span class="fu">apply_time_window</span>(national, <span class="at">start_year =</span> <span class="dv">2015</span>, <span class="at">end_year =</span> <span class="dv">2023</span>,</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> <span class="fu">dw_apply_time_window</span>(national, <span class="at">start_year =</span> <span class="dv">2015</span>, <span class="at">end_year =</span> <span class="dv">2023</span>,</span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>                            <span class="at">exemptions =</span> <span class="fu">c</span>(<span class="st">"SOM"</span>, <span class="st">"YEM"</span>))</span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>out    <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(latest, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>, <span class="at">by =</span> <span class="st">"INDICATOR"</span>)</span>
 <span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>regional <span class="ot">&lt;-</span> out[<span class="sc">!</span><span class="fu">is.na</span>(out<span class="sc">$</span>Pop_Covered), ]   <span class="co"># the appended region rows</span></span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>note <span class="ot">&lt;-</span> <span class="fu">generate_agg_footnote</span>(</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>note <span class="ot">&lt;-</span> <span class="fu">dw_generate_agg_footnote</span>(</span>
 <span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">country_coverage =</span> regional<span class="sc">$</span>Country_Coverage[<span class="dv">1</span>],</span>
 <span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">total_countries  =</span> regional<span class="sc">$</span>Total_Countries[<span class="dv">1</span>],</span>
 <span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">pop_coverage     =</span> regional<span class="sc">$</span>Pop_Covered[<span class="dv">1</span>],</span>
 <span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">start_year =</span> <span class="dv">2015</span>, <span class="at">end_year =</span> <span class="dv">2023</span>,</span>
 <span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">exemptions =</span> <span class="fu">c</span>(<span class="st">"SOM"</span>, <span class="st">"YEM"</span>)</span>
 <span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Pass <code>by = "INDICATOR"</code> here. After <code>apply_time_window()</code> each country’s row can come from a different year, so grouping on <code>TIME_PERIOD</code> as well (the default) would split each region by year; the regional rows come back with <code>TIME_PERIOD</code> missing. The population merge still uses each country’s own year.</p>
-<p>Python runs the same chain: <code>apply_time_window(...)</code>, then <code>dw_aggregate_groupings(latest, value="OBS_VALUE", by="INDICATOR")</code>, then <code>generate_agg_footnote(...)</code> on the rows with a <code>Pop_Covered</code> value.</p>
+<p>Pass <code>by = "INDICATOR"</code> here. After <code>dw_apply_time_window()</code> each country’s row can come from a different year, so grouping on <code>TIME_PERIOD</code> as well (the default) would split each region by year; the regional rows come back with <code>TIME_PERIOD</code> missing. The population merge still uses each country’s own year.</p>
+<p>Python runs the same chain: <code>dw_apply_time_window(...)</code>, then <code>dw_aggregate_groupings(latest, value="OBS_VALUE", by="INDICATOR")</code>, then <code>dw_generate_agg_footnote(...)</code> on the rows with a <code>Pop_Covered</code> value.</p>
 
 
 </section>
