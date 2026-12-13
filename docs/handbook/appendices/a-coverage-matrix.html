@@ -560,13 +560,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_save</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Yes; writes <code>.dta</code>. <code>.parquet</code> and <code>.rds</code> are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334)</td>
+<td>Yes; writes <code>.dta</code>, <code>.csv</code>, <code>.tsv</code>, <code>.csv.gz</code> and <code>.tsv.gz</code>. <code>.parquet</code> and <code>.rds</code> are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334)</td>
 </tr>
 <tr class="even">
 <td><code>dw_use</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Yes; reads <code>.dta</code>, <code>.csv</code> and <code>.xlsx</code>. <code>.parquet</code> and <code>.rds</code> are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)</td>
+<td>Yes; reads <code>.dta</code>, <code>.csv</code>, <code>.tsv</code>, <code>.csv.gz</code>, <code>.tsv.gz</code> and <code>.xlsx</code>. <code>.parquet</code> and <code>.rds</code> are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)</td>
 </tr>
 <tr class="odd">
 <td><code>dw_compare</code></td>
@@ -584,19 +584,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_merge</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes</td>
 </tr>
 <tr class="even">
 <td><code>dw_isid</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Embedded in <code>dw_save</code> (no standalone command)</td>
+<td>Yes; also run by <code>dw_save</code> through Stata’s <code>isid</code> on <code>idvars()</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_verify_z</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a (integrity via <code>datasignature</code> inside <code>dw_use</code>)</td>
+<td>Yes; <code>dw_use</code> also checks the Z: copy on canonical reads</td>
 </tr>
 <tr class="even">
 <td><code>dw_stage</code></td>
@@ -650,19 +650,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_root</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes</td>
 </tr>
 <tr class="odd">
 <td><code>dw_resolve_path</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Internal to <code>dw_use</code> / <code>dw_save</code></td>
+<td>Yes</td>
 </tr>
 <tr class="even">
 <td><code>dw_is_canonical</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Internal to the mode guard</td>
+<td>Yes</td>
 </tr>
 <tr class="odd">
 <td><code>dw_mkdir</code></td>
@@ -674,13 +674,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_verbosity</code></td>
 <td>Yes (session verbose/debug switch)</td>
 <td>Yes (session verbose/debug switch in <code>_state</code>; also sets the <code>cso_toolkit</code> logger’s level)</td>
-<td>n/a</td>
+<td>Yes (session switches <code>$dw_verbose</code> and <code>$dw_debug</code>; the <code>dw_*</code> commands follow them)</td>
 </tr>
 <tr class="odd">
 <td><code>dw_toolkit_version</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a (each <code>.ado</code> carries its own version header)</td>
+<td>Yes</td>
 </tr>
 <tr class="even">
 <td><code>dw_default_unicef_allowlist</code></td>
@@ -846,49 +846,49 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_aggregate_data</code> (v1, back-compat)</td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes (replaces the data in memory, as <code>collapse</code> does)</td>
 </tr>
 <tr class="even">
 <td><code>dw_aggregate_data_v2</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes (replaces the data in memory, as <code>collapse</code> does)</td>
 </tr>
 <tr class="odd">
 <td><code>dw_apply_time_window</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes</td>
 </tr>
 <tr class="even">
 <td><code>dw_generate_agg_footnote</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes</td>
 </tr>
 <tr class="odd">
 <td><code>dw_nestweight</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes</td>
 </tr>
 <tr class="even">
 <td><code>dw_pop</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>No (Stata has no API fetch: merge a population variable before <code>dw_aggregate_groupings</code>)</td>
 </tr>
 <tr class="odd">
 <td><code>dw_groupings</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>No (port tracked in #339)</td>
+<td>Yes (reads the frozen release file only; a producer fetches it with R or Python)</td>
 </tr>
 <tr class="even">
 <td><code>dw_aggregate_groupings</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>No (port tracked in #339)</td>
+<td>Yes (<code>weight()</code> names a variable: Stata has no <code>dw_pop</code>)</td>
 </tr>
 <tr class="odd">
 <td><code>dw_regions</code></td>
@@ -1280,7 +1280,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li><strong>R</strong> is the reference implementation: every capability family, the full format set including <code>.rds</code> and gzipped CSV/TSV, and the only generated reference (<code>.Rd</code> help pages). Its version stamp is v0.15.0, level with Python. If a behaviour is ambiguous, R defines it.</li>
 <li><strong>Python</strong> is a near-complete functional port — core IO (including <code>.pkl</code>), all eleven external-API dispatch keys, aggregation, vintage sync, and scaffolding — with full type hints, but no generated reference site and one R export it lacks, <code>dw_regions</code>, the deprecated name of <code>dw_aggregate_groupings</code> (<code>dw_groupings</code>, <code>dw_aggregate_groupings</code>, <code>dw_publish</code>, <code>dw_verbosity</code>, <code>dw_root</code> and <code>dw_stage</code> now ship in Python too). Its version stamp matches R at 0.15.0, as the three siblings are versioned together.</li>
-<li><strong>Stata</strong> is a deliberately scoped subset: the IO and mode contract for reading <code>.dta</code> / <code>.csv</code> / <code>.xlsx</code> and writing <code>.dta</code>, <code>dw_compare</code>, the collaboration model and multi-producer guards (<code>dw_collaboration</code>, <code>dw_save … takeover</code>), <code>dw_map_drive</code>, the reviewer no-API gate, recursive <code>mkdir</code>, and config loading — but <strong>no external-API wrapper, no aggregation, no vintage-sync helpers, no contract auditor, no Parquet/binary formats, and no CSV writer</strong>. Its tests (<code>stata/tests/</code>) run locally in the parity certificate, not in CI. It enforces every half of the mode contract it can reach, and routes everything else through R or Python.</li>
+<li><strong>Stata</strong> is a deliberately scoped subset: the IO and mode contract for reading <code>.dta</code> / <code>.csv</code> / <code>.tsv</code> / <code>.xlsx</code> and writing <code>.dta</code> / <code>.csv</code> / <code>.tsv</code> (gzipped too), with R’s and Python’s overwrite rule; the paths and keys (<code>dw_root</code>, <code>dw_resolve_path</code>, <code>dw_is_canonical</code>, <code>dw_verify_z</code>, <code>dw_isid</code>, <code>dw_merge</code>); <code>dw_compare</code>; the collaboration model and multi-producer guards (<code>dw_collaboration</code>, <code>dw_save … takeover</code>); <code>dw_map_drive</code>; the reviewer no-API gate; recursive <code>mkdir</code>; <code>dw_verbosity</code>, <code>dw_toolkit_version</code> and config loading — but <strong>no external-API wrapper, no aggregation, no vintage-sync helpers, no contract auditor and no Parquet/binary formats</strong>. It installs with <code>net install</code> (<code>stata/cso_toolkit.pkg</code>) or by copying the files. Its tests (<code>stata/tests/</code>) run locally in the parity certificate, not in CI. It enforces every half of the mode contract it can reach, and routes everything else through R or Python.</li>
 </ul>
 <p>When you vendor, choose the language that fits the pipeline — and where a Stata pipeline needs a capability this matrix marks “Route via R/Python,” plan that crossing explicitly. <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a> and <a href="../chapters/40-new-repository.html">Starting a repository</a> walk through how to wire a multi-language sector so the crossings are clean.</p>
 </section>
