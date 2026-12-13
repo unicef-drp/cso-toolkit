@@ -17,7 +17,7 @@
 | `compare_fold_strings` | json | dw_compare folds the missing-equivalent strings and counts a row with two changed cells once | checked | checked | checked |
 | `compare_same_file` | json | dw_compare refuses to compare a file with itself | checked | checked | checked |
 | `config_user_block` | json | dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default | checked | checked | checked |
-| `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | gap |
+| `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | checked |
 | `file_sha256` | json | Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder | checked | checked | checked |
 | `io_edge_values` | values, fixture | Edge values survive a round trip: commas, quotes, accents, empty, tiny, large and negative numbers | checked | checked | checked |
 | `io_roundtrip_csv` | values, fixture | Read a CSV, save it with dw_save, read it back: the values survive | checked | checked | checked |
@@ -46,8 +46,8 @@
 | `save_overwrite_default` | json | dw_save's overwrite default: a reviewer's re-save replaces a sandbox file; an explicit overwrite = FALSE, a reviewer's canonical target and a session without dw_mode refuse, with the envelope (step 4, decision 1) | checked | checked | checked |
 | `script_rules` | json | dw_test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit | checked | checked | gap |
 | `sector_scripts` | json | dw_create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit's input and output folders, a header naming the sector, code that parses, and the envelope when the script exists | checked | checked | gap |
-| `stage_canonical_target` | json | dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226) | checked | checked | gap |
-| `stage_lifecycle` | json | dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement | checked | checked | gap |
+| `stage_canonical_target` | json | dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226) | checked | checked | checked |
+| `stage_lifecycle` | json | dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement | checked | checked | checked |
 | `time_window_latest` | values | dw_apply_time_window keeps each country's latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones | checked | checked | checked |
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | checked |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | gap |
@@ -60,7 +60,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
 
-57 cases: 146 language checks, 24 gaps, 1 divergences. A certificate records each check as a pass.
+57 cases: 149 language checks, 21 gaps, 1 divergences. A certificate records each check as a pass.
 
 Gaps:
 
@@ -68,7 +68,6 @@ Gaps:
 - `api_inventory`, Stata: Stata has no API helpers. (coverage matrix)
 - `collab_project_file`, Stata: Stata has no dw_set_collaboration; its dw_collaboration is checked by collab_out_of_band. (coverage matrix)
 - `compare_float_text`, Stata: The case builds data frames of two column types in memory; Stata's dw_compare reads the reference from a file and sets the types itself. (#399)
-- `deposit_fetch_inputs`, Stata: Route via R or Python: Stata reads the fetched inputs with dw_use. (#152)
 - `markdown_report`, Stata: Stata has no Markdown report helpers. (coverage matrix)
 - `markdown_report_noise`, Stata: Stata has no Markdown report helpers. (coverage matrix)
 - `pop_from_cache`, Stata: Stata has no API helpers. (coverage matrix)
@@ -80,8 +79,6 @@ Gaps:
 - `review_profile_checks`, Stata: Stata has no dw_profile_review. (coverage matrix)
 - `script_rules`, Stata: Stata has no dw_test_scripts: the Stata indent guard is a separate suite. (coverage matrix)
 - `sector_scripts`, Stata: Stata has no project or sector-script generators. (coverage matrix)
-- `stage_canonical_target`, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)
-- `stage_lifecycle`, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)
 - `unicef_allowlist`, Stata: Stata has no URL freeze. (coverage matrix)
 - `vendor_check_target`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)
 - `vendor_package_folder`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)

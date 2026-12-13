@@ -5,8 +5,10 @@ d The Stata side of cso-toolkit (UNICEF Chief Statistician Office): read and
 d write warehouse files with the R and Python contract (dw_use, dw_save),
 d compare releases and runs (dw_compare, dw_profile_diff, dw_provenance_read,
 d dw_provenance_diff), resolve and test paths (dw_root,
-d dw_resolve_path, dw_is_canonical, dw_verify_z), check keys and join
-d (dw_isid, dw_merge), and set up a session (dw_load_config, dw_map_drive,
+d dw_resolve_path, dw_is_canonical, dw_verify_z), fetch and check inputs
+d kept in the canonical deposit (dw_fetch_inputs, dw_check_deposit,
+d dw_stage), check keys and join (dw_isid, dw_merge), and set up a session
+d (dw_load_config, dw_map_drive,
 d dw_verbosity, dw_collaboration, dw_require_no_api), and aggregate to
 d regions and groups (dw_aggregate_data_v2, dw_aggregate_data,
 d dw_apply_time_window, dw_generate_agg_footnote, dw_nestweight,
@@ -20,6 +22,9 @@ d Author: UNICEF Chief Statistician Office
 d Support: https://github.com/unicef-drp/cso-toolkit/issues
 d
 f src/_dw_csv_write.ado
+f src/_dw_deposit_compare.ado
+f src/_dw_deposit_dirs.ado
+f src/_dw_files.ado
 f src/_dw_git.ado
 f src/_dw_iso_ms.ado
 f src/_dw_json.ado
@@ -36,10 +41,14 @@ f src/dw_aggregate_groupings.ado
 f src/dw_aggregate_groupings.sthlp
 f src/dw_apply_time_window.ado
 f src/dw_apply_time_window.sthlp
+f src/dw_check_deposit.ado
+f src/dw_check_deposit.sthlp
 f src/dw_collaboration.ado
 f src/dw_collaboration.sthlp
 f src/dw_compare.ado
 f src/dw_compare.sthlp
+f src/dw_fetch_inputs.ado
+f src/dw_fetch_inputs.sthlp
 f src/dw_generate_agg_footnote.ado
 f src/dw_generate_agg_footnote.sthlp
 f src/dw_groupings.ado
@@ -72,6 +81,8 @@ f src/dw_root.ado
 f src/dw_root.sthlp
 f src/dw_save.ado
 f src/dw_save.sthlp
+f src/dw_stage.ado
+f src/dw_stage.sthlp
 f src/dw_toolkit_version.ado
 f src/dw_toolkit_version.sthlp
 f src/dw_use.ado

@@ -108,13 +108,13 @@
       "stata": "Yes; `dw_use` also checks the Z: copy on canonical reads"
     },
     "dw_stage": {
-      "stata": "n/a (a Stata reviewer reads canonical inputs in place)"
+      "stata": "Yes: `dw_stage \"path\"` stages into the sandbox in reviewer mode; its `.staged.json` sidecar verifies in R and Python too"
     },
     "dw_fetch_inputs": {
-      "stata": "Route via R or Python (#152)"
+      "stata": "Yes: the manifest in `r()` and, with `frame()`, a frame; `r(inputs)` feeds `dw_save, inputs()`"
     },
     "dw_check_deposit": {
-      "stata": "Route via R or Python (#152)"
+      "stata": "Yes: the report in `r()` and, with `frame()`, a frame"
     },
     "dw_provenance_read": {
       "stata": "Yes: `dw_provenance_read \"path\"` returns the sidecar in `r()`; `saving()` keeps a copy for the next comparison"

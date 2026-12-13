@@ -332,9 +332,15 @@ df = dw_use(name="dw_nut.csv", sector="nt", kind="wrk", stage=True)
 # For the session:
 #   _state.configure(dw_autostage=True)
 ```
+#### Stata {.unnumbered .unlisted}
+```stata
+* Stata's dw_use has no stage option: stage, then read the path returned
+dw_stage "$teamsRawDataCanonical/nt/regions.csv"
+import delimited using "`r(path)'", clear
+```
 :::
 
-`dw_use(..., stage = TRUE, overwrite = TRUE)` passes `overwrite` on to force a re-stage. Staging never applies to URLs. R and Python write the same sidecar, so a file staged in one verifies in the other. The `.staged.json` sidecar is kept separate from `dw_save`'s `.provenance.json`, so a file both written and staged carries both; `dw_stage` refuses a `.staged.json` whose `type` is not `dw_stage`.
+`dw_use(..., stage = TRUE, overwrite = TRUE)` passes `overwrite` on to force a re-stage. Staging never applies to URLs. The three languages write the same sidecar, so a file staged in one verifies in the others. The `.staged.json` sidecar is kept separate from `dw_save`'s `.provenance.json`, so a file both written and staged carries both; `dw_stage` refuses a `.staged.json` whose `type` is not `dw_stage`.
 
 ### `dw_fetch_inputs` and `dw_check_deposit`: inputs kept out of Git
 
@@ -345,7 +351,7 @@ Some pipelines keep their raw inputs out of Git (Consult-tool exports, licensed 
 `dw_fetch_inputs` runs at the top of such a pipeline. It:
 
 - lists the input files matching `pattern`, locally and in the deposit folder on Teams and Z:, and stops when Teams and Z: hold different versions of a file (the rule `dw_stage` applies);
-- copies deposit-only files into the local folder, Z: preferred, each copy SHA-256-checked and moved into place by an atomic rename, or, with `copy = FALSE`, returns the deposit paths to read in place;
+- copies deposit-only files into the local folder, Z: preferred, each copy SHA-256-checked and moved into place by an atomic rename (Stata, which has no rename, copies a checked temporary copy onto the target and checks it again), or, with `copy = FALSE`, returns the deposit paths to read in place;
 - with `gitkeep = TRUE` (the default), creates the local folder and every local or deposit subfolder with an empty `.gitkeep`, so the layout stays visible although the data are gitignored (the `.gitignore` needs `!<rel_dir>/**/` and `!<rel_dir>/**/.gitkeep` exceptions); `.gitkeep` files are never inputs;
 - finishes with `dw_check_deposit`, so a local file missing from the deposit, or different from it, stops the run.
 
@@ -353,7 +359,7 @@ It returns the **input manifest**: one row per input with `file`, `path` (what t
 
 {{< include ../_generated/badges/dw_check_deposit.md >}}
 
-`dw_check_deposit(paths, local_root, rel_dir)` can also be called on its own. A file passes when an identical copy exists on Teams or Z: and no existing copy differs, so an unmounted Z: is fine when Teams matches. `stop_on_fail = FALSE` returns the per-file report (`match`, `differs`, `missing`, `no access`) instead of stopping. Both functions only read the deposit and write only under the local folder, so they behave the same in producer and reviewer sessions.
+`dw_check_deposit(paths, local_root, rel_dir)` can also be called on its own. A file passes when an identical copy exists on Teams or Z: and no existing copy differs, so an unmounted Z: is fine when Teams matches. `stop_on_fail = FALSE` (Stata: `nostop`) returns the per-file report (`match`, `differs`, `missing`, `no access`) instead of stopping. Both functions only read the deposit and write only under the local folder, so they behave the same in producer and reviewer sessions.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -379,11 +385,19 @@ manifest = dw_fetch_inputs(
 )
 inputs = [pd.read_csv(p) for p in manifest["path"]]
 ```
+#### Stata {.unnumbered .unlisted}
+```stata
+local rel "02_consultations/023_targets/inputs"
+dw_fetch_inputs, localroot("$projectFolder/`rel'") reldir("`rel'") ///
+    pattern("_20(23|24|25)\.(csv|txt)$") frame(manifest)
+local inputs `"`r(inputs)'"'                 // file and SHA-256 pairs
+frame manifest: list file origin
+```
 :::
 
-A Stata pipeline runs the fetch once from R or Python and then reads the fetched files from the local folder with `dw_use`.
+Stata returns the manifest in `r()` and, with `frame()`, as a frame; `r(inputs)` holds the file and SHA-256 pairs that `dw_save`'s `inputs()` records.
 
-Record the manifest in the outputs' sidecars, with `dw_save(..., metadata = list(inputs = manifest[, c("file", "sha256", "origin")]))`, so each output names the exact inputs it was built from; `dw_provenance_diff` (below) reads that record back.
+Record the manifest in the outputs' sidecars, with `dw_save(..., metadata = list(inputs = manifest[, c("file", "sha256", "origin")]))`, (in Stata, `dw_save, inputs(`inputs')`), so each output names the exact inputs it was built from; `dw_provenance_diff` (below) reads that record back.
 
 ## Comparing and joining
 

@@ -84,6 +84,24 @@ the same behaviour, checked by the parity certificate:
   for comparing) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
   CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).
 
+### Inputs in the deposit, and reviewer staging (Unreleased)
+
+- [`dw_fetch_inputs.ado`](dw_fetch_inputs.ado) — fill a gitignored inputs
+  folder from the Teams / Z: deposit (checked copies, `.gitkeep`
+  placeholders) and return the input manifest; `r(inputs)` feeds
+  `dw_save, inputs()`. [`dw_check_deposit.ado`](dw_check_deposit.ado) —
+  does every local input have an identical copy on Teams or Z:.
+  Companion help: [`dw_fetch_inputs.sthlp`](dw_fetch_inputs.sthlp),
+  [`dw_check_deposit.sthlp`](dw_check_deposit.sthlp).
+- [`dw_stage.ado`](dw_stage.ado) — in reviewer mode, stage a canonical
+  input into the sandbox under the `.staged.json` hash guard R and Python
+  write. Companion help: [`dw_stage.sthlp`](dw_stage.sthlp).
+- Internal: [`_dw_files.ado`](_dw_files.ado) (list a folder recursively, a
+  file's size and modification time, a nested `mkdir`),
+  [`_dw_deposit_dirs.ado`](_dw_deposit_dirs.ado) (the Teams and Z:
+  deposit folders) and [`_dw_deposit_compare.ado`](_dw_deposit_compare.ado)
+  (one side's status).
+
 ### Aggregation and groupings (v0.16.0)
 
 The Stata siblings of R's and Python's aggregation helpers, checked by the

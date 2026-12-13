@@ -38,7 +38,7 @@ end
 * carried the [cso_toolkit.<fn>] envelope (Stata cannot catch the text
 * of an error, so the command runs inside a log that is then searched).
 program define _cert_try, rclass
-    syntax , id(string) cmd(string asis)
+    syntax , id(string) cmd(string asis) [find(string)]
     local lf "$CERT_WORK/`id'_try.log"
     capture log close _certtry
     quietly log using "`lf'", text replace name(_certtry)
@@ -46,16 +46,19 @@ program define _cert_try, rclass
     local rc = _rc
     quietly log close _certtry
     local env 0
+    local found 0
     tempname fh
     file open `fh' using "`lf'", read text
     file read `fh' line
     while r(eof) == 0 {
         if strpos(`"`macval(line)'"', "[cso_toolkit.") local env 1
+        if `"`find'"' != "" & strpos(`"`macval(line)'"', `"`find'"') local found 1
         file read `fh' line
     }
     file close `fh'
     return scalar rc = `rc'
     return scalar envelope = `env'
+    return scalar found = `found'
 end
 
 program define _cert_bool, rclass
@@ -1152,6 +1155,180 @@ program define case_regions_append
     local warn_ddd `r(s)'
     set linesize `ls'
     _cert_json, id(regions_append) body(`"{"weight_column": `byw', "population": `pop', "rows": `rows', "country_rows_kept": `kept', "columns_include_input": `incl', "unmapped_warning_envelope": `warn_env', "unmapped_warning_names_ddd": `warn_ddd', "not_a_frame": null, "missing_column": `misscol', "reserved_value_name": `reserved', "missing_weight_column": `missw', "release_without_columns": `norel', "one_grouping": `one'}"')
+end
+
+* ---- Deposit and staging (v0.16.0) ---------------------------------------
+
+mata:
+void _cert_rmtree(string scalar d)
+{
+    string colvector f
+    real scalar i
+    if (!direxists(d)) return
+    f = dir(d, "files", "*")
+    for (i = 1; i <= rows(f); i++) (void) _unlink(d + "/" + f[i])
+    f = dir(d, "dirs", "*")
+    for (i = 1; i <= rows(f); i++) _cert_rmtree(d + "/" + f[i])
+    (void) _rmdir(d)
+}
+// The keys of a flat JSON object, sorted, as a JSON list's items.
+string scalar _cert_json_keys(string scalar f)
+{
+    string scalar b, q, re, m, out
+    string colvector ks
+    real scalar i
+    q = char(34)
+    re = q + "([A-Za-z0-9_]+)" + q + "[ ]*:"
+    b = _cert_bytes(f)
+    ks = J(0, 1, "")
+    while (ustrregexm(b, re)) {
+        m = ustrregexs(0)
+        ks = ks \ ustrregexs(1)
+        b = usubstr(b, ustrpos(b, m) + ustrlen(m), .)
+    }
+    ks = sort(ks, 1)
+    out = ""
+    for (i = 1; i <= rows(ks); i++) out = out + (out == "" ? "" : ", ") + q + ks[i] + q
+    return(out)
+}
+end
+
+* An empty local folder filled from fixtures/deposit/teams; Z: unavailable.
+program define case_deposit_fetch_inputs
+    local id deposit_fetch_inputs
+    local lr "$CERT_WORK/`id'/local"
+    mata: _cert_rmtree("$CERT_WORK/`id'")
+    _cert_unset teamsFolderCanonical dwZDrive dw_z_available
+    capture frame drop _certfi
+    quietly dw_fetch_inputs, localroot("`lr'") reldir("inputs") pattern("_20(23|24|25)\.csv$") ///
+        teamsroot("$CERT_FIX/deposit/teams") frame(_certfi)
+    frame _certfi {
+        keep file sha256 origin teams z
+        _cert_export `id'
+    }
+    frame drop _certfi
+end
+
+* Reviewer globals for a staging case: sandbox, canonical and Z: roots.
+program define _cert_stage_session
+    args sb tf traw twrk tcan z
+    global dw_mode "reviewer"
+    global teamsRawData "`sb'"
+    global teamsWrkData "`sb'"
+    global teamsFolder "`tf'"
+    global teamsRawDataCanonical "`traw'"
+    global teamsWrkDataCanonical "`twrk'"
+    global teamsFolderCanonical "`tcan'"
+    global dwZDrive "`z'"
+    global dw_z_available "1"
+end
+
+program define case_stage_lifecycle
+    local id stage_lifecycle
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    foreach r in teams z sandbox {
+        _dw_files mkdir "`d'/`r'/nt"
+    }
+    local nl = char(10)
+    mata: _cert_put("`d'/teams/nt/regions.csv", "id,value`nl'AFG,1`nl'"); _cert_put("`d'/z/nt/regions.csv", "id,value`nl'AFG,1`nl'")
+    _cert_stage_session "`d'/sandbox" "`d'/sandbox" "`d'/teams" "`d'/teams" "`d'/teams" "`d'/z"
+    local sbp "`d'/sandbox/nt/regions.csv"
+    local scp "`sbp'.staged.json"
+    * First stage: a canonical path comes back as the sandbox path.
+    quietly dw_stage "`d'/teams/nt/regions.csv"
+    _dw_normpath "`r(path)'"
+    local p1 "`r(path)'"
+    _dw_normpath "`sbp'"
+    local ret = "`r(path)'" == "`p1'"
+    mata: st_local("keys", _cert_json_keys(st_local("scp")))
+    quietly _dw_json using "`scp'", keys(type source_root sha256 mtime)
+    local sc_type "`r(v1)'"
+    local sc_root "`r(v2)'"
+    local sc_sha "`r(v3)'"
+    local sc_mt "`r(v4)'"
+    quietly _dw_sha256 using "`d'/z/nt/regions.csv"
+    local sha_ok = "`sc_sha'" == "`r(sha256)'"
+    local mt_ok = ustrregexm("`sc_mt'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9][+-][0-9][0-9][0-9][0-9]$")
+    * A second call verifies and does not copy.
+    _dw_files mtime "`sbp'"
+    local mt1 "`r(mtime)'"
+    sleep 1100
+    quietly dw_stage "`sbp'"
+    _dw_files mtime "`sbp'"
+    local copied2 = "`r(mtime)'" != "`mt1'"
+    * A sandbox changed out of band stops; overwrite restores it.
+    mata: _cert_put("`sbp'", "id,value`nl'XXX,9`nl'")
+    _cert_try, id(`id'_drift) cmd(dw_stage "`sbp'") find(SANDBOX DRIFT)
+    local drift = r(rc) != 0 & r(found)
+    local env = r(rc) != 0 & r(envelope)
+    quietly dw_stage "`sbp'", overwrite
+    quietly _dw_sha256 using "`sbp'"
+    local s_sb "`r(sha256)'"
+    quietly _dw_sha256 using "`d'/teams/nt/regions.csv"
+    local restored = "`s_sb'" == "`r(sha256)'"
+    * The source changed: a warning, no re-copy.
+    sleep 1100
+    mata: _cert_put("`d'/teams/nt/regions.csv", "id,value`nl'AFG,9`nl'"); _cert_put("`d'/z/nt/regions.csv", "id,value`nl'AFG,9`nl'")
+    _cert_try, id(`id'_up) cmd(dw_stage "`sbp'") find(UPSTREAM CHANGED)
+    local upw = r(rc) == 0 & r(found)
+    quietly _dw_sha256 using "`sbp'"
+    local s_sb "`r(sha256)'"
+    quietly _dw_sha256 using "`d'/teams/nt/regions.csv"
+    local recop = "`s_sb'" == "`r(sha256)'"
+    * Teams and Z: disagree: stop.
+    mata: _cert_put("`d'/teams/nt/other.csv", "id`nl'A`nl'"); _cert_put("`d'/z/nt/other.csv", "id`nl'B`nl'")
+    _cert_try, id(`id'_mirror) cmd(dw_stage "`d'/sandbox/nt/other.csv") find(CANONICAL INTEGRITY)
+    local mirr = r(rc) != 0 & r(found)
+    _cert_unset dw_mode teamsRawData teamsWrkData teamsFolder teamsRawDataCanonical teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available
+    _cert_flags returns_sandbox `ret'
+    local f1 `"`r(s)'"'
+    _cert_flags sidecar_sha_matches `sha_ok' mtime_format_ok `mt_ok' second_call_copied `copied2' drift_stops `drift' overwrite_restores `restored' upstream_warns `upw' upstream_recopied `recop' mirrors_disagree_stops `mirr' envelope `env'
+    _cert_json, id(`id') body(`"{`f1', "sidecar_keys": [`keys'], "sidecar_type": "`sc_type'", "source_root": "`sc_root'", `r(s)'}"')
+end
+
+* A target that stays in the deposit or on Z: stops before any I/O.
+program define case_stage_canonical_target
+    local id stage_canonical_target
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    foreach r in teams/doc z/doc sandbox {
+        _dw_files mkdir "`d'/`r'"
+    }
+    local nl = char(10)
+    mata: _cert_put("`d'/teams/doc/only_teams.csv", "id`nl'A`nl'"); _cert_put("`d'/teams/doc/differs.csv", "id`nl'A`nl'")
+    mata: _cert_put("`d'/z/doc/differs.csv", "id`nl'B`nl'"); _cert_put("`d'/z/doc/z_only.csv", "id`nl'A`nl'")
+    * teamsFolder is not redirected: the hand-built session of #226.
+    _cert_stage_session "`d'/sandbox" "`d'/teams" "`d'/teams/011_rawdata" "`d'/teams/013_wrkdata" "`d'/teams" "`d'/z"
+    quietly _dw_sha256 using "`d'/teams/doc/differs.csv"
+    local before "`r(sha256)'"
+    local env 0
+    foreach t in a b c {
+        if "`t'" == "a" local p "`d'/teams/doc/only_teams.csv"
+        if "`t'" == "b" local p "`d'/teams/doc/differs.csv"
+        if "`t'" == "c" local p "`d'/z/doc/z_only.csv"
+        local ok_`t' 1
+        foreach k in 0 1 {
+            if `k' _cert_try, id(`id'_`t'`k') cmd(dw_stage "`p'", overwrite) find(Refusing to stage)
+            else   _cert_try, id(`id'_`t'`k') cmd(dw_stage "`p'") find(Refusing to stage)
+            if !(r(rc) != 0 & r(found)) local ok_`t' 0
+            if "`t'`k'" == "a0" local env = r(rc) != 0 & r(envelope)
+        }
+    }
+    _cert_unset dw_mode teamsRawData teamsWrkData teamsFolder teamsRawDataCanonical teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available
+    quietly _dw_sha256 using "`d'/teams/doc/differs.csv"
+    local same = "`r(sha256)'" == "`before'"
+    local none 1
+    foreach r in teams z {
+        _dw_files list "`d'/`r'"
+        foreach f in `r(files)' {
+            if strpos("`f'", ".staged.json") | strpos("`f'", ".dw_stage.tmp") local none 0
+        }
+    }
+    _cert_flags z_lacks_stops `ok_a' z_differs_stops `ok_b' z_path_stops `ok_c' deposit_unchanged `same' nothing_written `none' envelope `env'
+    _cert_json, id(`id') body(`"{`r(s)'}"')
 end
 
 * ---- run -----------------------------------------------------------
