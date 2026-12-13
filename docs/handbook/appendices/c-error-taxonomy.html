@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-554944da459c622dc457c1ed647c448c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-bc04a6b1ddeb77129024aa5461605b78.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -640,8 +640,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li><strong>Stata <code>dw_save</code> writes <code>.dta</code> only.</strong> It does not dispatch on extension — it always saves a Stata dataset, so there is no Parquet, RDS, or CSV write path on the Stata side. Pipelines that need those formats produce them in R or Python and let Stata consume the <code>.dta</code>.</li>
 <li><strong>Stata <code>dw_use</code> reads <code>.dta</code>, <code>.csv</code>, and <code>.xlsx</code> only.</strong> Parquet, RDS, and RData reads are out of scope on the Stata side; route them through R or Python.</li>
-<li><strong><code>dw_merge</code>, <code>dw_verify_z</code>, <code>dw_stage</code>, and the standalone <code>dw_isid</code> are R + Python only.</strong> Calling a name that exists in R but not in Stata fails as an <em>unknown command</em>, not as a toolkit envelope — so a “command not found” from Stata is itself a coverage signal, not a bug.</li>
-<li><strong><code>dw_fetch_inputs</code> and <code>dw_check_deposit</code> are R and Python</strong> (#152, closed: Stata routes through R or Python). Python raises the same envelopes: <code>FileNotFoundError</code> (no deposit reachable, no input anywhere), <code>ValueError</code> (a path outside <code>local_root</code>, a failed check, Teams and Z: disagreeing), and <code>OSError</code> (a copy that cannot be verified). Stata routes via R or Python, so the names are undefined there.</li>
+<li><strong>A name that exists in R but not in Stata</strong> (the API helpers, for example) fails as an <em>unknown command</em>, not as a toolkit envelope — so a “command not found” from Stata is itself a coverage signal, not a bug.</li>
+<li><strong><code>dw_fetch_inputs</code>, <code>dw_check_deposit</code> and <code>dw_stage</code></strong> raise the same envelopes in each language. Python raises <code>FileNotFoundError</code> (no deposit reachable, no input anywhere), <code>ValueError</code> (a path outside <code>local_root</code>, a failed check, Teams and Z: disagreeing), and <code>OSError</code> (a copy that cannot be verified). Stata stops with error 601, 198, 459 and 693 for the same cases.</li>
 <li><strong><code>dw_provenance_read</code> and <code>dw_provenance_diff</code></strong> stop on an invalid sidecar and, for <code>dw_provenance_diff</code>, on a current output without one; <code>output_changed</code> warns. Python raises <code>FileNotFoundError</code> (no current sidecar) and <code>ValueError</code> (an invalid sidecar), with a <code>UserWarning</code> for <code>output_changed</code>. Stata stops with error 601 (no current sidecar) or 610 (an invalid sidecar), with the same envelopes, and prints the <code>output_changed</code> warning unless <code>nowarn</code>.</li>
 <li><strong><code>.RData</code> / <code>.rda</code> writes skip the provenance sidecar</strong> — not an error, but expect it: the write succeeds silently, with no <code>.provenance.json</code> companion.</li>
 </ul>
