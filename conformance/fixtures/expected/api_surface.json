@@ -404,7 +404,7 @@
       "path",
       "require_dw_mode = TRUE",
       "require_z_drive_check = FALSE",
-      "verbose = TRUE",
+      "verbose = NULL",
       "debug = NULL"
     ],
     "dw_provenance_diff": [
@@ -463,7 +463,7 @@
       "path",
       "require_dw_mode = TRUE",
       "require_z_drive_check = FALSE",
-      "verbose = TRUE",
+      "verbose = NULL",
       "debug = NULL"
     ],
     "dw_root": [
@@ -512,7 +512,7 @@
       "ignore_dirs = c(\".git\", \"renv\", \"packrat\", \"node_modules\", \".Rproj.user\")",
       "custom_rules = NULL",
       "error_on_violation = FALSE",
-      "verbose = TRUE",
+      "verbose = NULL",
       "debug = NULL"
     ],
     "dw_toolkit_version": [
@@ -579,7 +579,7 @@
       "path",
       "require_dw_mode = TRUE",
       "require_z_drive_check = FALSE",
-      "verbose = TRUE",
+      "verbose = NULL",
       "debug = NULL"
     ],
     "test_scripts": [
@@ -590,7 +590,7 @@
       "ignore_dirs = c(\".git\", \"renv\", \"packrat\", \"node_modules\", \".Rproj.user\")",
       "custom_rules = NULL",
       "error_on_violation = FALSE",
-      "verbose = TRUE",
+      "verbose = NULL",
       "debug = NULL"
     ]
   },
@@ -923,7 +923,7 @@
       "weight=None",
       "new_weight='weight_adj'",
       "only=None",
-      "verbose=True"
+      "verbose=None"
     ],
     "dw_pop": [
       "year=None",
@@ -931,7 +931,7 @@
       "countries=None",
       "refresh=False",
       "cache_key='wb_population_sp_pop_totl'",
-      "verbose=True"
+      "verbose=None"
     ],
     "dw_process_all_csv_files": [
       "folder_path",
@@ -962,7 +962,7 @@
       "*",
       "require_dw_mode=True",
       "require_z_drive_check=False",
-      "verbose=True"
+      "verbose=None"
     ],
     "dw_provenance_diff": [
       "previous",
@@ -1008,7 +1008,7 @@
       "*",
       "require_dw_mode=True",
       "require_z_drive_check=False",
-      "verbose=True"
+      "verbose=None"
     ],
     "dw_root": [
       "kind='wrk'"
@@ -1049,7 +1049,7 @@
       "ignore_dirs=('.git', '.venv', 'venv', 'env', '__pycache__', '.tox', '.pytest_cache', 'node_modules')",
       "custom_rules=None",
       "error_on_violation=False",
-      "verbose=True"
+      "verbose=None"
     ],
     "dw_toolkit_version": [],
     "dw_use": [
@@ -1104,7 +1104,7 @@
       "*",
       "require_dw_mode=True",
       "require_z_drive_check=False",
-      "verbose=True"
+      "verbose=None"
     ],
     "test_scripts": [
       "path",
@@ -1115,7 +1115,7 @@
       "ignore_dirs=('.git', '.venv', 'venv', 'env', '__pycache__', '.tox', '.pytest_cache', 'node_modules')",
       "custom_rules=None",
       "error_on_violation=False",
-      "verbose=True"
+      "verbose=None"
     ]
   },
   "stata": {

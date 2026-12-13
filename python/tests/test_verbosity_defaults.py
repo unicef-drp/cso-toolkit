@@ -8,13 +8,23 @@ still overrides it. Mirror: r/tests/testthat/test-verbosity-defaults.R.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
 from cso_toolkit import (_state, dw_nestweight, dw_pop, dw_profile_create,
-                         dw_profile_review, dw_test_scripts)
+                         dw_profile_review, dw_test_scripts, dw_verbosity)
+
+
+@pytest.fixture(autouse=True)
+def _restore_logger_level():
+    # dw_verbosity() also sets the cso_toolkit logger's level; put it back.
+    logger = logging.getLogger("cso_toolkit")
+    level = logger.level
+    yield
+    logger.setLevel(level)
 
 
 @pytest.fixture()
@@ -54,11 +64,15 @@ def _printed(capsys, caplog) -> str:
 def test_reg_411_verbose_left_out_follows_the_session(fn, pop_cache, capsys, caplog):
     call = _calls(pop_cache)[fn]
     _printed(capsys, caplog)
-    _state.dw_verbose, _state.dw_debug = False, False
+    # The public session switch: it also sets the cso_toolkit logger's level,
+    # which silences the INFO lines of dw_api_fetch() under dw_pop() (#411).
+    dw_verbosity(verbose=False, debug=False)
+    _printed(capsys, caplog)                           # its own confirmation line
     call()
     assert _printed(capsys, caplog) == "", fn          # session off: silent
     call(verbose=True)
     assert _printed(capsys, caplog) != "", fn          # the call overrides it
-    _state.dw_verbose = True
+    dw_verbosity(verbose=True)
+    _printed(capsys, caplog)
     call()
     assert _printed(capsys, caplog) != "", fn          # session on: prints
