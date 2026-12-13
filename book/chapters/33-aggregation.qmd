@@ -2,20 +2,20 @@
 
 Aggregation is the step where many country-level observations collapse into a few regional or global numbers. It is also where most reproducibility bugs hide: an unweighted mean where a population-weighted one was intended, a "global" figure built from countries that hold a third of the world's children, a regional rate that silently dropped every country missing the denominator. The aggregation contract exists to make these decisions explicit, auditable and the same in every language a sector team uses.
 
-The contract has two layers. At the bottom sits `aggregate_data_v2()`, a grouped aggregator that returns each value together with the coverage figures needed to judge whether it can be trusted. On top sit helpers, each pairing one recurring problem with one function: `apply_time_window()` picks the latest observation in a window, `dw_nestweight()` redistributes weights over missing rows, `dw_pop()` fetches population denominators, `dw_groupings()` gives the groups of countries (regions, income groups and others) and `dw_aggregate_groupings()` produces the aggregate of each group. `generate_agg_footnote()` turns the coverage figures into the caption that travels with the result.
+The contract has two layers. At the bottom sits `dw_aggregate_data_v2()`, a grouped aggregator that returns each value together with the coverage figures needed to judge whether it can be trusted. On top sit helpers, each pairing one recurring problem with one function: `dw_apply_time_window()` picks the latest observation in a window, `dw_nestweight()` redistributes weights over missing rows, `dw_pop()` fetches population denominators, `dw_groupings()` gives the groups of countries (regions, income groups and others) and `dw_aggregate_groupings()` produces the aggregate of each group. `dw_generate_agg_footnote()` turns the coverage figures into the caption that travels with the result.
 
-## The core aggregator: `aggregate_data_v2`
+## The core aggregator: `dw_aggregate_data_v2`
 
-{{< include ../_generated/badges/aggregate_data_v2.md >}}
+{{< include ../_generated/badges/dw_aggregate_data_v2.md >}}
 
-`aggregate_data_v2()` takes a long data frame, one observation per row, and returns one row per group, a group being defined by the `by` columns. Each output row carries the aggregated value and a configurable set of coverage columns. Rows with a missing value in any `by` column are dropped before grouping.
+`dw_aggregate_data_v2()` takes a long data frame, one observation per row, and returns one row per group, a group being defined by the `by` columns. Each output row carries the aggregated value and a configurable set of coverage columns. Rows with a missing value in any `by` column are dropped before grouping.
 
 The arguments match across the two languages apart from spelling. Python makes everything after `by` keyword-only, renames `global` to `global_`, and turns R's dotted flags (`pop.coverage`) into underscored ones (`pop_coverage`).
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
-agg <- aggregate_data_v2(
+agg <- dw_aggregate_data_v2(
   data,
   value  = "OBS_VALUE",
   weight = "population",
@@ -26,7 +26,7 @@ agg <- aggregate_data_v2(
 ```
 #### Python {.unnumbered .unlisted}
 ```python
-agg = aggregate_data_v2(
+agg = dw_aggregate_data_v2(
     data,
     value="OBS_VALUE",
     weight="population",
@@ -98,18 +98,18 @@ With `global = TRUE` (the default), the same calculation runs once more over the
 
 ### Validation and the error envelope
 
-With `validate` on (the default), the function checks that `value`, `weight` and every `by` column exist. If one is missing it stops with the toolkit's standard envelope, `[cso_toolkit.aggregate_data_v2] Missing required column(s): ...`, followed by the first ten data columns and a one-line fix ([Appendix C](../appendices/c-error-taxonomy.qmd)). R raises it with `stop()`, Python with `KeyError`. An unknown `method` is refused whether or not validation is on. Set `validate = FALSE` on hot paths where you have already checked the schema; `dw_aggregate_groupings()` does so and runs its own checks first.
+With `validate` on (the default), the function checks that `value`, `weight` and every `by` column exist. If one is missing it stops with the toolkit's standard envelope, `[cso_toolkit.dw_aggregate_data_v2] Missing required column(s): ...`, followed by the first ten data columns and a one-line fix ([Appendix C](../appendices/c-error-taxonomy.qmd)). R raises it with `stop()`, Python with `KeyError`. An unknown `method` is refused whether or not validation is on. Set `validate = FALSE` on hot paths where you have already checked the schema; `dw_aggregate_groupings()` does so and runs its own checks first.
 
-## Building the standard footnote: `generate_agg_footnote`
+## Building the standard footnote: `dw_generate_agg_footnote`
 
-{{< include ../_generated/badges/generate_agg_footnote.md >}}
+{{< include ../_generated/badges/dw_generate_agg_footnote.md >}}
 
-Coverage numbers only help if they reach the reader. `generate_agg_footnote()` turns them into the one-line caption that sits under aggregated tables and charts: `"N/M countries (P % population coverage)"`, with an optional `"Based on latest estimates from YYYY to YYYY."` prefix and optional `Exemptions:` and `Exclusions:` suffixes.
+Coverage numbers only help if they reach the reader. `dw_generate_agg_footnote()` turns them into the one-line caption that sits under aggregated tables and charts: `"N/M countries (P % population coverage)"`, with an optional `"Based on latest estimates from YYYY to YYYY."` prefix and optional `Exemptions:` and `Exclusions:` suffixes.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
-note <- generate_agg_footnote(
+note <- dw_generate_agg_footnote(
   country_coverage = 41,
   total_countries  = 48,
   pop_coverage     = 0.87,
@@ -119,7 +119,7 @@ note <- generate_agg_footnote(
 ```
 #### Python {.unnumbered .unlisted}
 ```python
-note = generate_agg_footnote(
+note = dw_generate_agg_footnote(
     country_coverage=41,
     total_countries=48,
     pop_coverage=0.87,
@@ -128,18 +128,18 @@ note = generate_agg_footnote(
 ```
 :::
 
-`pop_coverage` is a fraction in `[0, 1]`, printed as a whole percent. The prefix appears only when both years are given. `exemptions` and `exclusions` take country codes and append them as notes: the same codes you pass to `apply_time_window()`, so a windowed aggregate and its footnote agree.
+`pop_coverage` is a fraction in `[0, 1]`, printed as a whole percent. The prefix appears only when both years are given. `exemptions` and `exclusions` take country codes and append them as notes: the same codes you pass to `dw_apply_time_window()`, so a windowed aggregate and its footnote agree.
 
-## Picking the latest observation: `apply_time_window`
+## Picking the latest observation: `dw_apply_time_window`
 
-{{< include ../_generated/badges/apply_time_window.md >}}
+{{< include ../_generated/badges/dw_apply_time_window.md >}}
 
-Most regional aggregates use the latest available estimate per country within a window. `apply_time_window()` makes that selection. Within each country it keeps the single row with the most recent `time_col`, but only if that year falls inside the inclusive window `[start_year, end_year]`.
+Most regional aggregates use the latest available estimate per country within a window. `dw_apply_time_window()` makes that selection. Within each country it keeps the single row with the most recent `time_col`, but only if that year falls inside the inclusive window `[start_year, end_year]`.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
-latest <- apply_time_window(
+latest <- dw_apply_time_window(
   data,
   country_col = "REF_AREA",
   time_col    = "TIME_PERIOD",
@@ -150,7 +150,7 @@ latest <- apply_time_window(
 ```
 #### Python {.unnumbered .unlisted}
 ```python
-latest = apply_time_window(
+latest = dw_apply_time_window(
     data,
     country_col="REF_AREA",
     time_col="TIME_PERIOD",
@@ -199,7 +199,7 @@ adj = dw_nestweight(
 ```
 :::
 
-The function returns the input with one new column, `new_weight` (default `"weight_adj"`); it does not aggregate. Pass that column to `aggregate_data_v2(weight = "hh_weight_adj", method = "weighted_mean")` for the estimate itself. The details:
+The function returns the input with one new column, `new_weight` (default `"weight_adj"`); it does not aggregate. Pass that column to `dw_aggregate_data_v2(weight = "hh_weight_adj", method = "weighted_mean")` for the estimate itself. The details:
 
 - `weight = NULL` (R) / `weight=None` (Python) uses a unit weight, so the helper reduces to per-stratum counts of observed rows.
 - `only` takes a logical mask with one entry per row (a boolean Series in Python) that restricts which rows count as observed, for example only respondents who were asked the question.
@@ -325,7 +325,7 @@ It runs five steps:
 1. **Resolve the map.** It calls `dw_groupings(groupings = groupings, ref = ref)`, with the three derived groups. `groupings = NULL` (the default) keeps every grouping; `refresh_metadata = TRUE` fetches the release again in producer mode. A group code that sits in two groupings of a release is refused until you name one grouping.
 2. **Attach the weight.** With `weight = "population"` (the default), `dw_pop()` supplies World Bank denominators, merged on `REF_AREA` and `TIME_PERIOD` when the data has `TIME_PERIOD`, and on `REF_AREA` alone otherwise. Where the World Bank has not yet published a year, the country's latest population fills in. Any other string names a weight column that must already be in `data`.
 3. **Join the data to the map.** A country counts once in each group it belongs to. Country codes that are in no group are excluded with a warning that names them, not dropped silently.
-4. **Aggregate per group** with `aggregate_data_v2(by = c("GROUP", by), global = FALSE, validate = FALSE, method = method)`. The aggregator adds no global row of its own; with every grouping, the world rows come from the map (`WORLD_UNICEF`, `UNICEF_REPORTING_REGIONS`). There is no `coverage_threshold`: every group value is returned, so check `Pop_Covered` before you publish one.
+4. **Aggregate per group** with `dw_aggregate_data_v2(by = c("GROUP", by), global = FALSE, validate = FALSE, method = method)`. The aggregator adds no global row of its own; with every grouping, the world rows come from the map (`WORLD_UNICEF`, `UNICEF_REPORTING_REGIONS`). There is no `coverage_threshold`: every group value is returned, so check `Pop_Covered` before you publish one.
 5. **Stack.** The group rows are made to match the input (`GROUP` becomes `REF_AREA`, `Aggregate` becomes your `value` column) and appended to the original rows. Group rows also carry the coverage columns (`Pop_Covered`, `Country_Coverage`, ...), left missing on the country rows.
 
 The arguments are `data`, `value`, `weight` (default `"population"`), `method` (passed to the aggregator, default `"weighted_mean"`), `groupings` (grouping codes; default `NULL`/`None`, every grouping), `by` (the columns kept within each group, default `c("INDICATOR", "TIME_PERIOD")`), `refresh_metadata` and `ref` (the full commit hash of the release; default `NULL`/`None`, the toolkit's default release). Both languages use the same names and defaults. Python raises `TypeError` for a `data` that is not a data frame and `ValueError` for the other refusals; the release fetch refused in reviewer mode is a `PermissionError`.
@@ -341,12 +341,12 @@ Every grouping means about 17 groups for each country, so the default takes seve
 The helpers chain. `dw_nestweight()` belongs at the survey stage, where it adjusts the weights behind each country's estimate. Once you have one row per country and year, a regional pipeline in R reads:
 
 ```r
-latest <- apply_time_window(national, start_year = 2015, end_year = 2023,
+latest <- dw_apply_time_window(national, start_year = 2015, end_year = 2023,
                             exemptions = c("SOM", "YEM"))
 out    <- dw_aggregate_groupings(latest, value = "OBS_VALUE", by = "INDICATOR")
 
 regional <- out[!is.na(out$Pop_Covered), ]   # the appended region rows
-note <- generate_agg_footnote(
+note <- dw_generate_agg_footnote(
   country_coverage = regional$Country_Coverage[1],
   total_countries  = regional$Total_Countries[1],
   pop_coverage     = regional$Pop_Covered[1],
@@ -355,6 +355,6 @@ note <- generate_agg_footnote(
 )
 ```
 
-Pass `by = "INDICATOR"` here. After `apply_time_window()` each country's row can come from a different year, so grouping on `TIME_PERIOD` as well (the default) would split each region by year; the regional rows come back with `TIME_PERIOD` missing. The population merge still uses each country's own year.
+Pass `by = "INDICATOR"` here. After `dw_apply_time_window()` each country's row can come from a different year, so grouping on `TIME_PERIOD` as well (the default) would split each region by year; the regional rows come back with `TIME_PERIOD` missing. The population merge still uses each country's own year.
 
-Python runs the same chain: `apply_time_window(...)`, then `dw_aggregate_groupings(latest, value="OBS_VALUE", by="INDICATOR")`, then `generate_agg_footnote(...)` on the rows with a `Pop_Covered` value.
+Python runs the same chain: `dw_apply_time_window(...)`, then `dw_aggregate_groupings(latest, value="OBS_VALUE", by="INDICATOR")`, then `dw_generate_agg_footnote(...)` on the rows with a `Pop_Covered` value.

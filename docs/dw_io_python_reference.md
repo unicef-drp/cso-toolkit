@@ -17,7 +17,7 @@ counterpart.
 | `dw_resolve_path`     | Resolves via mode-aware roots                                                              | Resolves via mode-aware roots                                                                     |
 | `dw_root`             | Returns the session's root for `kind` (`"wrk"`, `"raw"` or `"meta"`), or `None` when unset | Same                                                                                              |
 | `dw_compare`          | Pure compute; no side effects                                                              | Pure compute; no side effects                                                                     |
-| `dw_diff_profile`     | Pure compute on a `dw_compare` result: which columns changed, by how much, on which keys   | Same                                                                                              |
+| `dw_profile_diff`     | Pure compute on a `dw_compare` result: which columns changed, by how much, on which keys   | Same                                                                                              |
 | `dw_merge`            | Pure compute; no side effects                                                              | Pure compute; no side effects                                                                     |
 | `dw_isid`             | Pure compute; no side effects                                                              | Pure compute; no side effects                                                                     |
 | `dw_verify_z`         | Returns dict; no side effects                                                              | Returns dict; no side effects                                                                     |
@@ -25,7 +25,7 @@ counterpart.
 | `dw_default_unicef_allowlist` | Returns the default URL patterns for the remote-URL freeze; no side effects        | Same                                                                                              |
 | `dw_fetch_inputs`     | Reads the Teams / Z: deposit; copies missing inputs into `local_root` (with `copy=True`), verifies each by SHA-256, returns the input manifest | Same: it only reads the deposit and only writes under `local_root` |
 | `dw_check_deposit`    | Compares local inputs with their deposit copies by size and SHA-256; raises when one fails (unless `stop_on_fail=False`) | Same: read-only                                                   |
-| `dw_read_provenance`  | Reads an output's `.provenance.json`; `None` when there is none                             | Same                                                                                              |
+| `dw_provenance_read`  | Reads an output's `.provenance.json`; `None` when there is none                             | Same                                                                                              |
 | `dw_provenance_diff`  | Compares the sidecars of two runs and returns a `status`; writes nothing                    | Same                                                                                              |
 | `dw_collaboration`    | Returns `"single-producer"` or `"multi-producer"` from `cso_project.yml` (no file: single-producer); cached for the session | Same                                                 |
 | `dw_set_collaboration`| Writes `cso_project.yml` and, with `baseline=True`, adds a `baseline` object to existing sidecars | Raises `PermissionError`: the call writes                                                   |
@@ -218,5 +218,5 @@ When porting a sector script from raw pandas IO to cso-toolkit:
    warehouse-shaped outputs.
 4. Add a `metadata={"title": ..., "producer": __file__, "sources":
    [...]}` argument to make the provenance sidecar self-describing.
-5. Run `cso_toolkit.test_scripts(<sector_folder>, error_on_violation=True)`
+5. Run `cso_toolkit.dw_test_scripts(<sector_folder>, error_on_violation=True)`
    in CI to catch regressions.

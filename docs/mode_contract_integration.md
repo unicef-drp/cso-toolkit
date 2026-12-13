@@ -150,9 +150,9 @@ could not guarantee that every collaborator runs under the same rules.
 
 Wiring:
 
-1. **Profile.** `create_profile()` emits a block that calls
+1. **Profile.** `dw_profile_create()` emits a block that calls
    `dw_collaboration(root = rootFolder, refresh = TRUE)` and prints the
-   model at load; `review_profile()` warns when the repository is
+   model at load; `dw_profile_review()` warns when the repository is
    multi-producer and the profile lacks the block. `dw_collaboration()`
    caches `dw_collaboration_model`, `dw_project_file` and
    `dw_session_start` as session globals (Python: `_state`). A profile

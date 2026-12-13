@@ -23,7 +23,7 @@ In Stata, from the same folder: `do examples/a-produce-an-indicator/stata.do`.
 | F | Keep the vendored toolkit current | R, Python |
 | G | Describe and publish outputs | R, Python |
 
-Between them the scripts call every public function of the R and Python packages; a test fails when a new function is not in any of them. R's `dw_regions()` is the exception: it is the old name of `dw_aggregate_groupings()`, which use case B calls.
+Between them the scripts call every public function of the R and Python packages; a test fails when a new function is not in any of them. The old names of renamed functions are the exception: R's `dw_regions()`, the old name of `dw_aggregate_groupings()`, which use case B calls, and the names renamed in v0.16.0, listed in [Contributing](contributing.qmd#naming-a-function) and in NEWS.
 
 ## A. Produce an indicator file {#sec-uc-a}
 
@@ -35,7 +35,7 @@ On a Windows laptop the network share behind Z: is mapped once with `dw_map_driv
 
 ## B. Regional and global aggregates {#sec-uc-b}
 
-From national values to regional and world aggregates. The script keeps the latest value for each country within 2018–2023 (`apply_time_window()`), with one country exempted, so its older value is kept. It reads population weights from the cached World Bank series (`dw_pop()`) and the regions from the pinned grouping release (`dw_groupings()`). It computes population-weighted means with their coverage (`aggregate_data_v2()`), and checks the first version, `aggregate_data()`, against it. It gets the same regional means in one call with `dw_aggregate_groupings()`, writes the footnote for the world figure (`generate_agg_footnote()`), turns survey rows into a national value with `dw_nestweight()`, and saves the result.
+From national values to regional and world aggregates. The script keeps the latest value for each country within 2018–2023 (`dw_apply_time_window()`), with one country exempted, so its older value is kept. It reads population weights from the cached World Bank series (`dw_pop()`) and the regions from the pinned grouping release (`dw_groupings()`). It computes population-weighted means with their coverage (`dw_aggregate_data_v2()`), and checks the first version, `dw_aggregate_data()`, against it. It gets the same regional means in one call with `dw_aggregate_groupings()`, writes the footnote for the world figure (`dw_generate_agg_footnote()`), turns survey rows into a national value with `dw_nestweight()`, and saves the result.
 
 [Aggregation](33-aggregation.qmd) explains each of these functions.
 
@@ -43,7 +43,7 @@ From national values to regional and world aggregates. The script keeps the late
 
 ## C. Review someone's run {#sec-uc-c}
 
-A producer has deposited two input files and an output on Teams, with a copy on Z:. A reviewer copies the inputs into a local folder (`dw_fetch_inputs()`) and checks them against the deposit (`dw_check_deposit()`). The reviewer then takes a copy of the producer's output into the sandbox (`dw_stage()`) and reruns the step. Last, the reviewer compares the rerun with the producer's output: first the inputs recorded in the two provenance sidecars (`dw_read_provenance()`, `dw_provenance_diff()`), then the values (`dw_compare()`, `dw_diff_profile()`). The Stata version reruns the step and compares the values, and checks that `dw_require_no_api` stops a reviewer session.
+A producer has deposited two input files and an output on Teams, with a copy on Z:. A reviewer copies the inputs into a local folder (`dw_fetch_inputs()`) and checks them against the deposit (`dw_check_deposit()`). The reviewer then takes a copy of the producer's output into the sandbox (`dw_stage()`) and reruns the step. Last, the reviewer compares the rerun with the producer's output: first the inputs recorded in the two provenance sidecars (`dw_provenance_read()`, `dw_provenance_diff()`), then the values (`dw_compare()`, `dw_profile_diff()`). The Stata version reruns the step and compares the values, and checks that `dw_require_no_api` stops a reviewer session.
 
 [Roles and modes](21-roles-and-modes.qmd) describes what a reviewer session may and may not do.
 
@@ -51,7 +51,7 @@ A producer has deposited two input files and an output on Teams, with a copy on 
 
 ## D. Start a project {#sec-uc-d}
 
-The script scaffolds a new official-statistics project, which comes with a profile (`create_official_stats_project()`). It adds a sector script (`create_dw_sector_script()`), and audits the sector's scripts for reads and writes that bypass the toolkit (`test_scripts()`); a script that reads a file directly is flagged. An existing repository gets a profile and a generic sector script on their own (`create_profile()`, `create_sector_script()`), and the profile is checked against the toolkit's rules (`review_profile()`). A research project is scaffolded the same way (`create_research_project()`).
+The script scaffolds a new official-statistics project, which comes with a profile (`create_official_stats_project()`). It adds a sector script (`create_dw_sector_script()`), and audits the sector's scripts for reads and writes that bypass the toolkit (`dw_test_scripts()`); a script that reads a file directly is flagged. An existing repository gets a profile and a generic sector script on their own (`dw_profile_create()`, `dw_create_sector_script()`), and the profile is checked against the toolkit's rules (`dw_profile_review()`). A research project is scaffolded the same way (`create_research_project()`).
 
 [Starting a new repository](40-new-repository.qmd) goes through the choices these functions offer.
 
@@ -73,6 +73,6 @@ The toolkit source in the script is the repository's own checkout, read at two r
 
 ## G. Describe and publish outputs {#sec-uc-g}
 
-Before outputs leave the project, the script writes a markdown report for an output file and then for every output in the folder (`generate_markdown_report()`, `process_all_csv_files()`). It lists the API caches the outputs were built from (`dw_api_inventory()`), and checks that a remote input's address is on the allowlist (`dw_default_unicef_allowlist()`). Last, it makes a dry run of the publication (`dw_publish()`): this checks the file and returns the submission it would send, without contacting anything.
+Before outputs leave the project, the script writes a markdown report for an output file and then for every output in the folder (`dw_generate_markdown_report()`, `dw_process_all_csv_files()`). It lists the API caches the outputs were built from (`dw_api_inventory()`), and checks that a remote input's address is on the allowlist (`dw_default_unicef_allowlist()`). Last, it makes a dry run of the publication (`dw_publish()`): this checks the file and returns the submission it would send, without contacting anything.
 
 {{< include ../_generated/use-cases/g-describe-and-publish.md >}}

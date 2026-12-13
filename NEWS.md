@@ -108,6 +108,40 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   vendoring helpers. `cso_toolkit_pull()` and `cso_toolkit_sync()` now
   name it in their closing "next:" message.
 
+### Changed
+
+- **Function names follow one scheme (#363); the old names still work.**
+  Every exported function starts with `dw_` (toolkit maintenance with
+  `cso_toolkit_`), and a family of functions puts the family first. In R
+  and Python:
+
+  | Old name | New name |
+  |---|---|
+  | `aggregate_data()`, `aggregate_data_v2()`, `apply_time_window()`, `generate_agg_footnote()` | `dw_aggregate_data()`, `dw_aggregate_data_v2()`, `dw_apply_time_window()`, `dw_generate_agg_footnote()` |
+  | `generate_markdown_report()`, `process_all_csv_files()` | `dw_generate_markdown_report()`, `dw_process_all_csv_files()` |
+  | `create_sector_script()`, `test_scripts()` | `dw_create_sector_script()`, `dw_test_scripts()` |
+  | `create_profile()` and `dw_create_profile()` | `dw_profile_create()` |
+  | `review_profile()` and `dw_review_profile()` | `dw_profile_review()` |
+  | `dw_diff_profile()` | `dw_profile_diff()` |
+  | `dw_read_provenance()` | `dw_provenance_read()` |
+
+  Each old name runs the function under its new name, with the same
+  arguments, and warns once a session (in Python a `FutureWarning`); it
+  will be removed in a later minor release. In R the old names are defined
+  in the same file as their functions, so a repository that vendors one
+  file keeps them; `?csotoolkit-deprecated` lists them. Error messages now
+  carry the new names. Rename the calls in your scripts to silence the
+  warnings.
+- **`dw_require_no_api()` in the R and Python packages.** It stops a
+  reviewer session before a live API call, with the message and the
+  behaviour of the Stata command; until now only a generated profile
+  defined it.
+- **A name check.** `tools/check_names.py`, run by `sh tools/check` and in
+  CI with the Python tests, fails when an exported name breaks the scheme
+  without a listed reason, when R and Python disagree on what was renamed,
+  when a name is defined in two files, or when a function is missing from a
+  language without a note saying why.
+
 ### Fixed
 
 - `cso_toolkit_sync()` and `cso_toolkit_pull()` now keep a manifest's

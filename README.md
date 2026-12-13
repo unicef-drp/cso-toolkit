@@ -96,11 +96,11 @@ flowchart TD
 
     subgraph TK["cso-toolkit (this repo)"]
         direction TB
-        IO["IO contract<br/>dw_save · dw_use<br/>dw_compare · dw_merge<br/>dw_isid · dw_verify_z<br/>dw_fetch_inputs · dw_check_deposit<br/>dw_read_provenance · dw_provenance_diff"]
+        IO["IO contract<br/>dw_save · dw_use<br/>dw_compare · dw_merge<br/>dw_isid · dw_verify_z<br/>dw_fetch_inputs · dw_check_deposit<br/>dw_provenance_read · dw_provenance_diff"]
         API["API contract<br/>dw_api_fetch<br/>dw_api_cached<br/>dw_api_inventory"]
         SYNC["Sync contract<br/>cso_toolkit_check<br/>cso_toolkit_pull"]
-        AGG["Aggregation<br/>aggregate_data_v2<br/>apply_time_window<br/>dw_nestweight"]
-        SCAF["Scaffolding<br/>create_profile<br/>create_sector_script<br/>review_profile · test_scripts"]
+        AGG["Aggregation<br/>dw_aggregate_data_v2<br/>dw_apply_time_window<br/>dw_nestweight"]
+        SCAF["Scaffolding<br/>dw_profile_create<br/>dw_create_sector_script<br/>dw_profile_review · dw_test_scripts"]
     end
 
     subgraph LANG["Language siblings (same contract)"]
@@ -219,7 +219,7 @@ aggregation, scaffolding, contract-audit or sync helpers. The
 function by language. Per-function reference docs are linked in the
 right column.
 
-### IO contract — `dw_save`, `dw_use`, `dw_compare`, `dw_merge`, `dw_isid`, `dw_verify_z`, `dw_stage`, `dw_fetch_inputs`, `dw_check_deposit`, `dw_read_provenance`, `dw_provenance_diff`
+### IO contract — `dw_save`, `dw_use`, `dw_compare`, `dw_merge`, `dw_isid`, `dw_verify_z`, `dw_stage`, `dw_fetch_inputs`, `dw_check_deposit`, `dw_provenance_read`, `dw_provenance_diff`
 
 Uniform file IO with auto-dispatch by extension
 (CSV / TSV / XLSX / RDS-or-PKL / DTA / Parquet / JSON / YAML), `isid`
@@ -239,7 +239,7 @@ run-level comparison of two outputs from their sidecars.
 | `dw_stage` | ✅ | ✅ | — | Reviewer: copy a canonical input into the sandbox under a hash guard (`.staged.json`); `dw_use(stage = TRUE)` or the `dw_autostage` session key |
 | `dw_fetch_inputs` | ✅ | ✅ | ➖ via R/Python (#152) | Fill a gitignored inputs folder from the Teams / Z: deposit ([reference](docs/dw_io_reference.md)) |
 | `dw_check_deposit` | ✅ | ✅ | ➖ via R/Python (#152) | Every local input has an identical copy on Teams or Z: |
-| `dw_read_provenance` | ✅ | ✅ | ➖ via R/Python (#152) | Read an output's `.provenance.json` sidecar |
+| `dw_provenance_read` | ✅ | ✅ | ➖ via R/Python (#152) | Read an output's `.provenance.json` sidecar |
 | `dw_provenance_diff` | ✅ | ✅ | ➖ via R/Python (#152) | Did this run reproduce the last one? |
 
 `dw_use` accepts **HTTPS URLs** since v0.4.0 — producer downloads
@@ -269,19 +269,19 @@ provenance sidecar.
 
 References: [R](docs/dw_api_reference.md) · [Python](docs/dw_api_python_reference.md).
 
-### Aggregation and survey weights — `aggregate_data_v2`, `apply_time_window`, `generate_agg_footnote`, `dw_nestweight`
+### Aggregation and survey weights — `dw_aggregate_data_v2`, `dw_apply_time_window`, `dw_generate_agg_footnote`, `dw_nestweight`
 
-`aggregate_data_v2()` covers `weighted_mean` / `mean` / `sum` /
+`dw_aggregate_data_v2()` covers `weighted_mean` / `mean` / `sum` /
 `proportion` / `total` (an additive count, for person-count indicators)
 with population + country coverage and a coverage
-threshold. `apply_time_window()` filters to the latest observation
+threshold. `dw_apply_time_window()` filters to the latest observation
 per country within an inclusive year window. `dw_nestweight()` is a
 port of World Bank EduAnalyticsToolkit's
 [`edukit_nestweight`](https://github.com/worldbank/EduAnalyticsToolkit)
 (Diana Goldemberg) — redistributes survey weights from missing nested
 observations so per-stratum totals are preserved (R + Python).
 
-### Project scaffolding — `create_research_project`, `create_official_stats_project`, `create_profile`, `create_sector_script`, `review_profile`
+### Project scaffolding — `create_research_project`, `create_official_stats_project`, `dw_profile_create`, `dw_create_sector_script`, `dw_profile_review`
 
 `create_research_project()` and `create_official_stats_project()` (R and
 Python, same files) start a new repository with the toolkit's floor in
@@ -295,17 +295,17 @@ inputs README and manifest, and optionally the vendored helpers
 replace an existing file unless `overwrite = TRUE`. See the handbook
 chapter *Starting a repository*.
 
-`create_profile()` scaffolds a `profile_<repo>.R` (or `.py`) with the
+`dw_profile_create()` scaffolds a `profile_<repo>.R` (or `.py`) with the
 standard CSO building blocks: cross-platform user identification, YAML
 config load, producer / reviewer `dw_mode` resolution, optional Z:
-drive advisory, packages block, sentinel object. `review_profile()`
+drive advisory, packages block, sentinel object. `dw_profile_review()`
 audits an existing profile for the same building blocks and reports
-`pass` / `warn` / `fail` per check. `create_sector_script()` (and the
+`pass` / `warn` / `fail` per check. `dw_create_sector_script()` (and the
 DW-Production convenience wrapper `create_dw_sector_script()`)
 scaffolds a sector run-script template with profile verification,
 logging, runtime tracking, and try/catch.
 
-### Contract auditing — `test_scripts`
+### Contract auditing — `dw_test_scripts`
 
 Recursively scans a directory of `.R` (or `.py`) scripts and flags any
 direct call to a raw file-IO or external-API command that the toolkit
@@ -458,13 +458,13 @@ Semantic versioning (MAJOR.MINOR.PATCH).
 | `v0.6.0` | 2026-07-01 | `dw_api_fetch(api = "csv")` fetcher for flat CSV-at-a-URL endpoints; fixes the `dw_api_fetch` producer cache write (removed `mirror_to_z`) and adds a `dw_save` atomic-rename retry-with-backoff. |
 | `v0.7.0` | 2026-07-12 | Handbook + ecosystem + executed parity: the book becomes **The CSO Handbook** with Part V (microdata archive / datalib) and Part VI (three-tier ecosystem + unicefData); the cross-language **conformance harness** runs R↔Python parity in CI; new `dw_map_drive` (+ `dwZDriveUNC` config key); `dw_load_config` indent-guard + quoted-value fix. No public API breaks. |
 | `v0.8.0` | 2026-07-13 | Python parity release: Python exports the canonical `dw_*` aliases (previously they raised `ImportError`; PR [#143](https://github.com/unicef-drp/cso-toolkit/pull/143)), plus `dw_root()` and `dw_default_unicef_allowlist()`; the dashboard workflow deploys from `develop` only (stops the post-release failure on `main`, PR [#142](https://github.com/unicef-drp/cso-toolkit/pull/142)). No public API breaks. |
-| `v0.9.0` | 2026-11-19 | Inputs kept out of Git and run comparison (R only; Python / Stata siblings in [#152](https://github.com/unicef-drp/cso-toolkit/issues/152)): `dw_fetch_inputs()` fills a gitignored inputs folder from the Teams / Z: deposit (SHA-256-verified copies, `.gitkeep` per folder, input manifest) and `dw_check_deposit()` proves every input matches it; `dw_read_provenance()` and `dw_provenance_diff()` tell from two sidecars whether a run reproduced the last one ([#153](https://github.com/unicef-drp/cso-toolkit/pull/153), docs [#155](https://github.com/unicef-drp/cso-toolkit/pull/155)). Fixes `dw_toolkit_version()` still reporting `0.6.0`. No public API breaks. |
-| `v0.9.1` | 2026-11-19 | Patch ([#159](https://github.com/unicef-drp/cso-toolkit/pull/159), #106 items 2–3): `create_profile(include_z_drive_check = TRUE)` now emits a timeout-bounded Z: probe (`vol`, 3 s) instead of `dir.exists("Z:/")` / `Path.is_dir()`, which could hang on a dead-mapped drive (R + Python); the R, Python and Stata package READMEs use absolute GitHub links so they still resolve when vendored. No public API changes. |
+| `v0.9.0` | 2026-11-19 | Inputs kept out of Git and run comparison (R only; Python / Stata siblings in [#152](https://github.com/unicef-drp/cso-toolkit/issues/152)): `dw_fetch_inputs()` fills a gitignored inputs folder from the Teams / Z: deposit (SHA-256-verified copies, `.gitkeep` per folder, input manifest) and `dw_check_deposit()` proves every input matches it; `dw_provenance_read()` and `dw_provenance_diff()` tell from two sidecars whether a run reproduced the last one ([#153](https://github.com/unicef-drp/cso-toolkit/pull/153), docs [#155](https://github.com/unicef-drp/cso-toolkit/pull/155)). Fixes `dw_toolkit_version()` still reporting `0.6.0`. No public API breaks. |
+| `v0.9.1` | 2026-11-19 | Patch ([#159](https://github.com/unicef-drp/cso-toolkit/pull/159), #106 items 2–3): `dw_profile_create(include_z_drive_check = TRUE)` now emits a timeout-bounded Z: probe (`vol`, 3 s) instead of `dir.exists("Z:/")` / `Path.is_dir()`, which could hang on a dead-mapped drive (R + Python); the R, Python and Stata package READMEs use absolute GitHub links so they still resolve when vendored. No public API changes. |
 | `v0.10.0` | 2026-11-21 | Update and start repositories (R + Python): `cso_toolkit_sync()` prints the release notes since the pinned tag and updates the vendored copy, with `cso_toolkit_diff()` and `cso_toolkit_pull()` now implemented and reading a release tag ([#181](https://github.com/unicef-drp/cso-toolkit/pull/181)); `create_research_project()` and `create_official_stats_project()` write a new repository's floor ([#172](https://github.com/unicef-drp/cso-toolkit/pull/172)); a single- or multi-producer setting in `cso_project.yml`, with `dw_save()` guards ([#169](https://github.com/unicef-drp/cso-toolkit/pull/169), fixes [#182](https://github.com/unicef-drp/cso-toolkit/pull/182)); repository-hygiene and local-first CI templates ([#167](https://github.com/unicef-drp/cso-toolkit/pull/167)); `cso_toolkit_check()` target-version alert and numeric version comparison ([#163](https://github.com/unicef-drp/cso-toolkit/pull/163), closes #106). Stata: not yet ([#168](https://github.com/unicef-drp/cso-toolkit/issues/168), [#180](https://github.com/unicef-drp/cso-toolkit/issues/180)). MINOR; NEWS lists the changes a consumer may notice. |
-| `v0.11.0` | 2026-11-22 | Three languages certified to agree and Stata caught up: `sh tools/certify` records a parity certificate when R, Python and Stata give the same results ([#193](https://github.com/unicef-drp/cso-toolkit/pull/193)); Stata `dw_load_config` reads the user block ([#196](https://github.com/unicef-drp/cso-toolkit/pull/196)) and Stata gains the collaboration model and multi-producer guards ([#198](https://github.com/unicef-drp/cso-toolkit/pull/198)); Python `dw_fetch_inputs()`, `dw_check_deposit()`, `dw_read_provenance()`, `dw_provenance_diff()` ([#201](https://github.com/unicef-drp/cso-toolkit/pull/201)); `dw_compare(diagnose = TRUE)` and `dw_diff_profile()` ([#203](https://github.com/unicef-drp/cso-toolkit/pull/203)); check records for consumer repositories ([#205](https://github.com/unicef-drp/cso-toolkit/pull/205)); AI coding agents: handbook chapter "Working with AI coding agents", a Claude Code plugin, and the agent files in new repositories ([#175](https://github.com/unicef-drp/cso-toolkit/pull/175), [#176](https://github.com/unicef-drp/cso-toolkit/pull/176), [#208](https://github.com/unicef-drp/cso-toolkit/pull/208)); fixes: R doubled CSV quotes ([#199](https://github.com/unicef-drp/cso-toolkit/pull/199)), four Stata bugs, vendored README sync ([#189](https://github.com/unicef-drp/cso-toolkit/pull/189)). MINOR; NEWS lists the changes a consumer may notice. |
+| `v0.11.0` | 2026-11-22 | Three languages certified to agree and Stata caught up: `sh tools/certify` records a parity certificate when R, Python and Stata give the same results ([#193](https://github.com/unicef-drp/cso-toolkit/pull/193)); Stata `dw_load_config` reads the user block ([#196](https://github.com/unicef-drp/cso-toolkit/pull/196)) and Stata gains the collaboration model and multi-producer guards ([#198](https://github.com/unicef-drp/cso-toolkit/pull/198)); Python `dw_fetch_inputs()`, `dw_check_deposit()`, `dw_provenance_read()`, `dw_provenance_diff()` ([#201](https://github.com/unicef-drp/cso-toolkit/pull/201)); `dw_compare(diagnose = TRUE)` and `dw_profile_diff()` ([#203](https://github.com/unicef-drp/cso-toolkit/pull/203)); check records for consumer repositories ([#205](https://github.com/unicef-drp/cso-toolkit/pull/205)); AI coding agents: handbook chapter "Working with AI coding agents", a Claude Code plugin, and the agent files in new repositories ([#175](https://github.com/unicef-drp/cso-toolkit/pull/175), [#176](https://github.com/unicef-drp/cso-toolkit/pull/176), [#208](https://github.com/unicef-drp/cso-toolkit/pull/208)); fixes: R doubled CSV quotes ([#199](https://github.com/unicef-drp/cso-toolkit/pull/199)), four Stata bugs, vendored README sync ([#189](https://github.com/unicef-drp/cso-toolkit/pull/189)). MINOR; NEWS lists the changes a consumer may notice. |
 | `v0.11.1` | 2026-11-22 | Patch ([#214](https://github.com/unicef-drp/cso-toolkit/pull/214), closes #213): `cso_toolkit_check()` suggests `cso_toolkit_sync()` (release notes first) in its behind-target warning and notices, and drops the manual re-pin step; the template vintage check and handbook chapters 34 and 44 follow. No API change. |
-| `v0.12.0` | 2026-11-24 | Python catches up with R: `aggregate_data_v2(method = "total")` ([#221](https://github.com/unicef-drp/cso-toolkit/pull/221)), `dw_api_fetch(api = "csv")` ([#222](https://github.com/unicef-drp/cso-toolkit/pull/222)), `dw_stage()` and `dw_use(stage =)` ([#223](https://github.com/unicef-drp/cso-toolkit/pull/223)); Python finds Z: on a mapped network drive ([#227](https://github.com/unicef-drp/cso-toolkit/pull/227), closes #225); two new parity cases; handbook appendix G explains how the three languages are certified. MINOR: new in Python only. |
-| `v0.12.1` | 2026-11-24 | Patch: `create_profile()` output works with scaffolded sector scripts ([#248](https://github.com/unicef-drp/cso-toolkit/pull/248), closes #236); contract-auditor pattern fixes ([#250](https://github.com/unicef-drp/cso-toolkit/pull/250), closes #237); a Python `wb` cache readable by `dw_pop()`, `timeout=` on Python's API fetchers and clearer messages ([#252](https://github.com/unicef-drp/cso-toolkit/pull/252), closes #240); the handbook restructured so each fact has one home, with coverage generated from the code (#234–#247). |
+| `v0.12.0` | 2026-11-24 | Python catches up with R: `dw_aggregate_data_v2(method = "total")` ([#221](https://github.com/unicef-drp/cso-toolkit/pull/221)), `dw_api_fetch(api = "csv")` ([#222](https://github.com/unicef-drp/cso-toolkit/pull/222)), `dw_stage()` and `dw_use(stage =)` ([#223](https://github.com/unicef-drp/cso-toolkit/pull/223)); Python finds Z: on a mapped network drive ([#227](https://github.com/unicef-drp/cso-toolkit/pull/227), closes #225); two new parity cases; handbook appendix G explains how the three languages are certified. MINOR: new in Python only. |
+| `v0.12.1` | 2026-11-24 | Patch: `dw_profile_create()` output works with scaffolded sector scripts ([#248](https://github.com/unicef-drp/cso-toolkit/pull/248), closes #236); contract-auditor pattern fixes ([#250](https://github.com/unicef-drp/cso-toolkit/pull/250), closes #237); a Python `wb` cache readable by `dw_pop()`, `timeout=` on Python's API fetchers and clearer messages ([#252](https://github.com/unicef-drp/cso-toolkit/pull/252), closes #240); the handbook restructured so each fact has one home, with coverage generated from the code (#234–#247). |
 | `v0.13.0` | 2026-12-05 | Same bytes and hashes on every system: `dw_save()` writes CSV, TSV and TXT with LF line endings in R and Python ([#266](https://github.com/unicef-drp/cso-toolkit/pull/266)) and Python's gzipped CSVs hash the same on every save ([#269](https://github.com/unicef-drp/cso-toolkit/pull/269)); hashing a file on Z: no longer warns or slows down in R ([#262](https://github.com/unicef-drp/cso-toolkit/pull/262)); a parity case for file hashes ([#263](https://github.com/unicef-drp/cso-toolkit/pull/263)); the Python suites run in CI on Windows, macOS and Linux ([#264](https://github.com/unicef-drp/cso-toolkit/pull/264)); Stata's suites in the parity certificate and checked version stamps ([#256](https://github.com/unicef-drp/cso-toolkit/pull/256)); `sh tools/check` and a pre-push hook ([#257](https://github.com/unicef-drp/cso-toolkit/pull/257)). MINOR: a CSV re-saved on Windows gets a new `sha256` once. |
 | `v0.14.0` | 2026-12-06 | The QA revisit is complete: the three languages' tests line up and its fourteen behaviour decisions are carried out ([#309](https://github.com/unicef-drp/cso-toolkit/pull/309)–[#319](https://github.com/unicef-drp/cso-toolkit/pull/319)); every function has a parity case or a registered gap; `dw_stage()` no longer writes into the canonical deposit ([#226](https://github.com/unicef-drp/cso-toolkit/issues/226)); thirty-six smaller fixes. MINOR: several defaults and outputs change (see NEWS, Migration notes). |
 | `v0.15.0` | 2026-12-11 | Stata without Python: `dw_save` and `dw_collaboration` take the hash, the UTC time and the multi-producer guards from six internal `.ado` files ([#351](https://github.com/unicef-drp/cso-toolkit/pull/351)), the hash from the OS hasher, then Stata's own Java, then Mata ([#360](https://github.com/unicef-drp/cso-toolkit/pull/360)), with a field check to run on a user's own computer ([#354](https://github.com/unicef-drp/cso-toolkit/pull/354)); the vendoring manifest carries the Python package as one folder entry, in R and Python ([#348](https://github.com/unicef-drp/cso-toolkit/pull/348)); the dashboard run fails when a data source's token is refused ([#359](https://github.com/unicef-drp/cso-toolkit/pull/359)); one map of country groups for every sector, in R only: `dw_groupings()` reads the Country and Region Metadata release at a pinned commit, and `dw_aggregate_groupings()` (the new name of `dw_regions()`, which stays as a deprecated name) aggregates to every grouping by default ([#362](https://github.com/unicef-drp/cso-toolkit/pull/362)). MINOR: `dw_regions()` is renamed and changes its default (see NEWS, Migration notes). |

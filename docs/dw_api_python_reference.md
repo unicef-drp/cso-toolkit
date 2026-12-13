@@ -150,5 +150,5 @@ When porting a sector script away from raw API calls:
    `wb_learning_poverty_primary` over hashes.
 3. Stamp every load-bearing fetch with `metadata=`:
    `{"reason": "...", "ticket": "JIRA-123", "vintage": "2026-05"}`.
-4. Run `cso_toolkit.test_scripts(<sector_folder>, error_on_violation=True)`
+4. Run `cso_toolkit.dw_test_scripts(<sector_folder>, error_on_violation=True)`
    to confirm no raw network calls remain.

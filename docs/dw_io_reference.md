@@ -280,7 +280,7 @@ report <- dw_compare(
 report$summary   # row counts and diff classification
 ```
 
-`diagnose = TRUE` adds `report$profile` (also `dw_diff_profile(report, by,
+`diagnose = TRUE` adds `report$profile` (also `dw_profile_diff(report, by,
 numeric_value_cols)`): `columns` (which value columns differ), `magnitude`
 (absolute and relative q50 / q90 / q99 / max of each numeric column's drift,
 over the rows where it changed), `keys` (the top values of each key among the
@@ -354,14 +354,14 @@ Git tracks the placeholders. Python: the same functions and arguments
 (`cso_toolkit.dw_fetch_inputs`, `dw_check_deposit`), returning DataFrames.
 Stata: route via R or Python (#152).
 
-## `dw_read_provenance(path)` and `dw_provenance_diff(previous, current)` (Unreleased, R only)
+## `dw_provenance_read(path)` and `dw_provenance_diff(previous, current)` (Unreleased, R only)
 
 Run-level comparison of two `dw_save()` outputs through their
 `.provenance.json` sidecars. Read the previous sidecar **before** the new run
 overwrites the output:
 
 ```r
-previous <- dw_read_provenance(out_csv)          # NULL on the first run
+previous <- dw_provenance_read(out_csv)          # NULL on the first run
 dw_save(result, path = out_csv,
         metadata = list(inputs = manifest[, c("file", "sha256", "origin")]))
 run <- dw_provenance_diff(previous, out_csv)
@@ -375,5 +375,5 @@ through the sidecars' `sha256`. `output_changed` (same inputs, different
 output) warns with a `[cso_toolkit.dw_provenance_diff]` envelope;
 `inputs_changed` returns `inputs_added`, `inputs_removed` and
 `inputs_changed`. Follow with `dw_compare()` for the records that moved.
-Python: the same functions (`dw_read_provenance` returns a dict, with
+Python: the same functions (`dw_provenance_read` returns a dict, with
 `metadata["inputs"]` as a DataFrame). Stata: route via R or Python (#152).

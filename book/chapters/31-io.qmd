@@ -439,9 +439,9 @@ In the value columns, all three trim strings and read `""`, `"NA"`, `"N/A"`, `"N
 
 **An empty or missing side.** An empty side is compared, with a warning, in all three languages: an empty reference is a first deposit, so every current row reports as added, and an empty current reports every reference row as removed. In R and Python a missing or unreadable reference path is also a first deposit (the warning says why it could not be read), `NULL` / `None` counts as empty, as does a frame with no columns (`data.frame()`, `pd.DataFrame()`), and both sides absent stops. Stata stops with error 601 on a missing file.
 
-**When the counts are not enough.** `diagnose = TRUE` adds a `profile`, also available on its own as `dw_diff_profile(cmp, by, numeric_value_cols, top_n = 5)`, where `top_n` is how many key values to list per key.
+**When the counts are not enough.** `diagnose = TRUE` adds a `profile`, also available on its own as `dw_profile_diff(cmp, by, numeric_value_cols, top_n = 5)`, where `top_n` is how many key values to list per key.
 
-{{< include ../_generated/badges/dw_diff_profile.md >}}
+{{< include ../_generated/badges/dw_profile_diff.md >}}
 
 It turns "36,334 changed" into a diagnosis: which value columns differ, most first; how far each numeric column moved where it changed (absolute and relative q50, q90, q99 and max); and which key values the changed, added and removed rows concentrate on. It prints these and, with `write_report_to`, also writes `<label>_profile.txt`. In DW-Production's `ed` sector this showed that an alarming mismatch was a population-weight difference, not an aggregation regression: the top column was `POP_COVERAGE`, every changed row was a regional aggregate, and the median relative drift was 0.01%. Stata returns the per-column counts in `r(col_changed)`.
 
@@ -455,13 +455,13 @@ report$profile$keys        # key, value, n, pct among the changed rows
 
 **Never compare a file with itself.** In reviewer mode `dw_use` reads a sandbox path network-first from the canonical deposit, so `dw_compare(sandbox_path, canonical_path)` would read the deposit on both sides and report a false "0 changed". When both arguments resolve to the same file, `dw_compare` stops with an envelope (#111); Stata compares the literal paths. Pass the new output as an in-memory data frame instead.
 
-### `dw_read_provenance` and `dw_provenance_diff`: did this run reproduce the last one?
+### `dw_provenance_read` and `dw_provenance_diff`: did this run reproduce the last one?
 
-{{< include ../_generated/badges/dw_read_provenance.md >}}
+{{< include ../_generated/badges/dw_provenance_read.md >}}
 
 {{< include ../_generated/badges/dw_provenance_diff.md >}}
 
-`dw_compare` says which records moved. `dw_provenance_diff` answers the question before it, from the `dw_save` sidecars alone and without reading any data: did the new run reproduce the previous one? `dw_read_provenance` reads an output's sidecar (or returns `NULL` / `None` when there is none); read the previous one **before** the new run overwrites the output. `dw_provenance_diff` then compares the inputs through the `metadata$inputs` record (`file` and `sha256` per input, the shape of the `dw_fetch_inputs` manifest) and the outputs through `sha256`, and returns a status:
+`dw_compare` says which records moved. `dw_provenance_diff` answers the question before it, from the `dw_save` sidecars alone and without reading any data: did the new run reproduce the previous one? `dw_provenance_read` reads an output's sidecar (or returns `NULL` / `None` when there is none); read the previous one **before** the new run overwrites the output. `dw_provenance_diff` then compares the inputs through the `metadata$inputs` record (`file` and `sha256` per input, the shape of the `dw_fetch_inputs` manifest) and the outputs through `sha256`, and returns a status:
 
 - **`reproduced`**: the same inputs and a byte-identical output;
 - **`inputs_changed`**: input files were added, removed or changed; the three lists are returned;
@@ -472,7 +472,7 @@ report$profile$keys        # key, value, n, pct among the changed rows
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
-previous <- dw_read_provenance(out_csv)      # NULL on the first run
+previous <- dw_provenance_read(out_csv)      # NULL on the first run
 dw_save(result, path = out_csv, isid = key,
         metadata = list(inputs = manifest[, c("file", "sha256", "origin")]))
 run <- dw_provenance_diff(previous, out_csv)
@@ -480,7 +480,7 @@ run$status                                   # e.g. "reproduced"
 ```
 #### Python {.unnumbered .unlisted}
 ```python
-previous = dw_read_provenance(out_csv)       # None on the first run
+previous = dw_provenance_read(out_csv)       # None on the first run
 dw_save(result, path=out_csv, isid=key,
         metadata={"inputs": manifest[["file", "sha256", "origin"]]})
 run = dw_provenance_diff(previous, out_csv)
