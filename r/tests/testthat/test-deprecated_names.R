@@ -23,7 +23,10 @@ test_that("every old name is exported, documented and has an exported new name",
   ex <- getNamespaceExports("csotoolkit")
   expect_true(all(names(.renamed) %in% ex))
   expect_true(all(.renamed %in% ex))
-  rd <- tools::Rd_db(dir = testthat::test_path("..", ".."))
+  # The source man/ in a checkout; the installed help under R CMD check,
+  # where the tests run outside the source tree (as in test-examples.R).
+  src <- testthat::test_path("..", "..")
+  rd <- if (dir.exists(file.path(src, "man"))) tools::Rd_db(dir = src) else tools::Rd_db("csotoolkit")
   if (length(rd)) {
     topic <- rd[["csotoolkit-deprecated.Rd"]]
     aliases <- vapply(Filter(function(x) identical(attr(x, "Rd_tag"), "\\alias"), topic),
