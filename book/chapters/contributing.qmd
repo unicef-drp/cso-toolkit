@@ -81,7 +81,7 @@ The fast checks are:
 - `tools/check_versions.py`: every version stamp names the same release;
 - `conformance/certify.py --lint`: the parity case files are well formed;
 - `book/_scripts/gen_tables.py --check`: the handbook's generated tables match the code;
-- `tools/check_names.py`: the public names follow the naming scheme (see [Naming a function](#naming-a-function));
+- `tools/check_names.py`: the public names follow the naming scheme (see [Naming a function](#naming-a-function)), and the README names every public function;
 - `conformance/certify.py --verify`: this tree has a parity certificate.
 
 A missing certificate is only a warning while you work, because the certificate is recorded after the code is committed. It must be there before the pull request merges, if the branch touches the certified paths. `--full` needs a `CSO_PYTHON` with pytest and the toolkit's dependencies, and an Rscript with devtools.

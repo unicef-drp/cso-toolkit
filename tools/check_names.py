@@ -20,7 +20,9 @@ Fails when:
    makes);
 5. a public Stata command has no help file, or stata/cso_toolkit.pkg (what
    `net install` copies) does not list exactly the .ado and .sthlp files in
-   stata/src/.
+   stata/src/;
+6. a public function or command is not named in README.md (in backticks,
+   as `name` or `name()`), so the README's function lists stay complete.
 
 Standard library only. Run by python/tests via tools/test_check_names.py,
 so CI runs it with the Python tests.
@@ -163,6 +165,13 @@ def stata_package_problems(root: Path = ROOT) -> list:
     return out
 
 
+def readme_problems(names: set, root: Path = ROOT) -> list:
+    text = (root / "README.md").read_text(encoding="utf-8")
+    return [f"README.md does not name `{n}`: add it to its family's table under "
+            f"\"What's inside\"" for n in sorted(names)
+            if not re.search(r"`" + re.escape(n) + r"(\(\))?`", text)]
+
+
 def problems(root: Path = ROOT) -> list:
     exports = {"r": r_exports(root), "python": python_exports(root), "stata": stata_exports(root)}
     r_table, py_table = r_renamed(root), python_renamed(root)
@@ -170,7 +179,8 @@ def problems(root: Path = ROOT) -> list:
     old_names = set(r_table) | set(py_table)
     r_table = {k: v for k, v in r_table.items() if v is not None}
     return (scheme_problems(exports, old_names) + renamed_problems(r_table, py_table, exports)
-            + duplicate_problems(root) + coverage_problems(root) + stata_package_problems(root))
+            + duplicate_problems(root) + coverage_problems(root) + stata_package_problems(root)
+            + readme_problems(set().union(*exports.values()) - old_names, root))
 
 
 def main() -> int:
