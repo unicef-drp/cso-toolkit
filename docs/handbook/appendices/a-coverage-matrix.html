@@ -770,13 +770,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_api_cached</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Route via R or Python</td>
+<td>Yes: <code>dw_api_cached api key [, ext()]</code> reads the cache file into memory (no fetch)</td>
 </tr>
 <tr class="odd">
 <td><code>dw_api_inventory</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Route via R or Python</td>
+<td>Yes: replaces the data in memory with one row per cache file</td>
 </tr>
 <tr class="even">
 <td><code>dw_require_no_api</code> (reviewer gate)</td>
@@ -792,7 +792,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>The largest gap in the toolkit: <strong>Stata has no external-API wrapper.</strong> There is no <code>dw_api_fetch</code> in Stata and none is planned. External data must be pulled in R or Python, which writes the result into the deposit cache (<code>teamsRawData/_apis/&lt;api&gt;/&lt;cache_key&gt;.&lt;ext&gt;</code>, the canonical landing place for fetched upstream data, mirrored to the Z: drive); the Stata pipeline then reads that cache with <code>dw_use</code>.</p>
+<p>The largest gap in the toolkit: <strong>Stata does not fetch from external APIs.</strong> There is no <code>dw_api_fetch</code> in Stata. External data must be pulled in R or Python, which writes the result into the deposit cache (<code>teamsRawData/_apis/&lt;api&gt;/&lt;cache_key&gt;.&lt;ext&gt;</code>, the canonical landing place for fetched upstream data, mirrored to the Z: drive); the Stata pipeline then reads that cache with <code>dw_api_cached</code>, lists it with <code>dw_api_inventory</code>, and reads population with <code>dw_pop</code>.</p>
 <p>What Stata <em>does</em> provide is the reviewer-side guard. <code>dw_require_no_api</code> is a preflight gate you place at the top of any <code>.do</code> script that would otherwise reach a live API; in a reviewer session it aborts with error 459 before any network code runs, naming the failing call site via its <code>context()</code> option. So Stata enforces the no-network half of the mode contract even though it cannot perform the network half.</p>
 <div class="callout callout-style-simple callout-warning">
 <div class="callout-body d-flex">
@@ -818,7 +818,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>* No dw_api_fetch <span class="kw">in</span> Stata. Pull <span class="kw">in</span> R/Python, then:</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>dw_use , filename(<span class="st">"wb_SI.POV.DDAY.csv"</span>) path(<span class="st">"$teamsRawData/_apis/wb"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>dw_api_cached wb wb_SI.POV.DDAY</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -876,7 +876,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_pop</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>No (Stata has no API fetch: merge a population variable before <code>dw_aggregate_groupings</code>)</td>
+<td>Yes: reads the cache only (no fetch); a producer fetches it with R or Python</td>
 </tr>
 <tr class="odd">
 <td><code>dw_groupings</code></td>
@@ -888,7 +888,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_aggregate_groupings</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Yes (<code>weight()</code> names a variable: Stata has no <code>dw_pop</code>)</td>
+<td>Yes (<code>weight()</code> names a variable: merge the <code>dw_pop</code> result first)</td>
 </tr>
 <tr class="odd">
 <td><code>dw_regions</code></td>
@@ -898,7 +898,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>Most of the aggregation family is R-and-Python; of the two demographics convenience wrappers added at v0.4.0, <code>dw_pop</code> and <code>dw_aggregate_groupings</code> (<code>dw_regions</code> until v0.14.0) now ship in R and Python, as does <code>dw_groupings</code>, the map of groups and countries it reads; <code>dw_regions</code> itself, the deprecated name, is kept in R only. None of these functions has a Stata sibling. Their Stata ports are tracked in #339; meanwhile Stata sector pipelines aggregate with native commands (<code>collapse</code>, <code>egen</code>). <code>dw_nestweight</code> ports the World Bank EduAnalyticsToolkit’s Stata command <code>edukit_nestweight</code> to R and Python; it was deliberately not ported back to Stata, since a Stata pipeline can call the upstream <code>edukit</code> command directly. <code>dw_pop</code> wraps <code>dw_api_fetch()</code> for the World Bank total-population indicator (<code>SP.POP.TOTL</code>); <code>dw_aggregate_groupings</code> reads the groups of countries from <code>dw_groupings()</code> and appends the aggregate of each group, computed via <code>dw_aggregate_data_v2()</code>.</p>
+<p>Most of the aggregation family is R-and-Python; of the two demographics convenience wrappers added at v0.4.0, <code>dw_pop</code> and <code>dw_aggregate_groupings</code> (<code>dw_regions</code> until v0.14.0) now ship in all three languages, as does <code>dw_groupings</code>, the map of groups and countries it reads; <code>dw_regions</code> itself, the deprecated name, is kept in R only. In Stata, <code>dw_pop</code> reads the cached World Bank fetch only, and <code>dw_aggregate_groupings</code> takes the population as a variable named in <code>weight()</code>. <code>dw_nestweight</code> ports the World Bank EduAnalyticsToolkit’s Stata command <code>edukit_nestweight</code> to R and Python; it was deliberately not ported back to Stata, since a Stata pipeline can call the upstream <code>edukit</code> command directly. <code>dw_pop</code> wraps <code>dw_api_fetch()</code> for the World Bank total-population indicator (<code>SP.POP.TOTL</code>); <code>dw_aggregate_groupings</code> reads the groups of countries from <code>dw_groupings()</code> and appends the aggregate of each group, computed via <code>dw_aggregate_data_v2()</code>.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-3-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-1" role="tab" aria-controls="tabset-3-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-2" role="tab" aria-controls="tabset-3-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-3" role="tab" aria-controls="tabset-3-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
