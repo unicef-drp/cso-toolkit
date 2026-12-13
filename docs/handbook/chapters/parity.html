@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-554944da459c622dc457c1ed647c448c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-bc04a6b1ddeb77129024aa5461605b78.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -796,7 +796,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>dw_fetch_inputs fills an empty local folder from the deposit: the same manifest</td>
 <td>checked</td>
 <td>checked</td>
-<td>gap</td>
+<td>checked</td>
 </tr>
 <tr class="odd">
 <td><code>file_sha256</code></td>
@@ -1028,7 +1028,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226)</td>
 <td>checked</td>
 <td>checked</td>
-<td>gap</td>
+<td>checked</td>
 </tr>
 <tr class="even">
 <td><code>stage_lifecycle</code></td>
@@ -1036,7 +1036,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement</td>
 <td>checked</td>
 <td>checked</td>
-<td>gap</td>
+<td>checked</td>
 </tr>
 <tr class="odd">
 <td><code>time_window_latest</code></td>
@@ -1128,14 +1128,13 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>57 cases: 146 language checks, 24 gaps, 1 divergences. A certificate records each check as a pass.</p>
+<p>57 cases: 149 language checks, 21 gaps, 1 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
 <li><code>api_cached_read</code>, Stata: Stata has no API helpers. (coverage matrix)</li>
 <li><code>api_inventory</code>, Stata: Stata has no API helpers. (coverage matrix)</li>
 <li><code>collab_project_file</code>, Stata: Stata has no dw_set_collaboration; its dw_collaboration is checked by collab_out_of_band. (coverage matrix)</li>
 <li><code>compare_float_text</code>, Stata: The case builds data frames of two column types in memory; Stata’s dw_compare reads the reference from a file and sets the types itself. (#399)</li>
-<li><code>deposit_fetch_inputs</code>, Stata: Route via R or Python: Stata reads the fetched inputs with dw_use. (#152)</li>
 <li><code>markdown_report</code>, Stata: Stata has no Markdown report helpers. (coverage matrix)</li>
 <li><code>markdown_report_noise</code>, Stata: Stata has no Markdown report helpers. (coverage matrix)</li>
 <li><code>pop_from_cache</code>, Stata: Stata has no API helpers. (coverage matrix)</li>
@@ -1147,8 +1146,6 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <li><code>review_profile_checks</code>, Stata: Stata has no dw_profile_review. (coverage matrix)</li>
 <li><code>script_rules</code>, Stata: Stata has no dw_test_scripts: the Stata indent guard is a separate suite. (coverage matrix)</li>
 <li><code>sector_scripts</code>, Stata: Stata has no project or sector-script generators. (coverage matrix)</li>
-<li><code>stage_canonical_target</code>, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)</li>
-<li><code>stage_lifecycle</code>, Stata: Stata has no dw_stage; a Stata reviewer reads canonical inputs in place. (coverage matrix)</li>
 <li><code>unicef_allowlist</code>, Stata: Stata has no URL freeze. (coverage matrix)</li>
 <li><code>vendor_check_target</code>, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)</li>
 <li><code>vendor_package_folder</code>, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)</li>
@@ -1156,7 +1153,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <li><code>vendor_update_path</code>, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)</li>
 <li><code>version_compare</code>, Stata: Stata has no vendoring helpers. (coverage matrix)</li>
 </ul>
-<p>Gaps are registered for all three languages, and the table shows each one with its reason. Most are in Stata, and each is a scope decision or a documented route: Stata has no API, aggregation, scaffolding or vendoring helpers, and no <code>dw_stage</code> (a Stata reviewer reads canonical inputs in place); deposit inputs go through R or Python (#152). Python’s one gap is <code>dw_regions</code>, the deprecated name of <code>dw_aggregate_groupings</code>, which is kept in R only (#363). <code>dw_map_drive</code> and <code>dw_mkdir</code> run in all three languages, and <code>dw_publish</code>, <code>dw_groupings</code> and <code>dw_aggregate_groupings</code> in R and Python.</p>
+<p>Gaps are registered for all three languages, and the table shows each one with its reason. Most are in Stata, and each is a scope decision or a documented route: Stata has no API, aggregation, scaffolding or vendoring helpers. Python’s one gap is <code>dw_regions</code>, the deprecated name of <code>dw_aggregate_groupings</code>, which is kept in R only (#363). <code>dw_map_drive</code> and <code>dw_mkdir</code> run in all three languages, and <code>dw_publish</code>, <code>dw_groupings</code> and <code>dw_aggregate_groupings</code> in R and Python.</p>
 <section id="which-functions-the-cases-cover" class="level3" data-number="15.5.1">
 <h3 data-number="15.5.1" class="anchored" data-anchor-id="which-functions-the-cases-cover"><span class="header-section-number">15.5.1</span> Which functions the cases cover</h3>
 <p>The same cases, read the other way: for each public function, the cases whose <code>surface</code> names it, in each language. <code>sh tools/docs-tables</code> builds the table from the cases’ <code>surface</code> fields and the list of exported functions, and <code>--check</code> fails when a <code>surface</code> names something a language the case runs does not export, so the table cannot claim coverage that is not there. A <code>dw_</code> alias, such as <code>dw_aggregate_data_v2</code>, counts under the function it aliases. A cell lists the cases that check the function in that language, then, after “gap:”, any case that registers the language as a gap; only the checking cases count towards the totals. A function marked <strong>none</strong> exists in that language but no case checks it yet: until it has a case, or a registered gap, nothing but the unit tests holds it to its siblings.</p>
@@ -1223,19 +1220,19 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td><code>dw_stage</code></td>
 <td><code>stage_canonical_target</code>, <code>stage_lifecycle</code></td>
 <td><code>stage_canonical_target</code>, <code>stage_lifecycle</code></td>
-<td>—</td>
+<td><code>stage_canonical_target</code>, <code>stage_lifecycle</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_fetch_inputs</code></td>
 <td><code>deposit_fetch_inputs</code></td>
 <td><code>deposit_fetch_inputs</code></td>
-<td>—</td>
+<td><code>deposit_fetch_inputs</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_check_deposit</code></td>
 <td><code>deposit_fetch_inputs</code></td>
 <td><code>deposit_fetch_inputs</code></td>
-<td>—</td>
+<td><code>deposit_fetch_inputs</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_provenance_read</code></td>
@@ -1485,9 +1482,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>Functions with at least one case: R 49 of 50; Python 48 of 49; Stata 26 of 26. A dash means the language does not have the function; <strong>none</strong> means it has it, but no case checks it there yet.</p>
+<p>Functions with at least one case: R 49 of 50; Python 48 of 49; Stata 29 of 29. A dash means the language does not have the function; <strong>none</strong> means it has it, but no case checks it there yet.</p>
 <p>Cases that test an internal helper rather than a public function: <code>file_sha256</code> (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); <code>version_compare</code> (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).</p>
-<p>Not counted here: Stata’s own suites in <code>stata/tests/</code>, which the certificate also runs (<code>test_collab_guards</code>, <code>test_config_user_block</code>, <code>test_dw_compare</code>, <code>test_dw_map_drive</code>, <code>test_dw_provenance</code>, <code>test_dw_require_no_api</code>, <code>test_dw_save_contract</code>, <code>test_dw_use_guards</code>, <code>test_examples</code>, <code>test_indent_guard</code>, <code>test_native_helpers</code>, <code>test_reviewer_guard</code>, <code>test_stata_aggregation</code>, <code>test_stata_core</code>, <code>test_use_cases</code>), and each language’s unit tests.</p>
+<p>Not counted here: Stata’s own suites in <code>stata/tests/</code>, which the certificate also runs (<code>test_collab_guards</code>, <code>test_config_user_block</code>, <code>test_dw_compare</code>, <code>test_dw_deposit</code>, <code>test_dw_map_drive</code>, <code>test_dw_provenance</code>, <code>test_dw_require_no_api</code>, <code>test_dw_save_contract</code>, <code>test_dw_use_guards</code>, <code>test_examples</code>, <code>test_indent_guard</code>, <code>test_native_helpers</code>, <code>test_reviewer_guard</code>, <code>test_stata_aggregation</code>, <code>test_stata_core</code>, <code>test_use_cases</code>), and each language’s unit tests.</p>
 </section>
 </section>
 <section id="the-certificate" class="level2" data-number="15.6">
