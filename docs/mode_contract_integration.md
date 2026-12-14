@@ -23,7 +23,7 @@ deposit; defaulting to reviewer surprises a DBM mid-deposit).
 
 ## 2. profile_DW-Production.R derivation
 
-After reading the user block, derive five globals from `dw_mode`:
+After reading the user block, derive seven globals from `dw_mode`:
 
 | Global | Producer mode | Reviewer mode |
 |---|---|---|
@@ -101,33 +101,26 @@ Even with the mode contract enforced at the profile, individual API helpers
 must check again. Every entry point that hits a remote calls:
 
 ```r
-dw_require_no_api <- function(api_label = "API") {
-  if (!isTRUE(getOption("dw.apis_allowed", default = dw_apis_allowed))) {
-    stop(sprintf(
-      "Reviewer-mode contract violated: %s call not permitted. ",
-      api_label
-    ), "All upstream inputs must be pre-deposited at:\n  ",
-       teamsRawDataCanonical,
-       "\nIf this input is missing, escalate to the sector DBM; do not call the API.",
-       call. = FALSE)
-  }
-}
+dw_require_no_api(context = "UIS bulk download")  # stops in reviewer mode
 ```
 
-`dw_api.R::dw_api_fetch()` invokes this at the very top, before any
-`httr::GET`. So does any sector-internal script that talks to a remote.
+It stops with a `[cso_toolkit.dw_require_no_api]` envelope when
+`dw_mode == "reviewer"` and returns silently otherwise. `dw_api_fetch()`
+needs no such call: it reads the sandbox or canonical cache first, and
+stops with `[cso_toolkit.dw_api] Reviewer mode forbids live API calls`
+only when it would fetch (a cache miss, or `refresh = TRUE`) and
+`dw_apis_allowed` is not TRUE. Any sector-internal script that talks
+to a remote outside `dw_api_fetch()` should call `dw_require_no_api()`
+first.
 
-## 6. Stata side (v0.2)
+## 6. Stata side
 
-`profile_DW-Production.do` will mirror the R derivation, reading the YAML and
-setting equivalent globals (`$dwMode`, `$sandboxRoot`, `$teamsFolder`,
-`$teamsRawData`, `$teamsWrkData`, `$teamsFolderCanonical`, etc.). HIV
-(`hva/010_hiv_dw_1.do:49,61`) and WASH (`ws/01213_ws_dw_hhs.do:293-294,457,621`)
-each have `save` calls that today reference `$teamsFolder` directly; once the
-profile mode-routes that global, the `save` calls automatically land in the
-sandbox in reviewer mode without per-call edits — same shadow trick as R.
-
-This Stata work ships in cso-toolkit v0.2.
+In Stata, `dw_load_config` reads the same YAML and sets `$dw_mode`,
+`$teamsWrkData`, `$teamsRawData`, the `*Canonical` globals,
+`$dwZDrive` and `$sandboxRoot`; `dw_profile_create` writes a
+`profile_<repo>.do` that calls it. `dw_save` and `dw_use` apply the
+same mode contract as R and Python, so a Stata `save` routed through
+`dw_save` lands in the sandbox in reviewer mode.
 
 ## 7. Collaboration model: single- and multi-producer projects
 
@@ -165,8 +158,9 @@ Wiring:
    `sha256`, so the switch raises no alarms and leaves no lineage gap.
 3. **What changes.** In a multi-producer project, `dw_save()` (non-reviewer
    sessions) refuses to replace an output whose bytes no longer match its
-   sidecar, or that another user wrote after the session started, unless
-   `takeover = TRUE`; it records `previous_sha256`, `previous_user`,
+   sidecar, or that another user wrote after the session started (except
+   a version that is committed and unchanged: it came with a `git pull`),
+   unless `takeover = TRUE`; it records `previous_sha256`, `previous_user`,
    `previous_written_at`, `git_branch` and `git_commit` in every sidecar.
    `dw_api_fetch()` replaces another user's cache only with
    `refresh = TRUE` and keeps the previous fetch in the new provenance.
@@ -177,7 +171,10 @@ Wiring:
    (#168), without Python since #334: the OS hasher, clock and git
    through `shell`. Where `shell` cannot run, a multi-producer Stata
    write stops unless `takeover` is passed. Switch
-   the project from R or Python (`dw_set_collaboration()`).
+   the project from any of the three languages: `dw_set_collaboration()`
+   in R or Python, or `dw_set_collaboration multi-producer, root()
+   members()` in Stata. Each writes the same `cso_project.yml` and
+   baseline, and each is refused in reviewer mode.
 
 See the handbook chapter "Roles and the mode contract", section
 "Collaboration model", for the rationale and a worked example.

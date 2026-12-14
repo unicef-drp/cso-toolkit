@@ -36,8 +36,8 @@ new sidecar keeps the previous fetch in `metadata["previous_fetch"]`
 | `"wb_indicators"`    | World Bank indicator catalogue | `wbgapi`            | `pkl`         |
 | `"ilo"`              | ILO SDMX                     | `sdmx1`               | `csv`         |
 | `"unsd_sdg"`         | UNSD SDG API                 | `requests`            | `csv`         |
-| `"github_raw"`       | Pinned-commit raw.githubusercontent.com | `requests` | `csv` (by ext) |
-| `"http"`             | Generic HTTP GET → text      | `requests`            | `csv`         |
+| `"github_raw"`       | Pinned-commit raw.githubusercontent.com | `requests` | `pkl`          |
+| `"http"`             | Generic HTTP GET → text      | `requests`            | `pkl`         |
 | `"json_get"`         | Generic JSON GET → parsed    | `requests`            | `pkl`         |
 | `"csv"`              | Flat CSV at a URL → data frame | `requests`          | `csv`         |
 
@@ -92,7 +92,10 @@ When `_state.dw_apis_allowed` is `False` and the cache is missing,
 
 ## HTTP error envelope
 
-All fetchers route through `_http_call`, which translates
+The `requests`-based fetchers (`uis`, `sdmx_codelist`, `unsd_sdg`,
+`github_raw`, `http`, `json_get`, `csv`) route through `_http_call`;
+`sdmx`, `ilo`, `wb` and `wb_indicators` raise the errors of `sdmx1`
+and `wbgapi`. `_http_call` translates
 `requests.RequestException` subclasses into the same three-part
 envelope (Timeout / Connection / HTTPError → wrapped with URL, status,
 body snippet, and a fix hint).

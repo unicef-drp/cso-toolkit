@@ -25,10 +25,11 @@ sector pipeline you are vendoring into.
   (mean / weighted_mean, optional global aggregate, population + country
   coverage). Kept for back-compat.
 - [`aggregate_data_v2.R`](aggregate_data_v2.R) — `dw_aggregate_data_v2()` with
-  `weighted_mean`, `mean`, `sum`, `proportion`; coverage threshold;
+  `weighted_mean`, `mean`, `sum`, `proportion`, `total`; coverage threshold;
   metadata columns. Also ships `dw_generate_agg_footnote()` and
-  `dw_apply_time_window()`, plus a back-compat wrapper that delegates the v1
-  signature to v2.
+  `dw_apply_time_window()`, and the deprecated old names
+  `aggregate_data_v2()`, `generate_agg_footnote()` and
+  `apply_time_window()`, which warn once a session.
 - [`generate_markdown_report.R`](generate_markdown_report.R) — turn a CSV (or
   a folder of CSVs) into a Markdown descriptive-statistics report with
   variable details and optional country / year / indicator summaries.

@@ -4,8 +4,8 @@ Stata implementation of the [cso-toolkit](../) IO and mode contract:
 reading, writing and comparing files, paths and keys, the collaboration
 model, the reviewer no-API gate, config loading, and aggregation with the
 map of country groups. It is a scoped subset of the
-[R](../r/) and [Python](../python/) siblings. Stata reads every API
-cache but fetches only the `csv` and `github_raw` sources itself (so
+[R](../r/) and [Python](../python/) siblings. Stata reads any API
+cache stored as CSV (or another format `dw_use` reads) but fetches only the `csv` and `github_raw` sources itself (so
 `dw_pop` reads the World Bank population a producer fetched with R or
 Python), and has no Parquet or RDS formats.
 
@@ -89,7 +89,9 @@ pulled_date: "YYYY-MM-DD"
 To update, `cso_toolkit_check` compares the pin with the latest release,
 and `cso_toolkit_update` (or `cso_toolkit_pull`) rewrites the vendored
 files and the pin from a local clone of the toolkit, as the R and Python
-sync helpers do. A write needs `noconfirm`.
+sync helpers do. A write by `cso_toolkit_pull` or `cso_toolkit_sync`
+needs `noconfirm`; `cso_toolkit_update` writes, and makes the commit,
+without it.
 
 ### Option C — `net install` from a release or a folder
 
@@ -156,8 +158,10 @@ dw_save , filename("dw_ed_edu") path("$teamsWrkData/ed") ///
 
 `dw_save` raises Stata error 459 when:
 
-1. The target path lies under `$teamsWrkDataCanonical` /
-   `$teamsRawDataCanonical` AND
+1. The target path lies in the canonical deposit (`dw_is_canonical`:
+   under `$teamsWrkDataCanonical`, `$teamsRawDataCanonical` or
+   `$teamsFolderCanonical`, under the Z: root `$dwZDrive`, or in the
+   synced Teams library) AND
 2. `$dw_mode == "reviewer"` AND
 3. The caller did NOT pass `allow_canonical_write`.
 
@@ -209,7 +213,7 @@ and `dw_load_config.ado` are cso-toolkit-native (no upstream port). The
 ## Known limitations
 
 - **Stata fetches only the `csv` and `github_raw` sources.**
-  `dw_api_fetch` reads any source's cache, but the other sources (UIS,
+  `dw_api_fetch` reads any source's CSV cache, but the other sources (UIS,
   the World Bank, SDMX and the rest) are fetched with R or Python, which
   write the cache that Stata reads. `dw_require_no_api` refuses a live
   fetch in reviewer sessions.

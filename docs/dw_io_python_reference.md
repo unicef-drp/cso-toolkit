@@ -40,7 +40,7 @@ are in [`dw_api_python_reference.md`](dw_api_python_reference.md).
 | Extension                   | Writer                              | Reader                          | Notes                                       |
 | --------------------------- | ----------------------------------- | ------------------------------- | ------------------------------------------- |
 | `.csv` / `.tsv` / `.txt`    | `pandas.DataFrame.to_csv`           | `pandas.read_csv`               | Defaults: `na_rep=""`, `index=False`        |
-| `.csv.gz` / `.tsv.gz`       | `to_csv(compression="gzip")`        | `pandas.read_csv` (auto-detect) | Set `compress=True` to add `.gz` suffix     |
+| `.csv.gz` / `.tsv.gz`       | `to_csv` into `gzip.GzipFile(mtime=0)` (same bytes every run) | `pandas.read_csv` (auto-detect) | Set `compress=True` to add `.gz` suffix     |
 | `.xlsx`                     | `openpyxl` (`pd.ExcelWriter`)       | `pd.read_excel(engine="openpyxl")` | DF, dict-of-DF, or `openpyxl.Workbook`     |
 | `.pkl` / `.pickle`          | `pickle.dump`                       | `pickle.load`                   | Python analogue of R's `.rds`               |
 | `.dta`                      | `pandas.DataFrame.to_stata`         | `pandas.read_stata`             | For Stata interchange                       |
@@ -65,8 +65,9 @@ the Teams canonical nor the Z: drive mirror is configured / reachable.
 Producer outputs are redundant by design; the helper refuses to ship a
 write that lives only on the producer's laptop.
 
-`dw_save` raises `FileExistsError` if ANY of primary / Teams mirror / Z:
-mirror already exists and the overwrite gate is closed. The default,
+`dw_save` raises `FileExistsError` if the primary, or (for a producer
+or Database Manager bootstrap write) its Teams or Z: mirror, already
+exists and the overwrite gate is closed. The default,
 `overwrite=None`, closes it except for a reviewer's sandbox target (as in
 R; a canonical or Z: target stays closed even with
 `allow_canonical_write=True`). Pass `overwrite=True` to replace.
@@ -194,12 +195,14 @@ All errors raised by `dw_io` follow the three-part WHAT / WHY / HOW
 shape:
 
 ```
-[cso_toolkit.dw_save] Reviewer mode forbids writes under canonical: /path
-  Reviewer sessions must keep canonical deposits read-only to preserve
+[cso_toolkit.dw_save] Reviewer mode forbids writes to canonical (Teams) deposit: /path
+  Reviewer sessions must keep canonical + Z: deposits read-only to preserve
   vintage permanence; writes go to the sandbox.
   Fix:
-    1. Resolve a sandbox path instead ...
-    2. If this is a deliberate Database Manager bootstrap, pass ...
+    1. Resolve a sandbox path instead (the profile's teamsWrkData usually
+       points there in reviewer mode), OR
+    2. If this is a deliberate Database Manager bootstrap, pass
+       `allow_canonical_write=True` to bypass the guard.
 ```
 
 The leading `[cso_toolkit.<func>]` prefix lets you `grep` the project

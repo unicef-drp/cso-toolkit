@@ -45,8 +45,8 @@ vendored:
   - cso_toolkit/        # the whole package: python/src/ at the tag
 ```
 
-With the folder entry `cso_toolkit/`, `cso_toolkit_diff()`,
-`cso_toolkit_pull()` and `cso_toolkit_sync()` update the package copy
+With the folder entry `cso_toolkit/`, `cso_toolkit_diff()` reports,
+and `cso_toolkit_pull()` and `cso_toolkit_sync()` update, the package copy
 from a release tag like any other vendored file: files new in the release
 are added, and files the release no longer has are kept and reported.
 `cso_toolkit_update()` does the whole update, up to the commit, and
@@ -144,15 +144,18 @@ and [`docs/roles_and_workflow.md`](../docs/roles_and_workflow.md).
 
 ## Error envelope
 
-Every raise emits the three-part **WHAT / Why / Fix** envelope:
+Errors carry a `[cso_toolkit.<func>]` prefix, say what went wrong,
+and end with a `Fix:` line; most also give the reason. For example:
 
 ```text
-[cso_toolkit.dw_save] Reviewer mode forbids writes under canonical: /path
-  Reviewer sessions must keep canonical deposits read-only to preserve
+[cso_toolkit.dw_save] Reviewer mode forbids writes to canonical (Teams) deposit: /path
+  Reviewer sessions must keep canonical + Z: deposits read-only to preserve
   vintage permanence; writes go to the sandbox.
   Fix:
-    1. Resolve a sandbox path instead, OR
-    2. If this is a deliberate DBM bootstrap, pass `allow_canonical_write=True`.
+    1. Resolve a sandbox path instead (the profile's teamsWrkData usually
+       points there in reviewer mode), OR
+    2. If this is a deliberate Database Manager bootstrap, pass
+       `allow_canonical_write=True` to bypass the guard.
 ```
 
 The leading `[cso_toolkit.<module.func>]` prefix is grep-friendly. HTTP
