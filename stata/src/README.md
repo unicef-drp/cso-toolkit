@@ -160,6 +160,36 @@ the writes and the network call.
   [`_cso_version_behind.ado`](_cso_version_behind.ado) (the version
   comparison). Companion help: one `.sthlp` per command.
 
+### Profiles, the data report and the contract auditor (Unreleased)
+
+The Stata siblings of R's and Python's profile, report and auditor
+helpers, checked by the parity cases `review_profile_checks`,
+`markdown_report`, `markdown_report_noise` and `script_rules`.
+
+- [`dw_profile_create.ado`](dw_profile_create.ado) — write
+  `profile_<repo>.do`: the user from the environment, `set seed`,
+  `dw_load_config` (the user block and `dw_mode`), the reviewer no-API
+  notice, `dw_collaboration`, a check that the helpers are installed and
+  the `global profile_<repo> 1` sentinel; `zdrivecheck`, `nodwmode`,
+  `title()`, `author()`, `replace`.
+- [`dw_profile_review.ado`](dw_profile_review.ado) — the ten checks of R
+  and Python on a profile do-file, each `pass`, `warn` or `fail`, in
+  `r()`; `norequiredwmode`, `requirezdrive`.
+- [`dw_generate_markdown_report.ado`](dw_generate_markdown_report.ado) —
+  the descriptive-statistics Markdown report for one CSV file, byte for
+  byte the layout of R and Python; `country()`, `year()`, `indicator()`
+  and `value()` name the columns. The data in memory are kept.
+- [`dw_process_all_csv_files.ado`](dw_process_all_csv_files.ado) — the
+  same report for every CSV file in a folder.
+- [`dw_test_scripts.ado`](dw_test_scripts.ado) — the contract auditor
+  for `.do` and `.ado` files: direct `use`, `save`, `import`/`export
+  delimited`, Excel, `yaml read`/`write`, `copy` from a URL, `sdmxuse`,
+  `wbopendata` and shell downloads, with the rule ids and families of R
+  and Python. Comments and string contents are skipped; a
+  `// cso-allow: <rule-id>` comment allows a line. Results in `r()`, or
+  as data with `clear`; `customrules()`, `erroronviolation`.
+  Companion help: one `.sthlp` per command.
+
 ### Aggregation and groupings (v0.16.0)
 
 The Stata siblings of R's and Python's aggregation helpers, checked by the

@@ -229,9 +229,10 @@ See the handbook chapter
 Every public function, by family, with the languages that have it. R
 and Python have every function except Stata's `dw_load_config`. Stata
 has the IO contract, the path, session and collaboration helpers, the
-reviewer no-API gate and the aggregation helpers; for the API fetchers,
-scaffolding, auditing and sync, a Stata user runs the step from R or
-Python. In the tables, ✅ means the language has the function, "R/Py"
+reviewer no-API gate, the aggregation helpers, the API fetchers, the
+vendoring commands, the profile writer and reviewer, the data report and
+the contract auditor; for the project and sector-script scaffolders, a
+Stata user runs the step from R or Python. In the tables, ✅ means the language has the function, "R/Py"
 that Stata routes the step through R or Python, and — that the
 function has no Stata counterpart, with the reason in the
 [coverage matrix](book/appendices/a-coverage-matrix.qmd).
@@ -345,12 +346,12 @@ in memory, as `collapse` does.
 |---|---|---|---|---|
 | `create_research_project` | Start a research repository (paper, analysis, replication package) with the toolkit's floor in place | ✅ | ✅ | — |
 | `create_official_stats_project` | Start an official-statistics repository (production pipeline) the same way | ✅ | ✅ | — |
-| `dw_profile_create` | Write a `profile_<repo>.R` (or `.py`) with the standard building blocks | ✅ | ✅ | — |
-| `dw_profile_review` | Audit an existing profile for those blocks: `pass` / `warn` / `fail` per check | ✅ | ✅ | — |
+| `dw_profile_create` | Write a `profile_<repo>.R` (`.py`, `.do`) with the standard building blocks | ✅ | ✅ | ✅ |
+| `dw_profile_review` | Audit an existing profile for those blocks: `pass` / `warn` / `fail` per check | ✅ | ✅ | ✅ |
 | `dw_create_sector_script` | Write a sector run-script template | ✅ | ✅ | — |
 | `create_dw_sector_script` | The same, with DW-Production's conventions | ✅ | ✅ | — |
-| `dw_generate_markdown_report` | A descriptive-statistics Markdown report for one CSV file | ✅ | ✅ | — |
-| `dw_process_all_csv_files` | The same report for every CSV in a folder | ✅ | ✅ | — |
+| `dw_generate_markdown_report` | A descriptive-statistics Markdown report for one CSV file | ✅ | ✅ | ✅ |
+| `dw_process_all_csv_files` | The same report for every CSV in a folder | ✅ | ✅ | ✅ |
 | `dw_load_config` | Stata: read the user config (`~/.config/user_config.yml`); in R and Python the generated profile does this | — | — | ✅ |
 
 `create_research_project()` and `create_official_stats_project()` (R and
@@ -370,19 +371,26 @@ standard CSO building blocks: cross-platform user identification, YAML
 config load, producer / reviewer `dw_mode` resolution, optional Z:
 drive advisory, packages block, sentinel object. The sector-script
 templates add profile verification, logging, runtime tracking, and
-try/catch.
+try/catch. In Stata, `dw_profile_create` writes `profile_<repo>.do`,
+which reads the user config through `dw_load_config`, and
+`dw_profile_review` returns its ten verdicts in `r()`.
 
 ### Contract auditing
 
 | Function | What it does | R | Python | Stata |
 |---|---|---|---|---|
-| `dw_test_scripts` | Flag direct calls to the raw file-IO and API commands the toolkit wraps | ✅ (`.R` scripts) | ✅ (`.py` scripts) | — |
+| `dw_test_scripts` | Flag direct calls to the raw file-IO and API commands the toolkit wraps | ✅ (`.R` scripts) | ✅ (`.py` scripts) | ✅ (`.do` / `.ado` scripts) |
 
 `dw_test_scripts()` scans a directory recursively and flags any direct
 call to a command the toolkit wraps (e.g. `read_csv`, `pd.read_csv`,
 `httr::GET`, `requests.get`, `rsdmx::readSDMX`, `sdmx.Client`). Per-line
 escape hatch via `# cso-allow: <rule-id>`; CI-mode via
-`error_on_violation = TRUE` fails the build on any violation.
+`error_on_violation = TRUE` fails the build on any violation. The Stata
+command scans `.do` and `.ado` files for `use`, `save`,
+`import delimited`, `export delimited`, Excel, `yaml read`/`write`,
+`copy` from a URL, `sdmxuse`, `wbopendata` and shell downloads; the
+escape hatch is a `// cso-allow: <rule-id>` comment and CI-mode is
+`erroronviolation`.
 
 ### Vintage sync
 

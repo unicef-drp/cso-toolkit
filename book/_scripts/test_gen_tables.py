@@ -83,6 +83,10 @@ def test_rule_counts_match_the_registries():
     rules = gt.audit_rules()
     assert sum(1 for v in rules.values() if v["r"] is not None) >= 16
     assert sum(1 for v in rules.values() if v["python"] is not None) >= 19
+    stata = {k: v["stata"] for k, v in rules.items() if v["stata"] is not None}
+    assert len(stata) >= 11
+    assert stata["io-use"] == "Direct .dta read."
+    assert stata["api-download"] == "A shell download bypasses the cache."
 
 
 def test_index_flags_a_function_without_a_description(monkeypatch):

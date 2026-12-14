@@ -2456,6 +2456,320 @@ program define case_vendor_update_command
     _cert_json, id(`id') body(`"{"update_branch": `j_branch', "update_base": "`u_base'", "update_main_untouched": `j_main', "update_one_commit_on_main": `j_one', "update_commit_is_head": `j_head', "update_message": `j_msg', "update_message_is_returned": `j_msg_ret', "update_changed": `j_changed', "update_clean_after": `j_clean', "update_hashes": `j_hashes', "update_manifest": `j_manifest', "update_lists": `j_lists', "update_tests": "`u_tests'", "update_pr_body": `j_body', "update_commands": `j_cmds', "dry_run_action": `j_dry', "dry_run_problems": `j_problems', "dry_run_wrote_nothing": `j_dry_none', "dry_run_no_branch": `j_dry_nobr', "dry_run_news_first": `j_dry_news', `j_tf', "tests_fail_no_commit": `j_tf_nc', "tests_fail_branch_kept": `j_tf_br', "refusals": {"reviewer": `f1', "no_target": `f2', "add_not_in_release": `f3', "add_already_vendored": `f4', "downgrade": `f5', "branch_exists": `f6', "tracked_change_outside": `f7', "untracked_in_folder": `f8', "detached_head": `f9'}, "refusals_no_branch": `j_nobr', "already_at_target_is_null": `j_null'}"')
 end
 
+* ---- Review and reporting (dw_profile_review, the Markdown report, ------
+* ---- dw_test_scripts) -----------------------------------------------------
+*
+* As driver_python.py: the profile review audits a profile dw_profile_create
+* wrote and a bare one; the report is parsed as _md_report() parses it; the
+* auditor scans the case's `scripts.stata' with its rules named through
+* `rules' (the case file is read with _dw_json's parser, _cert_vcase).
+
+mata:
+// A file's lines, as Python's str.splitlines() (LF, CRLF or CR).
+string colvector _cert_rlines(string scalar f)
+{
+    string scalar b
+    string colvector L
+    real scalar i
+    b = _cert_bytes(f)
+    b = subinstr(b, char(13) + char(10), char(10))
+    b = subinstr(b, char(13), char(10))
+    if (substr(b, -1, 1) == char(10)) b = substr(b, 1, strlen(b) - 1)
+    L = J(0, 1, "")
+    if (b == "") return(L)
+    while ((i = strpos(b, char(10))) > 0) {
+        L = L \ substr(b, 1, i - 1)
+        b = substr(b, i + 1, .)
+    }
+    return(L \ b)
+}
+// A table row's cells: strip(), strip("|"), split(" | "), strip() each.
+string rowvector _cert_rcells(string scalar ln)
+{
+    string scalar s
+    string rowvector out
+    real scalar i
+    s = strtrim(ln)
+    while (substr(s, 1, 1) == "|") s = substr(s, 2, .)
+    while (strlen(s) & substr(s, -1, 1) == "|") s = substr(s, 1, strlen(s) - 1)
+    out = J(1, 0, "")
+    while ((i = strpos(s, " | ")) > 0) {
+        out = out, strtrim(substr(s, 1, i - 1))
+        s = substr(s, i + 3, .)
+    }
+    return((out, strtrim(s)))
+}
+string scalar _cert_rjrow(string rowvector v)
+{
+    string rowvector j
+    real scalar i
+    j = J(1, cols(v), "")
+    for (i = 1; i <= cols(v); i++) j[i] = _cert_vjs(v[i])
+    return(_cert_vlist(j))
+}
+// The rows (cells joined by char(31)) of the table under heading.
+string colvector _cert_rtable(string colvector L, string scalar heading)
+{
+    string colvector out
+    real scalar i, k
+    out = J(0, 1, "")
+    k = 0
+    for (i = 1; i <= rows(L); i++) if (L[i] == heading) { k = i; break; }
+    if (!k) return(out)
+    for (i = k + 1; i <= rows(L); i++) {
+        if (substr(L[i], 1, 1) == "#") break
+        if (substr(L[i], 1, 2) == "| ") out = out \ _cert_vjoin(_cert_rcells(L[i]), char(31))
+    }
+    return(out)
+}
+// The cells of a row stored by _cert_rtable().
+string rowvector _cert_rcells2(string scalar s)
+{
+    string rowvector out
+    real scalar i
+    out = J(1, 0, "")
+    while ((i = strpos(s, char(31))) > 0) {
+        out = out, substr(s, 1, i - 1)
+        s = substr(s, i + 1, .)
+    }
+    return((out, s))
+}
+// _md_report(): preamble, headings, variable_header, variables,
+// unique_cases, variable_rows, summaries, each as JSON.
+string rowvector _cert_rmd(string scalar f)
+{
+    string colvector L, var, t
+    string rowvector pre, heads, vr, vs, uq, rw, sm, hs, ks, rs, c
+    real scalar i, j
+    L = _cert_rlines(f)
+    pre = heads = J(1, 0, "")
+    for (i = 1; i <= rows(L); i++) {
+        if (substr(L[i], 1, 4) == "- **" & substr(L[i], 1, 17) != "- **Date and Time" &
+            substr(L[i], 1, 10) != "- **User**") pre = pre, _cert_vjs(L[i])
+        if (substr(L[i], 1, 1) == "#") heads = heads, L[i]
+    }
+    var = _cert_rtable(L, "## Variable Details Preamble")
+    vs = uq = rw = J(1, 0, "")
+    for (i = 2; i <= rows(var); i++) {
+        c = _cert_rcells2(var[i])
+        vs = vs, _cert_rjrow(c[1..2])
+        uq = uq, _cert_vjs(c[1]) + ": " + _cert_vjs(c[3])
+        rw = rw, _cert_rjrow(c)
+    }
+    vr = (rows(var) ? _cert_rcells2(var[1]) : J(1, 0, ""))
+    sm = J(1, 0, "")
+    for (i = 1; i <= cols(heads); i++) {
+        if (substr(heads[i], 1, 14) != "## Summary by ") continue
+        t = _cert_rtable(L, heads[i])
+        hs = _cert_rcells2(t[1])
+        ks = rs = J(1, 0, "")
+        for (j = 2; j <= rows(t); j++) {
+            c = _cert_rcells2(t[j])
+            ks = ks, _cert_vjs(c[1])
+            rs = rs, _cert_rjrow(c)
+        }
+        sm = sm, _cert_vjs(substr(heads[i], 15, .)) + ": {" + char(34) + "header" + char(34) + ": " +
+            _cert_rjrow(hs) + ", " + char(34) + "keys" + char(34) + ": " + _cert_vlist(ks) + ", " +
+            char(34) + "rows" + char(34) + ": " + _cert_vlist(rs) + "}"
+    }
+    return((_cert_vlist(pre), _cert_rjrow(heads), _cert_rjrow(vr), _cert_vlist(vs),
+        "{" + _cert_vjoin(uq, ", ") + "}", _cert_vlist(rw), "{" + _cert_vjoin(sm, ", ") + "}"))
+}
+// Create a folder and its missing parents.
+void _cert_rmkdirs(string scalar d)
+{
+    string rowvector parts
+    string scalar acc
+    real scalar i
+    parts = tokens(d, "/")
+    parts = select(parts, parts :!= "/")
+    acc = (substr(d, 1, 1) == "/" ? "/" : "")
+    for (i = 1; i <= cols(parts); i++) {
+        acc = (acc == "" | acc == "/" ? acc : acc + "/") + parts[i]
+        if (strpos(parts[i], ":") & i == 1) continue
+        if (!direxists(acc)) (void) _mkdir(acc)
+    }
+}
+// Write the case's scripts.stata under d.
+void _cert_sscripts(string scalar d)
+{
+    external transmorphic _cert_vA
+    string colvector K
+    string rowvector rels
+    string scalar k, rel, pre, txt
+    real scalar i, j, n, s
+    K = sort(asarray_keys(_cert_vA), 1)
+    pre = "scripts.stata."
+    rels = J(1, 0, "")
+    for (i = 1; i <= rows(K); i++) {
+        k = K[i]
+        if (substr(k, 1, strlen(pre)) != pre) continue
+        if (!ustrregexm(k, "^(.*)\[[0-9]+\]$")) continue
+        rel = substr(ustrregexs(1), strlen(pre) + 1, .)
+        if (!anyof(rels, rel)) rels = rels, rel
+    }
+    for (i = 1; i <= cols(rels); i++) {
+        n = strtoreal(asarray(_cert_vA, pre + rels[i])[2])
+        txt = ""
+        for (j = 1; j <= n; j++) txt = txt + asarray(_cert_vA, pre + rels[i] + "[" + strofreal(j) + "]")[2] + char(10)
+        s = strrpos(rels[i], "/")
+        if (s) _cert_rmkdirs(d + "/" + substr(rels[i], 1, s - 1))
+        _cert_put(d + "/" + rels[i], txt)
+    }
+}
+// The neutral name of a Stata rule id, from the case's `rules'.
+string scalar _cert_sneutral(string scalar id)
+{
+    external transmorphic _cert_vA
+    string colvector K
+    real scalar i
+    K = asarray_keys(_cert_vA)
+    for (i = 1; i <= rows(K); i++) {
+        if (!ustrregexm(K[i], "^rules\.([^.]+)\.stata$")) continue
+        if (asarray(_cert_vA, K[i])[2] == id) return(ustrregexs(1))
+    }
+    return("unmapped:" + id)
+}
+// The violations in r(), as driver_python.py's rows(): [file, line, rule,
+// family], file relative to d without its extension, sorted; dropfile
+// drops the file.
+string scalar _cert_srows(string scalar d, real scalar dropfile)
+{
+    string matrix M
+    string rowvector out
+    string scalar f, rel
+    real scalar i, n, dot
+    n = st_numscalar("r(N)")
+    M = J(n, 4, "")
+    for (i = 1; i <= n; i++) {
+        f = st_global("r(file" + strofreal(i) + ")")
+        rel = (substr(f, 1, strlen(d) + 1) == d + "/" ? substr(f, strlen(d) + 2, .) : f)
+        dot = strrpos(rel, ".")
+        if (dot) rel = substr(rel, 1, dot - 1)
+        M[i, 1] = rel
+        M[i, 2] = strofreal(st_numscalar("r(line" + strofreal(i) + ")"), "%09.0f")
+        M[i, 3] = _cert_sneutral(st_global("r(rule" + strofreal(i) + ")"))
+        M[i, 4] = st_global("r(family" + strofreal(i) + ")")
+    }
+    if (n) M = sort(M, (1, 2, 3, 4))
+    out = J(1, n, "")
+    for (i = 1; i <= n; i++) {
+        out[i] = "[" + (dropfile ? "" : _cert_vjs(M[i, 1]) + ", ") + strofreal(strtoreal(M[i, 2])) +
+            ", " + _cert_vjs(M[i, 3]) + ", " + _cert_vjs(M[i, 4]) + "]"
+    }
+    return(_cert_vlist(out))
+}
+// customrules() for one rule of the case: custom_rule or custom_rule_raw.
+string scalar _cert_srule(string scalar key)
+{
+    external transmorphic _cert_vA
+    string scalar s, raw
+    string rowvector f
+    real scalar i
+    f = ("id", "family", "pattern", "message", "suggest")
+    s = "("
+    for (i = 1; i <= 5; i++) {
+        s = s + (i > 1 ? " " : "") + char(96) + char(34) + asarray(_cert_vA, key + "." + f[i])[2] + char(34) + "'"
+    }
+    raw = asarray(_cert_vA, key + ".raw")[1]
+    return(s + (raw == "true" ? " raw" : "") + ")")
+}
+end
+
+program define case_review_profile_checks
+    local id review_profile_checks
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree(st_local("d")); _cert_rmkdirs(st_local("d") + "/repo/.git")
+    global dw_verbose "0"
+    quietly dw_profile_create certproj, outputpath("`d'/repo")
+    local p "`r(path)'"
+    local res ""
+    foreach t in generated bare bare_lax {
+        if "`t'" == "generated" quietly dw_profile_review "`p'"
+        else {
+            mata: _cert_put(st_local("d") + "/bare.do", "local x 1" + char(10))
+            quietly dw_profile_review "`d'/bare.do" `=cond("`t'" == "bare_lax", ", norequiredwmode", "")'
+        }
+        * R's last check is "Packages block", Python's "Imports block": the same check.
+        mata: _cert_rs = J(1, 0, ""); _cert_rc = J(1, 0, ""); for (_cert_ri = 1; _cert_ri <= st_numscalar("r(n)"); _cert_ri++) { _cert_rs = _cert_rs, _cert_vjs(st_global("r(status" + strofreal(_cert_ri) + ")")); _cert_rc = _cert_rc, _cert_vjs(st_global("r(check" + strofreal(_cert_ri) + ")") == "Packages block" ? "dependencies block" : st_global("r(check" + strofreal(_cert_ri) + ")")); }
+        mata: st_local("j_`t'", _cert_vlist(_cert_rs)); st_local("j_checks", _cert_vlist(_cert_rc))
+    }
+    _cert_vref, id(`id'_missing) cmd(dw_profile_review "`d'/absent.do")
+    local miss `""missing_refused": `r(refused)', "missing_envelope": `r(envelope)'"'
+    _cert_unset dw_verbose
+    _cert_json, id(`id') body(`"{"checks": `j_checks', "generated": `j_generated', "bare": `j_bare', "bare_lax": `j_bare_lax', `miss'}"')
+end
+
+program define case_markdown_report
+    local id markdown_report
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree(st_local("d")); _cert_rmkdirs(st_local("d") + "/in")
+    local src "`d'/in"
+    local out "`d'/out"
+    copy "$CERT_FIX/report_input.csv" "`src'/report_input.csv", replace
+    mata: _cert_put(st_local("src") + "/second.csv", "k,v" + char(10) + "x,1" + char(10))
+    mata: _cert_put(st_local("src") + "/notes.txt", "not a csv" + char(10))
+    local cols country(REF_AREA) year(TIME_PERIOD) indicator(INDICATOR) value(OBS_VALUE)
+    global dw_verbose "0"
+    quietly dw_process_all_csv_files "`src'", `cols' outputpath("`out'")
+    _cert_vref, id(`id'_missing) cmd(dw_generate_markdown_report "`src'/absent.csv", `cols' outputpath("`out'"))
+    local miss `""missing_refused": `r(refused)', "missing_envelope": `r(envelope)'"'
+    _cert_unset dw_verbose
+    mata: _cert_rf = sort(dir(st_local("out"), "files", "*"), 1)'; for (_cert_ri = 1; _cert_ri <= cols(_cert_rf); _cert_ri++) _cert_rf[_cert_ri] = _cert_vjs(_cert_rf[_cert_ri]); st_local("j_reports", _cert_vlist(_cert_rf))
+    mata: _cert_rp = _cert_rmd(st_local("out") + "/report_input.md"); st_local("j_report", _cert_vdict(("preamble", "headings", "variable_header", "variables", "unique_cases", "variable_rows", "summaries"), _cert_rp))
+    mata: _cert_rp = _cert_rmd(st_local("out") + "/second.md"); st_local("j_second", _cert_vdict(("preamble", "headings", "variables"), _cert_rp[(1, 2, 4)]))
+    _cert_json, id(`id') body(`"{"reports": `j_reports', "report": `j_report', "second": `j_second', `miss'}"')
+end
+
+program define case_markdown_report_noise
+    local id markdown_report_noise
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree(st_local("d")); _cert_rmkdirs(st_local("d"))
+    copy "$CERT_FIX/report_noise.csv" "`d'/report_noise.csv", replace
+    global dw_verbose "0"
+    quietly dw_generate_markdown_report "`d'/report_noise.csv", country(REF_AREA) year(TIME_PERIOD) ///
+        indicator(INDICATOR) value(OBS_VALUE) outputpath("`d'")
+    _cert_unset dw_verbose
+    mata: _cert_rp = _cert_rmd(st_local("d") + "/report_noise.md"); st_local("j_rep", _cert_vdict(("variable_rows", "summaries"), _cert_rp[(6, 7)]))
+    _cert_json, id(`id') body(`"`j_rep'"')
+end
+
+program define case_script_rules
+    local id script_rules
+    _cert_vcase `id'
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree(st_local("d")); _cert_rmkdirs(st_local("d")); _cert_sscripts(st_local("d"))
+    mata: st_local("cr", _cert_srule("custom_rule") + " " + _cert_srule("custom_rule_raw"))
+    global dw_verbose "0"
+    quietly dw_test_scripts "`d'"
+    mata: st_local("j_all", _cert_srows(st_local("d"), 0))
+    quietly dw_test_scripts "`d'", norecursive
+    mata: st_local("j_nr", _cert_srows(st_local("d"), 0))
+    quietly dw_test_scripts "`d'/sub/other.do"
+    mata: st_local("j_one", _cert_srows(st_local("d"), 1))
+    quietly dw_test_scripts "`d'/bad.do", customrules(`cr')
+    mata: st_local("j_custom", _cert_srows(st_local("d"), 1))
+    * erroronviolation, but a style rule never fails the audit
+    quietly dw_test_scripts "`d'/style", customrules(`cr') erroronviolation
+    mata: st_local("j_style", _cert_srows(st_local("d"), 0))
+    _cert_vref, id(`id'_fail) cmd(dw_test_scripts "`d'", erroronviolation)
+    local fail `""audit_fails": `r(refused)', "audit_fails_envelope": `r(envelope)'"'
+    _cert_vref, id(`id'_missing) cmd(dw_test_scripts "`d'/absent")
+    local miss `""missing_refused": `r(refused)', "missing_envelope": `r(envelope)'"'
+    preserve
+    quietly dw_test_scripts "`d'/clean.do", clear
+    local nclean = r(N)
+    quietly ds
+    mata: _cert_rc = tokens(st_global("r(varlist)")); for (_cert_ri = 1; _cert_ri <= cols(_cert_rc); _cert_ri++) _cert_rc[_cert_ri] = _cert_vjs(_cert_rc[_cert_ri]); st_local("j_cols", _cert_vlist(_cert_rc))
+    restore
+    _cert_unset dw_verbose
+    _cert_json, id(`id') body(`"{"all": `j_all', "not_recursive": `j_nr', "one_file": `j_one', "custom": `j_custom', "style_only_passes": `j_style', `fail', `miss', "clean_rows": `nclean', "columns": `j_cols'}"')
+end
+
 * ---- run -----------------------------------------------------------
 
 foreach id of global CERT_CASES {

@@ -78,6 +78,20 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   parity cases `version_compare`, `vendor_check_target`,
   `vendor_package_folder`, `vendor_update_path` and
   `vendor_update_command` now run in Stata. Additive.
+- **Stata: profiles, the data report and the contract auditor.** Stata
+  gains `dw_profile_create`, which writes `profile_<repo>.do` (the user,
+  the seed, `dw_load_config`, the reviewer no-API notice,
+  `dw_collaboration` and the sentinel), and `dw_profile_review`, which
+  runs the ten checks of R and Python on a profile do-file and returns
+  the verdicts in `r()`. `dw_generate_markdown_report` and
+  `dw_process_all_csv_files` write the same Markdown report as R and
+  Python. `dw_test_scripts` audits `.do` and `.ado` files for direct
+  `use`, `save`, `import`/`export delimited`, Excel, `yaml`, `copy` from
+  a URL, `sdmxuse`, `wbopendata` and shell downloads, with the rule ids
+  and families of R and Python, a `// cso-allow:` escape hatch, custom
+  rules and `erroronviolation`; results in `r()`, or as data with
+  `clear`. The parity cases `review_profile_checks`, `markdown_report`,
+  `markdown_report_noise` and `script_rules` now run in Stata. Additive.
 
 ## v0.16.0 (2026-12-13)
 

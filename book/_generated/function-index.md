@@ -65,13 +65,13 @@
 
 | Function | What it does | R | Python | Stata | Documented in |
 |---|---|---|---|---|---|
-| `dw_profile_create` | Generate a project profile script for a CSO data-warehouse pipeline | ✓ | ✓ | — | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
-| `dw_profile_review` | Audit a profile script for the blocks the cso-toolkit contract expects | ✓ | ✓ | — | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
+| `dw_profile_create` | Generate a project profile script for a CSO data-warehouse pipeline | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
+| `dw_profile_review` | Audit a profile script for the blocks the cso-toolkit contract expects | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `dw_create_sector_script` | Generate a prefilled sector-run script for a data-warehouse pipeline | ✓ | ✓ | — | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `create_dw_sector_script` | Generate a prefilled sector-run script using DW-Production conventions | ✓ | ✓ | — | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `create_research_project` | Create a new research repository (paper, analysis, replication package) | ✓ | ✓ | — | [Starting a repository](../chapters/40-new-repository.qmd) |
 | `create_official_stats_project` | Create a new official-statistics repository (production pipeline) | ✓ | ✓ | — | [Starting a repository](../chapters/40-new-repository.qmd) |
-| `dw_generate_markdown_report` | Generate a descriptive-statistics Markdown report from a single CSV file | ✓ | ✓ | — | [Checks and CI](../chapters/checks-and-ci.qmd) |
-| `dw_process_all_csv_files` | Generate descriptive-statistics Markdown reports for every CSV in a folder | ✓ | ✓ | — | [Checks and CI](../chapters/checks-and-ci.qmd) |
-| `dw_test_scripts` | Audit R scripts for direct calls to commands wrapped by cso-toolkit | ✓ | ✓ | — | [Checks and CI](../chapters/checks-and-ci.qmd) |
+| `dw_generate_markdown_report` | Generate a descriptive-statistics Markdown report from a single CSV file | ✓ | ✓ | ✓ | [Checks and CI](../chapters/checks-and-ci.qmd) |
+| `dw_process_all_csv_files` | Generate descriptive-statistics Markdown reports for every CSV in a folder | ✓ | ✓ | ✓ | [Checks and CI](../chapters/checks-and-ci.qmd) |
+| `dw_test_scripts` | Audit R scripts for direct calls to commands wrapped by cso-toolkit | ✓ | ✓ | ✓ | [Checks and CI](../chapters/checks-and-ci.qmd) |
 | `dw_load_config` | Load cso-toolkit session globals from a | — | — | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
