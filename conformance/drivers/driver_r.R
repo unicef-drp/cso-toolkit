@@ -389,13 +389,18 @@ cases <- list(
 			columns_include_input = all(names(x) %in% names(by_w)),
 			unmapped_warning_envelope = !is.null(warned) && grepl("^\\[cso_toolkit\\.dw_aggregate_groupings\\]", warned),
 			unmapped_warning_names_ddd = !is.null(warned) && grepl("DDD", warned, fixed = TRUE),
-			not_a_frame = refused(dw_aggregate_groupings(list(a = 1), value = "value")),
 			missing_column = refused(dw_aggregate_groupings(x[, c("REF_AREA", "value")], value = "value")),
 			reserved_value_name = refused(dw_aggregate_groupings(transform(x, Aggregate = value), value = "Aggregate", weight = "w")),
 			missing_weight_column = refused(dw_aggregate_groupings(x, value = "value", weight = "absent")),
 			release_without_columns = refused(dw_aggregate_groupings(x, value = "value", weight = "w", ref = .cert_ref("b"))),
 			one_grouping = regional(suppressWarnings(dw_aggregate_groupings(x, value = "value", weight = "w", groupings = "G")))
 		), id)
+	},
+
+	regions_not_a_frame = function(id) {
+		.cert_fresh(id)
+		e <- tryCatch({dw_aggregate_groupings(list(a = 1), value = "value"); NULL}, error = identity)
+		out_json(list(not_a_frame = list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))), id)
 	},
 
 	regions_old_name = function(id) {

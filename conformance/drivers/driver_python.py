@@ -1844,7 +1844,6 @@ def regions_append(cid: str) -> None:
             "columns_include_input": all(c in by_w.columns for c in x.columns),
             "unmapped_warning_envelope": warned is not None and warned.startswith("[cso_toolkit.dw_aggregate_groupings]"),
             "unmapped_warning_names_ddd": warned is not None and "DDD" in warned,
-            "not_a_frame": _refused(lambda: q({"a": 1}, value="value")),
             "missing_column": _refused(lambda: q(x[["REF_AREA", "value"]], value="value")),
             "reserved_value_name": _refused(lambda: q(x.assign(Aggregate=x["value"]), value="Aggregate", weight="w")),
             "missing_weight_column": _refused(lambda: q(x, value="value", weight="absent")),
@@ -1855,6 +1854,12 @@ def regions_append(cid: str) -> None:
         state.configure(teamsRawDataCanonical=None, teamsRawData=None, dw_frozen_root=None,
                         dw_grouping_ref=None)
         plain()
+
+
+def regions_not_a_frame(cid: str) -> None:
+    _fresh(cid)
+    out_json({"not_a_frame": _refused(
+        lambda: m.dw_aggregate_groupings({"a": 1}, value="value", verbose=False))}, cid)
 
 
 CASES = {
@@ -1887,6 +1892,7 @@ CASES = {
     "publish_dry_run": publish_dry_run,
     "region_map": region_map,
     "regions_append": regions_append,
+    "regions_not_a_frame": regions_not_a_frame,
     "mkdir_nested": mkdir_nested,
     "map_drive_dryrun": map_drive_dryrun,
     "unicef_allowlist": unicef_allowlist,

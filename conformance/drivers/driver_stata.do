@@ -1085,6 +1085,8 @@ program define case_regions_append
     set linesize 255
     _cert_fresh regions_append
     local d "`r(d)'"
+    _cert_mkdirs "`d'/_apis/wb"
+    copy "$CERT_FIX/wb_population_cache.csv" "`d'/_apis/wb/wb_population_sp_pop_totl.csv", replace
     local c = 40 * "c"
     local b = 40 * "b"
     _cert_release, dir(`d') ref(`c') lines(`"is_latest,unicef_root_code,unicef_aggregate_code,country_iso3,native_aggregate_name,native_country_name,unicef_country_name"' `"True,G,R1,AAA,,,"' ///
@@ -1092,6 +1094,9 @@ program define case_regions_append
     _cert_release, dir(`d') ref(`b') lines(`"iso,area"' `"AAA,R1"')
     global dw_grouping_ref "`c'"
     global dw_mode "reviewer"
+    global dw_apis_allowed "FALSE"
+    global teamsRawDataCanonical "`d'"
+    global teamsRawData "`d'"
     global dw_frozen_root "`d'/_frozen"
     global dw_verbose "0"
     _cert_regions_data
@@ -1123,9 +1128,12 @@ program define case_regions_append
         capture confirm variable `v', exact
         if _rc local incl 0
     }
+    * 2021: AAA has 110 and BBB none, so BBB takes its latest year (55 in 2022).
+    * The default weight is the cached World Bank population, as in R and Python.
     use `x', clear
     quietly replace TIME_PERIOD = 2021
-    _cert_refused, id(regions_append_pop) cmd(dw_aggregate_groupings, value(value) weight(population))
+    quietly dw_aggregate_groupings, value(value)
+    _cert_regional
     local pop `"`r(s)'"'
     use `x', clear
     preserve
@@ -1144,7 +1152,7 @@ program define case_regions_append
     quietly dw_aggregate_groupings, value(value) weight(w) groupings(G)
     _cert_regional
     local one `"`r(s)'"'
-    _cert_unset dw_grouping_ref dw_mode dw_frozen_root dw_verbose
+    _cert_unset dw_grouping_ref dw_mode dw_apis_allowed teamsRawDataCanonical teamsRawData dw_frozen_root dw_verbose
     _cert_bool `kept'
     local kept `r(s)'
     _cert_bool `incl'
@@ -1154,7 +1162,7 @@ program define case_regions_append
     _cert_bool `warn_ddd'
     local warn_ddd `r(s)'
     set linesize `ls'
-    _cert_json, id(regions_append) body(`"{"weight_column": `byw', "population": `pop', "rows": `rows', "country_rows_kept": `kept', "columns_include_input": `incl', "unmapped_warning_envelope": `warn_env', "unmapped_warning_names_ddd": `warn_ddd', "not_a_frame": null, "missing_column": `misscol', "reserved_value_name": `reserved', "missing_weight_column": `missw', "release_without_columns": `norel', "one_grouping": `one'}"')
+    _cert_json, id(regions_append) body(`"{"weight_column": `byw', "population": `pop', "rows": `rows', "country_rows_kept": `kept', "columns_include_input": `incl', "unmapped_warning_envelope": `warn_env', "unmapped_warning_names_ddd": `warn_ddd', "missing_column": `misscol', "reserved_value_name": `reserved', "missing_weight_column": `missw', "release_without_columns": `norel', "one_grouping": `one'}"')
 end
 
 * ---- Deposit and staging (v0.16.0) ---------------------------------------

@@ -36,7 +36,7 @@
 | `dw_nestweight` | `nestweight_redistribute` | `nestweight_redistribute` | `nestweight_redistribute` |
 | `dw_pop` | `pop_from_cache` | `pop_from_cache` | `pop_from_cache` |
 | `dw_groupings` | `region_map` | `region_map` | `region_map` |
-| `dw_aggregate_groupings` | `regions_append` | `regions_append` | `regions_append` |
+| `dw_aggregate_groupings` | `regions_append`, `regions_not_a_frame` | `regions_append`, `regions_not_a_frame` | `regions_append`; gap: `regions_not_a_frame` |
 | `dw_regions` | `regions_old_name` | — | — |
 | `cso_toolkit_check` | `vendor_check_target` | `vendor_check_target` | `vendor_check_target` |
 | `cso_toolkit_diff` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` |

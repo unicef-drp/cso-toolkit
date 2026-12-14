@@ -1129,7 +1129,7 @@
     "cso_toolkit_update": "syntax [anything(name=tag)] [, ADD(string) BRanch(string) TESTcommand(string) noTEST DRYrun TOOLKITsource(string)]",
     "dw_aggregate_data": "syntax , value(string) weight(string) by(string) [method(string) noglobal popcoverage countrycoverage]",
     "dw_aggregate_data_v2": "syntax , value(string) weight(string) by(string) [method(string) countryid(string) noglobal globallabel(string asis) coveragethreshold(string) nopopcoverage nocountrycoverage totalpopulation numberaffected novalidate]",
-    "dw_aggregate_groupings": "syntax , value(string) weight(string) [method(string) groupings(string asis) by(string) ref(string)]",
+    "dw_aggregate_groupings": "syntax , value(string) [weight(string) method(string) groupings(string asis) by(string) ref(string)]",
     "dw_api_cached": "syntax anything(name=args id=\"api and cache_key\") [, EXT(string) ]",
     "dw_api_fetch": "syntax anything(name=api id=\"api\") , CACHEkey(string) [ EXT(string) REFRESH URL(string) OWNERrepo(string) REF(string) PATH(string) IDvars(string) METAdata(string asis) TAKEover ]",
     "dw_api_inventory": "syntax [anything(name=only id=\"api\")]",

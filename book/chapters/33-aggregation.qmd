@@ -231,7 +231,7 @@ The function returns the input with one new column, `new_weight` (default `"weig
 
 The last three helpers wrap the workflow of population denominators and groups of countries. `dw_pop` fetches through `dw_api_fetch`, so it inherits [the external-API contract](32-external-api.qmd) exactly: a producer session may fetch and cache, a reviewer session reads the cache and never goes to the network. `dw_groupings` reads a frozen remote file, under the rule of [`dw_use` with a URL](31-io.qmd): reviewer mode alone forbids its fetch, and `dw_apis_allowed` is not consulted. `dw_aggregate_groupings` uses both.
 
-Stata has `dw_groupings`, `dw_aggregate_groupings` and `dw_pop`, and none of them fetches: `dw_groupings` reads the frozen file and `dw_pop` the cached World Bank fetch that a producer fetched with R or Python and deposited. Stata's `dw_aggregate_groupings` also takes the weight as a variable. The differences are noted below where they apply.
+Stata has `dw_groupings`, `dw_aggregate_groupings` and `dw_pop`, and none of them fetches: `dw_groupings` reads the frozen file and `dw_pop` the cached World Bank fetch that a producer fetched with R or Python and deposited. Stata's `dw_aggregate_groupings` weights by that cached population, as R and Python do. The differences are noted below where they apply.
 
 ### `dw_pop`: population denominators
 
@@ -353,10 +353,9 @@ alt = dw_aggregate_groupings(national, value="OBS_VALUE", weight="births_under5"
 ```stata
 dw_use , filename("dw_ed_edu.csv") path("$teamsWrkData/ed")
 
-* Stata has no dw_pop: merge the population first, then name it
-dw_aggregate_groupings, value(OBS_VALUE) weight(population)
-dw_aggregate_groupings, value(OBS_VALUE) weight(population) ///
-    groupings(UNICEF_REP_REG_GLOBAL)
+* The default weight is the cached World Bank population (dw_pop)
+dw_aggregate_groupings, value(OBS_VALUE)
+dw_aggregate_groupings, value(OBS_VALUE) groupings(UNICEF_REP_REG_GLOBAL)
 dw_aggregate_groupings, value(OBS_VALUE) weight(births_under5)
 ```
 :::
@@ -364,12 +363,12 @@ dw_aggregate_groupings, value(OBS_VALUE) weight(births_under5)
 It runs five steps:
 
 1. **Resolve the map.** It calls `dw_groupings(groupings = groupings, ref = ref)`, with the three derived groups. `groupings = NULL` (the default) keeps every grouping; `refresh_metadata = TRUE` fetches the release again in producer mode. A group code that sits in two groupings of a release is refused until you name one grouping.
-2. **Attach the weight.** With `weight = "population"` (the default), `dw_pop()` supplies World Bank denominators, merged on `REF_AREA` and `TIME_PERIOD` when the data has `TIME_PERIOD`, and on `REF_AREA` alone otherwise. Where the World Bank has not yet published a year, the country's latest population fills in. Any other string names a weight column that must already be in `data`. In Stata `weight()` always names a variable: merge the `dw_pop` result on `REF_AREA` and `TIME_PERIOD` first, then `weight(OBS_VALUE)` (or the name you gave it) uses it; a name with no variable stops, with a fix.
+2. **Attach the weight.** With `weight = "population"` (the default), `dw_pop()` supplies World Bank denominators, merged on `REF_AREA` and `TIME_PERIOD` when the data has `TIME_PERIOD`, and on `REF_AREA` alone otherwise. Where the World Bank has not yet published a year, the country's latest population fills in. Any other string names a weight column that must already be in `data`. Stata does the same with `weight(population)`, its default too, reading the population with `dw_pop`; the cache must be there, since Stata does not fetch it (a missing cache stops, with a fix).
 3. **Join the data to the map.** A country counts once in each group it belongs to. Country codes that are in no group are excluded with a warning that names them, not dropped silently.
 4. **Aggregate per group** with `dw_aggregate_data_v2(by = c("GROUP", by), global = FALSE, validate = FALSE, method = method)`. The aggregator adds no global row of its own; with every grouping, the world rows come from the map (`WORLD_UNICEF`, `UNICEF_REPORTING_REGIONS`). There is no `coverage_threshold`: every group value is returned, so check `Pop_Covered` before you publish one.
 5. **Stack.** The group rows are made to match the input (`GROUP` becomes `REF_AREA`, `Aggregate` becomes your `value` column) and appended to the original rows. Group rows also carry the coverage columns (`Pop_Covered`, `Country_Coverage`, ...), left missing on the country rows.
 
-The arguments are `data`, `value`, `weight` (default `"population"`), `method` (passed to the aggregator, default `"weighted_mean"`), `groupings` (grouping codes; default `NULL`/`None`, every grouping), `by` (the columns kept within each group, default `c("INDICATOR", "TIME_PERIOD")`), `refresh_metadata` and `ref` (the full commit hash of the release; default `NULL`/`None`, the toolkit's default release). R and Python use the same names and defaults. Stata takes `value()`, `weight()` (required, a variable), `method()`, `groupings()`, `by()` and `ref()`, with the same defaults, and has no `refresh_metadata` because it never fetches. Python raises `TypeError` for a `data` that is not a data frame and `ValueError` for the other refusals; the release fetch refused in reviewer mode is a `PermissionError`.
+The arguments are `data`, `value`, `weight` (default `"population"`), `method` (passed to the aggregator, default `"weighted_mean"`), `groupings` (grouping codes; default `NULL`/`None`, every grouping), `by` (the columns kept within each group, default `c("INDICATOR", "TIME_PERIOD")`), `refresh_metadata` and `ref` (the full commit hash of the release; default `NULL`/`None`, the toolkit's default release). R and Python use the same names and defaults. Stata takes `value()`, `weight()` (`population` or a variable), `method()`, `groupings()`, `by()` and `ref()`, with the same defaults, and has no `refresh_metadata` because it never fetches. Python raises `TypeError` for a `data` that is not a data frame and `ValueError` for the other refusals; the release fetch refused in reviewer mode is a `PermissionError`.
 
 Every grouping means about 17 groups for each country, so the default takes several times longer than one grouping on a large table. Pass `groupings` when one grouping is all you need.
 
@@ -398,4 +397,4 @@ note <- dw_generate_agg_footnote(
 
 Pass `by = "INDICATOR"` here. After `dw_apply_time_window()` each country's row can come from a different year, so grouping on `TIME_PERIOD` as well (the default) would split each region by year; the regional rows come back with `TIME_PERIOD` missing. The population merge still uses each country's own year.
 
-Python runs the same chain: `dw_apply_time_window(...)`, then `dw_aggregate_groupings(latest, value="OBS_VALUE", by="INDICATOR")`, then `dw_generate_agg_footnote(...)` on the rows with a `Pop_Covered` value. So does Stata, once the population is merged: `dw_apply_time_window, ...`, then `dw_aggregate_groupings, value(OBS_VALUE) weight(population) by(INDICATOR)`, then `dw_generate_agg_footnote, ...` with the coverage figures of a row where `Pop_Covered` is not missing.
+Python runs the same chain: `dw_apply_time_window(...)`, then `dw_aggregate_groupings(latest, value="OBS_VALUE", by="INDICATOR")`, then `dw_generate_agg_footnote(...)` on the rows with a `Pop_Covered` value. So does Stata: `dw_apply_time_window, ...`, then `dw_aggregate_groupings, value(OBS_VALUE) by(INDICATOR)`, then `dw_generate_agg_footnote, ...` with the coverage figures of a row where `Pop_Covered` is not missing.
