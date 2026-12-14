@@ -86,6 +86,9 @@ r/
 │   ├── dw_groupings.R  # the map of groups and member countries
 │   ├── dw_aggregate_groupings.R  # group aggregates; dw_regions (deprecated name)
 │   ├── dw_publish.R    # dw_publish (stub: dry run only)
+│   ├── dw_mkdir.R      # dw_mkdir
+│   ├── dw_map_drive.R  # dw_map_drive (Windows net use)
+│   ├── dw_require_no_api.R  # reviewer-mode API guard
 │   ├── cso_toolkit_sync.R   # check / diff / pull / sync / update
 │   ├── aggregate_data.R     # v1 aggregation (back-compat)
 │   ├── aggregate_data_v2.R  # v2 aggregation + time-window + footnote
@@ -114,6 +117,9 @@ source("r/R/dw_api.R")
 # 2. Set session-level globals (normally done by profile_<repo>.R)
 teamsWrkData <- "/path/to/wrk"
 teamsRawData <- "/path/to/raw"
+# A producer write also needs a Teams or Z: mirror, or it stops:
+teamsWrkDataCanonical <- "/path/to/canonical/wrk"
+teamsRawDataCanonical <- "/path/to/canonical/raw"
 dw_mode <- "producer"
 dw_apis_allowed <- TRUE
 
@@ -153,7 +159,10 @@ returns the table with the group rows appended. It aggregates to every
 grouping unless `groupings` names some. `dw_regions()` is the name it
 had up to v0.14.0: it is deprecated and warns once a session.
 
-Both exist in R only.
+Both exist in R, Python and Stata. Stata's `dw_groupings` reads only
+the frozen release file and never fetches it, and its
+`weight(population)` reads the cached World Bank population with
+`dw_pop`. The deprecated name `dw_regions()` exists in R only.
 
 ## Mode contract (R side)
 
@@ -166,16 +175,19 @@ and [`docs/roles_and_workflow.md`](../docs/roles_and_workflow.md).
 
 ## Error envelope
 
-Every `stop()` / `warning()` in the package emits the three-part
-**WHAT / Why / Fix** envelope:
+Errors and warnings carry a `[cso_toolkit.<func>]` prefix, say what
+went wrong, and end with a `Fix:` line; most also give the reason
+(`Why`). For example:
 
 ```text
-[cso_toolkit.dw_save] Reviewer mode forbids writes under canonical: /path
-  Reviewer sessions must keep canonical deposits read-only to preserve
-  vintage permanence; writes go to the sandbox.
-  Fix:
-    1. Resolve a sandbox path instead, OR
-    2. If this is a deliberate DBM bootstrap, pass `allow_canonical_write = TRUE`.
+[cso_toolkit.dw_save] Reviewer mode forbids writes to canonical (Teams) deposit: /path
+ Reviewer sessions must keep canonical / Z: deposits read-only to preserve
+ vintage permanence; writes go to the local repo sandbox.
+ Fix:
+ 1. Resolve a sandbox path instead (the profile's `teamsWrkData` should
+    point there in reviewer mode), OR
+ 2. If this is a deliberate Database Manager bootstrap, pass
+    `allow_canonical_write = TRUE`.
 ```
 
 The leading `[cso_toolkit.<func>]` prefix is grep-friendly — search the
@@ -193,7 +205,7 @@ devtools::test(".")
 # Tests live at tests/testthat/test-*.R, one file per function or
 # area; shared fixtures in tests/testthat/helper-*.R; the
 # `expect_envelope()` helper checks that a raise carries the
-# three-part WHAT/Why/Fix shape.
+# `[cso_toolkit.<func>]` prefix and a `Fix:` line.
 
 # 2. R CMD check (runs the testthat suite automatically because
 #    testthat is in Suggests + tests/testthat.R is the entry point)
@@ -226,8 +238,8 @@ test_that("dw_is_canonical rejects sibling-prefix paths (regression)", {
 The `local_state(...)` fixture in `tests/testthat/helper-state.R`
 sets `.GlobalEnv` bindings for the test's lifetime and restores them
 on test exit. Use `expect_envelope(err, function_name = "dw_save")`
-to assert error messages follow the toolkit's `[cso_toolkit.<func>]
-WHAT.\n  Why: ...\n  Fix: ...` shape.
+to assert that an error carries the `[cso_toolkit.<func>]` prefix
+(with that function name) and a `Fix:` line.
 
 ## See also
 

@@ -1,9 +1,8 @@
 # Roles and Workflow
 
-> Canonical source: `00_documentation/roles_and_workflow.md`.
-> Book chapter at `book/chapters/<NNN>-roles-and-workflow.qmd` includes
-> this file via Quarto's `{{< include >}}` shortcode — don't edit two
-> places.
+> Canonical source: this file. Consumers keep a vendored copy (for
+> example in `00_documentation/`). The handbook chapter "Roles and the
+> mode contract" covers the same ground for readers.
 
 ## Three roles in the DW-Production lifecycle
 
@@ -165,7 +164,7 @@ The Database Manager. Owns the deposit.
    - Writes staging to `060/011_rawdata/<sector>/output/final/<sector>_tocopy.<ext>`
    - On non-stable branch: writes to `branches/<slug>/`
 4. **Run compare-vs-prior-vintage**: `dw_compare(current = tocopy, reference = teamsWrkData/dw_<sector>.csv, ...)`.
-5. **Complete the pre-deposit checklist**: `tools/dbm_submission_template.md`.
+5. **Complete the pre-deposit checklist**: `templates/dbm_submission_template.md` (copied per submission to `00_documentation/deposit_reviews/`).
 6. **Promote**: copy `<sector>_tocopy.csv` to `013_wrkdata/dw_<sector>.csv`. (Future: a `make promote-<sector>` target; currently manual.)
 7. **Mirror to Z:**: automatic via `dw_io.R` (if mounted); manual rsync as fallback.
 8. **Tag / changelog**: `CHANGELOG.md` updated, optional GitHub release tag.
@@ -191,7 +190,7 @@ Anyone reproducing or validating. The audit / QA role.
 
 The warehouse publisher. Takes blessed outputs from 060 and pushes them into the canonical UNICEF data infrastructure.
 
-This role is not yet codified in `00_functions/`. Documenting the boundary today; helpers are future-scope.
+This role is only partly codified: `dw_publish()` exists as a dry-run stub in R, Python and Stata. Documenting the boundary today; live submission is future scope (#15).
 
 1. **Read from `060.DW-MASTER/01_dw_prep/013_wrkdata/dw_<sector>.csv`** — only after PRODUCER has promoted.
 2. **Pre-publication gates**:
@@ -208,7 +207,7 @@ This role is not yet codified in `00_functions/`. Documenting the boundary today
    - PRODUCER amends the source data → re-promotes
    - PUBLISHER re-publishes with a corrigendum note
    - SDMX endpoint version-bumps the dataflow
-5. **Future helpers** (not in scope yet): `dw_publish(file, target = "helix" | "sdmx" | "data_portal" | "sowc")`, parallel to `dw_save` / `dw_api_fetch`.
+5. **Helpers**: `dw_publish(path, indicator, vintage, sector, endpoint = "helix", dry_run = TRUE)` is a dry-run stub in all three languages and accepts only `endpoint = "helix"`. Live submission and the other targets wait on #15.
 
 ## Boundaries — what each role MUST NOT do
 
@@ -221,8 +220,7 @@ This role is not yet codified in `00_functions/`. Documenting the boundary today
 ## See also
 
 - `00_functions/README.md` — helper docs (dw_io.R, dw_api.R)
-- `tools/dbm_submission_template.md` — PRODUCER's pre-deposit checklist
-- `book/appendices/d-sector-coverage.qmd` — per-sector reproducibility status (which sectors are at which adoption level)
+- `templates/dbm_submission_template.md` — PRODUCER's pre-deposit checklist
 - `profile_DW-Production.R` — mode contract enforcement
 - `unicef-drp/DW-Production#85` — example of a REVIEWER-filed issue against the PRODUCER role
 - `unicef-drp/DW-Production#88` — adoption-tracker for cross-sector dw_io / dw_api migration

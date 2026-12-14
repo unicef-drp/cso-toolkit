@@ -1,13 +1,14 @@
 # stata/src/ — Stata helpers
 
-The Stata helpers cover the IO and mode-contract surface, the
-collaboration model and onboarding; they mirror the R API contract from [`r/R/`](https://github.com/unicef-drp/cso-toolkit/tree/main/r/R/) so a
+The Stata helpers cover the IO and mode contract, the collaboration
+model, API caches, aggregation, vendoring, profiles, reports and
+scaffolding; they mirror the R API contract from [`r/R/`](https://github.com/unicef-drp/cso-toolkit/tree/main/r/R/) so a
 sector that runs partly in Stata and partly in R uses the same producer
 / reviewer contract on both sides.
 
 ## What's here
 
-### IO helpers (v0.2.0)
+### IO helpers (since v0.2.0; later additions included)
 
 - [`dw_save.ado`](dw_save.ado) — uniform Stata `save` wrapper. Validates
   the target directory, enforces row uniqueness on declared id vars via
@@ -141,7 +142,8 @@ The Stata siblings of R's and Python's sync helpers. They manage the same
 vendored R and Python helpers and the same `.toolkit_manifest.yml` (in
 `$dwFunct`, else `00_functions/`), read releases from a local clone of
 the toolkit through git (`toolkitsource()`, else `CSO_TOOLKIT_ROOT`), and
-are never interactive: a write needs `noconfirm`. Reviewer mode forbids
+are never interactive: a write by `cso_toolkit_pull` or
+`cso_toolkit_sync` needs `noconfirm` (`cso_toolkit_update` takes none). Reviewer mode forbids
 the writes and the network call.
 
 - [`cso_toolkit_check.ado`](cso_toolkit_check.ado) — the pin against a
@@ -241,7 +243,7 @@ memory, and every command leaves the data as they were on error:
   Bank population (`weight(population)`, the default, through `dw_pop`)
   or by a variable.
 
-### Mode-contract helpers (v0.4.0, new)
+### Mode-contract helpers (since v0.4.0)
 
 - [`dw_use.ado`](dw_use.ado) — uniform Stata read wrapper. Auto-dispatches
   on `.dta` / `.csv` / `.tsv` (gzipped too) / `.xlsx`. Applies the v0.4.0 mode-branched read
@@ -263,11 +265,12 @@ memory, and every command leaves the data as they were on error:
   Populates `$dw_mode` + the `teams*`, `dwZDrive`/`dwZDriveUNC`, and
   `sandboxRoot` path globals. No external dependency (AppLocker-safe).
   Hard-stops when `dw_mode` is missing or not in `{producer, reviewer}`.
-  Reads only top-level keys (an indent guard skips a nested `datalib:`
-  block in a shared config). Companion help:
+  Reads the user's block (named after the user), then top-level keys
+  as a fallback; `dw_mode` comes from `dw_mode_by_project[<project>]`,
+  else `dw_mode`; another tool's block (e.g. `datalib:`) is ignored. Companion help:
   [`dw_load_config.sthlp`](dw_load_config.sthlp).
 
-### Onboarding helpers (v0.6.0, new)
+### Onboarding helpers (since v0.6.0)
 
 - [`dw_map_drive.ado`](dw_map_drive.ado) — map the team network drive
   (default `Z:`) from `dwZDrive`/`dwZDriveUNC` via `dw_load_config`, using
@@ -288,7 +291,7 @@ family:
 | `dw_compare.ado` | `comparefiles.ado` / `edukit_comparefiles.ado` (Kristoffer Bjärkefur) |
 | `dw_mkdir.ado` | `rmkdir.ado` / `edukit_rmkdir.ado` (Kristoffer Bjärkefur) |
 | `dw_use.ado` | new (cso-toolkit v0.4.0; mirrors `r/R/dw_io.R::dw_use`) |
-| `dw_require_no_api.ado` | new (cso-toolkit v0.4.0; mirrors `r/R/profile_helpers.R`) |
+| `dw_require_no_api.ado` | new (cso-toolkit v0.4.0; mirrors `r/R/dw_require_no_api.R`) |
 | `dw_load_config.ado` | new (cso-toolkit v0.4.0; hand-rolled YAML subset) |
 | `dw_map_drive.ado` | port of datalib `mapzdrive` (cso-toolkit v0.6.0) |
 
@@ -310,7 +313,8 @@ three axes:
 
 ## Installation
 
-Vendored, not installed. From your project's Stata working directory,
+Vendoring is the production model; `net install` (see
+[stata/README.md](../README.md), Option C) also works. From your project's Stata working directory,
 either prepend the cso-toolkit clone to your `adopath`:
 
 ```stata
@@ -343,7 +347,7 @@ with one of the canonical roots will abort with Stata error 459 unless
 the caller passes `allow_canonical_write` (DBM bootstraps only). The
 same is true for any `path()` under `$dwZDrive` as of v0.4.0.
 
-## Status (v0.4.0)
+## History: v0.4.0 (issue #5)
 
 Closed by [issue #5](https://github.com/unicef-drp/cso-toolkit/issues/5):
 

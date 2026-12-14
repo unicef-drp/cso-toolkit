@@ -227,7 +227,8 @@ See the handbook chapter
 ## What's inside — by capability
 
 Every public function, by family, with the languages that have it. R
-and Python have every function except Stata's `dw_load_config`. Stata
+and Python have every function except Stata's `dw_load_config` (and R
+keeps the deprecated name `dw_regions`, which Python does not have). Stata
 has the IO contract, the path, session and collaboration helpers, the
 reviewer no-API gate, the aggregation helpers, the API fetchers, the
 vendoring commands, the profile writer and reviewer, the data report,
@@ -251,7 +252,7 @@ run-level comparison of two outputs from their sidecars.
 | `dw_save` | Write a file by its extension, with a `.provenance.json` sidecar, a uniqueness check and the Z: mirror | ✅ | ✅ | ✅ |
 | `dw_use` | Read a file by its extension; integrity check on canonical reads | ✅ | ✅ | ✅ |
 | `dw_compare` | Compare a dataset with a reference: rows added, removed and changed | ✅ | ✅ | ✅ |
-| `dw_profile_diff` | Where a `dw_compare()` mismatch comes from, column by column | ✅ | ✅ | ✅ (`dw_compare, diagnose`) |
+| `dw_profile_diff` | Where a `dw_compare()` mismatch comes from, column by column | ✅ | ✅ | ✅ (also `dw_compare, diagnose`) |
 | `dw_merge` | Merge with a declared cardinality (`m:1`, `1:1`, `1:m`, `m:m`), checked against the data | ✅ | ✅ | ✅ |
 | `dw_isid` | Check that a key identifies the rows uniquely | ✅ | ✅ | ✅ |
 | `dw_verify_z` | Check a canonical Teams file against its Z: mirror | ✅ | ✅ | ✅ |
@@ -421,12 +422,14 @@ Every `stop()` / `raise` follows a three-part shape so library errors
 are grep-friendly and actionable:
 
 ```text
-[cso_toolkit.dw_save] Reviewer mode forbids writes under canonical: /path
-  Reviewer sessions must keep canonical deposits read-only to preserve
-  vintage permanence; writes go to the sandbox.
-  Fix:
-    1. Resolve a sandbox path instead, OR
-    2. If this is a deliberate DBM bootstrap, pass `allow_canonical_write = TRUE`.
+[cso_toolkit.dw_save] Reviewer mode forbids writes to canonical (Teams) deposit: /path
+ Reviewer sessions must keep canonical / Z: deposits read-only to preserve
+ vintage permanence; writes go to the local repo sandbox.
+ Fix:
+ 1. Resolve a sandbox path instead (the profile's `teamsWrkData` should
+    point there in reviewer mode), OR
+ 2. If this is a deliberate Database Manager bootstrap, pass
+    `allow_canonical_write = TRUE`.
 ```
 
 The leading `[cso_toolkit.<func>]` prefix lets you grep a consumer
@@ -578,7 +581,7 @@ layer runs.
 | **R `testthat` suite** (`r/tests/testthat/`) | Unit + regression coverage for every helper. `expect_envelope()` asserts the `[cso_toolkit.<func>] WHAT / Why / Fix` shape on every raise. |
 | **R `R CMD check`** | Rd syntax, NAMESPACE drift, undefined globals, `\examples{}` blocks. Target: 0 errors / 0 warnings / 0 notes. |
 | **Python pytest suite** (`python/tests/`) | Unit and regression tests for the Python port. CI runs them on Windows, macOS and Linux (`.github/workflows/python-tests.yml`). Local: `pytest python/tests`. |
-| **Stata suites** (`stata/tests/test_*.do`) | Stata's own behaviour: the `dw_save` contract and guards, `dw_collaboration`, `dw_use`, `dw_compare`, `dw_load_config`, `dw_require_no_api`, `dw_map_drive` and the internal helpers. **Not run in CI** (GitHub's runners have no Stata licence): `sh tools/certify` runs them where Stata is installed and records them in the parity certificate. |
+| **Stata suites** (`stata/tests/test_*.do`) | Stata's own behaviour, in 22 suites, one per command family: the IO contract and guards, collaboration, paths and keys, provenance, deposit checks, API caches and fetches, aggregation, vendoring, scaffolding, profiles, reports and the auditor, the help-file examples and use cases. **Not run in CI** (GitHub's runners have no Stata licence): `sh tools/certify` runs them where Stata is installed and records them in the parity certificate. |
 | **Conformance harness** (`conformance/`, `.github/workflows/conformance.yml`) | R and Python round-trip the shared fixture and must agree within 1e-9; runs on push / PR to `main` and `develop`. Stata has no CI job ([#133](https://github.com/unicef-drp/cso-toolkit/issues/133)). |
 | **Parity certificate** (`sh tools/certify`, `.github/workflows/parity-certificate.yml`) | The cross-language cases in `conformance/cases/` run in R, Python and Stata locally; `--record` commits `.parity/<hash>.json`; CI verifies a passing certificate on PRs into `main`. |
 | **Coverage floors** (`tools/coverage.R`, `tools/coverage_gate.py`) | CI measures how much of the R and Python code the tests run, on Linux, and fails below the floors in `tools/coverage_floors.json` (R 90% of lines, Python 85% of lines and branches). Stata is not measured. |
@@ -586,7 +589,7 @@ layer runs.
 | **Python smoke test** (`python/tests/manual/smoke_test.py`) | Round-trip behaviour, provenance sidecar, mode contract, B1–B4 regressions. **Manual-only** — run via `python python/tests/manual/smoke_test.py`. |
 | **Python error-envelope test** (`python/tests/manual/error_envelope_test.py`) | Every public raise carries the standard envelope. **Manual-only.** |
 | **R manual smoke** (`r/tests/manual/check_consumer_side.R`) | End-to-end vendoring scenario against `api.github.com`. **Manual-only.** |
-| **GitHub Actions** (`.github/workflows/r-check.yml`) | Runs `R CMD check` (which invokes the R `testthat` suite) across `ubuntu-latest` (R release + devel), `macos-latest` (release), and `windows-latest` (release) on every push / PR; `.github/workflows/python-tests.yml` runs the Python pytest suite on the same three systems. The Python manual and R-manual layers above are **not run in CI**. |
+| **GitHub Actions** (`.github/workflows/r-check.yml`) | Runs `R CMD check` (which invokes the R `testthat` suite) across `ubuntu-latest` (R release + devel), `macos-latest` (release), and `windows-latest` (release) on pushes and PRs to `main` and `develop` that touch the package (see each workflow's `paths-ignore`); `.github/workflows/python-tests.yml` runs the Python pytest suite on the same three systems. The Python manual and R-manual layers above are **not run in CI**. |
 
 ---
 
@@ -626,8 +629,8 @@ give the detail.
 | Check | R | Python | Stata | Where it runs |
 |---|---|---|---|---|
 | **Unit tests**: each function's results, options and refusals | `testthat` (`r/tests/testthat/`) | `pytest` (`python/tests/`) | do-file suites (`stata/tests/`) | R and Python: CI on Windows, macOS and Linux. Stata: locally, in the parity certificate (CI runners have no Stata licence) |
-| **Regression tests**: a fixed bug stays fixed; new ones are named `REG-<issue>` in every language | ✓ | ✓ | ✓ | With the unit tests |
-| **Error envelopes**: every refusal says what failed, why, and how to fix it (`[cso_toolkit.<function>] …`) | ✓ | ✓ | — | With the unit tests |
+| **Regression tests**: a fixed bug stays fixed; new ones are named `REG-<issue>` (Stata tags them with the issue number) | ✓ | ✓ | ✓ | With the unit tests |
+| **Error envelopes**: every refusal says what failed, why, and how to fix it (`[cso_toolkit.<function>] …`) | ✓ | ✓ | ✓ | With the unit tests |
 | **Package check** | `R CMD check`, target 0 errors / 0 warnings / 0 notes, on R release and devel | — | — | CI |
 | **Coverage floor**: the share of code the tests run, which CI will not let fall | ≥ 90% of lines (`covr`) | ≥ 85% of lines and branches (`coverage.py`) | not measured | CI, Linux ([`tools/coverage_floors.json`](tools/coverage_floors.json)) |
 | **Parity cases**: the same call gives the same result in every language that has the function | ✓ | ✓ | ✓ | `sh tools/certify --record` commits a certificate (`.parity/`); CI requires a passing one on pull requests into `main` |

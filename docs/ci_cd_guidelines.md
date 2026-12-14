@@ -12,7 +12,7 @@ and, by default, run only by hand and on release pull requests into
 [`templates/testthat/`](../templates/testthat/), and the `.gitignore` rules
 the hygiene checks enforce are in
 [`gitignore_guidelines.md`](gitignore_guidelines.md). The handbook chapter
-*Continuous integration and repository hygiene* summarises the same
+*Checks and CI* summarises the same
 material.
 
 ## Design principles
@@ -97,7 +97,7 @@ GitHub Actions template that runs the same check.
 | Repository hygiene: large files | `large-files` | `ci-hygiene.yml` | Fails on any tracked file over 50 MB (`MAX_FILE_MB`). GitHub warns at 50 MB and rejects at 100 MB. |
 | Secret scan | `secret-scan` | `ci-hygiene.yml` | Runs [gitleaks](https://github.com/gitleaks/gitleaks) over the full history with findings redacted. Locally it runs when `gitleaks` is on the PATH and is skipped (`[SKIP]`) otherwise; in CI the workflow installs the pinned binary and a missing one fails. (The gitleaks GitHub Action needs a licence key on organisation repos; the binary does not.) GitHub's own secret scanning and push protection are worth turning on too where available: free on public repos, part of GitHub Secret Protection on private ones. |
 | Provenance sidecar validation | `sidecars` | `ci-hygiene.yml` | Every tracked `*.provenance.json` parses, and has the core keys `path`, `format`, `written_at`, `dw_mode` and a 64-hex `sha256`. Stata sidecars (`format: dw_save.provenance/1`) need `datasignature` instead of `sha256`; API-fetch sidecars need `url`, `fetched_at`, `dw_mode`, `sha256` ([Appendix B](https://unicef-drp.github.io/cso-toolkit/handbook/appendices/b-provenance-schema.html)). **Hashes are not re-computed here**, because the data are not in the repo; they are verified in reviewer mode (`dw_provenance_read()`, `dw_check_deposit()`, `dw_provenance_diff()`). |
-| Contract audit | `contract-audit` | [`ci-contract-audit.yml`](../templates/workflows/ci-contract-audit.yml) | Sources the vendored `00_functions/dw_io.R` and `test_scripts.R` and runs `dw_test_scripts()` over `AUDIT_PATHS`: any raw IO or HTTP call that should go through a `dw_*` wrapper fails, or, with `AUDIT_MODE = "advisory"` (the setting for a new research project), is listed as a warning without failing the run ([handbook chapter 43](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/43-contract-auditor-ci.html)). Uses the vendored copy, so it audits with the pinned vintage. R only; the Python variant is in chapter 43; Stata has no auditor. |
+| Contract audit | `contract-audit` | [`ci-contract-audit.yml`](../templates/workflows/ci-contract-audit.yml) | Sources the vendored `00_functions/dw_io.R` and `test_scripts.R` and runs `dw_test_scripts()` over `AUDIT_PATHS`: any raw IO or HTTP call that should go through a `dw_*` wrapper fails, or, with `AUDIT_MODE = "advisory"` (the setting for a new research project), is listed as a warning without failing the run ([handbook chapter *Checks and CI*](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/checks-and-ci.html)). Uses the vendored copy, so it audits with the pinned vintage. The check in `tools/check.R` is R only; the Python (`dw_test_scripts()` on `.py` files) and Stata (`dw_test_scripts` on `.do` and `.ado` files) auditors are described in the same chapter. |
 | Toolkit vintage | `vintage` | `ci-contract-audit.yml` | `00_functions/.toolkit_manifest.yml` exists, parses, has `source`, `pulled_version`, `vendored`, and every `vendored:` file is present; then `cso_toolkit_check()` runs offline in reviewer mode and the check fails if `pulled_version` is behind `target_version` (needs the v0.10.0+ `cso_toolkit_sync.R`). A newer upstream tag is not a failure: refreshing is the producer's decision ([chapter 44](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/44-versioning-release.html)). |
 
 ### Tier 1: repos with code
@@ -167,7 +167,7 @@ is git's tree ID with `.checks/` left out. The pre-push hook (verify mode)
 refuses a push without a passing record; the workflow
 [`templates/workflows/check-record.yml`](../templates/workflows/check-record.yml),
 on by default for pull requests into `develop` and `main`, verifies it in
-about 10 seconds without R. Handbook chapter 45, "Check records", has the
+about 10 seconds without R. The handbook chapter *Checks and CI*, section "Check records", has the
 details, the branch-protection settings and the Windows note.
 
 **Pre-push hook.** [`templates/hooks/pre-push`](../templates/hooks/pre-push)
