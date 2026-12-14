@@ -43,7 +43,7 @@
   ],
   "language": "eng",
   "version": "0.16.0",
-  "publication_date": "2026-12-13",
+  "publication_date": "2026-12-14",
   "related_identifiers": [
     { "identifier": "https://github.com/unicef-drp/cso-toolkit", "relation": "isSupplementTo" },
     { "identifier": "https://unicef-drp.github.io/cso-toolkit/handbook/", "relation": "isIdenticalTo" }
