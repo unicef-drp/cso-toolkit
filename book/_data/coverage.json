@@ -216,10 +216,10 @@
       "stata": "Yes: the branch, the commit and the PR text in `r()`; `testcommand()` or `notest`"
     },
     "dw_profile_create": {
-      "stata": "n/a"
+      "stata": "Yes: writes `profile_<repo>.do`; `nodwmode`, `zdrivecheck`, `title()`, `author()`, `replace`"
     },
     "dw_profile_review": {
-      "stata": "n/a"
+      "stata": "Yes: the same ten checks on a profile do-file, returned in `r()`"
     },
     "dw_create_sector_script": {
       "stata": "n/a"
@@ -238,19 +238,19 @@
       "chapter": "40-new-repository"
     },
     "dw_generate_markdown_report": {
-      "stata": "n/a",
+      "stata": "Yes: `country()`, `year()`, `indicator()` and `value()` name the columns",
       "chapter": "checks-and-ci"
     },
     "dw_process_all_csv_files": {
       "r": "Yes (folder mode of the report)",
-      "stata": "n/a",
+      "stata": "Yes",
       "chapter": "checks-and-ci"
     },
     "dw_test_scripts": {
       "label": "`dw_test_scripts` (contract auditor)",
       "r": "Yes (`.R` scripts)",
       "python": "Yes (`.py` scripts)",
-      "stata": "n/a (no Stata auditor)",
+      "stata": "Yes (`.do` / `.ado` scripts)",
       "chapter": "checks-and-ci"
     },
     "dw_load_config": {

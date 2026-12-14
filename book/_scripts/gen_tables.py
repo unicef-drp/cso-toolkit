@@ -141,13 +141,17 @@ def api_keys() -> dict:
 
 
 def audit_rules() -> dict:
-    """{id: {"family": str, "r": msg or None, "python": msg or None}}"""
+    """{id: {"family": str, "r": msg or None, "python": msg or None, "stata": msg or None}}"""
     rules: dict = {}
+
+    def entry(rid, fam):
+        return rules.setdefault(rid, {"family": fam, "r": None, "python": None, "stata": None})
+
     r_src = (REPO / "r" / "R" / "test_scripts.R").read_text(encoding="utf-8")
     for rid, fam, body in re.findall(
             r'list\(id = "([^"]+)",\s*family = "([^"]+)",(.*?)suggest =', r_src, flags=re.S):
         msg = re.search(r'message = "([^"]*)"', body)
-        rules.setdefault(rid, {"family": fam, "r": None, "python": None})["r"] = (
+        entry(rid, fam)["r"] = (
             msg.group(1) if msg else "")
     tree = ast.parse((REPO / "python" / "src" / "test_scripts.py").read_text(encoding="utf-8"))
     for node in ast.walk(tree):
@@ -158,7 +162,19 @@ def audit_rules() -> dict:
             rid = ast.literal_eval(kw["id"])
             fam = ast.literal_eval(kw["family"])
             msg = ast.literal_eval(kw["message"]) if "message" in kw else ""
-            rules.setdefault(rid, {"family": fam, "r": None, "python": None})["python"] = msg
+            entry(rid, fam)["python"] = msg
+    # Stata: each rule is a row `R = R \ ("id", "family", <pattern>,` in _dwts_rules();
+    # its message is the first string on the first following line that opens with one.
+    ado = (REPO / "stata" / "src" / "dw_test_scripts.ado").read_text(encoding="utf-8")
+    body = ado.split("string matrix _dwts_rules()", 1)[1].split("return(R)", 1)[0]
+    for block in re.split(r"\n\s*R = R \\ ", body)[1:]:
+        head, *rest = block.split("\n")
+        m = re.match(r'\("([^"]+)", "([^"]+)",', head)
+        if not m:
+            continue
+        msg = next((re.match(r'"([^"]*)"', ln.strip()).group(1)
+                    for ln in rest if ln.strip().startswith('"')), "")
+        entry(m.group(1), m.group(2))["stata"] = msg
     return rules
 
 
@@ -355,21 +371,26 @@ def render_api(keys: dict, notes: dict, errors: list) -> str:
 
 
 def render_rules(rules: dict) -> str:
-    lines = [HEADER, "| Rule | Family | R | Python | What it flags |", "|---|---|---|---|---|"]
+    lines = [HEADER, "| Rule | Family | R | Python | Stata | What it flags |",
+             "|---|---|---|---|---|---|"]
     order = sorted(rules, key=lambda r: (rules[r]["family"], r))
+    names = {"r": "R", "python": "Python", "stata": "Stata"}
     for rid in order:
         v = rules[rid]
-        if v["r"] and v["python"] and v["r"] != v["python"]:
-            msg = f"R: {v['r']} Python: {v['python']}"
+        msgs = [(names[lg], v.get(lg)) for lg in ("r", "python", "stata") if v.get(lg)]
+        if len({m for _, m in msgs}) > 1:
+            msg = " ".join(f"{n}: {m}" for n, m in msgs)
         else:
-            msg = v["r"] or v["python"] or ""
-        lines.append(f"| `{rid}` | {v['family']} | {'Yes' if v['r'] is not None else '—'} | "
-                     f"{'Yes' if v['python'] is not None else '—'} | {md_escape(msg)} |")
+            msg = msgs[0][1] if msgs else ""
+        yes = " | ".join("Yes" if v.get(lg) is not None else "—" for lg in ("r", "python", "stata"))
+        lines.append(f"| `{rid}` | {v['family']} | {yes} | {md_escape(msg)} |")
     n_r = sum(1 for v in rules.values() if v["r"] is not None)
     n_py = sum(1 for v in rules.values() if v["python"] is not None)
+    n_st = sum(1 for v in rules.values() if v.get("stata") is not None)
     lines.append("")
-    lines.append(f"R has {n_r} rules and Python {n_py}; ids are shared where the call is the same "
-                 "in spirit, so a `# cso-allow:` directive reads the same in both.")
+    lines.append(f"R has {n_r} rules, Python {n_py} and Stata {n_st}; ids are shared where the call "
+                 "is the same in spirit, so a `cso-allow:` directive reads the same in each "
+                 "(`#` in R and Python, `//` or `*` in Stata).")
     return "\n".join(lines) + "\n"
 
 

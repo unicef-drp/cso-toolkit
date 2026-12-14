@@ -510,6 +510,39 @@ cso_toolkit_pull v0.2.0, noconfirm toolkitsource("$tempdir/cso-toolkit")
 assert "`r(action1)'" == "updated"
 global dwFunct ""
 
+* dw_profile_create, dw_profile_review, dw_generate_markdown_report,
+* dw_process_all_csv_files, dw_test_scripts
+global dw_mode "producer"
+_dw_files mkdir "$tempdir/review/data"
+_dw_files mkdir "$tempdir/review/scripts"
+dw_profile_create My-Sector-Project, title("My Sector Project") outputpath("$tempdir/review")
+confirm file "$tempdir/review/profile_My-Sector-Project.do"
+dw_profile_create DW-Production, title("UNICEF DW Production") zdrivecheck outputpath("$tempdir/review") replace
+dw_profile_review "$tempdir/review/profile_My-Sector-Project.do"
+assert r(nfail) == 0
+dw_profile_review "$tempdir/review/profile_My-Sector-Project.do", norequiredwmode requirezdrive
+assert r(nfail) == 1 & "`r(status8)'" == "fail"
+clear
+quietly set obs 4
+gen str3 REF_AREA = cond(_n <= 2, "AAA", "BBB")
+gen int TIME_PERIOD = 2019 + mod(_n, 2)
+gen str4 INDICATOR = "ED_1"
+gen double OBS_VALUE = 10 * _n
+quietly export delimited using "$tempdir/review/data/ed_rates.csv", replace
+dw_generate_markdown_report "$tempdir/review/data/ed_rates.csv", country(REF_AREA) year(TIME_PERIOD) indicator(INDICATOR) value(OBS_VALUE) outputpath("$tempdir/review/reports")
+confirm file "$tempdir/review/reports/ed_rates.md"
+dw_process_all_csv_files "$tempdir/review/data", country(REF_AREA) year(TIME_PERIOD) indicator(INDICATOR) value(OBS_VALUE) outputpath("$tempdir/review/reports")
+assert r(n) == 1
+mata: _tex_put(st_global("tempdir") + "/review/scripts/01_prep.do", "import delimited " + char(34) + "raw.csv" + char(34) + ", clear" + char(10) + "print(1)" + char(10) + "dw_save, filename(x) path(.) idvars(id)" + char(10))
+dw_test_scripts "$tempdir/review/scripts"
+assert r(N) == 1 & "`r(rule1)'" == "io-import-delimited"
+dw_test_scripts "$tempdir/review/scripts/01_prep.do", customrules(("custom-print" "style" "\bprint\(" "print() in a pipeline script." "use display"))
+assert r(N) == 2 & "`r(rule2)'" == "custom-print"
+dw_test_scripts "$tempdir/review/scripts", clear
+assert _N == 1 & line == 1
+capture noisily dw_test_scripts "$tempdir/review/scripts", erroronviolation
+assert _rc == 459
+
 display as result "PASS: the help-file examples run."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

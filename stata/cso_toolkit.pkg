@@ -18,6 +18,10 @@ d dw_nestweight, dw_groupings, dw_aggregate_groupings), and keep the
 d vendored helpers in step with a release (cso_toolkit_check,
 d cso_toolkit_diff, cso_toolkit_pull, cso_toolkit_sync,
 d cso_toolkit_update).
+d Write and audit a profile do-file (dw_profile_create, dw_profile_review),
+d report on CSV files (dw_generate_markdown_report,
+d dw_process_all_csv_files) and audit do-files for raw IO and network
+d commands (dw_test_scripts).
 d
 d Version: 0.16.0
 d Distribution-Date: 20261213
@@ -79,6 +83,8 @@ f src/dw_fetch_inputs.ado
 f src/dw_fetch_inputs.sthlp
 f src/dw_generate_agg_footnote.ado
 f src/dw_generate_agg_footnote.sthlp
+f src/dw_generate_markdown_report.ado
+f src/dw_generate_markdown_report.sthlp
 f src/dw_groupings.ado
 f src/dw_groupings.sthlp
 f src/dw_is_canonical.ado
@@ -97,8 +103,14 @@ f src/dw_nestweight.ado
 f src/dw_nestweight.sthlp
 f src/dw_pop.ado
 f src/dw_pop.sthlp
+f src/dw_process_all_csv_files.ado
+f src/dw_process_all_csv_files.sthlp
+f src/dw_profile_create.ado
+f src/dw_profile_create.sthlp
 f src/dw_profile_diff.ado
 f src/dw_profile_diff.sthlp
+f src/dw_profile_review.ado
+f src/dw_profile_review.sthlp
 f src/dw_provenance_diff.ado
 f src/dw_provenance_diff.sthlp
 f src/dw_provenance_read.ado
@@ -117,6 +129,8 @@ f src/dw_set_collaboration.ado
 f src/dw_set_collaboration.sthlp
 f src/dw_stage.ado
 f src/dw_stage.sthlp
+f src/dw_test_scripts.ado
+f src/dw_test_scripts.sthlp
 f src/dw_toolkit_version.ado
 f src/dw_toolkit_version.sthlp
 f src/dw_use.ado

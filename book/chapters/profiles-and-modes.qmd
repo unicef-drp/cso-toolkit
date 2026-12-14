@@ -361,9 +361,16 @@ dw_profile_create("DW-Production",
                include_z_drive_check=True,
                overwrite=True)
 ```
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_profile_create My-Sector-Project, title("My Sector Project")
+
+dw_profile_create DW-Production, title("UNICEF DW Production") ///
+    zdrivecheck replace
+```
 :::
 
-Stata has no scaffolder: write the profile do-file by hand, call `dw_load_config` in it, and derive the paths after it returns.
+Stata's `dw_profile_create` writes `profile_<repo>.do` and returns its path in `r(path)`. Its options are the arguments below under Stata names: `title()`, `outputpath()`, `nodwmode` (for `include_dw_mode = FALSE`), `zdrivecheck`, `author()` and `replace`; an existing file without `replace` stops with error 602.
 
 | Argument | Default | Purpose |
 |---|---|---|
@@ -388,6 +395,8 @@ The generated profile opens with a header (title, filename, author, timestamp, a
 7. **Collaboration model.** Calls `dw_collaboration(refresh = TRUE)` when the toolkit is loaded and prints the model read from `cso_project.yml`; otherwise it says the model is resolved on the first `dw_save()`.
 8. **Packages / imports.** The R block lists `dplyr`, `tidyr`, `readr` and `yaml` for you to edit, and never installs anything: a missing package stops the session with the list and the `install.packages()` call to run once. The Python block imports `pandas`.
 9. **Profile sentinel.** Sets `profile_<repo> <- TRUE` (R) or `profile_<repo> = True` (Python) and prints a confirmation. Sector scripts can refuse to run without it.
+
+The Stata profile has the same blocks in do-file form. It sets `version 16`, `set varabbrev off` and `set seed 12345`; reads the user from the environment into `$USERNAME`; sets `$repo_name`, `$rootFolder` (unless already set) and `$projectFolder`; with `zdrivecheck`, sets `$dw_z_available`; and reads the config with `dw_load_config, project("<repo>")`, which resolves your block and `dw_mode` (no YAML read in the profile itself). Unless `nodwmode`, it sets `$dw_apis_allowed` from the mode and prints the agent notice; the guard is the shipped `dw_require_no_api` command, which scripts call with `context()`. It then calls `dw_collaboration, refresh`, stops with error 199 if the toolkit's commands are not installed (`which dw_save`), and sets the sentinel `global profile_<repo> 1`.
 
 Block 6 hides a real difference between the languages. The Python profile imports `cso_toolkit._state` and calls `_cso_state.configure(dw_mode=..., dw_apis_allowed=(dw_mode == "producer"))`, so `dw_save`, `dw_use` and `dw_api_fetch` route by mode. The R profile needs no such call: sourced into the global environment, its `dw_mode` and `dw_apis_allowed` *are* the globals the R helpers read. Block 9 differs too: the Python profile also defines a `log_message()` there, for sector scripts to import.
 
@@ -483,6 +492,12 @@ dw_profile_review("profile_my-project.R", require_dw_mode = FALSE)
 dw_profile_review("profile_DW-Production.py")
 dw_profile_review("profile_my-project.py", require_dw_mode=False)
 ```
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_profile_review "profile_DW-Production.do"
+dw_profile_review "profile_my-project.do", norequiredwmode
+return list
+```
 :::
 
 | # | Check | Fails at | What it looks for |
@@ -497,6 +512,8 @@ dw_profile_review("profile_my-project.py", require_dw_mode=False)
 | 8 | Z: drive availability advisory | `warn`† | `dw_z_available`, or `network_root` assigned a `"Z:` string. |
 | 9 | Collaboration model block | `warn` | `dw_collaboration(`. Missing it is a warning only when the `cso_project.yml` found above the profile sets `multi-producer` (or cannot be read); otherwise the check passes. |
 | 10 | Packages block (R) / Imports block (Python) | `warn` | `requireNamespace(`, `install.packages(` or `library(` (R); an `import` or `from` statement (Python). |
+
+Stata runs the same ten checks, with the same names and verdicts, on a profile do-file, and returns them in `r()`: `r(check#)`, `r(status#)` and `r(detail#)` for each, and the counts `r(npass)`, `r(nwarn)` and `r(nfail)`. It looks for Stata's lines: `global profile_<name> 1` (1); `: env USERNAME` or `USER` (2); `set seed` (3); `dw_load_config`, or `user_config.yml` with `yaml read` (4); `dw_load_config`, which reads the user's block (5); `dw_mode`, `producer` and `reviewer` (6); `dw_require_no_api` (7); `dw_z_available` or a `network_root` of `"Z:` (8); a `dw_collaboration` command (9); and `adopath`, `which`, `net install` or `ssc install` (10, "Packages block"). `norequiredwmode` and `requirezdrive` stand for `require_dw_mode = FALSE` and `require_z_drive_check = TRUE`; a missing file stops with error 601.
 
 \* Checks 6 and 7 drop to `warn` with `require_dw_mode = FALSE`, for a profile that never touches the IO or API helpers. † Check 8 is a `warn` unless `require_z_drive_check = TRUE`, when it becomes a `fail`.
 
