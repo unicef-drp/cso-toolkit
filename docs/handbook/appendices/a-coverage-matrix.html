@@ -686,7 +686,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_default_unicef_allowlist</code></td>
 <td>Yes (remote-URL freeze allowlist)</td>
 <td>Yes</td>
-<td>n/a (no remote-URL reads in Stata)</td>
+<td>Yes: <code>dw_default_unicef_allowlist, set</code> puts the patterns in <code>$dw_url_allowlist</code>, which <code>dw_use</code> checks before it reads a URL</td>
 </tr>
 <tr class="odd">
 <td><code>dw_map_drive</code></td>
@@ -764,7 +764,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_api_fetch</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>Route via R or Python</td>
+<td>Yes: reads any api’s CSV cache; fetches <code>csv</code> and <code>github_raw</code> itself (the other sources route via R or Python)</td>
 </tr>
 <tr class="even">
 <td><code>dw_api_cached</code></td>
@@ -788,11 +788,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_publish</code> (Helix submission)</td>
 <td>Yes: a dry-run stub (<code>dry_run = TRUE</code>, the default, returns a validated payload); <code>dry_run = FALSE</code> stops until live submission lands (#15)</td>
 <td>Yes: the same dry-run stub (<code>dry_run=True</code> returns the validated payload); <code>dry_run=False</code> raises until live submission lands (#15)</td>
-<td>n/a (API-side capability)</td>
+<td>Yes: the same dry-run stub (the payload in <code>r()</code>); <code>live</code> stops until live submission lands (#15)</td>
 </tr>
 </tbody>
 </table>
-<p>The largest gap in the toolkit: <strong>Stata does not fetch from external APIs.</strong> There is no <code>dw_api_fetch</code> in Stata. External data must be pulled in R or Python, which writes the result into the deposit cache (<code>teamsRawData/_apis/&lt;api&gt;/&lt;cache_key&gt;.&lt;ext&gt;</code>, the canonical landing place for fetched upstream data, mirrored to the Z: drive); the Stata pipeline then reads that cache with <code>dw_api_cached</code>, lists it with <code>dw_api_inventory</code>, and reads population with <code>dw_pop</code>.</p>
+<p>The largest gap in the toolkit: <strong>Stata fetches only two of the eleven sources.</strong> Stata’s <code>dw_api_fetch</code> keeps the same cache and mode contract, and reads any source’s CSV cache, but it fetches only <code>csv</code> (a CSV at a URL) and <code>github_raw</code> itself. The other sources must be pulled in R or Python, which writes the result into the deposit cache (<code>teamsRawData/_apis/&lt;api&gt;/&lt;cache_key&gt;.&lt;ext&gt;</code>, the canonical landing place for fetched upstream data, mirrored to the Z: drive). The Stata pipeline then reads that cache with <code>dw_api_fetch</code> or <code>dw_api_cached</code>, lists it with <code>dw_api_inventory</code>, and reads population with <code>dw_pop</code>.</p>
 <p>What Stata <em>does</em> provide is the reviewer-side guard. <code>dw_require_no_api</code> is a preflight gate you place at the top of any <code>.do</code> script that would otherwise reach a live API; in a reviewer session it aborts with error 459 before any network code runs, naming the failing call site via its <code>context()</code> option. So Stata enforces the no-network half of the mode contract even though it cannot perform the network half.</p>
 <div class="callout callout-style-simple callout-warning">
 <div class="callout-body d-flex">
@@ -800,7 +800,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>A Stata-only pipeline cannot acquire fresh upstream data on its own. If your sector runs entirely in Stata, the producer step that hits UIS, SDMX, the World Bank, ILO, UNSD-SDG, or GitHub-raw must be written in R or Python. Plan the language split at design time, not after the fact.</p>
+<p>A Stata-only pipeline can fetch a CSV at a URL or a file from GitHub, but nothing else. If your sector runs entirely in Stata, the producer step that hits UIS, SDMX, the World Bank, ILO or UNSD-SDG must be written in R or Python. Plan the language split at design time, not after the fact.</p>
 </div>
 </div>
 </div>
@@ -817,8 +817,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>                  indicator<span class="op">=</span><span class="st">"SI.POV.DDAY"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>* No dw_api_fetch <span class="kw">in</span> Stata. Pull <span class="kw">in</span> R/Python, then:</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>dw_api_cached wb wb_SI.POV.DDAY</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>* Stata does <span class="kw">not</span> fetch from the World Bank. Pull <span class="kw">in</span> R/Python, then:</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>dw_api_fetch wb, cachekey(wb_SI.POV.DDAY)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -942,35 +942,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>cso_toolkit_check</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a (update by hand; see Vendoring and updates)</td>
+<td>Yes: <code>cso_toolkit_check [tag]</code> returns the versions and <code>r(behind_target)</code> in <code>r()</code>; <code>noquiet</code> prints the box</td>
 </tr>
 <tr class="even">
 <td><code>cso_toolkit_diff</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes: the frame in <code>r()</code>; <code>toolkitsource()</code> names the local clone</td>
 </tr>
 <tr class="odd">
 <td><code>cso_toolkit_pull</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes: <code>dryrun</code>, <code>noconfirm</code> (never interactive) and <code>allowdowngrade</code></td>
 </tr>
 <tr class="even">
 <td><code>cso_toolkit_sync</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes: the pull to the target with the release notes in <code>r(news#)</code></td>
 </tr>
 <tr class="odd">
 <td><code>cso_toolkit_update</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes: the branch, the commit and the PR text in <code>r()</code>; <code>testcommand()</code> or <code>notest</code></td>
 </tr>
 </tbody>
 </table>
-<p>The version-drift helpers are R-and-Python only. They read the consumer’s <code>.toolkit_manifest.yml</code>, ask GitHub for the latest tag, and warn when the pin is behind; <code>cso_toolkit_sync</code> (or <code>_diff</code> + <code>_pull</code>) refreshes the vendored files from a release tag and re-pins the manifest. Stata vendoring pins the same manifest, but the drift check has no Stata sibling — a Stata-only consumer either runs the check from R/Python or compares its <code>pulled_version</code> against the upstream tag list by hand. See <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a> for the manifest schema and upgrade flow.</p>
+<p>The version-drift helpers run in all three languages. They read the consumer’s <code>.toolkit_manifest.yml</code>, ask GitHub for the latest tag (Stata with <code>git ls-remote</code>), and warn when the pin is behind; <code>cso_toolkit_sync</code> (or <code>_diff</code> + <code>_pull</code>) refreshes the vendored files from a release tag and re-pins the manifest. Stata’s commands read the release from a local clone and never ask before writing: a pull that would write needs <code>noconfirm</code>. They update the vendored R and Python helpers; a Stata <code>.ado</code> copy is still updated by hand. See <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a> for the manifest schema and upgrade flow.</p>
 </section>
 <section id="scaffolding-and-contract-auditor" class="level3" data-number="A.3.5">
 <h3 data-number="A.3.5" class="anchored" data-anchor-id="scaffolding-and-contract-auditor"><span class="header-section-number">A.3.5</span> Scaffolding and contract auditor</h3>
@@ -1280,7 +1280,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li><strong>R</strong> is the reference implementation: every capability family, the full format set including <code>.rds</code> and gzipped CSV/TSV, and the only generated reference (<code>.Rd</code> help pages). Its version stamp is v0.16.0, level with Python. If a behaviour is ambiguous, R defines it.</li>
 <li><strong>Python</strong> is a near-complete functional port — core IO (including <code>.pkl</code>), all eleven external-API dispatch keys, aggregation, vintage sync, and scaffolding — with full type hints, but no generated reference site and one R export it lacks, <code>dw_regions</code>, the deprecated name of <code>dw_aggregate_groupings</code> (<code>dw_groupings</code>, <code>dw_aggregate_groupings</code>, <code>dw_publish</code>, <code>dw_verbosity</code>, <code>dw_root</code> and <code>dw_stage</code> now ship in Python too). Its version stamp matches R at 0.16.0, as the three siblings are versioned together.</li>
-<li><strong>Stata</strong> is a deliberately scoped subset: the IO and mode contract for reading <code>.dta</code> / <code>.csv</code> / <code>.tsv</code> / <code>.xlsx</code> and writing <code>.dta</code> / <code>.csv</code> / <code>.tsv</code> (gzipped too), with R’s and Python’s overwrite rule; the paths and keys (<code>dw_root</code>, <code>dw_resolve_path</code>, <code>dw_is_canonical</code>, <code>dw_verify_z</code>, <code>dw_isid</code>, <code>dw_merge</code>); <code>dw_compare</code>; the collaboration model and multi-producer guards (<code>dw_collaboration</code>, <code>dw_save … takeover</code>); <code>dw_map_drive</code>; the reviewer no-API gate; recursive <code>mkdir</code>; <code>dw_verbosity</code>, <code>dw_toolkit_version</code> and config loading — but <strong>no external-API wrapper, no aggregation, no vintage-sync helpers, no contract auditor and no Parquet/binary formats</strong>. It installs with <code>net install</code> (<code>stata/cso_toolkit.pkg</code>) or by copying the files. Its tests (<code>stata/tests/</code>) run locally in the parity certificate, not in CI. It enforces every half of the mode contract it can reach, and routes everything else through R or Python.</li>
+<li><strong>Stata</strong> is a deliberately scoped subset: the IO and mode contract for reading <code>.dta</code> / <code>.csv</code> / <code>.tsv</code> / <code>.xlsx</code> and writing <code>.dta</code> / <code>.csv</code> / <code>.tsv</code> (gzipped too), with R’s and Python’s overwrite rule; the paths and keys (<code>dw_root</code>, <code>dw_resolve_path</code>, <code>dw_is_canonical</code>, <code>dw_verify_z</code>, <code>dw_isid</code>, <code>dw_merge</code>); <code>dw_compare</code>; the collaboration model and multi-producer guards (<code>dw_collaboration</code>, <code>dw_save … takeover</code>); <code>dw_map_drive</code>; the reviewer no-API gate; recursive <code>mkdir</code>; <code>dw_verbosity</code>, <code>dw_toolkit_version</code> and config loading; the API cache readers (<code>dw_api_cached</code>, <code>dw_api_inventory</code>) and <code>dw_api_fetch</code> for the <code>csv</code> and <code>github_raw</code> sources (the other sources are fetched in R or Python), with the remote-URL freeze in <code>dw_use</code>; aggregation (<code>dw_pop</code>, <code>dw_aggregate_data</code>, <code>dw_aggregate_groupings</code>); <code>dw_publish</code>’s dry run; and the vendoring commands — but <strong>no contract auditor and no Parquet/binary formats</strong>. It installs with <code>net install</code> (<code>stata/cso_toolkit.pkg</code>) or by copying the files. Its tests (<code>stata/tests/</code>) run locally in the parity certificate, not in CI. It enforces every half of the mode contract it can reach, and routes everything else through R or Python.</li>
 </ul>
 <p>When you vendor, choose the language that fits the pipeline — and where a Stata pipeline needs a capability this matrix marks “Route via R/Python,” plan that crossing explicitly. <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a> and <a href="../chapters/40-new-repository.html">Starting a repository</a> walk through how to wire a multi-language sector so the crossings are clean.</p>
 </section>

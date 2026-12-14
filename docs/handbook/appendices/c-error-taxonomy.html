@@ -833,8 +833,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.10.0"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>* The vintage-sync <span class="kw">family</span> (cso_toolkit_check / _diff / _pull / _sync) is R + Python</span>
-<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>* only; the Stata sibling has no manifest-sync helper (coverage <span class="fu">matrix</span> appendix).</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check                     <span class="co">// warns if behind the target; logs if behind upstream</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync, toolkitsource(<span class="st">"$TK"</span>) dryrun   <span class="co">// release notes, then what the pull would do</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff, toolkitsource(<span class="st">"$TK"</span>)          <span class="co">// or step by step: what changed</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull v0.10.0, noconfirm toolkitsource(<span class="st">"$TK"</span>)  <span class="co">// refresh the vendored copy to a tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
