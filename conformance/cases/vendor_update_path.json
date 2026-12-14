@@ -219,14 +219,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no vendoring helpers: a Stata consumer vendors by hand."
-    }
-  },
-  "notes": "Each driver builds the upstream repository from `upstream` (git, tags v0.1.0, v0.2.0, annotated v0.10.0, pre-release v0.11.0-rc1) and consumer folders holding 00_functions/ at v0.1.0 with b.R edited and e.R listed under local_edits. Everything is read through toolkit_source: no network. In the re-pinned manifest the commit and date are reported as matching the tag and today, and pulled_by comes from USERNAME/USER, set to certify. Python's interactive check is replaced by False, as Rscript is never interactive.",
+  "gaps": {},
+  "notes": "Each driver builds the upstream repository from `upstream` (git, tags v0.1.0, v0.2.0, annotated v0.10.0, pre-release v0.11.0-rc1) and consumer folders holding 00_functions/ at v0.1.0 with b.R edited and e.R listed under local_edits. Everything is read through toolkit_source: no network. In the re-pinned manifest the commit and date are reported as matching the tag and today, and pulled_by comes from USERNAME/USER, set to certify. Python's interactive check is replaced by False, as Rscript is never interactive. Stata's commands are never interactive, like Rscript: without noconfirm a pull that would write stops with the envelope. The Stata driver cannot unset CSO_TOOLKIT_ROOT, so reviewer_diff_github expects it to be unset in the session that runs certify.",
   "divergences": {}
 }

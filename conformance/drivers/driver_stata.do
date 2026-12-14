@@ -1736,6 +1736,726 @@ program define case_unicef_allowlist
     _cert_json, id(`id') body(`"{"patterns": [`pats'], "matches": [`ms'], `r(s)'}"')
 end
 
+* ---- Vendoring (cso_toolkit_check ... cso_toolkit_update) ------------------
+*
+* As driver_python.py: each case builds the upstream repository from the
+* case's `upstream` (git) and consumer folders holding 00_functions/, then
+* reads everything through toolkitsource(): no network. certify.py runs
+* Stata with USERNAME=certify, so pulled_by is certify (Stata cannot set an
+* environment variable). The case file is read with _dw_json's parser.
+
+mata:
+string scalar _cert_vq(string scalar s)
+{
+    return(char(34) + s + char(34))
+}
+string scalar _cert_vtmp()
+{
+    return(subinstr(st_tempfilename(), char(92), "/"))
+}
+// A JSON string literal: backslash, quote and control characters escaped.
+string scalar _cert_vjs(string scalar s)
+{
+    string scalar t
+    t = subinstr(s, char(92), char(92) + char(92))
+    t = subinstr(t, char(34), char(92) + char(34))
+    t = subinstr(t, char(10), char(92) + "n")
+    t = subinstr(t, char(13), char(92) + "r")
+    t = subinstr(t, char(9), char(92) + "t")
+    // a backtick or quote next to the JSON quotes would read as a compound quote
+    t = subinstr(t, char(96), char(92) + "u0060")
+    t = subinstr(t, char(39), char(92) + "u0027")
+    return(char(34) + t + char(34))
+}
+// An r() scalar; . when it is not there.
+real scalar _cert_vnum(string scalar name)
+{
+    real matrix v
+    v = st_numscalar(name)
+    return(rows(v) ? v : .)
+}
+string scalar _cert_vb(real scalar x)
+{
+    return(x >= . ? "null" : (x ? "true" : "false"))
+}
+string scalar _cert_vjoin(string vector v, string scalar sep)
+{
+    string scalar out
+    real scalar i
+    out = ""
+    for (i = 1; i <= length(v); i++) out = out + (i > 1 ? sep : "") + v[i]
+    return(out)
+}
+string scalar _cert_vdict(string vector k, string vector v)
+{
+    string rowvector p
+    real scalar i
+    p = J(1, 0, "")
+    for (i = 1; i <= length(k); i++) p = p, _cert_vjs(k[i]) + ": " + v[i]
+    return("{" + _cert_vjoin(p, ", ") + "}")
+}
+string scalar _cert_vlist(string vector v)
+{
+    return("[" + _cert_vjoin(v, ", ") + "]")
+}
+string scalar _cert_vstrs(string vector v)
+{
+    string rowvector p
+    real scalar i
+    p = J(1, 0, "")
+    for (i = 1; i <= length(v); i++) p = p, _cert_vjs(v[i])
+    return(_cert_vlist(p))
+}
+string rowvector _cert_vsplit(string scalar s, string scalar sep)
+{
+    string rowvector out
+    string scalar t
+    real scalar i
+    out = J(1, 0, "")
+    t = s
+    while ((i = strpos(t, sep)) > 0) {
+        out = out, substr(t, 1, i - 1)
+        t = substr(t, i + strlen(sep), .)
+    }
+    return((out, t))
+}
+// Run a command line; stdout bytes in out; 1 on success.
+real scalar _cert_vsh(string scalar cmd, string scalar out)
+{
+    string scalar o, e, st, s
+    real scalar i
+    o = _cert_vtmp()
+    e = _cert_vtmp()
+    st = _cert_vtmp()
+    // a shell that left no status file did not start: try twice more
+    for (i = 1; i <= 3; i++) {
+        stata("quietly shell set GIT_TERMINAL_PROMPT=0&& " + cmd + " >" + _cert_vq(o) + " 2>" +
+            _cert_vq(e) + " && echo __OK__>" + _cert_vq(st) + " || echo __FAIL__>" + _cert_vq(st))
+        if (fileexists(st)) break
+    }
+    out = (fileexists(o) ? _cert_bytes(o) : "")
+    s = (fileexists(st) ? _cert_bytes(st) : "")
+    if (!strpos(s, "__OK__") & fileexists(e)) errprintf("%s\n", _cert_bytes(e))
+    return(strpos(s, "__OK__") > 0)
+}
+string scalar _cert_vstrip(string scalar s)
+{
+    return(ustrregexra(ustrregexra(s, "^\s+", ""), "\s+$", ""))
+}
+// driver_python.py's _git(): the certify identity, output stripped; stops on failure.
+string scalar _cert_vgit(string scalar d, string scalar args)
+{
+    string scalar out
+    if (!_cert_vsh("git -C " + _cert_vq(d) + " -c user.name=certify -c user.email=certify@example.org" +
+        " -c core.autocrlf=false -c tag.gpgsign=false -c commit.gpgsign=false " + args, out)) {
+        errprintf("git %s failed in %s\n", args, d)
+        exit(459)
+    }
+    return(_cert_vstrip(out))
+}
+void _cert_vmk(string scalar p)
+{
+    string rowvector parts
+    string scalar acc
+    real scalar i
+    parts = _cert_vsplit(p, "/")
+    acc = ""
+    for (i = 1; i <= cols(parts); i++) {
+        acc = (i == 1 ? parts[1] : acc + "/" + parts[i])
+        if (parts[i] == "" | (i == 1 & strpos(parts[1], ":"))) continue
+        if (!direxists(acc)) (void) _mkdir(acc)
+    }
+}
+void _cert_vput(string scalar d, string scalar rel, string scalar text)
+{
+    string scalar f
+    f = d + "/" + rel
+    _cert_vmk(substr(f, 1, strrpos(f, "/") - 1))
+    _cert_put(f, text)
+}
+// The bytes of a file at a commit (git cat-file blob), exactly.
+string scalar _cert_vblob(string scalar d, string scalar spec)
+{
+    string scalar out
+    if (!_cert_vsh("git -C " + _cert_vq(d) + " cat-file blob " + spec, out)) {
+        errprintf("no blob %s\n", spec)
+        exit(459)
+    }
+    return(out)
+}
+string scalar _cert_vget(string scalar k)
+{
+    external transmorphic _cert_vA
+    return(asarray(_cert_vA, k)[2])
+}
+// The keys under prefix (an object's members), sorted.
+string colvector _cert_vmembers(string scalar prefix)
+{
+    external transmorphic _cert_vA
+    string colvector K, out
+    real scalar i
+    K = asarray_keys(_cert_vA)
+    out = J(0, 1, "")
+    for (i = 1; i <= rows(K); i++) {
+        if (substr(K[i], 1, strlen(prefix)) == prefix & strlen(K[i]) > strlen(prefix)) {
+            out = out \ substr(K[i], strlen(prefix) + 1, .)
+        }
+    }
+    return(rows(out) ? sort(out, 1) : out)
+}
+string scalar _cert_vupstream(string scalar d)
+{
+    string scalar up, tag, pre
+    string colvector w
+    real scalar n, k, i, nd
+    up = d + "/upstream"
+    _cert_vmk(up)
+    (void) _cert_vgit(up, "init --quiet")
+    n = strtoreal(_cert_vget("upstream"))
+    for (k = 1; k <= n; k++) {
+        pre = "upstream[" + strofreal(k) + "]"
+        tag = _cert_vget(pre + ".tag")
+        w = _cert_vmembers(pre + ".write.")
+        for (i = 1; i <= rows(w); i++) _cert_vput(up, w[i], _cert_vget(pre + ".write." + w[i]))
+        nd = strtoreal(_cert_vget(pre + ".delete"))
+        for (i = 1; i <= nd; i++) unlink(up + "/" + _cert_vget(pre + ".delete[" + strofreal(i) + "]"))
+        (void) _cert_vgit(up, "add -A")
+        (void) _cert_vgit(up, "commit --quiet -m " + tag)
+        if (_cert_vget(pre + ".annotated") == "true") (void) _cert_vgit(up, "tag -a " + tag + " -m " + tag)
+        else (void) _cert_vgit(up, "tag " + tag)
+    }
+    return(up)
+}
+// driver_python.py's _vendor_consumer(): 00_functions/ at from_tag (files a
+// list), edited files, the manifest, one commit; $dwFunct points at it.
+string scalar _cert_vconsumer(string scalar up, string scalar d, string scalar name)
+{
+    string scalar fd, sha, f
+    string colvector e
+    real scalar n, i
+    fd = d + "/" + name + "/00_functions"
+    _cert_vmk(fd)
+    sha = _cert_vgit(up, "rev-list -n 1 " + _cert_vget("consumer.from_tag"))
+    n = strtoreal(_cert_vget("consumer.files"))
+    for (i = 1; i <= n; i++) {
+        f = _cert_vget("consumer.files[" + strofreal(i) + "]")
+        _cert_put(fd + "/" + f, _cert_vblob(up, sha + ":" + (substr(f, -3, 3) == ".py" ? "python/src/" : "r/R/") + f))
+    }
+    e = _cert_vmembers("consumer.edited.")
+    for (i = 1; i <= rows(e); i++) _cert_vput(fd, e[i], _cert_vget("consumer.edited." + e[i]))
+    _cert_vput(fd, ".toolkit_manifest.yml", _cert_vget("consumer.manifest"))
+    (void) _cert_vgit(d + "/" + name, "init --quiet")
+    (void) _cert_vgit(d + "/" + name, "add -A")
+    (void) _cert_vgit(d + "/" + name, "commit --quiet -m vendor")
+    st_global("dwFunct", fd)
+    return(fd)
+}
+// The package-folder consumer (files a mapping, a .gitignore; copy = 0
+// leaves the cso_toolkit/ copy out).
+string scalar _cert_vpkgconsumer(string scalar up, string scalar d, string scalar name,
+                                 string scalar manifest, real scalar copy)
+{
+    string scalar fd, sha
+    string colvector f, e
+    real scalar i
+    fd = d + "/" + name + "/00_functions"
+    _cert_vmk(fd)
+    sha = _cert_vgit(up, "rev-list -n 1 " + _cert_vget("consumer.from_tag"))
+    f = _cert_vmembers("consumer.files.")
+    for (i = 1; i <= rows(f); i++) {
+        if (copy | substr(f[i], 1, 12) != "cso_toolkit/") {
+            _cert_vput(fd, f[i], _cert_vblob(up, sha + ":" + _cert_vget("consumer.files." + f[i])))
+        }
+    }
+    e = _cert_vmembers("consumer.edited.")
+    for (i = 1; i <= rows(e); i++) {
+        if (copy | substr(e[i], 1, 12) != "cso_toolkit/") _cert_vput(fd, e[i], _cert_vget("consumer.edited." + e[i]))
+    }
+    _cert_vput(fd, ".toolkit_manifest.yml", manifest)
+    _cert_vput(d + "/" + name, ".gitignore", _cert_vget("consumer.gitignore"))
+    (void) _cert_vgit(d + "/" + name, "init --quiet")
+    (void) _cert_vgit(d + "/" + name, "add -A")
+    (void) _cert_vgit(d + "/" + name, "commit --quiet -m vendor")
+    st_global("dwFunct", fd)
+    return(fd)
+}
+string colvector _cert_vwalk(string scalar root, string scalar rel)
+{
+    string colvector F, D, out
+    string scalar b
+    real scalar i
+    b = (rel == "" ? root : root + "/" + rel)
+    F = dir(b, "files", "*")
+    D = dir(b, "dirs", "*")
+    out = J(0, 1, "")
+    for (i = 1; i <= rows(F); i++) out = out \ (rel == "" ? F[i] : rel + "/" + F[i])
+    for (i = 1; i <= rows(D); i++) out = out \ _cert_vwalk(root, rel == "" ? D[i] : rel + "/" + D[i])
+    return(rows(out) ? sort(out, 1) : out)
+}
+// Every file and its bytes: equal snapshots mean nothing was written.
+string scalar _cert_vsnap(string scalar fd)
+{
+    string colvector F
+    string scalar s
+    real scalar i
+    F = _cert_vwalk(fd, "")
+    s = ""
+    for (i = 1; i <= rows(F); i++) s = s + F[i] + char(0) + _cert_bytes(fd + "/" + F[i]) + char(0)
+    return(s)
+}
+string scalar _cert_vsha(string scalar f)
+{
+    stata("quietly _dw_sha256 using " + _cert_vq(f))
+    return(st_global("r(sha256)"))
+}
+// {file: sha256} of every file (top = 1: only the folder's own files), the
+// manifest left out.
+string scalar _cert_vhashes(string scalar fd, real scalar top)
+{
+    string colvector F
+    string rowvector k, v
+    real scalar i
+    F = (top ? sort(dir(fd, "files", "*"), 1) : _cert_vwalk(fd, ""))
+    k = J(1, 0, "")
+    v = J(1, 0, "")
+    for (i = 1; i <= rows(F); i++) {
+        if (F[i] == ".toolkit_manifest.yml") continue
+        k = k, F[i]
+        v = v, _cert_vjs(_cert_vsha(fd + "/" + F[i]))
+    }
+    return(_cert_vdict(k, v))
+}
+// The frame in r(): {file: column} (empty -> null when nulls).
+string scalar _cert_vfr(string scalar col, real scalar nulls)
+{
+    string rowvector k, v
+    string scalar x
+    real scalar n, i
+    n = _cert_vnum("r(n)")
+    k = J(1, 0, "")
+    v = J(1, 0, "")
+    for (i = 1; i <= n; i++) {
+        k = k, st_global("r(file" + strofreal(i) + ")")
+        x = st_global("r(" + col + strofreal(i) + ")")
+        v = v, (nulls & x == "" ? "null" : _cert_vjs(x))
+    }
+    return(_cert_vdict(k, v))
+}
+string rowvector _cert_vcol(string scalar col)
+{
+    string rowvector v
+    real scalar n, i
+    n = _cert_vnum("r(n)")
+    v = J(1, 0, "")
+    for (i = 1; i <= n; i++) v = v, st_global("r(" + col + strofreal(i) + ")")
+    return(v)
+}
+// The first line of each warning in r() that contains text.
+string scalar _cert_vwarned(string scalar text)
+{
+    string rowvector v
+    string scalar w
+    real scalar n, i
+    n = _cert_vnum("r(nwarnings)")
+    v = J(1, 0, "")
+    if (n >= .) n = 0
+    for (i = 1; i <= n; i++) {
+        w = st_global("r(warning" + strofreal(i) + ")")
+        if (strpos(w, text)) v = v, _cert_vsplit(w, char(10))[1]
+    }
+    return(_cert_vstrs(v))
+}
+// A manifest's lines, the tag's commit and today's date as placeholders.
+string scalar _cert_vmanifest(string scalar fd, string scalar sha)
+{
+    string rowvector L
+    string scalar today
+    real scalar i
+    today = st_global("CERT_TODAY")
+    L = _cert_vsplit(_cert_bytes(fd + "/.toolkit_manifest.yml"), char(10))
+    for (i = 1; i <= cols(L); i++) {
+        if (L[i] == "pulled_commit: " + _cert_vq(sha)) L[i] = "pulled_commit: " + _cert_vq("<the tag's commit>")
+        else if (L[i] == "pulled_date: " + _cert_vq(today)) L[i] = "pulled_date: " + _cert_vq("<today>")
+    }
+    if (cols(L)) if (L[cols(L)] == "") L = (cols(L) > 1 ? L[1..cols(L) - 1] : J(1, 0, ""))
+    return(_cert_vstrs(L))
+}
+// driver_python.py's norm() of vendor_update_command: hashes, dates and
+// paths as placeholders, the text's lines.
+string rowvector _cert_vnorm(string scalar text, string scalar sha, string scalar repo)
+{
+    string scalar t
+    string rowvector L
+    t = subinstr(text, sha, "<the tag's commit>")
+    t = subinstr(t, substr(sha, 1, 7), "<sha7>")
+    t = subinstr(t, _cert_vgit(repo, "rev-parse --absolute-git-dir"), "<git-dir>")
+    t = subinstr(t, _cert_vgit(repo, "rev-parse --show-toplevel"), "<repo>")
+    t = subinstr(t, "pulled_date: " + _cert_vq(st_global("CERT_TODAY")), "pulled_date: " + _cert_vq("<today>"))
+    L = _cert_vsplit(t, char(10))
+    if (cols(L)) if (L[cols(L)] == "") L = (cols(L) > 1 ? L[1..cols(L) - 1] : J(1, 0, ""))
+    return(L)
+}
+string scalar _cert_vheads(string scalar repo)
+{
+    string rowvector L
+    L = _cert_vsplit(_cert_vgit(repo, "for-each-ref " + _cert_vq("--format=%(refname:short)") + " refs/heads"), char(10))
+    return(_cert_vjoin(sort(L', 1)', " "))
+}
+// cso_toolkit_check's result as driver_python.py's run() reports it.
+string scalar _cert_vcheck_json()
+{
+    string scalar w, tv
+    real scalar warned, names, n, i
+    n = _cert_vnum("r(nwarnings)")
+    if (n >= .) n = 0
+    warned = 0
+    names = 1
+    tv = st_global("r(target_version)")
+    if (substr(tv, 1, 1) == "v") tv = substr(tv, 2, .)
+    for (i = 1; i <= n; i++) {
+        w = st_global("r(warning" + strofreal(i) + ")")
+        if (substr(w, 1, 31) != "[cso_toolkit.cso_toolkit_check]") continue
+        warned = 1
+        if (!strpos(w, tv)) names = 0
+    }
+    if (st_global("r(pinned_version)") == "") return("{" + _cert_vjs("result") + ": null, " + _cert_vjs("warned") + ": " + _cert_vb(warned) + "}")
+    return(_cert_vdict(("result", "warned", "warning_names_target"), (
+        _cert_vdict(("source", "pinned_version", "upstream_version", "updates_available", "target_version",
+            "target_source", "behind_target"), (_cert_vjs(st_global("r(source)")),
+            _cert_vjs(st_global("r(pinned_version)")),
+            (st_global("r(upstream_version)") == "" ? "null" : _cert_vjs(st_global("r(upstream_version)"))),
+            _cert_vb(_cert_vnum("r(updates_available)")), _cert_vjs(st_global("r(target_version)")),
+            (st_global("r(target_source)") == "" ? "null" : _cert_vjs(st_global("r(target_source)"))),
+            _cert_vb(_cert_vnum("r(behind_target)")))),
+        _cert_vb(warned), _cert_vb(warned & names))))
+}
+end
+
+* A fresh work folder for a vendoring case (git objects are read-only on
+* Windows, so the shell removes an old one).
+program define _cert_vfresh, rclass
+    args id
+    _cert_fresh `id'
+    local d "`r(d)'"
+    local w = subinstr("`d'", "/", "\", .)
+    if c(os) == "Windows" quietly shell rmdir /s /q "`w'"
+    else quietly shell rm -rf "`d'"
+    _cert_mkdirs "`d'"
+    global CERT_TODAY = string(date(c(current_date), "DMY"), "%tdCCYY-NN-DD")
+    global dw_mode ""
+    global dw_apis_allowed ""
+    global dw_verbose "0"
+    global dwFunct ""
+    return local d "`d'"
+end
+
+* Read the case file into the Mata global _cert_vA (_dw_json's parser).
+program define _cert_vcase
+    args id
+    local cf = regexr("$CERT_FIX", "/fixtures/?$", "/cases") + "/`id'.json"
+    quietly _dw_json using "`cf'", keys(id)
+    capture mata: mata which _dw_json_read()
+    if _rc {
+        quietly findfile _dw_json.ado
+        quietly run `"`r(fn)'"'
+    }
+    mata: _cert_vA = _dw_json_read(st_local("cf"))
+end
+
+* {"refused": .., "envelope": ..} as a JSON pair list "refused, envelope".
+program define _cert_vref, rclass
+    syntax , id(string) cmd(string asis)
+    _cert_try, id(`id') cmd(`cmd')
+    return local refused = cond(r(rc) != 0, "true", "false")
+    return local envelope = cond(r(rc) != 0 & r(envelope), "true", "false")
+end
+
+program define case_version_compare
+    local id version_compare
+    local cf = regexr("$CERT_FIX", "/fixtures/?$", "/cases") + "/`id'.json"
+    quietly _dw_json using "`cf'", keys(pairs)
+    local n = r(v1)
+    local out ""
+    forvalues i = 1/`n' {
+        quietly _dw_json using "`cf'", keys(pairs[`i'][1] pairs[`i'][2])
+        local a "`r(v1)'"
+        local b "`r(v2)'"
+        _cso_version_behind "`a'" "`b'"
+        local v = cond(missing(r(behind)), "null", cond(r(behind), "true", "false"))
+        local out = cond("`out'" == "", "`v'", "`out', `v'")
+    }
+    _cert_json, id(`id') body(`"{"behind": [`out']}"')
+end
+
+program define _cert_vcheck, rclass
+    args tag
+    quietly cso_toolkit_check `tag'
+    mata: st_local("s", _cert_vcheck_json())
+    return local s `"`s'"'
+end
+
+program define case_vendor_check_target
+    local id vendor_check_target
+    _cert_vfresh `id'
+    local d "`r(d)'"
+    global dw_mode "reviewer"
+    global dw_apis_allowed "false"
+    local nl = char(10)
+    _cert_mkdirs "`d'/empty"
+    global dwFunct "`d'/empty"
+    _cert_vcheck
+    local r1 `"`r(s)'"'
+    _cert_mkdirs "`d'/m1"
+    local m `"source: "unicef-drp/cso-toolkit"`nl'pulled_version: "v0.9.1"`nl'vendored:`nl'  - a.R`nl'"'
+    mata: _cert_put("`d'/m1/.toolkit_manifest.yml", st_local("m"))
+    global dwFunct "`d'/m1"
+    _cert_vcheck
+    local r2 `"`r(s)'"'
+    _cert_vcheck v0.10.0
+    local r3 `"`r(s)'"'
+    _cert_vcheck 0.9.1
+    local r4 `"`r(s)'"'
+    _cert_vcheck v0.9.0
+    local r5 `"`r(s)'"'
+    _cert_mkdirs "`d'/m2"
+    local m `"source: "unicef-drp/cso-toolkit"`nl'pulled_version: "v0.9.1"`nl'target_version: "v0.10.0"`nl'vendored:`nl'  - a.R`nl'"'
+    mata: _cert_put("`d'/m2/.toolkit_manifest.yml", st_local("m"))
+    global dwFunct "`d'/m2"
+    _cert_vcheck
+    local r6 `"`r(s)'"'
+    _cert_vcheck v0.9.1
+    local r7 `"`r(s)'"'
+    _cert_mkdirs "`d'/m3"
+    local m `"source: "unicef-drp/cso-toolkit"`nl'pulled_version: "inrepo"`nl'vendored:`nl'  - a.R`nl'"'
+    mata: _cert_put("`d'/m3/.toolkit_manifest.yml", st_local("m"))
+    global dwFunct "`d'/m3"
+    _cert_vcheck v9.0.0
+    local r8 `"`r(s)'"'
+    _cert_unset dw_mode dw_apis_allowed dwFunct dw_verbose
+    _cert_json, id(`id') body(`"{"no_manifest": `r1', "reviewer_no_target": `r2', "behind_argument": `r3', "at_target": `r4', "ahead_of_target": `r5', "behind_manifest": `r6', "argument_overrides_manifest": `r7', "inrepo": `r8'}"')
+end
+
+program define case_vendor_package_folder
+    local id vendor_package_folder
+    _cert_vfresh `id'
+    local d "`r(d)'"
+    _cert_vcase `id'
+    global dw_apis_allowed "true"
+    mata: st_local("up", _cert_vupstream(st_local("d")))
+    mata: st_local("sha", _cert_vgit(st_local("up"), "rev-list -n 1 v0.2.0"))
+    mata: st_local("c1", _cert_vpkgconsumer(st_local("up"), st_local("d"), "c1", _cert_vget("consumer.manifest"), 1))
+    quietly cso_toolkit_diff v0.2.0, toolkitsource("`up'")
+    mata: st_local("j_files", _cert_vstrs(_cert_vcol("file"))); st_local("j_status", _cert_vstrs(_cert_vcol("status")))
+    mata: _cert_vbefore = _cert_vsnap(st_local("c1"))
+    quietly cso_toolkit_pull v0.2.0, dryrun toolkitsource("`up'")
+    mata: st_local("j_dry", _cert_vfr("action", 0)); st_local("j_dry_none", _cert_vb(_cert_vsnap(st_local("c1")) == _cert_vbefore))
+    quietly cso_toolkit_pull v0.2.0, noconfirm toolkitsource("`up'")
+    mata: st_local("j_pull", _cert_vfr("action", 0)); st_local("j_kept", _cert_vwarned("kept as vendored"))
+    mata: st_local("j_hashes", _cert_vhashes(st_local("c1"), 0))
+    mata: _cert_vF = _cert_vwalk(st_local("c1"), ""); st_local("j_notmp", _cert_vb(!sum(substr(_cert_vF, -8, 8) :== ".cso_tmp")))
+    mata: st_local("j_manifest", _cert_vmanifest(st_local("c1"), st_local("sha")))
+    quietly cso_toolkit_diff v0.2.0, toolkitsource("`up'")
+    mata: st_local("j_after", _cert_vfr("status", 0))
+    mata: (void) _cert_vpkgconsumer(st_local("up"), st_local("d"), "c2", _cert_vget("consumer.manifest"), 0)
+    quietly cso_toolkit_diff v0.2.0, toolkitsource("`up'")
+    mata: st_local("j_nocopy", _cert_vfr("status", 0))
+    mata: (void) _cert_vpkgconsumer(st_local("up"), st_local("d"), "c3", subinstr(_cert_vget("consumer.manifest"), "  - cso_toolkit/" + char(10), "  - " + _cert_vget("consumer.other_folder") + char(10)), 1)
+    _cert_vref, id(`id'_other) cmd(cso_toolkit_diff v0.2.0, toolkitsource("`up'"))
+    local j_other `""other_folder_refused": `r(refused)', "other_folder_envelope": `r(envelope)'"'
+    _cert_unset dw_apis_allowed dwFunct dw_verbose
+    _cert_json, id(`id') body(`"{"diff_files": `j_files', "diff_status": `j_status', "dry_run_action": `j_dry', "dry_run_wrote_nothing": `j_dry_none', "pull_action": `j_pull', "pull_warning_kept": `j_kept', "pull_hashes": `j_hashes', "pull_no_temp_files": `j_notmp', "pull_manifest": `j_manifest', "after_pull_status": `j_after', "no_copy_status": `j_nocopy', `j_other'}"')
+end
+
+program define case_vendor_update_path
+    local id vendor_update_path
+    _cert_vfresh `id'
+    local d "`r(d)'"
+    _cert_vcase `id'
+    global dw_apis_allowed "true"
+    local s `"toolkitsource("`d'/upstream")"'
+    mata: st_local("up", _cert_vupstream(st_local("d")))
+    mata: st_local("t_v0_2_0", _cert_vgit(st_local("up"), "rev-list -n 1 v0.2.0"))
+    * --- diff
+    mata: st_local("c1", _cert_vconsumer(st_local("up"), st_local("d"), "c1"))
+    quietly cso_toolkit_diff v0.2.0, `s'
+    local j_tv `"`r(target_version)'"'
+    local j_tc = cond("`r(target_commit)'" == "`t_v0_2_0'", "true", "false")
+    local j_pv `"`r(pulled_version)'"'
+    mata: st_local("j_status", _cert_vfr("status", 0)); st_local("j_shat", _cert_vfr("sha256_target", 1))
+    mata: _cert_vk = _cert_vcol("file"); _cert_vl = _cert_vcol("sha256_local"); st_local("j_shlm", _cert_vstrs(select(_cert_vk, _cert_vl :== "")))
+    quietly cso_toolkit_diff, `s'
+    local j_latest `"`r(target_version)'"'
+    quietly cso_toolkit_diff 0.2.0, `s'
+    local j_bare `"`r(target_version)'"'
+    mata: _cert_vbefore = _cert_vsnap(st_local("c1"))
+    quietly cso_toolkit_pull v0.2.0, dryrun `s'
+    mata: st_local("j_dry", _cert_vfr("action", 0)); st_local("j_dry_none", _cert_vb(_cert_vsnap(st_local("c1")) == _cert_vbefore))
+    mata: st_local("j_dry_warn", _cert_vb(strpos(st_global("r(warning)"), "gone.R") > 0))
+    mata: _cert_put(st_local("c1") + "/c.R", "# c at v0.1.0" + char(13) + char(10))
+    quietly cso_toolkit_diff v0.2.0, `s'
+    mata: _cert_vk = _cert_vcol("file"); _cert_vl = _cert_vcol("status"); st_local("j_crlf", _cert_vjs(select(_cert_vl, _cert_vk :== "c.R")))
+    * --- pull
+    mata: st_local("c2", _cert_vconsumer(st_local("up"), st_local("d"), "c2"))
+    quietly cso_toolkit_pull v0.2.0, noconfirm `s'
+    mata: st_local("j_pull", _cert_vfr("action", 0)); st_local("j_kept", _cert_vwarned("kept as vendored"))
+    mata: st_local("j_hashes", _cert_vhashes(st_local("c2"), 1))
+    mata: _cert_vF = _cert_vwalk(st_local("c2"), ""); st_local("j_notmp", _cert_vb(!sum(substr(_cert_vF, -8, 8) :== ".cso_tmp")))
+    mata: st_local("j_manifest", _cert_vmanifest(st_local("c2"), st_local("t_v0_2_0")))
+    mata: (void) _cert_vgit(st_local("d") + "/c2", "add -A"); (void) _cert_vgit(st_local("d") + "/c2", "commit --quiet -m v0.2.0")
+    quietly cso_toolkit_pull v0.10.0, noconfirm `s'
+    mata: (void) _cert_vgit(st_local("d") + "/c2", "add -A"); (void) _cert_vgit(st_local("d") + "/c2", "commit --quiet -m v0.10.0")
+    _cert_vref, id(`id'_down) cmd(cso_toolkit_pull v0.2.0, noconfirm `s')
+    local j_down `""downgrade_refused": `r(refused)', "downgrade_envelope": `r(envelope)'"'
+    quietly cso_toolkit_sync, `s'
+    local j_sync_null = cond(r(up_to_date) == 1, "true", "false")
+    quietly cso_toolkit_pull v0.2.0, noconfirm allowdowngrade `s'
+    mata: st_local("j_back", _cert_vfr("action", 0)); st_local("j_back_a", _cert_vjs(_cert_bytes(st_local("c2") + "/a.R")))
+    * --- refusals
+    mata: st_local("c3", _cert_vconsumer(st_local("up"), st_local("d"), "c3")); _cert_vbefore = _cert_bytes(st_local("c3") + "/a.R")
+    mata: _cert_put(st_local("c3") + "/c.R", "# c, uncommitted edit" + char(10))
+    _cert_vref, id(`id'_dirty) cmd(cso_toolkit_pull v0.2.0, noconfirm `s')
+    local j_dirty `""dirty_refused": `r(refused)', "dirty_envelope": `r(envelope)'"'
+    mata: st_local("j_dirty_none", _cert_vb(_cert_bytes(st_local("c3") + "/a.R") == _cert_vbefore))
+    mata: (void) _cert_vgit(st_local("d") + "/c3", "checkout --quiet -- .")
+    _cert_vref, id(`id'_miss) cmd(cso_toolkit_pull v9.9.9, noconfirm `s')
+    local j_miss `""missing_tag_refused": `r(refused)', "missing_tag_envelope": `r(envelope)'"'
+    _cert_vref, id(`id'_conf) cmd(cso_toolkit_pull v0.2.0, `s')
+    local j_conf `""confirm_noninteractive_refused": `r(refused)', "confirm_noninteractive_envelope": `r(envelope)'"'
+    mata: st_local("j_conf_none", _cert_vb(_cert_bytes(st_local("c3") + "/a.R") == _cert_vbefore))
+    * --- sync: release notes
+    mata: (void) _cert_vconsumer(st_local("up"), st_local("d"), "c4")
+    quietly cso_toolkit_sync, dryrun `s'
+    local j_stv `"`r(target_version)'"'
+    mata: st_local("j_sact", _cert_vfr("action", 0))
+    mata: _cert_vn = _cert_vnum("r(nnews)"); _cert_vv = J(1, 0, ""); for (_cert_vi = 1; _cert_vi <= _cert_vn; _cert_vi++) _cert_vv = _cert_vv, st_global("r(news" + strofreal(_cert_vi) + ")"); st_local("j_news", _cert_vstrs(_cert_vv))
+    * --- reviewer mode
+    global dw_mode "reviewer"
+    global dw_apis_allowed "false"
+    _cert_vref, id(`id'_rp) cmd(cso_toolkit_pull v0.2.0, `s')
+    local j_rp `""reviewer_pull_refused": `r(refused)', "reviewer_pull_envelope": `r(envelope)'"'
+    _cert_vref, id(`id'_rs) cmd(cso_toolkit_sync, `s')
+    local j_rs `""reviewer_sync_refused": `r(refused)', "reviewer_sync_envelope": `r(envelope)'"'
+    _cert_vref, id(`id'_rd) cmd(cso_toolkit_diff v0.2.0)
+    local j_rd `""reviewer_diff_github_refused": `r(refused)', "reviewer_diff_github_envelope": `r(envelope)'"'
+    quietly cso_toolkit_diff v0.2.0, `s'
+    local j_rows = r(n)
+    _cert_unset dw_mode dw_apis_allowed dwFunct dw_verbose
+    _cert_json, id(`id') body(`"{"diff_status": `j_status', "diff_target_version": "`j_tv'", "diff_target_commit_is_tag": `j_tc', "diff_pulled_version": "`j_pv'", "diff_sha256_target": `j_shat', "diff_sha256_local_missing": `j_shlm', "diff_latest_tag": "`j_latest'", "diff_bare_version_tag": "`j_bare'", "dry_run_action": `j_dry', "dry_run_wrote_nothing": `j_dry_none', "dry_run_warns_kept": `j_dry_warn', "crlf_only_is_unchanged": `j_crlf', "pull_action": `j_pull', "pull_warning_kept": `j_kept', "pull_hashes": `j_hashes', "pull_no_temp_files": `j_notmp', "pull_manifest": `j_manifest', `j_down', "sync_up_to_date_is_null": `j_sync_null', "downgrade_allowed_action": `j_back', "downgrade_allowed_a": `j_back_a', `j_dirty', "dirty_wrote_nothing": `j_dirty_none', `j_miss', `j_conf', "confirm_noninteractive_wrote_nothing": `j_conf_none', "sync_target_version": "`j_stv'", "sync_action": `j_sact', "sync_news": `j_news', `j_rp', `j_rs', `j_rd', "reviewer_diff_local_rows": `j_rows'}"')
+end
+
+* driver_python.py's repo() of vendor_update_command: the consumer, a
+* README, branch main, the certify identity in the repository's config.
+program define _cert_vrepo, rclass
+    args up d name
+    mata: st_local("fd", _cert_vconsumer(st_local("up"), st_local("d"), st_local("name")))
+    local r "`d'/`name'"
+    mata: _cert_put(st_local("r") + "/README.md", _cert_vget("consumer.readme"))
+    mata: (void) _cert_vgit(st_local("r"), "branch -M main")
+    mata: (void) _cert_vgit(st_local("r"), "config user.name certify"); (void) _cert_vgit(st_local("r"), "config user.email certify@example.org")
+    mata: (void) _cert_vgit(st_local("r"), "config core.autocrlf false"); (void) _cert_vgit(st_local("r"), "config commit.gpgsign false")
+    mata: (void) _cert_vgit(st_local("r"), "add -A"); (void) _cert_vgit(st_local("r"), "commit --quiet -m readme")
+    return local fd "`fd'"
+    return local r "`r'"
+end
+
+* [refused, envelope, nothing written and no commit] for one update call in c4.
+program define _cert_vrefusal, rclass
+    syntax , id(string) repo(string) cmd(string asis)
+    mata: _cert_vbefore = _cert_vsnap(st_local("repo") + "/00_functions"); _cert_vhead = _cert_vgit(st_local("repo"), "rev-parse HEAD")
+    _cert_vref, id(`id') cmd(`cmd')
+    local rf "`r(refused)'"
+    local en "`r(envelope)'"
+    mata: st_local("same", _cert_vb(_cert_vsnap(st_local("repo") + "/00_functions") == _cert_vbefore & _cert_vgit(st_local("repo"), "rev-parse HEAD") == _cert_vhead))
+    return local s "[`rf', `en', `same']"
+end
+
+program define case_vendor_update_command
+    local id vendor_update_command
+    _cert_vfresh `id'
+    local d "`r(d)'"
+    _cert_vcase `id'
+    global dw_apis_allowed "true"
+    local s `"toolkitsource("`d'/upstream")"'
+    mata: st_local("up", _cert_vupstream(st_local("d")))
+    mata: st_local("sha", _cert_vgit(st_local("up"), "rev-list -n 1 v0.2.0"))
+    * --- the update, end to end
+    _cert_vrepo "`up'" "`d'" c1
+    local fd "`r(fd)'"
+    local r "`r(r)'"
+    mata: st_local("main", _cert_vgit(st_local("r"), "rev-parse HEAD"))
+    quietly cso_toolkit_update v0.2.0, add(n.R) testcommand(git --version) `s'
+    local u_base `"`r(base)'"'
+    local u_commit `"`r(commit)'"'
+    local u_tests `"`r(tests)'"'
+    local u_body `"`r(pr_body_file)'"'
+    mata: _cert_vmsg = st_global("r(message)"); _cert_vcm = J(1, 0, ""); for (_cert_vi = 1; _cert_vi <= _cert_vnum("r(ncommands)"); _cert_vi++) _cert_vcm = _cert_vcm, st_global("r(command" + strofreal(_cert_vi) + ")")
+    mata: _cert_vlists = J(1, 0, ""); _cert_vnames = ("updated", "added", "dropped", "skipped", "kept", "not_taken"); for (_cert_vi = 1; _cert_vi <= 6; _cert_vi++) _cert_vlists = _cert_vlists, _cert_vstrs(tokens(st_global("r(" + _cert_vnames[_cert_vi] + ")"))); st_local("j_lists", _cert_vdict(_cert_vnames, _cert_vlists))
+    mata: st_local("j_branch", _cert_vjs(_cert_vgit(st_local("r"), "symbolic-ref --short HEAD")))
+    mata: st_local("j_main", _cert_vb(_cert_vgit(st_local("r"), "rev-parse main") == st_local("main"))); st_local("j_one", _cert_vb(_cert_vgit(st_local("r"), "rev-parse HEAD~1") == st_local("main")))
+    mata: st_local("j_head", _cert_vb(st_local("u_commit") == _cert_vgit(st_local("r"), "rev-parse HEAD")))
+    mata: _cert_vm = _cert_vnorm(_cert_vgit(st_local("r"), "log -1 " + _cert_vq("--format=%B")) + char(10), st_local("sha"), st_local("r")); st_local("j_msg", _cert_vstrs(_cert_vm))
+    mata: st_local("j_msg_ret", _cert_vb(_cert_vjoin(_cert_vnorm(_cert_vmsg, st_local("sha"), st_local("r")), char(10)) == _cert_vjoin(_cert_vm, char(10))))
+    mata: _cert_vch = _cert_vsplit(_cert_vgit(st_local("r"), "show --name-status --format= HEAD"), char(10)); st_local("j_changed", _cert_vstrs(sort(_cert_vch', 1)'))
+    mata: st_local("j_clean", _cert_vb(_cert_vgit(st_local("r"), "status --porcelain") == ""))
+    mata: st_local("j_hashes", _cert_vhashes(st_local("fd"), 1))
+    mata: st_local("j_manifest", _cert_vstrs(_cert_vnorm(_cert_bytes(st_local("fd") + "/.toolkit_manifest.yml"), st_local("sha"), st_local("r"))))
+    mata: st_local("j_body", _cert_vstrs(_cert_vnorm(_cert_bytes(st_local("u_body")), st_local("sha"), st_local("r"))))
+    mata: _cert_vc1 = J(1, 0, ""); for (_cert_vi = 1; _cert_vi <= cols(_cert_vcm); _cert_vi++) _cert_vc1 = _cert_vc1, _cert_vnorm(_cert_vcm[_cert_vi], st_local("sha"), st_local("r"))[1]; st_local("j_cmds", _cert_vstrs(_cert_vc1))
+    * --- dry run
+    _cert_vrepo "`up'" "`d'" c2
+    local fd2 "`r(fd)'"
+    local r2 "`r(r)'"
+    mata: _cert_put(st_local("fd2") + "/c.R", "# c, uncommitted" + char(10)); _cert_vbefore = _cert_vsnap(st_local("fd2"))
+    quietly cso_toolkit_update v0.2.0, add(n.R) dryrun `s'
+    mata: st_local("j_dry", _cert_vfr("action", 0)); st_local("j_dry_news", _cert_vjs(st_global("r(news1)")))
+    mata: _cert_vp = J(1, 0, ""); for (_cert_vi = 1; _cert_vi <= _cert_vnum("r(nproblems)"); _cert_vi++) _cert_vp = _cert_vp, _cert_vnorm(st_global("r(problem" + strofreal(_cert_vi) + ")"), st_local("sha"), st_local("r2"))[1]; st_local("j_problems", _cert_vstrs(_cert_vp))
+    mata: st_local("j_dry_none", _cert_vb(_cert_vsnap(st_local("fd2")) == _cert_vbefore)); st_local("j_dry_nobr", _cert_vb(_cert_vheads(st_local("r2")) == "main"))
+    * --- a failing test stops before the commit
+    _cert_vrepo "`up'" "`d'" c3
+    local r3 "`r(r)'"
+    mata: st_local("h3", _cert_vgit(st_local("r3"), "rev-parse HEAD"))
+    _cert_vref, id(`id'_tests) cmd(cso_toolkit_update v0.2.0, testcommand(git no-such-subcommand) `s')
+    local j_tf `""tests_fail_refused": `r(refused)', "tests_fail_envelope": `r(envelope)'"'
+    mata: st_local("j_tf_nc", _cert_vb(_cert_vgit(st_local("r3"), "rev-parse HEAD") == st_local("h3"))); st_local("j_tf_br", _cert_vb(_cert_vheads(st_local("r3")) == "chore/vendor-cso-toolkit-v0.2.0 main"))
+    * --- refusals: nothing written, no commit
+    _cert_vrepo "`up'" "`d'" c4
+    local r4 "`r(r)'"
+    global dw_apis_allowed "false"
+    _cert_vrefusal, id(`id'_r1) repo(`r4') cmd(cso_toolkit_update v0.2.0, notest `s')
+    local f1 "`r(s)'"
+    global dw_apis_allowed "true"
+    _cert_vrefusal, id(`id'_r2) repo(`r4') cmd(cso_toolkit_update, notest `s')
+    local f2 "`r(s)'"
+    _cert_vrefusal, id(`id'_r3) repo(`r4') cmd(cso_toolkit_update v0.2.0, add(nope.R) notest `s')
+    local f3 "`r(s)'"
+    _cert_vrefusal, id(`id'_r4) repo(`r4') cmd(cso_toolkit_update v0.2.0, add(a.R) notest `s')
+    local f4 "`r(s)'"
+    _cert_vrefusal, id(`id'_r5) repo(`r4') cmd(cso_toolkit_update v0.0.9, notest `s')
+    local f5 "`r(s)'"
+    mata: (void) _cert_vgit(st_local("r4"), "branch chore/vendor-cso-toolkit-v0.2.0")
+    _cert_vrefusal, id(`id'_r6) repo(`r4') cmd(cso_toolkit_update v0.2.0, notest `s')
+    local f6 "`r(s)'"
+    mata: (void) _cert_vgit(st_local("r4"), "branch -D chore/vendor-cso-toolkit-v0.2.0")
+    mata: _cert_put(st_local("r4") + "/README.md", "# consumer, edited" + char(10))
+    _cert_vrefusal, id(`id'_r7) repo(`r4') cmd(cso_toolkit_update v0.2.0, notest `s')
+    local f7 "`r(s)'"
+    mata: (void) _cert_vgit(st_local("r4"), "checkout --quiet -- README.md")
+    mata: _cert_put(st_local("r4") + "/00_functions/scratch.R", "# untracked" + char(10))
+    _cert_vrefusal, id(`id'_r8) repo(`r4') cmd(cso_toolkit_update v0.2.0, notest `s')
+    local f8 "`r(s)'"
+    mata: unlink(st_local("r4") + "/00_functions/scratch.R")
+    mata: (void) _cert_vgit(st_local("r4"), "checkout --quiet --detach")
+    _cert_vrefusal, id(`id'_r9) repo(`r4') cmd(cso_toolkit_update v0.2.0, notest `s')
+    local f9 "`r(s)'"
+    mata: (void) _cert_vgit(st_local("r4"), "checkout --quiet main")
+    mata: st_local("j_nobr", _cert_vb(_cert_vheads(st_local("r4")) == "main"))
+    * --- already at the target
+    quietly cso_toolkit_update v0.1.0, `s'
+    local j_null = cond(r(up_to_date) == 1, "true", "false")
+    _cert_unset dw_apis_allowed dwFunct dw_verbose
+    _cert_json, id(`id') body(`"{"update_branch": `j_branch', "update_base": "`u_base'", "update_main_untouched": `j_main', "update_one_commit_on_main": `j_one', "update_commit_is_head": `j_head', "update_message": `j_msg', "update_message_is_returned": `j_msg_ret', "update_changed": `j_changed', "update_clean_after": `j_clean', "update_hashes": `j_hashes', "update_manifest": `j_manifest', "update_lists": `j_lists', "update_tests": "`u_tests'", "update_pr_body": `j_body', "update_commands": `j_cmds', "dry_run_action": `j_dry', "dry_run_problems": `j_problems', "dry_run_wrote_nothing": `j_dry_none', "dry_run_no_branch": `j_dry_nobr', "dry_run_news_first": `j_dry_news', `j_tf', "tests_fail_no_commit": `j_tf_nc', "tests_fail_branch_kept": `j_tf_br', "refusals": {"reviewer": `f1', "no_target": `f2', "add_not_in_release": `f3', "add_already_vendored": `f4', "downgrade": `f5', "branch_exists": `f6', "tracked_change_outside": `f7', "untracked_in_folder": `f8', "detached_head": `f9'}, "refusals_no_branch": `j_nobr', "already_at_target_is_null": `j_null'}"')
+end
+
 * ---- run -----------------------------------------------------------
 
 foreach id of global CERT_CASES {

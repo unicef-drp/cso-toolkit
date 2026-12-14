@@ -38,14 +38,10 @@
   ],
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no vendoring helpers."
-    }
-  },
-  "notes": "behind(pinned, target): true when pinned is older; null when either is not a version.",
+  "gaps": {},
+  "notes": "behind(pinned, target): true when pinned is older; null when either is not a version. Stata compares versions in the internal _cso_version_behind pinned target, which returns r(behind) as 1, 0 or missing (null).",
   "divergences": {}
 }

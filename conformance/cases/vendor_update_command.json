@@ -231,13 +231,9 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no vendoring helpers: a Stata consumer vendors by hand."
-    }
-  },
-  "notes": "Each driver builds the upstream repository from `upstream` (v0.2.0 changes a.R, b.R and p.py, drops gone.R and kept.R, adds n.R and x.R) and consumer repositories on branch main holding 00_functions/ at v0.1.0, with b.R and kept.R edited and listed under local_edits and a files: block. Everything is read through toolkit_source: no network, and no remote, so nothing can be pushed. The update runs with add = n.R and the test command `git --version`; a failing test is `git no-such-subcommand`. Commit hashes, dates and paths are replaced by placeholders: <sha7>, <the tag's commit>, <today>, <repo>, <git-dir>."
+  "gaps": {},
+  "notes": "Each driver builds the upstream repository from `upstream` (v0.2.0 changes a.R, b.R and p.py, drops gone.R and kept.R, adds n.R and x.R) and consumer repositories on branch main holding 00_functions/ at v0.1.0, with b.R and kept.R edited and listed under local_edits and a files: block. Everything is read through toolkit_source: no network, and no remote, so nothing can be pushed. The update runs with add = n.R and the test command `git --version`; a failing test is `git no-such-subcommand`. Commit hashes, dates and paths are replaced by placeholders: <sha7>, <the tag's commit>, <today>, <repo>, <git-dir>. Stata's cso_toolkit_update returns the result in r() (r(base), r(commit), r(tests), r(message), r(pr_body_file), r(command#), and the file lists as space-separated names); testcommand() gives the test command and notest skips the tests."
 }

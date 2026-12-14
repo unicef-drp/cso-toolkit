@@ -96,14 +96,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no vendoring helpers: a Stata consumer vendors by hand."
-    }
-  },
-  "notes": "Reviewer mode throughout, so the upstream poll is skipped and nothing touches the network. Python's None and R's NULL are both reported as null; R's NA as null.",
+  "gaps": {},
+  "notes": "Reviewer mode throughout, so the upstream poll is skipped and nothing touches the network. Python's None and R's NULL are both reported as null; R's NA as null. Stata's cso_toolkit_check returns the frame in r() (r(n), r(file#), r(status#), r(sha256_local#), r(sha256_target#), r(action#)) and the warnings in r(warning#); with no result it returns nothing, reported as null.",
   "divergences": {}
 }

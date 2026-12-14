@@ -386,17 +386,20 @@ escape hatch via `# cso-allow: <rule-id>`; CI-mode via
 
 ### Vintage sync
 
-Consumer-side helpers for the vendored copy. Stata users update by hand
-(see the handbook chapter *Vendoring and updates*). Reviewer mode
-forbids the network call and the update.
+Consumer-side helpers for the vendored copy. Reviewer mode forbids the
+network call and the update. The Stata commands manage the same vendored
+R and Python helpers and the same manifest, read the release from a local
+clone (`toolkitsource()`), and never ask: `noconfirm` writes, and without
+it a pull that would write stops. A Stata `.ado` copy is still updated by
+hand (see the handbook chapter *Vendoring and updates*).
 
 | Function | What it does | R | Python | Stata |
 |---|---|---|---|---|
-| `cso_toolkit_check` | Warn when the vendored copy is behind a target or the latest tag | ✅ | ✅ | — |
-| `cso_toolkit_diff` | Per-file differences between the vendored copy and a release | ✅ | ✅ | — |
-| `cso_toolkit_pull` | Refresh the vendored files to a release, asking per file | ✅ | ✅ | — |
-| `cso_toolkit_sync` | All three in one call: the release notes since the pin, the diff, the pull and a re-pinned manifest | ✅ | ✅ | — |
-| `cso_toolkit_update` | The whole update of a repository, from a new branch to the commit: drops the files the release drops, adds the ones you name, runs the tests and prints the push and pull-request commands | ✅ | ✅ | — |
+| `cso_toolkit_check` | Warn when the vendored copy is behind a target or the latest tag | ✅ | ✅ | ✅ |
+| `cso_toolkit_diff` | Per-file differences between the vendored copy and a release | ✅ | ✅ | ✅ |
+| `cso_toolkit_pull` | Refresh the vendored files to a release, asking per file | ✅ | ✅ | ✅ (never asks) |
+| `cso_toolkit_sync` | All three in one call: the release notes since the pin, the diff, the pull and a re-pinned manifest | ✅ | ✅ | ✅ |
+| `cso_toolkit_update` | The whole update of a repository, from a new branch to the commit: drops the files the release drops, adds the ones you name, runs the tests and prints the push and pull-request commands | ✅ | ✅ | ✅ |
 
 ### Graceful error envelopes — across every helper
 
