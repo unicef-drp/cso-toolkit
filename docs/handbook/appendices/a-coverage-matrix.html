@@ -995,13 +995,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_profile_create</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes: writes <code>profile_&lt;repo&gt;.do</code>; <code>nodwmode</code>, <code>zdrivecheck</code>, <code>title()</code>, <code>author()</code>, <code>replace</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_profile_review</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes: the same ten checks on a profile do-file, returned in <code>r()</code></td>
 </tr>
 <tr class="odd">
 <td><code>dw_create_sector_script</code></td>
@@ -1031,19 +1031,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_generate_markdown_report</code></td>
 <td>Yes</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes: <code>country()</code>, <code>year()</code>, <code>indicator()</code> and <code>value()</code> name the columns</td>
 </tr>
 <tr class="even">
 <td><code>dw_process_all_csv_files</code></td>
 <td>Yes (folder mode of the report)</td>
 <td>Yes</td>
-<td>n/a</td>
+<td>Yes</td>
 </tr>
 <tr class="odd">
 <td><code>dw_test_scripts</code> (contract auditor)</td>
 <td>Yes (<code>.R</code> scripts)</td>
 <td>Yes (<code>.py</code> scripts)</td>
-<td>n/a (no Stata auditor)</td>
+<td>Yes (<code>.do</code> / <code>.ado</code> scripts)</td>
 </tr>
 <tr class="even">
 <td><code>dw_load_config</code> (profile config loader)</td>
@@ -1053,9 +1053,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>Two points here:</p>
+<p>Three points here:</p>
 <ul>
-<li><strong>The contract auditor does not cover Stata.</strong> <code>dw_test_scripts</code> scans <code>.R</code> scripts in R and <code>.py</code> scripts in Python, flagging raw IO/API calls the toolkit is meant to wrap (its <code>io-xlsx</code> rule, for instance, catches <code>getSheetNames</code>/<code>excel_sheets</code>/<code>loadWorkbook</code> and points the author at <code>dw_use(sheet = NULL)</code>). There is no equivalent scanner for <code>.do</code> / <code>.ado</code> files. A Stata sector’s discipline is enforced at runtime by <code>dw_require_no_api</code> and the <code>dw_save</code> mode guard, not by a static auditor in CI. See <a href="../chapters/checks-and-ci.html">Checks and CI</a>.</li>
+<li><strong>The contract auditor covers all three languages, each scanning its own scripts.</strong> <code>dw_test_scripts</code> scans <code>.R</code> scripts in R, <code>.py</code> scripts in Python and <code>.do</code> / <code>.ado</code> files in Stata, flagging raw IO/API calls the toolkit is meant to wrap (its <code>io-xlsx</code> rule, for instance, catches <code>getSheetNames</code>/<code>excel_sheets</code>/<code>loadWorkbook</code> in R and <code>import excel</code>/<code>export excel</code> in Stata, and points the author at <code>dw_use</code>). The rule ids and families are shared; the patterns are each language’s own commands (Stata’s are <code>use</code>, <code>save</code>, <code>import</code>/<code>export delimited</code>, Excel, <code>yaml read</code>/<code>write</code>, <code>copy</code> from a URL, <code>sdmxuse</code>, <code>wbopendata</code> and shell downloads). Stata’s escape hatch is a <code>// cso-allow: &lt;rule-id&gt;</code> comment and its CI mode is <code>erroronviolation</code>; results come back in <code>r()</code>, or as data with <code>clear</code>. The parity case <code>script_rules</code> checks that the three flag the same lines. Stata’s runs locally, not in CI. See <a href="../chapters/checks-and-ci.html">Checks and CI</a>.</li>
+<li><strong>The profile writer, its reviewer and the data report are in all three languages.</strong> Stata’s <code>dw_profile_create</code> writes <code>profile_&lt;repo&gt;.do</code>, which loads the user config through <code>dw_load_config</code>; <code>dw_profile_review</code> runs the same ten checks on it and returns the verdicts in <code>r()</code>. <code>dw_generate_markdown_report</code> and <code>dw_process_all_csv_files</code> write the same Markdown report; Stata names the columns with <code>country()</code>, <code>year()</code>, <code>indicator()</code> and <code>value()</code>. The parity cases <code>review_profile_checks</code>, <code>markdown_report</code> and <code>markdown_report_noise</code> check the three agree.</li>
 <li><strong><code>dw_load_config</code> is Stata’s standalone analogue of the profile config-load step.</strong> In R and Python, <code>dw_profile_create</code> emits the YAML config load and <code>dw_mode</code> resolution into the scaffolded profile. Stata exposes a dedicated <code>dw_load_config.ado</code> that reads <code>~/.config/user_config.yml</code> with a hand-rolled parser (no external dependency, AppLocker-safe) and populates the session globals. Since v0.11.0 it reads the user’s block and <code>dw_mode_by_project</code> as the R and Python profiles do (#180; parity case <code>config_user_block</code>). Same effect, different packaging — note that <code>dw_load_config</code> sets exactly the keys the YAML provides; it does not derive mode-aware globals on its own.</li>
 </ul>
 </section>
@@ -1280,7 +1281,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li><strong>R</strong> is the reference implementation: every capability family, the full format set including <code>.rds</code> and gzipped CSV/TSV, and the only generated reference (<code>.Rd</code> help pages). Its version stamp is v0.16.0, level with Python. If a behaviour is ambiguous, R defines it.</li>
 <li><strong>Python</strong> is a near-complete functional port — core IO (including <code>.pkl</code>), all eleven external-API dispatch keys, aggregation, vintage sync, and scaffolding — with full type hints, but no generated reference site and one R export it lacks, <code>dw_regions</code>, the deprecated name of <code>dw_aggregate_groupings</code> (<code>dw_groupings</code>, <code>dw_aggregate_groupings</code>, <code>dw_publish</code>, <code>dw_verbosity</code>, <code>dw_root</code> and <code>dw_stage</code> now ship in Python too). Its version stamp matches R at 0.16.0, as the three siblings are versioned together.</li>
-<li><strong>Stata</strong> is a deliberately scoped subset: the IO and mode contract for reading <code>.dta</code> / <code>.csv</code> / <code>.tsv</code> / <code>.xlsx</code> and writing <code>.dta</code> / <code>.csv</code> / <code>.tsv</code> (gzipped too), with R’s and Python’s overwrite rule; the paths and keys (<code>dw_root</code>, <code>dw_resolve_path</code>, <code>dw_is_canonical</code>, <code>dw_verify_z</code>, <code>dw_isid</code>, <code>dw_merge</code>); <code>dw_compare</code>; the collaboration model and multi-producer guards (<code>dw_collaboration</code>, <code>dw_save … takeover</code>); <code>dw_map_drive</code>; the reviewer no-API gate; recursive <code>mkdir</code>; <code>dw_verbosity</code>, <code>dw_toolkit_version</code> and config loading; the API cache readers (<code>dw_api_cached</code>, <code>dw_api_inventory</code>) and <code>dw_api_fetch</code> for the <code>csv</code> and <code>github_raw</code> sources (the other sources are fetched in R or Python), with the remote-URL freeze in <code>dw_use</code>; aggregation (<code>dw_pop</code>, <code>dw_aggregate_data</code>, <code>dw_aggregate_groupings</code>); <code>dw_publish</code>’s dry run; and the vendoring commands — but <strong>no contract auditor and no Parquet/binary formats</strong>. It installs with <code>net install</code> (<code>stata/cso_toolkit.pkg</code>) or by copying the files. Its tests (<code>stata/tests/</code>) run locally in the parity certificate, not in CI. It enforces every half of the mode contract it can reach, and routes everything else through R or Python.</li>
+<li><strong>Stata</strong> is a deliberately scoped subset: the IO and mode contract for reading <code>.dta</code> / <code>.csv</code> / <code>.tsv</code> / <code>.xlsx</code> and writing <code>.dta</code> / <code>.csv</code> / <code>.tsv</code> (gzipped too), with R’s and Python’s overwrite rule; the paths and keys (<code>dw_root</code>, <code>dw_resolve_path</code>, <code>dw_is_canonical</code>, <code>dw_verify_z</code>, <code>dw_isid</code>, <code>dw_merge</code>); <code>dw_compare</code>; the collaboration model and multi-producer guards (<code>dw_collaboration</code>, <code>dw_save … takeover</code>); <code>dw_map_drive</code>; the reviewer no-API gate; recursive <code>mkdir</code>; <code>dw_verbosity</code>, <code>dw_toolkit_version</code> and config loading; the API cache readers (<code>dw_api_cached</code>, <code>dw_api_inventory</code>) and <code>dw_api_fetch</code> for the <code>csv</code> and <code>github_raw</code> sources (the other sources are fetched in R or Python), with the remote-URL freeze in <code>dw_use</code>; aggregation (<code>dw_pop</code>, <code>dw_aggregate_data</code>, <code>dw_aggregate_groupings</code>); <code>dw_publish</code>’s dry run; the vendoring commands; and the profile writer and reviewer, the Markdown data report and the contract auditor for <code>.do</code> / <code>.ado</code> files — but <strong>no project or sector-script scaffolder and no Parquet/binary formats</strong>. It installs with <code>net install</code> (<code>stata/cso_toolkit.pkg</code>) or by copying the files. Its tests (<code>stata/tests/</code>) run locally in the parity certificate, not in CI. It enforces every half of the mode contract it can reach, and routes everything else through R or Python.</li>
 </ul>
 <p>When you vendor, choose the language that fits the pipeline — and where a Stata pipeline needs a capability this matrix marks “Route via R/Python,” plan that crossing explicitly. <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a> and <a href="../chapters/40-new-repository.html">Starting a repository</a> walk through how to wire a multi-language sector so the crossings are clean.</p>
 </section>
