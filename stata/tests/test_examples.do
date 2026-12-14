@@ -448,6 +448,68 @@ _dw_url_allowed "https://raw.githubusercontent.com/my-org/x/main/a.csv"
 assert r(allowed) == 1
 global dw_url_allowlist ""
 
+* cso_toolkit_check, _diff, _pull, _sync, _update: a synthetic clone of the
+* toolkit at $tempdir/cso-toolkit (tags v0.1.0 and v0.2.0) and a consumer
+* repository at $wrkdir with 00_functions/ at v0.1.0. No network: every call
+* reads the clone, and check runs in reviewer mode (no upstream poll).
+mata:
+void _tex_put(string scalar f, string scalar text)
+{
+    real scalar fh
+    if (fileexists(f)) unlink(f)
+    fh = fopen(f, "w")
+    fwrite(fh, text)
+    fclose(fh)
+}
+void _tex_git(string scalar dir, string scalar args)
+{
+    string scalar st, q
+    real scalar i
+    q = char(34)
+    st = st_tempfilename()
+    for (i = 1; i <= 3; i++) {
+        stata("quietly shell git -C " + q + dir + q + " -c user.name=examples -c user.email=examples@example.org" +
+            " -c core.autocrlf=false -c commit.gpgsign=false -c tag.gpgsign=false " + args +
+            " >nul 2>&1 && echo __OK__>" + q + st + q)
+        if (fileexists(st)) return
+    }
+    errprintf("git %s failed in %s\n", args, dir)
+    exit(459)
+}
+end
+local nl = char(10)
+local tk "$tempdir/cso-toolkit"
+_dw_files mkdir "`tk'/r/R"
+_dw_files mkdir "$wrkdir/00_functions"
+mata: _tex_put("`tk'/r/DESCRIPTION", "Package: csotoolkit`nl'Version: 0.1.0`nl'")
+mata: _tex_put("`tk'/r/R/a.R", "# a at v0.1.0`nl'"); _tex_put("`tk'/NEWS.md", "# NEWS`nl'`nl'## v0.1.0 (2026-01-01)`nl'`nl'- first release`nl'")
+mata: _tex_git("`tk'", "init --quiet"); _tex_git("`tk'", "add -A"); _tex_git("`tk'", "commit --quiet -m v0.1.0"); _tex_git("`tk'", "tag v0.1.0")
+mata: _tex_put("`tk'/r/R/a.R", "# a at v0.2.0`nl'"); _tex_put("`tk'/NEWS.md", "# NEWS`nl'`nl'## v0.2.0 (2026-02-01)`nl'`nl'- a.R learns a trick`nl'`nl'## v0.1.0 (2026-01-01)`nl'`nl'- first release`nl'")
+mata: _tex_git("`tk'", "add -A"); _tex_git("`tk'", "commit --quiet -m v0.2.0"); _tex_git("`tk'", "tag v0.2.0")
+mata: _tex_put("$wrkdir/00_functions/a.R", "# a at v0.1.0`nl'")
+mata: _tex_put("$wrkdir/00_functions/.toolkit_manifest.yml", "source: " + char(34) + "unicef-drp/cso-toolkit" + char(34) + "`nl'pulled_version: " + char(34) + "v0.1.0" + char(34) + "`nl'vendored:`nl'  - a.R`nl'")
+mata: _tex_git("$wrkdir", "init --quiet"); _tex_git("$wrkdir", "add 00_functions"); _tex_git("$wrkdir", "commit --quiet -m vendor"); _tex_git("$wrkdir", "branch -M main")
+global dw_mode "reviewer"
+global dwFunct "$wrkdir/00_functions"
+cso_toolkit_check
+cso_toolkit_check v0.2.0, noquiet
+return list
+assert r(behind_target) == 1
+global dw_mode "producer"
+cso_toolkit_diff v0.2.0, toolkitsource("$tempdir/cso-toolkit")
+display "`r(file1)': `r(status1)'"
+assert "`r(status1)'" == "changed"
+cso_toolkit_pull v0.2.0, dryrun toolkitsource("$tempdir/cso-toolkit")
+assert "`r(action1)'" == "would_update"
+cso_toolkit_sync, dryrun toolkitsource("$tempdir/cso-toolkit")
+assert "`r(target_version)'" == "v0.2.0"
+cso_toolkit_update v0.2.0, dryrun toolkitsource("$tempdir/cso-toolkit")
+display "`r(branch)' from `r(base)': `r(nproblems)' problem(s)"
+assert "`r(branch)'" == "chore/vendor-cso-toolkit-v0.2.0" & "`r(base)'" == "main"
+cso_toolkit_pull v0.2.0, noconfirm toolkitsource("$tempdir/cso-toolkit")
+assert "`r(action1)'" == "updated"
+global dwFunct ""
+
 display as result "PASS: the help-file examples run."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

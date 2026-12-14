@@ -66,6 +66,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   checks in the same order and the payload in `r()`; `live` stops until
   live submission lands (#15). The parity cases `publish_dry_run` and
   `unicef_allowlist` now run in Stata. Additive.
+- **Stata: the vendoring commands.** Stata gains `cso_toolkit_check`,
+  `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync` and
+  `cso_toolkit_update`, with the statuses, actions, written bytes,
+  re-pinned manifest, release notes, commit and refusals of R and Python;
+  the results are in `r()`. They manage the same vendored R and Python
+  helpers and read the release from a local clone (`toolkitsource()`, or
+  `CSO_TOOLKIT_ROOT`); the latest tag is read with `git ls-remote`. They
+  are never interactive, as `Rscript` is not: a pull that would write
+  needs `noconfirm`. A Stata `.ado` copy is still updated by hand. The
+  parity cases `version_compare`, `vendor_check_target`,
+  `vendor_package_folder`, `vendor_update_path` and
+  `vendor_update_command` now run in Stata. Additive.
 
 ## v0.16.0 (2026-12-13)
 

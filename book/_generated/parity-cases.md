@@ -52,15 +52,15 @@
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | checked |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | checked |
 | `use_blank_text_cell` | json | dw_use reads a blank cell and an empty quoted field in a text column as missing | checked | checked | checked |
-| `vendor_check_target` | json | cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically | checked | checked | gap |
-| `vendor_package_folder` | json | The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way | checked | checked | gap |
-| `vendor_update_command` | json | cso_toolkit_update against an offline upstream repository: the same branch, commit message, changed files, vendored bytes, manifest, pull-request body and printed commands, the same dry-run plan, and the same refusals | checked | checked | gap |
-| `vendor_update_path` | json | cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals | checked | checked | gap |
+| `vendor_check_target` | json | cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically | checked | checked | checked |
+| `vendor_package_folder` | json | The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way | checked | checked | checked |
+| `vendor_update_command` | json | cso_toolkit_update against an offline upstream repository: the same branch, commit message, changed files, vendored bytes, manifest, pull-request body and printed commands, the same dry-run plan, and the same refusals | checked | checked | checked |
+| `vendor_update_path` | json | cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals | checked | checked | checked |
 | `verbosity_options` | json | dw_verbosity sets the session verbose and debug switches, leaves a setting it is not given unchanged, and returns the effective settings, where debug implies verbose | checked | checked | checked |
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
-| `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | gap |
+| `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-57 cases: 155 language checks, 15 gaps, 1 divergences. A certificate records each check as a pass.
+57 cases: 160 language checks, 10 gaps, 1 divergences. A certificate records each check as a pass.
 
 Gaps:
 
@@ -74,8 +74,3 @@ Gaps:
 - `review_profile_checks`, Stata: Stata has no dw_profile_review. (coverage matrix)
 - `script_rules`, Stata: Stata has no dw_test_scripts: the Stata indent guard is a separate suite. (coverage matrix)
 - `sector_scripts`, Stata: Stata has no project or sector-script generators. (coverage matrix)
-- `vendor_check_target`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)
-- `vendor_package_folder`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)
-- `vendor_update_command`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)
-- `vendor_update_path`, Stata: Stata has no vendoring helpers: a Stata consumer vendors by hand. (coverage matrix)
-- `version_compare`, Stata: Stata has no vendoring helpers. (coverage matrix)

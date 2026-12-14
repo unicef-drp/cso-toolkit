@@ -545,7 +545,7 @@ In order, it:
 
 If a step after the branch fails, nothing is committed. The branch and the changes stay for you to inspect, and the error says how to go back: `git checkout -f <your branch>`, then `git branch -D <the update branch>`.
 
-Its outcome is the same in R and Python, down to the commit message, the manifest bytes and the pull-request body: a parity case runs the update with each language on the same repository and compares them. Stata has no vendoring helpers, so it has no `cso_toolkit_update()`.
+Its outcome is the same in R, Python and Stata, down to the commit message, the manifest bytes and the pull-request body: a parity case runs the update with each language on the same repository and compares them. In Stata, `cso_toolkit_update <tag>, toolkitsource("<clone>")` returns the result in `r()`; `testcommand()` gives the test command and `notest` skips the tests.
 
 The vendored copy of `cso_toolkit_sync.R` holds the command from v0.16.0 on. A repository on an older release can run it from a clone of the toolkit, in the repository's root folder: `pkgload::load_all("<clone>/r")`, then `cso_toolkit_update("v0.16.0", toolkit_source = "<clone>")`.
 
@@ -621,11 +621,11 @@ Stata `.ado` files carry their own `*! version` header instead (for example `dw_
 
 ## Updating a copy by hand {#updating-a-copy-by-hand}
 
-A Stata copy is updated by hand, and so is a Python package copy whose manifest does not list it as `cso_toolkit/`. Nothing detects drift for you, so make it a documented step of the repository's routine:
+A Stata copy is updated by hand, and so is a Python package copy whose manifest does not list it as `cso_toolkit/`. The Stata commands `cso_toolkit_check`, `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync` and `cso_toolkit_update` update the vendored R and Python helpers from a Stata session, like their R and Python siblings, but not the `.ado` files. Nothing detects drift in those for you, so make it a documented step of the repository's routine:
 
 1. Read `NEWS.md` from your `pulled_version` up to the new tag, as `cso_toolkit_sync()` would print it.
 2. Check out the new tag in a clone (`git -C "$TK" switch --detach <tag>`) and copy the files again: for Stata, the `.ado` and `.sthlp` files into `ado/` (from #334 on, delete any `dw_stata_helpers.py` and `_dw_py.ado` left there); for Python, `python/src/` into `00_functions/cso_toolkit/`.
 3. Edit `.toolkit_manifest.yml`: `pulled_version` (the tag), `pulled_commit` (`git -C "$TK" rev-list -n 1 <tag>`), `pulled_date` and `pulled_by`.
 4. Run the checks and the tests, and commit the files and the manifest in one commit naming the old and new tags.
 
-Two cautions. The `vendored:` list is read by the update helpers, which map files by extension to `r/R/` and `python/src/`; an `.ado` listed there makes `cso_toolkit_diff()`, `cso_toolkit_pull()` and `cso_toolkit_sync()` stop with an error naming it. And the `vintage` check of `tools/check.R` looks for every listed file in `00_functions/`. So in a repository that also vendors R helpers, record the Stata copy's tag in `pulled_version` and keep the `.ado` files off the `vendored:` list. A `target_version:` in the manifest still works for a Stata copy: run `cso_toolkit_check()` in the same repository, in a language that has it (see its languages line above), and it warns when the pin is behind.
+Two cautions. The `vendored:` list is read by the update helpers, which map files by extension to `r/R/` and `python/src/`; an `.ado` listed there makes `cso_toolkit_diff()`, `cso_toolkit_pull()` and `cso_toolkit_sync()` stop with an error naming it. And the `vintage` check of `tools/check.R` looks for every listed file in `00_functions/`. So in a repository that also vendors R helpers, record the Stata copy's tag in `pulled_version` and keep the `.ado` files off the `vendored:` list. A `target_version:` in the manifest still works for a Stata copy: run `cso_toolkit_check` in the same repository, in any of the three languages, and it warns when the pin is behind.

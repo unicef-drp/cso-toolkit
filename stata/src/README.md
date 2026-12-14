@@ -135,6 +135,31 @@ the same behaviour, checked by the parity certificate:
 - Internal: [`_dw_api_cache_path.ado`](_dw_api_cache_path.ado) (the cache
   file's path).
 
+### Vendoring and updates (Unreleased)
+
+The Stata siblings of R's and Python's sync helpers. They manage the same
+vendored R and Python helpers and the same `.toolkit_manifest.yml` (in
+`$dwFunct`, else `00_functions/`), read releases from a local clone of
+the toolkit through git (`toolkitsource()`, else `CSO_TOOLKIT_ROOT`), and
+are never interactive: a write needs `noconfirm`. Reviewer mode forbids
+the writes and the network call.
+
+- [`cso_toolkit_check.ado`](cso_toolkit_check.ado) — the pin against a
+  target or the latest tag, the warning, and the box with `noquiet`.
+- [`cso_toolkit_diff.ado`](cso_toolkit_diff.ado) — each vendored file's
+  status against a release, in `r()`.
+- [`cso_toolkit_pull.ado`](cso_toolkit_pull.ado) — the files rewritten
+  from the release (LF bytes, written atomically) and the manifest
+  re-pinned line by line; `dryrun`, `allowdowngrade`.
+- [`cso_toolkit_sync.ado`](cso_toolkit_sync.ado) — the release notes since
+  the pin, then the pull to the target.
+- [`cso_toolkit_update.ado`](cso_toolkit_update.ado) — the whole update on
+  a new branch, up to the commit, with the tests (`testcommand()`,
+  `notest`) and the push and pull-request commands in `r()`.
+- Internal: [`_cso_vendor.ado`](_cso_vendor.ado) (the engine, in Mata) and
+  [`_cso_version_behind.ado`](_cso_version_behind.ado) (the version
+  comparison). Companion help: one `.sthlp` per command.
+
 ### Aggregation and groupings (v0.16.0)
 
 The Stata siblings of R's and Python's aggregation helpers, checked by the

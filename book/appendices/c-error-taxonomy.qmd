@@ -334,8 +334,10 @@ cso_toolkit_pull("v0.10.0")
 #### Stata {.unnumbered .unlisted}
 
 ```stata
-* The vintage-sync family (cso_toolkit_check / _diff / _pull / _sync) is R + Python
-* only; the Stata sibling has no manifest-sync helper (coverage matrix appendix).
+cso_toolkit_check                     // warns if behind the target; logs if behind upstream
+cso_toolkit_sync, toolkitsource("$TK") dryrun   // release notes, then what the pull would do
+cso_toolkit_diff, toolkitsource("$TK")          // or step by step: what changed
+cso_toolkit_pull v0.10.0, noconfirm toolkitsource("$TK")  // refresh the vendored copy to a tag
 ```
 :::
 

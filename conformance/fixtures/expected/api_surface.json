@@ -1119,6 +1119,11 @@
     ]
   },
   "stata": {
+    "cso_toolkit_check": "syntax [anything(name=tag)] [, noQUIet]",
+    "cso_toolkit_diff": "syntax [anything(name=tag)] [, TOOLKITsource(string)]",
+    "cso_toolkit_pull": "syntax [anything(name=tag)] [, DRYrun noCONFirm ALLOWdowngrade TOOLKITsource(string)]",
+    "cso_toolkit_sync": "syntax [anything(name=tag)] [, DRYrun noCONFirm TOOLKITsource(string)]",
+    "cso_toolkit_update": "syntax [anything(name=tag)] [, ADD(string) BRanch(string) TESTcommand(string) noTEST DRYrun TOOLKITsource(string)]",
     "dw_aggregate_data": "syntax , value(string) weight(string) by(string) [method(string) noglobal popcoverage countrycoverage]",
     "dw_aggregate_data_v2": "syntax , value(string) weight(string) by(string) [method(string) countryid(string) noglobal globallabel(string asis) coveragethreshold(string) nopopcoverage nocountrycoverage totalpopulation numberaffected novalidate]",
     "dw_aggregate_groupings": "syntax , value(string) weight(string) [method(string) groupings(string asis) by(string) ref(string)]",

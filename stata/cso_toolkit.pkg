@@ -12,9 +12,12 @@ d (dw_load_config, dw_map_drive, dw_verbosity, dw_collaboration,
 d dw_set_collaboration, dw_require_no_api), read and fetch API data
 d (dw_api_fetch, dw_api_cached, dw_api_inventory, dw_pop,
 d dw_default_unicef_allowlist), prepare a Helix submission (dw_publish),
-d and aggregate to regions and groups (dw_aggregate_data_v2,
+d aggregate to regions and groups (dw_aggregate_data_v2,
 d dw_aggregate_data, dw_apply_time_window, dw_generate_agg_footnote,
-d dw_nestweight, dw_groupings, dw_aggregate_groupings).
+d dw_nestweight, dw_groupings, dw_aggregate_groupings), and keep the
+d vendored helpers in step with a release (cso_toolkit_check,
+d cso_toolkit_diff, cso_toolkit_pull, cso_toolkit_sync,
+d cso_toolkit_update).
 d
 d Version: 0.16.0
 d Distribution-Date: 20261213
@@ -23,6 +26,8 @@ d
 d Author: UNICEF Chief Statistician Office
 d Support: https://github.com/unicef-drp/cso-toolkit/issues
 d
+f src/_cso_vendor.ado
+f src/_cso_version_behind.ado
 f src/_dw_api_cache_path.ado
 f src/_dw_csv_write.ado
 f src/_dw_deposit_compare.ado
@@ -38,6 +43,16 @@ f src/_dw_shell.ado
 f src/_dw_url_allowed.ado
 f src/_dw_url_freeze.ado
 f src/_dw_utc.ado
+f src/cso_toolkit_check.ado
+f src/cso_toolkit_check.sthlp
+f src/cso_toolkit_diff.ado
+f src/cso_toolkit_diff.sthlp
+f src/cso_toolkit_pull.ado
+f src/cso_toolkit_pull.sthlp
+f src/cso_toolkit_sync.ado
+f src/cso_toolkit_sync.sthlp
+f src/cso_toolkit_update.ado
+f src/cso_toolkit_update.sthlp
 f src/dw_aggregate_data.ado
 f src/dw_aggregate_data.sthlp
 f src/dw_aggregate_data_v2.ado
