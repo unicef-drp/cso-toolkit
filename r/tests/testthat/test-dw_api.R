@@ -113,7 +113,7 @@ test_that("dw_api_fetch(refresh = TRUE) replaces an existing cache in producer m
   expect_equal(hit$a, 1)
   out <- suppressMessages(dw_api_fetch("csv", cache_key = "k", url = src, refresh = TRUE))
   expect_equal(out$a, 2)
-  prov <- dw_read_provenance(file.path(raw, "_apis", "csv", "k.csv"), verbose = FALSE)
+  prov <- dw_provenance_read(file.path(raw, "_apis", "csv", "k.csv"), verbose = FALSE)
   expect_true(isTRUE(prov$metadata$refresh_flag))
 })
 

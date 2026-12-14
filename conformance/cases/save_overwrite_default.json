@@ -30,13 +30,9 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "#320",
-      "reason": "Stata's dw_save has no overwrite option: it always replaces the file."
-    }
-  },
+  "gaps": {},
   "divergences": {}
 }

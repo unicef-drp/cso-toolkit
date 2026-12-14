@@ -6,6 +6,450 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.16.0 (2026-12-14)
+
+Stata reaches parity with R and Python. It goes from eight public
+commands at v0.15.0 to fifty, and every current R and Python function now
+has a Stata command of the same name, with the same results and refusals;
+only deprecated names have no Stata copy. New in Stata: the paths, keys and
+session switches; aggregation and the map of country groups, weighted by
+the World Bank population; the API caches, `dw_api_fetch` (CSV and GitHub
+sources), `dw_pop` and the `dw_publish` dry run; run-level provenance,
+deposit checks and reviewer staging; switching the collaboration model;
+the vendoring commands, including `cso_toolkit_update`; profiles, the data
+report and the contract auditor; and the project and sector-script
+scaffolders. Stata's `dw_save` writes CSV and TSV, gzipped or not, with the
+bytes R and Python write, and `net install` installs the commands. The
+parity certificate checks 58 cases across the three languages, with no
+divergence. Python gains `dw_groupings()`, `dw_aggregate_groupings()`,
+`dw_publish()` (dry run) and `dw_verbosity()`, and R and Python gain
+`dw_mkdir()`, `dw_map_drive()` and `cso_toolkit_update()`. Every exported
+name now follows one scheme (#363): twelve functions are renamed, and their
+fourteen old names still work with a warning, also when a file or module
+is used on its own. Seven worked examples run in every language. The
+README lists every public function and shows unicefData and datalib, the
+two UNICEF-supported packages, as tools for provenance and dissemination.
+Fixes include Stata `NA` cells, four verbosity defaults, R's mirror
+messages and the contract audit of a new project (#410-#413). The field
+check of the Stata helpers on a sector laptop (#334) is still to be done.
+MINOR: no function is removed, but old names warn, four defaults change,
+and Stata's `dw_save` and `dw_use` change behaviour (see the Migration
+notes).
+
+### Migration notes
+
+- **Renamed functions (R and Python):** rename the calls listed under
+  Changed to their `dw_` names. The old names still work, warn once a
+  session, and will be removed in a later minor release.
+- **Stata `dw_save`:** add `overwrite` to a `dw_save` that re-runs over
+  its own output outside reviewer mode; without it, a producer write over
+  an existing file now stops with error 602 (#320).
+- **Stata `dw_use`:** a CSV header keeps its case (`REF_AREA`, not
+  `ref_area`); pass `case(lower)` where a script relies on lower-case
+  names. A CSV or TSV cell that is exactly `NA` is now missing, not the
+  text `"NA"` (#410).
+- **`verbose` defaults:** `dw_profile_review()` and `dw_test_scripts()`
+  (R and Python) and Python's `dw_pop()` and `dw_nestweight()` follow
+  `dw_verbosity()` when `verbose` is left out (#411). Pass
+  `verbose = TRUE` to keep the old output in a quiet session.
+- **Projects made before this release:** take the new
+  `tools/check.R` and `tests/testthat/test-project.R` templates to clear
+  R's contract-audit findings on them (#413).
+
+### Added
+
+- **Eight Stata commands: the paths, keys and session helpers of R and
+  Python.** `dw_root`, `dw_resolve_path`, `dw_is_canonical`,
+  `dw_verify_z`, `dw_isid`, `dw_merge`, `dw_verbosity` and
+  `dw_toolkit_version` behave as the functions of the same names: the same
+  results, refusals with the error envelope, and Stata's stored results in
+  place of return values. `dw_isid` counts missing keys as R and Python do
+  (one is accepted, two are duplicates), unlike Stata's `isid`. `dw_merge`
+  is a left join that keeps the order of the data in memory and warns,
+  instead of stopping as `merge` does, when a side's duplicates contradict
+  `m:1`, `1:1`, `1:m` or `m:m`. `dw_verbosity` sets `$dw_verbose` and
+  `$dw_debug`, and `dw_save` and `dw_use` follow them. Each has a help file
+  with examples that `test_examples.do` runs, and `test_stata_core.do`
+  covers the edges. The parity cases `root_resolve_paths`,
+  `canonical_paths`, `verify_z_mirror`, `isid_keys`, `merge_cardinality`,
+  `verbosity_options` and `toolkit_version_stamp` now run in Stata.
+- **Stata's `dw_save` writes CSV and TSV, gzipped or not, and `dw_use`
+  reads them.** A filename ending in `.csv`, `.tsv`, `.csv.gz` or
+  `.tsv.gz` is written as text with the bytes R and Python write: LF line
+  endings on every system (Stata's `export delimited` writes CR LF on
+  Windows), a field quoted only when it needs it, numbers to 15
+  significant digits, and a gzip header with no time or name, so two saves
+  of the same data are the same bytes. Gzip needs Java (Stata 17 or
+  later). The parity case `save_line_endings` now runs in Stata.
+- **`net install` for the Stata commands.**
+  `stata/cso_toolkit.pkg` and `stata/stata.toc` let
+  `net install cso_toolkit, from(...)` copy every command, from a release
+  tag or a local folder. Vendoring stays the production model: a
+  `net install`ed copy lives outside the project. `tools/check_names.py`
+  fails when the `.pkg` misses a file or a command has no help file, and
+  `tools/check_versions.py` checks the `.pkg`'s version and date.
+- **Seven Stata commands for aggregation and the map of country
+  groups.** `dw_aggregate_data_v2`, `dw_aggregate_data`,
+  `dw_apply_time_window`, `dw_generate_agg_footnote`, `dw_nestweight`,
+  `dw_groupings` and `dw_aggregate_groupings` give the results of the R
+  and Python functions of the same names, with the same refusals and
+  warnings. Like `collapse`, the aggregators replace the data in memory,
+  and every command leaves the data as they were on error. The footnote
+  rounds half to even, as R and Python do. `dw_aggregate_groupings`
+  weights by the World Bank population by default (`weight(population)`),
+  read from the cache with `dw_pop` as R and Python do: merged on
+  `REF_AREA` and `TIME_PERIOD` when the data have `TIME_PERIOD`, with the
+  country's latest year where the cache has no figure for that year; a
+  missing cache stops with 601. `dw_groupings` reads the frozen release file a producer fetched with R
+  or Python: it checks the file's SHA-256 and never fetches. The parity
+  cases `time_window_latest`, `agg_footnote`, `aggregate_v1`,
+  `aggregate_total`, `aggregate_weighted_mean`, `nestweight_redistribute`,
+  `region_map` and `regions_append` now run in Stata. `regions_append`
+  agrees in all three languages; its check of a `data` that is not a data
+  frame is the new case `regions_not_a_frame`, run in R and Python, as a
+  Stata command works on the data in memory. `test_stata_aggregation.do` runs the
+  options table of the aggregation fixtures and the edge cases.
+
+  runs them.** Every exported R function has a runnable `@examples`
+  section, every public Python function an `Examples` section in its
+  docstring, and every Stata help file an Examples section.
+  `test-examples.R`, `python/tests/test_examples.py` (doctest) and
+  `stata/tests/test_examples.do` run them offline in a temporary folder
+  and fail for a function without one. Calls that need the network, the
+  Z: drive or a canonical root stay in the help, marked as not run. The
+  testing chapter explains the rules.
+- **Seven worked examples, tested in every language, and a handbook
+  chapter that shows them.** `examples/` holds seven everyday tasks done
+  end to end with the toolkit: produce an indicator file, regional and
+  global aggregates, review someone's run, start a project, work with
+  several producers, keep the vendored toolkit current, and describe and
+  publish outputs. Each has the same script in R and Python, and in Stata
+  for the first, third and fifth, all offline, reading made-up files from
+  the new `conformance/fixtures/use_cases/`. Each folder's `expected.csv`
+  holds what every version must find, and `test_use_cases.py`,
+  `test-use_cases.R` and `stata/tests/test_use_cases.do` check it. The R
+  and Python tests also fail when an exported function is in no use case.
+  The new chapter "Worked examples" shows the scripts side by side; its
+  code is generated from them by `sh tools/docs-tables`. The Python
+  workflow now fetches the release tags, which the vendoring example
+  reads.
+- **`dw_groupings()` and `dw_aggregate_groupings()` in Python (#339).**
+  They read the same pinned region release as R, check its SHA-256,
+  fill the same three derived groups and return the same columns;
+  `dw_aggregate_groupings()` weights by a column or by the cached World
+  Bank population, as R does. `_state.configure(dw_grouping_ref=...)`
+  sets the release for a session, like R's `dw.grouping_ref` option.
+  Refusals carry the error envelope (`TypeError` for a `data` that is
+  not a frame, `PermissionError` for a fetch in reviewer mode,
+  `ValueError` otherwise). The deprecated name `dw_regions()` stays in
+  R only. The parity cases `region_map` and `regions_append` run in all
+  three languages; the new case `regions_old_name` checks `dw_regions()` in
+  R.
+- **`dw_publish()` in Python, dry run only, as in R.** It checks the
+  file and the `indicator`, `vintage` and `sector` it is published
+  under, and returns the submission it would send (`status` `"dry_run"`,
+  the payload with the file's `sha256`, size, UTC build time, user and
+  toolkit version) without contacting any endpoint. Reviewer mode,
+  missing or empty arguments, a missing file or a folder, an endpoint
+  other than `"helix"` and `dry_run=False` are refused with the error
+  envelope. The parity case `publish_dry_run` now runs in R and Python.
+- **`dw_mkdir()` and `dw_map_drive()` in R and Python.** Both were Stata
+  commands. `dw_mkdir(parent, newfolders)` creates every missing folder
+  under an existing parent, accepts `/` or `\`, does nothing the second
+  time, and refuses a missing parent with the error envelope, creating
+  nothing (`dir.create(recursive = TRUE)` and `os.makedirs` would create
+  a mistyped parent too). `dw_map_drive()` maps the network drive with
+  `net use` on Windows, from `letter` and `unc` or from `dwZDrive` and
+  `dwZDriveUNC` in `user_config.yml` (the user's block, then the top
+  level), with `persistent`, `force`, `dryrun` and `discover` as in
+  Stata; it returns `status`, `letter` and `unc`. Off Windows it refuses
+  with the envelope. The parity cases `mkdir_nested` and
+  `map_drive_dryrun` now run in all three languages: R's two gaps and
+  two of Python's are closed.
+- **`dw_verbosity()` in Python.** The session switch for progress and
+  troubleshooting messages, as in R: `dw_verbosity(verbose=, debug=)`
+  stores it in `_state.dw_verbose` and `_state.dw_debug` (new
+  `configure()` keys) and returns the effective settings, where debug
+  implies verbose. `dw_read_provenance`, `dw_provenance_diff`,
+  `dw_fetch_inputs` and `dw_check_deposit` follow it when their
+  `verbose` or `debug` is left at `None`; before, `None` always meant
+  on for `verbose` and off for `debug`, which is still what an unset
+  switch gives. The call also sets the `cso_toolkit` logger's level
+  (`DEBUG`, `INFO` or `WARNING`). The parity case `verbosity_options`
+  now runs in Python; its `returns_invisibly` check, which only R can
+  make, moved to R's unit test. Python's gaps fall from six to five.
+- **`dw_groupings()` returns each country's name (R, Python and Stata).** A new
+  column, `REF_AREA_NAME`, after `REF_AREA`, holds the country's name
+  in the release's `unicef_country_name`: one name per ISO3 code, the
+  same on every row of the country and on the derived rows, whatever
+  `groupings` asks for. The name each source gives a country
+  (`native_country_name`) is not used, because sources name some
+  countries differently. A code without a UNICEF name has `""` (16
+  codes in the default release); no other name is put in its place. A
+  release that gives a code two UNICEF names gets a warning, and the
+  first name in byte order. `dw_groupings()` now also refuses a release
+  file without the `unicef_country_name` column; the default release
+  has it. Code that checks the exact column list of `dw_groupings()`,
+  or selects its columns by position, sees one more column.
+  `dw_aggregate_groupings()` does not change. The parity case
+  `region_map` checks the names.
+- `cso_toolkit_update(target_version)`, in R and Python: the whole update
+  of a repository that vendors the toolkit, from a new branch to the
+  commit (#372). It prints the release notes and a plan, makes the branch
+  `chore/vendor-cso-toolkit-<tag>`, deletes the files the release drops
+  (only those `pulled_version` shipped and nobody edited since; the rest
+  are kept and listed), adds the files you name
+  in `add`, pulls with `confirm = FALSE`, checks every vendored file and
+  the `files:` block against the tag, runs `tools/check` or your
+  `test_command`, and commits `Update cso-toolkit <from> -> <to>`. It
+  never pushes: it prints the `git push` and `gh pr create` commands and
+  writes the pull-request body to the repository's git folder. A file
+  new in the release is taken only when named in `add`. `dry_run = TRUE`
+  shows the plan and what would stop it. Stata has it too, with the
+  other vendoring commands (below). `cso_toolkit_pull()` and `cso_toolkit_sync()` now
+  name it in their closing "next:" message.
+- **Stata: run-level provenance and the compare profile.** Stata gains
+  `dw_provenance_read` and `dw_provenance_diff`, which give the same five
+  statuses as R and Python (`reproduced`, `output_changed`,
+  `inputs_changed`, `first_run`, `no_input_record`) from the `dw_save`
+  sidecars, read in Mata without Python. `dw_save` gains `inputs()`, which
+  records the input files and their SHA-256 as `metadata.inputs`, the
+  record R and Python write; `dw_provenance_read, saving()` keeps the
+  previous sidecar for the next comparison. `dw_compare` gains
+  `diagnose`, `numericvars()` and `top()`: the profile R's
+  `dw_profile_diff()` gives (the columns that differ, the drift of the
+  numeric columns, the key values most affected), printed, added to
+  `report()` and returned in `r(diag_*)`; `dw_profile_diff` runs it. The
+  parity cases `provenance_diff_status` and `compare_diagnose` now run in
+  Stata. The internal JSON reader returns an array's length. Additive:
+  no default changes.
+- **Stata: inputs kept in the deposit, and reviewer staging.** Stata gains
+  `dw_fetch_inputs` and `dw_check_deposit`, which give the manifest and the
+  per-file report R and Python give (`match`, `differs`, `missing`,
+  `no access`), in `r()` and, with `frame()`, as a frame;
+  `dw_fetch_inputs`' `r(inputs)` feeds `dw_save, inputs()`. Stata also
+  gains `dw_stage`: a reviewer stages a canonical input into the sandbox,
+  with the `.staged.json` sidecar R and Python write, so a file staged in
+  one language verifies in the others; a canonical or Z: target stops
+  before any I/O. The parity cases `deposit_fetch_inputs`,
+  `stage_lifecycle` and `stage_canonical_target` now run in Stata, and the
+  help-file examples of the Stata commands for provenance, deposits and
+  staging run in `test_examples.do`. Additive.
+- **Stata: `dw_set_collaboration`.** Stata can now switch a project
+  between single- and multi-producer: it writes the `cso_project.yml`
+  bytes R and Python write and adds the same `baseline` object to the
+  existing provenance sidecars, once each, keeping every other byte. It is
+  refused in reviewer mode. The parity case `collab_project_file` now runs
+  in Stata; `certify` starts the Stata driver with `USERNAME=certify`, the
+  user the R and Python drivers set for that case. Additive.
+- **Stata: cached API fetches and `dw_pop`.** Stata gains
+  `dw_api_cached`, which reads `_apis/<api>/<cache_key>.<ext>` under
+  `$teamsRawDataCanonical` with `dw_use` in any mode, and
+  `dw_api_inventory`, which lists the cache files with the columns R and
+  Python give (`api`, `cache_key`, `ext`, `size_bytes`, `mtime`,
+  `fetched_at`). `dw_pop` gives population by country and year from the
+  cached World Bank fetch, with the same filters and the same dropped rows
+  as R and Python; Stata reads the cache only and never fetches. The parity
+  cases `api_cached_read`, `api_inventory` and `pop_from_cache` now run in
+  Stata. Additive.
+- **Stata: `dw_api_fetch`, the URL freeze and `dw_publish`.** Stata's
+  `dw_api_fetch` keeps the cache and the mode contract of R and Python:
+  the sandbox cache, then the canonical one (any source's CSV cache
+  reads), and the `[cso_toolkit.dw_api]` refusal on a miss or a refresh
+  outside a producer session. It fetches the `csv` and `github_raw`
+  sources itself with Stata's `copy` and writes them with `dw_save` and
+  the same metadata keys; the other sources stop with 198 and are fetched
+  with R or Python. `dw_use` now reads an `http(s)` URL through the
+  remote-URL freeze, as R and Python do: allowlisted URLs only
+  (`$dw_url_allowlist`; `dw_default_unicef_allowlist, set` gives the two
+  unicef-drp patterns), a frozen copy read as is, one download by a
+  producer with the provenance sidecar R and Python write, never a
+  download by a reviewer. `dw_publish` is the Helix dry run: the same
+  checks in the same order and the payload in `r()`; `live` stops until
+  live submission lands (#15). The parity cases `publish_dry_run` and
+  `unicef_allowlist` now run in Stata. Additive.
+- **Stata: the vendoring commands.** Stata gains `cso_toolkit_check`,
+  `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync` and
+  `cso_toolkit_update`, with the statuses, actions, written bytes,
+  re-pinned manifest, release notes, commit and refusals of R and Python;
+  the results are in `r()`. They manage the same vendored R and Python
+  helpers and read the release from a local clone (`toolkitsource()`, or
+  `CSO_TOOLKIT_ROOT`); the latest tag is read with `git ls-remote`. They
+  are never interactive, as `Rscript` is not: a pull that would write
+  needs `noconfirm`. A Stata `.ado` copy is still updated by hand. The
+  parity cases `version_compare`, `vendor_check_target`,
+  `vendor_package_folder`, `vendor_update_path` and
+  `vendor_update_command` now run in Stata. Additive.
+- **Stata: profiles, the data report and the contract auditor.** Stata
+  gains `dw_profile_create`, which writes `profile_<repo>.do` (the user,
+  the seed, `dw_load_config`, the reviewer no-API notice,
+  `dw_collaboration` and the sentinel), and `dw_profile_review`, which
+  runs the ten checks of R and Python on a profile do-file and returns
+  the verdicts in `r()`. `dw_generate_markdown_report` and
+  `dw_process_all_csv_files` write the same Markdown report as R and
+  Python. `dw_test_scripts` audits `.do` and `.ado` files for direct
+  `use`, `save`, `import`/`export delimited`, Excel, `yaml`, `copy` from
+  a URL, `sdmxuse`, `wbopendata` and shell downloads, with the rule ids
+  and families of R and Python, a `// cso-allow:` escape hatch, custom
+  rules and `erroronviolation`; results in `r()`, or as data with
+  `clear`. The parity cases `review_profile_checks`, `markdown_report`,
+  `markdown_report_noise` and `script_rules` now run in Stata. Additive.
+- **Stata: starting a repository and sector scripts.** Stata gains
+  `create_research_project` and `create_official_stats_project`, which
+  write the files R and Python write, with the same statuses (`written`,
+  `overwritten`, `unchanged`), the same refusals before anything is
+  written, the same vendored helpers and manifest, the opt-in workflows
+  and `git init` with `develop` and the hook path. The templates are read
+  from a cso-toolkit clone (the one whose `stata/src` is on the adopath,
+  else `toolkitsource()` or `CSO_TOOLKIT_ROOT`), as `net install` cannot
+  carry them. Stata also gains `dw_create_sector_script` and
+  `create_dw_sector_script`, which write a sector run script as a do-file,
+  `00_run_<code>.do`, where R writes `.R` and Python `.py`: the profile
+  check, logging, the run time and a `capture noisily` block that sets
+  `$errorOccurred`. R's older name `create_sector_script` has no Stata
+  copy. The parity cases `project_scaffold`, `project_scaffold_guards` and
+  `sector_scripts` now run in Stata. Additive.
+
+### Changed
+
+- **Function names follow one scheme (#363); the old names still work.**
+  Every exported function starts with `dw_` (toolkit maintenance with
+  `cso_toolkit_`), and a family of functions puts the family first. In R
+  and Python:
+
+  | Old name | New name |
+  |---|---|
+  | `aggregate_data()`, `aggregate_data_v2()`, `apply_time_window()`, `generate_agg_footnote()` | `dw_aggregate_data()`, `dw_aggregate_data_v2()`, `dw_apply_time_window()`, `dw_generate_agg_footnote()` |
+  | `generate_markdown_report()`, `process_all_csv_files()` | `dw_generate_markdown_report()`, `dw_process_all_csv_files()` |
+  | `create_sector_script()`, `test_scripts()` | `dw_create_sector_script()`, `dw_test_scripts()` |
+  | `create_profile()` and `dw_create_profile()` | `dw_profile_create()` |
+  | `review_profile()` and `dw_review_profile()` | `dw_profile_review()` |
+  | `dw_diff_profile()` | `dw_profile_diff()` |
+  | `dw_read_provenance()` | `dw_provenance_read()` |
+
+  Each old name runs the function under its new name, with the same
+  arguments, and warns once a session (in Python a `FutureWarning`); it
+  will be removed in a later minor release. In R the old names are defined
+  in the same file as their functions, so a repository that vendors one
+  file keeps them; `?csotoolkit-deprecated` lists them. Error messages now
+  carry the new names. Rename the calls in your scripts to silence the
+  warnings.
+- **Stata's `dw_save` no longer replaces every existing file (#320).**
+  It follows R's and Python's rule (step 4, decision 1): `overwrite`
+  replaces a file and `nooverwrite` refuses to; with neither, a
+  reviewer's sandbox write replaces it, and a producer write, a session
+  without `dw_mode`, or a canonical target (even with
+  `allow_canonical_write`) stops with error 602 and writes nothing.
+  **Migration:** add `overwrite` to a Stata `dw_save` that re-runs over
+  its own output outside reviewer mode. The parity case
+  `save_overwrite_default` now runs in Stata.
+- **Stata's `dw_use` keeps the case of a CSV header**, as R and Python do
+  (`REF_AREA` stays `REF_AREA`; it was `ref_area`). **Migration:** pass
+  `case(lower)` where a script relies on the lower-case names.
+- **The Stata API-surface lock records both `syntax` statements** of a
+  command that reads its `no-` options on a first pass (`dw_save`,
+  `dw_verbosity`): declared beside `overwrite`, Stata takes `nooverwrite`
+  as turning it off and sets no macro.
+- **`dw_require_no_api()` in the R and Python packages.** It stops a
+  reviewer session before a live API call, with the message and the
+  behaviour of the Stata command; until now only a generated profile
+  defined it.
+- **A name check.** `tools/check_names.py`, run by `sh tools/check` and in
+  CI with the Python tests, fails when an exported name breaks the scheme
+  without a listed reason, when R and Python disagree on what was renamed,
+  when a name is defined in two files, or when a function is missing from a
+  language without a note saying why.
+- **The README names every public function and shows the wider
+  ecosystem.** Its "What's inside" section lists every function by family,
+  with what it does and the languages that have it, among them
+  `dw_aggregate_data`, `dw_groupings`, `dw_aggregate_groupings`, `dw_pop`,
+  `dw_resolve_path`, `dw_verbosity` and the report helpers, which it did
+  not list before, and Stata's new commands. Architecture at a glance now
+  shows the two UNICEF-supported packages, unicefData and datalib, as
+  tools for provenance and dissemination, with other agencies' APIs as a
+  main input. Its diagram splits the analysis repositories into the
+  pipelines that build the indicator warehouse and analytical pipelines,
+  with datalib's microdata an input to both: both run the toolkit's
+  contract, turning microdata into country indicators for the warehouse
+  and serving other analysis. The roles diagram shows two data sources,
+  partner agencies' data warehouses (fetched, producer only) and the
+  microdata archive read through datalib. Quality control moves to the end of the README.
+  `tools/check_names.py` fails when a public function is not named in the
+  README.
+
+### Fixed
+
+- `dw_profile_review()` and `dw_test_scripts()` (R and Python) and Python's
+  `dw_pop()` and `dw_nestweight()` follow the session's verbosity when
+  `verbose` is left out, as the other functions do (#411). Their default
+  was `TRUE`, so they printed after `dw_verbosity(FALSE)`; `verbose = TRUE`
+  still overrides the session.
+- R's `dw_save()` passes its verbosity to the Teams and Z: mirror copies
+  (#412). The "Teams mirror ->" and "Z: mirror ->" lines printed even with
+  `verbose = FALSE` or after `dw_verbosity(FALSE)`; a failed copy still
+  warns. Python already followed the session through the `cso_toolkit`
+  logger's level; both languages now have tests for it.
+- R's `dw_test_scripts()` finds nothing in a project that
+  `create_research_project()` or `create_official_stats_project()` has
+  just made (#413). The template's `tools/check.R` and
+  `tests/testthat/test-project.R` read YAML and JSON directly, on purpose,
+  since they run without the toolkit; the six lines now carry
+  `# cso-allow: io-yaml` or `# cso-allow: io-json-file`, and a test
+  creates a project of each kind and audits it in both languages. A
+  project made before this release keeps those findings until it takes
+  the new templates.
+- A correction to the v0.15.0 notes below and the README's v0.15.0 row:
+  Stata's `dw_save` and `dw_collaboration` run through seven internal
+  `.ado` files, not six. The notes name six; the seventh is `_dw_iso_ms`,
+  which reads an ISO-8601 time for `_dw_preflight`'s concurrent-write
+  guard.
+- Stata's `dw_use` reads a CSV or TSV cell that is exactly `NA` as
+  missing, as R and Python do (#410). It was kept as the text `"NA"`, so a
+  numeric column with one `NA` came back as text. The Stata conformance
+  driver and the aggregation tests no longer need their own workaround.
+- Stata's internal JSON reader returned an error for a string value
+  holding a backquote; it now returns the value.
+- **Python `dw_compare()` matches a float column with an integer or text
+  column of the same values, as R does (#399).** It wrote 2020.0 as
+  `"2020.0"`, so a `by` key stored as float reported every row as added
+  and removed, and an exact `value_cols` column reported equal values as
+  changed. Floats are now written with 15 significant digits, as R's
+  `as.character()` writes them. New parity case `compare_float_text`.
+- Python's aggregation functions now take a single string where R takes
+  a length-one vector (#403): `by="region"` in `aggregate_data()` and
+  `aggregate_data_v2()` was split into characters, `exemptions="AAA"` in
+  `apply_time_window()` raised a pandas error, and in
+  `generate_agg_footnote()` it read `A, A, A`. `aggregate_data_v2()`
+  returns `Country_Coverage` and `Total_Countries` as integers, as R
+  does, and `aggregate_data()` its `Country_Coverage`; a footnote built
+  from them read `5.0/6.0 countries`, and now reads `5/6`, as in R. New
+  rows in the aggregation options table run the string forms in both
+  languages.
+- `cso_toolkit_sync()` and `cso_toolkit_pull()` now keep a manifest's
+  `files:` block equal to the vendored files, in R and Python (#369).
+  A file the update adds gets a hash line, the line of a file no longer
+  under `vendored:` is removed, and a renamed file does both. Before,
+  only existing lines were updated, so after a release that added or
+  dropped a file the block had to be fixed by hand. If the block would
+  still not match, the update now stops before re-pinning the manifest.
+  A manifest without a `files:` block is unchanged.
+- **Fix (Stata): `dw_collaboration` reads the shipped `cso_project.yml`.**
+  A `cso_project.yml` whose comments hold a backtick, as the template that
+  `create_research_project()` and `create_official_stats_project()` write
+  does, stopped Stata's `dw_collaboration` with `invalid syntax` (r(198)),
+  and so every `dw_save` in such a project. The file is now read without
+  expanding its text. No change for files without a backtick.
+- **Old function names work when one file or module is used on its own
+  (R and Python).** The fourteen old names kept by the renames (#363) and
+  `dw_regions()` warn once a session and run even when a repository
+  vendors a single R file without `dw_io.R`: each R file with an old name
+  carries a guarded copy of the warning helper, and loading another file
+  later keeps the record of which names have warned. In Python,
+  `from cso_toolkit.<module> import <old name>` works, as it did up to
+  v0.15.0: each old name is also set in the module of its new name.
+  Stata never had the old names. Tests source each R file alone and
+  import each old name from its module (#446).
+
 ## v0.15.0 (2026-12-11)
 
 Stata's `dw_save` and `dw_collaboration` no longer need Python. The

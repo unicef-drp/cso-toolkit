@@ -22,6 +22,17 @@ Public wrapper around the internal `.dw_root_for()`. Sector scripts use
 this to build paths like `file.path(dw_root("wrk"), "<sector>", "<vintage>")`
 without needing to know whether the session is producer or reviewer mode.
 }
+\examples{
+teamsWrkData <- file.path(tempdir(), "wrk")
+dw_root("wrk")
+rm(teamsWrkData)
+
+\dontrun{
+# After the profile has run: the working-data root for this session's
+# mode (the canonical deposit for a producer, the sandbox for a reviewer)
+file.path(dw_root("raw"), "_apis")
+}
+}
 \seealso{
 `.dw_root_for()` (internal helper, not exported);
   [dw_resolve_path()] for the full sector/vintage/name path.
@@ -30,13 +41,15 @@ Other io:
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
 \code{\link{dw_default_unicef_allowlist}()},
-\code{\link{dw_diff_profile}()},
+\code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
 \code{\link{dw_isid}()},
+\code{\link{dw_map_drive}()},
 \code{\link{dw_merge}()},
+\code{\link{dw_mkdir}()},
 \code{\link{dw_provenance_diff}()},
-\code{\link{dw_read_provenance}()},
+\code{\link{dw_provenance_read}()},
 \code{\link{dw_resolve_path}()},
 \code{\link{dw_save}()},
 \code{\link{dw_stage}()},

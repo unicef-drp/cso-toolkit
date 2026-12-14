@@ -10,6 +10,7 @@ Reads, without running R, Python or Stata:
 - the API dispatch tables in r/R/dw_api.R and python/src/dw_api.py;
 - the auditor rule registries in r/R/test_scripts.R and python/src/test_scripts.py;
 - conformance/cases/*.json;
+- examples/*/ (the use cases' scripts and expected.csv);
 - book/_data/coverage.json, the hand-kept row order and notes.
 
 Writes, under book/_generated/ (included by the handbook, never edited by hand):
@@ -20,7 +21,9 @@ Writes, under book/_generated/ (included by the handbook, never edited by hand):
 - parity-cases.md          the parity certificate's cases;
 - parity-functions.md      for each public function, the cases that check it in
                            each language (from each case's `surface`, which
-                           must name exported functions only).
+                           must name exported functions only);
+- use-cases/<folder>.md    one use case of examples/: its scripts side by side
+                           and its expected result.
 
 Standard library only (Python 3.8+), like conformance/certify.py.
 """
@@ -28,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import csv
 import json
 import re
 import sys
@@ -50,20 +54,33 @@ class NotesError(Exception):
 # reading the code
 # --------------------------------------------------------------------------
 
+def renamed() -> dict:
+    """{old name: new name} for the renamed functions (python/src/_deprecation.py,
+    the same table as R's ?csotoolkit-deprecated)."""
+    tree = ast.parse((REPO / "python" / "src" / "_deprecation.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        target = node.target if isinstance(node, ast.AnnAssign) else (
+            node.targets[0] if isinstance(node, ast.Assign) else None)
+        if isinstance(target, ast.Name) and target.id == "RENAMED":
+            return ast.literal_eval(node.value)
+    raise SystemExit("[docs-tables] python/src/_deprecation.py has no RENAMED table.")
+
+
 def _collapse_aliases(names: set) -> set:
-    """Drop dw_<x> when <x> is also exported: it is an alias, not a function."""
-    return {n for n in names if not (n.startswith("dw_") and n[3:] in names)}
+    """Drop the old names of renamed functions: each is its new name's alias."""
+    old = renamed()
+    return {n for n in names if not (n in old and old[n] in names)}
 
 
 def r_exports(aliases: bool = False) -> set:
-    """R's exported functions; with aliases=True, the dw_<x> aliases too."""
+    """R's exported functions; with aliases=True, the old names of renamed ones too."""
     text = (REPO / "r" / "NAMESPACE").read_text(encoding="utf-8")
     names = set(re.findall(r"^export\(([^)]+)\)", text, flags=re.M))
     return names if aliases else _collapse_aliases(names)
 
 
 def python_exports(aliases: bool = False) -> set:
-    """Python's exported functions; with aliases=True, the dw_<x> aliases too."""
+    """Python's exported functions; with aliases=True, the old names of renamed ones too."""
     tree = ast.parse((REPO / "python" / "src" / "__init__.py").read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
@@ -81,8 +98,9 @@ def all_exports() -> dict:
 
 
 def canonical(name: str, exported: set) -> str:
-    """The table row for an exported name: dw_<x> is an alias of <x> when both exist."""
-    return name[3:] if name.startswith("dw_") and name[3:] in exported else name
+    """The table row for an exported name: an old name's row is its new name's."""
+    new = renamed().get(name)
+    return new if new is not None and new in exported else name
 
 
 def stata_exports() -> set:
@@ -123,13 +141,17 @@ def api_keys() -> dict:
 
 
 def audit_rules() -> dict:
-    """{id: {"family": str, "r": msg or None, "python": msg or None}}"""
+    """{id: {"family": str, "r": msg or None, "python": msg or None, "stata": msg or None}}"""
     rules: dict = {}
+
+    def entry(rid, fam):
+        return rules.setdefault(rid, {"family": fam, "r": None, "python": None, "stata": None})
+
     r_src = (REPO / "r" / "R" / "test_scripts.R").read_text(encoding="utf-8")
     for rid, fam, body in re.findall(
             r'list\(id = "([^"]+)",\s*family = "([^"]+)",(.*?)suggest =', r_src, flags=re.S):
         msg = re.search(r'message = "([^"]*)"', body)
-        rules.setdefault(rid, {"family": fam, "r": None, "python": None})["r"] = (
+        entry(rid, fam)["r"] = (
             msg.group(1) if msg else "")
     tree = ast.parse((REPO / "python" / "src" / "test_scripts.py").read_text(encoding="utf-8"))
     for node in ast.walk(tree):
@@ -140,7 +162,19 @@ def audit_rules() -> dict:
             rid = ast.literal_eval(kw["id"])
             fam = ast.literal_eval(kw["family"])
             msg = ast.literal_eval(kw["message"]) if "message" in kw else ""
-            rules.setdefault(rid, {"family": fam, "r": None, "python": None})["python"] = msg
+            entry(rid, fam)["python"] = msg
+    # Stata: each rule is a row `R = R \ ("id", "family", <pattern>,` in _dwts_rules();
+    # its message is the first string on the first following line that opens with one.
+    ado = (REPO / "stata" / "src" / "dw_test_scripts.ado").read_text(encoding="utf-8")
+    body = ado.split("string matrix _dwts_rules()", 1)[1].split("return(R)", 1)[0]
+    for block in re.split(r"\n\s*R = R \\ ", body)[1:]:
+        head, *rest = block.split("\n")
+        m = re.match(r'\("([^"]+)", "([^"]+)",', head)
+        if not m:
+            continue
+        msg = next((re.match(r'"([^"]*)"', ln.strip()).group(1)
+                    for ln in rest if ln.strip().startswith('"')), "")
+        entry(m.group(1), m.group(2))["stata"] = msg
     return rules
 
 
@@ -332,26 +366,31 @@ def render_api(keys: dict, notes: dict, errors: list) -> str:
         lines.append(f"| `\"{k}\"` | {md_escape(desc.get(k, '?'))} | "
                      f"{'Yes' if v['r'] else 'No'} | {'Yes' if v['python'] else 'No'} | {fmt} |")
     lines.append("")
-    lines.append(f"{len(keys)} keys; Stata has no external-API wrapper and reads the cache with `dw_use`.")
+    lines.append(f"{len(keys)} keys; Stata reads any cache with `dw_api_cached` and fetches `csv` and `github_raw` itself with `dw_api_fetch`.")
     return "\n".join(lines) + "\n"
 
 
 def render_rules(rules: dict) -> str:
-    lines = [HEADER, "| Rule | Family | R | Python | What it flags |", "|---|---|---|---|---|"]
+    lines = [HEADER, "| Rule | Family | R | Python | Stata | What it flags |",
+             "|---|---|---|---|---|---|"]
     order = sorted(rules, key=lambda r: (rules[r]["family"], r))
+    names = {"r": "R", "python": "Python", "stata": "Stata"}
     for rid in order:
         v = rules[rid]
-        if v["r"] and v["python"] and v["r"] != v["python"]:
-            msg = f"R: {v['r']} Python: {v['python']}"
+        msgs = [(names[lg], v.get(lg)) for lg in ("r", "python", "stata") if v.get(lg)]
+        if len({m for _, m in msgs}) > 1:
+            msg = " ".join(f"{n}: {m}" for n, m in msgs)
         else:
-            msg = v["r"] or v["python"] or ""
-        lines.append(f"| `{rid}` | {v['family']} | {'Yes' if v['r'] is not None else '—'} | "
-                     f"{'Yes' if v['python'] is not None else '—'} | {md_escape(msg)} |")
+            msg = msgs[0][1] if msgs else ""
+        yes = " | ".join("Yes" if v.get(lg) is not None else "—" for lg in ("r", "python", "stata"))
+        lines.append(f"| `{rid}` | {v['family']} | {yes} | {md_escape(msg)} |")
     n_r = sum(1 for v in rules.values() if v["r"] is not None)
     n_py = sum(1 for v in rules.values() if v["python"] is not None)
+    n_st = sum(1 for v in rules.values() if v.get("stata") is not None)
     lines.append("")
-    lines.append(f"R has {n_r} rules and Python {n_py}; ids are shared where the call is the same "
-                 "in spirit, so a `# cso-allow:` directive reads the same in both.")
+    lines.append(f"R has {n_r} rules, Python {n_py} and Stata {n_st}; ids are shared where the call "
+                 "is the same in spirit, so a `cso-allow:` directive reads the same in each "
+                 "(`#` in R and Python, `//` or `*` in Stata).")
     return "\n".join(lines) + "\n"
 
 
@@ -501,6 +540,48 @@ def render_parity_functions(sections, cells, cs: list, extra_ids: set) -> str:
     return "\n".join(lines) + "\n"
 
 
+USE_CASE_SCRIPTS = (("r.R", "R", "r"), ("python.py", "Python", "python"), ("stata.do", "Stata", "stata"))
+
+
+def use_case_stata_steps(text: str) -> list:
+    """The steps a stata.do writes to its result: the list its last loop runs over."""
+    text = re.sub(r"\s*///[^\n]*\n\s*", " ", text)  # join continued lines
+    m = re.findall(r"^\s*(?:foreach s in|local steps)\s+([a-z_ ]+?)\s*\{?\s*$", text, re.M)
+    return m[-1].split() if m else []
+
+
+def render_use_cases() -> dict:
+    """use-cases/<folder>.md: the scripts of one use case, side by side, and its result."""
+    files = {}
+    for folder in sorted(p for p in (REPO / "examples").iterdir() if (p / "expected.csv").is_file()):
+        lines = [HEADER, "::: {.panel-tabset}", ""]
+        stata_steps = []
+        for name, label, lang in USE_CASE_SCRIPTS:
+            script = folder / name
+            if not script.is_file():
+                continue
+            text = script.read_text(encoding="utf-8")
+            if lang == "stata":
+                stata_steps = use_case_stata_steps(text)
+            lines += [f"#### {label} {{.unnumbered .unlisted}}", "",
+                      f'```{{.{lang} filename="examples/{folder.name}/{name}"}}',
+                      text.rstrip("\n"), "```", ""]
+        lines += [":::", ""]
+        with open(folder / "expected.csv", newline="", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        stata = (folder / "stata.do").is_file()
+        lines.append("| Step | Result |" + (" Stata |" if stata else ""))
+        lines.append("|---|---|" + ("---|" if stata else ""))
+        for r in rows:
+            cell = (" yes |" if r["step"] in stata_steps else " |") if stata else ""
+            lines.append(f"| `{r['step']}` | {md_escape(r['value'])} |{cell}")
+        lines.append("")
+        lines.append(f"The result every version gives, from `examples/{folder.name}/expected.csv`"
+                     + ("; the Stata version reports the steps marked." if stata else "."))
+        files[f"use-cases/{folder.name}.md"] = "\n".join(lines) + "\n"
+    return files
+
+
 def build() -> tuple:
     notes = json.loads(NOTES.read_text(encoding="utf-8"))
     sections, cells, errors = coverage(notes)
@@ -516,6 +597,7 @@ def build() -> tuple:
     files["api-keys.md"] = render_api(api_keys(), notes, errors)
     files["audit-rules.md"] = render_rules(audit_rules())
     files["parity-cases.md"] = render_cases(cs)
+    files.update(render_use_cases())
     return files, errors
 
 

@@ -1,10 +1,11 @@
 {smcl}
-{* *! version 1.0 26MAY2026}{...}
+{* *! version 1.4 13DEC2026}{...}
 {viewerjumpto "Syntax" "dw_use##syntax"}{...}
 {viewerjumpto "Description" "dw_use##description"}{...}
 {viewerjumpto "Options" "dw_use##options"}{...}
 {viewerjumpto "Mode contract" "dw_use##mode"}{...}
 {viewerjumpto "Z: integrity" "dw_use##z_integrity"}{...}
+{viewerjumpto "Remote URLs" "dw_use##remote"}{...}
 {viewerjumpto "Examples" "dw_use##examples"}{...}
 {viewerjumpto "Returns" "dw_use##returns"}{...}
 {viewerjumpto "Author" "dw_use##author"}{...}
@@ -20,7 +21,7 @@
 {p 8 17 2}
 {cmd:dw_use} {cmd:,} {cmdab:file:name(}{it:string}{cmd:)}
 {break}    [ {cmdab:p:ath(}{it:string}{cmd:)} {cmd:as(}{it:string}{cmd:)} {cmdab:col:s(}{it:string}{cmd:)}
-{break}      {cmdab:verify_z(}{it:string}{cmd:)} {cmd:nofallback_canonical} ]
+{break}      {cmdab:verify_z(}{it:string}{cmd:)} {cmd:case(}{it:string}{cmd:)} {cmd:nofallback_canonical} ]
 
 {marker description}{...}
 {title:Description}
@@ -33,9 +34,15 @@ Z: drive integrity check on canonical reads.{p_end}
 
 {pstd}
 Supported extensions on the Stata side: {bf:.dta}, {bf:.csv},
-{bf:.xlsx}. For {bf:.parquet} / {bf:.rds} route the producer pipeline
+{bf:.tsv}, {bf:.csv.gz} and {bf:.tsv.gz} (decompressed with Java, Stata 17
+or later; {help dw_save} writes all four), and {bf:.xlsx}. For {bf:.parquet} / {bf:.rds} route the producer pipeline
 through R or Python and {bf:dw_save()} the result to {bf:.dta} before
 calling {cmd:dw_use} from Stata.{p_end}
+
+{pstd}
+In a CSV or TSV, a cell that is exactly {bf:NA} is read as missing, as R and
+Python read it, and each column that is then wholly numeric becomes
+numeric.{p_end}
 
 {marker mode}{...}
 {title:Mode contract (v0.4.0)}
@@ -75,6 +82,30 @@ for the recorded {bf:datasignature}; the helper computes the live
 signature post-read and reports mismatches via {bf:r(prov_status)}.
 This is also non-blocking.{p_end}
 
+{marker remote}{...}
+{title:Remote URLs (the URL freeze)}
+
+{pstd}
+A {cmd:filename()} (or {cmd:path()}{bf:/}{cmd:filename()}) that starts
+with {bf:http://} or {bf:https://} is read through the remote-URL freeze,
+as in R and Python:{p_end}
+
+{phang2}- The URL must match a pattern in {bf:$dw_url_allowlist}, a list of
+quoted regular expressions; an empty list reads no URL. {helpb dw_default_unicef_allowlist}{cmd:, set}
+puts the two unicef-drp GitHub patterns there. Otherwise it stops with
+error 459.{p_end}
+{phang2}- The frozen copy is {it:root}{bf:/}{it:URL without its scheme},
+where {it:root} is {bf:$dw_frozen_root}, else
+{bf:$githubFolder/_frozen}, else {it:<pwd>}{bf:/_frozen}. A frozen copy
+on disk is read as it is ({bf:r(resolution)} = {bf:frozen_url}).{p_end}
+{phang2}- In reviewer mode a missing copy stops with error 459: a reviewer
+never fetches.{p_end}
+{phang2}- Otherwise the URL is downloaded once with Stata's {cmd:copy}, and a
+{it:copy}{bf:.provenance.json} sidecar records {bf:url}, {bf:sha256},
+{bf:bytes}, {bf:fetched_at}, {bf:fetched_by} and {bf:dw_mode}, as R and
+Python write it. Commit the frozen file and its sidecar so later runs
+read the same bytes.{p_end}
+
 {marker options}{...}
 {title:Options}
 
@@ -101,6 +132,13 @@ variables to keep. Only honoured for {bf:.dta} reads (passed as the
 {phang}
 {cmdab:verify_z(}{it:string}{cmd:)} -- one of {bf:size} (default),
 {bf:sha256}, or {bf:off}. Controls the Z: drive integrity check.{p_end}
+
+{phang}
+{cmd:case(}{it:string}{cmd:)} -- the variable names of a CSV or TSV:
+{bf:preserve} (the default) keeps the header's case, as R and Python do;
+{bf:lower} or {bf:upper} change it. {bf:Changed in v1.3} (cso-toolkit
+0.16.0): the names used to be lower-cased; pass {bf:case(lower)} to keep a
+script that relies on that working.{p_end}
 
 {phang}
 {cmd:nofallback_canonical} -- in producer mode, skip the canonical

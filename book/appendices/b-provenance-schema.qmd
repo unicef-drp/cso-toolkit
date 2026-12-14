@@ -225,20 +225,20 @@ The other differences are smaller but worth cataloguing:
 
 ## Consuming the sidecar
 
-A reviewer or a CI check typically does three things with a sidecar: read it, confirm the recorded `sha256` still matches the file on disk, and inspect `dw_mode` / `metadata` for lineage. Reading is plain JSON; in R and Python, `dw_read_provenance()` does it for you (output path or sidecar path; `NULL` / `None` when there is no sidecar):
+A reviewer or a CI check typically does three things with a sidecar: read it, confirm the recorded `sha256` still matches the file on disk, and inspect `dw_mode` / `metadata` for lineage. Reading is plain JSON; in R and Python, `dw_provenance_read()` does it for you (output path or sidecar path; `NULL` / `None` when there is no sidecar):
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
-prov <- dw_read_provenance("ed/dw_ed_edu.csv")
+prov <- dw_provenance_read("ed/dw_ed_edu.csv")
 identical(prov$sha256, digest::digest(file = "ed/dw_ed_edu.csv",
                                       algo = "sha256"))
 ```
 #### Python {.unnumbered .unlisted}
 ```python
 import hashlib
-from cso_toolkit import dw_read_provenance
-prov = dw_read_provenance("ed/dw_ed_edu.csv")
+from cso_toolkit import dw_provenance_read
+prov = dw_provenance_read("ed/dw_ed_edu.csv")
 h = hashlib.sha256(open("ed/dw_ed_edu.csv", "rb").read()).hexdigest()
 prov["sha256"] == h
 ```
@@ -252,11 +252,11 @@ datasignature
 ```
 :::
 
-A `FALSE` / `False` result here means the file changed since it was written — the lineage record no longer describes the bytes on disk, so the sidecar can no longer vouch for the artifact. R and Python can run this byte-integrity check directly because the sidecar records a byte hash, which a Stata sidecar also carries when Stata's `shell` can run (#334). Inside Stata itself, verification uses `datasignature`: re-open the dataset, recompute it, and compare against the value in the sidecar. Stata has no public command that reads a sidecar yet: `dw_save` reads one internally (`_dw_json`, #334), and `dw_read_provenance` is R and Python (see the cross-language coverage matrix appendix).
+A `FALSE` / `False` result here means the file changed since it was written — the lineage record no longer describes the bytes on disk, so the sidecar can no longer vouch for the artifact. R and Python can run this byte-integrity check directly because the sidecar records a byte hash, which a Stata sidecar also carries when Stata's `shell` can run (#334). Inside Stata itself, verification uses `datasignature`: re-open the dataset, recompute it, and compare against the value in the sidecar. Stata has no public command that reads a sidecar yet: `dw_save` reads one internally (`_dw_json`, #334), and `dw_provenance_read` is R and Python (see the cross-language coverage matrix appendix).
 
 ### Comparing the sidecars of two runs
 
-Two sidecars of the same output answer a fourth question: did the new run reproduce the previous one? In R and Python, `dw_provenance_diff(previous, current)` compares the `metadata.inputs` records (inputs) and the `sha256` fields (outputs) and returns `reproduced`, `inputs_changed` (with the input files added, removed, and changed), `output_changed` (same inputs, different output; warns), `first_run`, or `no_input_record`. Read the previous sidecar with `dw_read_provenance()` before the new run overwrites the output. Stata has no sibling (#152, closed: Stata routes through R or Python).
+Two sidecars of the same output answer a fourth question: did the new run reproduce the previous one? `dw_provenance_diff(previous, current)` compares the `metadata.inputs` records (inputs) and the `sha256` fields (outputs) and returns `reproduced`, `inputs_changed` (with the input files added, removed, and changed), `output_changed` (same inputs, different output; warns), `first_run`, or `no_input_record`. Read the previous sidecar with `dw_provenance_read()` before the new run overwrites the output. Stata has both: `dw_provenance_read ..., saving()` keeps a copy of the previous sidecar, `dw_provenance_diff, previous() current()` returns the status in `r()`, and `dw_save`'s `inputs()` writes the `metadata.inputs` record.
 
 ## Summary
 
@@ -268,10 +268,10 @@ Relevant source files (paths relative to the repository root):
 - `r/R/dw_io.R` — also the multi-producer guards and lineage fields (`.dw_collab_preflight()`) and `dw_collaboration()`
 - `r/R/dw_project.R` — `dw_set_collaboration()` (writes `cso_project.yml`, inserts the `baseline` object)
 - `python/src/dw_project.py` — the Python siblings of both
-- `r/R/dw_provenance.R` — `dw_read_provenance()` and `dw_provenance_diff()` (read a sidecar; compare two runs)
+- `r/R/dw_provenance.R` — `dw_provenance_read()` and `dw_provenance_diff()` (read a sidecar; compare two runs)
 - `r/R/dw_deposit.R` — `dw_fetch_inputs()` (returns the input manifest recorded as `metadata.inputs`)
 - `python/src/dw_io.py` — `_write_provenance()`, `_sha256_file()`, `_utc_now_iso()` (Python write sidecar); `_write_remote_provenance()` (remote-URL freeze sidecar)
-- `python/src/dw_provenance.py` and `python/src/dw_deposit.py` — the Python siblings of `dw_read_provenance()`, `dw_provenance_diff()` and `dw_fetch_inputs()`
+- `python/src/dw_provenance.py` and `python/src/dw_deposit.py` — the Python siblings of `dw_provenance_read()`, `dw_provenance_diff()` and `dw_fetch_inputs()`
 - `stata/src/dw_save.ado` — Stata sidecar emission (`datasignature`, `idvars`, `isid`, `format: dw_save.provenance/1`)
 - `stata/src/_dw_sha256.ado`, `_dw_utc.ado`, `_dw_json.ado`, `_dw_git.ado`, `_dw_preflight.ado` and `_dw_shell.ado` — the internal Stata helpers for `sha256`, the UTC `written_at` and the multi-producer guards (#334)
 - `docs/dw_io_reference.md` — sidecar field overview

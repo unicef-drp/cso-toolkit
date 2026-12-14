@@ -19,15 +19,12 @@
   ],
   "tolerance": 1e-09,
   "rows": 8,
+  "reference": "expected",
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no dw_nestweight."
-    }
-  },
+  "gaps": {},
   "divergences": {}
 }

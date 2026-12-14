@@ -17,25 +17,8 @@ version 16
 clear all
 local repo = subinstr(c(pwd), "\", "/", .)
 adopath ++ "`repo'/stata/src/"
+run "`repo'/stata/tests/_helpers.do"
 global dw_mode ""
-
-program define _run, rclass
-    * _run <logfile> <command>: run <command> under a text log; r(rc).
-    gettoken lf 0 : 0
-    quietly log using "`lf'", text replace name(_sg)
-    capture noisily `0'
-    local rc = _rc
-    quietly log close _sg
-    return scalar rc = `rc'
-end
-
-program define _log_has, rclass
-    * _log_has <logfile> <text>: r(found) = 1 if the log holds <text>, with
-    * the log's line wraps and runs of spaces read as one space.
-    args lf text
-    python: import sfi; t = " ".join(open(sfi.Macro.getLocal("lf"), encoding="utf-8", errors="replace").read().replace("> ", " ").split()); sfi.Macro.setLocal("found", "1" if " ".join(sfi.Macro.getLocal("text").split()) in t else "0")
-    return local found "`found'"
-end
 
 local d = subinstr(c(tmpdir), "\", "/", .)
 * A new folder per run (each batch Stata starts with the same random seed).
@@ -49,7 +32,7 @@ clear
 quietly set obs 3
 gen id = cond(_n == 3, 2, _n)
 gen v = _n
-_run "`lf'" dw_save, filename(dupids) path("`d'") idvars(id)
+_run "`lf'" dw_save, filename(dupids) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 _log_has "`lf'" "[cso_toolkit.dw_save] idvars [id] do not uniquely identify the dataset"
 assert "`r(found)'" == "1"
@@ -62,7 +45,7 @@ assert _rc == 601
 
 * 2. a missing id: the same
 replace id = . in 3
-_run "`lf'" dw_save, filename(dupids) path("`d'") idvars(id)
+_run "`lf'" dw_save, filename(dupids) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 capture confirm file "`d'/dupids.dta"
 assert _rc == 601
@@ -71,7 +54,7 @@ assert _rc == 601
 
 * 2b. control: unique ids save the file and its sidecar
 replace id = 3 in 3
-_run "`lf'" dw_save, filename(dupids) path("`d'") idvars(id)
+_run "`lf'" dw_save, filename(dupids) path("`d'") idvars(id) overwrite
 assert r(rc) == 0
 confirm file "`d'/dupids.dta"
 confirm file "`d'/dupids.dta.provenance.json"
@@ -82,7 +65,7 @@ local nl  = char(10)
 local title   `"say "hi" to C:\data\x`tab'end"'
 local sources `"line one`nl'line "two""'
 local note    `"a\b "c""'
-_run "`lf'" dw_save, filename(escapes) path("`d'") idvars(id) ///
+_run "`lf'" dw_save, filename(escapes) path("`d'") idvars(id) overwrite ///
     title(`"`title'"') sources(`"`sources'"') metadata(`"note `note'"')
 assert r(rc) == 0
 python: import json, sfi; L = sfi.Macro.getLocal; m = json.load(open(L("d") + "/escapes.dta.provenance.json", encoding="utf-8"))["metadata"]; sfi.Macro.setLocal("ok", "1" if (m["title"], m["sources"], m["note"]) == (L("title"), L("sources"), L("note")) else "0"); print(repr((m["title"], m["sources"], m["note"])))
@@ -95,7 +78,7 @@ foreach f in gdp gdp.dta abcd.dta {
     capture erase "`d'/gdp.dta"
     capture erase "`d'/abcd.dta"
     capture erase "`d'/.dta"
-    _run "`lf'" dw_save, filename(`f') path("`d'") idvars(id) nosidecar
+    _run "`lf'" dw_save, filename(`f') path("`d'") idvars(id) overwrite nosidecar
     assert r(rc) == 0
     local want = cond(substr("`f'", 1, 1) == "g", "gdp.dta", "abcd.dta")
     confirm file "`d'/`want'"
@@ -114,7 +97,7 @@ gen id = _n
 gen wave = 1
 gen v = _n
 foreach spec in "id" "id wave" "i wa" {
-    _run "`lf'" dw_save, filename(isid) path("`d'") idvars(`spec')
+    _run "`lf'" dw_save, filename(isid) path("`d'") idvars(`spec') overwrite
     assert r(rc) == 0
     local want = cond("`spec'" == "id", "id", "id wave")
     python: import json, sfi; L = sfi.Macro.getLocal; j = json.load(open(L("d") + "/isid.dta.provenance.json", encoding="utf-8")); sfi.Macro.setLocal("ok", "1" if j.get("isid") == L("want").split() and j.get("idvars") == L("spec") and j.get("datasignature") else "0"); print(repr((j.get("isid"), j.get("idvars"))))
@@ -128,7 +111,7 @@ foreach spec in "id" "id wave" "i wa" {
 replace id = . in 3
 capture erase "`d'/isid.dta"
 capture erase "`d'/isid.dta.provenance.json"
-_run "`lf'" dw_save, filename(isid) path("`d'") idvars(id, missok)
+_run "`lf'" dw_save, filename(isid) path("`d'") idvars(id, missok) overwrite
 assert r(rc) == 0
 confirm file "`d'/isid.dta"
 python: import json, sfi; L = sfi.Macro.getLocal; j = json.load(open(L("d") + "/isid.dta.provenance.json", encoding="utf-8")); sfi.Macro.setLocal("ok", "1" if j.get("isid") == ["id"] else "0"); print(repr(j.get("isid")))

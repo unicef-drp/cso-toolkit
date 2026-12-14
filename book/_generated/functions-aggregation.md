@@ -2,12 +2,12 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `aggregate_data` (v1, back-compat) | Yes | Yes | n/a |
-| `aggregate_data_v2` | Yes | Yes | n/a |
-| `apply_time_window` | Yes | Yes | n/a |
-| `generate_agg_footnote` | Yes | Yes | n/a |
-| `dw_nestweight` | Yes | Yes | n/a |
-| `dw_pop` | Yes | Yes | n/a |
-| `dw_groupings` | Yes | No (port tracked in #339) | No (port tracked in #339) |
-| `dw_aggregate_groupings` | Yes | No (port tracked in #339) | No (port tracked in #339) |
+| `dw_aggregate_data` (v1, back-compat) | Yes | Yes | Yes (replaces the data in memory, as `collapse` does) |
+| `dw_aggregate_data_v2` | Yes | Yes | Yes (replaces the data in memory, as `collapse` does) |
+| `dw_apply_time_window` | Yes | Yes | Yes |
+| `dw_generate_agg_footnote` | Yes | Yes | Yes |
+| `dw_nestweight` | Yes | Yes | Yes |
+| `dw_pop` | Yes | Yes | Yes: reads the cache only (no fetch); a producer fetches it with R or Python |
+| `dw_groupings` | Yes | Yes | Yes (reads the frozen release file only; a producer fetches it with R or Python) |
+| `dw_aggregate_groupings` | Yes | Yes | Yes (`weight(population)` reads the cached World Bank population with `dw_pop`) |
 | `dw_regions` | Yes | No (deprecated name of dw_aggregate_groupings, kept in R only) | No (deprecated name of dw_aggregate_groupings, kept in R only) |

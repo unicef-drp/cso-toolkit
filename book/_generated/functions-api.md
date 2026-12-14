@@ -2,8 +2,8 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `dw_api_fetch` | Yes | Yes | Route via R or Python |
-| `dw_api_cached` | Yes | Yes | Route via R or Python |
-| `dw_api_inventory` | Yes | Yes | Route via R or Python |
-| `dw_require_no_api` (reviewer gate) | defined by the generated profile | defined by the generated profile | Yes (`dw_require_no_api.ado`) |
-| `dw_publish` (Helix submission) | Yes: a dry-run stub (`dry_run = TRUE`, the default, returns a validated payload); `dry_run = FALSE` stops until live submission lands (#15) | Planned (#15) | n/a (API-side capability) |
+| `dw_api_fetch` | Yes | Yes | Yes: reads any api's CSV cache; fetches `csv` and `github_raw` itself (the other sources route via R or Python) |
+| `dw_api_cached` | Yes | Yes | Yes: `dw_api_cached api key [, ext()]` reads the cache file into memory (no fetch) |
+| `dw_api_inventory` | Yes | Yes | Yes: replaces the data in memory with one row per cache file |
+| `dw_require_no_api` (reviewer gate) | Yes (also defined by the generated profile) | Yes (also defined by the generated profile) | Yes (`dw_require_no_api.ado`) |
+| `dw_publish` (Helix submission) | Yes: a dry-run stub (`dry_run = TRUE`, the default, returns a validated payload); `dry_run = FALSE` stops until live submission lands (#15) | Yes: the same dry-run stub (`dry_run=True` returns the validated payload); `dry_run=False` raises until live submission lands (#15) | Yes: the same dry-run stub (the payload in `r()`); `live` stops until live submission lands (#15) |

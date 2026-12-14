@@ -46,11 +46,14 @@ dw_save(df, name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
   Teams canonical equivalent AND the Z: drive equivalent (whichever are
   available). The helper **hard-stops** if neither mirror is configured —
   producer outputs cannot live only on the producer's laptop.
-- **Overwrite gate (breaking change).** `overwrite` now defaults to
-  `FALSE` (was `TRUE` in v0.3.0). The check examines all three
-  destinations (primary, Teams mirror, Z: mirror); the helper refuses if
-  any of them already exists. Pass `overwrite = TRUE` to restore v0.3.0
-  behaviour.
+- **Overwrite gate.** `overwrite` defaults to `NULL`: TRUE for a
+  reviewer's sandbox write, FALSE for a producer write, a session
+  without `dw_mode`, or a canonical or Z: target. (It defaulted to TRUE
+  up to v0.3.0.) The check examines every destination that will be
+  written (primary, Teams mirror, Z: mirror); the helper refuses if any
+  of them already exists. In producer mode, replacing an existing
+  deposit with `overwrite = TRUE` also asks for confirmation: a `[y/N]`
+  prompt, or `force = TRUE` when the session is not interactive (R only).
 
 **Mirror behaviour.** v0.4.0 replaces the v0.3.0 `mirror_to_z` argument
 with automatic, paired mirroring. Each successful primary write:
@@ -80,7 +83,7 @@ dw_save(df, name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
         ))
 ```
 
-**Multi-producer projects (`takeover`, Unreleased).** When the repository's
+**Multi-producer projects (`takeover`, since v0.10.0).** When the repository's
 `cso_project.yml` sets `collaboration: multi-producer` (see
 `dw_collaboration()` below), a non-reviewer write over an existing output
 that has a sidecar stops with a `[cso_toolkit.dw_save]` envelope when:
@@ -88,7 +91,8 @@ that has a sidecar stops with a `[cso_toolkit.dw_save]` envelope when:
 - the file's SHA-256 no longer matches its sidecar (**out-of-band change**:
   someone edited it without `dw_save()`), or
 - the sidecar says another user wrote it after this session started
-  (**concurrent write**).
+  (**concurrent write**), unless that version is committed and
+  unchanged: it came with a `git pull`.
 
 Pass `takeover = TRUE` (Python: `takeover=True`) after checking what
 happened; the override is recorded in the new sidecar as `takeover`
@@ -105,7 +109,7 @@ Stata write stops unless `takeover`.
 dw_save(df, path = out_csv, overwrite = TRUE, force = TRUE, takeover = TRUE)
 ```
 
-## `dw_collaboration(root = NULL, refresh = FALSE)` and `dw_set_collaboration(model, root = NULL, members = NULL, baseline = TRUE)` (Unreleased, R + Python)
+## `dw_collaboration(root = NULL, refresh = FALSE)` and `dw_set_collaboration(model, root = NULL, members = NULL, baseline = TRUE)` (since v0.10.0; R, Python and Stata)
 
 The number of producers is a **project** property, committed in
 `cso_project.yml` at the repository root; session modes (`dw_mode`) stay per
@@ -133,7 +137,8 @@ declares another `schema`, or sets an unknown model. A template is in
 `templates/cso_project.yml`. `dw_collaboration()` and the `dw_save()` guards
 live in `dw_io.R`; `dw_set_collaboration()` lives in `dw_project.R` (vendor
 it to switch a project). Python: `cso_toolkit.dw_collaboration`,
-`cso_toolkit.dw_set_collaboration`.
+`cso_toolkit.dw_set_collaboration`. Stata: `dw_collaboration, root() refresh`
+and `dw_set_collaboration model, root() members() nobaseline`.
 
 ## `dw_use(...)`
 
@@ -209,8 +214,8 @@ df <- dw_use(parquet_path, cols = dplyr::all_of(c("a", "b", "c")))
 df <- dw_use(parquet_path, cols = c("a", "b", "c"))
 ```
 
-**Z: integrity check.** When reading a canonical file in producer mode, the
-helper compares Teams ↔ Z: by file size by default. Mismatch emits a
+**Z: integrity check.** When reading a canonical file with
+`dw_z_available = TRUE` (in any mode), the helper compares Teams ↔ Z: by file size by default. Mismatch emits a
 warning; the read still completes. Use `verify_z = "sha256"` for a deep
 check; `verify_z = FALSE` to skip.
 
@@ -280,13 +285,15 @@ report <- dw_compare(
 report$summary   # row counts and diff classification
 ```
 
-`diagnose = TRUE` adds `report$profile` (also `dw_diff_profile(report, by,
+`diagnose = TRUE` adds `report$profile` (also `dw_profile_diff(report, by,
 numeric_value_cols)`): `columns` (which value columns differ), `magnitude`
 (absolute and relative q50 / q90 / q99 / max of each numeric column's drift,
 over the rows where it changed), `keys` (the top values of each key among the
 changed rows, with their share), `added` / `removed` (the same for those
 rows) and `text` (the printed lines; `<label>_profile.txt` with
-`write_report_to`). Python: the same, as a dict of DataFrames.
+`write_report_to`). Python: the same, as a dict of DataFrames. Stata:
+`dw_compare, diagnose` (or `dw_profile_diff`) prints the profile, adds it to
+`report()`, and returns it in `r(diag_*)`.
 
 When `current` and `reference` are both paths that resolve to the same file
 (in reviewer mode a sandbox path is read network-first from the canonical
@@ -316,7 +323,7 @@ Lower-level helpers exposed for standalone use. `dw_isid` is the uniqueness
 check invoked automatically by `dw_save(..., isid = ...)`. `dw_verify_z` is
 the integrity check invoked automatically by `dw_use` on canonical reads.
 
-## `dw_fetch_inputs(local_root, rel_dir, pattern, copy, gitkeep)` and `dw_check_deposit(paths, local_root, rel_dir)` (Unreleased, R only)
+## `dw_fetch_inputs(local_root, rel_dir, pattern, copy, gitkeep)` and `dw_check_deposit(paths, local_root, rel_dir)`
 
 For pipelines whose raw inputs are kept out of Git in a local folder that
 mirrors a deposit folder: `<repo>/<rel_dir>` locally corresponds to
@@ -352,16 +359,19 @@ they behave identically in producer and reviewer sessions. For a gitignored
 inputs folder, add `!<rel_dir>/**/` and `!<rel_dir>/**/.gitkeep` exceptions so
 Git tracks the placeholders. Python: the same functions and arguments
 (`cso_toolkit.dw_fetch_inputs`, `dw_check_deposit`), returning DataFrames.
-Stata: route via R or Python (#152).
+Stata: `dw_fetch_inputs, localroot() reldir()` and `dw_check_deposit`
+(`nocopy`, `nogitkeep`, `nostop`), results in `r()` and, with `frame()`, a
+frame; `r(inputs)` feeds `dw_save, inputs()`. `dw_stage` stages a canonical
+input into a Stata reviewer's sandbox with the same `.staged.json` sidecar.
 
-## `dw_read_provenance(path)` and `dw_provenance_diff(previous, current)` (Unreleased, R only)
+## `dw_provenance_read(path)` and `dw_provenance_diff(previous, current)`
 
 Run-level comparison of two `dw_save()` outputs through their
 `.provenance.json` sidecars. Read the previous sidecar **before** the new run
 overwrites the output:
 
 ```r
-previous <- dw_read_provenance(out_csv)          # NULL on the first run
+previous <- dw_provenance_read(out_csv)          # NULL on the first run
 dw_save(result, path = out_csv,
         metadata = list(inputs = manifest[, c("file", "sha256", "origin")]))
 run <- dw_provenance_diff(previous, out_csv)
@@ -375,5 +385,7 @@ through the sidecars' `sha256`. `output_changed` (same inputs, different
 output) warns with a `[cso_toolkit.dw_provenance_diff]` envelope;
 `inputs_changed` returns `inputs_added`, `inputs_removed` and
 `inputs_changed`. Follow with `dw_compare()` for the records that moved.
-Python: the same functions (`dw_read_provenance` returns a dict, with
-`metadata["inputs"]` as a DataFrame). Stata: route via R or Python (#152).
+Python: the same functions (`dw_provenance_read` returns a dict, with
+`metadata["inputs"]` as a DataFrame). Stata: `dw_provenance_read` and
+`dw_provenance_diff`, results in `r()`; `dw_save, inputs()` writes the input
+record.

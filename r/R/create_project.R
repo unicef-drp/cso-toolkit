@@ -17,7 +17,8 @@
 # statistics.
 #
 # Python sibling: python/src/create_project.py (same files, same bytes).
-# Stata: not provided; run the R or Python function once per repository.
+# Stata sibling: stata/src/create_research_project.ado and
+# create_official_stats_project.ado (same files; templates from a clone).
 # Handbook: chapter "Starting a repository".
 
 .CSO_PROJECT_KINDS <- list(
@@ -434,7 +435,7 @@
 #' then `dw_mode` and stops, showing the YAML to add, when neither is set;
 #' sources the vendored helpers from `00_functions/` (`zzz.R` first); never
 #' installs packages; and sets the sentinel `profile_<project> <- TRUE`.
-#' [review_profile()] passes it. The official-statistics profile also
+#' [dw_profile_review()] passes it. The official-statistics profile also
 #' derives the deposit paths from `dw_mode` and checks the Z: mirror.
 #'
 #' @param path Character. Folder of the new repository; created if missing.
@@ -504,18 +505,23 @@
 #' git is not installed.
 #'
 #' @seealso [create_official_stats_project()]; [dw_set_collaboration()];
-#'   [cso_toolkit_check()]; [test_scripts()].
+#'   [cso_toolkit_check()]; [dw_test_scripts()].
 #' @family scaffolding
 #' @export
 #' @examples
+#' path <- file.path(tempfile("research_"), "learning-mobility")
+#' res <- create_research_project(path, "single-producer",
+#'                                title = "A research project", verbose = FALSE)
+#' table(res$status)
+#' file.exists(file.path(path, "cso_project.yml"))
+#'
 #' \dontrun{
+#' # Vendor the toolkit from a local checkout and start a git repository
 #' create_research_project("C:/GitHub/learning-mobility",
 #'                         collaboration = "multi-producer",
-#'                         members = c("jpazvd", "kavanesian"),
-#'                         title = "Schooling Mobility Is Not Learning Mobility",
+#'                         members = c("alice", "bob"),
 #'                         vendor = TRUE, toolkit_source = "C:/GitHub/cso-toolkit",
-#'                         toolkit_version = "v0.9.1",
-#'                         git = TRUE)
+#'                         toolkit_version = "v0.15.0", git = TRUE)
 #' }
 create_research_project <- function(path, collaboration, members = NULL,
                                     title = NULL, vendor = FALSE,
@@ -577,7 +583,7 @@ create_research_project <- function(path, collaboration, members = NULL,
 #'
 #' The arguments, the refusal to replace existing files and the returned
 #' table are those of [create_research_project()]. With `vendor = TRUE`,
-#' the default helper set adds `profile_helpers.R` (for [create_profile()])
+#' the default helper set adds `profile_helpers.R` (for [dw_profile_create()])
 #' and `create_sector_script.R` (for [create_dw_sector_script()]).
 #'
 #' @inheritParams create_research_project
@@ -590,19 +596,17 @@ create_research_project <- function(path, collaboration, members = NULL,
 #' As [create_research_project()], with the
 #' `[cso_toolkit.create_official_stats_project]` prefix.
 #'
-#' @seealso [create_research_project()]; [create_profile()];
+#' @seealso [create_research_project()]; [dw_profile_create()];
 #'   [create_dw_sector_script()]; [dw_fetch_inputs()].
 #' @family scaffolding
 #' @export
 #' @examples
-#' \dontrun{
-#' create_official_stats_project("C:/GitHub/DW-Nutrition",
-#'                               collaboration = "single-producer",
-#'                               title = "Nutrition indicators pipeline",
-#'                               vendor = TRUE,
-#'                               toolkit_source = "C:/GitHub/cso-toolkit",
-#'                               toolkit_version = "v0.9.1")
-#' }
+#' path <- file.path(tempfile("official_"), "dw-nutrition")
+#' res <- create_official_stats_project(path, "single-producer",
+#'                                      title = "Nutrition indicators pipeline",
+#'                                      verbose = FALSE)
+#' table(res$status)
+#' dw_collaboration(root = path, verbose = FALSE)
 create_official_stats_project <- function(path, collaboration, members = NULL,
                                           title = NULL, vendor = FALSE,
                                           toolkit_source = NULL,

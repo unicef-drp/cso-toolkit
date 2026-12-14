@@ -27,10 +27,11 @@ setup_deposit_fixture <- function(env = parent.frame(), z = FALSE) {
   )
   withr::defer(unlink(root, recursive = TRUE, force = TRUE), envir = env)
 
-  files <- list(
-    "2024/NUTRITION_2024.csv" = "Country,Value\nAFG,1\nBGD,2\n",
-    "2025/WASH_2025.csv"      = "Country,Value\nAFG,3\n"
-  )
+  # The two deposited inputs of the parity case deposit_fetch_inputs
+  # (tests/testthat/fixtures/deposit/teams/inputs/).
+  rels <- c("2024/NUTRITION_2024.csv", "2025/WASH_2025.csv")
+  files <- stats::setNames(lapply(rels, function(f) fixture_text("deposit", "teams", "inputs", f)),
+                           rels)
   list(root = root, teams_root = teams_root, z_root = z_root,
        local_root = local_root, files = files)
 }

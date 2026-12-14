@@ -19,7 +19,7 @@ stop calling `fromJSON()` / `readSDMX()` / `wbstats::wb_data()` / `httr::GET` /
 | Producer | cache present, `refresh = FALSE` | reads cache |
 | Producer | cache missing OR `refresh = TRUE` | hits live API, writes cache (via `dw_save`), returns |
 | Reviewer | cache present (canonical) | reads cache |
-| Reviewer | cache missing | **STOPS** with `dw_require_no_api()` message — Database Manager must run producer mode to populate |
+| Reviewer | cache missing, or `refresh = TRUE` | **STOPS** with `[cso_toolkit.dw_api] Reviewer mode forbids live API calls` — Database Manager must run producer mode to populate |
 
 **Cache layout** in the deposit:
 
@@ -46,6 +46,8 @@ timestamp, elapsed time, user, mode, and sha256.
 | `"github_raw"` | `read_csv("https://raw.githubusercontent.com/...")` | `owner_repo`, `ref`, `path` |
 | `"http"` | `httr::GET(url, ...)` returning text | `url`, `headers` |
 | `"json_get"` | `jsonlite::fromJSON(url)` | `url` |
+| `"wb_indicators"` | the World Bank indicator catalogue | none |
+| `"csv"` | `read.csv(url)` | `url` |
 
 ## Worked example: replace 14 hand-coded SDMX GETs with a loop
 

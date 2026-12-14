@@ -58,23 +58,17 @@
 #' @return The input `data` with one new column (`new_weight`) appended.
 #'
 #' @examples
-#' \dontrun{
-#' # DHS-style: redistribute the household weight within country-region
-#' # strata to compensate for missingness on the outcome `stunting`.
-#' library(dplyr)
-#' dhs <- mics |>
-#'   dw_nestweight(value = "stunting",
-#'              by = "stratum_id",
-#'              weight = "hh_weight",
-#'              new_weight = "hh_weight_adj")
+#' # Redistribute each stratum's weight over the rows that have the outcome
+#' svy <- data.frame(stratum  = c("s1", "s1", "s1", "s2", "s2"),
+#'                   stunting = c(1, NA, 0, 1, 0),
+#'                   w        = c(2, 1, 1, 1, 3))
+#' out <- dw_nestweight(svy, value = "stunting", by = "stratum", weight = "w",
+#'                      new_weight = "w_adj", verbose = FALSE)
+#' round(out$w_adj, 3)
 #'
-#' # Verify the stratum totals are preserved:
-#' dhs |>
-#'   group_by(stratum_id) |>
-#'   summarise(sum_orig = sum(hh_weight),
-#'             sum_adj  = sum(hh_weight_adj))
-#' }
-#' @seealso [aggregate_data_v2()] for the downstream weighted aggregation
+#' # The stratum totals are kept
+#' tapply(out$w_adj, out$stratum, sum)
+#' @seealso [dw_aggregate_data_v2()] for the downstream weighted aggregation
 #'   that typically consumes `new_weight`.
 #' @family survey-weights
 #' @export

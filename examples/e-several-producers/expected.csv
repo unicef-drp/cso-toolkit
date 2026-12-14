@@ -1,0 +1,7 @@
+step,value
+model_before,single-producer
+model_after,multi-producer
+out_of_band_write_refused,true
+takeover_recorded,true
+takeover_overrode,out_of_band
+sidecar_collaboration,multi-producer

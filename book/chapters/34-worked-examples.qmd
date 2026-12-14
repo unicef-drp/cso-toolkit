@@ -1,0 +1,78 @@
+# Worked examples
+
+The chapters before this one take the helpers one at a time. This one shows how they combine: seven everyday tasks, each done from start to finish with the toolkit, in every language that has the functions. Each task is a folder under `examples/` in the repository, with the same script in R (`r.R`), Python (`python.py`) and, where the commands exist, Stata (`stata.do`).
+
+The scripts are tested, not just shown. Each writes what it found at each step to a small results file, and the test suite of each language runs it and compares that file with the folder's `expected.csv`, so all three versions must reach the same results. A script that stops working, or starts to disagree with its twins, fails a test. The tests are described in [Testing](testing.qmd#the-use-cases).
+
+Every script runs offline. Each one sets up a temporary folder that stands in for the Teams folders and the Z: drive, and reads small made-up files from `conformance/fixtures/`, so nothing on a real drive or server is touched. To run one, start from the root of a clone of the repository, with the package installed:
+
+```sh
+Rscript examples/a-produce-an-indicator/r.R
+python examples/a-produce-an-indicator/python.py
+```
+
+In Stata, from the same folder: `do examples/a-produce-an-indicator/stata.do`.
+
+| | Task | Languages |
+|---|---|---|
+| A | Produce an indicator file | R, Python, Stata |
+| B | Regional and global aggregates | R, Python |
+| C | Review someone's run | R, Python, Stata |
+| D | Start a project | R, Python |
+| E | Work with several producers | R, Python, Stata |
+| F | Keep the vendored toolkit current | R, Python |
+| G | Describe and publish outputs | R, Python |
+
+Between them the scripts call every public function of the R and Python packages; a test fails when a new function is not in any of them. The old names of renamed functions are the exception: R's `dw_regions()`, the old name of `dw_aggregate_groupings()`, which use case B calls, and the names renamed in v0.16.0, listed in [Contributing](contributing.qmd#naming-a-function) and in NEWS.
+
+## A. Produce an indicator file {#sec-uc-a}
+
+A producer's everyday step. The script starts a producer session, asks where an output belongs (`dw_root()`, `dw_resolve_path()`, `dw_is_canonical()`), and reads an API download that is already in the cache (`dw_api_cached()`; `dw_api_fetch()` would have put it there). It checks that the keys identify rows (`dw_isid()`), joins a country list (`dw_merge()`), and saves the result with `dw_save()`, which writes the provenance sidecar and copies the file to Z:. Then it compares the new file with the previous vintage (`dw_compare()`) and checks that the Z: copy is the same file (`dw_verify_z()`).
+
+On a Windows laptop the network share behind Z: is mapped once with `dw_map_drive()`; the scripts show it as a dry run. The Stata version starts as a laptop does, from a user config read by `dw_load_config`, and makes its folders with `dw_mkdir`.
+
+{{< include ../_generated/use-cases/a-produce-an-indicator.md >}}
+
+## B. Regional and global aggregates {#sec-uc-b}
+
+From national values to regional and world aggregates. The script keeps the latest value for each country within 2018–2023 (`dw_apply_time_window()`), with one country exempted, so its older value is kept. It reads population weights from the cached World Bank series (`dw_pop()`) and the regions from the pinned grouping release (`dw_groupings()`). It computes population-weighted means with their coverage (`dw_aggregate_data_v2()`), and checks the first version, `dw_aggregate_data()`, against it. It gets the same regional means in one call with `dw_aggregate_groupings()`, writes the footnote for the world figure (`dw_generate_agg_footnote()`), turns survey rows into a national value with `dw_nestweight()`, and saves the result.
+
+[Aggregation](33-aggregation.qmd) explains each of these functions.
+
+{{< include ../_generated/use-cases/b-regional-aggregates.md >}}
+
+## C. Review someone's run {#sec-uc-c}
+
+A producer has deposited two input files and an output on Teams, with a copy on Z:. A reviewer copies the inputs into a local folder (`dw_fetch_inputs()`) and checks them against the deposit (`dw_check_deposit()`). The reviewer then takes a copy of the producer's output into the sandbox (`dw_stage()`) and reruns the step. Last, the reviewer compares the rerun with the producer's output: first the inputs recorded in the two provenance sidecars (`dw_provenance_read()`, `dw_provenance_diff()`), then the values (`dw_compare()`, `dw_profile_diff()`). The Stata version reruns the step and compares the values, and checks that `dw_require_no_api` stops a reviewer session.
+
+[Roles and modes](21-roles-and-modes.qmd) describes what a reviewer session may and may not do.
+
+{{< include ../_generated/use-cases/c-review-a-run.md >}}
+
+## D. Start a project {#sec-uc-d}
+
+The script scaffolds a new official-statistics project, which comes with a profile (`create_official_stats_project()`). It adds a sector script (`create_dw_sector_script()`), and audits the sector's scripts for reads and writes that bypass the toolkit (`dw_test_scripts()`); a script that reads a file directly is flagged. An existing repository gets a profile and a generic sector script on their own (`dw_profile_create()`, `dw_create_sector_script()`), and the profile is checked against the toolkit's rules (`dw_profile_review()`). A research project is scaffolded the same way (`create_research_project()`).
+
+[Starting a new repository](40-new-repository.qmd) goes through the choices these functions offer.
+
+{{< include ../_generated/use-cases/d-start-a-project.md >}}
+
+## E. Work with several producers {#sec-uc-e}
+
+A project switches from one producer to several (`dw_set_collaboration()`, then `dw_collaboration()` to read the model back). From then on `dw_save()` guards each output. It refuses to replace a file that was changed outside `dw_save()`, or written by another producer since the session started, until the producer has looked and says so with `takeover`. The new provenance sidecar records the takeover.
+
+{{< include ../_generated/use-cases/e-several-producers.md >}}
+
+## F. Keep the vendored toolkit current {#sec-uc-f}
+
+A project vendors a copy of the toolkit at one release. Later the producer checks which release the copy is and whether it is behind (`cso_toolkit_check()`), sees what the next release changes (`cso_toolkit_diff()`), and previews the update (`cso_toolkit_update()` as a dry run). The producer then applies it without a branch or a commit (`cso_toolkit_pull()`), and a second sync to the same release finds nothing to do (`cso_toolkit_sync()`). `dw_toolkit_version()` reports the release of the running package.
+
+The toolkit source in the script is the repository's own checkout, read at two release tags, so the script needs git and the tags `v0.14.0` and `v0.15.0`. A shallow clone has no tags; `git fetch --tags` brings them. [Vendoring and updates](vendoring-and-updates.qmd) explains the vendored copy and its manifest.
+
+{{< include ../_generated/use-cases/f-keep-the-toolkit-current.md >}}
+
+## G. Describe and publish outputs {#sec-uc-g}
+
+Before outputs leave the project, the script writes a markdown report for an output file and then for every output in the folder (`dw_generate_markdown_report()`, `dw_process_all_csv_files()`). It lists the API caches the outputs were built from (`dw_api_inventory()`), and checks that a remote input's address is on the allowlist (`dw_default_unicef_allowlist()`). Last, it makes a dry run of the publication (`dw_publish()`): this checks the file and returns the submission it would send, without contacting anything.
+
+{{< include ../_generated/use-cases/g-describe-and-publish.md >}}

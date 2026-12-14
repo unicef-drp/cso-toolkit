@@ -1,4 +1,4 @@
-"""test_scripts: the output frame, every built-in rule, what is not flagged,
+"""dw_test_scripts: the output frame, every built-in rule, what is not flagged,
 cso-allow, the ignore lists, recursion, error_on_violation and custom rules.
 Mirrors r/tests/testthat/test-test_scripts.R (QA revisit,
 apis-aggregation-vendoring gaps 11-13, 64, 66).  The look-alike calls and
@@ -111,19 +111,19 @@ def test_recursive_false_reads_only_the_top_folder_a_file_path_reads_that_file(t
 
 def test_error_on_violation_names_the_files_with_the_envelope(tmp_path):
     d = _dir(tmp_path, {"bad.py": "pd.read_csv(p)"})
-    with pytest.raises(RuntimeError, match=r"^\[cso_toolkit\.test_scripts\] Contract audit failed: "
+    with pytest.raises(RuntimeError, match=r"^\[cso_toolkit\.dw_test_scripts\] Contract audit failed: "
                                            r"1 violation\(s\) across 1 file\(s\)") as err:
         _audit(d, error_on_violation=True)
     assert "bad.py" in str(err.value)
 
 
 def test_a_missing_path_is_refused_with_the_envelope(tmp_path):
-    with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.test_scripts\] Path not found"):
+    with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.dw_test_scripts\] Path not found"):
         _audit(tmp_path / "nope")
 
 
 def test_a_custom_rule_lacking_keys_names_them(tmp_path):
     rule = {"id": "no-breakpoint", "family": "io", "message": "breakpoint() left in."}
     d = _dir(tmp_path, {"s.py": "breakpoint()"})
-    with pytest.raises(ValueError, match=r"^\[cso_toolkit\.test_scripts\] A custom rule lacks pattern, suggest"):
+    with pytest.raises(ValueError, match=r"^\[cso_toolkit\.dw_test_scripts\] A custom rule lacks pattern, suggest"):
         _audit(d, custom_rules=[rule])

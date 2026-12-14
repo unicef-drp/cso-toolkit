@@ -17,6 +17,14 @@ counterpart.
 `refresh=True` on `dw_api_fetch` forces a live fetch even when a cache
 exists (producer only).
 
+`takeover=True` on `dw_api_fetch` matters only in a multi-producer
+project (`cso_project.yml`). It is passed on to `dw_save`, so that a
+refresh can replace a cache that was changed outside `dw_save` or
+written by another user after this session started. A cache is only
+ever replaced through `refresh=True`; in a multi-producer project the
+new sidecar keeps the previous fetch in `metadata["previous_fetch"]`
+(`sha256`, `user`, `fetched_at`).
+
 ## Supported APIs
 
 | `api=` value         | Helper                       | Lazy-imported package | Default `ext` |
@@ -28,9 +36,10 @@ exists (producer only).
 | `"wb_indicators"`    | World Bank indicator catalogue | `wbgapi`            | `pkl`         |
 | `"ilo"`              | ILO SDMX                     | `sdmx1`               | `csv`         |
 | `"unsd_sdg"`         | UNSD SDG API                 | `requests`            | `csv`         |
-| `"github_raw"`       | Pinned-commit raw.githubusercontent.com | `requests` | `csv` (by ext) |
-| `"http"`             | Generic HTTP GET → text      | `requests`            | `csv`         |
+| `"github_raw"`       | Pinned-commit raw.githubusercontent.com | `requests` | `pkl`          |
+| `"http"`             | Generic HTTP GET → text      | `requests`            | `pkl`         |
 | `"json_get"`         | Generic JSON GET → parsed    | `requests`            | `pkl`         |
+| `"csv"`              | Flat CSV at a URL → data frame | `requests`          | `csv`         |
 
 `refresh=False` (default) checks the sandbox path first, then the
 canonical path as a read fallback.
@@ -83,7 +92,10 @@ When `_state.dw_apis_allowed` is `False` and the cache is missing,
 
 ## HTTP error envelope
 
-All fetchers route through `_http_call`, which translates
+The `requests`-based fetchers (`uis`, `sdmx_codelist`, `unsd_sdg`,
+`github_raw`, `http`, `json_get`, `csv`) route through `_http_call`;
+`sdmx`, `ilo`, `wb` and `wb_indicators` raise the errors of `sdmx1`
+and `wbgapi`. `_http_call` translates
 `requests.RequestException` subclasses into the same three-part
 envelope (Timeout / Connection / HTTPError → wrapped with URL, status,
 body snippet, and a fix hint).
@@ -141,5 +153,5 @@ When porting a sector script away from raw API calls:
    `wb_learning_poverty_primary` over hashes.
 3. Stamp every load-bearing fetch with `metadata=`:
    `{"reason": "...", "ticket": "JIRA-123", "vintage": "2026-05"}`.
-4. Run `cso_toolkit.test_scripts(<sector_folder>, error_on_violation=True)`
+4. Run `cso_toolkit.dw_test_scripts(<sector_folder>, error_on_violation=True)`
    to confirm no raw network calls remain.

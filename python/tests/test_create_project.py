@@ -20,6 +20,7 @@ import yaml
 
 import cso_toolkit as m
 from cso_toolkit import create_project as cp
+from cso_test_helpers import git
 
 REPO = Path(__file__).resolve().parents[2]
 PKG_TEMPLATES = Path(cp.__file__).resolve().parent / "templates"
@@ -50,15 +51,6 @@ def on_disk(root: Path) -> list:
                   if p.is_file() and ".git" not in p.relative_to(root).parts[:1])
 
 
-def clone_git(d: Path, *args: str) -> str:
-    """git in a test clone, with a fixed identity and no line-ending conversion."""
-    res = subprocess.run(["git", "-C", str(d), "-c", "user.name=test",
-                          "-c", "user.email=test@example.org", "-c", "core.autocrlf=false",
-                          *args], capture_output=True, text=True)
-    assert res.returncode == 0, res.stderr
-    return res.stdout.strip()
-
-
 def stub_bytes(f: str, tag: str) -> bytes:
     return f"# stub {f} at {tag}\n".encode("utf-8")
 
@@ -77,11 +69,11 @@ def fake_clone(tmp_path: Path, files, tag: Optional[str] = "v9.8.7", name: str =
     (d / "r" / "R").mkdir(parents=True)
     (d / "r" / "DESCRIPTION").write_bytes(b"Package: csotoolkit\nVersion: 9.9.9\n")
     write_stubs(d, files, tag or "untagged")
-    clone_git(d, "init", "--quiet")
-    clone_git(d, "add", "--", "r")
-    clone_git(d, "commit", "--quiet", "-m", "stubs")
+    git(d, "init", "--quiet")
+    git(d, "add", "--", "r")
+    git(d, "commit", "--quiet", "-m", "stubs")
     if tag:
-        clone_git(d, "tag", tag)
+        git(d, "tag", tag)
     return d
 
 
@@ -154,7 +146,7 @@ def test_profile(tmp_path):
         assert "profile_proj <- TRUE" in src
         assert 'repo_name <- "proj"' in src
         # An R profile, the same bytes as R writes (test_r_python_parity);
-        # R's review_profile() audits it in test-create_project.R.
+        # R's dw_profile_review() audits it in test-create_project.R.
         assert "user_block <- " in "\n".join(src)
     assert any(line.strip().startswith("teamsWrkData <- ") for line in
                (o / "profile_proj.R").read_text(encoding="utf-8").splitlines())
@@ -162,6 +154,17 @@ def test_profile(tmp_path):
     m.create_research_project(tmp_path / "my-paper.v2", "single-producer")
     assert "profile_my_paper_v2 <- TRUE" in (
         tmp_path / "my-paper.v2" / "profile_my-paper.v2.R").read_text(encoding="utf-8").splitlines()
+
+
+def test_reg_413_fresh_project_has_no_audit_findings(tmp_path):
+    # Python's auditor reads .py files and a new project has none, so it
+    # finds nothing; R audits the same project's .R files
+    # (r/tests/testthat/test-create_project.R), and the template's direct
+    # YAML and JSON reads carry `# cso-allow:`.
+    for name, create in (("r", m.create_research_project), ("o", m.create_official_stats_project)):
+        root = tmp_path / name / "proj"
+        create(root, "single-producer")
+        assert len(m.dw_test_scripts(root, verbose=False)) == 0
 
 
 def test_cso_project_yml(tmp_path):
@@ -242,7 +245,7 @@ def test_vendor(tmp_path):
     man = _manifest(root)
     # The tag, not r/DESCRIPTION's version (9.9.9 here).
     assert man["pulled_version"] == "v9.8.7"
-    assert man["pulled_commit"] == clone_git(clone, "rev-list", "-n", "1", "v9.8.7")
+    assert man["pulled_commit"] == git(clone, "rev-list", "-n", "1", "v9.8.7")
     assert man["vendored"] == files
     assert man["local_edits"] == []
     assert cp._CHECKS_LINE in (root / "tools" / "check.R").read_text(encoding="utf-8").splitlines()
@@ -251,9 +254,9 @@ def test_vendor(tmp_path):
 def test_vendor_reads_the_tag_not_the_working_tree(tmp_path):
     files = cp._KINDS["research"]["vendor"]
     clone = fake_clone(tmp_path, files)
-    clone_git(clone, "checkout", "--quiet", "-b", "feature/other")
+    git(clone, "checkout", "--quiet", "-b", "feature/other")
     write_stubs(clone, files, "feature/other")
-    clone_git(clone, "commit", "--quiet", "-a", "-m", "newer")
+    git(clone, "commit", "--quiet", "-a", "-m", "newer")
     write_stubs(clone, files, "local edit")
     root = tmp_path / "proj"
     m.create_research_project(root, "single-producer", vendor=True, toolkit_source=clone,
@@ -261,8 +264,8 @@ def test_vendor_reads_the_tag_not_the_working_tree(tmp_path):
     for f in files:
         assert (root / "00_functions" / f).read_bytes() == stub_bytes(f, "v9.8.7")
     man = _manifest(root)
-    assert man["pulled_commit"] == clone_git(clone, "rev-list", "-n", "1", "v9.8.7")
-    assert man["pulled_commit"] != clone_git(clone, "rev-parse", "HEAD")
+    assert man["pulled_commit"] == git(clone, "rev-list", "-n", "1", "v9.8.7")
+    assert man["pulled_commit"] != git(clone, "rev-parse", "HEAD")
 
 
 def test_vendor_version_choice(tmp_path):
@@ -270,8 +273,8 @@ def test_vendor_version_choice(tmp_path):
     clone = fake_clone(tmp_path, k, tag="v1.2.0")
     for tag in ("v1.10.0", "v2.0.0-rc1"):
         write_stubs(clone, k, tag)
-        clone_git(clone, "commit", "--quiet", "-a", "-m", tag)
-        clone_git(clone, "tag", tag)
+        git(clone, "commit", "--quiet", "-a", "-m", tag)
+        git(clone, "tag", tag)
 
     def pulled(name, **kw):
         root = tmp_path / name

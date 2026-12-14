@@ -12,11 +12,14 @@ import pytest
 
 import cso_toolkit as m
 from cso_toolkit import _state
+from cso_test_helpers import fixture_bytes
 
 REL = "02_consultations/023_targets/inputs"
 PATTERN = r"_20(23|24|25)\.(csv|txt)$"
-FILES = {"2024/NUTRITION_2024.csv": "Country,Value\nAFG,1\nBGD,2\n",
-         "2025/WASH_2025.csv": "Country,Value\nAFG,3\n"}
+# The two deposited inputs of the parity case deposit_fetch_inputs
+# (conformance/fixtures/deposit/teams/inputs/).
+FILES = {f: fixture_bytes("deposit", "teams", "inputs", *f.split("/")).decode("utf-8")
+         for f in ("2024/NUTRITION_2024.csv", "2025/WASH_2025.csv")}
 
 
 def put(folder: Path, files: dict) -> None:

@@ -199,7 +199,7 @@ The same functions serve all three roles, but each role uses a different subset 
 | `dw_compare` | runs on every production run | runs on every reviewer run | reads compare reports as a publication gate |
 | `dw_verify_z` | confirms the mirror landed after a canonical write | verifies integrity on canonical reads | final pre-publication check |
 | `dw_fetch_inputs` / `dw_check_deposit` | fetch gitignored inputs from the deposit and verify them (read only on the deposit) | same: reproduce from the deposited inputs, never write to Teams or Z: | n/a |
-| `dw_read_provenance` / `dw_provenance_diff` | check each run against the previous one | confirm a reproduction is byte-identical | read the sidecars as lineage evidence |
+| `dw_provenance_read` / `dw_provenance_diff` | check each run against the previous one | confirm a reproduction is byte-identical | read the sidecars as lineage evidence |
 | `dw_publish` | submits to Helix (dry-run stub today) | refused | n/a |
 
 Which language has each helper is shown under its heading in [The IO contract](31-io.qmd) and [The external-API contract](32-external-api.qmd), and in full in [Appendix A](../appendices/a-coverage-matrix.qmd).
@@ -212,7 +212,7 @@ PRODUCER and REVIEWER are fully wired into the mode contract; PUBLISHER only par
 
 It already enforces the call-site contract: a reviewer-mode call stops before any I/O (`[cso_toolkit.dw_publish] Reviewer mode forbids API submissions to 'helix'.`); `path`, `indicator`, `vintage` and `sector` must each be a single non-empty string; the artefact must exist on disk; and the endpoint allowlist admits only `"helix"`.
 
-What it does *not* yet do is submit. It is a dry-run stub: `dry_run = TRUE` validates the call and returns `status = "dry_run"` with the payload a live submission would send, including the file's `sha256`; `dry_run = FALSE` stops with an envelope pointing at issue #15, where the Helix endpoint contract is being negotiated with sector leads. The publisher's transport (to Helix, SDMX, the data portal and the SoWC tables) and its other boundaries are still enforced by procedure and review: a contract honoured mostly by hand, with the mechanical version arriving one helper at a time.
+What it does *not* yet do is submit. It is a dry-run stub: `dry_run = TRUE` validates the call and returns `status = "dry_run"` with the payload a live submission would send, including the file's `sha256`; `dry_run = FALSE` stops with an envelope pointing at issue #15, where the Helix endpoint contract is being negotiated with sector leads. Stata's `dw_publish "path", indicator() vintage() sector()` makes the same checks in the same order and returns the payload in `r()` (`r(response_body)` is the payload as JSON); its `live` option stops with error 498. The publisher's transport (to Helix, SDMX, the data portal and the SoWC tables) and its other boundaries are still enforced by procedure and review: a contract honoured mostly by hand, with the mechanical version arriving one helper at a time.
 
 ## Collaboration model: single- and multi-producer projects
 
@@ -340,6 +340,11 @@ dw_set_collaboration("multi-producer", root = rootFolder,
 dw_set_collaboration("multi-producer", root=root_folder,
                      members=["jpazevedo", "kbarnes"])
 ```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_set_collaboration multi-producer, root("$rootFolder") members(jpazevedo kbarnes)
+```
 :::
 
 The call writes `cso_project.yml` and adds a `baseline` object (`collaboration`, `at`, `by`) to every existing `*.provenance.json` under the root, inserted as text so `sha256` and every other field keep their bytes. It refuses to run in reviewer mode, because it writes, and a second call changes nothing. Switching back is the same call with the other value.
@@ -347,7 +352,7 @@ The call writes `cso_project.yml` and adds a `baseline` object (`collaboration`,
 Its other arguments:
 
 - **`root`**: the folder that holds, or will hold, `cso_project.yml`; default the profile's `rootFolder`, else the working directory.
-- **`members`**: the informational list of collaborators. Leaving it out (`NULL` / `None`) keeps the list already in the file; passing it replaces the list, and a changed list alone rewrites the file. The toolkit never checks writers against it.
+- **`members`**: the informational list of collaborators. Leaving it out (`NULL` / `None`; in Stata, no `members()`) keeps the list already in the file; passing it replaces the list, and a changed list alone rewrites the file. The toolkit never checks writers against it.
 - **`baseline`**: `TRUE` by default. `FALSE` writes the project file and leaves the sidecars alone, so the first multi-producer write over each pre-switch output by someone else prints the "last written by" note. Sidecars that already carry a `baseline`, or were written under a multi-producer project, are never touched.
 
 `collaboration_since` is set to the day the model changes and kept while it stays the same; keys the toolkit does not know are kept as they were. The call returns the project file, the model, whether the file changed, and how many sidecars it found and updated, with their paths.

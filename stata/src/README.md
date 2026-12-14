@@ -1,13 +1,14 @@
 # stata/src/ — Stata helpers
 
-The Stata helpers cover the IO and mode-contract surface, the
-collaboration model and onboarding; they mirror the R API contract from [`r/R/`](https://github.com/unicef-drp/cso-toolkit/tree/main/r/R/) so a
+The Stata helpers cover the IO and mode contract, the collaboration
+model, API caches, aggregation, vendoring, profiles, reports and
+scaffolding; they mirror the R API contract from [`r/R/`](https://github.com/unicef-drp/cso-toolkit/tree/main/r/R/) so a
 sector that runs partly in Stata and partly in R uses the same producer
 / reviewer contract on both sides.
 
 ## What's here
 
-### IO helpers (v0.2.0)
+### IO helpers (since v0.2.0; later additions included)
 
 - [`dw_save.ado`](dw_save.ado) — uniform Stata `save` wrapper. Validates
   the target directory, enforces row uniqueness on declared id vars via
@@ -15,6 +16,9 @@ sector that runs partly in Stata and partly in R uses the same producer
   sidecar with the same shape the R `dw_save()` helper emits. Honours
   the producer / reviewer mode contract via `$dw_mode`; canonical writes
   in reviewer mode are BLOCKED unless `allow_canonical_write` is passed.
+  An existing file is replaced only with `overwrite`, or by default for a
+  reviewer's sandbox write (R's and Python's rule, v0.16.0); a filename
+  ending in `.csv`, `.tsv`, `.csv.gz` or `.tsv.gz` is written as text.
   The sidecar records Stata's `datasignature` and, when `shell` can run,
   the file's `sha256` and an ISO-8601 UTC `written_at`, the keys R and
   Python compare (#334). In a multi-producer project
@@ -24,29 +28,225 @@ sector that runs partly in Stata and partly in R uses the same producer
   collaboration model from `cso_project.yml` (`single-producer` |
   `multi-producer`), resolved once per session. Companion help:
   [`dw_collaboration.sthlp`](dw_collaboration.sthlp).
+- [`dw_set_collaboration.ado`](dw_set_collaboration.ado) — switch the
+  project between single- and multi-producer: writes `cso_project.yml` and
+  baselines the existing provenance sidecars, as R and Python do.
+  Companion help: [`dw_set_collaboration.sthlp`](dw_set_collaboration.sthlp).
 - Internal helpers for `dw_save` and `dw_collaboration` (#334), without
   help files; **vendor them with the other `.ado` files**:
   [`_dw_shell.ado`](_dw_shell.ado) (one command through `shell`),
   [`_dw_sha256.ado`](_dw_sha256.ado) (the file's SHA-256: the OS hasher,
   then Stata's Java in Stata 17+, then Mata up to 1 MB), [`_dw_utc.ado`](_dw_utc.ado) (UTC time),
   [`_dw_json.ado`](_dw_json.ado) (a JSON reader in Mata),
-  [`_dw_git.ado`](_dw_git.ado) (branch, commit, settled) and
+  [`_dw_git.ado`](_dw_git.ado) (branch, commit, settled),
+  [`_dw_iso_ms.ado`](_dw_iso_ms.ado) (an ISO-8601 time in milliseconds UTC) and
   [`_dw_preflight.ado`](_dw_preflight.ado) (the multi-producer guards).
 - [`dw_compare.ado`](dw_compare.ado) — `dw_compare(current, reference,
   idvars, valuevars, tol, report, label)`. Merges two `.dta` files on
   the declared id key and classifies each value column as identical,
   numerically-equivalent (within `tol()`), or different. Reports
   `added` / `removed` / `common` / `changed cells` counts plus a
-  per-column breakdown. Optional Markdown summary via `report()`.
+  per-column breakdown. Optional Markdown summary via `report()`;
+  `diagnose` profiles the mismatch (the columns, the drift of
+  `numericvars()`, the key values most affected), as R's
+  `dw_profile_diff()` does.
   Companion help: [`dw_compare.sthlp`](dw_compare.sthlp).
+- [`dw_profile_diff.ado`](dw_profile_diff.ado) — the profile alone:
+  `dw_compare, diagnose` on the same files and options.
+  Companion help: [`dw_profile_diff.sthlp`](dw_profile_diff.sthlp).
+- [`dw_provenance_read.ado`](dw_provenance_read.ado) and
+  [`dw_provenance_diff.ado`](dw_provenance_diff.ado) — read an output's
+  `.provenance.json` sidecar into `r()`, and say from two sidecars
+  whether a new run reproduced the previous one (`reproduced`,
+  `output_changed`, `inputs_changed`, `first_run`, `no_input_record`).
+  `dw_save`'s `inputs()` records the input files and their SHA-256.
+  Companion help: [`dw_provenance_read.sthlp`](dw_provenance_read.sthlp),
+  [`dw_provenance_diff.sthlp`](dw_provenance_diff.sthlp).
 - [`dw_mkdir.ado`](dw_mkdir.ado) — recursive `mkdir` for Stata (the
   built-in `mkdir` does not accept nested paths). Idempotent.
   Companion help: [`dw_mkdir.sthlp`](dw_mkdir.sthlp).
 
-### Mode-contract helpers (v0.4.0, new)
+### Paths, keys and the session (v0.16.0)
+
+The Stata siblings of R's and Python's functions of the same names, with
+the same behaviour, checked by the parity certificate:
+
+- [`dw_root.ado`](dw_root.ado) and [`dw_resolve_path.ado`](dw_resolve_path.ado)
+  — the root of a kind of data (`$teamsWrkData`, `$teamsRawData`,
+  `$dwMetaData`) and a warehouse path built under it.
+- [`dw_is_canonical.ado`](dw_is_canonical.ado) — is a path in the canonical
+  deposit (the test `dw_save`'s reviewer guard runs), and
+  [`dw_verify_z.ado`](dw_verify_z.ado) — does a Teams file match its Z:
+  copy, by size or SHA-256.
+- [`dw_isid.ado`](dw_isid.ado) — stop unless keys identify every
+  observation (missing keys counted as R and Python count them), and
+  [`dw_merge.ado`](dw_merge.ado) — a left join that warns when a side's
+  duplicates contradict `m:1` / `1:1` / `1:m` / `m:m`.
+- [`dw_verbosity.ado`](dw_verbosity.ado) — the session's `$dw_verbose` and
+  `$dw_debug` switches, and [`dw_toolkit_version.ado`](dw_toolkit_version.ado)
+  — the release.
+- Internal: [`_dw_normpath.ado`](_dw_normpath.ado) (a path in one form,
+  for comparing) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
+  CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).
+
+### Inputs in the deposit, and reviewer staging (Unreleased)
+
+- [`dw_fetch_inputs.ado`](dw_fetch_inputs.ado) — fill a gitignored inputs
+  folder from the Teams / Z: deposit (checked copies, `.gitkeep`
+  placeholders) and return the input manifest; `r(inputs)` feeds
+  `dw_save, inputs()`. [`dw_check_deposit.ado`](dw_check_deposit.ado) —
+  does every local input have an identical copy on Teams or Z:.
+  Companion help: [`dw_fetch_inputs.sthlp`](dw_fetch_inputs.sthlp),
+  [`dw_check_deposit.sthlp`](dw_check_deposit.sthlp).
+- [`dw_stage.ado`](dw_stage.ado) — in reviewer mode, stage a canonical
+  input into the sandbox under the `.staged.json` hash guard R and Python
+  write. Companion help: [`dw_stage.sthlp`](dw_stage.sthlp).
+- Internal: [`_dw_files.ado`](_dw_files.ado) (list a folder recursively, a
+  file's size and modification time, a nested `mkdir`),
+  [`_dw_deposit_dirs.ado`](_dw_deposit_dirs.ado) (the Teams and Z:
+  deposit folders) and [`_dw_deposit_compare.ado`](_dw_deposit_compare.ado)
+  (one side's status).
+
+### API fetches, the URL freeze and publishing (Unreleased)
+
+- [`dw_api_fetch.ado`](dw_api_fetch.ado) — the cache first (sandbox, then
+  canonical; any source's CSV cache), the reviewer refusal, and a live
+  fetch of the `csv` and `github_raw` sources with Stata's `copy`, written
+  with `dw_save`. The other sources are fetched with R or Python.
+  Companion help: [`dw_api_fetch.sthlp`](dw_api_fetch.sthlp).
+- [`dw_default_unicef_allowlist.ado`](dw_default_unicef_allowlist.ado) —
+  the two unicef-drp GitHub patterns; `set` puts them in
+  `$dw_url_allowlist`, which `dw_use` checks before it reads a URL
+  (the URL freeze, [`_dw_url_freeze.ado`](_dw_url_freeze.ado), with the
+  matcher [`_dw_url_allowed.ado`](_dw_url_allowed.ado)). Companion help:
+  [`dw_default_unicef_allowlist.sthlp`](dw_default_unicef_allowlist.sthlp).
+- [`dw_publish.ado`](dw_publish.ado) — the Helix dry run: the checks R and
+  Python make and the payload in `r()`; `live` stops until live submission
+  lands (#15). Companion help: [`dw_publish.sthlp`](dw_publish.sthlp).
+- [`dw_api_cached.ado`](dw_api_cached.ado) — read
+  `$teamsRawDataCanonical/_apis/<api>/<cache_key>.<ext>` with `dw_use`, in
+  any mode; it never touches the network.
+  [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per cache file
+  (api, cache key, extension, size, time, `fetched_at` from the sidecar).
+  Companion help: [`dw_api_cached.sthlp`](dw_api_cached.sthlp),
+  [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
+- [`dw_pop.ado`](dw_pop.ado) — population by country and year from the
+  cached World Bank fetch; a producer writes the cache with R or Python.
+  Companion help: [`dw_pop.sthlp`](dw_pop.sthlp).
+- Internal: [`_dw_api_cache_path.ado`](_dw_api_cache_path.ado) (the cache
+  file's path).
+
+### Vendoring and updates (Unreleased)
+
+The Stata siblings of R's and Python's sync helpers. They manage the same
+vendored R and Python helpers and the same `.toolkit_manifest.yml` (in
+`$dwFunct`, else `00_functions/`), read releases from a local clone of
+the toolkit through git (`toolkitsource()`, else `CSO_TOOLKIT_ROOT`), and
+are never interactive: a write by `cso_toolkit_pull` or
+`cso_toolkit_sync` needs `noconfirm` (`cso_toolkit_update` takes none). Reviewer mode forbids
+the writes and the network call.
+
+- [`cso_toolkit_check.ado`](cso_toolkit_check.ado) — the pin against a
+  target or the latest tag, the warning, and the box with `noquiet`.
+- [`cso_toolkit_diff.ado`](cso_toolkit_diff.ado) — each vendored file's
+  status against a release, in `r()`.
+- [`cso_toolkit_pull.ado`](cso_toolkit_pull.ado) — the files rewritten
+  from the release (LF bytes, written atomically) and the manifest
+  re-pinned line by line; `dryrun`, `allowdowngrade`.
+- [`cso_toolkit_sync.ado`](cso_toolkit_sync.ado) — the release notes since
+  the pin, then the pull to the target.
+- [`cso_toolkit_update.ado`](cso_toolkit_update.ado) — the whole update on
+  a new branch, up to the commit, with the tests (`testcommand()`,
+  `notest`) and the push and pull-request commands in `r()`.
+- Internal: [`_cso_vendor.ado`](_cso_vendor.ado) (the engine, in Mata) and
+  [`_cso_version_behind.ado`](_cso_version_behind.ado) (the version
+  comparison). Companion help: one `.sthlp` per command.
+
+### Profiles, the data report and the contract auditor (Unreleased)
+
+The Stata siblings of R's and Python's profile, report and auditor
+helpers, checked by the parity cases `review_profile_checks`,
+`markdown_report`, `markdown_report_noise` and `script_rules`.
+
+- [`dw_profile_create.ado`](dw_profile_create.ado) — write
+  `profile_<repo>.do`: the user from the environment, `set seed`,
+  `dw_load_config` (the user block and `dw_mode`), the reviewer no-API
+  notice, `dw_collaboration`, a check that the helpers are installed and
+  the `global profile_<repo> 1` sentinel; `zdrivecheck`, `nodwmode`,
+  `title()`, `author()`, `replace`.
+- [`dw_profile_review.ado`](dw_profile_review.ado) — the ten checks of R
+  and Python on a profile do-file, each `pass`, `warn` or `fail`, in
+  `r()`; `norequiredwmode`, `requirezdrive`.
+- [`dw_generate_markdown_report.ado`](dw_generate_markdown_report.ado) —
+  the descriptive-statistics Markdown report for one CSV file, byte for
+  byte the layout of R and Python; `country()`, `year()`, `indicator()`
+  and `value()` name the columns. The data in memory are kept.
+- [`dw_process_all_csv_files.ado`](dw_process_all_csv_files.ado) — the
+  same report for every CSV file in a folder.
+- [`dw_test_scripts.ado`](dw_test_scripts.ado) — the contract auditor
+  for `.do` and `.ado` files: direct `use`, `save`, `import`/`export
+  delimited`, Excel, `yaml read`/`write`, `copy` from a URL, `sdmxuse`,
+  `wbopendata` and shell downloads, with the rule ids and families of R
+  and Python. Comments and string contents are skipped; a
+  `// cso-allow: <rule-id>` comment allows a line. Results in `r()`, or
+  as data with `clear`; `customrules()`, `erroronviolation`.
+  Companion help: one `.sthlp` per command.
+
+### Starting a repository and sector scripts (Unreleased)
+
+The Stata siblings of R's and Python's scaffolding functions, with the
+same files, statuses and refusals. The repository templates are the
+toolkit's `templates/` folder, read from a clone (the one whose
+`stata/src` is on the adopath, else `toolkitsource()` or
+`CSO_TOOLKIT_ROOT`): `net install` cannot carry a folder tree.
+
+- [`create_research_project.ado`](create_research_project.ado) and
+  [`create_official_stats_project.ado`](create_official_stats_project.ado)
+  — a new repository's floor (`cso_project.yml`, `tools/check.R`, the
+  hook, the agent files, the skeletons); `collaboration()` is required;
+  `vendor`/`vendorfiles()` copy helpers from a release tag of the clone,
+  `workflows` adds the opt-in workflows, `git` runs `git init` with
+  `develop` and the hook path. Results in `r()`, one file per row.
+- [`dw_create_sector_script.ado`](dw_create_sector_script.ado) — a
+  sector run script, `<basedir>/<code>/00_run_<code>.do`: the profile
+  check, logging, the run time and a `capture noisily` block that sets
+  `$errorOccurred`, as R's `tryCatch` and Python's `try` do.
+- [`create_dw_sector_script.ado`](create_dw_sector_script.ado) — the same
+  in DW-Production's `01_dw_prep/012_codes/`, with its profile and
+  folders.
+- Internal: [`_cso_project.ado`](_cso_project.ado) (the engine, in Mata,
+  on the vendoring engine's helpers). Companion help: one `.sthlp` per
+  command. R's older `create_sector_script()` name has no Stata copy:
+  Stata never had it.
+
+### Aggregation and groupings (v0.16.0)
+
+The Stata siblings of R's and Python's aggregation helpers, checked by the
+parity certificate. Like `collapse`, the aggregators replace the data in
+memory, and every command leaves the data as they were on error:
+
+- [`dw_aggregate_data_v2.ado`](dw_aggregate_data_v2.ado) — one row per
+  group with the aggregate and its coverage columns, and a world row;
+  [`dw_aggregate_data.ado`](dw_aggregate_data.ado) — the first version,
+  kept for older code.
+- [`dw_apply_time_window.ado`](dw_apply_time_window.ado) — each country's
+  latest row within a window of years, with exemptions and exclusions, and
+  [`dw_generate_agg_footnote.ado`](dw_generate_agg_footnote.ado) — the
+  coverage footnote in `r(footnote)`, rounded half to even as R and Python
+  round.
+- [`dw_nestweight.ado`](dw_nestweight.ado) — moves each stratum's weight
+  onto its observed rows.
+- [`dw_groupings.ado`](dw_groupings.ado) — the map of groups and member
+  countries from the frozen release file, its SHA-256 checked; it never
+  fetches. [`dw_aggregate_groupings.ado`](dw_aggregate_groupings.ado) —
+  group rows appended to a country table, weighted by the cached World
+  Bank population (`weight(population)`, the default, through `dw_pop`)
+  or by a variable.
+
+### Mode-contract helpers (since v0.4.0)
 
 - [`dw_use.ado`](dw_use.ado) — uniform Stata read wrapper. Auto-dispatches
-  on `.dta` / `.csv` / `.xlsx`. Applies the v0.4.0 mode-branched read
+  on `.dta` / `.csv` / `.tsv` (gzipped too) / `.xlsx`. Applies the v0.4.0 mode-branched read
   order — producer mode is local-first with canonical fallback (v0.3.0
   preserved), reviewer mode is network-first (Teams → Z: → repo-local
   with provenance warning → hard-stop). Parses the sibling
@@ -65,11 +265,12 @@ sector that runs partly in Stata and partly in R uses the same producer
   Populates `$dw_mode` + the `teams*`, `dwZDrive`/`dwZDriveUNC`, and
   `sandboxRoot` path globals. No external dependency (AppLocker-safe).
   Hard-stops when `dw_mode` is missing or not in `{producer, reviewer}`.
-  Reads only top-level keys (an indent guard skips a nested `datalib:`
-  block in a shared config). Companion help:
+  Reads the user's block (named after the user), then top-level keys
+  as a fallback; `dw_mode` comes from `dw_mode_by_project[<project>]`,
+  else `dw_mode`; another tool's block (e.g. `datalib:`) is ignored. Companion help:
   [`dw_load_config.sthlp`](dw_load_config.sthlp).
 
-### Onboarding helpers (v0.6.0, new)
+### Onboarding helpers (since v0.6.0)
 
 - [`dw_map_drive.ado`](dw_map_drive.ado) — map the team network drive
   (default `Z:`) from `dwZDrive`/`dwZDriveUNC` via `dw_load_config`, using
@@ -90,7 +291,7 @@ family:
 | `dw_compare.ado` | `comparefiles.ado` / `edukit_comparefiles.ado` (Kristoffer Bjärkefur) |
 | `dw_mkdir.ado` | `rmkdir.ado` / `edukit_rmkdir.ado` (Kristoffer Bjärkefur) |
 | `dw_use.ado` | new (cso-toolkit v0.4.0; mirrors `r/R/dw_io.R::dw_use`) |
-| `dw_require_no_api.ado` | new (cso-toolkit v0.4.0; mirrors `r/R/profile_helpers.R`) |
+| `dw_require_no_api.ado` | new (cso-toolkit v0.4.0; mirrors `r/R/dw_require_no_api.R`) |
 | `dw_load_config.ado` | new (cso-toolkit v0.4.0; hand-rolled YAML subset) |
 | `dw_map_drive.ado` | port of datalib `mapzdrive` (cso-toolkit v0.6.0) |
 
@@ -112,7 +313,8 @@ three axes:
 
 ## Installation
 
-Vendored, not installed. From your project's Stata working directory,
+Vendoring is the production model; `net install` (see
+[stata/README.md](../README.md), Option C) also works. From your project's Stata working directory,
 either prepend the cso-toolkit clone to your `adopath`:
 
 ```stata
@@ -145,7 +347,7 @@ with one of the canonical roots will abort with Stata error 459 unless
 the caller passes `allow_canonical_write` (DBM bootstraps only). The
 same is true for any `path()` under `$dwZDrive` as of v0.4.0.
 
-## Status (v0.4.0)
+## History: v0.4.0 (issue #5)
 
 Closed by [issue #5](https://github.com/unicef-drp/cso-toolkit/issues/5):
 

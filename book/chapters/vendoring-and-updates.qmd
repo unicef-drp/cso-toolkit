@@ -8,7 +8,7 @@ aliases:
 The toolkit is **vendored, not installed**. A repository that uses it copies the helper files into its own `00_functions/` folder, commits them to its own git history, and records the release it copied in a small manifest, `.toolkit_manifest.yml`. Nothing is `source()`d from the network, `pip install`ed at session start or `net install`ed from a share. This chapter explains why, shows how to vendor the helpers in each language, documents the manifest field by field, and then covers the other half of the bargain: how you find out that your copy is behind a release, see what changed, and update it on your own terms.
 
 ::: {.callout-note}
-In short: in producer mode, run `cso_toolkit_sync()`. It finds the latest release, prints its release notes since your `pulled_version` (Breaking and Changed entries marked), compares every vendored file with the release, writes the changed ones after asking, and re-pins the manifest. Then run the checks and the tests, and commit `00_functions/` in one commit.
+In short: in producer mode, run `cso_toolkit_sync()`. It finds the latest release, prints its release notes since your `pulled_version` (Breaking and Changed entries marked), compares every vendored file with the release, writes the changed ones after asking, and re-pins the manifest. Then run the checks and the tests, and commit `00_functions/` in one commit. `cso_toolkit_update()` does all of that in one call, from a new branch to the commit, and prints the push and pull-request commands.
 :::
 
 ## What vendoring means
@@ -71,6 +71,12 @@ which dw_save
 
 * Production: copy the files into the project's ado/ (or the PERSONAL
 * adopath); Stata finds them once they are on the path.
+
+* Also possible: net install from a release tag or a local copy
+* (stata/cso_toolkit.pkg). The files go to your PLUS folder, outside the
+* project, so the project no longer pins the release.
+net install cso_toolkit, from("https://raw.githubusercontent.com/unicef-drp/cso-toolkit/vX.Y.Z/stata") replace
+dw_toolkit_version
 ```
 
 :::
@@ -479,7 +485,7 @@ In order, a pull (and a sync):
 4. **Starts from a clean folder.** When `00_functions/` is inside a git repository, any uncommitted change under it (`git status --porcelain`) stops the call: an update must be one reviewable commit. `dry_run` skips this check.
 5. **Compares** every file as `cso_toolkit_diff()` does. If the tag is the one already pinned, it reports "already at" and writes nothing; if the manifest's `pulled_commit` differs from the commit the tag points to now, it warns that the tag was moved or re-created upstream.
 6. **Writes.** `local_edit` files are skipped and listed; `missing_upstream` files are kept, with a warning; `changed` and `missing_local` files are written atomically (a temporary file in the same folder, then a rename). With `confirm = TRUE` each file is offered as overwrite, skip or show diff; in a non-interactive session `confirm = TRUE` stops before anything is written, and the fix is `confirm = FALSE` after a dry run. A file you decline now differs from the tag: list it under `local_edits:` or pull again.
-7. **Re-pins the manifest** by editing its lines in place, so comments, line endings and keys the toolkit does not know survive: `pulled_version`; `pulled_commit` (added after `pulled_version` if absent); the date key the file already has, `pulled_date` or `pulled_at` (`pulled_date` if neither); `pulled_by`; and the hashes of an existing `files:` block. `vendored`, `local_edits` and `target_version` are never touched. The edits are byte-identical across languages (a test pulls one repository with each and compares).
+7. **Re-pins the manifest** by editing its lines in place, so comments, line endings and keys the toolkit does not know survive: `pulled_version`; `pulled_commit` (added after `pulled_version` if absent); the date key the file already has, `pulled_date` or `pulled_at` (`pulled_date` if neither); `pulled_by`; and an existing `files:` block, which it makes list exactly the vendored files on disk, each with the sha256 of its bytes. A file the update adds gets a line, in the layout of the block's first line; the line of a file no longer under `vendored:` is removed; comments in the block stay. If the block still would not match (a line it cannot read as `file: "sha256"`), the update stops before re-pinning and says which files differ. A manifest without a `files:` block gets none. `vendored`, `local_edits` and `target_version` are never touched. The edits are byte-identical across languages (a test pulls one repository with each and compares).
 
 It returns the diff table with an `action` column: `updated`, `added`, `skipped` (declined at the prompt), `skipped_local_edit`, `kept` (missing upstream), `none`, or with `dry_run` `would_update` and `would_add`. It ends with the next steps:
 
@@ -489,6 +495,59 @@ It returns the diff table with an `action` column: `updated`, `added`, `skipped`
 ```
 
 Every error follows the toolkit's envelope: a `[cso_toolkit.<function>]` prefix, why, and a `Fix:` ([Error taxonomy](../appendices/c-error-taxonomy.qmd)). Python raises `PermissionError` in reviewer mode, `FileNotFoundError` without a manifest, `ValueError` for a malformed tag, a pull without one, a missing `source:` or a refused downgrade, `RuntimeError` for uncommitted changes or a prompt in a non-interactive session, `LookupError` for a tag a local clone lacks, and `ConnectionError` when the latest release cannot be found or the tag cannot be read from GitHub.
+
+### `cso_toolkit_update()`: the whole update, up to the commit
+
+{{< include ../_generated/badges/cso_toolkit_update.md >}}
+
+`cso_toolkit_update()` does the whole update of a repository in one call, from the branch to the commit, and stops there. A producer runs it by hand, once, after reading the release notes and deciding to update. It never pushes and never opens the pull request: it prints those two commands for you to run.
+
+::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+cso_toolkit_update("v0.16.0", dry_run = TRUE)          # the plan; writes nothing, makes no branch
+cso_toolkit_update("v0.16.0")                          # branch, update, verify, test, commit
+cso_toolkit_update("v0.16.0", add = "dw_new.R")        # also start vendoring a file the release adds
+cso_toolkit_update("v0.16.0", test_command = c("Rscript", "tests/run.R"))
+```
+#### Python {.unnumbered .unlisted}
+```python
+from cso_toolkit import cso_toolkit_update
+
+cso_toolkit_update("v0.16.0", dry_run=True)
+cso_toolkit_update("v0.16.0")
+cso_toolkit_update("v0.16.0", add=["dw_new.R"])
+cso_toolkit_update("v0.16.0", test_command=["python", "-m", "pytest", "tests"])
+```
+:::
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `target_version` | required | The release tag, e.g. `"v0.16.0"`. The update only moves forward. |
+| `add` | `NULL` / `None` | Files to start vendoring, by their vendored names. Each must be in the release and not vendored yet. |
+| `branch` | `NULL` / `None` | The branch to make; by default `chore/vendor-cso-toolkit-<tag>`. Keyword-only in Python. |
+| `test_command` | `NULL` / `None` | The program and its arguments that run your tests from the repository root. By default `sh tools/check` when the repository has `tools/check`, and no tests otherwise; `FALSE` / `False` runs none. Keyword-only in Python. |
+| `dry_run` | `FALSE` / `False` | Print the release notes, the plan, the per-file diff and anything that would stop a real run; write nothing. Keyword-only in Python. |
+| `toolkit_source`, `verbose`, `debug` | as for `cso_toolkit_pull()` | |
+
+In order, it:
+
+1. **Refuses** in reviewer mode; without `target_version`; for a downgrade; outside a git repository; on a detached `HEAD`; when the branch already exists; with uncommitted changes (to tracked files anywhere in the repository, or anything in `00_functions/`, untracked files included); when an `add` file is already vendored, not in the release, or already in `00_functions/` (the pull would overwrite it); when the manifest could not be rewritten for the update (a `README.md` whose folder cannot be told once the files change, or a `files:` block line it cannot read); and when the test program is not on the `PATH`. Already at the target, it says so and returns nothing. A dry run lists a detached `HEAD`, an existing branch, uncommitted changes and a missing test program instead of stopping; the other refusals stop it too.
+2. **Prints the release notes** since `pulled_version`, as `cso_toolkit_sync()` does, and **the plan**: the files the release drops, the files it keeps, the files it adds, the files new in the release that it will not take, and the test command.
+3. **Makes the branch** from the current one.
+4. **Drops what the release dropped.** A vendored file the release no longer has is deleted, and its `vendored:` line removed, only when `pulled_version` shipped it and it is unchanged since. Every other such file stays and is listed as kept: one listed under `local_edits:` (by name, or by a path ending in it), one edited here, and one `pulled_version` never shipped, such as your own file in `00_functions/cso_toolkit/` or one git ignores. When the `pulled_version` tag cannot be read (`inrepo`, or a tag the source lacks), nothing is deleted.
+5. **Adds what you named.** Each `add` file gets a `vendored:` line. A file new in the release is never taken by itself, because a release can add files your repository does not need; the plan and the commit list the ones not taken. A rename upstream is a drop and an add: the old file goes by itself, and you name the new one in `add`.
+6. **Pulls** the release as `cso_toolkit_pull(confirm = FALSE)` does: local edits are skipped and listed, and the manifest is re-pinned, with its `files:` block made to list exactly the vendored files.
+7. **Verifies** every vendored file against the tag (line endings aside; local edits excepted) and the `files:` block against the files on disk.
+8. **Stages `00_functions/` and runs the tests.** A failure stops before the commit, with the update staged on the branch.
+9. **Commits** only what it staged, as `Update cso-toolkit <from> -> <to>`, with the files updated, added, dropped, skipped and kept, the files not taken, and the results of steps 7 and 8 in the message.
+10. **Prints the next steps**, without running them: `git push -u origin <branch>` and `gh pr create ... --body-file <git folder>/CSO_TOOLKIT_UPDATE_PR.md`, preceded by `sh tools/check --record` when the repository keeps check records in `.checks/` (its pre-push hook refuses a push without one). The pull-request body lists the same files and checks, and the release-note entries flagged Breaking or Changed.
+
+If a step after the branch fails, nothing is committed. The branch and the changes stay for you to inspect, and the error says how to go back: `git checkout -f <your branch>`, then `git branch -D <the update branch>`.
+
+Its outcome is the same in R, Python and Stata, down to the commit message, the manifest bytes and the pull-request body: a parity case runs the update with each language on the same repository and compares them. In Stata, `cso_toolkit_update <tag>, toolkitsource("<clone>")` returns the result in `r()`; `testcommand()` gives the test command and `notest` skips the tests.
+
+The vendored copy of `cso_toolkit_sync.R` holds the command from v0.16.0 on. A repository on an older release can run it from a clone of the toolkit, in the repository's root folder: `pkgload::load_all("<clone>/r")`, then `cso_toolkit_update("v0.16.0", toolkit_source = "<clone>")`.
 
 ## The refresh decision flow
 
@@ -519,11 +578,11 @@ Three properties make the loop safe by design:
 ### Moving to a new release, step by step
 
 1. **See where you stand.** `cso_toolkit_check(quiet = FALSE)` names the pinned version and the latest release.
-2. **Work on a branch** off `develop`, with `00_functions/` committed and clean.
-3. **Read what changes, writing nothing:** `cso_toolkit_sync(target_version = "<tag>", dry_run = TRUE)`. Read every `!!` entry and its **Migration:** note; while the toolkit is in its `0.x` line, a breaking change can ride in a minor release, so the release notes, not the version number, tell you whether your code must change. Note every `local_edit`.
-4. **Update:** `cso_toolkit_sync(target_version = "<tag>")`, or with `confirm = FALSE` in a script.
+2. **Start from the branch the pull request will go into**, usually `develop`, with the working tree clean. `cso_toolkit_update()` makes its own branch from there; by hand, make one yourself.
+3. **Read what changes, writing nothing:** `cso_toolkit_update("<tag>", dry_run = TRUE)` (or `cso_toolkit_sync(target_version = "<tag>", dry_run = TRUE)`). Read every `!!` entry and its **Migration:** note; while the toolkit is in its `0.x` line, a breaking change can ride in a minor release, so the release notes, not the version number, tell you whether your code must change. Note every `local_edit`, every file the release drops, and every new file you need (pass it in `add`).
+4. **Update:** `cso_toolkit_update("<tag>")` makes the branch and does steps 5 and 6 up to the commit. By hand: `cso_toolkit_sync(target_version = "<tag>")`, or with `confirm = FALSE` in a script.
 5. **Re-run the checks and the tests** ([Checks and CI](checks-and-ci.qmd)). A test that pins published numbers and now fails means the update moves numbers: find out which and why before going on, and never re-pin a test just to make it pass.
-6. **Commit** the vendored files and the manifest together, in one commit naming the old and new tags, record the checks (`sh tools/check --record`), and open the pull request listing the release-note entries that matter to your repository.
+6. **Commit** the vendored files and the manifest together, in one commit naming the old and new tags, record the checks (`sh tools/check --record`), and open the pull request listing the release-note entries that matter to your repository. `cso_toolkit_update()` commits and prints the push and `gh pr create` commands, with a pull-request body that lists the files and the flagged entries.
 
 One tag covers all three languages: there is one `v0.12.0`, not one per language. A release can add a function in one language before the others, so look up your language in the [coverage matrix](../appendices/a-coverage-matrix.qmd), not the tag. A published tag is never moved, which is what makes a pin mean the same bytes forever; how releases are cut is in [Versioning and releases](44-versioning-release.qmd).
 
@@ -562,11 +621,11 @@ Stata `.ado` files carry their own `*! version` header instead (for example `dw_
 
 ## Updating a copy by hand {#updating-a-copy-by-hand}
 
-A Stata copy is updated by hand, and so is a Python package copy whose manifest does not list it as `cso_toolkit/`. Nothing detects drift for you, so make it a documented step of the repository's routine:
+A Stata copy is updated by hand, and so is a Python package copy whose manifest does not list it as `cso_toolkit/`. The Stata commands `cso_toolkit_check`, `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync` and `cso_toolkit_update` update the vendored R and Python helpers from a Stata session, like their R and Python siblings, but not the `.ado` files. Nothing detects drift in those for you, so make it a documented step of the repository's routine:
 
 1. Read `NEWS.md` from your `pulled_version` up to the new tag, as `cso_toolkit_sync()` would print it.
 2. Check out the new tag in a clone (`git -C "$TK" switch --detach <tag>`) and copy the files again: for Stata, the `.ado` and `.sthlp` files into `ado/` (from #334 on, delete any `dw_stata_helpers.py` and `_dw_py.ado` left there); for Python, `python/src/` into `00_functions/cso_toolkit/`.
 3. Edit `.toolkit_manifest.yml`: `pulled_version` (the tag), `pulled_commit` (`git -C "$TK" rev-list -n 1 <tag>`), `pulled_date` and `pulled_by`.
 4. Run the checks and the tests, and commit the files and the manifest in one commit naming the old and new tags.
 
-Two cautions. The `vendored:` list is read by the update helpers, which map files by extension to `r/R/` and `python/src/`; an `.ado` listed there makes `cso_toolkit_diff()`, `cso_toolkit_pull()` and `cso_toolkit_sync()` stop with an error naming it. And the `vintage` check of `tools/check.R` looks for every listed file in `00_functions/`. So in a repository that also vendors R helpers, record the Stata copy's tag in `pulled_version` and keep the `.ado` files off the `vendored:` list. A `target_version:` in the manifest still works for a Stata copy: run `cso_toolkit_check()` in the same repository, in a language that has it (see its languages line above), and it warns when the pin is behind.
+Two cautions. The `vendored:` list is read by the update helpers, which map files by extension to `r/R/` and `python/src/`; an `.ado` listed there makes `cso_toolkit_diff()`, `cso_toolkit_pull()` and `cso_toolkit_sync()` stop with an error naming it. And the `vintage` check of `tools/check.R` looks for every listed file in `00_functions/`. So in a repository that also vendors R helpers, record the Stata copy's tag in `pulled_version` and keep the `.ado` files off the `vendored:` list. A `target_version:` in the manifest still works for a Stata copy: run `cso_toolkit_check` in the same repository, in any of the three languages, and it warns when the pin is behind.

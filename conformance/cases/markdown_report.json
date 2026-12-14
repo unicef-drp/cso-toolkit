@@ -1,9 +1,9 @@
 {
   "id": "markdown_report",
-  "title": "generate_markdown_report and process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file",
+  "title": "dw_generate_markdown_report and dw_process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file",
   "surface": [
-    "generate_markdown_report",
-    "process_all_csv_files"
+    "dw_generate_markdown_report",
+    "dw_process_all_csv_files"
   ],
   "kind": "json",
   "fixtures": [
@@ -254,14 +254,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no Markdown report helpers."
-    }
-  },
-  "notes": "The statistics are compared since step 4, decision 11: R prints them as Python does (two decimals with a thousands separator, three significant digits below 1), a missing value is not a unique case, a summary's N counts the non-missing values, and the SD of one value is blank. The date, time and user lines are left out.",
+  "gaps": {},
+  "notes": "The statistics are compared since step 4, decision 11: R prints them as Python does (two decimals with a thousands separator, three significant digits below 1), a missing value is not a unique case, a summary's N counts the non-missing values, and the SD of one value is blank. The date, time and user lines are left out. Stata's dw_generate_markdown_report and dw_process_all_csv_files take the columns as options (country(), year(), indicator(), value()) and read the CSV with import delimited, asdouble; the data in memory are kept.",
   "divergences": {}
 }

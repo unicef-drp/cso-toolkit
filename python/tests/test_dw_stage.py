@@ -20,6 +20,7 @@ import pytest
 import cso_toolkit as m
 from cso_toolkit import _state
 from cso_toolkit.dw_io import _normalize
+from cso_test_helpers import assert_envelope
 
 SRC_TEXT = "id,value\nAFG,1\nBGD,2\n"
 
@@ -60,9 +61,7 @@ def fx(tmp_path, monkeypatch):
 
 def _assert_envelope(exc):
     """A dw_stage stop or warning carries the toolkit envelope and a Fix line."""
-    msg = str(exc)
-    assert msg.startswith("[cso_toolkit.dw_stage] "), msg[:120]
-    assert "Fix:" in msg, msg[:200]
+    return assert_envelope(exc, "dw_stage")
 
 
 def test_t1_first_stage_copies_verifies_and_writes_sidecar(fx):

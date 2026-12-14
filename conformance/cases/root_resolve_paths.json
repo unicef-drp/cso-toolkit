@@ -28,14 +28,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no dw_root or dw_resolve_path; its paths come from the profile's globals."
-    }
-  },
   "notes": "Subpaths use forward slashes and the roots have no trailing slash: R keeps a backslash and a doubled slash after a trailing-slash root, Python normalises both.",
+  "gaps": {},
   "divergences": {}
 }

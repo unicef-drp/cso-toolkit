@@ -1,4 +1,4 @@
-"""create_sector_script / create_dw_sector_script use the deposit's stage
+"""dw_create_sector_script / create_dw_sector_script use the deposit's stage
 folders, 011_rawdata and 013_wrkdata, as R does since #28.
 
 R's defaults were fixed in #28 (the canonical DW layout has no 011_input or

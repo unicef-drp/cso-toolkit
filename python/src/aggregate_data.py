@@ -2,15 +2,15 @@
 
 Python port of ``r/R/aggregate_data.R`` and ``r/R/aggregate_data_v2.R``.
 
-* :func:`aggregate_data` — original v1 signature (mean / weighted_mean,
+* :func:`dw_aggregate_data` — original v1 signature (mean / weighted_mean,
   optional global aggregate, population + country coverage).  Kept for
   back-compat.
-* :func:`aggregate_data_v2` — enhanced cross-sector signature with
+* :func:`dw_aggregate_data_v2` — enhanced cross-sector signature with
   ``weighted_mean`` / ``mean`` / ``sum`` / ``proportion`` / ``total`` methods,
   coverage threshold, metadata columns.
-* :func:`generate_agg_footnote` — standardised footnote string for
+* :func:`dw_generate_agg_footnote` — standardised footnote string for
   aggregated estimates.
-* :func:`apply_time_window` — filter data to latest observation within
+* :func:`dw_apply_time_window` — filter data to latest observation within
   a time window, with exemptions.
 """
 
@@ -20,6 +20,26 @@ from typing import Iterable, Optional, Sequence
 
 import numpy as np
 import pandas as pd
+
+
+def _as_list(x):
+    """A string as a one-element list, as R treats a length-one vector.
+
+    ``by="region"`` and ``exemptions="AAA"`` were iterated character by
+    character (#403); None stays None.
+    """
+    if x is None:
+        return None
+    if isinstance(x, str):
+        return [x]
+    return list(x)
+
+
+def _count_text(x):
+    """A whole-number count without a trailing ``.0``, as R prints it (#403)."""
+    if isinstance(x, (float, np.floating)) and float(x).is_integer():
+        return str(int(x))
+    return str(x)
 
 
 def _weighted_mean(values: pd.Series, weights: pd.Series) -> float:
@@ -36,7 +56,7 @@ def _weighted_mean(values: pd.Series, weights: pd.Series) -> float:
 # v1 — kept for back-compat
 # ---------------------------------------------------------------------------
 
-def aggregate_data(
+def dw_aggregate_data(
     data: pd.DataFrame,
     value: str,
     weight: str,
@@ -49,7 +69,7 @@ def aggregate_data(
     """Aggregate data with optional weighting and global aggregation.
 
     Original v1 helper; kept for back-compat with code that does not yet
-    use :func:`aggregate_data_v2`.  Calculates coverage of non-NA values
+    use :func:`dw_aggregate_data_v2`.  Calculates coverage of non-NA values
     and supports mean or weighted-mean aggregation.
 
     Parameters
@@ -76,10 +96,24 @@ def aggregate_data(
     -------
     pd.DataFrame
         Aggregated data.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> df = pd.DataFrame({"region": ["North"] * 5 + ["South"] * 5,
+    ...                    "value": list(range(1, 11)), "weight": list(range(5, 15))})
+    >>> out = dw_aggregate_data(df, value="value", weight="weight", by=["region"],
+    ...                      global_=True, method="mean")
+    >>> print(out.to_string(index=False))
+    region  Aggregate
+     North        3.0
+     South        8.0
+     World        5.5
     """
+    by = _as_list(by)
     if method not in ("mean", "weighted_mean"):
         raise ValueError(
-            "[cso_toolkit.aggregate_data] `method` must be 'mean' or "
+            "[cso_toolkit.dw_aggregate_data] `method` must be 'mean' or "
             f"'weighted_mean'; got {method!r}.\n"
             "  Fix: pass method='weighted_mean' (population-weighted, the "
             "common UNICEF default) or method='mean' (unweighted)."
@@ -91,7 +125,7 @@ def aggregate_data(
             "..." if len(data.columns) > 10 else ""
         )
         raise KeyError(
-            "[cso_toolkit.aggregate_data] Missing required column(s): "
+            "[cso_toolkit.dw_aggregate_data] Missing required column(s): "
             f"{', '.join(missing)}.\n"
             f"  Data columns: {present}\n"
             "  Fix: check column spelling / casing; pass the correct names "
@@ -121,7 +155,7 @@ def aggregate_data(
 
     # `include_groups=` was added in pandas 2.2; fall back gracefully on
     # older 2.x (Copilot finding on PR #7).  Mirrors the same try/except
-    # in aggregate_data_v2().
+    # in dw_aggregate_data_v2().
     try:
         out = df.groupby(list(by), dropna=False, as_index=False).apply(
             _agg, include_groups=False,
@@ -163,6 +197,10 @@ def aggregate_data(
             out[b] = out[b].astype(str)
         out = pd.concat([out, pd.DataFrame([row])], ignore_index=True)
 
+    # groupby().apply() turns the whole-number count into a float; R keeps
+    # an integer (#403).
+    if "Country_Coverage" in out.columns:
+        out["Country_Coverage"] = out["Country_Coverage"].astype("int64")
     return out
 
 
@@ -170,7 +208,7 @@ def aggregate_data(
 # v2 — cross-sector enhanced
 # ---------------------------------------------------------------------------
 
-def aggregate_data_v2(
+def dw_aggregate_data_v2(
     data: pd.DataFrame,
     value: str,
     weight: str,
@@ -230,11 +268,37 @@ def aggregate_data_v2(
     Returns
     -------
     pd.DataFrame
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> df = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "CCC", "DDD"],
+    ...                    "region": ["North", "North", "South", "South"],
+    ...                    "value": [10.0, 20.0, 30.0, 40.0], "pop": [1.0, 3.0, 2.0, 2.0]})
+
+    Population-weighted mean per region, plus a WORLD row:
+
+    >>> out = dw_aggregate_data_v2(df, value="value", weight="pop", by=["region"])
+    >>> print(out[["region", "Aggregate"]].to_string(index=False))
+    region  Aggregate
+     North      17.50
+     South      35.00
+     WORLD      26.25
+
+    Plain totals per region, without the WORLD row:
+
+    >>> out = dw_aggregate_data_v2(df, value="value", weight="pop", by=["region"],
+    ...                         method="total", global_=False)
+    >>> print(out[["region", "Aggregate"]].to_string(index=False))
+    region  Aggregate
+     North       30.0
+     South       70.0
     """
+    by = _as_list(by)
     valid_methods = ("weighted_mean", "mean", "sum", "proportion", "total")
     if method not in valid_methods:
         raise ValueError(
-            "[cso_toolkit.aggregate_data_v2] `method` must be one of "
+            "[cso_toolkit.dw_aggregate_data_v2] `method` must be one of "
             f"{valid_methods}; got {method!r}.\n"
             "  Fix: pick the aggregation method that matches the "
             "indicator semantics — weighted_mean for rates, total for "
@@ -250,7 +314,7 @@ def aggregate_data_v2(
                 "..." if len(data.columns) > 10 else ""
             )
             raise KeyError(
-                "[cso_toolkit.aggregate_data_v2] Missing required "
+                "[cso_toolkit.dw_aggregate_data_v2] Missing required "
                 f"column(s): {', '.join(missing)}.\n"
                 f"  Data columns: {present}\n"
                 "  Fix: check column spelling / casing for `value=`, "
@@ -259,7 +323,7 @@ def aggregate_data_v2(
         if country_coverage and country_id not in data.columns:
             import warnings as _warn
             _warn.warn(
-                f"[cso_toolkit.aggregate_data_v2] `country_id` column "
+                f"[cso_toolkit.dw_aggregate_data_v2] `country_id` column "
                 f"{country_id!r} not found. Country coverage will use row "
                 "count instead, which may overcount when a country has "
                 "multiple rows.",
@@ -267,7 +331,7 @@ def aggregate_data_v2(
             )
         if coverage_threshold is not None and not (0 <= coverage_threshold <= 1):
             raise ValueError(
-                "[cso_toolkit.aggregate_data_v2] `coverage_threshold` must "
+                "[cso_toolkit.dw_aggregate_data_v2] `coverage_threshold` must "
                 f"be between 0 and 1; got {coverage_threshold!r}.\n"
                 "  Fix: pass a fraction in [0, 1]; common UNICEF default "
                 "is 0.5 (50% population coverage required)."
@@ -371,6 +435,11 @@ def aggregate_data_v2(
             out[b] = out[b].astype(str)
         out = pd.concat([out, pd.DataFrame([global_row])], ignore_index=True)
 
+    # groupby().apply() turns the whole-number counts into floats; R keeps
+    # integers (#403).
+    for col in ("Country_Coverage", "Total_Countries"):
+        out[col] = out[col].astype("int64")
+
     keep = list(by) + ["Aggregate"]
     if pop_coverage:
         keep.append("Pop_Covered")
@@ -388,7 +457,7 @@ def aggregate_data_v2(
 # Footnote
 # ---------------------------------------------------------------------------
 
-def generate_agg_footnote(
+def dw_generate_agg_footnote(
     country_coverage: int,
     total_countries: int,
     pop_coverage: float,
@@ -414,9 +483,23 @@ def generate_agg_footnote(
     Returns
     -------
     str
+
+    Examples
+    --------
+    >>> dw_generate_agg_footnote(country_coverage=42, total_countries=54, pop_coverage=0.87,
+    ...                       start_year=2018, end_year=2023)
+    'Based on latest estimates from 2018 to 2023. 42/54 countries (87 % population coverage)'
+
+    Name the countries kept outside the window, and those dropped:
+
+    >>> dw_generate_agg_footnote(42, 54, 0.87, 2018, 2023,
+    ...                       exemptions=["AAA"], exclusions=["BBB", "CCC"])
+    'Based on latest estimates from 2018 to 2023. 42/54 countries (87 % population coverage). Exemptions: AAA. Exclusions: BBB, CCC'
     """
+    exemptions = _as_list(exemptions)
+    exclusions = _as_list(exclusions)
     text = (
-        f"{country_coverage}/{total_countries} countries "
+        f"{_count_text(country_coverage)}/{_count_text(total_countries)} countries "
         f"({round(pop_coverage * 100)} % population coverage)"
     )
     if start_year is not None and end_year is not None:
@@ -434,7 +517,7 @@ def generate_agg_footnote(
 # Time-window filter
 # ---------------------------------------------------------------------------
 
-def apply_time_window(
+def dw_apply_time_window(
     data: pd.DataFrame,
     *,
     country_col: str = "REF_AREA",
@@ -469,7 +552,31 @@ def apply_time_window(
     Returns
     -------
     pd.DataFrame
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> df = pd.DataFrame({"REF_AREA": ["AAA", "AAA", "BBB", "CCC"],
+    ...                    "TIME_PERIOD": [2015, 2021, 2012, 2020],
+    ...                    "OBS_VALUE": [1.0, 2.0, 3.0, 4.0]})
+
+    Latest observation per country, if it falls in 2018-2023: BBB drops out.
+
+    >>> print(dw_apply_time_window(df, start_year=2018, end_year=2023).to_string(index=False))
+    REF_AREA  TIME_PERIOD  OBS_VALUE
+         AAA         2021        2.0
+         CCC         2020        4.0
+
+    Keep BBB's latest value although it is older; drop CCC altogether.
+
+    >>> print(dw_apply_time_window(df, start_year=2018, end_year=2023,
+    ...                         exemptions=["BBB"], exclusions=["CCC"]).to_string(index=False))
+    REF_AREA  TIME_PERIOD  OBS_VALUE
+         AAA         2021        2.0
+         BBB         2012        3.0
     """
+    exemptions = _as_list(exemptions)
+    exclusions = _as_list(exclusions)
     df = data.copy()
     if exclusions:
         df = df[~df[country_col].isin(exclusions)]

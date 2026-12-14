@@ -1,0 +1,11 @@
+step,value
+live_api_refused,true
+inputs_fetched,2
+inputs_match_deposit,true
+staged_in_sandbox,true
+inputs_status,reproduced
+inputs_changed,false
+rows_in_rerun,2
+added,0
+removed,0
+changed,0

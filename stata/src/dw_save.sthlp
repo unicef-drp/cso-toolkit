@@ -1,9 +1,10 @@
 {smcl}
-{* *! version 1.7 07DEC2026}{...}
+{* *! version 1.9 13DEC2026}{...}
 {viewerjumpto "Syntax" "dw_save##syntax"}{...}
 {viewerjumpto "Description" "dw_save##description"}{...}
 {viewerjumpto "Options" "dw_save##options"}{...}
 {viewerjumpto "Mode contract" "dw_save##mode"}{...}
+{viewerjumpto "Overwrite" "dw_save##overwrite"}{...}
 {viewerjumpto "Provenance sidecar" "dw_save##sidecar"}{...}
 {viewerjumpto "Examples" "dw_save##examples"}{...}
 {viewerjumpto "Returns" "dw_save##returns"}{...}
@@ -12,23 +13,23 @@
 {title:Title}
 
 {phang}
-{bf:dw_save} {hline 2} Save a Stata dataset under the cso-toolkit IO contract.
+{bf:dw_save} {hline 2} Save the data in memory (.dta, CSV or TSV) under the cso-toolkit IO contract.
 
 {marker syntax}{...}
 {title:Syntax}
 
 {p 8 17 2}
 {cmd:dw_save} {cmd:,} {cmdab:file:name(}{it:string}{cmd:)} {cmdab:p:ath(}{it:string}{cmd:)} {cmdab:id:vars(}{it:string}{cmd:)}
-{break}    [ {cmdab:meta:data(}{it:string asis}{cmd:)} {cmdab:ti:tle(}{it:string asis}{cmd:)} {cmdab:pro:ducer(}{it:string asis}{cmd:)}
+{break}    [ {cmdab:meta:data(}{it:string asis}{cmd:)} {cmdab:inp:uts(}{it:file sha256} [{it:file sha256} ...]{cmd:)} {cmdab:ti:tle(}{it:string asis}{cmd:)} {cmdab:pro:ducer(}{it:string asis}{cmd:)}
 {break}      {cmdab:so:urces(}{it:string asis}{cmd:)} {cmdab:con:tact(}{it:string}{cmd:)} {cmdab:vi:ntage(}{it:string}{cmd:)}
-{break}      {cmd:allow_canonical_write} {cmd:nocompress} {cmd:nosidecar} {cmdab:take:over} ]
+{break}      {cmdab:over:write}|{cmd:nooverwrite} {cmd:allow_canonical_write} {cmd:nocompress} {cmd:nosidecar} {cmdab:take:over} ]
 
 {marker description}{...}
 {title:Description}
 
 {pstd}
 {cmd:dw_save} is the Stata sibling of the R {bf:dw_save()} helper. It
-enforces a four-step quality contract before writing:{p_end}
+enforces a five-step quality contract before writing:{p_end}
 
 {phang}
 1. {bf:Mode contract}: if {bf:$dw_mode == "reviewer"} and {it:path}
@@ -46,13 +47,26 @@ enforces a four-step quality contract before writing:{p_end}
    with {help dw_mkdir:dw_mkdir} if needed.{p_end}
 
 {phang}
-3. {bf:Row uniqueness}: {bf:isid `idvars'} is run; the save aborts if
+3. {bf:Overwrite}: an existing file is replaced only when the overwrite
+   rule allows it (see {help dw_save##overwrite:Overwrite}); otherwise the
+   save stops with error 602 and writes nothing.{p_end}
+
+{phang}
+4. {bf:Row uniqueness}: {bf:isid `idvars'} is run; the save aborts if
    {it:idvars} do not uniquely identify the dataset or contain
    missings.{p_end}
 
 {phang}
-4. {bf:Compress + save}: {bf:compress} (unless {bf:nocompress}) and
-   {bf:save, replace} to {it:path}/{it:filename}.dta.{p_end}
+5. {bf:Write}: by the extension of {it:filename}: {bf:.csv}, {bf:.tsv},
+   {bf:.csv.gz} and {bf:.tsv.gz} are written as text, the bytes R and
+   Python write (LF line endings on every system, a field quoted only when
+   it needs it, missing as an empty field, numbers to 15 significant
+   digits; a gzipped file records no time and no name, so two saves of the
+   same data are the same bytes; Java, Stata 17 or later); anything else
+   is {bf:compress}ed (unless {bf:nocompress}) and saved as
+   {it:path}/{it:filename}.dta. A value label is not written to a text
+   file, its code is; a date or time variable is written as its display
+   text.{p_end}
 
 {pstd}
 After saving, {cmd:dw_save} emits a {bf:.provenance.json} sidecar next
@@ -67,8 +81,14 @@ Python compare.{p_end}
 {title:Options}
 
 {phang}
-{cmdab:filename(}{it:string}{cmd:)} — base filename (with or without
-{bf:.dta} extension; if omitted it is added).{p_end}
+{cmdab:filename(}{it:string}{cmd:)} — the file's name. Ending in
+{bf:.csv}, {bf:.tsv}, {bf:.csv.gz} or {bf:.tsv.gz} it is written as text;
+otherwise as {bf:.dta}, the extension added if omitted.{p_end}
+
+{phang}
+{cmdab:overwrite} and {cmd:nooverwrite} — replace an existing file, or
+refuse to. With neither, the default of R and Python applies (see
+{help dw_save##overwrite:Overwrite}).{p_end}
 
 {phang}
 {cmdab:path(}{it:string}{cmd:)} — target directory (must exist).{p_end}
@@ -81,6 +101,17 @@ row. Stata's {bf:isid} runs against these; failure aborts the save.{p_end}
 {cmdab:metadata(}{it:string asis}{cmd:)} — pass-through key/value pairs,
 semicolon-separated. Example: {cmd:metadata("key1 value1; key2 value2")}.
 Written verbatim into the {bf:metadata} block of the sidecar.{p_end}
+
+{phang}
+{cmdab:inputs(}{it:file sha256} [{it:file sha256} ...]{cmd:)} — the input
+files this output was built from, each followed by its SHA-256 (a name with
+spaces in double quotes). Written to the sidecar as {bf:metadata.inputs},
+an array of {bf:{"file": ..., "sha256": ...}} records, the record R and
+Python write from {bf:metadata = list(inputs = ...)}.
+{help dw_provenance_diff:dw_provenance_diff} compares it between two runs
+to say whether the new run reproduced the previous one. The hashes can come
+from the manifest of R or Python's {bf:dw_fetch_inputs()}, or from the
+internal {cmd:_dw_sha256 using} {it:file}, which returns {cmd:r(sha256)}.{p_end}
 
 {phang}
 {cmdab:title(}{it:string asis}{cmd:)},
@@ -109,6 +140,25 @@ concurrent write (another user wrote it after this session started, and
 it did not arrive through git). Without it, {cmd:dw_save} stops with error
 459. The takeover is recorded in the new sidecar. Reviewer sessions skip
 the guards.{p_end}
+
+{marker overwrite}{...}
+{title:Overwrite}
+
+{pstd}
+The rule R and Python follow (step 4, decision 1; #320). {cmd:overwrite}
+replaces an existing file and {cmd:nooverwrite} refuses to. With neither, a
+reviewer's write to the sandbox replaces the file (scratch outputs are
+re-run freely), and every other write refuses to replace one: in producer
+mode, in a session without {bf:$dw_mode}, and to a canonical target even
+with {cmd:allow_canonical_write}. A refusal is error 602 with the
+{bf:[cso_toolkit.dw_save]} message, and nothing is written.{p_end}
+
+{pstd}
+{bf:Changed in v1.8} (cso-toolkit 0.16.0): {cmd:dw_save} used to replace
+every existing file. A script that re-runs a producer save, or runs without
+{bf:$dw_mode}, now passes {cmd:overwrite}. R alone also asks a producer to
+confirm before it replaces a deposit; Python and Stata replace on
+{cmd:overwrite} alone.{p_end}
 
 {pstd}
 {bf:Shell.} The multi-producer guards, the sidecar's {bf:sha256} and its
@@ -156,6 +206,12 @@ Producer-mode save with full metadata:{p_end}
 {p_end}
 
 {phang}
+The same data as CSV, replacing an earlier run's file:{p_end}
+{phang2}
+{cmd:. dw_save, filename(dw_ws_water.csv) path("$teamsWrkData/ws") idvars(REF_AREA INDICATOR TIME_PERIOD) overwrite}
+{p_end}
+
+{phang}
 Reviewer-mode bootstrap (rare):{p_end}
 {phang2}
 {cmd:. dw_save, filename(seed) path("$teamsRawDataCanonical/_apis/bootstrap") ///}
@@ -166,7 +222,9 @@ Reviewer-mode bootstrap (rare):{p_end}
 {title:Returns}
 
 {pstd}
-{cmd:r(path)} — full .dta path written{break}
+{cmd:r(path)} — full path written{break}
+{cmd:r(format)} — dta, csv, tsv, csv.gz or tsv.gz{break}
+{cmd:r(overwrite)} — 1 if an existing file could be replaced{break}
 {cmd:r(sidecar)} — path of the .provenance.json sidecar{break}
 {cmd:r(n_rows)} — row count at write time{break}
 {cmd:r(n_cols)} — column count at write time{break}

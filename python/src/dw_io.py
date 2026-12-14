@@ -1,6 +1,6 @@
 """Uniform read/write helpers for DW-Production Python pipelines.
 
-Toolkit version: 0.15.0
+Toolkit version: 0.16.0
 
 Python port of ``r/R/dw_io.R``.  Auto-dispatch by file extension; same
 mode contract (reviewer sessions cannot write to canonical without an
@@ -41,7 +41,7 @@ Public entry points:
 * :func:`dw_verify_z` — Teams vs Z: integrity check
 * :func:`dw_stage` — reviewer copy of a canonical input, hash-guarded
 * :func:`dw_isid` — Stata-style uniqueness check
-* :func:`dw_toolkit_version` — return the version stamp ("0.15.0")
+* :func:`dw_toolkit_version` — return the version stamp ("0.16.0")
 """
 
 from __future__ import annotations
@@ -114,7 +114,7 @@ def _dw_root_for(kind: str) -> Optional[str]:
 #: both to ``0.4.0``).  Exposed publicly via :func:`dw_toolkit_version`
 #: so callers can stamp logs / provenance and assert minimum-contract
 #: requirements in profile scripts.
-_TOOLKIT_VERSION = "0.15.0"
+_TOOLKIT_VERSION = "0.16.0"
 
 
 def dw_toolkit_version() -> str:
@@ -123,15 +123,68 @@ def dw_toolkit_version() -> str:
     Returns
     -------
     str
-        Semver string (``"0.15.0"``).
+        Semver string (``"0.16.0"``).
 
     Examples
     --------
     >>> from cso_toolkit import dw_toolkit_version
     >>> dw_toolkit_version()
-    '0.15.0'
+    '0.16.0'
     """
     return _TOOLKIT_VERSION
+
+
+def dw_verbosity(verbose: Optional[bool] = None, debug: Optional[bool] = None) -> dict:
+    """Set the toolkit's progress and troubleshooting messages for the session.
+
+    Mirrors R's ``dw_verbosity()``.  The settings live in
+    :mod:`cso_toolkit._state` (``dw_verbose``, ``dw_debug``); a helper whose
+    ``verbose`` or ``debug`` argument is left at ``None`` follows them.  The
+    call also sets the level of the ``cso_toolkit`` logger, which the IO,
+    project, API and sync modules log through: ``DEBUG`` when debug is on,
+    ``INFO`` when only verbose is on, ``WARNING`` when both are off.  The
+    package adds no handler, so records below ``WARNING`` appear only once
+    the script configures logging (``logging.basicConfig()``).
+
+    Parameters
+    ----------
+    verbose
+        ``True`` or ``False``: show progress and results.  ``None`` leaves
+        the setting unchanged (unset means on).
+    debug
+        ``True`` or ``False``: show troubleshooting detail; implies verbose.
+        ``None`` leaves the setting unchanged (unset means off).
+
+    Returns
+    -------
+    dict
+        The settings in effect after the call, ``{"verbose": bool, "debug":
+        bool}``.  Because debug implies verbose, ``verbose`` is ``True``
+        whenever ``debug`` is, even after ``verbose=False``.
+
+    Examples
+    --------
+    >>> from cso_toolkit import dw_verbosity
+    >>> old = dw_verbosity()                    # read without changing
+    [cso_toolkit.dw_verbosity] verbose=True | debug=False
+    >>> dw_verbosity(verbose=False)             # quiet for the session
+    [cso_toolkit.dw_verbosity] verbose=False | debug=False
+    {'verbose': False, 'debug': False}
+    >>> dw_verbosity(debug=True)                # detail; debug implies verbose
+    [cso_toolkit.dw_verbosity] verbose=True | debug=True
+    {'verbose': True, 'debug': True}
+    >>> _ = dw_verbosity(**old)                 # put the session back
+    [cso_toolkit.dw_verbosity] verbose=True | debug=False
+    """
+    if verbose is not None:
+        _state.dw_verbose = bool(verbose)
+    if debug is not None:
+        _state.dw_debug = bool(debug)
+    v, d = _state._vd()
+    logging.getLogger("cso_toolkit").setLevel(
+        logging.DEBUG if d else logging.INFO if v else logging.WARNING)
+    print(f"[cso_toolkit.dw_verbosity] verbose={v} | debug={d}")
+    return {"verbose": v, "debug": d}
 
 
 def dw_root(kind: str = "wrk") -> Optional[str]:
@@ -165,6 +218,19 @@ def dw_default_unicef_allowlist() -> tuple:
     -------
     tuple of str
         Two anchored regular expressions.
+
+    Examples
+    --------
+    The patterns a remote URL must match before ``dw_use`` freezes it:
+
+    >>> dw_default_unicef_allowlist()
+    ('^https://raw\\\\.githubusercontent\\\\.com/unicef-drp/', '^https://github\\\\.com/unicef-drp/')
+
+    Add project-specific ones in the profile:
+
+    >>> from cso_toolkit import _state
+    >>> _state.configure(dw_url_allowlist=[*dw_default_unicef_allowlist(),
+    ...                                    r"^https://yourorg\\.github\\.io/"])
     """
     return (
         r"^https://raw\.githubusercontent\.com/unicef-drp/",
@@ -286,6 +352,21 @@ def dw_is_canonical(path: Union[str, Path]) -> bool:
     -------
     bool
         ``True`` if ``path`` lies under a canonical root.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state
+    >>> root = Path(tempfile.mkdtemp())
+    >>> _state.configure(teamsWrkDataCanonical=str(root))
+
+    A file under a canonical root, and one outside every root:
+
+    >>> dw_is_canonical(root / "ed" / "dw_ed_edu.csv")
+    True
+    >>> dw_is_canonical(Path(tempfile.mkdtemp()) / "scratch.csv")
+    False
     """
     path_n = _normalize(path)
 
@@ -543,6 +624,24 @@ def dw_verify_z(path: Union[str, Path], compare: str = "size") -> dict:
     ------
     ValueError
         If ``compare`` is not ``"size"`` or ``"sha256"``.
+
+    Examples
+    --------
+    A Teams file and its Z: copy, both made here in a temporary folder:
+
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state
+    >>> root = Path(tempfile.mkdtemp())
+    >>> for side in ("teams", "z"):
+    ...     _ = (root / side).mkdir()
+    ...     _ = (root / side / "dw_ed_edu.csv").write_text("REF_AREA,OBS_VALUE\\nAAA,1\\n")
+    >>> _state.configure(teamsFolderCanonical=str(root / "teams"), dwZDrive=str(root / "z"),
+    ...                  dw_z_available=True)
+    >>> dw_verify_z(root / "teams" / "dw_ed_edu.csv")["status"]
+    'match_size'
+    >>> dw_verify_z(root / "teams" / "dw_ed_edu.csv", compare="sha256")["status"]
+    'match_sha256'
     """
     if compare not in ("size", "sha256"):
         raise ValueError(
@@ -971,13 +1070,18 @@ def dw_save(
 
     Examples
     --------
+    >>> import tempfile
     >>> import pandas as pd
+    >>> from pathlib import Path
     >>> from cso_toolkit import _state, dw_save
-    >>> _state.configure(teamsWrkData="/tmp/wrk")
+    >>> wrk = Path(tempfile.mkdtemp()) / "wrk"
+    >>> _state.configure(teamsWrkData=str(wrk))
     >>> df = pd.DataFrame({"a": [1, 2], "b": ["x", "y"]})
     >>> out = dw_save(df, name="example.csv", sector="t", kind="wrk",
     ...               isid=["a"], metadata={"vintage": "2026-05"})
-    >>> out.endswith("/wrk/t/example.csv")
+    >>> Path(out).parts[-3:]
+    ('wrk', 't', 'example.csv')
+    >>> Path(out + ".provenance.json").exists()
     True
     """
     if path is None:
@@ -1579,9 +1683,22 @@ def dw_use(
 
     Examples
     --------
-    >>> from cso_toolkit import _state, dw_use  # doctest: +SKIP
-    >>> _state.configure(teamsWrkData="/tmp/wrk")  # doctest: +SKIP
-    >>> df = dw_use(name="example.csv", sector="t", kind="wrk")  # doctest: +SKIP
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state, dw_save, dw_use
+    >>> _state.configure(teamsWrkData=str(Path(tempfile.mkdtemp()) / "wrk"))
+    >>> _ = dw_save(pd.DataFrame({"REF_AREA": ["AAA", "BBB"], "OBS_VALUE": [1.0, 2.0]}),
+    ...             name="dw_ed_edu.csv", sector="ed", kind="wrk")
+    >>> print(dw_use(name="dw_ed_edu.csv", sector="ed", kind="wrk").to_string(index=False))
+    REF_AREA  OBS_VALUE
+         AAA        1.0
+         BBB        2.0
+
+    A strict column subset:
+
+    >>> list(dw_use(name="dw_ed_edu.csv", sector="ed", kind="wrk", cols=["OBS_VALUE"]).columns)
+    ['OBS_VALUE']
     """
     if path is None:
         path = dw_resolve_path(name=name, sector=sector, kind=kind)
@@ -1696,6 +1813,32 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
     str
         The normalised sandbox path (``path`` unchanged outside reviewer
         mode).
+
+    Examples
+    --------
+    A reviewer session whose sandbox, Teams and Z: folders are made here:
+
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state
+    >>> root = Path(tempfile.mkdtemp())
+    >>> for side in ("teams", "z"):
+    ...     _ = (root / side / "ed").mkdir(parents=True)
+    ...     _ = (root / side / "ed" / "dw_ed_edu.csv").write_text("REF_AREA,OBS_VALUE\\nAAA,1\\n")
+    >>> sandbox, teams = str(root / "sandbox"), str(root / "teams")
+    >>> _state.configure(dw_mode="reviewer", dwZDrive=str(root / "z"), dw_z_available=True,
+    ...                  teamsFolder=sandbox, teamsFolderCanonical=teams,
+    ...                  teamsRawData=sandbox, teamsRawDataCanonical=teams,
+    ...                  teamsWrkData=sandbox, teamsWrkDataCanonical=teams)
+
+    The first call copies the canonical file into the sandbox; later calls
+    check its hash.
+
+    >>> p = dw_stage(root / "teams" / "ed" / "dw_ed_edu.csv")
+    >>> Path(p).parts[-3:]
+    ('sandbox', 'ed', 'dw_ed_edu.csv')
+    >>> Path(p).read_text()
+    'REF_AREA,OBS_VALUE\\nAAA,1\\n'
     """
     if _state._get("dw_mode") != "reviewer":
         return str(path)
@@ -1888,8 +2031,17 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
 # ---------------------------------------------------------------------------
 
 def _norm_str(s: pd.Series) -> pd.Series:
-    """Trim, coerce to string, normalise missing-equivalents to ``""``."""
-    out = s.astype(str).str.strip()
+    """Trim, coerce to string, normalise missing-equivalents to ``""``.
+
+    Floats are written as R's ``as.character()`` writes them, with 15
+    significant digits, so ``2020.0`` reads ``"2020"`` and matches an integer
+    or text ``2020`` on the other side (#399).
+    """
+    if pd.api.types.is_float_dtype(s):
+        out = s.map(lambda x: format(x, ".15g") if pd.notna(x) else "").astype(object)
+    else:
+        out = s.astype(str)
+    out = out.str.strip()
     out = out.where(~out.isin({"NA", "N/A", "NULL", ".", "nan", "None"}), "")
     out = out.where(~s.isna(), "")
     return out
@@ -1943,7 +2095,7 @@ def dw_compare(
         ``<label>_changed_rows.csv`` (and, with ``diagnose=True``,
         ``<label>_profile.txt``).
     diagnose
-        ``True`` adds ``"profile"``, from :func:`dw_diff_profile`: which
+        ``True`` adds ``"profile"``, from :func:`dw_profile_diff`: which
         columns differ, how far the numeric values moved, and which key
         values the changed, added and removed rows concentrate on; and
         prints it. Default ``False``.
@@ -1966,6 +2118,20 @@ def dw_compare(
         ``dw_compare(sandbox_path, canonical_path)`` would compare the
         deposit with itself and report a false "0 changed". Pass
         ``current`` as a DataFrame.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> current = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "CCC"], "OBS_VALUE": [1.0, 2.5, 3.0]})
+    >>> reference = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "DDD"], "OBS_VALUE": [1.0, 2.0, 4.0]})
+
+    One row added (CCC), one removed (DDD), one changed (BBB):
+
+    >>> res = dw_compare(current, reference, by=["REF_AREA"], value_cols=["OBS_VALUE"])
+    >>> res["summary"][["added", "removed", "changed"]].values.tolist()
+    [[1, 1, 1]]
+    >>> res["changed"]["REF_AREA"].tolist()
+    ['BBB']
     """
     if isinstance(current, (str, Path)) and isinstance(reference, (str, Path)):
         def _res(p):
@@ -2126,7 +2292,7 @@ def dw_compare(
         changed.to_csv(out / f"{label}_changed_rows.csv", index=False)
     result = {"summary": summary, "added": added, "removed": removed, "changed": changed}
     if diagnose:
-        result["profile"] = dw_diff_profile(result, by=by, numeric_value_cols=numeric_value_cols)
+        result["profile"] = dw_profile_diff(result, by=by, numeric_value_cols=numeric_value_cols)
         if result["profile"]["text"]:
             print(f"[cso_toolkit.dw_compare] {label} profile:\n" + "\n".join(result["profile"]["text"]))
         if write_report_to is not None:
@@ -2145,12 +2311,12 @@ def _same_file(a: Optional[str], b: Optional[str]) -> bool:
     return na == nb
 
 
-def dw_diff_profile(cmp: Mapping[str, Any], by: Sequence[str],
+def dw_profile_diff(cmp: Mapping[str, Any], by: Sequence[str],
                     numeric_value_cols: Optional[Sequence[str]] = None,
                     top_n: int = 5) -> dict:
     """Profile where a :func:`dw_compare` mismatch comes from (#111).
 
-    Mirror of R ``dw_diff_profile()``, lifted from DW-Production's
+    Mirror of R ``dw_profile_diff()``, lifted from DW-Production's
     ``.dw_diff_profile()``: turns "36,334 changed" into which columns
     differ, how far the numeric values moved and which key values the
     changes concentrate on.
@@ -2163,6 +2329,20 @@ def dw_diff_profile(cmp: Mapping[str, Any], by: Sequence[str],
         rows where that column changed), ``keys`` (``key``, ``value``,
         ``n``, ``pct`` among the changed rows), ``added`` and ``removed``
         (``key``, ``value``, ``n``), and ``text`` (the printable lines).
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> current = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "CCC"], "OBS_VALUE": [1.0, 2.5, 3.0]})
+    >>> reference = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "DDD"], "OBS_VALUE": [1.0, 2.0, 4.0]})
+    >>> cmp = dw_compare(current, reference, by=["REF_AREA"], numeric_value_cols=["OBS_VALUE"])
+    >>> prof = dw_profile_diff(cmp, by=["REF_AREA"], numeric_value_cols=["OBS_VALUE"])
+    >>> print("\\n".join(prof["text"]))
+      diff columns: OBS_VALUE(1)
+      OBS_VALUE |abs| q50/q90/q99/max: 0.5 / 0.5 / 0.5 / 0.5 | rel: 0.25 / 0.25 / 0.25 / 0.25
+      changed by REF_AREA (1 distinct): BBB(100%)
+      added rows by key -- REF_AREA: CCC(1)
+      removed rows by key -- REF_AREA: DDD(1)
     """
     import numpy as np
 
@@ -2291,6 +2471,21 @@ def dw_merge(
     ValueError
         When ``how`` is not one of ``"m:1"`` / ``"1:1"`` / ``"1:m"`` /
         ``"m:m"``.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> obs = pd.DataFrame({"REF_AREA": ["AAA", "AAA", "BBB"], "TIME_PERIOD": [2020, 2021, 2020],
+    ...                     "OBS_VALUE": [1.0, 2.0, 3.0]})
+    >>> regions = pd.DataFrame({"REF_AREA": ["AAA", "BBB"], "region": ["North", "South"]})
+
+    Many observations per country, one region per country:
+
+    >>> print(dw_merge(obs, regions, by=["REF_AREA"], how="m:1").to_string(index=False))
+    REF_AREA  TIME_PERIOD  OBS_VALUE region
+         AAA         2020        1.0  North
+         AAA         2021        2.0  North
+         BBB         2020        3.0  South
     """
     if how not in ("m:1", "1:1", "1:m", "m:m"):
         raise ValueError(

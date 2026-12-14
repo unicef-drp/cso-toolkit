@@ -23,7 +23,7 @@ The rules: data never enter git; the provenance sidecars that say exactly which 
 
 - **`sidecars` check fails:** the sidecar is not valid JSON, lacks a core key, or has no 64-hex `sha256`. Re-write the output with `dw_save()`; never edit a sidecar by hand.
 - **Hash mismatch on an input:** the local file is not the deposited one. Do not update the hash to match. Ask the person which copy is right; `dw_check_deposit()` shows where the copies differ.
-- **Did a rerun reproduce?** Read the previous sidecar with `dw_read_provenance()` before the rerun, then `dw_provenance_diff(previous, path)`:
+- **Did a rerun reproduce?** Read the previous sidecar with `dw_provenance_read()` before the rerun, then `dw_provenance_diff(previous, path)`:
   - `reproduced`: same inputs, byte-identical output;
   - `inputs_changed`: report the added, removed and changed inputs;
   - `output_changed`: same inputs, different output; only code or environment can explain it, so find which;

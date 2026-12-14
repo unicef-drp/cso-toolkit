@@ -8,14 +8,14 @@
         "dw_save",
         "dw_use",
         "dw_compare",
-        "dw_diff_profile",
+        "dw_profile_diff",
         "dw_merge",
         "dw_isid",
         "dw_verify_z",
         "dw_stage",
         "dw_fetch_inputs",
         "dw_check_deposit",
-        "dw_read_provenance",
+        "dw_provenance_read",
         "dw_provenance_diff",
         "dw_collaboration",
         "dw_set_collaboration",
@@ -47,10 +47,10 @@
       "id": "aggregation",
       "title": "Aggregation and survey weights",
       "rows": [
-        "aggregate_data",
-        "aggregate_data_v2",
-        "apply_time_window",
-        "generate_agg_footnote",
+        "dw_aggregate_data",
+        "dw_aggregate_data_v2",
+        "dw_apply_time_window",
+        "dw_generate_agg_footnote",
         "dw_nestweight",
         "dw_pop",
         "dw_groupings",
@@ -66,7 +66,8 @@
         "cso_toolkit_check",
         "cso_toolkit_diff",
         "cso_toolkit_pull",
-        "cso_toolkit_sync"
+        "cso_toolkit_sync",
+        "cso_toolkit_update"
       ],
       "chapter": "vendoring-and-updates"
     },
@@ -74,15 +75,15 @@
       "id": "scaffolding",
       "title": "Scaffolding and contract auditor",
       "rows": [
-        "create_profile",
-        "review_profile",
-        "create_sector_script",
+        "dw_profile_create",
+        "dw_profile_review",
+        "dw_create_sector_script",
         "create_dw_sector_script",
         "create_research_project",
         "create_official_stats_project",
-        "generate_markdown_report",
-        "process_all_csv_files",
-        "test_scripts",
+        "dw_generate_markdown_report",
+        "dw_process_all_csv_files",
+        "dw_test_scripts",
         "dw_load_config"
       ],
       "chapter": "profiles-and-modes"
@@ -90,189 +91,172 @@
   ],
   "functions": {
     "dw_save": {
-      "stata": "Yes; writes `.dta`. `.parquet` and `.rds` are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334)"
+      "stata": "Yes; writes `.dta`, `.csv`, `.tsv`, `.csv.gz` and `.tsv.gz`. `.parquet` and `.rds` are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334)"
     },
     "dw_use": {
-      "stata": "Yes; reads `.dta`, `.csv` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)"
+      "stata": "Yes; reads `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)"
     },
-    "dw_diff_profile": {
-      "label": "`dw_diff_profile` / `dw_compare(diagnose = TRUE)`",
-      "stata": "No: `r(col_changed)` gives the per-column counts (#111)"
+    "dw_profile_diff": {
+      "label": "`dw_profile_diff` / `dw_compare(diagnose = TRUE)`",
+      "stata": "Yes: `dw_compare, diagnose` (or `dw_profile_diff` on the same files) returns the profile in `r(diag_*)`; Stata's `dw_compare` returns no frames"
     },
-    "dw_merge": {
-      "stata": "n/a"
-    },
+    "dw_merge": {},
     "dw_isid": {
-      "stata": "Embedded in `dw_save` (no standalone command)"
+      "stata": "Yes; also run by `dw_save` through Stata's `isid` on `idvars()`"
     },
     "dw_verify_z": {
-      "stata": "n/a (integrity via `datasignature` inside `dw_use`)"
+      "stata": "Yes; `dw_use` also checks the Z: copy on canonical reads"
     },
     "dw_stage": {
-      "stata": "n/a (a Stata reviewer reads canonical inputs in place)"
+      "stata": "Yes: `dw_stage \"path\"` stages into the sandbox in reviewer mode; its `.staged.json` sidecar verifies in R and Python too"
     },
     "dw_fetch_inputs": {
-      "stata": "Route via R or Python (#152)"
+      "stata": "Yes: the manifest in `r()` and, with `frame()`, a frame; `r(inputs)` feeds `dw_save, inputs()`"
     },
     "dw_check_deposit": {
-      "stata": "Route via R or Python (#152)"
+      "stata": "Yes: the report in `r()` and, with `frame()`, a frame"
     },
-    "dw_read_provenance": {
-      "stata": "Route via R or Python (#152)"
+    "dw_provenance_read": {
+      "stata": "Yes: `dw_provenance_read \"path\"` returns the sidecar in `r()`; `saving()` keeps a copy for the next comparison"
     },
     "dw_provenance_diff": {
-      "stata": "Route via R or Python (#152)"
+      "stata": "Yes: `dw_provenance_diff, previous() current()`, the same five statuses; `dw_save`'s `inputs()` records the input files and their SHA-256"
     },
     "dw_collaboration": {
       "stata": "Yes (`dw_collaboration.ado`, #168)",
       "chapter": "21-roles-and-modes"
     },
     "dw_set_collaboration": {
-      "stata": "No: switch from R or Python (one reviewed PR)",
+      "stata": "Yes: `dw_set_collaboration multi-producer, root() members()`; results in `r()`",
       "chapter": "21-roles-and-modes"
     },
-    "dw_root": {
-      "stata": "n/a"
-    },
-    "dw_resolve_path": {
-      "stata": "Internal to `dw_use` / `dw_save`"
-    },
-    "dw_is_canonical": {
-      "stata": "Internal to the mode guard"
-    },
+    "dw_root": {},
+    "dw_resolve_path": {},
+    "dw_is_canonical": {},
     "dw_mkdir": {
-      "r": "via base R `dir.create`",
-      "python": "via `os.makedirs`",
+      "r": "Yes (folders under an existing parent, as Stata's)",
+      "python": "Yes (folders under an existing parent, as Stata's)",
       "stata": "Yes (`dw_mkdir.ado`: Stata's built-in cannot nest)"
     },
     "dw_verbosity": {
       "r": "Yes (session verbose/debug switch)",
-      "python": "No (Python logs through the standard `logging` module, `cso_toolkit.*` loggers)",
-      "stata": "n/a",
+      "python": "Yes (session verbose/debug switch in `_state`; also sets the `cso_toolkit` logger's level)",
+      "stata": "Yes (session switches `$dw_verbose` and `$dw_debug`; the `dw_*` commands follow them)",
       "chapter": "profiles-and-modes"
     },
     "dw_toolkit_version": {
-      "stata": "n/a (each `.ado` carries its own version header)",
       "chapter": "vendoring-and-updates"
     },
     "dw_default_unicef_allowlist": {
       "r": "Yes (remote-URL freeze allowlist)",
-      "stata": "n/a (no remote-URL reads in Stata)"
+      "stata": "Yes: `dw_default_unicef_allowlist, set` puts the patterns in `$dw_url_allowlist`, which `dw_use` checks before it reads a URL"
     },
     "dw_map_drive": {
-      "r": "n/a",
-      "python": "n/a",
+      "r": "Yes (Windows; `net use`, from `dwZDrive` / `dwZDriveUNC`)",
+      "python": "Yes (Windows; `net use`, from `dwZDrive` / `dwZDriveUNC`)",
       "stata": "Yes (`dw_map_drive.ado`: maps the team network drive from `dwZDrive` / `dwZDriveUNC`; the port of datalib's `mapzdrive`)",
       "chapter": "profiles-and-modes"
     },
     "dw_api_fetch": {
-      "stata": "Route via R or Python"
+      "stata": "Yes: reads any api's CSV cache; fetches `csv` and `github_raw` itself (the other sources route via R or Python)"
     },
     "dw_api_cached": {
-      "stata": "Route via R or Python"
+      "stata": "Yes: `dw_api_cached api key [, ext()]` reads the cache file into memory (no fetch)"
     },
     "dw_api_inventory": {
-      "stata": "Route via R or Python"
+      "stata": "Yes: replaces the data in memory with one row per cache file"
     },
     "dw_require_no_api": {
       "label": "`dw_require_no_api` (reviewer gate)",
-      "r": "defined by the generated profile",
-      "python": "defined by the generated profile",
+      "r": "Yes (also defined by the generated profile)",
+      "python": "Yes (also defined by the generated profile)",
       "stata": "Yes (`dw_require_no_api.ado`)",
       "chapter": "profiles-and-modes"
     },
     "dw_publish": {
       "label": "`dw_publish` (Helix submission)",
       "r": "Yes: a dry-run stub (`dry_run = TRUE`, the default, returns a validated payload); `dry_run = FALSE` stops until live submission lands (#15)",
-      "python": "Planned (#15)",
-      "stata": "n/a (API-side capability)",
+      "python": "Yes: the same dry-run stub (`dry_run=True` returns the validated payload); `dry_run=False` raises until live submission lands (#15)",
+      "stata": "Yes: the same dry-run stub (the payload in `r()`); `live` stops until live submission lands (#15)",
       "chapter": "21-roles-and-modes"
     },
-    "aggregate_data": {
-      "label": "`aggregate_data` (v1, back-compat)",
-      "stata": "n/a"
+    "dw_aggregate_data": {
+      "label": "`dw_aggregate_data` (v1, back-compat)",
+      "stata": "Yes (replaces the data in memory, as `collapse` does)"
     },
-    "aggregate_data_v2": {
-      "stata": "n/a"
-    },
-    "apply_time_window": {
-      "stata": "n/a"
-    },
-    "generate_agg_footnote": {
-      "stata": "n/a"
-    },
-    "dw_nestweight": {
-      "stata": "n/a"
+    "dw_aggregate_data_v2": {
+      "stata": "Yes (replaces the data in memory, as `collapse` does)"
     },
     "dw_pop": {
-      "stata": "n/a"
+      "stata": "Yes: reads the cache only (no fetch); a producer fetches it with R or Python"
     },
     "dw_groupings": {
-      "python": "No (port tracked in #339)",
-      "stata": "No (port tracked in #339)"
+      "stata": "Yes (reads the frozen release file only; a producer fetches it with R or Python)"
     },
     "dw_aggregate_groupings": {
-      "python": "No (port tracked in #339)",
-      "stata": "No (port tracked in #339)"
+      "stata": "Yes (`weight(population)` reads the cached World Bank population with `dw_pop`)"
     },
     "dw_regions": {
       "python": "No (deprecated name of dw_aggregate_groupings, kept in R only)",
       "stata": "No (deprecated name of dw_aggregate_groupings, kept in R only)"
     },
     "cso_toolkit_check": {
-      "stata": "n/a (update by hand; see Vendoring and updates)"
+      "stata": "Yes: `cso_toolkit_check [tag]` returns the versions and `r(behind_target)` in `r()`; `noquiet` prints the box"
     },
     "cso_toolkit_diff": {
-      "stata": "n/a"
+      "stata": "Yes: the frame in `r()`; `toolkitsource()` names the local clone"
     },
     "cso_toolkit_pull": {
-      "stata": "n/a"
+      "stata": "Yes: `dryrun`, `noconfirm` (never interactive) and `allowdowngrade`"
     },
     "cso_toolkit_sync": {
-      "stata": "n/a"
+      "stata": "Yes: the pull to the target with the release notes in `r(news#)`"
     },
-    "create_profile": {
-      "stata": "n/a"
+    "cso_toolkit_update": {
+      "stata": "Yes: the branch, the commit and the PR text in `r()`; `testcommand()` or `notest`"
     },
-    "review_profile": {
-      "stata": "n/a"
+    "dw_profile_create": {
+      "stata": "Yes: writes `profile_<repo>.do`; `nodwmode`, `zdrivecheck`, `title()`, `author()`, `replace`"
     },
-    "create_sector_script": {
-      "stata": "n/a"
+    "dw_profile_review": {
+      "stata": "Yes: the same ten checks on a profile do-file, returned in `r()`"
+    },
+    "dw_create_sector_script": {
+      "stata": "Yes: a do-file, `00_run_<code>.do`, as R writes `.R` and Python `.py`"
     },
     "create_dw_sector_script": {
-      "stata": "n/a"
+      "stata": "Yes: a do-file, `00_run_<code>.do`"
     },
     "create_research_project": {
       "python": "Yes (same files)",
-      "stata": "n/a (run once from R or Python)",
+      "stata": "Yes (same files; the templates come from a cso-toolkit clone)",
       "chapter": "40-new-repository"
     },
     "create_official_stats_project": {
       "python": "Yes (same files)",
-      "stata": "n/a (run once from R or Python)",
+      "stata": "Yes (same files; the templates come from a cso-toolkit clone)",
       "chapter": "40-new-repository"
     },
-    "generate_markdown_report": {
-      "stata": "n/a",
+    "dw_generate_markdown_report": {
+      "stata": "Yes: `country()`, `year()`, `indicator()` and `value()` name the columns",
       "chapter": "checks-and-ci"
     },
-    "process_all_csv_files": {
+    "dw_process_all_csv_files": {
       "r": "Yes (folder mode of the report)",
-      "stata": "n/a",
+      "stata": "Yes",
       "chapter": "checks-and-ci"
     },
-    "test_scripts": {
-      "label": "`test_scripts` (contract auditor)",
+    "dw_test_scripts": {
+      "label": "`dw_test_scripts` (contract auditor)",
       "r": "Yes (`.R` scripts)",
       "python": "Yes (`.py` scripts)",
-      "stata": "n/a (no Stata auditor)",
+      "stata": "Yes (`.do` / `.ado` scripts)",
       "chapter": "checks-and-ci"
     },
     "dw_load_config": {
       "label": "`dw_load_config` (profile config loader)",
-      "r": "inside `create_profile` output",
-      "python": "inside `create_profile` output",
+      "r": "inside `dw_profile_create` output",
+      "python": "inside `dw_profile_create` output",
       "stata": "Yes (`dw_load_config.ado`)"
     }
   },

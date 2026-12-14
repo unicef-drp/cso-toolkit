@@ -22,16 +22,13 @@
   ],
   "tolerance": 0,
   "rows": 2,
+  "reference": "expected",
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "#152",
-      "reason": "Route via R or Python: Stata reads the fetched inputs with dw_use."
-    }
-  },
+  "gaps": {},
   "notes": "The deposit is fixtures/deposit/teams (rel_dir 'inputs', pattern _20(23|24|25)\\.csv$, so its README.md is not an input); Z: unavailable.",
   "divergences": {}
 }

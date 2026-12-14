@@ -1,4 +1,4 @@
-*! version 1.7 07DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.9 13DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax
@@ -18,22 +18,41 @@
 *! v1.7: no Python: the sha256, UTC written_at and multi-producer guards
 *!       use the operating system's hasher, clock and git through -shell-
 *!       and a JSON reader in Mata (#334)
+*! v1.8: -overwrite- and -nooverwrite-, with R and Python's default when
+*!       neither is given: a reviewer's sandbox file is replaced; any other
+*!       existing file (producer, no dw_mode, a canonical target) stops the
+*!       save (#320, step 4 decision 1). It always replaced before. CSV, TSV
+*!       and gzipped output from the filename's extension (.csv, .tsv,
+*!       .csv.gz, .tsv.gz), LF line endings, as R and Python write them.
+*!       The canonical test is the public dw_is_canonical. Progress lines
+*!       follow dw_verbosity
+*! v1.9: -inputs()- records the input files and their SHA-256 in the
+*!       sidecar's metadata, as R and Python's metadata = list(inputs = ...),
+*!       so dw_provenance_diff can tell whether a new run reproduced the last
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
 * Behaviour:
 *   1. Validate that the target directory exists.
-*   2. Enforce row uniqueness on `idvars()` via `isid`.
-*   3. `compress` the dataset.
-*   4. `save, replace` to <path>/<filename>(.dta).
-*   5. Write a sibling .provenance.json sidecar with the same shape the
+*   2. Refuse to replace an existing file unless overwrite applies (below).
+*   3. Enforce row uniqueness on `idvars()` via `isid`.
+*   4. `compress` the dataset (.dta only).
+*   5. Write <path>/<filename>: .csv, .tsv, .csv.gz or .tsv.gz by the
+*      filename's extension (_dw_csv_write), otherwise .dta (`save`).
+*   6. Write a sibling .provenance.json sidecar with the same shape the
 *      R helpers emit, so reviewer-mode integrity checks work across
 *      both languages.
+*
+* Overwrite (R and Python's rule, step 4 decision 1): -overwrite- replaces
+* an existing file and -nooverwrite- refuses to. With neither, a reviewer's
+* write to the sandbox replaces the file, and every other write (producer
+* mode, no dw_mode, a canonical target even with -allow_canonical_write-)
+* refuses to replace one.
 *
 * Mode contract: if `$dw_mode == "reviewer"` and the target path lies under
 * a canonical root ($teamsWrkDataCanonical / $teamsRawDataCanonical /
 * $teamsFolderCanonical), the Z: drive root ($dwZDrive; v0.4.0 broadening)
-* or the OneDrive-synced Teams library (v1.4, _dwsave_canon), the save is
+* or the OneDrive-synced Teams library (dw_is_canonical), the save is
 * BLOCKED unless `allow_canonical_write` is passed. This mirrors
 * dw_save() in r/R/dw_io.R and dw_save() in python/src/dw_io.py.
 *
@@ -67,96 +86,19 @@ program define   _dwsave_jsonesc, rclass
     return local out `"`s'"'
 end
 
-* An absolute folder path in one form, for comparing paths: forward slashes,
-* a relative path read from the working folder, "." and ".." resolved, no
-* trailing slash, and lower case on Windows (where paths ignore case). A
-* drive (C:) or UNC (//server) prefix is kept. Returns r(path).
-cap program drop _dwsave_normpath
-program define   _dwsave_normpath, rclass
-    args p
-    local p = subinstr(`"`p'"', "\", "/", .)
-    if !(substr(`"`p'"', 1, 1) == "/" | substr(`"`p'"', 2, 1) == ":") {
-        local p = subinstr(c(pwd), "\", "/", .) + "/" + `"`p'"'
-    }
-    if substr(`"`p'"', 1, 2) == "//" {
-        local pre "//"
-        local p = substr(`"`p'"', 3, .)
-    }
-    else if substr(`"`p'"', 2, 1) == ":" {
-        local pre = substr(`"`p'"', 1, 2) + "/"
-        local p = substr(`"`p'"', 3, .)
-    }
-    else local pre "/"
-    local n 0
-    while `"`p'"' != "" {
-        local k = strpos(`"`p'"', "/")
-        if `k' == 0 {
-            local seg `"`p'"'
-            local p ""
-        }
-        else {
-            local seg = substr(`"`p'"', 1, `k' - 1)
-            local p = substr(`"`p'"', `k' + 1, .)
-        }
-        if `"`seg'"' == "" | `"`seg'"' == "." continue
-        if `"`seg'"' == ".." {
-            if `n' > 0 local --n
-            continue
-        }
-        local ++n
-        local s`n' `"`seg'"'
-    }
-    local out `"`pre'"'
-    forvalues i = 1/`n' {
-        local out = cond(`i' == 1, `"`out'`s`i''"', `"`out'/`s`i''"')
-    }
-    if "`c(os)'" == "Windows" local out = lower(`"`out'"')
-    return local path `"`out'"'
-end
-
-* Is a folder in the deposit? Stata's dw_is_canonical() (r/R/dw_io.R): under
-* $teamsWrkDataCanonical, $teamsRawDataCanonical, $teamsFolderCanonical or
-* the Z: copy ($dwZDrive), or in the OneDrive-synced Teams library
-* (.../UNICEF/<team> - Documents/060.DW-MASTER/...). The folder and every
-* root go through _dwsave_normpath, so slashes, a trailing slash, "." and
-* "..", a relative path or root, and (on Windows) letter case do not
-* matter. A root must match whole folder names, so .../wrk-canary is not
-* under .../wrk. Returns r(canonical) 1/0, r(where) and r(root).
-cap program drop _dwsave_canon
-program define   _dwsave_canon, rclass
-    args p
-    local win = "`c(os)'" == "Windows"
-    _dwsave_normpath `"`p'"'
-    local p `"`r(path)'"'
-    return local canonical 0
-    if ustrregexm(`"`p'/"', "/UNICEF/[^/]+ - Documents/060\.DW-MASTER/", `win') {
-        return local canonical 1
-        return local where "canonical (Teams) deposit"
-        return local root "OneDrive-synced Teams library"
-        exit
-    }
-    foreach g in teamsWrkDataCanonical teamsRawDataCanonical teamsFolderCanonical dwZDrive {
-        local r `"${`g'}"'
-        if strtrim(`"`r'"') == "" continue
-        _dwsave_normpath `"`r'"'
-        * A drive root (Z:/) already ends in a slash; any other root gets one,
-        * so only whole folder names match.
-        local stem `"`r(path)'"'
-        if substr(`"`stem'"', -1, 1) != "/" local stem `"`stem'/"'
-        if strpos(`"`p'/"', `"`stem'"') == 1 {
-            return local canonical 1
-            return local where = cond("`g'" == "dwZDrive", "Z: drive", "canonical (Teams) deposit")
-            return local root `"`r'"'
-            exit
-        }
-    }
-end
-
 cap program drop dw_save
 program define   dw_save, rclass
 
+    * -nooverwrite- is read on a first pass: declared beside -overwrite-,
+    * Stata takes it as turning -overwrite- off and sets no macro, so an
+    * explicit "no" could not be told from no option at all.
+    local zero `"`0'"'
+    syntax , [noOVERwrite *]
+    local ow_no = ("`overwrite'" == "nooverwrite")
+    local 0 `"`zero'"'
     syntax , FILEname(string) Path(string) IDvars(string) ///
         [ METAdata(string asis)              ///
+          INPuts(string asis)                ///
           TItle(string asis)                 ///
           PROducer(string asis)              ///
           SOurces(string asis)               ///
@@ -165,13 +107,35 @@ program define   dw_save, rclass
           allow_canonical_write              ///
           NOCompress                         ///
           NOSidecar                          ///
-          TAKEover ]
+          TAKEover                           ///
+          OVERwrite ]
+    local ow_yes = ("`overwrite'" == "overwrite")
+    local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
 
     * -asis- keeps the caller's quotes: title("x") arrives as "x" and
     * title(`"say "hi""') with its compound quotes, which the sidecar then
     * wrote as literal quotes or lost. Strip one level of quoting (#190).
     foreach o in metadata title producer sources {
         local `o' ``o''
+    }
+
+    * inputs(file sha256 [file sha256 ...]): pairs, a name with spaces in
+    * double quotes. Checked before anything is written.
+    local n_inputs = 0
+    if `"`inputs'"' != "" {
+        local rest `"`inputs'"'
+        while `"`rest'"' != "" {
+            gettoken f rest : rest
+            gettoken h rest : rest
+            if `"`h'"' == "" {
+                noi di as error `"{phang}[cso_toolkit.dw_save] inputs() takes pairs of a file name and its SHA-256; `f' has no SHA-256.{p_end}"'
+                noi di as error `"{phang}  Fix: inputs("a.csv" <sha256> "b.csv" <sha256>), as dw_fetch_inputs or _dw_sha256 give them.{p_end}"'
+                error 198
+            }
+            local ++n_inputs
+            local in_f`n_inputs' `"`f'"'
+            local in_h`n_inputs' `"`h'"'
+        }
     }
 
     *----------------------------------------------------------
@@ -181,9 +145,10 @@ program define   dw_save, rclass
     * also cover the Z: drive root, matching the R + Python siblings.
     * Reviewer sessions must keep canonical + Z: deposits read-only.
     *----------------------------------------------------------
+    quietly dw_is_canonical `"`path'"'
+    local is_canon = ("`r(canonical)'" == "1")
     if "$dw_mode" == "reviewer" & "`allow_canonical_write'" == "" {
-        _dwsave_canon `"`path'"'
-        if "`r(canonical)'" == "1" {
+        if `is_canon' {
             noi di as error `"{phang}[cso_toolkit.dw_save] Reviewer mode forbids writes to the `r(where)' [`r(root)'].{p_end}"'
             noi di as error "{phang}  Why: reviewer sessions keep the canonical deposit and its Z: copy read-only; writes go to the sandbox.{p_end}"
             noi di as error "{phang}  Fix: write under the sandbox (your profile's teamsWrkData), or pass -allow_canonical_write- for a deliberate Database Manager bootstrap.{p_end}"
@@ -205,14 +170,25 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     * 3. Normalise filename
     *----------------------------------------------------------
+    * The format comes from the extension: .csv, .tsv, .csv.gz and .tsv.gz
+    * are written as text; anything else is .dta, added when missing.
     * Drop a trailing ".dta" (it is added back below). The test used to be
     * strrpos(...) == length - 3, which also held for a three-letter name
     * with no ".dta" (0 == 0) and cut it to nothing: filename(gdp) wrote
     * <path>/.dta.
-    if length("`filename'") > 4 & substr("`filename'", -4, 4) == ".dta" {
-        local filename = substr("`filename'", 1, length("`filename'") - 4)
+    local fname_lc = lower(`"`filename'"')
+    local fmt "dta"
+    foreach e in csv tsv csv.gz tsv.gz {
+        local le = length(".`e'")
+        if length(`"`fname_lc'"') > `le' & substr(`"`fname_lc'"', -`le', `le') == ".`e'" local fmt "`e'"
     }
-    local fullpath `"`path'/`filename'.dta"'
+    if "`fmt'" == "dta" {
+        if length("`filename'") > 4 & substr("`fname_lc'", -4, 4) == ".dta" {
+            local filename = substr("`filename'", 1, length("`filename'") - 4)
+        }
+        local filename `"`filename'.dta"'
+    }
+    local fullpath `"`path'/`filename'"'
     local sidecarpath `"`fullpath'.provenance.json"'
     * The operating system's tools get the path made absolute, as Python's
     * os.path.abspath gave them (#334): -shell- runs cmd.exe, which cannot
@@ -222,6 +198,27 @@ program define   dw_save, rclass
     local ospath `"`fullpath'"'
     if !ustrregexm(`"`path'"', "^([A-Za-z]:|[/\\~])") local ospath `"`c(pwd)'/`fullpath'"'
     local ospath = subinstr(`"`ospath'"', "\", "/", .)
+
+    *----------------------------------------------------------
+    * 3b. Overwrite (step 4, decision 1; #320)
+    *----------------------------------------------------------
+    * -overwrite- or -nooverwrite- if given; otherwise replace only a
+    * reviewer's sandbox file, as R and Python do.
+    if `ow_yes' & `ow_no' {
+        noi di as error "{phang}[cso_toolkit.dw_save] -overwrite- and -nooverwrite- were both given.{p_end}"
+        noi di as error "{phang}  Fix: pass one of them, or neither for the default (a reviewer's sandbox file is replaced; any other existing file is not).{p_end}"
+        error 198
+    }
+    if `ow_yes' local ow 1
+    else if `ow_no' local ow 0
+    else local ow = ("$dw_mode" == "reviewer" & !`is_canon')
+    capture confirm file `"`fullpath'"'
+    if !_rc & !`ow' {
+        noi di as error `"{phang}[cso_toolkit.dw_save] File exists and overwrite does not apply: `fullpath'.{p_end}"'
+        noi di as error "{phang}  Why: dw_save replaces a file only when asked (-overwrite-), or by default for a reviewer's write to the sandbox; a producer deposit, a canonical target and a session without dw_mode need the explicit option.{p_end}"
+        noi di as error "{phang}  Fix: pass -overwrite- to replace it on purpose, or write to a different filename() or path().{p_end}"
+        error 602
+    }
 
     *----------------------------------------------------------
     * 4. isid contract
@@ -326,7 +323,7 @@ program define   dw_save, rclass
             noi di as error "{phang}  Fix: allow -shell- (certutil, reg, git) and re-run; or run this write from R or Python; or, having checked nobody else is writing it, pass -takeover- (the write is recorded as an unguarded takeover).{p_end}"
             error 459
         }
-        noi di as txt "{pstd}dw_save: takeover: writing `filename'.dta without the multi-producer guards (`nog_short').{p_end}"
+        noi di as txt "{pstd}dw_save: takeover: writing `filename' without the multi-producer guards (`nog_short').{p_end}"
     }
     else if `multi' {
         local fired `"`dwc_fired'"'
@@ -340,7 +337,7 @@ program define   dw_save, rclass
             error 459
         }
         if "`fired'" != "" {
-            noi di as txt "{pstd}dw_save: takeover: replacing `filename'.dta despite `fired' (recorded in the sidecar).{p_end}"
+            noi di as txt "{pstd}dw_save: takeover: replacing `filename' despite `fired' (recorded in the sidecar).{p_end}"
         }
         else if `"`dwc_note'"' != "" {
             noi di as txt `"{pstd}dw_save: note: `dwc_note'{p_end}"'
@@ -350,7 +347,7 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     * 5. Compress (unless suppressed)
     *----------------------------------------------------------
-    if "`nocompress'" == "" {
+    if "`nocompress'" == "" & "`fmt'" == "dta" {
         quietly compress
     }
 
@@ -371,8 +368,12 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     * 7. Save
     *----------------------------------------------------------
-    quietly save `"`fullpath'"', replace
-    noi di as txt `"{pstd}dw_save: wrote `n_rows' x `n_cols' to `fullpath'{p_end}"'
+    if "`fmt'" == "dta" quietly save `"`fullpath'"', replace
+    else {
+        local wopts = cond(substr("`fmt'", 1, 3) == "tsv", "tab", "") + cond(strpos("`fmt'", ".gz"), " gzip", "")
+        _dw_csv_write using `"`fullpath'"', `wopts'
+    }
+    if `verbose' noi di as txt `"{pstd}dw_save: wrote `n_rows' x `n_cols' to `fullpath'{p_end}"'
 
     *----------------------------------------------------------
     * 8. Provenance sidecar (unless suppressed)
@@ -514,12 +515,26 @@ program define   dw_save, rclass
                 local meta_remainder = subinstr(`"`meta_remainder'"', ";", "", 1)
             }
         }
+        * The input record, as R and Python write metadata$inputs: an array
+        * of objects with "file" and "sha256".
+        if `n_inputs' {
+            local recs ""
+            forvalues k = 1/`n_inputs' {
+                _dwsave_jsonesc, string(`"`in_f`k''"')
+                local ef `"`r(out)'"'
+                _dwsave_jsonesc, string(`"`in_h`k''"')
+                local eh `"`r(out)'"'
+                if `k' > 1 local recs `"`recs', "'
+                local recs `"`recs'{"file": "`ef'", "sha256": "`eh'"}"'
+            }
+            file write `fh' `"    "inputs": [`recs'],"' _n
+        }
         file write `fh' `"    "_end": "true""' _n
         file write `fh' "  }" _n
         file write `fh' "}" _n
         file close `fh'
 
-        noi di as txt `"{pstd}dw_save: wrote provenance sidecar -> `sidecarpath'{p_end}"'
+        if `verbose' noi di as txt `"{pstd}dw_save: wrote provenance sidecar -> `sidecarpath'{p_end}"'
 
         * The new file could not be hashed (decision 16,
         * docs/qa-audit-2026-12-05/decisions.md). The data and the sidecar
@@ -533,7 +548,7 @@ program define   dw_save, rclass
                 noi di as error "{phang}  Fix: the data and the rest of the sidecar are written. Once the file is free, run this dw_save again: it rewrites the file and its sidecar with the hash.{p_end}"
                 error 459
             }
-            noi di as txt `"{pstd}dw_save: warning: could not hash `filename'.dta; the sidecar has no sha256.{p_end}"'
+            noi di as txt `"{pstd}dw_save: warning: could not hash `filename'; the sidecar has no sha256.{p_end}"'
         }
     }
 
@@ -541,6 +556,8 @@ program define   dw_save, rclass
     * 9. Returns
     *----------------------------------------------------------
     return local path          `"`fullpath'"'
+    return local format        "`fmt'"
+    return scalar overwrite    = `ow'
     return local sidecar       `"`sidecarpath'"'
     return scalar n_rows       = `n_rows'
     return scalar n_cols       = `n_cols'

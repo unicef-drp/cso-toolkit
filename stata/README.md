@@ -1,25 +1,71 @@
 # stata/ — cso-toolkit (Stata)
 
-Stata implementation of the [cso-toolkit](../) IO + sync contract.
-Same behaviour matrix as the [R](../r/) and [Python](../python/)
-siblings, scoped to the subset of helpers that fit Stata's idioms.
+Stata implementation of the [cso-toolkit](../) IO and mode contract:
+reading, writing and comparing files, paths and keys, the collaboration
+model, the reviewer no-API gate, config loading, and aggregation with the
+map of country groups. It is a scoped subset of the
+[R](../r/) and [Python](../python/) siblings. Stata reads any API
+cache stored as CSV (or another format `dw_use` reads) but fetches only the `csv` and `github_raw` sources itself (so
+`dw_pop` reads the World Bank population a producer fetched with R or
+Python), and has no Parquet or RDS formats.
 
 ## Status
 
 - **First Stata release** — `v0.2.0` (2026-05-24).
-- **v0.4.0** (in flight) — adds `dw_use`, `dw_require_no_api`, and
-  `dw_load_config`. The Stata side now covers the full producer /
-  reviewer mode contract for `.dta` / `.csv` / `.xlsx` reads + writes;
-  Parquet / RDS remain R+Python-only by design.
+- **Current release** — `v0.16.0`.
+- **Public commands** — the 50 `.ado` files in [`src/`](src/) whose
+  names do not start with `_`, each with a `.sthlp` help file.
+  [`src/README.md`](src/README.md) describes each one.
+  - Reading, writing and comparing: `dw_use`, `dw_save`, `dw_compare`,
+    `dw_mkdir`.
+  - Paths, keys and the session: `dw_root`, `dw_resolve_path`,
+    `dw_is_canonical`, `dw_verify_z`, `dw_isid`, `dw_merge`,
+    `dw_verbosity`, `dw_toolkit_version`, `dw_load_config`,
+    `dw_map_drive`.
+  - The mode contract and collaboration: `dw_require_no_api`,
+    `dw_collaboration`, `dw_set_collaboration`.
+  - Provenance and the deposit: `dw_provenance_read`,
+    `dw_provenance_diff`, `dw_profile_diff`, `dw_fetch_inputs`,
+    `dw_check_deposit`, `dw_stage`.
+  - API caches, fetches and publishing: `dw_api_cached`,
+    `dw_api_inventory`, `dw_api_fetch`, `dw_default_unicef_allowlist`,
+    `dw_publish` (dry run).
+  - Aggregation and groupings: `dw_aggregate_data_v2`,
+    `dw_aggregate_data`, `dw_apply_time_window`,
+    `dw_generate_agg_footnote`, `dw_nestweight`, `dw_pop`,
+    `dw_groupings`, `dw_aggregate_groupings`.
+  - Vendoring and updates: `cso_toolkit_check`, `cso_toolkit_diff`,
+    `cso_toolkit_pull`, `cso_toolkit_sync`, `cso_toolkit_update`.
+  - Profiles, reports and the contract auditor: `dw_profile_create`,
+    `dw_profile_review`, `dw_generate_markdown_report`,
+    `dw_process_all_csv_files`, `dw_test_scripts`.
+  - Starting a repository and sector scripts:
+    `create_research_project`, `create_official_stats_project`,
+    `dw_create_sector_script`, `create_dw_sector_script`.
+- **Internal helpers** — the 18 `_dw_*.ado` and `_cso_*.ado` files, with
+  no help files. They compute the hash, the UTC time and the git checks,
+  read JSON sidecars, compare paths, write CSV, list files, freeze URLs,
+  and run the engines of vendoring and scaffolding (`_cso_vendor`,
+  `_cso_project`).
+- **Formats** — `dw_use` reads `.dta` / `.csv` / `.tsv` / `.csv.gz` /
+  `.tsv.gz` / `.xlsx`; `dw_save` writes `.dta` / `.csv` / `.tsv` /
+  `.csv.gz` / `.tsv.gz`, with the bytes R and Python write. Parquet / RDS
+  remain R+Python-only by design.
 
 ## Installation
 
 Vendoring is the **production model** (drop the `.ado` and `.sthlp`
-files, the internal `_dw_*.ado` helpers included, into the consumer's
+files, the internal `_dw_*.ado` and `_cso_*.ado` helpers included, into the consumer's
 `ado/` or extend the `adopath`). `dw_save`'s `sha256`, UTC `written_at`
 and multi-producer guards run the operating system's hasher, clock and
-git through `shell` (#334); no Python is needed. Stata has no native
-package install path that matters here.
+git through `shell` (#334), with the Java that ships with Stata and a
+Mata routine as fallbacks for the hash; no Python is needed.
+
+[`cso_toolkit.pkg`](cso_toolkit.pkg) and [`stata.toc`](stata.toc) also
+let Stata's `net install` copy the commands (Option C). A `net install`ed
+copy lives in your own ado folder, outside the project, so the project no
+longer records which release it ran: vendoring stays the production
+model.
 
 ### Option A — extend the adopath (development)
 
@@ -36,38 +82,54 @@ in `.toolkit_manifest.yml`:
 
 ```yaml
 source: "unicef-drp/cso-toolkit"
-pulled_version: "v0.2.0"
-pulled_date: "2026-05-25"
+pulled_version: "vX.Y.Z"
+pulled_date: "YYYY-MM-DD"
 ```
+
+To update, `cso_toolkit_check` compares the pin with the latest release,
+and `cso_toolkit_update` (or `cso_toolkit_pull`) rewrites the vendored
+files and the pin from a local clone of the toolkit, as the R and Python
+sync helpers do. A write by `cso_toolkit_pull` or `cso_toolkit_sync`
+needs `noconfirm`; `cso_toolkit_update` writes, and makes the commit,
+without it.
+
+### Option C — `net install` from a release or a folder
+
+```stata
+* From a release tag (replace vX.Y.Z):
+net install cso_toolkit, from("https://raw.githubusercontent.com/unicef-drp/cso-toolkit/vX.Y.Z/stata") replace
+* Or from a local copy of this folder (a clone or a vendored copy):
+net install cso_toolkit, from("C:/Github/myados/cso-toolkit/stata") replace
+dw_toolkit_version
+```
+
+The files go to your PLUS ado folder. `dw_toolkit_version` reports the
+release the commands came from.
 
 ## Layout
 
 ```text
 stata/
 ├── README.md                   # this file
-├── field_check/                # one-off check that shell, the hasher, clock and git run (#334)
-└── src/
-    ├── README.md               # per-helper catalogue + lineage table
-    ├── dw_save.ado             # uniform save() wrapper + .provenance.json sidecar
-    ├── dw_save.sthlp
-    ├── dw_use.ado              # uniform read() with v0.4.0 mode-branched resolver
-    ├── dw_use.sthlp
-    ├── dw_compare.ado          # compare two .dta files on idvars + valuevars
-    ├── dw_compare.sthlp
-    ├── dw_mkdir.ado            # recursive mkdir (Stata's built-in is not)
-    ├── dw_mkdir.sthlp
-    ├── dw_require_no_api.ado   # reviewer-mode no-API gate
-    ├── dw_require_no_api.sthlp
-    ├── dw_load_config.ado      # YAML config loader (AppLocker-safe)
-    ├── dw_load_config.sthlp
-    ├── dw_map_drive.ado        # map the team network drive (port of datalib mapzdrive)
-    └── dw_map_drive.sthlp
+├── cso_toolkit.pkg             # what net install copies (every file in src/)
+├── stata.toc                   # the package list net from shows
+├── field_check/                # one-off check of a user's computer (#334); see Testing
+│   ├── README.md
+│   └── field_check.do
+├── src/
+│   ├── README.md               # per-command catalogue + lineage table
+│   ├── <command>.ado           # the 50 public commands
+│   ├── <command>.sthlp         # one help file for each
+│   └── _dw_*.ado, _cso_*.ado   # the 18 internal helpers (no help files)
+└── tests/
+    ├── test_*.do               # one suite per area; run by sh tools/certify
+    └── child_stata_user.py     # starts a child Stata for test_config_user_block.do
 ```
 
 ## Quick start
 
 ```stata
-* 1. Bootstrap the session (v0.4.0)
+* 1. Bootstrap the session
 adopath ++ "C:/Github/myados/cso-toolkit/stata/src"
 dw_load_config                                          // reads ~/.config/user_config.yml
                                                         // -> sets $dw_mode + team* globals
@@ -75,7 +137,7 @@ dw_load_config                                          // reads ~/.config/user_
 * 2. (optional) Refuse live API calls in reviewer mode
 dw_require_no_api , context("ed/06_pull_uis")
 
-* 3. Read with the v0.4.0 mode-branched resolver
+* 3. Read with the mode-branched resolver
 dw_use , filename("dw_ed_edu.dta") path("$teamsWrkData/ed")
 * reviewer mode: tries Teams canonical -> Z: mirror -> repo-local + warning -> stop
 * producer mode: local-first; canonical fallback when the literal is missing
@@ -96,8 +158,10 @@ dw_save , filename("dw_ed_edu") path("$teamsWrkData/ed") ///
 
 `dw_save` raises Stata error 459 when:
 
-1. The target path lies under `$teamsWrkDataCanonical` /
-   `$teamsRawDataCanonical` AND
+1. The target path lies in the canonical deposit (`dw_is_canonical`:
+   under `$teamsWrkDataCanonical`, `$teamsRawDataCanonical` or
+   `$teamsFolderCanonical`, under the Z: root `$dwZDrive`, or in the
+   synced Teams library) AND
 2. `$dw_mode == "reviewer"` AND
 3. The caller did NOT pass `allow_canonical_write`.
 
@@ -107,11 +171,23 @@ not by convention.
 
 ## Provenance sidecar
 
-`dw_save` emits `<path>.provenance.json` alongside the `.dta`. Schema
-matches the R + Python siblings: `path`, `format`, `written_at`,
-`user`, `dw_mode`, `vintage`, the file's `sha256` (through the
-operating system's hasher; absent when `shell` cannot run) and Stata's
-native content hash, `datasignature`.
+`dw_save` emits `<path>.provenance.json` alongside the `.dta` (unless
+`nosidecar`). It records `path`, `written_at`, `user`, `dw_mode`,
+`schema` (rows and columns), the id variables (`idvars`, and `isid` as
+R and Python write it), Stata's native content hash `datasignature`,
+and a `metadata` block (`title`, `producer`, `sources`, `contact`,
+`vintage` and any `metadata()` pairs). In a multi-producer project it
+also records `collaboration`, `previous_sha256`, `previous_user`,
+`previous_written_at`, `git_branch`, `git_commit`, and `takeover` when
+that option is used.
+
+The file's `sha256`, the key R and Python compare, is written when
+`shell` can run. `dw_save` first asks the operating system's hasher
+(`certutil`, `shasum` or `sha256sum`). If that gives no hash, Stata 17
+or later uses the Java that ships with Stata. If Java cannot run
+either, a routine written in Mata hashes files up to 1 MB. With `shell`,
+`written_at` is an ISO-8601 UTC time. Without `shell`, the sidecar has
+no `sha256` and `written_at` is the local date and time.
 
 ## Lineage
 
@@ -134,28 +210,64 @@ and `dw_load_config.ado` are cso-toolkit-native (no upstream port). The
 `dw_use` resolver mirrors the R `dw_io.R::dw_use` and the Python
 `dw_io.py::dw_use` contract.
 
-## Known limitations (v0.4.0)
+## Known limitations
 
-- **No Stata `dw_api_fetch`** yet. External API access in Stata
-  pipelines should still route through R or Python and write the cache
-  to a path Stata can `use`. `dw_require_no_api` enforces this for
-  reviewer sessions; producer pipelines wanting Stata-native HTTP
-  should call R / Python and hand back the cache via `dw_use`.
+- **Stata fetches only the `csv` and `github_raw` sources.**
+  `dw_api_fetch` reads any source's CSV cache, but the other sources (UIS,
+  the World Bank, SDMX and the rest) are fetched with R or Python, which
+  write the cache that Stata reads. `dw_require_no_api` refuses a live
+  fetch in reviewer sessions.
+- **`dw_pop` and `dw_groupings` never fetch.** `dw_pop` reads the cached
+  World Bank population, which `dw_aggregate_groupings` uses as its
+  default weight, and `dw_groupings` reads the frozen release file. A
+  producer fetches both with R or Python; when a file is missing the
+  command stops (error 601).
 - **Stata `.parquet` / `.rds` reads are out of scope.** Auto-dispatch
-  on the Stata side covers `.dta` / `.csv` / `.xlsx` only. Pipelines
+  on the Stata side covers `.dta`, `.csv`, `.tsv` (gzipped too) and
+  `.xlsx` only. Pipelines
   needing the binary formats route through R or Python and
   `dw_save()` to `.dta` for Stata consumption.
-- **The file's `sha256` needs `shell`.** `dw_save` writes the SHA-256
-  that R and Python compare through the operating system's hasher
+- **The file's `sha256` needs `shell`.** With `shell`, the SHA-256
+  that R and Python compare comes from the operating system's hasher,
+  then Stata's Java (Stata 17 or later), then Mata (files up to 1 MB)
   (#334). Where `shell` is disabled, the sidecar has only
   `datasignature`, and a multi-producer save stops unless `takeover`.
+  A multi-producer save also stops when no route can hash the file or
+  the UTC clock cannot be read.
+
+## Testing
+
+The suites are the 22 [`tests/test_*.do`](tests/) files, one per area,
+from the `dw_save` contract and its guards to aggregation, vendoring,
+scaffolding and the worked examples. A suite stops at its first failed
+`assert`. Each ends with the line `global cert_suite_done 1`, which
+shows that it ran to the end.
+
+GitHub's runners have no Stata licence, so the suites do not run in CI.
+`sh tools/certify`, on a computer with Stata, runs every suite in its
+own batch Stata. With `--record` it writes the results into the parity
+certificate (`.parity/<hash>.json`).
+See [How the three languages stay in step](../book/chapters/parity.qmd).
+
+To run one suite by hand, from the repository root:
+
+```stata
+do stata/tests/test_dw_compare.do
+```
+
+[`field_check/`](field_check/) is not a suite. It holds one do-file that
+a Stata user runs once on their own computer. It checks that `shell`,
+the hasher, Stata's Java, the clock and git run there as Stata runs
+them, makes guarded `dw_save` writes in a temporary test project, and
+writes a log to send back. See
+[`field_check/README.md`](field_check/README.md).
 
 ## See also
 
 - [Top-level README](../README.md) — overview, three-role contract,
   vendoring rationale, versioning.
-- [NEWS.md / Changelog](../NEWS.md) — per-release notes
-  (`v0.1.0-rc1` → `v0.2.0` → `v0.3.0` → `v0.4.0`).
+- [NEWS.md / Changelog](../NEWS.md) — per-release notes; the first
+  Stata release is `v0.2.0`.
 - [`stata/src/README.md`](src/README.md) — per-helper catalogue +
   lineage table.
 - Sibling implementations of the same contract:

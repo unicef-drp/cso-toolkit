@@ -1,5 +1,7 @@
-*! version 1.1 07DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.3 14DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo
+*! v1.3: reads a cso_project.yml whose comments hold a backtick (the shipped template)
+*! v1.2: the bad-value message points to Stata's dw_set_collaboration
 *! v1.1: the session start comes from -_dw_utc- (the OS clock), not Python (#334)
 
 * dw_collaboration -- the project's collaboration model (#168).
@@ -71,23 +73,23 @@ program define dw_collaboration, rclass
         file open `fh' using `"`file'"', read text
         file read `fh' line
         while r(eof) == 0 {
-            local raw `"`line'"'
-            if substr(`"`raw'"', 1, 1) != " " & substr(`"`raw'"', 1, 1) != char(9) {
-                local colon = strpos(`"`raw'"', ":")
+            local raw `"`macval(line)'"'
+            if substr(`"`macval(raw)'"', 1, 1) != " " & substr(`"`macval(raw)'"', 1, 1) != char(9) {
+                local colon = strpos(`"`macval(raw)'"', ":")
                 if `colon' > 0 {
-                    local key = trim(substr(`"`raw'"', 1, `colon' - 1))
-                    local value = trim(substr(`"`raw'"', `colon' + 1, .))
-                    local hash = strpos(`"`value'"', "#")
-                    if `hash' > 0 local value = trim(substr(`"`value'"', 1, `hash' - 1))
-                    if length(`"`value'"') >= 2 {
-                        local lq = substr(`"`value'"', 1, 1)
-                        local rq = substr(`"`value'"', length(`"`value'"'), 1)
-                        if (`"`lq'"' == `"""' & `"`rq'"' == `"""') | (`"`lq'"' == "'" & `"`rq'"' == "'") {
-                            local value = substr(`"`value'"', 2, length(`"`value'"') - 2)
+                    local key = trim(substr(`"`macval(raw)'"', 1, `colon' - 1))
+                    local value = trim(substr(`"`macval(raw)'"', `colon' + 1, .))
+                    local hash = strpos(`"`macval(value)'"', "#")
+                    if `hash' > 0 local value = trim(substr(`"`macval(value)'"', 1, `hash' - 1))
+                    if length(`"`macval(value)'"') >= 2 {
+                        * by character code: a quote or backtick held in a macro breaks compound quotes
+                        local wrapped = (substr(`"`macval(value)'"', 1, 1) == char(34) & substr(`"`macval(value)'"', -1, 1) == char(34)) | (substr(`"`macval(value)'"', 1, 1) == char(39) & substr(`"`macval(value)'"', -1, 1) == char(39))
+                        if `wrapped' {
+                            local value = substr(`"`macval(value)'"', 2, length(`"`macval(value)'"') - 2)
                         }
                     }
-                    if "`key'" == "schema" local schema `"`value'"'
-                    if "`key'" == "collaboration" local collab `"`value'"'
+                    if `"`macval(key)'"' == "schema" local schema `"`macval(value)'"'
+                    if `"`macval(key)'"' == "collaboration" local collab `"`macval(value)'"'
                 }
             }
             file read `fh' line
@@ -101,7 +103,7 @@ program define dw_collaboration, rclass
         if `"`collab'"' != "" {
             if !inlist(`"`collab'"', "single-producer", "multi-producer") {
                 noi di as error `"{phang}[cso_toolkit.dw_collaboration] `file' sets -collaboration: `collab'-; it must be 'single-producer' or 'multi-producer'.{p_end}"'
-                noi di as error "{phang}  Fix: correct the value, or set it with R or Python dw_set_collaboration().{p_end}"
+                noi di as error "{phang}  Fix: correct the value, or set it with dw_set_collaboration.{p_end}"
                 error 459
             }
             local model `"`collab'"'

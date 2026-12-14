@@ -18,8 +18,8 @@ The same function names and the same behaviour hold across the languages, so a s
 
 | Extension | R writer / reader | Python writer / reader | Stata |
 | --- | --- | --- | --- |
-| `.csv` / `.tsv` / `.txt` | `data.table::fwrite` / `fread` | `to_csv` / `read_csv` | `.csv` read only |
-| `.csv.gz` / `.tsv.gz` | `fwrite(compress = "gzip")` | `to_csv(compression="gzip")` | — |
+| `.csv` / `.tsv` / `.txt` | `data.table::fwrite` / `fread` | `to_csv` / `read_csv` | `.csv` and `.tsv`, read and write |
+| `.csv.gz` / `.tsv.gz` | `fwrite(compress = "gzip")` | `to_csv(compression="gzip")` | read and write (Java, Stata 17 or later) |
 | `.xlsx` | `writexl` (or `openxlsx` for a `Workbook`) / `readxl` | `openpyxl` via pandas | read only |
 | `.dta` | `haven::write_dta` / `read_dta` | `to_stata` / `read_stata` | read and write |
 | `.rds` (R) / `.pkl`, `.pickle` (Python) | `saveRDS` / `readRDS` | `pickle.dump` / `load` | — |
@@ -31,8 +31,8 @@ The same function names and the same behaviour hold across the languages, so a s
 R's `.rds` and Python's `.pkl` play the same role, a fast native object dump. An `.xlsx` write takes a data frame, a named list or dict of data frames (one sheet each) or a pre-built workbook; in R, `dw_use(..., sheet = NULL)` reads every sheet into a named list.
 
 ::: {.callout-warning}
-## Stata reads `.dta`, `.csv` and `.xlsx`, and writes `.dta`
-Parquet, RDS and JSON do not dispatch on the Stata side. A pipeline that needs them routes that step through R or Python and hands Stata a `.dta` (or `.csv`). This is a recorded format gap, not a parity bug: Stata 17 has no reader for `.parquet` or `.rds`, and the `.ado` helpers install no third-party binaries, which AppLocker, the Windows policy on UNICEF laptops, would block. The only programs they run are signed operating-system tools and git, through `shell`, for the sidecar's hash, clock and git checks (#334).
+## Stata reads and writes `.dta`, `.csv` and `.tsv`, and reads `.xlsx`
+Stata writes CSV and TSV, gzipped or not, with the bytes R and Python write: LF line endings on every system, a field quoted only when it needs it, numbers to 15 significant digits. Its CSV and TSV headers keep their case, as in R and Python (before v0.16.0, `dw_use` lower-cased them; `case(lower)` keeps that). Parquet, RDS and JSON do not dispatch on the Stata side. A pipeline that needs them routes that step through R or Python and hands Stata a `.dta` (or `.csv`). This is a recorded format gap, not a parity bug: Stata 17 has no reader for `.parquet` or `.rds`, and the `.ado` helpers install no third-party binaries, which AppLocker, the Windows policy on UNICEF laptops, would block. The only programs they run are signed operating-system tools and git, through `shell`, for the sidecar's hash, clock and git checks (#334).
 :::
 
 ## Writing: `dw_save`
@@ -141,7 +141,7 @@ In a project set to `collaboration: multi-producer`, `dw_save` also refuses to r
 `dw_save` will not silently replace an existing deposit:
 
 - **R and Python.** `overwrite = NULL` (`None` in Python), the default, resolves to `TRUE` in reviewer mode for a sandbox target, because the sandbox is gitignored and safe to re-run, and to `FALSE` in producer mode, when no mode is set, and for a canonical or Z: target, even with `allow_canonical_write = TRUE`.
-- **Stata.** No `overwrite` option: `save, replace` always replaces the primary, and the canonical deposits are protected by the reviewer-mode guard instead.
+- **Stata.** The same default, with the options `overwrite` and `nooverwrite` (since v0.16.0; before, Stata always replaced the file). A refusal is error 602. Stata writes no mirrors, so it checks only the primary.
 
 When the gate is closed, it checks every destination the write will touch (the primary and, for a producer, the Teams and Z: mirrors) and stops if any already exists (Python raises `FileExistsError`). Pass `overwrite = TRUE` to replace.
 
@@ -211,6 +211,16 @@ codes <- dw_use("https://raw.githubusercontent.com/unicef-drp/<repo>/main/codes.
 _state.configure(dw_url_allowlist=[*dw_default_unicef_allowlist(),
                                    r"^https://yourorg\.github\.io/"])
 codes = dw_use("https://raw.githubusercontent.com/unicef-drp/<repo>/main/codes.csv")
+```
+#### Stata {.unnumbered .unlisted}
+```stata
+* In the profile: the allowlist is a list of quoted patterns
+dw_default_unicef_allowlist, set
+global dw_url_allowlist `"$dw_url_allowlist "^https://yourorg\.github\.io/""'
+global dw_frozen_root "$githubFolder/_frozen"
+
+* In a do-file:
+dw_use, filename("https://raw.githubusercontent.com/unicef-drp/<repo>/main/codes.csv")
 ```
 :::
 
@@ -332,9 +342,15 @@ df = dw_use(name="dw_nut.csv", sector="nt", kind="wrk", stage=True)
 # For the session:
 #   _state.configure(dw_autostage=True)
 ```
+#### Stata {.unnumbered .unlisted}
+```stata
+* Stata's dw_use has no stage option: stage, then read the path returned
+dw_stage "$teamsRawDataCanonical/nt/regions.csv"
+import delimited using "`r(path)'", clear
+```
 :::
 
-`dw_use(..., stage = TRUE, overwrite = TRUE)` passes `overwrite` on to force a re-stage. Staging never applies to URLs. R and Python write the same sidecar, so a file staged in one verifies in the other. The `.staged.json` sidecar is kept separate from `dw_save`'s `.provenance.json`, so a file both written and staged carries both; `dw_stage` refuses a `.staged.json` whose `type` is not `dw_stage`.
+`dw_use(..., stage = TRUE, overwrite = TRUE)` passes `overwrite` on to force a re-stage. Staging never applies to URLs. The three languages write the same sidecar, so a file staged in one verifies in the others. The `.staged.json` sidecar is kept separate from `dw_save`'s `.provenance.json`, so a file both written and staged carries both; `dw_stage` refuses a `.staged.json` whose `type` is not `dw_stage`.
 
 ### `dw_fetch_inputs` and `dw_check_deposit`: inputs kept out of Git
 
@@ -345,7 +361,7 @@ Some pipelines keep their raw inputs out of Git (Consult-tool exports, licensed 
 `dw_fetch_inputs` runs at the top of such a pipeline. It:
 
 - lists the input files matching `pattern`, locally and in the deposit folder on Teams and Z:, and stops when Teams and Z: hold different versions of a file (the rule `dw_stage` applies);
-- copies deposit-only files into the local folder, Z: preferred, each copy SHA-256-checked and moved into place by an atomic rename, or, with `copy = FALSE`, returns the deposit paths to read in place;
+- copies deposit-only files into the local folder, Z: preferred, each copy SHA-256-checked and moved into place by an atomic rename (Stata, which has no rename, copies a checked temporary copy onto the target and checks it again), or, with `copy = FALSE`, returns the deposit paths to read in place;
 - with `gitkeep = TRUE` (the default), creates the local folder and every local or deposit subfolder with an empty `.gitkeep`, so the layout stays visible although the data are gitignored (the `.gitignore` needs `!<rel_dir>/**/` and `!<rel_dir>/**/.gitkeep` exceptions); `.gitkeep` files are never inputs;
 - finishes with `dw_check_deposit`, so a local file missing from the deposit, or different from it, stops the run.
 
@@ -353,7 +369,7 @@ It returns the **input manifest**: one row per input with `file`, `path` (what t
 
 {{< include ../_generated/badges/dw_check_deposit.md >}}
 
-`dw_check_deposit(paths, local_root, rel_dir)` can also be called on its own. A file passes when an identical copy exists on Teams or Z: and no existing copy differs, so an unmounted Z: is fine when Teams matches. `stop_on_fail = FALSE` returns the per-file report (`match`, `differs`, `missing`, `no access`) instead of stopping. Both functions only read the deposit and write only under the local folder, so they behave the same in producer and reviewer sessions.
+`dw_check_deposit(paths, local_root, rel_dir)` can also be called on its own. A file passes when an identical copy exists on Teams or Z: and no existing copy differs, so an unmounted Z: is fine when Teams matches. `stop_on_fail = FALSE` (Stata: `nostop`) returns the per-file report (`match`, `differs`, `missing`, `no access`) instead of stopping. Both functions only read the deposit and write only under the local folder, so they behave the same in producer and reviewer sessions.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -379,11 +395,19 @@ manifest = dw_fetch_inputs(
 )
 inputs = [pd.read_csv(p) for p in manifest["path"]]
 ```
+#### Stata {.unnumbered .unlisted}
+```stata
+local rel "02_consultations/023_targets/inputs"
+dw_fetch_inputs, localroot("$projectFolder/`rel'") reldir("`rel'") ///
+    pattern("_20(23|24|25)\.(csv|txt)$") frame(manifest)
+local inputs `"`r(inputs)'"'                 // file and SHA-256 pairs
+frame manifest: list file origin
+```
 :::
 
-A Stata pipeline runs the fetch once from R or Python and then reads the fetched files from the local folder with `dw_use`.
+Stata returns the manifest in `r()` and, with `frame()`, as a frame; `r(inputs)` holds the file and SHA-256 pairs that `dw_save`'s `inputs()` records.
 
-Record the manifest in the outputs' sidecars, with `dw_save(..., metadata = list(inputs = manifest[, c("file", "sha256", "origin")]))`, so each output names the exact inputs it was built from; `dw_provenance_diff` (below) reads that record back.
+Record the manifest in the outputs' sidecars, with `dw_save(..., metadata = list(inputs = manifest[, c("file", "sha256", "origin")]))`, (in Stata, `dw_save, inputs(`inputs')`), so each output names the exact inputs it was built from; `dw_provenance_diff` (below) reads that record back.
 
 ## Comparing and joining
 
@@ -439,11 +463,11 @@ In the value columns, all three trim strings and read `""`, `"NA"`, `"N/A"`, `"N
 
 **An empty or missing side.** An empty side is compared, with a warning, in all three languages: an empty reference is a first deposit, so every current row reports as added, and an empty current reports every reference row as removed. In R and Python a missing or unreadable reference path is also a first deposit (the warning says why it could not be read), `NULL` / `None` counts as empty, as does a frame with no columns (`data.frame()`, `pd.DataFrame()`), and both sides absent stops. Stata stops with error 601 on a missing file.
 
-**When the counts are not enough.** `diagnose = TRUE` adds a `profile`, also available on its own as `dw_diff_profile(cmp, by, numeric_value_cols, top_n = 5)`, where `top_n` is how many key values to list per key.
+**When the counts are not enough.** `diagnose = TRUE` adds a `profile`, also available on its own as `dw_profile_diff(cmp, by, numeric_value_cols, top_n = 5)`, where `top_n` is how many key values to list per key.
 
-{{< include ../_generated/badges/dw_diff_profile.md >}}
+{{< include ../_generated/badges/dw_profile_diff.md >}}
 
-It turns "36,334 changed" into a diagnosis: which value columns differ, most first; how far each numeric column moved where it changed (absolute and relative q50, q90, q99 and max); and which key values the changed, added and removed rows concentrate on. It prints these and, with `write_report_to`, also writes `<label>_profile.txt`. In DW-Production's `ed` sector this showed that an alarming mismatch was a population-weight difference, not an aggregation regression: the top column was `POP_COVERAGE`, every changed row was a regional aggregate, and the median relative drift was 0.01%. Stata returns the per-column counts in `r(col_changed)`.
+It turns "36,334 changed" into a diagnosis: which value columns differ, most first; how far each numeric column moved where it changed (absolute and relative q50, q90, q99 and max); and which key values the changed, added and removed rows concentrate on. It prints these and, with `write_report_to`, also writes `<label>_profile.txt`. In DW-Production's `ed` sector this showed that an alarming mismatch was a population-weight difference, not an aggregation regression: the top column was `POP_COVERAGE`, every changed row was a regional aggregate, and the median relative drift was 0.01%. Stata's `dw_compare, diagnose` (or `dw_profile_diff` on the same files) prints the same profile, adds it to the `report()` file, and returns it in `r(diag_*)`.
 
 ```r
 report <- dw_compare(result, canonical_path, by = key,
@@ -453,15 +477,22 @@ report$profile$magnitude   # abs_/rel_ q50, q90, q99, max per numeric column
 report$profile$keys        # key, value, n, pct among the changed rows
 ```
 
+```stata
+dw_compare, current("result.dta") reference("canonical.dta") ///
+    idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE) diagnose
+matrix list r(diag_magnitude)   // abs_/rel_ q50, q90, q99, max per numeric column
+display "`r(diag_columns)'"      // the value columns that differ, most first
+```
+
 **Never compare a file with itself.** In reviewer mode `dw_use` reads a sandbox path network-first from the canonical deposit, so `dw_compare(sandbox_path, canonical_path)` would read the deposit on both sides and report a false "0 changed". When both arguments resolve to the same file, `dw_compare` stops with an envelope (#111); Stata compares the literal paths. Pass the new output as an in-memory data frame instead.
 
-### `dw_read_provenance` and `dw_provenance_diff`: did this run reproduce the last one?
+### `dw_provenance_read` and `dw_provenance_diff`: did this run reproduce the last one?
 
-{{< include ../_generated/badges/dw_read_provenance.md >}}
+{{< include ../_generated/badges/dw_provenance_read.md >}}
 
 {{< include ../_generated/badges/dw_provenance_diff.md >}}
 
-`dw_compare` says which records moved. `dw_provenance_diff` answers the question before it, from the `dw_save` sidecars alone and without reading any data: did the new run reproduce the previous one? `dw_read_provenance` reads an output's sidecar (or returns `NULL` / `None` when there is none); read the previous one **before** the new run overwrites the output. `dw_provenance_diff` then compares the inputs through the `metadata$inputs` record (`file` and `sha256` per input, the shape of the `dw_fetch_inputs` manifest) and the outputs through `sha256`, and returns a status:
+`dw_compare` says which records moved. `dw_provenance_diff` answers the question before it, from the `dw_save` sidecars alone and without reading any data: did the new run reproduce the previous one? `dw_provenance_read` reads an output's sidecar (or returns `NULL` / `None` when there is none); read the previous one **before** the new run overwrites the output. `dw_provenance_diff` then compares the inputs through the `metadata$inputs` record (`file` and `sha256` per input, the shape of the `dw_fetch_inputs` manifest) and the outputs through `sha256`, and returns a status:
 
 - **`reproduced`**: the same inputs and a byte-identical output;
 - **`inputs_changed`**: input files were added, removed or changed; the three lists are returned;
@@ -472,7 +503,7 @@ report$profile$keys        # key, value, n, pct among the changed rows
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
-previous <- dw_read_provenance(out_csv)      # NULL on the first run
+previous <- dw_provenance_read(out_csv)      # NULL on the first run
 dw_save(result, path = out_csv, isid = key,
         metadata = list(inputs = manifest[, c("file", "sha256", "origin")]))
 run <- dw_provenance_diff(previous, out_csv)
@@ -480,17 +511,24 @@ run$status                                   # e.g. "reproduced"
 ```
 #### Python {.unnumbered .unlisted}
 ```python
-previous = dw_read_provenance(out_csv)       # None on the first run
+previous = dw_provenance_read(out_csv)       # None on the first run
 dw_save(result, path=out_csv, isid=key,
         metadata={"inputs": manifest[["file", "sha256", "origin"]]})
 run = dw_provenance_diff(previous, out_csv)
 run["status"]                                # e.g. "reproduced"
 ```
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_provenance_read "`out'", saving("`c(tmpdir)'/previous") replace
+dw_save, filename(out.csv) path("$teamsWrkData/ed") idvars(REF_AREA) inputs(`inputs')
+dw_provenance_diff, previous("`c(tmpdir)'/previous") current("`out'")
+display "`r(status)'"                        // e.g. "reproduced"
+```
 :::
 
-Two arguments change what it reads and says. `inputs_key` (default `"inputs"`) names the input record inside the sidecar's `metadata`, for a project that records its inputs under another name. `warn = FALSE` drops the warning on `output_changed`, for a caller that acts on the status itself. Besides `status`, the result carries `same_inputs` and `same_output` (`NA` / `None` when unknown), the three input lists `inputs_added`, `inputs_removed` and `inputs_changed`, and both hashes.
+Two arguments change what it reads and says (in Stata, `inputskey()` and `nowarn`). `inputs_key` (default `"inputs"`) names the input record inside the sidecar's `metadata`, for a project that records its inputs under another name. `warn = FALSE` drops the warning on `output_changed`, for a caller that acts on the status itself. Besides `status`, the result carries `same_inputs` and `same_output` (`NA` / `None` when unknown), the three input lists `inputs_added`, `inputs_removed` and `inputs_changed`, and both hashes.
 
-Stata sidecars record `sha256` when Stata's `shell` can run (#334), so `dw_provenance_diff` can compare Stata outputs too. It never stops on a difference; only a missing or invalid current sidecar is an error. The status is yours to act on: log it, fail a CI job on `output_changed`, or follow up with `dw_compare`.
+Stata's `dw_save` writes the input record with `inputs()` (file and SHA-256 pairs), and its sidecars record `sha256` (#334), so the three languages compare each other's outputs. Stata returns the status, the flags and the three lists in `r()`. It never stops on a difference; only a missing or invalid current sidecar is an error. The status is yours to act on: log it, fail a CI job on `output_changed`, or follow up with `dw_compare`.
 
 ### `dw_merge`: a join that checks its cardinality
 

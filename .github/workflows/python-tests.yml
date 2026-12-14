@@ -39,8 +39,17 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ['3.11']
+        # Coverage is measured once, on Linux: the floor in
+        # tools/coverage_floors.json is checked against that run.
+        include:
+          - os: ubuntu-latest
+            coverage: true
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The release tags: use case F (examples/) updates a project from
+          # v0.14.0 to v0.15.0, read from this checkout. Without them it skips.
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -56,4 +65,19 @@ jobs:
         run: pip install -e "./python[yaml,excel,parquet,http,test]"
 
       - name: Run the tests
+        if: ${{ !matrix.coverage }}
         run: python -m pytest python/tests conformance/tests book/_scripts tools -q -rs
+
+      # The same tests under coverage.py, lines and branches of the package.
+      - name: Run the tests, measuring coverage
+        if: ${{ matrix.coverage }}
+        run: |
+          pip install coverage==7.18.0
+          python -m coverage run --branch --source=cso_toolkit -m pytest python/tests conformance/tests book/_scripts tools -q -rs
+          python -m coverage json -o coverage.json
+
+      # Fails below the floor; the total and the least-covered files go to
+      # the run's summary page.
+      - name: Coverage floor
+        if: ${{ matrix.coverage }}
+        run: python tools/coverage_gate.py coverage.json

@@ -272,13 +272,26 @@ def dw_api_fetch(
 
     Examples
     --------
-    >>> from cso_toolkit import _state, dw_api_fetch  # doctest: +SKIP
-    >>> _state.configure(  # doctest: +SKIP
-    ...     teamsRawData="/data/raw",
-    ...     teamsRawDataCanonical="/data/raw-canonical",
-    ...     dw_apis_allowed=True,
-    ... )
-    >>> codebook = dw_api_fetch(  # doctest: +SKIP
+    A cached response is read without the network; here the cache is written
+    by hand in a temporary root:
+
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state, dw_api_fetch
+    >>> root = Path(tempfile.mkdtemp())
+    >>> _ = (root / "_apis" / "wb").mkdir(parents=True)
+    >>> pd.DataFrame({"iso3c": ["BFA"], "date": [2022], "value": [22e6]}).to_csv(
+    ...     root / "_apis" / "wb" / "wb_population.csv", index=False)
+    >>> _state.configure(teamsRawData=str(root), teamsRawDataCanonical=str(root),
+    ...                  dw_apis_allowed=False)
+    >>> print(dw_api_fetch(api="wb", cache_key="wb_population").to_string(index=False))
+    iso3c  date      value
+      BFA  2022 22000000.0
+
+    A first fetch needs a producer session with ``dw_apis_allowed`` (network):
+
+    >>> codebook = dw_api_fetch(                      # doctest: +SKIP
     ...     api="sdmx_codelist",
     ...     agency="UNICEF", codelist="CL_RESIDENCE", version="1.0",
     ...     cache_key="sdmx_codelist_UNICEF_CL_RESIDENCE_1_0",
@@ -422,6 +435,24 @@ def dw_api_cached(api: str, cache_key: str, ext: str = "csv") -> Any:
         ``api`` / ``cache_key`` / ``ext``.
     ValueError
         When ``_state.teamsRawDataCanonical`` is not set.
+
+    Examples
+    --------
+    Read a cache that an earlier ``dw_api_fetch`` stored; this never touches
+    the network. Here the cache is written by hand in a temporary root:
+
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state
+    >>> root = Path(tempfile.mkdtemp())
+    >>> _ = (root / "_apis" / "wb").mkdir(parents=True)
+    >>> pd.DataFrame({"iso3c": ["AAA"], "date": [2020], "value": [1.0]}).to_csv(
+    ...     root / "_apis" / "wb" / "wb_population.csv", index=False)
+    >>> _state.configure(teamsRawData=str(root), teamsRawDataCanonical=str(root))
+    >>> print(dw_api_cached("wb", cache_key="wb_population").to_string(index=False))
+    iso3c  date  value
+      AAA  2020    1.0
     """
     cache_path = _dw_api_canonical_cache_path(api, cache_key, ext)
     if not Path(cache_path).exists():
@@ -461,6 +492,24 @@ def dw_api_inventory(api: Optional[str] = None) -> pd.DataFrame:
     pd.DataFrame
         Columns ``api``, ``cache_key``, ``ext``, ``size_bytes``,
         ``mtime``, ``fetched_at``.  Empty if no caches exist.
+
+    Examples
+    --------
+    Every cache under the canonical raw-data root:
+
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state
+    >>> root = Path(tempfile.mkdtemp())
+    >>> _ = (root / "_apis" / "wb").mkdir(parents=True)
+    >>> pd.DataFrame({"iso3c": ["AAA"], "value": [1.0]}).to_csv(
+    ...     root / "_apis" / "wb" / "wb_population.csv", index=False)
+    >>> _state.configure(teamsRawData=str(root), teamsRawDataCanonical=str(root))
+    >>> dw_api_inventory()[["api", "cache_key", "ext"]].values.tolist()
+    [['wb', 'wb_population', 'csv']]
+    >>> len(dw_api_inventory(api="unsd_sdg"))
+    0
     """
     root_str = _state._get("teamsRawDataCanonical")
     if not root_str:

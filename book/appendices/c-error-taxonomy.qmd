@@ -27,7 +27,7 @@ Most toolkit errors are *deliberate stops that protect reproducibility*, not bug
 | Mode-contract violation | `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_use:remote]`, `[cso_toolkit.dw_api]`, `[cso_toolkit.dw_set_collaboration]`, `[cso_toolkit.dw_collaboration]` | A session in the wrong role tried a forbidden action (reviewer writing canonical, reviewer reaching the network, reviewer changing the collaboration model), or, in a multi-producer project, a write would replace an output changed outside `dw_save()` or written by another user during the session (fix: reconcile, or `takeover = TRUE`). | IO contract, external-API contract, roles and modes (collaboration model) |
 | Unsupported / mismatched format | `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_use]` | A file extension the toolkit does not dispatch, or a format unavailable in the language sibling you are using. | IO contract |
 | API failure / blocked | `[cso_toolkit.dw_api]` | Reviewer-mode lockout with no cache, or a live HTTP failure (timeout, connection, non-2xx status). | External-API contract |
-| Integrity / `isid` failure | `[cso_toolkit.dw_isid]`, `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_stage]`, `[cso_toolkit.dw_verify_z]`, `[cso_toolkit.dw_fetch_inputs]`, `[cso_toolkit.dw_check_deposit]`, `[cso_toolkit.dw_read_provenance]`, `[cso_toolkit.dw_provenance_diff]` | Declared keys are not unique, two copies of a "frozen" artefact disagree by hash, a local input is missing from or differs from the deposit, or a provenance sidecar is missing or unreadable. | IO contract, staging, input deposit, run comparison |
+| Integrity / `isid` failure | `[cso_toolkit.dw_isid]`, `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_stage]`, `[cso_toolkit.dw_verify_z]`, `[cso_toolkit.dw_fetch_inputs]`, `[cso_toolkit.dw_check_deposit]`, `[cso_toolkit.dw_provenance_read]`, `[cso_toolkit.dw_provenance_diff]` | Declared keys are not unique, two copies of a "frozen" artefact disagree by hash, a local input is missing from or differs from the deposit, or a provenance sidecar is missing or unreadable. | IO contract, staging, input deposit, run comparison |
 | Vendor drift | `[cso-toolkit]` (sync log), `[cso_toolkit.cso_toolkit_pull]` | The vendored helper version trails the upstream tag pinned in the manifest. | Vintage-sync contract |
 
 ## 1. Mode-contract violation
@@ -144,8 +144,9 @@ The real gap, though, is **coverage asymmetry across siblings** (see the coverag
 
 - **Stata `dw_save` writes `.dta` only.** It does not dispatch on extension — it always saves a Stata dataset, so there is no Parquet, RDS, or CSV write path on the Stata side. Pipelines that need those formats produce them in R or Python and let Stata consume the `.dta`.
 - **Stata `dw_use` reads `.dta`, `.csv`, and `.xlsx` only.** Parquet, RDS, and RData reads are out of scope on the Stata side; route them through R or Python.
-- **`dw_merge`, `dw_verify_z`, `dw_stage`, and the standalone `dw_isid` are R + Python only.** Calling a name that exists in R but not in Stata fails as an *unknown command*, not as a toolkit envelope — so a "command not found" from Stata is itself a coverage signal, not a bug.
-- **`dw_fetch_inputs`, `dw_check_deposit`, `dw_read_provenance`, and `dw_provenance_diff` are R and Python** (#152, closed: Stata routes through R or Python). Python raises the same envelopes: `FileNotFoundError` (no deposit reachable, no input anywhere, no current sidecar), `ValueError` (a path outside `local_root`, a failed check, Teams and Z: disagreeing, an invalid sidecar), `OSError` (a copy that cannot be verified), and a `UserWarning` for `output_changed`. Stata routes via R or Python, so the names are undefined there.
+- **A name that exists in R but not in Stata** (the API helpers, for example) fails as an *unknown command*, not as a toolkit envelope — so a "command not found" from Stata is itself a coverage signal, not a bug.
+- **`dw_fetch_inputs`, `dw_check_deposit` and `dw_stage`** raise the same envelopes in each language. Python raises `FileNotFoundError` (no deposit reachable, no input anywhere), `ValueError` (a path outside `local_root`, a failed check, Teams and Z: disagreeing), and `OSError` (a copy that cannot be verified). Stata stops with error 601, 198, 459 and 693 for the same cases.
+- **`dw_provenance_read` and `dw_provenance_diff`** stop on an invalid sidecar and, for `dw_provenance_diff`, on a current output without one; `output_changed` warns. Python raises `FileNotFoundError` (no current sidecar) and `ValueError` (an invalid sidecar), with a `UserWarning` for `output_changed`. Stata stops with error 601 (no current sidecar) or 610 (an invalid sidecar), with the same envelopes, and prints the `output_changed` warning unless `nowarn`.
 - **`.RData` / `.rda` writes skip the provenance sidecar** — not an error, but expect it: the write succeeds silently, with no `.provenance.json` companion.
 
 The fix is to choose an extension the target sibling supports, or move the step to the language whose sibling implements the format. The contract is identical *where the format is implemented*; the gaps are in coverage, not in semantics. When in doubt, the coverage matrix appendix is the authoritative source for what each sibling can read and write.
@@ -286,11 +287,11 @@ For pipelines whose inputs are kept out of Git, the deposit on Teams / Z: is the
 
 `dw_check_deposit(..., stop_on_fail = FALSE)` returns the per-file report instead of stopping on missing or differing files.
 
-### Run comparison (`dw_read_provenance`, `dw_provenance_diff`)
+### Run comparison (`dw_provenance_read`, `dw_provenance_diff`)
 
 Run comparison is informational: a difference between two runs is a **status**, not an error. Only these conditions raise (R and Python):
 
-- `[cso_toolkit.dw_read_provenance] The provenance sidecar is not valid JSON` — Fix: rewrite the output with `dw_save()` to regenerate its sidecar, or restore the sidecar from version control. A *missing* sidecar is not an error: `dw_read_provenance` returns `NULL`.
+- `[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON` — Fix: rewrite the output with `dw_save()` to regenerate its sidecar, or restore the sidecar from version control. A *missing* sidecar is not an error: `dw_provenance_read` returns `NULL`.
 - `[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.` — Fix: write the output with `dw_save()` (`provenance = TRUE`, the default) before comparing runs.
 - `[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output` — a **warning** (status `output_changed`): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run `dw_compare()` on the two outputs. Pass `warn = FALSE` to silence it.
 
@@ -333,8 +334,10 @@ cso_toolkit_pull("v0.10.0")
 #### Stata {.unnumbered .unlisted}
 
 ```stata
-* The vintage-sync family (cso_toolkit_check / _diff / _pull / _sync) is R + Python
-* only; the Stata sibling has no manifest-sync helper (coverage matrix appendix).
+cso_toolkit_check                     // warns if behind the target; logs if behind upstream
+cso_toolkit_sync, toolkitsource("$TK") dryrun   // release notes, then what the pull would do
+cso_toolkit_diff, toolkitsource("$TK")          // or step by step: what changed
+cso_toolkit_pull v0.10.0, noconfirm toolkitsource("$TK")  // refresh the vendored copy to a tag
 ```
 :::
 
@@ -361,7 +364,7 @@ When behind, run `cso_toolkit_sync()`: it prints the release notes since the pin
 
 When you hit a `[cso_toolkit.*]` stop and are not sure which category it is:
 
-1. **Read the `<func>` token** — it tells you the contract layer: `dw_save` / `dw_use` (IO), `dw_api` / `dw_require_no_api` (external API), `dw_isid` / `dw_stage` / `dw_verify_z` (integrity), `cso_toolkit_pull` / `cso_toolkit_sync` (drift).
+1. **Read the `<func>` token** — it tells you the contract layer: `dw_save` / `dw_use` (IO), `dw_api` / `dw_require_no_api` (external API), `dw_isid` / `dw_stage` / `dw_verify_z` (integrity), `cso_toolkit_pull` / `cso_toolkit_sync` / `cso_toolkit_update` (drift).
 2. **Read the second word of the `WHAT` line.** `Reviewer mode forbids` → category 1. `COPY INTEGRITY` / `SANDBOX DRIFT` / `CANONICAL INTEGRITY` → category 4. `duplicate row(s)` → category 4 (`isid`). `HTTP ... returned status` → category 3. `is behind its target version` (a warning), or the informational notice `A newer cso-toolkit release is available` → category 5.
 3. **Check your `dw_mode` first.** A large share of these stops dissolve once you confirm whether the session is a producer or a reviewer and whether that role is *correct* for the step you are running.
 4. **Grep the consumer project for the prefix** (for example `[cso_toolkit.dw_save]`) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember the R transport errors (category 3) do *not* carry the prefix.

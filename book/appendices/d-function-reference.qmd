@@ -12,7 +12,7 @@ This appendix is a directory, not a manual. It lists every public function of th
 
 ## Names
 
-Several helpers have two names in both R and Python: a short historical name and a `dw_`-prefixed alias of the same function (`aggregate_data_v2` and `dw_aggregate_data_v2`, `create_profile` and `dw_create_profile`, `test_scripts` and `dw_test_scripts`, and so on). The aliases are the same objects, so either spelling works; the table lists each function once, under its short name.
+Several helpers have two names in both R and Python: a short historical name and a `dw_`-prefixed alias of the same function (`dw_aggregate_data_v2` and `dw_aggregate_data_v2`, `dw_profile_create` and `dw_profile_create`, `dw_test_scripts` and `dw_test_scripts`, and so on). The aliases are the same objects, so either spelling works; the table lists each function once, under its short name.
 
 ## The functions
 

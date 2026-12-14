@@ -46,14 +46,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no dw_merge; Stata's own merge asserts the cardinality."
-    }
-  },
   "notes": "The left rows are out of key order, so a merge that sorts its output fails. No non-key column is shared, so join suffixes do not arise.",
+  "gaps": {},
   "divergences": {}
 }

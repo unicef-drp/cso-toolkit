@@ -1,0 +1,152 @@
+v 3
+d 'CSO_TOOLKIT': the cso-toolkit Stata commands
+d
+d The Stata side of cso-toolkit (UNICEF Chief Statistician Office): read and
+d write warehouse files with the R and Python contract (dw_use, dw_save),
+d compare releases and runs (dw_compare, dw_profile_diff, dw_provenance_read,
+d dw_provenance_diff), resolve and test paths (dw_root,
+d dw_resolve_path, dw_is_canonical, dw_verify_z), fetch and check inputs
+d kept in the canonical deposit (dw_fetch_inputs, dw_check_deposit,
+d dw_stage), check keys and join (dw_isid, dw_merge), and set up a session
+d (dw_load_config, dw_map_drive, dw_verbosity, dw_collaboration,
+d dw_set_collaboration, dw_require_no_api), read and fetch API data
+d (dw_api_fetch, dw_api_cached, dw_api_inventory, dw_pop,
+d dw_default_unicef_allowlist), prepare a Helix submission (dw_publish),
+d aggregate to regions and groups (dw_aggregate_data_v2,
+d dw_aggregate_data, dw_apply_time_window, dw_generate_agg_footnote,
+d dw_nestweight, dw_groupings, dw_aggregate_groupings), and keep the
+d vendored helpers in step with a release (cso_toolkit_check,
+d cso_toolkit_diff, cso_toolkit_pull, cso_toolkit_sync,
+d cso_toolkit_update), and start a repository or a sector script
+d (create_research_project, create_official_stats_project,
+d dw_create_sector_script, create_dw_sector_script).
+d Write and audit a profile do-file (dw_profile_create, dw_profile_review),
+d report on CSV files (dw_generate_markdown_report,
+d dw_process_all_csv_files) and audit do-files for raw IO and network
+d commands (dw_test_scripts).
+d
+d Version: 0.16.0
+d Distribution-Date: 20261214
+d License: MIT
+d
+d Author: UNICEF Chief Statistician Office
+d Support: https://github.com/unicef-drp/cso-toolkit/issues
+d
+f src/_cso_project.ado
+f src/_cso_vendor.ado
+f src/_cso_version_behind.ado
+f src/_dw_api_cache_path.ado
+f src/_dw_csv_write.ado
+f src/_dw_deposit_compare.ado
+f src/_dw_deposit_dirs.ado
+f src/_dw_files.ado
+f src/_dw_git.ado
+f src/_dw_iso_ms.ado
+f src/_dw_json.ado
+f src/_dw_normpath.ado
+f src/_dw_preflight.ado
+f src/_dw_sha256.ado
+f src/_dw_shell.ado
+f src/_dw_url_allowed.ado
+f src/_dw_url_freeze.ado
+f src/_dw_utc.ado
+f src/create_dw_sector_script.ado
+f src/create_dw_sector_script.sthlp
+f src/create_official_stats_project.ado
+f src/create_official_stats_project.sthlp
+f src/create_research_project.ado
+f src/create_research_project.sthlp
+f src/cso_toolkit_check.ado
+f src/cso_toolkit_check.sthlp
+f src/cso_toolkit_diff.ado
+f src/cso_toolkit_diff.sthlp
+f src/cso_toolkit_pull.ado
+f src/cso_toolkit_pull.sthlp
+f src/cso_toolkit_sync.ado
+f src/cso_toolkit_sync.sthlp
+f src/cso_toolkit_update.ado
+f src/cso_toolkit_update.sthlp
+f src/dw_aggregate_data.ado
+f src/dw_aggregate_data.sthlp
+f src/dw_aggregate_data_v2.ado
+f src/dw_aggregate_data_v2.sthlp
+f src/dw_aggregate_groupings.ado
+f src/dw_aggregate_groupings.sthlp
+f src/dw_api_cached.ado
+f src/dw_api_cached.sthlp
+f src/dw_api_fetch.ado
+f src/dw_api_fetch.sthlp
+f src/dw_api_inventory.ado
+f src/dw_api_inventory.sthlp
+f src/dw_apply_time_window.ado
+f src/dw_apply_time_window.sthlp
+f src/dw_check_deposit.ado
+f src/dw_check_deposit.sthlp
+f src/dw_collaboration.ado
+f src/dw_collaboration.sthlp
+f src/dw_compare.ado
+f src/dw_compare.sthlp
+f src/dw_create_sector_script.ado
+f src/dw_create_sector_script.sthlp
+f src/dw_default_unicef_allowlist.ado
+f src/dw_default_unicef_allowlist.sthlp
+f src/dw_fetch_inputs.ado
+f src/dw_fetch_inputs.sthlp
+f src/dw_generate_agg_footnote.ado
+f src/dw_generate_agg_footnote.sthlp
+f src/dw_generate_markdown_report.ado
+f src/dw_generate_markdown_report.sthlp
+f src/dw_groupings.ado
+f src/dw_groupings.sthlp
+f src/dw_is_canonical.ado
+f src/dw_is_canonical.sthlp
+f src/dw_isid.ado
+f src/dw_isid.sthlp
+f src/dw_load_config.ado
+f src/dw_load_config.sthlp
+f src/dw_map_drive.ado
+f src/dw_map_drive.sthlp
+f src/dw_merge.ado
+f src/dw_merge.sthlp
+f src/dw_mkdir.ado
+f src/dw_mkdir.sthlp
+f src/dw_nestweight.ado
+f src/dw_nestweight.sthlp
+f src/dw_pop.ado
+f src/dw_pop.sthlp
+f src/dw_process_all_csv_files.ado
+f src/dw_process_all_csv_files.sthlp
+f src/dw_profile_create.ado
+f src/dw_profile_create.sthlp
+f src/dw_profile_diff.ado
+f src/dw_profile_diff.sthlp
+f src/dw_profile_review.ado
+f src/dw_profile_review.sthlp
+f src/dw_provenance_diff.ado
+f src/dw_provenance_diff.sthlp
+f src/dw_provenance_read.ado
+f src/dw_provenance_read.sthlp
+f src/dw_publish.ado
+f src/dw_publish.sthlp
+f src/dw_require_no_api.ado
+f src/dw_require_no_api.sthlp
+f src/dw_resolve_path.ado
+f src/dw_resolve_path.sthlp
+f src/dw_root.ado
+f src/dw_root.sthlp
+f src/dw_save.ado
+f src/dw_save.sthlp
+f src/dw_set_collaboration.ado
+f src/dw_set_collaboration.sthlp
+f src/dw_stage.ado
+f src/dw_stage.sthlp
+f src/dw_test_scripts.ado
+f src/dw_test_scripts.sthlp
+f src/dw_toolkit_version.ado
+f src/dw_toolkit_version.sthlp
+f src/dw_use.ado
+f src/dw_use.sthlp
+f src/dw_verbosity.ado
+f src/dw_verbosity.sthlp
+f src/dw_verify_z.ado
+f src/dw_verify_z.sthlp

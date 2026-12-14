@@ -18,6 +18,7 @@ from typing import List, Optional, Union
 
 import pandas as pd
 
+from . import _state
 from .dw_project import _current_user
 
 
@@ -26,7 +27,7 @@ def _sentinel_name(repo_name: str) -> str:
     return "profile_" + re.sub(r"[-.]+", "_", repo_name)
 
 
-def create_profile(
+def dw_profile_create(
     repo_name: str,
     *,
     project_title: Optional[str] = None,
@@ -86,6 +87,17 @@ def create_profile(
     -------
     str
         Absolute path of the file written.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> d = tempfile.mkdtemp()
+    >>> path = dw_profile_create("My-Sector-Project", project_title="My Sector Project",
+    ...                       output_path=d)
+    [OK] Profile written: ...profile_My-Sector-Project.py
+    >>> Path(path).name
+    'profile_My-Sector-Project.py'
     """
     project_title = project_title or repo_name
     author = author or _current_user()
@@ -96,7 +108,7 @@ def create_profile(
         out_dir.mkdir(parents=True, exist_ok=True)
     except PermissionError as exc:
         raise PermissionError(
-            f"[cso_toolkit.create_profile] Cannot create {out_dir}.\n"
+            f"[cso_toolkit.dw_profile_create] Cannot create {out_dir}.\n"
             f"  Underlying error: {exc.strerror or exc}\n"
             "  Fix: check filesystem permissions, or pass a writable "
             "output_path."
@@ -104,7 +116,7 @@ def create_profile(
     path = out_dir / filename
     if path.exists() and not overwrite:
         raise FileExistsError(
-            f"[cso_toolkit.create_profile] File already exists: {path}\n"
+            f"[cso_toolkit.dw_profile_create] File already exists: {path}\n"
             "  Fix: pass overwrite=True to replace it, or delete the "
             "existing profile first."
         )
@@ -161,7 +173,7 @@ repo_name = "{repo_name}"
 
 # Repository root: the folder the profile is loaded from, unless rootFolder
 # is set first. Sector scripts build their input and output paths from
-# projectFolder (create_sector_script()).
+# projectFolder (dw_create_sector_script()).
 rootFolder = os.path.abspath(globals().get("rootFolder") or os.getcwd())
 projectFolder = rootFolder
 
@@ -326,7 +338,7 @@ print(f"[OK] {filename} loaded")
 
 
 # ---------------------------------------------------------------------------
-# review_profile
+# dw_profile_review
 # ---------------------------------------------------------------------------
 
 def _check(check: str, ok: bool, ok_detail: str, fail_detail: str,
@@ -338,12 +350,12 @@ def _check(check: str, ok: bool, ok_detail: str, fail_detail: str,
     }
 
 
-def review_profile(
+def dw_profile_review(
     path: Union[str, Path],
     *,
     require_dw_mode: bool = True,
     require_z_drive_check: bool = False,
-    verbose: bool = True,
+    verbose: Optional[bool] = None,
 ) -> pd.DataFrame:
     """Audit a profile script for the blocks the cso-toolkit contract expects.
 
@@ -373,16 +385,32 @@ def review_profile(
         ``False`` → ``"warn"``).
     verbose
         Print a formatted summary.
+        ``None`` (default) follows the session's setting, which
+        :func:`dw_verbosity` sets (on when unset); ``True`` / ``False``
+        overrides it for this call.
 
     Returns
     -------
     pd.DataFrame
         Columns ``check``, ``status``, ``detail``.
+
+    Examples
+    --------
+    Review a profile that ``dw_profile_create`` wrote:
+
+    >>> import tempfile
+    >>> d = tempfile.mkdtemp()
+    >>> path = dw_profile_create("My-Sector-Project", output_path=d)
+    [OK] Profile written: ...profile_My-Sector-Project.py
+    >>> res = dw_profile_review(path, verbose=False)
+    >>> int((res["status"] == "fail").sum())
+    0
     """
+    verbose = _state._vd(verbose)[0]
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(
-            f"[cso_toolkit.review_profile] Profile file not found: {path}\n"
+            f"[cso_toolkit.dw_profile_review] Profile file not found: {path}\n"
             "  Fix: pass the correct path; relative paths are resolved "
             f"against {os.getcwd()}."
         )
@@ -390,7 +418,7 @@ def review_profile(
         src = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as exc:
         raise RuntimeError(
-            f"[cso_toolkit.review_profile] {path} is not UTF-8.\n"
+            f"[cso_toolkit.dw_profile_review] {path} is not UTF-8.\n"
             f"  Underlying error: {exc}\n"
             "  Fix: re-save the profile as UTF-8."
         ) from exc
@@ -451,7 +479,7 @@ def review_profile(
         "Reads top-level keys only — with the user_config.yml template (settings "
         "nested under the user name, as in DW-Production) dw_mode and the paths "
         "resolve to None. Read user_config[USERNAME] first, then top-level keys "
-        "(create_profile() emits this).",
+        "(dw_profile_create() emits this).",
         level="warn",
     ))
 
@@ -504,7 +532,7 @@ def review_profile(
     elif proj_model == "multi-producer":
         checks.append({"check": check, "status": "warn",
                        "detail": f"{proj_file} sets multi-producer but the profile never "
-                                 "calls dw_collaboration() -- add the block create_profile() "
+                                 "calls dw_collaboration() -- add the block dw_profile_create() "
                                  "emits so every session shows the model at load."})
     elif proj_model == "invalid":
         checks.append({"check": check, "status": "warn",

@@ -31,6 +31,29 @@ either a fast file-size check or a deep sha256 hash. Non-blocking by
 design: callers act on the returned `status` rather than seeing an
 immediate `stop()`.
 }
+\examples{
+# A Teams file and its Z: copy, both made here in a temporary folder
+root <- tempfile("verify_z_")
+for (side in c("teams", "z")) {
+  dir.create(file.path(root, side), recursive = TRUE)
+  writeLines(c("REF_AREA,OBS_VALUE", "AAA,1"),
+             file.path(root, side, "dw_ed_edu.csv"))
+}
+teamsFolderCanonical <- file.path(root, "teams")
+dwZDrive <- file.path(root, "z")
+dw_z_available <- TRUE
+p <- file.path(root, "teams", "dw_ed_edu.csv")
+dw_verify_z(p, verbose = FALSE)$status
+dw_verify_z(p, compare = "sha256", verbose = FALSE)$status
+rm(teamsFolderCanonical, dwZDrive, dw_z_available)
+
+\dontrun{
+# On a producer laptop, after the profile has run
+p <- dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
+res <- dw_verify_z(p, compare = "sha256")
+if (res$status == "sha256_mismatch") stop("Z: copy differs: ", p)
+}
+}
 \seealso{
 [dw_save()] (carbon-copies on canonical writes) and [dw_use()]
 (runs an automatic size check on canonical reads).
@@ -39,13 +62,15 @@ Other io:
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
 \code{\link{dw_default_unicef_allowlist}()},
-\code{\link{dw_diff_profile}()},
+\code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
 \code{\link{dw_isid}()},
+\code{\link{dw_map_drive}()},
 \code{\link{dw_merge}()},
+\code{\link{dw_mkdir}()},
 \code{\link{dw_provenance_diff}()},
-\code{\link{dw_read_provenance}()},
+\code{\link{dw_provenance_read}()},
 \code{\link{dw_resolve_path}()},
 \code{\link{dw_root}()},
 \code{\link{dw_save}()},

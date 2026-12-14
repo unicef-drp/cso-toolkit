@@ -72,9 +72,25 @@ create_official_stats_project(
     vendor=True, toolkit_source="C:/GitHub/cso-toolkit")
 ```
 
+#### Stata {.unnumbered .unlisted}
+
+```stata
+create_research_project "C:/GitHub/learning-mobility",           ///
+    collaboration(multi-producer) members(jpazvd kavanesian)      ///
+    title("Schooling Mobility Is Not Learning Mobility")          ///
+    vendor toolkitsource("C:/GitHub/cso-toolkit")                 ///
+    toolkitversion(v0.9.1) git
+
+create_official_stats_project "C:/GitHub/DW-Nutrition",          ///
+    collaboration(single-producer)                                ///
+    vendor toolkitsource("C:/GitHub/cso-toolkit")
+```
+
 :::
 
-The files are the same, byte for byte, whichever language writes them. The `.gitignore` covers Stata's files too, and the checks in `tools/check.R` only read files, so a Stata project is created once from R or Python and then works like any other.
+The files are the same, byte for byte, whichever language writes them. The `.gitignore` covers Stata's files too, and the checks in `tools/check.R` only read files, so a Stata user can create the project from Stata and it works like any other.
+
+Stata reads the templates from a cso-toolkit clone, because `net install` copies commands, not a folder tree: the clone whose `stata/src` is on the adopath, else `toolkitsource()`, else `CSO_TOOLKIT_ROOT`. Without one, the call stops before writing anything. The options are those below, with Stata's spelling: `collaboration()`, `members()`, `title()`, `vendor` or `vendorfiles()`, `toolkitsource()`, `toolkitversion()`, `workflows`, `git` and `overwrite`. The results are in `r()`: `r(n)` files, each `r(path#)` with its `r(status#)`, the counts `r(nwritten)`, `r(noverwritten)` and `r(nunchanged)`, and with vendoring `r(pulled_version)` and `r(pulled_commit)`.
 
 ### The arguments
 
@@ -180,7 +196,7 @@ DW-Nutrition/
 
 The canonical raw data, API caches and promoted work data live in the deposit (Teams `060.DW-MASTER/01_dw_prep/011_rawdata` and `013_wrkdata`). The profile's `teamsRawData` and `teamsWrkData` point there in producer mode and to the sandbox in reviewer mode ([Profiles and the mode switch](profiles-and-modes.qmd)).
 
-The repository keeps folders of the same names for local work, as DW-Production does, because a sector script made by `create_sector_script()` reads `01_dw_prep/011_rawdata/<sector>/` and writes `01_dw_prep/013_wrkdata/<sector>/` relative to the repository. `01_dw_prep/012_codes/README.md` shows the call that scaffolds a sector's driver against the project's own profile. The contents of these folders never reach git: `.gitignore` ignores `013_wrkdata/` outright, like every output folder, and keeps only the READMEs, sidecars and manifests of `011_rawdata/`. `013_wrkdata/` has no tracked file at all, so it appears with the first run.
+The repository keeps folders of the same names for local work, as DW-Production does, because a sector script made by `dw_create_sector_script()` reads `01_dw_prep/011_rawdata/<sector>/` and writes `01_dw_prep/013_wrkdata/<sector>/` relative to the repository. `01_dw_prep/012_codes/README.md` shows the call that scaffolds a sector's driver against the project's own profile. The contents of these folders never reach git: `.gitignore` ignores `013_wrkdata/` outright, like every output folder, and keeps only the READMEs, sidecars and manifests of `011_rawdata/`. `013_wrkdata/` has no tracked file at all, so it appears with the first run.
 
 After publication, the release pull request commits `releases/<vintage>/`: an `output_manifest.csv` (`file`, `sha256`, `bytes`, `deposited_at`, `deposit_path`) and copies of the deposited files' sidecars. Never before the publication date: those hashes describe embargoed figures.
 
@@ -203,7 +219,7 @@ Every repository gets `profile_<project>.R`, named after its folder: the script 
 
 The official-statistics profile also derives the deposit paths from `dw_mode` (`teamsRoot` for a producer, `sandboxRoot` for a reviewer) and checks the Z: mirror without ever stopping on it. Its `user_config.yml` keys are in `_config_template/user_config.yml`.
 
-Both pass `review_profile()` with no failure; the research profile shows one warning, for the Z: advisory it does not need. How the profile reads the configuration, the precedence of `dw_mode_by_project` over `dw_mode`, the globals it derives and the ten checks of `review_profile()` are all in [Profiles and the mode switch](profiles-and-modes.qmd). The profile is yours once written: extend it.
+Both pass `dw_profile_review()` with no failure; the research profile shows one warning, for the Z: advisory it does not need. How the profile reads the configuration, the precedence of `dw_mode_by_project` over `dw_mode`, the globals it derives and the ten checks of `dw_profile_review()` are all in [Profiles and the mode switch](profiles-and-modes.qmd). The profile is yours once written: extend it.
 
 ## The collaboration setting
 
@@ -262,7 +278,7 @@ This is the load-bearing step. Which folder a `dw_save()` lands in, and whether 
 
 The profile must hard-fail when `dw_mode` is missing or is anything other than `producer` or `reviewer`. Defaulting to either side is unsafe: defaulting to producer corrupts the deposit, and defaulting to reviewer surprises a Database Manager mid-deposit. It must also print a banner that makes the session's mode unmistakable.
 
-You can take the generated `profile_<project>.R` from the scratch scaffold, generate one with `create_profile()`, or keep your own and audit it with `review_profile()`. In a pipeline with a conductor script, shadow the path globals once at the top of the conductor rather than editing every sector script. All of this is in [Profiles and the mode switch](profiles-and-modes.qmd).
+You can take the generated `profile_<project>.R` from the scratch scaffold, generate one with `dw_profile_create()`, or keep your own and audit it with `dw_profile_review()`. In a pipeline with a conductor script, shadow the path globals once at the top of the conductor rather than editing every sector script. All of this is in [Profiles and the mode switch](profiles-and-modes.qmd).
 
 ### 4. Move raw IO to `dw_use()` and `dw_save()`
 

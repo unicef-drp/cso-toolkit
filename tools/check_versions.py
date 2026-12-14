@@ -42,11 +42,17 @@ STAMPS = [
                              r"^\s*'{V}'\s*$"]),
     ("CITATION.cff", [r"^\s*version: \"{V}\""]),
     (".zenodo.json", [r"^\s*\"version\": \"{V}\""]),
-    ("README.md", [r", v{V} \(\d{{4}}\),"]),
+    ("README.md", [r", v{V} \(\d{{4}}\),",
+                   r"^\| \*\*R\*\* package .*\| {V} \|",
+                   r"^\| \*\*Python\*\* package .*\| {V} \|",
+                   r"^\| \*\*Stata\*\* commands .*\| {V} \|",
+                   r"^\| \*\*The CSO Handbook\*\* .*\| {V} \|"]),
     ("book/introduction.qmd", [r"currently v{V}\)"]),
     ("book/appendices/e-glossary.qmd", [r"as of `cso-toolkit` \*\*v{V}\*\*"]),
     ("book/appendices/a-coverage-matrix.qmd", [r"Its version stamp is v{V}, level with Python",
                                                r"Its version stamp matches R at {V},"]),
+    ("stata/src/dw_toolkit_version.ado", [r"^\s*local v \"{V}\"\s*$"]),
+    ("stata/cso_toolkit.pkg", [r"^d Version: {V}\s*$"]),
 ]
 
 # Dates that must equal the release date: (file, pattern with one group).
@@ -55,6 +61,10 @@ DATES = [
     ("CITATION.cff", r"^\s*date-released: \"(\d{4}-\d\d-\d\d)\""),
     (".zenodo.json", r"^\s*\"publication_date\": \"(\d{4}-\d\d-\d\d)\""),
     ("book/appendices/e-glossary.qmd", r"as of `cso-toolkit` \*\*v[^*]+\*\* \((\d{4}-\d\d-\d\d)\)"),
+]
+# Dates written without dashes (YYYYMMDD), as Stata's net install shows them.
+DATES_COMPACT = [
+    ("stata/cso_toolkit.pkg", r"^d Distribution-Date: (\d{8})\s*$"),
 ]
 # The README's suggested citation gives the release's year.
 README_YEAR = r", v\S+ \((\d{4})\),"
@@ -100,6 +110,14 @@ def check(repo: Path) -> list:
                 errs.append(f"{rel}: no release date found")
             errs += [f"{rel}:{ln}: date {got}, expected {date} (NEWS.md)"
                      for ln, got in hits if got != date]
+        for rel, pat in DATES_COMPACT:
+            text = read(repo, rel)
+            hits = [(text.count("\n", 0, m.start()) + 1, m.group(1))
+                    for m in re.finditer(pat, text, re.M)]
+            if not hits:
+                errs.append(f"{rel}: no release date found")
+            errs += [f"{rel}:{ln}: date {got}, expected {date.replace('-', '')} (NEWS.md)"
+                     for ln, got in hits if got != date.replace("-", "")]
         years = [(readme.count("\n", 0, m.start()) + 1, m.group(1))
                  for m in re.finditer(README_YEAR, readme, re.M)]
         if not years:
@@ -119,9 +137,9 @@ def main() -> int:
             print(f"  {e}")
         print("  Fix: stamp every place listed in chapter 'Versioning and releases'.")
         return 1
-    n = sum(len(p) for _, p in STAMPS) + len(DATES) + 2
+    n = sum(len(p) for _, p in STAMPS) + len(DATES) + len(DATES_COMPACT) + 2
     print(f"[versions] PASS: v{v} ({date}); {n} stamp patterns in "
-          f"{len({f for f, _ in STAMPS + DATES})} files agree")
+          f"{len({f for f, _ in STAMPS + DATES + DATES_COMPACT})} files agree")
     return 0
 
 

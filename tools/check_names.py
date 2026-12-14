@@ -1,0 +1,198 @@
+"""Check the public names against the naming scheme (#363).
+
+    python tools/check_names.py     # exit 1 and list the problems, if any
+
+Fails when:
+
+1. an exported name does not follow the scheme: `dw_` for the toolkit's
+   functions and commands, `cso_toolkit_` for its maintenance functions.
+   An old name of a renamed function is allowed while it is deprecated, and
+   so are the names in EXCEPTIONS below, each with its reason;
+2. R and Python disagree on which names were renamed, or an old name is not
+   exported next to its new name. The tables are R's old-name definitions
+   (`old <- new` followed by `body(old) <- call("{", quote(.dw_deprecate_once(...)))`)
+   and python/src/_deprecation.py RENAMED;
+3. a name is defined in more than one file: any top-level name in r/R/ (R
+   loads the files into one namespace), a public top-level function or
+   class in python/src/, a program in stata/src/;
+4. a function is missing from a language without a note saying why
+   (book/_data/coverage.json; the same check `sh tools/docs-tables --check`
+   makes);
+5. a public Stata command has no help file, or stata/cso_toolkit.pkg (what
+   `net install` copies) does not list exactly the .ado and .sthlp files in
+   stata/src/;
+6. a public function or command is not named in README.md (in backticks,
+   as `name` or `name()`), so the README's function lists stay complete.
+
+Standard library only. Run by python/tests via tools/test_check_names.py,
+so CI runs it with the Python tests.
+"""
+from __future__ import annotations
+
+import ast
+import importlib.util
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# Exported names outside the scheme, each with its reason.
+EXCEPTIONS = {
+    "create_dw_sector_script": "scaffolds a DW-Production sector; create_* names the "
+                               "scaffolding family, and a rename would break every profile",
+    "create_official_stats_project": "scaffolding family (create_*), called once per repository",
+    "create_research_project": "scaffolding family (create_*), called once per repository",
+}
+
+# Old names deprecated in one language only, with the reason.
+ONE_LANGUAGE_OLD_NAMES = {
+    "dw_regions": ("r", "renamed dw_aggregate_groupings() in v0.15.0, before Python had it"),
+}
+
+R_OLD = re.compile(r'^(\w+) <- (\w+)\nbody\(\1\) <- call\("\{", quote\(\.dw_deprecate_once\("\1", "\2"\)\)', re.M)
+
+
+def r_exports(root: Path = ROOT) -> set:
+    text = (root / "r" / "NAMESPACE").read_text(encoding="utf-8")
+    return set(re.findall(r"^export\(([^)]+)\)", text, re.M))
+
+
+def python_exports(root: Path = ROOT) -> set:
+    tree = ast.parse((root / "python" / "src" / "__init__.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "__all__"
+                                                for t in node.targets):
+            return {n for n in ast.literal_eval(node.value) if not n.startswith("_")}
+    raise SystemExit("[check_names] python/src/__init__.py has no __all__ list.")
+
+
+def stata_exports(root: Path = ROOT) -> set:
+    return {p.stem for p in (root / "stata" / "src").glob("*.ado") if not p.stem.startswith("_")}
+
+
+def r_renamed(root: Path = ROOT) -> dict:
+    out = {}
+    for p in sorted((root / "r" / "R").glob("*.R")):
+        for old, new in R_OLD.findall(p.read_text(encoding="utf-8")):
+            out[old] = new
+    return out
+
+
+def python_renamed(root: Path = ROOT) -> dict:
+    tree = ast.parse((root / "python" / "src" / "_deprecation.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        target = node.target if isinstance(node, ast.AnnAssign) else (
+            node.targets[0] if isinstance(node, ast.Assign) else None)
+        if isinstance(target, ast.Name) and target.id == "RENAMED":
+            return ast.literal_eval(node.value)
+    raise SystemExit("[check_names] python/src/_deprecation.py has no RENAMED table.")
+
+
+def scheme_problems(exports: dict, old_names: set) -> list:
+    out = []
+    for lang, names in exports.items():
+        for n in sorted(names):
+            if n.startswith(("dw_", "cso_toolkit_")) or n in old_names or n in EXCEPTIONS:
+                continue
+            out.append(f"{lang}: `{n}` does not start with dw_ or cso_toolkit_ (rename it, "
+                       f"or add it to EXCEPTIONS in tools/check_names.py with the reason)")
+    return out
+
+
+def renamed_problems(r_table: dict, py_table: dict, exports: dict) -> list:
+    out = []
+    for old in sorted(set(r_table) ^ set(py_table)):
+        out.append(f"`{old}` is an old name in {'R' if old in r_table else 'Python'} only: "
+                   f"rename it in both languages")
+    for old in sorted(set(r_table) & set(py_table)):
+        if r_table[old] != py_table[old]:
+            out.append(f"`{old}` is renamed {r_table[old]} in R but {py_table[old]} in Python")
+    for lang, table in (("r", r_table), ("python", py_table)):
+        for old, new in sorted(table.items()):
+            if old not in exports[lang]:
+                out.append(f"{lang}: the old name `{old}` is not exported")
+            if new not in exports[lang]:
+                out.append(f"{lang}: `{old}` is renamed `{new}`, which is not exported")
+    return out
+
+
+def duplicate_problems(root: Path = ROOT) -> list:
+    out = []
+    seen = defaultdict(set)
+    for p in (root / "r" / "R").glob("*.R"):
+        for m in re.finditer(r"^([A-Za-z.][A-Za-z0-9._]*)\s*(?:<-|=)", p.read_text(encoding="utf-8"), re.M):
+            seen[("R", m.group(1))].add(p.name)
+    for p in (root / "python" / "src").glob("*.py"):
+        if p.name == "__init__.py":
+            continue
+        for node in ast.parse(p.read_text(encoding="utf-8")).body:
+            if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and not node.name.startswith("_"):
+                seen[("Python", node.name)].add(p.name)
+    for p in (root / "stata" / "src").glob("*.ado"):
+        for name in re.findall(r"^\s*program\s+(?:define\s+)?(\w+)", p.read_text(encoding="utf-8",
+                                                                             errors="replace"), re.M):
+            if name not in ("drop", "define", "dir", "list"):
+                seen[("Stata", name)].add(p.name)
+    for (lang, name), files in sorted(seen.items()):
+        if len(files) > 1:
+            out.append(f"{lang}: `{name}` is defined in {len(files)} files ({', '.join(sorted(files))}): "
+                       f"keep one definition")
+    return out
+
+
+def coverage_problems(root: Path = ROOT) -> list:
+    spec = importlib.util.spec_from_file_location("gen_tables", root / "book" / "_scripts" / "gen_tables.py")
+    gt = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gt)
+    import json
+    notes = json.loads((root / "book" / "_data" / "coverage.json").read_text(encoding="utf-8"))
+    return gt.coverage(notes)[2]
+
+
+def stata_package_problems(root: Path = ROOT) -> list:
+    src = root / "stata" / "src"
+    files = {p.name for p in src.iterdir() if p.suffix in (".ado", ".sthlp")}
+    out = [f"stata: `{c}` has no help file ({c}.sthlp)"
+           for c in sorted(stata_exports(root)) if f"{c}.sthlp" not in files]
+    pkg = root / "stata" / "cso_toolkit.pkg"
+    if not pkg.exists():
+        return out + ["stata: stata/cso_toolkit.pkg is missing"]
+    listed = set(re.findall(r"^[fF] src/(\S+)\s*$", pkg.read_text(encoding="utf-8"), re.M))
+    out += [f"stata: cso_toolkit.pkg does not list src/{n}" for n in sorted(files - listed)]
+    out += [f"stata: cso_toolkit.pkg lists src/{n}, which is not in stata/src" for n in sorted(listed - files)]
+    return out
+
+
+def readme_problems(names: set, root: Path = ROOT) -> list:
+    text = (root / "README.md").read_text(encoding="utf-8")
+    return [f"README.md does not name `{n}`: add it to its family's table under "
+            f"\"What's inside\"" for n in sorted(names)
+            if not re.search(r"`" + re.escape(n) + r"(\(\))?`", text)]
+
+
+def problems(root: Path = ROOT) -> list:
+    exports = {"r": r_exports(root), "python": python_exports(root), "stata": stata_exports(root)}
+    r_table, py_table = r_renamed(root), python_renamed(root)
+    r_table.update({k: None for k, (lang, _) in ONE_LANGUAGE_OLD_NAMES.items() if lang == "r"})
+    old_names = set(r_table) | set(py_table)
+    r_table = {k: v for k, v in r_table.items() if v is not None}
+    return (scheme_problems(exports, old_names) + renamed_problems(r_table, py_table, exports)
+            + duplicate_problems(root) + coverage_problems(root) + stata_package_problems(root)
+            + readme_problems(set().union(*exports.values()) - old_names, root))
+
+
+def main() -> int:
+    found = problems()
+    if found:
+        print("[check_names] the public names break the naming scheme (#363):")
+        for p in found:
+            print("  - " + p)
+        return 1
+    print("[check_names] PASS: every public name follows the naming scheme.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

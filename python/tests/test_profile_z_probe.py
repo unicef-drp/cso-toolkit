@@ -1,4 +1,4 @@
-"""create_profile(include_z_drive_check=True) must emit a timeout-bounded Z:
+"""dw_profile_create(include_z_drive_check=True) must emit a timeout-bounded Z:
 probe, not a bare Path.is_dir() that can hang for the full SMB timeout on a
 dead-mapped Windows drive letter (#106 item 3).  Mirror of
 r/tests/testthat/test-create-profile-z-probe.R.

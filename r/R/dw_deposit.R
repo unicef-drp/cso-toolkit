@@ -20,8 +20,8 @@
 # `<repo>/<rel_dir>` corresponds to `<teamsFolderCanonical>/<rel_dir>` on
 # Teams and `<dwZDrive>/<rel_dir>` on Z:.
 #
-# R and Python (python/src/dw_deposit.py); Stata routes via R or Python
-# (#152). Parity case: conformance/cases/deposit_fetch_inputs.json.
+# R, Python (python/src/dw_deposit.py) and Stata (stata/src/dw_fetch_inputs.ado,
+# dw_check_deposit.ado). Parity case: conformance/cases/deposit_fetch_inputs.json.
 
 # -----------------------------------------------------------------------------
 # Internal helpers
@@ -208,13 +208,18 @@
 #' @family io
 #' @export
 #' @examples
-#' \dontrun{
-#' rel  <- "02_consultations/023_targets/inputs"
-#' root <- file.path(projectFolder, rel)
-#' files <- list.files(root, pattern = "_20(23|24|25)\\.csv$",
-#'                     recursive = TRUE, full.names = TRUE)
-#' dw_check_deposit(files, local_root = root, rel_dir = rel)
+#' # The local inputs match the copies deposited on Teams
+#' root <- tempfile("deposit_")
+#' rel <- "02_inputs/targets"
+#' for (side in c("teams", "local")) {
+#'   dir.create(file.path(root, side, rel), recursive = TRUE)
+#'   writeLines(c("REF_AREA,target", "AAA,10"),
+#'              file.path(root, side, rel, "targets_2024.csv"))
 #' }
+#' res <- dw_check_deposit(file.path(root, "local", rel, "targets_2024.csv"),
+#'                         local_root = file.path(root, "local", rel), rel_dir = rel,
+#'                         teams_root = file.path(root, "teams"), verbose = FALSE)
+#' res[, c("file", "teams", "ok")]
 dw_check_deposit <- function(paths, local_root, rel_dir,
                              teams_root = NULL, z_root = NULL,
                              stop_on_fail = TRUE,
@@ -355,15 +360,19 @@ dw_check_deposit <- function(paths, local_root, rel_dir,
 #' @family io
 #' @export
 #' @examples
-#' \dontrun{
-#' manifest <- dw_fetch_inputs(
-#'   local_root = file.path(projectFolder, "02_consultations/023_targets/inputs"),
-#'   rel_dir    = "02_consultations/023_targets/inputs",
-#'   pattern    = "_20(23|24|25)\\.(csv|txt)$"
-#' )
-#' data <- lapply(manifest$path, readr::read_csv)
+#' # A deposited input on Teams and an empty local folder, both made here
+#' root <- tempfile("fetch_")
+#' rel <- "02_inputs/targets"
+#' dir.create(file.path(root, "teams", rel), recursive = TRUE)
+#' writeLines(c("REF_AREA,target", "AAA,10"),
+#'            file.path(root, "teams", rel, "targets_2024.csv"))
+#' manifest <- dw_fetch_inputs(local_root = file.path(root, "local"), rel_dir = rel,
+#'                             pattern = "\\.csv$",
+#'                             teams_root = file.path(root, "teams"), verbose = FALSE)
+#' manifest[, c("file", "origin")]
 #'
-#' # record the exact inputs in the output's provenance sidecar
+#' \dontrun{
+#' # Record the exact inputs in the output's provenance sidecar
 #' dw_save(result, path = out_csv,
 #'         metadata = list(inputs = manifest[, c("file", "sha256", "origin")]))
 #' }

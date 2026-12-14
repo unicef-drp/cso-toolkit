@@ -43,15 +43,15 @@ cso_state.configure(
 | `dw_io.py`                      | `dw_save`, `dw_use`, `dw_compare`, `dw_merge`, `dw_isid`, `dw_verify_z`, `dw_resolve_path`, `dw_is_canonical` |
 | `dw_api.py`                     | `dw_api_fetch`, `dw_api_cached`, `dw_api_inventory` |
 | `dw_deposit.py`                 | `dw_fetch_inputs`, `dw_check_deposit` (inputs kept out of Git, from the Teams / Z: deposit) |
-| `dw_provenance.py`              | `dw_read_provenance`, `dw_provenance_diff` (did this run reproduce the last one?) |
-| `cso_toolkit_sync.py`           | `cso_toolkit_check`, `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync` |
-| `aggregate_data.py`             | `aggregate_data`, `aggregate_data_v2`, `generate_agg_footnote`, `apply_time_window` |
+| `dw_provenance.py`              | `dw_provenance_read`, `dw_provenance_diff` (did this run reproduce the last one?) |
+| `cso_toolkit_sync.py`           | `cso_toolkit_check`, `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync`, `cso_toolkit_update` |
+| `aggregate_data.py`             | `dw_aggregate_data`, `dw_aggregate_data_v2`, `dw_generate_agg_footnote`, `dw_apply_time_window` |
 | `dw_nestweight.py`              | `dw_nestweight` |
 | `dw_pop.py`                     | `dw_pop` (World Bank population wrapper) |
-| `generate_markdown_report.py`   | `generate_markdown_report`, `process_all_csv_files` |
-| `create_sector_script.py`       | `create_sector_script`, `create_dw_sector_script` |
-| `profile_helpers.py`            | `create_profile`, `review_profile` |
-| `test_scripts.py`               | `test_scripts` (audits Python scripts for raw IO / HTTP calls) |
+| `generate_markdown_report.py`   | `dw_generate_markdown_report`, `dw_process_all_csv_files` |
+| `create_sector_script.py`       | `dw_create_sector_script`, `create_dw_sector_script` |
+| `profile_helpers.py`            | `dw_profile_create`, `dw_profile_review` |
+| `test_scripts.py`               | `dw_test_scripts` (audits Python scripts for raw IO / HTTP calls) |
 | `_state.py`                     | `configure`, `_get` (session-level state) |
 
 ## Behaviour parity with the R helpers

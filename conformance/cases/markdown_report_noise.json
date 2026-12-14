@@ -1,8 +1,8 @@
 {
   "id": "markdown_report_noise",
-  "title": "generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages",
+  "title": "dw_generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages",
   "surface": [
-    "generate_markdown_report"
+    "dw_generate_markdown_report"
   ],
   "kind": "json",
   "fixtures": [
@@ -166,14 +166,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "notes": "A constant non-integer column (UNIT_MULT, three values of 12.3) has SD 0, and a column whose mean is 0 in exact arithmetic (DELTA; OBS_VALUE for AAA) has mean 0: the noise R's and pandas' arithmetic leave below 1e-9 of the column's largest value prints as 0.00, where the two languages printed different noise (2.18e-15, 9.25e-18). OBS_VALUE holds '<5', so it is a String column in the variable table, and the summaries read it as missing, as Python's pd.to_numeric(errors='coerce') does (R counted and summarised the text). Review of #318; step 4, decision 11.",
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no Markdown report helpers."
-    }
-  },
+  "notes": "A constant non-integer column (UNIT_MULT, three values of 12.3) has SD 0, and a column whose mean is 0 in exact arithmetic (DELTA; OBS_VALUE for AAA) has mean 0: the noise R's and pandas' arithmetic leave below 1e-9 of the column's largest value prints as 0.00, where the two languages printed different noise (2.18e-15, 9.25e-18). OBS_VALUE holds '<5', so it is a String column in the variable table, and the summaries read it as missing, as Python's pd.to_numeric(errors='coerce') does (R counted and summarised the text). Review of #318; step 4, decision 11. Stata reads OBS_VALUE as a string column too and its summaries read the text as missing; the same 1e-9 rule prints its noise as 0.",
+  "gaps": {},
   "divergences": {}
 }

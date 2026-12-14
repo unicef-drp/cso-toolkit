@@ -23,6 +23,16 @@ canonical roots (`teamsWrkDataCanonical`, `teamsRawDataCanonical`,
 `teamsFolderCanonical`). Used by [dw_save()] to gate reviewer-mode writes
 and by [dw_use()] to decide whether to run a Z: integrity check.
 }
+\examples{
+# A temporary file is never under a canonical root
+dw_is_canonical(tempfile(fileext = ".csv"))
+
+\dontrun{
+# After the profile has run: TRUE in a producer session
+dw_is_canonical(dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed",
+                                kind = "wrk"))
+}
+}
 \seealso{
 [dw_resolve_path()], [dw_verify_z()].
 
@@ -30,12 +40,14 @@ Other io:
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
 \code{\link{dw_default_unicef_allowlist}()},
-\code{\link{dw_diff_profile}()},
+\code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_isid}()},
+\code{\link{dw_map_drive}()},
 \code{\link{dw_merge}()},
+\code{\link{dw_mkdir}()},
 \code{\link{dw_provenance_diff}()},
-\code{\link{dw_read_provenance}()},
+\code{\link{dw_provenance_read}()},
 \code{\link{dw_resolve_path}()},
 \code{\link{dw_root}()},
 \code{\link{dw_save}()},

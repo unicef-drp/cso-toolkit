@@ -7,7 +7,7 @@ that block carries an ``inputs`` record (file + SHA-256 per input, e.g. the
 manifest returned by :func:`dw_fetch_inputs`), the sidecar ties the output to
 the exact inputs it was built from.
 
-* :func:`dw_read_provenance` reads the sidecar of an output;
+* :func:`dw_provenance_read` reads the sidecar of an output;
 * :func:`dw_provenance_diff` compares the sidecars of two runs of the same
   output: reproduced, inputs changed, output changed, first run, or no input
   record.
@@ -24,11 +24,13 @@ from typing import Any, Dict, Optional, Union
 
 import pandas as pd
 
-__all__ = ["dw_read_provenance", "dw_provenance_diff"]
+from . import _state
+
+__all__ = ["dw_provenance_read", "dw_provenance_diff"]
 
 
 def _say(fn: str, verbose: Optional[bool], msg: str) -> None:
-    if verbose is None or verbose:
+    if _state._vd(verbose)[0]:
         print(f"[cso_toolkit.{fn}] {msg}")
 
 
@@ -41,12 +43,12 @@ def _records_to_frames(x: Any) -> Any:
     return x
 
 
-def dw_read_provenance(path: Union[str, os.PathLike], verbose: Optional[bool] = None,
+def dw_provenance_read(path: Union[str, os.PathLike], verbose: Optional[bool] = None,
                        debug: Optional[bool] = None) -> Optional[Dict[str, Any]]:
     """Read the provenance sidecar of an output.
 
     ``path`` may be the output itself or its ``.provenance.json`` sidecar.
-    Mirror of R ``dw_read_provenance()``.
+    Mirror of R ``dw_provenance_read()``.
 
     Returns
     -------
@@ -61,20 +63,33 @@ def dw_read_provenance(path: Union[str, os.PathLike], verbose: Optional[bool] = 
     ------
     ValueError
         The sidecar exists but is not valid JSON.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> out = Path(tempfile.mkdtemp()) / "consolidated.csv"
+    >>> _ = dw_save(pd.DataFrame({"REF_AREA": ["AAA"], "OBS_VALUE": [1.0]}), path=out,
+    ...             metadata={"source": "example"})
+    >>> prov = dw_provenance_read(out, verbose=False)
+    >>> len(prov["sha256"]), prov["metadata"]
+    (64, {'source': 'example'})
     """
+    verbose, debug = _state._vd(verbose, debug)  # None follows dw_verbosity(); debug implies verbose
     path = str(path)
     sidecar = path if path.endswith(".provenance.json") else path + ".provenance.json"
     if debug:
-        _say("dw_read_provenance", True, f"sidecar={sidecar}")
+        _say("dw_provenance_read", True, f"sidecar={sidecar}")
     if not os.path.exists(sidecar):
-        _say("dw_read_provenance", verbose, f"no provenance sidecar for {os.path.basename(path)}")
+        _say("dw_provenance_read", verbose, f"no provenance sidecar for {os.path.basename(path)}")
         return None
     try:
         with open(sidecar, encoding="utf-8") as fh:
             prov = json.load(fh)
     except ValueError as e:
         raise ValueError(
-            f"[cso_toolkit.dw_read_provenance] The provenance sidecar is not valid JSON: {sidecar}\n"
+            f"[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON: {sidecar}\n"
             f"  Parser said: {e}\n"
             "  Fix: rewrite the output with dw_save() to regenerate its sidecar, or restore the "
             "sidecar from version control."
@@ -88,11 +103,11 @@ def _as_provenance(x: Any, verbose, debug) -> Optional[Dict[str, Any]]:
     if isinstance(x, dict):
         return x
     if isinstance(x, (str, os.PathLike)):
-        return dw_read_provenance(x, verbose=verbose, debug=debug)
+        return dw_provenance_read(x, verbose=verbose, debug=debug)
     raise TypeError(
         "[cso_toolkit.dw_provenance_diff] `previous` and `current` must be a path, a parsed "
         "sidecar (dict), or None.\n  Fix: pass the output path or the result of "
-        "dw_read_provenance()."
+        "dw_provenance_read()."
     )
 
 
@@ -142,7 +157,26 @@ def dw_provenance_diff(previous: Any, current: Any, inputs_key: str = "inputs",
     ------
     FileNotFoundError
         The current output has no sidecar.
+
+    Examples
+    --------
+    Read the record before overwriting the output, then compare:
+
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> out = Path(tempfile.mkdtemp()) / "consolidated.csv"
+    >>> inputs = pd.DataFrame({"file": ["a.csv"], "sha256": ["0" * 64]})
+    >>> _ = dw_save(pd.DataFrame({"OBS_VALUE": [1.0]}), path=out, metadata={"inputs": inputs})
+    >>> previous = dw_provenance_read(out, verbose=False)
+    >>> inputs["sha256"] = "1" * 64
+    >>> _ = dw_save(pd.DataFrame({"OBS_VALUE": [2.0]}), path=out, overwrite=True,
+    ...             metadata={"inputs": inputs})
+    >>> run = dw_provenance_diff(previous, out, warn=False, verbose=False)
+    >>> run["status"], run["inputs_changed"]
+    ('inputs_changed', ['a.csv'])
     """
+    verbose, debug = _state._vd(verbose, debug)  # None follows dw_verbosity(); debug implies verbose
     prev = _as_provenance(previous, verbose, debug)
     curr = _as_provenance(current, verbose, debug)
     if curr is None:

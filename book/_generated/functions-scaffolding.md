@@ -2,13 +2,13 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `create_profile` | Yes | Yes | n/a |
-| `review_profile` | Yes | Yes | n/a |
-| `create_sector_script` | Yes | Yes | n/a |
-| `create_dw_sector_script` | Yes | Yes | n/a |
-| `create_research_project` | Yes | Yes (same files) | n/a (run once from R or Python) |
-| `create_official_stats_project` | Yes | Yes (same files) | n/a (run once from R or Python) |
-| `generate_markdown_report` | Yes | Yes | n/a |
-| `process_all_csv_files` | Yes (folder mode of the report) | Yes | n/a |
-| `test_scripts` (contract auditor) | Yes (`.R` scripts) | Yes (`.py` scripts) | n/a (no Stata auditor) |
-| `dw_load_config` (profile config loader) | inside `create_profile` output | inside `create_profile` output | Yes (`dw_load_config.ado`) |
+| `dw_profile_create` | Yes | Yes | Yes: writes `profile_<repo>.do`; `nodwmode`, `zdrivecheck`, `title()`, `author()`, `replace` |
+| `dw_profile_review` | Yes | Yes | Yes: the same ten checks on a profile do-file, returned in `r()` |
+| `dw_create_sector_script` | Yes | Yes | Yes: a do-file, `00_run_<code>.do`, as R writes `.R` and Python `.py` |
+| `create_dw_sector_script` | Yes | Yes | Yes: a do-file, `00_run_<code>.do` |
+| `create_research_project` | Yes | Yes (same files) | Yes (same files; the templates come from a cso-toolkit clone) |
+| `create_official_stats_project` | Yes | Yes (same files) | Yes (same files; the templates come from a cso-toolkit clone) |
+| `dw_generate_markdown_report` | Yes | Yes | Yes: `country()`, `year()`, `indicator()` and `value()` name the columns |
+| `dw_process_all_csv_files` | Yes (folder mode of the report) | Yes | Yes |
+| `dw_test_scripts` (contract auditor) | Yes (`.R` scripts) | Yes (`.py` scripts) | Yes (`.do` / `.ado` scripts) |
+| `dw_load_config` (profile config loader) | inside `dw_profile_create` output | inside `dw_profile_create` output | Yes (`dw_load_config.ado`) |

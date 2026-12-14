@@ -104,6 +104,13 @@
 	x
 }
 
+#' Which names look like credentials
+#'
+#' @param keys Character vector of argument or list names.
+#' @return Logical, one per name: `TRUE` when the name, lower-cased, contains
+#'   one of `.DW_REDACT_SUBSTRINGS`. `NA` names give `FALSE`.
+#' @keywords internal
+#' @noRd
 .dw_redact_hit <- function(keys) {
 	k <- tolower(keys)
 	vapply(k, function(s) !is.na(s) && any(vapply(.DW_REDACT_SUBSTRINGS, grepl, logical(1),
@@ -258,7 +265,18 @@
 #'   (tibble / data frame / list).
 #'
 #' @examples
+#' # A cached response is read without the network; here the cache is
+#' # written by hand in a temporary root
+#' root <- tempfile("apis_")
+#' dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
+#' write.csv(data.frame(iso3c = "BFA", date = 2022, value = 22e6),
+#'           file.path(root, "_apis", "wb", "wb_population.csv"), row.names = FALSE)
+#' teamsRawData <- root; teamsRawDataCanonical <- root; dw_apis_allowed <- FALSE
+#' dw_api_fetch(api = "wb", cache_key = "wb_population", verbose = FALSE)
+#' rm(teamsRawData, teamsRawDataCanonical, dw_apis_allowed)
+#'
 #' \dontrun{
+#' # A first fetch needs a producer session with dw_apis_allowed (network)
 #' entrance_age_primary <- dw_api_fetch(
 #'   api      = "uis",
 #'   endpoint = "indicators",
@@ -420,6 +438,16 @@ dw_api_fetch <- function(api,
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @examples
+#' # Read a cache that an earlier dw_api_fetch() stored; this never touches
+#' # the network. Here the cache is written by hand in a temporary root.
+#' root <- tempfile("apis_")
+#' dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
+#' write.csv(data.frame(iso3c = "AAA", date = 2020, value = 1),
+#'           file.path(root, "_apis", "wb", "wb_population.csv"), row.names = FALSE)
+#' teamsRawData <- root; teamsRawDataCanonical <- root
+#' dw_api_cached("wb", cache_key = "wb_population", verbose = FALSE)
+#' rm(teamsRawData, teamsRawDataCanonical)
 #' @export
 dw_api_cached <- function(api, cache_key, ext = "csv", verbose = NULL, debug = NULL) {
 	cache_path <- .dw_api_canonical_cache_path(api, cache_key, ext)
@@ -461,6 +489,16 @@ dw_api_cached <- function(api, cache_key, ext = "csv", verbose = NULL, debug = N
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @examples
+#' # Every cache under the canonical raw-data root
+#' root <- tempfile("apis_")
+#' dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
+#' write.csv(data.frame(iso3c = "AAA", value = 1),
+#'           file.path(root, "_apis", "wb", "wb_population.csv"), row.names = FALSE)
+#' teamsRawData <- root; teamsRawDataCanonical <- root
+#' dw_api_inventory(verbose = FALSE)[, c("api", "cache_key", "ext")]
+#' nrow(dw_api_inventory(api = "unsd_sdg", verbose = FALSE))
+#' rm(teamsRawData, teamsRawDataCanonical)
 #' @export
 dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	root <- file.path(.try_get("teamsRawDataCanonical"), "_apis")

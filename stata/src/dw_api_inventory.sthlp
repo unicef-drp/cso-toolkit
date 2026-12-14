@@ -1,0 +1,62 @@
+{smcl}
+{* *! version 1.0 13DEC2026}{...}
+{viewerjumpto "Syntax" "dw_api_inventory##syntax"}{...}
+{viewerjumpto "Description" "dw_api_inventory##description"}{...}
+{viewerjumpto "Examples" "dw_api_inventory##examples"}{...}
+{viewerjumpto "Stored results" "dw_api_inventory##stored_results"}{...}
+{viewerjumpto "Author" "dw_api_inventory##author"}{...}
+
+{title:Title}
+
+{phang}
+{bf:dw_api_inventory} {hline 2} List the cached API fetches in the canonical deposit.
+
+{marker syntax}{...}
+{title:Syntax}
+
+{p 8 17 2}
+{cmd:dw_api_inventory} [{it:api}]
+
+{marker description}{...}
+{title:Description}
+
+{pstd}
+{cmd:dw_api_inventory} replaces the data in memory with one row per cache
+file under {cmd:$teamsRawDataCanonical}{bf:/_apis}, or under
+{bf:_apis/}{it:api} only when {it:api} is given. The variables are:{p_end}
+
+{synoptset 16 tabbed}{...}
+{synopt:{cmd:api}}the api folder{p_end}
+{synopt:{cmd:cache_key}}the file name without its last extension{p_end}
+{synopt:{cmd:ext}}the last extension{p_end}
+{synopt:{cmd:size_bytes}}the file size{p_end}
+{synopt:{cmd:mtime}}the modification time, {bf:YYYY-MM-DD HH:MM:SS}{p_end}
+{synopt:{cmd:fetched_at}}from the file's {bf:.provenance.json} sidecar
+({bf:metadata.fetched_at}, else {bf:written_at}); empty without one{p_end}
+
+{pstd}
+Dotfiles and {bf:.provenance.json} sidecars are skipped, and rows are
+sorted by {cmd:api} and {cmd:cache_key}. Every listed key reads back with
+{cmd:dw_api_cached} {it:api} {it:cache_key}{cmd:, ext(}{it:ext}{cmd:)}.
+An unset {cmd:$teamsRawDataCanonical} or an api with no folder gives no
+rows.{p_end}
+
+{marker examples}{...}
+{title:Examples}
+
+{phang}{cmd:. dw_api_inventory}{p_end}
+{phang}{cmd:. dw_api_inventory wb}{p_end}
+
+{marker stored_results}{...}
+{title:Stored results}
+
+{synoptset 22 tabbed}{...}
+{synopt:{cmd:r(N)}}the number of cache files listed{p_end}
+
+{marker author}{...}
+{title:Author}
+
+{pstd}
+João Pedro Azevedo (UNICEF Chief Statistician Office). The Stata sibling of
+{bf:dw_api_inventory()} in {bf:r/R/dw_api.R} and
+{bf:python/src/dw_api.py}.{p_end}

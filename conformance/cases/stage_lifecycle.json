@@ -32,14 +32,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "notes": "The sidecar keys and the mtime format are part of the contract: a file staged in one language must verify in the other.",
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no dw_stage; a Stata reviewer reads canonical inputs in place."
-    }
-  },
+  "notes": "The sidecar keys and the mtime format are part of the contract: a file staged in one language must verify in the others.",
+  "gaps": {},
   "divergences": {}
 }

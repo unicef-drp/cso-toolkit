@@ -33,6 +33,7 @@ book:
         - chapters/31-io.qmd
         - chapters/32-external-api.qmd
         - chapters/33-aggregation.qmd
+        - chapters/34-worked-examples.qmd
     - part: "Part III — Setting Up and Running a Repository"
       chapters:
         - chapters/40-new-repository.qmd
@@ -44,6 +45,7 @@ book:
       chapters:
         - chapters/44-versioning-release.qmd
         - chapters/parity.qmd
+        - chapters/testing.qmd
         - chapters/contributing.qmd
     - part: "Part V — The Microdata Archive (datalib)"
       chapters:

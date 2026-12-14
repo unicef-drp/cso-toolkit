@@ -21,6 +21,7 @@ from typing import Optional, Sequence, Union
 
 import pandas as pd
 
+from . import _state
 from .dw_api import dw_api_fetch
 
 
@@ -30,14 +31,14 @@ def dw_pop(
     countries: Optional[Union[str, Sequence[str]]] = None,
     refresh: bool = False,
     cache_key: str = "wb_population_sp_pop_totl",
-    verbose: bool = True,
+    verbose: Optional[bool] = None,
 ) -> pd.DataFrame:
     """Latest country-level population numbers.
 
     Convenience wrapper around :func:`cso_toolkit.dw_api_fetch` for the
     World Bank total-population indicator (``SP.POP.TOTL``).  Returns a
     tidy frame suitable for use as a weight column in
-    :func:`aggregate_data_v2` or for merging directly into a
+    :func:`dw_aggregate_data_v2` or for merging directly into a
     country-level dataset.
 
     When ``year`` is ``None`` (the default), only the latest available
@@ -63,6 +64,9 @@ def dw_pop(
         Default ``"wb_population_sp_pop_totl"``.
     verbose
         Print a one-line progress / result message.
+        ``None`` (default) follows the session's setting, which
+        :func:`dw_verbosity` sets (on when unset); ``True`` / ``False``
+        overrides it for this call.
 
     Returns
     -------
@@ -73,14 +77,41 @@ def dw_pop(
 
     Examples
     --------
+    Read the cached World Bank population; here the cache is written by hand
+    in a temporary root, and the network is off:
+
+    >>> import tempfile
+    >>> import pandas as pd
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state
+    >>> root = Path(tempfile.mkdtemp())
+    >>> _ = (root / "_apis" / "wb").mkdir(parents=True)
+    >>> pd.DataFrame({"iso3c": ["BFA", "MLI", "BFA"], "date": [2022, 2022, 2023],
+    ...               "value": [22e6, 22e6, 23e6]}).to_csv(
+    ...     root / "_apis" / "wb" / "wb_population_sp_pop_totl.csv", index=False)
+    >>> _state.configure(teamsRawData=str(root), teamsRawDataCanonical=str(root),
+    ...                  dw_apis_allowed=False)
+
+    The latest year per country, then one year and one country:
+
+    >>> print(dw_pop(verbose=False).to_string(index=False))
+    REF_AREA  TIME_PERIOD  OBS_VALUE
+         BFA         2023 23000000.0
+         MLI         2022 22000000.0
+    >>> print(dw_pop(year=2022, countries=["MLI"], verbose=False).to_string(index=False))
+    REF_AREA  TIME_PERIOD  OBS_VALUE
+         MLI         2022 22000000.0
+
+    In a producer session with ``dw_apis_allowed``, a missing cache is fetched:
+
     >>> pop = dw_pop()                                   # doctest: +SKIP
-    >>> pop_2023 = dw_pop(year=2023)                     # doctest: +SKIP
     >>> sahel = dw_pop(countries=["BFA", "MLI", "NER", "TCD"])  # doctest: +SKIP
 
     See Also
     --------
     dw_api_fetch : the underlying cache mechanics.
     """
+    verbose = _state._vd(verbose)[0]
     if verbose:
         span = "(latest/country)" if year is None else (
             f"year={','.join(str(y) for y in _as_list(year))}"

@@ -2,9 +2,9 @@
 # cso-toolkit: profile helpers
 #---------------------------------------------------------------------
 # Purpose : Scaffold a project profile.R for a CSO data-warehouse
-#           pipeline (create_profile) and audit an existing one for
+#           pipeline (dw_profile_create) and audit an existing one for
 #           the blocks the toolkit's contract relies on
-#           (review_profile).
+#           (dw_profile_review).
 #
 # The reference profile this scaffold is patterned on is the
 # DW-Production profile_DW-Production.R: it cross-platforms USERNAME,
@@ -64,15 +64,18 @@
 #' @return Invisibly, the absolute path of the file written.
 #'
 #' @examples
+#' d <- tempfile("profile_")
+#' dir.create(d)
+#' path <- dw_profile_create("My-Sector-Project", project_title = "My Sector Project",
+#'                        output_path = d, verbose = FALSE)
+#' basename(path)
+#'
 #' \dontrun{
-#' create_profile("My-Sector-Project", project_title = "My Sector Project")
-#' create_profile("DW-Production",
-#'                project_title = "UNICEF DW Production",
-#'                include_z_drive_check = TRUE,
-#'                overwrite = TRUE)
+#' dw_profile_create("DW-Production", project_title = "UNICEF DW Production",
+#'                include_z_drive_check = TRUE, overwrite = TRUE)
 #' }
-#' @seealso [review_profile()] to audit the generated profile against the
-#'   toolkit contract; [create_sector_script()] for sector-level
+#' @seealso [dw_profile_review()] to audit the generated profile against the
+#'   toolkit contract; [dw_create_sector_script()] for sector-level
 #'   scaffolding that depends on the profile sentinel.
 #' @family scaffolding
 #' @param verbose Logical or `NULL`. Show high-level progress and result
@@ -82,7 +85,7 @@
 #'   `NULL` (default) inherits `getOption("dw.debug", FALSE)`; implies
 #'   `verbose`. See [dw_verbosity()].
 #' @export
-create_profile <- function(repo_name,
+dw_profile_create <- function(repo_name,
                            project_title = repo_name,
                            output_path = ".",
                            include_dw_mode = TRUE,
@@ -97,14 +100,14 @@ create_profile <- function(repo_name,
   path <- file.path(output_path, filename)
   if (file.exists(path) && !overwrite) {
     stop(sprintf(
-      "[cso_toolkit.create_profile] File already exists: %s\n  Fix: pass overwrite = TRUE to replace it, or delete the existing profile first.",
+      "[cso_toolkit.dw_profile_create] File already exists: %s\n  Fix: pass overwrite = TRUE to replace it, or delete the existing profile first.",
       path
     ), call. = FALSE)
   }
 
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-  .dw_msg("create_profile", "scaffolding profile for repo '", repo_name, "' -> ", filename, v = v)
-  .dw_dbg("create_profile", "sentinel=", sentinel, " include_dw_mode=", include_dw_mode, " include_z_drive_check=", include_z_drive_check, " overwrite=", overwrite, d = d)
+  .dw_msg("dw_profile_create", "scaffolding profile for repo '", repo_name, "' -> ", filename, v = v)
+  .dw_dbg("dw_profile_create", "sentinel=", sentinel, " include_dw_mode=", include_dw_mode, " include_z_drive_check=", include_z_drive_check, " overwrite=", overwrite, d = d)
 
   timestamp <- format(Sys.time(), "%Y-%m-%d %H:%M")
 
@@ -149,7 +152,7 @@ create_profile <- function(repo_name,
     "",
     "# Repository root: the folder the profile is sourced from, unless rootFolder",
     "# is set first. Sector scripts build their input and output paths from",
-    "# projectFolder (create_sector_script()).",
+    "# projectFolder (dw_create_sector_script()).",
     "if (!exists(\"rootFolder\")) rootFolder <- getwd()",
     "rootFolder <- normalizePath(rootFolder, winslash = \"/\", mustWork = FALSE)",
     "projectFolder <- rootFolder",
@@ -312,9 +315,9 @@ create_profile <- function(repo_name,
   lines <- c(header, z_block, config_block, mode_block, collab_block,
              packages_block, sentinel_block)
   writeLines(lines, con = path)
-  .dw_dbg("create_profile", "wrote ", length(lines), " lines", d = d)
+  .dw_dbg("dw_profile_create", "wrote ", length(lines), " lines", d = d)
   if (v) message("[OK] Profile written: ", path)
-  .dw_msg("create_profile", "profile written to ", path, v = v)
+  .dw_msg("dw_profile_create", "profile written to ", path, v = v)
   invisible(normalizePath(path, mustWork = FALSE))
 }
 
@@ -341,39 +344,42 @@ create_profile <- function(repo_name,
 #'   that do not interact with `dw_io.R` / `dw_api.R`).
 #' @param require_z_drive_check Logical. Default `FALSE` -- most CSO projects
 #'   do not need the Z: advisory; flag as a warning only when missing.
-#' @param verbose Logical. Print a formatted summary to the console (default
-#'   `TRUE`).
+#' @param verbose Logical or `NULL`. Print a formatted summary. `NULL` (default)
+#'   inherits `getOption("dw.verbose", TRUE)`, which [dw_verbosity()] sets;
+#'   `TRUE`/`FALSE` overrides it for this call.
 #'
 #' @return A data frame with columns `check`, `status`
 #'   (`"pass"` / `"warn"` / `"fail"`), and `detail`, invisibly.
 #'
 #' @examples
-#' \dontrun{
-#' review_profile("profile_DW-Production.R")
-#' review_profile("profile_my-project.R", require_dw_mode = FALSE)
-#' }
-#' @seealso [create_profile()] (generates a profile that passes every
-#'   check by construction); [test_scripts()] for the script-level audit.
+#' # Review a profile that dw_profile_create() wrote
+#' d <- tempfile("profile_")
+#' dir.create(d)
+#' path <- dw_profile_create("My-Sector-Project", output_path = d, verbose = FALSE)
+#' res <- dw_profile_review(path, verbose = FALSE)
+#' sum(res$status == "fail")
+#' @seealso [dw_profile_create()] (generates a profile that passes every
+#'   check by construction); [dw_test_scripts()] for the script-level audit.
 #' @family scaffolding
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail.
 #'   `NULL` (default) inherits `getOption("dw.debug", FALSE)`; implies
 #'   `verbose`. See [dw_verbosity()].
 #' @export
-review_profile <- function(path,
+dw_profile_review <- function(path,
                            require_dw_mode = TRUE,
                            require_z_drive_check = FALSE,
-                           verbose = TRUE,
+                           verbose = NULL,
                            debug = NULL) {
   if (!file.exists(path)) {
     stop(sprintf(
-      "[cso_toolkit.review_profile] Profile file not found: %s\n  Fix: pass the correct path; relative paths resolve against %s.",
+      "[cso_toolkit.dw_profile_review] Profile file not found: %s\n  Fix: pass the correct path; relative paths resolve against %s.",
       path, getwd()
     ), call. = FALSE)
   }
   src <- readLines(path, warn = FALSE)
   vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-  .dw_msg("review_profile", "auditing ", basename(path), v = v)
-  .dw_dbg("review_profile", "read ", length(src), " lines from ", path, " | require_dw_mode=", require_dw_mode, " require_z_drive_check=", require_z_drive_check, d = d)
+  .dw_msg("dw_profile_review", "auditing ", basename(path), v = v)
+  .dw_dbg("dw_profile_review", "read ", length(src), " lines from ", path, " | require_dw_mode=", require_dw_mode, " require_z_drive_check=", require_z_drive_check, d = d)
   joined <- paste(src, collapse = "\n")
 
   has <- function(pattern, perl = TRUE) {
@@ -435,7 +441,7 @@ review_profile <- function(path,
     "Reads the settings under the user's name (user_config[[USERNAME]]).",
     paste0("Reads top-level keys only -- with the user_config.yml template (settings nested under ",
            "the user name, as in DW-Production) dw_mode and the paths resolve to NULL. Read ",
-           "user_config[[USERNAME]] first, then top-level keys (create_profile() emits this)."),
+           "user_config[[USERNAME]] first, then top-level keys (dw_profile_create() emits this)."),
     level = "warn"
   )
 
@@ -479,7 +485,7 @@ review_profile <- function(path,
   } else if (identical(proj_model, "multi-producer")) {
     list(check = "Collaboration model block", status = "warn",
          detail = paste0(proj_file, " sets multi-producer but the profile never calls dw_collaboration() -- ",
-                         "add the block create_profile() emits so every session shows the model at load."))
+                         "add the block dw_profile_create() emits so every session shows the model at load."))
   } else if (identical(proj_model, "invalid")) {
     list(check = "Collaboration model block", status = "warn",
          detail = paste0(proj_file, " cannot be read -- run dw_collaboration() to see the error."))
@@ -518,18 +524,54 @@ review_profile <- function(path,
                 n_pass, n_warn, n_fail))
   }
 
-  .dw_dbg("review_profile", "checks: ", nrow(out), " total | ", sum(out$status == "pass"), " pass / ", sum(out$status == "warn"), " warn / ", sum(out$status == "fail"), " fail", d = d)
+  .dw_dbg("dw_profile_review", "checks: ", nrow(out), " total | ", sum(out$status == "pass"), " pass / ", sum(out$status == "warn"), " warn / ", sum(out$status == "fail"), " fail", d = d)
   invisible(out)
 }
 
-# =============================================================================
-# v0.4.5 — dw_-prefixed canonical aliases (issue #42)
-# =============================================================================
+# -----------------------------------------------------------------------------
+# Old names (#363): each is a copy of the function under its new name, whose
+# body first warns once a session that the old name is deprecated. Defined in
+# this file so that a repository that vendors only this file keeps them.
+# -----------------------------------------------------------------------------
 
-#' @rdname create_profile
-#' @export
-dw_create_profile <- create_profile
+# The helper the old names call is defined in dw_io.R. Every file with an
+# old name carries this same guarded copy, so the old names also work when
+# the file is sourced on its own, without dw_io.R; when dw_io.R or another
+# such file was loaded first, these lines change nothing. A test checks
+# that the copies match dw_io.R.
+if (!exists(".dw_deprecated_seen", inherits = FALSE)) .dw_deprecated_seen <- new.env(parent = emptyenv())
+if (!exists(".dw_deprecate_once", mode = "function", inherits = FALSE)) {
+	.dw_deprecate_once <- function(old, new) {
+		if (!isTRUE(.dw_deprecated_seen[[old]])) {
+			assign(old, TRUE, envir = .dw_deprecated_seen)
+			warning(sprintf(paste0("[cso_toolkit.%s] %s() is deprecated; use %s(), the same function under its new name.\n",
+			                       "  Fix: rename the call to %s(). %s() will be removed in a later minor release."),
+			                old, old, new, new, old), call. = FALSE)
+		}
+		invisible(NULL)
+	}
+}
 
-#' @rdname review_profile
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
 #' @export
-dw_review_profile <- review_profile
+create_profile <- dw_profile_create
+body(create_profile) <- call("{", quote(.dw_deprecate_once("create_profile", "dw_profile_create")), body(dw_profile_create))
+
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
+#' @export
+dw_create_profile <- dw_profile_create
+body(dw_create_profile) <- call("{", quote(.dw_deprecate_once("dw_create_profile", "dw_profile_create")), body(dw_profile_create))
+
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
+#' @export
+review_profile <- dw_profile_review
+body(review_profile) <- call("{", quote(.dw_deprecate_once("review_profile", "dw_profile_review")), body(dw_profile_review))
+
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
+#' @export
+dw_review_profile <- dw_profile_review
+body(dw_review_profile) <- call("{", quote(.dw_deprecate_once("dw_review_profile", "dw_profile_review")), body(dw_profile_review))

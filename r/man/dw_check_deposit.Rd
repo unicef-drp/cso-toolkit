@@ -71,13 +71,18 @@ or differs from a deposited copy.
 }
 
 \examples{
-\dontrun{
-rel  <- "02_consultations/023_targets/inputs"
-root <- file.path(projectFolder, rel)
-files <- list.files(root, pattern = "_20(23|24|25)\\\\.csv$",
-                    recursive = TRUE, full.names = TRUE)
-dw_check_deposit(files, local_root = root, rel_dir = rel)
+# The local inputs match the copies deposited on Teams
+root <- tempfile("deposit_")
+rel <- "02_inputs/targets"
+for (side in c("teams", "local")) {
+  dir.create(file.path(root, side, rel), recursive = TRUE)
+  writeLines(c("REF_AREA,target", "AAA,10"),
+             file.path(root, side, rel, "targets_2024.csv"))
 }
+res <- dw_check_deposit(file.path(root, "local", rel, "targets_2024.csv"),
+                        local_root = file.path(root, "local", rel), rel_dir = rel,
+                        teams_root = file.path(root, "teams"), verbose = FALSE)
+res[, c("file", "teams", "ok")]
 }
 \seealso{
 [dw_fetch_inputs()] (fetches missing inputs, then calls this);
@@ -87,13 +92,15 @@ dw_check_deposit(files, local_root = root, rel_dir = rel)
 Other io: 
 \code{\link{dw_compare}()},
 \code{\link{dw_default_unicef_allowlist}()},
-\code{\link{dw_diff_profile}()},
+\code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
 \code{\link{dw_isid}()},
+\code{\link{dw_map_drive}()},
 \code{\link{dw_merge}()},
+\code{\link{dw_mkdir}()},
 \code{\link{dw_provenance_diff}()},
-\code{\link{dw_read_provenance}()},
+\code{\link{dw_provenance_read}()},
 \code{\link{dw_resolve_path}()},
 \code{\link{dw_root}()},
 \code{\link{dw_save}()},

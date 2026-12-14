@@ -4,7 +4,7 @@
 #
 # Take the map of groups and member countries from [dw_groupings()] (every
 # grouping by default) and use it to compute group aggregates of a
-# country-level dataset via [aggregate_data_v2()].  A group is a
+# country-level dataset via [dw_aggregate_data_v2()].  A group is a
 # geographic region (a UNICEF or UN SDG region) or a thematic set of
 # countries (a World Bank income group, the small island developing
 # States), which is why the function says "groupings" and not "regions".
@@ -14,7 +14,7 @@
 #      reads the frozen release file at a pinned commit.
 #   2. When `weight = "population"` (the default), pull population
 #      denominators via `dw_pop()` and merge them into `data`.
-#   3. For each group, run `aggregate_data_v2()` with
+#   3. For each group, run `dw_aggregate_data_v2()` with
 #      `method = method` and the user-supplied `by` columns.
 #   4. Concatenate the original country-level rows with the new
 #      group rows so downstream consumers see a single tibble.
@@ -23,16 +23,17 @@
 # kept at the foot of this file as an alias that warns once a session
 # (naming scheme: issue #363).
 #
-# TODO: Python and Stata siblings.  R-only since v0.4.0 (issue #18,
-# closed, shipped the R version only); the siblings are tracked in
-# issue #339.  The source was redesigned in issue #40: the map now
+# Python sibling: python/src/dw_groupings.py (dw_aggregate_groupings;
+# no dw_regions alias).  Stata sibling: stata/src/dw_aggregate_groupings.ado
+# (weight(population) reads the cached population with Stata's dw_pop).
+# Issue #18 shipped the R version, in v0.4.0.  The source was redesigned in issue #40: the map now
 # comes from the pinned release, not from one taxonomy file per call.
 
 #' Group aggregates appended to a country-level tibble
 #'
 #' Takes the map of groups and member countries from [dw_groupings()],
 #' computes the aggregate of `data` for each group via
-#' [aggregate_data_v2()], and returns the input tibble with the group
+#' [dw_aggregate_data_v2()], and returns the input tibble with the group
 #' rows appended.  A group is a geographic region (a UNICEF or UN SDG
 #' region) or a thematic set of countries (a World Bank income group,
 #' the small island developing States).
@@ -71,7 +72,7 @@
 #'   `"population"` triggers a [dw_pop()] merge; any other string is
 #'   treated as an existing column in `data`.
 #' @param method Character.  Aggregation method forwarded to
-#'   [aggregate_data_v2()].  Default `"weighted_mean"`.
+#'   [dw_aggregate_data_v2()].  Default `"weighted_mean"`.
 #' @param groupings Character vector of grouping codes to aggregate to
 #'   (for example `"UNICEF_REP_REG_GLOBAL"`), or `NULL` (default) for
 #'   every grouping of the release.  See [dw_groupings()].
@@ -88,26 +89,47 @@
 #' @return A tibble containing the original country-level rows of
 #'   `data` plus one row per group per `by` tuple.  Group rows carry
 #'   the group code in `REF_AREA`; coverage metadata columns from
-#'   `aggregate_data_v2()` (`Pop_Covered`, `Country_Coverage`, ...)
+#'   `dw_aggregate_data_v2()` (`Pop_Covered`, `Country_Coverage`, ...)
 #'   propagate.
 #'
 #' @examples
+#' # A made-up release with one grouping, frozen in a temporary folder (the
+#' # real release is fetched once in producer mode and deposited)
+#' root <- tempfile("release_")
+#' ref <- strrep("a", 40)
+#' f <- file.path(root, "raw.githubusercontent.com", "unicef-drp",
+#'                "Country-and-Region-Metadata-API-DB", ref, "country_region.csv")
+#' dir.create(dirname(f), recursive = TRUE)
+#' write.csv(data.frame(is_latest = "True", unicef_root_code = "MY_REGIONS",
+#'                      unicef_aggregate_code = c("NORTH", "NORTH", "SOUTH"),
+#'                      country_iso3 = c("BFA", "MLI", "NER"),
+#'                      native_aggregate_name = c("North", "North", "South"),
+#'                      native_country_name = "",
+#'                      unicef_country_name = c("Burkina Faso", "Mali", "Niger")),
+#'           f, row.names = FALSE)
+#' jsonlite::write_json(list(sha256 = digest::digest(file = f, algo = "sha256")),
+#'                      paste0(f, ".provenance.json"), auto_unbox = TRUE)
+#' dw_frozen_root <- root
+#' old <- options(dw.grouping_ref = ref)
+#'
+#' national <- data.frame(REF_AREA = c("BFA", "MLI", "NER"), INDICATOR = "X",
+#'                        TIME_PERIOD = 2022, OBS_VALUE = c(10, 20, 30),
+#'                        w = c(1, 3, 2))
+#' out <- dw_aggregate_groupings(national, value = "OBS_VALUE", weight = "w",
+#'                               verbose = FALSE)
+#' out[, c("REF_AREA", "OBS_VALUE")]
+#' options(old)
+#' rm(dw_frozen_root)
+#'
 #' \dontrun{
-#' # Country-level tibble with INDICATOR + TIME_PERIOD + OBS_VALUE
+#' # With the default release and World Bank population weights
 #' national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
-#'
-#' # Add a row for every group of every grouping (population-weighted means)
 #' enriched <- dw_aggregate_groupings(national, value = "OBS_VALUE")
-#'
-#' # The UNICEF reporting regions only
 #' unicef <- dw_aggregate_groupings(national, value = "OBS_VALUE",
 #'                                  groupings = "UNICEF_REP_REG_GLOBAL")
-#'
-#' # Use a sector-specific weight column already in the data
-#' alt <- dw_aggregate_groupings(national, value = "OBS_VALUE", weight = "births_under5")
 #' }
 #' @seealso [dw_groupings()] (the map of groups and countries); [dw_pop()]
-#'   (population denominators); [aggregate_data_v2()] (the underlying
+#'   (population denominators); [dw_aggregate_data_v2()] (the underlying
 #'   aggregator).
 #' @family demographics
 #' @param verbose Logical or `NULL`. Show high-level progress and result
@@ -145,7 +167,7 @@ dw_aggregate_groupings <- function(data,
 		     call. = FALSE)
 	}
 	# Upfront validation: REF_AREA + `value` + every `by` column must be
-	# present in `data` before the aggregator runs.  `aggregate_data_v2`
+	# present in `data` before the aggregator runs.  `dw_aggregate_data_v2`
 	# is called with `validate = FALSE` below for performance, so missing
 	# `by` columns would otherwise surface as a low-level tidyselect
 	# error instead of the toolkit envelope -- catch them here.
@@ -159,9 +181,9 @@ dw_aggregate_groupings <- function(data,
 		), call. = FALSE)
 	}
 	# Guard against the value-arg colliding with one of
-	# aggregate_data_v2's hardcoded output column names. Without this
+	# dw_aggregate_data_v2's hardcoded output column names. Without this
 	# check, the collision would surface as an obscure dplyr::if_else()
-	# error from inside the aggregator (because aggregate_data_v2 would
+	# error from inside the aggregator (because dw_aggregate_data_v2 would
 	# try to compute a metadata column under the same name as the value
 	# column it's also referencing). Fire the envelope here, before the
 	# aggregator gets called. (Copilot, PR #77.)
@@ -171,7 +193,7 @@ dw_aggregate_groupings <- function(data,
 	)
 	if (value %in% aggregate_meta_cols) {
 		stop(sprintf(
-			"[cso_toolkit.dw_aggregate_groupings] `value = \"%s\"` collides with an aggregate_data_v2 metadata column.\n  Reserved names: %s\n  Fix: rename the value column on your input tibble before calling dw_aggregate_groupings(), then pass the new name as `value =`.",
+			"[cso_toolkit.dw_aggregate_groupings] `value = \"%s\"` collides with an dw_aggregate_data_v2 metadata column.\n  Reserved names: %s\n  Fix: rename the value column on your input tibble before calling dw_aggregate_groupings(), then pass the new name as `value =`.",
 			value,
 			paste(aggregate_meta_cols, collapse = ", ")
 		), call. = FALSE)
@@ -279,10 +301,10 @@ dw_aggregate_groupings <- function(data,
 	}
 
 	# --- 4. Aggregate per group ---------------------------------------------
-	# aggregate_data_v2 takes a single `by` and treats GROUP as one of the
+	# dw_aggregate_data_v2 takes a single `by` and treats GROUP as one of the
 	# grouping vars.  We pass `c(by, "GROUP")` so each region/by tuple
 	# gets its own row.
-	regional <- aggregate_data_v2(
+	regional <- dw_aggregate_data_v2(
 		data               = joined,
 		value              = value,
 		weight             = weight_col,
@@ -301,12 +323,12 @@ dw_aggregate_groupings <- function(data,
 	}
 	# Rename Aggregate -> caller's `value` so regional rows carry the
 	# regional value in the same column as the country-level rows. Pre-#27
-	# `aggregate_data_v2()` always produces an output column literally
+	# `dw_aggregate_data_v2()` always produces an output column literally
 	# named "Aggregate"; without this rename, `bind_rows(data, regional)`
 	# below would leave the caller's value column NA for regional rows
 	# and stash the regional value in a parallel `Aggregate` column. The
 	# upstream guard at the top of dw_aggregate_groupings() already refused the case
-	# where `value` matches one of aggregate_data_v2's metadata names,
+	# where `value` matches one of dw_aggregate_data_v2's metadata names,
 	# so this rename cannot create a duplicate column.
 	if ("Aggregate" %in% names(regional)) {
 		names(regional)[names(regional) == "Aggregate"] <- value
@@ -326,8 +348,23 @@ dw_aggregate_groupings <- function(data,
 	out
 }
 
-# Deprecated names that have already warned in this session.
-.dw_deprecated_seen <- new.env(parent = emptyenv())
+# The helper the old names call is defined in dw_io.R. Every file with an
+# old name carries this same guarded copy, so the old names also work when
+# the file is sourced on its own, without dw_io.R; when dw_io.R or another
+# such file was loaded first, these lines change nothing. A test checks
+# that the copies match dw_io.R.
+if (!exists(".dw_deprecated_seen", inherits = FALSE)) .dw_deprecated_seen <- new.env(parent = emptyenv())
+if (!exists(".dw_deprecate_once", mode = "function", inherits = FALSE)) {
+	.dw_deprecate_once <- function(old, new) {
+		if (!isTRUE(.dw_deprecated_seen[[old]])) {
+			assign(old, TRUE, envir = .dw_deprecated_seen)
+			warning(sprintf(paste0("[cso_toolkit.%s] %s() is deprecated; use %s(), the same function under its new name.\n",
+			                       "  Fix: rename the call to %s(). %s() will be removed in a later minor release."),
+			                old, old, new, new, old), call. = FALSE)
+		}
+		invisible(NULL)
+	}
+}
 
 #' Deprecated name of dw_aggregate_groupings()
 #'
@@ -344,6 +381,18 @@ dw_aggregate_groupings <- function(data,
 #' @return As [dw_aggregate_groupings()].
 #' @seealso [dw_aggregate_groupings()], the function to call.
 #' @family demographics
+#' @examples
+#' \dontrun{
+#' national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
+#'
+#' # Old name: still works, and warns once a session
+#' out <- dw_regions(national, value = "OBS_VALUE",
+#'                   taxonomy = "UNICEF_REP_REG_GLOBAL")
+#'
+#' # The call to write instead
+#' out <- dw_aggregate_groupings(national, value = "OBS_VALUE",
+#'                               groupings = "UNICEF_REP_REG_GLOBAL")
+#' }
 #' @export
 dw_regions <- function(data,
                        value,

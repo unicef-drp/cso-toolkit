@@ -17,7 +17,8 @@ test_that("the map has one row per current region and country, sorted, with the 
   ))
   out <- dw_groupings(verbose = FALSE)
   expect_s3_class(out, "tbl_df")
-  expect_identical(names(out), c("GROUPING", "GROUP", "GROUP_NAME", "REF_AREA", "derived"))
+  expect_identical(names(out), c("GROUPING", "GROUP", "GROUP_NAME", "REF_AREA", "REF_AREA_NAME",
+                                 "derived"))
   # KEN is in R_ESA twice in the file: one row. R_OLD is not current. The
   # rows without an ISO3 code or a region code are dropped.
   expect_identical(paste(out$GROUP, out$REF_AREA),
@@ -39,7 +40,7 @@ test_that("codes are read as text", {
   expect_identical(paste(out$GROUPING, out$GROUP, out$GROUP_NAME, out$REF_AREA),
                    c("NA 072 007 BWA", "NA NA NA KEN", "NA NA NA NAM"))
   expect_identical(unname(vapply(out, class, character(1))),
-                   c("character", "character", "character", "character", "logical"))
+                   c("character", "character", "character", "character", "character", "logical"))
 })
 
 test_that("the map is sorted byte by byte, whatever the session's locale", {
@@ -63,6 +64,47 @@ test_that("a region has one name, the words its names share at the start", {
   expect_identical(names_of("R_ONE"), "Only name")
   expect_identical(names_of("R_NONE"), "")
   expect_identical(nrow(unique(out[, c("GROUP", "GROUP_NAME")])), 3L)
+})
+
+test_that("a country has its UNICEF name, the same on every row, and never a source's name", {
+  # KEN has its UNICEF name on one row only, AGO's has spaces around it,
+  # and BFA has none. Each source names the countries its own way.
+  local_region_release(rm_map(
+    REF_AREA    = c("KEN", "KEN", "AGO", "BFA"),
+    GROUP       = c("R_ESA", "R_SSA", "R_ESA", "R_SSA"),
+    GROUPING    = c("G_ONE", "G_TWO", "G_ONE", "G_TWO"),
+    COUNTRY     = c("Kenya (source A)", "KENYA (source B)", "Angola (source A)", "Burkina (source B)"),
+    UNICEF_NAME = c("Kenya", "", " Angola ", "")
+  ))
+  out <- dw_groupings(verbose = FALSE)
+  expect_identical(out$REF_AREA_NAME[out$REF_AREA == "KEN"], c("Kenya", "Kenya"))
+  expect_identical(out$REF_AREA_NAME[out$REF_AREA == "AGO"], "Angola")
+  # No UNICEF name: "", as a group without a name, and not the source's.
+  expect_identical(out$REF_AREA_NAME[out$REF_AREA == "BFA"], "")
+  expect_false(anyNA(out$REF_AREA_NAME))
+  # The name is taken over the whole release, so the groupings asked for
+  # do not change it: KEN's only named row is in G_ONE.
+  one <- dw_groupings("G_TWO", verbose = FALSE)
+  expect_identical(paste(one$REF_AREA, one$REF_AREA_NAME), c("BFA ", "KEN Kenya"))
+})
+
+test_that("a code with two UNICEF names takes the first in byte order, with a warning", {
+  local_region_release(rm_map(REF_AREA = c("KEN", "KEN", "AGO"), GROUP = c("R_A", "R_B", "R_A"),
+                              UNICEF_NAME = c("Kenya", "KENYA", "Angola")))
+  w <- expect_warning(out <- dw_groupings(verbose = FALSE), "more than one UNICEF name", fixed = TRUE)
+  expect_match(conditionMessage(w), "^\\[cso_toolkit\\.dw_groupings\\] 1 country code")
+  expect_match(conditionMessage(w), "release: KEN\n", fixed = TRUE)
+  expect_identical(unique(out$REF_AREA_NAME[out$REF_AREA == "KEN"]), "KENYA")
+  expect_identical(out$REF_AREA_NAME[out$REF_AREA == "AGO"], "Angola")
+})
+
+test_that("a release file without the UNICEF names is refused", {
+  raw <- region_release_frame(rm_map(REF_AREA = "KEN", GROUP = "R_A"))
+  raw$unicef_country_name <- NULL
+  local_region_release(raw = raw)
+  err <- expect_error(dw_groupings(verbose = FALSE),
+                      "lacks recognised columns: unicef_country_name", fixed = TRUE)
+  expect_envelope(err, "dw_groupings")
 })
 
 test_that("a region code in two groupings keeps its members in each", {
@@ -154,6 +196,22 @@ test_that("the three gaps of the release are filled by rule and marked as derive
                    sort(c("AU_NORTHERN_AFRICA ESH", paste("AU_AFRICA", c("DZA", "EGY", "ESH", "KEN")),
                           "UNSDG_OCEANIAexAUSNZL FJI")))
   expect_identical(rm_pairs(out, "UNSDG_OCEANIA"), c("AUS", "FJI", "NZL"))
+})
+
+test_that("the derived rows carry the name of the country's other rows", {
+  gaps <- rm_gaps()
+  gaps$UNICEF_NAME <- c("Algeria", "Egypt", "", "Kenya", "Australia", "New Zealand", "Fiji",
+                        "Australia", "New Zealand")
+  local_region_release(gaps)
+  out <- dw_groupings(verbose = FALSE)
+  au <- out[out$GROUP == "AU_AFRICA", ]
+  expect_true(all(au$derived))
+  # ESH has no row with a UNICEF name in this file.
+  expect_identical(paste0(au$REF_AREA, "=", au$REF_AREA_NAME),
+                   c("DZA=Algeria", "EGY=Egypt", "ESH=", "KEN=Kenya"))
+  expect_identical(out$REF_AREA_NAME[out$GROUP == "UNSDG_OCEANIAexAUSNZL"], "Fiji")
+  # One name per code over the whole map.
+  expect_true(all(tapply(out$REF_AREA_NAME, out$REF_AREA, function(n) length(unique(n))) == 1L))
 })
 
 test_that("derive = FALSE returns the release as published", {

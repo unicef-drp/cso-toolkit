@@ -96,28 +96,28 @@ def main() -> int:
         else:
             raise AssertionError("dw_isid should have rejected duplicates")
 
-    # --- aggregate_data ---
+    # --- dw_aggregate_data ---
     df = pd.DataFrame({
         "REF_AREA": ["A", "A", "B", "B", "C"],
         "SEX": ["F", "M", "F", "M", "F"],
         "value": [10.0, 20.0, 30.0, None, 50.0],
         "weight": [1.0, 1.0, 2.0, 2.0, 3.0],
     })
-    agg = cso_toolkit.aggregate_data_v2(
+    agg = cso_toolkit.dw_aggregate_data_v2(
         df, value="value", weight="weight", by=["SEX"],
         method="weighted_mean", coverage_threshold=0.5,
     )
     assert "Aggregate" in agg.columns
     assert "Pop_Covered" in agg.columns
-    print(f"[aggregate_data] aggregate_data_v2 OK ({len(agg)} rows)")
+    print(f"[dw_aggregate_data] dw_aggregate_data_v2 OK ({len(agg)} rows)")
 
-    footnote = cso_toolkit.generate_agg_footnote(
+    footnote = cso_toolkit.dw_generate_agg_footnote(
         country_coverage=3, total_countries=5, pop_coverage=0.75,
         start_year=2020, end_year=2025,
     )
     assert "3/5 countries" in footnote
     assert "75 %" in footnote
-    print(f"[aggregate_data] generate_agg_footnote OK ({footnote!r})")
+    print(f"[dw_aggregate_data] dw_generate_agg_footnote OK ({footnote!r})")
 
     # --- dw_nestweight ---
     dhs = pd.DataFrame({
@@ -138,50 +138,50 @@ def main() -> int:
         )
     print("[dw_nestweight] preserves stratum totals OK")
 
-    # --- create_sector_script / profile_helpers / test_scripts ---
+    # --- dw_create_sector_script / profile_helpers / dw_test_scripts ---
     with tempfile.TemporaryDirectory() as tdir:
-        sp = cso_toolkit.create_sector_script(
+        sp = cso_toolkit.dw_create_sector_script(
             sector_name="WASH", sector_code="ws", base_dir=tdir,
         )
         assert Path(sp).exists()
         assert Path(sp).read_text(encoding="utf-8").startswith('"""\nWASH Run Script')
-        print(f"[create_sector_script] wrote {Path(sp).name} OK")
+        print(f"[dw_create_sector_script] wrote {Path(sp).name} OK")
 
-        pp = cso_toolkit.create_profile(
+        pp = cso_toolkit.dw_profile_create(
             "Test-Project", project_title="Test Project",
             output_path=tdir, overwrite=True,
         )
-        review = cso_toolkit.review_profile(pp, verbose=False)
+        review = cso_toolkit.dw_profile_review(pp, verbose=False)
         n_fail = (review["status"] == "fail").sum()
         n_pass = (review["status"] == "pass").sum()
         print(
-            f"[profile_helpers] create_profile + review_profile OK "
+            f"[profile_helpers] dw_profile_create + dw_profile_review OK "
             f"({n_pass} pass, {n_fail} fail)"
         )
         assert n_fail == 0, "Generated profile should pass all required checks"
 
-        # test_scripts on a clean file -> no violations
+        # dw_test_scripts on a clean file -> no violations
         clean = Path(tdir) / "clean.py"
         clean.write_text(
             "from cso_toolkit import dw_save, dw_api_fetch\n"
             "df = dw_save({}, name='x.csv', sector='t', kind='wrk')\n",
             encoding="utf-8",
         )
-        violations = cso_toolkit.test_scripts(clean, verbose=False)
+        violations = cso_toolkit.dw_test_scripts(clean, verbose=False)
         assert len(violations) == 0
-        print("[test_scripts] clean file has no violations OK")
+        print("[dw_test_scripts] clean file has no violations OK")
 
-        # test_scripts on a violating file -> catches read_csv
+        # dw_test_scripts on a violating file -> catches read_csv
         bad = Path(tdir) / "bad.py"
         bad.write_text(
             "import pandas as pd\n"
             "df = pd.read_csv('foo.csv')\n",
             encoding="utf-8",
         )
-        violations = cso_toolkit.test_scripts(bad, verbose=False)
+        violations = cso_toolkit.dw_test_scripts(bad, verbose=False)
         assert len(violations) == 1
         assert violations.iloc[0]["rule"] == "io-read-csv"
-        print("[test_scripts] catches direct pd.read_csv OK")
+        print("[dw_test_scripts] catches direct pd.read_csv OK")
 
     # --- cso_toolkit_sync (without a manifest) ---
     state.configure(dw_apis_allowed=True, dwFunct="/nonexistent/path")

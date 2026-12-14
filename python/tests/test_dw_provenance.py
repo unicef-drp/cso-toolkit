@@ -1,4 +1,4 @@
-"""dw_read_provenance() and dw_provenance_diff() (#152). Mirror of
+"""dw_provenance_read() and dw_provenance_diff() (#152). Mirror of
 r/tests/testthat/test-dw_provenance.R (P1-P9)."""
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def test_p2_no_sidecar_is_none(tmp_path):
 
 def test_p3_invalid_sidecar(tmp_path):
     (tmp_path / "bad.csv.provenance.json").write_text("{ not json", encoding="utf-8")
-    with pytest.raises(ValueError, match=r"^\[cso_toolkit\.dw_read_provenance\](?s:.*)Fix:"):
+    with pytest.raises(ValueError, match=r"^\[cso_toolkit\.dw_provenance_read\](?s:.*)Fix:"):
         m.dw_read_provenance(tmp_path / "bad.csv", verbose=False)
 
 

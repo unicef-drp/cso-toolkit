@@ -1,0 +1,70 @@
+# Use case G: describe and publish outputs.
+#
+# Before outputs leave the project: a markdown report for each output file
+# (its countries, years and values), a list of the API caches the outputs
+# were built from, a check that a remote input's address is on the
+# allowlist, and a dry run of the publication, which checks the file and
+# returns the submission it would send without contacting anything.
+#
+# The outputs and caches are made-up files in a temporary folder, so the
+# script runs offline anywhere. Run it from the repository root:
+#     Rscript examples/g-describe-and-publish/r.R
+# Twin: python.py in this folder (Stata has no reporting or publishing
+# commands).
+
+library(csotoolkit)
+fixtures <- Sys.getenv("CSO_FIXTURES", "conformance/fixtures")
+dw_verbosity(verbose = FALSE)
+
+# 1. A producer session with two outputs and two API caches
+root <- tempfile("use_case_g_")
+outputs <- file.path(root, "outputs")
+dir.create(outputs, recursive = TRUE)
+file.copy(file.path(fixtures, "report_input.csv"), file.path(outputs, "dw_xx_education.csv"))
+file.copy(file.path(fixtures, "use_cases", "national.csv"), file.path(outputs, "dw_xx_example.csv"))
+teamsRawData <- teamsRawDataCanonical <- file.path(root, "raw")
+for (api in c("wb", "unsd_sdg")) {
+  dir.create(file.path(teamsRawData, "_apis", api), recursive = TRUE)
+  write.csv(data.frame(REF_AREA = "AAA", value = 1),
+            file.path(teamsRawData, "_apis", api, paste0(api, "_example.csv")),
+            row.names = FALSE)
+}
+dw_mode <- "producer"
+
+# 2. A report for one output, then one for every output in the folder
+dw_generate_markdown_report(file.path(outputs, "dw_xx_example.csv"),
+                         country_column = "REF_AREA", year_column = "TIME_PERIOD",
+                         indicator_column = "INDICATOR", value_column = "OBS_VALUE",
+                         output_path = file.path(root, "report"))
+dw_process_all_csv_files(outputs, country_column = "REF_AREA", year_column = "TIME_PERIOD",
+                      indicator_column = "INDICATOR", value_column = "OBS_VALUE",
+                      output_path = file.path(root, "reports"))
+reports <- sort(list.files(file.path(root, "reports"), pattern = "\\.md$"))
+
+# 3. The API caches the outputs were built from
+caches <- dw_api_inventory()
+
+# 4. Remote inputs are read only from allowed addresses
+allowed <- function(url) any(vapply(dw_default_unicef_allowlist(), grepl, TRUE, x = url))
+unicef_url <- "https://raw.githubusercontent.com/unicef-drp/example/main/data.csv"
+other_url <- "https://example.org/data.csv"
+
+# 5. A dry run of the publication: nothing is sent
+file <- file.path(outputs, "dw_xx_example.csv")
+sub <- dw_publish(path = file, indicator = "XX_EXAMPLE", vintage = "2026", sector = "xx")
+
+result <- data.frame(
+  step = c("report_written", "reports", "caches", "apis", "unicef_url_allowed",
+           "other_url_allowed", "publish_status", "payload_hash_is_the_file",
+           "payload_indicator"),
+  value = c(tolower(file.exists(file.path(root, "report", "dw_xx_example.md"))),
+            paste(reports, collapse = ","), nrow(caches),
+            paste(sort(unique(caches$api)), collapse = ","),
+            tolower(allowed(unicef_url)), tolower(allowed(other_url)),
+            sub$status,
+            tolower(sub$response_body$sha256 == digest::digest(file = file, algo = "sha256")),
+            sub$response_body$indicator))
+print(result)
+if (nzchar(Sys.getenv("CSO_EXAMPLE_RESULT"))) {
+  write.csv(result, Sys.getenv("CSO_EXAMPLE_RESULT"), row.names = FALSE)
+}

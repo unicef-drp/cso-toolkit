@@ -24,7 +24,7 @@ All three languages hash a file's bytes the same way. R reads a file smaller tha
 
 **Each copy carries its own receipt.** When a producer write fans out to the Teams and Z: mirrors, the sidecar is copied with it, so every copy of the artefact can be checked on its own.
 
-**Two runs can be compared without reading the data.** If the caller records the inputs in the sidecar's metadata (one record per input file with its SHA-256, which is what `dw_fetch_inputs` returns), then two sidecars of the same output show whether a new run reproduced the old one: same inputs and the same output hash, or which inputs changed, or (the case that warns) the same inputs but a different output, which only the code or the environment can explain. `dw_read_provenance` and `dw_provenance_diff` do this ([The IO contract](31-io.qmd)).
+**Two runs can be compared without reading the data.** If the caller records the inputs in the sidecar's metadata (one record per input file with its SHA-256, which is what `dw_fetch_inputs` returns), then two sidecars of the same output show whether a new run reproduced the old one: same inputs and the same output hash, or which inputs changed, or (the case that warns) the same inputs but a different output, which only the code or the environment can explain. `dw_provenance_read` and `dw_provenance_diff` do this ([The IO contract](31-io.qmd)).
 
 **The record lives in git while the data stay out.** Data live in the deposit; the sidecars that say which bytes each result came from are committed. A reviewer can then tell from the repository alone what produced a result ([Checks and CI](checks-and-ci.qmd)).
 

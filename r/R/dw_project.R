@@ -19,7 +19,7 @@
 # Vendor this file too to switch a project with dw_set_collaboration().
 #
 # Python sibling: python/src/dw_project.py (same file, keys, envelopes and
-# sidecar fields). Stata: guards in dw_save.ado (#168); no dw_set_collaboration.
+# sidecar fields). Stata: guards in dw_save.ado (#168), dw_set_collaboration.ado.
 
 #' Insert a `baseline` object into a sidecar's JSON text, byte-preserving
 #'
@@ -120,11 +120,13 @@
 #' @family collaboration
 #' @export
 #' @examples
-#' \dontrun{
-#' # One reviewed PR: switch the project, baseline the existing sidecars.
-#' dw_set_collaboration("multi-producer", root = rootFolder,
-#'                      members = c("jpazevedo", "kbarnes"))
-#' }
+#' # Switch a project to several producers (one reviewed pull request)
+#' root <- tempfile("project_")
+#' dir.create(root)
+#' res <- dw_set_collaboration("multi-producer", root = root,
+#'                             members = c("alice", "bob"), verbose = FALSE)
+#' res$collaboration
+#' dw_collaboration(root = root, refresh = TRUE, verbose = FALSE)
 dw_set_collaboration <- function(model = c("single-producer", "multi-producer"),
                                  root = NULL, members = NULL, baseline = TRUE,
                                  verbose = NULL, debug = NULL) {

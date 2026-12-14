@@ -3,7 +3,7 @@
   "title": "dw_compare(diagnose = TRUE) profiles the mismatch the same way",
   "surface": [
     "dw_compare",
-    "dw_diff_profile"
+    "dw_profile_diff"
   ],
   "kind": "json",
   "fixtures": [
@@ -30,14 +30,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "#111",
-      "reason": "Stata's dw_compare reports per-column counts (r(col_changed)), not the profile."
-    }
-  },
-  "notes": "Keys REF_AREA, TIME_PERIOD; tolerance 1e-6; BBB moves 2 -> 2.5 (relative 0.25), CCC by 1e-10 (within tolerance).",
+  "gaps": {},
+  "notes": "Keys REF_AREA, TIME_PERIOD; tolerance 1e-6; BBB moves 2 -> 2.5 (relative 0.25), CCC by 1e-10 (within tolerance). Stata: dw_compare, diagnose numericvars(OBS_VALUE) (dw_profile_diff runs it), as Stata's dw_compare returns no frames.",
   "divergences": {}
 }

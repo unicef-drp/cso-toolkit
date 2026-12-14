@@ -80,6 +80,35 @@ writes `<path>.staged.json`. Drift / integrity failures emit a
 emits a \code{warning()}.
 }
 
+\examples{
+# A reviewer session whose sandbox, Teams and Z: folders are made here
+root <- tempfile("stage_")
+for (side in c("teams", "z")) {
+  dir.create(file.path(root, side, "ed"), recursive = TRUE)
+  writeLines(c("REF_AREA,OBS_VALUE", "AAA,1"),
+             file.path(root, side, "ed", "dw_ed_edu.csv"))
+}
+sandbox <- file.path(root, "sandbox")
+teams   <- file.path(root, "teams")
+dw_mode <- "reviewer"
+dwZDrive <- file.path(root, "z")
+dw_z_available <- TRUE
+teamsFolder <- sandbox; teamsFolderCanonical <- teams
+teamsRawData <- sandbox; teamsRawDataCanonical <- teams
+teamsWrkData <- sandbox; teamsWrkDataCanonical <- teams
+
+# The first call copies the canonical file into the sandbox; later calls
+# check its hash
+p <- dw_stage(file.path(teams, "ed", "dw_ed_edu.csv"), verbose = FALSE)
+readLines(p)
+rm(dw_mode, dwZDrive, dw_z_available, teamsFolder, teamsFolderCanonical,
+   teamsRawData, teamsRawDataCanonical, teamsWrkData, teamsWrkDataCanonical)
+
+\dontrun{
+# Take the canonical file again after it changed upstream
+p <- dw_stage(p, overwrite = TRUE)
+}
+}
 \seealso{
 [dw_use()] (which forwards `stage = TRUE` here when the
 caller opts in); [dw_save()] (writes its own `.provenance.json`
@@ -89,13 +118,15 @@ Other io:
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
 \code{\link{dw_default_unicef_allowlist}()},
-\code{\link{dw_diff_profile}()},
+\code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
 \code{\link{dw_isid}()},
+\code{\link{dw_map_drive}()},
 \code{\link{dw_merge}()},
+\code{\link{dw_mkdir}()},
 \code{\link{dw_provenance_diff}()},
-\code{\link{dw_read_provenance}()},
+\code{\link{dw_provenance_read}()},
 \code{\link{dw_resolve_path}()},
 \code{\link{dw_root}()},
 \code{\link{dw_save}()},

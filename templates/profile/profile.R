@@ -9,7 +9,7 @@
 # Created: {{date}} by cso-toolkit's {{fn}}() (The CSO Handbook,
 #          "Starting a repository"). It is yours now: extend it.
 #
-# Conventions (cso-toolkit create_profile(), review_profile()):
+# Conventions (cso-toolkit dw_profile_create(), dw_profile_review()):
 #   - dw_mode has no default: the profile stops until user_config.yml
 #     sets it;
 #   - packages are never installed from here: a missing one stops the

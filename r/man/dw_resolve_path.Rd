@@ -44,10 +44,10 @@ Two call styles are supported:
 }
 }
 \examples{
-\dontrun{
+teamsWrkData <- file.path(tempdir(), "wrk")
 dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 dw_resolve_path(path = "ed/dw_ed_edu.csv", kind = "wrk")
-}
+rm(teamsWrkData)
 }
 \seealso{
 [dw_is_canonical()] to test whether a resolved path lies under
@@ -58,13 +58,15 @@ Other io:
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
 \code{\link{dw_default_unicef_allowlist}()},
-\code{\link{dw_diff_profile}()},
+\code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
 \code{\link{dw_isid}()},
+\code{\link{dw_map_drive}()},
 \code{\link{dw_merge}()},
+\code{\link{dw_mkdir}()},
 \code{\link{dw_provenance_diff}()},
-\code{\link{dw_read_provenance}()},
+\code{\link{dw_provenance_read}()},
 \code{\link{dw_root}()},
 \code{\link{dw_save}()},
 \code{\link{dw_stage}()},

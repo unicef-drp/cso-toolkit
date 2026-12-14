@@ -13,17 +13,6 @@ new_root <- function(.frame = parent.frame()) {
 
 bytes <- function(f) readBin(f, "raw", n = file.info(f)$size)
 
-# git in a test clone, with a fixed identity and no line-ending conversion;
-# stops on failure.
-clone_git <- function(d, ...) {
-	out <- suppressWarnings(system2("git", c("-C", shQuote(d), "-c", "user.name=test",
-	                                         "-c", "user.email=test@example.org",
-	                                         "-c", "core.autocrlf=false", ...),
-	                                stdout = TRUE, stderr = TRUE))
-	if ((attr(out, "status") %||% 0L) != 0L) stop(paste(out, collapse = "\n"))
-	out
-}
-
 # The bytes a stub helper has at `tag` (LF, written with writeBin).
 stub_bytes <- function(f, tag) charToRaw(sprintf("# stub %s at %s\n", f, tag))
 
@@ -41,10 +30,10 @@ fake_clone <- function(files, tag = "v9.8.7", .frame = parent.frame()) {
 	dir.create(file.path(d, "r", "R"), recursive = TRUE)
 	writeBin(charToRaw("Package: csotoolkit\nVersion: 9.9.9\n"), file.path(d, "r", "DESCRIPTION"))
 	write_stubs(d, files, if (is.null(tag)) "untagged" else tag)
-	clone_git(d, "init", "--quiet")
-	clone_git(d, "add", "--", "r")
-	clone_git(d, "commit", "--quiet", "-m", "stubs")
-	if (!is.null(tag)) clone_git(d, "tag", tag)
+	test_git(d, "init", "--quiet")
+	test_git(d, "add", "--", "r")
+	test_git(d, "commit", "--quiet", "-m", "stubs")
+	if (!is.null(tag)) test_git(d, "tag", tag)
 	d
 }
 
@@ -148,7 +137,7 @@ test_that("AUDIT_MODE: a violation warns in a research project, fails in officia
 		# one violation.
 		td <- file.path(root, "00_functions")
 		writeLines("# dw_io stand-in", file.path(td, "dw_io.R"))
-		writeLines(c("test_scripts <- function(path, ...) {",
+		writeLines(c("dw_test_scripts <- function(path, ...) {",
 		             "  data.frame(file = file.path(path, 'a.R'), line = 1L, rule = 'io-read-csv')",
 		             "}"), file.path(td, "test_scripts.R"))
 		dir.create(file.path(root, code_dir), recursive = TRUE, showWarnings = FALSE)
@@ -170,6 +159,17 @@ test_that("AUDIT_MODE: a violation warns in a research project, fails in officia
 	bad <- run_audit(create_research_project, "R", c(AUDIT_MODE = "strict"))
 	expect_identical(bad$status, 1L)
 	expect_true(any(grepl("AUDIT_MODE is \"strict\"", bad$out, fixed = TRUE)))
+})
+
+test_that("REG-413: a fresh project of each kind has no contract-audit findings", {
+	# The template's tools/check.R and tests read YAML and JSON directly on
+	# purpose (they run without the toolkit), so those lines carry
+	# `# cso-allow:`. Mirror: python/tests/test_create_project.py.
+	for (create in list(create_research_project, create_official_stats_project)) {
+		root <- new_root()
+		create(root, collaboration = "single-producer", verbose = FALSE)
+		expect_identical(nrow(dw_test_scripts(root, verbose = FALSE)), 0L)
+	}
 })
 
 test_that("official stats: the deposit stages are ignored, their sidecars kept", {
@@ -201,7 +201,7 @@ test_that("official stats: the deposit stages are ignored, their sidecars kept",
 	}
 })
 
-test_that("both kinds get profile_<project>.R, and review_profile() passes it", {
+test_that("both kinds get profile_<project>.R, and dw_profile_review() passes it", {
 	r <- new_root()
 	create_research_project(r, collaboration = "multi-producer", verbose = FALSE)
 	o <- new_root()
@@ -214,13 +214,13 @@ test_that("both kinds get profile_<project>.R, and review_profile() passes it", 
 		expect_true("profile_proj <- TRUE" %in% src)
 		expect_true('repo_name <- "proj"' %in% src)
 		expect_false("install.packages" %in% all.names(parse(p)))
-		rev <- review_profile(p, verbose = FALSE)
+		rev <- dw_profile_review(p, verbose = FALSE)
 		expect_false(any(rev$status == "fail"), info = paste(rev$check[rev$status == "fail"], collapse = ", "))
 		expect_identical(rev$status[rev$check == "User block in user_config.yml"], "pass")
 		expect_identical(rev$status[rev$check == "Collaboration model block"], "pass")
 	}
 	# Official statistics add the deposit paths and the Z: check.
-	ro <- review_profile(file.path(o, "profile_proj.R"), require_z_drive_check = TRUE, verbose = FALSE)
+	ro <- dw_profile_review(file.path(o, "profile_proj.R"), require_z_drive_check = TRUE, verbose = FALSE)
 	expect_false(any(ro$status == "fail"))
 	osrc <- readLines(file.path(o, "profile_proj.R"))
 	rsrc <- readLines(file.path(r, "profile_proj.R"))
@@ -389,7 +389,7 @@ test_that("vendor = TRUE copies the helpers of the latest tag and records it", {
 	expect_identical(m$source, "unicef-drp/cso-toolkit")
 	# The tag, not r/DESCRIPTION's version (9.9.9 here).
 	expect_identical(m$pulled_version, "v9.8.7")
-	expect_identical(m$pulled_commit, clone_git(clone, "rev-list", "-n", "1", "v9.8.7"))
+	expect_identical(m$pulled_commit, test_git(clone, "rev-list", "-n", "1", "v9.8.7"))
 	expect_identical(unlist(m$vendored), k)
 	expect_length(m$local_edits, 0)
 	# Vendored: check.R keeps every default check.
@@ -400,9 +400,9 @@ test_that("vendoring reads the tag, whatever the clone's branch and working tree
 	k <- .CSO_PROJECT_KINDS$research$vendor
 	clone <- fake_clone(k)
 	# Another branch with a newer commit, then uncommitted edits on top.
-	clone_git(clone, "checkout", "--quiet", "-b", "feature/other")
+	test_git(clone, "checkout", "--quiet", "-b", "feature/other")
 	write_stubs(clone, k, "feature/other")
-	clone_git(clone, "commit", "--quiet", "-a", "-m", "newer")
+	test_git(clone, "commit", "--quiet", "-a", "-m", "newer")
 	write_stubs(clone, k, "local edit")
 	root <- new_root()
 	create_research_project(root, collaboration = "single-producer", vendor = TRUE,
@@ -411,8 +411,8 @@ test_that("vendoring reads the tag, whatever the clone's branch and working tree
 		expect_identical(bytes(file.path(root, "00_functions", f)), stub_bytes(f, "v9.8.7"))
 	}
 	m <- yaml::read_yaml(file.path(root, "00_functions", ".toolkit_manifest.yml"))
-	expect_identical(m$pulled_commit, clone_git(clone, "rev-list", "-n", "1", "v9.8.7"))
-	expect_false(identical(m$pulled_commit, clone_git(clone, "rev-parse", "HEAD")))
+	expect_identical(m$pulled_commit, test_git(clone, "rev-list", "-n", "1", "v9.8.7"))
+	expect_false(identical(m$pulled_commit, test_git(clone, "rev-parse", "HEAD")))
 })
 
 test_that("toolkit_version picks the tag; the default is the latest release tag", {
@@ -420,8 +420,8 @@ test_that("toolkit_version picks the tag; the default is the latest release tag"
 	clone <- fake_clone(k, tag = "v1.2.0")
 	for (tag in c("v1.10.0", "v2.0.0-rc1")) {
 		write_stubs(clone, k, tag)
-		clone_git(clone, "commit", "--quiet", "-a", "-m", tag)
-		clone_git(clone, "tag", tag)
+		test_git(clone, "commit", "--quiet", "-a", "-m", tag)
+		test_git(clone, "tag", tag)
 	}
 	pulled <- function(...) {
 		root <- new_root(.frame = parent.frame())
@@ -517,21 +517,29 @@ test_that("git = TRUE initialises develop, sets the hook path and the hook's mod
 })
 
 test_that("the package's template copies match the repository's templates/", {
+	# The repository root: CSO_TOOLKIT_ROOT, then GITHUB_WORKSPACE, then
+	# walking up from here, as in test-gitignore-templates.R. covr runs the
+	# tests from a temporary library, outside the repository.
 	src <- NULL
+	candidates <- c(Sys.getenv("CSO_TOOLKIT_ROOT"), Sys.getenv("GITHUB_WORKSPACE"))
+	candidates <- candidates[nzchar(candidates)]
 	dir <- normalizePath(getwd(), winslash = "/", mustWork = FALSE)
 	for (i in seq_len(10)) {
-		if (file.exists(file.path(dir, "templates", "project", "README.md")) &&
-		    file.exists(file.path(dir, "tools", "sync_templates.py"))) {
-			src <- file.path(dir, "templates")
-			break
-		}
+		candidates <- c(candidates, dir)
 		parent <- dirname(dir)
 		if (identical(parent, dir)) break
 		dir <- parent
 	}
+	for (root in candidates) {
+		if (file.exists(file.path(root, "templates", "project", "README.md")) &&
+		    file.exists(file.path(root, "tools", "sync_templates.py"))) {
+			src <- file.path(root, "templates")
+			break
+		}
+	}
 	if (is.null(src)) {
 		skip_on_ci_or_fail <- if (nzchar(Sys.getenv("CI"))) fail else skip
-		return(skip_on_ci_or_fail("repository templates/ not found from here (R CMD check runs outside the repository)"))
+		return(skip_on_ci_or_fail("repository templates/ not found from here (set CSO_TOOLKIT_ROOT to the repository root)"))
 	}
 	pkg <- scaffold_tpl()
 	shipped <- list.files(pkg, recursive = TRUE, all.files = TRUE)

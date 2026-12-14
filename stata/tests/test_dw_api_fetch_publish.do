@@ -1,0 +1,200 @@
+*! test_dw_api_fetch_publish.do -- dw_api_fetch, dw_publish, the URL freeze.
+*
+* The parity cases publish_dry_run and unicef_allowlist check the payload,
+* the refusals and the allowlist across languages; this suite checks the
+* rest:
+*   dw_api_fetch: the sandbox cache before the canonical one, the reviewer
+*     refusal (a miss, and a refresh over a cache), a fetch of a CSV given
+*     as a local path (the network path is the same copy), its sidecar
+*     metadata, refresh replacing the cache, and the apis Stata leaves to R
+*     and Python;
+*   dw_publish: r() and the payload's JSON;
+*   the URL freeze in dw_use: a frozen copy read in either mode, the frozen
+*     root from $githubFolder, a reviewer's missing copy and a URL outside
+*     the allowlist.
+* No test touches the network.
+*
+* A local gate (no Stata runner in CI, #133). From the repository root:
+*     do stata/tests/test_dw_api_fetch_publish.do
+
+version 16
+clear all
+local repo = subinstr(c(pwd), "\", "/", .)
+adopath ++ "`repo'/stata/src/"
+run "`repo'/stata/tests/_helpers.do"
+foreach g in dw_mode dw_verbose dw_debug dw_apis_allowed teamsRawData teamsRawDataCanonical dw_url_allowlist dw_frozen_root githubFolder {
+    global `g' ""
+}
+global dw_verbose "0"
+
+local d = subinstr(c(tmpdir), "\", "/", .)
+* A new folder per run (each batch Stata starts with the same random seed).
+local stamp = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%15.0f")
+local d = regexr("`d'", "/$", "") + "/cso_fetchpub_`stamp'"
+local lf "`d'/run.log"
+foreach s in sandbox/_apis/wb canon/_apis/wb src gh/_frozen {
+    _dw_files mkdir "`d'/`s'"
+}
+
+mata:
+void _t_put(string scalar f, string scalar text)
+{
+    real scalar fh
+    if (fileexists(f)) unlink(f)
+    fh = fopen(f, "w")
+    fwrite(fh, text)
+    fclose(fh)
+}
+end
+
+local nl = char(10)
+global teamsRawData "`d'/sandbox"
+global teamsRawDataCanonical "`d'/canon"
+
+*------------------------------------------------------------------
+* 1. dw_api_fetch: the cache tiers and the reviewer refusal
+*------------------------------------------------------------------
+mata: _t_put("`d'/canon/_apis/wb/pop.csv", "REF_AREA,value`nl'AAA,1`nl'BBB,2`nl'")
+global dw_mode "reviewer"
+dw_api_fetch wb, cachekey(pop)
+assert "`r(status)'" == "cache" & r(N) == 2 & `"`r(path)'"' == "`d'/canon/_apis/wb/pop.csv"
+* A sandbox cache: a producer reads it first; a reviewer's dw_use reads
+* the canonical copy first, as in R and Python.
+mata: _t_put("`d'/sandbox/_apis/wb/pop.csv", "REF_AREA,value`nl'AAA,9`nl'")
+dw_api_fetch wb, cachekey(pop)
+assert r(N) == 2 & `"`r(path)'"' == "`d'/canon/_apis/wb/pop.csv"
+global dw_mode "producer"
+dw_api_fetch wb, cachekey(pop)
+assert r(N) == 1 & value[1] == 9 & `"`r(path)'"' == "`d'/sandbox/_apis/wb/pop.csv"
+global dw_mode "reviewer"
+_run "`lf'" dw_api_fetch wb, cachekey(absent)
+assert r(rc) == 459
+_log_has "`lf'" "[cso_toolkit.dw_api] Reviewer mode forbids live API calls."
+assert r(found) == "1"
+_log_has "`lf'" "Reason: cache missing at"
+assert r(found) == "1"
+_run "`lf'" dw_api_fetch wb, cachekey(pop) refresh
+assert r(rc) == 459
+_log_has "`lf'" "Reason: refresh requested; the cache at"
+assert r(found) == "1"
+* dw_apis_allowed FALSE refuses even a producer.
+global dw_mode "producer"
+global dw_apis_allowed "FALSE"
+_run "`lf'" dw_api_fetch wb, cachekey(absent)
+assert r(rc) == 459
+global dw_apis_allowed ""
+* No api: Stata's own "api required" (100).
+_run "`lf'" dw_api_fetch, cachekey(pop)
+assert r(rc) == 100
+global teamsRawData ""
+_run "`lf'" dw_api_fetch wb, cachekey(pop)
+assert r(rc) == 198
+_log_has "`lf'" "[cso_toolkit.dw_api] teamsRawData global is not set."
+assert r(found) == "1"
+global teamsRawData "`d'/sandbox"
+
+*------------------------------------------------------------------
+* 2. dw_api_fetch: a producer fetch, its sidecar, refresh
+*------------------------------------------------------------------
+mata: _t_put("`d'/src/rates.csv", "REF_AREA,rate`nl'AAA,0.5`nl'BBB,0.25`nl'")
+dw_api_fetch csv, cachekey(rates) url("`d'/src/rates.csv")
+assert "`r(status)'" == "fetched" & r(N) == 2 & `"`r(path)'"' == "`d'/sandbox/_apis/csv/rates.csv"
+confirm file "`d'/sandbox/_apis/csv/rates.csv"
+quietly _dw_json using "`d'/sandbox/_apis/csv/rates.csv.provenance.json", keys(metadata.api metadata.cache_key metadata.fetched_at metadata.refresh_flag metadata.fetch_args)
+assert "`r(v1)'" == "csv" & "`r(v2)'" == "rates" & "`r(v4)'" == "false"
+assert ustrregexm("`r(v3)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
+assert `"`r(v5)'"' == "url=`d'/src/rates.csv"
+* A second call is a cache hit; refresh fetches again and replaces it.
+dw_api_fetch csv, cachekey(rates) url("`d'/src/rates.csv")
+assert "`r(status)'" == "cache"
+mata: _t_put("`d'/src/rates.csv", "REF_AREA,rate`nl'AAA,0.75`nl'")
+dw_api_fetch csv, cachekey(rates) url("`d'/src/rates.csv") refresh
+assert "`r(status)'" == "fetched" & r(N) == 1
+quietly _dw_json using "`d'/sandbox/_apis/csv/rates.csv.provenance.json", keys(metadata.refresh_flag)
+assert "`r(v1)'" == "true"
+* The refreshed cache is in the sandbox (dw_api_cached reads the canonical
+* root only).
+clear
+dw_use, filename(rates.csv) path("`d'/sandbox/_apis/csv")
+assert _N == 1 & rate[1] == 0.75
+* The apis Stata leaves to R and Python; an unknown api; missing arguments.
+_run "`lf'" dw_api_fetch sdmx, cachekey(flow1)
+assert r(rc) == 198
+_log_has "`lf'" "Stata fetches from csv and github_raw only; api sdmx is fetched with R or Python."
+assert r(found) == "1"
+_run "`lf'" dw_api_fetch nosuch, cachekey(x)
+assert r(rc) == 198
+_log_has "`lf'" "[cso_toolkit.dw_api_fetch] Unsupported api 'nosuch'."
+assert r(found) == "1"
+_run "`lf'" dw_api_fetch csv, cachekey(x)
+assert r(rc) == 198
+_run "`lf'" dw_api_fetch github_raw, cachekey(x) ownerrepo(unicef-drp/x)
+assert r(rc) == 198
+_run "`lf'" dw_api_fetch csv, cachekey(x) url("`d'/src/rates.csv") ext(pkl)
+assert r(rc) == 198
+global dw_mode ""
+
+*------------------------------------------------------------------
+* 3. dw_publish: r() and the payload's JSON
+*------------------------------------------------------------------
+mata: _t_put("`d'/src/out.csv", "a,b`nl'1,2`nl'")
+dw_publish "`d'/src/out.csv", indicator(U5MR) vintage(2025) sector(hva)
+assert "`r(status)'" == "dry_run" & missing(r(submission_id)) & missing(r(idempotent))
+assert "`r(sha256)'" == "492d5ea496056f1a6a6592241032fab764c321596317930b4fa0e1e8bc3b7470" & r(bytes) == 8
+assert "`r(indicator)'" == "U5MR" & "`r(vintage)'" == "2025" & "`r(sector)'" == "hva" & "`r(endpoint)'" == "helix"
+mata: _t_put("`d'/body.json", st_global("r(response_body)"))
+quietly _dw_json using "`d'/body.json", keys(path bytes toolkit)
+assert `"`r(v1)'"' == "`d'/src/out.csv" & "`r(v2)'" == "8"
+local tk "`r(v3)'"
+dw_toolkit_version
+assert "`tk'" == "`r(version)'"
+_run "`lf'" dw_publish "`d'/src/out.csv", indicator(U5MR) vintage(2025) sector(hva) live
+assert r(rc) == 498
+_log_has "`lf'" "[cso_toolkit.dw_publish] Live submission not yet implemented"
+assert r(found) == "1"
+
+*------------------------------------------------------------------
+* 4. The URL freeze in dw_use
+*------------------------------------------------------------------
+local u "https://raw.githubusercontent.com/unicef-drp/repo/main/t.csv"
+* An empty allowlist reads no URL.
+_run "`lf'" dw_use, filename("`u'")
+assert r(rc) == 459
+_log_has "`lf'" "[cso_toolkit.dw_use] URL not in the dw_url_allowlist global"
+assert r(found) == "1"
+dw_default_unicef_allowlist, set
+assert r(n) == 2 & `"$dw_url_allowlist"' == `"`r(patterns)'"'
+* A frozen copy under $githubFolder/_frozen, read in either mode.
+global githubFolder "`d'/gh"
+_dw_files mkdir "`d'/gh/_frozen/raw.githubusercontent.com/unicef-drp/repo/main"
+mata: _t_put("`d'/gh/_frozen/raw.githubusercontent.com/unicef-drp/repo/main/t.csv", "id,v`nl'x,1`nl'y,2`nl'")
+dw_use, filename("`u'")
+assert _N == 2 & "`r(resolution)'" == "frozen_url"
+global dw_mode "reviewer"
+clear
+dw_use, filename("`u'")
+assert _N == 2
+* $dw_frozen_root wins over $githubFolder: no copy there, and a reviewer
+* never fetches.
+global dw_frozen_root "`d'/elsewhere"
+_run "`lf'" dw_use, filename("`u'")
+assert r(rc) == 459
+_log_has "`lf'" "[cso_toolkit.dw_use:remote] Reviewer mode forbids fetching from the network."
+assert r(found) == "1"
+_log_has "`lf'" "Missing frozen copy:"
+assert r(found) == "1"
+* Outside the allowlist: another org, http, a look-alike host.
+foreach bad in "https://github.com/other-org/repo/raw/main/t.csv" "http://github.com/unicef-drp/repo/raw/main/t.csv" "https://raw.githubusercontent.com.evil.example/unicef-drp/t.csv" {
+    _run "`lf'" dw_use, filename("`bad'")
+    assert r(rc) == 459
+}
+_dw_url_allowed "https://github.com/unicef-drp/repo"
+assert r(allowed) == 1 & `"`r(pattern)'"' == "^https://github\.com/unicef-drp/"
+
+foreach g in dw_mode dw_verbose dw_apis_allowed teamsRawData teamsRawDataCanonical dw_url_allowlist dw_frozen_root githubFolder {
+    global `g' ""
+}
+display as result "PASS: dw_api_fetch, dw_publish, the URL freeze."
+
+* Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
+global cert_suite_done 1

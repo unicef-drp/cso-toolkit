@@ -366,7 +366,8 @@ def test_review_profile_warns_for_multi_producer_without_block(tmp_path):
 # --- #178: false alarms and the empty user -------------------------------------
 
 import shutil
-import subprocess
+
+from cso_test_helpers import git as repo_git
 
 from cso_toolkit import dw_project
 
@@ -376,8 +377,7 @@ def git_repo(d: Path):
         pytest.skip("git not available")
 
     def git(*args):
-        subprocess.run(["git", "-C", str(d), *args], check=True,
-                       capture_output=True)
+        repo_git(d, *args)
     git("init", "-q")
     git("config", "user.name", "test")
     git("config", "user.email", "test@example.org")

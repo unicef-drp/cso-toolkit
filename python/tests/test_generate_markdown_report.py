@@ -1,4 +1,4 @@
-"""generate_markdown_report / process_all_csv_files: the preamble, the
+"""dw_generate_markdown_report / dw_process_all_csv_files: the preamble, the
 variable table, the sections, absent columns, the output folder, the
 refusals, and one report per CSV.  Mirrors
 r/tests/testthat/test-generate_markdown_report.R (QA revisit,
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from cso_toolkit import generate_markdown_report, process_all_csv_files
+from cso_toolkit import dw_generate_markdown_report, dw_process_all_csv_files
 
 CSV = "REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE\nAAA,2019,ED_1,10\nAAA,2020,ED_1,20\nBBB,2020,ED_2,30\n"
 COLS = ("REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE")
@@ -25,7 +25,7 @@ def _report(d: Path, *cols, csv: str = CSV, name: str = "in.csv", output_path="s
     f = d / name
     f.write_text(csv, encoding="utf-8")
     out = d if output_path == "same" else output_path
-    generate_markdown_report(f, *cols, output_path=out)
+    dw_generate_markdown_report(f, *cols, output_path=out)
     where = Path(out) if out is not None else Path(".")
     return (where / name.replace(".csv", ".md")).read_text(encoding="utf-8").splitlines()
 
@@ -60,7 +60,7 @@ def test_an_absent_value_column_warns_with_the_envelope_and_skips_the_summaries(
         md = _report(tmp_path, "REF_AREA", "TIME_PERIOD", "INDICATOR", "nope")
     msgs = [str(w.message) for w in rec]
     assert len(msgs) == 3
-    assert all(m.startswith("[cso_toolkit.generate_markdown_report] ") and "Fix:" in m for m in msgs)
+    assert all(m.startswith("[cso_toolkit.dw_generate_markdown_report] ") and "Fix:" in m for m in msgs)
     assert "Column 'nope' not found in data. Skipping summary statistics for 'REF_AREA'." in msgs[0]
     assert "Data columns: REF_AREA, TIME_PERIOD, INDICATOR, OBS_VALUE" in msgs[0]
     assert "- **Number of Observations**: 3" in md
@@ -76,17 +76,17 @@ def test_default_working_folder_and_a_missing_output_folder_is_created(tmp_path,
 
 
 def test_a_missing_unparseable_or_non_utf8_csv_is_refused_with_the_envelope(tmp_path):
-    with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.generate_markdown_report\] Input CSV not found"):
-        generate_markdown_report(tmp_path / "absent.csv", *COLS, output_path=tmp_path)
+    with pytest.raises(FileNotFoundError, match=r"^\[cso_toolkit\.dw_generate_markdown_report\] Input CSV not found"):
+        dw_generate_markdown_report(tmp_path / "absent.csv", *COLS, output_path=tmp_path)
     assert not (tmp_path / "absent.md").exists()
     bad = tmp_path / "bad.csv"
     bad.write_text('a,b\n1,2\n3,4,5,6\n', encoding="utf-8")
-    with pytest.raises(RuntimeError, match=r"^\[cso_toolkit\.generate_markdown_report\] Could not parse"):
-        generate_markdown_report(bad, *COLS, output_path=tmp_path)
+    with pytest.raises(RuntimeError, match=r"^\[cso_toolkit\.dw_generate_markdown_report\] Could not parse"):
+        dw_generate_markdown_report(bad, *COLS, output_path=tmp_path)
     latin = tmp_path / "latin.csv"
     latin.write_bytes("REF_AREA,OBS_VALUE\nC\xf4te,1\n".encode("cp1252"))
-    with pytest.raises(RuntimeError, match=r"^\[cso_toolkit\.generate_markdown_report\] .*is not UTF-8"):
-        generate_markdown_report(latin, *COLS, output_path=tmp_path)
+    with pytest.raises(RuntimeError, match=r"^\[cso_toolkit\.dw_generate_markdown_report\] .*is not UTF-8"):
+        dw_generate_markdown_report(latin, *COLS, output_path=tmp_path)
 
 
 def test_process_all_csv_files_one_report_per_csv_in_the_folder_not_below(tmp_path):
@@ -95,7 +95,7 @@ def test_process_all_csv_files_one_report_per_csv_in_the_folder_not_below(tmp_pa
     out.mkdir()
     for f in ("a.csv", "b.csv", "a.csv.bak", "notes.txt", "sub/c.csv"):
         (src / f).write_text(CSV, encoding="utf-8")
-    process_all_csv_files(src, *COLS, output_path=out)
+    dw_process_all_csv_files(src, *COLS, output_path=out)
     assert sorted(p.name for p in out.iterdir()) == ["a.md", "b.md"]
     assert "- **Filename**: b.csv" in (out / "b.md").read_text(encoding="utf-8").splitlines()
 

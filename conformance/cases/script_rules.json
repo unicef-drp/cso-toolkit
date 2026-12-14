@@ -1,8 +1,8 @@
 {
   "id": "script_rules",
-  "title": "test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit",
+  "title": "dw_test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit",
   "surface": [
-    "test_scripts"
+    "dw_test_scripts"
   ],
   "kind": "json",
   "fixtures": [],
@@ -72,36 +72,76 @@
       "style/only.py": [
         "print(1)"
       ]
+    },
+    "stata": {
+      "bad.do": [
+        "import delimited \"a.csv\", clear",
+        "export delimited using \"b.csv\", replace",
+        "import delimited \"a.csv\", clear  // cso-allow: io-import-delimited",
+        "local msg \"import delimited x\"",
+        "* import delimited \"commented\"",
+        "copy \"https://example.org\" \"r.html\"",
+        "yaml read cfg using \"c.yml\"",
+        "dw_use, filename(a.csv) path(.)",
+        "display print(z)",
+        "my_import delimited x",
+        "local u \"https://example.org/x\""
+      ],
+      "sub/other.do": [
+        "sdmxuse data UNICEF, dataset(CME)"
+      ],
+      "node_modules/skip.do": [
+        "import delimited \"a.csv\", clear"
+      ],
+      "dw_use.ado": [
+        "import delimited \"a.csv\", clear"
+      ],
+      "clean.do": [
+        "dw_use, filename(a.csv) path(.)"
+      ],
+      "notes.txt": [
+        "import delimited \"a.csv\""
+      ],
+      "style/only.do": [
+        "display print(1)"
+      ]
     }
   },
   "rules": {
     "read_csv": {
       "r": "io-read-csv",
-      "python": "io-read-csv"
+      "python": "io-read-csv",
+      "stata": "io-import-delimited"
     },
     "write_csv": {
       "r": "io-write-csv",
-      "python": "io-to-csv"
+      "python": "io-to-csv",
+      "stata": "io-export-delimited"
     },
     "http": {
       "r": "api-httr",
-      "python": "api-requests"
+      "python": "api-requests",
+      "stata": "api-copy-url"
     },
     "yaml": {
       "r": "io-yaml",
-      "python": "io-yaml"
+      "python": "io-yaml",
+      "stata": "io-yaml"
     },
     "sdmx": {
       "r": "api-sdmx",
-      "python": "api-sdmx"
+      "python": "api-sdmx",
+      "stata": "api-sdmx"
     },
     "print": {
       "r": "custom-print",
-      "python": "custom-print"
+      "python": "custom-print",
+      "stata": "custom-print"
     },
     "url": {
       "r": "custom-url",
-      "python": "custom-url"
+      "python": "custom-url",
+      "stata": "custom-url"
     }
   },
   "custom_rule": {
@@ -247,14 +287,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no test_scripts: the Stata indent guard is a separate suite."
-    }
-  },
-  "notes": "Each language audits its own scripts (`scripts`), written line for line alike; each reports its rule ids through `rules`, which names the equivalent rule in each language (R's io-write-csv is Python's io-to-csv, R's api-httr Python's api-requests). Violations are sorted by file, line and rule; paths are relative to the scanned folder. `custom_rule_raw` is matched before string literals are blanked (`raw`), so it finds the URLs on lines 6 and 11 of `bad`, which every other rule sees as \"\".",
+  "gaps": {},
+  "notes": "Each language audits its own scripts (`scripts`), written line for line alike; each reports its rule ids through `rules`, which names the equivalent rule in each language (R's io-write-csv is Python's io-to-csv, R's api-httr Python's api-requests). Violations are sorted by file, line and rule; paths are relative to the scanned folder. `custom_rule_raw` is matched before string literals are blanked (`raw`), so it finds the URLs on lines 6 and 11 of `bad`, which every other rule sees as \"\". Stata audits its own .do files the same way: a string literal (\"...\" or compound) is blanked, * at the start of a line, // and block comments are removed, and // cso-allow: <id> silences a rule on its line. Its toolkit file to skip is dw_use.ado (Stata's ignorefiles() default lists the toolkit's own ado files); the HTTP call is copy from a URL (api-copy-url, matched on the raw line) and the YAML read is the yaml command. Stata takes the custom rules as customrules((\"id\" \"family\" \"pattern\" \"message\" \"suggest\" [raw]) ...) and returns the frame in r() (r(file#), r(line#), ...); clear loads it as the data in memory, whose variables are the columns.",
   "divergences": {}
 }

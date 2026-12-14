@@ -214,12 +214,58 @@ cases <- list(
 		c_opt <- state()
 		e <- dw_verbosity(debug = FALSE)
 		e_opt <- state()
-		vis <- withVisible(dw_verbosity())$visible
 		out_json(list(on = a, on_options = a_opt,
 		              debug_on = b, debug_on_options = b_opt,
 		              no_args = c0, no_args_options = c_opt,
-		              debug_off = e, debug_off_options = e_opt,
-		              returns_invisibly = !vis), id)
+		              debug_off = e, debug_off_options = e_opt), id)
+	},
+
+	mkdir_nested = function(id) {
+		d <- .cert_fresh(id)
+		pre <- dir.exists(file.path(d, "a"))
+		ret <- dw_mkdir(d, "a/b/c", verbose = FALSE)
+		made <- dir.exists(file.path(d, "a/b/c"))
+		again <- is.null(tryCatch({dw_mkdir(d, "a/b/c", verbose = FALSE); NULL}, error = identity))
+		dw_mkdir(d, "a/b/e", verbose = FALSE)
+		sib <- dir.exists(file.path(d, "a/b/e")) && dir.exists(file.path(d, "a/b/c"))
+		dw_mkdir(d, "x\\y", verbose = FALSE)
+		bs <- dir.exists(file.path(d, "x/y"))
+		e <- tryCatch({dw_mkdir(file.path(d, "absent"), "z", verbose = FALSE); NULL}, error = identity)
+		out_json(list(fresh_folder = !pre, created = made, returns_folder = identical(ret, paste0(d, "/a/b/c")),
+		              second_run_ok = again, sibling_added = sib, backslashes_split = bs,
+		              missing_parent_refused = !is.null(e),
+		              missing_parent_envelope = !is.null(e) && is_envelope(e),
+		              missing_parent_not_created = !dir.exists(file.path(d, "absent"))), id)
+	},
+
+	map_drive_dryrun = function(id) {
+		# Dry runs and discover only: no drive is mapped or removed. The letter is
+		# one with no drive behind it; C: is a local disk with no share behind it.
+		d <- .cert_fresh(id)
+		free <- ""
+		for (l in c("q", "r", "t", "u", "v", "w", "x", "y", "p", "o", "n", "m", "l", "k", "j", "i", "h", "g")) {
+			if (!dir.exists(paste0(l, ":/"))) { free <- l; break }
+		}
+		FREE <- paste0(toupper(free), ":")
+		q <- function(...) dw_map_drive(..., verbose = FALSE)
+		x <- q(letter = free, unc = "\\\\host\\share", dryrun = TRUE)
+		c0 <- q(letter = "c", unc = "\\\\host\\share", dryrun = TRUE)
+		cfg <- file.path(d, "map_drive_cfg.yml")
+		writeLines(c("dw_mode: reviewer", sprintf('dwZDrive: "%s:/"', free), "dwZDriveUNC: '\\\\srv\\dwshare'"), cfg)
+		g <- q(config = cfg, dryrun = TRUE)
+		o <- q(config = cfg, letter = "c", dryrun = TRUE)
+		cfg2 <- file.path(d, "map_drive_cfg2.yml")
+		writeLines(c("dw_mode: reviewer", sprintf('dwZDrive: "%s:/"', free)), cfg2)
+		e <- tryCatch({q(config = cfg2, dryrun = TRUE); NULL}, error = identity)
+		dsc <- q(letter = "c", discover = TRUE)
+		out_json(list(explicit_dryrun = x$status == "dryrun", explicit_letter_normalised = x$letter == FREE,
+		              explicit_unc = x$unc == "\\\\host\\share",
+		              local_disk_already_mapped = c0$status == "already-mapped", local_disk_letter = c0$letter == "C:",
+		              config_dryrun = g$status == "dryrun", config_letter = g$letter == FREE,
+		              config_unc = g$unc == "\\\\srv\\dwshare",
+		              option_overrides_config = o$letter == "C:" && o$unc == "\\\\srv\\dwshare",
+		              no_share_refused = !is.null(e), no_share_envelope = !is.null(e) && is_envelope(e),
+		              discover_letter = dsc$letter == "C:", discover_local_disk_has_no_share = dsc$unc == ""), id)
 	},
 
 	publish_dry_run = function(id) {
@@ -266,12 +312,15 @@ cases <- list(
 			country_iso3 = c("DZA", "EGY", "", "KEN", "AUS", "NZL", "FJI", "AUS", "NZL", "FJI", "FRA"),
 			native_aggregate_name = "",
 			native_country_name = c("Algeria", "Egypt", "Sahrawi Republic", "Kenya", "Australia",
-			                        "New Zealand", "Fiji", "Australia", "New Zealand", "Fiji", "France"),
+			                        "New Zealand", "Fiji", "AUSTRALIA (source B)", "New Zealand", "Fiji", "France"),
+			unicef_country_name = c("Algeria", "Egypt", "", "Kenya", "Australia",
+			                        "New Zealand", "", "", "New Zealand", "", "France"),
 			stringsAsFactors = FALSE))
 		.cert_region_release(d, .cert_ref("b"), data.frame(iso = "AAA", area = "R1", stringsAsFactors = FALSE))
 		.cert_region_release(d, .cert_ref("d"), data.frame(
 			is_latest = "True", unicef_root_code = "G", unicef_aggregate_code = "R1", country_iso3 = "AAA",
-			native_aggregate_name = "", native_country_name = "", stringsAsFactors = FALSE), record = FALSE)
+			native_aggregate_name = "", native_country_name = "", unicef_country_name = "",
+			stringsAsFactors = FALSE), record = FALSE)
 		refused <- function(expr) {
 			e <- tryCatch({force(expr); NULL}, error = identity)
 			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
@@ -287,6 +336,7 @@ cases <- list(
 			pairs = pairs(m),
 			groupings = I(unique(m$GROUPING)),
 			derived = pairs(m[m$derived, ]),
+			country_names = I(unique(paste0(m$REF_AREA, "=", m$REF_AREA_NAME))),
 			as_released = pairs(dw_groupings(derive = FALSE, verbose = FALSE)),
 			one_grouping = pairs(dw_groupings("AU_AFRICA", verbose = FALSE)),
 			unknown_grouping = refused(dw_groupings("NO_SUCH_GROUPING", verbose = FALSE)),
@@ -306,7 +356,7 @@ cases <- list(
 		release(.cert_ref("c"), data.frame(
 			is_latest = "True", unicef_root_code = "G", unicef_aggregate_code = c("R1", "R1", "R2", ""),
 			country_iso3 = c("AAA", "BBB", "CCC", "EEE"), native_aggregate_name = "", native_country_name = "",
-			stringsAsFactors = FALSE))
+			unicef_country_name = "", stringsAsFactors = FALSE))
 		release(.cert_ref("b"), data.frame(iso = "AAA", area = "R1", stringsAsFactors = FALSE))
 		x <- data.frame(INDICATOR = "X", TIME_PERIOD = 2020L, REF_AREA = c("AAA", "BBB", "CCC", "DDD"),
 		                value = c(10, 20, 30, 40), w = c(1, 3, 2, 5), stringsAsFactors = FALSE)
@@ -339,12 +389,33 @@ cases <- list(
 			columns_include_input = all(names(x) %in% names(by_w)),
 			unmapped_warning_envelope = !is.null(warned) && grepl("^\\[cso_toolkit\\.dw_aggregate_groupings\\]", warned),
 			unmapped_warning_names_ddd = !is.null(warned) && grepl("DDD", warned, fixed = TRUE),
-			not_a_frame = refused(dw_aggregate_groupings(list(a = 1), value = "value")),
 			missing_column = refused(dw_aggregate_groupings(x[, c("REF_AREA", "value")], value = "value")),
 			reserved_value_name = refused(dw_aggregate_groupings(transform(x, Aggregate = value), value = "Aggregate", weight = "w")),
 			missing_weight_column = refused(dw_aggregate_groupings(x, value = "value", weight = "absent")),
 			release_without_columns = refused(dw_aggregate_groupings(x, value = "value", weight = "w", ref = .cert_ref("b"))),
-			one_grouping = regional(suppressWarnings(dw_aggregate_groupings(x, value = "value", weight = "w", groupings = "G"))),
+			one_grouping = regional(suppressWarnings(dw_aggregate_groupings(x, value = "value", weight = "w", groupings = "G")))
+		), id)
+	},
+
+	regions_not_a_frame = function(id) {
+		.cert_fresh(id)
+		e <- tryCatch({dw_aggregate_groupings(list(a = 1), value = "value"); NULL}, error = identity)
+		out_json(list(not_a_frame = list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))), id)
+	},
+
+	regions_old_name = function(id) {
+		d <- .cert_fresh(id)
+		.cert_region_release(d, .cert_ref("c"), data.frame(
+			is_latest = "True", unicef_root_code = "G", unicef_aggregate_code = c("R1", "R1", "R2"),
+			country_iso3 = c("AAA", "BBB", "CCC"), native_aggregate_name = "", native_country_name = "",
+			unicef_country_name = "", stringsAsFactors = FALSE))
+		x <- data.frame(INDICATOR = "X", TIME_PERIOD = 2020L, REF_AREA = c("AAA", "BBB", "CCC"),
+		                value = c(10, 20, 30), w = c(1, 3, 2), stringsAsFactors = FALSE)
+		plain()
+		old <- options(dw.grouping_ref = .cert_ref("c"))
+		on.exit({options(old); set_state(dw_frozen_root = NULL); plain()})
+		set_state(dw_mode = "reviewer", dw_frozen_root = file.path(d, "_frozen"))
+		out_json(list(
 			old_name_same_rows = identical(
 				suppressWarnings(dw_regions(x, value = "value", weight = "w", taxonomy = "G")),
 				suppressWarnings(dw_aggregate_groupings(x, value = "value", weight = "w", groupings = "G")))
@@ -458,8 +529,8 @@ cases <- list(
 		writeBin(charToRaw("# edited by hand\n"), dw)
 		over <- create_dw_sector_script("Water and Sanitation", "ws", project_root = file.path(d, "dw"),
 		                                overwrite = TRUE, verbose = FALSE)
-		gen <- create_sector_script("Nutrition", "nt", base_dir = file.path(d, "gen"), verbose = FALSE)
-		custom <- create_sector_script("Nutrition", "nt", base_dir = file.path(d, "custom"),
+		gen <- dw_create_sector_script("Nutrition", "nt", base_dir = file.path(d, "gen"), verbose = FALSE)
+		custom <- dw_create_sector_script("Nutrition", "nt", base_dir = file.path(d, "custom"),
 		                               input_subpath = c("in", "raw"), output_subpath = "out",
 		                               verbose = FALSE)
 		out_json(list(dw = first,
@@ -499,17 +570,17 @@ cases <- list(
 			e <- tryCatch({force(expr); NULL}, error = identity)
 			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
 		}
-		every <- test_scripts(d, verbose = FALSE)
-		style <- test_scripts(file.path(d, "style"), custom_rules = custom, error_on_violation = TRUE,
+		every <- dw_test_scripts(d, verbose = FALSE)
+		style <- dw_test_scripts(file.path(d, "style"), custom_rules = custom, error_on_violation = TRUE,
 		                      verbose = FALSE)
-		fail <- refused(test_scripts(d, error_on_violation = TRUE, verbose = FALSE))
-		miss <- refused(test_scripts(file.path(d, "absent"), verbose = FALSE))
-		clean <- test_scripts(file.path(d, "clean.R"), verbose = FALSE)
+		fail <- refused(dw_test_scripts(d, error_on_violation = TRUE, verbose = FALSE))
+		miss <- refused(dw_test_scripts(file.path(d, "absent"), verbose = FALSE))
+		clean <- dw_test_scripts(file.path(d, "clean.R"), verbose = FALSE)
 		out_json(list(
 			all = rows(every),
-			not_recursive = rows(test_scripts(d, recursive = FALSE, verbose = FALSE)),
-			one_file = drop_file(rows(test_scripts(file.path(d, "sub", "other.R"), verbose = FALSE))),
-			custom = drop_file(rows(test_scripts(file.path(d, "bad.R"), custom_rules = custom,
+			not_recursive = rows(dw_test_scripts(d, recursive = FALSE, verbose = FALSE)),
+			one_file = drop_file(rows(dw_test_scripts(file.path(d, "sub", "other.R"), verbose = FALSE))),
+			custom = drop_file(rows(dw_test_scripts(file.path(d, "bad.R"), custom_rules = custom,
 			                                     verbose = FALSE))),
 			# error_on_violation = TRUE, but a style rule never fails the audit
 			style_only_passes = rows(style),
@@ -528,8 +599,8 @@ cases <- list(
 		writeBin(charToRaw("k,v\nx,1\n"), file.path(src, "second.csv"))
 		writeBin(charToRaw("not a csv\n"), file.path(src, "notes.txt"))
 		cols <- list("REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE")
-		do.call(process_all_csv_files, c(list(src), cols, list(output_path = out, verbose = FALSE)))
-		e <- tryCatch({do.call(generate_markdown_report,
+		do.call(dw_process_all_csv_files, c(list(src), cols, list(output_path = out, verbose = FALSE)))
+		e <- tryCatch({do.call(dw_generate_markdown_report,
 		                       c(list(file.path(src, "absent.csv")), cols,
 		                         list(output_path = out, verbose = FALSE))); NULL},
 		              error = identity)
@@ -546,7 +617,7 @@ cases <- list(
 		unlink(d, recursive = TRUE)
 		dir.create(d, recursive = TRUE)
 		file.copy(fx("report_noise.csv"), file.path(d, "report_noise.csv"))
-		generate_markdown_report(file.path(d, "report_noise.csv"), "REF_AREA", "TIME_PERIOD",
+		dw_generate_markdown_report(file.path(d, "report_noise.csv"), "REF_AREA", "TIME_PERIOD",
 		                         "INDICATOR", "OBS_VALUE", output_path = d, verbose = FALSE)
 		rep <- md_report(file.path(d, "report_noise.md"))
 		out_json(list(variable_rows = rep$variable_rows, summaries = rep$summaries), id)
@@ -721,6 +792,179 @@ cases <- list(
 		res$reviewer_diff_github_refused <- rd$refused
 		res$reviewer_diff_github_envelope <- rd$envelope
 		res$reviewer_diff_local_rows <- nrow(cso_toolkit_diff("v0.2.0", toolkit_source = up, verbose = FALSE))
+		out_json(res, id)
+	},
+
+	vendor_update_command = function(id) {
+		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
+		                           simplifyVector = FALSE)
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(d, recursive = TRUE)
+		d <- normalizePath(d, winslash = "/")
+		old <- Sys.getenv(c("USERNAME", "USER", "CSO_TOOLKIT_ROOT"), unset = NA)
+		Sys.setenv(USERNAME = "certify", USER = "certify")
+		Sys.unsetenv("CSO_TOOLKIT_ROOT")
+		on.exit({
+			for (k in names(old)) if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, as.list(old[k]))
+			set_state(dwFunct = NULL)
+			plain()
+		})
+		plain()
+		set_state(dw_apis_allowed = TRUE)
+		git <- function(dir, ...) {
+			out <- suppressWarnings(system2("git", c("-C", shQuote(dir), "-c", "user.name=certify",
+			                                         "-c", "user.email=certify@example.org",
+			                                         "-c", "core.autocrlf=false", "-c", "tag.gpgsign=false",
+			                                         "-c", "commit.gpgsign=false", ...),
+			                                stdout = TRUE, stderr = TRUE))
+			if (!is.null(attr(out, "status"))) stop("git ", paste(c(...), collapse = " "), ": ",
+			                                        paste(out, collapse = "\n"))
+			paste(out, collapse = "\n")
+		}
+		put <- function(dir, rel, text) {
+			p <- file.path(dir, rel)
+			dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
+			writeBin(charToRaw(enc2utf8(text)), p)
+		}
+		bytes <- function(p) readBin(p, "raw", file.size(p))
+		up <- file.path(d, "upstream")
+		dir.create(up)
+		git(up, "init", "--quiet")
+		for (step in case$upstream) {
+			for (rel in names(step$write)) put(up, rel, step$write[[rel]])
+			for (rel in unlist(step$delete)) file.remove(file.path(up, rel))
+			git(up, "add", "-A")
+			git(up, "commit", "--quiet", "-m", step$tag)
+			if (isTRUE(step$annotated)) git(up, "tag", "-a", step$tag, "-m", step$tag) else git(up, "tag", step$tag)
+		}
+		tag_sha <- git(up, "rev-list", "-n", "1", "v0.2.0")
+		repo_of <- function(name) {
+			cc <- case$consumer
+			fd <- file.path(d, name, "00_functions")
+			dir.create(fd, recursive = TRUE)
+			sha <- git(up, "rev-list", "-n", "1", cc$from_tag)
+			for (f in unlist(cc$files)) {
+				src <- paste0(if (endsWith(f, ".py")) "python/src/" else "r/R/", f)
+				writeBin(.cso_git_blob(up, sha, src), file.path(fd, f))
+			}
+			for (f in names(cc$edited)) put(fd, f, cc$edited[[f]])
+			put(fd, ".toolkit_manifest.yml", cc$manifest)
+			r <- dirname(fd)
+			git(r, "init", "--quiet")
+			git(r, "add", "-A")
+			git(r, "commit", "--quiet", "-m", "vendor")
+			put(r, "README.md", cc$readme)
+			git(r, "branch", "-M", "main")
+			for (kv in list(c("user.name", "certify"), c("user.email", "certify@example.org"),
+			                c("core.autocrlf", "false"), c("commit.gpgsign", "false"))) {
+				git(r, "config", kv[1], kv[2])
+			}
+			git(r, "add", "-A")
+			git(r, "commit", "--quiet", "-m", "readme")
+			set_state(dwFunct = fd)
+			fd
+		}
+		norm <- function(text, fd) {
+			text <- gsub(tag_sha, "<the tag's commit>", text, fixed = TRUE)
+			text <- gsub(substr(tag_sha, 1, 7), "<sha7>", text, fixed = TRUE)
+			text <- gsub(git(dirname(fd), "rev-parse", "--absolute-git-dir"), "<git-dir>", text, fixed = TRUE)
+			text <- gsub(git(dirname(fd), "rev-parse", "--show-toplevel"), "<repo>", text, fixed = TRUE)
+			text <- gsub(sprintf('pulled_date: "%s"', format(Sys.Date(), "%Y-%m-%d")), 'pulled_date: "<today>"',
+			             text, fixed = TRUE)
+			strsplit(text, "\n", fixed = TRUE)[[1]]   # drops one trailing empty field, as the Python driver does
+		}
+		snap <- function(fd) {
+			fs <- sort(list.files(fd, all.files = TRUE, no.. = TRUE))
+			stats::setNames(lapply(file.path(fd, fs), bytes), fs)
+		}
+		heads <- function(fd) sort(strsplit(git(dirname(fd), "for-each-ref", "--format=%(refname:short)",
+		                                        "refs/heads"), "\n", fixed = TRUE)[[1]])
+		quiet <- function(expr) suppressWarnings(expr)
+		refused <- function(expr) {
+			e <- tryCatch({force(expr); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+
+		res <- list()
+		# --- the update, end to end ----------------------------------------------------
+		c1 <- repo_of("c1")
+		main <- git(dirname(c1), "rev-parse", "HEAD")
+		u <- quiet(cso_toolkit_update("v0.2.0", add = "n.R", test_command = c("git", "--version"),
+		                              toolkit_source = up, verbose = FALSE))
+		res$update_branch <- git(dirname(c1), "symbolic-ref", "--short", "HEAD")
+		res$update_base <- u$base
+		res$update_main_untouched <- identical(git(dirname(c1), "rev-parse", "main"), main)
+		res$update_one_commit_on_main <- identical(git(dirname(c1), "rev-parse", "HEAD~1"), main)
+		res$update_commit_is_head <- identical(u$commit, git(dirname(c1), "rev-parse", "HEAD"))
+		res$update_message <- I(norm(paste0(sub("\n+$", "", git(dirname(c1), "log", "-1", "--format=%B")), "\n"), c1))
+		res$update_message_is_returned <- identical(norm(u$message, c1), as.character(res$update_message))
+		res$update_changed <- I(sort(strsplit(git(dirname(c1), "show", "--name-status", "--format=", "HEAD"),
+		                                      "\n", fixed = TRUE)[[1]], method = "radix"))
+		res$update_clean_after <- !nzchar(git(dirname(c1), "status", "--porcelain"))
+		fs <- setdiff(sort(list.files(c1, all.files = TRUE, no.. = TRUE), method = "radix"), ".toolkit_manifest.yml")
+		res$update_hashes <- as.list(stats::setNames(vapply(file.path(c1, fs), function(p)
+			digest::digest(file = p, algo = "sha256"), character(1)), fs))
+		res$update_manifest <- I(norm(rawToChar(bytes(file.path(c1, ".toolkit_manifest.yml"))), c1))
+		res$update_lists <- lapply(u[c("updated", "added", "dropped", "skipped", "kept", "not_taken")], I)
+		res$update_tests <- u$tests
+		res$update_pr_body <- I(norm(rawToChar(bytes(u$pr_body_file)), c1))
+		res$update_commands <- I(vapply(u$commands, function(x) norm(x, c1)[1], character(1), USE.NAMES = FALSE))
+		# --- dry run: a plan, no writes, what would stop a real run --------------------------
+		c2 <- repo_of("c2")
+		put(c2, "c.R", "# c, uncommitted\n")
+		before <- snap(c2)
+		dry <- quiet(cso_toolkit_update("v0.2.0", add = "n.R", dry_run = TRUE, toolkit_source = up,
+		                                verbose = FALSE))
+		res$dry_run_action <- as.list(stats::setNames(dry$files$action, dry$files$file))
+		res$dry_run_problems <- I(vapply(dry$problems, function(x) norm(x, c2)[1], character(1), USE.NAMES = FALSE))
+		res$dry_run_wrote_nothing <- identical(snap(c2), before)
+		res$dry_run_no_branch <- identical(heads(c2), "main")
+		res$dry_run_news_first <- dry$news[1]
+		# --- a failing test stops before the commit ------------------------------------------
+		c3 <- repo_of("c3")
+		h3 <- git(dirname(c3), "rev-parse", "HEAD")
+		t <- refused(quiet(cso_toolkit_update("v0.2.0", test_command = c("git", "no-such-subcommand"),
+		                                      toolkit_source = up, verbose = FALSE)))
+		res$tests_fail_refused <- t$refused
+		res$tests_fail_envelope <- t$envelope
+		res$tests_fail_no_commit <- identical(git(dirname(c3), "rev-parse", "HEAD"), h3)
+		res$tests_fail_branch_kept <- identical(heads(c3), c("chore/vendor-cso-toolkit-v0.2.0", "main"))
+		# --- refusals: nothing written, no commit ---------------------------------------------
+		c4 <- repo_of("c4")
+		refusal <- function(expr) {
+			b4 <- snap(c4)
+			h4 <- git(dirname(c4), "rev-parse", "HEAD")
+			r <- refused(expr)
+			list(r$refused, r$envelope, identical(snap(c4), b4) && identical(git(dirname(c4), "rev-parse", "HEAD"), h4))
+		}
+		upd <- function(..., test_command = FALSE) cso_toolkit_update(..., test_command = test_command,
+		                                                              toolkit_source = up, verbose = FALSE)
+		ref <- list()
+		set_state(dw_apis_allowed = FALSE)
+		ref$reviewer <- refusal(upd("v0.2.0"))
+		set_state(dw_apis_allowed = TRUE)
+		ref$no_target <- refusal(upd())
+		ref$add_not_in_release <- refusal(upd("v0.2.0", add = "nope.R"))
+		ref$add_already_vendored <- refusal(upd("v0.2.0", add = "a.R"))
+		ref$downgrade <- refusal(upd("v0.0.9"))
+		git(dirname(c4), "branch", "chore/vendor-cso-toolkit-v0.2.0")
+		ref$branch_exists <- refusal(upd("v0.2.0"))
+		git(dirname(c4), "branch", "-D", "chore/vendor-cso-toolkit-v0.2.0")
+		put(dirname(c4), "README.md", "# consumer, edited\n")
+		ref$tracked_change_outside <- refusal(upd("v0.2.0"))
+		git(dirname(c4), "checkout", "--quiet", "--", "README.md")
+		put(c4, "scratch.R", "# untracked\n")
+		ref$untracked_in_folder <- refusal(upd("v0.2.0"))
+		unlink(file.path(c4, "scratch.R"))
+		git(dirname(c4), "checkout", "--quiet", "--detach")
+		ref$detached_head <- refusal(upd("v0.2.0"))
+		git(dirname(c4), "checkout", "--quiet", "main")
+		res$refusals <- ref
+		res$refusals_no_branch <- identical(heads(c4), "main")
+		# --- already at the target -------------------------------------------------------------
+		res$already_at_target_is_null <- is.null(cso_toolkit_update("v0.1.0", toolkit_source = up,
+		                                                            verbose = FALSE))
 		out_json(res, id)
 	},
 
@@ -975,10 +1219,20 @@ cases <- list(
 		              changed = r$summary$changed), id)
 	},
 
+	compare_float_text = function(id) {
+		plain()
+		cur <- data.frame(TIME_PERIOD = c(2020, 2021), OBS_VALUE = c(1, 2.5), x = c(0.1 + 0.2, 1))
+		ref <- data.frame(TIME_PERIOD = c(2020L, 2021L), OBS_VALUE = c(1L, 2L), x = c(0.3, 1))
+		r <- dw_compare(cur, ref, by = "TIME_PERIOD", value_cols = c("OBS_VALUE", "x"))
+		out_json(list(added = r$summary$added, removed = r$summary$removed,
+		              changed = r$summary$changed,
+		              changed_keys = I(as.character(r$changed$TIME_PERIOD))), id)
+	},
+
 	aggregate_weighted_mean = function(id) {
 		plain()
 		x <- as.data.frame(dw_use(fx("aggregate_input.csv")))
-		a <- aggregate_data_v2(x, value = "value", weight = "weight", by = "Region_Code",
+		a <- dw_aggregate_data_v2(x, value = "value", weight = "weight", by = "Region_Code",
 		                       method = "weighted_mean", global = TRUE, global_label = "WORLD")
 		out_csv(a, id)
 	},
@@ -986,7 +1240,7 @@ cases <- list(
 	aggregate_total = function(id) {
 		plain()
 		x <- as.data.frame(dw_use(fx("aggregate_total_input.csv")))
-		a <- aggregate_data_v2(x, value = "value", weight = "weight", by = "Region_Code",
+		a <- dw_aggregate_data_v2(x, value = "value", weight = "weight", by = "Region_Code",
 		                       method = "total", global = TRUE, global_label = "WORLD")
 		out_csv(a, id)
 	},
@@ -1005,7 +1259,7 @@ cases <- list(
 		                           simplifyVector = FALSE)
 		d <- file.path(work, id)
 		dir.create(d, showWarnings = FALSE, recursive = TRUE)
-		p <- create_profile(case$project, output_path = d, verbose = FALSE)
+		p <- dw_profile_create(case$project, output_path = d, verbose = FALSE)
 		src <- readLines(p, warn = FALSE)
 		src <- sub('^required_pkgs <- c\\(.*\\)$', 'required_pkgs <- c("yaml")', src)
 		writeLines(src, p)
@@ -1076,14 +1330,14 @@ cases <- list(
 		st <- character(0)
 		run(df1, in1)
 		st[1] <- dw_provenance_diff(NULL, p, verbose = FALSE)$status
-		prev <- dw_read_provenance(p, verbose = FALSE); run(df1, in1)
+		prev <- dw_provenance_read(p, verbose = FALSE); run(df1, in1)
 		st[2] <- dw_provenance_diff(prev, p, verbose = FALSE)$status
-		prev <- dw_read_provenance(p, verbose = FALSE); run(transform(df1, v = v * 10), in1)
+		prev <- dw_provenance_read(p, verbose = FALSE); run(transform(df1, v = v * 10), in1)
 		st[3] <- dw_provenance_diff(prev, p, warn = FALSE, verbose = FALSE)$status
-		prev <- dw_read_provenance(p, verbose = FALSE); run(df1, inp(c("a.csv", "c.csv"), c("aaa2", "ccc")))
+		prev <- dw_provenance_read(p, verbose = FALSE); run(df1, inp(c("a.csv", "c.csv"), c("aaa2", "ccc")))
 		r4 <- dw_provenance_diff(prev, p, verbose = FALSE)
 		st[4] <- r4$status
-		prev <- dw_read_provenance(p, verbose = FALSE); run(df1, NULL)
+		prev <- dw_provenance_read(p, verbose = FALSE); run(df1, NULL)
 		st[5] <- dw_provenance_diff(prev, p, verbose = FALSE)$status
 		out_json(list(statuses = I(st), inputs_added = I(r4$inputs_added),
 		              inputs_removed = I(r4$inputs_removed), inputs_changed = I(r4$inputs_changed)), id)
@@ -1305,7 +1559,7 @@ cases <- list(
 		plain()
 		x <- as.data.frame(dw_use(fx("aggregate_v1_input.csv")))
 		run <- function(method) {
-			a <- as.data.frame(aggregate_data(x, value = "value", weight = "weight", by = "Region_Code",
+			a <- as.data.frame(dw_aggregate_data(x, value = "value", weight = "weight", by = "Region_Code",
 			                                  method = method, pop.coverage = TRUE,
 			                                  country.coverage = TRUE))
 			cbind(method = method, a[, c("Region_Code", "Aggregate", "Pop_Covered", "Country_Coverage")])
@@ -1316,19 +1570,19 @@ cases <- list(
 	time_window_latest = function(id) {
 		plain()
 		x <- as.data.frame(dw_use(fx("time_window_input.csv")))
-		out_csv(apply_time_window(x, start_year = 2016, end_year = 2020,
+		out_csv(dw_apply_time_window(x, start_year = 2016, end_year = 2020,
 		                          exemptions = "CCC", exclusions = "DDD"), id)
 	},
 
 	agg_footnote = function(id) {
 		out_json(list(text = I(c(
-			generate_agg_footnote(12, 20, 0.625),
-			generate_agg_footnote(12, 20, 0.375),
-			generate_agg_footnote(12, 20, 0.8, start_year = 2015, end_year = 2020),
-			generate_agg_footnote(12, 20, 0.8, start_year = 2015),
-			generate_agg_footnote(12, 20, 0.8, start_year = 2015, end_year = 2020,
+			dw_generate_agg_footnote(12, 20, 0.625),
+			dw_generate_agg_footnote(12, 20, 0.375),
+			dw_generate_agg_footnote(12, 20, 0.8, start_year = 2015, end_year = 2020),
+			dw_generate_agg_footnote(12, 20, 0.8, start_year = 2015),
+			dw_generate_agg_footnote(12, 20, 0.8, start_year = 2015, end_year = 2020,
 			                      exemptions = c("AAA", "BBB"), exclusions = "CCC"),
-			generate_agg_footnote(12, 20, 0.8, exemptions = character(0))
+			dw_generate_agg_footnote(12, 20, 0.8, exemptions = character(0))
 		))), id)
 	},
 
@@ -1501,13 +1755,13 @@ cases <- list(
 		d <- file.path(work, id)
 		unlink(d, recursive = TRUE)
 		dir.create(file.path(d, "repo", ".git"), recursive = TRUE)
-		p <- create_profile("certproj", output_path = file.path(d, "repo"), verbose = FALSE)
-		good <- as.data.frame(review_profile(p, verbose = FALSE))
+		p <- dw_profile_create("certproj", output_path = file.path(d, "repo"), verbose = FALSE)
+		good <- as.data.frame(dw_profile_review(p, verbose = FALSE))
 		bare <- file.path(d, "bare.R")
 		writeLines("x <- 1", bare)
-		b <- as.data.frame(review_profile(bare, verbose = FALSE))
-		lax <- as.data.frame(review_profile(bare, require_dw_mode = FALSE, verbose = FALSE))
-		e <- tryCatch({review_profile(file.path(d, "absent.R"), verbose = FALSE); NULL},
+		b <- as.data.frame(dw_profile_review(bare, verbose = FALSE))
+		lax <- as.data.frame(dw_profile_review(bare, require_dw_mode = FALSE, verbose = FALSE))
+		e <- tryCatch({dw_profile_review(file.path(d, "absent.R"), verbose = FALSE); NULL},
 		              error = identity)
 		# R names its last check "Packages block", Python "Imports block": the same check.
 		chk <- sub("^Packages block$", "dependencies block", good$check)

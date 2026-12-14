@@ -1,0 +1,101 @@
+# Use case C: review someone's run.
+#
+# A producer has deposited two input files and an output on Teams, with a
+# copy on Z:. A reviewer copies the inputs into a local folder, checks them
+# against the deposit, takes a copy of the producer's output into the
+# sandbox, reruns the step, and compares the rerun with the producer's
+# output: the inputs recorded in the two provenance sidecars, then the
+# values.
+#
+# The deposit is the made-up one in conformance/fixtures/deposit/, and every
+# folder is temporary, so the script runs offline anywhere. Run it from the
+# repository root:
+#     Rscript examples/c-review-a-run/r.R
+# Twins: python.py and stata.do in this folder.
+
+library(csotoolkit)
+fixtures <- Sys.getenv("CSO_FIXTURES", "conformance/fixtures")
+dw_verbosity(verbose = FALSE)
+
+# The step under review: one row per country, the sum of its input values
+the_step <- function(files) {
+  rows <- do.call(rbind, lapply(files, read.csv))
+  out <- aggregate(Value ~ Country, data = rows, FUN = sum)
+  names(out) <- c("REF_AREA", "OBS_VALUE")
+  out
+}
+
+# 1. The folders: Teams (the deposit), its Z: copy, and the reviewer's
+#    sandbox and local input folder
+root <- tempfile("use_case_c_")
+teams <- file.path(root, "teams")
+sandbox <- file.path(root, "sandbox")
+local_inputs <- file.path(root, "local", "inputs")
+dir.create(teams, recursive = TRUE)
+dir.create(sandbox)
+file.copy(file.path(fixtures, "deposit", "teams", "inputs"), teams, recursive = TRUE)
+dwZDrive <- file.path(root, "z")
+dir.create(dwZDrive)
+dw_z_available <- TRUE
+teamsFolderCanonical <- teamsRawDataCanonical <- teamsWrkDataCanonical <- teams
+
+# 2. What the producer did: ran the step on the deposited inputs and saved
+#    the output with the inputs it used in its provenance sidecar
+dw_mode <- "producer"
+teamsFolder <- teamsRawData <- teamsWrkData <- teams
+deposited <- list.files(file.path(teams, "inputs"), pattern = "_20[0-9]{2}\\.csv$",
+                        recursive = TRUE, full.names = TRUE)
+producer_inputs <- data.frame(
+  file = sub(paste0(file.path(teams, "inputs"), "/"), "", deposited, fixed = TRUE),
+  sha256 = vapply(deposited, digest::digest, "", file = TRUE, algo = "sha256"),
+  row.names = NULL)
+dw_save(the_step(deposited), path = file.path(teams, "out", "totals.csv"),
+        metadata = list(inputs = producer_inputs))
+
+# 3. The reviewer's session: reads canonical folders, writes to the sandbox
+dw_mode <- "reviewer"
+teamsFolder <- teamsRawData <- teamsWrkData <- sandbox
+# A reviewer never calls a live API: the guard stops the session first
+live_api_refused <- inherits(try(dw_require_no_api(context = "xx/live_fetch"), silent = TRUE),
+                             "try-error")
+
+# 4. Copy the inputs from the deposit, then check them against it
+manifest <- dw_fetch_inputs(local_root = local_inputs, rel_dir = "inputs",
+                            pattern = "_20[0-9]{2}\\.csv$", teams_root = teams)
+check <- dw_check_deposit(file.path(local_inputs, manifest$file),
+                          local_root = local_inputs, rel_dir = "inputs",
+                          teams_root = teams)
+
+# 5. A copy of the producer's output in the sandbox, checked against Z:
+canonical_out <- file.path(teams, "out", "totals.csv")
+staged <- dw_stage(canonical_out)
+
+# 6. Rerun the step on the local inputs and save it in the sandbox, under
+#    its own name so it does not replace the staged copy
+rerun <- dw_save(the_step(file.path(local_inputs, manifest$file)),
+                 path = file.path(sandbox, "out", "totals_rerun.csv"),
+                 metadata = list(inputs = manifest[, c("file", "sha256")]))
+
+# 7. Same inputs? Same values? The two files are read here and passed as
+#    data frames: given a sandbox path, a reviewer's dw_use() reads the
+#    canonical copy first.
+previous <- dw_provenance_read(canonical_out)
+inputs <- dw_provenance_diff(previous, rerun)
+cmp <- dw_compare(read.csv(rerun), read.csv(staged), by = "REF_AREA",
+                  numeric_value_cols = "OBS_VALUE")
+profile <- dw_profile_diff(cmp, by = "REF_AREA", numeric_value_cols = "OBS_VALUE")
+
+result <- data.frame(
+  step = c("live_api_refused", "inputs_fetched", "inputs_match_deposit", "staged_in_sandbox",
+           "inputs_status", "inputs_changed", "rows_in_rerun", "added",
+           "removed", "changed"),
+  value = c(tolower(live_api_refused), nrow(manifest), tolower(all(check$ok)),
+            tolower(startsWith(normalizePath(staged), normalizePath(sandbox))),
+            inputs$status, tolower(isTRUE(inputs$inputs_changed)),
+            cmp$summary$current_rows, cmp$summary$added, cmp$summary$removed,
+            cmp$summary$changed))
+print(result)
+cat(profile$text, sep = "\n")
+if (nzchar(Sys.getenv("CSO_EXAMPLE_RESULT"))) {
+  write.csv(result, Sys.getenv("CSO_EXAMPLE_RESULT"), row.names = FALSE)
+}

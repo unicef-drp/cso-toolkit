@@ -1,8 +1,8 @@
 {
   "id": "aggregate_weighted_mean",
-  "title": "aggregate_data_v2 weighted means by region and for the world",
+  "title": "dw_aggregate_data_v2 weighted means by region and for the world",
   "surface": [
-    "aggregate_data_v2"
+    "dw_aggregate_data_v2"
   ],
   "kind": "values",
   "fixtures": [
@@ -17,15 +17,12 @@
   ],
   "tolerance": 1e-09,
   "rows": 3,
+  "reference": "expected",
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no aggregate_data_v2."
-    }
-  },
+  "gaps": {},
   "divergences": {}
 }

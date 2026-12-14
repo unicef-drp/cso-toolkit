@@ -47,7 +47,7 @@ A tibble with columns `REF_AREA`, `TIME_PERIOD`,
 \description{
 Convenience wrapper around [dw_api_fetch()] for the World Bank
 total-population indicator (`SP.POP.TOTL`).  Returns a tidy tibble
-suitable for use as a weight column in [aggregate_data_v2()] or for
+suitable for use as a weight column in [dw_aggregate_data_v2()] or for
 merging directly into a country-level dataset.
 }
 \details{
@@ -56,14 +56,24 @@ per country is returned.  When a specific year (or vector of years)
 is supplied, the tibble is filtered to that subset.
 }
 \examples{
+# Read the cached World Bank population; here the cache is written by
+# hand in a temporary root, and the network is off
+root <- tempfile("pop_")
+dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
+write.csv(data.frame(iso3c = c("BFA", "MLI", "BFA"), date = c(2022, 2022, 2023),
+                     value = c(22e6, 22e6, 23e6)),
+          file.path(root, "_apis", "wb", "wb_population_sp_pop_totl.csv"),
+          row.names = FALSE)
+teamsRawData <- root; teamsRawDataCanonical <- root; dw_apis_allowed <- FALSE
+
+# The latest year per country, then one year and one country
+dw_pop(verbose = FALSE)
+dw_pop(year = 2022, countries = "MLI", verbose = FALSE)
+rm(teamsRawData, teamsRawDataCanonical, dw_apis_allowed)
+
 \dontrun{
-# All countries, latest year
+# In a producer session with dw_apis_allowed, a missing cache is fetched
 pop <- dw_pop()
-
-# All countries, 2023 only
-pop_2023 <- dw_pop(year = 2023)
-
-# Specific country list
 pop_sahel <- dw_pop(countries = c("BFA", "MLI", "NER", "TCD"))
 }
 }

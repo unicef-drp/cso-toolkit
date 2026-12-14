@@ -45,6 +45,16 @@ Thin wrapper around `dplyr::left_join` that warns when the actual
 cardinality of `by` on the left or right side disagrees with the
 declared `how`. Inspired by Stata's `merge m:1 / 1:1 / 1:m / m:m`.
 }
+\examples{
+obs <- data.frame(REF_AREA    = c("AAA", "AAA", "BBB"),
+                  TIME_PERIOD = c(2020, 2021, 2020),
+                  OBS_VALUE   = c(1, 2, 3))
+regions <- data.frame(REF_AREA = c("AAA", "BBB"),
+                      region   = c("North", "South"))
+
+# Many observations per country, one region per country
+dw_merge(obs, regions, by = "REF_AREA", how = "m:1")
+}
 \seealso{
 [dw_use()] (used to materialise `using` when a path is
 supplied); [dw_compare()] for a row-level diff.
@@ -53,12 +63,14 @@ Other io:
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
 \code{\link{dw_default_unicef_allowlist}()},
-\code{\link{dw_diff_profile}()},
+\code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
 \code{\link{dw_isid}()},
+\code{\link{dw_map_drive}()},
+\code{\link{dw_mkdir}()},
 \code{\link{dw_provenance_diff}()},
-\code{\link{dw_read_provenance}()},
+\code{\link{dw_provenance_read}()},
 \code{\link{dw_resolve_path}()},
 \code{\link{dw_root}()},
 \code{\link{dw_save}()},

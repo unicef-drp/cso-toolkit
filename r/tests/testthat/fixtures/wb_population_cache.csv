@@ -1,0 +1,11 @@
+iso3c,iso2c,country,date,value
+AAA,AA,Alpha,2020,100
+AAA,AA,Alpha,2021,110
+AAA,AA,Alpha,2022,
+BBB,BB,Beta,2019,50
+BBB,BB,Beta,2020,100
+BBB,BB,Beta,2022,55
+CCC,CC,Gamma,2019,70
+CCC,CC,Gamma,x2021,80
+DDD,DD,Delta,2021,n/a
+,,Region,2021,999

@@ -2,7 +2,8 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `cso_toolkit_check` | Yes | Yes | n/a (update by hand; see Vendoring and updates) |
-| `cso_toolkit_diff` | Yes | Yes | n/a |
-| `cso_toolkit_pull` | Yes | Yes | n/a |
-| `cso_toolkit_sync` | Yes | Yes | n/a |
+| `cso_toolkit_check` | Yes | Yes | Yes: `cso_toolkit_check [tag]` returns the versions and `r(behind_target)` in `r()`; `noquiet` prints the box |
+| `cso_toolkit_diff` | Yes | Yes | Yes: the frame in `r()`; `toolkitsource()` names the local clone |
+| `cso_toolkit_pull` | Yes | Yes | Yes: `dryrun`, `noconfirm` (never interactive) and `allowdowngrade` |
+| `cso_toolkit_sync` | Yes | Yes | Yes: the pull to the target with the release notes in `r(news#)` |
+| `cso_toolkit_update` | Yes | Yes | Yes: the branch, the commit and the PR text in `r()`; `testcommand()` or `notest` |

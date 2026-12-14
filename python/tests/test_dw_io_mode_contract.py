@@ -18,13 +18,11 @@ import pytest
 
 import cso_toolkit as m
 from cso_toolkit import _state
+from cso_test_helpers import assert_envelope
 
 
 def _envelope(exc, fn="dw_save"):
-    msg = str(exc)
-    assert msg.startswith(f"[cso_toolkit.{fn}] "), msg[:160]
-    assert "Fix:" in msg, msg[:300]
-    return msg
+    return assert_envelope(exc, fn)
 
 
 def _files(root: Path) -> list:

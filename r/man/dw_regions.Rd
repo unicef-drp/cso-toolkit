@@ -30,7 +30,7 @@ by `by`.}
 treated as an existing column in `data`.}
 
 \item{method}{Character.  Aggregation method forwarded to
-[aggregate_data_v2()].  Default `"weighted_mean"`.}
+[dw_aggregate_data_v2()].  Default `"weighted_mean"`.}
 
 \item{taxonomy}{The old name of `groupings`: grouping codes to
 aggregate to, or `NULL` (default) for every grouping.}
@@ -65,6 +65,19 @@ to v0.14.0.  It still works: it warns once a session, passes
 [dw_aggregate_groupings()] returns.  It will be removed in a later
 minor release.  The groups it aggregates to are not all regions
 (income groups, small island developing States), hence the new name.
+}
+\examples{
+\dontrun{
+national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
+
+# Old name: still works, and warns once a session
+out <- dw_regions(national, value = "OBS_VALUE",
+                  taxonomy = "UNICEF_REP_REG_GLOBAL")
+
+# The call to write instead
+out <- dw_aggregate_groupings(national, value = "OBS_VALUE",
+                              groupings = "UNICEF_REP_REG_GLOBAL")
+}
 }
 \seealso{
 [dw_aggregate_groupings()], the function to call.

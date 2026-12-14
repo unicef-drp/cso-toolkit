@@ -39,7 +39,7 @@ _STATUS_COLS = ["file", "path", "sha256", "origin", "teams", "z"]
 
 
 def _say(fn: str, verbose: Optional[bool], *parts: str) -> None:
-    if verbose is None or verbose:
+    if _state._vd(verbose)[0]:
         print(f"[cso_toolkit.{fn}] " + "".join(parts))
 
 
@@ -174,7 +174,9 @@ def dw_check_deposit(
     stop_on_fail
         Raise when any file fails (default). ``False`` returns the report.
     verbose, debug
-        Progress messages (default on) and troubleshooting detail.
+        Progress messages and troubleshooting detail. ``None`` follows the
+        session switch set by :func:`dw_verbosity` (progress on, detail off
+        when unset); debug implies verbose.
 
     Returns
     -------
@@ -190,7 +192,25 @@ def dw_check_deposit(
     ValueError
         A path lies outside ``local_root``, or (with ``stop_on_fail``) a file
         is missing from the deposit or differs from a deposited copy.
+
+    Examples
+    --------
+    The local inputs match the copies deposited on Teams:
+
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> root = Path(tempfile.mkdtemp())
+    >>> rel = "02_inputs/targets"
+    >>> for side in ("teams", "local"):
+    ...     _ = (root / side / rel).mkdir(parents=True)
+    ...     _ = (root / side / rel / "targets_2024.csv").write_text("REF_AREA,target\\nAAA,10\\n")
+    >>> res = dw_check_deposit([root / "local" / rel / "targets_2024.csv"],
+    ...                        local_root=root / "local" / rel, rel_dir=rel,
+    ...                        teams_root=str(root / "teams"), verbose=False)
+    >>> res[["file", "teams", "ok"]].values.tolist()
+    [['targets_2024.csv', 'match', True]]
     """
+    verbose, debug = _state._vd(verbose, debug)  # None follows dw_verbosity(); debug implies verbose
     dirs = _deposit_dirs(rel_dir, teams_root, z_root)
     if debug:
         _say("dw_check_deposit", True, f"teams={dirs['teams']} | z={dirs['z']}")
@@ -295,7 +315,25 @@ def dw_fetch_inputs(
         deposit or differs from it (from :func:`dw_check_deposit`).
     OSError
         A copy could not be verified.
+
+    Examples
+    --------
+    A deposited input on Teams, an empty local folder, both made here:
+
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> root = Path(tempfile.mkdtemp())
+    >>> rel = "02_inputs/targets"
+    >>> _ = (root / "teams" / rel).mkdir(parents=True)
+    >>> _ = (root / "teams" / rel / "targets_2024.csv").write_text("REF_AREA,target\\nAAA,10\\n")
+    >>> manifest = dw_fetch_inputs(local_root=root / "local", rel_dir=rel, pattern=r"\\.csv$",
+    ...                            teams_root=str(root / "teams"), verbose=False)
+    >>> manifest[["file", "origin"]].values.tolist()
+    [['targets_2024.csv', 'copied from Teams']]
+    >>> (root / "local" / "targets_2024.csv").exists()
+    True
     """
+    verbose, debug = _state._vd(verbose, debug)  # None follows dw_verbosity(); debug implies verbose
     local_root = str(local_root)
     dirs = _deposit_dirs(rel_dir, teams_root, z_root)
     if debug:

@@ -51,13 +51,13 @@ test_that("the report preamble and the generated headers name the same user", {
   d <- withr::local_tempdir()
   f <- file.path(d, "in.csv")
   writeLines(c("REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE", "AAA,2019,ED_1,12.5"), f)
-  generate_markdown_report(f, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
+  dw_generate_markdown_report(f, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
                            output_path = d, verbose = FALSE)
   expect_true(any(readLines(file.path(d, "in.md")) == "- **User**: lg"))
 
-  s <- create_sector_script("Water", "ws", base_dir = d, verbose = FALSE)
+  s <- dw_create_sector_script("Water", "ws", base_dir = d, verbose = FALSE)
   expect_true(any(readLines(s) == "# Author   : lg"))
 
-  p <- create_profile("proj-x", output_path = d, verbose = FALSE)
+  p <- dw_profile_create("proj-x", output_path = d, verbose = FALSE)
   expect_true(any(readLines(p) == "# Author : lg"))
 })

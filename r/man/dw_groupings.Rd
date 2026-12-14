@@ -41,8 +41,9 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \value{
 A tibble with one row per group and member country, sorted by
   grouping, group and country: `GROUPING`, `GROUP`, `GROUP_NAME`,
-  `REF_AREA` (ISO3) and `derived` (`TRUE` for a row made by one of the
-  three rules).
+  `REF_AREA` (ISO3), `REF_AREA_NAME` (the country's UNICEF name, or
+  `""`) and `derived` (`TRUE` for a row made by one of the three
+  rules).
 }
 \description{
 Returns one row per group and member country, for every grouping of
@@ -82,6 +83,15 @@ group: where the release names a group differently on different rows
 (`UNSDG_LDC` is "LDC Africa", "LDC Asia" and so on), the name is the
 words those names share at the start ("LDC").
 
+`REF_AREA_NAME` is the country's name in the release's
+`unicef_country_name`, one name per ISO3 code, the same on every row
+of the country and on the derived rows.  The name each source gives a
+country (`native_country_name`) is not used, because it differs
+between sources.  A code the release gives no UNICEF name has `""`,
+and no other name is put in its place: the default release has 16
+such codes, and `unique(map$REF_AREA[map$REF_AREA_NAME == ""])` lists
+them.
+
 With `derive = TRUE`, three gaps of the release are filled by rule, and
 the rows are marked `derived`.  The rules are temporary: each applies
 only while the release gives the group or the member no ISO3 code.
@@ -94,15 +104,34 @@ only while the release gives the group or the member no ISO3 code.
 }
 }
 \examples{
+# A made-up release with one grouping, frozen in a temporary folder (the
+# real release is fetched once in producer mode and deposited)
+root <- tempfile("release_")
+ref <- strrep("a", 40)
+f <- file.path(root, "raw.githubusercontent.com", "unicef-drp",
+               "Country-and-Region-Metadata-API-DB", ref, "country_region.csv")
+dir.create(dirname(f), recursive = TRUE)
+write.csv(data.frame(is_latest = "True", unicef_root_code = "MY_REGIONS",
+                     unicef_aggregate_code = c("NORTH", "NORTH", "SOUTH"),
+                     country_iso3 = c("BFA", "MLI", "NER"),
+                     native_aggregate_name = c("North", "North", "South"),
+                     native_country_name = "",
+                     unicef_country_name = c("Burkina Faso", "Mali", "Niger")),
+          f, row.names = FALSE)
+jsonlite::write_json(list(sha256 = digest::digest(file = f, algo = "sha256")),
+                     paste0(f, ".provenance.json"), auto_unbox = TRUE)
+dw_frozen_root <- root
+old <- options(dw.grouping_ref = ref)
+
+dw_groupings(verbose = FALSE)
+options(old)
+rm(dw_frozen_root)
+
 \dontrun{
-# Every grouping
-map <- dw_groupings()
-
-# The UNICEF reporting regions only
-unicef <- dw_groupings("UNICEF_REP_REG_GLOBAL")
-
-# The release as published, without the derived rows
-as_released <- dw_groupings(derive = FALSE)
+# With the default release
+map <- dw_groupings()                              # every grouping
+unicef <- dw_groupings("UNICEF_REP_REG_GLOBAL")    # one grouping
+as_released <- dw_groupings(derive = FALSE)        # without the derived rows
 }
 }
 \seealso{

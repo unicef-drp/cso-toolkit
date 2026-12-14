@@ -1,4 +1,4 @@
-# Tests for the "total" method added to aggregate_data_v2() in v0.4.10.
+# Tests for the "total" method added to dw_aggregate_data_v2() in v0.4.10.
 # "total" returns an additive count/stock total (sum(value)) for person-count
 # indicators (mg refugees/IDPs/migrant-stock, dm population/births), as opposed
 # to the existing "sum" method which returns a population-weighted rate.
@@ -11,7 +11,7 @@ test_that('method = "total" returns the additive sum of values per group and glo
     weight      = c(10, 20, 5, 5),
     stringsAsFactors = FALSE
   )
-  out <- aggregate_data_v2(df, value = "value", weight = "weight",
+  out <- dw_aggregate_data_v2(df, value = "value", weight = "weight",
                            by = "Region_Code", method = "total",
                            global = TRUE, global_label = "WORLD")
   agg <- stats::setNames(out$Aggregate, out$Region_Code)
@@ -28,7 +28,7 @@ test_that('method = "total" ignores the weight scale (unlike "sum")', {
     weight      = c(1, 1000),
     stringsAsFactors = FALSE
   )
-  out <- aggregate_data_v2(df, value = "value", weight = "weight",
+  out <- dw_aggregate_data_v2(df, value = "value", weight = "weight",
                            by = "Region_Code", method = "total", global = FALSE)
   expect_equal(out$Aggregate[out$Region_Code == "R1"], 100)
 })
@@ -41,7 +41,7 @@ test_that('existing "sum" method still returns the population-weighted rate (reg
     weight      = c(10, 30),
     stringsAsFactors = FALSE
   )
-  out <- aggregate_data_v2(df, value = "value", weight = "weight",
+  out <- dw_aggregate_data_v2(df, value = "value", weight = "weight",
                            by = "Region_Code", method = "sum", global = FALSE)
   # (50 + 50) / (10 + 30) * 100 = 250
   expect_equal(out$Aggregate[out$Region_Code == "R1"], 250)
@@ -55,7 +55,7 @@ test_that('method = "total" drops NA values (na.rm) and totals the rest', {
     weight      = c(10, 10, 10),
     stringsAsFactors = FALSE
   )
-  out <- aggregate_data_v2(df, value = "value", weight = "weight",
+  out <- dw_aggregate_data_v2(df, value = "value", weight = "weight",
                            by = "Region_Code", method = "total", global = FALSE)
   expect_equal(out$Aggregate[out$Region_Code == "R1"], 300)
 })

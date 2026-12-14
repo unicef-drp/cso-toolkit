@@ -1,8 +1,8 @@
 {
   "id": "agg_footnote",
-  "title": "generate_agg_footnote builds the same text: coverage rounded half to even, year prefix only with both years, exemption and exclusion suffixes only when non-empty",
+  "title": "dw_generate_agg_footnote builds the same text: coverage rounded half to even, year prefix only with both years, exemption and exclusion suffixes only when non-empty",
   "surface": [
-    "generate_agg_footnote"
+    "dw_generate_agg_footnote"
   ],
   "kind": "json",
   "fixtures": [],
@@ -18,13 +18,9 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no generate_agg_footnote."
-    }
-  },
+  "gaps": {},
   "divergences": {}
 }

@@ -1,6 +1,6 @@
 #-------------------------------------------------------------------
 # 00_functions/dw_io.R
-# Toolkit version: 0.15.0
+# Toolkit version: 0.16.0
 # Purpose: Uniform read/write helpers for DW-Production R scripts.
 # Auto-dispatch by file extension; supports every IO form the
 # sector scripts currently use; enforces the reviewer/producer
@@ -77,23 +77,117 @@
 # session default); functions resolve once via .dw_vd() and emit with .dw_msg()
 # (verbose) / .dw_dbg() (debug).
 
+#' Resolve a function's `verbose` argument
+#'
+#' @param verbose `TRUE`, `FALSE`, or `NULL` to take the session default
+#'   (`options(dw.verbose = )`, `TRUE` when unset).
+#' @return `TRUE` or `FALSE`.
+#' @keywords internal
+#' @noRd
 .dw_v <- function(verbose = NULL)
 	if (is.null(verbose)) isTRUE(getOption("dw.verbose", TRUE)) else isTRUE(verbose)
 
+#' Resolve a function's `debug` argument
+#'
+#' @param debug `TRUE`, `FALSE`, or `NULL` to take the session default
+#'   (`options(dw.debug = )`, `FALSE` when unset).
+#' @return `TRUE` or `FALSE`.
+#' @keywords internal
+#' @noRd
 .dw_d <- function(debug = NULL)
 	if (is.null(debug)) isTRUE(getOption("dw.debug", FALSE)) else isTRUE(debug)
 
-# Resolve both at once; debug implies verbose. Returns list(v=, d=).
+#' Resolve `verbose` and `debug` at once
+#'
+#' Debug implies verbose.
+#'
+#' @param verbose,debug As in [.dw_v()] and [.dw_d()].
+#' @return `list(v = , d = )`, both `TRUE` or `FALSE`.
+#' @keywords internal
+#' @noRd
 .dw_vd <- function(verbose = NULL, debug = NULL) {
 	d <- .dw_d(debug)
 	list(v = (.dw_v(verbose) || d), d = d)
 }
 
+#' Emit a progress message in the toolkit's envelope
+#'
+#' @param fn The calling function's name, for the `[cso_toolkit.<fn>]` prefix.
+#' @param ... The message parts, pasted as [message()] pastes them.
+#' @param v The resolved verbose flag; nothing is emitted unless it is `TRUE`.
+#' @return `NULL`, invisibly.
+#' @keywords internal
+#' @noRd
 .dw_msg <- function(fn, ..., v = TRUE)
 	if (isTRUE(v)) message("[cso_toolkit.", fn, "] ", ...)
 
+#' Emit a debug message in the toolkit's envelope
+#'
+#' @param fn The calling function's name, for the `[cso_toolkit.<fn>:debug]`
+#'   prefix.
+#' @param ... The message parts, pasted as [message()] pastes them.
+#' @param d The resolved debug flag; nothing is emitted unless it is `TRUE`.
+#' @return `NULL`, invisibly.
+#' @keywords internal
+#' @noRd
 .dw_dbg <- function(fn, ..., d = FALSE)
 	if (isTRUE(d)) message("[cso_toolkit.", fn, ":debug] ", ...)
+
+#' Old names of renamed functions
+#'
+#' Up to v0.15.0 these functions had other names. They were renamed so that
+#' every exported function starts with \code{dw_} and a family of functions puts
+#' the family first (\code{dw_profile_*}, \code{dw_provenance_*}). The old names still
+#' work: each runs the function under its new name, with the same arguments,
+#' and warns once a session. They will be removed in a later minor release.
+#'
+#' \tabular{ll}{
+#'    Old name \tab New name \cr
+#'    \code{aggregate_data()} \tab \code{\link[=dw_aggregate_data]{dw_aggregate_data()}} \cr
+#'    \code{aggregate_data_v2()} \tab \code{\link[=dw_aggregate_data_v2]{dw_aggregate_data_v2()}} \cr
+#'    \code{apply_time_window()} \tab \code{\link[=dw_apply_time_window]{dw_apply_time_window()}} \cr
+#'    \code{generate_agg_footnote()} \tab \code{\link[=dw_generate_agg_footnote]{dw_generate_agg_footnote()}} \cr
+#'    \code{generate_markdown_report()} \tab \code{\link[=dw_generate_markdown_report]{dw_generate_markdown_report()}} \cr
+#'    \code{process_all_csv_files()} \tab \code{\link[=dw_process_all_csv_files]{dw_process_all_csv_files()}} \cr
+#'    \code{create_sector_script()} \tab \code{\link[=dw_create_sector_script]{dw_create_sector_script()}} \cr
+#'    \code{test_scripts()} \tab \code{\link[=dw_test_scripts]{dw_test_scripts()}} \cr
+#'    \code{create_profile()} \tab \code{\link[=dw_profile_create]{dw_profile_create()}} \cr
+#'    \code{dw_create_profile()} \tab \code{\link[=dw_profile_create]{dw_profile_create()}} \cr
+#'    \code{review_profile()} \tab \code{\link[=dw_profile_review]{dw_profile_review()}} \cr
+#'    \code{dw_review_profile()} \tab \code{\link[=dw_profile_review]{dw_profile_review()}} \cr
+#'    \code{dw_read_provenance()} \tab \code{\link[=dw_provenance_read]{dw_provenance_read()}} \cr
+#'    \code{dw_diff_profile()} \tab \code{\link[=dw_profile_diff]{dw_profile_diff()}} \cr
+#' }
+#'
+#' @name csotoolkit-deprecated
+#' @keywords internal
+NULL
+
+# Old names that have already warned in this session (dw_regions() and the
+# names renamed in #363). Each file with an old name also carries a guarded
+# copy of this line and of .dw_deprecate_once(), so that a file sourced on
+# its own keeps its old names working; the guard keeps a later file from
+# emptying the list.
+if (!exists(".dw_deprecated_seen", inherits = FALSE)) .dw_deprecated_seen <- new.env(parent = emptyenv())
+
+#' Warn, once a session, that a function's old name is deprecated
+#'
+#' Each old name is defined next to its function as a copy of it whose body
+#' starts with this call, so it takes the same arguments and does the same.
+#'
+#' @param old,new The old and the new name, without parentheses.
+#' @return `NULL`, invisibly.
+#' @keywords internal
+#' @noRd
+.dw_deprecate_once <- function(old, new) {
+	if (!isTRUE(.dw_deprecated_seen[[old]])) {
+		assign(old, TRUE, envir = .dw_deprecated_seen)
+		warning(sprintf(paste0("[cso_toolkit.%s] %s() is deprecated; use %s(), the same function under its new name.\n",
+		                       "  Fix: rename the call to %s(). %s() will be removed in a later minor release."),
+		                old, old, new, new, old), call. = FALSE)
+	}
+	invisible(NULL)
+}
 
 #' Set toolkit verbosity for the session
 #'
@@ -104,6 +198,17 @@
 #'   Because `debug` implies `verbose`, `verbose` reads `TRUE` whenever `debug`
 #'   is `TRUE`, even if you passed `verbose = FALSE` alongside it.
 #' @family io
+#' @examples
+#' # Quiet the progress messages for the session; keep what was in effect
+#' old <- list(verbose = getOption("dw.verbose", TRUE),
+#'             debug   = getOption("dw.debug", FALSE))
+#' dw_verbosity(verbose = FALSE)
+#'
+#' # Troubleshooting detail (debug implies verbose)
+#' dw_verbosity(debug = TRUE)
+#'
+#' # Put the session back
+#' dw_verbosity(verbose = old$verbose, debug = old$debug)
 #' @export
 dw_verbosity <- function(verbose = NULL, debug = NULL) {
 	if (!is.null(verbose)) options(dw.verbose = isTRUE(verbose))
@@ -113,6 +218,13 @@ dw_verbosity <- function(verbose = NULL, debug = NULL) {
 	invisible(list(verbose = eff$v, debug = eff$d))
 }
 
+#' Stop unless a package needed for a file format is installed
+#'
+#' @param pkg The package name.
+#' @return `TRUE`, invisibly; an error naming the package and the
+#'   `install.packages()` call when it is not installed.
+#' @keywords internal
+#' @noRd
 .require <- function(pkg) {
 	if (!requireNamespace(pkg, quietly = TRUE)) {
 		stop(sprintf(
@@ -237,6 +349,16 @@ dw_verbosity <- function(verbose = NULL, debug = NULL) {
 #' @param debug Logical or `NULL`. Emit resolution detail for
 #'   troubleshooting. `NULL` (default) inherits `getOption("dw.debug", FALSE)`.
 #'   See [dw_verbosity()].
+#' @examples
+#' teamsWrkData <- file.path(tempdir(), "wrk")
+#' dw_root("wrk")
+#' rm(teamsWrkData)
+#'
+#' \dontrun{
+#' # After the profile has run: the working-data root for this session's
+#' # mode (the canonical deposit for a producer, the sandbox for a reviewer)
+#' file.path(dw_root("raw"), "_apis")
+#' }
 #' @export
 dw_root <- function(kind = c("wrk", "raw", "meta"), debug = NULL) {
 	r <- .dw_root_for(kind)
@@ -270,10 +392,10 @@ dw_root <- function(kind = c("wrk", "raw", "meta"), debug = NULL) {
 #' @return Character. Absolute filesystem path.
 #'
 #' @examples
-#' \dontrun{
+#' teamsWrkData <- file.path(tempdir(), "wrk")
 #' dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 #' dw_resolve_path(path = "ed/dw_ed_edu.csv", kind = "wrk")
-#' }
+#' rm(teamsWrkData)
 #' @seealso [dw_is_canonical()] to test whether a resolved path lies under
 #' a canonical root; [dw_save()] and [dw_use()] which call this helper
 #' internally.
@@ -357,6 +479,15 @@ dw_resolve_path <- function(path = NULL, name = NULL, sector = NULL,
 #' @param debug Logical or `NULL`. Emit resolution detail for
 #'   troubleshooting. `NULL` (default) inherits `getOption("dw.debug", FALSE)`.
 #'   See [dw_verbosity()].
+#' @examples
+#' # A temporary file is never under a canonical root
+#' dw_is_canonical(tempfile(fileext = ".csv"))
+#'
+#' \dontrun{
+#' # After the profile has run: TRUE in a producer session
+#' dw_is_canonical(dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed",
+#'                                 kind = "wrk"))
+#' }
 #' @export
 dw_is_canonical <- function(path, debug = NULL) {
 	d <- .dw_d(debug)
@@ -420,7 +551,7 @@ dw_is_canonical <- function(path, debug = NULL) {
 #' rely on a v0.4.0+ contract (e.g. network-first reviewer reads,
 #' mirror-to-both producer writes).
 #'
-#' @return Character. Currently `"0.15.0"`.
+#' @return Character. Currently `"0.16.0"`.
 #'
 #' @examples
 #' if (utils::compareVersion(dw_toolkit_version(), "0.4.0") < 0) {
@@ -435,8 +566,8 @@ dw_is_canonical <- function(path, debug = NULL) {
 #'   See [dw_verbosity()].
 #' @export
 dw_toolkit_version <- function(debug = NULL) {
-	.dw_dbg("dw_toolkit_version", "vendored tag = 0.15.0", d = .dw_d(debug))
-	"0.15.0"
+	.dw_dbg("dw_toolkit_version", "vendored tag = 0.16.0", d = .dw_d(debug))
+	"0.16.0"
 }
 
 # ============================================================================
@@ -719,6 +850,28 @@ dw_toolkit_version <- function(debug = NULL) {
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @examples
+#' # A Teams file and its Z: copy, both made here in a temporary folder
+#' root <- tempfile("verify_z_")
+#' for (side in c("teams", "z")) {
+#'   dir.create(file.path(root, side), recursive = TRUE)
+#'   writeLines(c("REF_AREA,OBS_VALUE", "AAA,1"),
+#'              file.path(root, side, "dw_ed_edu.csv"))
+#' }
+#' teamsFolderCanonical <- file.path(root, "teams")
+#' dwZDrive <- file.path(root, "z")
+#' dw_z_available <- TRUE
+#' p <- file.path(root, "teams", "dw_ed_edu.csv")
+#' dw_verify_z(p, verbose = FALSE)$status
+#' dw_verify_z(p, compare = "sha256", verbose = FALSE)$status
+#' rm(teamsFolderCanonical, dwZDrive, dw_z_available)
+#'
+#' \dontrun{
+#' # On a producer laptop, after the profile has run
+#' p <- dw_resolve_path(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
+#' res <- dw_verify_z(p, compare = "sha256")
+#' if (res$status == "sha256_mismatch") stop("Z: copy differs: ", p)
+#' }
 #' @export
 dw_verify_z <- function(path, compare = c("size", "sha256"), verbose = NULL, debug = NULL) {
 	compare <- match.arg(compare)
@@ -771,12 +924,8 @@ dw_verify_z <- function(path, compare = c("size", "sha256"), verbose = NULL, deb
 #' of duplicates when it fails.
 #'
 #' @examples
-#' \dontrun{
-#' library(dplyr)
 #' df <- data.frame(REF_AREA = c("AGO", "BFA"), value = c(1, 2))
 #' dw_isid(df, keys = "REF_AREA")
-#' }
-#'
 #' @seealso [dw_save()] (auto-invokes `dw_isid` when an `isid =` argument
 #' is passed).
 #' @family io
@@ -969,16 +1118,25 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' @return Invisibly, the resolved output `path`.
 #'
 #' @examples
+#' teamsWrkData <- file.path(tempfile("save_"), "wrk")
+#' out <- dw_save(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)),
+#'                name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
+#'                isid = "REF_AREA", metadata = list(vintage = "2026-05"),
+#'                verbose = FALSE)
+#' basename(out)
+#' file.exists(paste0(out, ".provenance.json"))
+#' rm(teamsWrkData)
+#'
 #' \dontrun{
 #' dw_save(edu_sdg_uis,
-#' name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
-#' isid = c("DATAFLOW", "REF_AREA", "INDICATOR", "TIME_PERIOD"),
-#' metadata = list(
-#' title = "Education indicators -- UNICEF DW format",
-#' producer = "01_dw_prep/012_codes/ed/02_aggregate_uis_sdg.R",
-#' sources = c("UIS bulk SDG_092025", "WPP 2024"),
-#' vintage = "2026-05"
-#' ))
+#'         name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
+#'         isid = c("DATAFLOW", "REF_AREA", "INDICATOR", "TIME_PERIOD"),
+#'         metadata = list(
+#'           title = "Education indicators -- UNICEF DW format",
+#'           producer = "01_dw_prep/012_codes/ed/02_aggregate_uis_sdg.R",
+#'           sources = c("UIS bulk SDG_092025", "WPP 2024"),
+#'           vintage = "2026-05"
+#'         ))
 #' }
 #' @seealso [dw_use()] for the read counterpart; [dw_isid()] for the
 #' uniqueness check; [dw_verify_z()] for the Z: mirror integrity check;
@@ -1266,7 +1424,7 @@ dw_save <- function(x,
 	if (is_producer) {
 		sidecar <- paste0(path, ".provenance.json")
 		if (!is.na(teams_mirror)) {
-			.dw_mirror_to_teams(path, teams_mirror)
+			.dw_mirror_to_teams(path, teams_mirror, verbose = v)
 			if (file.exists(sidecar)) {
 				.dw_mirror_to_teams(sidecar,
 				 paste0(teams_mirror, ".provenance.json"),
@@ -1274,7 +1432,7 @@ dw_save <- function(x,
 			}
 		}
 		if (!is.na(z_mirror)) {
-			.dw_copy_to_z(path, z_mirror)
+			.dw_copy_to_z(path, z_mirror, verbose = v)
 			if (file.exists(sidecar)) {
 				.dw_copy_to_z(sidecar,
 				 paste0(z_mirror, ".provenance.json"),
@@ -1287,7 +1445,7 @@ dw_save <- function(x,
 	# When `allow_canonical_write = TRUE` and `is_canon`, the primary
 	# IS the canonical artifact; only Z: needs a separate mirror.
 	if (is_canon && isTRUE(allow_canonical_write)) {
-		.dw_mirror_to_z(path)
+		.dw_mirror_to_z(path, verbose = v)
 	}
 
 	invisible(path)
@@ -1591,20 +1749,18 @@ dw_save <- function(x,
 #' `as` shape.
 #'
 #' @examples
+#' teamsWrkData <- file.path(tempfile("use_"), "wrk")
+#' dw_save(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)),
+#'         name = "dw_ed_edu.csv", sector = "ed", kind = "wrk", verbose = FALSE)
+#' dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk", verbose = FALSE)
+#'
+#' # A strict column subset
+#' names(dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
+#'              cols = "OBS_VALUE", verbose = FALSE))
+#' rm(teamsWrkData)
+#'
 #' \dontrun{
-#' # Default: read everything
-#' warehouse <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
-#'
-#' # Strict column subset (v0.4.3+: parquet / dta now correctly pass through
-#' # to all columns when `cols` is NULL; explicit `cols` still errors if a
-#' # requested name is missing from the file's schema).
-#' df <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk",
-#'              cols = c("REF_AREA", "OBS_VALUE"))
-#'
-#' # Lenient column subset (v0.4.3+): intersect the request with the file's
-#' # actual schema before the read. Use this instead of
-#' # `cols = dplyr::any_of(c(...))` -- `any_of()` errors at the top level
-#' # under tidyselect >= 1.2.0.
+#' # Lenient column subset: intersect the request with the file's schema
 #' df <- dw_use(name = "dw_nut_country_series.parquet", sector = "nt",
 #'              cols = c("REF_AREA", "INDICATOR", "MAYBE_PRESENT_COL"),
 #'              cols_lenient = TRUE)
@@ -1805,6 +1961,34 @@ dw_use <- function(path = NULL,
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @examples
+#' # A reviewer session whose sandbox, Teams and Z: folders are made here
+#' root <- tempfile("stage_")
+#' for (side in c("teams", "z")) {
+#'   dir.create(file.path(root, side, "ed"), recursive = TRUE)
+#'   writeLines(c("REF_AREA,OBS_VALUE", "AAA,1"),
+#'              file.path(root, side, "ed", "dw_ed_edu.csv"))
+#' }
+#' sandbox <- file.path(root, "sandbox")
+#' teams   <- file.path(root, "teams")
+#' dw_mode <- "reviewer"
+#' dwZDrive <- file.path(root, "z")
+#' dw_z_available <- TRUE
+#' teamsFolder <- sandbox; teamsFolderCanonical <- teams
+#' teamsRawData <- sandbox; teamsRawDataCanonical <- teams
+#' teamsWrkData <- sandbox; teamsWrkDataCanonical <- teams
+#'
+#' # The first call copies the canonical file into the sandbox; later calls
+#' # check its hash
+#' p <- dw_stage(file.path(teams, "ed", "dw_ed_edu.csv"), verbose = FALSE)
+#' readLines(p)
+#' rm(dw_mode, dwZDrive, dw_z_available, teamsFolder, teamsFolderCanonical,
+#'    teamsRawData, teamsRawDataCanonical, teamsWrkData, teamsWrkDataCanonical)
+#'
+#' \dontrun{
+#' # Take the canonical file again after it changed upstream
+#' p <- dw_stage(p, overwrite = TRUE)
+#' }
 #' @export
 dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	if (!isTRUE(.try_get("dw_mode") == "reviewer")) return(path)  # no-op outside reviewer
@@ -2192,15 +2376,13 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #' @return Character vector of regex patterns.
 #'
 #' @examples
-#' \dontrun{
-#' # In profile_<consumer>.R, seed the allowlist from the helper:
-#' dw_url_allowlist <- c(
-#'   dw_default_unicef_allowlist(),
-#'   # Project-specific extras (org-controlled raw / SDMX endpoints, ...):
-#'   "^https://yourorg\\.github\\.io/"
-#' )
-#' }
+#' # The patterns a remote URL must match before dw_use() freezes it
+#' dw_default_unicef_allowlist()
 #'
+#' # Add project-specific ones in the profile
+#' dw_url_allowlist <- c(dw_default_unicef_allowlist(),
+#'                       "^https://yourorg\\.github\\.io/")
+#' rm(dw_url_allowlist)
 #' @seealso [dw_use()] for the consumer that reads `dw_url_allowlist`.
 #' @family io
 #' @param debug Logical or `NULL`. Emit resolution detail for
@@ -2558,7 +2740,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' `<label>_summary.csv`, `<label>_added_rows.csv`,
 #' `<label>_removed_rows.csv`, `<label>_changed_rows.csv` (and, with
 #' `diagnose = TRUE`, `<label>_profile.txt`). Default `NULL` (don't write).
-#' @param diagnose Logical. `TRUE` adds `profile`, from [dw_diff_profile()]:
+#' @param diagnose Logical. `TRUE` adds `profile`, from [dw_profile_diff()]:
 #'   which columns differ, how far the numeric values moved, and which key
 #'   values the changed, added and removed rows concentrate on; and prints
 #'   it. Default `FALSE`.
@@ -2584,6 +2766,17 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @examples
+#' current   <- data.frame(REF_AREA = c("AAA", "BBB", "CCC"),
+#'                         OBS_VALUE = c(1, 2.5, 3))
+#' reference <- data.frame(REF_AREA = c("AAA", "BBB", "DDD"),
+#'                         OBS_VALUE = c(1, 2, 4))
+#'
+#' # One row added (CCC), one removed (DDD), one changed (BBB)
+#' res <- dw_compare(current, reference, by = "REF_AREA",
+#'                   value_cols = "OBS_VALUE")
+#' res$summary
+#' res$changed
 #' @export
 dw_compare <- function(current, reference,
  by,
@@ -2749,7 +2942,7 @@ dw_compare <- function(current, reference,
 
 	out <- list(summary = summary_tbl, added = added, removed = removed, changed = changed)
 	if (isTRUE(diagnose)) {
-		out$profile <- dw_diff_profile(out, by = by, numeric_value_cols = numeric_value_cols)
+		out$profile <- dw_profile_diff(out, by = by, numeric_value_cols = numeric_value_cols)
 		if (length(out$profile$text)) {
 			.dw_msg("dw_compare", label, " profile:\n", paste(out$profile$text, collapse = "\n"), v = v)
 		}
@@ -2808,13 +3001,15 @@ dw_compare <- function(current, reference,
 #' @family io
 #' @export
 #' @examples
-#' \dontrun{
-#' cmp <- dw_compare(result, canonical_path, by = c("REF_AREA", "TIME_PERIOD"),
+#' current   <- data.frame(REF_AREA = c("AAA", "BBB", "CCC"),
+#'                         OBS_VALUE = c(1, 2.5, 3))
+#' reference <- data.frame(REF_AREA = c("AAA", "BBB", "DDD"),
+#'                         OBS_VALUE = c(1, 2, 4))
+#' cmp <- dw_compare(current, reference, by = "REF_AREA",
 #'                   numeric_value_cols = "OBS_VALUE")
-#' dw_diff_profile(cmp, by = c("REF_AREA", "TIME_PERIOD"),
-#'                 numeric_value_cols = "OBS_VALUE")$text
-#' }
-dw_diff_profile <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
+#' cat(dw_profile_diff(cmp, by = "REF_AREA",
+#'                     numeric_value_cols = "OBS_VALUE")$text, sep = "\n")
+dw_profile_diff <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 	q <- function(x) {
 		x <- x[is.finite(x)]
 		if (!length(x)) return(rep(NA_real_, 4))
@@ -2923,6 +3118,15 @@ dw_diff_profile <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @examples
+#' obs <- data.frame(REF_AREA    = c("AAA", "AAA", "BBB"),
+#'                   TIME_PERIOD = c(2020, 2021, 2020),
+#'                   OBS_VALUE   = c(1, 2, 3))
+#' regions <- data.frame(REF_AREA = c("AAA", "BBB"),
+#'                       region   = c("North", "South"))
+#'
+#' # Many observations per country, one region per country
+#' dw_merge(obs, regions, by = "REF_AREA", how = "m:1")
 #' @export
 dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose = NULL, debug = NULL, ...) {
 	how <- match.arg(how)
@@ -3175,8 +3379,10 @@ dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose 
 #' @family collaboration
 #' @export
 #' @examples
+#' # A project without cso_project.yml is single-producer
+#' dw_collaboration(root = tempfile("project_"), verbose = FALSE)
+#'
 #' \dontrun{
-#' dw_collaboration()                     # "single-producer" without a file
 #' dw_collaboration(root = rootFolder)    # what a generated profile calls
 #' }
 dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug = NULL) {
@@ -3378,3 +3584,15 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 	}
 	lineage
 }
+
+# -----------------------------------------------------------------------------
+# Old names (#363): each is a copy of the function under its new name, whose
+# body first warns once a session that the old name is deprecated. Defined in
+# this file so that a repository that vendors only this file keeps them.
+# -----------------------------------------------------------------------------
+
+#' @rdname csotoolkit-deprecated
+#' @usage NULL
+#' @export
+dw_diff_profile <- dw_profile_diff
+body(dw_diff_profile) <- call("{", quote(.dw_deprecate_once("dw_diff_profile", "dw_profile_diff")), body(dw_profile_diff))

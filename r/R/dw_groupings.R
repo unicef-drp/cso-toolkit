@@ -33,8 +33,9 @@
 # Each rule applies only while the release gives the region or the member
 # no ISO3 code, so it stops by itself once upstream fills the gap.
 #
-# TODO: Python and Stata siblings (R only for now; tracked with the
-# dw_aggregate_groupings ports in issue #339).
+# Python sibling: python/src/dw_groupings.py (dw_groupings).
+# Stata sibling: stata/src/dw_groupings.ado (reads the frozen file only; it
+# does not fetch).
 
 .DW_GROUPING_REPO <- "unicef-drp/Country-and-Region-Metadata-API-DB"
 .DW_GROUPING_FILE <- "country_region.csv"
@@ -49,7 +50,8 @@
 )
 
 .DW_GROUPING_COLUMNS <- c("is_latest", "unicef_root_code", "unicef_aggregate_code",
-                        "country_iso3", "native_aggregate_name", "native_country_name")
+                        "country_iso3", "native_aggregate_name", "native_country_name",
+                        "unicef_country_name")
 
 #' The commit of the region release to read
 #'
@@ -322,6 +324,33 @@
 	unname(chosen[key])
 }
 
+#' One name per country code
+#'
+#' The name is the release's `unicef_country_name`, the same on every row
+#' of a country.  `native_country_name` is not used: it is the name each
+#' source gives the country, and it differs between sources.  A code
+#' without a UNICEF name gets none.  If a release gave a code several
+#' UNICEF names, the first in byte order is used, with a warning.
+#' @param code,name Character vectors of the same length: `country_iso3`
+#'   and `unicef_country_name` of the current rows.
+#' @return Named character vector: code -> name, for the codes that have
+#'   a name.
+#' @keywords internal
+#' @noRd
+.dw_grouping_country_names <- function(code, name) {
+	name <- trimws(name)
+	keep <- nzchar(code) & nzchar(name)
+	by_code <- lapply(split(name[keep], code[keep]), function(n) sort(unique(n), method = "radix"))
+	several <- names(by_code)[lengths(by_code) > 1L]
+	if (length(several) > 0) {
+		warning(sprintf(
+			"[cso_toolkit.dw_groupings] %d country code(s) have more than one UNICEF name in this release: %s\n  Used: the first name in byte order.\n  Fix: read a commit of the release that gives each country one unicef_country_name, or report the rows to the release's maintainers.",
+			length(several), paste(utils::head(sort(several, method = "radix"), 10), collapse = ", ")
+		), call. = FALSE)
+	}
+	vapply(by_code, function(n) n[[1L]], character(1))
+}
+
 #' The groups of countries of the Country and Region Metadata release
 #'
 #' Returns one row per group and member country, for every grouping of
@@ -360,6 +389,15 @@
 #' (`UNSDG_LDC` is "LDC Africa", "LDC Asia" and so on), the name is the
 #' words those names share at the start ("LDC").
 #'
+#' `REF_AREA_NAME` is the country's name in the release's
+#' `unicef_country_name`, one name per ISO3 code, the same on every row
+#' of the country and on the derived rows.  The name each source gives a
+#' country (`native_country_name`) is not used, because it differs
+#' between sources.  A code the release gives no UNICEF name has `""`,
+#' and no other name is put in its place: the default release has 16
+#' such codes, and `unique(map$REF_AREA[map$REF_AREA_NAME == ""])` lists
+#' them.
+#'
 #' With `derive = TRUE`, three gaps of the release are filled by rule, and
 #' the rows are marked `derived`.  The rules are temporary: each applies
 #' only while the release gives the group or the member no ISO3 code.
@@ -392,19 +430,39 @@
 #'
 #' @return A tibble with one row per group and member country, sorted by
 #'   grouping, group and country: `GROUPING`, `GROUP`, `GROUP_NAME`,
-#'   `REF_AREA` (ISO3) and `derived` (`TRUE` for a row made by one of the
-#'   three rules).
+#'   `REF_AREA` (ISO3), `REF_AREA_NAME` (the country's UNICEF name, or
+#'   `""`) and `derived` (`TRUE` for a row made by one of the three
+#'   rules).
 #'
 #' @examples
+#' # A made-up release with one grouping, frozen in a temporary folder (the
+#' # real release is fetched once in producer mode and deposited)
+#' root <- tempfile("release_")
+#' ref <- strrep("a", 40)
+#' f <- file.path(root, "raw.githubusercontent.com", "unicef-drp",
+#'                "Country-and-Region-Metadata-API-DB", ref, "country_region.csv")
+#' dir.create(dirname(f), recursive = TRUE)
+#' write.csv(data.frame(is_latest = "True", unicef_root_code = "MY_REGIONS",
+#'                      unicef_aggregate_code = c("NORTH", "NORTH", "SOUTH"),
+#'                      country_iso3 = c("BFA", "MLI", "NER"),
+#'                      native_aggregate_name = c("North", "North", "South"),
+#'                      native_country_name = "",
+#'                      unicef_country_name = c("Burkina Faso", "Mali", "Niger")),
+#'           f, row.names = FALSE)
+#' jsonlite::write_json(list(sha256 = digest::digest(file = f, algo = "sha256")),
+#'                      paste0(f, ".provenance.json"), auto_unbox = TRUE)
+#' dw_frozen_root <- root
+#' old <- options(dw.grouping_ref = ref)
+#'
+#' dw_groupings(verbose = FALSE)
+#' options(old)
+#' rm(dw_frozen_root)
+#'
 #' \dontrun{
-#' # Every grouping
-#' map <- dw_groupings()
-#'
-#' # The UNICEF reporting regions only
-#' unicef <- dw_groupings("UNICEF_REP_REG_GLOBAL")
-#'
-#' # The release as published, without the derived rows
-#' as_released <- dw_groupings(derive = FALSE)
+#' # With the default release
+#' map <- dw_groupings()                              # every grouping
+#' unicef <- dw_groupings("UNICEF_REP_REG_GLOBAL")    # one grouping
+#' as_released <- dw_groupings(derive = FALSE)        # without the derived rows
 #' }
 #' @seealso [dw_aggregate_groupings()], which aggregates a country-level
 #'   table with this map.
@@ -443,6 +501,9 @@ dw_groupings <- function(groupings = NULL,
 	n_rows <- nrow(raw)
 	raw <- raw[tolower(trimws(raw$is_latest)) == "true", , drop = FALSE]
 	n_current <- nrow(raw)
+	# One name per country, taken over every grouping of the release, so
+	# that `groupings` does not change a country's name.
+	country_names <- .dw_grouping_country_names(raw$country_iso3, raw$unicef_country_name)
 	x <- data.frame(
 		GROUPING     = raw$unicef_root_code,
 		GROUP       = raw$unicef_aggregate_code,
@@ -482,7 +543,11 @@ dw_groupings <- function(groupings = NULL,
 		}
 		x <- x[x$GROUPING %in% groupings, , drop = FALSE]
 	}
-	out <- dplyr::as_tibble(x[, c("GROUPING", "GROUP", "GROUP_NAME", "REF_AREA", "derived")])
+	# The derived rows take the name of the country's other rows.
+	x$REF_AREA_NAME <- unname(country_names[x$REF_AREA])
+	x$REF_AREA_NAME[is.na(x$REF_AREA_NAME)] <- ""
+	out <- dplyr::as_tibble(x[, c("GROUPING", "GROUP", "GROUP_NAME", "REF_AREA", "REF_AREA_NAME",
+	                              "derived")])
 	n_derived <- length(unique(out$GROUP[out$derived]))
 	.dw_msg("dw_groupings", "returned ", length(unique(out$GROUP)), " groups in ",
 	        length(unique(out$GROUPING)), " groupings (", nrow(out), " memberships",

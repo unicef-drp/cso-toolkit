@@ -1,10 +1,10 @@
-# create_profile(include_z_drive_check = TRUE) must emit a timeout-bounded
+# dw_profile_create(include_z_drive_check = TRUE) must emit a timeout-bounded
 # Z: probe, not a bare dir.exists() that can hang for the full SMB timeout on
 # a dead-mapped Windows drive letter (#106 item 3).
 
 generate_profile <- function(include_z, env = parent.frame()) {
   out <- withr::local_tempdir(.local_envir = env)
-  path <- create_profile("zprobe", output_path = out,
+  path <- dw_profile_create("zprobe", output_path = out,
                          include_z_drive_check = include_z, verbose = FALSE)
   list(path = path, text = readLines(path, warn = FALSE))
 }

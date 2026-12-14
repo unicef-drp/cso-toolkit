@@ -14,7 +14,7 @@ A direct API call ties together three concerns that belong apart: *what* you wan
 
 {{< include ../_generated/badges/dw_api_fetch.md >}}
 
-`dw_api_cached(api, cache_key, ext = "csv")` reads a cache and never touches the network, whatever the mode. It reads only the canonical root (`teamsRawDataCanonical`), never the reviewer sandbox. Its `ext` defaults to `"csv"`, not to the source's default format, so a cache stored as RDS or pickle needs `ext = "rds"` (R) or `ext="pkl"` (Python). A missing cache stops in R and raises `FileNotFoundError` in Python; the message says that an `ext` mismatch is a common cause.
+`dw_api_cached(api, cache_key, ext = "csv")` reads a cache and never touches the network, whatever the mode. It reads only the canonical root (`teamsRawDataCanonical`), never the reviewer sandbox. Its `ext` defaults to `"csv"`, not to the source's default format, so a cache stored as RDS or pickle needs `ext = "rds"` (R) or `ext="pkl"` (Python). A missing cache stops in R and raises `FileNotFoundError` in Python; the message says that an `ext` mismatch is a common cause. Stata's `dw_api_cached api cache_key [, ext()]` reads the same file into memory with `dw_use` and stops with error 601.
 
 {{< include ../_generated/badges/dw_api_cached.md >}}
 
@@ -55,6 +55,19 @@ entrance_age_primary = dw_api_fetch(
 lp = dw_api_cached(api="wb", cache_key="wb_learning_poverty_primary")
 
 dw_api_inventory("wb")
+```
+
+#### Stata {.unnumbered .unlisted}
+```stata
+* Read the cache (sandbox, then canonical). Stata fetches only csv and
+* github_raw itself; a uis or wb cache is fetched with R or Python.
+dw_api_fetch uis, cachekey(uis_entrance_age_primary)
+
+* Cache-only read; never hits the network, error 601 if absent.
+dw_api_cached wb wb_learning_poverty_primary
+
+* What is already cached? (replaces the data in memory)
+dw_api_inventory wb
 ```
 :::
 
@@ -216,10 +229,11 @@ The two languages treat credentials differently. Python replaces the value of an
 
 Caches **never expire on their own**. A refresh is always an explicit `refresh = TRUE`, and the Database Manager owns the cadence for each cache.
 
-A CSV cache is an ordinary CSV file, so a Stata script reads it like any other, with `dw_use`:
+A CSV cache is an ordinary CSV file, so Stata reads it whichever language wrote it. Stata's `dw_api_fetch` follows the same lookup and the same reviewer refusal. It fetches two sources itself, with Stata's `copy`: `csv` (`url()`) and `github_raw` (`ownerrepo()`, `ref()`, `path()`, a `.csv` or `.tsv` file). Any other source stops with error 198 and says to fetch it in R or Python. It writes the fetch with `dw_save` and the same metadata keys, as text:
 
 ```stata
-dw_use, filename("wb_learning_poverty_primary.csv") path("$teamsRawData/_apis/wb")
+dw_api_fetch csv, cachekey(ilo_rates) url("https://rplumber.ilo.org/data/indicator/?id=X&format=.csv")
+dw_api_fetch wb, cachekey(wb_learning_poverty_primary)   // reads the cache R or Python wrote
 ```
 
 ## Auditing what is cached

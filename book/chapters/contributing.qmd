@@ -81,11 +81,12 @@ The fast checks are:
 - `tools/check_versions.py`: every version stamp names the same release;
 - `conformance/certify.py --lint`: the parity case files are well formed;
 - `book/_scripts/gen_tables.py --check`: the handbook's generated tables match the code;
+- `tools/check_names.py`: the public names follow the naming scheme (see [Naming a function](#naming-a-function)), and the README names every public function;
 - `conformance/certify.py --verify`: this tree has a parity certificate.
 
 A missing certificate is only a warning while you work, because the certificate is recorded after the code is committed. It must be there before the pull request merges, if the branch touches the certified paths. `--full` needs a `CSO_PYTHON` with pytest and the toolkit's dependencies, and an Rscript with devtools.
 
-The first three checks read the working tree; `tools/check` notes it when you have uncommitted changes. The certificate check reads git: it checks `HEAD`, or each commit given with `--rev <commit>` (a missing certificate warns) or `--release-rev <commit>` (it fails). A release commit must also be the clean checkout, since the file checks cannot see any other commit: release from `git switch --detach <commit>`.
+The file checks read the working tree; `tools/check` notes it when you have uncommitted changes. The certificate check reads git: it checks `HEAD`, or each commit given with `--rev <commit>` (a missing certificate warns) or `--release-rev <commit>` (it fails). A release commit must also be the clean checkout, since the file checks cannot see any other commit: release from `git switch --detach <commit>`.
 
 **The pre-push hook** runs `sh tools/check` before every push. It passes each commit being pushed, not what is checked out:
 - a commit pushed to `main` or as a `v*` tag is a release (`--release-rev`);
@@ -102,7 +103,7 @@ The hook runs only when git runs inside this working tree. It does not run when 
 
 ## Tests
 
-Run the tests of every language your change touches before you push. CI repeats the R suite, inside `R CMD check`; the Python suite runs only on your machine. `sh tools/check --full` runs both in one go.
+Run the tests of every language your change touches before you push. CI repeats the R suite, inside `R CMD check`, and the Python suites, in the `Python tests` workflow (`python-tests.yml`); the Stata suites run only on your machine. `sh tools/check --full` runs the R and Python suites in one go.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -128,6 +129,19 @@ do stata/tests/test_config_user_block.do
 
 Behaviour the three languages must share belongs in a parity case as well as in each language's suite: see "Adding a case" in [How the three languages stay in step](parity.qmd).
 
+## Naming a function
+
+A name says who owns a function and what it does (#363):
+
+- every exported function starts with `dw_`; toolkit maintenance starts with `cso_toolkit_`;
+- the core verbs of the deposit stay bare: `dw_use`, `dw_save`, `dw_stage`, `dw_merge`, `dw_compare`, `dw_publish`;
+- a family puts the family first: `dw_api_fetch`, `dw_provenance_read`, `dw_profile_review`;
+- reference data is a plain noun: `dw_pop`, `dw_groupings`, `dw_root`;
+- internals start with `.dw_` or `.cso_` in R and `_` in Python and Stata, and are never redefined by a consuming repository;
+- a public name exists in R, Python and Stata, or the coverage notes (`book/_data/coverage.json`) say why not.
+
+A rename never breaks a caller on the day. The old name stays for at least one minor release: in R it is defined next to its function, as a copy whose body first calls `.dw_deprecate_once()`, and listed in `?csotoolkit-deprecated`; in Python it is added to `RENAMED` in `_deprecation.py` and to `__all__`. NEWS lists the rename. `tools/check_names.py` fails when an exported name breaks the scheme without a reason in its `EXCEPTIONS`, when R and Python disagree on what was renamed, when a name is defined in two files, or when a function is missing from a language without a note.
+
 ## The handbook
 
 Each fact in this book has one home; other chapters link to it by title. When you change behaviour, change the chapter that owns it and nothing else. A few rules keep the book from drifting again:
@@ -143,7 +157,7 @@ Each fact in this book has one home; other chapters link to it by title. When yo
 |---|---|---|
 | `R CMD check` (`r-check.yml`) | Push and pull request to `main` or `develop`, unless the change is only in `docs/`, `book/`, `.parity/`, `conformance/`, `NEWS.md` or `README.md` | The R package on four platform and version combinations. |
 | `Conformance` (`conformance.yml`) | Push and pull request to `main` or `develop`, unless the change is only in `docs/` or `.parity/` | R and Python round-trip the shared fixture and must agree; the handbook's generated tables must be current; every version stamp must name the same release (`tools/check_versions.py`); the parity case files must be well formed (`certify.py --lint`). |
-| `Python tests` (`python-tests.yml`) | Push and pull request to `main` or `develop`, unless every changed file is under `docs/` (the suites read most of the repository, from version stamps to handbook chapters and `.parity/`) | The Python suites of `sh tools/check --full` (`python/tests`, `conformance/tests`, `book/_scripts`, `tools`, `stata/tests`) on Windows, macOS and Linux, with Python 3.11. |
+| `Python tests` (`python-tests.yml`) | Push and pull request to `main` or `develop`, unless every changed file is under `docs/` (the suites read most of the repository, from version stamps to handbook chapters and `.parity/`) | The Python suites of `sh tools/check --full` (`python/tests`, `conformance/tests`, `book/_scripts`, `tools`) on Windows, macOS and Linux, with Python 3.11. |
 | `Handbook (Quarto book)` (`publish-book.yml`) | Changes under `book/` | Pull requests: the book renders. Pushes to `develop`: renders and refreshes `docs/handbook/` through a pull request that merges itself. |
 | `Parity certificate` (`parity-certificate.yml`) | Pull requests into `main`, or by hand | A passing certificate exists for the commit (runs no language). |
 | `dashboard` (`dashboard.yml`) | Nightly, and after a handbook refresh | Publishes `docs/` to GitHub Pages. |

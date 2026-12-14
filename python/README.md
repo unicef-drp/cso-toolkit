@@ -1,8 +1,9 @@
 # python/ — cso-toolkit (Python)
 
 Python implementation of the [cso-toolkit](../) IO + API + sync
-contract. Same behaviour matrix as the [R](../r/) and
-[Stata](../stata/) siblings.
+contract. It follows the [R](../r/) reference; the one R export it
+lacks is `dw_regions`, the deprecated name of `dw_aggregate_groupings`.
+The [Stata](../stata/) sibling covers a smaller subset.
 
 ## Package metadata
 
@@ -44,10 +45,12 @@ vendored:
   - cso_toolkit/        # the whole package: python/src/ at the tag
 ```
 
-With the folder entry `cso_toolkit/`, `cso_toolkit_diff()`,
-`cso_toolkit_pull()` and `cso_toolkit_sync()` update the package copy
+With the folder entry `cso_toolkit/`, `cso_toolkit_diff()` reports,
+and `cso_toolkit_pull()` and `cso_toolkit_sync()` update, the package copy
 from a release tag like any other vendored file: files new in the release
 are added, and files the release no longer has are kept and reported.
+`cso_toolkit_update()` does the whole update, up to the commit, and
+deletes the files the release no longer has.
 
 See [`templates/.toolkit_manifest.yml`](../templates/.toolkit_manifest.yml)
 for the full schema and [`src/README.md`](src/README.md) for the
@@ -78,16 +81,16 @@ python/
 │   ├── dw_io.py            # IO contract: dw_save, dw_use, dw_compare, dw_stage, ...
 │   ├── dw_api.py           # cached external APIs (the api= keys)
 │   ├── dw_deposit.py       # dw_fetch_inputs, dw_check_deposit
-│   ├── dw_provenance.py    # dw_read_provenance, dw_provenance_diff
+│   ├── dw_provenance.py    # dw_provenance_read, dw_provenance_diff
 │   ├── dw_project.py       # collaboration model (cso_project.yml)
-│   ├── cso_toolkit_sync.py # check / diff / pull / sync
-│   ├── aggregate_data.py   # aggregate_data_v2, apply_time_window, footnotes
+│   ├── cso_toolkit_sync.py # check / diff / pull / sync / update
+│   ├── aggregate_data.py   # dw_aggregate_data_v2, dw_apply_time_window, footnotes
 │   ├── dw_nestweight.py
 │   ├── dw_pop.py
 │   ├── generate_markdown_report.py
 │   ├── create_project.py   # create_research_project, create_official_stats_project
 │   ├── create_sector_script.py
-│   ├── profile_helpers.py  # create_profile, review_profile
+│   ├── profile_helpers.py  # dw_profile_create, dw_profile_review
 │   ├── test_scripts.py     # the contract auditor
 │   └── templates/          # copied from the repository's templates/ by tools/sync_templates.py
 └── tests/                  # pytest suite: python -m pytest python/tests
@@ -141,15 +144,18 @@ and [`docs/roles_and_workflow.md`](../docs/roles_and_workflow.md).
 
 ## Error envelope
 
-Every raise emits the three-part **WHAT / Why / Fix** envelope:
+Errors carry a `[cso_toolkit.<func>]` prefix, say what went wrong,
+and end with a `Fix:` line; most also give the reason. For example:
 
 ```text
-[cso_toolkit.dw_save] Reviewer mode forbids writes under canonical: /path
-  Reviewer sessions must keep canonical deposits read-only to preserve
+[cso_toolkit.dw_save] Reviewer mode forbids writes to canonical (Teams) deposit: /path
+  Reviewer sessions must keep canonical + Z: deposits read-only to preserve
   vintage permanence; writes go to the sandbox.
   Fix:
-    1. Resolve a sandbox path instead, OR
-    2. If this is a deliberate DBM bootstrap, pass `allow_canonical_write=True`.
+    1. Resolve a sandbox path instead (the profile's teamsWrkData usually
+       points there in reviewer mode), OR
+    2. If this is a deliberate Database Manager bootstrap, pass
+       `allow_canonical_write=True` to bypass the guard.
 ```
 
 The leading `[cso_toolkit.<module.func>]` prefix is grep-friendly. HTTP
@@ -161,10 +167,26 @@ redacted before they reach the `.provenance.json` sidecar.
 ## Testing
 
 ```bash
-# In-process smoke test (15 invariants)
+# The pytest suite, from the repository root
+pip install -e "python/[yaml,excel,parquet,http,test]"
+python -m pytest python/tests
+```
+
+The suite is `python/tests/test_*.py`. It imports `cso_toolkit`, so the
+package must be importable: the editable install above does that. CI
+(`.github/workflows/python-tests.yml`) runs it on `ubuntu-latest`,
+`macos-latest` and `windows-latest` with Python 3.11, on every push and
+pull request to `main` or `develop`, except a change that touches only
+`docs/`.
+
+The scripts in `python/tests/manual/` are run by hand; pytest does not
+collect them:
+
+```bash
+# In-process smoke test
 python python/tests/manual/smoke_test.py
 
-# Error-envelope contract test (30 raise paths)
+# Error-envelope contract test
 python python/tests/manual/error_envelope_test.py
 ```
 
@@ -176,8 +198,8 @@ exercise pure-function invariants.
 
 - [Top-level README](../README.md) — overview, three-role contract,
   vendoring rationale, versioning.
-- [NEWS.md / Changelog](../NEWS.md) — per-release notes
-  (`v0.1.0-rc1` → `v0.2.0` → `v0.3.0` → `v0.4.0`).
+- [NEWS.md / Changelog](../NEWS.md) — per-release notes; the Python
+  port first shipped in `v0.3.0`.
 - [`python/src/README.md`](src/README.md) — per-module catalogue (the
   vendoring view).
 - [`docs/dw_io_python_reference.md`](../docs/dw_io_python_reference.md)

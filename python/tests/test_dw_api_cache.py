@@ -17,6 +17,7 @@ import pytest
 import cso_toolkit as m
 from cso_toolkit import _state
 from cso_toolkit import dw_api
+from cso_test_helpers import assert_envelope
 
 
 def _set_state(monkeypatch, **values) -> None:
@@ -63,9 +64,7 @@ def producer(tmp_path, monkeypatch):
 
 
 def _envelope(exc, tag="dw_api"):
-    msg = str(exc)
-    assert msg.startswith(f"[cso_toolkit.{tag}]"), msg[:120]
-    assert "Fix:" in msg
+    return assert_envelope(exc, tag)
 
 
 # dw_api_fetch: reads, refusals ---------------------------------------------

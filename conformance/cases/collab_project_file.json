@@ -54,14 +54,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no dw_set_collaboration; its dw_collaboration is checked by collab_out_of_band."
-    }
-  },
-  "notes": "A multi-producer cso_project.yml above the repository (outer/) must not be found from inside it: discovery stops at the first folder holding .git. The collaboration_since line (today's date) is left out of project_file.",
+  "gaps": {},
+  "notes": "A multi-producer cso_project.yml above the repository (outer/) must not be found from inside it: discovery stops at the first folder holding .git. The collaboration_since line (today's date) is left out of project_file. certify starts the Stata driver with USERNAME=certify, the user the R and Python drivers set for this case: Stata reads its environment only at startup.",
   "divergences": {}
 }

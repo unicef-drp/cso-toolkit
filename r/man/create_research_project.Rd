@@ -137,7 +137,7 @@ as a fallback), resolves `dw_mode` as `dw_mode_by_project[[<project>]]`
 then `dw_mode` and stops, showing the YAML to add, when neither is set;
 sources the vendored helpers from `00_functions/` (`zzz.R` first); never
 installs packages; and sets the sentinel `profile_<project> <- TRUE`.
-[review_profile()] passes it. The official-statistics profile also
+[dw_profile_review()] passes it. The official-statistics profile also
 derives the deposit paths from `dw_mode` and checks the Z: mirror.
 }
 \section{Errors}{
@@ -151,25 +151,30 @@ git is not installed.
 }
 
 \examples{
+path <- file.path(tempfile("research_"), "learning-mobility")
+res <- create_research_project(path, "single-producer",
+                               title = "A research project", verbose = FALSE)
+table(res$status)
+file.exists(file.path(path, "cso_project.yml"))
+
 \dontrun{
+# Vendor the toolkit from a local checkout and start a git repository
 create_research_project("C:/GitHub/learning-mobility",
                         collaboration = "multi-producer",
-                        members = c("jpazvd", "kavanesian"),
-                        title = "Schooling Mobility Is Not Learning Mobility",
+                        members = c("alice", "bob"),
                         vendor = TRUE, toolkit_source = "C:/GitHub/cso-toolkit",
-                        toolkit_version = "v0.9.1",
-                        git = TRUE)
+                        toolkit_version = "v0.15.0", git = TRUE)
 }
 }
 \seealso{
 [create_official_stats_project()]; [dw_set_collaboration()];
-  [cso_toolkit_check()]; [test_scripts()].
+  [cso_toolkit_check()]; [dw_test_scripts()].
 
 Other scaffolding:
 \code{\link{create_dw_sector_script}()},
 \code{\link{create_official_stats_project}()},
-\code{\link{create_profile}()},
-\code{\link{create_sector_script}()},
-\code{\link{review_profile}()}
+\code{\link{dw_profile_create}()},
+\code{\link{dw_create_sector_script}()},
+\code{\link{dw_profile_review}()}
 }
 \concept{scaffolding}

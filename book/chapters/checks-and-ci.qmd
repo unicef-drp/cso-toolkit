@@ -7,7 +7,7 @@ aliases:
 
 A repository that follows the contract still needs something that tells it when it stops following it. This chapter covers the checks a consumer repository runs before its changes merge: that no data slipped into git, that no secret did either, that the provenance sidecars it commits are well-formed, that the analysis code goes through the `dw_*` wrappers, that the vendored toolkit is the vintage the repository claims, and that the project's own functions still do what their tests say.
 
-Those checks run **locally first**, with one command. A committed check record proves they passed on the exact content being merged, and GitHub verifies that record in seconds without running R. The full checks run on GitHub Actions only when a repository opts in. The chapter ends with the contract auditor, `test_scripts()`, the check that turns the IO and API contract into a build gate.
+Those checks run **locally first**, with one command. A committed check record proves they passed on the exact content being merged, and GitHub verifies that record in seconds without running R. The full checks run on GitHub Actions only when a repository opts in. The chapter ends with the contract auditor, `dw_test_scripts()`, the check that turns the IO and API contract into a build gate.
 
 Everything here ships as copyable material in the toolkit repository:
 
@@ -139,7 +139,7 @@ The checks come in three tiers. Tier 0 goes in every repository, Tier 1 in every
 | 0 | No tracked file over 50 MB | `large-files` | `ci-hygiene.yml` |
 | 0 | Secret scan of the full history (gitleaks, redacted) | `secret-scan` | `ci-hygiene.yml` |
 | 0 | Provenance sidecars parse and carry the core keys | `sidecars` | `ci-hygiene.yml` |
-| 0 | Contract audit, `test_scripts()` on the vendored helpers | `contract-audit` | `ci-contract-audit.yml` |
+| 0 | Contract audit, `dw_test_scripts()` on the vendored helpers | `contract-audit` | `ci-contract-audit.yml` |
 | 0 | Toolkit vintage: manifest well-formed, `cso_toolkit_check()` offline | `vintage` | `ci-contract-audit.yml` |
 | 1 | R tests (testthat; R CMD check for a package) | `tests` | `ci-r-tests.yml` |
 | 1 | lintr (advisory) | `lint` | `ci-r-tests.yml`, manual runs |
@@ -149,8 +149,8 @@ The checks come in three tiers. Tier 0 goes in every repository, Tier 1 in every
 - **`tracked-data`** lists every tracked file outside `ALLOW_PATHS` that sits in a `DATA_DIRS` folder without matching `DATA_ALLOW`, has a `DATA_EXTS` extension, is a secret or personal configuration file (`.env`, `.env.*` but not `.env.example`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `.netrc`, `.Renviron`, `user_config.yml`), or sits in an `OUTPUT_DIRS` folder outside `releases/`. The fix it prints is `git rm --cached -- <path>`, which keeps the file on disk, plus the matching `.gitignore` rule.
 - **`large-files`** fails on any tracked file over `MAX_FILE_MB`. Git keeps every version forever, and GitHub rejects files over 100 MB. Move the file to the deposit and commit its sidecar instead.
 - **`secret-scan`** runs `gitleaks git --redact` over the full history. Locally it is skipped when gitleaks is not installed; in CI (`CI=true`) a missing gitleaks is a failure. A finding means the secret is compromised: rotate it first, then remove it from the code. A known false positive goes in `.gitleaksignore`, by the fingerprint from the report, with a comment saying why.
-- **`sidecars`** parses every tracked `*.provenance.json` and checks the shape [Appendix B](../appendices/b-provenance-schema.qmd) documents: `path`, `format`, `written_at`, `dw_mode` and a 64-character hex `sha256` for an R or Python sidecar; `datasignature` in place of the hash for a Stata one (`format` `dw_save.provenance/1`); `url`, `fetched_at`, `dw_mode` and `sha256` for an API-fetch or frozen-URL sidecar. It does not re-compute hashes: the data are not in the repository, so the bytes are checked locally or in reviewer mode, where `dw_read_provenance()`, `dw_check_deposit()` and `dw_provenance_diff()` have the files to hash. An R sidecar with no `sha256` usually means the digest package was missing when it was written.
-- **`contract-audit`** loads `dw_io.R` and `test_scripts.R` from `TOOLKIT_DIR`, in reviewer mode, and runs `test_scripts()` over each folder in `AUDIT_PATHS`, skipping the vendored folder itself. It audits with the exact code and vintage the repository runs, not a fresh install. It fails when the vendored files or every `AUDIT_PATHS` folder are missing, or when `AUDIT_MODE` is neither `blocking` nor `advisory`. The auditor itself is described [below](#contract-auditor).
+- **`sidecars`** parses every tracked `*.provenance.json` and checks the shape [Appendix B](../appendices/b-provenance-schema.qmd) documents: `path`, `format`, `written_at`, `dw_mode` and a 64-character hex `sha256` for an R or Python sidecar; `datasignature` in place of the hash for a Stata one (`format` `dw_save.provenance/1`); `url`, `fetched_at`, `dw_mode` and `sha256` for an API-fetch or frozen-URL sidecar. It does not re-compute hashes: the data are not in the repository, so the bytes are checked locally or in reviewer mode, where `dw_provenance_read()`, `dw_check_deposit()` and `dw_provenance_diff()` have the files to hash. An R sidecar with no `sha256` usually means the digest package was missing when it was written.
+- **`contract-audit`** loads `dw_io.R` and `test_scripts.R` from `TOOLKIT_DIR`, in reviewer mode, and runs `dw_test_scripts()` over each folder in `AUDIT_PATHS`, skipping the vendored folder itself. It audits with the exact code and vintage the repository runs, not a fresh install. It fails when the vendored files or every `AUDIT_PATHS` folder are missing, or when `AUDIT_MODE` is neither `blocking` nor `advisory`. The auditor itself is described [below](#contract-auditor).
 - **`vintage`** reads `00_functions/.toolkit_manifest.yml`, requires `source`, `pulled_version` and `vendored`, confirms every `vendored:` file is present, and runs the vendored `cso_toolkit_check()` in reviewer mode, which compares against `target_version` offline. It fails when `pulled_version` is behind `target_version`. A newer upstream tag is not a failure: refreshing remains the producer's decision ([Vendoring and updates](vendoring-and-updates.qmd)).
 - **`tests`** runs `tests/testthat.R` in a fresh R process (through renv when the repository has it), so the runner's reviewer-mode globals do not leak into the check run. In an R package (a `DESCRIPTION` at the root) it is skipped with a pointer to `R CMD check`.
 - **`lint`** runs `lintr::lint_dir()`, excluding the vendored folder, `renv` and the test fixtures. It only ever warns, and is skipped when lintr is not installed.
@@ -243,7 +243,7 @@ With `workflows = TRUE`, the scaffolders also write the workflows that run the f
 | Workflow | Runs | Notes |
 |---|---|---|
 | `ci-hygiene.yml` | `tracked-data,large-files,secret-scan,sidecars` | One job, not four. Full history (`fetch-depth: 0`) for the secret scan. Installs a pinned gitleaks binary (8.21.2): the gitleaks GitHub Action needs a licence key for organisation repositories, the binary does not. |
-| `ci-contract-audit.yml` | `contract-audit,vintage` | Installs only yaml: `test_scripts()` needs base R. |
+| `ci-contract-audit.yml` | `contract-audit,vintage` | Installs only yaml: `dw_test_scripts()` needs base R. |
 | `ci-r-tests.yml` | `tests` | Restores `renv.lock` when there is one, otherwise installs testthat, withr, yaml and jsonlite (add your project's packages). An advisory lintr job runs on manual runs only, with `continue-on-error`. A commented `r-package` job runs `R CMD check` instead, for a repository that is an R package. |
 | `ci-manuscript.yml` | LaTeX build and page count | Builds with `xu-cheng/latex-action`, checks pages with `pdfinfo` against `MAX_PAGES`, and uploads the PDF as an artifact for 14 days. A commented job does the same for Quarto. |
 
@@ -251,13 +251,13 @@ By default they run only when started by hand and on pull requests into `main` (
 
 They are not required checks by default: with the default triggers they do not run on pull requests into `develop`, and a required check that never runs blocks the merge forever. A repository that has the minutes switches each workflow's `on:` block, lets the workflows run green once, and then marks the Tier 0 and Tier 1 jobs as required on `develop` and `main`. Two details matter then. GitHub matches a required check by its job name, so the templates give each job a stable `name:`. And a required workflow must not carry a `paths:` filter: when a pull request touches no matching path the workflow never runs, and its required check waits forever. Path filters belong on advisory workflows only, which is why the manuscript workflow is advisory. Windows and macOS runs belong on a schedule or on release (the commented block at the end of `ci-r-tests.yml`), never on every push. The gitflow itself is in [`docs/git_workflow.md`](https://github.com/unicef-drp/cso-toolkit/blob/develop/docs/git_workflow.md).
 
-## The contract auditor: `test_scripts()` {#contract-auditor}
+## The contract auditor: `dw_test_scripts()` {#contract-auditor}
 
-{{< include ../_generated/badges/test_scripts.md >}}
+{{< include ../_generated/badges/dw_test_scripts.md >}}
 
 The contract says that file and network access go through a small set of wrappers: file IO through `dw_save()` / `dw_use()` / `dw_compare()` / `dw_merge()` ([The IO contract](31-io.qmd)), external APIs through `dw_api_fetch()` / `dw_api_cached()` ([External APIs](32-external-api.qmd)). A contract that is only documented decays. New scripts reach for `read_csv()` out of habit, a quick `httr::GET()` slips into a one-off fetch, and a reviewer approves the pull request without noticing either.
 
-`test_scripts()` closes that gap. It walks a directory of analysis scripts and flags every line that calls a raw IO or HTTP function the toolkit wraps, together with the wrapper to use instead. Run interactively it is a code-review aid; with `error_on_violation = TRUE` it is a build gate.
+`dw_test_scripts()` closes that gap. It walks a directory of analysis scripts and flags every line that calls a raw IO or HTTP function the toolkit wraps, together with the wrapper to use instead. Run interactively it is a code-review aid; with `error_on_violation = TRUE` it is a build gate.
 
 The auditor and the wrappers are two layers of the same defence. The wrappers enforce the contract at the call site: once you call `dw_save()`, mode routing and provenance happen. The auditor enforces it at review time, catching the calls that never reached a wrapper at all.
 
@@ -272,7 +272,7 @@ It is a lexical check, not a parser: fast, with no dependencies beyond base R or
 #### R {.unnumbered .unlisted}
 
 ```r
-test_scripts(
+dw_test_scripts(
   path,
   pattern            = "\\.R$",
   recursive          = TRUE,
@@ -290,7 +290,7 @@ test_scripts(
 #### Python {.unnumbered .unlisted}
 
 ```python
-test_scripts(
+dw_test_scripts(
     path,
     pattern=r"\.py$",
     *,
@@ -306,13 +306,21 @@ test_scripts(
 )
 ```
 
+#### Stata {.unnumbered .unlisted}
+
+```stata
+dw_test_scripts path [, pattern("\.(do|ado)$") norecursive
+    ignorefiles(dw_use.ado dw_save.ado ...) ignoredirs(.git node_modules)
+    customrules(...) erroronviolation clear]
+```
+
 :::
 
-`path` is a directory (searched recursively unless `recursive = FALSE`) or a single file. The file-name `pattern` is matched case-insensitively. `ignore_files` skips the toolkit's own implementation files, which must call the raw commands; `ignore_dirs` skips machinery folders (version control, dependency caches, virtual environments). Both are overridable. A path that does not exist is an error with the `[cso_toolkit.test_scripts]` envelope: a `stop()` in R, a `FileNotFoundError` in Python. Python reads files as UTF-8 and silently skips a file it cannot decode.
+`path` is a directory (searched recursively unless `recursive = FALSE`) or a single file. The file-name `pattern` is matched case-insensitively. `ignore_files` skips the toolkit's own implementation files, which must call the raw commands; `ignore_dirs` skips machinery folders (version control, dependency caches, virtual environments). Both are overridable. A path that does not exist is an error with the `[cso_toolkit.dw_test_scripts]` envelope: a `stop()` in R, a `FileNotFoundError` in Python, error 601 in Stata. Python reads files as UTF-8 and silently skips a file it cannot decode. Stata's `ignorefiles()` default lists its own wrappers, the `.ado` files that must call `use`, `save` or `import delimited`.
 
 R has one extra argument, `debug` (default `NULL`, which inherits `options(dw.debug)`). When `TRUE` it prints the file count, the rule count and per-family tallies, and implies `verbose`; it does not change what the auditor flags.
 
-Both return a data frame (an R `data.frame`, a pandas `DataFrame`) with seven columns: `file`, `line`, `rule`, `family`, `message`, `suggest` and `snippet`. An empty frame means a clean scan. The columns are stable, so a CI step can read them to post annotations or build a report. R returns the frame invisibly: assign it (`v <- test_scripts(...)`) to inspect it, since a bare call at the console prints the summary but not the frame. Python returns it normally.
+Both return a data frame (an R `data.frame`, a pandas `DataFrame`) with seven columns: `file`, `line`, `rule`, `family`, `message`, `suggest` and `snippet`. An empty frame means a clean scan. The columns are stable, so a CI step can read them to post annotations or build a report. R returns the frame invisibly: assign it (`v <- dw_test_scripts(...)`) to inspect it, since a bare call at the console prints the summary but not the frame. Python returns it normally. Stata returns the same seven fields in `r()` (`r(N)`, `r(nfiles)`, and `r(file#)`, `r(line#)`, `r(rule#)`, `r(family#)`, `r(message#)`, `r(suggest#)`, `r(snippet#)` for each violation); with `clear` it also loads them as data, one observation per violation.
 
 ### The rules
 
@@ -324,9 +332,11 @@ The two registries differ because the raw calls differ by ecosystem. The R rules
 
 The Python rules target pandas (`read_*` and the `.to_*` methods), pickle, json, yaml, requests, httpx (including `Client` and `AsyncClient`), urllib, sdmx, wbgapi and wbdata. `io-json` flags `json.dump` and `json.load` on file handles, not `json.dumps` or `json.loads` on strings. `io-open` is a heuristic: it flags `open()` called with an explicit mode, read or write, as `open(<path>, "<mode>")` or `open(..., mode="<mode>")`, and leaves `open(path)` with no mode alone; its suggestion notes that a raw `open()` is fine for scratch files but should not touch warehouse paths. It cannot tell a read mode from a write mode, because the mode is a string literal and literals are blanked before matching. Up to v0.13.0 it was called `io-open-write`; `# cso-allow: io-open-write` still silences it.
 
+The Stata rules scan `.do` and `.ado` files. A command counts when it is the first word of a line, after any `quietly`, `noisily` or `capture` prefix, so `local msg "use x"` or `my_import delimited x` does not match: `io-use` and `io-save` (`save`, `saveold`), `io-import-delimited` (`import delimited`, `insheet`), `io-export-delimited` (`export delimited`, `outsheet`), `io-xlsx` (`import excel`, `export excel`), `api-download` (`shell`, `winexec` or `!` running `curl`, `wget` or `Invoke-WebRequest`), and two rules matched against the raw line because the URL is a string literal: `api-copy-url` (`copy` from an `http(s)` or `ftp` URL) and `api-url-read` (`use`, `import` or `infile` of a URL). Three match a name anywhere on the line: `io-yaml` (`yaml read`, `yaml write`), `api-sdmx` (`sdmxuse`) and `api-wbopendata`. Comments are stripped first: a line starting with `*`, everything after `//`, and block comments, nested or spread over several lines.
+
 ### Extending the rule set
 
-Both implementations accept `custom_rules`, merged with the built-in registry. A consumer repository that wraps another data source adds a rule for it without editing the toolkit. Each custom rule supplies the same five fields, and may add `raw = TRUE` (`raw=True` in Python) to be matched against the line before its string literals are blanked. The comment is removed first either way, from the first `#` on, even one inside a string: on `x <- "#1"; fromJSON("https://...")` a raw rule sees only `x <- "`, so the call is missed.
+All three implementations accept custom rules (`custom_rules`, in Stata `customrules()`), merged with the built-in registry. A consumer repository that wraps another data source adds a rule for it without editing the toolkit. Each custom rule supplies the same five fields, and may add `raw = TRUE` (`raw=True` in Python) to be matched against the line before its string literals are blanked. The comment is removed first either way, from the first `#` on, even one inside a string: on `x <- "#1"; fromJSON("https://...")` a raw rule sees only `x <- "`, so the call is missed.
 
 ::: {.panel-tabset}
 
@@ -340,13 +350,13 @@ my_rules <- list(
        message = "Direct mysource_fetch call bypasses the cache.",
        suggest = "dw_api_fetch(api = 'mysource', cache_key = ...)")
 )
-test_scripts("01_dw_prep", custom_rules = my_rules)
+dw_test_scripts("01_dw_prep", custom_rules = my_rules)
 ```
 
 #### Python {.unnumbered .unlisted}
 
 ```python
-from cso_toolkit.test_scripts import _Rule, test_scripts
+from cso_toolkit.test_scripts import _Rule, dw_test_scripts
 
 my_rules = [
     _Rule(
@@ -356,7 +366,18 @@ my_rules = [
         suggest="dw_api_fetch(api='mysource', cache_key=...)",
     )
 ]
-test_scripts("01_dw_prep", custom_rules=my_rules)
+dw_test_scripts("01_dw_prep", custom_rules=my_rules)
+```
+
+#### Stata {.unnumbered .unlisted}
+
+```stata
+* One parenthesised group per rule: id, family, pattern, message, suggest,
+* and "raw" as a sixth word for a rule matched before strings are blanked.
+dw_test_scripts "01_dw_prep", customrules(("api-mysource" "api" ///
+    "(?<![A-Za-z0-9_.])mysource_fetch\b" ///
+    "Direct mysource_fetch call bypasses the cache." ///
+    "dw_api_fetch mysource, cachekey(...)"))
 ```
 
 :::
@@ -380,7 +401,7 @@ Violations    : 1
 ------------------------------------------------------------------------
 ```
 
-By default the function only reports. The gate is `error_on_violation`. When it is `TRUE` and at least one violation belongs to the `io` or `api` family, the function raises after printing, with the toolkit's error envelope: the `[cso_toolkit.test_scripts]` prefix, the number of violations and files, up to five offending files (with "and N more"), and a `Fix:` line that says to replace the raw call with its wrapper or annotate a legitimate exception with `# cso-allow:`. In R this is a `stop()`, in Python a `RuntimeError`; either way the process exits non-zero, which is what a CI runner needs to mark the step failed.
+By default the function only reports. The gate is `error_on_violation`. When it is `TRUE` and at least one violation belongs to the `io` or `api` family, the function raises after printing, with the toolkit's error envelope: the `[cso_toolkit.dw_test_scripts]` prefix, the number of violations and files, up to five offending files (with "and N more"), and a `Fix:` line that says to replace the raw call with its wrapper or annotate a legitimate exception with `# cso-allow:`. In R this is a `stop()`, in Python a `RuntimeError`, in Stata error 459 (`erroronviolation`), with `// cso-allow:` in the `Fix:` line; either way the process exits non-zero, which is what a CI runner needs to mark the step failed.
 
 ::: {.panel-tabset}
 
@@ -388,20 +409,30 @@ By default the function only reports. The gate is `error_on_violation`. When it 
 
 ```r
 # Interactive: report only, inspect the frame.
-v <- test_scripts("01_dw_prep/012_codes")
+v <- dw_test_scripts("01_dw_prep/012_codes")
 
 # CI gate: stop (non-zero exit) on any io/api violation.
-test_scripts("01_dw_prep/012_codes", error_on_violation = TRUE)
+dw_test_scripts("01_dw_prep/012_codes", error_on_violation = TRUE)
 ```
 
 #### Python {.unnumbered .unlisted}
 
 ```python
 # Interactive: report only, inspect the frame.
-v = test_scripts("01_dw_prep/012_codes")
+v = dw_test_scripts("01_dw_prep/012_codes")
 
 # CI gate: raise RuntimeError (non-zero exit) on any io/api violation.
-test_scripts("01_dw_prep/012_codes", error_on_violation=True)
+dw_test_scripts("01_dw_prep/012_codes", error_on_violation=True)
+```
+
+#### Stata {.unnumbered .unlisted}
+
+```stata
+* Interactive: report only; the violations are in r(), or as data with clear.
+dw_test_scripts "01_dw_prep/012_codes", clear
+
+* CI gate: error 459 on any io/api violation.
+dw_test_scripts "01_dw_prep/012_codes", erroronviolation
 ```
 
 :::
@@ -410,7 +441,7 @@ test_scripts("01_dw_prep/012_codes", error_on_violation=True)
 
 The contract has principled exceptions. The canonical one is the profile's own configuration read: a profile reads `user_config.yml` with a raw `yaml::read_yaml()` / `yaml.safe_load()` because it bootstraps the configuration before any toolkit path resolution exists, and forcing it through `dw_use()` would be circular ([Profiles and the mode switch](profiles-and-modes.qmd)).
 
-For those, append `# cso-allow: <rule-id>` to the line. The auditor skips exactly the named rules on that one line; every other rule still applies to it, and every other line is still scanned. Several ids can be listed, comma-separated.
+For those, append `# cso-allow: <rule-id>` to the line (in Stata a comment: `// cso-allow: <rule-id>`, or `/* cso-allow: <rule-id> */`). The auditor skips exactly the named rules on that one line; every other rule still applies to it, and every other line is still scanned. Several ids can be listed, comma-separated.
 
 ::: {.panel-tabset}
 
@@ -435,9 +466,19 @@ with open(config_path, encoding="utf-8") as _f:
 x = pd.read_csv(p)  # cso-allow: io-read-csv, io-to-csv
 ```
 
+#### Stata {.unnumbered .unlisted}
+
+```stata
+* A profile's own config read, through the yaml command:
+yaml read cfg using "`c(pwd)'/user_config.yml"  // cso-allow: io-yaml
+
+* Silence two rules on one line:
+import delimited using "https://example.org/a.csv", clear  // cso-allow: io-import-delimited, api-url-read
+```
+
 :::
 
-The generated profiles already carry these annotations, and so do a few toolkit files (the CSV read in `generate_markdown_report`, the fixture reader in the testthat skeleton). Two rules of discipline follow. An allow is line-scoped and rule-scoped: it never silences a whole file or a whole rule, so a stray comment cannot quietly disable the contract for a folder. And an allow is a documented exception, not a convenience: it marks a call that genuinely cannot go through a wrapper, and it asks for the reviewer's attention rather than dodging it.
+The generated profiles already carry these annotations, and so do a few toolkit files (the CSV read in `dw_generate_markdown_report`, in each language, the fixture reader in the testthat skeleton). Two rules of discipline follow. An allow is line-scoped and rule-scoped: it never silences a whole file or a whole rule, so a stray comment cannot quietly disable the contract for a folder. And an allow is a documented exception, not a convenience: it marks a call that genuinely cannot go through a wrapper, and it asks for the reviewer's attention rather than dodging it.
 
 ### False positives and limits {#false-positives-and-limits}
 
@@ -446,11 +487,12 @@ Because the auditor matches text, it misfires in predictable ways.
 - **Same name, different function.** In R, any function called `request(`, `save(` or `load(` matches, whatever package it comes from. Both languages' patterns start at a name boundary, so `my_read_csv(` or `pl.read_csv(` (polars) does not match `io-read-csv`, but a bare call with a rule's name does. Rename the project function, or mark a genuine exception with `# cso-allow:`.
 - **Aliases hide calls.** `import wbgapi as wb` followed by `wb.data.DataFrame(...)` is not caught; `api-wbgapi` sees only the full module name. The same holds for any call reached through an alias or a variable.
 - **Only a literal URL counts for `api-fromjson-url`.** Lines are matched after string literals are blanked, so this one rule is matched against the raw line instead: `fromJSON("https://…")` is flagged, but `fromJSON(url)`, with the URL in a variable, is not. Use `dw_api_fetch(api = 'json_get', ...)` either way. A custom rule that needs to look inside a string can do the same with `raw = TRUE` in R or `raw=True` in Python.
+- **Stata sees the first word only.** A raw command reached through a program of your own, a macro (`` `cmd' using x ``) or `#delimit ;` code is not caught, and a line continued with `///` is checked line by line.
 - **It cannot judge a correct call.** A lexical scan cannot tell whether a `dw_save()` uses the right `sector` or `isid`. It removes the most common, most mechanical failure, a raw call written by hand; it does not replace review.
 
 ### Using it in CI
 
-In a repository created by the scaffolders, the auditor is already wired: the `contract-audit` check runs the vendored `test_scripts()` over `AUDIT_PATHS` on every `sh tools/check`, and so before every push through the check record. To run it on GitHub too, copy `templates/workflows/ci-contract-audit.yml` to `.github/workflows/` (or create the repository with `workflows = TRUE`). It runs the same command you can run locally:
+In a repository created by the scaffolders, the auditor is already wired: the `contract-audit` check runs the vendored `dw_test_scripts()` over `AUDIT_PATHS` on every `sh tools/check`, and so before every push through the check record. To run it on GitHub too, copy `templates/workflows/ci-contract-audit.yml` to `.github/workflows/` (or create the repository with `workflows = TRUE`). It runs the same command you can run locally:
 
 ```sh
 Rscript --no-init-file tools/check.R --only contract-audit,vintage
@@ -480,10 +522,10 @@ jobs:
       - uses: r-lib/actions/setup-r@v2
         with:
           use-public-rspm: true
-      # test_scripts() needs base R only; the vendored copy is the one the repo runs.
+      # dw_test_scripts() needs base R only; the vendored copy is the one the repo runs.
       - name: Run contract auditor (vendored helpers)
         run: |
-          Rscript --no-init-file -e 'for (f in c("dw_io.R", "test_scripts.R")) sys.source(file.path("00_functions", f), envir = globalenv()); test_scripts("01_dw_prep", error_on_violation = TRUE)'
+          Rscript --no-init-file -e 'for (f in c("dw_io.R", "test_scripts.R")) sys.source(file.path("00_functions", f), envir = globalenv()); dw_test_scripts("01_dw_prep", error_on_violation = TRUE)'
 ```
 
 #### Python {.unnumbered .unlisted}
@@ -510,7 +552,7 @@ jobs:
         run: pip install pandas numpy
       - name: Run contract auditor (vendored helpers)
         run: |
-          python -c "import sys; sys.path.insert(0, '00_functions'); from cso_toolkit import test_scripts; test_scripts('01_dw_prep', error_on_violation=True)"
+          python -c "import sys; sys.path.insert(0, '00_functions'); from cso_toolkit import dw_test_scripts; dw_test_scripts('01_dw_prep', error_on_violation=True)"
 ```
 
 :::
@@ -527,13 +569,15 @@ A few practical notes:
 
 The toolkit's own repository tests the auditor rather than running it: `r-check.yml` runs `R CMD check` on Ubuntu (release and devel), macOS and Windows, and the suite's `test-test_scripts.R` asserts a clean frame on conforming code, catching a direct `read_csv` and a direct `httr::GET`, honouring `# cso-allow:`, and raising the envelope under `error_on_violation = TRUE` and on a missing path.
 
-## A first look at a CSV: `generate_markdown_report()`
+## A first look at a CSV: `dw_generate_markdown_report()`
 
-{{< include ../_generated/badges/generate_markdown_report.md >}}
+{{< include ../_generated/badges/dw_generate_markdown_report.md >}}
 
-Before a new extract goes into a pipeline, it helps to see what is in it. `generate_markdown_report(csv_file_path, country_column, year_column, indicator_column, value_column, output_path = NULL)` reads one CSV and writes `<name>.md` in `output_path`, or in the working directory when that is `NULL`: a preamble (file, time, user, observations, and the number of countries, years, indicators and variables), a table of every variable (type, distinct values, and mean, SD, minimum and maximum for numbers), and summaries of `value_column` by country, by year and by indicator, each only when that column exists. Both languages print the statistics alike: two decimals with a thousands separator (`1,234.25`), three significant digits below 1 (`0.004`), `inf` and `-inf` for an infinite value, and a blank for a statistic with too few values, such as the SD of one value. A missing value is not counted as a distinct value, and a summary's N counts the non-missing values; text in `value_column` (`"<5"`) counts as missing there. A mean or SD below 1e-9 of the column's largest absolute value prints as `0.00`, so floating-point noise, which R and pandas leave differently, does not show. The two reports are not identical, though. The tables' separator rows differ. A missing key prints as `NA` in R and `nan` in Python, and a year column with a missing year prints its years as decimals in Python (`2020.0`). Text such as `N/A` or `NULL` is missing for pandas but text for R, so the distinct-value counts can differ. And a `TRUE`/`FALSE` column is a string in R but a number with a mean in Python. `process_all_csv_files(folder_path, ...)` does the same for every `.csv` in a folder (not its subfolders). R also takes `verbose` and `debug`.
+Before a new extract goes into a pipeline, it helps to see what is in it. `dw_generate_markdown_report(csv_file_path, country_column, year_column, indicator_column, value_column, output_path = NULL)` reads one CSV and writes `<name>.md` in `output_path`, or in the working directory when that is `NULL`: a preamble (file, time, user, observations, and the number of countries, years, indicators and variables), a table of every variable (type, distinct values, and mean, SD, minimum and maximum for numbers), and summaries of `value_column` by country, by year and by indicator, each only when that column exists. The three languages print the statistics alike: two decimals with a thousands separator (`1,234.25`), three significant digits below 1 (`0.004`), `inf` and `-inf` for an infinite value, and a blank for a statistic with too few values, such as the SD of one value. A missing value is not counted as a distinct value, and a summary's N counts the non-missing values; text in `value_column` (`"<5"`) counts as missing there. A mean or SD below 1e-9 of the column's largest absolute value prints as `0.00`, so floating-point noise, which R and pandas leave differently, does not show. The reports are not identical, though. The tables' separator rows differ between R and Python (Stata writes Python's). A missing key prints as `NA` in R, `nan` in Python and an empty cell in Stata, and a year column with a missing year prints its years as decimals in Python (`2020.0`). Text such as `N/A` or `NULL` is missing for pandas but text for R and Stata, so the distinct-value counts can differ. A `TRUE`/`FALSE` column is a string in R and Stata but a number with a mean in Python. And Stata has no infinity: a column holding `inf` is read as text, so its summaries count it as missing. `dw_process_all_csv_files(folder_path, ...)` does the same for every `.csv` in a folder (not its subfolders). R also takes `verbose` and `debug`.
 
-{{< include ../_generated/badges/process_all_csv_files.md >}}
+In Stata the columns are options: `dw_generate_markdown_report "data.csv", country(REF_AREA) year(TIME_PERIOD) indicator(INDICATOR) value(OBS_VALUE) outputpath(reports)`, and `dw_process_all_csv_files "folder", ...` with the same options. The CSV is read with `import delimited`; the data in memory are kept. The file's path is in `r(file)`.
+
+{{< include ../_generated/badges/dw_process_all_csv_files.md >}}
 
 They are a reading aid, not part of the contract. They read and write the paths you give them directly, not through `dw_use` and `dw_save`, so the reviewer guard does not apply, the report has no provenance sidecar, and an existing report is replaced. Point `output_path` at a scratch or sandbox folder.
 
@@ -544,8 +588,8 @@ They are a reading aid, not part of the contract. They read and write the paths 
 
 ### A note on the name
 
-`test_scripts()` audits call sites; it is not a unit-test runner, despite a prefix that collides with testthat's `test_*` naming. Both packages export `dw_test_scripts()` as an identical `dw_`-prefixed alias, and a future release may rename the function to something like `dw_audit_scripts()`. The aliases of the scaffolders are covered in [Profiles and the mode switch](profiles-and-modes.qmd).
+`dw_test_scripts()` audits call sites; it is not a unit-test runner, despite a prefix that collides with testthat's `test_*` naming. Both packages export `dw_test_scripts()` as an identical `dw_`-prefixed alias, and a future release may rename the function to something like `dw_audit_scripts()`. The aliases of the scaffolders are covered in [Profiles and the mode switch](profiles-and-modes.qmd).
 
 ## How the pieces fit
 
-The `.gitignore` keeps data out and the committed sidecars keep their provenance in. A handful of fast checks, none of which needs data, credentials or network, and all of which run on the author's own machine, turn both, and the contract, into gates a pull request has to pass, and the check record proves they ran on what merges. `test_scripts()` checks that the analysis code honours the contract; `review_profile()` checks that the repository is wired to it ([Profiles and the mode switch](profiles-and-modes.qmd)). A repository worked on with AI coding agents adds `AGENTS.md`, which tells every agent to run these checks before it pushes ([Working with AI coding agents](46-ai-agents.qmd)).
+The `.gitignore` keeps data out and the committed sidecars keep their provenance in. A handful of fast checks, none of which needs data, credentials or network, and all of which run on the author's own machine, turn both, and the contract, into gates a pull request has to pass, and the check record proves they ran on what merges. `dw_test_scripts()` checks that the analysis code honours the contract; `dw_profile_review()` checks that the repository is wired to it ([Profiles and the mode switch](profiles-and-modes.qmd)). A repository worked on with AI coding agents adds `AGENTS.md`, which tells every agent to run these checks before it pushes ([Working with AI coding agents](46-ai-agents.qmd)).

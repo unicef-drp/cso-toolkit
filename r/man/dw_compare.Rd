@@ -48,7 +48,7 @@ filenames. Default `"compare"`.}
 `<label>_removed_rows.csv`, `<label>_changed_rows.csv` (and, with
 `diagnose = TRUE`, `<label>_profile.txt`). Default `NULL` (don't write).}
 
-\item{diagnose}{Logical. `TRUE` adds `profile`, from [dw_diff_profile()]:
+\item{diagnose}{Logical. `TRUE` adds `profile`, from [dw_profile_diff()]:
 which columns differ, how far the numeric values moved, and which key
 values the changed, added and removed rows concentrate on; and prints
 it. Default `FALSE`.}
@@ -83,6 +83,18 @@ read the deposit twice and report a false `0 changed`), stops with a
 in-memory data frame.
 }
 
+\examples{
+current   <- data.frame(REF_AREA = c("AAA", "BBB", "CCC"),
+                        OBS_VALUE = c(1, 2.5, 3))
+reference <- data.frame(REF_AREA = c("AAA", "BBB", "DDD"),
+                        OBS_VALUE = c(1, 2, 4))
+
+# One row added (CCC), one removed (DDD), one changed (BBB)
+res <- dw_compare(current, reference, by = "REF_AREA",
+                  value_cols = "OBS_VALUE")
+res$summary
+res$changed
+}
 \seealso{
 [dw_use()] (used to materialise the inputs when paths are
 supplied); [dw_merge()] for a Stata-style join with cardinality
@@ -91,13 +103,15 @@ assertion.
 Other io: 
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_default_unicef_allowlist}()},
-\code{\link{dw_diff_profile}()},
+\code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
 \code{\link{dw_isid}()},
+\code{\link{dw_map_drive}()},
 \code{\link{dw_merge}()},
+\code{\link{dw_mkdir}()},
 \code{\link{dw_provenance_diff}()},
-\code{\link{dw_read_provenance}()},
+\code{\link{dw_provenance_read}()},
 \code{\link{dw_resolve_path}()},
 \code{\link{dw_root}()},
 \code{\link{dw_save}()},

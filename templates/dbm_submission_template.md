@@ -1,9 +1,8 @@
 # Pre-Deposit Review Checklist — `{{sector}}` / `{{vintage}}`
 
 > Canonical template. Copy to `00_documentation/deposit_reviews/{{sector}}_{{vintage}}.md` per submission.
-> Once `unicef-drp/cso-toolkit` exists, the canonical source is
-> `cso-toolkit/templates/dbm_submission_template.md`; this file is a vendored
-> copy under that repo's manifest.
+> Canonical source: `cso-toolkit/templates/dbm_submission_template.md`.
+> Consumers keep a vendored copy under their manifest.
 >
 > Placeholders to replace before sharing: `{{sector}}`, `{{vintage}}`,
 > `{{dbm_handle}}`, `{{date_start}}`, `{{date_end}}`, `{{git_sha}}`,
@@ -85,7 +84,7 @@ adoption tracker is `unicef-drp/DW-Production#88`). A sector at
 "flat" status has its outputs in this deposit but they were produced
 by code that bypasses the mode contract; document the consequence.
 
-| Sector | dw_io adoption | dw_api adoption | Reproducibility status (Appendix D) | This deposit covers? |
+| Sector | dw_io adoption | dw_api adoption | Reproducibility status | This deposit covers? |
 |---|---|---|---|---|
 | `nt` | partial (helpers added; sector scripts pending) | **DONE** (codebook via `sdmx_codelist`) | reference | yes |
 | `ed` | conductor + 03 adopted; 04/05 pending | **DONE** (LP via `wb` + `wb_indicators`) | partial (was: flat) | yes |
@@ -101,7 +100,7 @@ by code that bypasses the mode contract; document the consequence.
 | `ws` | n/a (Stata) | n/a | flat (Stata) | {{yes_no}} |
 | `econ` | not started | partial | deferred | {{yes_no}} |
 
-Sectors marked `flat` in Appendix D have outputs in this deposit but
+Sectors marked `flat` in the table have outputs in this deposit but
 their producing code does not honour the mode contract. Document the
 reproducibility consequence: a reviewer cannot re-run those sectors
 end-to-end without writing into canonical paths.
@@ -159,14 +158,14 @@ report$summary
 
 Paste the resulting summary table here:
 
-| label | repro_rows | canonical_rows | added | removed | changed | completed_at |
+| label | current_rows | reference_rows | added | removed | changed | completed_at |
 |---|---|---|---|---|---|---|
 | `{{label_1}}` | {{n}} | {{n}} | {{n}} | {{n}} | {{n}} | {{ts}} |
 | `{{label_2}}` | {{n}} | {{n}} | {{n}} | {{n}} | {{n}} | {{ts}} |
 
 Example from the 2026-05-24 ed pilot:
 
-| label | repro_rows | canonical_rows | added | removed | changed | completed_at |
+| label | current_rows | reference_rows | added | removed | changed | completed_at |
 |---|---|---|---|---|---|---|
 | `dw_ed_edu` | 107,770 | 109,449 | 526 | 2,205 | 702 | 2026-05-24 08:46 |
 | `dw_ed_ln`  | 1,902 | 2,241 | 1,638 | 1,977 | 0 | 2026-05-24 08:46 |
@@ -204,10 +203,12 @@ res <- dw_verify_z(
 )
 ```
 
-| file | status | primary_size | z_size | sha256_match |
-|---|---|---|---|---|
-| `{{file}}` | `match_sha256` | {{n}} | {{n}} | TRUE |
-| `{{file}}` | `size_mismatch` | {{n}} | {{n}} | n/a |
+| file | status | primary_sha | z_sha |
+|---|---|---|---|
+| `{{file}}` | `match_sha256` | {{sha}} | {{sha}} |
+| `{{file}}` | `sha256_mismatch` | {{sha}} | {{sha}} |
+
+Other statuses: `z_missing`, `no_z_mirror`, `verify_unavailable`.
 
 Mismatches: investigate before sign-off. The Z: drive can lag by minutes
 on large writes; a second sha256 check after a 5-minute wait usually
@@ -227,7 +228,7 @@ accepted with a rationale).
 - [ ] Sector lead has signed off on the §5 deltas they own (`@karavan88` for ed; etc.).
 - [ ] `dw_verify_z` shows Teams == Z: byte-equal for every canonical write (§7), or Z: state explicitly flagged.
 - [ ] `dw_api_inventory()` shows every cache used by this run was either fresh or knowingly kept.
-- [ ] For pipelines that keep inputs out of Git: `dw_fetch_inputs()` / `dw_check_deposit()` passed (every input has an identical SHA-256 copy on Teams or Z:), and the `dw_provenance_diff()` status against the prior run (`reproduced`, `inputs_changed`, `output_changed`) is recorded in §4.
+- [ ] For pipelines that keep inputs out of Git: `dw_fetch_inputs()` / `dw_check_deposit()` passed (every input has an identical SHA-256 copy on Teams or Z:), and the `dw_provenance_diff()` status against the prior run (`reproduced`, `output_changed`, `inputs_changed`, `first_run`, `no_input_record`) is recorded in §4.
 - [ ] `00_functions/.toolkit_manifest.yml` is on a tagged cso-toolkit version (no `inrepo` or `unreleased` suffixes).
 - [ ] `CHANGELOG.md` has an entry for this vintage.
 - [ ] Promotion done: `cp finaldir/<sector>_tocopy.csv teamsWrkData/dw_<sector>.csv`
@@ -242,7 +243,6 @@ Sign-off comment on the PR / issue tracking this deposit:
 
 - `00_documentation/roles_and_workflow.md` — the role model behind PRODUCER / REVIEWER / PUBLISHER
 - `00_documentation/toolkit_strategy.md` — why helpers live in cso-toolkit; vendoring contract
-- `book/appendices/d-sector-coverage.qmd` — per-sector reproducibility status
 - `00_functions/README.md` — what each helper does
 - `unicef-drp/DW-Production#85` — the cache-deposit issue that prompted this template
 - `unicef-drp/DW-Production#88` — cross-sector adoption tracker

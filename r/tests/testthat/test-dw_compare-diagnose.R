@@ -1,4 +1,4 @@
-# dw_compare(diagnose = TRUE) / dw_diff_profile() and the same-file guard
+# dw_compare(diagnose = TRUE) / dw_profile_diff() and the same-file guard
 # (#111). Mirror: python/tests/test_dw_compare_diagnose.py.
 
 REF <- data.frame(

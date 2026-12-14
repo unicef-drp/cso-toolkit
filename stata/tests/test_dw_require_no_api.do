@@ -14,24 +14,7 @@ version 16
 clear all
 local repo = subinstr(c(pwd), "\", "/", .)
 adopath ++ "`repo'/stata/src/"
-
-program define _run, rclass
-    * _run <logfile> <command>: run <command> under a text log; r(rc).
-    gettoken lf 0 : 0
-    quietly log using "`lf'", text replace name(_ag)
-    capture noisily `0'
-    local rc = _rc
-    quietly log close _ag
-    return scalar rc = `rc'
-end
-
-program define _log_has, rclass
-    * _log_has <logfile> <text>: r(found) = 1 if the log holds <text>, with
-    * the log's line wraps and runs of spaces read as one space.
-    args lf text
-    python: import sfi; t = " ".join(open(sfi.Macro.getLocal("lf"), encoding="utf-8", errors="replace").read().replace("> ", " ").split()); sfi.Macro.setLocal("found", "1" if " ".join(sfi.Macro.getLocal("text").split()) in t else "0")
-    return local found "`found'"
-end
+run "`repo'/stata/tests/_helpers.do"
 
 tempfile base
 local lf = subinstr("`base'_api.log", "\", "/", .)

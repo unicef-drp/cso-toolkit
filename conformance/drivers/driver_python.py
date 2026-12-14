@@ -183,6 +183,16 @@ def compare_fold_strings(cid: str) -> None:
               "changed": int(s["changed"])}, cid)
 
 
+def compare_float_text(cid: str) -> None:
+    plain()
+    cur = pd.DataFrame({"TIME_PERIOD": [2020.0, 2021.0], "OBS_VALUE": [1.0, 2.5], "x": [0.1 + 0.2, 1.0]})
+    ref = pd.DataFrame({"TIME_PERIOD": [2020, 2021], "OBS_VALUE": [1, 2], "x": [0.3, 1.0]})
+    r = m.dw_compare(cur, ref, by=["TIME_PERIOD"], value_cols=["OBS_VALUE", "x"])
+    s = r["summary"].iloc[0]
+    out_json({"added": int(s["added"]), "removed": int(s["removed"]), "changed": int(s["changed"]),
+              "changed_keys": [str(k) for k in r["changed"]["TIME_PERIOD"]]}, cid)
+
+
 def aggregate_weighted_mean(cid: str) -> None:
     plain()
     x = m.dw_use(fx("aggregate_input.csv"))
@@ -606,6 +616,128 @@ def nestweight_redistribute(cid: str) -> None:
                           "unit_adj": u["unit_adj"], "only_adj": o["only_adj"]}), cid)
 
 
+def verbosity_options(cid: str) -> None:
+    import contextlib
+    import io
+    st = m._state
+    saved = (st.dw_verbose, st.dw_debug, logging.getLogger("cso_toolkit").level)
+    st.dw_verbose = st.dw_debug = None
+    state = lambda: {"verbose": st.dw_verbose, "debug": st.dw_debug}   # noqa: E731
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            a = m.dw_verbosity(verbose=True, debug=False); a_opt = state()
+            b = m.dw_verbosity(verbose=False, debug=True); b_opt = state()
+            c0 = m.dw_verbosity(); c_opt = state()
+            e = m.dw_verbosity(debug=False); e_opt = state()
+    finally:
+        st.dw_verbose, st.dw_debug = saved[0], saved[1]
+        logging.getLogger("cso_toolkit").setLevel(saved[2])
+    out_json({"on": a, "on_options": a_opt, "debug_on": b, "debug_on_options": b_opt,
+              "no_args": c0, "no_args_options": c_opt,
+              "debug_off": e, "debug_off_options": e_opt}, cid)
+
+
+def publish_dry_run(cid: str) -> None:
+    import re
+    d = _fresh(cid).resolve()
+    p = d / "artifact.csv"
+    p.write_bytes(b"a,b\n1,2\n")
+
+    def refused(call) -> dict:
+        try:
+            call()
+        except Exception as e:  # noqa: BLE001
+            return {"refused": True, "envelope": is_envelope(e)}
+        return {"refused": False, "envelope": False}
+
+    plain()
+    try:
+        q = lambda *a, **k: m.dw_publish(*a, verbose=False, **k)   # noqa: E731
+        r = q(str(p), indicator="IND_X", vintage="2026-01", sector="ws")
+        b = r["response_body"]
+        checks = {
+            "missing_args": refused(lambda: q(str(p))),
+            "empty_arg": refused(lambda: q(str(p), indicator="", vintage="2026-01", sector="ws")),
+            "vector_arg": refused(lambda: q(str(p), indicator="IND_X", vintage="2026-01", sector=["ws", "nt"])),
+            "missing_file": refused(lambda: q(str(d / "absent.csv"), "IND_X", "2026-01", "ws")),
+            "folder": refused(lambda: q(str(d), "IND_X", "2026-01", "ws")),
+            "endpoint": refused(lambda: q(str(p), "IND_X", "2026-01", "ws", endpoint="sdmx")),
+            "live": refused(lambda: q(str(p), "IND_X", "2026-01", "ws", dry_run=False)),
+        }
+        m._state.configure(dw_mode="reviewer", dw_apis_allowed=False)
+        checks["reviewer"] = refused(lambda: q(str(p), "IND_X", "2026-01", "ws"))
+    finally:
+        plain()
+    out_json({"names": list(r), "status": r["status"], "submission_id": r["submission_id"],
+              "idempotent": r["idempotent"], "payload_names": list(b),
+              "path_echoed": b["path"] == str(p), "indicator": b["indicator"], "vintage": b["vintage"],
+              "sector": b["sector"], "endpoint": b["endpoint"], "sha256": b["sha256"], "bytes": b["bytes"],
+              "built_at_utc": bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+0000", b["built_at"])),
+              "toolkit_is_version": b["toolkit"] == m.dw_toolkit_version(),
+              "refusals": checks}, cid)
+
+
+def mkdir_nested(cid: str) -> None:
+    d = str(_fresh(cid).resolve()).replace("\\", "/")
+    pre = os.path.isdir(f"{d}/a")
+    ret = m.dw_mkdir(d, "a/b/c", verbose=False)
+    made = os.path.isdir(f"{d}/a/b/c")
+    try:
+        m.dw_mkdir(d, "a/b/c", verbose=False)
+        again = True
+    except Exception:  # noqa: BLE001
+        again = False
+    m.dw_mkdir(d, "a/b/e", verbose=False)
+    sib = os.path.isdir(f"{d}/a/b/e") and os.path.isdir(f"{d}/a/b/c")
+    m.dw_mkdir(d, "x\\y", verbose=False)
+    bs = os.path.isdir(f"{d}/x/y")
+    err = None
+    try:
+        m.dw_mkdir(f"{d}/absent", "z", verbose=False)
+    except Exception as e:  # noqa: BLE001
+        err = e
+    out_json({"fresh_folder": not pre, "created": made, "returns_folder": ret == f"{d}/a/b/c",
+              "second_run_ok": again, "sibling_added": sib, "backslashes_split": bs,
+              "missing_parent_refused": err is not None,
+              "missing_parent_envelope": err is not None and is_envelope(err),
+              "missing_parent_not_created": not os.path.isdir(f"{d}/absent")}, cid)
+
+
+def map_drive_dryrun(cid: str) -> None:
+    # Dry runs and discover only: no drive is mapped or removed. The letter is
+    # one with no drive behind it; C: is a local disk with no share behind it.
+    d = _fresh(cid).resolve()
+    free = next(l for l in "qrtuvwxyponmlkjihg" if not os.path.isdir(f"{l}:/"))
+    FREE = free.upper() + ":"
+
+    def q(**kw):
+        return m.dw_map_drive(verbose=False, **kw)
+
+    x = q(letter=free, unc=r"\\host\share", dryrun=True)
+    c0 = q(letter="c", unc=r"\\host\share", dryrun=True)
+    cfg = d / "map_drive_cfg.yml"
+    cfg.write_text(f'dw_mode: reviewer\ndwZDrive: "{free}:/"\n' + "dwZDriveUNC: '\\\\srv\\dwshare'\n",
+                   encoding="utf-8")
+    g = q(config=cfg, dryrun=True)
+    o = q(config=cfg, letter="c", dryrun=True)
+    cfg2 = d / "map_drive_cfg2.yml"
+    cfg2.write_text(f'dw_mode: reviewer\ndwZDrive: "{free}:/"\n', encoding="utf-8")
+    err = None
+    try:
+        q(config=cfg2, dryrun=True)
+    except Exception as e:  # noqa: BLE001
+        err = e
+    dsc = q(letter="c", discover=True)
+    out_json({"explicit_dryrun": x["status"] == "dryrun", "explicit_letter_normalised": x["letter"] == FREE,
+              "explicit_unc": x["unc"] == r"\\host\share",
+              "local_disk_already_mapped": c0["status"] == "already-mapped", "local_disk_letter": c0["letter"] == "C:",
+              "config_dryrun": g["status"] == "dryrun", "config_letter": g["letter"] == FREE,
+              "config_unc": g["unc"] == r"\\srv\dwshare",
+              "option_overrides_config": o["letter"] == "C:" and o["unc"] == r"\\srv\dwshare",
+              "no_share_refused": err is not None, "no_share_envelope": err is not None and is_envelope(err),
+              "discover_letter": dsc["letter"] == "C:", "discover_local_disk_has_no_share": dsc["unc"] == ""}, cid)
+
+
 def toolkit_version_stamp(cid: str) -> None:
     import re
     v = m.dw_toolkit_version()
@@ -1006,6 +1138,140 @@ def vendor_update_path(cid: str) -> None:
         out_json(res, cid)
     finally:
         sync._cso_interactive = interactive
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        state.configure(dwFunct=None)
+        plain()
+
+
+def vendor_update_command(cid: str) -> None:
+    import datetime as dt
+    case = _case(cid)
+    d = _fresh(cid).resolve()
+    old = {k: os.environ.get(k) for k in ("USERNAME", "USER", "CSO_TOOLKIT_ROOT")}
+    os.environ.update(USERNAME="certify", USER="certify")
+    os.environ.pop("CSO_TOOLKIT_ROOT", None)
+    plain()
+    state.configure(dw_apis_allowed=True)
+    try:
+        up = _vendor_upstream(case, d)
+        tag_sha = _git(up, "rev-list", "-n", "1", "v0.2.0")
+
+        def repo(name: str) -> Path:
+            fd = _vendor_consumer(case, up, d, name)
+            r = fd.parent
+            _put(r, "README.md", case["consumer"]["readme"])
+            _git(r, "branch", "-M", "main")
+            for k, v in (("user.name", "certify"), ("user.email", "certify@example.org"),
+                         ("core.autocrlf", "false"), ("commit.gpgsign", "false")):
+                _git(r, "config", k, v)
+            _git(r, "add", "-A")
+            _git(r, "commit", "--quiet", "-m", "readme")
+            return fd
+
+        def norm(text: str, fd: Path) -> list:
+            text = text.replace(tag_sha, "<the tag's commit>").replace(tag_sha[:7], "<sha7>")
+            text = text.replace(_git(fd.parent, "rev-parse", "--absolute-git-dir"), "<git-dir>")
+            text = text.replace(_git(fd.parent, "rev-parse", "--show-toplevel"), "<repo>")
+            text = text.replace(f'pulled_date: "{dt.date.today().isoformat()}"', 'pulled_date: "<today>"')
+            out = text.split("\n")
+            return out[:-1] if out and out[-1] == "" else out
+
+        def snap(fd: Path) -> dict:
+            return {p.name: p.read_bytes() for p in sorted(fd.iterdir())}
+
+        def heads(fd: Path) -> list:
+            return sorted(_git(fd.parent, "for-each-ref", "--format=%(refname:short)",
+                               "refs/heads").split("\n"))
+
+        res: dict = {}
+        # --- the update, end to end ----------------------------------------------------
+        c1 = repo("c1")
+        main = _git(c1.parent, "rev-parse", "HEAD")
+        u, _ = _warned(lambda: m.cso_toolkit_update("v0.2.0", add=["n.R"],
+                                                     test_command=["git", "--version"],
+                                                     toolkit_source=up, verbose=False))
+        res["update_branch"] = _git(c1.parent, "symbolic-ref", "--short", "HEAD")
+        res["update_base"] = u["base"]
+        res["update_main_untouched"] = _git(c1.parent, "rev-parse", "main") == main
+        res["update_one_commit_on_main"] = _git(c1.parent, "rev-parse", "HEAD~1") == main
+        res["update_commit_is_head"] = u["commit"] == _git(c1.parent, "rev-parse", "HEAD")
+        res["update_message"] = norm(_git(c1.parent, "log", "-1", "--format=%B") + "\n", c1)
+        res["update_message_is_returned"] = norm(u["message"], c1) == res["update_message"]
+        res["update_changed"] = sorted(_git(c1.parent, "show", "--name-status", "--format=",
+                                            "HEAD").split("\n"))
+        res["update_clean_after"] = _git(c1.parent, "status", "--porcelain") == ""
+        res["update_hashes"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                                for p in sorted(c1.iterdir()) if p.name != ".toolkit_manifest.yml"}
+        res["update_manifest"] = norm((c1 / ".toolkit_manifest.yml").read_text(encoding="utf-8"), c1)
+        res["update_lists"] = {k: u[k] for k in ("updated", "added", "dropped", "skipped", "kept",
+                                                  "not_taken")}
+        res["update_tests"] = u["tests"]
+        res["update_pr_body"] = norm(Path(u["pr_body_file"]).read_text(encoding="utf-8"), c1)
+        res["update_commands"] = [norm(c, c1)[0] for c in u["commands"]]
+        # --- dry run: a plan, no writes, what would stop a real run --------------------------
+        c2 = repo("c2")
+        _put(c2, "c.R", "# c, uncommitted\n")
+        before = snap(c2)
+        dry, _ = _warned(lambda: m.cso_toolkit_update("v0.2.0", add=["n.R"], dry_run=True,
+                                                       toolkit_source=up, verbose=False))
+        res["dry_run_action"] = dict(zip(dry["files"]["file"], dry["files"]["action"]))
+        res["dry_run_problems"] = [norm(p, c2)[0] for p in dry["problems"]]
+        res["dry_run_wrote_nothing"] = snap(c2) == before
+        res["dry_run_no_branch"] = heads(c2) == ["main"]
+        res["dry_run_news_first"] = dry["news"][0]
+        # --- a failing test stops before the commit ------------------------------------------
+        c3 = repo("c3")
+        h3 = _git(c3.parent, "rev-parse", "HEAD")
+        t = _refused(lambda: _warned(lambda: m.cso_toolkit_update(
+            "v0.2.0", test_command=["git", "no-such-subcommand"], toolkit_source=up, verbose=False)))
+        res["tests_fail_refused"] = t["refused"]
+        res["tests_fail_envelope"] = t["envelope"]
+        res["tests_fail_no_commit"] = _git(c3.parent, "rev-parse", "HEAD") == h3
+        res["tests_fail_branch_kept"] = heads(c3) == ["chore/vendor-cso-toolkit-v0.2.0", "main"]
+        # --- refusals: nothing written, no commit ---------------------------------------------
+        c4 = repo("c4")
+
+        def refusal(fn) -> list:
+            before4, h4 = snap(c4), _git(c4.parent, "rev-parse", "HEAD")
+            r = _refused(fn)
+            return [r["refused"], r["envelope"],
+                    snap(c4) == before4 and _git(c4.parent, "rev-parse", "HEAD") == h4]
+
+        def upd(*a, **kw):
+            kw.setdefault("test_command", False)
+            return m.cso_toolkit_update(*a, toolkit_source=up, verbose=False, **kw)
+
+        ref = {}
+        state.configure(dw_apis_allowed=False)
+        ref["reviewer"] = refusal(lambda: upd("v0.2.0"))
+        state.configure(dw_apis_allowed=True)
+        ref["no_target"] = refusal(lambda: upd())
+        ref["add_not_in_release"] = refusal(lambda: upd("v0.2.0", add=["nope.R"]))
+        ref["add_already_vendored"] = refusal(lambda: upd("v0.2.0", add=["a.R"]))
+        ref["downgrade"] = refusal(lambda: upd("v0.0.9"))
+        _git(c4.parent, "branch", "chore/vendor-cso-toolkit-v0.2.0")
+        ref["branch_exists"] = refusal(lambda: upd("v0.2.0"))
+        _git(c4.parent, "branch", "-D", "chore/vendor-cso-toolkit-v0.2.0")
+        _put(c4.parent, "README.md", "# consumer, edited\n")
+        ref["tracked_change_outside"] = refusal(lambda: upd("v0.2.0"))
+        _git(c4.parent, "checkout", "--quiet", "--", "README.md")
+        _put(c4, "scratch.R", "# untracked\n")
+        ref["untracked_in_folder"] = refusal(lambda: upd("v0.2.0"))
+        (c4 / "scratch.R").unlink()
+        _git(c4.parent, "checkout", "--quiet", "--detach")
+        ref["detached_head"] = refusal(lambda: upd("v0.2.0"))
+        _git(c4.parent, "checkout", "--quiet", "main")
+        res["refusals"] = ref
+        res["refusals_no_branch"] = heads(c4) == ["main"]
+        # --- already at the target -------------------------------------------------------------
+        res["already_at_target_is_null"] = m.cso_toolkit_update("v0.1.0", toolkit_source=up,
+                                                                verbose=False) is None
+        out_json(res, cid)
+    finally:
         for k, v in old.items():
             if v is None:
                 os.environ.pop(k, None)
@@ -1454,6 +1720,148 @@ def pop_from_cache(cid: str) -> None:
         plain()
 
 
+def _cert_ref(ch: str) -> str:
+    """A made-up full commit hash: one hexadecimal character, forty times."""
+    return ch * 40
+
+
+def _cert_region_release(d: Path, ref: str, frame: pd.DataFrame, record: bool = True) -> None:
+    """Freeze a synthetic release under <d>/_frozen, where dw_groupings() reads commit `ref`.
+
+    `record=False` leaves out the provenance record that a release other than
+    the toolkit's default is checked against.
+    """
+    p = (d / "_frozen" / "raw.githubusercontent.com" / "unicef-drp"
+         / "Country-and-Region-Metadata-API-DB" / ref / "country_region.csv")
+    p.parent.mkdir(parents=True)
+    frame.to_csv(p, index=False, encoding="utf-8", lineterminator="\n")
+    if record:
+        Path(f"{p}.provenance.json").write_text(
+            json.dumps({"sha256": hashlib.sha256(p.read_bytes()).hexdigest()}), encoding="utf-8")
+
+
+def _refused(call) -> dict:
+    try:
+        call()
+    except Exception as e:  # noqa: BLE001
+        return {"refused": True, "envelope": is_envelope(e)}
+    return {"refused": False, "envelope": False}
+
+
+def _num15(x: float) -> float:
+    """A number as R's JSON writer gives it: 15 significant digits."""
+    return float(f"{x:.15g}")
+
+
+def region_map(cid: str) -> None:
+    d = _fresh(cid).resolve()
+    _cert_region_release(d, _cert_ref("c"), pd.DataFrame({
+        "is_latest": ["True"] * 10 + ["False"],
+        "unicef_root_code": ["AU_AFRICA"] * 4 + ["UNSDG_REGION_GLOBAL"] * 7,
+        "unicef_aggregate_code": ["AU_NORTHERN_AFRICA", "AU_NORTHERN_AFRICA", "AU_NORTHERN_AFRICA",
+                                  "AU_EASTERN_AFRICA", "UNSDG_OCEANIA", "UNSDG_OCEANIA", "UNSDG_OCEANIA",
+                                  "UNSDG_AUSTRALIANEWZEALAND", "UNSDG_AUSTRALIANEWZEALAND",
+                                  "UNSDG_OCEANIA", "UNSDG_OCEANIA"],
+        "country_iso3": ["DZA", "EGY", "", "KEN", "AUS", "NZL", "FJI", "AUS", "NZL", "FJI", "FRA"],
+        "native_aggregate_name": "",
+        "native_country_name": ["Algeria", "Egypt", "Sahrawi Republic", "Kenya", "Australia",
+                                "New Zealand", "Fiji", "AUSTRALIA (source B)", "New Zealand", "Fiji",
+                                "France"],
+        "unicef_country_name": ["Algeria", "Egypt", "", "Kenya", "Australia", "New Zealand", "", "",
+                                "New Zealand", "", "France"],
+    }))
+    _cert_region_release(d, _cert_ref("b"), pd.DataFrame({"iso": ["AAA"], "area": ["R1"]}))
+    _cert_region_release(d, _cert_ref("d"), pd.DataFrame({
+        "is_latest": ["True"], "unicef_root_code": ["G"], "unicef_aggregate_code": ["R1"],
+        "country_iso3": ["AAA"], "native_aggregate_name": [""], "native_country_name": [""],
+        "unicef_country_name": [""]}), record=False)
+
+    def pairs(x: pd.DataFrame) -> list:
+        return [f"{g} {r}" for g, r in zip(x["GROUP"], x["REF_AREA"])]
+
+    plain()
+    try:
+        state.configure(dw_mode="reviewer", dw_frozen_root=str(d / "_frozen"),
+                        dw_grouping_ref=_cert_ref("c"))
+        q = lambda *a, **k: m.dw_groupings(*a, verbose=False, **k)   # noqa: E731
+        x = q()
+        out_json({
+            "columns": list(x.columns),
+            "pairs": pairs(x),
+            "groupings": list(dict.fromkeys(x["GROUPING"])),
+            "derived": pairs(x[x["derived"]]),
+            "country_names": list(dict.fromkeys(f"{a}={n}" for a, n in zip(x["REF_AREA"], x["REF_AREA_NAME"]))),
+            "as_released": pairs(q(derive=False)),
+            "one_grouping": pairs(q("AU_AFRICA")),
+            "unknown_grouping": _refused(lambda: q("NO_SUCH_GROUPING")),
+            "file_without_columns": _refused(lambda: q(ref=_cert_ref("b"))),
+            "not_frozen_in_reviewer_mode": _refused(lambda: q(ref=_cert_ref("0"))),
+            "file_without_provenance_record": _refused(lambda: q(ref=_cert_ref("d"))),
+            "ref_not_a_full_commit_hash": _refused(lambda: q(ref="main")),
+        }, cid)
+    finally:
+        state.configure(dw_frozen_root=None, dw_grouping_ref=None)
+        plain()
+
+
+def regions_append(cid: str) -> None:
+    d = _fresh(cid).resolve()
+    (d / "_apis" / "wb").mkdir(parents=True)
+    shutil.copyfile(fx("wb_population_cache.csv"), d / "_apis" / "wb" / "wb_population_sp_pop_totl.csv")
+    _cert_region_release(d, _cert_ref("c"), pd.DataFrame({
+        "is_latest": "True", "unicef_root_code": "G", "unicef_aggregate_code": ["R1", "R1", "R2", ""],
+        "country_iso3": ["AAA", "BBB", "CCC", "EEE"], "native_aggregate_name": "",
+        "native_country_name": "", "unicef_country_name": ""}))
+    _cert_region_release(d, _cert_ref("b"), pd.DataFrame({"iso": ["AAA"], "area": ["R1"]}))
+    x = pd.DataFrame({"INDICATOR": "X", "TIME_PERIOD": 2020, "REF_AREA": ["AAA", "BBB", "CCC", "DDD"],
+                      "value": [10.0, 20.0, 30.0, 40.0], "w": [1.0, 3.0, 2.0, 5.0]})
+
+    def regional(out: pd.DataFrame) -> dict:
+        r = out[~out["REF_AREA"].isin(x["REF_AREA"])].sort_values("REF_AREA")
+        return {"areas": list(r["REF_AREA"]), "value": [_num15(v) for v in r["value"]]}
+
+    q = lambda *a, **k: m.dw_aggregate_groupings(*a, verbose=False, **k)   # noqa: E731
+    plain()
+    try:
+        state.configure(teamsRawDataCanonical=str(d), teamsRawData=str(d), dw_mode="reviewer",
+                        dw_apis_allowed=False, dw_frozen_root=str(d / "_frozen"),
+                        dw_grouping_ref=_cert_ref("c"))
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            by_w = q(x, value="value", weight="w")
+        warned = next((str(w.message) for w in caught if "dw_aggregate_groupings" in str(w.message)), None)
+        # 2021: AAA has 110 and BBB none, so BBB takes its latest year (55 in 2022).
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            by_pop = q(x.assign(TIME_PERIOD=2021), value="value")
+            one = q(x, value="value", weight="w", groupings="G")
+        kept = by_w.iloc[:len(x)][list(x.columns)].reset_index(drop=True)
+        out_json({
+            "weight_column": regional(by_w),
+            "population": regional(by_pop),
+            "rows": len(by_w),
+            "country_rows_kept": bool(kept.equals(x)),
+            "columns_include_input": all(c in by_w.columns for c in x.columns),
+            "unmapped_warning_envelope": warned is not None and warned.startswith("[cso_toolkit.dw_aggregate_groupings]"),
+            "unmapped_warning_names_ddd": warned is not None and "DDD" in warned,
+            "missing_column": _refused(lambda: q(x[["REF_AREA", "value"]], value="value")),
+            "reserved_value_name": _refused(lambda: q(x.assign(Aggregate=x["value"]), value="Aggregate", weight="w")),
+            "missing_weight_column": _refused(lambda: q(x, value="value", weight="absent")),
+            "release_without_columns": _refused(lambda: q(x, value="value", weight="w", ref=_cert_ref("b"))),
+            "one_grouping": regional(one),
+        }, cid)
+    finally:
+        state.configure(teamsRawDataCanonical=None, teamsRawData=None, dw_frozen_root=None,
+                        dw_grouping_ref=None)
+        plain()
+
+
+def regions_not_a_frame(cid: str) -> None:
+    _fresh(cid)
+    out_json({"not_a_frame": _refused(
+        lambda: m.dw_aggregate_groupings({"a": 1}, value="value", verbose=False))}, cid)
+
+
 CASES = {
     "api_inventory": api_inventory,
     "pop_from_cache": pop_from_cache,
@@ -1465,6 +1873,7 @@ CASES = {
     "markdown_report_noise": markdown_report_noise,
     "vendor_update_path": vendor_update_path,
     "vendor_package_folder": vendor_package_folder,
+    "vendor_update_command": vendor_update_command,
     "vendor_check_target": vendor_check_target,
     "root_resolve_paths": root_resolve_paths,
     "canonical_paths": canonical_paths,
@@ -1479,6 +1888,13 @@ CASES = {
     "agg_footnote": agg_footnote,
     "nestweight_redistribute": nestweight_redistribute,
     "toolkit_version_stamp": toolkit_version_stamp,
+    "verbosity_options": verbosity_options,
+    "publish_dry_run": publish_dry_run,
+    "region_map": region_map,
+    "regions_append": regions_append,
+    "regions_not_a_frame": regions_not_a_frame,
+    "mkdir_nested": mkdir_nested,
+    "map_drive_dryrun": map_drive_dryrun,
     "unicef_allowlist": unicef_allowlist,
     "io_roundtrip_csv": lambda cid: roundtrip("indicators.csv", "csv", cid),
     "io_roundtrip_dta": lambda cid: roundtrip("indicators.csv", "dta", cid),
@@ -1489,6 +1905,7 @@ CASES = {
     "provenance_sidecar": provenance_sidecar,
     "compare_counts": compare_counts,
     "compare_fold_strings": compare_fold_strings,
+    "compare_float_text": compare_float_text,
     "aggregate_weighted_mean": aggregate_weighted_mean,
     "aggregate_total": aggregate_total,
     "version_compare": version_compare,
