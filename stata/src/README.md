@@ -237,8 +237,9 @@ memory, and every command leaves the data as they were on error:
 - [`dw_groupings.ado`](dw_groupings.ado) — the map of groups and member
   countries from the frozen release file, its SHA-256 checked; it never
   fetches. [`dw_aggregate_groupings.ado`](dw_aggregate_groupings.ado) —
-  group rows appended to a country table; `weight()` names a variable
-  (merge the `dw_pop` result first).
+  group rows appended to a country table, weighted by the cached World
+  Bank population (`weight(population)`, the default, through `dw_pop`)
+  or by a variable.
 
 ### Mode-contract helpers (v0.4.0, new)
 
