@@ -69,3 +69,59 @@ test_that("each old name's warning names it and its new name", {
   }
   .forget_warnings()
 })
+
+# A file with an old name, sourced on its own without dw_io.R: consumers
+# that vendor the files source them one by one. Each such file carries a
+# guarded copy of the helper the old names call. Needs the source files, so
+# it skips under R CMD check, where the tests run outside the source tree.
+.old_name_files <- c(
+  aggregate_data = "aggregate_data.R", aggregate_data_v2 = "aggregate_data_v2.R",
+  apply_time_window = "aggregate_data_v2.R", generate_agg_footnote = "aggregate_data_v2.R",
+  generate_markdown_report = "generate_markdown_report.R",
+  process_all_csv_files = "generate_markdown_report.R", create_sector_script = "create_sector_script.R",
+  test_scripts = "test_scripts.R", create_profile = "profile_helpers.R",
+  dw_create_profile = "profile_helpers.R", review_profile = "profile_helpers.R",
+  dw_review_profile = "profile_helpers.R", dw_read_provenance = "dw_provenance.R",
+  dw_regions = "dw_aggregate_groupings.R")
+
+.r_source <- function() {
+  src <- testthat::test_path("..", "..", "R")
+  skip_if_not(file.exists(file.path(src, "dw_io.R")), "the R source files are not here (R CMD check)")
+  src
+}
+
+test_that("an old name warns once, then runs, when its file is sourced on its own", {
+  src <- .r_source()
+  for (old in names(.old_name_files)) {
+    # baseenv(), not the global environment, where load_all() can attach the
+    # package's internal helpers: the file must bring its own.
+    e <- new.env(parent = baseenv())
+    sys.source(file.path(src, .old_name_files[[old]]), envir = e)
+    warned <- character(0)
+    call_it <- function() withCallingHandlers(
+      tryCatch(e[[old]](), error = function(err) conditionMessage(err)),
+      warning = function(w) {warned <<- c(warned, conditionMessage(w)); invokeRestart("muffleWarning")})
+    err <- call_it()
+    # Called with no arguments it stops on a missing one, never on the helper.
+    expect_false(isTRUE(grepl("dw_deprecate_once|dw_deprecated_seen", err)), label = old)
+    expect_length(grep(sprintf("^\\[cso_toolkit\\.%s\\] %s\\(\\) is deprecated", old, old), warned), 1L)
+    call_it()
+    expect_length(grep("is deprecated", warned), 1L)
+  }
+})
+
+test_that("the copies of the deprecation helper match dw_io.R, and none empties the list", {
+  src <- .r_source()
+  ref <- new.env(parent = globalenv())
+  sys.source(file.path(src, "dw_io.R"), envir = ref)
+  for (f in unique(.old_name_files)) {
+    e <- new.env(parent = globalenv())
+    sys.source(file.path(src, f), envir = e)
+    expect_identical(deparse(e$.dw_deprecate_once, control = NULL),
+                     deparse(ref$.dw_deprecate_once, control = NULL), label = f)
+    # A file loaded after another keeps the list of names that have warned.
+    assign("x", TRUE, envir = e$.dw_deprecated_seen)
+    sys.source(file.path(src, "dw_io.R"), envir = e)
+    expect_true(isTRUE(e$.dw_deprecated_seen$x), label = f)
+  }
+})
