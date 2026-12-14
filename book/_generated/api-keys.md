@@ -14,4 +14,4 @@
 | `"json_get"` | Generic JSON GET returning a parsed object | Yes | Yes | `.rds` (R) / `.pkl` (Python) |
 | `"csv"` | Flat CSV at a URL (SDMX REST-CSV, Data360 files, ILOSTAT `format=.csv`) | Yes | Yes | `.csv` |
 
-11 keys; Stata has no external-API wrapper and reads the cache with `dw_use`.
+11 keys; Stata reads any cache with `dw_api_cached` and fetches `csv` and `github_raw` itself with `dw_api_fetch`.
