@@ -280,7 +280,7 @@ project (see [Three roles, one contract](#three-roles-one-contract)).
 | `dw_map_drive` | Map the team network drive from the user config (Windows) | ✅ | ✅ | ✅ |
 | `dw_verbosity` | Set how much the toolkit prints in this session | ✅ | ✅ | ✅ |
 | `dw_toolkit_version` | The toolkit version the vendored copy came from | ✅ | ✅ | ✅ |
-| `dw_default_unicef_allowlist` | The standard UNICEF-owned URLs that `dw_use()` may freeze | ✅ | ✅ | — |
+| `dw_default_unicef_allowlist` | The standard UNICEF-owned URLs that `dw_use()` may freeze | ✅ | ✅ | ✅ |
 | `dw_collaboration` | Read the project's collaboration model from `cso_project.yml` | ✅ | ✅ | ✅ |
 | `dw_set_collaboration` | Switch between single- and multi-producer, in one reviewed pull request | ✅ | ✅ | ✅ |
 
@@ -290,17 +290,18 @@ Other agencies' APIs are a main input to the warehouse. A mode-aware
 wrapper covers 11 external data sources, the same in R and Python.
 Producer hits the live API and caches under `_apis/<api>/<cache_key>.<ext>`;
 reviewer reads only from the cache. Secrets in caller kwargs are
-redacted before they reach the provenance sidecar. Stata reads the cache
-(`dw_api_cached`, `dw_api_inventory`, and `dw_pop` for population) and
-never fetches.
+redacted before they reach the provenance sidecar. Stata reads any
+source's CSV cache (`dw_api_fetch`, `dw_api_cached`, `dw_api_inventory`,
+and `dw_pop` for population) and fetches the `csv` and `github_raw`
+sources itself; the others are fetched with R or Python.
 
 | Function | What it does | R | Python | Stata |
 |---|---|---|---|---|
-| `dw_api_fetch` | Fetch from one of the sources below: producer calls the API and caches, reviewer reads the cache | ✅ | ✅ | R/Py |
+| `dw_api_fetch` | Fetch from one of the sources below: producer calls the API and caches, reviewer reads the cache | ✅ | ✅ | ✅ (fetches `csv`, `github_raw`) |
 | `dw_api_cached` | Read a cached fetch without the network | ✅ | ✅ | ✅ |
 | `dw_api_inventory` | List every cached fetch under the canonical root | ✅ | ✅ | ✅ |
 | `dw_require_no_api` | Stop a reviewer session before a live API call | ✅ | ✅ | ✅ |
-| `dw_publish` | Submit a deposit to the Helix data platform: a dry-run stub until live submission lands ([#15](https://github.com/unicef-drp/cso-toolkit/issues/15)) | ✅ | ✅ | — |
+| `dw_publish` | Submit a deposit to the Helix data platform: a dry-run stub until live submission lands ([#15](https://github.com/unicef-drp/cso-toolkit/issues/15)) | ✅ | ✅ | ✅ |
 
 | `api =` value | Source | R | Python |
 |---|---|---|---|

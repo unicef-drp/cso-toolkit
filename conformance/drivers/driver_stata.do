@@ -1591,6 +1591,151 @@ program define case_pop_from_cache
     _cert_export `id'
 end
 
+* ---- Publish (dry run) ------------------------------------------------------
+
+mata:
+// The top-level keys of a one-line JSON object, in order (the values the
+// caller wrote hold no quote-colon pair).
+string scalar _cert_body_keys(string scalar b)
+{
+    string scalar q, re, m, out
+    q = char(34)
+    re = q + "([A-Za-z0-9_]+)" + q + ": "
+    out = ""
+    while (ustrregexm(b, re)) {
+        m = ustrregexs(0)
+        out = out + (out == "" ? "" : ", ") + q + ustrregexs(1) + q
+        b = usubstr(b, ustrpos(b, m) + ustrlen(m), .)
+    }
+    return(out)
+}
+end
+
+program define case_publish_dry_run
+    local id publish_dry_run
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
+    local p "`d'/artifact.csv"
+    local nl = char(10)
+    mata: _cert_put("`p'", "a,b`nl'1,2`nl'")
+    _cert_unset dw_mode
+    dw_publish "`p'", indicator(IND_X) vintage(2026-01) sector(ws)
+    local rm : r(macros)
+    local rs : r(scalars)
+    local have `rm' `rs'
+    local names ""
+    foreach n in submission_id status response_body idempotent {
+        if `: list n in have' local names = cond(`"`names'"' == "", `""`n'""', `"`names', "`n'""')
+    }
+    local status "`r(status)'"
+    local sid = cond(missing(r(submission_id)), "null", "`r(submission_id)'")
+    local idem = cond(missing(r(idempotent)), "null", "`r(idempotent)'")
+    local body `"`r(response_body)'"'
+    mata: st_local("pnames", _cert_body_keys(st_local("body")))
+    mata: _cert_put("$CERT_WORK/`id'_body.json", st_local("body"))
+    _dw_json using "$CERT_WORK/`id'_body.json", keys(path indicator vintage sector endpoint sha256 bytes built_at toolkit)
+    local echo = `"`r(v1)'"' == `"`p'"'
+    local ind "`r(v2)'"
+    local vin "`r(v3)'"
+    local sec "`r(v4)'"
+    local ep "`r(v5)'"
+    local sha "`r(v6)'"
+    local by "`r(v7)'"
+    local utc = ustrregexm("`r(v8)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
+    local tkb "`r(v9)'"
+    dw_toolkit_version
+    local tkv = "`tkb'" == "`r(version)'" & "`tkb'" != ""
+
+    local refs ""
+    foreach c in missing_args empty_arg vector_arg missing_file folder endpoint live reviewer {
+        if "`c'" == "missing_args" local cmd `"dw_publish "`p'""'
+        if "`c'" == "empty_arg" local cmd `"dw_publish "`p'", indicator("") vintage(2026-01) sector(ws)"'
+        if "`c'" == "vector_arg" local cmd `"dw_publish "`p'", indicator(IND_X) vintage(2026-01) sector(ws nt)"'
+        if "`c'" == "missing_file" local cmd `"dw_publish "`d'/absent.csv", indicator(IND_X) vintage(2026-01) sector(ws)"'
+        if "`c'" == "folder" local cmd `"dw_publish "`d'", indicator(IND_X) vintage(2026-01) sector(ws)"'
+        if "`c'" == "endpoint" local cmd `"dw_publish "`p'", indicator(IND_X) vintage(2026-01) sector(ws) endpoint(sdmx)"'
+        if "`c'" == "live" local cmd `"dw_publish "`p'", indicator(IND_X) vintage(2026-01) sector(ws) live"'
+        if "`c'" == "reviewer" {
+            global dw_mode "reviewer"
+            local cmd `"dw_publish "`p'", indicator(IND_X) vintage(2026-01) sector(ws)"'
+        }
+        _cert_try, id(`id'_`c') cmd(`cmd')
+        local rf = r(rc) != 0
+        local en = r(rc) != 0 & r(envelope)
+        _cert_flags refused `rf' envelope `en'
+        local one `""`c'": {`r(s)'}"'
+        local refs = cond(`"`refs'"' == "", `"`one'"', `"`refs', `one'"')
+    }
+    _cert_unset dw_mode
+    _cert_flags path_echoed `echo'
+    local s_echo `"`r(s)'"'
+    _cert_flags built_at_utc `utc' toolkit_is_version `tkv'
+    _cert_json, id(`id') body(`"{"names": [`names'], "status": "`status'", "submission_id": `sid', "idempotent": `idem', "payload_names": [`pnames'], `s_echo', "indicator": "`ind'", "vintage": "`vin'", "sector": "`sec'", "endpoint": "`ep'", "sha256": "`sha'", "bytes": `by', `r(s)', "refusals": {`refs'}}"')
+end
+
+* ---- URL freeze allowlist -------------------------------------------------
+
+mata:
+// A JSON string literal: backslashes and quotes escaped.
+string scalar _cert_jesc(string scalar s)
+{
+    s = subinstr(s, char(92), char(92) + char(92))
+    s = subinstr(s, char(34), char(92) + char(34))
+    return(char(34) + s + char(34))
+}
+// The strings of a flat JSON array of strings named key in file f, one
+// per line of the result (no string holds a newline or an escaped quote).
+string colvector _cert_json_strlist(string scalar f, string scalar key)
+{
+    string scalar b, q, a
+    string colvector out
+    real scalar i
+    q = char(34)
+    b = _cert_bytes(f)
+    i = strpos(b, q + key + q)
+    if (!i) return(J(0, 1, ""))
+    b = substr(b, i, .)
+    a = substr(b, strpos(b, "[") + 1, .)
+    a = substr(a, 1, strpos(a, "]") - 1)
+    out = J(0, 1, "")
+    while (ustrregexm(a, q + "([^" + q + "]*)" + q)) {
+        out = out \ ustrregexs(1)
+        a = usubstr(a, ustrpos(a, ustrregexs(0)) + ustrlen(ustrregexs(0)), .)
+    }
+    return(out)
+}
+end
+
+program define case_unicef_allowlist
+    local id unicef_allowlist
+    local cf = regexr("$CERT_FIX", "/fixtures/?$", "/cases") + "/`id'.json"
+    mata: _cert_urls = _cert_json_strlist(st_local("cf"), "urls")
+    mata: st_local("nurl", strofreal(rows(_cert_urls)))
+    global dw_url_allowlist ""
+    mata: st_local("u1", _cert_urls[1])
+    _dw_url_allowed "`u1'"
+    local empty = r(allowed)
+    dw_default_unicef_allowlist, set
+    local pats ""
+    forvalues i = 1/`r(n)' {
+        local p "`r(pattern`i')'"
+        mata: st_local("j", _cert_jesc(st_local("p")))
+        local pats = cond(`"`pats'"' == "", `"`j'"', `"`pats', `j'"')
+    }
+    local ms ""
+    forvalues i = 1/`nurl' {
+        mata: st_local("u", _cert_urls[`i'])
+        _dw_url_allowed "`u'"
+        local b = cond(r(allowed), "true", "false")
+        local ms = cond("`ms'" == "", "`b'", "`ms', `b'")
+    }
+    global dw_url_allowlist ""
+    _cert_flags empty_allowlist_matches `empty'
+    _cert_json, id(`id') body(`"{"patterns": [`pats'], "matches": [`ms'], `r(s)'}"')
+end
+
 * ---- run -----------------------------------------------------------
 
 foreach id of global CERT_CASES {

@@ -149,7 +149,7 @@
     },
     "dw_default_unicef_allowlist": {
       "r": "Yes (remote-URL freeze allowlist)",
-      "stata": "n/a (no remote-URL reads in Stata)"
+      "stata": "Yes: `dw_default_unicef_allowlist, set` puts the patterns in `$dw_url_allowlist`, which `dw_use` checks before it reads a URL"
     },
     "dw_map_drive": {
       "r": "Yes (Windows; `net use`, from `dwZDrive` / `dwZDriveUNC`)",
@@ -158,7 +158,7 @@
       "chapter": "profiles-and-modes"
     },
     "dw_api_fetch": {
-      "stata": "Route via R or Python"
+      "stata": "Yes: reads any api's CSV cache; fetches `csv` and `github_raw` itself (the other sources route via R or Python)"
     },
     "dw_api_cached": {
       "stata": "Yes: `dw_api_cached api key [, ext()]` reads the cache file into memory (no fetch)"
@@ -177,7 +177,7 @@
       "label": "`dw_publish` (Helix submission)",
       "r": "Yes: a dry-run stub (`dry_run = TRUE`, the default, returns a validated payload); `dry_run = FALSE` stops until live submission lands (#15)",
       "python": "Yes: the same dry-run stub (`dry_run=True` returns the validated payload); `dry_run=False` raises until live submission lands (#15)",
-      "stata": "n/a (API-side capability)",
+      "stata": "Yes: the same dry-run stub (the payload in `r()`); `live` stops until live submission lands (#15)",
       "chapter": "21-roles-and-modes"
     },
     "dw_aggregate_data": {

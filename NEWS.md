@@ -50,6 +50,22 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   as R and Python; Stata reads the cache only and never fetches. The parity
   cases `api_cached_read`, `api_inventory` and `pop_from_cache` now run in
   Stata. Additive.
+- **Stata: `dw_api_fetch`, the URL freeze and `dw_publish`.** Stata's
+  `dw_api_fetch` keeps the cache and the mode contract of R and Python:
+  the sandbox cache, then the canonical one (any source's CSV cache
+  reads), and the `[cso_toolkit.dw_api]` refusal on a miss or a refresh
+  outside a producer session. It fetches the `csv` and `github_raw`
+  sources itself with Stata's `copy` and writes them with `dw_save` and
+  the same metadata keys; the other sources stop with 198 and are fetched
+  with R or Python. `dw_use` now reads an `http(s)` URL through the
+  remote-URL freeze, as R and Python do: allowlisted URLs only
+  (`$dw_url_allowlist`; `dw_default_unicef_allowlist, set` gives the two
+  unicef-drp patterns), a frozen copy read as is, one download by a
+  producer with the provenance sidecar R and Python write, never a
+  download by a reviewer. `dw_publish` is the Helix dry run: the same
+  checks in the same order and the payload in `r()`; `live` stops until
+  live submission lands (#15). The parity cases `publish_dry_run` and
+  `unicef_allowlist` now run in Stata. Additive.
 
 ## v0.16.0 (2026-12-13)
 

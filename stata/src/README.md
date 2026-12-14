@@ -106,8 +106,22 @@ the same behaviour, checked by the parity certificate:
   deposit folders) and [`_dw_deposit_compare.ado`](_dw_deposit_compare.ado)
   (one side's status).
 
-### Cached API fetches (Unreleased)
+### API fetches, the URL freeze and publishing (Unreleased)
 
+- [`dw_api_fetch.ado`](dw_api_fetch.ado) — the cache first (sandbox, then
+  canonical; any source's CSV cache), the reviewer refusal, and a live
+  fetch of the `csv` and `github_raw` sources with Stata's `copy`, written
+  with `dw_save`. The other sources are fetched with R or Python.
+  Companion help: [`dw_api_fetch.sthlp`](dw_api_fetch.sthlp).
+- [`dw_default_unicef_allowlist.ado`](dw_default_unicef_allowlist.ado) —
+  the two unicef-drp GitHub patterns; `set` puts them in
+  `$dw_url_allowlist`, which `dw_use` checks before it reads a URL
+  (the URL freeze, [`_dw_url_freeze.ado`](_dw_url_freeze.ado), with the
+  matcher [`_dw_url_allowed.ado`](_dw_url_allowed.ado)). Companion help:
+  [`dw_default_unicef_allowlist.sthlp`](dw_default_unicef_allowlist.sthlp).
+- [`dw_publish.ado`](dw_publish.ado) — the Helix dry run: the checks R and
+  Python make and the payload in `r()`; `live` stops until live submission
+  lands (#15). Companion help: [`dw_publish.sthlp`](dw_publish.sthlp).
 - [`dw_api_cached.ado`](dw_api_cached.ado) — read
   `$teamsRawDataCanonical/_apis/<api>/<cache_key>.<ext>` with `dw_use`, in
   any mode; it never touches the network.

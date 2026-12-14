@@ -427,6 +427,27 @@ assert _N == 4
 dw_pop, countries(AFG BGD) year(2020)
 assert _N == 2 & OBS_VALUE[2] == 6000
 
+* dw_api_fetch, dw_publish, dw_default_unicef_allowlist
+dw_api_fetch wb, cachekey(wb_population_sp_pop_totl)
+assert "`r(status)'" == "cache" & r(N) == 8
+clear
+quietly set obs 2
+gen str3 REF_AREA = cond(_n == 1, "AAA", "BBB")
+gen double target = _n
+quietly export delimited using "$teamsWrkData/targets.csv", replace
+dw_api_fetch csv, cachekey(targets) url("$teamsWrkData/targets.csv")
+assert "`r(status)'" == "fetched" & r(N) == 2
+_dw_files mkdir "$teamsWrkData/hva"
+quietly export delimited using "$teamsWrkData/hva/dw_hva_u5mr.csv", replace
+dw_publish "$teamsWrkData/hva/dw_hva_u5mr.csv", indicator(U5MR) vintage(2025) sector(hva)
+display `"`r(response_body)'"'
+assert "`r(status)'" == "dry_run"
+dw_default_unicef_allowlist, set
+global dw_url_allowlist `"$dw_url_allowlist "^https://raw\.githubusercontent\.com/my-org/""'
+_dw_url_allowed "https://raw.githubusercontent.com/my-org/x/main/a.csv"
+assert r(allowed) == 1
+global dw_url_allowlist ""
+
 display as result "PASS: the help-file examples run."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
