@@ -101,8 +101,96 @@ def find_stata() -> str | None:
     return None
 
 
-def run(cmd: list, cwd: Path, env: dict, log: Path, timeout: int = 1800) -> int:
+def _run_on_hidden_desktop(cmd: list, cwd: Path, env: dict, fh, timeout: int):
+    """Windows only: run cmd on a new, invisible desktop, at below-normal priority.
+
+    Batch Stata opens a window, and each -shell- it runs (the hasher, the
+    clock, git) flashes a console window; on their own desktop none of them
+    reaches the user's screen or takes the focus. Child processes inherit the
+    desktop. Returns the exit code, 124 on timeout, or None when the desktop
+    or the process cannot be created (the caller then runs cmd as before).
+    """
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    class STARTUPINFOW(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("lpReserved", wintypes.LPWSTR),
+                    ("lpDesktop", wintypes.LPWSTR), ("lpTitle", wintypes.LPWSTR),
+                    ("dwX", wintypes.DWORD), ("dwY", wintypes.DWORD),
+                    ("dwXSize", wintypes.DWORD), ("dwYSize", wintypes.DWORD),
+                    ("dwXCountChars", wintypes.DWORD), ("dwYCountChars", wintypes.DWORD),
+                    ("dwFillAttribute", wintypes.DWORD), ("dwFlags", wintypes.DWORD),
+                    ("wShowWindow", wintypes.WORD), ("cbReserved2", wintypes.WORD),
+                    ("lpReserved2", ctypes.c_void_p), ("hStdInput", wintypes.HANDLE),
+                    ("hStdOutput", wintypes.HANDLE), ("hStdError", wintypes.HANDLE)]
+
+    class PROCESS_INFORMATION(ctypes.Structure):
+        _fields_ = [("hProcess", wintypes.HANDLE), ("hThread", wintypes.HANDLE),
+                    ("dwProcessId", wintypes.DWORD), ("dwThreadId", wintypes.DWORD)]
+
+    u32 = ctypes.WinDLL("user32", use_last_error=True)
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    u32.CreateDesktopW.restype = wintypes.HANDLE
+    u32.CreateDesktopW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.c_void_p,
+                                   wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p]
+    u32.CloseDesktop.argtypes = [wintypes.HANDLE]
+    k32.CreateProcessW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, ctypes.c_void_p,
+                                   ctypes.c_void_p, wintypes.BOOL, wintypes.DWORD,
+                                   ctypes.c_void_p, wintypes.LPCWSTR,
+                                   ctypes.POINTER(STARTUPINFOW),
+                                   ctypes.POINTER(PROCESS_INFORMATION)]
+    k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    k32.WaitForSingleObject.restype = wintypes.DWORD
+    k32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    name = f"cso_certify_{os.getpid()}"
+    hdesk = u32.CreateDesktopW(name, None, None, 0, 0x10000000, None)  # GENERIC_ALL
+    if not hdesk:
+        return None
+    try:
+        out = msvcrt.get_osfhandle(fh.fileno())
+        os.set_handle_inheritable(out, True)
+        si = STARTUPINFOW()
+        si.cb = ctypes.sizeof(si)
+        si.lpDesktop = "WinSta0\\" + name
+        si.dwFlags = 0x00000100  # STARTF_USESTDHANDLES
+        si.hStdOutput = si.hStdError = out
+        pi = PROCESS_INFORMATION()
+        block = "".join(f"{k}={v}\0" for k, v in sorted(env.items(), key=lambda kv: kv[0].upper())) + "\0"
+        envbuf = ctypes.create_unicode_buffer(block, len(block))
+        line = ctypes.create_unicode_buffer(subprocess.list2cmdline([str(c) for c in cmd]))
+        flags = 0x00004000 | 0x00000400  # BELOW_NORMAL_PRIORITY_CLASS | CREATE_UNICODE_ENVIRONMENT
+        if not k32.CreateProcessW(None, line, None, None, True, flags, envbuf, str(cwd),
+                                  ctypes.byref(si), ctypes.byref(pi)):
+            return None
+        try:
+            if k32.WaitForSingleObject(pi.hProcess, timeout * 1000) != 0:  # not WAIT_OBJECT_0
+                k32.TerminateProcess(pi.hProcess, 124)
+                fh.write(f"\n[certify] timed out after {timeout} s\n")
+                return 124
+            code = wintypes.DWORD()
+            k32.GetExitCodeProcess(pi.hProcess, ctypes.byref(code))
+            return int(code.value)
+        finally:
+            k32.CloseHandle(pi.hProcess)
+            k32.CloseHandle(pi.hThread)
+    finally:
+        u32.CloseDesktop(hdesk)
+
+
+def run(cmd: list, cwd: Path, env: dict, log: Path, timeout: int = 1800,
+        quiet: bool = False) -> int:
+    """Run cmd with its output in log. quiet (Windows): on an invisible desktop,
+    so batch Stata's windows stay off the user's screen; CSO_CERT_VISIBLE=1
+    turns this off."""
     with open(log, "w", encoding="utf-8", errors="replace") as fh:
+        if quiet and os.name == "nt" and not os.environ.get("CSO_CERT_VISIBLE"):
+            rc = _run_on_hidden_desktop(cmd, cwd, env, fh, timeout)
+            if rc is not None:
+                return rc
         try:
             res = subprocess.run(cmd, cwd=str(cwd), env=env, stdout=fh, stderr=subprocess.STDOUT,
                                  timeout=timeout)
@@ -153,7 +241,7 @@ def run_drivers(repo: Path, cases: list, out: Path, langs: list) -> dict:
             # The user the R and Python drivers set per case (USERNAME, USER):
             # Stata reads its environment once, at startup, so it is set here.
             senv = dict(env, USERNAME="certify", USER="certify")
-            rc = run([st, flag, "do", str(do)], d, senv, out / "stata.console.log")
+            rc = run([st, flag, "do", str(do)], d, senv, out / "stata.console.log", quiet=True)
             if (d / "_run.log").exists():
                 shutil.copyfile(d / "_run.log", out / "stata.log")
         status[lang] = None if rc == 0 else f"driver exited {rc} (see {out / (lang + '.log')})"
@@ -249,7 +337,7 @@ def run_suites(repo: Path, out: Path, stata: str, env: dict) -> None:
         wrap.write_text(suite_wrapper(repo, suite, result), encoding="utf-8")
         print(f"[certify] Stata suite {suite.name} ...", flush=True)
         run([stata, flag, "do", str(wrap)], d, env, d / f"{suite.stem}.console.log",
-            timeout=SUITE_TIMEOUT)
+            timeout=SUITE_TIMEOUT, quiet=True)
 
 
 def judge_suites(names: list, d: Path, why_not: str | None) -> dict:
