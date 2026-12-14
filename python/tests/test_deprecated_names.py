@@ -8,6 +8,7 @@ r/tests/testthat/test-deprecated_names.R.
 from __future__ import annotations
 
 import ast
+import importlib
 import inspect
 import os
 import warnings
@@ -80,3 +81,23 @@ def test_an_old_name_does_what_its_new_name_does():
     assert [x.category for x in w] == [FutureWarning]  # once, not twice
     # points at the caller's line (paths compared as the OS does: drive-letter case)
     assert os.path.normcase(os.path.realpath(w[0].filename)) == os.path.normcase(os.path.realpath(__file__))
+
+
+@pytest.mark.parametrize("old, new", sorted(RENAMED.items()))
+def test_an_old_name_imports_from_the_module_of_its_new_name(old, new):
+    # Up to v0.15.0 each old name was defined in its module, so a consumer
+    # could write `from cso_toolkit.<module> import <old name>`.
+    module = importlib.import_module(getattr(m, new).__module__)
+    assert getattr(module, old) is getattr(m, old)
+
+
+def test_from_import_of_an_old_name_runs_and_warns_once():
+    from cso_toolkit.aggregate_data import apply_time_window, dw_apply_time_window
+    df = pd.DataFrame({"REF_AREA": ["A", "A", "B"], "TIME_PERIOD": [2016, 2021, 2019],
+                       "OBS_VALUE": [1.0, 2.0, 3.0]})
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        old = apply_time_window(df, start_year=2018, end_year=2023)
+        m.apply_time_window(df, start_year=2018, end_year=2023)
+    pd.testing.assert_frame_equal(old, dw_apply_time_window(df, start_year=2018, end_year=2023))
+    assert [x.category for x in w] == [FutureWarning]  # the module and the package share one

@@ -261,6 +261,24 @@ create_dw_sector_script <- function(sector_name,
 # this file so that a repository that vendors only this file keeps them.
 # -----------------------------------------------------------------------------
 
+# The helper the old names call is defined in dw_io.R. Every file with an
+# old name carries this same guarded copy, so the old names also work when
+# the file is sourced on its own, without dw_io.R; when dw_io.R or another
+# such file was loaded first, these lines change nothing. A test checks
+# that the copies match dw_io.R.
+if (!exists(".dw_deprecated_seen", inherits = FALSE)) .dw_deprecated_seen <- new.env(parent = emptyenv())
+if (!exists(".dw_deprecate_once", mode = "function", inherits = FALSE)) {
+	.dw_deprecate_once <- function(old, new) {
+		if (!isTRUE(.dw_deprecated_seen[[old]])) {
+			assign(old, TRUE, envir = .dw_deprecated_seen)
+			warning(sprintf(paste0("[cso_toolkit.%s] %s() is deprecated; use %s(), the same function under its new name.\n",
+			                       "  Fix: rename the call to %s(). %s() will be removed in a later minor release."),
+			                old, old, new, new, old), call. = FALSE)
+		}
+		invisible(NULL)
+	}
+}
+
 #' @rdname csotoolkit-deprecated
 #' @usage NULL
 #' @export

@@ -439,6 +439,16 @@ notes).
   does, stopped Stata's `dw_collaboration` with `invalid syntax` (r(198)),
   and so every `dw_save` in such a project. The file is now read without
   expanding its text. No change for files without a backtick.
+- **Old function names work when one file or module is used on its own
+  (R and Python).** The fourteen old names kept by the renames (#363) and
+  `dw_regions()` warn once a session and run even when a repository
+  vendors a single R file without `dw_io.R`: each R file with an old name
+  carries a guarded copy of the warning helper, and loading another file
+  later keeps the record of which names have warned. In Python,
+  `from cso_toolkit.<module> import <old name>` works, as it did up to
+  v0.15.0: each old name is also set in the module of its new name.
+  Stata never had the old names. Tests source each R file alone and
+  import each old name from its module (#446).
 
 ## v0.15.0 (2026-12-11)
 

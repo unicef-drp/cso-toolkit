@@ -110,11 +110,17 @@ from .test_scripts import dw_test_scripts
 
 # Old names of renamed functions (#363): each warns once a session, then
 # runs the function under its new name (_deprecation.py).
+# Each is also set in the module that defines the new name, where the old
+# name lived up to v0.15.0, so `from cso_toolkit.<module> import <old name>`
+# keeps working; the package and the module share one wrapper.
+import sys as _sys  # noqa: E402
+
 from ._deprecation import RENAMED as _RENAMED, renamed as _renamed  # noqa: E402
 
 for _old, _new in _RENAMED.items():
     globals()[_old] = _renamed(_old, globals()[_new])
-del _old, _new
+    setattr(_sys.modules[globals()[_new].__module__], _old, globals()[_old])
+del _old, _new, _sys
 
 __all__ = [
     "_state",
