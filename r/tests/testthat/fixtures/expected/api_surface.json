@@ -1119,6 +1119,9 @@
     ]
   },
   "stata": {
+    "create_dw_sector_script": "syntax [anything(name=args)] [, PROJECTroot(string) OVERwrite]",
+    "create_official_stats_project": "syntax [anything(name=path)] [, COLLABoration(string) MEMbers(string asis) TItle(string) VENDor VENDORFiles(string) TOOLKITSource(string) TOOLKITVersion(string) WORKflows GIT OVERwrite]",
+    "create_research_project": "syntax [anything(name=path)] [, COLLABoration(string) MEMbers(string asis) TItle(string) VENDor VENDORFiles(string) TOOLKITSource(string) TOOLKITVersion(string) WORKflows GIT OVERwrite]",
     "cso_toolkit_check": "syntax [anything(name=tag)] [, noQUIet]",
     "cso_toolkit_diff": "syntax [anything(name=tag)] [, TOOLKITsource(string)]",
     "cso_toolkit_pull": "syntax [anything(name=tag)] [, DRYrun noCONFirm ALLOWdowngrade TOOLKITsource(string)]",
@@ -1134,6 +1137,7 @@
     "dw_check_deposit": "syntax anything(name=paths id=\"paths\") , LOCALroot(string) RELdir(string) [ TEAMSroot(string) Zroot(string) NOSTOP FRAME(name) ]",
     "dw_collaboration": "syntax , [ ROOT(string) REFRESH ]",
     "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) DIAGnose NUMericvars(string) TOP(integer 5) ]",
+    "dw_create_sector_script": "syntax [anything(name=args)] [, BASEdir(string) PROFILEName(string) PROFILEFile(string) INPUTsubpath(string) OUTPUTsubpath(string) OVERwrite]",
     "dw_default_unicef_allowlist": "syntax [, SET ]",
     "dw_fetch_inputs": "syntax , LOCALroot(string) RELdir(string) [ PATtern(string asis) NOCOPY NOGITKEEP TEAMSroot(string) Zroot(string) FRAME(name) ]",
     "dw_generate_agg_footnote": "syntax , countrycoverage(real) totalcountries(real) popcoverage(real) [startyear(string) endyear(string) exemptions(string asis) exclusions(string asis)]",

@@ -190,6 +190,33 @@ helpers, checked by the parity cases `review_profile_checks`,
   as data with `clear`; `customrules()`, `erroronviolation`.
   Companion help: one `.sthlp` per command.
 
+### Starting a repository and sector scripts (Unreleased)
+
+The Stata siblings of R's and Python's scaffolding functions, with the
+same files, statuses and refusals. The repository templates are the
+toolkit's `templates/` folder, read from a clone (the one whose
+`stata/src` is on the adopath, else `toolkitsource()` or
+`CSO_TOOLKIT_ROOT`): `net install` cannot carry a folder tree.
+
+- [`create_research_project.ado`](create_research_project.ado) and
+  [`create_official_stats_project.ado`](create_official_stats_project.ado)
+  — a new repository's floor (`cso_project.yml`, `tools/check.R`, the
+  hook, the agent files, the skeletons); `collaboration()` is required;
+  `vendor`/`vendorfiles()` copy helpers from a release tag of the clone,
+  `workflows` adds the opt-in workflows, `git` runs `git init` with
+  `develop` and the hook path. Results in `r()`, one file per row.
+- [`dw_create_sector_script.ado`](dw_create_sector_script.ado) — a
+  sector run script, `<basedir>/<code>/00_run_<code>.do`: the profile
+  check, logging, the run time and a `capture noisily` block that sets
+  `$errorOccurred`, as R's `tryCatch` and Python's `try` do.
+- [`create_dw_sector_script.ado`](create_dw_sector_script.ado) — the same
+  in DW-Production's `01_dw_prep/012_codes/`, with its profile and
+  folders.
+- Internal: [`_cso_project.ado`](_cso_project.ado) (the engine, in Mata,
+  on the vendoring engine's helpers). Companion help: one `.sthlp` per
+  command. R's older `create_sector_script()` name has no Stata copy:
+  Stata never had it.
+
 ### Aggregation and groupings (v0.16.0)
 
 The Stata siblings of R's and Python's aggregation helpers, checked by the

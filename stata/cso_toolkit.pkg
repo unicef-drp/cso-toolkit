@@ -17,7 +17,9 @@ d dw_aggregate_data, dw_apply_time_window, dw_generate_agg_footnote,
 d dw_nestweight, dw_groupings, dw_aggregate_groupings), and keep the
 d vendored helpers in step with a release (cso_toolkit_check,
 d cso_toolkit_diff, cso_toolkit_pull, cso_toolkit_sync,
-d cso_toolkit_update).
+d cso_toolkit_update), and start a repository or a sector script
+d (create_research_project, create_official_stats_project,
+d dw_create_sector_script, create_dw_sector_script).
 d Write and audit a profile do-file (dw_profile_create, dw_profile_review),
 d report on CSV files (dw_generate_markdown_report,
 d dw_process_all_csv_files) and audit do-files for raw IO and network
@@ -30,6 +32,7 @@ d
 d Author: UNICEF Chief Statistician Office
 d Support: https://github.com/unicef-drp/cso-toolkit/issues
 d
+f src/_cso_project.ado
 f src/_cso_vendor.ado
 f src/_cso_version_behind.ado
 f src/_dw_api_cache_path.ado
@@ -47,6 +50,12 @@ f src/_dw_shell.ado
 f src/_dw_url_allowed.ado
 f src/_dw_url_freeze.ado
 f src/_dw_utc.ado
+f src/create_dw_sector_script.ado
+f src/create_dw_sector_script.sthlp
+f src/create_official_stats_project.ado
+f src/create_official_stats_project.sthlp
+f src/create_research_project.ado
+f src/create_research_project.sthlp
 f src/cso_toolkit_check.ado
 f src/cso_toolkit_check.sthlp
 f src/cso_toolkit_diff.ado
@@ -77,6 +86,8 @@ f src/dw_collaboration.ado
 f src/dw_collaboration.sthlp
 f src/dw_compare.ado
 f src/dw_compare.sthlp
+f src/dw_create_sector_script.ado
+f src/dw_create_sector_script.sthlp
 f src/dw_default_unicef_allowlist.ado
 f src/dw_default_unicef_allowlist.sthlp
 f src/dw_fetch_inputs.ado

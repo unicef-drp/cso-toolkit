@@ -2770,6 +2770,216 @@ program define case_script_rules
     _cert_json, id(`id') body(`"{"all": `j_all', "not_recursive": `j_nr', "one_file": `j_one', "custom": `j_custom', "style_only_passes": `j_style', `fail', `miss', "clean_rows": `nclean', "columns": `j_cols'}"')
 end
 
+* ---- Project and sector-script generators -----------------------------------
+*
+* As driver_python.py: the project cases build a tagged toolkit clone from
+* the case's `clone` (the same files, author and commit date, so the same
+* commit in every driver) and read the vendored helpers from it through
+* toolkitsource(). certify.py runs Stata with USERNAME=certify, so pulled_by
+* is certify. The templates come from this working tree (stata/src's clone).
+* The sector script is a do-file: its folders are read from the generated
+* local input_folder / output_folder lines, and "parses" means it runs to
+* the end with $projectFolder set.
+
+mata:
+// driver_python.py's _toolkit_clone(): r/DESCRIPTION and stub helpers, one
+// commit at the case's date, tagged.
+string scalar _cert_pclone(string scalar d)
+{
+    string scalar cl, tag, stub, date, env, f, out
+    real scalar n, i
+    string rowvector args
+    cl = d + "/clone"
+    tag = _cert_vget("clone.tag")
+    stub = _cert_vget("clone.stub")
+    n = strtoreal(_cert_vget("clone.files"))
+    for (i = 1; i <= n; i++) {
+        f = _cert_vget("clone.files[" + strofreal(i) + "]")
+        _cert_vput(cl, "r/R/" + f, subinstr(subinstr(stub, "{file}", f), "{tag}", tag))
+    }
+    _cert_vput(cl, "r/DESCRIPTION", _cert_vget("clone.description"))
+    date = _cert_vget("clone.date")
+    env = "set GIT_AUTHOR_DATE=" + date + "&& set GIT_COMMITTER_DATE=" + date + "&& "
+    args = ("init --quiet", "add -- r", "commit --quiet -m stubs", "tag " + tag)
+    for (i = 1; i <= cols(args); i++) {
+        if (!_cert_vsh(env + "git -C " + _cert_vq(cl) + " -c user.name=certify -c user.email=certify@example.org" +
+            " -c core.autocrlf=false -c commit.gpgsign=false -c tag.gpgsign=false " + args[i], out)) {
+            errprintf("git %s failed in %s\n", args[i], cl)
+            exit(459)
+        }
+    }
+    return(cl)
+}
+// No file under p (or no folder).
+real scalar _cert_pnone(string scalar p)
+{
+    return(!direxists(p) | rows(_cert_vwalk(p, "")) == 0)
+}
+// The folder parts after $projectFolder/ on the line "local <which> ...".
+string scalar _cert_pparts(string scalar text, string scalar which)
+{
+    string scalar re
+    re = "local " + which + " +" + char(34) + char(92) + char(36) + "projectFolder/([^" + char(34) + "]*)" + char(34)
+    if (!ustrregexm(text, re)) return("null")
+    return(_cert_vstrs(_cert_vsplit(ustrregexs(1), "/")))
+}
+end
+
+* {"path", "exists", "input", "output", "names_sector", "parses"} of a sector script.
+program define _cert_sinfo, rclass
+    args path under name n
+    mata: _t = (fileexists(st_local("path")) ? _cert_bytes(st_local("path")) : "")
+    mata: st_local("rel", _cert_vjs(ustrregexra(substr(st_local("path"), strlen(st_local("under")) + 2, .), "[.]do$", "")))
+    mata: st_local("ex", _cert_vb(fileexists(st_local("path"))))
+    mata: st_local("in", _cert_pparts(_t, "input_folder"))
+    mata: st_local("out", _cert_pparts(_t, "output_folder"))
+    mata: st_local("nm", _cert_vb(strpos(_t, st_local("name") + " Run Script") > 0))
+    * Runs to the end with the profile's global set: the do-file is valid Stata.
+    local pf "`under'/_pf`n'"
+    _cert_mkdirs "`pf'"
+    global projectFolder "`pf'"
+    global errorOccurred ""
+    capture quietly do "`path'"
+    local rc = _rc
+    mata: st_local("pr", _cert_vb(`rc' == 0 & st_global("errorOccurred") == "0" & direxists(st_local("pf"))))
+    capture program drop log_message
+    _cert_unset projectFolder errorOccurred
+    return local s `"{"path": `rel', "exists": `ex', "input": `in', "output": `out', "names_sector": `nm', "parses": `pr'}"'
+end
+
+program define case_sector_scripts
+    local id sector_scripts
+    _cert_vfresh `id'
+    local d "`r(d)'"
+    global dw_verbose "0"
+    local ws "Water and Sanitation"
+    quietly create_dw_sector_script "`ws'" ws, projectroot("`d'/dw")
+    local dw "`r(path)'"
+    _cert_sinfo "`dw'" "`d'/dw" "`ws'" 1
+    local first `"`r(s)'"'
+    _cert_vref, id(`id'_again) cmd(create_dw_sector_script "`ws'" ws, projectroot("`d'/dw"))
+    local ag_r `r(refused)'
+    local ag_e `r(envelope)'
+    * A hand edit, so the checks below prove overwrite rewrote the script.
+    mata: _cert_put(st_local("dw"), "# edited by hand" + char(10))
+    quietly create_dw_sector_script "`ws'" ws, projectroot("`d'/dw") overwrite
+    local over "`r(path)'"
+    local same = cond("`over'" == "`dw'", "true", "false")
+    _cert_sinfo "`over'" "`d'/dw" "`ws'" 2
+    local overwritten `"`r(s)'"'
+    mata: st_local("repl", _cert_vb(!strpos(_cert_bytes(st_local("over")), "# edited by hand")))
+    quietly dw_create_sector_script "Nutrition" nt, basedir("`d'/gen")
+    _cert_sinfo "`r(path)'" "`d'/gen" "Nutrition" 3
+    local gen `"`r(s)'"'
+    quietly dw_create_sector_script "Nutrition" nt, basedir("`d'/custom") inputsubpath(in raw) outputsubpath(out)
+    _cert_sinfo "`r(path)'" "`d'/custom" "Nutrition" 4
+    local custom `"`r(s)'"'
+    _cert_unset dw_verbose
+    _cert_json, id(`id') body(`"{"dw": `first', "exists_refused": `ag_r', "exists_envelope": `ag_e', "overwrite_same_path": `same', "overwritten": `overwritten', "overwrite_replaced_the_edit": `repl', "generic": `gen', "custom": `custom'}"')
+end
+
+program define case_project_scaffold
+    local id project_scaffold
+    _cert_vfresh `id'
+    local d "`r(d)'"
+    _cert_vcase `id'
+    mata: st_local("cl", _cert_pclone(st_local("d")))
+    tempname fh
+    file open `fh' using "$CERT_OUT/`id'.csv", write text replace
+    file write `fh' "kind,path,status,sha256" _n
+    foreach k in research official-stats {
+        local cmd = cond("`k'" == "research", "create_research_project", "create_official_stats_project")
+        local root "`d'/`k'/certproj"
+        quietly `cmd' "`root'", collaboration(multi-producer) members(ann bob) title(A Title) ///
+            vendor toolkitsource("`cl'") workflows
+        local n = r(n)
+        forvalues i = 1/`n' {
+            local p`i' `"`r(path`i')'"'
+            local s`i' `"`r(status`i')'"'
+        }
+        forvalues i = 1/`n' {
+            quietly _dw_sha256 using "`root'/`p`i''"
+            file write `fh' `"`k',`p`i'',`s`i'',`r(sha256)'"' _n
+        }
+    }
+    file close `fh'
+    _cert_unset dw_verbose
+end
+
+* The statuses of the last scaffold, as "path=status" words.
+program define _cert_pstat, rclass
+    local s ""
+    forvalues i = 1/`r(n)' {
+        local s `"`s' `r(path`i')'=`r(status`i')'"'
+    }
+    return local s `"`s'"'
+end
+
+program define case_project_scaffold_guards
+    local id project_scaffold_guards
+    _cert_vfresh `id'
+    local d "`r(d)'"
+    _cert_vcase `id'
+    mata: st_local("cl", _cert_pclone(st_local("d")))
+    local root "`d'/certproj"
+    _cert_vref, id(`id'_1) cmd(create_research_project "`root'")
+    local nm_r `r(refused)'
+    local nm_e `r(envelope)'
+    _cert_vref, id(`id'_2) cmd(create_research_project "`root'", collaboration(solo))
+    local bm_r `r(refused)'
+    local bm_e `r(envelope)'
+    mata: st_local("none", _cert_vb(_cert_pnone(st_local("root"))))
+    quietly create_research_project "`root'", collaboration(single-producer)
+    _cert_pstat
+    local first `"`r(s)'"'
+    quietly create_research_project "`root'", collaboration(single-producer)
+    _cert_pstat
+    local second `"`r(s)'"'
+    local allw "true"
+    local allu "true"
+    local p1 ""
+    local p2 ""
+    foreach w of local first {
+        if substr("`w'", strpos("`w'", "=") + 1, .) != "written" local allw "false"
+        local p1 "`p1' `=substr("`w'", 1, strpos("`w'", "=") - 1)'"
+    }
+    foreach w of local second {
+        if substr("`w'", strpos("`w'", "=") + 1, .) != "unchanged" local allu "false"
+        local p2 "`p2' `=substr("`w'", 1, strpos("`w'", "=") - 1)'"
+    }
+    local samef = cond("`p1'" == "`p2'", "true", "false")
+    mata: _cert_put(st_local("root") + "/README.md", "# edited by hand" + char(10))
+    erase "`root'/CONTRIBUTING.md"
+    _cert_vref, id(`id'_3) cmd(create_research_project "`root'", collaboration(single-producer))
+    local cf_r `r(refused)'
+    local cf_e `r(envelope)'
+    capture confirm file "`root'/CONTRIBUTING.md"
+    local stopped = cond(_rc, "true", "false")
+    quietly create_research_project "`root'", collaboration(single-producer) overwrite
+    _cert_pstat
+    local ov `"`r(s)'"'
+    local readme "null"
+    local contrib "null"
+    local others "true"
+    foreach w of local ov {
+        local p = substr("`w'", 1, strpos("`w'", "=") - 1)
+        local s = substr("`w'", strpos("`w'", "=") + 1, .)
+        if "`p'" == "README.md" local readme `""`s'""'
+        else if "`p'" == "CONTRIBUTING.md" local contrib `""`s'""'
+        else if "`s'" != "unchanged" local others "false"
+    }
+    _cert_mkdirs "`d'/not_a_clone"
+    _cert_vref, id(`id'_4) cmd(create_official_stats_project "`d'/oc1", collaboration(single-producer) vendor toolkitsource("`d'/not_a_clone"))
+    local nc_r `r(refused)'
+    local nc_e `r(envelope)'
+    _cert_vref, id(`id'_5) cmd(create_official_stats_project "`d'/oc2", collaboration(single-producer) vendor toolkitsource("`cl'") toolkitversion(v0.0.1))
+    local nt_r `r(refused)'
+    local nt_e `r(envelope)'
+    mata: st_local("vnone", _cert_vb(_cert_pnone(st_local("d") + "/oc1") & _cert_pnone(st_local("d") + "/oc2")))
+    _cert_unset dw_verbose
+    _cert_json, id(`id') body(`"{"no_model_refused": `nm_r', "no_model_envelope": `nm_e', "bad_model_refused": `bm_r', "bad_model_envelope": `bm_e', "refusals_wrote_nothing": `none', "first_all_written": `allw', "second_all_unchanged": `allu', "same_files_both_runs": `samef', "conflict_refused": `cf_r', "conflict_envelope": `cf_e', "conflict_stopped_before_writing": `stopped', "overwrite_readme": `readme', "overwrite_contributing": `contrib', "overwrite_others_unchanged": `others', "vendor_not_a_clone_refused": `nc_r', "vendor_not_a_clone_envelope": `nc_e', "vendor_no_tag_refused": `nt_r', "vendor_no_tag_envelope": `nt_e', "vendor_refusals_wrote_nothing": `vnone'}"')
+end
+
 * ---- run -----------------------------------------------------------
 
 foreach id of global CERT_CASES {

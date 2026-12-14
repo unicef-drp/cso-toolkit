@@ -4,10 +4,10 @@
 |---|---|---|---|
 | `dw_profile_create` | Yes | Yes | Yes: writes `profile_<repo>.do`; `nodwmode`, `zdrivecheck`, `title()`, `author()`, `replace` |
 | `dw_profile_review` | Yes | Yes | Yes: the same ten checks on a profile do-file, returned in `r()` |
-| `dw_create_sector_script` | Yes | Yes | n/a |
-| `create_dw_sector_script` | Yes | Yes | n/a |
-| `create_research_project` | Yes | Yes (same files) | n/a (run once from R or Python) |
-| `create_official_stats_project` | Yes | Yes (same files) | n/a (run once from R or Python) |
+| `dw_create_sector_script` | Yes | Yes | Yes: a do-file, `00_run_<code>.do`, as R writes `.R` and Python `.py` |
+| `create_dw_sector_script` | Yes | Yes | Yes: a do-file, `00_run_<code>.do` |
+| `create_research_project` | Yes | Yes (same files) | Yes (same files; the templates come from a cso-toolkit clone) |
+| `create_official_stats_project` | Yes | Yes (same files) | Yes (same files; the templates come from a cso-toolkit clone) |
 | `dw_generate_markdown_report` | Yes | Yes | Yes: `country()`, `year()`, `indicator()` and `value()` name the columns |
 | `dw_process_all_csv_files` | Yes (folder mode of the report) | Yes | Yes |
 | `dw_test_scripts` (contract auditor) | Yes (`.R` scripts) | Yes (`.py` scripts) | Yes (`.do` / `.ado` scripts) |

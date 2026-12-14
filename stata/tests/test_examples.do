@@ -543,6 +543,29 @@ assert _N == 1 & line == 1
 capture noisily dw_test_scripts "$tempdir/review/scripts", erroronviolation
 assert _rc == 459
 
+* create_research_project, create_official_stats_project,
+* dw_create_sector_script, create_dw_sector_script: offline, in $tempdir. The
+* templates come from this clone. Not run: the vendor ... git examples, which
+* name a local cso-toolkit clone (R keeps them in \dontrun).
+create_research_project "$tempdir/learning-mobility", collaboration(single-producer) title("A research project")
+display r(nwritten) " files; " r(path1) ": " r(status1)
+assert r(nwritten) == r(n) & r(n) > 0
+confirm file "$tempdir/learning-mobility/cso_project.yml"
+create_official_stats_project "$tempdir/dw-nutrition", collaboration(single-producer) title("Nutrition indicators pipeline")
+display r(nwritten) " files; " r(path1) ": " r(status1)
+assert r(nwritten) == r(n) & r(n) > 0
+dw_collaboration, root("$tempdir/dw-nutrition")
+assert "`r(model)'" == "single-producer"
+dw_create_sector_script "WASH" ws, basedir("$tempdir/sectors")
+display "`r(path)'"
+assert "`r(path)'" == "$tempdir/sectors/ws/00_run_ws.do"
+confirm file "`r(path)'"
+dw_create_sector_script "Nutrition" nt, basedir("$tempdir/sectors") inputsubpath(in raw) outputsubpath(out)
+confirm file "$tempdir/sectors/nt/00_run_nt.do"
+create_dw_sector_script "WASH" ws, projectroot("$tempdir/dw")
+display "`r(path)'"
+assert "`r(path)'" == "$tempdir/dw/01_dw_prep/012_codes/ws/00_run_ws.do"
+
 display as result "PASS: the help-file examples run."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

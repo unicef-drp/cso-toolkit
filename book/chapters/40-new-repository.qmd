@@ -72,9 +72,25 @@ create_official_stats_project(
     vendor=True, toolkit_source="C:/GitHub/cso-toolkit")
 ```
 
+#### Stata {.unnumbered .unlisted}
+
+```stata
+create_research_project "C:/GitHub/learning-mobility",           ///
+    collaboration(multi-producer) members(jpazvd kavanesian)      ///
+    title("Schooling Mobility Is Not Learning Mobility")          ///
+    vendor toolkitsource("C:/GitHub/cso-toolkit")                 ///
+    toolkitversion(v0.9.1) git
+
+create_official_stats_project "C:/GitHub/DW-Nutrition",          ///
+    collaboration(single-producer)                                ///
+    vendor toolkitsource("C:/GitHub/cso-toolkit")
+```
+
 :::
 
-The files are the same, byte for byte, whichever language writes them. The `.gitignore` covers Stata's files too, and the checks in `tools/check.R` only read files, so a Stata project is created once from R or Python and then works like any other.
+The files are the same, byte for byte, whichever language writes them. The `.gitignore` covers Stata's files too, and the checks in `tools/check.R` only read files, so a Stata user can create the project from Stata and it works like any other.
+
+Stata reads the templates from a cso-toolkit clone, because `net install` copies commands, not a folder tree: the clone whose `stata/src` is on the adopath, else `toolkitsource()`, else `CSO_TOOLKIT_ROOT`. Without one, the call stops before writing anything. The options are those below, with Stata's spelling: `collaboration()`, `members()`, `title()`, `vendor` or `vendorfiles()`, `toolkitsource()`, `toolkitversion()`, `workflows`, `git` and `overwrite`. The results are in `r()`: `r(n)` files, each `r(path#)` with its `r(status#)`, the counts `r(nwritten)`, `r(noverwritten)` and `r(nunchanged)`, and with vendoring `r(pulled_version)` and `r(pulled_commit)`.
 
 ### The arguments
 

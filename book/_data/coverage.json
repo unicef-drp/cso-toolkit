@@ -222,19 +222,19 @@
       "stata": "Yes: the same ten checks on a profile do-file, returned in `r()`"
     },
     "dw_create_sector_script": {
-      "stata": "n/a"
+      "stata": "Yes: a do-file, `00_run_<code>.do`, as R writes `.R` and Python `.py`"
     },
     "create_dw_sector_script": {
-      "stata": "n/a"
+      "stata": "Yes: a do-file, `00_run_<code>.do`"
     },
     "create_research_project": {
       "python": "Yes (same files)",
-      "stata": "n/a (run once from R or Python)",
+      "stata": "Yes (same files; the templates come from a cso-toolkit clone)",
       "chapter": "40-new-repository"
     },
     "create_official_stats_project": {
       "python": "Yes (same files)",
-      "stata": "n/a (run once from R or Python)",
+      "stata": "Yes (same files; the templates come from a cso-toolkit clone)",
       "chapter": "40-new-repository"
     },
     "dw_generate_markdown_report": {
