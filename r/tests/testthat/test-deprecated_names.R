@@ -70,10 +70,10 @@ test_that("each old name's warning names it and its new name", {
   .forget_warnings()
 })
 
-# A file with an old name, sourced on its own without dw_io.R: consumers
-# that vendor the files source them one by one. Each such file carries a
-# guarded copy of the helper the old names call. Needs the source files, so
-# it skips under R CMD check, where the tests run outside the source tree.
+# The files with an old name. Each carries a guarded copy of the helper the
+# old names call, so the warning does not need dw_io.R (the functions do:
+# test-vendored-file-deps.R). Needs the source files, so it skips under
+# R CMD check, where the tests run outside the source tree.
 .old_name_files <- c(
   aggregate_data = "aggregate_data.R", aggregate_data_v2 = "aggregate_data_v2.R",
   apply_time_window = "aggregate_data_v2.R", generate_agg_footnote = "aggregate_data_v2.R",
@@ -90,23 +90,17 @@ test_that("each old name's warning names it and its new name", {
   src
 }
 
-test_that("an old name warns once, then runs, when its file is sourced on its own", {
+test_that("an old name's warning works from its own file, without dw_io.R", {
   src <- .r_source()
+  new_names <- c(.renamed, dw_regions = "dw_aggregate_groupings")
   for (old in names(.old_name_files)) {
     # baseenv(), not the global environment, where load_all() can attach the
     # package's internal helpers: the file must bring its own.
     e <- new.env(parent = baseenv())
     sys.source(file.path(src, .old_name_files[[old]]), envir = e)
-    warned <- character(0)
-    call_it <- function() withCallingHandlers(
-      tryCatch(e[[old]](), error = function(err) conditionMessage(err)),
-      warning = function(w) {warned <<- c(warned, conditionMessage(w)); invokeRestart("muffleWarning")})
-    err <- call_it()
-    # Called with no arguments it stops on a missing one, never on the helper.
-    expect_false(isTRUE(grepl("dw_deprecate_once|dw_deprecated_seen", err)), label = old)
-    expect_length(grep(sprintf("^\\[cso_toolkit\\.%s\\] %s\\(\\) is deprecated", old, old), warned), 1L)
-    call_it()
-    expect_length(grep("is deprecated", warned), 1L)
+    expect_warning(e$.dw_deprecate_once(old, new_names[[old]]),
+                   sprintf("[cso_toolkit.%s] %s() is deprecated", old, old), fixed = TRUE)
+    expect_no_warning(e$.dw_deprecate_once(old, new_names[[old]]))
   }
 })
 

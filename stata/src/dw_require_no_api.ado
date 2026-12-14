@@ -25,7 +25,7 @@
 * (typically "producer") the call returns silently. This means
 * producer + unknown / unset modes both pass through; only reviewer
 * is blocked. Same shape as the R `dw_require_no_api()` helper in
-* r/R/profile_helpers.R.
+* r/R/dw_require_no_api.R.
 
 cap program drop dw_require_no_api
 program define   dw_require_no_api, rclass
