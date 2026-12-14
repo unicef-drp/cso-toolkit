@@ -6,6 +6,21 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Fixed
+
+- **What each R file needs is listed and tested.** Every R file calls
+  internals in `dw_io.R` and `zzz.R`, and three call functions in other
+  files. [`r/R/README.md`](r/R/README.md#what-each-file-needs) now lists
+  each file's needs, and the vendoring chapter says the same. A new test
+  sources each file into a clean R session with only the files its row
+  lists and makes one call with synthetic data. It replaces the test of
+  #446 that sourced each file alone and called each old name with no
+  arguments, which stopped on the missing argument before reaching the
+  function; a narrower test now checks only what #446 added, that an old
+  name's warning works from its own file. The v0.16.0 entry for #446 is
+  corrected: it said the old names run without `dw_io.R`; only their
+  warning does.
+
 ## v0.16.0 (2026-12-14)
 
 Stata reaches parity with R and Python. It goes from eight public
@@ -439,16 +454,17 @@ notes).
   does, stopped Stata's `dw_collaboration` with `invalid syntax` (r(198)),
   and so every `dw_save` in such a project. The file is now read without
   expanding its text. No change for files without a backtick.
-- **Old function names work when one file or module is used on its own
-  (R and Python).** The fourteen old names kept by the renames (#363) and
-  `dw_regions()` warn once a session and run even when a repository
-  vendors a single R file without `dw_io.R`: each R file with an old name
-  carries a guarded copy of the warning helper, and loading another file
-  later keeps the record of which names have warned. In Python,
-  `from cso_toolkit.<module> import <old name>` works, as it did up to
-  v0.15.0: each old name is also set in the module of its new name.
-  Stata never had the old names. Tests source each R file alone and
-  import each old name from its module (#446).
+- **Old function names warn from the file that defines them, and import
+  from their module (R and Python).** The fourteen old names kept by the
+  renames (#363) and `dw_regions()` warn once a session. Each R file with
+  an old name carries a guarded copy of the warning helper, so the
+  warning itself does not need `dw_io.R`, and loading another file later
+  keeps the record of which names have warned. The functions still need
+  `dw_io.R` and `zzz.R` loaded with them, as every R file always has. In
+  Python, `from cso_toolkit.<module> import <old name>` works, as it did
+  up to v0.15.0: each old name is also set in the module of its new
+  name. Stata never had the old names. Tests import each old name from
+  its module (#446).
 
 ## v0.15.0 (2026-12-11)
 

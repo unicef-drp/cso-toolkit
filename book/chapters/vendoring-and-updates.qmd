@@ -117,7 +117,7 @@ cp "$TK"/r/R/dw_io.R "$TK"/r/R/dw_api.R "$TK"/r/R/cso_toolkit_sync.R \
    "$TK"/r/R/test_scripts.R "$TK"/r/R/zzz.R  00_functions/
 ```
 
-`cso_toolkit_sync.R` uses small internals defined in `dw_io.R`, so vendor the two together. `tools/check.R` needs three files in `00_functions/` for its `contract-audit` and `vintage` checks: `dw_io.R`, `cso_toolkit_sync.R` and `test_scripts.R` ([Checks and CI](checks-and-ci.qmd)). The generated profile sources every `.R` file in `00_functions/`, `zzz.R` first because it defines internals the other helpers call:
+Every R file calls small internals defined in `dw_io.R` and `zzz.R`, so vendor those two with any file. A few files also call functions in other files: `create_project.R` needs `cso_toolkit_sync.R`, `dw_pop.R` needs `dw_api.R`, and `dw_aggregate_groupings.R` needs `dw_groupings.R`, `dw_pop.R`, `dw_api.R` and `aggregate_data_v2.R`. The table in [`r/R/README.md`](https://github.com/unicef-drp/cso-toolkit/blob/main/r/R/README.md#what-each-file-needs) lists what each file needs, and a test keeps it true. `tools/check.R` needs three files in `00_functions/` for its `contract-audit` and `vintage` checks: `dw_io.R`, `cso_toolkit_sync.R` and `test_scripts.R` ([Checks and CI](checks-and-ci.qmd)). The generated profile sources every `.R` file in `00_functions/`, `zzz.R` first because it defines internals the other helpers call:
 
 ```r
 fs <- sort(list.files(dwFunct, pattern = "\\.R$", full.names = TRUE))
