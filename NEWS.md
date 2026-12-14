@@ -6,6 +6,18 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Changed
+
+- **The parity certificate runs Stata out of sight on Windows.** Batch
+  Stata opens a window, and each `shell` it runs (the hasher, the clock,
+  git) flashes a console window, so a certificate run kept taking the
+  screen. `tools/certify` now starts the Stata driver and the suites on a
+  desktop of their own, at below-normal priority; their child processes,
+  a suite's child Stata included, run there too. Exit codes, logs and
+  timeouts are unchanged; if the desktop cannot be made, Stata runs as
+  before, and `CSO_CERT_VISIBLE=1` turns the change off. No change on
+  macOS or Linux, or for R and Python.
+
 ### Fixed
 
 - **What each R file needs is listed and tested.** Every R file calls
