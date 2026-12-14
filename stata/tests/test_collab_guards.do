@@ -311,6 +311,17 @@ assert "`r(found)'" == "1"
 _log_has "`root'/bad.log" "Fix: correct the value"
 assert "`r(found)'" == "1"
 
+* 7b. The shipped template reads: its comments hold backticks and quotes,
+* which once stopped dw_collaboration (and so every dw_save) with r(198).
+local d "`root'/tpl"
+_proj "`d'" ""
+copy "`repo'/templates/cso_project.yml" "`d'/cso_project.yml", replace
+cd "`d'"
+_logged "`root'/tpl.log" dw_collaboration, refresh
+assert r(rc) == 0
+dw_collaboration, refresh
+assert "`r(model)'" == "single-producer"
+
 * 8. Without -shell- a multi-producer write cannot be guarded: it stops,
 *    file untouched, unless -takeover-, recorded as unguarded.
 *    $DW_TEST_NOSHELL makes -_dw_shell- behave as if -shell- were disabled.

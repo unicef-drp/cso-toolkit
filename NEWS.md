@@ -92,6 +92,12 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   rules and `erroronviolation`; results in `r()`, or as data with
   `clear`. The parity cases `review_profile_checks`, `markdown_report`,
   `markdown_report_noise` and `script_rules` now run in Stata. Additive.
+- **Fix (Stata): `dw_collaboration` reads the shipped `cso_project.yml`.**
+  A `cso_project.yml` whose comments hold a backtick, as the template that
+  `create_research_project()` and `create_official_stats_project()` write
+  does, stopped Stata's `dw_collaboration` with `invalid syntax` (r(198)),
+  and so every `dw_save` in such a project. The file is now read without
+  expanding its text. No change for files without a backtick.
 
 ## v0.16.0 (2026-12-13)
 
