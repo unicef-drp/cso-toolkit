@@ -17,7 +17,8 @@
 # statistics.
 #
 # Python sibling: python/src/create_project.py (same files, same bytes).
-# Stata: not provided; run the R or Python function once per repository.
+# Stata sibling: stata/src/create_research_project.ado and
+# create_official_stats_project.ado (same files; templates from a clone).
 # Handbook: chapter "Starting a repository".
 
 .CSO_PROJECT_KINDS <- list(

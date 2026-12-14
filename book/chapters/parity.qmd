@@ -109,7 +109,7 @@ The table is generated from `conformance/cases/*.json` by `sh tools/docs-tables`
 
 {{< include ../_generated/parity-cases.md >}}
 
-Gaps are registered for all three languages, and the table shows each one with its reason. Most are in Stata, and each is a scope decision or a documented route: Stata fetches only the `csv` and `github_raw` sources (it reads the others' cache) and has no project or sector-script scaffolders. Python's one gap is `dw_regions`, the deprecated name of `dw_aggregate_groupings`, which is kept in R only (#363). `dw_map_drive`, `dw_mkdir`, `dw_groupings`, `dw_aggregate_groupings` and `dw_publish` run in all three languages.
+Gaps are registered for all three languages, and the table shows each one with its reason. Most are in Stata, and each is a scope decision or a documented route: Stata fetches only the `csv` and `github_raw` sources (it reads the others' cache). Python's one gap is `dw_regions`, the deprecated name of `dw_aggregate_groupings`, which is kept in R only (#363). `dw_map_drive`, `dw_mkdir`, `dw_groupings`, `dw_aggregate_groupings` and `dw_publish` run in all three languages.
 
 ### Which functions the cases cover
 

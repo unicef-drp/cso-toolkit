@@ -48,14 +48,10 @@
   },
   "languages": [
     "r",
-    "python"
+    "python",
+    "stata"
   ],
-  "gaps": {
-    "stata": {
-      "issue": "coverage matrix",
-      "reason": "Stata has no project or sector-script generators."
-    }
-  },
-  "notes": "The research kind for the file guards, the official-statistics kind for the vendoring ones. Vendoring is pointed at an empty folder rather than left without toolkit_source: with none, each language falls back to the source checkout it was loaded from, which the R driver has (load_all) and the Python driver (a copy of python/src) does not.",
+  "gaps": {},
+  "notes": "The research kind for the file guards, the official-statistics kind for the vendoring ones. Vendoring is pointed at an empty folder rather than left without toolkit_source: with none, each language falls back to the source checkout it was loaded from, which the R driver has (load_all) and the Python driver (a copy of python/src) does not. Stata takes the model as collaboration(), so the missing model is a call without it; Stata stops with the same envelope before writing anything.",
   "divergences": {}
 }

@@ -98,6 +98,21 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   does, stopped Stata's `dw_collaboration` with `invalid syntax` (r(198)),
   and so every `dw_save` in such a project. The file is now read without
   expanding its text. No change for files without a backtick.
+- **Stata: starting a repository and sector scripts.** Stata gains
+  `create_research_project` and `create_official_stats_project`, which
+  write the files R and Python write, with the same statuses (`written`,
+  `overwritten`, `unchanged`), the same refusals before anything is
+  written, the same vendored helpers and manifest, the opt-in workflows
+  and `git init` with `develop` and the hook path. The templates are read
+  from a cso-toolkit clone (the one whose `stata/src` is on the adopath,
+  else `toolkitsource()` or `CSO_TOOLKIT_ROOT`), as `net install` cannot
+  carry them. Stata also gains `dw_create_sector_script` and
+  `create_dw_sector_script`, which write a sector run script as a do-file,
+  `00_run_<code>.do`, where R writes `.R` and Python `.py`: the profile
+  check, logging, the run time and a `capture noisily` block that sets
+  `$errorOccurred`. R's older name `create_sector_script` has no Stata
+  copy. The parity cases `project_scaffold`, `project_scaffold_guards` and
+  `sector_scripts` now run in Stata. Additive.
 
 ## v0.16.0 (2026-12-13)
 

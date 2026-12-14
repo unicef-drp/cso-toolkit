@@ -13,7 +13,8 @@ data or inputs README and manifest, from the templates the package ships in
 kept in step by ``tools/sync_templates.py`` and a test). The scaffold is the
 same whichever language creates it; its checks and tests are in R.
 
-Handbook: chapter "Starting a repository". Stata: not provided.
+Handbook: chapter "Starting a repository". Stata sibling:
+stata/src/create_research_project.ado and create_official_stats_project.ado.
 """
 
 from __future__ import annotations
