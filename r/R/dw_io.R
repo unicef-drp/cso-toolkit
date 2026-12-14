@@ -164,9 +164,11 @@
 NULL
 
 # Old names that have already warned in this session (dw_regions() and the
-# names renamed in #363). Here because dw_io.R is always loaded, also when a
-# consuming repository sources the files it vendors one by one.
-.dw_deprecated_seen <- new.env(parent = emptyenv())
+# names renamed in #363). Each file with an old name also carries a guarded
+# copy of this line and of .dw_deprecate_once(), so that a file sourced on
+# its own keeps its old names working; the guard keeps a later file from
+# emptying the list.
+if (!exists(".dw_deprecated_seen", inherits = FALSE)) .dw_deprecated_seen <- new.env(parent = emptyenv())
 
 #' Warn, once a session, that a function's old name is deprecated
 #'

@@ -127,6 +127,17 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   check of a `data` that is not a data frame moved to the new case
   `regions_not_a_frame`, run in R and Python: a Stata command works on
   the data in memory, so it has no such argument.
+- **Fix (R and Python): old function names work when the file or module
+  is used on its own.** The fourteen old names kept by the renames of
+  v0.16.0 (#363), and `dw_regions()`, stopped with "could not find function
+  `.dw_deprecate_once`" when their R file was sourced without `dw_io.R`, as a
+  repository that vendors the files may do. Each R file with an old name now
+  carries a guarded copy of the helper, so its old names warn once a session
+  and run, and loading another file later keeps the record of which names
+  have warned. In Python, `from cso_toolkit.<module> import <old name>`
+  works again, as it did up to v0.15.0: each old name is also set in the
+  module of its new name. Stata never had the old names. Tests source each
+  R file alone and import each old name from its module.
 
 ## v0.16.0 (2026-12-13)
 
