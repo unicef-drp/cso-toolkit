@@ -1,0 +1,27 @@
+{
+  "id": "regions_not_a_frame",
+  "title": "dw_aggregate_groupings refuses a data argument that is not a data frame, with the envelope",
+  "surface": [
+    "dw_aggregate_groupings"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "not_a_frame": {
+      "refused": true,
+      "envelope": true
+    }
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "coverage matrix",
+      "reason": "Stata works on the data in memory, which is always a dataset, so there is no argument that could be something else."
+    }
+  },
+  "notes": "The call passes a list (R) or a dict (Python) as data. The check was part of regions_append until Stata's dw_aggregate_groupings gained the population weight; it moved here so that regions_append runs in all three languages with nothing excused.",
+  "divergences": {}
+}

@@ -4,9 +4,10 @@ Stata implementation of the [cso-toolkit](../) IO and mode contract:
 reading, writing and comparing files, paths and keys, the collaboration
 model, the reviewer no-API gate, config loading, and aggregation with the
 map of country groups. It is a scoped subset of the
-[R](../r/) and [Python](../python/) siblings. Stata has no API
-fetchers (so no `dw_pop`), no scaffolding helpers and no `cso_toolkit_*`
-sync commands.
+[R](../r/) and [Python](../python/) siblings. Stata reads every API
+cache but fetches only the `csv` and `github_raw` sources itself (so
+`dw_pop` reads the World Bank population a producer fetched with R or
+Python), and has no Parquet or RDS formats.
 
 ## Status
 

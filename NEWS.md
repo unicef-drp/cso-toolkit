@@ -113,6 +113,20 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `$errorOccurred`. R's older name `create_sector_script` has no Stata
   copy. The parity cases `project_scaffold`, `project_scaffold_guards` and
   `sector_scripts` now run in Stata. Additive.
+- **Stata: `dw_aggregate_groupings` weights by the World Bank
+  population.** `weight(population)`, now also the default, reads the
+  population with `dw_pop`, as R and Python do: merged on `REF_AREA` and
+  `TIME_PERIOD` when the data have `TIME_PERIOD`, with the country's
+  latest year where the cache has no figure for that year, and on
+  `REF_AREA` alone otherwise. Stata reads the cache only, so a missing
+  cache stops with 601. Until now `weight(population)` used a variable
+  named `population`, and stopped when there was none. A call that relied
+  on that variable must now name it in `weight()` under another name,
+  since `population` now means the World Bank figure, as in R and Python.
+  The parity case `regions_append` now agrees in all three languages. Its
+  check of a `data` that is not a data frame moved to the new case
+  `regions_not_a_frame`, run in R and Python: a Stata command works on
+  the data in memory, so it has no such argument.
 
 ## v0.16.0 (2026-12-13)
 

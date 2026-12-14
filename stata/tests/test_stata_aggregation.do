@@ -481,18 +481,101 @@ global dw_mode ""
 global dw_frozen_root ""
 global dw_verbose "0"
 
-* dw_aggregate_groupings: weight(population) without such a variable stops
-* with the envelope; with one, it is used
+* dw_aggregate_groupings, weight(population): the cached World Bank
+* population from dw_pop, as in R and Python. A release with R1 = AAA BBB
+* and R2 = CCC; the cache is the fixture of the parity case pop_from_cache
+* (AAA 100 in 2020, 110 in 2021; BBB 100 in 2020, 55 in 2022; CCC 70 in 2019).
+local pref = 40 * "7"
+local acc ""
+foreach part in _frozen raw.githubusercontent.com unicef-drp Country-and-Region-Metadata-API-DB `pref' {
+    local acc "`acc'/`part'"
+    capture mkdir "`d'`acc'"
+}
+local pfz "`d'`acc'"
+file open `fh' using "`pfz'/country_region.csv", write text replace
+file write `fh' "is_latest,unicef_root_code,unicef_aggregate_code,country_iso3,native_aggregate_name,native_country_name,unicef_country_name" _n
+file write `fh' "True,G,R1,AAA,,,A" _n
+file write `fh' "True,G,R1,BBB,,,B" _n
+file write `fh' "True,G,R2,CCC,,,C" _n
+file close `fh'
+_dw_sha256 using "`pfz'/country_region.csv"
+file open `fh' using "`pfz'/country_region.csv.provenance.json", write text replace
+file write `fh' `"{"sha256": "`r(sha256)'"}"' _n
+file close `fh'
+global dw_frozen_root "`d'/_frozen"
+global dw_mode "reviewer"
+global dw_apis_allowed "FALSE"
+foreach r in nocache cache {
+    capture mkdir "`d'/`r'"
+}
+capture mkdir "`d'/cache/_apis"
+capture mkdir "`d'/cache/_apis/wb"
+_fixture wb_population_cache.csv
+copy "`r(path)'" "`d'/cache/_apis/wb/wb_population_sp_pop_totl.csv", replace
 clear
-quietly set obs 2
-gen str3 REF_AREA = word("AAA BBB", _n)
+quietly set obs 3
+gen str3 REF_AREA = word("AAA BBB CCC", _n)
 gen str1 INDICATOR = "X"
-gen TIME_PERIOD = 2020
+gen TIME_PERIOD = 2021
 gen value = 10 * _n
-_run "`d'/pop.log" dw_aggregate_groupings, value(value) weight(population) ref(`ref')
+gen population = 1
+tempfile pin
+quietly save `pin'
+* no cache: stops (601, from dw_api_cached), and the data stay
+global teamsRawDataCanonical "`d'/nocache"
+global teamsRawData "`d'/nocache"
+capture noisily dw_aggregate_groupings, value(value) ref(`pref')
+assert _rc == 601
+capture cf _all using `pin'
+assert _rc == 0
+* the cache: the default weight is population, merged by country and year;
+* BBB has no 2021 figure and takes its latest (55 in 2022); the variable
+* named population is not the weight (R1 would be 15 with it)
+global teamsRawDataCanonical "`d'/cache"
+global teamsRawData "`d'/cache"
+dw_aggregate_groupings, value(value) ref(`pref')
+assert r(n_groups) == 2 & _N == 5
+quietly levelsof value if REF_AREA == "R1", local(r1)
+assert abs(`r1' - 40/3) < 1e-9
+quietly levelsof value if REF_AREA == "R2", local(r2)
+assert abs(`r2' - 30) < 1e-9
+capture describe __*
+assert _rc == 111
+preserve
+quietly keep in 1/3
+quietly keep REF_AREA INDICATOR TIME_PERIOD value population
+capture cf _all using `pin'
+assert _rc == 0
+restore
+* weight(population) named: the same
+use `pin', clear
+dw_aggregate_groupings, value(value) weight(population) ref(`pref')
+quietly levelsof value if REF_AREA == "R1", local(r1b)
+assert `r1b' == `r1'
+* a string TIME_PERIOD: the exact year (2020: AAA 100, BBB 100, so R1 = 15)
+use `pin', clear
+drop TIME_PERIOD
+gen str4 TIME_PERIOD = "2020"
+dw_aggregate_groupings, value(value) ref(`pref')
+quietly levelsof value if REF_AREA == "R1", local(r1s)
+assert abs(`r1s' - 15) < 1e-9
+* no TIME_PERIOD: each country's latest year (AAA 110, BBB 55)
+use `pin', clear
+drop TIME_PERIOD
+dw_aggregate_groupings, value(value) by(INDICATOR) ref(`pref')
+quietly levelsof value if REF_AREA == "R1", local(r1l)
+assert abs(`r1l' - 40/3) < 1e-9
+* a weight variable that is not there stops with the envelope
+use `pin', clear
+_run "`d'/pop.log" dw_aggregate_groupings, value(value) weight(absent) ref(`pref')
 assert r(rc) == 111
-_log_has "`d'/pop.log" "[cso_toolkit.dw_aggregate_groupings] weight(population) needs a variable named population"
+_log_has "`d'/pop.log" "[cso_toolkit.dw_aggregate_groupings] Weight column 'absent' not in data."
 assert "`r(found)'" == "1"
+global teamsRawDataCanonical ""
+global teamsRawData ""
+global dw_mode ""
+global dw_apis_allowed ""
+global dw_frozen_root ""
 
 display as result "PASS: the aggregation family in Stata."
 

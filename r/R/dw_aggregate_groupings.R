@@ -25,7 +25,7 @@
 #
 # Python sibling: python/src/dw_groupings.py (dw_aggregate_groupings;
 # no dw_regions alias).  Stata sibling: stata/src/dw_aggregate_groupings.ado
-# (a weight variable only: Stata has no dw_pop).
+# (weight(population) reads the cached population with Stata's dw_pop).
 # Issue #18 shipped the R version, in v0.4.0.  The source was redesigned in issue #40: the map now
 # comes from the pinned release, not from one taxonomy file per call.
 
