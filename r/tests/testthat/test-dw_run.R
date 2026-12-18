@@ -21,7 +21,7 @@
                   "teamsWrkData", "teamsWrkDataCanonical", "dw_mode", "log_message",
                   "dw_test_trail", "dw_test_shared", "dw_test_nested", "dw_test_summary",
                   "dw_run_summary", "dw_created_files", "dw_compare_log", "dw_repro_problems",
-                  "dw_output_records")
+                  "dw_output_records", "dw_test_env", "dw_test_src")
 
 local_run_globals <- function(.frame = parent.frame()) {
 	genv <- globalenv()
@@ -794,4 +794,72 @@ test_that("the run's records mirror into the project profile's globals that exis
 	expect_equal(basename(get("dw_created_files", envir = globalenv())), "dw_gn.csv")
 	expect_length(get("dw_compare_log", envir = globalenv()), 1L)
 	expect_false(exists("dw_repro_problems", envir = globalenv(), inherits = FALSE))
+})
+
+# ---------------------------------------------------------------------------
+# A vendored consumer: the toolkit's files sourced again in the middle of a run
+# ---------------------------------------------------------------------------
+
+test_that("a run survives the toolkit's files being sourced again in the middle of it", {
+	# DW-Production sources the vendored files into the global environment, and
+	# the step scripts of some sectors source the project profile, and with it
+	# dw_log.R and dw_run.R, again during a run. E stands for that global
+	# environment; the steps reach it through `dw_test_env`.
+	src <- testthat::test_path("..", "..", "R")
+	skip_if_not(file.exists(file.path(src, "dw_run.R")), "the R source files are not here (R CMD check)")
+	src <- normalizePath(src, winslash = "/")
+	root <- local_project()
+	E <- new.env(parent = globalenv())
+	for (g in c("zzz.R", "dw_io.R", "dw_log.R", "dw_run.R")) sys.source(file.path(src, g), envir = E)
+	ctx <- E$.dw_run_ctx
+	state <- E$.dw_run_state
+	assign("dw_test_env", E, envir = globalenv())
+	assign("dw_test_src", src, envir = globalenv())
+	log <- file.path(root, "logs", "resourced.txt")
+	withr::defer({
+		# A failed run of E's dw_run() may leave its log open; E's cleanup, not
+		# the package's, would close it.
+		cons <- showConnections(all = FALSE)
+		hit <- normalizePath(cons[, "description"], winslash = "/", mustWork = FALSE) ==
+			normalizePath(log, winslash = "/", mustWork = FALSE)
+		for (i in as.integer(rownames(cons))[hit]) try(close(getConnection(i)), silent = TRUE)
+		E$.dw_run_state_clear()
+	})
+	writeLines(c("code_root: code", "sectors:", "  gn:", "    steps: [gn/s1.R, gn/s2.R]"),
+	           file.path(root, "run_plan.yml"))
+	put_out <- function(name) c(
+		sprintf('f <- file.path(teamsWrkData, "%s")', name),
+		'utils::write.csv(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)), f, row.names = FALSE)',
+		"dw_test_env$dw_log_output(f)",
+		sprintf('dw_test_env$dw_log_compare(f, file.path(teamsWrkDataCanonical, "%s"), by = "REF_AREA")', name))
+	put_script(root, "gn/s1.R", put_out("out1.csv"))
+	put_script(root, "gn/s2.R", c(
+		'for (g in c("dw_log.R", "dw_run.R")) sys.source(file.path(dw_test_src, g), envir = dw_test_env)',
+		put_out("out2.csv"),
+		'log_message("a line after the files were sourced again")'))
+	for (n in c("out1.csv", "out2.csv")) {
+		utils::write.csv(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)),
+		                 file.path(root, "deposit", n), row.names = FALSE)
+	}
+
+	res <- .capture(E$dw_run(sector = "gn", on_error = "continue", quit_on_failure = FALSE, log_file = log))$value
+	expect_equal(res$steps$status, c("ok", "ok"))
+	expect_equal(res$verdict, "clean")
+	# both outputs, and both comparisons, are in the run's records
+	expect_equal(vapply(res$records$gn$outputs, `[[`, "", "file"), c("out1.csv", "out2.csv"))
+	expect_length(res$records$gn$comparisons, 2L)
+	# the run kept its context and its records: the guards held
+	expect_identical(E$.dw_run_ctx, ctx)
+	expect_identical(E$.dw_run_state, state)
+	# the log connection still works after the files were sourced again
+	txt <- readLines(log, encoding = "UTF-8")
+	expect_match(txt, "\\] a line after the files were sourced again$", all = FALSE)
+	expect_match(txt, "Output created: .*out2\\.csv", all = FALSE)
+	expect_match(txt, "Completed gn/s2.R", all = FALSE)
+	expect_match(txt, "dw_run\\(\\) completed -- all outputs reproduce the canonical reference", all = FALSE)
+	# and the cleanup still ran
+	expect_false(exists("log_message", envir = globalenv(), inherits = FALSE))
+	expect_false(isTRUE(E$.dw_run_state_read()$active))
+	expect_setequal(setdiff(ls(E$.dw_run_ctx, all.names = TRUE), "scope_seen"), character(0))
+	expect_null(E$dw_run_indicators())
 })
