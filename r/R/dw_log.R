@@ -19,9 +19,10 @@
 # (DW-Production #447, point 3).
 #
 # The records go to two places:
-#   - the run state below, while a run is on. dw_run() (#462, PR 2) will
-#     switch it on and read it per node (a sector, or a domain of one); until
-#     then nothing switches it on, and the records go to the globals only;
+#   - the run state below, while a run is on. dw_run() (dw_run.R) switches
+#     it on and reads it per node (a sector, or a domain of one); outside a
+#     dw_run() call nothing switches it on, and the records go to the globals
+#     only;
 #   - the project profile's four globals, dw_created_files, dw_compare_log,
 #     dw_repro_problems and dw_output_records, each only when it already
 #     exists in the global environment. DW-Production's project conductor
@@ -60,7 +61,7 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 
 #' Switch the run state off and drop its records
 #'
-#' `dw_run()` (#462, PR 2) will call it when a run ends, normally or on an
+#' `dw_run()` calls it when a run ends, normally or on an
 #' error, so that a later call outside a run records nothing there.
 #'
 #' @return `NULL`, invisibly.
@@ -76,7 +77,7 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 
 #' Switch the run state on, with no records and no node
 #'
-#' `dw_run()` (#462, PR 2) will call it when a run starts. Records left from
+#' `dw_run()` calls it when a run starts. Records left from
 #' an earlier run are dropped, so a nested run reads `.dw_run_state_read()$active`
 #' first and leaves the state as it is.
 #'
