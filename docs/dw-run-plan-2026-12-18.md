@@ -1,4 +1,4 @@
-# `dw_run()` and the indicator register: plan, 18 December 2026 (v4)
+# `dw_run()` and the indicator register: plan, 18 December 2026 (v5)
 
 Status: **draft for review**. Nothing is implemented. Design issue: #462. Handbook background: "Wiring the run" (#461). §9 lists what changed in each version, and why.
 
@@ -8,6 +8,11 @@ v4 makes `01_dw_prep/010_metadata/` the home of the indicator metadata. It holds
 - how the indicator reports on results (SDG, Strategic Plan).
 
 It is prefilled from what DW-Production, the codelist and RDM already hold.
+
+v5 makes the start gradual (JP, 18 December):
+- the files are prefilled, and most fields may stay blank;
+- everything the register finds is a warning that never stops a run: gaps, and drift from the deposit, the codelist or RDM;
+- rules are made strict later, one kind at a time, in `_schema.yml`, without a code change.
 
 ## 1. Goal
 
@@ -241,7 +246,7 @@ The `metadata`, `rbm` and `flags` values above are this code's RDM record, as un
 The rules:
 - **Names.** The sector comes from the folder and the code from the file name; `code:` must match the file name.
 - **Field names.** Inside `metadata`, `rbm` and `flags`, fields keep RDM's machine names, so the comparison with RDM is field for field, with no mapping table. `_schema.yml` gives each field its plain label.
-- **Empty fields.** A field may be empty (`~`) or left out; the completeness report counts it.
+- **Empty fields.** Most fields may stay empty (`~`) for now. The prefill writes every field the schema lists, empty where nothing is known, so each file shows its own gaps. The completeness report counts them.
 - **Defaults.** `_sector.yml` holds defaults for every file of its sector (lead, dataflow, custodian, …). A file's own value wins.
 - **Pending codes.** A `pending` code's file is its request. It holds the proposed `metadata.name`, the dataflow, and `requested_on`, `replaces` and `note`, as in today's pending list.
 
@@ -252,6 +257,17 @@ The rules:
 references:                                # frozen tables the check compares with, keyed by code
   codelist: {file: reference/cl_unicef_indicator.csv, key: INDICATOR}
   rdm:      {file: reference/rdm_indicators.yml,      key: code}
+
+enforcement:                # warn (the default) or error, for each kind of finding; tightened one at a time
+  register_files:  warn     # a file that does not parse; a file name, folder or code that do not match
+  required_fields: warn
+  allowed_values:  warn
+  codelist:        warn     # a code in neither the codelist nor pending
+  plan_register:   warn     # the plan and the register disagree
+  deposit:         warn     # the deposit and the register disagree
+  after_export:    warn     # what an export produced against the register (§3.9)
+  downstream:      warn     # the register differs from the codelist or RDM
+  generated:       warn     # a committed generated table is out of date
 
 fields:
   status:                   {required: true, values: [active, pending, retired]}
@@ -279,7 +295,7 @@ Each field can have:
 - its allowed `values`, or `values_from` (a list in `reference/`);
 - `compare`: the published field it is copied to.
 
-A missing `required` value fails validation (§3.9). A missing `expected` value is counted in the completeness report, but never fails a run, so teams can fill these in over time.
+A missing `required` value is a warning (§3.9). A missing `expected` value is only counted in the completeness report. Neither stops a run, so teams fill the fields in over time. `enforcement:` says, for each kind of finding, whether it warns or stops; every kind starts as `warn` (D18).
 
 The toolkit knows nothing about RDM. A reference is any frozen table keyed by code, named in the schema. The toolkit's template schema has only the production fields; DW-Production's schema adds the metadata, RBM and flag fields.
 
@@ -289,9 +305,11 @@ How it reaches them is open (D16): an RDM write API, a file upload, or a request
 
 ### 3.3 Prefill: seeding the register from what exists
 
-A one-off seed script in DW-Production writes the first files.
+A seed script in DW-Production gathers the values from the sources below into one table, one row per code. The toolkit's `dw_indicator_seed()` then writes the files.
 - Nothing is invented.
-- A seed report lists the source of every value.
+- Every field the schema lists is written, empty (`~`) where no source has a value.
+- It fills only empty fields: a value already in a file is never changed. The seed can therefore run again as the sources improve, without undoing a team's edits.
+- A seed report lists the source of every value it wrote, and every disagreement between sources.
 - Each sector's lead reviews their folder in one PR.
 
 | Field | Seeded from |
@@ -319,7 +337,7 @@ After the seed, a refresh of `reference/` from unicefdata never rewrites a regis
 - **`metadata_completeness.csv`**: for each sector and field, the number of indicators and the share filled.
 - **`downstream_differences.csv`**: one row per difference, with the columns INDICATOR, FIELD, TARGET (`codelist` or `rdm`), REGISTER_VALUE and TARGET_VALUE.
 
-All three are committed. They are made only from committed files (the register and `reference/`), so they are deterministic. `plan`, `check` and the consumer's `tools/check` fail when a committed table is out of date.
+All three are committed. They are made only from committed files (the register and `reference/`), so they are deterministic. `plan`, `check` and the consumer's `tools/check` warn when a committed table is out of date, and give the call that rebuilds it.
 
 What a PR then shows:
 - a PR that adds an indicator shows its new CSV row, with its name;
@@ -349,7 +367,7 @@ The arguments of `dw_run()`:
 | `action` | `"export"` | `"export"`, `"load"`, `"plan"` or `"check"`. |
 | `on_error` | `if (interactive()) "stop" else "continue"` | §3.8. |
 | `plan` | the profile's `dw_run_plan`, else `<projectFolder>/run_plan.yml` | The plan file. DW-Production's profile sets `dw_run_plan` to `01_dw_prep/010_metadata/run_plan.yml`. |
-| `strict` | `FALSE` | For `check`: any error stops (§3.11). |
+| `strict` | `FALSE` | Treat every register finding as an error, for this call only (§3.9). |
 | `log_file` | `NULL` | `NULL` derives `logs/dw_run_log_<branch>_<user>.txt`; a path overrides it; `FALSE` turns the log off. |
 | `quit_on_failure` | `!interactive()` | Exit status 1 when an unattended run fails; RStudio is never closed. |
 | `verbose` | `NULL` | Resolved like every other toolkit function (`dw_verbosity()`). |
@@ -392,32 +410,38 @@ Two notes:
 
 ### 3.9 Validation (`action = "plan"`, before every run, and in the consumer's `tools/check`)
 
-**The plan:**
+**What stops a run, and what only warns.**
+- **Only problems that make a run impossible, or put the deposit at risk, stop it.** These are the plan rules below, the stale profile, and the producer-mode rule (§3.8).
+- **Everything about the register is a warning, for now (D18).**
+  - Each warning names its kind of finding, so the kind can be made strict later in `_schema.yml` (`enforcement:`), or for one call with `strict = TRUE`.
+  - The run's summary gives the number of warnings of each kind, beside the verdict, without changing the verdict.
+
+**The plan (stops the run):**
 - every step and script file exists;
 - every step is `.R` (a `.do` is refused in v1);
 - no sector or domain name is repeated;
 - every `needs` code is in the same node, comes earlier in the list, and has no cycle.
 
-**The register:**
-- every file parses, with errors that name the file and line;
-- the folder, the file name and `code:` agree, and no code appears twice;
+**The register (warnings):**
+- every file parses; a file that does not is skipped, with a warning that names the file and line, and its code counts as unregistered;
+- the folder, the file name and `code:` agree, and no code appears twice (a code in two files counts as unregistered until one is removed);
 - every code is in the codelist, or is `pending` with a `metadata.name`;
 - every `required` field is set (after the `_sector.yml` defaults), and every value is one the schema allows;
 - every `domain` exists in the plan under the folder's sector;
 - every code in `indicator_codes_pending.csv` is `pending` in the register (during the pilot, until that file is retired);
 - the committed `generated/` tables equal what the generator makes now.
 
-**The plan against the register:**
+**The plan against the register (warnings; for running, the plan wins):**
 - every code the plan lists is registered under the same sector and domain;
 - every `active` code is in a node of the plan;
 - an output file belongs to one node only: many indicators share a file, but two nodes never write the same one.
 
-**After an export, for each node** (outputs are read back from where they were written):
-- a code produced but not registered: **error**;
-- a code registered `active` but not produced: **warning**;
-- a code produced while `retired`: **warning**.
+**After an export, for each node** (outputs are read back from where they were written), all warnings:
+- a code produced but not registered;
+- a code registered `active` but not produced;
+- a code produced while `retired`.
 
-This control means the register cannot quietly go stale: the run proves what the register claims. Today only ed, econ, spp and wt check their codes before writing; this check covers every sector that `dw_run()` runs.
+This control means the register cannot go stale unnoticed: every run shows where the register and what DW produces have drifted apart. Today only ed, econ, spp and wt check their codes before writing; this check covers every sector that `dw_run()` runs.
 
 ### 3.10 Console, log, records, verdict
 
@@ -458,22 +482,22 @@ This control means the register cannot quietly go stale: the run proves what the
   - a code-shaped literal that is in neither the codelist nor the register.
 - The report says what this scan cannot see: codes built at run time, or read from a mapping file or from the source data. ed, for example, maps UIS codes through `ed_uis_unicef_ind.csv`.
 
-**2. The deposit against the register.** This is the reliable check of what is published now. It reads each selected node's `output` files from the canonical deposit and compares their INDICATOR values with the register:
-- a published code that is not registered: **error**;
-- an `active` code that is not published: **warning**;
-- a `retired` code that is still published: **warning**.
+**2. The deposit against the register.** This is the reliable check of what is published now. It reads each selected node's `output` files from the canonical deposit and compares their INDICATOR values with the register. Each of these is a warning:
+- a published code that is not registered;
+- an `active` code that is not published;
+- a `retired` code that is still published.
 
 **3. The register against the plan:** the rules of §3.9.
 
 **4. Completeness.** For each sector, and for each section (`production`, `metadata`, `rbm`, `flags`), it reports:
 - the number of indicators;
 - the share with each field filled;
-- the codes missing a `required` field (an error);
+- the codes missing a `required` field (a warning);
 - the codes missing an `expected` field (counted only).
 
 **5. Differences from the published copies.** It compares every field that has a `compare` with its reference, counts the differences per sector, and writes them to `generated/downstream_differences.csv`.
 
-With `strict = TRUE`, any error makes `check` stop. For an unattended run (`quit_on_failure`) or a CI step, that means exit status 1.
+Each finding is a warning or an error, as `enforcement:` says; for now, all are warnings. With `strict = TRUE`, every finding is an error: `check` stops, and for an unattended run (`quit_on_failure`) or a CI step that means exit status 1.
 
 ### 3.12 Later, not in the first build
 
@@ -489,7 +513,7 @@ A decision is settled once JP agrees. **JP** marks one he has made.
 | # | Question | Proposal | Why |
 |---|---|---|---|
 | D1 | Name | `dw_run()` | Toolkit names are verbs, and it joins the `dw_run_*` family of `dw_run_summary`. |
-| D2 | Register format | YAML for people, plus generated, committed CSV tables (**JP, 18 Dec**). v4: one file per indicator, in a folder per sector, with `_sector.yml` defaults | The files now hold paragraphs; one file per indicator matches one RDM record, and keeps PRs and reviews small. |
+| D2 | Register format | YAML for people, plus generated, committed CSV tables; one file per indicator, in a folder per sector, with `_sector.yml` defaults (**JP, 18 Dec**) | The files hold paragraphs; one file per indicator matches one RDM record, and keeps PRs and reviews small. |
 | D3 | Names and labels | The register holds `metadata.name`; the codelist is a published copy, and differences are reported. An optional `production.label` holds the label DW writes, when it differs from the name | v3's "names only from the codelist" was wrong: DW's output labels differ from the codelist on purpose (§2.3). |
 | D4 | The pending list | The register takes its columns now; `dw_check_indicator_codes()` reads the register after the pilot, and the pending list is then deleted | That function is DW-Production code used by several sectors; change it in DW-Production's thread. |
 | D5 | Single-indicator export in producer mode | Allowed for an indicator with its own script; refused for one made by a shared step | Its own script writes a complete file; a filtered shared step writes a partial one. |
@@ -504,7 +528,9 @@ A decision is settled once JP agrees. **JP** marks one he has made.
 | D14 | What the register is | The origin of the production fields, the reference metadata and RBM; RDM and the codelist publish copies; prefilled from what exists (**JP, 18 Dec**, direction; the details are a proposal) | Teams see, understand and maintain their indicators' metadata in one place. |
 | D15 | Field names | RDM's machine names, inside the `metadata`, `rbm` and `flags` sections; DW's own fields at the top and in `production` | A field-for-field comparison with RDM, and no clash between DW's `domain` and RDM's. |
 | D16 | How changes reach RDM and the codelist | **Open: JP, with RDM's owners**: an RDM write API, a file upload, or a request. Until then, `downstream_differences.csv` is the hand-off list | Without this, the register is a well-kept copy, not yet the origin. |
-| D17 | What the first build covers | Runner, register, completeness, and two-way differences; the three-way reconciliation and attribute defaults come later (§3.12) | Keeps the first PR reviewable. |
+| D17 | What the first build covers | Runner, register, prefill writer, completeness, and two-way differences; the three-way reconciliation and attribute defaults come later (§3.12) | Keeps the first PR reviewable. |
+| D18 | How strict, for now | Gradual: the files are prefilled; most fields may stay blank; every register finding warns and never stops a run, including gaps and drift from the deposit, the codelist or RDM. `enforcement:` in `_schema.yml` tightens one kind at a time; `strict = TRUE` for one call (**JP, 18 Dec**) | Teams adopt it without the pipeline breaking, and the rules tighten as the metadata fills in. |
+| D19 | Who writes the prefilled files | The toolkit's `dw_indicator_seed()`, from one table; DW-Production's seed script builds the table from its sources. It fills only empty fields | One tested writer; rerunning it never undoes a team's edits. |
 
 ## 5. The toolkit work (R, one PR into `develop`)
 
@@ -521,6 +547,7 @@ A decision is settled once JP agrees. **JP** marks one he has made.
   - It reads the per-indicator files and the `_sector.yml` defaults, validates them against `_schema.yml` (required, values, `values_from`), joins the codelist names, and computes completeness and differences.
   - With `write = TRUE`, it writes `generated/`.
   - It is generic: references are named in the schema, so nothing in it is specific to RDM.
+  - It also exports `dw_indicator_seed(data, dir = NULL, overwrite = FALSE, verbose = NULL)`. `data` has one row per code, with columns named as the schema's fields (`production.dataflow`, `rbm.sdg_target`, …). It writes one file per code, with every schema field in the schema's order, empty where `data` has no value. It fills only empty fields unless `overwrite = TRUE`, and returns a report of what it wrote.
 - **`r/R/dw_log.R`.** Exports `dw_log_output()` and `dw_log_compare()`, ported from DW-Production's profile with the same arguments and behaviour. `dw_log_compare` calls `dw_compare()`.
 - **Templates.** `templates/metadata/`: a README, `run_plan.yml`, `register/_schema.yml` (production fields only), `register/ex/_sector.yml` and two example indicator files, all small, commented, and with generic codes. The scaffolders are not changed yet.
 - **Tests**, in a temporary project with fake steps, a fake codelist, a fake reference and fake register files:
@@ -529,6 +556,9 @@ A decision is settled once JP agrees. **JP** marks one he has made.
   - `needs` order and pull-in;
   - `finish` skipped, and fresh rows returned, on an indicator run;
   - every validation rule in §3.9, each with its envelope;
+  - `enforcement:`: each kind as `warn` and as `error`, `strict = TRUE`, and the warning counts beside the verdict;
+  - a register with most fields blank, and a broken file skipped with a warning;
+  - `dw_indicator_seed()`: writes every field, fills only blanks, never changes an existing value, `overwrite = TRUE`;
   - `_sector.yml` defaults, and a file's own value winning over them;
   - the schema: `required`, `expected`, `values` and `values_from`;
   - completeness counts, and differences against a reference;
@@ -555,7 +585,7 @@ A decision is settled once JP agrees. **JP** marks one he has made.
 
 ## 6. Order of work
 
-1. **This plan, agreed.** D1–D17, except D16, which can stay open while building; #462 updated to match.
+1. **This plan, agreed.** D1–D19, except D16, which can stay open while building; #462 updated to match.
 2. **Toolkit PR (R).** As §5. Reviewed and merged into `develop`. Not released yet.
 3. **DW-Production pilot,** in DW-Production's thread, on a branch with the toolkit vendored from `develop`:
    1. **Freeze `reference/`.**
@@ -576,6 +606,7 @@ A decision is settled once JP agrees. **JP** marks one he has made.
 
 - **Dependence on position.** The cm scripts find their code by position in `helix_codes`. The pilot keeps that vector in cm's setup step. The plan's list order is the run order, which is a different order, and must not be confused with it. Later, each script could ask `dw_run_indicators()` for its code instead. That is a change to the scripts, so it belongs to DW-Production.
 - **Hidden dependencies between steps** through objects in the global environment. A single-indicator run that skips a step another one silently relies on will fail. `needs` makes the known ones explicit, and the pilot's comparison run finds the rest. One environment per sector, after the pilot, would turn the rest into clear errors.
+- **Warnings ignored.** With every register finding a warning, a run can pass with many findings. The counts beside each verdict and the completeness report keep them visible; `enforcement:` is tightened one kind at a time, as the counts fall.
 - **Two masters.** If RDM is edited directly, the register and RDM drift apart. The differences table shows the drift, but cannot say which side changed until the three-way reconciliation (§3.12). D16 is what removes the risk.
 - **Review load.** The seed writes many files at once. One PR per sector, and a seed report that lists only the disagreements, mean a lead reads those, not every file.
 - **Uneven coverage in RDM.** For example, only 42 of 821 codes have a Strategic Plan indicator. The completeness report shows this from the first day; the teams fill the gaps in the register, and the gaps are then published.
@@ -609,3 +640,6 @@ A decision is settled once JP agrees. **JP** marks one he has made.
 | v4 | Names held in the register; an optional output `label` | DW's labels differ from the codelist on purpose (§2.3). |
 | v4 | RBM fields are RDM's: `sdg_target`, `sp_indicator`, `indicator_type` | unicefdata showed that RDM already has them. |
 | v4 | The alternative discussed on 18 Dec, joining RDM's fields at build time and never copying them, dropped | With the register as the origin, copying is the seed, and the differences table keeps the published copies honest. |
+| v5 | One file per indicator | JP's decision. |
+| v5 | Every register finding warns, never stops a run, for now; `enforcement:` per kind, and `strict =` | JP: gradual and flexible; the code must work with most fields blank. |
+| v5 | `dw_indicator_seed()` writes the prefilled files, filling only blanks | JP: prefill the files; a rerunnable seed keeps the start gradual. |
