@@ -21,7 +21,7 @@ Two things, built together because each needs the other:
    - It works the same way at every level, interactively in RStudio or unattended.
    - It can load data that has already been produced instead of running.
    - It never reports success for a run it could not check.
-2. **One place for indicator metadata.** Each sector has a master file that lists its indicators and says how DW makes each one. Each indicator may also have a deep-dive file, with how it is described and how it reports on results. Each sector's team keeps both, and the sector lead reviews them.
+2. **One place for indicator metadata.** Each sector has a master file that lists its indicators and says how DW makes each one. Each indicator may also have a deep-dive file, with how it is described and how it reports on results. Each sector's owners keep both: its database manager and its unit chief, who also own the sector's records in RDM.
    - The files are prefilled from what already exists.
    - A check shows each team how complete its metadata is, and where the published copies (RDM, the codelist) differ from it.
 
@@ -30,8 +30,8 @@ Each fact has one place, all under `01_dw_prep/010_metadata/`:
 | Fact | Where | Kept by |
 |---|---|---|
 | How the pipeline is wired: sectors, domains, steps, per-indicator scripts, their outputs and order | `run_plan.yml` | developers |
-| A sector's indicators, and how DW makes each one | `register/<sector>.yml` (the sector master) | the sector's team, reviewed by its lead |
-| How one indicator is described, and how it reports on results | `register/<sector>/<CODE>.yml` (the deep dive, optional) | the sector's team, reviewed by its lead |
+| A sector's indicators, and how DW makes each one | `register/<sector>.yml` (the sector master) | the sector's owners: its database manager and unit chief |
+| How one indicator is described, and how it reports on results | `register/<sector>/<CODE>.yml` (the deep dive, optional) | the sector's owners: its database manager and unit chief |
 | What each field means, which file it lives in, its type, whether it is required, its allowed values, where it is published | `register/_schema.yml` | the DW team |
 | Frozen copies of outside sources: the codelist, the pending list, RDM | `reference/` | refreshed by a script, never edited |
 | Tables made from all of the above, for Stata, Excel, dashboards, editors and the hand-off to RDM | `generated/` | `dw_indicator_register()`, never edited |
@@ -232,8 +232,11 @@ There is no `rbm/` folder: RBM fields describe each indicator, so they live in i
 
 ```yaml
 # register/wt.yml
+owners:                              # who keeps this sector's register and its records in RDM
+  database_manager: <team handle>
+  unit_chief: <team handle>
+
 defaults:                            # apply to every indicator unless it says otherwise
-  lead: <team handle>
   production:
     dataflow: "UNICEF:WT(1.0)"
     output: dw_wt.csv                # relative to the working-data root
@@ -327,7 +330,8 @@ fields:
   name:                            {file: master, required: true, compare: codelist.INDICATOR_NAME, csv: NAME}
   status:                          {file: master, required: true, values: [active, pending, retired], csv: STATUS}
   domain:                          {file: master, required_if: sector_has_domains, csv: DOMAIN}
-  lead:                            {file: master, required: true, label: "Sector lead (team handle)", csv: LEAD}
+  owners.database_manager:         {file: master, scope: sector, required: true, label: "Database manager (team handle)", csv: DATABASE_MANAGER}
+  owners.unit_chief:               {file: master, scope: sector, required: true, label: "Unit chief (team handle)", csv: UNIT_CHIEF}
   production.dataflow:             {file: master, required: true, csv: DATAFLOW}
   production.output:               {file: master, required: true, csv: OUTPUT}
   production.label:                {file: master, type: string_or_by_sex}
@@ -348,7 +352,7 @@ fields:
 ```
 
 Each field can have:
-- `file`: `master` or `deep_dive`;
+- `file`: `master` or `deep_dive`, and `scope: sector` for a field set once per sector (such as `owners`) rather than per indicator;
 - a `label`;
 - a `type`: `string` by default, or `logical`, `integer`, `date` or `string_or_by_sex`;
 - `required`, `required_if` (a named condition, such as `sector_has_domains`) or `expected`;
@@ -362,9 +366,12 @@ The toolkit knows nothing about RDM or the pending list: a reference is any froz
 
 **A broken schema stops; broken metadata warns.** A schema that names a reference or a column that does not exist, or that has an unknown key, stops the call with an envelope error (D18's one exception, JP, 18 Dec). Otherwise a wrong column would silently find zero differences. Everything about the metadata itself only warns.
 
-**What `010_metadata` is the origin of.** The register is where these facts are kept and changed; RDM, the codelist and the SDMX indicator profile publish copies. A change is made in a register file and reviewed by the sector lead, and only then reaches RDM and the codelist.
+**What `010_metadata` is the origin of.** The register is where these facts are kept and changed; RDM, the codelist and the SDMX indicator profile publish copies. A change is made in a register file and reviewed by the sector's owners, and only then reaches RDM and the codelist.
 
-How it reaches them is open (D16): an RDM write API, a file upload, or a request to RDM's owners. Until that is settled, `generated/downstream_differences.csv` is the hand-off list: every field where the register and a published copy differ.
+**Who carries it there (D16, JP, 18 Dec).** RDM's records are owned by the unit chiefs and database managers, the same people who own each sector's register. The register and RDM are therefore kept by one team, not two.
+- `generated/downstream_differences.csv` is the hand-off list: every field where the register and a published copy differ, with each sector's rows going to that sector's owners.
+- They bring RDM up to date, by hand for now.
+- Whether RDM offers a write API, so that the update can be automated, is to be checked.
 
 ### 3.3 Prefill: seeding the register from what exists
 
@@ -373,7 +380,7 @@ A seed script in DW-Production gathers the values from the sources below into on
 - Every field the schema lists is written, as `~` where no source has a value, so each file shows its own gaps.
 - **It fills in place.** In an existing file it replaces only `key: ~` lines, and never rewrites the file. Comments, layout and the teams' values are left byte for byte as they were. The seed can therefore run again as the sources improve.
 - A seed report lists the source of every value it wrote, and every disagreement between sources.
-- Each sector's lead reviews their master and deep dives in one PR.
+- Each sector's owners review their master and deep dives in one PR.
 
 | Field | Seeded from, in this order |
 |---|---|
@@ -390,10 +397,10 @@ A seed script in DW-Production gathers the values from the sources below into on
 | `metadata.definition` for gn, where RDM has none | gn's spec table |
 | hva's SDG, SP, numerator, denominator and data source | `hiv_indicator_reference_data.dta`, compared with RDM |
 | pending entries | `indicator_codes_pending.csv` |
-| `lead` | the team handles, in the master's `defaults` |
+| `owners` | the team handles of each sector's database manager and unit chief |
 | `uses` | weight codes named in the spec tables |
 
-**When two sources disagree,** the seed uses the DW source for the master's fields, because those describe what DW actually does. It uses RDM for the deep dive's fields. Every disagreement goes into the seed report for the lead. Examples: a spec table's unit against the deposit's; hva's table against RDM's; a code found in two sectors' deposits, which the seed leaves in neither master until the lead decides.
+**When two sources disagree,** the seed uses the DW source for the master's fields, because those describe what DW actually does. It uses RDM for the deep dive's fields. Every disagreement goes into the seed report for the owners. Examples: a spec table's unit against the deposit's; hva's table against RDM's; a code found in two sectors' deposits, which the seed leaves in neither master until the owners decide.
 
 After the seed, a refresh of `reference/` from unicefdata never rewrites a register file. It changes only what the differences table shows.
 
@@ -586,7 +593,7 @@ Each finding is a warning or an error, as `enforcement:` says; for now, all are 
 
 ### 3.13 Editing the register
 
-The YAML files stay the source whatever the editor, every change is a PR, and the sector lead reviews it. Editing improves in three stages:
+The YAML files stay the source whatever the editor, every change is a PR, and the sector's owners review it. Editing improves in three stages:
 
 1. **Now, with no infrastructure.** `generated/register.schema.json` is referenced at the top of each register file. Editing a file in VS Code, or in GitHub's browser editor (press `.` on the repository), then gives:
    - field hints;
@@ -615,12 +622,12 @@ The YAML files stay the source whatever the editor, every change is a PR, and th
 | D8 | Records | `dw_log_output` and `dw_log_compare` move into the toolkit first (PR 1), mirroring the legacy globals during the transition; a node with no output logged, or nothing compared, is unverified | Closes the false clean, and keeps the runner and `dw_run_summary` working through the pilot. |
 | D9 | Stata (`.do`) steps | Not in v1 | The pipeline runs none. |
 | D10 | Where the plan lives | `01_dw_prep/010_metadata/run_plan.yml` (**JP, 18 Dec**); paths relative to the repository root; the profile's `dw_run_plan` points to it | Everything about indicators and the run in one folder. |
-| D11 | RBM fields | RDM's own: `sdg_target`, `sp_indicator`, `indicator_type`, and the flags. **JP to say which become required** | They already exist in RDM; new names would need a mapping. |
+| D11 | RBM fields | RDM's own: `sdg_target`, `sp_indicator`, `indicator_type`, and the flags; all optional (`expected`) for now (**JP, 18 Dec**) | They already exist in RDM; new names would need a mapping; making them required can come later, through the schema. |
 | D12 | Dry run and check | Two actions: `plan` and `check` (**JP, 18 Dec**) | Different questions; `check` reads the deposit, `plan` does not. |
 | D13 | Folder layout | `register/`, `reference/` and `generated/` under `010_metadata`, plus a README; no `rbm/` or `metadata/` | Split by who edits a file and how it changes. |
 | D14 | What the register is | The origin of the production fields, the reference metadata and RBM; RDM and the codelist publish copies; prefilled from what exists (**JP, 18 Dec**) | Teams see, understand and maintain their indicators' metadata in one place. |
 | D15 | Field names | RDM's machine names inside `metadata`, `rbm` and `flags`; DW's own fields in the master, with `production` nested into `unit`, `source` and `aggregation` (**JP, 18 Dec**, the nesting) | A field-for-field comparison with RDM; structure that says what each field is about. |
-| D16 | How changes reach RDM and the codelist | **Open: JP, with RDM's owners**: an RDM write API, a file upload, or a request. Until then, `downstream_differences.csv` is the hand-off list | Without this, the register is a well-kept copy, not yet the origin. |
+| D16 | How changes reach RDM and the codelist | RDM's records are owned by the unit chiefs and database managers (**JP, 18 Dec**), who also own the register; each master names them in `owners`. They update RDM from `downstream_differences.csv`, by hand for now; a write API is to be checked | One team keeps both copies, so the register can be the origin without a second set of owners. |
 | D17 | What is built first | Five PRs, in order (§5); the three-way reconciliation, attribute defaults and editing stages 2–3 later (**JP, 18 Dec**) | Each PR reviewable on its own; PRs 1–2 do not depend on the register's design. |
 | D18 | How strict, for now | Gradual: blanks allowed; every register finding warns and never stops a run; `enforcement:` tightens one kind at a time; `strict = TRUE` for one call. One exception: a broken schema stops (**JP, 18 Dec**) | Teams adopt it without the pipeline breaking; a broken schema would otherwise hide every difference. |
 | D19 | Who writes the prefilled files | `dw_indicator_seed()`, from one table; DW-Production's seed script builds the table. It fills only `~` lines, in place | One tested writer; rerunning it never undoes a team's edits. |
@@ -691,24 +698,24 @@ Every PR follows the toolkit's house rules, which its checks enforce:
    3. **After PRs 3–4:**
       - freeze `reference/` (the codelist and its provenance note, the pending list, and `rdm_indicators.yml` and `rdm_vocabulary.yml` from unicefdata, long texts from its details file);
       - add the `.gitattributes` rules;
-      - seed `register/`, with one PR per sector for its lead;
+      - seed `register/`, with one PR per sector for its owners;
       - generate and commit `generated/`.
-   4. **After PR 5:** run `check` for every sector, and send each lead their completeness and differences.
+   4. **After PR 5:** run `check` for every sector, and send each sector's owners their completeness and differences.
    5. **Only then** replace the runner's sector lines with `dw_run()`, and the `make run-<sector>` targets with `dw_run(sector = …)`.
    6. **After the pilot,** `dw_check_indicator_codes()` reads the register, and `indicator_codes_pending.csv` is deleted.
 4. **Move `dw_run_summary` into the toolkit,** so the JSON summary is written per sector for any run, and remove the mirroring.
 5. **Python, then Stata,** with the same plan and register files. Stata reads the generated CSV.
 6. **Release** with the next minor version, after the pilot.
-7. **Agree the hand-off with RDM's owners (D16),** then build the parts in §3.12.
+7. **Check whether RDM offers a write API (D16);** until then the owners update RDM by hand from the differences table. Then build the parts in §3.12.
 
 ## 7. Risks
 
 - **Dependence on position.** The cm scripts find their code by position in `helix_codes`. The pilot keeps that vector in cm's setup step. The plan's list order is the run order, which is a different order, and must not be confused with it. Later, each script could ask `dw_run_indicators()` for its code instead. That is a change to the scripts, so it belongs to DW-Production.
 - **Hidden dependencies between steps** through objects in the global environment. A single-indicator run that skips a step another one silently relies on will fail. `needs` makes the known ones explicit, and the pilot's comparison run finds the rest. One environment per sector, after the pilot, would turn the rest into clear errors.
 - **Warnings ignored.** With every register finding a warning, a run can pass with many findings. The counts beside each verdict and the completeness report keep them visible; `enforcement:` is tightened one kind at a time, as the counts fall.
-- **Two masters.** If RDM is edited directly, the register and RDM drift apart. The differences table shows the drift, but cannot say which side changed until the three-way reconciliation (§3.12). D16 is what removes the risk.
+- **Two copies.** If RDM is edited directly, the register and RDM drift apart. Because both are owned by the same people (D16), drift is a lapse within one team, not a conflict between two. The differences table shows it, but cannot say which side changed until the three-way reconciliation (§3.12).
 - **Two copies in DW.** Until the scripts read from the register (§3.12), the spec tables and the register both hold labels, units, sources and aggregation. The check warns where they differ.
-- **Review load.** The seed writes many files at once. One PR per sector, and a seed report that lists only the disagreements, mean a lead reads those, not every file.
+- **Review load.** The seed writes many files at once. One PR per sector, and a seed report that lists only the disagreements, mean the owners read those, not every file.
 - **Uneven coverage in RDM.** For example, only 42 of 821 codes have a Strategic Plan indicator. The completeness report shows this from the first day; the teams fill the gaps in the register, and the gaps are then published.
 - **Long texts in YAML.** RDM's texts have paragraphs and curly quotes. The files are UTF-8 with block scalars, and the validator reports the file and line. Stata never reads the YAML, only the generated CSV.
 - **Conflicts in the generated tables.** Two sector PRs both regenerate `generated/`. Rows are sorted by code, so conflicts are rare and touch different lines; when one happens, run the generator again.
@@ -759,3 +766,4 @@ Every PR follows the toolkit's house rules, which its checks enforce:
 | v6 | Five PRs instead of one, the `dw_log` port first | Review: one PR covered seven subsystems; JP's decision. |
 | v6 | §2 corrected: five spec tables, none with a dataflow; pv's own path; the codelist's two columns; the `.do` files; the attribute counts | The fact check. |
 | v6 | Editing in three stages | JP: a GUI on GitHub Pages; staged so that nothing needs new infrastructure to start. |
+| v6 | No RBM field required for now; RDM's owners are the unit chiefs and database managers, named per sector in `owners` | JP's decisions (D11, D16). |
