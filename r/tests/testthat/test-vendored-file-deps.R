@@ -53,6 +53,12 @@
   "dw_io.R" = quote(dw_isid(x, "REF_AREA", verbose = FALSE)),
   "dw_log.R" = quote(dw_log_compare(file.path(W, "obs.csv"), file.path(W, "obs.csv"),
                                     by = c("REF_AREA", "TIME_PERIOD"), verbose = FALSE)),
+  # A run of a one-step plan in W/run (made below): the step writes obs.csv
+  # in the working-data root, and dw_run() logs it with dw_log.R's helpers.
+  "dw_run.R" = quote({
+    assign("projectFolder", file.path(W, "run"), envir = globalenv())
+    dw_run(on_error = "continue", log_file = FALSE, quit_on_failure = FALSE, verbose = FALSE)$verdict
+  }),
   "dw_map_drive.R" = quote(dw_map_drive(letter = "y", unc = "\\\\host\\share", dryrun = TRUE,
                                         verbose = FALSE)),
   "dw_mkdir.R" = quote(dw_mkdir(W, "made", verbose = FALSE)),
@@ -148,6 +154,14 @@ test_that("each R file runs, sourced with only zzz.R, dw_io.R and the files in i
   dir.create(file.path(W, "collab", ".git"), recursive = TRUE)
   dir.create(file.path(W, "scripts"))
   writeLines("y <- 1", file.path(W, "scripts", "a.R"))
+  # A repository with a run plan of one step, for dw_run().
+  dir.create(file.path(W, "run"))
+  writeLines(c("sectors:", "  tst:", "    steps: [step.R]", "    compare:",
+               "      - {output: run_out.csv, reference: canonical, by: [REF_AREA]}"),
+             file.path(W, "run", "run_plan.yml"))
+  writeLines(c("dir.create(teamsWrkData, recursive = TRUE, showWarnings = FALSE)",
+               "utils::write.csv(data.frame(REF_AREA = 'A'), file.path(teamsWrkData, 'run_out.csv'), row.names = FALSE)"),
+             file.path(W, "run", "step.R"))
 
   spec <- file.path(W, "spec.rds")
   saveRDS(list(src = src, work = W, toolkit_root = normalizePath(file.path(src, "..", ".."), winslash = "/"),

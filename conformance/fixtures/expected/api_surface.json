@@ -489,6 +489,26 @@
       "kind = c(\"wrk\", \"raw\", \"meta\")",
       "debug = NULL"
     ],
+    "dw_run": [
+      "sector = NULL",
+      "domain = NULL",
+      "indicator = NULL",
+      "action = c(\"export\", \"load\", \"plan\")",
+      "on_error = if (interactive()) \"stop\" else \"continue\"",
+      "plan = NULL",
+      "log_file = NULL",
+      "quit_on_failure = !interactive()",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
+    "dw_run_indicators": [
+      "verbose = NULL",
+      "debug = NULL"
+    ],
+    "dw_run_scope": [
+      "verbose = NULL",
+      "debug = NULL"
+    ],
     "dw_save": [
       "x",
       "path = NULL",

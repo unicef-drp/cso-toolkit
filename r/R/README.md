@@ -15,6 +15,12 @@ sector pipeline you are vendoring into.
   file a step wrote, `dw_log_compare()` compares it with its canonical
   deposit; both keep a record for the run's verdict. Ported from
   DW-Production's project profile (#462).
+- [`dw_run.R`](dw_run.R) — `dw_run()`, one function for every level of the
+  pipeline (the whole of it, a sector, a domain, some indicators or one):
+  it runs what the run plan (`run_plan.yml`) lists, logs and compares the
+  outputs, and gives a verdict per node and for the run;
+  `dw_run_indicators()` and `dw_run_scope()` give a step its selection.
+  New in #462; DW-Production adopts it after a pilot.
 - [`cso_toolkit_sync.R`](cso_toolkit_sync.R) — the vintage helpers:
   `cso_toolkit_check()` (am I behind?), `cso_toolkit_diff()`,
   `cso_toolkit_pull()` and the one-call `cso_toolkit_sync()` (latest tag,
@@ -116,6 +122,7 @@ as well.
 | [`dw_project.R`](dw_project.R) | — |
 | [`dw_provenance.R`](dw_provenance.R) | — |
 | [`dw_publish.R`](dw_publish.R) | — |
+| [`dw_run.R`](dw_run.R) | `dw_log.R` |
 | [`dw_require_no_api.R`](dw_require_no_api.R) | — |
 | [`generate_markdown_report.R`](generate_markdown_report.R) | — |
 | [`profile_helpers.R`](profile_helpers.R) | — |
