@@ -1,6 +1,8 @@
-# `dw_run()` and the indicator register: plan, 18 December 2026 (v6)
+# `dw_run()` and the indicator register: plan, 18 December 2026 (v7)
 
 Status: **agreed for building, in five PRs** (§5). The first PR, the `dw_log` port, is under way. Design issue: #462. Handbook background: "Wiring the run" (#461). §9 lists what changed in each version, and why.
+
+v7 adds §3.14. It proposes `dw_run()` as the toolkit's implementation of DW-Production #447, the run-scope selector, so that the two issues become one design (D23, for JP).
 
 v6 folds in two reviews of v5: a design red-team and a fact check against the code. It also adds JP's decisions of 18 December:
 - units come from the spec tables;
@@ -55,6 +57,8 @@ The DW-Production facts below were checked at `dev` f78635a. **`dev` moved on to
   - Seven sectors are active: cme, econ, ed, gn, pv, spp and wt.
   - `run_r()` empties `dw_created_files`, `dw_compare_log` and `dw_repro_problems` before each conductor, and collects them into run totals afterwards, which the run summary reads.
   - `make run-sector SECTOR=<code>` runs one sector.
+- **Step scripts source the profile again.** The R step scripts of econ, gn, spp and wt start with `source("profile_DW-Production.R")`, unguarded; pv's `00_pv_setup.R:21` does so only when the profile is not loaded. Each re-source empties the run-record globals and sources the vendored toolkit again. Anything the toolkit keeps between calls must therefore survive its file being sourced again (PR 1).
+- **A run-scope proposal.** DW-Production #447 (18 Dec) proposes one selector for whole, sector, domain, some-indicator and one-indicator runs. §3.14 maps it onto `dw_run()`.
 
 ### 2.1 The runner and the conductors
 
@@ -199,6 +203,8 @@ A node is a sector or a domain. It has up to five parts. The first four run in t
    - `dw_run()` also logs every per-indicator `output` itself, and compares it whenever the plan gives a reference.
 
 An existing conductor can be a node's single step, so a sector moves over without a rewrite; its own `dw_log_*` calls keep working (§3.10).
+
+A node may also say `selects: indicators`. Its `steps` then read `dw_run_indicators()` and keep only the codes asked for, so codes made by those steps can be selected one or several at a time. A node that does not say so can still be run whole, by sector or by domain (§3.14).
 
 ### 3.2 The register: a master per sector, and optional deep dives
 
@@ -443,11 +449,14 @@ dw_run(sector = "gn")
 dw_run(sector = "cpd", domain = "cm")
 dw_run(indicator = "PT_F_20-24_MRD_U18_TND") # finds cpd/cm through the plan and the register
 dw_run(sector = c("gn", "ed"))
+dw_run(sector = "cpd", domain = c("cm", "fgm"))
+dw_run(indicator = c("<code 1>", "<code 2>")) # some indicators (DW-Production #447, scope 4)
 dw_run(sector = "gn", action = "load")       # read the deposited outputs, run nothing
 dw_run(indicator = "ED_ANAR_L02", action = "load")
 dw_run(action = "plan")                      # dry run: validate, list what would run
 dw_run(sector = "cpd", action = "check")     # do scripts, deposit, plan and register agree? how complete is the metadata?
 dw_run_indicators()                          # inside a step: the codes asked for, or NULL
+dw_run_scope()                               # inside a step: list(sector, domain, indicator); NULL parts mean everything (§3.14)
 dw_indicator_register(write = TRUE)          # rebuild generated/
 dw_indicator_seed(data)                      # write the prefilled files; fills only `~` lines
 dw_log_output(path, note)                    # inside a step: record an output
@@ -458,7 +467,7 @@ The arguments of `dw_run()`:
 
 | Argument | Default | Meaning |
 |---|---|---|
-| `sector`, `domain`, `indicator` | `NULL` | The selection. `domain` needs `sector`, unless `indicator` finds it. |
+| `sector`, `domain`, `indicator` | `NULL` | The selection; each takes one value or several, and `NULL` means everything. `domain` needs `sector`, unless `indicator` finds it. `dw_run()` never reads the selection from environment variables; the make targets turn them into arguments (§3.14). |
 | `action` | `"export"` | `"export"`, `"load"`, `"plan"` or `"check"`. |
 | `on_error` | `if (interactive()) "stop" else "continue"` | §3.8. |
 | `plan` | the profile's `dw_run_plan`, else `<projectFolder>/run_plan.yml` | The plan file. DW-Production's profile sets `dw_run_plan` to `01_dw_prep/010_metadata/run_plan.yml`. |
@@ -481,7 +490,7 @@ The full signatures of the log helpers are in §3.10.
 
 Three notes:
 - **A single-indicator run returns the fresh rows.** It reads them straight from the file just written (cm: the script's `output`), not through `dw_use()`, which in reviewer mode would return the canonical copy. The message says where the file is.
-- **What `dw_run_indicators()` returns.** It gives the selected codes to the steps; a step that supports it keeps only those rows. A step that ignores it makes everything, and nothing breaks.
+- **What `dw_run_indicators()` returns.** It gives the selected codes to the steps; a step that supports it keeps only those rows. A node says in the plan that its steps do this (`selects: indicators`). Selecting codes that a node's shared steps make, when the node does not say so, stops the run at the start with a clear message, rather than silently making everything (§3.14, DW-Production #447). Several codes are run node by node: each node's `setup` runs once, then the scripts of its selected codes (each `needs` once), or its shared steps once with all of its selected codes.
 - **After a single-indicator run, only the selected codes are checked.** Otherwise the node's other codes would warn "not produced".
 
 ### 3.7 Actions
@@ -514,7 +523,8 @@ Three notes:
   - the plan rules below;
   - a broken schema (§3.2);
   - a moved checkout;
-  - the producer-mode rule (§3.8).
+  - the producer-mode rule (§3.8);
+  - a selection the plan cannot run (§3.14).
 - **Everything about the register is a warning, for now (D18).**
   - Each warning names its kind of finding, so the kind can be made strict later in `_schema.yml` (`enforcement:`), or for one call with `strict = TRUE`.
   - The run's summary gives the number of warnings of each kind, beside the verdict, without changing the verdict.
@@ -525,7 +535,8 @@ Three notes:
 - every step is `.R` (a `.do` is refused in v1);
 - no two siblings share a name (`wt` may be both a sector and a cpd domain);
 - every `needs` code is in the same node, comes earlier in the list, and has no cycle;
-- every `compare` entry names an output and a reference.
+- every `compare` entry names an output and a reference;
+- the selection can be run: every selected sector and domain is in the plan, and every selected code is either a per-indicator script or made by the steps of a node with `selects: indicators` (§3.14). The message names the node and offers the calls that do work: the whole node, or `action = "load"`.
 
 **The findings, by kind (warnings):**
 
@@ -550,7 +561,8 @@ This control means the register cannot go stale unnoticed: every run shows where
 - **`log_message()`.** While a run is on, it is bound in the global environment if the profile has none, and removed at the end. Existing scripts that call it then write into the run log.
 - **Nesting.** A `dw_run()` called inside a step reuses the open log, adds to the same records, gives no verdict of its own, and never quits.
 - **The records move into the toolkit (PR 1).**
-  - **The helpers.** The toolkit's helpers are `dw_log_output(path, note = NULL)` and `dw_log_compare(current, reference, by, numeric_value_cols = NULL, value_cols = NULL, tol = 1e-5, label = NULL)`. They have the same names, arguments and behaviour as DW-Production's.
+  - **The helpers.** The toolkit's helpers are `dw_log_output(path, note = "")` and `dw_log_compare(current, reference, by, numeric_value_cols = NULL, value_cols = NULL, tol = 1e-5, label = NULL)`. They have the same names, arguments and behaviour as DW-Production's (profile lines 749 and 794 at dev 4afab04), plus `verbose` and `debug`.
+  - **Two additions to `dw_log_compare()`.** It refuses a missing `by` column or non-unique keys, and records the comparison as unverified (#455). It also takes `indicators = NULL` and `indicator_col = "INDICATOR"`: when `indicators` is given, both sides are filtered to those codes before comparing, so a partial run does not report the codes it skipped as removed (DW-Production #447, point 3). A missing `indicator_col` on either side makes the comparison unverified. The record says how many codes it covered. With the defaults, it behaves as today.
   - **Inside a run,** they record into `dw_run()`'s run state, per sector and domain.
   - **Mirroring, for the transition.** They also append to the four legacy globals (`dw_created_files`, `dw_compare_log`, `dw_repro_problems`, `dw_output_records`) when those exist. The runner's verdict and `dw_run_summary()` therefore keep working, before and after the profile's copies are deleted. The mirroring is removed once `dw_run_summary` moves into the toolkit (§6, step 4).
   - **Outside a run,** they print their result, and fill the globals, as today.
@@ -604,6 +616,7 @@ Each finding is a warning or an error, as `enforcement:` says; for now, all are 
 - **The hand-off to RDM in RDM's own format**, once D16 is settled.
 - **The Strategic Plan results framework in `reference/`**, to validate `sp_indicator`.
 - **Editing, stages 2 and 3** (§3.13).
+- **Run folders, nutrition's model** (DW-Production #447). A partial run builds into `runs/<build_id>/`, reads the files it did not build from their promoted copies, and promotes one file at a time.
 
 ### 3.13 Editing the register
 
@@ -619,6 +632,41 @@ The YAML files stay the source whatever the editor, every change is a PR, and th
 
    To check first: DW-Production is private, and a private Pages site needs GitHub Enterprise Cloud on the organization. A public site would publish the register.
 3. **Later, if teams want forms: a git-based content editor** that writes the YAML files through PRs (candidates to vet: Pages CMS, Decap or Sveltia). Each needs a GitHub App or a login server, so it needs vetting and the organization's approval first.
+
+### 3.14 Run scope: how `dw_run()` answers DW-Production #447
+
+DW-Production #447 ("Conductor contract: let a run cover one domain, some indicators or one indicator", 18 Dec) proposes one scope selector for every sector. It asks the same question as this plan, from the conductors' side. `dw_run()` is meant to be the toolkit's implementation of it, so the two become one design (D23).
+
+**The five scopes.**
+
+| #447's scope | Today | With `dw_run()` |
+|---|---|---|
+| 1. Whole run | `make run` | `dw_run()` |
+| 2. One sector | `make run-sector SECTOR=<code>` | `dw_run(sector = "<code>")` |
+| 3. One domain | `nt_build_groups <- c("iod")`, nutrition only | `dw_run(sector = "nt", domain = "iod")`, for any sector whose plan has `domains:` |
+| 4. Some indicators | nowhere | `dw_run(indicator = c(…))` |
+| 5. One indicator | nowhere | `dw_run(indicator = "<code>")` |
+
+**#447's four points.**
+1. **One way to ask.**
+   - #447 sets the scope with `make run-sector SECTOR=<code> DOMAINS=<d1,d2> INDICATORS=<i1,i2>`, or the variables `DW_SCOPE_DOMAINS` and `DW_SCOPE_INDICATORS`; an empty value means everything. That stays the interface for people.
+   - After the pilot, the make target passes them to `dw_run()` as arguments. `dw_run()` itself never reads environment variables, so a call in RStudio always runs what it says.
+   - **The bridge, for conductors that adopt #447 before `dw_run()`:** `dw_run_scope()` returns `list(sector, domain, indicator)`. Inside a `dw_run()` call it returns that call's selection. Outside one, it reads `DW_SCOPE_DOMAINS` and `DW_SCOPE_INDICATORS` (comma-separated; empty means `NULL`), and the first time it does so in a session, it says so in a message. A conductor written against `dw_run_scope()` then works unchanged when it becomes a node's step.
+   - The name: #447 suggests a profile object `dw_scope`. In DW-Production the toolkit's files are sourced into the global environment, where a profile object and a toolkit function share one namespace. One accessor, `dw_run_scope()`, avoids two copies of the same state.
+2. **Each conductor says what it supports.** In the plan, a node supports scope 3 by having `domains:`, and scopes 4–5 for its per-indicator scripts, or for its shared steps when it says `selects: indicators` (§3.1). A selection the plan cannot run stops at the start, with a message that names the node (§3.9), as #447 asks. Under #447 alone, a conductor that does not support a scope it is given stops itself, with the same kind of message.
+3. **Comparison covers only what was run.**
+   - `dw_log_compare()` takes `indicators` and `indicator_col` (§3.10, PR 1). A conductor passes `indicators = dw_run_scope()$indicator`; `dw_run()` passes the selected codes for its `compare:` blocks.
+   - A domain run compares the domain's own outputs; the plan rule that two nodes never write one file keeps those to the domain.
+   - A missing `indicator_col` makes the comparison unverified, never silently whole. #447's question "Is `INDICATOR` the column that identifies an indicator in every output?" sets that argument's default, and a sector with another column names it in its `compare:` entries.
+4. **A partial run never replaces a full deliverable.**
+   - In producer mode, a code made by a shared step is refused (§3.8, D5).
+   - A per-indicator script writes only its own complete file.
+   - A domain writes only its own outputs.
+   - Nutrition's model, which builds into `runs/<build_id>/` and promotes one file at a time, is a later option (§3.12).
+
+**#447's questions for each database manager feed the plan.** A sector's "domain" becomes its `domains:` in the plan. The identifying column sets `indicator_col`. The steps that always run go in the sector's `setup`; those a domain can skip go in the domain's node.
+
+**Sectors adopt it at their own pace,** as #447 says: a sector whose plan has no `domains:` and no `selects:` runs at scopes 1–2, and every other selection stops with a clear message.
 
 ## 4. Decisions
 
@@ -648,6 +696,7 @@ The YAML files stay the source whatever the editor, every change is a PR, and th
 | D20 | Units | From the spec tables first, then the deposit (**JP, 18 Dec**) | The spec tables are what the code uses. |
 | D21 | Editing | Three stages: a JSON Schema for editors now; a browsable view with edit links next; a vetted content editor later, if teams want forms (**JP, 18 Dec**) | No infrastructure or security review needed to start. |
 | D22 | Documentation | Each PR drafts its own documentation: R help pages, and handbook sections. Two new Part III chapters, "Running the pipeline with `dw_run()`" and "The indicator register"; a README for `010_metadata` written for the owners; DW-Production's handbook pages during the pilot (**JP, 18 Dec**: drafting in each PR, and two separate chapters) | Documentation written with the code stays true to it, and each reader gets a page written for them. |
+| D23 | Run scope (DW-Production #447) | `dw_run()` implements #447's five scopes. The make variables become `dw_run()` arguments; `dw_run_scope()` is the one accessor, and outside a run it reads `DW_SCOPE_*` for conductors; an unsupported selection stops with a clear message; `dw_log_compare(indicators =)` limits a comparison to what ran (§3.14). **Proposal, for JP** | Two designs for one question would leave the sectors with two contracts. |
 
 ## 5. The toolkit work: five PRs into `develop`
 
@@ -673,7 +722,9 @@ Every PR follows the toolkit's house rules, which its checks enforce:
   - nothing is pushed without JP.
 
 1. **PR 1: `dw_log`** (`r/R/dw_log.R`).
-   - **Port.** `dw_log_output()` and `dw_log_compare()` are ported from DW-Production's profile (lines 686–860), with the full signatures in §3.10.
+   - **Port.** `dw_log_output()` and `dw_log_compare()` are ported from DW-Production's profile (lines 749–877 at dev 4afab04), with the full signatures in §3.10.
+   - **Scope (#447, point 3).** `dw_log_compare()` takes `indicators = NULL` and `indicator_col = "INDICATOR"`, so that the signature DW-Production vendors does not change again in PR 2.
+   - **Run state survives re-sourcing.** In DW-Production the files are sourced into the global environment, and the step scripts of econ, gn, spp and wt source the profile again mid-run, unguarded (pv's only when it is not loaded: `00_pv_setup.R:21`). The run state is created only if it is absent.
    - **Records.** They write to the run state when a run is on, and mirror into the four legacy globals in the global environment when those exist, so the project conductor's reset and collect keeps working.
    - **Keys (#455).** Unlike the profile's copy, `dw_log_compare()` refuses to compare when a `by` column is missing from either frame or the keys are not unique, and records the comparison as unverified. `dw_compare()` itself is fixed in #455's own PR.
    - **Tests.** They are tested against the profile's current behaviour: the same inputs give the same records and the same counts. The tests also cover a missing output, an unverifiable comparison, the mirrored globals, and calls outside a run.
@@ -681,7 +732,8 @@ Every PR follows the toolkit's house rules, which its checks enforce:
    - **Why first:** it stands alone, it is on the pilot's critical path, and it removes the risk named in §7.
 2. **PR 2: the `dw_run()` core** (`r/R/dw_run.R`). It covers:
    - the plan reader and the plan rules;
-   - selection of nodes and of codes the plan lists;
+   - selection of nodes and of codes the plan lists, one or several at a time, with `selects: indicators`, and the stop for a selection the plan cannot run;
+   - `dw_run_indicators()` and `dw_run_scope()`, with the `DW_SCOPE_*` bridge for conductors (§3.14);
    - the executor, with `on_error` and the on-exit cleanup;
    - logging and the verdict, with "no output" and "nothing compared" as unverified;
    - the `compare:` block, and the automatic logging of per-indicator outputs;
@@ -746,7 +798,7 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
       - seed `register/`, with one PR per sector for its owners;
       - generate and commit `generated/`.
    4. **After PR 5:** run `check` for every sector, and send each sector's owners their completeness and differences.
-   5. **Only then** replace the runner's sector lines with `dw_run()`, and the `make run-<sector>` targets with `dw_run(sector = …)`. Update DW-Production's runner chapter, and add its page for the owners (§5, "Documentation").
+   5. **Only then** replace the runner's sector lines with `dw_run()`, and the `make run-sector` target with `dw_run(sector, domain, indicator)`, taking `SECTOR`, `DOMAINS` and `INDICATORS` (#447). Update DW-Production's runner chapter, and add its page for the owners (§5, "Documentation").
    6. **After the pilot,** `dw_check_indicator_codes()` reads the register, and `indicator_codes_pending.csv` is deleted.
 4. **Move `dw_run_summary` into the toolkit,** so the JSON summary is written per sector for any run, and remove the mirroring.
 5. **Python, then Stata,** with the same plan and register files. Stata reads the generated CSV.
@@ -765,6 +817,7 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
 - **Long texts in YAML.** RDM's texts have paragraphs and curly quotes. The files are UTF-8 with block scalars, and the validator reports the file and line. Stata never reads the YAML, only the generated CSV.
 - **Conflicts in the generated tables.** Two sector PRs both regenerate `generated/`. Rows are sorted by code, so conflicts are rare and touch different lines; when one happens, run the generator again.
 - **Porting `dw_log_compare`.** Its comparison semantics feed the verdict, so PR 1 tests it against DW-Production's current behaviour (same inputs, same counts).
+- **A scope left in the environment.** Outside a run, `dw_run_scope()` reads `DW_SCOPE_*`. A variable set in RStudio and forgotten would scope a later manual run of a conductor. It says so in a message the first time, and `dw_run()` never reads the variables.
 - **A slow `load`** on large deposit files over Teams. `dw_use()` reads whole files; `cols =` keeps a load small; caching is not in v1.
 
 ## 8. Not in scope
@@ -810,6 +863,9 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
 | v6 | Labels by sex; `uses` for input codes; `replaced_by`; "pending, now in the codelist"; dataflows written in full; sibling names | Review I10 and the minor findings. |
 | v6 | Five PRs instead of one, the `dw_log` port first | Review: one PR covered seven subsystems; JP's decision. |
 | v6 | §2 corrected: five spec tables, none with a dataflow; pv's own path; the codelist's two columns; the `.do` files; the attribute counts | The fact check. |
+| v7 | §3.14 and D23: `dw_run()` as the implementation of DW-Production #447; several sectors, domains or codes per call; `selects: indicators`; an unsupported selection stops; `dw_run_scope()` | #447 asks the same question from the conductors' side; one design, not two. v6 let a step that ignored the selection make everything without saying so. |
+| v7 | `dw_log_compare()` gains `indicators` and `indicator_col` in PR 1 | #447, point 3: a partial run must not report skipped codes as removed; adding it in PR 1 keeps the vendored signature stable. |
+| v7 | PR 1's run state is created only if absent; `note = ""`; the profile's lines at 4afab04 | The toolkit is sourced into the global environment in DW-Production, and four sectors re-source the profile mid-run, unguarded. |
 | v6 | Editing in three stages | JP: a GUI on GitHub Pages; staged so that nothing needs new infrastructure to start. |
 | v6 | No RBM field required for now; RDM's owners are the unit chiefs and database managers, named per sector in `owners` | JP's decisions (D11, D16). |
 | v6 | §2 brought up to DW-Production `dev` 4afab04: the vendored folder split, the profile's line numbers, the project conductor's reset and collect; `dw_log_compare` refuses missing or duplicated keys | The DW-Production thread's notice of 18 Dec, and #455. |
