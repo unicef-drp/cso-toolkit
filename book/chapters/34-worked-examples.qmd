@@ -73,6 +73,6 @@ The toolkit source in the script is the repository's own checkout, read at two r
 
 ## G. Describe and publish outputs {#sec-uc-g}
 
-Before outputs leave the project, the script writes a markdown report for an output file and then for every output in the folder (`dw_generate_markdown_report()`, `dw_process_all_csv_files()`). It lists the API caches the outputs were built from (`dw_api_inventory()`), and checks that a remote input's address is on the allowlist (`dw_default_unicef_allowlist()`). Last, it makes a dry run of the publication (`dw_publish()`): this checks the file and returns the submission it would send, without contacting anything.
+Before outputs leave the project, the script writes a markdown report for an output file and then for every output in the folder (`dw_generate_markdown_report()`, `dw_process_all_csv_files()`). It lists the API caches the outputs were built from (`dw_api_inventory()`), and checks that a remote input's address is on the allowlist (`dw_default_unicef_allowlist()`). Then it makes a dry run of the publication (`dw_publish()`): this checks the file and returns the submission it would send, without contacting anything. The R version also starts an [indicator register](indicator-register.qmd) from the toolkit's template, which registers the published code, and checks that it reads with no finding (`dw_indicator_register()`).
 
 {{< include ../_generated/use-cases/g-describe-and-publish.md >}}
