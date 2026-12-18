@@ -8,6 +8,38 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **`dw_run()`, one function for every level of the pipeline (R; #462).**
+  It runs any part of a repository's pipeline from its run plan,
+  `run_plan.yml`: the whole of it, a sector, a domain of a sector, some
+  indicators or one indicator, the same way at each level, in RStudio or
+  unattended. The plan lists, per sector and domain, a `setup`, `steps`,
+  per-indicator scripts (`indicators`, with `needs`), a `finish` and a
+  `compare` block; the template is `templates/metadata/run_plan.yml`.
+  Before anything runs, it checks that the project profile is loaded,
+  that the checkout has not moved since it was sourced, the plan (missing
+  or non-R steps, duplicate names, `needs`, `compare` entries) and that
+  the selection can be run (a code made by shared steps needs a node that
+  says `selects: indicators`). It logs every per-indicator output and
+  every `compare` output itself with `dw_log_output()` and
+  `dw_log_compare()`, comparing only the codes a partial run remade, and
+  gives a verdict per node and for the run: errors, differs, unverified
+  or clean, where a node that logged no output or compared nothing is
+  unverified. `on_error = "stop"` (RStudio) raises a failed step's error
+  again, `"continue"` (unattended) logs it with its call stack and goes on;
+  whatever way a run ends, the selection, the log and the `log_message()`
+  binding are cleared. `action = "plan"` lists what would run;
+  `action = "load"` reads the deposited outputs and writes nothing. A run
+  of some indicators returns their fresh rows; in producer mode, a code
+  made by shared steps is refused, since the filtered steps would write a
+  partial file into the deposit. Steps read `dw_run_indicators()`, the
+  codes asked for, and `dw_run_scope()`, the run's sector, domains and
+  indicators, which outside a run reads `DW_SCOPE_DOMAINS` and
+  `DW_SCOPE_INDICATORS` for sector conductors that adopt DW-Production
+  #447 first. New handbook chapter: "Running the pipeline with
+  `dw_run()`", which "What a run records, and how it ends" moves into.
+  DW-Production adopts it after a pilot; the indicator register and
+  `action = "check"` come in later pull requests of #462, and Python and
+  Stata after the pilot.
 - **`dw_log_output()` and `dw_log_compare()`, the run's records (R; #462).**
   A sector conductor calls `dw_log_output()` after a step writes a file,
   and `dw_log_compare()` to compare that file with its canonical

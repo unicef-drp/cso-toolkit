@@ -8,6 +8,9 @@
 | `dw_profile_diff` / `dw_compare(diagnose = TRUE)` | Yes | Yes | Yes: `dw_compare, diagnose` (or `dw_profile_diff` on the same files) returns the profile in `r(diag_*)`; Stata's `dw_compare` returns no frames |
 | `dw_log_output` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
 | `dw_log_compare` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
+| `dw_run` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
+| `dw_run_indicators` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
+| `dw_run_scope` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
 | `dw_merge` | Yes | Yes | Yes |
 | `dw_isid` | Yes | Yes | Yes; also run by `dw_save` through Stata's `isid` on `idvars()` |
 | `dw_verify_z` | Yes | Yes | Yes; `dw_use` also checks the Z: copy on canonical reads |
