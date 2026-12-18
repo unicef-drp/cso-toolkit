@@ -2,7 +2,7 @@
 
 Status: **agreed for building, in five PRs** (§5). The first PR, the `dw_log` port, is under way. Design issue: #462. Handbook background: "Wiring the run" (#461). §9 lists what changed in each version, and why.
 
-v7 adds §3.14. It proposes `dw_run()` as the toolkit's implementation of DW-Production #447, the run-scope selector, so that the two issues become one design (D23, for JP).
+v7 adds §3.14. It proposes `dw_run()` as the toolkit's implementation of DW-Production #447, the run-scope selector, so that the two issues become one design (D23, accepted by JP on 18 Dec).
 
 v6 folds in two reviews of v5: a design red-team and a fact check against the code. It also adds JP's decisions of 18 December:
 - units come from the spec tables;
@@ -635,7 +635,7 @@ The YAML files stay the source whatever the editor, every change is a PR, and th
 
 ### 3.14 Run scope: how `dw_run()` answers DW-Production #447
 
-DW-Production #447 ("Conductor contract: let a run cover one domain, some indicators or one indicator", 18 Dec) proposes one scope selector for every sector. It asks the same question as this plan, from the conductors' side. `dw_run()` is meant to be the toolkit's implementation of it, so the two become one design (D23).
+DW-Production #447 ("Conductor contract: let a run cover one domain, some indicators or one indicator", 18 Dec) proposes one scope selector for every sector. It asks the same question as this plan, from the conductors' side. `dw_run()` is the toolkit's implementation of it, so the two become one design (D23, JP, 18 Dec). DW-Production #447 stays DW-Production's list of requirements, and this plan is checked against it.
 
 **The five scopes.**
 
@@ -696,7 +696,7 @@ DW-Production #447 ("Conductor contract: let a run cover one domain, some indica
 | D20 | Units | From the spec tables first, then the deposit (**JP, 18 Dec**) | The spec tables are what the code uses. |
 | D21 | Editing | Three stages: a JSON Schema for editors now; a browsable view with edit links next; a vetted content editor later, if teams want forms (**JP, 18 Dec**) | No infrastructure or security review needed to start. |
 | D22 | Documentation | Each PR drafts its own documentation: R help pages, and handbook sections. Two new Part III chapters, "Running the pipeline with `dw_run()`" and "The indicator register"; a README for `010_metadata` written for the owners; DW-Production's handbook pages during the pilot (**JP, 18 Dec**: drafting in each PR, and two separate chapters) | Documentation written with the code stays true to it, and each reader gets a page written for them. |
-| D23 | Run scope (DW-Production #447) | `dw_run()` implements #447's five scopes. The make variables become `dw_run()` arguments; `dw_run_scope()` is the one accessor, and outside a run it reads `DW_SCOPE_*` for conductors; an unsupported selection stops with a clear message; `dw_log_compare(indicators =)` limits a comparison to what ran (§3.14). **Proposal, for JP** | Two designs for one question would leave the sectors with two contracts. |
+| D23 | Run scope (DW-Production #447) | `dw_run()` implements #447's five scopes. The make variables become `dw_run()` arguments; `dw_run_scope()` is the one accessor, and outside a run it reads `DW_SCOPE_*` for conductors; an unsupported selection stops with a clear message; `dw_log_compare(indicators =)` limits a comparison to what ran (§3.14) (**JP, 18 Dec**) | Two designs for one question would leave the sectors with two contracts. |
 
 ## 5. The toolkit work: five PRs into `develop`
 
@@ -864,6 +864,7 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
 | v6 | Five PRs instead of one, the `dw_log` port first | Review: one PR covered seven subsystems; JP's decision. |
 | v6 | §2 corrected: five spec tables, none with a dataflow; pv's own path; the codelist's two columns; the `.do` files; the attribute counts | The fact check. |
 | v7 | §3.14 and D23: `dw_run()` as the implementation of DW-Production #447; several sectors, domains or codes per call; `selects: indicators`; an unsupported selection stops; `dw_run_scope()` | #447 asks the same question from the conductors' side; one design, not two. v6 let a step that ignored the selection make everything without saying so. |
+| v7 | D23 accepted | JP, 18 Dec. |
 | v7 | `dw_log_compare()` gains `indicators` and `indicator_col` in PR 1 | #447, point 3: a partial run must not report skipped codes as removed; adding it in PR 1 keeps the vendored signature stable. |
 | v7 | DW-Production's terms throughout: project profile, project conductor, sector conductor | JP, 18 Dec: "use project conductor in the toolkit too"; the toolkit's handbook (#461) and DW-Production's chapter 103 then say the same. |
 | v7 | PR 1's run state is created only if absent; `note = ""`; the profile's lines at 4afab04 | The toolkit is sourced into the global environment in DW-Production, and four sectors re-source the profile mid-run, unguarded. |
