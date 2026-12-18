@@ -147,7 +147,7 @@ Equal support in all three languages is the pledge, and two devices keep the ple
 
 A consumer repository vendors the sibling for its language into `00_functions/` and pins the release in `.toolkit_manifest.yml`. DW-Production is the first consumer, and the sector pipelines (education, water and sanitation, nutrition, HIV/AIDS, child poverty, immunisation and the rest) consume through it. The CCRI and geospatial work uses the Python sibling directly. Future repositories, such as UNPD-Population and datalib, are expected to vendor the same way.
 
-The architectural fact is that the dependency from consumer to toolkit is a *copy plus a pin*, not a live link. That is what lets a consumer be re-run identically years later, and what lets the vintage-sync family detect, without ever forcing, that a consumer has fallen behind the latest release. [Starting a repository](40-new-repository.qmd) walks through adopting the toolkit in a new or existing repository.
+The architectural fact is that the dependency from consumer to toolkit is a *copy plus a pin*, not a live link. That is what lets a consumer be re-run identically years later, and what lets the vintage-sync family detect, without ever forcing, that a consumer has fallen behind the latest release. [Starting a repository](40-new-repository.qmd) walks through adopting the toolkit in a new or existing repository. Inside a consumer, a runner calls one conductor per sector; [Profiles and the mode switch](profiles-and-modes.qmd#wiring-the-run) describes the layers and how to read a run's console.
 
 ## The canonical deposit
 
