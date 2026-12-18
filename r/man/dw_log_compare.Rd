@@ -12,6 +12,8 @@ dw_log_compare(
   value_cols = NULL,
   tol = 1e-05,
   label = NULL,
+  indicators = NULL,
+  indicator_col = "INDICATOR",
   verbose = NULL,
   debug = NULL
 )
@@ -37,6 +39,13 @@ default, compares every column that is in both files and not in \code{by}.}
 \item{label}{Character or \code{NULL}. The name of the comparison in the lines
 and the record. Default: the file name of \code{current}, or \code{"current"} for a
 data frame.}
+
+\item{indicators}{Character or \code{NULL}. The codes of the indicators the run
+made: only their rows are compared, in both files. \code{NULL}, the default,
+compares every row. Codes are matched exactly, as text.}
+
+\item{indicator_col}{Character. The column that holds the indicator codes
+in both files. Default \code{"INDICATOR"}. Used only with \code{indicators}.}
 
 \item{verbose}{Logical or \code{NULL}. Show high-level progress and result
 messages. \code{NULL} (default) inherits \code{getOption("dw.verbose", TRUE)};
@@ -67,8 +76,9 @@ unverified:
 \itemize{
 \item "COMPARE SKIPPED": \code{reference} is a path with no file;
 \item "COMPARE FAILED": a \code{by} column is missing from either side, or the
-\code{by} keys are not unique in either; or \code{\link[=dw_compare]{dw_compare()}} stopped with an
-error.
+\code{by} keys are not unique in either; with \code{indicators}, a side could not
+be read, \code{indicator_col} is not in both, or neither has a row of the
+indicators; or \code{\link[=dw_compare]{dw_compare()}} stopped with an error.
 }
 
 \code{current}, given as a path, is read where it is with
@@ -81,13 +91,26 @@ Unlike \code{\link[=dw_compare]{dw_compare()}}, which leaves out of the key a \c
 side lacks and does not check that the keys are unique, this function
 compares nothing in either case (#455): on such keys the join matches rows
 that are not the same, and its result can grow past the memory.
+
+A run that makes only some of the indicators in the deposit, such as a
+sector conductor run for one indicator, passes their codes in
+\code{indicators}. Both sides are then cut to the rows whose \code{indicator_col} is
+one of them before the keys are checked and the rows compared. Compared
+whole, the deposit's other indicators would all count as removed, and the
+run would look as if it had lost them (DW-Production #447, point 3). The
+lines and the record say how many of the reference's indicators were
+compared.
 }
 \section{Records}{
 
 A comparison is recorded as a list with \code{label}, \code{reference} (as given),
 \code{call} (the \code{\link[=dw_compare]{dw_compare()}} call, as text) and \code{summary} (the one-row
-summary \code{\link[=dw_compare]{dw_compare()}} returns, with \code{added}, \code{removed} and \code{changed}). A
-comparison that could not be made is recorded as a problem: \code{kind} is
+summary \code{\link[=dw_compare]{dw_compare()}} returns, with \code{added}, \code{removed} and \code{changed}).
+With \code{indicators}, it also has \code{scope}: a list with \code{indicator_col},
+\code{indicators} (the codes compared), \code{n_indicators} (their number) and
+\code{n_reference_indicators} (the number of indicators in the whole
+reference), and \code{call} reads only their rows. A comparison that could
+not be made is recorded as a problem: \code{kind} is
 \code{"compare_skipped"} (with \code{label} and \code{detail}, the reference) or
 \code{"compare_failed"} (with \code{label}, \code{reference} and \code{detail}, what went
 wrong).

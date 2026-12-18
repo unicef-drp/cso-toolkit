@@ -25,8 +25,12 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `dw_run_summary()` work unchanged; a repository that vendors this
   version can delete its own copies. Unlike
   the copy it replaces, `dw_log_compare()` refuses to compare on missing
-  or duplicated keys; see #455. Python and Stata follow after the
-  DW-Production pilot.
+  or duplicated keys; see #455. It also takes `indicators` (and
+  `indicator_col`, default `"INDICATOR"`): a run that made only some
+  indicators compares their rows only, in both files, so the ones it did
+  not make are not reported as removed (DW-Production #447, point 3), and
+  the record says how many of the deposit's indicators were compared.
+  Python and Stata follow after the DW-Production pilot.
 - **The handbook explains how a run is wired.** A new section of
   "Profiles and the mode switch", "Wiring the run: the profile and the
   conductors", describes the four layers of a multi-sector repository

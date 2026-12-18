@@ -434,3 +434,99 @@ test_that("reviewer mode: the output is read where it is, not from the deposit (
 	                             numeric_value_cols = "OBS_VALUE", verbose = FALSE))
 	expect_identical(unlist(r$value$summary[c("added", "removed", "changed")], use.names = FALSE), c(1L, 1L, 1L))
 })
+
+test_that("indicators: a run that made some indicators is compared on those only", {
+	# DW-Production #447, point 3: compared whole, the indicators a partial
+	# run did not make would all count as removed.
+	W <- normalizePath(local_tempdir(), winslash = "/")
+	withr::local_options(dw.verbose = TRUE, dw.debug = FALSE)
+	local_run_state()
+	local_log_globals()
+	f <- function(n) file.path(W, n)
+	ref <- data.frame(INDICATOR = rep(c("A", "B", "C"), each = 2), REF_AREA = rep(c("AAA", "BBB"), 3),
+	                  TIME_PERIOD = 2020L, OBS_VALUE = c(1, 2, 3, 4, 5, 6))
+	utils::write.csv(ref, f("ref.csv"), row.names = FALSE)
+	utils::write.csv(ref[ref$INDICATOR == "A", ], f("cur.csv"), row.names = FALSE)
+	keys <- c("INDICATOR", "REF_AREA", "TIME_PERIOD")
+	counts <- function(res) unlist(res$summary[c("added", "removed", "changed")], use.names = FALSE)
+	compare_log <- function() get("dw_compare_log", envir = globalenv())
+	problems <- function() get("dw_repro_problems", envir = globalenv())
+
+	# Compared whole, B and C are removed.
+	whole <- .capture(dw_log_compare(f("cur.csv"), f("ref.csv"), by = keys, numeric_value_cols = "OBS_VALUE"))
+	expect_identical(counts(whole$value), c(0L, 4L, 0L))
+	expect_length(whole$warnings, 1L)
+
+	# Compared on A only, the run reproduces the deposit.
+	part <- .capture(dw_log_compare(f("cur.csv"), f("ref.csv"), by = keys, numeric_value_cols = "OBS_VALUE",
+	                                indicators = "A"))
+	expect_identical(counts(part$value), c(0L, 0L, 0L))
+	expect_length(part$warnings, 0L)
+	expect_true(any(grepl("  scope: 1 of the 3 indicators in the reference (INDICATOR); the other 2 were not compared",
+	                      part$messages, fixed = TRUE)))
+	expect_true(any(grepl("is IDENTICAL to the reference", part$messages, fixed = TRUE)))
+
+	# The records: without indicators as before, with them a scope too.
+	log <- compare_log()
+	expect_length(log, 2L)
+	expect_identical(names(log[[1]]), c("label", "reference", "call", "summary"))
+	expect_identical(log[[2]]$scope, list(indicator_col = "INDICATOR", indicators = "A", n_indicators = 1L,
+	                                      n_reference_indicators = 3L))
+	expect_identical(.counts(character(0), log, problems()),
+	                 list(outputs = 0L, comparisons = 2L, differing = 1L, unverified = 0L))
+	# The recorded call reads the rows of A only, and gives the same result.
+	expect_match(log[[2]]$call, sprintf('subset(data.table::fread("%s"), INDICATOR %%in%% c("A"))', f("cur.csv")),
+	             fixed = TRUE)
+	expect_identical(counts(suppressMessages(eval(parse(text = log[[2]]$call)))), c(0L, 0L, 0L))
+
+	# A code the deposit does not have is said so; codes are matched as text.
+	more <- .capture(dw_log_compare(f("cur.csv"), f("ref.csv"), by = keys, indicators = c("A", "Z", NA, "A")))
+	expect_true(any(grepl("scope: 1 of the 3 indicators in the reference (INDICATOR); the other 2 were not compared; 1 more not in the reference",
+	                      more$messages, fixed = TRUE)))
+	expect_identical(compare_log()[[3]]$scope$indicators, c("A", "Z"))
+
+	# The indicator column missing from a side: not compared, unverified, no stop.
+	utils::write.csv(ref[ref$INDICATOR == "A", c("REF_AREA", "TIME_PERIOD", "OBS_VALUE")], f("no_ind.csv"),
+	                 row.names = FALSE)
+	r <- .capture(res <- dw_log_compare(f("no_ind.csv"), f("ref.csv"), by = c("REF_AREA", "TIME_PERIOD"),
+	                                    indicators = "A"))
+	expect_null(res)
+	expect_length(r$warnings, 0L)
+	expect_length(compare_log(), 3L)
+	pr <- problems()
+	expect_length(pr, 1L)
+	expect_identical(pr[[1]][c("kind", "label", "reference")],
+	                 list(kind = "compare_failed", label = "no_ind.csv", reference = f("ref.csv")))
+	expect_identical(pr[[1]]$detail, "the indicator column is not in both files; missing from current: INDICATOR")
+	expect_match(paste(r$messages, collapse = "\n"),
+	             "[cso_toolkit.dw_log_compare] COMPARE FAILED for no_ind.csv: the indicator column is not in both files",
+	             fixed = TRUE)
+
+	# No row of the codes in either file, no code at all, a bad column name:
+	# each is not compared.
+	suppressMessages({
+		dw_log_compare(f("cur.csv"), f("ref.csv"), by = keys, indicators = "Z")
+		dw_log_compare(f("cur.csv"), f("ref.csv"), by = keys, indicators = character(0))
+		dw_log_compare(f("cur.csv"), f("ref.csv"), by = keys, indicators = "A", indicator_col = c("a", "b"))
+		dw_log_compare(f("not_written.csv"), f("ref.csv"), by = keys, indicators = "A")
+		dir.create(f("folder.csv"))
+		dw_log_compare(f("cur.csv"), f("folder.csv"), by = keys, indicators = "A")
+	})
+	expect_identical(vapply(problems(), `[[`, "", "detail")[-1],
+	                 c("none of the indicators is in either file; indicators (INDICATOR): Z",
+	                   "`indicators` names no indicator",
+	                   "`indicator_col` is not one column name",
+	                   "a file was not read, so its rows of the indicators cannot be picked; not read: current",
+	                   "a file was not read, so its rows of the indicators cannot be picked; not read: the reference"))
+	expect_length(compare_log(), 3L)
+
+	# Without indicators, indicator_col is not looked at.
+	suppressMessages(suppressWarnings(dw_log_compare(f("cur.csv"), f("ref.csv"), by = keys, indicator_col = 42)))
+	expect_length(compare_log(), 4L)
+	expect_null(compare_log()[[4]]$scope)
+
+	# Data frames: the call says which rows were read.
+	suppressMessages(dw_log_compare(ref[1:2, ], ref, by = keys, indicators = "A"))
+	expect_identical(compare_log()[[5]]$call,
+	                 'dw_compare(current = subset(<data>, INDICATOR %in% c("A")), reference = subset(<data>, INDICATOR %in% c("A")), by = c("INDICATOR", "REF_AREA", "TIME_PERIOD"), tol = 1e-05)')
+})

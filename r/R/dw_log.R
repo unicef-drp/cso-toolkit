@@ -14,6 +14,9 @@
 #   - dw_log_compare() does not compare on `by` columns that are missing from
 #     a side, or on keys that are not unique, which dw_compare() does not
 #     check (#455). It records a comparison that could not be made instead.
+# One addition: dw_log_compare(indicators = ) compares only the indicators a
+# partial run made, so it does not report the others as removed
+# (DW-Production #447, point 3).
 #
 # The records go to two places:
 #   - the run state below, while a run is on: the project conductor switches
@@ -424,6 +427,49 @@ dw_log_output <- function(path, note = "", verbose = NULL, debug = NULL) {
 	     fix = "add to `by` the columns that tell those rows apart (dw_isid() checks a key), or remove the repeated rows.")
 }
 
+#' What stops a comparison of some indicators only, if anything
+#'
+#' The rows of the indicators are picked by `indicator_col` in each side, so
+#' both sides must have been read, and both must have that column.
+#'
+#' @param current,reference A data frame, or a path (a side that could not
+#'   be read).
+#' @param codes Character. The indicator codes, cleaned: unique, no `NA`, no
+#'   `""`.
+#' @param indicator_col The column that holds the codes, as given.
+#' @return `NULL`, or a list with `what`, `lines`, `why` and `fix`.
+#' @keywords internal
+#' @noRd
+.dw_log_scope_problem <- function(current, reference, codes, indicator_col) {
+	if (!is.character(indicator_col) || length(indicator_col) != 1L || is.na(indicator_col) || !nzchar(indicator_col)) {
+		return(list(what = "`indicator_col` is not one column name", lines = character(0),
+		            why = "the rows of the indicators are picked by the column that holds their codes.",
+		            fix = "pass in `indicator_col` that column's name, such as \"INDICATOR\" (the default)."))
+	}
+	if (!length(codes)) {
+		return(list(what = "`indicators` names no indicator", lines = character(0),
+		            why = "a comparison of no indicator compares nothing, and would report the run as reproducing the deposit.",
+		            fix = "pass the codes of the indicators the run made, or leave `indicators` out to compare every row."))
+	}
+	sides <- list(current = current, "the reference" = reference)
+	# The first side not read: the reference is read only once current is.
+	unread <- names(sides)[!vapply(sides, is.data.frame, logical(1))]
+	if (length(unread)) {
+		return(list(what = "a file was not read, so its rows of the indicators cannot be picked",
+		            lines = sprintf("not read: %s", unread[1]),
+		            why = "the rows are picked from the data, which needs both files read.",
+		            fix = "check that the output can be read with data.table::fread() and the reference with dw_use()."))
+	}
+	gone <- names(sides)[!vapply(sides, function(x) indicator_col %in% names(x), logical(1))]
+	if (length(gone)) {
+		return(list(what = "the indicator column is not in both files",
+		            lines = sprintf("missing from %s: %s", gone, indicator_col),
+		            why = "without it the rows of the indicators cannot be picked, and a comparison of every row would report the indicators the run did not make as removed.",
+		            fix = "pass in `indicator_col` the column that holds the indicator codes in both files."))
+	}
+	NULL
+}
+
 #' Compare an output with its canonical deposit, log the result and record it
 #'
 #' For a sector conductor: call it after [dw_log_output()], to check that the
@@ -439,8 +485,9 @@ dw_log_output <- function(path, note = "", verbose = NULL, debug = NULL) {
 #' unverified:
 #' * "COMPARE SKIPPED": `reference` is a path with no file;
 #' * "COMPARE FAILED": a `by` column is missing from either side, or the
-#'   `by` keys are not unique in either; or [dw_compare()] stopped with an
-#'   error.
+#'   `by` keys are not unique in either; with `indicators`, a side could not
+#'   be read, `indicator_col` is not in both, or neither has a row of the
+#'   indicators; or [dw_compare()] stopped with an error.
 #'
 #' `current`, given as a path, is read where it is with
 #' `data.table::fread()`, not through [dw_use()]: in reviewer mode
@@ -452,6 +499,15 @@ dw_log_output <- function(path, note = "", verbose = NULL, debug = NULL) {
 #' side lacks and does not check that the keys are unique, this function
 #' compares nothing in either case (#455): on such keys the join matches rows
 #' that are not the same, and its result can grow past the memory.
+#'
+#' A run that makes only some of the indicators in the deposit, such as a
+#' sector conductor run for one indicator, passes their codes in
+#' `indicators`. Both sides are then cut to the rows whose `indicator_col` is
+#' one of them before the keys are checked and the rows compared. Compared
+#' whole, the deposit's other indicators would all count as removed, and the
+#' run would look as if it had lost them (DW-Production #447, point 3). The
+#' lines and the record say how many of the reference's indicators were
+#' compared.
 #'
 #' @param current Character path of the file the run just wrote, or a data
 #'   frame.
@@ -467,6 +523,11 @@ dw_log_output <- function(path, note = "", verbose = NULL, debug = NULL) {
 #' @param label Character or `NULL`. The name of the comparison in the lines
 #'   and the record. Default: the file name of `current`, or `"current"` for a
 #'   data frame.
+#' @param indicators Character or `NULL`. The codes of the indicators the run
+#'   made: only their rows are compared, in both files. `NULL`, the default,
+#'   compares every row. Codes are matched exactly, as text.
+#' @param indicator_col Character. The column that holds the indicator codes
+#'   in both files. Default `"INDICATOR"`. Used only with `indicators`.
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 #'   set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()]. The
@@ -481,8 +542,12 @@ dw_log_output <- function(path, note = "", verbose = NULL, debug = NULL) {
 #' @section Records:
 #' A comparison is recorded as a list with `label`, `reference` (as given),
 #' `call` (the [dw_compare()] call, as text) and `summary` (the one-row
-#' summary [dw_compare()] returns, with `added`, `removed` and `changed`). A
-#' comparison that could not be made is recorded as a problem: `kind` is
+#' summary [dw_compare()] returns, with `added`, `removed` and `changed`).
+#' With `indicators`, it also has `scope`: a list with `indicator_col`,
+#' `indicators` (the codes compared), `n_indicators` (their number) and
+#' `n_reference_indicators` (the number of indicators in the whole
+#' reference), and `call` reads only their rows. A comparison that could
+#' not be made is recorded as a problem: `kind` is
 #' `"compare_skipped"` (with `label` and `detail`, the reference) or
 #' `"compare_failed"` (with `label`, `reference` and `detail`, what went
 #' wrong).
@@ -537,10 +602,20 @@ dw_log_output <- function(path, note = "", verbose = NULL, debug = NULL) {
 #' @export
 dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
                            value_cols = NULL, tol = 1e-5, label = NULL,
+                           indicators = NULL, indicator_col = "INDICATOR",
                            verbose = NULL, debug = NULL) {
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (is.null(label)) label <- if (is.character(current)) basename(current) else "current"
 	ref_lbl <- if (is.character(reference)) reference else "the supplied data frame"
+	# A comparison that is not made: a box of `!` rows and a problem, no stop.
+	refuse <- function(p) {
+		.dw_log_alert("dw_log_compare", sprintf("COMPARE FAILED for %s: %s", label, p$what),
+		              c(sprintf("reference: %s", ref_lbl), p$lines,
+		                paste("Why:", p$why), paste("Fix:", p$fix)))
+		.dw_log_keep("problems", list(kind = "compare_failed", label = label, reference = ref_lbl,
+		                              detail = paste(c(p$what, p$lines), collapse = "; ")))
+		invisible(NULL)
+	}
 	if (is.character(reference) && !file.exists(reference)) {
 		.dw_log_alert("dw_log_compare", sprintf("COMPARE SKIPPED for %s: canonical reference not found", label),
 		              c(sprintf("reference: %s", reference),
@@ -564,15 +639,37 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 	.dw_dbg("dw_log_compare", "current ", if (is.data.frame(cur_in)) "in memory" else "left to dw_compare()",
 	        " | reference ", if (is.data.frame(ref_in)) "in memory" else "left to dw_compare()",
 	        " | ", .dw_log_state_txt(), d = d)
-	keys <- .dw_log_keys_problem(cur_in, ref_in, if (missing(by)) NULL else by)
-	if (!is.null(keys)) {
-		.dw_log_alert("dw_log_compare", sprintf("COMPARE FAILED for %s: %s", label, keys$what),
-		              c(sprintf("reference: %s", ref_lbl), keys$lines,
-		                paste("Why:", keys$why), paste("Fix:", keys$fix)))
-		.dw_log_keep("problems", list(kind = "compare_failed", label = label, reference = ref_lbl,
-		                              detail = paste(c(keys$what, keys$lines), collapse = "; ")))
-		return(invisible(NULL))
+	# Only the indicators the run made, when it names them: a run that made
+	# some of a sector's indicators must not report the others as removed.
+	scope <- NULL
+	if (!is.null(indicators)) {
+		codes <- if (is.atomic(indicators)) unique(as.character(indicators)) else character(0)
+		codes <- codes[!is.na(codes) & nzchar(codes)]
+		p <- .dw_log_scope_problem(cur_in, ref_in, codes, indicator_col)
+		if (!is.null(p)) return(refuse(p))
+		ref_codes <- setdiff(unique(as.character(ref_in[[indicator_col]])), c(NA, ""))
+		n_rows <- c(nrow(cur_in), nrow(ref_in))
+		cur_in <- cur_in[as.character(cur_in[[indicator_col]]) %in% codes, , drop = FALSE]
+		ref_in <- ref_in[as.character(ref_in[[indicator_col]]) %in% codes, , drop = FALSE]
+		.dw_dbg("dw_log_compare", sprintf("scope: current %d of %d rows, reference %d of %d rows",
+		                                  nrow(cur_in), n_rows[1], nrow(ref_in), n_rows[2]), d = d)
+		if (!nrow(cur_in) && !nrow(ref_in)) {
+			return(refuse(list(what = "none of the indicators is in either file",
+			                   lines = sprintf("indicators (%s): %s", indicator_col, paste(codes, collapse = ", ")),
+			                   why = "there are no rows to compare, and an empty comparison would report the run as reproducing the deposit.",
+			                   fix = "check the codes and `indicator_col`: pass the codes of the indicators the run made.")))
+		}
+		scope <- list(indicator_col = indicator_col, indicators = codes, n_indicators = length(codes),
+		              n_reference_indicators = length(ref_codes))
+		n_in <- sum(codes %in% ref_codes)
+		n_out <- length(ref_codes) - n_in
+		scope_txt <- paste0(
+			sprintf("scope: %d of the %d indicators in the reference (%s)", n_in, length(ref_codes), indicator_col),
+			if (n_out) sprintf("; the other %d %s not compared", n_out, if (n_out == 1L) "was" else "were") else "",
+			if (length(codes) > n_in) sprintf("; %d more not in the reference", length(codes) - n_in) else "")
 	}
+	keys <- .dw_log_keys_problem(cur_in, ref_in, if (missing(by)) NULL else by)
+	if (!is.null(keys)) return(refuse(keys))
 	res <- tryCatch(
 		dw_compare(current = cur_in, reference = ref_in, by = by,
 		           value_cols = value_cols, numeric_value_cols = numeric_value_cols,
@@ -592,6 +689,13 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 	cur_txt <- if (is.character(current)) sprintf('"%s"', current) else "<data>"
 	ref_txt <- if (is.character(reference)) reference else "<data frame>"
 	ref_code <- if (is.character(reference)) sprintf('"%s"', reference) else "<data>"
+	if (!is.null(scope)) {
+		# The call that gives the same result reads the rows of the indicators.
+		col_txt <- if (identical(make.names(indicator_col), indicator_col)) indicator_col else sprintf("`%s`", indicator_col)
+		pick <- function(x) sprintf("subset(%s, %s %%in%% c(%s))", x, col_txt, q(scope$indicators))
+		cur_txt <- pick(if (is.character(current)) sprintf('data.table::fread("%s")', current) else "<data>")
+		ref_code <- pick(if (is.character(reference)) sprintf('dw_use("%s")', reference) else "<data>")
+	}
 	call_txt <- sprintf('dw_compare(current = %s, reference = %s, by = c(%s)%s%s, tol = %s)',
 	                    cur_txt, ref_code, q(by),
 	                    if (length(numeric_value_cols)) paste0(", numeric_value_cols = c(", q(numeric_value_cols), ")") else "",
@@ -599,10 +703,13 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 	                    format(tol))
 	s <- res$summary
 	n_diff <- s$added + s$removed + s$changed
-	.dw_log_keep("comparisons", list(label = label, reference = reference, call = call_txt, summary = s))
+	rec <- list(label = label, reference = reference, call = call_txt, summary = s)
+	if (!is.null(scope)) rec$scope <- scope
+	.dw_log_keep("comparisons", rec)
 	if (v) {
 		.dw_log_lines("dw_log_compare", c(
 			sprintf("Compared %s against: %s", label, ref_txt),
+			if (!is.null(scope)) paste0("  ", scope_txt),
 			sprintf("  dw_compare code: %s", call_txt),
 			sprintf("  result: added=%d removed=%d changed=%d (reference=%d rows, current=%d rows)",
 			        s$added, s$removed, s$changed, s$reference_rows, s$current_rows)))
@@ -612,6 +719,7 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 		.dw_log_alert("dw_log_compare", sprintf("REPRODUCIBILITY ALERT: %s DIFFERS from the canonical reference", label),
 		              c(sprintf("%d added / %d removed / %d changed   (reference = %d rows, current = %d rows, tol = %s)",
 		                        s$added, s$removed, s$changed, s$reference_rows, s$current_rows, format(tol)),
+		                if (!is.null(scope)) scope_txt,
 		                sprintf("reference: %s", ref_short),
 		                "Why: the code or the input vintage may have moved since the deposit.",
 		                "Fix: investigate before relying on this output; take the differences to the sector lead."))

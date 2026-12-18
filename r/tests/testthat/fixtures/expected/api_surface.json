@@ -336,6 +336,8 @@
       "value_cols = NULL",
       "tol = 1e-05",
       "label = NULL",
+      "indicators = NULL",
+      "indicator_col = \"INDICATOR\"",
       "verbose = NULL",
       "debug = NULL"
     ],
