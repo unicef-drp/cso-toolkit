@@ -1,0 +1,241 @@
+---
+title: "The indicator register"
+---
+
+Each indicator DW produces has facts about it that many people need: its name and status, how DW makes it (its dataflow, output file, unit, source and aggregation), how it is defined, and how it reports on results. Today those facts sit in several places: the codelist, the pending list, RDM, spec tables and label files. They drift apart, and nobody can see at a glance which indicators are incomplete.
+
+The **indicator register** is the one home for those facts in a consumer repository. It is a set of YAML files in the metadata folder, kept by each sector's owners, the **database manager** and the **unit chief**, and read by `dw_indicator_register()`. The register is where the facts are kept and changed. RDM, the codelist and the SDMX indicator profile publish copies, and the register reports where those copies differ from it.
+
+The start is gradual. Most fields may stay blank, and everything the register finds is a warning that never stops a run, unless a repository decides otherwise.
+
+::: {.callout-note}
+The register is part of the run-plan work in [#462](https://github.com/unicef-drp/cso-toolkit/issues/462). This chapter covers the register's files and `dw_indicator_register()`. How the run uses the register, how the register is first filled in from what exists, and the checks against the plan, the deposit and the step scripts come in the next steps of that issue; the last two sections of this chapter say what each will add.
+:::
+
+## The metadata folder
+
+The register sits in the metadata folder, next to the run plan. In DW-Production that is `01_dw_prep/010_metadata/`:
+
+```text
+010_metadata/
+  run_plan.yml
+  register/                    # edited by hand, by each sector's owners
+    _schema.yml                #   what each field means (kept by the DW team)
+    wt.yml                     #   the sector master of wt
+    wt/
+      WT_NEET.yml              #   a deep dive: one indicator, optional
+    ...
+  reference/                   # frozen copies of outside sources; refreshed by a script, never edited
+    cl_unicef_indicator.csv    #   the codelist
+    indicator_codes_pending.csv
+    rdm_indicators.yml         #   RDM's records, from unicefdata
+  generated/                   # written only by dw_indicator_register(write = TRUE); never edited
+    indicator_register.csv
+    metadata_completeness.csv
+    downstream_differences.csv
+    register.schema.json
+```
+
+The three folders split the files by who changes them and how: people edit `register/`, a script refreshes `reference/`, and the toolkit writes `generated/`.
+
+## A sector master
+
+Each sector has one **master**, `register/<sector>.yml`. The sector is the file's name. It holds what DW makes and how: each indicator's name, status and domain, the label DW writes, and the `production` fields. The run reads only the masters.
+
+```yaml
+# yaml-language-server: $schema=../generated/register.schema.json
+owners:                              # who keeps this register and the sector's records in RDM
+  database_manager: "<team handle>"
+  unit_chief: "<team handle>"
+
+defaults:                            # for every indicator, unless its entry says otherwise
+  production:
+    dataflow: "UNICEF:XX(1.0)"
+    output: dw_xx.csv
+    unit: {multiplier: "0"}
+    source: {name: "Example survey"}
+
+uses: [DM_POP_TOT]                   # codes the sector reads as inputs (weights), not codes it makes
+
+indicators:
+  XX_EXAMPLE:
+    name: "Percentage of children with the example characteristic"
+    status: active                   # active | pending | retired
+    domain: "Example domain"
+    production:
+      label: ~                       # only when the label written differs from the name
+      unit: {measure: PCNT}
+      aggregation: {aggregable: true, method: "Weighted average"}
+
+  XX_REQUESTED:                      # a pending code: its entry is its request
+    name: "Number of children with the example characteristic"
+    status: pending
+    requested_on: "2026-12-18"
+    note: "An example request for a new code."
+    production:
+      label:                         # a label by sex
+        _T: "Children with the example characteristic"
+        F: "Girls with the example characteristic"
+        M: "Boys with the example characteristic"
+```
+
+- **`owners`** names the sector's database manager and unit chief by their team handles. It is set once, at the top of the master, and holds for every indicator of the sector.
+- **`defaults`** apply to every indicator of the sector, field by field and into nested fields. An indicator's own value wins. A `~` means "not set": it never erases a default. Above, `XX_EXAMPLE` gets its dataflow, output and source from the defaults and its own unit measure, and keeps the default multiplier beside it.
+- **`uses`** lists the codes the sector reads as inputs, such as weights, as opposed to the codes it makes.
+- **A pending code's entry is its request**: the proposed `name`, the dataflow, and `requested_on`, `replaces` and `note`, as in the pending list today. A **retired code** keeps its entry, with `status: retired` and `replaced_by:`.
+
+## A deep dive
+
+An indicator may have a **deep dive**, `register/<sector>/<CODE>.yml`. The code is the file's name, and it must be in the sector's master. A deep dive holds how the indicator is described and how it reports on results, in three sections: `metadata`, `rbm` and `flags`. Their fields keep RDM's names, so each compares with RDM field for field.
+
+```yaml
+# yaml-language-server: $schema=../../generated/register.schema.json
+metadata:                            # reference metadata, published by RDM
+  definition: "Percentage of children under 5 years of age with the example characteristic"
+  numerator: "Number of children under 5 years of age with the example characteristic"
+  denominator: "Number of children under 5 years of age"
+
+rbm:                                 # how the indicator reports on results
+  sdg_target: "5.3.1"
+  sp_indicator: 2.2                  # read as the text "2.2", as written
+  indicator_type: "Outcome"          # Impact | Outcome | Output | Other
+
+flags:
+  is_sdg: true
+  is_sowc: true
+```
+
+A deep dive is optional. An indicator with none still runs, and the completeness table counts what is missing.
+
+## The schema
+
+`register/_schema.yml` says what each field means and which of the two files it lives in. The DW team keeps it. Each field can have:
+
+| Key | What it says |
+|---|---|
+| `file` | `master` or `deep_dive`: the one file the field lives in |
+| `scope` | `sector` for a field set once at the top of the master, such as `owners`; the default is `indicator` |
+| `label`, `description` | its plain name, and what it means |
+| `type` | `string` (the default), `logical`, `integer`, `date` (written `YYYY-MM-DD`) or `string_or_by_sex` |
+| `required`, `required_if`, `expected` | `required`: a warning when it is not set; `required_if`: the same, when a named condition holds (`sector_has_domains`); `expected`: only counted |
+| `values`, `values_from` | the allowed values, written out or read from a reference (`<reference>.<column>`) |
+| `compare` | the published copy it is compared with, as `<reference>.<column>` |
+| `csv` | its column in `generated/indicator_register.csv` |
+
+The schema also names the **references**, the frozen tables in `reference/` keyed by code, and the **enforcement** of each kind of finding:
+
+```yaml
+references:
+  codelist: {file: reference/cl_unicef_indicator.csv, key: INDICATOR}
+  pending:  {file: reference/indicator_codes_pending.csv, key: INDICATOR}
+  rdm:      {file: reference/rdm_indicators.yml, key: code}
+
+enforcement:                         # warn (the default) or error, per kind of finding
+  required_fields: warn
+  codelist:        warn
+  ...
+
+fields:
+  name:   {file: master, required: true, compare: codelist.INDICATOR_NAME, csv: NAME}
+  status: {file: master, required: true, values: [active, pending, retired], csv: STATUS}
+  production.unit.measure: {file: master, expected: true, csv: UNIT_MEASURE}
+  rbm.sp_indicator: {file: deep_dive, expected: true, compare: rdm.sp_indicator, csv: SP_INDICATOR}
+  ...
+```
+
+A reference is a CSV file, or a YAML file of records keyed by code, such as unicefdata's `_unicefdata_indicators.yaml`. The toolkit knows nothing about RDM or the codelist beyond that: the references named `codelist` and `pending` are the ones its codelist checks use.
+
+The toolkit's template, `templates/metadata/register/_schema.yml`, has every field of the plan: the owners; the name, status, domain and the fields of a request; the production fields (dataflow, output, label, unit, source, aggregation); and the metadata, RBM and flag fields of the deep dive, with RDM's names. The RBM fields are optional.
+
+## Reading and checking the register: `dw_indicator_register()` {#dw-indicator-register}
+
+{{< include ../_generated/badges/dw_indicator_register.md >}}
+
+```r
+reg <- dw_indicator_register()                 # read and check; writes nothing
+reg <- dw_indicator_register(write = TRUE)     # also rebuild generated/
+reg <- dw_indicator_register(strict = TRUE)    # every finding stops, for this call
+```
+
+The metadata folder is `dir`. Left out, it is the folder of the project profile's `dw_run_plan`, since the register sits next to the run plan; else the profile's metadata folder, `dwMetaData` (in DW-Production, `01_dw_prep/010_metadata`); else `projectFolder`. The function reads every master and deep dive, merges the defaults, gives every value the type the schema says, checks the register, and returns, invisibly:
+
+- `register`: one row per indicator, sorted by code, with a column per field, named by its path (`production.unit.measure`), and the file each indicator comes from;
+- `findings`: one row per finding, with its kind, severity, sector, indicator, field, file, line and message;
+- `completeness` and `differences`: the tables it writes to `generated/`;
+- `uses`, `counts` (findings per kind), `written` and `dir`.
+
+### Every value as written
+
+R's `yaml` package reads a plain value by its looks. The register reads every value as the text written, then gives it the schema's type:
+
+| Written | `yaml` alone reads | The register reads, as a `string` field |
+|---|---|---|
+| `1.10` | the number 1.1 | `"1.10"` |
+| `2.2` | the number 2.2 | `"2.2"` |
+| `012` | the number 10 (octal) | `"012"` (an `integer` field: 12) |
+| `Yes` | `TRUE` | `"Yes"` (a `logical` field: `TRUE`) |
+| `5.3.1` | `"5.3.1"` | `"5.3.1"` |
+| `~` | not set | not set |
+
+A `logical` field reads `true`, `false`, `yes`, `no`, `on` and `off`; a `date` must be a real day written `YYYY-MM-DD`. A value that does not read as its type is a finding and is left out. A label (`string_or_by_sex`) is one text, or a map by sex with the keys `_T`, `F` and `M`.
+
+### What it finds
+
+Everything about the register files is a **finding** of a kind. Every kind warns by default: one warning per kind, with the first five findings, their file and line, why the kind matters and what to do. A kind set to `error` under `enforcement:` stops the call with one error, of class `dw_register_error`, that carries the findings in `$findings`; `strict = TRUE` makes every kind stop, for one call. A call that stops writes nothing.
+
+| Kind | What it reports |
+|---|---|
+| `register_files` | a file that does not parse (skipped, with its file and line, so its codes are not registered); a field in the wrong file, or not in the schema; a deep dive whose code is not in its master; a code in two masters (registered in neither until one entry goes); a code that cannot name a file on Windows, or two that differ only by case |
+| `required_fields` | a required field that is not set after the defaults; `domain`, in a sector where an indicator has one |
+| `allowed_values` | a value outside the allowed values, or one that does not read as its type |
+| `codelist` | an active code not in the codelist; a pending code with no name; a pending code now in the codelist, which can become active; a code in the pending list that is not pending in the register |
+| `downstream` | a field that differs from its published copy (white space aside); a published text cut short, ending in "...", which needs refreshing before it can be compared |
+| `generated` | a table in `generated/` that is missing or out of date |
+| `plan_register`, `deposit`, `after_export`, `script_scan` | made by `dw_run()` and its checks, in the next steps of #462 |
+
+**A broken schema stops.** A schema that names a reference or a column that does not exist, or has a key it does not know, stops the call with one error that lists every problem. A wrong column would otherwise find no differences where there are some. This is the one exception to "everything warns".
+
+## The generated tables
+
+Only `dw_indicator_register(write = TRUE)` writes, and only the four tables in `generated/`. They are committed, so that a pull request shows what changed: a new indicator's row, or a refreshed reference's differences.
+
+| Table | What it holds |
+|---|---|
+| `indicator_register.csv` | one row per indicator: `INDICATOR`, `SECTOR`, every field with a `csv:` column (a label by sex adds `<column>_F` and `<column>_M`), `SOURCE_FILE` and `DEEP_DIVE`. Long texts stay in the YAML. Stata reads it with `import delimited` |
+| `metadata_completeness.csv` | for each sector and field: where it lives, whether it is required or expected, the number of indicators, the number filled and the share filled |
+| `downstream_differences.csv` | one row per difference with a published copy: `INDICATOR`, `SECTOR`, `FIELD`, `TARGET` (the reference), `REGISTER_VALUE`, `TARGET_VALUE` and `DIFFERENCE` (`differs`, `register only` or `target only`) |
+| `register.schema.json` | a JSON Schema made from `_schema.yml`, for editors |
+
+The tables are written UTF-8 with LF line ends by a plain writer, not `dw_save()`, which adds sidecars and can ask before overwriting. They are made from the register and `reference/` alone, sorted by code, with no date, user or path in them, so the same files always give the same bytes, on any computer. A table is rewritten only when its bytes change. Without `write = TRUE`, a committed table that is out of date is a `generated` finding.
+
+**Help as you type.** With the YAML extension of VS Code, a first line `# yaml-language-server: $schema=../generated/register.schema.json` in a master (`../../` in a deep dive) gives each field's label and meaning, the lists of allowed values, and an error for a field that is not in the schema, as you type.
+
+## The owners and the published copies
+
+RDM's records are owned by the unit chiefs and database managers, the same people who own each sector's register, so one team keeps both. A change is made in a register file and reviewed by the sector's owners in a pull request; only then does it reach RDM and the codelist. `downstream_differences.csv` is the hand-off list: each sector's owners take their rows and bring RDM up to date, by hand for now.
+
+## Starting a register
+
+Copy `templates/metadata/` from the toolkit into the metadata folder. It holds a schema with every field, an example master (`register/xx.yml`) and deep dive (`register/xx/XX_EXAMPLE.yml`), example references, the generated tables, and a README written for database managers and unit chiefs. Then:
+
+1. replace the example references with frozen copies of the real codelist, pending list and RDM records;
+2. rename `xx.yml` after a sector, and list its indicators;
+3. run `dw_indicator_register(write = TRUE)` and commit `register/`, `reference/` and `generated/` together.
+
+The template register reads with no finding, even with `strict = TRUE`; the toolkit's tests check that.
+
+## Prefilling the register {#prefilling-the-register}
+
+::: {.callout-note}
+Coming in the next step of #462. A seed script in the consumer repository gathers each field from what exists today (the deposit, the spec tables, the label files, the codelist, the pending list and unicefdata's RDM records), and `dw_indicator_seed()` writes the masters and deep dives from it. Every field the schema lists is written, as `~` where no source has a value, so that each file shows its own gaps. The seed fills in place: in an existing file it replaces only `key: ~` lines, and leaves comments, layout and the teams' values as they were.
+:::
+
+## Checking the register {#checking-the-register}
+
+::: {.callout-note}
+Coming after `dw_run()` (#462). The run's `check` action compares the register with the plan (`plan_register`), the deposit (`deposit`), the run's outputs (`after_export`) and the codes the step scripts name (`script_scan`), with the same kinds, warnings and enforcement as above, and `dw_run(strict = TRUE)` makes them stop.
+:::
+
+## Where this fits
+
+The register sits beside the run plan in the metadata folder. [Wiring the run](profiles-and-modes.qmd#wiring-the-run) explains how the project profile, the project conductor and the sector conductors run the step scripts; `dw_run()` will select codes and check runs against the register. For the run's records, see `dw_log_output()` and `dw_log_compare()` in the same chapter.
