@@ -227,15 +227,17 @@ See the handbook chapter
 ## What's inside — by capability
 
 Every public function, by family, with the languages that have it. R
-and Python have every function except Stata's `dw_load_config` (and R
-keeps the deprecated name `dw_regions`, which Python does not have). Stata
+and Python have every function except Stata's `dw_load_config` and the
+run-record helpers `dw_log_output` and `dw_log_compare`, which are in R
+only for now (and R keeps the deprecated name `dw_regions`, which Python
+does not have). Stata
 has the IO contract, the path, session and collaboration helpers, the
 reviewer no-API gate, the aggregation helpers, the API fetchers, the
 vendoring commands, the profile writer and reviewer, the data report,
 the contract auditor and the project and sector-script scaffolders. In
 the tables, ✅ means the language has the function, "R/Py"
 that Stata routes the step through R or Python, and — that the
-function has no Stata counterpart, with the reason in the
+language has no counterpart, with the reason in the
 [coverage matrix](book/appendices/a-coverage-matrix.qmd).
 
 ### IO contract — reading, writing and comparing files
@@ -253,6 +255,8 @@ run-level comparison of two outputs from their sidecars.
 | `dw_use` | Read a file by its extension; integrity check on canonical reads | ✅ | ✅ | ✅ |
 | `dw_compare` | Compare a dataset with a reference: rows added, removed and changed | ✅ | ✅ | ✅ |
 | `dw_profile_diff` | Where a `dw_compare()` mismatch comes from, column by column | ✅ | ✅ | ✅ (also `dw_compare, diagnose`) |
+| `dw_log_output` | Log a file a step wrote, and record it for the run's verdict | ✅ | — | — |
+| `dw_log_compare` | Compare that file with its canonical deposit, log the counts, and record them for the run's verdict | ✅ | — | — |
 | `dw_merge` | Merge with a declared cardinality (`m:1`, `1:1`, `1:m`, `m:m`), checked against the data | ✅ | ✅ | ✅ |
 | `dw_isid` | Check that a key identifies the rows uniquely | ✅ | ✅ | ✅ |
 | `dw_verify_z` | Check a canonical Teams file against its Z: mirror | ✅ | ✅ | ✅ |

@@ -23,6 +23,7 @@
 | `io_roundtrip_csv` | values, fixture | Read a CSV, save it with dw_save, read it back: the values survive | checked | checked | checked |
 | `io_roundtrip_dta` | values, fixture | Read a CSV, save it as .dta, read the .dta back: the values survive | checked | checked | checked |
 | `isid_keys` | json | dw_isid accepts unique keys and empty data, and refuses duplicates (NA keys included) and unknown keys with the envelope | checked | checked | checked |
+| `log_records` | json | dw_log_output and dw_log_compare record outputs, comparisons and the comparisons that could not be made, in the profile's globals when they exist | checked | gap | gap |
 | `map_drive_dryrun` | json | dw_map_drive resolves the letter and share from its options or the user config, and a dry run maps nothing; a local disk counts as mapped, discover reports no share on it, and a missing share stops with the envelope | checked | checked | checked |
 | `markdown_report` | json | dw_generate_markdown_report and dw_process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file | checked | checked | checked |
 | `markdown_report_noise` | json | dw_generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages | checked | checked | checked |
@@ -61,11 +62,13 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-58 cases: 170 language checks, 4 gaps, 0 divergences. A certificate records each check as a pass.
+59 cases: 171 language checks, 6 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
 - `compare_float_text`, Stata: The case builds data frames of two column types in memory; Stata's dw_compare reads the reference from a file and sets the types itself. (#399)
+- `log_records`, Python: The run-record helpers are ported from DW-Production's R profile first; Python follows after the DW-Production pilot, with dw_run(). (#462)
+- `log_records`, Stata: The run-record helpers are ported from DW-Production's R profile first; Stata follows after Python. (#462)
 - `regions_not_a_frame`, Stata: Stata works on the data in memory, which is always a dataset, so there is no argument that could be something else. (coverage matrix)
 - `regions_old_name`, Python: dw_regions is a deprecated name kept in R only; Python never had it and has dw_aggregate_groupings. (#363)
 - `regions_old_name`, Stata: dw_regions is a deprecated name kept in R only. (#363)
