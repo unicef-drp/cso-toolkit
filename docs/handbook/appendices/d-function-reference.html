@@ -48,7 +48,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-554944da459c622dc457c1ed647c448c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -442,7 +442,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="names" class="level2" data-number="D.2">
 <h2 data-number="D.2" class="anchored" data-anchor-id="names"><span class="header-section-number">D.2</span> Names</h2>
-<p>Several helpers have two names in both R and Python: a short historical name and a <code>dw_</code>-prefixed alias of the same function (<code>dw_aggregate_data_v2</code> and <code>dw_aggregate_data_v2</code>, <code>dw_profile_create</code> and <code>dw_profile_create</code>, <code>dw_test_scripts</code> and <code>dw_test_scripts</code>, and so on). The aliases are the same objects, so either spelling works; the table lists each function once, under its short name.</p>
+<p>Up to v0.15.0, twelve functions in R and Python had other names, fourteen old names in all, such as <code>aggregate_data_v2</code>, <code>create_profile</code> and <code>test_scripts</code>. v0.16.0 renamed them to follow one naming scheme (#363): those three are now <code>dw_aggregate_data_v2</code>, <code>dw_profile_create</code> and <code>dw_test_scripts</code>. The old names still work until a later minor release removes them: each runs the function under its new name and warns once a session. The table lists each function once, under its current name. The v0.16.0 entry in <code>NEWS.md</code> lists every old name with its new one, and <a href="../chapters/contributing.html#naming-a-function">Contributing</a> explains the scheme.</p>
 </section>
 <section id="the-functions" class="level2" data-number="D.3">
 <h2 data-number="D.3" class="anchored" data-anchor-id="the-functions"><span class="header-section-number">D.3</span> The functions</h2>
