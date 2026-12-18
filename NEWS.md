@@ -17,8 +17,26 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   timeouts are unchanged; if the desktop cannot be made, Stata runs as
   before, and `CSO_CERT_VISIBLE=1` turns the change off. No change on
   macOS or Linux, or for R and Python.
+- **The aggregation chapter follows the order of the work.** It takes
+  the functions in the order a script calls them: the time window, the
+  denominators and the map of groups, the core aggregator,
+  `dw_aggregate_groupings` (now a section of its own, with an arguments
+  table), then the footnote. `dw_nestweight` moves to a section of its
+  own as a survey-stage helper. A new section covers `dw_aggregate_data`,
+  the first aggregator, which the chapter had never mentioned: its
+  default method is the unweighted mean. It also covers the old names.
 
 ### Fixed
+
+- **The aggregation chapter's time-window example could drop
+  indicators.** `dw_apply_time_window` keeps one row per country in
+  total, so on a table with several indicators or breakdowns it keeps
+  only the latest of them. The chapter now says so, and its example
+  windows one indicator at a time; a `by` argument is proposed in #456.
+  The chapter also no longer says that the function drops any column of
+  yours whose name starts with `.` or `_`, which ended with d2cd2bc. Its
+  footnote example now picks the group by its code rather than taking
+  the first row.
 
 - **What each R file needs is listed and tested.** Every R file calls
   internals in `dw_io.R` and `zzz.R`, and three call functions in other
