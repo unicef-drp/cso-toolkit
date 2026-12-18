@@ -14,8 +14,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   (project profile, project conductor, sector conductor, step scripts),
   with DW-Production's `run_DW-Production.R` as the reference project
   conductor. It covers how a run starts and the stale-profile check, how
-  a commented-out line turns a sector off, what is lost when a sector
-  conductor runs on its own, the run's records, and the four verdicts
+  a commented-out line turns a sector off, how `run_r()` keeps the run's
+  records whole when a step script sources the profile again, what is
+  lost when a sector conductor runs on its own (as `make run-sector`
+  does), the run's records, and the four verdicts
   and the exit status. "Reading the console" gives the meaning of each
   icon the project conductor prints in RStudio,
   the text markers (`[i]`, `[*]`, `[OK]`, `[!]`, `[X]`) the toolkit

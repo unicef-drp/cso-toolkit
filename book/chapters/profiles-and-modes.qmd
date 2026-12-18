@@ -506,14 +506,16 @@ The project conductor has one line per sector. A sector runs when its line is no
 
 ```r
 run_r(file.path(projectFolder, "01_dw_prep/012_codes/gn/00_run_gn.R"))
-# run_r(file.path(projectFolder, "01_dw_prep/012_codes/ed/00_run_ed.R"))
+# run_r(file.path(projectFolder, "01_dw_prep/012_codes/im/00_run_im.R"))
 ```
 
-`run_r()` logs the sector conductor's start and end, times it and adds its sector to the run. A sector conductor that fails is logged, the run is marked as failed, and the project conductor goes on to the next line. A sector conductor file that is missing or empty stops the run: an active sector must have a sector conductor, and skipping it quietly would hide the gap. `run_stata()` does the same for a do-file. Both are the project conductor's own functions, not toolkit functions, and the sector conductors do not use them: each runs its steps with its own `source()` calls.
+`run_r()` runs one sector conductor. It logs the conductor's start and end, times it and adds its sector to the run. It also keeps the run's records whole. Sourcing the profile starts the records afresh, and some sectors' step scripts source the profile again. So before each sector conductor, `run_r()` empties the records; afterwards, even after an error, it adds what that conductor recorded to the run's totals and logs one line for it: how many outputs and comparisons it recorded, how many differ and how many could not be checked.
+
+A sector conductor that fails is logged, the run is marked as failed, and the project conductor goes on to the next line. A sector conductor file that is missing or empty stops the run: an active sector must have a sector conductor, and skipping it quietly would hide the gap. `run_stata()` runs a do-file with the same start, end and error lines, but keeps no records. Both are the project conductor's own functions, not toolkit functions, and the sector conductors do not use them: each runs its steps with its own `source()` calls.
 
 ### Running one sector on its own
 
-A sector conductor also runs without the project conductor: source it in RStudio, or run it with `Rscript` from the repository root. It sources the profile itself if the profile is not loaded. Run this way, the steps run and write their outputs as usual, and any comparison the conductor makes is printed. What is missing is the project conductor's part: there is no run log file, no verdict, no `last_run_<sector>.json` and no exit status, and nothing checks that the checkout has not moved. Run a sector conductor on its own while you work on a sector; use the project conductor for a run whose result counts.
+A sector conductor also runs without the project conductor: source it in RStudio, or run it with `Rscript` from the repository root. DW-Production's `make run-sector SECTOR=<code>` runs one sector this way, from a terminal. It sources the profile itself if the profile is not loaded. Run this way, the steps run and write their outputs as usual, and any comparison the conductor makes is printed. What is missing is the project conductor's part: there is no run log file, no verdict, no `last_run_<sector>.json` and no exit status, and nothing checks that the checkout has not moved. Run a sector conductor on its own while you work on a sector; use the project conductor for a run whose result counts.
 
 ### What a run records, and how it ends
 
@@ -523,7 +525,7 @@ The profile starts three records for the run, and sector conductors add to them 
 - each comparison, with its counts of added, removed and changed rows;
 - the outputs and comparisons that could not be checked: a missing output, or a comparison that was skipped or failed.
 
-The two helpers are not toolkit functions yet; [#363](https://github.com/unicef-drp/cso-toolkit/issues/363) plans to move them into the toolkit under the same names. At the end, the project conductor logs the counts and then its verdict:
+The two helpers are not toolkit functions yet; the first PR of [#462](https://github.com/unicef-drp/cso-toolkit/issues/462) moves them into the toolkit under the same names. At the end, the project conductor sets the records back to the run's totals, logs the counts, and then its verdict:
 
 | Verdict | The last lines say | Meaning |
 |---|---|---|
@@ -540,11 +542,12 @@ The project conductor and DW-Production's profile mark their console lines with 
 
 ```text
 [2026-12-18 10:02:11] 🚀 Starting DW-Production pipeline
-[2026-12-18 10:02:11] Branch: dev | Commit: f78635a | User: <user> | Mode: reviewer | R: 4.6.1
+[2026-12-18 10:02:11] Branch: dev | Commit: <commit> | User: <user> | Mode: reviewer | R: 4.6.1
 [2026-12-18 10:02:11] Log settings: openOnFailure = FALSE | openOnComplete = FALSE
 [2026-12-18 10:02:11] ▶️ Running R: 00_run_gn.R
 …
 [2026-12-18 10:09:40] ✅ Completed R: 00_run_gn.R | Duration: 449.2 seconds
+[2026-12-18 10:09:40]    recorded for 00_run_gn.R: 1 output(s), 1 comparison(s), 0 differing, 0 unverified
 [2026-12-18 10:09:40] Run summary: 1 output(s) created, 1 comparison(s) logged, 0 DIFFERING from canonical, 0 UNVERIFIED (missing output / skipped or failed comparison)
 [2026-12-18 10:09:40] 🎯 DW-Production pipeline completed -- all outputs reproduce the canonical reference.
 [2026-12-18 10:09:41] 📝 Run summary JSON: <outputs>/last_run_gn.json
