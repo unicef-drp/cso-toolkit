@@ -1302,6 +1302,51 @@ cases <- list(
 		out_json(list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e)), id)
 	},
 
+	indicator_register = function(id) {
+		plain()
+		d <- .cert_fresh(id)
+		copy <- function(to) {
+			dir.create(to)
+			file.copy(list.files(fx("indicator_register"), full.names = TRUE), to, recursive = TRUE)
+			to
+		}
+		quiet <- function(...) suppressMessages(suppressWarnings(dw_indicator_register(..., verbose = FALSE)))
+		a <- copy(file.path(d, "a"))
+		x <- quiet(a)
+		reg <- x$register
+		paths <- c("AA_ONE.production.unit.measure", "AA_ONE.production.source.name", "AA_ONE.production.source.indicator",
+		           "AA_ONE.production.decimals", "AA_ONE.production.aggregation.aggregable", "AA_ONE.rbm.sp_indicator",
+		           "AA_ONE.rbm.sdg_target", "AA_TWO.rbm.sp_indicator", "AA_TWO.flags.is_sdg", "AA_TWO.production.output",
+		           "AA_NEW.requested_on")
+		val <- function(p) {
+			code <- sub("\\..*$", "", p)
+			reg[[sub("^[^.]*\\.", "", p)]][reg$indicator == code]
+		}
+		written_without <- dir.exists(file.path(a, "generated"))
+		# Written into two fresh copies: the same bytes; written again: nothing changes
+		b <- copy(file.path(d, "b"))
+		quiet(a, write = TRUE)
+		quiet(b, write = TRUE)
+		tabs <- c("indicator_register.csv", "metadata_completeness.csv", "downstream_differences.csv", "register.schema.json")
+		same <- all(vapply(tabs, function(f) identical(unname(tools::md5sum(file.path(a, "generated", f))),
+		                                               unname(tools::md5sum(file.path(b, "generated", f)))), logical(1)))
+		again <- quiet(a, write = TRUE)
+		e <- tryCatch(quiet(copy(file.path(d, "c")), write = TRUE, strict = TRUE), dw_register_error = function(e) e)
+		n_lines <- function(f) length(readLines(file.path(a, "generated", f), warn = FALSE))
+		out_json(list(
+			counts = as.list(x$counts),
+			indicators = I(reg$indicator),
+			values = stats::setNames(lapply(paths, val), paths),
+			label_by_sex = as.list(reg$production.label[[which(reg$indicator == "AA_ONE")]]),
+			differences = I(do.call(paste, unname(as.list(x$differences[, c("INDICATOR", "FIELD", "TARGET", "DIFFERENCE")])))),
+			written_without_write = written_without,
+			tables = stats::setNames(lapply(tabs[1:3], n_lines), tabs[1:3]),
+			same_bytes_twice = same,
+			rewrite_writes_nothing = length(again$written) == 0L,
+			strict_stops_with = if (inherits(e, "dw_register_error")) nrow(e$findings) else NA
+		), id)
+	},
+
 	log_records = function(id) {
 		plain()
 		d <- .cert_fresh(id)
