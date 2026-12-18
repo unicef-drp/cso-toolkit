@@ -28,6 +28,20 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **The handbook no longer says Stata lacks commands it has.** Prose
+  written before Stata gained most of its commands (13–14 Dec) still said
+  "Stata has no `dw_isid`", "no fetcher", "no sidecar reader", "R and
+  Python only" and the like, in Appendices A–C, a dozen chapters, the
+  introduction and the worked-example script headers. Those sentences are
+  corrected, or deleted where the generated badges and tables already say
+  which languages have a function (the handbook's rule against coverage
+  in prose): the Languages table of the worked examples goes, and so does
+  the introduction's list of gaps. Behaviour differences that remain are
+  stated: Stata's `dw_save` refuses a missing key value where `dw_isid`
+  accepts one, R and Python cache `github_raw`, `http`, `json_get` and
+  `wb_indicators` as `.rds`/`.pkl`, which Stata cannot read (also in the
+  generated API table's footer), and Stata's `dw_merge` keeps the value
+  in memory for a shared non-key column.
 - **The aggregation chapter's time-window example could drop
   indicators.** `dw_apply_time_window` keeps one row per country in
   total, so on a table with several indicators or breakdowns it keeps
