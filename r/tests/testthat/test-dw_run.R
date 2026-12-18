@@ -608,6 +608,23 @@ test_that("a run that compares its output with itself (producer mode) is unverif
 	expect_match(res$messages, "COMPARE SKIPPED for C.csv: the output is its own reference", all = FALSE)
 })
 
+test_that("in producer mode a code made by shared steps is refused; a per-indicator script runs", {
+	root <- local_project(mode = "producer")
+	dep <- file.path(root, "deposit", "gn", "dw_gn.csv")
+	before <- readLines(dep)
+	e <- expect_error(.capture(dw_run(sector = "gn", indicator = "GN_A", quit_on_failure = FALSE, log_file = FALSE)),
+	                  "In producer mode, GN_A cannot be made on its own")
+	expect_envelope(e, "dw_run")
+	expect_match(conditionMessage(e), "reviewer mode")
+	expect_match(conditionMessage(e), "action = \"load\"")
+	expect_length(trail(), 0L)
+	expect_equal(readLines(dep), before)
+	# the plan of it is still shown
+	expect_equal(nrow(.capture(dw_run(sector = "gn", indicator = "GN_A", action = "plan"))$value), 3L)
+	run(indicator = "A")
+	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/A"))
+})
+
 test_that("the project profile's dw_run_summary() is called when one sector ran, with its globals", {
 	root <- local_project()
 	assign("dw_created_files", character(0), envir = globalenv())

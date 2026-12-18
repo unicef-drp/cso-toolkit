@@ -1288,6 +1288,16 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	ctx <- .dw_run_ctx
 	ic <- .dw_run_icons
 	nested <- isTRUE(ctx$depth > 0)
+	if (identical(.try_get("dw_mode"), "producer")) {
+		shared <- unlist(lapply(sel$nodes, `[[`, "shared"))
+		if (length(shared)) {
+			.dw_run_stop(sprintf("In producer mode, %s cannot be made on %s own: %s made by a node's shared steps; nothing was run.",
+			                     paste(unique(shared), collapse = ", "), if (length(shared) > 1) "their" else "its",
+			                     if (length(shared) > 1) "they are" else "it is"),
+			             why = "the filtered steps would write a file with only these codes over the full one in the canonical deposit (#462, D5).",
+			             fix = "rerun them in reviewer mode, which writes to the sandbox; read them with action = \"load\"; or run the whole node.")
+		}
+	}
 	wrk <- .dw_run_wrk()
 	if (nested) {
 		running <- c(ctx$stack, ctx$node)
@@ -1534,7 +1544,9 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   list, `domain` without `sector`, or a code that is neither a
 #'   per-indicator script nor made by the steps of a node that says
 #'   `selects: indicators` (the message names the node and the calls that
-#'   work: the whole node, or `action = "load"`).
+#'   work: the whole node, or `action = "load"`);
+#' * in producer mode, a code made by a node's shared steps: the filtered
+#'   steps would write a partial file into the canonical deposit.
 #'
 #' @section The console, the log and the verdict:
 #' Each step prints `[time] ` and `Running <step>`, then

@@ -161,7 +161,9 @@ not an earlier indicator of the same node, a \code{compare} entry has no
 list, \code{domain} without \code{sector}, or a code that is neither a
 per-indicator script nor made by the steps of a node that says
 \code{selects: indicators} (the message names the node and the calls that
-work: the whole node, or \code{action = "load"}).
+work: the whole node, or \code{action = "load"});
+\item in producer mode, a code made by a node's shared steps: the filtered
+steps would write a partial file into the canonical deposit.
 }
 }
 
