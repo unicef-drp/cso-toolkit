@@ -1,0 +1,780 @@
+# dw_run(), dw_run_indicators() and dw_run_scope() (#462, PR 2).
+#
+# Each test builds a repository in a temporary folder: the globals a project
+# profile sets (projectFolder, the sandbox and the canonical working-data
+# roots, dw_mode), a run plan and its step scripts, and a canonical deposit
+# that a full run reproduces. The plan has
+#   - gn: a sector whose two shared steps make GN_A and GN_B, with a
+#     `compare:` block, and `selects: indicators`;
+#   - cpd: a sector with a setup and a finish, and two domains:
+#     - cm: a setup, three per-indicator scripts (B needs A; C is compared),
+#       a finish that assembles CPD/PT_CM.csv, and a `compare:` block;
+#     - pt: one step that writes nothing.
+# Each script appends to `dw_test_trail` in the global environment what it
+# was given: its name, dw_run_indicators() and dw_run_scope().
+#
+# Runs never quit R here: quit_on_failure = FALSE, and the test of the quit
+# stands a mock in for .dw_run_quit().
+
+# The globals a run reads or makes, put back as they were after each test.
+.RUN_GLOBALS <- c("projectFolder", "repoBranch", "repoCommit", "USERNAME", "dw_run_plan",
+                  "teamsWrkData", "teamsWrkDataCanonical", "dw_mode", "log_message",
+                  "dw_test_trail", "dw_test_shared", "dw_test_nested", "dw_test_summary",
+                  "dw_run_summary", "dw_created_files", "dw_compare_log", "dw_repro_problems",
+                  "dw_output_records")
+
+local_run_globals <- function(.frame = parent.frame()) {
+	genv <- globalenv()
+	old <- lapply(.RUN_GLOBALS, function(k)
+		if (exists(k, envir = genv, inherits = FALSE)) list(get(k, envir = genv)) else NULL)
+	names(old) <- .RUN_GLOBALS
+	for (k in .RUN_GLOBALS) if (exists(k, envir = genv, inherits = FALSE)) rm(list = k, envir = genv)
+	wd <- getwd()
+	withr::defer({
+		.dw_run_cleanup()
+		.dw_run_state_clear()
+		setwd(wd)
+		for (k in .RUN_GLOBALS) {
+			if (exists(k, envir = genv, inherits = FALSE)) rm(list = k, envir = genv)
+			if (!is.null(old[[k]])) assign(k, old[[k]][[1]], envir = genv)
+		}
+	}, envir = .frame)
+	invisible(NULL)
+}
+
+# The messages and warnings of `expr`, muffled.
+.capture <- function(expr) {
+	msgs <- character(0)
+	warns <- character(0)
+	value <- withCallingHandlers(expr,
+		message = function(m) {
+			msgs <<- c(msgs, sub("\n$", "", conditionMessage(m)))
+			invokeRestart("muffleMessage")
+		},
+		warning = function(w) {
+			warns <<- c(warns, conditionMessage(w))
+			invokeRestart("muffleWarning")
+		})
+	list(value = value, messages = msgs, warnings = warns)
+}
+
+.q <- function(x) paste0('"', x, '"', collapse = ", ")
+
+# A step script: records what it was given; with `out`, writes the rows of
+# `codes` (two areas each) to `out` under dw_root("wrk"), keeping only the
+# codes dw_run_indicators() asks for.
+.step <- function(name, out = NULL, codes = NULL, extra = NULL) {
+	c(sprintf('dw_test_trail[[length(dw_test_trail) + 1L]] <- list(step = "%s", codes = dw_run_indicators(), scope = dw_run_scope())', name),
+	  if (!is.null(out)) c(
+	  	"local({",
+	  	sprintf('  f <- file.path(dw_root("wrk"), "%s")', out),
+	  	"  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)",
+	  	sprintf('  x <- data.frame(INDICATOR = rep(c(%s), each = 2L), REF_AREA = rep(c("AAA", "BBB"), %d), OBS_VALUE = rep(c(1, 2), %d))',
+	  	        .q(codes), length(codes), length(codes)),
+	  	"  sel <- dw_run_indicators()",
+	  	"  if (!is.null(sel)) x <- x[x$INDICATOR %in% sel, , drop = FALSE]",
+	  	"  utils::write.csv(x, f, row.names = FALSE)",
+	  	"})"),
+	  extra)
+}
+
+# The rows a script writes for `codes`.
+.rows <- function(codes) data.frame(INDICATOR = rep(codes, each = 2L), REF_AREA = rep(c("AAA", "BBB"), length(codes)),
+                                    OBS_VALUE = rep(c(1, 2), length(codes)), stringsAsFactors = FALSE)
+
+.PLAN <- c(
+	"code_root: code",
+	"sectors:",
+	"  gn:",
+	"    selects: indicators",
+	"    steps: [gn/01.R, gn/02.R]",
+	"    compare:",
+	"      - {output: gn/dw_gn.csv, reference: canonical, by: [INDICATOR, REF_AREA], numeric_value_cols: [OBS_VALUE]}",
+	"  cpd:",
+	"    setup: [cpd/setup.R]",
+	"    domains:",
+	"      cm:",
+	"        setup: [cpd/cm/setup.R]",
+	"        indicators:",
+	"          - {code: A, script: cpd/cm/A.R, output: CPD/cm/A.csv}",
+	"          - {code: B, script: cpd/cm/B.R, output: CPD/cm/B.csv, needs: [A]}",
+	"          - {code: C, script: cpd/cm/C.R, output: CPD/cm/C.csv, reference: canonical, by: [INDICATOR, REF_AREA]}",
+	"        finish: [cpd/cm/finish.R]",
+	"        compare:",
+	"          - {output: CPD/PT_CM.csv, reference: canonical, by: [INDICATOR, REF_AREA]}",
+	"      pt:",
+	"        steps: [cpd/pt/run.R]",
+	"    finish: [cpd/finish.R]")
+
+# Write a step script of the project.
+put_script <- function(root, rel, lines) {
+	f <- file.path(root, "code", rel)
+	dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+	writeLines(lines, f)
+}
+
+# The project: scripts, plan, deposit, and the profile's globals (reviewer
+# mode by default: the outputs go to the sandbox).
+local_project <- function(plan = .PLAN, mode = "reviewer", .frame = parent.frame()) {
+	local_run_globals(.frame = .frame)
+	root <- tempfile("dw_run_test_")
+	dir.create(root)
+	withr::defer(unlink(root, recursive = TRUE, force = TRUE), envir = .frame)
+	root <- normalizePath(root, winslash = "/")
+	put_script(root, "gn/01.R", .step("gn/01"))
+	put_script(root, "gn/02.R", .step("gn/02", "gn/dw_gn.csv", c("GN_A", "GN_B")))
+	put_script(root, "cpd/setup.R", .step("cpd/setup"))
+	put_script(root, "cpd/cm/setup.R", .step("cm/setup"))
+	for (k in c("A", "B", "C")) put_script(root, sprintf("cpd/cm/%s.R", k), .step(paste0("cm/", k), sprintf("CPD/cm/%s.csv", k), k))
+	put_script(root, "cpd/cm/finish.R", .step("cm/finish", extra = c(
+		"local({",
+		'  w <- dw_root("wrk")',
+		'  x <- do.call(rbind, lapply(c("A", "B", "C"), function(k) utils::read.csv(file.path(w, "CPD", "cm", paste0(k, ".csv")))))',
+		'  utils::write.csv(x, file.path(w, "CPD", "PT_CM.csv"), row.names = FALSE)',
+		"})")))
+	put_script(root, "cpd/pt/run.R", .step("pt/run"))
+	put_script(root, "cpd/finish.R", .step("cpd/finish"))
+	writeLines(plan, file.path(root, "run_plan.yml"))
+	dep <- file.path(root, "deposit")
+	put_dep <- function(rel, x) {
+		f <- file.path(dep, rel)
+		dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+		utils::write.csv(x, f, row.names = FALSE)
+	}
+	put_dep("gn/dw_gn.csv", .rows(c("GN_A", "GN_B")))
+	for (k in c("A", "B", "C")) put_dep(sprintf("CPD/cm/%s.csv", k), .rows(k))
+	put_dep("CPD/PT_CM.csv", .rows(c("A", "B", "C")))
+	sandbox <- file.path(root, "sandbox")
+	dir.create(sandbox)
+	genv <- globalenv()
+	assign("projectFolder", root, envir = genv)
+	assign("USERNAME", "tester", envir = genv)
+	assign("teamsWrkDataCanonical", dep, envir = genv)
+	assign("teamsWrkData", if (identical(mode, "producer")) dep else sandbox, envir = genv)
+	if (!is.null(mode)) assign("dw_mode", mode, envir = genv)
+	assign("dw_test_trail", list(), envir = genv)
+	root
+}
+
+# The steps that ran, by name, and what each was given.
+trail <- function() get("dw_test_trail", envir = globalenv())
+ran <- function() vapply(trail(), `[[`, "", "step")
+given <- function(step) Filter(function(t) identical(t$step, step), trail())[[1]]
+reset_trail <- function() assign("dw_test_trail", list(), envir = globalenv())
+
+# A run, captured, that never quits.
+run <- function(..., on_error = "continue", quit_on_failure = FALSE, log_file = FALSE) {
+	.capture(dw_run(..., on_error = on_error, quit_on_failure = quit_on_failure, log_file = log_file))
+}
+
+# The run is over: nothing of it is left in the session.
+expect_run_cleared <- function() {
+	expect_false(exists("log_message", envir = globalenv(), inherits = FALSE))
+	expect_null(dw_run_indicators())
+	expect_false(isTRUE(.dw_run_state_read()$active))
+	expect_setequal(setdiff(ls(.dw_run_ctx, all.names = TRUE), "scope_seen"), character(0))
+}
+
+# ---------------------------------------------------------------------------
+# The plan template
+# ---------------------------------------------------------------------------
+
+test_that("the toolkit's plan template is a valid plan, and lists its steps in order", {
+	tmpl <- testthat::test_path("..", "..", "..", "templates", "metadata", "run_plan.yml")
+	skip_if_not(file.exists(tmpl), "the repository's templates are not here (R CMD check)")
+	root <- local_project()
+	file.copy(tmpl, file.path(root, "run_plan.yml"), overwrite = TRUE)
+	txt <- readLines(tmpl)
+	txt <- sub("#.*$", "", txt)
+	scripts <- unique(unlist(regmatches(txt, gregexpr("[A-Za-z0-9_./-]+\\.R\\b", txt))))
+	expect_gt(length(scripts), 5L)
+	for (s in scripts) put_script(root, s, "invisible(NULL)")
+	res <- .capture(dw_run(action = "plan"))
+	df <- res$value
+	expect_equal(unique(df$node), c("gn", "cpd", "cpd/cm", "cpd/pt"))
+	expect_equal(df$kind, c("steps", "steps", "compare", "setup", "setup", "indicator", "indicator",
+	                        "indicator", "finish", "compare", "steps"))
+	# gn says `selects: indicators`, so one of its codes can be planned alone
+	df1 <- .capture(dw_run(sector = "gn", indicator = "XX_CODE", action = "plan"))$value
+	expect_equal(df1$kind, c("steps", "steps", "compare"))
+	expect_equal(unique(df1$indicators), "XX_CODE")
+	expect_length(trail(), 0L)
+})
+
+# ---------------------------------------------------------------------------
+# What runs, level by level (plan section 3.6)
+# ---------------------------------------------------------------------------
+
+test_that("each level runs what section 3.6 says, in order", {
+	root <- local_project()
+	whole <- run()$value
+	expect_equal(ran(), c("gn/01", "gn/02", "cpd/setup", "cm/setup", "cm/A", "cm/B", "cm/C", "cm/finish",
+	                      "pt/run", "cpd/finish"))
+	# the comparisons come after the node's steps and finish
+	st <- whole$steps
+	expect_equal(st$step, c("gn/01.R", "gn/02.R", "gn/dw_gn.csv", "cpd/setup.R", "cpd/cm/setup.R", "cpd/cm/A.R",
+	                        "cpd/cm/B.R", "cpd/cm/C.R", "cpd/cm/finish.R", "CPD/PT_CM.csv", "cpd/pt/run.R",
+	                        "cpd/finish.R"))
+	expect_true(all(st$status == "ok"))
+
+	reset_trail()
+	run(sector = "cpd")
+	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/A", "cm/B", "cm/C", "cm/finish", "pt/run", "cpd/finish"))
+
+	reset_trail()
+	res <- run(sector = "cpd", domain = "cm")$value
+	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/A", "cm/B", "cm/C", "cm/finish"))
+	expect_equal(res$nodes$node, "cpd/cm")
+
+	# an indicator with its own script: setups, its needs, then itself; no finish
+	reset_trail()
+	res <- run(indicator = "B")$value
+	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/A", "cm/B"))
+	expect_equal(given("cm/A")$codes, "A")
+	expect_equal(given("cm/B")$codes, "B")
+	expect_equal(given("cm/setup")$codes, c("A", "B"))
+	expect_equal(res$rows, .rows("B"), ignore_attr = TRUE)
+
+	# an indicator made by shared steps: the node's steps, given the code; no finish
+	reset_trail()
+	res <- run(sector = "gn", indicator = "GN_A")$value
+	expect_equal(ran(), c("gn/01", "gn/02"))
+	expect_equal(given("gn/01")$codes, "GN_A")
+	expect_equal(given("gn/02")$codes, "GN_A")
+	# the fresh rows are the ones just written, not the deposit's
+	expect_equal(res$rows, .rows("GN_A"), ignore_attr = TRUE)
+	# only the code that ran is compared, so the other is not reported removed
+	expect_equal(res$verdict, "clean")
+	cmp <- res$records$gn$comparisons[[1]]
+	expect_equal(cmp$summary$removed, 0)
+})
+
+test_that("several values: each node's setup runs once, each `needs` once, in plan order", {
+	root <- local_project()
+	run(indicator = c("C", "B"))
+	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/A", "cm/B", "cm/C"))
+
+	reset_trail()
+	run(indicator = c("B", "A"))
+	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/A", "cm/B"))
+
+	reset_trail()
+	run(sector = c("cpd", "gn"))
+	expect_equal(ran(), c("gn/01", "gn/02", "cpd/setup", "cm/setup", "cm/A", "cm/B", "cm/C", "cm/finish",
+	                      "pt/run", "cpd/finish"))
+
+	reset_trail()
+	run(sector = "cpd", domain = c("pt", "cm"))
+	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/A", "cm/B", "cm/C", "cm/finish", "pt/run"))
+
+	reset_trail()
+	res <- run(sector = "gn", indicator = c("GN_B", "GN_A"))$value
+	expect_equal(ran(), c("gn/01", "gn/02"))
+	expect_setequal(given("gn/02")$codes, c("GN_A", "GN_B"))
+	expect_equal(nrow(res$rows), 4L)
+
+	# a code with its own script and a code made by shared steps, in one call
+	reset_trail()
+	run(sector = c("gn", "cpd"), indicator = c("A", "GN_B"))
+	expect_equal(ran(), c("gn/01", "gn/02", "cpd/setup", "cm/setup", "cm/A"))
+})
+
+test_that("the finish is skipped on a run of some indicators, and after a failed domain", {
+	root <- local_project()
+	res <- run(indicator = "A")$value
+	expect_false("cm/finish" %in% ran())
+	expect_match(res$notes, 'dw_run\\(sector = "cpd", domain = "cm"\\) remakes it', all = FALSE)
+	expect_false("CPD/PT_CM.csv" %in% res$steps$step)
+
+	put_script(root, "cpd/pt/run.R", c(.step("pt/run"), 'stop("pt broke")'))
+	reset_trail()
+	res <- run(sector = "cpd")$value
+	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/A", "cm/B", "cm/C", "cm/finish", "pt/run"))
+	fin <- res$steps[res$steps$step == "cpd/finish.R", ]
+	expect_equal(fin$status, "skipped")
+	expect_equal(fin$message, "a domain of this sector failed")
+	expect_equal(res$verdict, "errors")
+	expect_equal(res$nodes$verdict[res$nodes$node == "cpd/pt"], "errors")
+	expect_equal(res$nodes$verdict[res$nodes$node == "cpd/cm"], "clean")
+})
+
+# ---------------------------------------------------------------------------
+# on_error, and the run state cleared whatever way a run ends
+# ---------------------------------------------------------------------------
+
+test_that("on_error = \"continue\" ends the node, logs the call stack, and goes on", {
+	root <- local_project()
+	put_script(root, "gn/01.R", c(.step("gn/01"), 'stop("gn broke")'))
+	log <- file.path(root, "logs", "run.txt")
+	res <- run(on_error = "continue", log_file = log)
+	expect_equal(ran(), c("gn/01", "cpd/setup", "cm/setup", "cm/A", "cm/B", "cm/C", "cm/finish", "pt/run", "cpd/finish"))
+	st <- res$value$steps
+	expect_equal(st$status[st$node == "gn"], c("error", "skipped", "skipped"))
+	expect_equal(st$message[st$step == "gn/01.R"], "gn broke")
+	expect_equal(res$value$verdict, "errors")
+	expect_match(res$messages, "Error in gn/01.R \\| Message: gn broke", all = FALSE)
+	txt <- readLines(log, encoding = "UTF-8")
+	expect_match(txt, "Error in gn/01.R", all = FALSE)
+	expect_match(txt, "call stack \\(most recent last\\)", all = FALSE)
+	expect_match(txt, "completed WITH ERRORS", all = FALSE)
+	# the stack is in the log, not on the console
+	expect_false(any(grepl("call stack \\(most", res$messages)))
+	expect_run_cleared()
+})
+
+test_that("on_error = \"stop\" logs the error, raises it again and clears the run", {
+	root <- local_project()
+	put_script(root, "cpd/cm/A.R", c(.step("cm/A"), 'dw_test_shared <- "made before the error"', 'stop("A broke")'))
+	log <- file.path(root, "logs", "run.txt")
+	wd <- getwd()
+	expect_error(.capture(dw_run(sector = "cpd", domain = "cm", on_error = "stop", quit_on_failure = FALSE,
+	                             log_file = log)), "A broke")
+	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/A"))
+	# the objects are still there for debugging
+	expect_equal(get("dw_test_shared", envir = globalenv()), "made before the error")
+	# the selection, the log_message() binding, the run state and the folder are cleared
+	expect_run_cleared()
+	expect_equal(getwd(), wd)
+	# the log is closed, and says where the run stopped
+	cons <- showConnections(all = FALSE)
+	expect_false(any(normalizePath(cons[, "description"], winslash = "/", mustWork = FALSE) ==
+	                 normalizePath(log, winslash = "/")))
+	txt <- readLines(log, encoding = "UTF-8")
+	expect_match(txt, "Error in cpd/cm/A.R \\| Message: A broke", all = FALSE)
+	expect_match(txt, "dw_run\\(\\) stopped at cpd/cm/A.R", all = FALSE)
+	# a later manual source() of a step inherits no selection
+	reset_trail()
+	.capture(source(file.path(root, "code", "gn", "02.R"), local = globalenv()))
+	expect_null(given("gn/02")$codes)
+	expect_equal(nrow(utils::read.csv(file.path(root, "sandbox", "gn", "dw_gn.csv"))), 4L)
+})
+
+test_that("an error before any step, inside the run, also clears it", {
+	root <- local_project()
+	# a step's dw_run() with a bad argument errors inside the outer run's step
+	put_script(root, "gn/01.R", c(.step("gn/01"), 'dw_run(action = "nonsense")'))
+	expect_error(.capture(dw_run(sector = "gn", on_error = "stop", quit_on_failure = FALSE, log_file = FALSE)),
+	             "must be \"export\", \"load\" or \"plan\"")
+	expect_run_cleared()
+})
+
+# ---------------------------------------------------------------------------
+# log_message(), the run log and the lines
+# ---------------------------------------------------------------------------
+
+test_that("log_message() is bound only when the project profile has none, and removed at the end", {
+	root <- local_project()
+	put_script(root, "gn/01.R", c(.step("gn/01"), 'log_message("a line from a step")'))
+	log <- file.path(root, "logs", "run.txt")
+	run(sector = "gn", log_file = log)
+	expect_match(readLines(log, encoding = "UTF-8"), "\\] a line from a step$", all = FALSE)
+	expect_false(exists("log_message", envir = globalenv(), inherits = FALSE))
+
+	# the project conductor's own log_message() is used, and kept
+	got <- character(0)
+	assign("log_message", function(msg) got <<- c(got, msg), envir = globalenv())
+	mine <- get("log_message", envir = globalenv())
+	run(sector = "gn", log_file = log)
+	expect_true("a line from a step" %in% got)
+	expect_identical(get("log_message", envir = globalenv()), mine)
+	expect_false(any(grepl("a line from a step", readLines(log, encoding = "UTF-8"))))
+})
+
+test_that("the run log: the default name, a path of one's own, or none; and the lines", {
+	root <- local_project()
+	res <- .capture(dw_run(sector = "gn", on_error = "continue", quit_on_failure = FALSE))
+	log <- file.path(root, "logs", "dw_run_nobranch_tester.txt")
+	expect_true(file.exists(log))
+	expect_equal(normalizePath(res$value$log_file, winslash = "/"), normalizePath(log, winslash = "/"))
+	txt <- readLines(log, encoding = "UTF-8")
+	expect_match(txt[1], "^\\[\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\] \U0001f680 Starting dw_run\\(sector = \"gn\"\\)$")
+	expect_match(txt[2], "User: tester \\| Mode: reviewer")
+	expect_match(txt, "\u25b6\ufe0f Running gn/01.R", all = FALSE)
+	expect_match(txt, "\u2705 Completed gn/01.R \\| Duration: ", all = FALSE)
+	expect_match(txt, "=== Sector gn ===", all = FALSE)
+	expect_match(txt, "\U0001f3af dw_run\\(\\) completed -- all outputs reproduce the canonical reference.", all = FALSE)
+	# the console has the same lines
+	expect_match(res$messages, "\u25b6\ufe0f Running gn/02.R", all = FALSE)
+
+	run(sector = "gn", log_file = "elsewhere/mine.txt")
+	expect_true(file.exists(file.path(root, "elsewhere", "mine.txt")))
+
+	unlink(file.path(root, "logs"), recursive = TRUE)
+	res <- run(sector = "gn", log_file = FALSE)
+	expect_false(dir.exists(file.path(root, "logs")))
+	expect_null(res$value$log_file)
+
+	# verbose = FALSE: the verdict still shows, the step lines do not
+	res <- .capture(dw_run(sector = "gn", on_error = "continue", quit_on_failure = FALSE, log_file = FALSE,
+	                       verbose = FALSE))
+	expect_false(any(grepl("Running gn/01.R", res$messages)))
+	expect_match(res$messages, "Run summary:", all = FALSE)
+})
+
+# ---------------------------------------------------------------------------
+# Nesting
+# ---------------------------------------------------------------------------
+
+test_that("a dw_run() inside a step uses the run's log and records, gives no verdict and never quits", {
+	root <- local_project()
+	put_script(root, "cpd/pt/run.R", c(.step("pt/run"), 'stop("pt broke")'))
+	put_script(root, "gn/02.R", c(.step("gn/02", "gn/dw_gn.csv", c("GN_A", "GN_B")),
+		'dw_test_nested <- dw_run(sector = "cpd", domain = "pt", on_error = "continue", quit_on_failure = TRUE)'))
+	quits <- integer(0)
+	local_mocked_bindings(.dw_run_quit = function(status) quits <<- c(quits, status))
+	log <- file.path(root, "logs", "run.txt")
+	res <- run(sector = "gn", log_file = log)$value
+	expect_equal(ran(), c("gn/01", "gn/02", "cpd/setup", "pt/run"))
+	nested <- get("dw_test_nested", envir = globalenv())
+	expect_true(nested$nested)
+	expect_null(nested$verdict)
+	expect_equal(nested$steps$step, c("cpd/setup.R", "cpd/pt/run.R"))
+	# the outer run has the nested steps, their records and their error
+	expect_true("cpd/pt/run.R" %in% res$steps$step)
+	expect_equal(res$verdict, "errors")
+	expect_setequal(res$nodes$node, c("gn", "cpd/pt"))
+	# the gn node is still gn's after the nested run: its comparison is gn's
+	expect_length(res$records$gn$comparisons, 1L)
+	# one log: one start line, the nested lines in it
+	txt <- readLines(log, encoding = "UTF-8")
+	expect_equal(sum(grepl("Starting dw_run", txt)), 1L)
+	expect_match(txt, "Error in cpd/pt/run.R", all = FALSE)
+	expect_equal(sum(grepl("Run summary:", txt)), 1L)
+	expect_length(quits, 0L)
+	expect_run_cleared()
+})
+
+test_that("a step that runs its own node again is stopped", {
+	root <- local_project()
+	put_script(root, "gn/01.R", c(.step("gn/01"), 'dw_run(sector = "gn")'))
+	res <- run(sector = "gn")$value
+	expect_equal(res$steps$status[1], "error")
+	expect_match(res$steps$message[1], "runs gn again, which would never end")
+	expect_equal(ran(), "gn/01")
+})
+
+# ---------------------------------------------------------------------------
+# Selections the plan cannot run, and plan rules: nothing runs
+# ---------------------------------------------------------------------------
+
+test_that("a selection the plan cannot run stops at the start, naming the node", {
+	root <- local_project()
+	stops <- function(..., pattern) {
+		e <- expect_error(.capture(dw_run(..., on_error = "continue", quit_on_failure = FALSE, log_file = FALSE)), pattern)
+		expect_envelope(e, "dw_run")
+		e
+	}
+	stops(sector = "xx", pattern = "\"xx\" is not a sector of the run plan")
+	stops(domain = "cm", pattern = "`domain` needs `sector`")
+	stops(sector = "cpd", domain = "fgm", pattern = "\"fgm\" is not a domain of cpd")
+	stops(sector = "gn", domain = "cm", pattern = "\"cm\" is not a domain of gn")
+	stops(sector = c("gn", "cpd"), domain = "cm", pattern = "\"gn\" has none of the domains asked for")
+	stops(indicator = "GN_A", pattern = "GN_A is not a per-indicator script in the run plan")
+	stops(sector = "gn", indicator = "A", pattern = "A is a per-indicator script of cpd/cm, which is not in the selection")
+	# a node that does not say `selects: indicators`: the calls that work
+	writeLines(setdiff(.PLAN, "    selects: indicators"), file.path(root, "run_plan.yml"))
+	e <- stops(sector = "gn", indicator = "GN_A", pattern = "gn does not say `selects: indicators`")
+	expect_match(conditionMessage(e), 'dw_run\\(sector = "gn"\\)')
+	expect_match(conditionMessage(e), 'dw_run\\(sector = "gn", indicator = "GN_A", action = "load"\\)')
+	# the same selection can still be read
+	got <- .capture(dw_run(sector = "gn", indicator = "GN_A", action = "load"))$value
+	expect_equal(unique(got$INDICATOR), "GN_A")
+	stops(sector = 1, pattern = "`sector` must be NULL or one or more names")
+	stops(action = "check", pattern = "action = \"check\" is not available yet")
+	e <- expect_error(dw_run(on_error = "maybe", quit_on_failure = FALSE), "`on_error` must be \"stop\" or \"continue\"")
+	expect_envelope(e, "dw_run")
+	expect_length(trail(), 0L)
+	expect_length(list.files(file.path(root, "sandbox"), recursive = TRUE), 0L)
+})
+
+test_that("the plan rules stop the run before anything runs", {
+	root <- local_project()
+	bad <- function(plan, pattern) {
+		writeLines(plan, file.path(root, "run_plan.yml"))
+		e <- expect_error(.capture(dw_run(on_error = "continue", quit_on_failure = FALSE, log_file = FALSE)), pattern)
+		expect_envelope(e, "dw_run")
+		expect_match(conditionMessage(e), "The run plan has \\d+ problems?, so nothing was run")
+		expect_length(trail(), 0L)
+	}
+	swap <- function(from, to) sub(from, to, .PLAN, fixed = TRUE)
+	bad(swap("gn/02.R]", "gn/03.R]"), "gn: steps: gn/03.R: the file does not exist")
+	put_script(root, "gn/02.do", "* a Stata step")
+	bad(swap("gn/02.R]", "gn/02.do]"), "gn/02.do: a Stata do-file; dw_run\\(\\) runs R steps only")
+	bad(append(.PLAN, c("      pt:", "        steps: [cpd/pt/run.R]"), after = match("        steps: [cpd/pt/run.R]", .PLAN)),
+	    "two siblings share the name \"pt\"")
+	bad(c(.PLAN, "  gn:", "    steps: [gn/01.R]"), "two siblings share the name \"gn\"")
+	bad(swap("needs: [A]", "needs: [Z]"), "cpd/cm: indicator B: needs Z, which is not an indicator of cpd/cm")
+	bad(swap("needs: [A]", "needs: [C]"), "needs C, which comes later in the list")
+	bad(swap("needs: [A]", "needs: [B]"), "cpd/cm: indicator B: needs itself")
+	bad(swap("{output: CPD/PT_CM.csv, reference: canonical, ", "{output: CPD/PT_CM.csv, "),
+	    "cpd/cm: compare\\[1\\]: has no `reference`")
+	bad(swap("{output: CPD/PT_CM.csv, reference: canonical, ", "{reference: canonical, "),
+	    "cpd/cm: compare\\[1\\]: has no `output`")
+	bad(swap("    selects: indicators", "    selects: everything"), "`selects` can only be `indicators`")
+	bad(swap("    selects: indicators", "    choose: indicators"), "gn: unknown key \"choose\"")
+	# the plan file itself
+	e <- expect_error(.capture(dw_run(plan = "nope.yml", quit_on_failure = FALSE)), "The run plan is not there")
+	expect_envelope(e, "dw_run")
+	# the project profile is not loaded
+	rm("projectFolder", envir = globalenv())
+	expect_error(.capture(dw_run(quit_on_failure = FALSE)), "`projectFolder` is not set")
+})
+
+test_that("the plan file: the argument, else the profile's dw_run_plan, else run_plan.yml", {
+	root <- local_project()
+	dir.create(file.path(root, "meta"))
+	writeLines(.PLAN[1:7], file.path(root, "meta", "plan_gn.yml"))
+	assign("dw_run_plan", "meta/plan_gn.yml", envir = globalenv())
+	df <- .capture(dw_run(action = "plan"))$value
+	expect_equal(unique(df$node), "gn")
+	df <- .capture(dw_run(action = "plan", plan = file.path(root, "run_plan.yml")))$value
+	expect_true("cpd/cm" %in% df$node)
+})
+
+# ---------------------------------------------------------------------------
+# Actions: plan and load
+# ---------------------------------------------------------------------------
+
+test_that("action = \"plan\" returns the steps invisibly and runs nothing", {
+	root <- local_project()
+	expect_invisible(suppressMessages(dw_run(sector = "cpd", domain = "cm", action = "plan")))
+	res <- .capture(dw_run(indicator = "B", action = "plan"))
+	df <- res$value
+	expect_s3_class(df, "data.frame")
+	expect_equal(df$step, c("cpd/setup.R", "cpd/cm/setup.R", "cpd/cm/A.R", "cpd/cm/B.R"))
+	expect_equal(df$kind, c("setup", "setup", "indicator", "indicator"))
+	expect_match(res$messages[1], "would run 4 step\\(s\\)")
+	expect_match(res$messages, "its finish was not run", all = FALSE)
+	expect_length(trail(), 0L)
+	expect_length(list.files(file.path(root, "sandbox"), recursive = TRUE), 0L)
+	expect_false(dir.exists(file.path(root, "logs")))
+	expect_run_cleared()
+})
+
+test_that("action = \"load\" reads the deposit, keeps the codes asked for, and writes nothing", {
+	root <- local_project()
+	before <- list.files(root, recursive = TRUE, all.files = TRUE)
+	x <- .capture(dw_run(sector = "gn", indicator = "GN_B", action = "load"))$value
+	expect_equal(x, .rows("GN_B"), ignore_attr = TRUE)
+	x <- .capture(dw_run(sector = "cpd", domain = "cm", action = "load"))$value
+	expect_equal(nrow(x), 6L)
+	x <- .capture(dw_run(indicator = c("C", "A"), action = "load"))$value
+	expect_setequal(unique(x$INDICATOR), c("A", "C"))
+	# a node with no output in the plan is said, not silently empty
+	w <- .capture(dw_run(sector = "cpd", action = "load"))
+	expect_match(w$warnings, "The plan lists no output for cpd, cpd/pt, so nothing of them was read", all = FALSE)
+	expect_equal(nrow(w$value), 6L)
+	expect_length(trail(), 0L)
+	expect_equal(list.files(root, recursive = TRUE, all.files = TRUE), before)
+})
+
+# ---------------------------------------------------------------------------
+# Verdicts
+# ---------------------------------------------------------------------------
+
+test_that("the verdict: clean, differs, and unverified when a node logged nothing or compared nothing", {
+	root <- local_project()
+	res <- run(sector = "cpd", domain = "cm")$value
+	expect_equal(res$verdict, "clean")
+	# every per-indicator output is logged by dw_run() itself, once
+	outs <- vapply(res$records[["cpd/cm"]]$outputs, function(r) basename(r$path), "")
+	expect_equal(outs, c("A.csv", "B.csv", "C.csv", "PT_CM.csv"))
+
+	# a domain whose step writes nothing logged no output
+	res <- run(sector = "cpd", domain = "pt")$value
+	expect_equal(res$verdict, "unverified")
+	expect_equal(res$nodes$reason, "logged no output")
+
+	# a per-indicator output without a reference: logged, compared with nothing
+	res <- run(indicator = "B")
+	expect_equal(res$value$verdict, "unverified")
+	expect_equal(res$value$nodes$reason, "compared nothing")
+	expect_match(res$messages, "1 node\\(s\\) logged no output or compared nothing \\(cpd/cm\\)", all = FALSE)
+
+	# the deposit moved: differs
+	utils::write.csv(transform(.rows(c("A", "B", "C")), OBS_VALUE = OBS_VALUE + 1),
+	                 file.path(root, "deposit", "CPD", "PT_CM.csv"), row.names = FALSE)
+	res <- run(sector = "cpd", domain = "cm")
+	expect_equal(res$value$verdict, "differs")
+	expect_match(res$messages, "1 output\\(s\\) DIFFER from the canonical reference", all = FALSE)
+})
+
+test_that("a run that compares its output with itself (producer mode) is unverified, not clean", {
+	root <- local_project(mode = "producer")
+	res <- run(indicator = "C")
+	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/C"))
+	expect_equal(res$value$verdict, "unverified")
+	expect_equal(res$value$records[["cpd/cm"]]$problems[[1]]$kind, "compare_skipped")
+	expect_match(res$messages, "COMPARE SKIPPED for C.csv: the output is its own reference", all = FALSE)
+})
+
+test_that("the project profile's dw_run_summary() is called when one sector ran, with its globals", {
+	root <- local_project()
+	assign("dw_created_files", character(0), envir = globalenv())
+	assign("dw_run_summary", function(sector, ...) {
+		assign("dw_test_summary", list(sector = sector, files = get("dw_created_files", envir = globalenv())),
+		       envir = globalenv())
+		"summary.json"
+	}, envir = globalenv())
+	res <- run(sector = "gn")
+	s <- get("dw_test_summary", envir = globalenv())
+	expect_equal(s$sector, "gn")
+	expect_equal(basename(s$files), "dw_gn.csv")
+	expect_match(res$messages, "Run summary JSON: summary.json", all = FALSE)
+	rm("dw_test_summary", envir = globalenv())
+	run()
+	expect_false(exists("dw_test_summary", envir = globalenv(), inherits = FALSE))
+})
+
+# ---------------------------------------------------------------------------
+# dw_run_indicators() and dw_run_scope()
+# ---------------------------------------------------------------------------
+
+test_that("dw_run_indicators() and dw_run_scope() give each step its node's selection", {
+	root <- local_project()
+	expect_null(dw_run_indicators())
+	run()
+	expect_null(given("gn/01")$codes)
+	expect_equal(given("gn/01")$scope, list(sector = "gn", domain = NULL, indicator = NULL))
+	expect_equal(given("cm/A")$codes, "A")
+	expect_equal(given("cm/A")$scope, list(sector = "cpd", domain = "cm", indicator = "A"))
+	expect_equal(given("cpd/setup")$scope, list(sector = "cpd", domain = NULL, indicator = NULL))
+
+	reset_trail()
+	run(sector = "cpd", domain = "cm")
+	expect_equal(given("cpd/setup")$scope, list(sector = "cpd", domain = "cm", indicator = NULL))
+	expect_equal(given("cm/setup")$scope, list(sector = "cpd", domain = "cm", indicator = NULL))
+
+	reset_trail()
+	run(sector = "gn", indicator = "GN_B")
+	expect_equal(given("gn/02")$scope, list(sector = "gn", domain = NULL, indicator = "GN_B"))
+	expect_null(dw_run_indicators())
+})
+
+test_that("verbose and debug: debug shows the selection and the codes; verbose = FALSE keeps dw_run_scope() quiet", {
+	root <- local_project()
+	res <- .capture(dw_run(sector = "gn", indicator = "GN_A", action = "plan", debug = TRUE))
+	expect_match(res$messages, "^\\[cso_toolkit.dw_run:debug\\] selection: indicator \\| nodes: gn \\(codes\\)", all = FALSE)
+	put_script(root, "gn/01.R", c(.step("gn/01"), "dw_test_shared <- dw_run_indicators(debug = TRUE)"))
+	res <- run(sector = "gn", indicator = "GN_A")
+	expect_match(res$messages, "^\\[cso_toolkit.dw_run_indicators:debug\\] node gn: GN_A$", all = FALSE)
+	expect_equal(get("dw_test_shared", envir = globalenv()), "GN_A")
+	expect_length(.capture(dw_run_indicators(debug = TRUE))$messages, 1L)
+
+	seen <- .dw_run_ctx$scope_seen
+	.dw_run_ctx$scope_seen <- NULL
+	withr::defer(.dw_run_ctx$scope_seen <- seen)
+	withr::local_envvar(DW_SCOPE_DOMAINS = "cm", DW_SCOPE_INDICATORS = "")
+	expect_length(.capture(dw_run_scope(verbose = FALSE))$messages, 0L)
+	dbg <- .capture(dw_run_scope(verbose = FALSE, debug = TRUE))$messages
+	expect_match(dbg, "^\\[cso_toolkit.dw_run_scope:debug\\] from DW_SCOPE_DOMAINS", all = FALSE)
+})
+
+test_that("outside a run, dw_run_scope() reads DW_SCOPE_*, says so the first time; dw_run() never reads them", {
+	root <- local_project()
+	seen <- .dw_run_ctx$scope_seen
+	.dw_run_ctx$scope_seen <- NULL
+	withr::defer(.dw_run_ctx$scope_seen <- seen)
+	withr::local_envvar(DW_SCOPE_DOMAINS = "iod, wt", DW_SCOPE_INDICATORS = "")
+	first <- .capture(dw_run_scope())
+	expect_equal(first$value, list(sector = NULL, domain = c("iod", "wt"), indicator = NULL))
+	expect_match(first$messages, "DW_SCOPE_DOMAINS = \"iod,wt\", DW_SCOPE_INDICATORS = \\(empty: everything\\)")
+	expect_length(.capture(dw_run_scope())$messages, 0L)
+	withr::local_envvar(DW_SCOPE_DOMAINS = "", DW_SCOPE_INDICATORS = "A,B")
+	again <- .capture(dw_run_scope())
+	expect_equal(again$value, list(sector = NULL, domain = NULL, indicator = c("A", "B")))
+	expect_length(again$messages, 1L)
+
+	# dw_run() ignores them: the whole domain runs
+	withr::local_envvar(DW_SCOPE_DOMAINS = "pt", DW_SCOPE_INDICATORS = "A")
+	run(sector = "cpd", domain = "cm")
+	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/A", "cm/B", "cm/C", "cm/finish"))
+	expect_equal(given("cm/setup")$scope$indicator, NULL)
+})
+
+# ---------------------------------------------------------------------------
+# The checkout, steps in the global environment, and the quit
+# ---------------------------------------------------------------------------
+
+test_that("a checkout that moved since the profile was sourced stops the run; a profile without the fields skips the check", {
+	skip_if(Sys.which("git") == "", "git is not installed")
+	root <- local_project()
+	writeLines(c("sandbox/", "deposit/", "logs/"), file.path(root, ".gitignore"))
+	test_git(root, "init", "-q")
+	test_git(root, "checkout", "-q", "-b", "main")
+	test_git(root, "add", "-A")
+	test_git(root, "commit", "-q", "-m", "first")
+	sha <- test_git(root, "rev-parse", "HEAD")
+	assign("repoBranch", "main", envir = globalenv())
+	assign("repoCommit", substr(sha, 1, 7), envir = globalenv())
+	res <- run(sector = "gn", log_file = file.path(root, "logs", "run.txt"))
+	expect_equal(ran(), c("gn/01", "gn/02"))
+	expect_match(readLines(file.path(root, "logs", "run.txt"), encoding = "UTF-8")[2],
+	             sprintf("Branch: main \\| Commit: %s", substr(sha, 1, 7)))
+
+	reset_trail()
+	assign("repoCommit", "0000000", envir = globalenv())
+	e <- expect_error(.capture(dw_run(sector = "gn", quit_on_failure = FALSE, log_file = FALSE)),
+	                  "The checkout moved since the project profile was sourced \\(its commit\\)")
+	expect_envelope(e, "dw_run")
+	expect_length(trail(), 0L)
+	assign("repoCommit", substr(sha, 1, 7), envir = globalenv())
+	assign("repoBranch", "other", envir = globalenv())
+	expect_error(.capture(dw_run(sector = "gn", action = "plan")), "\\(its branch\\)")
+	# load reads only; it does not check
+	expect_equal(nrow(.capture(dw_run(sector = "gn", action = "load"))$value), 4L)
+
+	rm(list = c("repoBranch", "repoCommit"), envir = globalenv())
+	res <- run(sector = "gn")
+	expect_equal(ran(), c("gn/01", "gn/02"))
+	expect_match(res$messages, "sets neither repoBranch nor repoCommit, so the check that the checkout has not moved was skipped",
+	             all = FALSE)
+})
+
+test_that("steps run in the global environment, from the repository root", {
+	root <- local_project()
+	put_script(root, "gn/01.R", c(.step("gn/01"), "dw_test_shared <- getwd()"))
+	put_script(root, "gn/02.R", c(.step("gn/02", "gn/dw_gn.csv", c("GN_A", "GN_B")),
+	                              'dw_test_trail[[length(dw_test_trail)]]$shared <- dw_test_shared'))
+	wd <- getwd()
+	run(sector = "gn")
+	expect_equal(normalizePath(given("gn/02")$shared, winslash = "/"), root)
+	expect_equal(getwd(), wd)
+})
+
+test_that("quit_on_failure: only an outermost, unattended run that is not clean quits, after clearing the run", {
+	expect_true(.dw_run_should_quit("errors", TRUE, nested = FALSE, is_interactive = FALSE))
+	expect_true(.dw_run_should_quit("differs", TRUE, nested = FALSE, is_interactive = FALSE))
+	expect_true(.dw_run_should_quit("unverified", TRUE, nested = FALSE, is_interactive = FALSE))
+	expect_false(.dw_run_should_quit("clean", TRUE, nested = FALSE, is_interactive = FALSE))
+	expect_false(.dw_run_should_quit("errors", FALSE, nested = FALSE, is_interactive = FALSE))
+	expect_false(.dw_run_should_quit("errors", TRUE, nested = TRUE, is_interactive = FALSE))
+	expect_false(.dw_run_should_quit("errors", TRUE, nested = FALSE, is_interactive = TRUE))
+	expect_false(.dw_run_should_quit(NULL, TRUE, nested = FALSE, is_interactive = FALSE))
+
+	root <- local_project()
+	quits <- integer(0)
+	at_quit <- NULL
+	local_mocked_bindings(.dw_run_quit = function(status) {
+		quits <<- c(quits, status)
+		at_quit <<- list(log_message = exists("log_message", envir = globalenv(), inherits = FALSE),
+		                 active = isTRUE(.dw_run_state_read()$active))
+	})
+	.capture(dw_run(sector = "gn", on_error = "continue", quit_on_failure = TRUE, log_file = FALSE))
+	expect_length(quits, 0L)
+	put_script(root, "gn/01.R", c(.step("gn/01"), 'stop("gn broke")'))
+	.capture(dw_run(sector = "gn", on_error = "continue", quit_on_failure = TRUE, log_file = FALSE))
+	expect_equal(quits, 1L)
+	expect_false(at_quit$log_message)
+	expect_false(at_quit$active)
+})
+
+test_that("the run's records mirror into the project profile's globals that exist", {
+	root <- local_project()
+	assign("dw_created_files", character(0), envir = globalenv())
+	assign("dw_compare_log", list(), envir = globalenv())
+	run(sector = "gn")
+	expect_equal(basename(get("dw_created_files", envir = globalenv())), "dw_gn.csv")
+	expect_length(get("dw_compare_log", envir = globalenv()), 1L)
+	expect_false(exists("dw_repro_problems", envir = globalenv(), inherits = FALSE))
+})
