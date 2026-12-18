@@ -1,4 +1,4 @@
-# `dw_run()`: plan, 18 December 2026 (v2, after red-team review)
+# `dw_run()`: plan, 18 December 2026 (v3: v2 after red-team review, plus the check action)
 
 Status: **draft for review**. Nothing is implemented. Design issue: #462. Handbook background: "Wiring the run" (#461). v2 folds in the red-team review of v1: see §8 for what changed and why.
 
@@ -140,7 +140,8 @@ dw_run(indicator = "PT_F_20-24_MRD_U18_TND") # finds cpd/cm through the plan and
 dw_run(sector = c("gn", "ed"))
 dw_run(sector = "gn", action = "load")       # read the deposited outputs, run nothing
 dw_run(indicator = "ED_ANAR_L02", action = "load")
-dw_run(action = "plan")                      # check every file, list what would run
+dw_run(action = "plan")                      # dry run: validate, list what would run
+dw_run(sector = "cpd", action = "check")     # code, deposit, plan and register agree? metadata complete?
 dw_run_indicators()                          # inside a step: the codes asked for, or NULL
 dw_indicator_register(csv = "01_dw_prep/010_metadata/indicator_register.csv")
 ```
@@ -150,7 +151,7 @@ The arguments:
 | Argument | Default | Meaning |
 |---|---|---|
 | `sector`, `domain`, `indicator` | `NULL` | The selection. `domain` needs `sector`, unless `indicator` finds it. |
-| `action` | `"export"` | `"export"`, `"load"` or `"plan"`. |
+| `action` | `"export"` | `"export"`, `"load"`, `"plan"` or `"check"`. |
 | `on_error` | `if (interactive()) "stop" else "continue"` | §3.6. |
 | `plan` | `<projectFolder>/run_plan.yml` | The plan file. |
 | `log_file` | `NULL` | `NULL` derives `logs/dw_run_log_<branch>_<user>.txt`; a path overrides it; `FALSE` turns the log off. |
@@ -236,6 +237,46 @@ This control means the register cannot quietly go stale: the run proves what the
 - **JSON summary.** When one sector ran and the profile defines `dw_run_summary()`, it is called, as today. Once the records are per node, `dw_run_summary` can move into the toolkit and write one JSON per sector for any run (§6, step 4).
 - **The return value.** `dw_run()` returns, invisibly, a list: the steps with their status and duration, the records and the verdict for each node, the overall verdict, and, for a single-indicator run, the fresh rows.
 
+### 3.9 `action = "check"`: how complete are the register and its metadata
+
+`plan` is the dry run: it answers "what would this call run?". `check` answers a different question: are the code, the deposit, the plan and the register telling the same story, and how complete is each indicator's metadata? It runs nothing. It works on the same selection as any call (whole, sector, domain, indicator), prints a summary for each sector, and returns the full report invisibly as a data frame, one row per finding.
+
+**1. Scripts against the register (static, a heuristic).**
+- It scans the selected steps and scripts for string literals that are codes in the codelist or the register, or that look like codes (upper-case segments joined by `_`, such as `PT_F_20-24_MRD_U15`).
+- It reports:
+  - a code that a script names but the register does not;
+  - a code that a script names but that is registered under another sector or domain;
+  - a code-shaped literal that is in neither the codelist nor the register.
+- The report says what this scan cannot see: codes built at run time, or read from a mapping file or from the source data. ed, for example, maps UIS codes through `ed_uis_unicef_ind.csv`.
+
+**2. The deposit against the register (reliable for what is published now).** It reads each selected node's `output` files from the canonical deposit and compares their INDICATOR values with the register:
+- a published code that is not registered: **error**;
+- an `active` code that is not published: **warning**;
+- a `retired` code that is still published: **warning**.
+
+**3. The register against the plan:** the rules of §3.7.
+
+**4. Metadata completeness.** A schema file next to the register, `indicators/_schema.yml`, lists the fields an entry may have, the ones it must have, and their allowed values.
+- The toolkit's template schema has only the core fields of §3.2. A repository adds its own; DW-Production would add its results-based-management (RBM) fields.
+- `check` reports, for each sector, the number of indicators, the share with each field filled, and the codes that are missing a required field.
+- `required` is what the run's validation (§3.7) enforces. `expected` fields are reported but never fail a run, so a sector can fill them in over time.
+
+```yaml
+# 01_dw_prep/010_metadata/indicators/_schema.yml
+fields:
+  status:   {required: true, values: [active, pending, retired]}
+  dataflow: {required: true}
+  output:   {required: true}
+  lead:     {required: true}
+  domain:   {required: when the sector has domains}
+  # results-based management fields: named by DW-Production (D11)
+  sdg_indicator:  {expected: true}           # e.g. 3.2.1
+  sp_result:      {expected: true}           # Strategic Plan result the indicator reports on
+  unit:           {expected: true}
+```
+
+With `strict = TRUE`, any error makes `check` stop. For an unattended run (`quit_on_failure`) or a CI step, that means exit status 1.
+
 ## 4. Decisions
 
 v2 values. A decision is settled once JP agrees.
@@ -252,6 +293,8 @@ v2 values. A decision is settled once JP agrees.
 | D8 | Records | `dw_log_output` and `dw_log_compare` move into the toolkit now; an output with no comparison is unverified | No dependence on DW's globals; closes the false clean. |
 | D9 | Stata (`.do`) steps | Not in v1 | No active runner line uses one. |
 | D10 | Where the plan lives | `run_plan.yml` at the repository root; `plan =` for another | The first file a reader looks for. |
+| D11 | Which RBM fields, and which are required | **JP to name them.** The candidates in §3.9 are placeholders | The toolkit offers the mechanism; the fields belong to DW-Production. |
+| D12 | Dry run and check | Two actions: `plan` (what would run) and `check` (are code, deposit, plan and register consistent; how complete is the metadata) | Different questions; `check` reads the deposit, `plan` does not. **JP, 18 Dec.** |
 
 ## 5. The toolkit work (R, one PR into `develop`)
 
@@ -284,6 +327,7 @@ v2 values. A decision is settled once JP agrees.
   Every test passes `quit_on_failure = FALSE`.
 - **Parity.** R only. Python and Stata are registered as gaps for the four new functions, as the parity rules require. The coverage notes go in `book/_data/coverage.json`, owned by "Profiles and the mode switch".
 - **Handbook.** A subsection "`dw_run()`: one runner for every level" in "Wiring the run", with generated badges, covering the plan, the register and its CSV, the calls, the actions, single-indicator runs, the records and verdicts. The existing subsections keep describing DW-Production's runner as it is, and say that `dw_run()` replaces `run_r()`.
+- **The check action** (§3.9): the script scan, the deposit comparison and the completeness report, with tests for each finding type and for `strict`. The template schema is `templates/run/indicators/_schema.yml`.
 - **NEWS.** An "Added" entry.
 - **Done means:**
   - the new tests and the full R suite pass;
@@ -333,3 +377,4 @@ v2 values. A decision is settled once JP agrees.
 | `on_error`, stop in RStudio and continue unattended | Catching every error lost the traceback and the objects needed for debugging. |
 | `dw_log_output` and `dw_log_compare` move into the toolkit; output without a comparison is unverified | v1 depended on DW's private globals and kept the runner's false clean. |
 | The output rule is "an output belongs to one node" | v1's "every output is unique per node" was wrong: many indicators share one file. |
+| v3: `action = "check"` and a schema file for metadata completeness, including RBM fields | JP, 18 Dec: check that the indicators in the scripts are registered, and how complete each indicator's metadata is. |
