@@ -1,0 +1,69 @@
+# run_plan.yml -- what dw_run() runs, and in what order (cso-toolkit #462)
+#
+# dw_run() is one function for every level of the pipeline: the whole plan,
+# one sector, one domain of a sector, some indicators or one indicator. This
+# file holds all the wiring. Comment out a line or a block to turn that part
+# off. dw_run(action = "plan") checks the file and lists what a call would
+# run, without running anything.
+#
+# Where the file lives: dw_run() reads the `plan` argument, else the project
+# profile's `dw_run_plan`, else <projectFolder>/run_plan.yml. Paths in it are
+# relative to the repository root (projectFolder), so the file can move
+# without edits.
+#
+# Every value is read as text: `012`, `1.10` and `no` stay as written.
+#
+# The names below (gn, cpd, cm, pt and the scripts) are placeholders; take
+# yours from the code.
+
+code_root: code                          # step and script paths are relative to this
+
+sectors:
+
+  # A sector whose steps make every indicator of the sector.
+  gn:
+    steps:                               # the node's own work, in order
+      - gn/01_gn_get_data.R
+      - gn/02_gn_aggregate.R
+    # `selects: indicators` says that these steps read dw_run_indicators()
+    # and keep only the codes asked for, so dw_run(sector = "gn",
+    # indicator = "<code>") can run one code. Leave it out if the steps do
+    # not; the sector can still be run whole.
+    selects: indicators
+    compare:                             # dw_run() logs and compares these itself
+      - output: gn/dw_gn.csv             # relative to the working-data root, dw_root("wrk")
+        reference: canonical             # the same file in the canonical deposit; or a path
+        by: [INDICATOR, REF_AREA, TIME_PERIOD, SEX]
+        numeric_value_cols: [OBS_VALUE]  # optional, as are value_cols, tol, label
+        indicator_col: INDICATOR         # optional; the column that holds the code (default INDICATOR)
+
+  # A sector with domains: each domain is a node of its own.
+  cpd:
+    setup: [cpd/0_cpd_dataflow.R]        # runs whenever anything under cpd runs
+    domains:
+      cm:
+        setup: [cpd/cm/00_cm_setup.R]    # runs whenever anything under cm runs
+        indicators:                      # one script per indicator; run order = list order
+          - {code: PT_F_20-24_MRD_U15,     script: cpd/cm/PT_F_20-24_MRD_U15_dw.R,     output: CPD/cm/PT_F_20-24_MRD_U15.csv}
+          - {code: PT_F_20-24_MRD_U18_PRJ, script: cpd/cm/PT_F_20-24_MRD_U18_PRJ_dw.R, output: CPD/cm/PT_F_20-24_MRD_U18_PRJ.csv}
+          # `needs` names codes of this node that must run first, listed earlier.
+          # `reference` and `by` (and the other compare settings) compare the
+          # script's output too; dw_run() logs every per-indicator output either way.
+          - {code: PT_F_20-24_MRD_U18_TND, script: cpd/cm/PT_F_20-24_MRD_U18_TND_dw.R, output: CPD/cm/PT_F_20-24_MRD_U18_TND.csv,
+             needs: [PT_F_20-24_MRD_U18_PRJ], reference: canonical, by: [REF_AREA, TIME_PERIOD]}
+        finish: [cpd/cm/00_cm_assemble.R] # the assembly: after a full run of the node only
+        compare:
+          - {output: CPD/PT_CM.csv, reference: canonical, by: [INDICATOR, REF_AREA, TIME_PERIOD]}
+      pt:
+        steps: [cpd/pt/00_run_pt.R]      # an existing sector conductor as a single step
+
+# The parts of a node (a sector, or a domain of one), in the order they run:
+#   setup       runs whenever anything under the node runs
+#   steps       the node's own work (multi-indicator scripts, or an existing conductor)
+#   indicators  per-indicator scripts {code, script, output}, optional needs and compare settings
+#   finish      the assembly; after a full run only, and only if no domain of the node failed
+#   compare     outputs dw_run() logs and compares itself: {output, reference, by}, optional
+#               numeric_value_cols, value_cols, tol, label, indicator_col
+# A sector runs its setup, steps and indicators, then each domain in order,
+# then its finish and its compare. Steps run with source() in the global
+# environment, from the repository root. Only .R steps run for now.
