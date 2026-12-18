@@ -317,6 +317,13 @@
       "verbose = NULL",
       "debug = NULL"
     ],
+    "dw_indicator_register": [
+      "dir = NULL",
+      "write = FALSE",
+      "strict = FALSE",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
     "dw_is_canonical": [
       "path",
       "debug = NULL"

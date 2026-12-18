@@ -50,6 +50,7 @@
   "dw_deposit.R" = quote(dw_check_deposit(file.path(W, "dep", "a.csv"), file.path(W, "dep"), "inputs",
                                           stop_on_fail = FALSE, verbose = FALSE)),
   "dw_groupings.R" = quote(dw_groupings(verbose = FALSE)),
+  "dw_indicator_register.R" = quote(dw_indicator_register(file.path(W, "meta"), write = TRUE, verbose = FALSE)),
   "dw_io.R" = quote(dw_isid(x, "REF_AREA", verbose = FALSE)),
   "dw_log.R" = quote(dw_log_compare(file.path(W, "obs.csv"), file.path(W, "obs.csv"),
                                     by = c("REF_AREA", "TIME_PERIOD"), verbose = FALSE)),
@@ -162,6 +163,13 @@ test_that("each R file runs, sourced with only zzz.R, dw_io.R and the files in i
   writeLines(c("dir.create(teamsWrkData, recursive = TRUE, showWarnings = FALSE)",
                "utils::write.csv(data.frame(REF_AREA = 'A'), file.path(teamsWrkData, 'run_out.csv'), row.names = FALSE)"),
              file.path(W, "run", "step.R"))
+  # A one-sector indicator register, for dw_indicator_register().
+  dir.create(file.path(W, "meta", "register"), recursive = TRUE)
+  writeLines(c("fields:", "  name: {file: master, required: true, csv: NAME}",
+               "  status: {file: master, required: true, csv: STATUS}"),
+             file.path(W, "meta", "register", "_schema.yml"))
+  writeLines(c("indicators:", "  XX_ONE: {name: One, status: active}"),
+             file.path(W, "meta", "register", "xx.yml"))
 
   spec <- file.path(W, "spec.rds")
   saveRDS(list(src = src, work = W, toolkit_root = normalizePath(file.path(src, "..", ".."), winslash = "/"),
