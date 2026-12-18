@@ -1,0 +1,57 @@
+{
+  "id": "run_plan_levels",
+  "title": "dw_run runs what the run plan lists at each level (whole, domain, an indicator with its own script, an indicator made by shared steps), in order, gives each step its codes, plans and loads without running, and refuses a selection the plan cannot run; dw_run_scope outside a run reads DW_SCOPE_*",
+  "surface": [
+    "dw_run",
+    "dw_run_indicators",
+    "dw_run_scope"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "whole": {
+      "steps": ["gn/01:", "cpd/setup:", "cm/setup:", "cm/A:A", "cm/B:B", "cm/finish:"],
+      "verdict": "clean"
+    },
+    "domain": {
+      "steps": ["cpd/setup:", "cm/setup:", "cm/A:A", "cm/B:B", "cm/finish:"],
+      "verdict": "clean",
+      "scope_domain": "cm"
+    },
+    "indicator_own_script": {
+      "steps": ["cpd/setup:A+B", "cm/setup:A+B", "cm/A:A", "cm/B:B"],
+      "verdict": "unverified"
+    },
+    "indicator_shared_steps": {
+      "steps": ["gn/01:GN_A"],
+      "verdict": "clean"
+    },
+    "plan_kinds": ["setup", "setup", "indicator", "indicator"],
+    "plan_steps": ["cpd/setup.R", "cpd/cm/setup.R", "cpd/cm/A.R", "cpd/cm/B.R"],
+    "load_rows": 2,
+    "load_codes": ["GN_B"],
+    "unrunnable_refused": true,
+    "unrunnable_envelope": true,
+    "scope_outside": {
+      "sector_null": true,
+      "domain": ["cm", "pt"],
+      "indicator_null": true
+    },
+    "indicators_outside_null": true
+  },
+  "languages": [
+    "r"
+  ],
+  "gaps": {
+    "python": {
+      "issue": "#462",
+      "reason": "dw_run() is built in R first, for the DW-Production pilot; Python follows after the pilot."
+    },
+    "stata": {
+      "issue": "#462",
+      "reason": "dw_run() is built in R first, for the DW-Production pilot; Stata follows after Python."
+    }
+  },
+  "notes": "A repository in the work folder: gn, whose one shared step makes GN_A and GN_B and says `selects: indicators`; cpd, with a setup and a domain cm with a setup, two per-indicator scripts (B needs A), a finish and a compare block; a deposit that a full run reproduces. Each step records its name and the codes dw_run_indicators() gives it. A run of B runs A first and no finish, and compares nothing, so it is unverified. A run of GN_A gives the shared step that code and compares that code only. GN_A without its sector is not a per-indicator script, so the run is refused before anything runs. Outside a run, dw_run_scope() reads DW_SCOPE_DOMAINS = \"cm, pt\" and an empty DW_SCOPE_INDICATORS.",
+  "divergences": {}
+}
