@@ -1,0 +1,27 @@
+# An example of RDM's records, in the shape of unicefdata's
+# metadata/current/_unicefdata_indicators.yaml: records keyed by code under
+# `indicators:`. Replace this file with a frozen copy of the real one, and
+# write down where and when it came from.
+_metadata:
+  source: example
+indicators:
+  XX_EXAMPLE:
+    code: XX_EXAMPLE
+    name: Percentage of children with the example characteristic
+    definition: Percentage of children under 5 years of age with the example characteristic
+    numerator: Number of children under 5 years of age with the example characteristic
+    denominator: Number of children under 5 years of age
+    custodian: Example custodian
+    sector: Example sector
+    domain: Example domain
+    subdomain: Example subdomain
+    aggregation_method: Weighted average
+    sdg_target: '5.3.1'
+    sp_indicator: '2.2'
+    indicator_type: Outcome
+    is_sdg: true
+    is_sowc: true
+    is_countdown2030: false
+    is_unicef_custodian: true
+    is_emergency: false
+    is_covid: false
