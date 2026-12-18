@@ -93,11 +93,11 @@ comparison that could not be made is recorded as a problem: \code{kind} is
 wrong).
 
 Each record is appended to a global of the same purpose in the global
-environment, when the profile has created it: a comparison to
-\code{dw_compare_log}, a problem to \code{dw_repro_problems}. DW-Production's runner
-gives its verdict from these globals; the toolkit never creates them.
-While a toolkit run is on, the record also goes into the run's own state,
-with the node that is running.
+environment, when the project profile has created it: a comparison to
+\code{dw_compare_log}, a problem to \code{dw_repro_problems}. DW-Production's
+project conductor gives its verdict from these globals; the toolkit never
+creates them. While a toolkit run is on, the record also goes into the
+run's own state, with the node that is running.
 }
 
 \section{Warnings}{
@@ -116,7 +116,7 @@ x <- data.frame(REF_AREA = c("AAA", "BBB"), TIME_PERIOD = 2020,
 utils::write.csv(x, deposit, row.names = FALSE)
 utils::write.csv(x, out, row.names = FALSE)
 
-# A profile creates the run's records; the helper appends to them.
+# A project profile creates the run's records; the helper appends to them.
 dw_compare_log <- list()
 dw_repro_problems <- list()
 keys <- c("REF_AREA", "TIME_PERIOD")

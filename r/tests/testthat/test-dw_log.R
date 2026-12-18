@@ -1,17 +1,17 @@
-# dw_log_output() and dw_log_compare(), ported from DW-Production's profile
-# (#462). The profile's own copies, at 4afab04, are kept verbatim in
+# dw_log_output() and dw_log_compare(), ported from DW-Production's project
+# profile (#462). The project profile's own copies, at 4afab04, are kept verbatim in
 # fixtures/dw_log/profile_dw_log_4afab04.R. The first test runs them and the
 # toolkit's on the same inputs and checks that both keep the same records,
-# give the runner the same counts and print the same lines, apart from the
+# give the project conductor the same counts and print the same lines, apart from the
 # envelope and the Why and Fix lines. The others cover what the toolkit
-# adds: the key checks (#455), which the profile's copy does not make; the
+# adds: the key checks (#455), which the project profile's copy does not make; the
 # globals mirrored only when they exist, in the global environment; the run
 # state; the run log; and the messages and errors.
 
 .LOG_GLOBALS <- c("dw_created_files", "dw_compare_log", "dw_repro_problems", "dw_output_records")
 KEYS <- c("REF_AREA", "TIME_PERIOD")
 
-# The profile's four globals, created empty in the global environment as the
+# The project profile's four globals, created empty in the global environment as the
 # profile creates them (only those in `which`), and put back as they were
 # when the test ends.
 local_log_globals <- function(which = .LOG_GLOBALS, .frame = parent.frame()) {
@@ -31,7 +31,7 @@ local_log_globals <- function(which = .LOG_GLOBALS, .frame = parent.frame()) {
 }
 log_globals <- function() mget(.LOG_GLOBALS, envir = globalenv(), ifnotfound = list(NULL))
 
-# A global log_message(), as a runner binds it, removed (or restored) after the test.
+# A global log_message(), as a project conductor binds it, removed (or restored) after the test.
 local_log_message <- function(fun, .frame = parent.frame()) {
 	genv <- globalenv()
 	old <- if (exists("log_message", envir = genv, inherits = FALSE)) list(get("log_message", envir = genv)) else NULL
@@ -64,7 +64,7 @@ local_run_state <- function(.frame = parent.frame()) {
 	list(value = value, messages = msgs, warnings = warns)
 }
 
-# The profile's helpers, sourced from the fixture into an environment of
+# The project profile's helpers, sourced from the fixture into an environment of
 # their own, where their four registries live and their `<<-` writes. The
 # profile calls dw_diff_profile(), the old name of dw_profile_diff(): bound
 # here to the new name, so that the old name's warning stays out.
@@ -112,7 +112,7 @@ CUR <- data.frame(REF_AREA = c("AAA", "BBB", "CCC", "EEE"), INDICATOR = "XX_IND"
 	invisible(NULL)
 }
 
-# The runner's counts (run_DW-Production.R at 4afab04).
+# The project conductor's counts (run_DW-Production.R at 4afab04).
 .counts <- function(created, compare, problems) list(
 	outputs = length(created), comparisons = length(compare),
 	differing = sum(vapply(compare, function(x) (x$summary$added + x$summary$removed + x$summary$changed) > 0,
@@ -122,7 +122,7 @@ CUR <- data.frame(REF_AREA = c("AAA", "BBB", "CCC", "EEE"), INDICATOR = "XX_IND"
 # A comparison record without its time stamp.
 .no_time <- function(log) lapply(log, function(x) { x$summary$completed_at <- NULL; x })
 
-# The lines in substance: no envelope, and neither the profile's "action:"
+# The lines in substance: no envelope, and neither the project profile's "action:"
 # lines nor the toolkit's Why and Fix lines.
 .substance <- function(lines) {
 	lines <- gsub("[cso_toolkit.dw_log_output] ", "", lines, fixed = TRUE)
@@ -130,7 +130,7 @@ CUR <- data.frame(REF_AREA = c("AAA", "BBB", "CCC", "EEE"), INDICATOR = "XX_IND"
 	lines[!grepl("^!!!   (action|Why|Fix):", lines)]
 }
 
-test_that("the same inputs give the profile's records, counts and lines", {
+test_that("the same inputs give the project profile's records, counts and lines", {
 	W <- .log_files(local_tempdir(), big = TRUE)
 	withr::local_options(dw.verbose = TRUE, dw.debug = FALSE)
 	local_run_state()
@@ -168,14 +168,14 @@ test_that("the same inputs give the profile's records, counts and lines", {
 	for (w in t$warnings) expect_envelope(w, "dw_log_compare")
 })
 
-test_that("a missing or repeated key is not compared, unlike the profile's copy (#455)", {
+test_that("a missing or repeated key is not compared, unlike the project profile's copy (#455)", {
 	W <- .log_files(local_tempdir())
 	withr::local_options(dw.verbose = FALSE)
 	local_run_state()
 	prof <- .profile_helpers()
 	f <- function(n) file.path(W, n)
 
-	# The profile's copy drops SEX from the key and compares on the rest.
+	# The project profile's copy drops SEX from the key and compares on the rest.
 	suppressMessages(suppressWarnings(prof$dw_log_compare(f("cur.csv"), f("ref.csv"), by = c(KEYS, "SEX"))))
 	expect_length(prof$dw_compare_log, 1L)
 	expect_length(prof$dw_repro_problems, 0L)
@@ -197,7 +197,7 @@ test_that("a missing or repeated key is not compared, unlike the profile's copy 
 	expect_match(alert, "!!!   Fix: ")
 	expect_length(r$warnings, 0L)
 
-	# A key on several rows: the profile's copy joins every pair; the toolkit's compares nothing.
+	# A key on several rows: the project profile's copy joins every pair; the toolkit's compares nothing.
 	suppressMessages(suppressWarnings(prof$dw_log_compare(f("cur.csv"), f("ref.csv"), by = "TIME_PERIOD")))
 	expect_length(prof$dw_compare_log, 2L)
 	r <- .capture(dw_log_compare(f("cur.csv"), f("ref.csv"), by = "TIME_PERIOD"))
@@ -241,8 +241,8 @@ test_that("each global is appended to only when it exists, and never created", {
 	}
 })
 
-test_that("the runner's reset and collect see every conductor's records", {
-	# run_DW-Production.R at 4afab04: before each conductor, run_r() resets
+test_that("the project conductor's reset and collect see every sector conductor's records", {
+	# run_DW-Production.R at 4afab04: before each sector conductor, run_r() resets
 	# three registries with `<<-`; after it, it collects them with get0() from
 	# the global environment into the run totals. dw_output_records is not reset.
 	W <- .log_files(local_tempdir())
@@ -251,9 +251,9 @@ test_that("the runner's reset and collect see every conductor's records", {
 	local_log_globals()
 	f <- function(n) file.path(W, n)
 	# run_r() lives in an environment whose parent is the global one, as the
-	# runner's does, so its `<<-` reaches the globals.
-	runner <- new.env(parent = globalenv())
-	totals <- runner$totals <- new.env()
+	# project conductor's does, so its `<<-` reaches the globals.
+	project <- new.env(parent = globalenv())
+	totals <- project$totals <- new.env()
 	totals$created <- character(0); totals$compare <- list(); totals$problems <- list()
 	run_r <- local(function(conductor) {
 		dw_created_files <<- character(0)
@@ -266,7 +266,7 @@ test_that("the runner's reset and collect see every conductor's records", {
 		                                         ifnotfound = list()))
 		totals$problems <- c(totals$problems, get0("dw_repro_problems", envir = globalenv(), inherits = FALSE,
 		                                           ifnotfound = list()))
-	}, envir = runner)
+	}, envir = project)
 	conductor_a <- function() {
 		dw_log_output(f("same.csv"))
 		dw_log_compare(f("same.csv"), f("ref.csv"), by = KEYS, numeric_value_cols = "OBS_VALUE")
@@ -286,7 +286,7 @@ test_that("the runner's reset and collect see every conductor's records", {
 		expect_length(get("dw_created_files", envir = globalenv()), 1L)
 		run_r(conductor_b)
 	})
-	# The globals hold the last conductor's records; the totals hold both.
+	# The globals hold the last sector conductor's records; the totals hold both.
 	expect_identical(get("dw_created_files", envir = globalenv()), f("cur.csv"))
 	expect_identical(totals$created, c(f("same.csv"), f("cur.csv")))
 	expect_identical(.counts(totals$created, totals$compare, totals$problems),
@@ -350,7 +350,7 @@ test_that("outside a run the run state stays empty; inside, records carry the no
 
 test_that("the run state survives this file being sourced again", {
 	# A consumer sources the vendored files into the global environment, and
-	# DW-Production's step scripts source the profile, and with it the files,
+	# DW-Production's step scripts source the project profile, and with it the files,
 	# again during a run.
 	src <- testthat::test_path("..", "..", "R")
 	skip_if_not(file.exists(file.path(src, "dw_log.R")), "the R source files are not here (R CMD check)")
@@ -369,7 +369,7 @@ test_that("the run state survives this file being sourced again", {
 	expect_identical(vapply(st$outputs, `[[`, "", "file"), "cur.csv")
 })
 
-test_that("lines go to the runner's log_message(), or to message() when it fails", {
+test_that("lines go to the project conductor's log_message(), or to message() when it fails", {
 	W <- .log_files(local_tempdir())
 	withr::local_options(dw.verbose = TRUE, dw.debug = FALSE)
 	local_run_state()
@@ -379,7 +379,7 @@ test_that("lines go to the runner's log_message(), or to message() when it fails
 	expect_length(r$messages, 0L)
 	expect_match(logged, "^\\[cso_toolkit\\.dw_log_output\\] Output created: .*cur\\.csv \\([0-9,]+ bytes\\) \\[4 x 4\\]$")
 
-	# The runner closed its log; its log_message() is still bound.
+	# The project conductor closed its log; its log_message() is still bound.
 	local_log_message(function(msg) stop("invalid connection"))
 	r <- .capture(dw_log_output(file.path(W, "not_written.csv")))
 	expect_identical(r$messages[1], strrep("!", 74))
@@ -413,7 +413,7 @@ test_that("only a path or note that is not one value stops, in the envelope", {
 	expect_envelope(expect_error(dw_log_output(c("a.csv", "b.csv"))), "dw_log_output")
 	expect_envelope(expect_error(dw_log_output(NULL)), "dw_log_output")
 	expect_envelope(expect_error(dw_log_output(tempfile(), note = c("a", "b"))), "dw_log_output")
-	# As in the profile: NA is a missing output, not an error.
+	# As in the project profile: NA is a missing output, not an error.
 	r <- .capture(dw_log_output(NA_character_, verbose = FALSE))
 	expect_true(any(grepl("OUTPUT MISSING", r$messages)))
 	# note = NULL is no note.

@@ -14,7 +14,7 @@ sector pipeline you are vendoring into.
 - [`dw_log.R`](dw_log.R) — the run's records: `dw_log_output()` logs each
   file a step wrote, `dw_log_compare()` compares it with its canonical
   deposit; both keep a record for the run's verdict. Ported from
-  DW-Production's profile (#462).
+  DW-Production's project profile (#462).
 - [`cso_toolkit_sync.R`](cso_toolkit_sync.R) — the vintage helpers:
   `cso_toolkit_check()` (am I behind?), `cso_toolkit_diff()`,
   `cso_toolkit_pull()` and the one-call `cso_toolkit_sync()` (latest tag,

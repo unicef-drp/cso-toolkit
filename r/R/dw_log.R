@@ -2,12 +2,12 @@
 # dw_log -- the run's records: each output written, each comparison made
 # =============================================================================
 #
-# A conductor calls dw_log_output() after a step writes a file, and
+# A sector conductor calls dw_log_output() after a step writes a file, and
 # dw_log_compare() to compare that file with its canonical deposit. Each call
-# prints what it found and keeps a record, from which a runner gives the
-# run's verdict: clean, differs or unverified.
+# prints what it found and keeps a record, from which the project conductor
+# gives the run's verdict: clean, differs or unverified.
 #
-# Ported from DW-Production's profile (profile_DW-Production.R at 4afab04,
+# Ported from DW-Production's project profile (profile_DW-Production.R at 4afab04,
 # lines 697-719 and 748-862; #462), with the same names, arguments, records
 # and counts. Two differences, both on purpose:
 #   - the messages carry the toolkit's envelope, with Why and Fix lines;
@@ -16,14 +16,15 @@
 #     check (#455). It records a comparison that could not be made instead.
 #
 # The records go to two places:
-#   - the run state below, while a run is on: the runner switches it on and
-#     reads it per node (a sector, or a domain of one);
-#   - the profile's four globals, dw_created_files, dw_compare_log,
+#   - the run state below, while a run is on: the project conductor switches
+#     it on and reads it per node (a sector, or a domain of one);
+#   - the project profile's four globals, dw_created_files, dw_compare_log,
 #     dw_repro_problems and dw_output_records, each only when it already
-#     exists in the global environment. DW-Production's runner resets three
-#     of them before each conductor and collects them after it, and its
-#     dw_run_summary() reads all four, so both keep working while the records
-#     move. The mirroring goes once dw_run_summary() is a toolkit function.
+#     exists in the global environment. DW-Production's project conductor
+#     resets three of them before each sector conductor and collects them
+#     after it, and its dw_run_summary() reads all four, so both keep working
+#     while the records move. The mirroring goes once dw_run_summary() is a
+#     toolkit function.
 #
 # Never fatal: a missing output, a missing reference, or a comparison that
 # cannot be made or fails, is printed in a box of `!` rows and recorded as a
@@ -41,22 +42,22 @@
 
 # One environment a session, created only if it is absent. A consumer such as
 # DW-Production sources the vendored files into the global environment, and
-# some of its step scripts source the profile, and with it this file, again in
-# the middle of a run: an unconditional `<-` here would then replace the state
-# with an empty one and lose every record made before. The guard runs where
-# the file is evaluated: in the package's namespace once, when the package is
-# built, so nothing is assigned into the locked namespace at call time (the
-# functions below only change the environment's contents); in the global
-# environment, or the environment a file is sourced into, at every source(),
-# where it keeps the existing state. The same guard keeps dw_io.R's
+# some of its step scripts source the project profile, and with it this file,
+# again in the middle of a run: an unconditional `<-` here would then replace
+# the state with an empty one and lose every record made before. The guard
+# runs where the file is evaluated: in the package's namespace once, when the
+# package is built, so nothing is assigned into the locked namespace at call
+# time (the functions below only change the environment's contents); in the
+# global environment, or the environment a file is sourced into, at every
+# source(), where it keeps the existing state. The same guard keeps dw_io.R's
 # .dw_deprecated_seen. An option would also survive a source(), but it would
 # be one more piece of session state outside the global environment.
 if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent = emptyenv())
 
 #' Switch the run state off and drop its records
 #'
-#' The runner calls it when a run ends, normally or on an error, so that a
-#' later call outside a run records nothing there.
+#' The project conductor calls it when a run ends, normally or on an error,
+#' so that a later call outside a run records nothing there.
 #'
 #' @return `NULL`, invisibly.
 #' @keywords internal
@@ -71,9 +72,9 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 
 #' Switch the run state on, with no records and no node
 #'
-#' The runner calls it when a run starts. Records left from an earlier run
-#' are dropped, so a nested run reads `.dw_run_state_read()$active` first and
-#' leaves the state as it is.
+#' The project conductor calls it when a run starts. Records left from an
+#' earlier run are dropped, so a nested run reads `.dw_run_state_read()$active`
+#' first and leaves the state as it is.
 #'
 #' @return `TRUE`, invisibly.
 #' @keywords internal
@@ -141,10 +142,11 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 # Records and lines
 # ============================================================================
 
-#' Append to one of the profile's globals, when it exists there
+#' Append to one of the project profile's globals, when it exists there
 #'
-#' In the global environment itself, where the profile creates the globals
-#' and DW-Production's runner resets and collects them. Never creates one.
+#' In the global environment itself, where the project profile creates the
+#' globals and DW-Production's project conductor resets and collects them.
+#' Never creates one.
 #'
 #' @param name The global's name.
 #' @param value What to append: a path, or `list(record)`.
@@ -158,7 +160,7 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 	invisible(TRUE)
 }
 
-#' Keep a record: in the profile's globals that exist, and in the run state
+#' Keep a record: in the project profile's globals that exist, and the run state
 #'
 #' @param kind `"outputs"`, `"comparisons"` or `"problems"`.
 #' @param record The record, a list.
@@ -179,9 +181,10 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 
 #' Print lines into the run log, or to the console
 #'
-#' A runner that logs defines `log_message()`, which stamps the time, writes
-#' to its log and prints. Without one, or when it fails (its log is closed
-#' once the runner has finished), a line goes to [message()].
+#' A project conductor that logs defines `log_message()`, which stamps the
+#' time, writes to its log and prints. Without one, or when it fails (its log
+#' is closed once the project conductor has finished), a line goes to
+#' [message()].
 #'
 #' @param lines Character. The lines, one call each.
 #' @return `NULL`, invisibly.
@@ -248,8 +251,8 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 #' header is read, for the number of columns. Of any other file only the size
 #' is taken.
 #'
-#' The lines go to `log_message()` when the runner defines one, and so into
-#' the run log; otherwise to the console.
+#' The lines go to `log_message()` when the project conductor defines one,
+#' and so into the run log; otherwise to the console.
 #'
 #' @param path Character. The path of the file the step wrote.
 #' @param note Character. A short note, printed after the line and kept in
@@ -273,11 +276,12 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 #' and `detail` (the path).
 #'
 #' Each record is appended to a global of the same purpose in the global
-#' environment, when the profile has created it: the path to
+#' environment, when the project profile has created it: the path to
 #' `dw_created_files` and the record to `dw_output_records`, a problem to
-#' `dw_repro_problems`. DW-Production's runner gives its verdict from these
-#' globals; the toolkit never creates them. While a toolkit run is on, the
-#' record also goes into the run's own state, with the node that is running.
+#' `dw_repro_problems`. DW-Production's project conductor gives its verdict
+#' from these globals; the toolkit never creates them. While a toolkit run is
+#' on, the record also goes into the run's own state, with the node that is
+#' running.
 #'
 #' @section Errors:
 #' Stops with a `[cso_toolkit.dw_log_output]` envelope only when `path` is not
@@ -293,7 +297,7 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 #' utils::write.csv(data.frame(INDICATOR = "XX_IND", REF_AREA = c("AAA", "BBB"),
 #'                             OBS_VALUE = c(1, 2)), out, row.names = FALSE)
 #'
-#' # A profile creates the run's records; the helper appends to them.
+#' # A project profile creates the run's records; the helper appends to them.
 #' dw_created_files <- character(0)
 #' dw_output_records <- list()
 #' dw_log_output(out, note = "headline output")
@@ -319,7 +323,7 @@ dw_log_output <- function(path, note = "", verbose = NULL, debug = NULL) {
 	}
 	if (!file.exists(path)) {
 		.dw_log_alert("dw_log_output", sprintf("OUTPUT MISSING: expected output was not written: %s", path),
-		              c("Why: the conductor logged this output, but there is no file at that path.",
+		              c("Why: this output was logged, but there is no file at that path.",
 		                "Fix: check the step that writes it; until the file is there, the run is unverified."))
 		.dw_log_keep("problems", list(kind = "output_missing", label = basename(path), detail = path))
 		.dw_dbg("dw_log_output", "recorded output_missing | ", .dw_log_state_txt(), d = d)
@@ -484,11 +488,11 @@ dw_log_output <- function(path, note = "", verbose = NULL, debug = NULL) {
 #' wrong).
 #'
 #' Each record is appended to a global of the same purpose in the global
-#' environment, when the profile has created it: a comparison to
-#' `dw_compare_log`, a problem to `dw_repro_problems`. DW-Production's runner
-#' gives its verdict from these globals; the toolkit never creates them.
-#' While a toolkit run is on, the record also goes into the run's own state,
-#' with the node that is running.
+#' environment, when the project profile has created it: a comparison to
+#' `dw_compare_log`, a problem to `dw_repro_problems`. DW-Production's
+#' project conductor gives its verdict from these globals; the toolkit never
+#' creates them. While a toolkit run is on, the record also goes into the
+#' run's own state, with the node that is running.
 #'
 #' @section Warnings:
 #' A difference raises a `[cso_toolkit.dw_log_compare]` warning with the
@@ -507,7 +511,7 @@ dw_log_output <- function(path, note = "", verbose = NULL, debug = NULL) {
 #' utils::write.csv(x, deposit, row.names = FALSE)
 #' utils::write.csv(x, out, row.names = FALSE)
 #'
-#' # A profile creates the run's records; the helper appends to them.
+#' # A project profile creates the run's records; the helper appends to them.
 #' dw_compare_log <- list()
 #' dw_repro_problems <- list()
 #' keys <- c("REF_AREA", "TIME_PERIOD")

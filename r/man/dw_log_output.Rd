@@ -39,8 +39,8 @@ of the columns \code{INDICATOR}, \code{indicator}, \code{Shortind}) and referenc
 header is read, for the number of columns. Of any other file only the size
 is taken.
 
-The lines go to \code{log_message()} when the runner defines one, and so into
-the run log; otherwise to the console.
+The lines go to \code{log_message()} when the project conductor defines one,
+and so into the run log; otherwise to the console.
 }
 \section{Records}{
 
@@ -52,11 +52,12 @@ recorded as a problem: \code{kind = "output_missing"}, \code{label} (the file na
 and \code{detail} (the path).
 
 Each record is appended to a global of the same purpose in the global
-environment, when the profile has created it: the path to
+environment, when the project profile has created it: the path to
 \code{dw_created_files} and the record to \code{dw_output_records}, a problem to
-\code{dw_repro_problems}. DW-Production's runner gives its verdict from these
-globals; the toolkit never creates them. While a toolkit run is on, the
-record also goes into the run's own state, with the node that is running.
+\code{dw_repro_problems}. DW-Production's project conductor gives its verdict
+from these globals; the toolkit never creates them. While a toolkit run is
+on, the record also goes into the run's own state, with the node that is
+running.
 }
 
 \section{Errors}{
@@ -72,7 +73,7 @@ out <- file.path(d, "dw_xx.csv")
 utils::write.csv(data.frame(INDICATOR = "XX_IND", REF_AREA = c("AAA", "BBB"),
                             OBS_VALUE = c(1, 2)), out, row.names = FALSE)
 
-# A profile creates the run's records; the helper appends to them.
+# A project profile creates the run's records; the helper appends to them.
 dw_created_files <- character(0)
 dw_output_records <- list()
 dw_log_output(out, note = "headline output")

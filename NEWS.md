@@ -16,13 +16,14 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   changed rows) and keeps a record for the run's verdict. Nothing either
   finds stops the run: a missing output, a missing deposit and a
   comparison that cannot be made are printed in a box of `!` rows and
-  recorded as unverified, and a difference also warns. Both are
-  DW-Production's profile helpers of the same names, moved into the
-  toolkit with the same arguments and records, and they keep filling the
-  profile's four globals (`dw_created_files`, `dw_compare_log`,
-  `dw_repro_problems`, `dw_output_records`) when the profile has created
-  them, so its runner and `dw_run_summary()` work unchanged; a
-  repository that vendors this version can delete its own copies. Unlike
+  recorded as unverified, and a difference also warns. Both are the
+  helpers of the same names in DW-Production's project profile, moved
+  into the toolkit with the same arguments and records, and they keep
+  filling the project profile's four globals (`dw_created_files`,
+  `dw_compare_log`, `dw_repro_problems`, `dw_output_records`) when the
+  project profile has created them, so its project conductor and
+  `dw_run_summary()` work unchanged; a repository that vendors this
+  version can delete its own copies. Unlike
   the copy it replaces, `dw_log_compare()` refuses to compare on missing
   or duplicated keys; see #455. Python and Stata follow after the
   DW-Production pilot.

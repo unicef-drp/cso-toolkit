@@ -1,6 +1,6 @@
 {
   "id": "log_records",
-  "title": "dw_log_output and dw_log_compare record outputs, comparisons and the comparisons that could not be made, in the profile's globals when they exist",
+  "title": "dw_log_output and dw_log_compare record outputs, comparisons and the comparisons that could not be made, in the project profile's globals when they exist",
   "surface": [
     "dw_log_output",
     "dw_log_compare"
@@ -42,13 +42,13 @@
   "gaps": {
     "python": {
       "issue": "#462",
-      "reason": "The run-record helpers are ported from DW-Production's R profile first; Python follows after the DW-Production pilot, with dw_run()."
+      "reason": "The run-record helpers are ported from DW-Production's R project profile first; Python follows after the DW-Production pilot, with dw_run()."
     },
     "stata": {
       "issue": "#462",
-      "reason": "The run-record helpers are ported from DW-Production's R profile first; Stata follows after Python."
+      "reason": "The run-record helpers are ported from DW-Production's R project profile first; Stata follows after Python."
     }
   },
-  "notes": "compare_current.csv, logged as an output and compared with compare_reference.csv on REF_AREA and TIME_PERIOD (tolerance 1e-6): BBB changed, DDD removed, EEE added. Then a missing output, a missing reference, a key column that neither file has (SEX) and a key that repeats (TIME_PERIOD alone): each is a problem, and only the first comparison is recorded. Before the globals exist, a call creates none of them. The counts are the ones DW-Production's runner gives its verdict from.",
+  "notes": "compare_current.csv, logged as an output and compared with compare_reference.csv on REF_AREA and TIME_PERIOD (tolerance 1e-6): BBB changed, DDD removed, EEE added. Then a missing output, a missing reference, a key column that neither file has (SEX) and a key that repeats (TIME_PERIOD alone): each is a problem, and only the first comparison is recorded. Before the globals exist, a call creates none of them. The counts are the ones DW-Production's project conductor gives its verdict from.",
   "divergences": {}
 }
