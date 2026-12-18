@@ -154,7 +154,7 @@ The sync helpers below then update the package copy like any other vendored file
 
 #### Stata {.unnumbered .unlisted}
 
-Copy the `.ado` and `.sthlp` files into the project's `ado/` folder (or the `PERSONAL` adopath). The internal `_dw_*.ado` files (`_dw_shell`, `_dw_sha256`, `_dw_utc`, `_dw_json`, `_dw_git`, `_dw_preflight`) are part of the copy: `dw_save` and `dw_collaboration` call them for the file's hash, the UTC time, the sidecar and git. Since #334 there is no Python file to copy; a project that vendored `dw_stata_helpers.py` and `_dw_py.ado` can delete them.
+Copy every `.ado` and `.sthlp` file in `stata/src/` into the project's `ado/` folder (or the `PERSONAL` adopath). The internal `_dw_*.ado` and `_cso_*.ado` files are part of the copy: the public commands call them. Since #334 there is no Python file to copy; a project that vendored `dw_stata_helpers.py` and `_dw_py.ado` can delete them.
 
 ```bash
 git -C "$TK" switch --detach v0.12.0
@@ -611,13 +611,13 @@ if tuple(map(int, dw_toolkit_version().split("."))) < (0, 4, 0):
 ```
 :::
 
-The R function takes an optional `debug`; the Python one takes no arguments. Python has no `compareVersion`, so compare tuples as above.
+The R function takes an optional `debug`. Python has no `compareVersion`, so compare tuples as above.
 
 ::: {.callout-warning}
-The stamp is a constant written into each language's source (`_TOOLKIT_VERSION` in Python's `dw_io.py`), not read from the manifest. The two are meant to move together at each release but can drift (in an earlier release R returned `"0.5.0"` while Python returned `"0.4.0"`). Treat the value as a floor for the language you call it from, not as a cross-language equality check, and treat the manifest's `pulled_version` as the record of what the repository vendored.
+The stamp is a constant written into each language's source (`_TOOLKIT_VERSION` in Python's `dw_io.py`), not read from the manifest. In the toolkit's repository, `tools/check_versions.py`, run in the Conformance workflow, requires every language's stamp to equal the release in `r/DESCRIPTION`; in an earlier release R returned `"0.5.0"` while Python returned `"0.4.0"`. A repository's vendored copies can still come from different tags, so treat the value as a floor for the language you call it from, not as a cross-language equality check, and treat the manifest's `pulled_version` as the record of what the repository vendored.
 :::
 
-Stata `.ado` files carry their own `*! version` header instead (for example `dw_save.ado`: `*! version 1.3 21NOV2026`): a per-file version and date, not the toolkit release.
+Each Stata `.ado` file also carries its own `*! version` header (for example `dw_save.ado`: `*! version 1.9 13DEC2026`): a per-file version and date, not the toolkit release.
 
 ## Updating a copy by hand {#updating-a-copy-by-hand}
 

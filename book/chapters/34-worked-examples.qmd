@@ -1,8 +1,8 @@
 # Worked examples
 
-The chapters before this one take the helpers one at a time. This one shows how they combine: seven everyday tasks, each done from start to finish with the toolkit, in every language that has the functions. Each task is a folder under `examples/` in the repository, with the same script in R (`r.R`), Python (`python.py`) and, where the commands exist, Stata (`stata.do`).
+The chapters before this one take the helpers one at a time. This one shows how they combine: seven everyday tasks, each done from start to finish with the toolkit. Each task is a folder under `examples/` in the repository, with a script for each language it is written in (`r.R`, `python.py`, `stata.do`). The tabs under each task show them.
 
-The scripts are tested, not just shown. Each writes what it found at each step to a small results file, and the test suite of each language runs it and compares that file with the folder's `expected.csv`, so all three versions must reach the same results. A script that stops working, or starts to disagree with its twins, fails a test. The tests are described in [Testing](testing.qmd#the-use-cases).
+The scripts are tested, not just shown. Each writes what it found at each step to a small results file, and the test suite of each language runs it and compares that file with the folder's `expected.csv`, so every version must reach the same results. A script that stops working, or starts to disagree with its twins, fails a test. The tests are described in [Testing](testing.qmd#the-use-cases).
 
 Every script runs offline. Each one sets up a temporary folder that stands in for the Teams folders and the Z: drive, and reads small made-up files from `conformance/fixtures/`, so nothing on a real drive or server is touched. To run one, start from the root of a clone of the repository, with the package installed:
 
@@ -12,16 +12,6 @@ python examples/a-produce-an-indicator/python.py
 ```
 
 In Stata, from the same folder: `do examples/a-produce-an-indicator/stata.do`.
-
-| | Task | Languages |
-|---|---|---|
-| A | Produce an indicator file | R, Python, Stata |
-| B | Regional and global aggregates | R, Python |
-| C | Review someone's run | R, Python, Stata |
-| D | Start a project | R, Python |
-| E | Work with several producers | R, Python, Stata |
-| F | Keep the vendored toolkit current | R, Python |
-| G | Describe and publish outputs | R, Python |
 
 Between them the scripts call every public function of the R and Python packages; a test fails when a new function is not in any of them. The old names of renamed functions are the exception: R's `dw_regions()`, the old name of `dw_aggregate_groupings()`, which use case B calls, and the names renamed in v0.16.0, listed in [Contributing](contributing.qmd#naming-a-function) and in NEWS.
 
