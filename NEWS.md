@@ -9,14 +9,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 ### Added
 
 - **The handbook explains how a run is wired.** A new section of
-  "Profiles and the mode switch", "Wiring the run: profile, runner,
+  "Profiles and the mode switch", "Wiring the run: the profile and the
   conductors", describes the four layers of a multi-sector repository
-  (profile, runner, sector conductor, step scripts), with DW-Production's
-  `run_DW-Production.R` as the reference runner. It covers how a run
-  starts and the stale-profile check, how a commented-out line turns a
-  sector off, what is lost when a conductor runs on its own, the run's
-  records, and the four verdicts and the exit status. "Reading the
-  console" gives the meaning of each icon the runner prints in RStudio,
+  (project profile, project conductor, sector conductor, step scripts),
+  with DW-Production's `run_DW-Production.R` as the reference project
+  conductor. It covers how a run starts and the stale-profile check, how
+  a commented-out line turns a sector off, what is lost when a sector
+  conductor runs on its own, the run's records, and the four verdicts
+  and the exit status. "Reading the console" gives the meaning of each
+  icon the project conductor prints in RStudio,
   the text markers (`[i]`, `[*]`, `[OK]`, `[!]`, `[X]`) the toolkit
   prints in all three languages, and why Python and Stata code should
   use the markers: on Windows, Python stops with `UnicodeEncodeError`
