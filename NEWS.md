@@ -37,6 +37,13 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   yours whose name starts with `.` or `_`, which ended with d2cd2bc. Its
   footnote example now picks the group by its code rather than taking
   the first row.
+- **Two appendix sentences about old names were garbled by the rename.**
+  The function reference ("`dw_aggregate_data_v2` and
+  `dw_aggregate_data_v2`") and the coverage matrix ("`dw_aggregate_data`
+  is also reachable as `dw_aggregate_data`") still described the two
+  names of v0.15.0 and earlier, with both rewritten into the new one.
+  They now say what holds since v0.16.0: the old names run the renamed
+  function, warn once a session and are left out of the tables.
 
 - **What each R file needs is listed and tested.** Every R file calls
   internals in `dw_io.R` and `zzz.R`, and three call functions in other
