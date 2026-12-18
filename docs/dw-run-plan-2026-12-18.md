@@ -40,7 +40,21 @@ Conductors stop listing their children. R comes first; Python and Stata follow o
 
 ## 2. What exists today
 
-All DW-Production facts are at `dev` f78635a. `dev` has since moved to 05f3476, which changes only the README, the book and `requirements-r.txt`.
+The DW-Production facts below were checked at `dev` f78635a. **`dev` moved on to 4afab04 on 18 December** (DW-Production #442 and #444). Where they differ, these changes take precedence:
+- **The vendored toolkit moved.**
+  - The toolkit's R files are now in `00_functions/R/`, with the manifest at `00_functions/R/.toolkit_manifest.yml`.
+  - DW-Production's own helpers are in `00_functions_dw/`, and the profile sources the two folders in that order.
+  - `tests/testthat/test_functions_split.R` fails on any of these:
+    - a file at the top of `00_functions/` other than its README;
+    - a file in `R/` that is missing from the manifest, or differs from it;
+    - a function defined in both folders.
+  - The profile itself is in neither folder. Its own `dw_log_*`, defined after the sourcing, therefore still override a vendored copy, and the test does not see it.
+- **The profile's line numbers moved by about +13.** The globals are at lines 703–706, `dw_log_output(path, note = "")` at 749, `dw_log_compare` at 794 and `dw_run_summary` at 878. The two helpers' code is unchanged.
+- **The profile's git helper** is now `.dw_repo_git_info()`, because the toolkit's `dw_io.R` has its own `.dw_git_info(path)`.
+- **The runner is now called the project conductor.**
+  - Seven sectors are active: cme, econ, ed, gn, pv, spp and wt.
+  - `run_r()` empties `dw_created_files`, `dw_compare_log` and `dw_repro_problems` before each conductor, and collects them into run totals afterwards, which the run summary reads.
+  - `make run-sector SECTOR=<code>` runs one sector.
 
 ### 2.1 The runner and the conductors
 
@@ -660,7 +674,8 @@ Every PR follows the toolkit's house rules, which its checks enforce:
 
 1. **PR 1: `dw_log`** (`r/R/dw_log.R`).
    - **Port.** `dw_log_output()` and `dw_log_compare()` are ported from DW-Production's profile (lines 686–860), with the full signatures in §3.10.
-   - **Records.** They write to the run state when a run is on, and mirror into the four legacy globals when those exist.
+   - **Records.** They write to the run state when a run is on, and mirror into the four legacy globals in the global environment when those exist, so the project conductor's reset and collect keeps working.
+   - **Keys (#455).** Unlike the profile's copy, `dw_log_compare()` refuses to compare when a `by` column is missing from either frame or the keys are not unique, and records the comparison as unverified. `dw_compare()` itself is fixed in #455's own PR.
    - **Tests.** They are tested against the profile's current behaviour: the same inputs give the same records and the same counts. The tests also cover a missing output, an unverifiable comparison, the mirrored globals, and calls outside a run.
    - **Handbook.** In "Profiles and the mode switch", the subsection "What a run records, and how it ends" says the helpers are now toolkit functions with the same names and arguments, that they keep filling the profile's globals during the move, and that a consumer can delete its own copies once it has vendored this version.
    - **Why first:** it stands alone, it is on the pilot's critical path, and it removes the risk named in §7.
@@ -720,7 +735,7 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
 1. **This plan.** D16 can stay open while building; #462 matches it.
 2. **The five toolkit PRs (R),** in order, each reviewed and merged into `develop`. Not released yet.
 3. **The DW-Production pilot,** in DW-Production's thread, on a branch with the toolkit vendored from `develop`, with the new files added to the manifest's `vendored:` list:
-   1. **After PR 1:** delete the profile's own `dw_log_output` and `dw_log_compare`; the runner and `dw_run_summary` keep their verdicts through the mirrored globals. Check that on one sector, in reviewer mode.
+   1. **After PR 1:** vendor it (a new file, `00_functions/R/dw_log.R`, and its manifest entry). In the same commit, delete the profile's own `dw_log_output` and `dw_log_compare`: the split test would not catch a profile copy left behind, and it would override the toolkit's. The project conductor and `dw_run_summary` keep their verdicts through the mirrored globals; check that on one sector, in reviewer mode. Expect "unverified" where a comparison used a missing or duplicated key (#455).
    2. **After PR 2:** write `run_plan.yml` for gn and cpd.
       - gn gets a `compare:` block for `dw_gn.csv`.
       - For cm, split `00_run_cm.R` into a setup step (which keeps `helix_codes`) and an assembly step (`finish`), and list the 13 scripts, with their outputs, in today's run order.
@@ -797,4 +812,5 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
 | v6 | §2 corrected: five spec tables, none with a dataflow; pv's own path; the codelist's two columns; the `.do` files; the attribute counts | The fact check. |
 | v6 | Editing in three stages | JP: a GUI on GitHub Pages; staged so that nothing needs new infrastructure to start. |
 | v6 | No RBM field required for now; RDM's owners are the unit chiefs and database managers, named per sector in `owners` | JP's decisions (D11, D16). |
+| v6 | §2 brought up to DW-Production `dev` 4afab04: the vendored folder split, the profile's line numbers, the project conductor's reset and collect; `dw_log_compare` refuses missing or duplicated keys | The DW-Production thread's notice of 18 Dec, and #455. |
 | v6 | Documentation in every PR: R help pages, two new handbook chapters, a README for the owners, DW-Production's pages | JP: include drafting of the handbook sections where relevant. |
