@@ -19,7 +19,7 @@ The decisions kept from v5:
 
 Two things, built together because each needs the other:
 
-1. **One runner.** One R function, `dw_run()`, runs any part of a repository's pipeline: the whole of it, one sector, one domain of a sector, or one indicator.
+1. **One function for every level.** One R function, `dw_run()`, runs any part of a repository's pipeline: the whole of it, one sector, one domain of a sector, some indicators, or one indicator. In DW-Production it replaces the project conductor's `run_r()` lines and the `make run-sector` target.
    - It works the same way at every level, interactively in RStudio or unattended.
    - It can load data that has already been produced instead of running.
    - It never reports success for a run it could not check.
@@ -53,20 +53,20 @@ The DW-Production facts below were checked at `dev` f78635a. **`dev` moved on to
   - The profile itself is in neither folder. Its own `dw_log_*`, defined after the sourcing, therefore still override a vendored copy, and the test does not see it.
 - **The profile's line numbers moved by about +13.** The globals are at lines 703–706, `dw_log_output(path, note = "")` at 749, `dw_log_compare` at 794 and `dw_run_summary` at 878. The two helpers' code is unchanged.
 - **The profile's git helper** is now `.dw_repo_git_info()`, because the toolkit's `dw_io.R` has its own `.dw_git_info(path)`.
-- **The runner is now called the project conductor.**
+- **The terms.** `run_DW-Production.R` is the project conductor, `profile_DW-Production.R` the project profile, and each `00_run_<code>.R` a sector conductor; file names are unchanged. JP chose these terms for the toolkit too (18 Dec), so this plan uses them. The project conductor at 4afab04:
   - Seven sectors are active: cme, econ, ed, gn, pv, spp and wt.
   - `run_r()` empties `dw_created_files`, `dw_compare_log` and `dw_repro_problems` before each conductor, and collects them into run totals afterwards, which the run summary reads.
-  - `make run-sector SECTOR=<code>` runs one sector.
+  - `make run-sector SECTOR=<code>` runs one sector. It sources the profile and that sector conductor directly, not the project conductor (`Makefile:192–199`), so the project conductor's run log, verdict and exit status are not part of it.
 - **Step scripts source the profile again.** The R step scripts of econ, gn, spp and wt start with `source("profile_DW-Production.R")`, unguarded; pv's `00_pv_setup.R:21` does so only when the profile is not loaded. Each re-source empties the run-record globals and sources the vendored toolkit again. Anything the toolkit keeps between calls must therefore survive its file being sourced again (PR 1).
 - **A run-scope proposal.** DW-Production #447 (18 Dec) proposes one selector for whole, sector, domain, some-indicator and one-indicator runs. §3.14 maps it onto `dw_run()`.
 
-### 2.1 The runner and the conductors
+### 2.1 The project conductor and the sector conductors
 
-- **The runner.** `run_DW-Production.R` has `run_r()` (line 98) and `run_stata()` (line 74).
+- **The project conductor.** `run_DW-Production.R` has `run_r()` (line 98) and `run_stata()` (line 74).
   - A sector is switched on by uncommenting its line, and only gn is on (line 136).
   - No line calls `run_stata()`.
   - There are 8 `.do` files under `012_codes`: 3 in hva and 5 in ws. The pipeline never runs them. `ws/parity_check_ws.R`, a standalone script run by hand, runs edited copies of the ws ones.
-  - The runner writes its log to `logs/dw_run_log_<branch>_<user>.txt` (line 52).
+  - The project conductor writes its log to `logs/dw_run_log_<branch>_<user>.txt` (line 52).
   - It declares 🎯 "all outputs reproduce" unless there is an error, a difference or an unverified item (lines 176–188). That includes a run that compared nothing. gn's conductor had to add a comparison to stop that false clean (`00_run_gn.R:58–60`).
 - **The conductors.** Each sector conductor runs its steps its own way:
   - gn, ed and im wrap each `source()` in a `tryCatch()` and print `STEP i/n` with `cat()`. Those lines never reach the run log, because `log_message()` writes to its own connection and nothing is sunk.
@@ -83,7 +83,7 @@ The DW-Production facts below were checked at `dev` f78635a. **`dev` moved on to
 - **The run records.** The profile keeps four globals: `dw_created_files`, `dw_compare_log`, `dw_repro_problems` and `dw_output_records` (lines 690–692).
   - Its `dw_log_output(path, note)` (line 736) records an output.
   - Its `dw_log_compare(current, reference, by, numeric_value_cols = NULL, value_cols = NULL, tol = 1e-5, label = NULL)` (line 781) records a comparison.
-  - The runner's verdict reads the first three.
+  - The project conductor's verdict reads the first three.
   - `dw_run_summary(sector)` (line 865) reads all four and writes `last_run_<sector>.json`. Its verdicts include NO-OUTPUT and UNCOMPARED.
   - The profile's own `dw_log_*` are defined after it sources the vendored toolkit, so they override any toolkit copy.
 - **Profiles made by the toolkit's scaffolder** set no `repoBranch` or `repoCommit`; DW-Production's does.
@@ -472,7 +472,7 @@ The arguments of `dw_run()`:
 | `on_error` | `if (interactive()) "stop" else "continue"` | §3.8. |
 | `plan` | the profile's `dw_run_plan`, else `<projectFolder>/run_plan.yml` | The plan file. DW-Production's profile sets `dw_run_plan` to `01_dw_prep/010_metadata/run_plan.yml`. |
 | `strict` | `FALSE` | Treat every register finding as an error, for this call only (§3.9). |
-| `log_file` | `NULL` | `NULL` derives `logs/dw_run_<branch>_<user>.txt`, a different name from the runner's `dw_run_log_…`, so both can run on one commit. A path overrides it; `FALSE` turns the log off. |
+| `log_file` | `NULL` | `NULL` derives `logs/dw_run_<branch>_<user>.txt`, a different name from the project conductor's `dw_run_log_…`, so both can run on one commit. A path overrides it; `FALSE` turns the log off. |
 | `quit_on_failure` | `!interactive()` | Exit status 1 when an unattended run fails; RStudio is never closed; a nested `dw_run()` never quits. |
 | `verbose`, `debug` | `NULL` | Resolved like every other toolkit function. |
 
@@ -514,7 +514,7 @@ Three notes:
 - **`on_error = "stop"`** (the default in RStudio) logs the error, then raises it again. RStudio shows it, `traceback()` works, and the objects are still in the session for debugging.
 - **`on_error = "continue"`** (the default when unattended) writes the error and its call stack into the log, ends that node (later steps of the node depend on it), and goes on with the next domain or sector. The verdict says errors.
 - **The run state is always cleared.** `on.exit()` clears the indicator selection, the log connection and the `log_message()` binding, whether the run ends normally or on an error. A later manual `source()` of a shared step therefore never inherits a selection and writes a partial file.
-- **Steps run in the global environment**, as the runner and conductors do today, so the objects one step makes are there for the next. One environment per sector is a candidate after the pilot (§7).
+- **Steps run in the global environment**, as the project conductor and the sector conductors do today, so the objects one step makes are there for the next. One environment per sector is a candidate after the pilot (§7).
 
 ### 3.9 Validation (`action = "plan"`, before every run, and in DW-Production's `make validate`)
 
@@ -564,7 +564,7 @@ This control means the register cannot go stale unnoticed: every run shows where
   - **The helpers.** The toolkit's helpers are `dw_log_output(path, note = "")` and `dw_log_compare(current, reference, by, numeric_value_cols = NULL, value_cols = NULL, tol = 1e-5, label = NULL)`. They have the same names, arguments and behaviour as DW-Production's (profile lines 749 and 794 at dev 4afab04), plus `verbose` and `debug`.
   - **Two additions to `dw_log_compare()`.** It refuses a missing `by` column or non-unique keys, and records the comparison as unverified (#455). It also takes `indicators = NULL` and `indicator_col = "INDICATOR"`: when `indicators` is given, both sides are filtered to those codes before comparing, so a partial run does not report the codes it skipped as removed (DW-Production #447, point 3). A missing `indicator_col` on either side makes the comparison unverified. The record says how many codes it covered. With the defaults, it behaves as today.
   - **Inside a run,** they record into `dw_run()`'s run state, per sector and domain.
-  - **Mirroring, for the transition.** They also append to the four legacy globals (`dw_created_files`, `dw_compare_log`, `dw_repro_problems`, `dw_output_records`) when those exist. The runner's verdict and `dw_run_summary()` therefore keep working, before and after the profile's copies are deleted. The mirroring is removed once `dw_run_summary` moves into the toolkit (§6, step 4).
+  - **Mirroring, for the transition.** They also append to the four legacy globals (`dw_created_files`, `dw_compare_log`, `dw_repro_problems`, `dw_output_records`) when those exist. The project conductor's verdict and `dw_run_summary()` therefore keep working, before and after the profile's copies are deleted. The mirroring is removed once `dw_run_summary` moves into the toolkit (§6, step 4).
   - **Outside a run,** they print their result, and fill the globals, as today.
 - **The verdict**, per node and for the run, is one of four, with today's wording:
   - **errors:** a step failed;
@@ -681,7 +681,7 @@ DW-Production #447 ("Conductor contract: let a run cover one domain, some indica
 | D5 | Single-indicator export in producer mode | Allowed for an indicator with its own script, which `dw_run()` logs itself; refused for one made by a shared step | Its own script writes a complete file; a filtered shared step writes a partial one. |
 | D6 | `finish` on a single-indicator run | Skipped; the fresh rows are returned, read from the file just written | Running it would assemble one fresh indicator with stale ones. |
 | D7 | A failed step | `on_error`: stop in RStudio, continue unattended; the run state is always cleared on exit | Debugging needs the error and the objects at hand; nothing must leak into a later manual run. |
-| D8 | Records | `dw_log_output` and `dw_log_compare` move into the toolkit first (PR 1), mirroring the legacy globals during the transition; a node with no output logged, or nothing compared, is unverified | Closes the false clean, and keeps the runner and `dw_run_summary` working through the pilot. |
+| D8 | Records | `dw_log_output` and `dw_log_compare` move into the toolkit first (PR 1), mirroring the legacy globals during the transition; a node with no output logged, or nothing compared, is unverified | Closes the false clean, and keeps the project conductor and `dw_run_summary` working through the pilot. |
 | D9 | Stata (`.do`) steps | Not in v1 | The pipeline runs none. |
 | D10 | Where the plan lives | `01_dw_prep/010_metadata/run_plan.yml` (**JP, 18 Dec**); paths relative to the repository root; the profile's `dw_run_plan` points to it | Everything about indicators and the run in one folder. |
 | D11 | RBM fields | RDM's own: `sdg_target`, `sp_indicator`, `indicator_type`, and the flags; all optional (`expected`) for now (**JP, 18 Dec**) | They already exist in RDM; new names would need a mapping; making them required can come later, through the schema. |
@@ -764,10 +764,10 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
 
 | Chapter | Written for | Sections, and the PR that drafts each |
 |---|---|---|
-| "Running the pipeline with `dw_run()`" | developers of a consumer repository | PR 2: why one runner; the plan file (`run_plan.yml`, nodes and their five parts); the calls at each level; the four actions; single-indicator runs; `on_error`; the console, the log and the verdicts; moving a sector from its conductor to `dw_run()` |
+| "Running the pipeline with `dw_run()`" | developers of a consumer repository | PR 2: why one function for every level; the plan file (`run_plan.yml`, nodes and their five parts); the calls at each level; the four actions; single-indicator runs; `on_error`; the console, the log and the verdicts; moving a sector from its sector conductor to `dw_run()` |
 | "The indicator register" | developers, and the owners who keep the files | PR 3: why a register; the folders; the sector master and the deep dive; the schema (types, defaults, `required` and `expected`, `compare`); the generated tables; warnings, `enforcement:` and `strict`; editing with the JSON Schema. PR 4: "Prefilling the register". PR 5: "Checking the register" (the findings by kind, completeness, differences, how to tighten a rule) |
 
-**The existing chapters.** "Wiring the run" in "Profiles and the mode switch" keeps explaining the layers (profile, runner, conductors, steps), and points to the new chapter for `dw_run()`. After the pilot, its runner-specific parts shrink to that pointer. "What a run records" moves to the new chapter in PR 2, with an alias, so that it has one home.
+**The existing chapters.** "Wiring the run" in "Profiles and the mode switch" keeps explaining the layers (project profile, project conductor, sector conductors, step scripts), and points to the new chapter for `dw_run()`. After the pilot, its parts about `run_r()` shrink to that pointer. "What a run records" moves to the new chapter in PR 2, with an alias, so that it has one home.
 
 **`templates/metadata/README.md`** (PR 3) is the README a consumer copies into `010_metadata`. It is written for the database managers and unit chiefs:
 - what each folder holds, and who edits what;
@@ -778,7 +778,7 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
 - what each kind of warning means, and what to do about it.
 
 **DW-Production's handbook** (in DW-Production's thread, during the pilot):
-- its runner chapter is updated once `dw_run()` replaces the runner's sector lines;
+- its chapter 103 section "The project conductor and the sector conductors" is updated once `dw_run()` replaces the project conductor's `run_r()` lines;
 - a new page for the owners, "Keeping your sector's register", points to the README and the toolkit chapter, with DW-Production's own sectors, owners and examples;
 - the browsable pages of editing stage 2 (§3.13) come later.
 
@@ -791,14 +791,14 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
    2. **After PR 2:** write `run_plan.yml` for gn and cpd.
       - gn gets a `compare:` block for `dw_gn.csv`.
       - For cm, split `00_run_cm.R` into a setup step (which keeps `helix_codes`) and an assembly step (`finish`), and list the 13 scripts, with their outputs, in today's run order.
-      - Run the runner and `dw_run()` in reviewer mode on the same commit, and compare: same outputs, byte for byte, and the same verdict. Expect honest differences where a node compared nothing; those now show unverified.
+      - Run the project conductor and `dw_run()` in reviewer mode on the same commit, and compare: same outputs, byte for byte, and the same verdict. Expect honest differences where a node compared nothing; those now show unverified.
    3. **After PRs 3–4:**
       - freeze `reference/` (the codelist and its provenance note, the pending list, and `rdm_indicators.yml` and `rdm_vocabulary.yml` from unicefdata, long texts from its details file);
       - add the `.gitattributes` rules;
       - seed `register/`, with one PR per sector for its owners;
       - generate and commit `generated/`.
    4. **After PR 5:** run `check` for every sector, and send each sector's owners their completeness and differences.
-   5. **Only then** replace the runner's sector lines with `dw_run()`, and the `make run-sector` target with `dw_run(sector, domain, indicator)`, taking `SECTOR`, `DOMAINS` and `INDICATORS` (#447). Update DW-Production's runner chapter, and add its page for the owners (§5, "Documentation").
+   5. **Only then** replace the project conductor's `run_r()` lines with `dw_run()`, and the `make run-sector` target with `dw_run(sector, domain, indicator)`, taking `SECTOR`, `DOMAINS` and `INDICATORS` (#447). Update DW-Production's chapter 103 on the conductors, and add its page for the owners (§5, "Documentation").
    6. **After the pilot,** `dw_check_indicator_codes()` reads the register, and `indicator_codes_pending.csv` is deleted.
 4. **Move `dw_run_summary` into the toolkit,** so the JSON summary is written per sector for any run, and remove the mirroring.
 5. **Python, then Stata,** with the same plan and register files. Stata reads the generated CSV.
@@ -837,7 +837,7 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
 | v2 | Producer-mode single-indicator export allowed for an indicator with its own script | v1's refusal blocked the correction workflow, when the file written is complete. |
 | v2 | A single-indicator run returns the fresh rows | Otherwise `load` would show the old values. |
 | v2 | `on_error`, stop in RStudio and continue unattended | Catching every error lost the traceback and the objects needed for debugging. |
-| v2 | `dw_log_output` and `dw_log_compare` move into the toolkit; output without a comparison is unverified | v1 depended on DW's private globals and kept the runner's false clean. |
+| v2 | `dw_log_output` and `dw_log_compare` move into the toolkit; output without a comparison is unverified | v1 depended on DW's private globals and kept the project conductor's false clean. |
 | v2 | The output rule is "an output belongs to one node" | v1's "every output is unique per node" was wrong: many indicators share one file. |
 | v3 | `action = "check"`, and a schema for metadata completeness | JP: check that the indicators in the scripts are registered, and how complete each indicator's metadata is. |
 | v4 | Everything under `010_metadata`, including the plan | JP's decision. |
@@ -852,7 +852,7 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
 | v6 | A master per sector, plus an optional deep dive per indicator; each field in one of the two | JP: one master file per sector, followed by an indicator-specific deep dive. |
 | v6 | `production` nested into `unit`, `source` and `aggregation`; units, sources and aggregation from the spec tables | JP's decisions; the spec tables are what the code uses. |
 | v6 | A node that logged nothing is unverified; a `compare:` block; `dw_run()` logs per-indicator outputs itself | Review B1: v5 still let gn and the cm scripts come out clean with nothing checked. |
-| v6 | The toolkit's log helpers mirror the four legacy globals during the transition, with the full signature | Review B2: otherwise the runner and `dw_run_summary` lose their records at the pilot. |
+| v6 | The toolkit's log helpers mirror the four legacy globals during the transition, with the full signature | Review B2: otherwise the project conductor and `dw_run_summary` lose their records at the pilot. |
 | v6 | Fresh rows and after-export checks read the file just written, not `dw_use()` | Review I1: in reviewer mode, `dw_use()` returns the canonical copy. |
 | v6 | Outputs relative to the working-data root; per-indicator outputs in the plan; cm's master is `CPD/PT_CM.csv` | Review I2: sector folders are mapped by DW's profile, and v5's example was wrong. |
 | v6 | `~` never erases a default; values typed by the schema; the seed fills `~` lines in place | Review I3–I5: verified with R's `modifyList()` and `yaml`. |
@@ -865,6 +865,7 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
 | v6 | §2 corrected: five spec tables, none with a dataflow; pv's own path; the codelist's two columns; the `.do` files; the attribute counts | The fact check. |
 | v7 | §3.14 and D23: `dw_run()` as the implementation of DW-Production #447; several sectors, domains or codes per call; `selects: indicators`; an unsupported selection stops; `dw_run_scope()` | #447 asks the same question from the conductors' side; one design, not two. v6 let a step that ignored the selection make everything without saying so. |
 | v7 | `dw_log_compare()` gains `indicators` and `indicator_col` in PR 1 | #447, point 3: a partial run must not report skipped codes as removed; adding it in PR 1 keeps the vendored signature stable. |
+| v7 | DW-Production's terms throughout: project profile, project conductor, sector conductor | JP, 18 Dec: "use project conductor in the toolkit too"; the toolkit's handbook (#461) and DW-Production's chapter 103 then say the same. |
 | v7 | PR 1's run state is created only if absent; `note = ""`; the profile's lines at 4afab04 | The toolkit is sourced into the global environment in DW-Production, and four sectors re-source the profile mid-run, unguarded. |
 | v6 | Editing in three stages | JP: a GUI on GitHub Pages; staged so that nothing needs new infrastructure to start. |
 | v6 | No RBM field required for now; RDM's owners are the unit chiefs and database managers, named per sector in `owners` | JP's decisions (D11, D16). |
