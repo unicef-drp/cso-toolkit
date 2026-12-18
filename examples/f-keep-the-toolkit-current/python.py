@@ -10,7 +10,7 @@ offline. It needs git and the tags v0.14.0 and v0.15.0 (a shallow clone
 has no tags: run ``git fetch --tags``). Run it from the repository root,
 with the package installed:
     python examples/f-keep-the-toolkit-current/python.py
-Twin: r.R in this folder (Stata has no vendoring commands).
+Twin: r.R in this folder. There is no Stata twin yet.
 """
 
 import os

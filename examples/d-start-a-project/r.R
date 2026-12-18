@@ -9,7 +9,7 @@
 # Everything is written in a temporary folder and nothing is installed, so
 # the script runs offline anywhere. Run it from the repository root:
 #     Rscript examples/d-start-a-project/r.R
-# Twin: python.py in this folder (Stata has no scaffolding commands).
+# Twin: python.py in this folder. There is no Stata twin yet.
 
 library(csotoolkit)
 dw_verbosity(verbose = FALSE)

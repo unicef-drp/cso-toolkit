@@ -185,9 +185,9 @@ if os.environ.get("CSO_EXAMPLE_RESULT"):
 * A producer reads an API download and a country list, checks the keys,
 * joins them, saves the result to the canonical working-data folder (which
 * writes the provenance sidecar) and compares it with the previous vintage.
-* Stata has no dw_api_cached, dw_isid, dw_merge, dw_root, dw_resolve_path or
-* dw_verify_z yet, so the download is read with -import delimited-, the keys
-* are checked with -isid- and the join is -merge-; the Z: copy is not made.
+* This twin does those steps with Stata's own commands: the download is
+* read with -import delimited-, the keys are checked with -isid- and the
+* join is -merge-. It makes no Z: copy.
 *
 * Everything happens in a temporary folder that stands in for the Teams
 * folders, so the do-file runs offline anywhere. Run it from the repository

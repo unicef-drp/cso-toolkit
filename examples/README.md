@@ -1,9 +1,9 @@
 # Worked examples
 
 Seven everyday tasks, each done from start to finish with the toolkit. Each
-folder holds the same script in R (`r.R`), Python (`python.py`) and, where
-the commands exist, Stata (`stata.do`), and `expected.csv`: what every
-version must find, one `step` and `value` per row.
+folder holds the same script in R (`r.R`), Python (`python.py`) and, for
+A, C and E, Stata (`stata.do`), and `expected.csv`: what every version must
+find, one `step` and `value` per row.
 
 | Folder | Task | Languages |
 |---|---|---|
