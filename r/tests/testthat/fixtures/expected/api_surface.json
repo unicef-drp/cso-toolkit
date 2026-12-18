@@ -328,6 +328,23 @@
       "verbose = NULL",
       "debug = NULL"
     ],
+    "dw_log_compare": [
+      "current",
+      "reference",
+      "by",
+      "numeric_value_cols = NULL",
+      "value_cols = NULL",
+      "tol = 1e-05",
+      "label = NULL",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
+    "dw_log_output": [
+      "path",
+      "note = \"\"",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
     "dw_map_drive": [
       "letter = NULL",
       "unc = NULL",
