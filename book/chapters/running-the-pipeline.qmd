@@ -235,7 +235,7 @@ At the end of a run, the counts are logged, then each node's verdict, then the r
 
 | Verdict | The last lines say | Meaning |
 |---|---|---|
-| Clean | 🎯 `… all outputs reproduce the canonical reference.` | Every node that ran logged its outputs, compared them, and none differs. |
+| Clean | 🎯 `… all outputs reproduce the canonical reference.` | Every node that ran logged at least one output and at least one comparison, and no comparison differs or failed. An output with no comparison of its own does not stop a node being clean. |
 | Differs | ⚠️ `N output(s) DIFFER from the canonical reference` | A reproducibility signal, not a crash: the rerun changed the numbers. Escalate to the sector lead. |
 | Unverified | ⚠️ `N output(s)/comparison(s) could NOT be evaluated`, or `N node(s) logged no output or compared nothing` | Something could not be checked, so the run shows neither that it reproduces nor that it does not. A node that ran and logged no output, or logged outputs and compared none, is unverified, never clean: its `compare` block, or a `reference` on its per-indicator outputs, gives it a way to be verified. |
 | Errors | ❌ `… completed WITH ERRORS` | A step failed; its message is above. |

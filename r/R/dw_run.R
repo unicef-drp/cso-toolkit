@@ -1563,7 +1563,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' * differs: a comparison found added, removed or changed rows;
 #' * unverified: a comparison could not be made, or the node ran and
 #'   logged no output, or logged outputs and compared none;
-#' * clean: outputs were logged and compared, and none differs.
+#' * clean: every node that ran logged at least one output and one
+#'   comparison, and no comparison differs or failed.
 #'
 #' A `dw_run()` called inside a step uses the run's log and records, gives
 #' no verdict and never quits. Whatever way a run ends, the selection, the

@@ -184,7 +184,8 @@ The verdict, for each node and for the run, is the worst of four:
 \item differs: a comparison found added, removed or changed rows;
 \item unverified: a comparison could not be made, or the node ran and
 logged no output, or logged outputs and compared none;
-\item clean: outputs were logged and compared, and none differs.
+\item clean: every node that ran logged at least one output and one
+comparison, and no comparison differs or failed.
 }
 
 A \code{dw_run()} called inside a step uses the run's log and records, gives
