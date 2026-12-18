@@ -66,6 +66,32 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   not make are not reported as removed (DW-Production #447, point 3), and
   the record says how many of the deposit's indicators were compared.
   Python and Stata follow after the DW-Production pilot.
+- **`dw_indicator_register()`, the indicator register (R; #462).** One
+  home for each indicator's metadata in a consumer repository's metadata
+  folder: a master per sector (`register/<sector>.yml`: its owners, its
+  indicators and how DW makes each one), an optional deep dive per
+  indicator (`register/<sector>/<CODE>.yml`: its reference metadata, how
+  it reports on results and its flags) and a schema
+  (`register/_schema.yml`) that says which file each field lives in, its
+  type, whether it is required, its allowed values and the published
+  copy it is compared with. `dw_indicator_register()` merges each
+  master's defaults field by field (a `~` never erases one), reads every
+  value with the schema's type, so `1.10`, `2.2`, `012` and `Yes` stay as
+  written, and returns one row per indicator with its findings by kind:
+  files that do not parse or put a field in the wrong place, required
+  fields not set, values not allowed, codes on which the register and
+  the codelist or pending list disagree, fields that differ from RDM or
+  the codelist (and published texts cut short), and generated tables out
+  of date. Every finding warns; the schema's `enforcement:` or
+  `strict = TRUE` makes a kind stop, and a broken schema always stops.
+  With `write = TRUE` it writes `generated/indicator_register.csv`,
+  `metadata_completeness.csv`, `downstream_differences.csv` (the list
+  each sector's database manager and unit chief bring RDM up to date
+  from) and `register.schema.json` (field hints in the editor), UTF-8 and
+  LF, the same bytes every time. `templates/metadata/` holds a schema
+  with every field, an example master and deep dive, and a README for
+  the owners; a new handbook chapter, "The indicator register", explains
+  it. Python and Stata follow after the DW-Production pilot.
 - **The handbook explains how a run is wired.** A new section of
   "Profiles and the mode switch", "Wiring the run: the profile and the
   conductors", describes the four layers of a multi-sector repository

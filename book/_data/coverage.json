@@ -14,6 +14,7 @@
         "dw_run",
         "dw_run_indicators",
         "dw_run_scope",
+        "dw_indicator_register",
         "dw_merge",
         "dw_isid",
         "dw_verify_z",
@@ -133,6 +134,11 @@
       "python": "Planned (#462): after the DW-Production pilot",
       "stata": "Planned (#462): after Python",
       "chapter": "running-the-pipeline"
+    },
+    "dw_indicator_register": {
+      "python": "Planned (#462): after the DW-Production pilot",
+      "stata": "Planned (#462): after Python",
+      "chapter": "indicator-register"
     },
     "dw_verify_z": {
       "stata": "Yes; `dw_use` also checks the Z: copy on canonical reads"
