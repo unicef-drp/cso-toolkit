@@ -633,7 +633,7 @@ The YAML files stay the source whatever the editor, every change is a PR, and th
 | D19 | Who writes the prefilled files | `dw_indicator_seed()`, from one table; DW-Production's seed script builds the table. It fills only `~` lines, in place | One tested writer; rerunning it never undoes a team's edits. |
 | D20 | Units | From the spec tables first, then the deposit (**JP, 18 Dec**) | The spec tables are what the code uses. |
 | D21 | Editing | Three stages: a JSON Schema for editors now; a browsable view with edit links next; a vetted content editor later, if teams want forms (**JP, 18 Dec**) | No infrastructure or security review needed to start. |
-| D22 | Documentation | Each PR drafts its own documentation: R help pages, and handbook sections. Two new Part III chapters, "Running the pipeline with `dw_run()`" and "The indicator register"; a README for `010_metadata` written for the owners; DW-Production's handbook pages during the pilot (**JP, 18 Dec**, drafting in each PR; the chapter layout is a proposal) | Documentation written with the code stays true to it, and each reader gets a page written for them. |
+| D22 | Documentation | Each PR drafts its own documentation: R help pages, and handbook sections. Two new Part III chapters, "Running the pipeline with `dw_run()`" and "The indicator register"; a README for `010_metadata` written for the owners; DW-Production's handbook pages during the pilot (**JP, 18 Dec**: drafting in each PR, and two separate chapters) | Documentation written with the code stays true to it, and each reader gets a page written for them. |
 
 ## 5. The toolkit work: five PRs into `develop`
 
