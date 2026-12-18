@@ -8,6 +8,24 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **`dw_log_output()` and `dw_log_compare()`, the run's records (R; #462).**
+  A sector conductor calls `dw_log_output()` after a step writes a file,
+  and `dw_log_compare()` to compare that file with its canonical
+  deposit. Each prints what it found (the file's size and dims; the
+  reference, the `dw_compare()` call and the counts of added, removed and
+  changed rows) and keeps a record for the run's verdict. Nothing either
+  finds stops the run: a missing output, a missing deposit and a
+  comparison that cannot be made are printed in a box of `!` rows and
+  recorded as unverified, and a difference also warns. Both are
+  DW-Production's profile helpers of the same names, moved into the
+  toolkit with the same arguments and records, and they keep filling the
+  profile's four globals (`dw_created_files`, `dw_compare_log`,
+  `dw_repro_problems`, `dw_output_records`) when the profile has created
+  them, so its runner and `dw_run_summary()` work unchanged; a
+  repository that vendors this version can delete its own copies. Unlike
+  the copy it replaces, `dw_log_compare()` refuses to compare on missing
+  or duplicated keys; see #455. Python and Stata follow after the
+  DW-Production pilot.
 - **The handbook explains how a run is wired.** A new section of
   "Profiles and the mode switch", "Wiring the run: the profile and the
   conductors", describes the four layers of a multi-sector repository

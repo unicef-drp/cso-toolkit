@@ -519,13 +519,29 @@ A sector conductor also runs without the project conductor: source it in RStudio
 
 ### What a run records, and how it ends
 
-The profile starts three records for the run, and sector conductors add to them through two helpers that DW-Production's profile defines, `dw_log_output()` for each file written and `dw_log_compare()` for each comparison with the canonical deposit:
+{{< include ../_generated/badges/dw_log_output.md >}}
+
+{{< include ../_generated/badges/dw_log_compare.md >}}
+
+The profile starts three records for the run, and conductors add to them with two toolkit functions, `dw_log_output()` for each file a step wrote and `dw_log_compare()` for each comparison of such a file with the canonical deposit:
 
 - the files the run wrote;
 - each comparison, with its counts of added, removed and changed rows;
-- the outputs and comparisons that could not be checked: a missing output, or a comparison that was skipped or failed.
+- the outputs and comparisons that could not be checked: a missing output, or a comparison that was skipped, that failed, or that was not made because its keys cannot tell the rows apart.
 
-The two helpers are not toolkit functions yet; the first PR of [#462](https://github.com/unicef-drp/cso-toolkit/issues/462) moves them into the toolkit under the same names. At the end, the project conductor sets the records back to the run's totals, logs the counts, and then its verdict:
+A conductor calls them after the step that writes its output:
+
+```r
+out <- file.path(dw_root("wrk"), "gn", "dw_gn.csv")     # just written with dw_save()
+dw_log_output(out)
+dw_log_compare(out, file.path(teamsWrkDataCanonical, "gn", "dw_gn.csv"),
+               by = c("REF_AREA", "INDICATOR", "SEX", "AGE", "TIME_PERIOD"),
+               numeric_value_cols = "OBS_VALUE")
+```
+
+Each prints what it found, and nothing either finds stops the run: a missing output, a missing deposit and a comparison that cannot be made are printed in a box of `!` rows and recorded, and a difference also raises a warning. `dw_log_compare()` reads the new file where it is, not through `dw_use()`, for the reason given under "Never compare a file with itself" in [The IO contract](31-io.qmd). It does not compare when a `by` column is missing from either file or a key is on more than one row, because the join would then match rows that are not the same ([#455](https://github.com/unicef-drp/cso-toolkit/issues/455)); it records that comparison as one that could not be checked.
+
+The two functions began in DW-Production's profile. The toolkit's have the same names and arguments, and while the records move they keep filling the profile's own: each record is appended to the profile's global for it (`dw_created_files`, `dw_compare_log`, `dw_repro_problems` or `dw_output_records`) when the profile has created that global, and the toolkit never creates one. The runner's verdict and the run summary therefore read the same records as before, and a repository that has vendored this version of the toolkit can delete its own copies of the two functions. At the end, the runner logs the counts and then its verdict:
 
 | Verdict | The last lines say | Meaning |
 |---|---|---|
