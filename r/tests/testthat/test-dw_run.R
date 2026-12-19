@@ -21,7 +21,7 @@
                   "teamsWrkData", "teamsWrkDataCanonical", "dw_mode", "log_message",
                   "dw_test_trail", "dw_test_shared", "dw_test_nested", "dw_test_summary",
                   "dw_run_summary", "dw_created_files", "dw_compare_log", "dw_repro_problems",
-                  "dw_output_records", "dw_test_env", "dw_test_src")
+                  "dw_output_records", "dw_test_env", "dw_test_src", "dw_test_out")
 
 local_run_globals <- function(.frame = parent.frame()) {
 	genv <- globalenv()
@@ -828,10 +828,10 @@ test_that("a run survives the toolkit's files being sourced again in the middle 
 	writeLines(c("code_root: code", "sectors:", "  gn:", "    steps: [gn/s1.R, gn/s2.R]"),
 	           file.path(root, "run_plan.yml"))
 	put_out <- function(name) c(
-		sprintf('f <- file.path(teamsWrkData, "%s")', name),
-		'utils::write.csv(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)), f, row.names = FALSE)',
-		"dw_test_env$dw_log_output(f)",
-		sprintf('dw_test_env$dw_log_compare(f, file.path(teamsWrkDataCanonical, "%s"), by = "REF_AREA")', name))
+		sprintf('dw_test_out <- file.path(teamsWrkData, "%s")', name),
+		'utils::write.csv(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)), dw_test_out, row.names = FALSE)',
+		"dw_test_env$dw_log_output(dw_test_out)",
+		sprintf('dw_test_env$dw_log_compare(dw_test_out, file.path(teamsWrkDataCanonical, "%s"), by = "REF_AREA")', name))
 	put_script(root, "gn/s1.R", put_out("out1.csv"))
 	put_script(root, "gn/s2.R", c(
 		'for (g in c("dw_log.R", "dw_run.R")) sys.source(file.path(dw_test_src, g), envir = dw_test_env)',
