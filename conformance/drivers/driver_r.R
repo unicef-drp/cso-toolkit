@@ -1335,6 +1335,92 @@ cases <- list(
 		), id)
 	},
 
+	run_plan_levels = function(id) {
+		plain()
+		d <- .cert_fresh(id)
+		put <- function(rel, lines) {
+			f <- file.path(d, rel)
+			dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+			writeLines(lines, f)
+		}
+		# Each step adds "<name>:<the codes it was given, joined by +>" to cert_trail.
+		mark <- function(name) sprintf('cert_trail <- c(cert_trail, paste0("%s:", paste(dw_run_indicators(), collapse = "+")))', name)
+		write_rows <- function(out, codes) c(
+			sprintf('f <- file.path(teamsWrkData, "%s"); dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)', out),
+			sprintf('x <- data.frame(INDICATOR = rep(c(%s), each = 2L), REF_AREA = rep(c("AAA", "BBB"), %d), OBS_VALUE = 1)',
+			        paste0('"', codes, '"', collapse = ", "), length(codes)),
+			'if (!is.null(dw_run_indicators())) x <- x[x$INDICATOR %in% dw_run_indicators(), , drop = FALSE]',
+			'utils::write.csv(x, f, row.names = FALSE)')
+		put("code/gn/01.R", c(mark("gn/01"), write_rows("gn/dw_gn.csv", c("GN_A", "GN_B"))))
+		put("code/cpd/setup.R", mark("cpd/setup"))
+		put("code/cpd/cm/setup.R", c(mark("cm/setup"), 'cert_scope <- dw_run_scope()$domain'))
+		put("code/cpd/cm/A.R", c(mark("cm/A"), write_rows("CPD/cm/A.csv", "A")))
+		put("code/cpd/cm/B.R", c(mark("cm/B"), write_rows("CPD/cm/B.csv", "B")))
+		put("code/cpd/cm/finish.R", c(mark("cm/finish"),
+			'x <- rbind(utils::read.csv(file.path(teamsWrkData, "CPD/cm/A.csv")), utils::read.csv(file.path(teamsWrkData, "CPD/cm/B.csv")))',
+			'utils::write.csv(x, file.path(teamsWrkData, "CPD/PT_CM.csv"), row.names = FALSE)'))
+		put("run_plan.yml", c(
+			"code_root: code",
+			"sectors:",
+			"  gn:",
+			"    selects: indicators",
+			"    steps: [gn/01.R]",
+			"    compare:",
+			"      - {output: gn/dw_gn.csv, reference: canonical, by: [INDICATOR, REF_AREA]}",
+			"  cpd:",
+			"    setup: [cpd/setup.R]",
+			"    domains:",
+			"      cm:",
+			"        setup: [cpd/cm/setup.R]",
+			"        indicators:",
+			"          - {code: A, script: cpd/cm/A.R, output: CPD/cm/A.csv}",
+			"          - {code: B, script: cpd/cm/B.R, output: CPD/cm/B.csv, needs: [A]}",
+			"        finish: [cpd/cm/finish.R]",
+			"        compare:",
+			"          - {output: CPD/PT_CM.csv, reference: canonical, by: [INDICATOR, REF_AREA]}"))
+		# The deposit a full run reproduces.
+		dep <- file.path(d, "deposit")
+		rows <- function(codes) data.frame(INDICATOR = rep(codes, each = 2L), REF_AREA = rep(c("AAA", "BBB"), length(codes)), OBS_VALUE = 1)
+		for (f in list(list("gn/dw_gn.csv", c("GN_A", "GN_B")), list("CPD/PT_CM.csv", c("A", "B")))) {
+			dir.create(dirname(file.path(dep, f[[1]])), recursive = TRUE, showWarnings = FALSE)
+			utils::write.csv(rows(f[[2]]), file.path(dep, f[[1]]), row.names = FALSE)
+		}
+		dir.create(file.path(d, "sandbox"))
+		set_state(projectFolder = d, teamsWrkData = file.path(d, "sandbox"), teamsWrkDataCanonical = dep, dw_mode = "reviewer")
+		old_env <- Sys.getenv(c("DW_SCOPE_DOMAINS", "DW_SCOPE_INDICATORS"), unset = NA)
+		on.exit({
+			set_state(projectFolder = NULL, teamsWrkData = NULL, teamsWrkDataCanonical = NULL,
+			          cert_trail = NULL, cert_scope = NULL)
+			for (k in names(old_env)) if (is.na(old_env[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, as.list(old_env[k]))
+			plain()
+		})
+		run <- function(...) {
+			set_state(cert_trail = character(0))
+			r <- suppressMessages(suppressWarnings(dw_run(..., on_error = "continue", log_file = FALSE,
+			                                              quit_on_failure = FALSE)))
+			list(steps = I(get("cert_trail", envir = globalenv())), verdict = r$verdict)
+		}
+		whole <- run()
+		domain <- run(sector = "cpd", domain = "cm")
+		domain$scope_domain <- get("cert_scope", envir = globalenv())
+		one <- run(indicator = "B")
+		shared <- run(sector = "gn", indicator = "GN_A")
+		plan <- suppressMessages(dw_run(indicator = "B", action = "plan"))
+		load <- suppressMessages(dw_run(sector = "gn", indicator = "GN_B", action = "load"))
+		e <- tryCatch({suppressMessages(dw_run(indicator = "GN_A", quit_on_failure = FALSE)); NULL}, error = identity)
+		Sys.setenv(DW_SCOPE_DOMAINS = "cm, pt", DW_SCOPE_INDICATORS = "")
+		scope <- suppressMessages(dw_run_scope())
+		out_json(list(
+			whole = whole, domain = domain, indicator_own_script = one, indicator_shared_steps = shared,
+			plan_kinds = I(plan$kind), plan_steps = I(plan$step),
+			load_rows = nrow(load), load_codes = I(unique(load$INDICATOR)),
+			unrunnable_refused = !is.null(e), unrunnable_envelope = !is.null(e) && is_envelope(e),
+			scope_outside = list(sector_null = is.null(scope$sector), domain = I(scope$domain),
+			                     indicator_null = is.null(scope$indicator)),
+			indicators_outside_null = is.null(dw_run_indicators())
+		), id)
+	},
+
 	deposit_fetch_inputs = function(id) {
 		plain()
 		set_state(teamsFolderCanonical = NULL, dw_z_available = FALSE)

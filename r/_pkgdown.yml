@@ -26,6 +26,15 @@ reference:
   contents:
   - has_concept("io")
 
+- title: Running the pipeline
+  desc: >
+    `dw_run()`, one function for every level of a repository's pipeline,
+    from its run plan (`run_plan.yml`), and what it gives each step: the
+    indicator codes asked for and the run scope. New in #462;
+    DW-Production adopts it after a pilot.
+  contents:
+  - has_concept("run")
+
 - title: Collaboration model
   desc: >
     Project-level setting committed in `cso_project.yml`: single- or

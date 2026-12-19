@@ -423,6 +423,49 @@ test_that("only a path or note that is not one value stops, in the envelope", {
 	expect_identical(get("dw_output_records", envir = globalenv())[[1]]$note, "")
 })
 
+test_that("compare = FALSE needs a note, prints it, and only the run state keeps the flag", {
+	local_run_state()
+	local_log_globals()
+	W <- .log_files(local_tempdir())
+	f <- file.path(W, "cur.csv")
+	e <- expect_error(dw_log_output(f, compare = FALSE), "needs a `note` that says why", fixed = TRUE)
+	expect_envelope(e, "dw_log_output")
+	expect_envelope(expect_error(dw_log_output(f, note = "  ", compare = FALSE)), "dw_log_output")
+	expect_envelope(expect_error(dw_log_output(f, note = NA_character_, compare = FALSE)), "dw_log_output")
+	expect_envelope(expect_error(dw_log_output(f, compare = NA), "must be TRUE or FALSE", fixed = TRUE), "dw_log_output")
+	expect_envelope(expect_error(dw_log_output(f, compare = "no")), "dw_log_output")
+	expect_envelope(expect_error(dw_log_output(f, compare = c(TRUE, FALSE))), "dw_log_output")
+	expect_length(get("dw_created_files", envir = globalenv()), 0L)   # a call that stopped recorded nothing
+
+	r <- .capture(dw_log_output(f, note = "diagnostics", compare = FALSE))
+	expect_match(r$messages, "[cso_toolkit.dw_log_output] Output created: ", fixed = TRUE, all = FALSE)
+	expect_match(r$messages, " -- not compared, on purpose: diagnostics", fixed = TRUE, all = FALSE)
+	plain <- get("dw_output_records", envir = globalenv())[[1]]
+	expect_null(plain$compare)
+	expect_identical(plain$note, "diagnostics")
+
+	# Inside a run: the run state's copy carries compare = FALSE, the global's does not.
+	expect_true(.dw_run_state_activate())
+	expect_null(.dw_run_state_set_node("pv"))
+	suppressMessages({
+		dw_log_output(f, note = "diagnostics", compare = FALSE)
+		dw_log_output(f)
+	})
+	st <- .dw_run_state_read(node = "pv")$outputs
+	expect_false(st[[1]]$compare)
+	expect_null(st[[2]]$compare)
+	g <- get("dw_output_records", envir = globalenv())
+	expect_length(g, 3L)
+	expect_identical(g[[2]], plain)
+	rec <- st[[1]]
+	rec$node <- NULL
+	rec$compare <- NULL
+	expect_identical(rec, plain)
+	# A missing file is still a problem, whatever compare says.
+	suppressMessages(dw_log_output(file.path(W, "not_written.csv"), note = "diagnostics", compare = FALSE))
+	expect_identical(.dw_run_state_read(node = "pv")$problems[[1]]$kind, "output_missing")
+})
+
 test_that("reviewer mode: the output is read where it is, not from the deposit (#111)", {
 	sandbox <- local_tempdir()
 	canon <- local_tempdir()

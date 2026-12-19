@@ -1,0 +1,265 @@
+---
+title: "Running the pipeline with `dw_run()`"
+---
+
+{{< include ../_generated/badges/dw_run.md >}}
+
+::: {.callout-warning}
+`dw_run()` is new (#462). DW-Production adopts it only after a pilot on two sectors, gn and cpd, in reviewer mode, on a branch. Until the pilot ends, DW-Production runs as [Profiles and the mode switch](profiles-and-modes.qmd#wiring-the-run) describes: the project conductor, `run_DW-Production.R`, runs one sector conductor per active sector. The indicator register and `action = "check"` come in later pull requests of #462.
+:::
+
+A repository with several sectors runs in four layers: the project profile (`profile_<repo>.R`), the project conductor (`run_<repo>.R`), the sector conductors (`<sector>/00_run_<sector>.R`) and the step scripts. "Wiring the run" in [Profiles and the mode switch](profiles-and-modes.qmd#wiring-the-run) describes them. `dw_run()` is one function for every level of that pipeline: the whole of it, one sector, one domain of a sector, some indicators or one indicator, the same way at each level, in RStudio or unattended. It is the function that will replace the project conductor's `run_r()` lines, and DW-Production's `make run-sector` target. This chapter is for the developers of a consumer repository.
+
+## Why one function for every level
+
+Today each level is run its own way. The whole pipeline runs through the project conductor; one sector runs through `make run-sector`, or by sourcing its sector conductor, which gives no run log, no verdict and no exit status; one domain runs only where a sector conductor has its own switch, such as nutrition's `nt_build_groups`; and one indicator runs nowhere. DW-Production #447 asks for one way to ask for each of these scopes. `dw_run()` is that way:
+
+- **The wiring is in one file.** The run plan, `run_plan.yml`, lists what each sector and domain runs, in order. The code that runs is unchanged: the plan points at the scripts.
+- **Every level gets the same checks.** Before anything runs, the call checks that the project profile is loaded, that the checkout has not moved since it was sourced, that the plan is sound and that the selection can be run. A run of one indicator is checked as a run of the whole pipeline is.
+- **Every level gets the same records and verdict.** Each run, whatever its size, writes a run log, logs and compares the outputs the plan names, and ends with a verdict for each sector or domain and for the run.
+- **Partial runs stay honest.** A run of some indicators compares only what it remade, never reports the codes it skipped as removed, and in producer mode never writes a partial file over a full one in the canonical deposit.
+
+## The plan file
+
+The plan is a YAML file in the repository. `dw_run()` reads its `plan` argument, else the project profile's `dw_run_plan`, else `run_plan.yml` in the repository root (`projectFolder`). Every path in it is relative to the repository root, so the file can move without edits, and every value is read as text, so a code such as `012` or a domain named `no` stays as written. The toolkit's commented template is [`templates/metadata/run_plan.yml`](https://github.com/unicef-drp/cso-toolkit/blob/main/templates/metadata/run_plan.yml).
+
+```yaml
+code_root: 01_dw_prep/012_codes          # step and script paths are relative to this
+
+sectors:
+  gn:
+    steps:
+      - gn/01_gn_get_data_api.R
+      - gn/02_gn_aggregate.R
+    selects: indicators                  # the steps keep only the codes asked for
+    compare:                             # dw_run() logs and compares these itself
+      - {output: dw_gn.csv, reference: canonical, by: [INDICATOR, REF_AREA, TIME_PERIOD, SEX]}
+
+  cpd:
+    setup: [cpd/0_cpd_dataflow.R]        # runs before any domain of cpd
+    domains:
+      cm:
+        setup: [cpd/cm/00_cm_setup.R]
+        indicators:                      # run order = list order
+          - {code: PT_F_20-24_MRD_U15,     script: cpd/cm/PT_F_20-24_MRD_U15_dw.R,     output: CPD/cm/PT_F_20-24_MRD_U15.csv}
+          - {code: PT_F_20-24_MRD_U18_PRJ, script: cpd/cm/PT_F_20-24_MRD_U18_PRJ_dw.R, output: CPD/cm/PT_F_20-24_MRD_U18_PRJ.csv}
+          - {code: PT_F_20-24_MRD_U18_TND, script: cpd/cm/PT_F_20-24_MRD_U18_TND_dw.R, output: CPD/cm/PT_F_20-24_MRD_U18_TND.csv,
+             needs: [PT_F_20-24_MRD_U18_PRJ]}
+        finish: [cpd/cm/00_cm_assemble.R]
+      pt:
+        steps: [cpd/pt/00_run_pt.R]      # an existing sector conductor as a single step
+```
+
+The paths and columns above are placeholders; a repository takes its own from its code. Comment out a line or a block to turn that part off.
+
+### Nodes and their five parts
+
+A node is a sector, or a domain of one. Its parts run in this order:
+
+| Part | What it holds | When it runs |
+|---|---|---|
+| `setup` | Scripts every run under the node needs: a dataflow, the codes a domain's scripts read | Whenever anything under the node runs, once a call |
+| `steps` | The node's own work: multi-indicator scripts, or an existing sector conductor as one step | When the node runs |
+| `indicators` | One entry per per-indicator script, `{code, script, output}`; `needs` names codes of the same node that must run first, listed earlier | When the node runs, in list order; alone, for a run of some indicators |
+| `finish` | The assembly of the node's file from its parts | After a full run of the node, and only if no domain of it failed |
+| `compare` | The outputs `dw_run()` logs and compares itself, each `{output, reference, by}`, optionally with `numeric_value_cols`, `value_cols`, `tol`, `label` and `indicator_col` | After the node's steps and finish |
+
+A sector runs its `setup`, `steps` and `indicators`, then each domain in order, then its `finish` and its `compare`. Outputs are relative to the working-data root, `dw_root("wrk")`, which the project profile sets for the session's mode: the sandbox for a reviewer, the canonical deposit for a producer. `reference: canonical` is the same output in the canonical deposit (`teamsWrkDataCanonical`); another relative path is taken from that root, and an absolute path is used as it is. An indicator entry may also carry `reference`, `by` and the other settings of a `compare` entry, and its output is then compared too.
+
+`dw_run()` logs every per-indicator `output` and every output of a `compare` block itself, with `dw_log_output()`, and compares it with `dw_log_compare()` when the plan gives a reference (see [What a run records, and how it ends](#what-a-run-records-and-how-it-ends)). A node gets a way to be verified without a line of code.
+
+A node may also say `selects: indicators`. Its steps then read `dw_run_indicators()` and keep only the codes asked for, so the codes those steps make can be selected one or several at a time. A node that does not say so can still be run whole, by sector or by domain.
+
+### What stops a run before it starts
+
+`dw_run(action = "plan")` checks the plan and lists what a call would run, and every other call makes the same checks before its first step. A problem found halfway would stop a run after some steps had written their outputs, so these stop it at the start, with all the problems listed:
+
+- the project profile is not loaded (`projectFolder` is not set);
+- the checkout moved since the project profile was sourced: its `repoBranch` and `repoCommit` against the checkout now. A project profile that sets neither, such as the one the toolkit's scaffolder writes, gets a note in the log, and the check is skipped;
+- a step or script is missing, or is not an `.R` file (a Stata do-file is refused for now);
+- two sectors, or two domains of one sector, share a name (`wt` may be both a sector and a domain of cpd);
+- a code is listed in more than one node;
+- a `needs` code is not an earlier indicator of the same node;
+- a `compare` entry has no `output`, `reference` or `by`;
+- a key the plan does not know, such as a misspelt part;
+- a selection the plan cannot run (below).
+
+## The calls at each level
+
+```r
+dw_run()                                     # the whole plan
+dw_run(sector = "gn")
+dw_run(sector = "cpd", domain = "cm")
+dw_run(indicator = "PT_F_20-24_MRD_U18_TND") # finds cpd/cm through the plan
+dw_run(sector = c("gn", "ed"))
+dw_run(sector = "cpd", domain = c("cm", "fgm"))
+dw_run(indicator = c("<code 1>", "<code 2>"))
+dw_run(sector = "gn", indicator = "<code>")  # a code that gn's shared steps make
+```
+
+| Selection | Runs |
+|---|---|
+| whole | every sector in the plan, in order |
+| sector | its `setup`, `steps` and `indicators`, then each domain in order, then its `finish` (if no domain failed), then its `compare` |
+| domain | the sector's `setup`, then the domain's `setup`, `steps`, `indicators`, `finish` and `compare` |
+| an indicator with its own script | the `setup` of its sector and domain, the scripts of its `needs` (each once), then its own script; no `finish` |
+| an indicator made by shared steps | the sector's `setup`, then the `setup` and `steps` of its node, with `dw_run_indicators()` giving the code; no `finish` |
+
+Each argument takes one value or several, and `NULL` means everything. Several values run node by node: each node's `setup` runs once, then the scripts of its selected codes, or its shared steps once with all of its selected codes. `domain` needs `sector`, because a domain name can belong to more than one sector, unless `indicator` finds it.
+
+Steps run with `source()` in the global environment, as the project conductor runs its sector conductors, from the repository root, so the objects one step makes are there for the next. `dw_run()` never changes `dw_mode`: writes go where the session's mode sends them.
+
+### A selection the plan cannot run
+
+A selection stops at the start, with a message that names the node and the calls that work, when:
+
+- a sector or domain is not in the plan;
+- a code is a per-indicator script of a node outside the sectors and domains asked for;
+- a code is not a per-indicator script, and the node named does not say `selects: indicators`: its steps would make every code. The message offers the whole node, `dw_run(sector = "gn")`, and reading the code from the deposit with `action = "load"`.
+
+Until the indicator register says which node makes each code, a code made by shared steps is found through its node: name its sector, and its domain if the sector has more than one node that says `selects: indicators`.
+
+### What a step is given: `dw_run_indicators()` and `dw_run_scope()`
+
+{{< include ../_generated/badges/dw_run_indicators.md >}}
+
+{{< include ../_generated/badges/dw_run_scope.md >}}
+
+A step that supports a partial run reads what the call asks of it:
+
+```r
+x <- dw_use(file.path(dw_root("raw"), "gn", "gn_input.csv"))
+codes <- dw_run_indicators()                 # NULL: every code
+if (!is.null(codes)) x <- x[x$INDICATOR %in% codes, ]
+```
+
+`dw_run_indicators()` returns the codes selected for the node that is running, or `NULL` when the whole node runs. While a per-indicator script runs, it returns that script's own code. Outside a run it returns `NULL`, so a step sourced by hand always makes everything, and never writes a partial file from a selection left behind.
+
+`dw_run_scope()` returns the whole selection as it applies to the node that is running: `list(sector, domain, indicator)`, where `NULL` means everything. It is the one accessor for the run scope of DW-Production #447. Outside a `dw_run()` call it is the bridge for sector conductors that adopt #447 before `dw_run()`: it reads the environment variables `DW_SCOPE_DOMAINS` and `DW_SCOPE_INDICATORS` (comma-separated; empty means `NULL`), and says so in a message the first time it reads a set of values in a session, because a variable set and forgotten would scope every later run. A sector conductor written against `dw_run_scope()` then works unchanged when it becomes a node's step. `dw_run()` itself never reads those variables, so a call in RStudio always runs what it says; after the pilot, the make targets turn them into arguments.
+
+## The actions
+
+| `action` | What it does | Writes |
+|---|---|---|
+| `"export"` (the default) | Runs the selection, logs and compares its outputs, and gives the verdict | Where `dw_mode` sends them, and the run log |
+| `"load"` | Runs nothing. Reads the selection's outputs with `dw_use()` and returns one data frame: a node's `compare` outputs, or else its per-indicator outputs, and for some codes only their rows | Nothing |
+| `"plan"` | The dry run: checks the plan and the selection, prints the steps `export` would run, in order, and returns them invisibly as a data frame | Nothing |
+| `"check"` | Not yet: whether scripts, deposit, plan and register agree (#462) | Nothing |
+
+```r
+dw_run(sector = "gn", action = "plan")                    # what would run
+x <- dw_run(sector = "gn", indicator = "<code>", action = "load")   # the deposited rows
+```
+
+In reviewer mode `dw_use()` reads a sandbox path from the canonical deposit first, so `load` returns what was deposited. It reads whole files; a large load is slow over Teams.
+
+An `export` returns, invisibly, a list: the steps with their status (`"ok"`, `"error"` or `"skipped"`), duration and message; each node's verdict, counts and reason; each node's records; the verdict of the run; for a run of some indicators, their fresh rows; the notes; and the path of the log.
+
+## Single-indicator runs
+
+A run of one or some indicators is a working tool: rerun a script you changed, see its rows, compare them with the deposit, without running the whole sector.
+
+- **What runs.** For an indicator with its own script: the setups of its sector and domain, the scripts it `needs`, then its own. For an indicator made by shared steps: the setups and the steps of its node, with `dw_run_indicators()` giving the code. No `finish` runs, so the node's assembled file is not remade, and the verdict's notes give the call that remakes it, such as `dw_run(sector = "cpd", domain = "cm")`.
+- **The fresh rows.** The result's `rows` holds the rows just made, read from the file just written, not through `dw_use()`, which in reviewer mode would return the canonical copy. The message says where the file is.
+- **Only what ran is compared.** A `compare` entry of the node is compared only for the codes that ran (`dw_log_compare(indicators = )`), so the codes the run skipped are not reported as removed. An entry for the assembled file, which the run did not remake, is not compared, and the notes say so.
+- **Producer mode.** An indicator with its own script may be exported: its script writes only its own file, and that file is complete. An indicator made by shared steps is refused, with an envelope error: the filtered steps would write a partial sector file into the canonical deposit. The error offers reviewer mode, which writes to the sandbox, `action = "load"`, or a run of the whole node.
+
+## `on_error`
+
+| `on_error` | Default | A failed step |
+|---|---|---|
+| `"stop"` | in RStudio (`interactive()`) | is logged, then its error is raised again, unchanged. RStudio shows it, `traceback()` works, and the objects the steps made are still in the session for debugging. |
+| `"continue"` | unattended | is logged with its call stack, in the log only; the rest of its node is skipped, since later steps depend on it, and the run goes on with the next domain or sector. The verdict says errors. |
+
+A sector's `finish` does not run when one of its domains failed. Whatever way a run ends, normally or on an error, `on.exit()` clears the selection, closes the run log and puts `log_message()` back as it was before the run, so a later `source()` of a shared step never inherits a selection and writes a partial file.
+
+`quit_on_failure` (default `!interactive()`) ends R with exit status 1 when an unattended run's verdict is not clean, so a scheduled task or CI can tell; RStudio is never closed.
+
+### Nesting
+
+A `dw_run()` called inside a step uses the run's log, adds to the same records, gives no verdict of its own and never quits. A step that would run its own node again is stopped.
+
+## The console, the log and the verdict
+
+Each step prints `▶️ Running <step>`, then `✅ Completed <step> | Duration` or `❌ Error in <step> | Message`, each line with its time, to the console with `message()` and to the run log; each node gets a heading line, and the run a 🚀 start line. The icons mean what [Reading the console](profiles-and-modes.qmd#run-console-icons) says they mean. A clean run of one sector, in reviewer mode, reads like this (times, durations and paths differ):
+
+```text
+[2026-12-18 10:02:11] 🚀 Starting dw_run(sector = "gn")
+[2026-12-18 10:02:11] Branch: dev | Commit: <commit> | User: <user> | Mode: reviewer | R: 4.6.1 | Plan: <repo>/01_dw_prep/010_metadata/run_plan.yml
+[2026-12-18 10:02:11] === Sector gn ===
+[2026-12-18 10:02:11] ▶️ Running gn/01_gn_get_data_api.R
+[2026-12-18 10:06:02] ✅ Completed gn/01_gn_get_data_api.R | Duration: 231.4 seconds
+[2026-12-18 10:06:02] ▶️ Running gn/02_gn_aggregate.R
+[2026-12-18 10:09:39] ✅ Completed gn/02_gn_aggregate.R | Duration: 217.0 seconds
+[2026-12-18 10:09:39] [cso_toolkit.dw_log_output] Output created: <sandbox>/dw_gn.csv (…)
+[2026-12-18 10:09:40] [cso_toolkit.dw_log_compare] Compared dw_gn.csv against: <deposit>/dw_gn.csv
+…
+[2026-12-18 10:09:40] Run summary: 1 output(s) created, 1 comparison(s) logged, 0 DIFFERING from canonical, 0 UNVERIFIED (missing output / skipped or failed comparison)
+[2026-12-18 10:09:40]    gn: clean (1 output(s), 1 comparison(s))
+[2026-12-18 10:09:40] 🎯 dw_run() completed -- all outputs reproduce the canonical reference.
+[2026-12-18 10:09:41] 📄 Log saved to: <repo>/logs/dw_run_dev_<user>.txt
+```
+
+The run log is `logs/dw_run_<branch>_<user>.txt` under the repository root, a different name from the project conductor's `dw_run_log_<branch>_<user>.txt`, so both can run on one commit. `log_file` names another file, or `FALSE` writes none. While a run is on, it binds its own `log_message()` in the global environment, so existing scripts that call it write into the run log. At the end it puts back what was there before. That matters in RStudio: after the project conductor has ended, its `log_message()` is still in the session and writes to a log it has closed, and R gives that log's connection number to the next file opened, so its lines would land in another file. With `verbose = FALSE` the console shows only errors and the verdict; the log gets every line.
+
+### What a run records, and how it ends {#what-a-run-records-and-how-it-ends}
+
+{{< include ../_generated/badges/dw_log_output.md >}}
+
+{{< include ../_generated/badges/dw_log_compare.md >}}
+
+A run keeps three records, and two toolkit functions add to them, `dw_log_output()` for each file a step wrote and `dw_log_compare()` for each comparison of such a file with the canonical deposit:
+
+- the files the run wrote;
+- each comparison, with its counts of added, removed and changed rows;
+- the outputs and comparisons that could not be checked: a missing output, or a comparison that was skipped, that failed, or that was not made because its keys cannot tell the rows apart.
+
+`dw_run()` calls them itself for the outputs its plan names. A sector conductor that runs as a step can still call them after the step that writes its output, as it does today under the project conductor:
+
+```r
+out <- file.path(dw_root("wrk"), "gn", "dw_gn.csv")     # just written with dw_save()
+dw_log_output(out)
+dw_log_compare(out, file.path(teamsWrkDataCanonical, "gn", "dw_gn.csv"),
+               by = c("DATAFLOW", "REF_AREA", "INDICATOR", "SEX", "AGE", "TIME_PERIOD"),
+               numeric_value_cols = c("OBS_VALUE", "OBS_VALUE_RAW", "POP_COVERAGE"),
+               indicators = dw_run_scope()$indicator)
+```
+
+Each prints what it found, and nothing either finds stops the run: a missing output, a missing deposit and a comparison that cannot be made are printed in a box of `!` rows and recorded, and a difference also raises a warning. `dw_log_compare()` reads the new file where it is, not through `dw_use()`, for the reason given under "Never compare a file with itself" in [The IO contract](31-io.qmd). It does not compare when a `by` column is missing from either file or a key is on more than one row, because the join would then match rows that are not the same ([#455](https://github.com/unicef-drp/cso-toolkit/issues/455)); it records that comparison as one that could not be checked. A run that made only some of the deposit's indicators passes their codes in `indicators`: both files are then cut to those rows before the comparison, so the indicators the run did not make are not reported as removed.
+
+Not every file a step writes is a deliverable. A step may also save an input table on its way, or a table of diagnostics. Such a file can be recorded and, on purpose, left out of the comparison:
+
+```r
+dw_log_output(diag, note = "diagnostics of the aggregation, not a deliverable", compare = FALSE)
+```
+
+The note is required: it is the reason the run summary gives. In a `dw_run()` run, such a file does not make its node unverified. The node's line counts it (`; 1 not compared on purpose`), and a line of its own names it with its note (`ℹ️ Not compared, on purpose: <node>: <file> -- <note>`). A node must still compare at least one output to be clean. A file that is also logged without `compare = FALSE`, or that a comparison reads, counts as an ordinary output. Keep `compare = FALSE` for files that nobody reads as data downstream; a file that feeds the deposit, or that a user of the data may read, should be compared. Outside `dw_run()`, `compare = FALSE` changes only the printed line, and the project profile's globals get the same record as before.
+
+Inside a `dw_run()` call, the records are kept per node, a sector or a domain of one, and the verdict is given per node. In a producer run, a comparison of an output with `reference: canonical` would compare the file just written with itself, so it is recorded as one that could not be checked, never as a match.
+
+The two functions began in DW-Production's project profile. The toolkit's have the same names and take the same arguments, plus `indicators`, `indicator_col`, `verbose` and `debug`, and `compare` for `dw_log_output()`; while the records move they keep filling the project profile's own: each record is appended to the project profile's global for it (`dw_created_files`, `dw_compare_log`, `dw_repro_problems` or `dw_output_records`) when the project profile has created that global, and the toolkit never creates one. The project conductor's verdict and the run summary therefore read the same records as before, and a repository that has vendored this version of the toolkit can delete its own copies of the two functions.
+
+At the end of a run, the counts are logged, then each node's verdict, then the run's. The verdict, per node and for the run, is the worst of four:
+
+| Verdict | The last lines say | Meaning |
+|---|---|---|
+| Clean | 🎯 `… all outputs reproduce the canonical reference.`, or, when some outputs were not compared on purpose, `… every compared output reproduces the canonical reference; N output(s) were not compared, on purpose (listed above).` | Every output that was logged was compared, except those logged with `compare = FALSE`, and no comparison differs. An output counts as compared when a comparison read that file, or compared a data frame under the file's name (`label`). A per-indicator output also counts when its node's assembled file, an output of its `compare` block, was compared on the run, since its rows are in that file. |
+| Differs | ⚠️ `N output(s) DIFFER from the canonical reference` | A reproducibility signal, not a crash: the rerun changed the numbers. Escalate to the sector lead. |
+| Unverified | ⚠️ `N output(s)/comparison(s) could NOT be evaluated`, `N node(s) logged no output or compared nothing`, or `N output(s) were logged but not compared` | Something could not be checked, so the run shows neither that it reproduces nor that it does not. A node that ran and logged no output, or logged an output that it did not compare, is unverified, never clean; the node's line names the files. Its `compare` block, a `reference` on its per-indicator outputs, or a `dw_log_compare()` call in its step gives each output a way to be verified. |
+| Errors | ❌ `… completed WITH ERRORS` | A step failed; its message is above. |
+
+The last three can appear together, framed by two rows of `!`. When R is not interactive (`Rscript`, a scheduled task, CI), any of them ends the session with exit status 1 if `quit_on_failure` is on, its default there; in RStudio the session stays open. The project conductor ends its runs the same way today, with the same wording, from the project profile's globals. When exactly one sector ran and the project profile defines `dw_run_summary()`, it is called, as the project conductor calls it, after the project profile's record globals are set to the run's records; it writes `last_run_<sector>.json`, which feeds the sector dashboards.
+
+## Moving a sector from its sector conductor to `dw_run()`
+
+A sector moves over without a rewrite, one step at a time, and its outputs stay byte for byte the same at each step. During the pilot, run the project conductor and `dw_run()` in reviewer mode on the same commit, and compare: the same outputs and the same verdict, except where a node compared nothing, or logged an output it did not compare, which now shows unverified.
+
+1. **The sector conductor as one step.** Give the sector a node whose single step is its existing sector conductor: `steps: [gn/00_run_gn.R]`. Its own `dw_log_output()` and `dw_log_compare()` calls keep working, and their records go into the node. `dw_run(sector = "gn", action = "plan")` checks the plan.
+2. **A `compare` block.** List the sector's deliverables in the node's `compare` block, so `dw_run()` logs and compares them itself, then remove the sector conductor's own calls for the same files, so that no output is logged twice.
+3. **The steps in the plan.** Replace the sector conductor with its steps, in order: the scripts every run needs go in `setup`, the work in `steps`, the assembly in `finish`. The sector conductor's own `source()` lines then go.
+4. **Domains.** A sector whose parts can run on their own gets `domains:`, one node each, with the steps every domain needs in the sector's `setup`. A domain that keeps state for its scripts, such as cm's `helix_codes`, keeps it in its own `setup`.
+5. **Per-indicator scripts.** Where each indicator has its own script, list the scripts under `indicators`, with their `code`, `output` and `needs`, in today's run order, so each can run alone.
+6. **Shared steps that select.** Where a node's steps make several codes, have them read `dw_run_indicators()` and keep only the codes asked for, then add `selects: indicators` to the node. A sector conductor that already reads `dw_run_scope()` (#447) needs no change.
+7. **The project conductor.** Only after the pilot, the project conductor's `run_r()` lines give way to `dw_run()`, and `make run-sector` to `dw_run(sector, domain, indicator)`, taking `SECTOR`, `DOMAINS` and `INDICATORS`.
+
+A sector whose plan has no `domains:` and no `selects:` runs whole or by sector, and every other selection stops with a clear message, so sectors move at their own pace.

@@ -19,9 +19,10 @@
 # (DW-Production #447, point 3).
 #
 # The records go to two places:
-#   - the run state below, while a run is on. dw_run() (#462, PR 2) will
-#     switch it on and read it per node (a sector, or a domain of one); until
-#     then nothing switches it on, and the records go to the globals only;
+#   - the run state below, while a run is on. dw_run() (dw_run.R) switches
+#     it on and reads it per node (a sector, or a domain of one); outside a
+#     dw_run() call nothing switches it on, and the records go to the globals
+#     only;
 #   - the project profile's four globals, dw_created_files, dw_compare_log,
 #     dw_repro_problems and dw_output_records, each only when it already
 #     exists in the global environment. DW-Production's project conductor
@@ -60,7 +61,7 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 
 #' Switch the run state off and drop its records
 #'
-#' `dw_run()` (#462, PR 2) will call it when a run ends, normally or on an
+#' `dw_run()` calls it when a run ends, normally or on an
 #' error, so that a later call outside a run records nothing there.
 #'
 #' @return `NULL`, invisibly.
@@ -76,7 +77,7 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 
 #' Switch the run state on, with no records and no node
 #'
-#' `dw_run()` (#462, PR 2) will call it when a run starts. Records left from
+#' `dw_run()` calls it when a run starts. Records left from
 #' an earlier run are dropped, so a nested run reads `.dw_run_state_read()$active`
 #' first and leaves the state as it is.
 #'
@@ -168,10 +169,12 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 #'
 #' @param kind `"outputs"`, `"comparisons"` or `"problems"`.
 #' @param record The record, a list.
+#' @param run_only Fields that only the run state keeps, a list or `NULL`:
+#'   the globals keep the project profile's records as they are.
 #' @return `NULL`, invisibly.
 #' @keywords internal
 #' @noRd
-.dw_log_keep <- function(kind, record) {
+.dw_log_keep <- function(kind, record, run_only = NULL) {
 	switch(kind,
 		outputs = {
 			.dw_log_mirror("dw_created_files", record$path)
@@ -179,7 +182,7 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 		},
 		comparisons = .dw_log_mirror("dw_compare_log", list(record)),
 		problems = .dw_log_mirror("dw_repro_problems", list(record)))
-	.dw_run_state_add(kind, record)
+	.dw_run_state_add(kind, c(record, run_only))
 	invisible(NULL)
 }
 
@@ -261,6 +264,15 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 #' @param path Character. The path of the file the step wrote.
 #' @param note Character. A short note, printed after the line and kept in
 #'   the record. Default `""`, no note.
+#' @param compare Logical. `TRUE` (default): the output is meant to be
+#'   compared with its canonical deposit, by [dw_log_compare()] or by the run
+#'   plan, and a [dw_run()] node that logs it without comparing it is
+#'   unverified. `FALSE`: the file is recorded but, on purpose, not compared,
+#'   such as an input table or a diagnostics table that is not a deliverable.
+#'   `note` must then say why. In a [dw_run()] run such a file does not count
+#'   against its node, and the run summary lists it with its note; a node
+#'   still has to compare at least one output to be clean. Outside a run,
+#'   only the printed line changes.
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 #'   set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()]. The
@@ -285,11 +297,13 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 #' `dw_repro_problems`. DW-Production's project conductor gives its verdict
 #' from these globals; the toolkit never creates them. While a toolkit run is
 #' on, the record also goes into the run's own state, with the node that is
-#' running.
+#' running; with `compare = FALSE`, that copy also has `compare = FALSE`. The
+#' globals get the project profile's record, without it.
 #'
 #' @section Errors:
 #' Stops with a `[cso_toolkit.dw_log_output]` envelope only when `path` is not
-#' one string, or `note` is not one value.
+#' one string, `note` is not one value, `compare` is not `TRUE` or `FALSE`, or
+#' `compare = FALSE` comes without a `note`.
 #'
 #' @seealso [dw_log_compare()] to compare the output with its canonical
 #'   deposit; [dw_save()], which writes it.
@@ -311,10 +325,16 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 #' # A path with no file: an OUTPUT MISSING box, and no stop
 #' dw_log_output(file.path(d, "not_written.csv"))
 #'
+#' # A diagnostics table: recorded, and on purpose not compared
+#' diag <- file.path(d, "xx_diagnostics.csv")
+#' utils::write.csv(data.frame(step = "aggregate", rows_in = 2L), diag, row.names = FALSE)
+#' dw_log_output(diag, note = "diagnostics of the aggregation, not a deliverable",
+#'               compare = FALSE)
+#'
 #' rm(dw_created_files, dw_output_records)
 #' unlink(d, recursive = TRUE)
 #' @export
-dw_log_output <- function(path, note = "", verbose = NULL, debug = NULL) {
+dw_log_output <- function(path, note = "", compare = TRUE, verbose = NULL, debug = NULL) {
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (!is.character(path) || length(path) != 1L) {
 		stop("[cso_toolkit.dw_log_output] `path` must be one file path.\n",
@@ -324,6 +344,17 @@ dw_log_output <- function(path, note = "", verbose = NULL, debug = NULL) {
 	if (length(note) != 1L) {
 		stop("[cso_toolkit.dw_log_output] `note` must be one string.\n",
 		     "  Fix: pass a short note as a single string, or leave `note` out.", call. = FALSE)
+	}
+	if (!is.logical(compare) || length(compare) != 1L || is.na(compare)) {
+		stop("[cso_toolkit.dw_log_output] `compare` must be TRUE or FALSE.\n",
+		     "  Fix: leave `compare` out for an output that is compared, or pass compare = FALSE, with a note, ",
+		     "for one that is not compared on purpose.", call. = FALSE)
+	}
+	if (!compare && (is.na(note) || !nzchar(trimws(as.character(note))))) {
+		stop("[cso_toolkit.dw_log_output] `compare = FALSE` needs a `note` that says why the file is not compared.\n",
+		     "  Why: the run summary lists every file that is not compared on purpose, with its note.\n",
+		     "  Fix: pass note = \"<why>\", for example note = \"diagnostics of the aggregation, not a deliverable\".",
+		     call. = FALSE)
 	}
 	if (!file.exists(path)) {
 		.dw_log_alert("dw_log_output", sprintf("OUTPUT MISSING: expected output was not written: %s", path),
@@ -361,13 +392,15 @@ dw_log_output <- function(path, note = "", verbose = NULL, debug = NULL) {
 	if (v) {
 		.dw_log_lines("dw_log_output", sprintf("Output created: %s (%s bytes)%s%s", path,
 		                                       format(bytes, big.mark = ","), dims,
-		                                       if (nzchar(note)) paste0(" -- ", note) else ""))
+		                                       if (!compare) paste0(" -- not compared, on purpose: ", note)
+		                                       else if (nzchar(note)) paste0(" -- ", note) else ""))
 	}
 	.dw_log_keep("outputs", list(
 		file = basename(path), path = path, bytes = bytes,
 		rows = n_rows, cols = n_cols, indicators = n_ind, ref_areas = n_ref,
-		dims_source = dims_source, note = note))
-	.dw_dbg("dw_log_output", "dims_source=", dims_source, " | ", .dw_log_state_txt(), d = d)
+		dims_source = dims_source, note = note),
+		run_only = if (!compare) list(compare = FALSE))
+	.dw_dbg("dw_log_output", "dims_source=", dims_source, if (!compare) " compare=FALSE", " | ", .dw_log_state_txt(), d = d)
 	invisible(path)
 }
 
@@ -608,13 +641,16 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (is.null(label)) label <- if (is.character(current)) basename(current) else "current"
 	ref_lbl <- if (is.character(reference)) reference else "the supplied data frame"
+	# The file compared, kept in the run state only: dw_run() checks with it
+	# that every output a node logged was compared.
+	run_only <- if (is.character(current) && length(current) == 1L) list(current = current)
 	# A comparison that is not made: a box of `!` rows and a problem, no stop.
 	refuse <- function(p) {
 		.dw_log_alert("dw_log_compare", sprintf("COMPARE FAILED for %s: %s", label, p$what),
 		              c(sprintf("reference: %s", ref_lbl), p$lines,
 		                paste("Why:", p$why), paste("Fix:", p$fix)))
 		.dw_log_keep("problems", list(kind = "compare_failed", label = label, reference = ref_lbl,
-		                              detail = paste(c(p$what, p$lines), collapse = "; ")))
+		                              detail = paste(c(p$what, p$lines), collapse = "; ")), run_only)
 		invisible(NULL)
 	}
 	if (is.character(reference) && !file.exists(reference)) {
@@ -622,7 +658,7 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 		              c(sprintf("reference: %s", reference),
 		                "Why: reproducibility cannot be verified without the deposit.",
 		                "Fix: confirm the canonical path and the vintage."))
-		.dw_log_keep("problems", list(kind = "compare_skipped", label = label, detail = reference))
+		.dw_log_keep("problems", list(kind = "compare_skipped", label = label, detail = reference), run_only)
 		return(invisible(NULL))
 	}
 	# The output just written, read where it is (not through dw_use(), #111).
@@ -682,7 +718,7 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 			                "Why: reproducibility cannot be verified; a key or schema mismatch, or a file that cannot be read, is the usual cause.",
 			                "Fix: read the error; check that both files can be read and hold the `by` columns."))
 			.dw_log_keep("problems", list(kind = "compare_failed", label = label, reference = ref_lbl,
-			                              detail = conditionMessage(e)))
+			                              detail = conditionMessage(e)), run_only)
 			NULL
 		})
 	if (is.null(res)) return(invisible(NULL))
@@ -706,7 +742,7 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 	n_diff <- s$added + s$removed + s$changed
 	rec <- list(label = label, reference = reference, call = call_txt, summary = s)
 	if (!is.null(scope)) rec$scope <- scope
-	.dw_log_keep("comparisons", rec)
+	.dw_log_keep("comparisons", rec, run_only)
 	if (v) {
 		.dw_log_lines("dw_log_compare", c(
 			sprintf("Compared %s against: %s", label, ref_txt),

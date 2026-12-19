@@ -8,6 +8,9 @@
 | `dw_profile_diff` | `compare_diagnose` | `compare_diagnose` | `compare_diagnose` |
 | `dw_log_output` | `log_records` | — | — |
 | `dw_log_compare` | `log_records` | — | — |
+| `dw_run` | `run_plan_levels` | — | — |
+| `dw_run_indicators` | `run_plan_levels` | — | — |
+| `dw_run_scope` | `run_plan_levels` | — | — |
 | `dw_merge` | `merge_cardinality` | `merge_cardinality` | `merge_cardinality` |
 | `dw_isid` | `isid_keys` | `isid_keys` | `isid_keys` |
 | `dw_verify_z` | `verify_z_mirror` | `verify_z_mirror` | `verify_z_mirror` |
@@ -56,7 +59,7 @@
 | `dw_test_scripts` | `script_rules` | `script_rules` | `script_rules` |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 51 of 52; Python 48 of 49; Stata 49 of 50. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
+Functions with at least one case: R 54 of 55; Python 48 of 49; Stata 49 of 50. A dash means the language does not have the function; **none** means it has it, but no case checks it there yet.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 
