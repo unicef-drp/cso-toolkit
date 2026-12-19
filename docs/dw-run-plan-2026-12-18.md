@@ -1,6 +1,8 @@
-# `dw_run()` and the indicator register: plan, 18 December 2026 (v7)
+# `dw_run()` and the indicator register: plan, 18 December 2026 (v8)
 
 Status: **agreed for building, in five PRs** (§5). The first PR, the `dw_log` port, is under way. Design issue: #462. Handbook background: "Wiring the run" (#461). §9 lists what changed in each version, and why.
+
+v8 (19 Dec) settles what "clean" means, where §3.10 contradicted itself: every output a node logged must be compared (D24, JP). It also has a run bind its own `log_message()` and put back the one that was there.
 
 v7 adds §3.14. It proposes `dw_run()` as the toolkit's implementation of DW-Production #447, the run-scope selector, so that the two issues become one design (D23, accepted by JP on 18 Dec).
 
@@ -558,7 +560,7 @@ This control means the register cannot go stale unnoticed: every run shows where
 ### 3.10 Console, log, records, verdict
 
 - **Lines.** `▶️ Running <step>`, `✅ Completed <step> | Duration` and `❌ Error in <step> | Message`, each with `[timestamp] `, printed with `message()` and written to the log. The icons are written as `\u` escapes, and they mean what "Reading the console" says they mean. A domain gets a heading line; the run gets 🚀 at the start.
-- **`log_message()`.** While a run is on, it is bound in the global environment if the profile has none, and removed at the end. Existing scripts that call it then write into the run log.
+- **`log_message()`.** While a run is on, it binds its own in the global environment, whatever is there, and puts back what was there at the end. Existing scripts that call it then write into the run log. A project conductor that has ended leaves its `log_message()` in the session, writing to a log it closed; R gives that log's connection number to the next file opened, so its lines would land in another file, or the step would fail with "invalid connection".
 - **Nesting.** A `dw_run()` called inside a step reuses the open log, adds to the same records, gives no verdict of its own, and never quits.
 - **The records move into the toolkit (PR 1).**
   - **The helpers.** The toolkit's helpers are `dw_log_output(path, note = "")` and `dw_log_compare(current, reference, by, numeric_value_cols = NULL, value_cols = NULL, tol = 1e-5, label = NULL)`. They have the same names, arguments and behaviour as DW-Production's (profile lines 749 and 794 at dev 4afab04), plus `verbose` and `debug`.
@@ -569,8 +571,10 @@ This control means the register cannot go stale unnoticed: every run shows where
 - **The verdict**, per node and for the run, is one of four, with today's wording:
   - **errors:** a step failed;
   - **differs:** a comparison found added, removed or changed rows;
-  - **unverified:** a comparison could not be made, **or the node wrote an output and compared nothing, or the node ran and logged no output at all**;
-  - **clean:** every output was logged and compared, and none differs.
+  - **unverified:** a comparison could not be made, **or the node logged an output that it did not compare, or the node ran and logged no output at all**;
+  - **clean:** every output was logged and compared, and none differs (D24).
+
+  An output counts as compared when a comparison of its node read that file, or tried to and could not (already a problem), or compared a data frame under the file's name as its `label`. A per-indicator output also counts when its node's assembled file, an output of the node's `compare:` block, was compared on the run: its rows are in that file. The comparison's file is kept in the run state only, so the legacy globals keep DW-Production's records as they are.
 
   A node that logs nothing, or compares nothing, can no longer be called clean. The `compare:` block and the automatic logging of per-indicator outputs (§3.1) give such a node a way to be verified.
 - **JSON summary.** When one sector ran and the profile defines `dw_run_summary()`, it is called, as today. It reads the mirrored globals. Once the records are per node, `dw_run_summary` can move into the toolkit and write one JSON per sector for any run (§6, step 4).
@@ -681,7 +685,7 @@ DW-Production #447 ("Conductor contract: let a run cover one domain, some indica
 | D5 | Single-indicator export in producer mode | Allowed for an indicator with its own script, which `dw_run()` logs itself; refused for one made by a shared step | Its own script writes a complete file; a filtered shared step writes a partial one. |
 | D6 | `finish` on a single-indicator run | Skipped; the fresh rows are returned, read from the file just written | Running it would assemble one fresh indicator with stale ones. |
 | D7 | A failed step | `on_error`: stop in RStudio, continue unattended; the run state is always cleared on exit | Debugging needs the error and the objects at hand; nothing must leak into a later manual run. |
-| D8 | Records | `dw_log_output` and `dw_log_compare` move into the toolkit first (PR 1), mirroring the legacy globals during the transition; a node with no output logged, or nothing compared, is unverified | Closes the false clean, and keeps the project conductor and `dw_run_summary` working through the pilot. |
+| D8 | Records | `dw_log_output` and `dw_log_compare` move into the toolkit first (PR 1), mirroring the legacy globals during the transition; a node with no output logged, or nothing compared, is unverified (made exact by D24: every output compared) | Closes the false clean, and keeps the project conductor and `dw_run_summary` working through the pilot. |
 | D9 | Stata (`.do`) steps | Not in v1 | The pipeline runs none. |
 | D10 | Where the plan lives | `01_dw_prep/010_metadata/run_plan.yml` (**JP, 18 Dec**); paths relative to the repository root; the profile's `dw_run_plan` points to it | Everything about indicators and the run in one folder. |
 | D11 | RBM fields | RDM's own: `sdg_target`, `sp_indicator`, `indicator_type`, and the flags; all optional (`expected`) for now (**JP, 18 Dec**) | They already exist in RDM; new names would need a mapping; making them required can come later, through the schema. |
@@ -697,6 +701,7 @@ DW-Production #447 ("Conductor contract: let a run cover one domain, some indica
 | D21 | Editing | Three stages: a JSON Schema for editors now; a browsable view with edit links next; a vetted content editor later, if teams want forms (**JP, 18 Dec**) | No infrastructure or security review needed to start. |
 | D22 | Documentation | Each PR drafts its own documentation: R help pages, and handbook sections. Two new Part III chapters, "Running the pipeline with `dw_run()`" and "The indicator register"; a README for `010_metadata` written for the owners; DW-Production's handbook pages during the pilot (**JP, 18 Dec**: drafting in each PR, and two separate chapters) | Documentation written with the code stays true to it, and each reader gets a page written for them. |
 | D23 | Run scope (DW-Production #447) | `dw_run()` implements #447's five scopes. The make variables become `dw_run()` arguments; `dw_run_scope()` is the one accessor, and outside a run it reads `DW_SCOPE_*` for conductors; an unsupported selection stops with a clear message; `dw_log_compare(indicators =)` limits a comparison to what ran (§3.14) (**JP, 18 Dec**) | Two designs for one question would leave the sectors with two contracts. |
+| D24 | When a node is clean | Every output the node logged was compared, and none differs; a per-indicator output counts when its node's assembled file was compared (§3.10) (**JP, 19 Dec**) | §3.10 said both "compared nothing is unverified" and "every output compared". Under the first, a node with two outputs and one comparison printed "all outputs reproduce the canonical reference". |
 
 ## 5. The toolkit work: five PRs into `develop`
 
@@ -735,7 +740,7 @@ Every PR follows the toolkit's house rules, which its checks enforce:
    - selection of nodes and of codes the plan lists, one or several at a time, with `selects: indicators`, and the stop for a selection the plan cannot run;
    - `dw_run_indicators()` and `dw_run_scope()`, with the `DW_SCOPE_*` bridge for conductors (§3.14);
    - the executor, with `on_error` and the on-exit cleanup;
-   - logging and the verdict, with "no output" and "nothing compared" as unverified;
+   - logging and the verdict, with "no output" and "an output not compared" as unverified (D24);
    - the `compare:` block, and the automatic logging of per-indicator outputs;
    - `export`, `plan` and `load`;
    - nesting, and the stale-profile check;
@@ -872,3 +877,5 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
 | v6 | No RBM field required for now; RDM's owners are the unit chiefs and database managers, named per sector in `owners` | JP's decisions (D11, D16). |
 | v6 | §2 brought up to DW-Production `dev` 4afab04: the vendored folder split, the profile's line numbers, the project conductor's reset and collect; `dw_log_compare` refuses missing or duplicated keys | The DW-Production thread's notice of 18 Dec, and #455. |
 | v6 | Documentation in every PR: R help pages, two new handbook chapters, a README for the owners, DW-Production's pages | JP: include drafting of the handbook sections where relevant. |
+| v8 | D24: clean means every output a node logged was compared; per-indicator outputs count through the node's assembled file | JP, 19 Dec. PR 2's review found §3.10 contradicting itself, and the built code following the weaker rule. |
+| v8 | A run binds its own `log_message()` and puts back the one that was there | JP, 19 Dec. A test showed a finished project conductor's `log_message()` writing into whatever file took its closed log's connection number. |
