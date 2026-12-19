@@ -25,9 +25,10 @@
 # every kind an error for one call (D18).
 #
 # Kinds made here: register_files, required_fields, allowed_values, codelist,
-# downstream and generated. The schema also names plan_register, deposit,
-# after_export and script_scan; dw_run() and its `check` action make those
-# (#462, PRs 2 to 5).
+# downstream and generated, and plan_register when dw_run() reads the
+# register with its run plan. The schema also names deposit, after_export
+# and script_scan; dw_run()'s `check` action and the end of an export make
+# those (#462, PR 5).
 #
 # The seam for dw_run() (#462): internal functions, not exported.
 #   .dw_register_dir(dir)          the metadata folder: `dir`, else the folder
@@ -1298,6 +1299,104 @@
 	.dw_reg_df(out, length(rows))
 }
 
+#' plan_register: the register against the run plan
+#'
+#' Made when `dw_run()` reads the register with its plan (#462, plan section
+#' 3.9). For running, the plan wins; these findings say where the two
+#' disagree:
+#' * a code the plan lists as a per-indicator script under another sector,
+#'   or another domain, than the register gives it (a code whose register
+#'   entry sets no domain is not compared on its domain);
+#' * an `active` code that no node of the plan makes: the plan has no node
+#'   for its sector, or the code is not a per-indicator script and neither
+#'   its domain's node nor its sector's node has `steps`;
+#' * a code whose `domain` is not a domain of its sector in the plan;
+#' * one output file listed by two nodes of the plan: many indicators may
+#'   share a file, but two nodes never write the same one.
+#' Retired codes are left out, and a pending code needs no node yet.
+#'
+#' @param reg The register.
+#' @param rd The masters, as read.
+#' @param col The findings collector.
+#' @param plan The plan, as `dw_run()` gives it: `file` (as the findings name
+#'   it), `lines`, `domains` (each sector's domains) and `nodes` (each with
+#'   `id`, `sector`, `domain`, `steps` (logical), `codes`, its per-indicator
+#'   codes, and `outputs`).
+#' @keywords internal
+#' @noRd
+.dw_reg_check_plan <- function(reg, rd, col, plan) {
+	nodes <- plan$nodes
+	ids <- vapply(nodes, function(n) n$id, "")
+	# The value of `key:` on each line of the plan, comments aside
+	vals_of <- function(key) {
+		ln <- sub("#.*$", "", plan$lines)
+		m <- regexpr(paste0(key, ":[[:space:]]*[^,}[:space:]]+"), ln)
+		v <- rep(NA_character_, length(ln))
+		v[m > 0] <- gsub("[\"']", "", sub(paste0("^", key, ":[[:space:]]*"), "", regmatches(ln, m)))
+		v
+	}
+	code_vals <- vals_of("code")
+	out_vals <- vals_of("output")
+	at <- integer(0)
+	for (i in seq_along(nodes)) at[nodes[[i]]$codes] <- i
+	master_line <- function(s, cd) .dw_reg_line_of(rd$sectors[[s]]$lines, c("indicators", cd))
+	has_dom <- "domain" %in% names(reg)
+	for (i in seq_len(nrow(reg))) {
+		s <- reg$sector[i]
+		cd <- reg$indicator[i]
+		st <- as.character(reg$status[i])
+		dm <- if (has_dom) as.character(reg$domain[i]) else NA_character_
+		file <- reg$source_file[i]
+		k <- if (cd %in% names(at)) at[[cd]] else NA_integer_
+		if (!is.na(k)) {
+			n <- nodes[[k]]
+			if (!identical(s, n$sector) || (!is.na(dm) && !identical(dm, n$domain))) {
+				.dw_reg_add(col, "plan_register",
+				            sprintf("%s: the plan lists it under %s, the register under %s; the run follows the plan.",
+				                    cd, n$id, if (is.na(dm)) s else paste0(s, "/", dm)),
+				            sector = s, indicator = cd, file = plan$file, line = which(code_vals == cd)[1])
+			}
+			next
+		}
+		if (identical(st, "retired")) next
+		if (!s %in% names(plan$domains)) {
+			if (identical(st, "active")) {
+				.dw_reg_add(col, "plan_register",
+				            sprintf("%s is active, but the plan has no sector %s, so no node of the plan makes it.", cd, s),
+				            sector = s, indicator = cd, file = file, line = master_line(s, cd))
+			}
+			next
+		}
+		doms <- plan$domains[[s]]
+		if (!is.na(dm) && !dm %in% doms) {
+			.dw_reg_add(col, "plan_register",
+			            sprintf("%s: its domain %s is not a domain of %s in the plan (%s).", cd, dm, s,
+			                    if (length(doms)) sprintf("%s's domains: %s", s, paste(doms, collapse = ", "))
+			                    else sprintf("the plan gives %s no domains", s)),
+			            sector = s, indicator = cd, field = "domain", file = file, line = master_line(s, cd))
+			next
+		}
+		path <- intersect(c(if (!is.na(dm)) paste0(s, "/", dm), s), ids)
+		if (identical(st, "active") && !any(vapply(nodes[match(path, ids)], function(n) isTRUE(n$steps), NA))) {
+			.dw_reg_add(col, "plan_register",
+			            sprintf("%s is active, but no node of the plan makes it: it is not a per-indicator script, and %s.", cd,
+			                    if (length(path) > 1L) sprintf("neither %s nor %s has steps", path[1], path[2])
+			                    else sprintf("%s has no steps", path)),
+			            sector = s, indicator = cd, file = file, line = master_line(s, cd))
+		}
+	}
+	outs <- unlist(lapply(nodes, function(n) n$outputs), use.names = FALSE)
+	owner <- unlist(lapply(nodes, function(n) rep(n$id, length(n$outputs))), use.names = FALSE)
+	for (o in sort(unique(outs[duplicated(outs)]), method = "radix")) {
+		w <- unique(owner[outs == o])
+		.dw_reg_add(col, "plan_register",
+		            sprintf("%s is written by %d nodes of the plan (%s): many indicators may share a file, but two nodes never write the same one.",
+		                    o, length(w), paste(w, collapse = ", ")),
+		            file = plan$file, line = which(out_vals == o)[2])
+	}
+	invisible(NULL)
+}
+
 #' The completeness table: per sector and field, how many are filled
 #' @keywords internal
 #' @noRd
@@ -1641,9 +1740,9 @@
 		codelist = c("codes on which the register and the codelist disagree",
 			"a code DW writes must be in the codelist, or be pending with its request.",
 			"request a code that is not in the codelist and mark it pending; make a pending code that is now in the codelist active."),
-		plan_register = c("codes on which the plan and the register disagree",
-			"the plan says how the run is wired, and the register what each code is.",
-			"move the code in the plan or in the register, so that both say the same."),
+		plan_register = c("codes and files on which the run plan and the register disagree",
+			"the plan says how the run is wired, and the register what each code is; for running, the plan wins.",
+			"move the code in the plan or in the register, so that both say the same; give each active code a node of the plan that makes it, and each output file one node."),
 		deposit = c("codes on which the deposit and the register disagree",
 			"what is published should be what is registered.",
 			"register the code, or stop publishing it."),
@@ -1738,6 +1837,9 @@
 #' @param fn The calling function's name, for the envelope of a broken
 #'   schema.
 #' @param d The resolved debug flag.
+#' @param plan `NULL`, or the run plan as `dw_run()` gives it (see
+#'   `.dw_reg_check_plan()`): with its `nodes`, the plan-against-register
+#'   rules run (`plan_register` findings).
 #' @return A list: `dir`; `schema`; `register` (one row per registered code);
 #'   `findings` (one row per finding: `kind`, `severity`, `sector`,
 #'   `indicator`, `field`, `file`, `line`, `message`); `completeness`;
@@ -1749,7 +1851,8 @@
 #'   each was read).
 #' @keywords internal
 #' @noRd
-.dw_register_load <- function(dir, strict = FALSE, check_generated = TRUE, fn = "dw_indicator_register", d = FALSE) {
+.dw_register_load <- function(dir, strict = FALSE, check_generated = TRUE, fn = "dw_indicator_register", d = FALSE,
+                              plan = NULL) {
 	if (!dir.exists(file.path(dir, "register"))) {
 		stop(sprintf(paste0(
 			"[cso_toolkit.%s] There is no register/ folder in %s.\n",
@@ -1766,6 +1869,7 @@
 	reg <- .dw_reg_build(sch, rd, col)
 	.dw_reg_check_required(sch, reg, rd, col)
 	.dw_reg_check_codelist(sch, reg, rd, col)
+	if (!is.null(plan$nodes)) .dw_reg_check_plan(reg, rd, col, plan)
 	diffs <- .dw_reg_downstream(sch, reg, rd, col)
 	comp <- .dw_reg_completeness(sch, reg)
 	tables <- list(
@@ -1941,8 +2045,12 @@
 #' * `generated`: with `write = FALSE`, a table in `generated/` that is
 #'   missing or is not what the register makes.
 #'
-#' The schema also names `plan_register`, `deposit`, `after_export` and
-#' `script_scan`, which `dw_run()` and its `check` action will make (#462).
+#' `plan_register` is made by [dw_run()], which reads the register with its
+#' run plan: a code the plan lists under another sector or domain than the
+#' register, an `active` code that no node of the plan makes, a `domain`
+#' that is not in the plan, and one output file listed by two nodes. The
+#' schema also names `deposit`, `after_export` and `script_scan`, which
+#' `dw_run()`'s `check` action and the end of an export will make (#462).
 #'
 #' @section Generated tables:
 #' With `write = TRUE`, in `generated/`, each written only when its bytes

@@ -1050,3 +1050,53 @@ test_that("the register's warnings are counted by kind in the result and beside 
 	expect_length(res$value$warnings, 0L)
 	expect_false(any(grepl("Register: ", res$messages, fixed = TRUE)))
 })
+
+test_that("the plan against the register: each plan_register rule is a finding, and the run follows the plan", {
+	root <- local_project()
+	# pt also compares cm's assembled file: one output listed by two nodes;
+	# cm compares A's own output too: one node may list a file twice
+	plan <- append(.PLAN, c("        compare:",
+	                        "          - {output: CPD/PT_CM.csv, reference: canonical, by: [INDICATOR, REF_AREA]}"),
+	               after = which(.PLAN == "        steps: [cpd/pt/run.R]"))
+	plan <- append(plan, "          - {output: CPD/cm/A.csv, reference: canonical, by: [INDICATOR, REF_AREA]}",
+	               after = grep("output: CPD/PT_CM.csv", plan, fixed = TRUE)[1])
+	writeLines(plan, file.path(root, "run_plan.yml"))
+	cpd <- c("indicators:",
+	         "  A: {name: Code A, status: active, domain: pt}",   # the plan has A in cpd/cm
+	         "  B: {name: Code B, status: active, domain: cm}",
+	         "  C: {name: Code C, status: active}",               # no domain: not compared on it
+	         "  D: {name: Code D, status: active, domain: cm}",   # no script, and cm has no steps
+	         "  E: {name: Code E, status: active, domain: fgm}",  # fgm is not a domain of cpd
+	         "  F: {name: Code F, status: active, domain: pt}",   # made by pt's steps
+	         "  G: {name: Code G, status: retired, domain: fgm}", # retired: left out
+	         "  H: {name: Code H, status: pending, domain: cm}")  # pending: needs no node yet
+	gn <- c(.REG_GN, "  GN_C: {name: Code C, status: active}")      # made by gn's steps
+	ed <- c("indicators:",
+	        "  ED_X: {name: Ed X, status: active}",                # the plan has no sector ed
+	        "  ED_P: {name: Ed P, status: pending}")
+	put_register(root, masters = list(gn = gn, cpd = cpd, ed = ed))
+	e <- expect_error(.capture(dw_run(action = "plan", strict = TRUE)), class = "dw_register_error")
+	f <- e$findings[e$findings$kind == "plan_register", , drop = FALSE]
+	expect_equal(f$indicator, c("A", "D", "E", "ED_X", NA))
+	expect_equal(f$message, c(
+		"A: the plan lists it under cpd/cm, the register under cpd/pt; the run follows the plan.",
+		"D is active, but no node of the plan makes it: it is not a per-indicator script, and neither cpd/cm nor cpd has steps.",
+		"E: its domain fgm is not a domain of cpd in the plan (cpd's domains: cm, pt).",
+		"ED_X is active, but the plan has no sector ed, so no node of the plan makes it.",
+		paste("CPD/PT_CM.csv is written by 2 nodes of the plan (cpd/cm, cpd/pt): many indicators may share a file,",
+		      "but two nodes never write the same one.")))
+	expect_equal(f$file, c("run_plan.yml", "register/cpd.yml", "register/cpd.yml", "register/ed.yml", "run_plan.yml"))
+	cpd_lines <- readLines(file.path(root, "register", "cpd.yml"))
+	expect_equal(f$line, c(grep("{code: A,", plan, fixed = TRUE), grep("^  D:", cpd_lines), grep("^  E:", cpd_lines), 2L,
+	                       grep("output: CPD/PT_CM.csv", plan, fixed = TRUE)[2]))
+	# Without strict they warn, and the run follows the plan: A runs in cm
+	res <- run(sector = "cpd", domain = "cm")
+	expect_equal(res$value$warnings[["plan_register"]], 5L)
+	expect_true(any(grepl("5 plan_register findings: codes and files on which the run plan and the register disagree.",
+	                      res$warnings, fixed = TRUE)))
+	expect_true("cm/A" %in% ran())
+	# A plan and a register that agree have none
+	put_register(root, masters = list(gn = .REG_GN, cpd = .REG_CPD))
+	writeLines(.PLAN, file.path(root, "run_plan.yml"))
+	expect_equal(run(sector = "gn")$value$warnings[["plan_register"]], 0L)
+})

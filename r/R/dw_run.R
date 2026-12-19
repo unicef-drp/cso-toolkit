@@ -586,6 +586,26 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 # The indicator register, next to the plan
 # ============================================================================
 
+#' The plan as the register's rules read it
+#'
+#' For `.dw_register_load(plan = )`: the plan's file name and lines, each
+#' sector's domains, and each node's id, sector, domain, whether it has
+#' `steps`, its per-indicator codes and its outputs (per-indicator and
+#' `compare:`).
+#' @keywords internal
+#' @noRd
+.dw_run_plan_view <- function(p) {
+	clean <- function(o) sub("^\\./", "", gsub("\\\\", "/", o))
+	nodes <- lapply(p$nodes, function(n) list(
+		id = n$id, sector = n$sector, domain = if (is.null(n$domain)) NA_character_ else n$domain,
+		steps = length(n$steps) > 0L,
+		codes = vapply(n$indicators, `[[`, "", "code"),
+		outputs = unique(clean(c(vapply(n$indicators, `[[`, "", "output"), vapply(n$compare, `[[`, "", "output"))))))
+	list(file = basename(p$file), lines = readLines(p$file, warn = FALSE, encoding = "UTF-8"),
+	     domains = stats::setNames(lapply(p$sectors, function(s) sub("^[^/]*/", "", p$nodes[[s]]$children)), p$sectors),
+	     nodes = unname(nodes))
+}
+
 #' Read the indicator register next to the plan, and raise its findings
 #'
 #' The register is `register/` in the plan's folder (#462, plan section
@@ -596,7 +616,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' `dw_register_error`, for the kinds the schema's `enforcement:` sets to
 #' error, or for every kind with `strict = TRUE`, so the run stops before
 #' anything runs. `load`, and a run inside a step, read the register only
-#' to find codes, and raise nothing.
+#' to find codes, and raise nothing. The register is read with the plan, so
+#' the plan-against-register rules run too (`plan_register` findings).
 #'
 #' @param p The plan.
 #' @param root The repository root.
@@ -613,7 +634,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		.dw_dbg("dw_run", "register: none next to the plan, in ", dir, ", so the run reads the plan alone", d = d)
 		return(NULL)
 	}
-	x <- .dw_register_load(dir, strict = strict, check_generated = TRUE, fn = "dw_run", d = d)
+	x <- .dw_register_load(dir, strict = strict, check_generated = TRUE, fn = "dw_run", d = d,
+	                       plan = .dw_run_plan_view(p))
 	schema <- file.path(dir, "register", "_schema.yml")
 	if (startsWith(schema, paste0(root, "/"))) schema <- substring(schema, nchar(root) + 2L)
 	.dw_dbg("dw_run", "register: ", file.path(dir, "register"), " | ", nrow(x$register), " code(s), ",
@@ -1680,11 +1702,16 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' `enforcement:` sets the kind to `error`, or `strict = TRUE` makes every
 #' kind an error for this call: then the run stops before it starts, with
 #' one error of class `dw_register_error` that carries the findings. A
-#' broken schema always stops. `export` and `plan` raise the findings;
-#' `load`, and a `dw_run()` inside a step, read the register without
-#' raising them. An `export` counts the warnings by kind in its result
-#' (`warnings`) and on the line after its run summary; they do not change
-#' the verdict.
+#' broken schema always stops. The register is checked against the plan
+#' too (`plan_register` findings): a code the plan lists under another
+#' sector or domain than the register (for running, the plan wins), an
+#' `active` code that no node of the plan makes, a `domain` that is not in
+#' the plan, and one output file listed by two nodes.
+#'
+#' `export` and `plan` raise the findings; `load`, and a `dw_run()` inside
+#' a step, read the register without raising them. An `export` counts the
+#' warnings by kind in its result (`warnings`) and on the line after its
+#' run summary; they do not change the verdict.
 #'
 #' @section The console, the log and the verdict:
 #' Each step prints `[time] ` and `Running <step>`, then
