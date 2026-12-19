@@ -1,10 +1,12 @@
-# `dw_run()` and the indicator register: plan, 18 December 2026 (v9)
+# `dw_run()` and the indicator register: plan, 18 December 2026 (v10)
 
-Status: **agreed for building, in five PRs** (§5). PR 1, the `dw_log` port, is #464; PR 2, the `dw_run()` core, is #465; PR 3, the indicator register, is #466; all three are in review. Design issue: #462. Handbook background: "Wiring the run" (#461). §9 lists what changed in each version, and why.
+Status: **agreed for building, in five PRs** (§5). PR 1, the `dw_log` port, is #464, merged on 19 December; PR 2, the `dw_run()` core, is #465, and PR 3, the indicator register, is #466; both are in review. Design issue: #462. Handbook background: "Wiring the run" (#461). §9 lists what changed in each version, and why.
 
 v8 (19 Dec) settles what "clean" means, where §3.10 contradicted itself: every output a node logged must be compared (D24, JP). It also has a run bind its own `log_message()` and put back the one that was there.
 
 v9 (19 Dec) lets a sector log a file that it does not compare, on purpose: `dw_log_output(compare = FALSE)`, with a note that says why (D25, JP). DW-Production's trial of PR 1 showed pv logging four outputs and comparing one.
+
+v10 (19 Dec) separates the writing of the handbook from the code (D22, amended by JP). A code PR keeps its help pages, its NEWS entry, the generated tables, and only the handbook edits that keep the book true to the code. A documentation thread writes the chapters and their sections, in PRs of its own. Each thread has a brief: `docs/brief-documentation-2026-12-19.md` and `docs/brief-coding-2026-12-19.md`.
 
 v7 adds §3.14. It proposes `dw_run()` as the toolkit's implementation of DW-Production #447, the run-scope selector, so that the two issues become one design (D23, accepted by JP on 18 Dec).
 
@@ -703,7 +705,7 @@ DW-Production #447 ("Conductor contract: let a run cover one domain, some indica
 | D19 | Who writes the prefilled files | `dw_indicator_seed()`, from one table; DW-Production's seed script builds the table. It fills only `~` lines, in place | One tested writer; rerunning it never undoes a team's edits. |
 | D20 | Units | From the spec tables first, then the deposit (**JP, 18 Dec**) | The spec tables are what the code uses. |
 | D21 | Editing | Three stages: a JSON Schema for editors now; a browsable view with edit links next; a vetted content editor later, if teams want forms (**JP, 18 Dec**) | No infrastructure or security review needed to start. |
-| D22 | Documentation | Each PR drafts its own documentation: R help pages, and handbook sections. Two new Part III chapters, "Running the pipeline with `dw_run()`" and "The indicator register"; a README for `010_metadata` written for the owners; DW-Production's handbook pages during the pilot (**JP, 18 Dec**: drafting in each PR, and two separate chapters) | Documentation written with the code stays true to it, and each reader gets a page written for them. |
+| D22 | Documentation | Two threads (**JP, 19 Dec**, amending his decision of 18 Dec). A code PR carries its help pages, its NEWS entry, the generated tables, and only the handbook edits that keep the book true to the code: a renamed argument, a changed default, a function removed. Its description names the chapters and sections the change affects. A documentation thread writes the chapters and their sections, in PRs of its own, once the code they describe is in `develop`. The two Part III chapters stay (**JP, 18 Dec**): "Running the pipeline with `dw_run()`" and "The indicator register", first drafted in #465 and #466; "Prefilling the register" and "Checking the register" follow PRs 4 and 5. The README for `010_metadata` (`templates/metadata/README.md`), written for the owners, is documentation: PR 3 adds it, and the documentation thread keeps it. DW-Production's handbook pages stay in DW-Production's thread | Documentation no longer waits on code, and code PRs are smaller to review. What the checks test (help pages, NEWS, generated tables) stays with the code, so only prose can lag, and only until the documentation thread's next PR. |
 | D23 | Run scope (DW-Production #447) | `dw_run()` implements #447's five scopes. The make variables become `dw_run()` arguments; `dw_run_scope()` is the one accessor, and outside a run it reads `DW_SCOPE_*` for conductors; an unsupported selection stops with a clear message; `dw_log_compare(indicators =)` limits a comparison to what ran (§3.14) (**JP, 18 Dec**) | Two designs for one question would leave the sectors with two contracts. |
 | D24 | When a node is clean | Every output the node logged was compared, and none differs; a per-indicator output counts when its node's assembled file was compared (§3.10) (**JP, 19 Dec**) | §3.10 said both "compared nothing is unverified" and "every output compared". Under the first, a node with two outputs and one comparison printed "all outputs reproduce the canonical reference". |
 | D25 | Files not compared on purpose | `dw_log_output(path, note, compare = FALSE)`: the note is required and says why; such a file does not count against its node, every run summary lists it with its note, and a node must still compare at least one output to be clean (§3.10) (**JP, 19 Dec**) | DW-Production's trial of PR 1: pv logs four outputs and compares only its upload file; the other three are an input table, a disaggregation table and a diagnostics table. Under D24 alone, pv would be unverified over files nobody meant to compare. |
@@ -721,7 +723,8 @@ Every PR follows the toolkit's house rules, which its checks enforce:
   - Python and Stata registered as gaps for each new function;
   - coverage notes in `book/_data/coverage.json`, owned by "Profiles and the mode switch".
 - **R help pages:** full roxygen documentation for every export (title, description, every argument, return value, a runnable example in a temporary folder, cross-references), with the man pages and `NAMESPACE` regenerated by roxygen2 and committed.
-- **Handbook:** the PR drafts its own handbook section, as listed below and in "Documentation", and the book renders with no warnings.
+- **Handbook:** only the edits that keep the book true to the code: a renamed argument, a changed default, a function removed (D22). New chapters and sections come from the documentation thread (see "Documentation"). The book renders with no warnings.
+- **Docs impact:** the PR description lists the chapters and sections the change affects, and what in each is now out of date, for the documentation thread.
 - **Generated docs:** `sh tools/docs-tables`, and a parity certificate (`sh tools/certify --record`).
 - **NEWS:** an "Added" entry.
 - **Done means:**
@@ -750,7 +753,7 @@ Every PR follows the toolkit's house rules, which its checks enforce:
    - `export`, `plan` and `load`;
    - nesting, and the stale-profile check;
    - the `run_plan.yml` template (`templates/metadata/run_plan.yml`);
-   - the handbook: the new chapter "Running the pipeline with `dw_run()`" (see "Documentation").
+   - the handbook: the first draft of the new chapter "Running the pipeline with `dw_run()`", written before D22 was amended (see "Documentation").
 
    It needs no register: a code that only a shared step makes is selectable once PR 3 lands.
 3. **PR 3: the register** (`r/R/dw_indicator_register.R`). It covers:
@@ -762,24 +765,24 @@ Every PR follows the toolkit's house rules, which its checks enforce:
    - the plan-against-register rules;
    - selection of shared-step indicators, and the producer-mode refusal;
    - the templates (`templates/metadata/register/`), and `templates/metadata/README.md`, the README for the folder (see "Documentation");
-   - the handbook: the new chapter "The indicator register" (see "Documentation").
-4. **PR 4: `dw_indicator_seed()`.** It writes new files with every schema field, fills `~` lines in place in existing ones, and writes a seed report. A test proves that every line it did not fill is unchanged, byte for byte. Handbook: the section "Prefilling the register" in "The indicator register".
-5. **PR 5: `check`.** It covers the deposit, completeness and differences, the after-export findings, and the script scan with `uses`. Handbook: the section "Checking the register" in "The indicator register".
+   - the handbook: the first draft of the new chapter "The indicator register", written before D22 was amended (see "Documentation").
+4. **PR 4: `dw_indicator_seed()`.** It writes new files with every schema field, fills `~` lines in place in existing ones, and writes a seed report. A test proves that every line it did not fill is unchanged, byte for byte. Its handbook section, "Prefilling the register" in "The indicator register", comes from the documentation thread once PR 4 has merged.
+5. **PR 5: `check`.** It covers the deposit, completeness and differences, the after-export findings, and the script scan with `uses`. Its handbook section, "Checking the register" in "The indicator register", comes from the documentation thread once PR 5 has merged.
 
 ### Documentation
 
-Each PR drafts the documentation for what it adds, in the same PR, following the handbook's house rules: each fact has one home; no language coverage in prose (the generated badges show it); chapters referred to by title; `aliases:` kept when a page moves.
+Two threads share the documentation (D22, amended on 19 Dec). A code PR carries the help pages, the NEWS entry, the generated tables, and only the handbook edits that keep the book true; its description lists the chapters and sections it affects. The documentation thread writes the chapters and sections below, in PRs of its own, once the code they describe is in `develop`. Both follow the handbook's house rules: each fact has one home; no language coverage in prose (the generated badges show it); chapters referred to by title; `aliases:` kept when a page moves.
 
 **Two new chapters in Part III**, after "Profiles and the mode switch":
 
-| Chapter | Written for | Sections, and the PR that drafts each |
+| Chapter | Written for | Sections, and the code each describes |
 |---|---|---|
-| "Running the pipeline with `dw_run()`" | developers of a consumer repository | PR 2: why one function for every level; the plan file (`run_plan.yml`, nodes and their five parts); the calls at each level; the four actions; single-indicator runs; `on_error`; the console, the log and the verdicts; moving a sector from its sector conductor to `dw_run()` |
-| "The indicator register" | developers, and the owners who keep the files | PR 3: why a register; the folders; the sector master and the deep dive; the schema (types, defaults, `required` and `expected`, `compare`); the generated tables; warnings, `enforcement:` and `strict`; editing with the JSON Schema. PR 4: "Prefilling the register". PR 5: "Checking the register" (the findings by kind, completeness, differences, how to tighten a rule) |
+| "Running the pipeline with `dw_run()`" | developers of a consumer repository | PR 2 (first draft in #465): why one function for every level; the plan file (`run_plan.yml`, nodes and their five parts); the calls at each level; the four actions; single-indicator runs; `on_error`; the console, the log and the verdicts; moving a sector from its sector conductor to `dw_run()` |
+| "The indicator register" | developers, and the owners who keep the files | PR 3 (first draft in #466): why a register; the folders; the sector master and the deep dive; the schema (types, defaults, `required` and `expected`, `compare`); the generated tables; warnings, `enforcement:` and `strict`; editing with the JSON Schema. Written by the documentation thread once PRs 4 and 5 merge: PR 4, "Prefilling the register"; PR 5, "Checking the register" (the findings by kind, completeness, differences, how to tighten a rule) |
 
 **The existing chapters.** "Wiring the run" in "Profiles and the mode switch" keeps explaining the layers (project profile, project conductor, sector conductors, step scripts), and points to the new chapter for `dw_run()`. After the pilot, its parts about `run_r()` shrink to that pointer. "What a run records" moves to the new chapter in PR 2, with an alias, so that it has one home.
 
-**`templates/metadata/README.md`** (PR 3) is the README a consumer copies into `010_metadata`. It is written for the database managers and unit chiefs:
+**`templates/metadata/README.md`** (PR 3) is the README a consumer copies into `010_metadata`. PR 3 adds it; from then on the documentation thread keeps it, including its parts for PRs 4 and 5. It is written for the database managers and unit chiefs:
 - what each folder holds, and who edits what;
 - how to add an indicator, and how to retire or rename one;
 - how to fill in a deep dive;
@@ -885,3 +888,4 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
 | v8 | D24: clean means every output a node logged was compared; per-indicator outputs count through the node's assembled file | JP, 19 Dec. PR 2's review found §3.10 contradicting itself, and the built code following the weaker rule. |
 | v8 | A run binds its own `log_message()` and puts back the one that was there | JP, 19 Dec. A test showed a finished project conductor's `log_message()` writing into whatever file took its closed log's connection number. |
 | v9 | D25: `dw_log_output(compare = FALSE)`, with a required note, for files not compared on purpose; listed in every run summary | JP, 19 Dec. DW-Production's trial of PR 1 found pv's three uncompared outputs. |
+| v10 | D22 amended: a code PR keeps its help pages, NEWS entry, generated tables and the edits that keep the book true; a documentation thread writes the chapters and sections; a brief for each thread in `docs/` | JP, 19 Dec: one thread for the Quarto handbook and another for the code of the libraries, so that documentation does not wait on code. |
