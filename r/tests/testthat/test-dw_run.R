@@ -1018,3 +1018,35 @@ test_that("the register next to the plan: its findings warn and the run goes on;
 	unlink(file.path(root, "register"), recursive = TRUE)
 	expect_length(run(sector = "gn")$warnings, 0L)
 })
+
+test_that("the register's warnings are counted by kind in the result and beside the verdict, which they do not change", {
+	root <- local_project()
+	put_register(root, masters = list(gn = .REG_GN_NO_NAME, cpd = .REG_CPD))
+	res <- run(sector = "gn", log_file = "logs/run.txt")
+	w <- res$value$warnings
+	expect_named(w, .dw_reg_kinds)
+	expect_equal(w[["required_fields"]], 1L)
+	expect_equal(sum(w), 1L)
+	expect_equal(res$value$verdict, "clean")
+	expect_equal(res$value$nodes$verdict, "clean")
+	line <- "Register: 1 warning(s) by kind: required_fields 1 -- they do not change the verdict."
+	i <- grep("Register: ", res$messages, fixed = TRUE)
+	expect_length(i, 1L)
+	expect_match(res$messages[i], line, fixed = TRUE)
+	expect_equal(i, grep("Run summary: ", res$messages, fixed = TRUE) + 1L)
+	expect_true(any(grepl(line, readLines(file.path(root, "logs", "run.txt"), encoding = "UTF-8"), fixed = TRUE)))
+	# beside the verdict with verbose = FALSE too
+	quiet <- .capture(dw_run(sector = "gn", on_error = "continue", quit_on_failure = FALSE, log_file = FALSE, verbose = FALSE))
+	expect_true(any(grepl(line, quiet$messages, fixed = TRUE)))
+	# a register with no finding: every kind, at 0
+	put_register(root)
+	res <- run(sector = "gn")
+	expect_named(res$value$warnings, .dw_reg_kinds)
+	expect_equal(sum(res$value$warnings), 0L)
+	expect_true(any(grepl("Register: no warnings.", res$messages, fixed = TRUE)))
+	# no register: no counts, and no line
+	unlink(file.path(root, "register"), recursive = TRUE)
+	res <- run(sector = "gn")
+	expect_length(res$value$warnings, 0L)
+	expect_false(any(grepl("Register: ", res$messages, fixed = TRUE)))
+})

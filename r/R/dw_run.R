@@ -1152,16 +1152,37 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	list(nodes = nodes, verdict = verdict, errors = errors)
 }
 
-#' Print the verdict, with the project conductor's wording
+#' The register's warnings, counted by kind
+#'
+#' @param rx The register, or `NULL` when the plan's folder has none.
+#' @return A named integer, one per kind of finding, of the findings that
+#'   warned; empty when there is no register.
 #' @keywords internal
 #' @noRd
-.dw_run_say_verdict <- function(vv, notes) {
+.dw_run_warn_counts <- function(rx) {
+	if (is.null(rx)) return(stats::setNames(integer(0), character(0)))
+	.dw_register_counts(rx$findings[rx$findings$severity == "warn", , drop = FALSE])
+}
+
+#' Print the verdict, with the project conductor's wording
+#'
+#' The register's warning counts, when there is a register, go on the line
+#' after the run summary; they do not change the verdict.
+#' @keywords internal
+#' @noRd
+.dw_run_say_verdict <- function(vv, notes, warns = integer(0)) {
 	ic <- .dw_run_icons
 	st <- .dw_run_state_read()
 	is_diff <- function(x) (x$summary$added + x$summary$removed + x$summary$changed) > 0
 	nd <- sum(vapply(st$comparisons, is_diff, logical(1)))
 	.dw_run_say(sprintf("Run summary: %d output(s) created, %d comparison(s) logged, %d DIFFERING from canonical, %d UNVERIFIED (missing output / skipped or failed comparison)",
 	                    length(st$outputs), length(st$comparisons), nd, length(st$problems)), always = TRUE)
+	if (length(warns)) {
+		w <- warns[warns > 0L]
+		.dw_run_say(if (!length(w)) "Register: no warnings."
+		            else sprintf("Register: %d warning(s) by kind: %s -- they do not change the verdict.",
+		                         sum(w), paste(sprintf("%s %d", names(w), w), collapse = ", ")), always = TRUE)
+	}
 	n <- vv$nodes
 	for (i in seq_len(nrow(n))) {
 		.dw_run_say(sprintf("   %s: %s (%d output(s), %d comparison(s)%s)", n$node[i], n$verdict[i], n$outputs[i],
@@ -1378,7 +1399,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' `action = "export"`: run the steps, log, compare, give the verdict
 #' @keywords internal
 #' @noRd
-.dw_run_export <- function(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d) {
+.dw_run_export <- function(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d,
+                           rx = NULL) {
 	ctx <- .dw_run_ctx
 	ic <- .dw_run_icons
 	nested <- isTRUE(ctx$depth > 0)
@@ -1525,7 +1547,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	}
 	vv <- .dw_run_verdicts(ctx$steps)
 	rows <- if (sel$type == "indicator") .dw_run_fresh_rows(p, sel, ctx$steps, v) else NULL
-	.dw_run_say_verdict(vv, b$notes)
+	warns <- .dw_run_warn_counts(rx)
+	.dw_run_say_verdict(vv, b$notes, warns)
 	recs <- lapply(stats::setNames(vv$nodes$node, vv$nodes$node), .dw_run_state_read)
 	# One sector ran: the project profile's run summary, as the project
 	# conductor writes it, from its globals set to this run's records.
@@ -1543,7 +1566,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	if (!is.null(ctx$log_file)) .dw_run_say(paste(ic[["log"]], "Log saved to:", ctx$log_file), always = TRUE)
 	res <- list(call = call_txt, action = "export", nested = FALSE, steps = to_df(ctx$steps),
 	            nodes = vv$nodes, records = recs,
-	            warnings = stats::setNames(integer(0), character(0)),
+	            warnings = warns,
 	            verdict = vv$verdict, rows = rows, notes = b$notes,
 	            log_file = if (is.null(ctx$log_file)) NULL else ctx$log_file)
 	ctx$finished <- TRUE
@@ -1659,7 +1682,9 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' one error of class `dw_register_error` that carries the findings. A
 #' broken schema always stops. `export` and `plan` raise the findings;
 #' `load`, and a `dw_run()` inside a step, read the register without
-#' raising them.
+#' raising them. An `export` counts the warnings by kind in its result
+#' (`warnings`) and on the line after its run summary; they do not change
+#' the verdict.
 #'
 #' @section The console, the log and the verdict:
 #' Each step prints `[time] ` and `Running <step>`, then
@@ -1739,7 +1764,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   and `reason`),
 #'   `records` (each node's outputs, comparisons and problems, as
 #'   [dw_log_output()] and [dw_log_compare()] keep them), `warnings` (the
-#'   register's warning counts by kind; none until the indicator register),
+#'   indicator register's warnings, counted by kind: a named integer with
+#'   every kind; empty when the plan's folder has no register),
 #'   `verdict` (`"clean"`, `"differs"`, `"unverified"` or `"errors"`),
 #'   `rows` (for a run of some indicators, their fresh rows; otherwise
 #'   `NULL`), `notes` and `log_file`. A nested call returns `call`, `steps`
@@ -1833,7 +1859,7 @@ dw_run <- function(sector = NULL, domain = NULL, indicator = NULL,
 	if (action == "load") return(.dw_run_load(p, sel, v, d))
 	b <- .dw_run_build(p, sel)
 	if (action == "plan") return(.dw_run_show_plan(b, call_txt, p, checkout, v))
-	.dw_run_export(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d)
+	.dw_run_export(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d, rx)
 }
 
 #' The indicator codes a run asks a step for
