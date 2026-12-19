@@ -31,11 +31,15 @@
 # a later source() of a step never inherits a selection.
 #
 # The indicator register (dw_indicator_register.R) sits next to the plan:
-# register/ in the plan's folder. When it is there, dw_run() reads it before
-# anything runs and raises its findings, by kind: each kind warns, unless the
+# register/ in the plan's folder. When it is there, dw_run() reads it with
+# the plan before anything runs and raises its findings, by kind, with the
+# plan-against-register rules (plan_register): each kind warns, unless the
 # schema's `enforcement:` sets it to error, or strict = TRUE makes every kind
-# an error for one call; then the run stops at the start. A plan with no
-# register beside it runs on the plan alone.
+# an error for one call; then the run stops at the start. An export counts
+# the warnings by kind beside its verdict, which they do not change. The
+# register also says which node makes a code that shared steps make, so
+# dw_run(indicator = "<code>") needs no sector. A plan with no register
+# beside it runs on the plan alone.
 #
 # Not here yet (#462): action = "check" and the findings only it, or the end
 # of an export, can make (deposit, after_export, script_scan; PR 5). R only
@@ -1744,13 +1748,13 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   not an earlier indicator of the same node, a `compare` entry has no
 #'   `output`, `reference` or `by`, or a key is unknown;
 #' * a selection the plan cannot run: a sector or domain the plan does not
-#'   list, `domain` without `sector`, or a code that is neither a
+#'   list; `domain` without `sector`; a code that is neither a
 #'   per-indicator script nor made by the steps of a node that says
-#'   `selects: indicators` (the message names the node and the calls that
-#'   work: the whole node, or `action = "load"`); a code made by shared
-#'   steps whose node neither the register nor the `sector` and `domain`
-#'   named can tell, or that the register puts in a sector the plan does
-#'   not list, or outside the sectors and domains asked for;
+#'   `selects: indicators`, whose node neither the register (below) nor
+#'   the `sector` and `domain` named can tell, or that the register puts in
+#'   a sector the plan does not list or outside the sectors and domains
+#'   asked for (the message names the node and the calls that work: the
+#'   whole node, or `action = "load"`);
 #' * in producer mode, a code made by a node's shared steps, whether its
 #'   node was named or found through the register: the filtered steps would
 #'   write a partial file into the canonical deposit (the message gives the
@@ -1774,10 +1778,11 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'
 #' The register also says which sector, and domain, makes each code, so
 #' `dw_run(indicator = "<code>")` finds the node of a code made by shared
-#' steps without `sector`: the code's domain node when the plan has it,
-#' else the one node of its sector that says `selects: indicators`. That
-#' node must still say `selects: indicators`; otherwise the run stops with
-#' the calls that work, as for a node named.
+#' steps without `sector`: its domain's node, when the register gives it a
+#' domain the plan has; else the node of its sector that says
+#' `selects: indicators` (two such nodes stop the run: give the code its
+#' domain). The node found must say `selects: indicators`; otherwise the
+#' run stops with the calls that work, as for a node named.
 #'
 #' `export` and `plan` raise the findings; `load`, and a `dw_run()` inside
 #' a step, read the register without raising them. An `export` counts the

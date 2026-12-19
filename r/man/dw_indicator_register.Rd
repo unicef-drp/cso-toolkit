@@ -128,8 +128,12 @@ not in the schema; a deep dive whose code is not in its master; a code
 in two masters; a code that cannot name a file on Windows, or two that
 differ only by case.
 \item \code{required_fields}: a \code{required} field (or a \code{required_if} field whose
-condition holds: \code{sector_has_domains}, when one of the sector's
-indicators has a \code{domain}) that is not set after the defaults.
+condition holds: \code{sector_has_domains}, when the run plan gives the
+sector domains, or, for a sector the plan does not list or with no
+plan, when one of the sector's indicators has a \code{domain}) that is not
+set after the defaults. The run plan is the project profile's
+\code{dw_run_plan} when it is in \code{dir}, else \code{run_plan.yml} in \code{dir}; only
+its sectors and their domains are read here.
 \item \code{allowed_values}: a value outside the field's \code{values} or \code{values_from},
 or one that does not read as its type.
 \item \code{codelist}: an \code{active} code not in the codelist; a \code{pending} code with
@@ -145,8 +149,12 @@ starts with what is left of it).
 missing or is not what the register makes.
 }
 
-The schema also names \code{plan_register}, \code{deposit}, \code{after_export} and
-\code{script_scan}, which \code{dw_run()} and its \code{check} action will make (#462).
+\code{plan_register} is made by \code{\link[=dw_run]{dw_run()}}, which reads the register with its
+run plan: a code the plan lists under another sector or domain than the
+register, an \code{active} code that no node of the plan makes, a \code{domain}
+that is not in the plan, and one output file listed by two nodes. The
+schema also names \code{deposit}, \code{after_export} and \code{script_scan}, which
+\code{dw_run()}'s \code{check} action and the end of an export will make (#462).
 }
 
 \section{Generated tables}{
