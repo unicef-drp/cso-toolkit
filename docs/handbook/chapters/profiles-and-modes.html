@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-554944da459c622dc457c1ed647c448c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -452,16 +452,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul class="collapse">
   <li><a href="#create_dw_sector_script" id="toc-create_dw_sector_script" class="nav-link" data-scroll-target="#create_dw_sector_script"><span class="header-section-number">10.6.1</span> <code>create_dw_sector_script()</code></a></li>
   </ul></li>
-  <li><a href="#auditing-a-profile-dw_profile_review" id="toc-auditing-a-profile-dw_profile_review" class="nav-link" data-scroll-target="#auditing-a-profile-dw_profile_review"><span class="header-section-number">10.7</span> Auditing a profile: <code>dw_profile_review()</code></a></li>
-  <li><a href="#verification-checklist" id="toc-verification-checklist" class="nav-link" data-scroll-target="#verification-checklist"><span class="header-section-number">10.8</span> Verification checklist</a></li>
-  <li><a href="#reference-every-setting-the-helpers-read" id="toc-reference-every-setting-the-helpers-read" class="nav-link" data-scroll-target="#reference-every-setting-the-helpers-read"><span class="header-section-number">10.9</span> Reference: every setting the helpers read</a>
+  <li><a href="#wiring-the-run" id="toc-wiring-the-run" class="nav-link" data-scroll-target="#wiring-the-run"><span class="header-section-number">10.7</span> Wiring the run: the profile and the conductors</a>
   <ul class="collapse">
-  <li><a href="#session-globals" id="toc-session-globals" class="nav-link" data-scroll-target="#session-globals"><span class="header-section-number">10.9.1</span> Session globals</a></li>
-  <li><a href="#r-options" id="toc-r-options" class="nav-link" data-scroll-target="#r-options"><span class="header-section-number">10.9.2</span> R options</a></li>
-  <li><a href="#environment-variables" id="toc-environment-variables" class="nav-link" data-scroll-target="#environment-variables"><span class="header-section-number">10.9.3</span> Environment variables</a></li>
+  <li><a href="#starting-a-run" id="toc-starting-a-run" class="nav-link" data-scroll-target="#starting-a-run"><span class="header-section-number">10.7.1</span> Starting a run</a></li>
+  <li><a href="#which-sectors-run" id="toc-which-sectors-run" class="nav-link" data-scroll-target="#which-sectors-run"><span class="header-section-number">10.7.2</span> Which sectors run</a></li>
+  <li><a href="#running-one-sector-on-its-own" id="toc-running-one-sector-on-its-own" class="nav-link" data-scroll-target="#running-one-sector-on-its-own"><span class="header-section-number">10.7.3</span> Running one sector on its own</a></li>
+  <li><a href="#what-a-run-records-and-how-it-ends" id="toc-what-a-run-records-and-how-it-ends" class="nav-link" data-scroll-target="#what-a-run-records-and-how-it-ends"><span class="header-section-number">10.7.4</span> What a run records, and how it ends</a></li>
+  <li><a href="#run-console-icons" id="toc-run-console-icons" class="nav-link" data-scroll-target="#run-console-icons"><span class="header-section-number">10.7.5</span> Reading the console</a></li>
   </ul></li>
-  <li><a href="#a-note-on-naming" id="toc-a-note-on-naming" class="nav-link" data-scroll-target="#a-note-on-naming"><span class="header-section-number">10.10</span> A note on naming</a></li>
-  <li><a href="#where-this-fits" id="toc-where-this-fits" class="nav-link" data-scroll-target="#where-this-fits"><span class="header-section-number">10.11</span> Where this fits</a></li>
+  <li><a href="#auditing-a-profile-dw_profile_review" id="toc-auditing-a-profile-dw_profile_review" class="nav-link" data-scroll-target="#auditing-a-profile-dw_profile_review"><span class="header-section-number">10.8</span> Auditing a profile: <code>dw_profile_review()</code></a></li>
+  <li><a href="#verification-checklist" id="toc-verification-checklist" class="nav-link" data-scroll-target="#verification-checklist"><span class="header-section-number">10.9</span> Verification checklist</a></li>
+  <li><a href="#reference-every-setting-the-helpers-read" id="toc-reference-every-setting-the-helpers-read" class="nav-link" data-scroll-target="#reference-every-setting-the-helpers-read"><span class="header-section-number">10.10</span> Reference: every setting the helpers read</a>
+  <ul class="collapse">
+  <li><a href="#session-globals" id="toc-session-globals" class="nav-link" data-scroll-target="#session-globals"><span class="header-section-number">10.10.1</span> Session globals</a></li>
+  <li><a href="#r-options" id="toc-r-options" class="nav-link" data-scroll-target="#r-options"><span class="header-section-number">10.10.2</span> R options</a></li>
+  <li><a href="#environment-variables" id="toc-environment-variables" class="nav-link" data-scroll-target="#environment-variables"><span class="header-section-number">10.10.3</span> Environment variables</a></li>
+  </ul></li>
+  <li><a href="#a-note-on-naming" id="toc-a-note-on-naming" class="nav-link" data-scroll-target="#a-note-on-naming"><span class="header-section-number">10.11</span> A note on naming</a></li>
+  <li><a href="#where-this-fits" id="toc-where-this-fits" class="nav-link" data-scroll-target="#where-this-fits"><span class="header-section-number">10.12</span> Where this fits</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/profiles-and-modes.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -1039,7 +1047,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li><strong>0. Profile verification</strong>: <code>if (!exists(profile_name) || is.null(profile_name)) stop(...)</code>, telling you to source <code>profile_file</code>. Any non-null value satisfies it. The R default checks <code>projectFolder</code> rather than the sentinel because the script also builds its paths from <code>projectFolder</code>, so the guard and the paths share one source of truth.</li>
 <li><strong>A <code>log_message()</code> fallback</strong>: a minimal timestamped logger, installed only if the profile did not define one.</li>
-<li><strong>An <code>errorOccurred</code> flag</strong>, initialised to <code>FALSE</code> so the error handler can set it with <code>&lt;&lt;-</code> for the top-level runner to read.</li>
+<li><strong>An <code>errorOccurred</code> flag</strong>, initialised to <code>FALSE</code> so the error handler can set it with <code>&lt;&lt;-</code> for the project conductor to read.</li>
 <li><strong>1. Logging</strong>: a “Starting <sector> module” line and <code>start_time</code>.</sector></li>
 <li><strong>2. Sector execution block</strong>: a <code>tryCatch()</code> that defines <code>input_folder</code> and <code>output_folder</code> from <code>projectFolder</code>, creates the output folder, leaves commented placeholders for load, process and export, and logs the duration. On error it sets <code>errorOccurred &lt;&lt;- TRUE</code> and logs the message.</li>
 </ul>
@@ -1064,8 +1072,280 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Use the wrapper inside DW-Production and the generic <code>dw_create_sector_script()</code> everywhere else.</p>
 </section>
 </section>
-<section id="auditing-a-profile-dw_profile_review" class="level2" data-number="10.7">
-<h2 data-number="10.7" class="anchored" data-anchor-id="auditing-a-profile-dw_profile_review"><span class="header-section-number">10.7</span> Auditing a profile: <code>dw_profile_review()</code></h2>
+<section id="wiring-the-run" class="level2" data-number="10.7">
+<h2 data-number="10.7" class="anchored" data-anchor-id="wiring-the-run"><span class="header-section-number">10.7</span> Wiring the run: the profile and the conductors</h2>
+<p>A repository with several sectors runs in four layers: the project profile, the project conductor, the sector conductors and the step scripts. The toolkit scaffolds two of them, the project profile and the sector conductor; the project conductor and the step scripts belong to the repository. DW-Production’s project conductor, <code>run_DW-Production.R</code>, is the reference, and this section describes the pattern it follows. Which sectors DW-Production runs, and the state of each, is for that repository’s own handbook.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Layer</th>
+<th>File</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Project profile</td>
+<td><code>profile_&lt;repo&gt;.R</code></td>
+<td>Reads <code>user_config.yml</code>, resolves <code>dw_mode</code>, sets the path globals, records the branch and commit, starts the run’s records and sets the sentinel. Sourced once a session.</td>
+</tr>
+<tr class="even">
+<td>Project conductor</td>
+<td><code>run_&lt;repo&gt;.R</code></td>
+<td>Checks the sentinel and that the checkout has not moved, opens the run log, runs one sector conductor per active sector, then gives the verdict and the exit status.</td>
+</tr>
+<tr class="odd">
+<td>Sector conductor</td>
+<td><code>&lt;sector&gt;/00_run_&lt;sector&gt;.R</code></td>
+<td>Shadows the path globals (see <a href="#the-conductor-shadow-pattern">the conductor shadow pattern</a>) and runs the sector’s step scripts in order.</td>
+</tr>
+<tr class="even">
+<td>Step scripts</td>
+<td>the sector’s own scripts</td>
+<td>Read with <code>dw_use()</code>, write with <code>dw_save()</code>, compare with <code>dw_compare()</code>.</td>
+</tr>
+</tbody>
+</table>
+<section id="starting-a-run" class="level3" data-number="10.7.1">
+<h3 data-number="10.7.1" class="anchored" data-anchor-id="starting-a-run"><span class="header-section-number">10.7.1</span> Starting a run</h3>
+<p>Source two files, in this order:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"profile_DW-Production.R"</span>)</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"run_DW-Production.R"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>From a terminal or a scheduled task, put the same two calls in one <code>Rscript -e "..."</code>. The project conductor checks two things before it starts. It stops if the profile’s sentinel is not set. And it stops if the branch or the commit has changed since the profile was sourced: the profile stamps both into the log and into every sidecar, so a run after a <code>git checkout</code> without re-sourcing would label its outputs with the wrong commit. The message gives both commits and says to source both files again.</p>
+</section>
+<section id="which-sectors-run" class="level3" data-number="10.7.2">
+<h3 data-number="10.7.2" class="anchored" data-anchor-id="which-sectors-run"><span class="header-section-number">10.7.2</span> Which sectors run</h3>
+<p>The project conductor has one line per sector. A sector runs when its line is not commented out:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="fu">run_r</span>(<span class="fu">file.path</span>(projectFolder, <span class="st">"01_dw_prep/012_codes/gn/00_run_gn.R"</span>))</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a><span class="co"># run_r(file.path(projectFolder, "01_dw_prep/012_codes/im/00_run_im.R"))</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>run_r()</code> runs one sector conductor. It logs the conductor’s start and end, times it and adds its sector to the run. It also keeps the run’s records whole. Sourcing the profile starts the records afresh, and some sectors’ step scripts source the profile again. So before each sector conductor, <code>run_r()</code> empties the records; afterwards, even after an error, it adds what that conductor recorded to the run’s totals and logs one line for it: how many outputs and comparisons it recorded, how many differ and how many could not be checked.</p>
+<p>A sector conductor that fails is logged, the run is marked as failed, and the project conductor goes on to the next line. A sector conductor file that is missing or empty stops the run: an active sector must have a sector conductor, and skipping it quietly would hide the gap. <code>run_stata()</code> runs a do-file with the same start, end and error lines, but keeps no records. Both are the project conductor’s own functions, not toolkit functions, and the sector conductors do not use them: each runs its steps with its own <code>source()</code> calls.</p>
+</section>
+<section id="running-one-sector-on-its-own" class="level3" data-number="10.7.3">
+<h3 data-number="10.7.3" class="anchored" data-anchor-id="running-one-sector-on-its-own"><span class="header-section-number">10.7.3</span> Running one sector on its own</h3>
+<p>A sector conductor also runs without the project conductor: source it in RStudio, or run it with <code>Rscript</code> from the repository root. DW-Production’s <code>make run-sector SECTOR=&lt;code&gt;</code> runs one sector this way, from a terminal. It sources the profile itself if the profile is not loaded. Run this way, the steps run and write their outputs as usual, and any comparison the conductor makes is printed. What is missing is the project conductor’s part: there is no run log file, no verdict, no <code>last_run_&lt;sector&gt;.json</code> and no exit status, and nothing checks that the checkout has not moved. Run a sector conductor on its own while you work on a sector; use the project conductor for a run whose result counts.</p>
+</section>
+<section id="what-a-run-records-and-how-it-ends" class="level3" data-number="10.7.4">
+<h3 data-number="10.7.4" class="anchored" data-anchor-id="what-a-run-records-and-how-it-ends"><span class="header-section-number">10.7.4</span> What a run records, and how it ends</h3>
+<p>The profile starts three records for the run, and sector conductors add to them through two helpers that DW-Production’s profile defines, <code>dw_log_output()</code> for each file written and <code>dw_log_compare()</code> for each comparison with the canonical deposit:</p>
+<ul>
+<li>the files the run wrote;</li>
+<li>each comparison, with its counts of added, removed and changed rows;</li>
+<li>the outputs and comparisons that could not be checked: a missing output, or a comparison that was skipped or failed.</li>
+</ul>
+<p>The two helpers are not toolkit functions yet; the first PR of <a href="https://github.com/unicef-drp/cso-toolkit/issues/462">#462</a> moves them into the toolkit under the same names. At the end, the project conductor sets the records back to the run’s totals, logs the counts, and then its verdict:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Verdict</th>
+<th>The last lines say</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Clean</td>
+<td>🎯 <code>… all outputs reproduce the canonical reference.</code></td>
+<td>Every output was written and matches the deposit.</td>
+</tr>
+<tr class="even">
+<td>Differs</td>
+<td>⚠️ <code>N output(s) DIFFER from the canonical reference</code></td>
+<td>A reproducibility signal, not a crash: the rerun changed the numbers. Escalate to the sector lead.</td>
+</tr>
+<tr class="odd">
+<td>Unverified</td>
+<td>⚠️ <code>N output(s)/comparison(s) could NOT be evaluated</code></td>
+<td>Something could not be checked, so the run shows neither that it reproduces nor that it does not.</td>
+</tr>
+<tr class="even">
+<td>Errors</td>
+<td>❌ <code>… completed WITH ERRORS</code></td>
+<td>A sector conductor failed; its message is above.</td>
+</tr>
+</tbody>
+</table>
+<p>The last three can appear together, framed by two rows of <code>!</code>. When R is not interactive (<code>Rscript</code>, a scheduled task, CI), any of them ends the session with exit status 1, so automation can tell a failed reproduction from a clean one; in RStudio the session stays open. When exactly one sector ran, the project conductor also writes <code>last_run_&lt;sector&gt;.json</code>, which feeds the sector dashboards. With more than one it skips the file, because the records are kept for the whole run, not for each sector.</p>
+</section>
+<section id="run-console-icons" class="level3" data-number="10.7.5">
+<h3 data-number="10.7.5" class="anchored" data-anchor-id="run-console-icons"><span class="header-section-number">10.7.5</span> Reading the console</h3>
+<p>The project conductor and DW-Production’s profile mark their console lines with icons, so that a long run can be read at a glance. The icons are Unicode characters in the message text, not an RStudio feature, and the log file keeps them. Give the same meaning to the same icon in any conductor you write, so that every repository’s console reads the same way. A clean reviewer run of one sector ends like this (times, durations and paths differ; the sector conductor’s own lines between ▶️ and ✅ are left out):</p>
+<pre class="text"><code>[2026-12-18 10:02:11] 🚀 Starting DW-Production pipeline
+[2026-12-18 10:02:11] Branch: dev | Commit: &lt;commit&gt; | User: &lt;user&gt; | Mode: reviewer | R: 4.6.1
+[2026-12-18 10:02:11] Log settings: openOnFailure = FALSE | openOnComplete = FALSE
+[2026-12-18 10:02:11] ▶️ Running R: 00_run_gn.R
+…
+[2026-12-18 10:09:40] ✅ Completed R: 00_run_gn.R | Duration: 449.2 seconds
+[2026-12-18 10:09:40]    recorded for 00_run_gn.R: 1 output(s), 1 comparison(s), 0 differing, 0 unverified
+[2026-12-18 10:09:40] Run summary: 1 output(s) created, 1 comparison(s) logged, 0 DIFFERING from canonical, 0 UNVERIFIED (missing output / skipped or failed comparison)
+[2026-12-18 10:09:40] 🎯 DW-Production pipeline completed -- all outputs reproduce the canonical reference.
+[2026-12-18 10:09:41] 📝 Run summary JSON: &lt;outputs&gt;/last_run_gn.json
+[2026-12-18 10:09:41] 📄 Log saved to: &lt;repo&gt;/logs/dw_run_log_dev_&lt;user&gt;.txt</code></pre>
+<p>Each icon means one thing:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Icon</th>
+<th>Meaning</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>🚀</td>
+<td>The run started. The next line gives the branch, commit, user, mode and R version.</td>
+<td>Check that the mode and the branch are the ones you meant.</td>
+</tr>
+<tr class="even">
+<td>▶️</td>
+<td>A sector conductor, or a Stata do-file, started.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>✅</td>
+<td>A step finished or a check passed: the configuration loaded, reviewer mode set, the packages loaded, a sector conductor completed (with its duration).</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>❌</td>
+<td>Something failed. In the profile, or before the run starts, it stops everything. During the run it marks a failed sector conductor; the run carries on and ends with errors.</td>
+<td>Read the message and fix the cause it names.</td>
+</tr>
+<tr class="odd">
+<td>👉</td>
+<td>What to do about the ❌ just above.</td>
+<td>Do it, then source both files again.</td>
+</tr>
+<tr class="even">
+<td>⚠️</td>
+<td>Needs a look, but not a crash: outputs differ, a comparison could not be made, the run summary was skipped.</td>
+<td>Read the flagged lines; take differences to the sector lead.</td>
+</tr>
+<tr class="odd">
+<td>🎯</td>
+<td>A clean finish: every output reproduces the canonical deposit.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>ℹ️</td>
+<td>Information, such as how <code>dw_mode</code> was resolved and from which setting.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>🌿</td>
+<td>The branch and commit this session records.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>📁</td>
+<td>A folder was set from the configuration, or created.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>🔄</td>
+<td>A helper file was sourced from <code>00_functions/</code>.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>🔍</td>
+<td>The environment check follows: user, branch, folders, R version.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>📦</td>
+<td>A sector module started (the line the toolkit’s sector conductor template writes).</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>📝</td>
+<td>The run summary was written; the line gives its path.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>📄</td>
+<td>The log was saved; the line gives its path.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>📂</td>
+<td>The log is being opened, because <code>openLogOnComplete</code> is set.</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Three alerts use plain characters instead of an icon or a colour, so that they read the same in RStudio, in a terminal and in the log file:</p>
+<ul>
+<li>A box of <code>!</code> rows that says <code>!!! PRODUCER MODE</code>: this session writes to the canonical deposit, not to a sandbox. The profile also raises an R warning, so the alert shows again when the profile finishes.</li>
+<li><code>[!] Network drive (Z:) not mounted — NON-BLOCKING</code>: the run goes on, without the Z: copy and the check against it.</li>
+<li>The end-of-run box of <code>!</code> rows around the verdicts above.</li>
+</ul>
+<p>RStudio adds some behaviour of its own:</p>
+<ul>
+<li>It shows everything that <code>message()</code> and <code>warning()</code> print in its error colour, red in the default theme. The project conductor logs with <code>message()</code>, so most of a healthy run is red: read the icon, not the colour.</li>
+<li>R holds warnings until the call returns. A warning raised while the profile is sourced appears after the profile’s last line, as <code>Warning message:</code>; when there are more than ten, R prints only their number, and <code>warnings()</code> lists them.</li>
+<li><code>stop()</code> prints its message after <code>Error</code> and ends the <code>source()</code> call: nothing after it runs.</li>
+<li>The RStudio console is not a terminal, so code that colours text only when <code>isatty(stdout())</code> is true prints plain text there.</li>
+</ul>
+<section id="in-python-and-stata" class="level4" data-number="10.7.5.1">
+<h4 data-number="10.7.5.1" class="anchored" data-anchor-id="in-python-and-stata"><span class="header-section-number">10.7.5.1</span> In Python and Stata</h4>
+<p>The toolkit’s own messages use text markers instead of icons, in all three languages; the 📦 line of the R sector conductor template is the one exception:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Marker</th>
+<th>Meaning</th>
+<th>Icon in an R conductor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>[i]</code></td>
+<td>Information</td>
+<td>ℹ️</td>
+</tr>
+<tr class="even">
+<td><code>[*]</code></td>
+<td>A module started</td>
+<td>📦</td>
+</tr>
+<tr class="odd">
+<td><code>[OK]</code></td>
+<td>Done, or a check passed</td>
+<td>✅</td>
+</tr>
+<tr class="even">
+<td><code>[!]</code></td>
+<td>Needs a look</td>
+<td>⚠️</td>
+</tr>
+<tr class="odd">
+<td><code>[X]</code></td>
+<td>Failed</td>
+<td>❌</td>
+</tr>
+</tbody>
+</table>
+<p>Use the markers, not icons, in Python and Stata:</p>
+<ul>
+<li><strong>Python</strong> on Windows writes to a file or a pipe in the Windows code page (cp1252), not in UTF-8. A scheduled run, a CI job and a captured log all write there, and <code>print("✅")</code> then stops the script with <code>UnicodeEncodeError</code> (seen with Python 3.14 on Windows 11). An interactive console prints the icon. Setting <code>PYTHONUTF8=1</code> avoids the error, but a script should not rely on every machine setting it.</li>
+<li><strong>Stata</strong> keeps the characters: <code>display "✅"</code> sends them to the Results window and to the log. Whether the Results window draws them depends on its font. Stata colours a line by its SMCL style (<code>display as error</code> is red), so a marker with <code>as error</code> says more than an icon.</li>
+<li><strong>R package code</strong> has to stay ASCII for <code>R CMD check</code>, so write an icon there as an escape (<code>"\u2705"</code>), as the toolkit’s conductor template does. A repository’s own scripts can hold the characters themselves.</li>
+</ul>
+</section>
+</section>
+</section>
+<section id="auditing-a-profile-dw_profile_review" class="level2" data-number="10.8">
+<h2 data-number="10.8" class="anchored" data-anchor-id="auditing-a-profile-dw_profile_review"><span class="header-section-number">10.8</span> Auditing a profile: <code>dw_profile_review()</code></h2>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
 <p><code>dw_profile_review()</code> is for a profile that someone wrote by hand, edited, or inherited from before the scaffolder existed. It reads the file and runs ten presence checks, reporting <code>pass</code>, <code>warn</code> or <code>fail</code> for each. The audit is pattern-based, not parse-based: it searches for the load-bearing lines rather than parsing the script, so it tolerates the stylistic variety of older profiles. It never runs the profile.</p>
@@ -1073,19 +1353,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-7-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-7-1" role="tab" aria-controls="tabset-7-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-7-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-7-2" role="tab" aria-controls="tabset-7-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-7-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-7-3" role="tab" aria-controls="tabset-7-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-7-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-7-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_profile_review</span>(<span class="st">"profile_DW-Production.R"</span>)</span>
-<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co"># A profile that never touches the IO or API helpers:</span></span>
-<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_profile_review</span>(<span class="st">"profile_my-project.R"</span>, <span class="at">require_dw_mode =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_profile_review</span>(<span class="st">"profile_DW-Production.R"</span>)</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="co"># A profile that never touches the IO or API helpers:</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_profile_review</span>(<span class="st">"profile_my-project.R"</span>, <span class="at">require_dw_mode =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-7-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-7-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>dw_profile_review(<span class="st">"profile_DW-Production.py"</span>)</span>
-<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>dw_profile_review(<span class="st">"profile_my-project.py"</span>, require_dw_mode<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>dw_profile_review(<span class="st">"profile_DW-Production.py"</span>)</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>dw_profile_review(<span class="st">"profile_my-project.py"</span>, require_dw_mode<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-7-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-7-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>dw_profile_review <span class="st">"profile_DW-Production.do"</span></span>
-<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>dw_profile_review <span class="st">"profile_my-project.do"</span>, norequiredwmode</span>
-<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="fu">return</span> <span class="ot">list</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>dw_profile_review <span class="st">"profile_DW-Production.do"</span></span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>dw_profile_review <span class="st">"profile_my-project.do"</span>, norequiredwmode</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a><span class="fu">return</span> <span class="ot">list</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -1172,8 +1452,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Both versions return a data frame with columns <code>check</code>, <code>status</code> and <code>detail</code>: invisibly in R, directly in Python. With <code>verbose</code> (the default) they also print a summary with <code>[OK]</code> / <code>[!]</code> / <code>[X]</code> markers and a tally. In CI, gate on <code>status == "fail"</code>.</p>
 <p>A profile from <code>dw_profile_create()</code> with its defaults scores nine passes and one warning, for the Z: advisory it does not include; with <code>include_z_drive_check = TRUE</code> it passes all ten. The project profile template likewise passes with no failure.</p>
 </section>
-<section id="verification-checklist" class="level2" data-number="10.8">
-<h2 data-number="10.8" class="anchored" data-anchor-id="verification-checklist"><span class="header-section-number">10.8</span> Verification checklist</h2>
+<section id="verification-checklist" class="level2" data-number="10.9">
+<h2 data-number="10.9" class="anchored" data-anchor-id="verification-checklist"><span class="header-section-number">10.9</span> Verification checklist</h2>
 <p>A sector is not wired until it passes this short checklist. Steps 4 to 6 are the real test of adoption: they prove the contract holds, rather than that it appears in the code.</p>
 <ol type="1">
 <li><strong>The profile loads green.</strong> With <code>dw_mode: "reviewer"</code>, sourcing the profile prints the reviewer banner naming the sandbox.</li>
@@ -1195,11 +1475,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </section>
-<section id="reference-every-setting-the-helpers-read" class="level2" data-number="10.9">
-<h2 data-number="10.9" class="anchored" data-anchor-id="reference-every-setting-the-helpers-read"><span class="header-section-number">10.9</span> Reference: every setting the helpers read</h2>
+<section id="reference-every-setting-the-helpers-read" class="level2" data-number="10.10">
+<h2 data-number="10.10" class="anchored" data-anchor-id="reference-every-setting-the-helpers-read"><span class="header-section-number">10.10</span> Reference: every setting the helpers read</h2>
 <p>The helpers take most of what they need as arguments. The rest comes from three places: session globals the profile sets, R options, and environment variables. This section lists all of them, so nothing a helper depends on is set in only one person’s head.</p>
-<section id="session-globals" class="level3" data-number="10.9.1">
-<h3 data-number="10.9.1" class="anchored" data-anchor-id="session-globals"><span class="header-section-number">10.9.1</span> Session globals</h3>
+<section id="session-globals" class="level3" data-number="10.10.1">
+<h3 data-number="10.10.1" class="anchored" data-anchor-id="session-globals"><span class="header-section-number">10.10.1</span> Session globals</h3>
 <p>In R these are variables in the global environment; in Python, keys of <code>cso_toolkit._state</code> (set with <code>_state.configure()</code>); in Stata, <code>$</code>-globals, where the Stata column says so.</p>
 <table class="caption-top table">
 <thead>
@@ -1297,8 +1577,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </section>
-<section id="r-options" class="level3" data-number="10.9.2">
-<h3 data-number="10.9.2" class="anchored" data-anchor-id="r-options"><span class="header-section-number">10.9.2</span> R options</h3>
+<section id="r-options" class="level3" data-number="10.10.2">
+<h3 data-number="10.10.2" class="anchored" data-anchor-id="r-options"><span class="header-section-number">10.10.2</span> R options</h3>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1335,8 +1615,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
 <p>The sync helpers, the contract auditor and the report functions keep their own <code>verbose=True</code> default and print their results whatever the switch says. Stata prints what it prints.</p>
 </section>
-<section id="environment-variables" class="level3" data-number="10.9.3">
-<h3 data-number="10.9.3" class="anchored" data-anchor-id="environment-variables"><span class="header-section-number">10.9.3</span> Environment variables</h3>
+<section id="environment-variables" class="level3" data-number="10.10.3">
+<h3 data-number="10.10.3" class="anchored" data-anchor-id="environment-variables"><span class="header-section-number">10.10.3</span> Environment variables</h3>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1376,12 +1656,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The sync helpers also <em>set</em> <code>GIT_TERMINAL_PROMPT=0</code> for their own git calls, so a clone that needs credentials fails at once instead of waiting for a password, and restore it afterwards.</p>
 </section>
 </section>
-<section id="a-note-on-naming" class="level2" data-number="10.10">
-<h2 data-number="10.10" class="anchored" data-anchor-id="a-note-on-naming"><span class="header-section-number">10.10</span> A note on naming</h2>
+<section id="a-note-on-naming" class="level2" data-number="10.11">
+<h2 data-number="10.11" class="anchored" data-anchor-id="a-note-on-naming"><span class="header-section-number">10.11</span> A note on naming</h2>
 <p>Both packages export <code>dw_</code>-prefixed aliases of the scaffolders: <code>dw_profile_create</code>, <code>dw_profile_review</code> and <code>dw_create_sector_script</code> (an alias of the generic helper, not of <code>create_dw_sector_script</code>), alongside <code>dw_test_scripts</code> for the auditor. They are the same functions under a second name. The <code>dw_</code> spelling avoids the cosmetic clash between <code>dw_test_scripts</code> and unit-test naming such as <code>testthat::test_*</code>, and keeps the toolkit’s names uniform. Prefer the <code>dw_</code> names in new code. The full alias map is in the <a href="../appendices/d-function-reference.html">function reference</a>.</p>
 </section>
-<section id="where-this-fits" class="level2" data-number="10.11">
-<h2 data-number="10.11" class="anchored" data-anchor-id="where-this-fits"><span class="header-section-number">10.11</span> Where this fits</h2>
+<section id="where-this-fits" class="level2" data-number="10.12">
+<h2 data-number="10.12" class="anchored" data-anchor-id="where-this-fits"><span class="header-section-number">10.12</span> Where this fits</h2>
 <p><a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a> sets the obligations; <a href="../chapters/31-io.html">The IO contract</a>, <a href="../chapters/32-external-api.html">The external-API contract</a> and <a href="../chapters/33-aggregation.html">Aggregation</a> describe the helpers this wiring routes. <a href="../chapters/40-new-repository.html">Starting a repository</a> writes a profile that already follows this chapter, <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a> puts the helpers it loads into <code>00_functions/</code>, and <a href="../chapters/checks-and-ci.html">Checks and CI</a> keeps raw IO and HTTP out once the repository is wired. With one switch in <code>user_config.yml</code>, the derived globals, the conductor shadow, optional branch isolation and a passing checklist, every helper call a repository makes is mode-correct. Wire it once and every script inherits it.</p>
 
 
