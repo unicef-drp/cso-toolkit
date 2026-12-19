@@ -175,10 +175,11 @@ Each step prints \verb{[time] } and \verb{Running <step>}, then
 \verb{Completed <step> | Duration} or \verb{Error in <step> | Message}, marked with
 the icons of "Reading the console" in the handbook, each node a heading
 line, and the run a start line. The lines go to the console with
-\code{\link[=message]{message()}} and to the run log. While a run is on, \code{log_message()} is
-bound in the global environment if the project profile has none, so
-scripts that call it, and \code{\link[=dw_log_output]{dw_log_output()}} and \code{\link[=dw_log_compare]{dw_log_compare()}},
-write into the run log; the binding is removed at the end.
+\code{\link[=message]{message()}} and to the run log. While a run is on, the run binds its own
+\code{log_message()} in the global environment, so scripts that call it, and
+\code{\link[=dw_log_output]{dw_log_output()}} and \code{\link[=dw_log_compare]{dw_log_compare()}}, write into the run log. A
+\code{log_message()} that was there before, such as the one a project
+conductor left when it ended, is put back at the end.
 
 The verdict, for each node and for the run, is the worst of four:
 \itemize{
@@ -195,12 +196,12 @@ per-indicator output also counts as compared when its node's assembled
 file, an output of the node's \verb{compare:} block, was compared on the run.
 
 A \code{dw_run()} called inside a step uses the run's log and records, gives
-no verdict and never quits. Whatever way a run ends, the selection, the
-log connection and the \code{log_message()} binding are cleared, so a later
-\code{\link[=source]{source()}} of a step never inherits a selection. When one sector ran and
-the project profile defines \code{dw_run_summary()}, it is called, after the
-profile's four record globals (those it created) are set to this run's
-records.
+no verdict and never quits. Whatever way a run ends, the selection and
+the log connection are cleared and \code{log_message()} is put back as it
+was, so a later \code{\link[=source]{source()}} of a step never inherits a selection. When
+one sector ran and the project profile defines \code{dw_run_summary()}, it is
+called, after the profile's four record globals (those it created) are
+set to this run's records.
 }
 
 \section{Errors}{

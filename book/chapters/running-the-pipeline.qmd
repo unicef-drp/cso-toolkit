@@ -171,7 +171,7 @@ A run of one or some indicators is a working tool: rerun a script you changed, s
 | `"stop"` | in RStudio (`interactive()`) | is logged, then its error is raised again, unchanged. RStudio shows it, `traceback()` works, and the objects the steps made are still in the session for debugging. |
 | `"continue"` | unattended | is logged with its call stack, in the log only; the rest of its node is skipped, since later steps depend on it, and the run goes on with the next domain or sector. The verdict says errors. |
 
-A sector's `finish` does not run when one of its domains failed. Whatever way a run ends, normally or on an error, `on.exit()` clears the selection, closes the run log and removes the `log_message()` binding, so a later `source()` of a shared step never inherits a selection and writes a partial file.
+A sector's `finish` does not run when one of its domains failed. Whatever way a run ends, normally or on an error, `on.exit()` clears the selection, closes the run log and puts `log_message()` back as it was before the run, so a later `source()` of a shared step never inherits a selection and writes a partial file.
 
 `quit_on_failure` (default `!interactive()`) ends R with exit status 1 when an unattended run's verdict is not clean, so a scheduled task or CI can tell; RStudio is never closed.
 
@@ -200,7 +200,7 @@ Each step prints `▶️ Running <step>`, then `✅ Completed <step> | Duration`
 [2026-12-18 10:09:41] 📄 Log saved to: <repo>/logs/dw_run_dev_<user>.txt
 ```
 
-The run log is `logs/dw_run_<branch>_<user>.txt` under the repository root, a different name from the project conductor's `dw_run_log_<branch>_<user>.txt`, so both can run on one commit. `log_file` names another file, or `FALSE` writes none. While a run is on, `log_message()` is bound in the global environment if the project profile has none, and removed at the end, so existing scripts that call it write into the run log. With `verbose = FALSE` the console shows only errors and the verdict; the log gets every line.
+The run log is `logs/dw_run_<branch>_<user>.txt` under the repository root, a different name from the project conductor's `dw_run_log_<branch>_<user>.txt`, so both can run on one commit. `log_file` names another file, or `FALSE` writes none. While a run is on, it binds its own `log_message()` in the global environment, so existing scripts that call it write into the run log. At the end it puts back what was there before. That matters in RStudio: after the project conductor has ended, its `log_message()` is still in the session and writes to a log it has closed, and R gives that log's connection number to the next file opened, so its lines would land in another file. With `verbose = FALSE` the console shows only errors and the verdict; the log gets every line.
 
 ### What a run records, and how it ends {#what-a-run-records-and-how-it-ends}
 

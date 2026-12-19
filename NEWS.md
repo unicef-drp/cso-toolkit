@@ -27,9 +27,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   (a per-indicator output counts when its node's assembled file was), so
   a node that logged no output, or an output it did not compare, is
   unverified. `on_error = "stop"` (RStudio) raises a failed step's error
-  again, `"continue"` (unattended) logs it with its call stack and goes on;
-  whatever way a run ends, the selection, the log and the `log_message()`
-  binding are cleared. `action = "plan"` lists what would run;
+  again, `"continue"` (unattended) logs it with its call stack and goes on.
+  A run binds its own `log_message()`; whatever way it ends, the
+  selection and the log are cleared and the `log_message()` that was there
+  before is put back. `action = "plan"` lists what would run;
   `action = "load"` reads the deposited outputs and writes nothing. A run
   of some indicators returns their fresh rows; in producer mode, a code
   made by shared steps is refused, since the filtered steps would write a

@@ -362,7 +362,7 @@ test_that("an error before any step, inside the run, also clears it", {
 # log_message(), the run log and the lines
 # ---------------------------------------------------------------------------
 
-test_that("log_message() is bound only when the project profile has none, and removed at the end", {
+test_that("the run binds its own log_message(), and puts back the one that was there", {
 	root <- local_project()
 	put_script(root, "gn/01.R", c(.step("gn/01"), 'log_message("a line from a step")'))
 	log <- file.path(root, "logs", "run.txt")
@@ -370,14 +370,40 @@ test_that("log_message() is bound only when the project profile has none, and re
 	expect_match(readLines(log, encoding = "UTF-8"), "\\] a line from a step$", all = FALSE)
 	expect_false(exists("log_message", envir = globalenv(), inherits = FALSE))
 
-	# the project conductor's own log_message() is used, and kept
+	# one bound before the run: not called during it, and put back after
 	got <- character(0)
 	assign("log_message", function(msg) got <<- c(got, msg), envir = globalenv())
 	mine <- get("log_message", envir = globalenv())
 	run(sector = "gn", log_file = log)
-	expect_true("a line from a step" %in% got)
+	expect_length(got, 0L)
+	expect_match(readLines(log, encoding = "UTF-8"), "\\] a line from a step$", all = FALSE)
 	expect_identical(get("log_message", envir = globalenv()), mine)
-	expect_false(any(grepl("a line from a step", readLines(log, encoding = "UTF-8"))))
+})
+
+test_that("a log_message() left on a closed log, by a project conductor that ended, is not used", {
+	# What run_DW-Production.R leaves in the session once it has ended: a
+	# log_message() that writes to log_con, which it closed. R gives that
+	# connection's number to the next file it opens, here the run log.
+	root <- local_project()
+	put_script(root, "gn/01.R", c(.step("gn/01"), 'log_message("a line from a step")'))
+	e <- new.env()
+	old <- file.path(root, "logs", "old_run.txt")
+	dir.create(dirname(old), recursive = TRUE, showWarnings = FALSE)
+	e$log_con <- file(old, open = "wt")
+	stale <- function(msg) {
+		writeLines(paste("[stale]", msg), con = log_con)
+		message(msg)
+	}
+	environment(stale) <- e
+	close(e$log_con)
+	assign("log_message", stale, envir = globalenv())
+	log <- file.path(root, "logs", "run.txt")
+	res <- run(sector = "gn", log_file = log)$value
+	expect_equal(res$steps$status, c("ok", "ok", "ok"))
+	txt <- readLines(log, encoding = "UTF-8")
+	expect_match(txt, "\\] a line from a step$", all = FALSE)
+	expect_false(any(grepl("[stale]", txt, fixed = TRUE)))
+	expect_identical(get("log_message", envir = globalenv()), stale)
 })
 
 test_that("the run log: the default name, a path of one's own, or none; and the lines", {

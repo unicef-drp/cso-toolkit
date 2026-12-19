@@ -26,9 +26,9 @@
 # it is absent, so it survives this file being sourced again mid-run (as
 # dw_log.R's .dw_run_state does; DW-Production's step scripts source the
 # project profile, and with it the vendored toolkit, again). Whatever way a
-# run ends, an on.exit() clears the selection, closes the log and removes
-# the log_message() binding, so a later source() of a step never inherits a
-# selection.
+# run ends, an on.exit() clears the selection, closes the log and puts back
+# the log_message() that was bound before the run (or removes the run's), so
+# a later source() of a step never inherits a selection.
 #
 # Not here yet (#462): the indicator register (PR 3: strict =, the findings
 # by kind, codes made by shared steps found without naming their node) and
@@ -134,7 +134,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	invisible(NULL)
 }
 
-#' The `log_message()` a run binds when the project profile has none
+#' The `log_message()` a run binds while it is on
 #'
 #' Scripts that call `log_message()`, and [dw_log_output()] and
 #' [dw_log_compare()], then write into the run log.
@@ -1312,7 +1312,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	genv <- globalenv()
 	if (isTRUE(ctx$bound_log_message) && exists("log_message", envir = genv, inherits = FALSE) &&
 	    identical(get("log_message", envir = genv), ctx$log_fn)) {
-		rm(list = "log_message", envir = genv)
+		if (isTRUE(ctx$had_log_message)) assign("log_message", ctx$old_log_message, envir = genv)
+		else rm(list = "log_message", envir = genv)
 	}
 	if (!is.null(ctx$log_con)) try(close(ctx$log_con), silent = TRUE)
 	if (!is.null(ctx$old_wd)) try(setwd(ctx$old_wd), silent = TRUE)
@@ -1389,11 +1390,16 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 			ctx$log_con <- file(log_file, open = "wt", encoding = "UTF-8")
 			ctx$log_file <- log_file
 		}
-		if (!exists("log_message", envir = globalenv(), mode = "function")) {
-			ctx$log_fn <- .dw_run_log_message
-			assign("log_message", ctx$log_fn, envir = globalenv())
-			ctx$bound_log_message <- TRUE
-		}
+		# The run's own log_message(), whatever is there: a project conductor's,
+		# left from a run that has ended, writes to a closed log, and R gives
+		# that log's connection number to the next file it opens, so its lines
+		# would go into another file. What was there is put back at the end.
+		genv <- globalenv()
+		ctx$had_log_message <- exists("log_message", envir = genv, inherits = FALSE)
+		if (ctx$had_log_message) ctx$old_log_message <- get("log_message", envir = genv, inherits = FALSE)
+		ctx$log_fn <- .dw_run_log_message
+		assign("log_message", ctx$log_fn, envir = genv)
+		ctx$bound_log_message <- TRUE
 		.dw_run_say(sprintf("%s Starting %s", ic[["start"]], call_txt), always = TRUE)
 		mode <- .dw_run_global_str("dw_mode")
 		.dw_run_say(sprintf("Branch: %s | Commit: %s | User: %s | Mode: %s | R: %s | Plan: %s",
@@ -1595,10 +1601,11 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' `Completed <step> | Duration` or `Error in <step> | Message`, marked with
 #' the icons of "Reading the console" in the handbook, each node a heading
 #' line, and the run a start line. The lines go to the console with
-#' [message()] and to the run log. While a run is on, `log_message()` is
-#' bound in the global environment if the project profile has none, so
-#' scripts that call it, and [dw_log_output()] and [dw_log_compare()],
-#' write into the run log; the binding is removed at the end.
+#' [message()] and to the run log. While a run is on, the run binds its own
+#' `log_message()` in the global environment, so scripts that call it, and
+#' [dw_log_output()] and [dw_log_compare()], write into the run log. A
+#' `log_message()` that was there before, such as the one a project
+#' conductor left when it ended, is put back at the end.
 #'
 #' The verdict, for each node and for the run, is the worst of four:
 #' * errors: a step failed;
@@ -1613,12 +1620,12 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' file, an output of the node's `compare:` block, was compared on the run.
 #'
 #' A `dw_run()` called inside a step uses the run's log and records, gives
-#' no verdict and never quits. Whatever way a run ends, the selection, the
-#' log connection and the `log_message()` binding are cleared, so a later
-#' [source()] of a step never inherits a selection. When one sector ran and
-#' the project profile defines `dw_run_summary()`, it is called, after the
-#' profile's four record globals (those it created) are set to this run's
-#' records.
+#' no verdict and never quits. Whatever way a run ends, the selection and
+#' the log connection are cleared and `log_message()` is put back as it
+#' was, so a later [source()] of a step never inherits a selection. When
+#' one sector ran and the project profile defines `dw_run_summary()`, it is
+#' called, after the profile's four record globals (those it created) are
+#' set to this run's records.
 #'
 #' @param sector,domain,indicator Character or `NULL`. The selection: one
 #'   value or several each, and `NULL` for everything. `domain` needs
