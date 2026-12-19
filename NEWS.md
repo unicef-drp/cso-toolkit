@@ -26,7 +26,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   or clean. A node is clean only when every output it logged was compared
   (a per-indicator output counts when its node's assembled file was), so
   a node that logged no output, or an output it did not compare, is
-  unverified. `on_error = "stop"` (RStudio) raises a failed step's error
+  unverified. A file that is on purpose not compared, such as an input
+  or diagnostics table, is logged with `dw_log_output(compare = FALSE)`
+  and a `note` that says why: it does not count against its node, and
+  the run summary lists it with its note. `on_error = "stop"` (RStudio) raises a failed step's error
   again, `"continue"` (unattended) logs it with its call stack and goes on.
   A run binds its own `log_message()`; whatever way it ends, the
   selection and the log are cleared and the `log_message()` that was there

@@ -351,6 +351,7 @@
     "dw_log_output": [
       "path",
       "note = \"\"",
+      "compare = TRUE",
       "verbose = NULL",
       "debug = NULL"
     ],

@@ -71,8 +71,10 @@ and the log gets every line.}
 step's \code{node}, \code{kind}, \code{step}, \code{code}, \code{indicators}, \code{output},
 \code{status} (\code{"ok"}, \code{"error"} or \code{"skipped"}), \code{duration_s} and
 \code{message}), \code{nodes} (each node's \code{verdict}, its counts of outputs,
-comparisons, \code{uncompared} outputs, differing comparisons and problems,
-and \code{reason}),
+comparisons, \code{uncompared} outputs, \code{exempt} outputs (logged with
+\code{dw_log_output(compare = FALSE)} and not compared), differing
+comparisons and problems, and \code{reason}), \code{exempt} (each exempt output's
+\code{node}, \code{file}, \code{path} and \code{note}),
 \code{records} (each node's outputs, comparisons and problems, as
 \code{\link[=dw_log_output]{dw_log_output()}} and \code{\link[=dw_log_compare]{dw_log_compare()}} keep them), \code{warnings} (the
 indicator register's warnings, counted by kind: a named integer with
@@ -237,6 +239,10 @@ An output counts as compared when a comparison read that file, or, for a
 comparison of a data frame, has the file's name as its \code{label}. A
 per-indicator output also counts as compared when its node's assembled
 file, an output of the node's \verb{compare:} block, was compared on the run.
+An output logged with \code{dw_log_output(compare = FALSE)}, whose \code{note} says
+why, is not compared on purpose: it does not count against its node, and
+the summary lists it with its note. A node must still compare at least
+one output to be clean.
 
 A \code{dw_run()} called inside a step uses the run's log and records, gives
 no verdict and never quits. Whatever way a run ends, the selection and

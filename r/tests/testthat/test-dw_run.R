@@ -668,6 +668,68 @@ test_that("an output that a node logged and did not compare makes it unverified,
 	expect_equal(res$value$nodes$reason, "1 output not compared: extra.csv")
 })
 
+test_that("an output logged with compare = FALSE is listed with its note and does not count against its node", {
+	root <- local_project()
+	gn02 <- .step("gn/02", "gn/dw_gn.csv", c("GN_A", "GN_B"))
+	extra <- c(
+		'dw_test_extra <- file.path(dw_root("wrk"), "gn", "extra.csv")',
+		'utils::write.csv(data.frame(REF_AREA = "AAA", OBS_VALUE = 1), dw_test_extra, row.names = FALSE)')
+	put_script(root, "gn/02.R", c(gn02, extra,
+		'dw_log_output(dw_test_extra, note = "diagnostics, not a deliverable", compare = FALSE)'))
+	res <- run(sector = "gn")
+	expect_equal(res$value$verdict, "clean")
+	expect_equal(res$value$nodes$outputs, 2L)
+	expect_equal(res$value$nodes$uncompared, 0L)
+	expect_equal(res$value$nodes$exempt, 1L)
+	expect_equal(res$value$nodes$reason, "")
+	expect_equal(res$value$exempt$node, "gn")
+	expect_equal(res$value$exempt$file, "extra.csv")
+	expect_equal(res$value$exempt$note, "diagnostics, not a deliverable")
+	expect_match(res$messages, "gn: clean (2 output(s), 1 comparison(s); 1 not compared on purpose)", fixed = TRUE, all = FALSE)
+	expect_match(res$messages, "Not compared, on purpose: gn: extra.csv -- diagnostics, not a deliverable",
+	             fixed = TRUE, all = FALSE)
+	expect_match(res$messages, paste("every compared output reproduces the canonical reference;",
+	                                 "1 output(s) were not compared, on purpose (listed above)."), fixed = TRUE, all = FALSE)
+	expect_false(any(grepl("all outputs reproduce", res$messages)))
+	rec <- Filter(function(r) identical(r$file, "extra.csv"), res$value$records$gn$outputs)[[1]]
+	expect_false(rec$compare)
+
+	# the same path logged again without compare = FALSE: it asks for a comparison, so unverified
+	put_script(root, "gn/02.R", c(gn02, extra,
+		'dw_log_output(dw_test_extra, note = "diagnostics", compare = FALSE)',
+		"dw_log_output(dw_test_extra)"))
+	res <- run(sector = "gn")
+	expect_equal(res$value$verdict, "unverified")
+	expect_equal(res$value$nodes$uncompared, 1L)
+	expect_equal(res$value$nodes$exempt, 0L)
+	expect_equal(nrow(res$value$exempt), 0L)
+	expect_equal(res$value$nodes$reason, "1 output not compared: extra.csv")
+
+	# logged with compare = FALSE and compared all the same: compared, not exempt
+	utils::write.csv(data.frame(REF_AREA = "AAA", OBS_VALUE = 1), file.path(root, "deposit", "gn", "extra.csv"),
+	                 row.names = FALSE)
+	put_script(root, "gn/02.R", c(gn02, extra,
+		'dw_log_output(dw_test_extra, note = "diagnostics", compare = FALSE)',
+		'dw_log_compare(dw_test_extra, file.path(teamsWrkDataCanonical, "gn", "extra.csv"), by = "REF_AREA")'))
+	res <- run(sector = "gn")
+	expect_equal(res$value$verdict, "clean")
+	expect_equal(res$value$nodes$exempt, 0L)
+	expect_match(res$messages, "all outputs reproduce the canonical reference", all = FALSE)
+
+	# a node whose only output is not compared on purpose compared nothing: unverified
+	put_script(root, "cpd/pt/run.R", c(.step("pt/run"),
+		'dw_test_out <- file.path(dw_root("wrk"), "CPD", "pt_diag.csv")',
+		"dir.create(dirname(dw_test_out), recursive = TRUE, showWarnings = FALSE)",
+		'utils::write.csv(data.frame(step = "pt"), dw_test_out, row.names = FALSE)',
+		'dw_log_output(dw_test_out, note = "diagnostics", compare = FALSE)'))
+	res <- run(sector = "cpd", domain = "pt")
+	expect_equal(res$value$verdict, "unverified")
+	expect_equal(res$value$nodes$reason, "compared nothing")
+	expect_equal(res$value$nodes$exempt, 1L)
+	expect_match(res$messages, "Not compared, on purpose: cpd/pt: pt_diag.csv -- diagnostics", fixed = TRUE, all = FALSE)
+	expect_match(res$messages, "1 node(s) logged no output or compared nothing (cpd/pt)", fixed = TRUE, all = FALSE)
+})
+
 test_that("a run that compares its output with itself (producer mode) is unverified, not clean", {
 	root <- local_project(mode = "producer")
 	res <- run(indicator = "C")
