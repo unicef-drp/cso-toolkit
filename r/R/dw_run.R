@@ -661,12 +661,16 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' @param sector,domain,indicator The selection, checked.
 #' @param action `"export"`, `"plan"` or `"load"`. A load may read a code
 #'   from a node that does not say `selects: indicators`.
+#' @param codes `NULL`, or the indicator register's codes
+#'   (`.dw_register_codes()`): a code that is not a per-indicator script is
+#'   found through its sector, and domain, in the register, so no `sector`
+#'   is needed; its node must still say `selects: indicators`.
 #' @return A list: `type` (`"whole"`, `"sector"`, `"domain"` or
-#'   `"indicator"`), and `nodes`, one entry per selected node id, in plan
-#'   order.
+#'   `"indicator"`), `nodes`, one entry per selected node id, in plan
+#'   order, and `found`, the codes whose node the register found.
 #' @keywords internal
 #' @noRd
-.dw_run_select <- function(p, sector, domain, indicator, action) {
+.dw_run_select <- function(p, sector, domain, indicator, action, codes = NULL) {
 	kids <- function(s) p$nodes[[s]]$children
 	dname <- function(id) sub("^[^/]*/", "", id)
 	if (!is.null(sector)) {
@@ -721,6 +725,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		else if (!is.null(sector)) unlist(lapply(sector, function(s) c(s, kids(s))))
 		else names(p$nodes)
 	nodes <- list()
+	found <- character(0)                                 # the codes whose node the register found
 	node_of <- function(id) list(mode = "whole", scripts = character(0), shared = character(0), chosen = character(0))
 	if (is.null(indicator)) {
 		if (!is.null(dom_ids)) {
@@ -742,6 +747,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		sel_txt <- paste(c(if (!is.null(sector)) sprintf("sector = %s", paste(sector, collapse = ", ")),
 		                   if (!is.null(domain)) sprintf("domain = %s", paste(domain, collapse = ", "))), collapse = ", ")
 		picks <- list()                                   # id -> list(scripts, shared)
+		call_of <- function(id) if (grepl("/", id, fixed = TRUE)) sprintf("sector = \"%s\", domain = \"%s\"", sub("/.*$", "", id), dname(id))
+			else sprintf("sector = \"%s\"", id)
 		add <- function(id, k, code) {
 			if (is.null(picks[[id]])) picks[[id]] <<- list(scripts = character(0), shared = character(0))
 			picks[[id]][[k]] <<- c(picks[[id]][[k]], code)
@@ -756,16 +763,54 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 				             fix = sprintf("drop `sector` and `domain` (dw_run(indicator = \"%s\") finds its node), or name %s.", code, at[[1]]))
 			}
 			sel_nodes <- names(Filter(function(n) isTRUE(n$selects), p$nodes))
-			if (is.null(sector) && is.null(domain)) {
-				.dw_run_stop(sprintf("%s is not a per-indicator script in the run plan, so dw_run() cannot tell which node makes it; nothing was run.", code),
-				             lines = sprintf("nodes whose steps read dw_run_indicators() (selects: indicators): %s",
-				                             if (length(sel_nodes)) paste(sel_nodes, collapse = ", ") else "none"),
-				             why = "a code that a node's shared steps make is found through its node until the indicator register (#462) says which node makes it.",
-				             fix = sprintf("name its node: dw_run(sector = \"<sector>\", indicator = \"%s\"), or add it to the plan as a per-indicator script.", code))
+			in_reg <- !is.null(codes) && code %in% codes$indicator
+			if (in_reg) {
+				# The register says which sector, and domain, makes the code; the
+				# plan says which of that sector's nodes run it.
+				rr <- codes[codes$indicator == code, , drop = FALSE]
+				rs <- rr$sector[1]
+				rdm <- rr$domain[1]
+				put <- if (is.na(rdm)) rs else sprintf("%s, domain %s", rs, rdm)
+				if (!(rs %in% p$sectors)) {
+					.dw_run_stop(sprintf("The indicator register puts %s in %s, and the run plan has no sector %s, so nothing was run.",
+					                     code, put, rs),
+					             lines = sprintf("the plan's sectors: %s", paste(p$sectors, collapse = ", ")),
+					             why = "the register says which sector makes a code, and the plan how it runs; dw_run() runs only what the plan lists.",
+					             fix = sprintf("add the sector %s to the plan, or correct the code's sector in the register.", rs))
+				}
+				home <- if (!is.na(rdm) && paste0(rs, "/", rdm) %in% names(p$nodes)) paste0(rs, "/", rdm) else c(rs, kids(rs))
+				pool <- home[home %in% scope]
+				if (!length(pool)) {
+					.dw_run_stop(sprintf("The indicator register puts %s in %s, which is not in the selection (%s), so nothing was run.",
+					                     code, put, sel_txt),
+					             why = "dw_run() runs a code only within the sectors and domains asked for.",
+					             fix = sprintf("drop `sector` and `domain` (dw_run(indicator = \"%s\") finds its node through the register), or name %s.",
+					                           code, if (length(home) == 1L) home else rs))
+				}
+				named <- if (length(pool) == 1L) pool else rs
+				found <- c(found, code)
+			} else {
+				if (is.null(sector) && is.null(domain)) {
+					if (is.null(codes)) {
+						.dw_run_stop(sprintf("%s is not a per-indicator script in the run plan, so dw_run() cannot tell which node makes it; nothing was run.", code),
+						             lines = sprintf("nodes whose steps read dw_run_indicators() (selects: indicators): %s",
+						                             if (length(sel_nodes)) paste(sel_nodes, collapse = ", ") else "none"),
+						             why = "a code that a node's shared steps make is found through the indicator register next to the plan, and the plan's folder has no register/; without one, name the node.",
+						             fix = sprintf("name its node: dw_run(sector = \"<sector>\", indicator = \"%s\"), or add it to the plan as a per-indicator script.", code))
+					}
+					.dw_run_stop(sprintf("%s is not a per-indicator script in the run plan, nor a code of the indicator register, so dw_run() cannot tell which node makes it; nothing was run.", code),
+					             lines = sprintf("nodes whose steps read dw_run_indicators() (selects: indicators): %s",
+					                             if (length(sel_nodes)) paste(sel_nodes, collapse = ", ") else "none"),
+					             why = "the register says which sector, and domain, makes a code that a node's shared steps make.",
+					             fix = sprintf(paste0("register it in its sector's master, with its domain; or name its node: ",
+					                                  "dw_run(sector = \"<sector>\", indicator = \"%s\"); or add it to the plan as a per-indicator script."), code))
+				}
+				pool <- scope
+				named <- if (!is.null(dom_ids)) dom_ids else sector
 			}
-			cand <- if (action == "load") scope[vapply(scope, function(id) length(p$nodes[[id]]$compare) > 0, logical(1))]
-				else scope[vapply(scope, function(id) isTRUE(p$nodes[[id]]$selects), logical(1))]
-			named <- if (!is.null(dom_ids)) dom_ids else sector
+			has_cmp <- function(id) length(p$nodes[[id]]$compare) > 0
+			cand <- if (action == "load") pool[vapply(pool, has_cmp, logical(1))]
+				else pool[vapply(pool, function(id) isTRUE(p$nodes[[id]]$selects), logical(1))]
 			if (!length(cand) && action == "load") {
 				.dw_run_stop(sprintf("%s is not a per-indicator script, and the plan lists no output for %s, so there is nothing to read it from.",
 				                     code, paste(named, collapse = ", ")),
@@ -773,13 +818,13 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 				             fix = "add a `compare:` block with the node's output to the plan, or read the file with dw_use().")
 			}
 			if (!length(cand)) {
-				call_sel <- if (!is.null(dom_ids)) sprintf("sector = \"%s\", domain = \"%s\"", sub("/.*$", "", dom_ids[1]), dname(dom_ids[1]))
-					else sprintf("sector = \"%s\"", named[1])
-				has_out <- any(vapply(scope, function(id) length(p$nodes[[id]]$compare) > 0, logical(1)))
+				call_sel <- call_of(named[1])
+				has_out <- any(vapply(pool, has_cmp, logical(1)))
 				load_txt <- if (has_out) sprintf("read the code from the deposit, dw_run(%s, indicator = \"%s\", action = \"load\")", call_sel, code)
 					else "add the node's output to a `compare:` block, so action = \"load\" can read the code from the deposit"
 				.dw_run_stop(sprintf("%s is not a per-indicator script, and %s %s not say `selects: indicators`, so its steps would make every code; nothing was run.",
 				                     code, paste(named, collapse = ", "), if (length(named) > 1) "do" else "does"),
+				             lines = if (in_reg) sprintf("the indicator register puts %s in %s", code, put) else character(0),
 				             why = "a run of one indicator through steps that ignore the selection would make every indicator of the node (DW-Production #447).",
 				             fix = sprintf(paste0("run the whole node, dw_run(%s); or %s; or have the node's steps read ",
 				                                  "dw_run_indicators() and add `selects: indicators` to the node in the plan."),
@@ -788,9 +833,11 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 			if (length(cand) > 1 && action != "load") {
 				.dw_run_stop(sprintf("%s could be made by more than one node that says `selects: indicators` (%s); nothing was run.",
 				                     code, paste(cand, collapse = ", ")),
-				             why = "dw_run() gives a code to one node's steps; without the indicator register (#462) it cannot tell which.",
-				             fix = sprintf("name the node's domain: dw_run(sector = \"%s\", domain = \"<domain>\", indicator = \"%s\").",
-				                           sub("/.*$", "", cand[1]), code))
+				             why = if (in_reg) sprintf("dw_run() gives a code to one node's steps, and the indicator register gives %s no domain of the plan.", code)
+				                   else if (is.null(codes)) "dw_run() gives a code to one node's steps; without the indicator register next to the plan it cannot tell which."
+				                   else sprintf("dw_run() gives a code to one node's steps; the indicator register does not have %s, so it cannot tell which.", code),
+				             fix = sprintf("name the node's domain: dw_run(sector = \"%s\", domain = \"<domain>\", indicator = \"%s\")%s.",
+				                           sub("/.*$", "", cand[1]), code, if (!is.null(codes)) ", or set the code's `domain` in the register" else ""))
 			}
 			for (id in cand) add(id, "shared", code)
 		}
@@ -815,7 +862,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 			                    shared = unique(pk$shared), chosen = unique(c(pk$scripts, pk$shared)))
 		}
 	}
-	list(type = type, nodes = nodes[intersect(names(p$nodes), names(nodes))])
+	list(type = type, nodes = nodes[intersect(names(p$nodes), names(nodes))], found = unique(found))
 }
 
 # ============================================================================
@@ -1688,7 +1735,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   list, `domain` without `sector`, or a code that is neither a
 #'   per-indicator script nor made by the steps of a node that says
 #'   `selects: indicators` (the message names the node and the calls that
-#'   work: the whole node, or `action = "load"`);
+#'   work: the whole node, or `action = "load"`); a code made by shared
+#'   steps whose node neither the register nor the `sector` and `domain`
+#'   named can tell, or that the register puts in a sector the plan does
+#'   not list, or outside the sectors and domains asked for;
 #' * in producer mode, a code made by a node's shared steps: the filtered
 #'   steps would write a partial file into the canonical deposit;
 #' * the indicator register (below): a broken schema, or findings of a kind
@@ -1707,6 +1757,13 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' sector or domain than the register (for running, the plan wins), an
 #' `active` code that no node of the plan makes, a `domain` that is not in
 #' the plan, and one output file listed by two nodes.
+#'
+#' The register also says which sector, and domain, makes each code, so
+#' `dw_run(indicator = "<code>")` finds the node of a code made by shared
+#' steps without `sector`: the code's domain node when the plan has it,
+#' else the one node of its sector that says `selects: indicators`. That
+#' node must still say `selects: indicators`; otherwise the run stops with
+#' the calls that work, as for a node named.
 #'
 #' `export` and `plan` raise the findings; `load`, and a `dw_run()` inside
 #' a step, read the register without raising them. An `export` counts the
@@ -1879,9 +1936,10 @@ dw_run <- function(sector = NULL, domain = NULL, indicator = NULL,
 	.dw_dbg("dw_run", "checkout: ", checkout$status, d = d)
 	p <- .dw_run_plan_load(plan_file, root)
 	rx <- .dw_run_register(p, root, strict, raise = action != "load" && !nested, d)
-	sel <- .dw_run_select(p, sector, domain, indicator, action)
+	sel <- .dw_run_select(p, sector, domain, indicator, action, codes = if (is.null(rx)) NULL else .dw_register_codes(rx))
 	.dw_dbg("dw_run", "selection: ", sel$type, " | nodes: ",
-	        paste(sprintf("%s (%s)", names(sel$nodes), vapply(sel$nodes, `[[`, "", "mode")), collapse = ", "), d = d)
+	        paste(sprintf("%s (%s)", names(sel$nodes), vapply(sel$nodes, `[[`, "", "mode")), collapse = ", "),
+	        if (length(sel$found)) paste0(" | found through the register: ", paste(sel$found, collapse = ", ")) else "", d = d)
 	call_txt <- .dw_run_call_txt(sector, domain, indicator, action)
 	if (action == "load") return(.dw_run_load(p, sel, v, d))
 	b <- .dw_run_build(p, sel)

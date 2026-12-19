@@ -1131,3 +1131,83 @@ test_that("sector_has_domains comes from the plan's domains for a sector the pla
 	writeLines("sectors: [", file.path(root, "run_plan.yml"))
 	expect_equal(req(reg()), by_register)
 })
+
+# cpd's master with PT_X (made by pt's steps) and CPD_S (no domain), and a
+# master for ed, which the plan does not list.
+.REG_MORE <- list(gn = .REG_GN,
+                  cpd = c(.REG_CPD, "  PT_X: {name: Pt X, status: active, domain: pt}",
+                          "  CPD_S: {name: Cpd S, status: active}"),
+                  ed = c("indicators:", "  ED_X: {name: Ed X, status: active}"))
+
+test_that("through the register, dw_run(indicator = ) finds the node of a code made by shared steps, with no sector", {
+	root <- local_project()
+	put_register(root, masters = .REG_MORE)
+	df <- .capture(dw_run(indicator = "GN_A", action = "plan"))$value
+	expect_equal(df$node, c("gn", "gn", "gn"))
+	expect_equal(df$kind, c("steps", "steps", "compare"))
+	expect_equal(unique(df$indicators), "GN_A")
+	res <- run(indicator = "GN_A")
+	expect_equal(ran(), c("gn/01", "gn/02"))
+	expect_equal(given("gn/02")$codes, "GN_A")
+	expect_equal(unique(res$value$rows$INDICATOR), "GN_A")
+	expect_equal(res$value$steps$status, c("ok", "ok", "ok"))
+	# with a per-indicator script, in one call
+	reset_trail()
+	run(indicator = c("GN_A", "A"))
+	expect_equal(ran(), c("gn/01", "gn/02", "cpd/setup", "cm/setup", "cm/A"))
+	# read from the deposit
+	got <- .capture(dw_run(indicator = "GN_B", action = "load"))$value
+	expect_equal(unique(got$INDICATOR), "GN_B")
+	# naming the sector as well finds the same node
+	expect_equal(.capture(dw_run(sector = "gn", indicator = "GN_A", action = "plan"))$value, df)
+	# the code's domain node, when it says selects; with no domain, its sector's one node that does
+	plan <- append(.PLAN, "        selects: indicators", after = which(.PLAN == "        steps: [cpd/pt/run.R]"))
+	writeLines(plan, file.path(root, "run_plan.yml"))
+	reset_trail()
+	run(indicator = "PT_X")
+	expect_equal(ran(), c("cpd/setup", "pt/run"))
+	expect_equal(given("pt/run")$codes, "PT_X")
+	reset_trail()
+	run(indicator = "CPD_S")
+	expect_equal(ran(), c("cpd/setup", "pt/run"))
+	expect_equal(given("pt/run")$codes, "CPD_S")
+})
+
+test_that("through the register, a code still needs a node that says selects: indicators, and stops clearly otherwise", {
+	root <- local_project()
+	put_register(root, masters = .REG_MORE)
+	stops <- function(..., pattern) {
+		e <- expect_error(run(...), pattern, fixed = TRUE)
+		expect_envelope(e, "dw_run")
+		e
+	}
+	# its node does not say selects: indicators
+	e <- stops(indicator = "PT_X", pattern = "PT_X is not a per-indicator script, and cpd/pt does not say `selects: indicators`")
+	expect_match(conditionMessage(e), "the indicator register puts PT_X in cpd, domain pt", fixed = TRUE)
+	expect_match(conditionMessage(e), 'run the whole node, dw_run(sector = "cpd", domain = "pt")', fixed = TRUE)
+	e <- stops(indicator = "CPD_S", pattern = "CPD_S is not a per-indicator script, and cpd does not say `selects: indicators`")
+	expect_match(conditionMessage(e), 'run the whole node, dw_run(sector = "cpd")', fixed = TRUE)
+	stops(indicator = "PT_X", action = "load", pattern = "PT_X is not a per-indicator script, and the plan lists no output for cpd/pt")
+	# the register puts it in a sector the plan does not list, or outside the selection
+	stops(indicator = "ED_X",
+	      pattern = "The indicator register puts ED_X in ed, and the run plan has no sector ed, so nothing was run.")
+	e <- stops(sector = "cpd", indicator = "GN_A",
+	           pattern = "The indicator register puts GN_A in gn, which is not in the selection (sector = cpd), so nothing was run.")
+	expect_match(conditionMessage(e), 'dw_run(indicator = "GN_A") finds its node through the register', fixed = TRUE)
+	# neither a script nor in the register
+	e <- stops(indicator = "ZZ", pattern = "ZZ is not a per-indicator script in the run plan, nor a code of the indicator register")
+	expect_match(conditionMessage(e), "register it in its sector's master, with its domain", fixed = TRUE)
+	# two nodes of its sector say selects, and the register gives it no domain
+	plan <- append(.PLAN, "        selects: indicators", after = which(.PLAN == "        steps: [cpd/pt/run.R]"))
+	plan <- append(plan, "        selects: indicators", after = which(plan == "        setup: [cpd/cm/setup.R]"))
+	writeLines(plan, file.path(root, "run_plan.yml"))
+	e <- stops(indicator = "CPD_S", pattern = "CPD_S could be made by more than one node that says `selects: indicators` (cpd/cm, cpd/pt)")
+	expect_match(conditionMessage(e), "the indicator register gives CPD_S no domain of the plan", fixed = TRUE)
+	expect_match(conditionMessage(e), "or set the code's `domain` in the register", fixed = TRUE)
+	# its domain, in the register or named, picks the node
+	expect_equal(unique(.capture(dw_run(indicator = "PT_X", action = "plan"))$value$node), c("cpd", "cpd/pt"))
+	expect_equal(unique(.capture(dw_run(sector = "cpd", domain = "cm", indicator = "CPD_S", action = "plan"))$value$node),
+	             c("cpd", "cpd/cm"))
+	expect_length(trail(), 0L)
+	expect_length(list.files(file.path(root, "sandbox"), recursive = TRUE), 0L)
+})
