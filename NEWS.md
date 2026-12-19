@@ -40,9 +40,19 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `DW_SCOPE_INDICATORS` for sector conductors that adopt DW-Production
   #447 first. New handbook chapter: "Running the pipeline with
   `dw_run()`", which "What a run records, and how it ends" moves into.
-  DW-Production adopts it after a pilot; the indicator register and
-  `action = "check"` come in later pull requests of #462, and Python and
-  Stata after the pilot.
+  DW-Production adopts it after a pilot; `action = "check"` comes in a
+  later pull request of #462, and Python and Stata after the pilot.
+  With the indicator register (below) next to its plan, `dw_run()` reads
+  it before anything runs: each kind of finding warns, a kind the
+  schema's `enforcement:` sets to error, or any finding with the new
+  `strict = TRUE`, stops the run at the start, and an export counts the
+  warnings by kind in its result (`warnings`) and beside its verdict,
+  which they do not change. It checks the plan against the register
+  (`plan_register`: a code under another sector or domain, an active code
+  no node makes, a domain the plan does not have, one output listed by two
+  nodes), and finds the node of a code made by shared steps through the
+  register, so `dw_run(indicator = "<code>")` needs no sector; in producer
+  mode such a code is refused too.
 - **`dw_log_output()` and `dw_log_compare()`, the run's records (R; #462).**
   A sector conductor calls `dw_log_output()` after a step writes a file,
   and `dw_log_compare()` to compare that file with its canonical
@@ -84,6 +94,8 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   the codelist (and published texts cut short), and generated tables out
   of date. Every finding warns; the schema's `enforcement:` or
   `strict = TRUE` makes a kind stop, and a broken schema always stops.
+  `domain` is required in a sector that the run plan next to the register
+  gives domains (else, where one of the sector's indicators has one).
   With `write = TRUE` it writes `generated/indicator_register.csv`,
   `metadata_completeness.csv`, `downstream_differences.csv` (the list
   each sector's database manager and unit chief bring RDM up to date

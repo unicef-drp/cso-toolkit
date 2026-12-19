@@ -155,11 +155,17 @@ test_that("each R file runs, sourced with only zzz.R, dw_io.R and the files in i
   dir.create(file.path(W, "collab", ".git"), recursive = TRUE)
   dir.create(file.path(W, "scripts"))
   writeLines("y <- 1", file.path(W, "scripts", "a.R"))
-  # A repository with a run plan of one step, for dw_run().
-  dir.create(file.path(W, "run"))
+  # A repository with a run plan of one step, for dw_run(), and an
+  # indicator register next to the plan, which dw_run() reads with
+  # dw_indicator_register.R's helpers.
+  dir.create(file.path(W, "run", "register"), recursive = TRUE)
   writeLines(c("sectors:", "  tst:", "    steps: [step.R]", "    compare:",
                "      - {output: run_out.csv, reference: canonical, by: [REF_AREA]}"),
              file.path(W, "run", "run_plan.yml"))
+  writeLines(c("fields:", "  name: {file: master, required: true}", "  status: {file: master, required: true}"),
+             file.path(W, "run", "register", "_schema.yml"))
+  writeLines(c("indicators:", "  TST_ONE: {name: One, status: active}"),
+             file.path(W, "run", "register", "tst.yml"))
   writeLines(c("dir.create(teamsWrkData, recursive = TRUE, showWarnings = FALSE)",
                "utils::write.csv(data.frame(REF_AREA = 'A'), file.path(teamsWrkData, 'run_out.csv'), row.names = FALSE)"),
              file.path(W, "run", "step.R"))

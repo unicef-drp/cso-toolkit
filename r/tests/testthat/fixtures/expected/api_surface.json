@@ -503,6 +503,7 @@
       "action = c(\"export\", \"load\", \"plan\")",
       "on_error = if (interactive()) \"stop\" else \"continue\"",
       "plan = NULL",
+      "strict = FALSE",
       "log_file = NULL",
       "quit_on_failure = !interactive()",
       "verbose = NULL",
