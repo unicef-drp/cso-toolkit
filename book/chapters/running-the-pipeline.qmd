@@ -5,7 +5,7 @@ title: "Running the pipeline with `dw_run()`"
 {{< include ../_generated/badges/dw_run.md >}}
 
 ::: {.callout-warning}
-`dw_run()` is new (#462). DW-Production adopts it only after a pilot on two sectors, gn and cpd, in reviewer mode, on a branch. Until the pilot ends, DW-Production runs as [Profiles and the mode switch](profiles-and-modes.qmd#wiring-the-run) describes: the project conductor, `run_DW-Production.R`, runs one sector conductor per active sector. The indicator register and `action = "check"` come in later pull requests of #462.
+`dw_run()` is new (#462). DW-Production adopts it only after a pilot on two sectors, gn and cpd, in reviewer mode, on a branch. Until the pilot ends, DW-Production runs as [Profiles and the mode switch](profiles-and-modes.qmd#wiring-the-run) describes: the project conductor, `run_DW-Production.R`, runs one sector conductor per active sector. `action = "check"` comes in a later pull request of #462.
 :::
 
 A repository with several sectors runs in four layers: the project profile (`profile_<repo>.R`), the project conductor (`run_<repo>.R`), the sector conductors (`<sector>/00_run_<sector>.R`) and the step scripts. "Wiring the run" in [Profiles and the mode switch](profiles-and-modes.qmd#wiring-the-run) describes them. `dw_run()` is one function for every level of that pipeline: the whole of it, one sector, one domain of a sector, some indicators or one indicator, the same way at each level, in RStudio or unattended. It is the function that will replace the project conductor's `run_r()` lines, and DW-Production's `make run-sector` target. This chapter is for the developers of a consumer repository.
@@ -82,7 +82,10 @@ A node may also say `selects: indicators`. Its steps then read `dw_run_indicator
 - a `needs` code is not an earlier indicator of the same node;
 - a `compare` entry has no `output`, `reference` or `by`;
 - a key the plan does not know, such as a misspelt part;
-- a selection the plan cannot run (below).
+- a selection the plan cannot run (below);
+- the indicator register next to the plan: a broken schema, or findings of a kind that stops ([The indicator register and the run](#the-indicator-register-and-the-run)).
+
+In producer mode, a code made by shared steps is refused too, before anything runs ([Single-indicator runs](#single-indicator-runs)).
 
 ## The calls at each level
 
@@ -91,10 +94,12 @@ dw_run()                                     # the whole plan
 dw_run(sector = "gn")
 dw_run(sector = "cpd", domain = "cm")
 dw_run(indicator = "PT_F_20-24_MRD_U18_TND") # finds cpd/cm through the plan
+dw_run(indicator = "<code>")                 # a code that shared steps make: its node found through the register
 dw_run(sector = c("gn", "ed"))
 dw_run(sector = "cpd", domain = c("cm", "fgm"))
 dw_run(indicator = c("<code 1>", "<code 2>"))
-dw_run(sector = "gn", indicator = "<code>")  # a code that gn's shared steps make
+dw_run(sector = "gn", indicator = "<code>")  # the same, naming the node
+dw_run(sector = "gn", strict = TRUE)         # any register finding stops the run, for this call
 ```
 
 | Selection | Runs |
@@ -115,9 +120,11 @@ A selection stops at the start, with a message that names the node and the calls
 
 - a sector or domain is not in the plan;
 - a code is a per-indicator script of a node outside the sectors and domains asked for;
-- a code is not a per-indicator script, and the node named does not say `selects: indicators`: its steps would make every code. The message offers the whole node, `dw_run(sector = "gn")`, and reading the code from the deposit with `action = "load"`.
+- a code is not a per-indicator script, and its node does not say `selects: indicators`: its steps would make every code. The message offers the whole node, `dw_run(sector = "gn")`, and reading the code from the deposit with `action = "load"`;
+- the indicator register puts the code in a sector the plan does not list, or outside the sectors and domains asked for;
+- a code is not a per-indicator script, the register does not have it, and no sector is named.
 
-Until the indicator register says which node makes each code, a code made by shared steps is found through its node: name its sector, and its domain if the sector has more than one node that says `selects: indicators`.
+A code made by shared steps is found through the indicator register next to the plan, which says its sector and its domain: its domain's node, when the plan has that domain, else the node of its sector that says `selects: indicators`. Two such nodes stop the run: give the code its domain in the register, or name the domain. Without a register, or for a code it does not have, name the node: its sector, and its domain if the sector has more than one node that says `selects: indicators`.
 
 ### What a step is given: `dw_run_indicators()` and `dw_run_scope()`
 
@@ -153,7 +160,7 @@ x <- dw_run(sector = "gn", indicator = "<code>", action = "load")   # the deposi
 
 In reviewer mode `dw_use()` reads a sandbox path from the canonical deposit first, so `load` returns what was deposited. It reads whole files; a large load is slow over Teams.
 
-An `export` returns, invisibly, a list: the steps with their status (`"ok"`, `"error"` or `"skipped"`), duration and message; each node's verdict, counts and reason; each node's records; the verdict of the run; for a run of some indicators, their fresh rows; the notes; and the path of the log.
+An `export` returns, invisibly, a list: the steps with their status (`"ok"`, `"error"` or `"skipped"`), duration and message; each node's verdict, counts and reason; each node's records; the register's warnings, counted by kind (`warnings`); the verdict of the run; for a run of some indicators, their fresh rows; the notes; and the path of the log.
 
 ## Single-indicator runs
 
@@ -162,7 +169,7 @@ A run of one or some indicators is a working tool: rerun a script you changed, s
 - **What runs.** For an indicator with its own script: the setups of its sector and domain, the scripts it `needs`, then its own. For an indicator made by shared steps: the setups and the steps of its node, with `dw_run_indicators()` giving the code. No `finish` runs, so the node's assembled file is not remade, and the verdict's notes give the call that remakes it, such as `dw_run(sector = "cpd", domain = "cm")`.
 - **The fresh rows.** The result's `rows` holds the rows just made, read from the file just written, not through `dw_use()`, which in reviewer mode would return the canonical copy. The message says where the file is.
 - **Only what ran is compared.** A `compare` entry of the node is compared only for the codes that ran (`dw_log_compare(indicators = )`), so the codes the run skipped are not reported as removed. An entry for the assembled file, which the run did not remake, is not compared, and the notes say so.
-- **Producer mode.** An indicator with its own script may be exported: its script writes only its own file, and that file is complete. An indicator made by shared steps is refused, with an envelope error: the filtered steps would write a partial sector file into the canonical deposit. The error offers reviewer mode, which writes to the sandbox, `action = "load"`, or a run of the whole node.
+- **Producer mode.** An indicator with its own script may be exported: its script writes only its own file, and that file is complete. An indicator made by shared steps is refused, with an envelope error, whether its node was named or found through the register: the filtered steps would write a partial sector file into the canonical deposit. The error names the node, and offers reviewer mode, which writes to the sandbox, `action = "load"`, or a run of the whole node.
 
 ## `on_error`
 
@@ -195,6 +202,7 @@ Each step prints `▶️ Running <step>`, then `✅ Completed <step> | Duration`
 [2026-12-18 10:09:40] [cso_toolkit.dw_log_compare] Compared dw_gn.csv against: <deposit>/dw_gn.csv
 …
 [2026-12-18 10:09:40] Run summary: 1 output(s) created, 1 comparison(s) logged, 0 DIFFERING from canonical, 0 UNVERIFIED (missing output / skipped or failed comparison)
+[2026-12-18 10:09:40] Register: 3 warning(s) by kind: required_fields 2, downstream 1 -- they do not change the verdict.
 [2026-12-18 10:09:40]    gn: clean (1 output(s), 1 comparison(s))
 [2026-12-18 10:09:40] 🎯 dw_run() completed -- all outputs reproduce the canonical reference.
 [2026-12-18 10:09:41] 📄 Log saved to: <repo>/logs/dw_run_dev_<user>.txt
@@ -241,6 +249,17 @@ At the end of a run, the counts are logged, then each node's verdict, then the r
 | Errors | ❌ `… completed WITH ERRORS` | A step failed; its message is above. |
 
 The last three can appear together, framed by two rows of `!`. When R is not interactive (`Rscript`, a scheduled task, CI), any of them ends the session with exit status 1 if `quit_on_failure` is on, its default there; in RStudio the session stays open. The project conductor ends its runs the same way today, with the same wording, from the project profile's globals. When exactly one sector ran and the project profile defines `dw_run_summary()`, it is called, as the project conductor calls it, after the project profile's record globals are set to the run's records; it writes `last_run_<sector>.json`, which feeds the sector dashboards.
+
+## The indicator register and the run {#the-indicator-register-and-the-run}
+
+The indicator register ([The indicator register](indicator-register.qmd)) sits next to the plan: `register/` in the plan's folder. When it is there, `dw_run()` reads it with the plan before anything runs; a plan with no `register/` beside it runs on the plan alone.
+
+- **Its findings warn.** Each kind of finding is one warning, in the `[cso_toolkit.dw_run]` envelope, with the first five findings, their file and line, and what to do. The run goes on.
+- **A kind that stops.** A kind that the schema's `enforcement:` sets to `error` stops the run before its first step, with one error of class `dw_register_error` that carries the findings and says that nothing was run. `strict = TRUE` does the same for every kind, for one call. A broken schema always stops.
+- **Which actions.** `export` and `plan` raise the findings, so the dry run shows them too. `load`, and a `dw_run()` inside a step, read the register only to find codes.
+- **The plan against the register.** The plan is checked against the register (`plan_register` findings): a code that the plan lists under another sector or domain than the register, an active code that no node of the plan makes, a domain that is not in the plan, and one output file listed by two nodes. For running, the plan wins. In the register, `domain` is required in a sector that the plan gives domains.
+- **Codes made by shared steps.** The register says which node makes them, so `dw_run(indicator = "<code>")` needs no sector ([A selection the plan cannot run](#a-selection-the-plan-cannot-run)).
+- **The counts.** An export counts the warnings by kind in its result (`warnings`) and on the line after its run summary. They do not change the verdict: a clean run with register warnings is still clean.
 
 ## Moving a sector from its sector conductor to `dw_run()`
 

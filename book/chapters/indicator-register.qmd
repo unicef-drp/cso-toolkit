@@ -186,12 +186,13 @@ Everything about the register files is a **finding** of a kind. Every kind warns
 | Kind | What it reports |
 |---|---|
 | `register_files` | a file that does not parse (skipped, with its file and line, so its codes are not registered); a field in the wrong file, or not in the schema; a deep dive whose code is not in its master; a code in two masters (registered in neither until one entry goes); a code that cannot name a file on Windows, or two that differ only by case |
-| `required_fields` | a required field that is not set after the defaults; `domain`, in a sector where an indicator has one |
+| `required_fields` | a required field that is not set after the defaults; `domain`, in a sector that the run plan gives domains (for a sector the plan does not list, or with no plan, in a sector where an indicator has one) |
 | `allowed_values` | a value outside the allowed values, or one that does not read as its type |
 | `codelist` | an active code not in the codelist; a pending code with no name; a pending code now in the codelist, which can become active; a code in the pending list that is not pending in the register |
 | `downstream` | a field that differs from its published copy (white space aside); a published text cut short, ending in "...", which needs refreshing before it can be compared |
 | `generated` | a table in `generated/` that is missing or out of date |
-| `plan_register`, `deposit`, `after_export`, `script_scan` | made by `dw_run()` and its checks, in the next steps of #462 |
+| `plan_register` | made by `dw_run()`, which reads the register with its run plan: a code the plan lists as a per-indicator script under another sector or domain than the register (for running, the plan wins); an active code that no node of the plan makes; a `domain` that is not one of its sector's domains in the plan; one output file listed by two nodes. Retired codes are left out, and a pending code needs no node yet |
+| `deposit`, `after_export`, `script_scan` | made by `dw_run()`'s `check` action and the end of an export, in the next step of #462 |
 
 **A broken schema stops.** A schema that names a reference or a column that does not exist, or has a key it does not know, stops the call with one error that lists every problem. A wrong column would otherwise find no differences where there are some. This is the one exception to "everything warns".
 
@@ -233,9 +234,9 @@ Coming in the next step of #462. A seed script in the consumer repository gather
 ## Checking the register {#checking-the-register}
 
 ::: {.callout-note}
-Coming after `dw_run()` (#462). The run's `check` action compares the register with the plan (`plan_register`), the deposit (`deposit`), the run's outputs (`after_export`) and the codes the step scripts name (`script_scan`), with the same kinds, warnings and enforcement as above, and `dw_run(strict = TRUE)` makes them stop.
+Every `dw_run()` call already reads the register next to its plan and checks the plan against it (`plan_register`), with the same kinds, warnings and enforcement as above; `dw_run(strict = TRUE)` makes them stop ([The indicator register and the run](running-the-pipeline.qmd#the-indicator-register-and-the-run)). Coming in the next step of #462: the run's `check` action compares the register with the deposit (`deposit`) and the codes the step scripts name (`script_scan`), and an export with the run's outputs (`after_export`).
 :::
 
 ## Where this fits
 
-The register sits beside the run plan in the metadata folder. [Wiring the run](profiles-and-modes.qmd#wiring-the-run) explains how the project profile, the project conductor and the sector conductors run the step scripts; `dw_run()` will select codes and check runs against the register. For the run's records, see `dw_log_output()` and `dw_log_compare()` in the same chapter.
+The register sits beside the run plan in the metadata folder. [Wiring the run](profiles-and-modes.qmd#wiring-the-run) explains how the project profile, the project conductor and the sector conductors run the step scripts. `dw_run()` reads the register next to its plan: it checks the plan against it, finds the node of a code that shared steps make, and counts the register's warnings beside its verdict ([The indicator register and the run](running-the-pipeline.qmd#the-indicator-register-and-the-run)). `dw_indicator_register()` reads the plan's sectors and domains too, so that `domain` is required in the same sectors as in a run.

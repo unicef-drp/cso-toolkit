@@ -74,6 +74,14 @@ of each, why it matters and what to do. Commit `register/` and
 `generated/` together, in one pull request that the sector's owners
 review.
 
+A run (`dw_run()`) reads the register too, next to the run plan. It also
+warns where the plan and the register disagree (`plan_register`): a code
+the plan runs under another sector or domain, an active code that no step
+of the plan makes, or a domain the plan does not have. For running, the
+plan wins: correct whichever of the two is wrong. A run counts these
+warnings beside its verdict; they do not change it, and they never stop
+a run unless the DW team makes a kind stop.
+
 ## The tables in `generated/`
 
 | Table | What it is for |
