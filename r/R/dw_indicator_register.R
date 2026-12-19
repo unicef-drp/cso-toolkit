@@ -1095,25 +1095,33 @@
 
 #' Does a sector meet a named condition?
 #'
-#' `sector_has_domains`: at least one of its indicators has a `domain`. Once
-#' dw_run() reads the plan (#462, PR 2), a sector whose plan node has
-#' `domains:` will meet it too.
+#' `sector_has_domains`: for a sector the run plan lists, the plan gives it
+#' `domains:` (for running, the plan wins); for a sector it does not list,
+#' or with no plan, at least one of its indicators has a `domain` in the
+#' register.
+#'
+#' @param plan `NULL`, or the run plan, with `domains`: each sector's
+#'   domains.
 #' @keywords internal
 #' @noRd
-.dw_reg_condition <- function(cond, sector, reg) {
+.dw_reg_condition <- function(cond, sector, reg, plan = NULL) {
 	switch(cond,
-		sector_has_domains = "domain" %in% names(reg) && any(!is.na(reg$domain[reg$sector == sector])),
+		sector_has_domains = if (sector %in% names(plan$domains)) length(plan$domains[[sector]]) > 0L
+			else "domain" %in% names(reg) && any(!is.na(reg$domain[reg$sector == sector])),
 		FALSE)
 }
 
 #' required_fields: a required field that is not set after the defaults
+#'
+#' A `required_if` field is required where its condition holds
+#' (`.dw_reg_condition()`, with the run plan when there is one).
 #' @keywords internal
 #' @noRd
-.dw_reg_check_required <- function(sch, reg, rd, col) {
+.dw_reg_check_required <- function(sch, reg, rd, col, plan = NULL) {
 	for (p in sch$paths) {
 		f <- sch$fields[[p]]
 		if (!f$required && is.na(f$required_if)) next
-		need <- function(s) f$required || .dw_reg_condition(f$required_if, s, reg)
+		need <- function(s) f$required || .dw_reg_condition(f$required_if, s, reg, plan)
 		why <- if (f$required) "required" else sprintf("required when %s", gsub("_", " ", f$required_if))
 		if (f$scope == "sector") {
 			for (s in sort(names(rd$sectors), method = "radix")) {
@@ -1784,6 +1792,49 @@
 # The seam for dw_run() (#462)
 # ============================================================================
 
+#' The run plan next to the register, for its sectors' domains
+#'
+#' For [dw_indicator_register()], so that `sector_has_domains` is the same
+#' as in a run: the project profile's `dw_run_plan` when it is in `dir`,
+#' else `<dir>/run_plan.yml`. Only `sectors:` and each sector's `domains:`
+#' are read; a plan that cannot be read is left out (`dw_run()` stops on
+#' it).
+#'
+#' @param dir The metadata folder.
+#' @param fn,d The calling function's name and the debug flag.
+#' @return `NULL`, or `list(file, domains)`: the plan's file name, and each
+#'   sector's domains.
+#' @keywords internal
+#' @noRd
+.dw_reg_find_plan <- function(dir, fn, d = FALSE) {
+	one <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+	key <- function(p) {
+		p <- normalizePath(p, winslash = "/", mustWork = FALSE)
+		if (.Platform$OS.type == "windows") tolower(p) else p
+	}
+	f <- NA_character_
+	plan <- .try_get("dw_run_plan")
+	pf <- .try_get("projectFolder")
+	if (one(plan)) {
+		if (!.dw_reg_is_abs(plan) && one(pf)) plan <- file.path(pf, plan)
+		if (file.exists(plan) && identical(key(dirname(plan)), key(dir))) f <- plan
+	}
+	if (is.na(f) && file.exists(file.path(dir, "run_plan.yml"))) f <- file.path(dir, "run_plan.yml")
+	if (is.na(f)) {
+		.dw_dbg(fn, "run plan: none next to the register, so sector_has_domains is read from the register", d = d)
+		return(NULL)
+	}
+	y <- .dw_reg_yaml(f)
+	secs <- if (y$ok && .dw_reg_is_map(y$value)) y$value[["sectors"]] else NULL
+	if (!.dw_reg_is_map(secs)) {
+		.dw_dbg(fn, "run plan: ", f, " could not be read, so sector_has_domains is read from the register", d = d)
+		return(NULL)
+	}
+	doms <- lapply(secs, function(x) if (.dw_reg_is_map(x) && .dw_reg_is_map(x[["domains"]])) names(x[["domains"]]) else character(0))
+	.dw_dbg(fn, "run plan: ", f, "; sector_has_domains from its domains, for the sectors it lists", d = d)
+	list(file = basename(f), domains = doms)
+}
+
 #' The metadata folder: `dir`, else the project profile's, else an error
 #'
 #' The folder that holds `register/`, `reference/` and `generated/`: `dir`
@@ -1837,9 +1888,10 @@
 #' @param fn The calling function's name, for the envelope of a broken
 #'   schema.
 #' @param d The resolved debug flag.
-#' @param plan `NULL`, or the run plan as `dw_run()` gives it (see
-#'   `.dw_reg_check_plan()`): with its `nodes`, the plan-against-register
-#'   rules run (`plan_register` findings).
+#' @param plan `NULL`, or the run plan: its `domains` decide
+#'   `sector_has_domains` for the sectors it lists; with its `nodes`, as
+#'   `dw_run()` gives it (see `.dw_reg_check_plan()`), the
+#'   plan-against-register rules run too (`plan_register` findings).
 #' @return A list: `dir`; `schema`; `register` (one row per registered code);
 #'   `findings` (one row per finding: `kind`, `severity`, `sector`,
 #'   `indicator`, `field`, `file`, `line`, `message`); `completeness`;
@@ -1867,7 +1919,7 @@
 	rd <- .dw_reg_read_masters(dir, sch, col)
 	rd <- .dw_reg_read_deep_dives(dir, sch, rd, col)
 	reg <- .dw_reg_build(sch, rd, col)
-	.dw_reg_check_required(sch, reg, rd, col)
+	.dw_reg_check_required(sch, reg, rd, col, plan)
 	.dw_reg_check_codelist(sch, reg, rd, col)
 	if (!is.null(plan$nodes)) .dw_reg_check_plan(reg, rd, col, plan)
 	diffs <- .dw_reg_downstream(sch, reg, rd, col)
@@ -2029,8 +2081,12 @@
 #'   in two masters; a code that cannot name a file on Windows, or two that
 #'   differ only by case.
 #' * `required_fields`: a `required` field (or a `required_if` field whose
-#'   condition holds: `sector_has_domains`, when one of the sector's
-#'   indicators has a `domain`) that is not set after the defaults.
+#'   condition holds: `sector_has_domains`, when the run plan gives the
+#'   sector domains, or, for a sector the plan does not list or with no
+#'   plan, when one of the sector's indicators has a `domain`) that is not
+#'   set after the defaults. The run plan is the project profile's
+#'   `dw_run_plan` when it is in `dir`, else `run_plan.yml` in `dir`; only
+#'   its sectors and their domains are read here.
 #' * `allowed_values`: a value outside the field's `values` or `values_from`,
 #'   or one that does not read as its type.
 #' * `codelist`: an `active` code not in the codelist; a `pending` code with
@@ -2195,7 +2251,8 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 	}
 	dir <- .dw_register_dir(dir, fn)
 	.dw_dbg(fn, "metadata folder: ", dir, " | write=", write, " | strict=", strict, d = d)
-	x <- .dw_register_load(dir, strict = strict, check_generated = !write, fn = fn, d = d)
+	x <- .dw_register_load(dir, strict = strict, check_generated = !write, fn = fn, d = d,
+	                       plan = .dw_reg_find_plan(dir, fn, d))
 	if (v) {
 		reg <- x$register
 		counts <- x$counts[x$counts > 0L]

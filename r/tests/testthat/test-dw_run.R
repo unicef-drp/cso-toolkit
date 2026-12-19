@@ -1100,3 +1100,34 @@ test_that("the plan against the register: each plan_register rule is a finding, 
 	writeLines(.PLAN, file.path(root, "run_plan.yml"))
 	expect_equal(run(sector = "gn")$value$warnings[["plan_register"]], 0L)
 })
+
+test_that("sector_has_domains comes from the plan's domains for a sector the plan lists, in dw_run() and dw_indicator_register()", {
+	root <- local_project()
+	# The plan gives cpd domains, but its codes say none; it gives gn none, but
+	# GN_A says one; ed is not in the plan, and ED_X says one.
+	cpd <- c("indicators:", "  A: {name: Code A, status: active}", "  B: {name: Code B, status: active}",
+	         "  C: {name: Code C, status: active}")
+	gn <- c("indicators:", "  GN_A: {name: Code A, status: active, domain: x}", "  GN_B: {name: Code B, status: active}")
+	ed <- c("indicators:", "  ED_X: {name: Ed X, status: active, domain: y}", "  ED_Y: {name: Ed Y, status: active}")
+	put_register(root, masters = list(gn = gn, cpd = cpd, ed = ed))
+	req <- function(f) sort(f$indicator[f$kind == "required_fields"], method = "radix")
+	by_plan <- c("A", "B", "C", "ED_Y")
+	by_register <- c("ED_Y", "GN_B")
+	e <- expect_error(.capture(dw_run(action = "plan", strict = TRUE)), class = "dw_register_error")
+	expect_equal(req(e$findings), by_plan)
+	expect_match(e$findings$message[e$findings$indicator %in% "A" & e$findings$kind == "required_fields"],
+	             "A: `domain` is required when sector has domains and is not set", fixed = TRUE)
+	# dw_indicator_register() reads the plan next to the register too
+	reg <- function() suppressWarnings(dw_indicator_register(root, verbose = FALSE))$findings
+	expect_equal(req(reg()), by_plan)
+	# the project profile's dw_run_plan, when it is in the register's folder
+	file.rename(file.path(root, "run_plan.yml"), file.path(root, "plan_v2.yml"))
+	assign("dw_run_plan", "plan_v2.yml", envir = globalenv())
+	expect_equal(req(reg()), by_plan)
+	# no plan next to the register: the register's own domains decide
+	rm("dw_run_plan", envir = globalenv())
+	expect_equal(req(reg()), by_register)
+	# nor a plan that cannot be read
+	writeLines("sectors: [", file.path(root, "run_plan.yml"))
+	expect_equal(req(reg()), by_register)
+})
