@@ -932,3 +932,89 @@ test_that("a run survives the toolkit's files being sourced again in the middle 
 	expect_setequal(setdiff(ls(E$.dw_run_ctx, all.names = TRUE), "scope_seen"), character(0))
 	expect_null(E$dw_run_indicators())
 })
+
+# ---------------------------------------------------------------------------
+# The indicator register next to the plan (#462, PR 3)
+# ---------------------------------------------------------------------------
+
+# A register beside the project's plan, in register/: a schema of three
+# fields, a master for gn (GN_A and GN_B, which its shared steps make) and
+# one for cpd (A, B and C, in cm), and generated/ written, so that it reads
+# with no finding.
+.REG_SCHEMA <- c(
+	"fields:",
+	"  name:   {file: master, required: true, csv: NAME}",
+	"  status: {file: master, required: true, values: [active, pending, retired], csv: STATUS}",
+	"  domain: {file: master, required_if: sector_has_domains, csv: DOMAIN}")
+.REG_GN <- c(
+	"indicators:",
+	"  GN_A: {name: Code A, status: active}",
+	"  GN_B: {name: Code B, status: active}")
+.REG_CPD <- c(
+	"indicators:",
+	"  A: {name: Code A, status: active, domain: cm}",
+	"  B: {name: Code B, status: active, domain: cm}",
+	"  C: {name: Code C, status: active, domain: cm}")
+
+# Write the register (replacing one that is there), then its generated/
+# (with the schema's enforcement left out, so that it is written).
+put_register <- function(root, masters = list(gn = .REG_GN, cpd = .REG_CPD), schema = .REG_SCHEMA) {
+	reg <- file.path(root, "register")
+	unlink(c(reg, file.path(root, "generated")), recursive = TRUE)
+	dir.create(reg)
+	for (s in names(masters)) writeLines(masters[[s]], file.path(reg, paste0(s, ".yml")))
+	writeLines(.REG_SCHEMA, file.path(reg, "_schema.yml"))
+	suppressWarnings(dw_indicator_register(root, write = TRUE, verbose = FALSE))
+	writeLines(schema, file.path(reg, "_schema.yml"))
+	invisible(reg)
+}
+
+# gn's master, with GN_B's name taken out: one required_fields finding.
+.REG_GN_NO_NAME <- sub("name: Code B, ", "", .REG_GN, fixed = TRUE)
+
+test_that("the register next to the plan: its findings warn and the run goes on; a kind that stops, or strict, stops it at the start", {
+	root <- local_project()
+	put_register(root)
+	res <- run(sector = "gn")
+	expect_length(res$warnings, 0L)
+	expect_equal(res$value$verdict, "clean")
+	# One finding: a warning per kind, in the envelope, and the run goes on
+	put_register(root, masters = list(gn = .REG_GN_NO_NAME, cpd = .REG_CPD))
+	reset_trail()
+	res <- run(sector = "gn")
+	expect_length(res$warnings, 1L)
+	expect_match(res$warnings, "^\\[cso_toolkit\\.dw_run\\] 1 required_fields finding: ")
+	expect_match(res$warnings, "GN_B: `name` is required and is not set", fixed = TRUE)
+	expect_match(res$warnings, "under `enforcement:` in register/_schema.yml, or pass strict = TRUE", fixed = TRUE)
+	expect_equal(ran(), c("gn/01", "gn/02"))
+	expect_equal(res$value$verdict, "clean")
+	# action = "plan" raises the findings too; load reads the register and raises none
+	expect_length(.capture(dw_run(sector = "gn", action = "plan"))$warnings, 1L)
+	expect_length(.capture(dw_run(sector = "gn", action = "load"))$warnings, 0L)
+	# strict = TRUE: the same finding stops the run before anything runs
+	reset_trail()
+	e <- expect_error(run(sector = "gn", strict = TRUE), class = "dw_register_error")
+	expect_match(conditionMessage(e), paste0("^\\[cso_toolkit\\.dw_run\\] The register has findings of kinds that stop, ",
+	                                         "so nothing was run: required_fields \\(1\\)"))
+	expect_equal(e$findings$indicator, "GN_B")
+	expect_equal(e$findings$severity, "error")
+	expect_length(trail(), 0L)
+	expect_run_cleared()
+	expect_error(.capture(dw_run(sector = "gn", action = "plan", strict = TRUE)), class = "dw_register_error")
+	expect_equal(nrow(.capture(dw_run(sector = "gn", action = "load", strict = TRUE))$value), 4L)
+	# the schema's enforcement: a kind set to error stops without strict
+	put_register(root, masters = list(gn = .REG_GN_NO_NAME, cpd = .REG_CPD),
+	             schema = c("enforcement:", "  required_fields: error", .REG_SCHEMA))
+	expect_error(run(sector = "gn"), "kinds that stop, so nothing was run: required_fields (1)", fixed = TRUE)
+	expect_length(trail(), 0L)
+	# an argument that is not TRUE or FALSE
+	e <- expect_error(dw_run(strict = "yes", quit_on_failure = FALSE), "`strict` must be TRUE or FALSE")
+	expect_envelope(e, "dw_run")
+	# a broken schema stops every action, load too
+	writeLines(c(.REG_SCHEMA, "  owner: {file: elsewhere}"), file.path(root, "register", "_schema.yml"))
+	expect_error(.capture(dw_run(sector = "gn", action = "load")), "The register's schema is broken", fixed = TRUE)
+	expect_error(run(sector = "gn"), "[cso_toolkit.dw_run] The register's schema is broken", fixed = TRUE)
+	# no register beside the plan: the run reads the plan alone
+	unlink(file.path(root, "register"), recursive = TRUE)
+	expect_length(run(sector = "gn")$warnings, 0L)
+})

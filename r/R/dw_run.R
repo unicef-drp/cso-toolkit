@@ -30,10 +30,16 @@
 # the log_message() that was bound before the run (or removes the run's), so
 # a later source() of a step never inherits a selection.
 #
-# Not here yet (#462): the indicator register (PR 3: strict =, the findings
-# by kind, codes made by shared steps found without naming their node) and
-# action = "check" (PR 5). R only for now; Python and Stata follow the
-# DW-Production pilot.
+# The indicator register (dw_indicator_register.R) sits next to the plan:
+# register/ in the plan's folder. When it is there, dw_run() reads it before
+# anything runs and raises its findings, by kind: each kind warns, unless the
+# schema's `enforcement:` sets it to error, or strict = TRUE makes every kind
+# an error for one call; then the run stops at the start. A plan with no
+# register beside it runs on the plan alone.
+#
+# Not here yet (#462): action = "check" and the findings only it, or the end
+# of an export, can make (deposit, after_export, script_scan; PR 5). R only
+# for now; Python and Stata follow the DW-Production pilot.
 
 # ============================================================================
 # The run's context
@@ -165,10 +171,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	unique(trimws(x))
 }
 
-#' `action`, `on_error`, `log_file` and `quit_on_failure`, checked
+#' `action`, `on_error`, `log_file`, `quit_on_failure` and `strict`, checked
 #' @keywords internal
 #' @noRd
-.dw_run_args <- function(action, on_error, log_file, quit_on_failure) {
+.dw_run_args <- function(action, on_error, log_file, quit_on_failure, strict = FALSE) {
 	if (identical(action, c("export", "load", "plan"))) action <- "export"
 	if (identical(action, "check")) {
 		.dw_run_stop("action = \"check\" is not available yet.",
@@ -195,6 +201,11 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		.dw_run_stop("`quit_on_failure` must be TRUE or FALSE.",
 		             why = "it says whether an unattended run that fails ends R with exit status 1.",
 		             fix = "pass TRUE or FALSE, or leave it out (TRUE when R is not interactive).")
+	}
+	if (!is.logical(strict) || length(strict) != 1L || is.na(strict)) {
+		.dw_run_stop("`strict` must be TRUE or FALSE.",
+		             why = "with TRUE, every finding of the indicator register stops the run before it starts, for this call only.",
+		             fix = "pass strict = TRUE or strict = FALSE, or leave it out (FALSE: the findings warn, unless the schema's `enforcement:` makes a kind stop).")
 	}
 	action
 }
@@ -569,6 +580,46 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	}
 	p$errors <- NULL
 	p
+}
+
+# ============================================================================
+# The indicator register, next to the plan
+# ============================================================================
+
+#' Read the indicator register next to the plan, and raise its findings
+#'
+#' The register is `register/` in the plan's folder (#462, plan section
+#' 3.1); a plan with no `register/` beside it runs on the plan alone. A
+#' broken schema stops the call, whatever the action. The findings are
+#' raised for `export` and `plan`, the validation before a run (plan
+#' section 3.9): one warning per kind that warns, then one error, of class
+#' `dw_register_error`, for the kinds the schema's `enforcement:` sets to
+#' error, or for every kind with `strict = TRUE`, so the run stops before
+#' anything runs. `load`, and a run inside a step, read the register only
+#' to find codes, and raise nothing.
+#'
+#' @param p The plan.
+#' @param root The repository root.
+#' @param strict `TRUE`: every finding is an error, for this call.
+#' @param raise Raise the findings.
+#' @param d The resolved debug flag.
+#' @return The register, as `.dw_register_load()` returns it, or `NULL`
+#'   when the plan's folder has none.
+#' @keywords internal
+#' @noRd
+.dw_run_register <- function(p, root, strict, raise, d) {
+	dir <- dirname(p$file)
+	if (!dir.exists(file.path(dir, "register"))) {
+		.dw_dbg("dw_run", "register: none next to the plan, in ", dir, ", so the run reads the plan alone", d = d)
+		return(NULL)
+	}
+	x <- .dw_register_load(dir, strict = strict, check_generated = TRUE, fn = "dw_run", d = d)
+	schema <- file.path(dir, "register", "_schema.yml")
+	if (startsWith(schema, paste0(root, "/"))) schema <- substring(schema, nchar(root) + 2L)
+	.dw_dbg("dw_run", "register: ", file.path(dir, "register"), " | ", nrow(x$register), " code(s), ",
+	        nrow(x$findings), " finding(s)", if (isTRUE(strict)) " (strict: every one an error)" else "", d = d)
+	if (raise) .dw_register_raise(x$findings, fn = "dw_run", schema_file = schema, stopped = ", so nothing was run")
+	x
 }
 
 # ============================================================================
@@ -1594,7 +1645,21 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   `selects: indicators` (the message names the node and the calls that
 #'   work: the whole node, or `action = "load"`);
 #' * in producer mode, a code made by a node's shared steps: the filtered
-#'   steps would write a partial file into the canonical deposit.
+#'   steps would write a partial file into the canonical deposit;
+#' * the indicator register (below): a broken schema, or findings of a kind
+#'   that stops.
+#'
+#' @section The indicator register:
+#' When the plan's folder holds `register/`, the indicator register that
+#' [dw_indicator_register()] reads, `dw_run()` reads it too, before anything
+#' runs; a plan with no `register/` beside it runs on the plan alone. Each
+#' kind of finding is a warning, one per kind, unless the schema's
+#' `enforcement:` sets the kind to `error`, or `strict = TRUE` makes every
+#' kind an error for this call: then the run stops before it starts, with
+#' one error of class `dw_register_error` that carries the findings. A
+#' broken schema always stops. `export` and `plan` raise the findings;
+#' `load`, and a `dw_run()` inside a step, read the register without
+#' raising them.
 #'
 #' @section The console, the log and the verdict:
 #' Each step prints `[time] ` and `Running <step>`, then
@@ -1645,6 +1710,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' @param plan Character or `NULL`. The plan file. `NULL` takes the project
 #'   profile's `dw_run_plan`, else `run_plan.yml` in the repository root
 #'   (`projectFolder`); a relative path is taken from that root.
+#' @param strict Logical. Default `FALSE`: the indicator register's findings
+#'   warn, except the kinds its schema's `enforcement:` sets to `error`.
+#'   `TRUE` makes every finding an error, for this call only, so any finding
+#'   stops an `export` or a `plan` before anything runs.
 #' @param log_file `NULL` (the default) writes the run log to
 #'   `logs/dw_run_<branch>_<user>.txt` under the repository root, a
 #'   different name from the project conductor's `dw_run_log_...`; a path
@@ -1683,10 +1752,13 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' @section Errors:
 #' Everything that stops a run before it starts (above) stops with a
 #' `[cso_toolkit.dw_run]` envelope, and so does an argument that is not
-#' what it should be. `action = "check"` is not available yet (#462).
+#' what it should be; the register's findings that stop come as one error
+#' of class `dw_register_error`, with the findings in `$findings`.
+#' `action = "check"` is not available yet (#462).
 #'
 #' @seealso [dw_run_indicators()] and [dw_run_scope()], which a step reads;
 #'   [dw_log_output()] and [dw_log_compare()], the run's records;
+#'   [dw_indicator_register()], the register next to the plan;
 #'   [dw_use()], which `action = "load"` reads with.
 #' @family run
 #' @examples
@@ -1738,10 +1810,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 dw_run <- function(sector = NULL, domain = NULL, indicator = NULL,
                    action = c("export", "load", "plan"),
                    on_error = if (interactive()) "stop" else "continue",
-                   plan = NULL, log_file = NULL, quit_on_failure = !interactive(),
+                   plan = NULL, strict = FALSE, log_file = NULL, quit_on_failure = !interactive(),
                    verbose = NULL, debug = NULL) {
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-	action <- .dw_run_args(action, on_error, log_file, quit_on_failure)
+	action <- .dw_run_args(action, on_error, log_file, quit_on_failure, strict)
 	sector <- .dw_run_arg_names(sector, "sector")
 	domain <- .dw_run_arg_names(domain, "domain")
 	indicator <- .dw_run_arg_names(indicator, "indicator")
@@ -1753,6 +1825,7 @@ dw_run <- function(sector = NULL, domain = NULL, indicator = NULL,
 		else .dw_run_checkout(root)
 	.dw_dbg("dw_run", "checkout: ", checkout$status, d = d)
 	p <- .dw_run_plan_load(plan_file, root)
+	rx <- .dw_run_register(p, root, strict, raise = action != "load" && !nested, d)
 	sel <- .dw_run_select(p, sector, domain, indicator, action)
 	.dw_dbg("dw_run", "selection: ", sel$type, " | nodes: ",
 	        paste(sprintf("%s (%s)", names(sel$nodes), vapply(sel$nodes, `[[`, "", "mode")), collapse = ", "), d = d)

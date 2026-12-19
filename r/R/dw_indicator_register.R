@@ -1830,10 +1830,14 @@
 #'
 #' @param findings The findings, from [.dw_register_load()].
 #' @param fn The calling function's name, for the envelope.
+#' @param schema_file The schema, as the messages name it.
+#' @param stopped Said after "kinds that stop" in the error: `dw_run()`
+#'   adds that nothing was run.
 #' @return `findings`, invisibly, when nothing stops.
 #' @keywords internal
 #' @noRd
-.dw_register_raise <- function(findings, fn = "dw_indicator_register", schema_file = "register/_schema.yml") {
+.dw_register_raise <- function(findings, fn = "dw_indicator_register", schema_file = "register/_schema.yml",
+                               stopped = "") {
 	if (!nrow(findings)) return(invisible(findings))
 	kinds <- .dw_reg_kinds[.dw_reg_kinds %in% findings$kind]
 	for (k in kinds) {
@@ -1844,7 +1848,7 @@
 	if (nrow(err)) {
 		ks <- kinds[kinds %in% err$kind]
 		n <- vapply(ks, function(k) sum(err$kind == k), 0L)
-		msg <- paste0("[cso_toolkit.", fn, "] The register has findings of kinds that stop: ",
+		msg <- paste0("[cso_toolkit.", fn, "] The register has findings of kinds that stop", stopped, ": ",
 		              paste(sprintf("%s (%d)", ks, n), collapse = ", "), ".\n",
 		              paste(vapply(ks, function(k) paste(.dw_reg_block(k, err[err$kind == k, , drop = FALSE], TRUE, schema_file), collapse = "\n"), ""),
 		                    collapse = "\n"))
