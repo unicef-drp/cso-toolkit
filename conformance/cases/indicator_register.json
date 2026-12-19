@@ -1,0 +1,90 @@
+{
+  "id": "indicator_register",
+  "title": "dw_indicator_register reads the sector masters and deep dives, merges the defaults, types every value from the schema, reports its findings by kind and writes the generated tables only when asked, the same bytes every time",
+  "surface": [
+    "dw_indicator_register"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "indicator_register/register/_schema.yml",
+    "indicator_register/register/aa.yml",
+    "indicator_register/register/bb.yml",
+    "indicator_register/register/aa/AA_ONE.yml",
+    "indicator_register/register/aa/AA_TWO.yml",
+    "indicator_register/register/bb/BB_ONE.yml",
+    "indicator_register/register/bb/BB_GHOST.yml",
+    "indicator_register/reference/cl_unicef_indicator.csv",
+    "indicator_register/reference/indicator_codes_pending.csv",
+    "indicator_register/reference/rdm_indicators.yml"
+  ],
+  "expect": {
+    "counts": {
+      "register_files": 1,
+      "required_fields": 3,
+      "allowed_values": 1,
+      "codelist": 4,
+      "plan_register": 0,
+      "deposit": 0,
+      "after_export": 0,
+      "downstream": 4,
+      "script_scan": 0,
+      "generated": 4
+    },
+    "indicators": [
+      "AA_NEW",
+      "AA_OLD",
+      "AA_ONE",
+      "AA_TWO",
+      "BB_ACT",
+      "BB_ONE",
+      "BB_TWO"
+    ],
+    "values": {
+      "AA_ONE.production.unit.measure": "PCNT",
+      "AA_ONE.production.source.name": "SURVEY",
+      "AA_ONE.production.source.indicator": "012",
+      "AA_ONE.production.decimals": 12,
+      "AA_ONE.production.aggregation.aggregable": true,
+      "AA_ONE.rbm.sp_indicator": "2.2",
+      "AA_ONE.rbm.sdg_target": "5.3.1",
+      "AA_TWO.rbm.sp_indicator": "1.10",
+      "AA_TWO.flags.is_sdg": false,
+      "AA_TWO.production.output": "dw_aa_two.csv",
+      "AA_NEW.requested_on": "2026-12-04"
+    },
+    "label_by_sex": {
+      "_T": "Indicator one",
+      "F": "Indicator one, female",
+      "M": "Indicator one, male"
+    },
+    "differences": [
+      "BB_ACT name codelist register only",
+      "BB_ONE name codelist differs",
+      "BB_ONE metadata.definition rdm differs"
+    ],
+    "written_without_write": false,
+    "tables": {
+      "indicator_register.csv": 8,
+      "metadata_completeness.csv": 51,
+      "downstream_differences.csv": 4
+    },
+    "same_bytes_twice": true,
+    "rewrite_writes_nothing": true,
+    "strict_stops_with": 13
+  },
+  "languages": [
+    "r"
+  ],
+  "gaps": {
+    "python": {
+      "issue": "#462",
+      "reason": "The indicator register is built in R first, for DW-Production's pilot; Python follows after the pilot, with dw_run()."
+    },
+    "stata": {
+      "issue": "#462",
+      "reason": "The indicator register is built in R first; Stata follows after Python, and reads generated/indicator_register.csv with import delimited meanwhile."
+    }
+  },
+  "notes": "The fixture register (two sector masters, aa and bb, four deep dives, and a codelist, pending list and RDM extract in reference/) is copied to a fresh folder and read without writing: AA_ONE's `unit: {measure: ~}` keeps the default PCNT, and the schema's types keep 012, 2.2, 1.10 and 5.3.1 as written in text fields, 012 as 12 in an integer field and Yes and no as booleans. Then it is written twice, into two fresh copies: the four tables are the same bytes, and a second write in the same folder writes nothing. With strict = TRUE and write = TRUE, the 13 findings other than generated stop the call. `tables` counts lines, the header included.",
+  "divergences": {}
+}

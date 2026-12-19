@@ -1,0 +1,2 @@
+INDICATOR,INDICATOR_NAME,DATAFLOW,REQUESTED_ON,REPLACES,NOTE
+XX_REQUESTED,Number of children with the example characteristic,UNICEF:XX(1.0),2026-12-18,,An example request for a new code.

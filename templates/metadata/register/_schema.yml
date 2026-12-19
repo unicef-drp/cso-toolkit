@@ -1,0 +1,88 @@
+# The indicator register's schema: what each field means, which file it lives
+# in, its type, whether it is required, its allowed values and where it is
+# published. The DW team keeps this file; each sector's owners keep their
+# master (register/<sector>.yml) and its deep dives (register/<sector>/<CODE>.yml).
+#
+# Each field can have:
+#   file:        master or deep_dive: the one file it lives in
+#   scope:       sector, for a field set once at the top of the master
+#                (the default is indicator: set for each indicator)
+#   label:       its plain name;  description: what it means
+#   type:        string (the default), logical, integer, date (YYYY-MM-DD)
+#                or string_or_by_sex (one text, or {_T: , F: , M: })
+#   required:    true: a warning when it is not set
+#   required_if: a named condition: sector_has_domains
+#   expected:    true: counted in generated/metadata_completeness.csv
+#   values:      the allowed values;  values_from: <reference>.<column>
+#   compare:     the published copy it is compared with: <reference>.<column>
+#   csv:         its column in generated/indicator_register.csv
+#
+# After a change here, run dw_indicator_register(write = TRUE) and commit
+# generated/ with it.
+
+references:                          # frozen tables in reference/, keyed by code
+  codelist: {file: reference/cl_unicef_indicator.csv, key: INDICATOR}
+  pending:  {file: reference/indicator_codes_pending.csv, key: INDICATOR}
+  rdm:      {file: reference/rdm_indicators.yml, key: code}
+
+enforcement:                         # warn (the default) or error, per kind of finding
+  register_files:  warn
+  required_fields: warn
+  allowed_values:  warn
+  codelist:        warn
+  plan_register:   warn
+  deposit:         warn
+  after_export:    warn
+  downstream:      warn
+  script_scan:     warn
+  generated:       warn
+
+fields:
+  # --- The sector master, once for the sector: who keeps it ---------------
+  owners.database_manager:         {file: master, scope: sector, required: true, label: "Database manager (team handle)", csv: DATABASE_MANAGER}
+  owners.unit_chief:               {file: master, scope: sector, required: true, label: "Unit chief (team handle)", csv: UNIT_CHIEF}
+
+  # --- The sector master, for each indicator: what DW makes ---------------
+  name:                            {file: master, required: true, label: "Name", compare: codelist.INDICATOR_NAME, csv: NAME}
+  status:                          {file: master, required: true, label: "Status", values: [active, pending, retired], csv: STATUS}
+  domain:                          {file: master, required_if: sector_has_domains, label: "Domain in the run plan", csv: DOMAIN}
+  requested_on:                    {file: master, type: date, label: "Requested on", description: "A pending code: the day its request was sent.", csv: REQUESTED_ON}
+  replaces:                        {file: master, label: "Replaces", description: "A pending code: the code it is to replace, if any.", csv: REPLACES}
+  note:                            {file: master, label: "Note", description: "A pending code: what the request says."}
+  replaced_by:                     {file: master, label: "Replaced by", description: "A retired code: the code that replaces it.", csv: REPLACED_BY}
+
+  # --- The sector master, for each indicator: how DW makes it -------------
+  production.dataflow:             {file: master, required: true, label: "Dataflow", description: "Written in full, such as UNICEF:XX(1.0).", csv: DATAFLOW}
+  production.output:               {file: master, required: true, label: "Output file", description: "Relative to the working-data root.", csv: OUTPUT}
+  production.label:                {file: master, type: string_or_by_sex, label: "Label written", description: "Only when the label DW writes differs from the name: one text, or one per sex.", csv: LABEL}
+  production.unit.measure:         {file: master, expected: true, label: "Unit of measure", csv: UNIT_MEASURE}
+  production.unit.multiplier:      {file: master, expected: true, label: "Unit multiplier", csv: UNIT_MULTIPLIER}
+  production.source.name:          {file: master, expected: true, label: "Source", csv: SOURCE}
+  production.source.indicator:     {file: master, label: "The source's own code", csv: SOURCE_INDICATOR}
+  production.aggregation.aggregable: {file: master, type: logical, label: "Can be aggregated to regions", csv: AGGREGABLE}
+  production.aggregation.method:   {file: master, expected: true, label: "Aggregation method", compare: rdm.aggregation_method, csv: AGGREGATION_METHOD}
+  production.aggregation.weight:   {file: master, label: "Aggregation weight", description: "The code or the population the aggregates are weighted by.", csv: AGGREGATION_WEIGHT}
+  production.aggregation.universe: {file: master, label: "Aggregation universe", csv: AGGREGATION_UNIVERSE}
+
+  # --- The deep dive: how the indicator is described (RDM's field names) --
+  metadata.definition:             {file: deep_dive, expected: true, label: "Definition", compare: rdm.definition}
+  metadata.numerator:              {file: deep_dive, label: "Numerator", compare: rdm.numerator}
+  metadata.denominator:            {file: deep_dive, label: "Denominator", compare: rdm.denominator}
+  metadata.computation_method:     {file: deep_dive, label: "Computation method"}
+  metadata.custodian:              {file: deep_dive, label: "Custodian", compare: rdm.custodian}
+  metadata.sector:                 {file: deep_dive, label: "RDM sector", compare: rdm.sector}
+  metadata.domain:                 {file: deep_dive, label: "RDM domain", compare: rdm.domain}
+  metadata.subdomain:              {file: deep_dive, label: "RDM subdomain", compare: rdm.subdomain}
+
+  # --- The deep dive: how the indicator reports on results (optional) -----
+  rbm.sdg_target:                  {file: deep_dive, expected: true, label: "SDG indicator", compare: rdm.sdg_target, csv: SDG_TARGET}
+  rbm.sp_indicator:                {file: deep_dive, expected: true, label: "Strategic Plan indicator", compare: rdm.sp_indicator, csv: SP_INDICATOR}
+  rbm.indicator_type:              {file: deep_dive, expected: true, label: "Type of result", values: [Impact, Outcome, Output, Other], compare: rdm.indicator_type, csv: INDICATOR_TYPE}
+
+  # --- The deep dive: flags ------------------------------------------------
+  flags.is_sdg:                    {file: deep_dive, type: logical, label: "An SDG indicator", compare: rdm.is_sdg, csv: IS_SDG}
+  flags.is_sowc:                   {file: deep_dive, type: logical, label: "In The State of the World's Children", compare: rdm.is_sowc, csv: IS_SOWC}
+  flags.is_countdown2030:          {file: deep_dive, type: logical, label: "A Countdown to 2030 indicator", compare: rdm.is_countdown2030, csv: IS_COUNTDOWN2030}
+  flags.is_unicef_custodian:       {file: deep_dive, type: logical, label: "UNICEF is the custodian", compare: rdm.is_unicef_custodian, csv: IS_UNICEF_CUSTODIAN}
+  flags.is_emergency:              {file: deep_dive, type: logical, label: "An emergency indicator", compare: rdm.is_emergency, csv: IS_EMERGENCY}
+  flags.is_covid:                  {file: deep_dive, type: logical, label: "A COVID-19 indicator", compare: rdm.is_covid, csv: IS_COVID}

@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../generated/register.schema.json
+#
+# The sector master of an example sector, xx: its indicators, and how DW
+# makes each one. Rename it after your sector (register/wt.yml for wt).
+# A ~ means "not set": the field takes the default below, if there is one.
+
+owners:                              # who keeps this register and the sector's records in RDM
+  database_manager: "<team handle>"
+  unit_chief: "<team handle>"
+
+defaults:                            # for every indicator, unless its entry says otherwise
+  production:
+    dataflow: "UNICEF:XX(1.0)"
+    output: dw_xx.csv
+    unit: {multiplier: "0"}
+    source: {name: "Example survey"}
+
+uses: [DM_POP_TOT]                   # codes the sector reads as inputs (weights), not codes it makes
+
+indicators:
+  XX_EXAMPLE:
+    name: "Percentage of children with the example characteristic"
+    status: active                   # active | pending | retired
+    domain: "Example domain"
+    production:
+      label: ~                       # only when the label written differs from the name
+      unit: {measure: PCNT}
+      source: {indicator: "EX_01"}
+      aggregation: {aggregable: true, method: "Weighted average", weight: DM_POP_TOT, universe: "Children under 5"}
+
+  XX_REQUESTED:                      # a pending code: its entry is its request
+    name: "Number of children with the example characteristic"
+    status: pending
+    domain: "Example domain"
+    requested_on: "2026-12-18"
+    replaces: ~
+    note: "An example request for a new code."
+    production:
+      label:                         # a label by sex
+        _T: "Children with the example characteristic"
+        F: "Girls with the example characteristic"
+        M: "Boys with the example characteristic"
+      unit: {measure: NUMBER}
+      aggregation: {aggregable: true, method: "Sum"}

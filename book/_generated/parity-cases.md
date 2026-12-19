@@ -19,6 +19,7 @@
 | `config_user_block` | json | dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default | checked | checked | checked |
 | `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | checked |
 | `file_sha256` | json | Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder | checked | checked | checked |
+| `indicator_register` | json | dw_indicator_register reads the sector masters and deep dives, merges the defaults, types every value from the schema, reports its findings by kind and writes the generated tables only when asked, the same bytes every time | checked | gap | gap |
 | `io_edge_values` | values, fixture | Edge values survive a round trip: commas, quotes, accents, empty, tiny, large and negative numbers | checked | checked | checked |
 | `io_roundtrip_csv` | values, fixture | Read a CSV, save it with dw_save, read it back: the values survive | checked | checked | checked |
 | `io_roundtrip_dta` | values, fixture | Read a CSV, save it as .dta, read the .dta back: the values survive | checked | checked | checked |
@@ -63,11 +64,13 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-60 cases: 172 language checks, 8 gaps, 0 divergences. A certificate records each check as a pass.
+61 cases: 173 language checks, 10 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
 - `compare_float_text`, Stata: The case builds data frames of two column types in memory; Stata's dw_compare reads the reference from a file and sets the types itself. (#399)
+- `indicator_register`, Python: The indicator register is built in R first, for DW-Production's pilot; Python follows after the pilot, with dw_run(). (#462)
+- `indicator_register`, Stata: The indicator register is built in R first; Stata follows after Python, and reads generated/indicator_register.csv with import delimited meanwhile. (#462)
 - `log_records`, Python: The run-record helpers are ported from DW-Production's R project profile first; Python follows after the DW-Production pilot, with dw_run(). (#462)
 - `log_records`, Stata: The run-record helpers are ported from DW-Production's R project profile first; Stata follows after Python. (#462)
 - `regions_not_a_frame`, Stata: Stata works on the data in memory, which is always a dataset, so there is no argument that could be something else. (coverage matrix)

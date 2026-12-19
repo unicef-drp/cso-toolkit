@@ -43,9 +43,19 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `DW_SCOPE_INDICATORS` for sector conductors that adopt DW-Production
   #447 first. New handbook chapter: "Running the pipeline with
   `dw_run()`", which "What a run records, and how it ends" moves into.
-  DW-Production adopts it after a pilot; the indicator register and
-  `action = "check"` come in later pull requests of #462, and Python and
-  Stata after the pilot.
+  DW-Production adopts it after a pilot; `action = "check"` comes in a
+  later pull request of #462, and Python and Stata after the pilot.
+  With the indicator register (below) next to its plan, `dw_run()` reads
+  it before anything runs: each kind of finding warns, a kind the
+  schema's `enforcement:` sets to error, or any finding with the new
+  `strict = TRUE`, stops the run at the start, and an export counts the
+  warnings by kind in its result (`warnings`) and beside its verdict,
+  which they do not change. It checks the plan against the register
+  (`plan_register`: a code under another sector or domain, an active code
+  no node makes, a domain the plan does not have, one output listed by two
+  nodes), and finds the node of a code made by shared steps through the
+  register, so `dw_run(indicator = "<code>")` needs no sector; in producer
+  mode such a code is refused too.
 - **`dw_log_output()` and `dw_log_compare()`, the run's records (R; #462).**
   A sector conductor calls `dw_log_output()` after a step writes a file,
   and `dw_log_compare()` to compare that file with its canonical
@@ -69,6 +79,34 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   not make are not reported as removed (DW-Production #447, point 3), and
   the record says how many of the deposit's indicators were compared.
   Python and Stata follow after the DW-Production pilot.
+- **`dw_indicator_register()`, the indicator register (R; #462).** One
+  home for each indicator's metadata in a consumer repository's metadata
+  folder: a master per sector (`register/<sector>.yml`: its owners, its
+  indicators and how DW makes each one), an optional deep dive per
+  indicator (`register/<sector>/<CODE>.yml`: its reference metadata, how
+  it reports on results and its flags) and a schema
+  (`register/_schema.yml`) that says which file each field lives in, its
+  type, whether it is required, its allowed values and the published
+  copy it is compared with. `dw_indicator_register()` merges each
+  master's defaults field by field (a `~` never erases one), reads every
+  value with the schema's type, so `1.10`, `2.2`, `012` and `Yes` stay as
+  written, and returns one row per indicator with its findings by kind:
+  files that do not parse or put a field in the wrong place, required
+  fields not set, values not allowed, codes on which the register and
+  the codelist or pending list disagree, fields that differ from RDM or
+  the codelist (and published texts cut short), and generated tables out
+  of date. Every finding warns; the schema's `enforcement:` or
+  `strict = TRUE` makes a kind stop, and a broken schema always stops.
+  `domain` is required in a sector that the run plan next to the register
+  gives domains (else, where one of the sector's indicators has one).
+  With `write = TRUE` it writes `generated/indicator_register.csv`,
+  `metadata_completeness.csv`, `downstream_differences.csv` (the list
+  each sector's database manager and unit chief bring RDM up to date
+  from) and `register.schema.json` (field hints in the editor), UTF-8 and
+  LF, the same bytes every time. `templates/metadata/` holds a schema
+  with every field, an example master and deep dive, and a README for
+  the owners; a new handbook chapter, "The indicator register", explains
+  it. Python and Stata follow after the DW-Production pilot.
 - **The handbook explains how a run is wired.** A new section of
   "Profiles and the mode switch", "Wiring the run: the profile and the
   conductors", describes the four layers of a multi-sector repository

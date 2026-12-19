@@ -1,0 +1,338 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Indicator register file",
+  "description": "A sector master (register/<sector>.yml) or a deep dive (register/<sector>/<CODE>.yml). Made from register/_schema.yml by dw_indicator_register(write = TRUE); do not edit.",
+  "type": "object",
+  "properties": {
+    "owners": {
+      "type": ["object", "null"],
+      "properties": {
+        "database_manager": {
+          "title": "Database manager (team handle)",
+          "description": "In the sector master, once for the sector. Required. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "unit_chief": {
+          "title": "Unit chief (team handle)",
+          "description": "In the sector master, once for the sector. Required. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "defaults": {
+      "description": "Values for every indicator of the sector, unless its entry sets its own; a ~ in an entry keeps the default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/indicator"
+        }
+      ]
+    },
+    "uses": {
+      "description": "Codes the sector reads as inputs (such as weights), not codes it makes.",
+      "type": ["array", "null"],
+      "items": {
+        "$ref": "#/definitions/code"
+      }
+    },
+    "indicators": {
+      "description": "The sector's indicators: each code, with its entry.",
+      "type": ["object", "null"],
+      "propertyNames": {
+        "$ref": "#/definitions/code"
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/indicator"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "metadata": {
+      "type": ["object", "null"],
+      "properties": {
+        "definition": {
+          "title": "Definition",
+          "description": "In the deep dive. Expected: counted in the completeness table. Published as rdm.definition. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "numerator": {
+          "title": "Numerator",
+          "description": "In the deep dive. Optional. Published as rdm.numerator. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "denominator": {
+          "title": "Denominator",
+          "description": "In the deep dive. Optional. Published as rdm.denominator. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "computation_method": {
+          "title": "Computation method",
+          "description": "In the deep dive. Optional. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "custodian": {
+          "title": "Custodian",
+          "description": "In the deep dive. Optional. Published as rdm.custodian. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "sector": {
+          "title": "RDM sector",
+          "description": "In the deep dive. Optional. Published as rdm.sector. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "domain": {
+          "title": "RDM domain",
+          "description": "In the deep dive. Optional. Published as rdm.domain. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "subdomain": {
+          "title": "RDM subdomain",
+          "description": "In the deep dive. Optional. Published as rdm.subdomain. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "rbm": {
+      "type": ["object", "null"],
+      "properties": {
+        "sdg_target": {
+          "title": "SDG indicator",
+          "description": "In the deep dive. Expected: counted in the completeness table. Published as rdm.sdg_target. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "sp_indicator": {
+          "title": "Strategic Plan indicator",
+          "description": "In the deep dive. Expected: counted in the completeness table. Published as rdm.sp_indicator. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "indicator_type": {
+          "title": "Type of result",
+          "description": "In the deep dive. Expected: counted in the completeness table. Published as rdm.indicator_type. Leave it as ~ when it is not known.",
+          "type": ["string", "null"],
+          "enum": ["Impact", "Outcome", "Output", "Other", null]
+        }
+      },
+      "additionalProperties": false
+    },
+    "flags": {
+      "type": ["object", "null"],
+      "properties": {
+        "is_sdg": {
+          "title": "An SDG indicator",
+          "description": "In the deep dive. Optional. Published as rdm.is_sdg. Leave it as ~ when it is not known.",
+          "type": ["boolean", "null"]
+        },
+        "is_sowc": {
+          "title": "In The State of the World's Children",
+          "description": "In the deep dive. Optional. Published as rdm.is_sowc. Leave it as ~ when it is not known.",
+          "type": ["boolean", "null"]
+        },
+        "is_countdown2030": {
+          "title": "A Countdown to 2030 indicator",
+          "description": "In the deep dive. Optional. Published as rdm.is_countdown2030. Leave it as ~ when it is not known.",
+          "type": ["boolean", "null"]
+        },
+        "is_unicef_custodian": {
+          "title": "UNICEF is the custodian",
+          "description": "In the deep dive. Optional. Published as rdm.is_unicef_custodian. Leave it as ~ when it is not known.",
+          "type": ["boolean", "null"]
+        },
+        "is_emergency": {
+          "title": "An emergency indicator",
+          "description": "In the deep dive. Optional. Published as rdm.is_emergency. Leave it as ~ when it is not known.",
+          "type": ["boolean", "null"]
+        },
+        "is_covid": {
+          "title": "A COVID-19 indicator",
+          "description": "In the deep dive. Optional. Published as rdm.is_covid. Leave it as ~ when it is not known.",
+          "type": ["boolean", "null"]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": ["owners"]
+          },
+          {
+            "required": ["defaults"]
+          },
+          {
+            "required": ["uses"]
+          },
+          {
+            "required": ["indicators"]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "metadata": false,
+          "rbm": false,
+          "flags": false
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,46}$"
+    },
+    "indicator": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "description": "In the sector master, for each indicator (or under defaults). Required. Published as codelist.INDICATOR_NAME. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "status": {
+          "title": "Status",
+          "description": "In the sector master, for each indicator (or under defaults). Required. Leave it as ~ when it is not known.",
+          "type": ["string", "null"],
+          "enum": ["active", "pending", "retired", null]
+        },
+        "domain": {
+          "title": "Domain in the run plan",
+          "description": "In the sector master, for each indicator (or under defaults). Required when sector has domains. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "requested_on": {
+          "title": "Requested on",
+          "description": "A pending code: the day its request was sent. In the sector master, for each indicator (or under defaults). Optional. Leave it as ~ when it is not known.",
+          "type": ["string", "null"],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "replaces": {
+          "title": "Replaces",
+          "description": "A pending code: the code it is to replace, if any. In the sector master, for each indicator (or under defaults). Optional. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "note": {
+          "title": "Note",
+          "description": "A pending code: what the request says. In the sector master, for each indicator (or under defaults). Optional. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "replaced_by": {
+          "title": "Replaced by",
+          "description": "A retired code: the code that replaces it. In the sector master, for each indicator (or under defaults). Optional. Leave it as ~ when it is not known.",
+          "type": ["string", "number", "null"]
+        },
+        "production": {
+          "type": ["object", "null"],
+          "properties": {
+            "dataflow": {
+              "title": "Dataflow",
+              "description": "Written in full, such as UNICEF:XX(1.0). In the sector master, for each indicator (or under defaults). Required. Leave it as ~ when it is not known.",
+              "type": ["string", "number", "null"]
+            },
+            "output": {
+              "title": "Output file",
+              "description": "Relative to the working-data root. In the sector master, for each indicator (or under defaults). Required. Leave it as ~ when it is not known.",
+              "type": ["string", "number", "null"]
+            },
+            "label": {
+              "title": "Label written",
+              "description": "Only when the label DW writes differs from the name: one text, or one per sex. In the sector master, for each indicator (or under defaults). Optional. Leave it as ~ when it is not known.",
+              "anyOf": [
+                {
+                  "type": ["string", "null"]
+                },
+                {
+                  "$ref": "#/definitions/by_sex"
+                }
+              ]
+            },
+            "unit": {
+              "type": ["object", "null"],
+              "properties": {
+                "measure": {
+                  "title": "Unit of measure",
+                  "description": "In the sector master, for each indicator (or under defaults). Expected: counted in the completeness table. Leave it as ~ when it is not known.",
+                  "type": ["string", "number", "null"]
+                },
+                "multiplier": {
+                  "title": "Unit multiplier",
+                  "description": "In the sector master, for each indicator (or under defaults). Expected: counted in the completeness table. Leave it as ~ when it is not known.",
+                  "type": ["string", "number", "null"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "source": {
+              "type": ["object", "null"],
+              "properties": {
+                "name": {
+                  "title": "Source",
+                  "description": "In the sector master, for each indicator (or under defaults). Expected: counted in the completeness table. Leave it as ~ when it is not known.",
+                  "type": ["string", "number", "null"]
+                },
+                "indicator": {
+                  "title": "The source's own code",
+                  "description": "In the sector master, for each indicator (or under defaults). Optional. Leave it as ~ when it is not known.",
+                  "type": ["string", "number", "null"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "aggregation": {
+              "type": ["object", "null"],
+              "properties": {
+                "aggregable": {
+                  "title": "Can be aggregated to regions",
+                  "description": "In the sector master, for each indicator (or under defaults). Optional. Leave it as ~ when it is not known.",
+                  "type": ["boolean", "null"]
+                },
+                "method": {
+                  "title": "Aggregation method",
+                  "description": "In the sector master, for each indicator (or under defaults). Expected: counted in the completeness table. Published as rdm.aggregation_method. Leave it as ~ when it is not known.",
+                  "type": ["string", "number", "null"]
+                },
+                "weight": {
+                  "title": "Aggregation weight",
+                  "description": "The code or the population the aggregates are weighted by. In the sector master, for each indicator (or under defaults). Optional. Leave it as ~ when it is not known.",
+                  "type": ["string", "number", "null"]
+                },
+                "universe": {
+                  "title": "Aggregation universe",
+                  "description": "In the sector master, for each indicator (or under defaults). Optional. Leave it as ~ when it is not known.",
+                  "type": ["string", "number", "null"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "by_sex": {
+      "type": "object",
+      "properties": {
+        "_T": {
+          "type": ["string", "null"]
+        },
+        "F": {
+          "type": ["string", "null"]
+        },
+        "M": {
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

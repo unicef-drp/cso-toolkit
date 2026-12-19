@@ -11,6 +11,7 @@ dw_run(
   action = c("export", "load", "plan"),
   on_error = if (interactive()) "stop" else "continue",
   plan = NULL,
+  strict = FALSE,
   log_file = NULL,
   quit_on_failure = !interactive(),
   verbose = NULL,
@@ -39,6 +40,11 @@ log, ends that node, and goes on with the next domain or sector.}
 \item{plan}{Character or \code{NULL}. The plan file. \code{NULL} takes the project
 profile's \code{dw_run_plan}, else \code{run_plan.yml} in the repository root
 (\code{projectFolder}); a relative path is taken from that root.}
+
+\item{strict}{Logical. Default \code{FALSE}: the indicator register's findings
+warn, except the kinds its schema's \verb{enforcement:} sets to \code{error}.
+\code{TRUE} makes every finding an error, for this call only, so any finding
+stops an \code{export} or a \code{plan} before anything runs.}
 
 \item{log_file}{\code{NULL} (the default) writes the run log to
 \verb{logs/dw_run_<branch>_<user>.txt} under the repository root, a
@@ -71,7 +77,8 @@ comparisons and problems, and \code{reason}), \code{exempt} (each exempt output'
 \code{node}, \code{file}, \code{path} and \code{note}),
 \code{records} (each node's outputs, comparisons and problems, as
 \code{\link[=dw_log_output]{dw_log_output()}} and \code{\link[=dw_log_compare]{dw_log_compare()}} keep them), \code{warnings} (the
-register's warning counts by kind; none until the indicator register),
+indicator register's warnings, counted by kind: a named integer with
+every kind; empty when the plan's folder has no register),
 \code{verdict} (\code{"clean"}, \code{"differs"}, \code{"unverified"} or \code{"errors"}),
 \code{rows} (for a run of some indicators, their fresh rows; otherwise
 \code{NULL}), \code{notes} and \code{log_file}. A nested call returns \code{call}, \code{steps}
@@ -162,13 +169,49 @@ two siblings share a name, a code is listed twice, a \code{needs} code is
 not an earlier indicator of the same node, a \code{compare} entry has no
 \code{output}, \code{reference} or \code{by}, or a key is unknown;
 \item a selection the plan cannot run: a sector or domain the plan does not
-list, \code{domain} without \code{sector}, or a code that is neither a
+list; \code{domain} without \code{sector}; a code that is neither a
 per-indicator script nor made by the steps of a node that says
-\code{selects: indicators} (the message names the node and the calls that
-work: the whole node, or \code{action = "load"});
-\item in producer mode, a code made by a node's shared steps: the filtered
-steps would write a partial file into the canonical deposit.
+\code{selects: indicators}, whose node neither the register (below) nor
+the \code{sector} and \code{domain} named can tell, or that the register puts in
+a sector the plan does not list or outside the sectors and domains
+asked for (the message names the node and the calls that work: the
+whole node, or \code{action = "load"});
+\item in producer mode, a code made by a node's shared steps, whether its
+node was named or found through the register: the filtered steps would
+write a partial file into the canonical deposit (the message gives the
+calls that work: reviewer mode, \code{action = "load"}, or the whole node);
+\item the indicator register (below): a broken schema, or findings of a kind
+that stops.
 }
+}
+
+\section{The indicator register}{
+
+When the plan's folder holds \verb{register/}, the indicator register that
+\code{\link[=dw_indicator_register]{dw_indicator_register()}} reads, \code{dw_run()} reads it too, before anything
+runs; a plan with no \verb{register/} beside it runs on the plan alone. Each
+kind of finding is a warning, one per kind, unless the schema's
+\verb{enforcement:} sets the kind to \code{error}, or \code{strict = TRUE} makes every
+kind an error for this call: then the run stops before it starts, with
+one error of class \code{dw_register_error} that carries the findings. A
+broken schema always stops. The register is checked against the plan
+too (\code{plan_register} findings): a code the plan lists under another
+sector or domain than the register (for running, the plan wins), an
+\code{active} code that no node of the plan makes, a \code{domain} that is not in
+the plan, and one output file listed by two nodes.
+
+The register also says which sector, and domain, makes each code, so
+\code{dw_run(indicator = "<code>")} finds the node of a code made by shared
+steps without \code{sector}: its domain's node, when the register gives it a
+domain the plan has; else the node of its sector that says
+\code{selects: indicators} (two such nodes stop the run: give the code its
+domain). The node found must say \code{selects: indicators}; otherwise the
+run stops with the calls that work, as for a node named.
+
+\code{export} and \code{plan} raise the findings; \code{load}, and a \code{dw_run()} inside
+a step, read the register without raising them. An \code{export} counts the
+warnings by kind in its result (\code{warnings}) and on the line after its
+run summary; they do not change the verdict.
 }
 
 \section{The console, the log and the verdict}{
@@ -214,7 +257,9 @@ set to this run's records.
 
 Everything that stops a run before it starts (above) stops with a
 \verb{[cso_toolkit.dw_run]} envelope, and so does an argument that is not
-what it should be. \code{action = "check"} is not available yet (#462).
+what it should be; the register's findings that stop come as one error
+of class \code{dw_register_error}, with the findings in \verb{$findings}.
+\code{action = "check"} is not available yet (#462).
 }
 
 \examples{
@@ -266,6 +311,7 @@ unlink(root, recursive = TRUE)
 \seealso{
 \code{\link[=dw_run_indicators]{dw_run_indicators()}} and \code{\link[=dw_run_scope]{dw_run_scope()}}, which a step reads;
 \code{\link[=dw_log_output]{dw_log_output()}} and \code{\link[=dw_log_compare]{dw_log_compare()}}, the run's records;
+\code{\link[=dw_indicator_register]{dw_indicator_register()}}, the register next to the plan;
 \code{\link[=dw_use]{dw_use()}}, which \code{action = "load"} reads with.
 
 Other run:
