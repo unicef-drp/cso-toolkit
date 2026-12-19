@@ -1028,10 +1028,14 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' comparison of a data frame, carries the file's name as its label. A
 #' per-indicator output also counts as compared when the node's assembled
 #' file, an output of its `compare:` block, was compared on the run: its
-#' rows are in that file.
+#' rows are in that file. An output logged with `dw_log_output(compare =
+#' FALSE)`, and not compared, is exempt: it is listed, with its note, and
+#' does not count against the node. A path logged twice counts as exempt
+#' only when neither record asks for a comparison.
 #'
 #' @param steps The run's steps, as a list of rows with `status`.
-#' @return A list: `nodes` (a data frame), `verdict`, and the counts.
+#' @return A list: `nodes` (a data frame), `exempt` (a data frame: `node`,
+#'   `file`, `path`, `note` of each exempt output), `verdict`, and `errors`.
 #' @keywords internal
 #' @noRd
 .dw_run_verdicts <- function(steps) {
@@ -1053,6 +1057,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	labels_of <- function(rs) unlist(lapply(rs, function(r) if (is.null(r$current)) as.character(r$label)[1]),
 	                                 use.names = FALSE)
 	out <- list()
+	ex <- list()
 	for (id in ids) {
 		st <- Filter(function(r) identical(r$node, id), steps)
 		rec <- .dw_run_state_read(id)
@@ -1072,9 +1077,18 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		out_paths <- vapply(rec$outputs, function(r) as.character(r$path)[1], "")
 		covered <- norm(out_paths) %in% cmp_paths | basename(out_paths) %in% labels_of(tried) |
 			(any(assembled %in% cmp_paths) & norm(out_paths) %in% per_ind)
-		left <- out_paths[!covered]
+		# Logged with compare = FALSE: not compared on purpose, unless another record of the path asks for it.
+		on_purpose <- vapply(rec$outputs, function(r) isFALSE(r$compare), logical(1))
+		left <- out_paths[!covered & !on_purpose]
 		left <- left[!duplicated(norm(left))]
 		n_left <- length(left)
+		keep <- !covered & on_purpose & !(norm(out_paths) %in% norm(left)) & !duplicated(norm(out_paths))
+		n_exempt <- sum(keep)
+		if (n_exempt) {
+			ex[[id]] <- data.frame(node = id, file = basename(out_paths[keep]), path = out_paths[keep],
+			                       note = vapply(rec$outputs[keep], function(r) as.character(r$note)[1], ""),
+			                       stringsAsFactors = FALSE)
+		}
 		left_txt <- if (n_left) paste0(paste(basename(utils::head(left, 3L)), collapse = ", "),
 		                               if (n_left > 3L) sprintf(" and %d more", n_left - 3L) else "")
 		reason <- c(if (errors) "a step failed",
@@ -1085,20 +1099,24 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		unverified <- n_prob > 0 || n_out == 0 || n_cmp == 0 || n_left > 0
 		verdict <- if (errors) "errors" else if (n_diff) "differs" else if (unverified) "unverified" else "clean"
 		out[[id]] <- data.frame(node = id, verdict = verdict, outputs = n_out, comparisons = n_cmp,
-		                        uncompared = n_left, differing = n_diff, problems = n_prob, errors = errors,
-		                        unverified = unverified,
+		                        uncompared = n_left, exempt = n_exempt, differing = n_diff, problems = n_prob,
+		                        errors = errors, unverified = unverified,
 		                        reason = if (length(reason)) paste(reason, collapse = "; ") else "",
 		                        stringsAsFactors = FALSE)
 	}
 	nodes <- if (length(out)) do.call(rbind, out) else
 		data.frame(node = character(0), verdict = character(0), outputs = integer(0), comparisons = integer(0),
-		           uncompared = integer(0), differing = integer(0), problems = integer(0), errors = logical(0),
-		           unverified = logical(0), reason = character(0), stringsAsFactors = FALSE)
+		           uncompared = integer(0), exempt = integer(0), differing = integer(0), problems = integer(0),
+		           errors = logical(0), unverified = logical(0), reason = character(0), stringsAsFactors = FALSE)
 	rownames(nodes) <- NULL
+	exempt <- if (length(ex)) do.call(rbind, ex) else
+		data.frame(node = character(0), file = character(0), path = character(0), note = character(0),
+		           stringsAsFactors = FALSE)
+	rownames(exempt) <- NULL
 	errors <- any(vapply(steps, function(r) identical(r$status, "error"), logical(1)))
 	verdict <- if (errors) "errors" else if (any(nodes$differing > 0)) "differs"
 		else if (!nrow(nodes) || any(nodes$unverified)) "unverified" else "clean"
-	list(nodes = nodes, verdict = verdict, errors = errors)
+	list(nodes = nodes, exempt = exempt, verdict = verdict, errors = errors)
 }
 
 #' Print the verdict, with the project conductor's wording
@@ -1113,12 +1131,21 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	                    length(st$outputs), length(st$comparisons), nd, length(st$problems)), always = TRUE)
 	n <- vv$nodes
 	for (i in seq_len(nrow(n))) {
-		.dw_run_say(sprintf("   %s: %s (%d output(s), %d comparison(s)%s)", n$node[i], n$verdict[i], n$outputs[i],
-		                    n$comparisons[i], if (nzchar(n$reason[i])) paste0("; ", n$reason[i]) else ""), always = TRUE)
+		.dw_run_say(sprintf("   %s: %s (%d output(s), %d comparison(s)%s%s)", n$node[i], n$verdict[i], n$outputs[i],
+		                    n$comparisons[i], if (nzchar(n$reason[i])) paste0("; ", n$reason[i]) else "",
+		                    if (n$exempt[i] > 0) sprintf("; %d not compared on purpose", n$exempt[i]) else ""),
+		            always = TRUE)
+	}
+	ex <- vv$exempt
+	for (i in seq_len(nrow(ex))) {
+		.dw_run_say(sprintf("%s Not compared, on purpose: %s: %s -- %s", ic[["info"]], ex$node[i], ex$file[i], ex$note[i]),
+		            always = TRUE)
 	}
 	for (nt in notes) .dw_run_say(paste(ic[["info"]], nt), always = TRUE)
 	if (identical(vv$verdict, "clean")) {
-		.dw_run_say(paste(ic[["clean"]], "dw_run() completed -- all outputs reproduce the canonical reference."), always = TRUE)
+		.dw_run_say(paste(ic[["clean"]], if (nrow(ex))
+			sprintf("dw_run() completed -- every compared output reproduces the canonical reference; %d output(s) were not compared, on purpose (listed above).", nrow(ex))
+			else "dw_run() completed -- all outputs reproduce the canonical reference."), always = TRUE)
 		return(invisible(NULL))
 	}
 	bar <- strrep("!", 74)
@@ -1491,7 +1518,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	}
 	if (!is.null(ctx$log_file)) .dw_run_say(paste(ic[["log"]], "Log saved to:", ctx$log_file), always = TRUE)
 	res <- list(call = call_txt, action = "export", nested = FALSE, steps = to_df(ctx$steps),
-	            nodes = vv$nodes, records = recs,
+	            nodes = vv$nodes, exempt = vv$exempt, records = recs,
 	            warnings = stats::setNames(integer(0), character(0)),
 	            verdict = vv$verdict, rows = rows, notes = b$notes,
 	            log_file = if (is.null(ctx$log_file)) NULL else ctx$log_file)
@@ -1618,6 +1645,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' comparison of a data frame, has the file's name as its `label`. A
 #' per-indicator output also counts as compared when its node's assembled
 #' file, an output of the node's `compare:` block, was compared on the run.
+#' An output logged with `dw_log_output(compare = FALSE)`, whose `note` says
+#' why, is not compared on purpose: it does not count against its node, and
+#' the summary lists it with its note. A node must still compare at least
+#' one output to be clean.
 #'
 #' A `dw_run()` called inside a step uses the run's log and records, gives
 #' no verdict and never quits. Whatever way a run ends, the selection and
@@ -1666,8 +1697,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   step's `node`, `kind`, `step`, `code`, `indicators`, `output`,
 #'   `status` (`"ok"`, `"error"` or `"skipped"`), `duration_s` and
 #'   `message`), `nodes` (each node's `verdict`, its counts of outputs,
-#'   comparisons, `uncompared` outputs, differing comparisons and problems,
-#'   and `reason`),
+#'   comparisons, `uncompared` outputs, `exempt` outputs (logged with
+#'   `dw_log_output(compare = FALSE)` and not compared), differing
+#'   comparisons and problems, and `reason`), `exempt` (each exempt output's
+#'   `node`, `file`, `path` and `note`),
 #'   `records` (each node's outputs, comparisons and problems, as
 #'   [dw_log_output()] and [dw_log_compare()] keep them), `warnings` (the
 #'   register's warning counts by kind; none until the indicator register),
