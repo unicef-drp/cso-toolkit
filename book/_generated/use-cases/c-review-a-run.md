@@ -92,6 +92,19 @@ cmp <- dw_compare(read.csv(rerun), read.csv(staged), by = "REF_AREA",
                   numeric_value_cols = "OBS_VALUE")
 profile <- dw_profile_diff(cmp, by = "REF_AREA", numeric_value_cols = "OBS_VALUE")
 
+# 8. R only for now (#462): log the rerun and compare it with the deposit, as
+#    a sector conductor does, keeping the records a project conductor gives
+#    its verdict from. The project profile creates the records; here the
+#    script does. dw_log_compare() reads the rerun where it is, so its path
+#    can be passed.
+dw_created_files <- character(0)
+dw_output_records <- list()
+dw_compare_log <- list()
+dw_repro_problems <- list()
+dw_log_output(rerun)
+dw_log_compare(rerun, canonical_out, by = "REF_AREA", numeric_value_cols = "OBS_VALUE")
+stopifnot(length(dw_compare_log) == 1, length(dw_repro_problems) == 0)
+
 result <- data.frame(
   step = c("live_api_refused", "inputs_fetched", "inputs_match_deposit", "staged_in_sandbox",
            "inputs_status", "inputs_changed", "rows_in_rerun", "added",

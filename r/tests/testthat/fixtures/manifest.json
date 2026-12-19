@@ -91,6 +91,11 @@
       "sha256": "19bbf8b30efa2fc3ce486c61304e6fe9efabbd92331c4f2e4406a3bd70c3b68b",
       "about": "Two rows with the same keys: isid fails and a save with keys is refused."
     },
+    "dw_log/profile_dw_log_4afab04.R": {
+      "bytes": 9616,
+      "sha256": "a96e24e3315de82f15b8d68211a018183a4d717a23dba3d2891a6b0d3a5c0583",
+      "about": "DW-Production's own dw_log_output() and dw_log_compare(), with the registries and helpers they use, copied verbatim from profile_DW-Production.R at 4afab04 (lines 697-719 and 748-862). R source, not data: test-dw_log.R runs it beside the toolkit's port and checks they keep the same records and counts."
+    },
     "edge_values.csv": {
       "bytes": 201,
       "sha256": "84f5361453e53d6fb100a4bddcee5b1ecc3ed9dbd09d613b0c0e0a8c1b11e72e",
@@ -112,8 +117,8 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 32393,
-      "sha256": "1f2459338378cdf3a432baf740f48863d4c5773df1d458a25def932669f25d05",
+      "bytes": 32798,
+      "sha256": "ecd8117470f2f08d7ce7870f9a0b03b9207f6d70937253498dde5d4b2e0afd4e",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/deposit_fetch_inputs.csv": {

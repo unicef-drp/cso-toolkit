@@ -61,6 +61,8 @@ Other io:
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
 \code{\link{dw_isid}()},
+\code{\link{dw_log_compare}()},
+\code{\link{dw_log_output}()},
 \code{\link{dw_map_drive}()},
 \code{\link{dw_merge}()},
 \code{\link{dw_mkdir}()},

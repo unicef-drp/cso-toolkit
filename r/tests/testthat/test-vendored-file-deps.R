@@ -51,6 +51,8 @@
                                           stop_on_fail = FALSE, verbose = FALSE)),
   "dw_groupings.R" = quote(dw_groupings(verbose = FALSE)),
   "dw_io.R" = quote(dw_isid(x, "REF_AREA", verbose = FALSE)),
+  "dw_log.R" = quote(dw_log_compare(file.path(W, "obs.csv"), file.path(W, "obs.csv"),
+                                    by = c("REF_AREA", "TIME_PERIOD"), verbose = FALSE)),
   "dw_map_drive.R" = quote(dw_map_drive(letter = "y", unc = "\\\\host\\share", dryrun = TRUE,
                                         verbose = FALSE)),
   "dw_mkdir.R" = quote(dw_mkdir(W, "made", verbose = FALSE)),

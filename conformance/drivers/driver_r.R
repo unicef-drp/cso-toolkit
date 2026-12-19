@@ -1302,6 +1302,39 @@ cases <- list(
 		out_json(list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e)), id)
 	},
 
+	log_records = function(id) {
+		plain()
+		d <- .cert_fresh(id)
+		out <- file.path(d, "dw_xx.csv")
+		file.copy(fx("compare_current.csv"), out)
+		g <- c("dw_created_files", "dw_compare_log", "dw_repro_problems", "dw_output_records")
+		on.exit({rm(list = intersect(g, ls(globalenv())), envir = globalenv()); plain()})
+		keys <- c("REF_AREA", "TIME_PERIOD")
+		suppressMessages(dw_log_output(out))
+		absent <- !any(vapply(g, exists, logical(1), envir = globalenv(), inherits = FALSE))
+		for (k in g) assign(k, if (k == "dw_created_files") character(0) else list(), envir = globalenv())
+		suppressMessages(suppressWarnings({
+			dw_log_output(out)
+			dw_log_output(file.path(d, "not_written.csv"))
+			dw_log_compare(out, fx("compare_reference.csv"), by = keys, numeric_value_cols = "OBS_VALUE", tol = 1e-6)
+			dw_log_compare(out, file.path(d, "no_deposit.csv"), by = keys)
+			dw_log_compare(out, fx("compare_reference.csv"), by = c(keys, "SEX"))
+			dw_log_compare(out, fx("compare_reference.csv"), by = "TIME_PERIOD")
+		}))
+		o <- dw_output_records[[1]]
+		s <- dw_compare_log[[1]]$summary
+		out_json(list(
+			globals_absent_stay_absent = absent,
+			output = list(rows = o$rows, cols = o$cols, ref_areas = o$ref_areas, dims_source = o$dims_source),
+			comparison = list(added = s$added, removed = s$removed, changed = s$changed),
+			problem_kinds = I(vapply(dw_repro_problems, `[[`, "", "kind")),
+			counts = list(outputs = length(dw_created_files), comparisons = length(dw_compare_log),
+			              differing = sum(vapply(dw_compare_log, function(x)
+			              	(x$summary$added + x$summary$removed + x$summary$changed) > 0, logical(1))),
+			              unverified = length(dw_repro_problems))
+		), id)
+	},
+
 	deposit_fetch_inputs = function(id) {
 		plain()
 		set_state(teamsFolderCanonical = NULL, dw_z_available = FALSE)
