@@ -228,7 +228,8 @@ See the handbook chapter
 
 Every public function, by family, with the languages that have it. R
 and Python have every function except Stata's `dw_load_config` and the
-run-record helpers `dw_log_output` and `dw_log_compare`, which are in R
+run-record helpers `dw_log_output` and `dw_log_compare` and the run
+functions `dw_run`, `dw_run_indicators` and `dw_run_scope`, which are in R
 only for now (and R keeps the deprecated name `dw_regions`, which Python
 does not have). Stata
 has the IO contract, the path, session and collaboration helpers, the
@@ -271,6 +272,24 @@ once and freezes the response under `_frozen/<host>/<path>` with a
 `.provenance.json` sidecar; reviewer reads only from the frozen
 copy. Allowlist is configured per-consumer (empty by default).
 References: [R](docs/dw_io_reference.md) · [Python](docs/dw_io_python_reference.md).
+
+### Running the pipeline — one function for every level
+
+`dw_run()` runs any part of a repository's pipeline from its run plan
+(`run_plan.yml`): the whole of it, one sector, one domain, some
+indicators or one indicator, the same way at each level, in RStudio or
+unattended. It logs and compares the outputs the plan names and gives a
+verdict per sector or domain and for the run. It is new: DW-Production
+adopts it after a pilot (#462). The template plan is
+[`templates/metadata/run_plan.yml`](templates/metadata/run_plan.yml); the
+handbook chapter is
+[Running the pipeline with `dw_run()`](book/chapters/running-the-pipeline.qmd).
+
+| Function | What it does | R | Python | Stata |
+|---|---|---|---|---|
+| `dw_run` | Run, read (`action = "load"`) or list (`action = "plan"`) any part of the pipeline from the run plan, with a verdict per node and for the run | ✅ | — | — |
+| `dw_run_indicators` | Inside a step: the indicator codes the run asks for, or `NULL` for every code | ✅ | — | — |
+| `dw_run_scope` | Inside a step: the run's sector, domains and indicators; outside a run, the `DW_SCOPE_*` variables, for sector conductors | ✅ | — | — |
 
 ### Paths, session and collaboration
 

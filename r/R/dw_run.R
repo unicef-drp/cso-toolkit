@@ -1,0 +1,1915 @@
+# =============================================================================
+# dw_run -- one function for every level of a repository's pipeline
+# =============================================================================
+#
+# dw_run() runs any part of a repository's pipeline from its run plan,
+# run_plan.yml: the whole of it, one sector, one domain of a sector, some
+# indicators or one indicator, the same way at every level, in RStudio or
+# unattended. It can also read what was deposited instead of running
+# (action = "load"), and list what a call would run (action = "plan"). It is
+# the function that will replace the project conductor's run_r() lines and
+# DW-Production's `make run-sector` target (#462; DW-Production #447 is the
+# list of requirements it answers, plan section 3.14).
+#
+# The plan says what each node (a sector, or a domain of one) runs, in five
+# parts: setup, steps, indicators (one script per indicator), finish and
+# compare. dw_run() checks the plan, the selection and the checkout before
+# anything runs; runs the steps with source() in the global environment, as
+# the project conductor does; logs every per-indicator output and every
+# output of a `compare:` block itself, through dw_log_output() and
+# dw_log_compare() (dw_log.R), whose records it reads per node from the run
+# state; and gives a verdict per node and for the run: errors, differs,
+# unverified or clean. A node that logged no output, or logged an output it
+# did not compare, is unverified, never clean.
+#
+# The run's own state lives in .dw_run_ctx, an environment created only if
+# it is absent, so it survives this file being sourced again mid-run (as
+# dw_log.R's .dw_run_state does; DW-Production's step scripts source the
+# project profile, and with it the vendored toolkit, again). Whatever way a
+# run ends, an on.exit() clears the selection, closes the log and puts back
+# the log_message() that was bound before the run (or removes the run's), so
+# a later source() of a step never inherits a selection.
+#
+# Not here yet (#462): the indicator register (PR 3: strict =, the findings
+# by kind, codes made by shared steps found without naming their node) and
+# action = "check" (PR 5). R only for now; Python and Stata follow the
+# DW-Production pilot.
+
+# ============================================================================
+# The run's context
+# ============================================================================
+
+# One environment a session, created only if it is absent (see the header,
+# and the guard on .dw_run_state in dw_log.R). While a run is on it holds
+# the selection of the node that is running, the log connection, the steps
+# done so far and the nesting depth; between runs only `scope_seen`, the
+# DW_SCOPE_* values dw_run_scope() has announced.
+if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = emptyenv())
+
+# The console icons, as escapes: R package code stays ASCII. They mean what
+# "Reading the console" in the handbook says they mean.
+.dw_run_icons <- c(start = "\U0001f680", run = "\u25b6\ufe0f", ok = "\u2705", err = "\u274c",
+                   warn = "\u26a0\ufe0f", clean = "\U0001f3af", info = "\u2139\ufe0f",
+                   fix = "\U0001f449", json = "\U0001f4dd", log = "\U0001f4c4")
+
+# What a plan's parts may hold.
+.dw_run_node_keys <- c("setup", "steps", "indicators", "finish", "compare", "selects")
+.dw_run_ind_keys <- c("code", "script", "output", "needs", "reference", "by",
+                      "numeric_value_cols", "value_cols", "tol", "indicator_col")
+.dw_run_cmp_keys <- c("output", "reference", "by", "numeric_value_cols", "value_cols", "tol",
+                      "label", "indicator_col")
+
+#' Stop, or warn, in the toolkit's envelope
+#'
+#' @param what The first line: what happened.
+#' @param lines Detail lines, indented under it.
+#' @param why,fix The Why and Fix lines.
+#' @param fn The function the message is for.
+#' @return Nothing: `.dw_run_stop()` stops; `.dw_run_warn()` warns and
+#'   returns `NULL`, invisibly.
+#' @keywords internal
+#' @noRd
+.dw_run_stop <- function(what, lines = character(0), why, fix, fn = "dw_run") {
+	stop(.dw_run_envelope(fn, what, lines, why, fix), call. = FALSE)
+}
+.dw_run_warn <- function(what, lines = character(0), why, fix, fn = "dw_run") {
+	warning(.dw_run_envelope(fn, what, lines, why, fix), call. = FALSE)
+	invisible(NULL)
+}
+.dw_run_envelope <- function(fn, what, lines, why, fix) {
+	paste0("[cso_toolkit.", fn, "] ", what,
+	       paste0("\n  ", lines, collapse = "")[length(lines) > 0],
+	       "\n  Why: ", why, "\n  Fix: ", fix)
+}
+
+#' Is a path absolute (a drive, a root, a share or the home folder)?
+#' @keywords internal
+#' @noRd
+.dw_run_is_abs <- function(p) grepl("^([A-Za-z]:|/|\\\\|~)", p)
+
+#' Quote names for a message: `"a"`, `"b"`
+#' @keywords internal
+#' @noRd
+.dw_run_q <- function(x) paste(sprintf('"%s"', x), collapse = ", ")
+
+#' A name made safe for a file name, as DW-Production's profile makes it
+#' @keywords internal
+#' @noRd
+.dw_run_safe_name <- function(s) {
+	s <- gsub("[^A-Za-z0-9._-]+", "-", s)
+	s <- gsub("^-+|-+$", "", s)
+	if (nzchar(s)) s else "unknown"
+}
+
+#' One global, read only when it is one non-empty string
+#' @keywords internal
+#' @noRd
+.dw_run_global_str <- function(name) {
+	x <- .try_get(name)
+	if (is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)) x else NA_character_
+}
+
+# ============================================================================
+# Lines: the console and the run log
+# ============================================================================
+
+#' Print a run line, with its time, and write it to the run log
+#'
+#' Lines go to the console with [message()] and, while a run's log is open,
+#' to the log file. With `verbose = FALSE` the console gets only the lines
+#' marked `always` (errors and the verdict); the log gets every line.
+#'
+#' @param msg The line, without its time.
+#' @param always Print it to the console whatever `verbose` says.
+#' @param console `FALSE`: the log only (the call stack of an error).
+#' @return `NULL`, invisibly.
+#' @keywords internal
+#' @noRd
+.dw_run_say <- function(msg, always = FALSE, console = TRUE) {
+	ctx <- .dw_run_ctx
+	line <- paste0("[", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "] ", msg)
+	con <- ctx$log_con
+	if (!is.null(con)) tryCatch({ writeLines(line, con); flush(con) }, error = function(e) NULL)
+	if (console && (always || !isTRUE(ctx$quiet))) message(line)
+	invisible(NULL)
+}
+
+#' The `log_message()` a run binds while it is on
+#'
+#' Scripts that call `log_message()`, and [dw_log_output()] and
+#' [dw_log_compare()], then write into the run log.
+#'
+#' @param msg The line.
+#' @return `NULL`, invisibly.
+#' @keywords internal
+#' @noRd
+.dw_run_log_message <- function(msg) .dw_run_say(msg)
+
+# ============================================================================
+# Arguments, the profile and the checkout
+# ============================================================================
+
+#' A selection argument: `NULL`, or one or more names
+#' @keywords internal
+#' @noRd
+.dw_run_arg_names <- function(x, name) {
+	if (is.null(x)) return(NULL)
+	if (!is.character(x) || !length(x) || anyNA(x) || !all(nzchar(trimws(x)))) {
+		.dw_run_stop(sprintf("`%s` must be NULL or one or more names, as text.", name),
+		             why = "the selection names the sectors, domains or indicator codes the plan lists.",
+		             fix = sprintf("pass, for example, %s = \"%s\", or %s = c(\"%s\", \"%s\"); leave it out for everything.",
+		                           name, if (name == "indicator") "<code>" else "<name>", name,
+		                           if (name == "indicator") "<code 1>" else "<name 1>",
+		                           if (name == "indicator") "<code 2>" else "<name 2>"))
+	}
+	unique(trimws(x))
+}
+
+#' `action`, `on_error`, `log_file` and `quit_on_failure`, checked
+#' @keywords internal
+#' @noRd
+.dw_run_args <- function(action, on_error, log_file, quit_on_failure) {
+	if (identical(action, c("export", "load", "plan"))) action <- "export"
+	if (identical(action, "check")) {
+		.dw_run_stop("action = \"check\" is not available yet.",
+		             why = "the check of scripts, deposit, plan and register comes with the indicator register (#462).",
+		             fix = "use action = \"plan\" to check the plan and list what would run.")
+	}
+	if (!is.character(action) || length(action) != 1L || !(action %in% c("export", "load", "plan"))) {
+		.dw_run_stop("`action` must be \"export\", \"load\" or \"plan\".",
+		             why = "export runs the selection, load reads what was deposited, plan lists what would run.",
+		             fix = "pass one of the three, or leave `action` out to run (export).")
+	}
+	if (!is.character(on_error) || length(on_error) != 1L || !(on_error %in% c("stop", "continue"))) {
+		.dw_run_stop("`on_error` must be \"stop\" or \"continue\".",
+		             why = "a failed step either stops the run, with the error raised again, or ends its node and the run goes on.",
+		             fix = "pass on_error = \"stop\" (the default in RStudio) or \"continue\" (the default unattended).")
+	}
+	if (!is.null(log_file) && !isFALSE(log_file) &&
+	    (!is.character(log_file) || length(log_file) != 1L || is.na(log_file) || !nzchar(log_file))) {
+		.dw_run_stop("`log_file` must be NULL, FALSE or one file path.",
+		             why = "NULL names the log after the branch and the user, a path names it, FALSE writes no log.",
+		             fix = "pass one of the three.")
+	}
+	if (!is.logical(quit_on_failure) || length(quit_on_failure) != 1L || is.na(quit_on_failure)) {
+		.dw_run_stop("`quit_on_failure` must be TRUE or FALSE.",
+		             why = "it says whether an unattended run that fails ends R with exit status 1.",
+		             fix = "pass TRUE or FALSE, or leave it out (TRUE when R is not interactive).")
+	}
+	action
+}
+
+#' The repository root the project profile set, or a stop
+#' @keywords internal
+#' @noRd
+.dw_run_root <- function() {
+	root <- .dw_run_global_str("projectFolder")
+	if (is.na(root)) {
+		.dw_run_stop("The project profile is not loaded: `projectFolder` is not set, so nothing was run.",
+		             why = "dw_run() finds the plan, the steps and the run log from the repository root that the project profile sets.",
+		             fix = "source the project profile (source(\"profile_<repo>.R\")) from the repository root, then call dw_run() again.")
+	}
+	if (!dir.exists(root)) {
+		.dw_run_stop(sprintf("`projectFolder` is not a folder: %s", root),
+		             why = "dw_run() finds the plan, the steps and the run log from the repository root that the project profile sets.",
+		             fix = "source the project profile again from the repository root, or set projectFolder to the repository's folder.")
+	}
+	normalizePath(root, winslash = "/")
+}
+
+#' The plan file: the argument, else the profile's `dw_run_plan`, else
+#' `<projectFolder>/run_plan.yml`; a relative path is taken from the root
+#' @keywords internal
+#' @noRd
+.dw_run_plan_file <- function(plan, root) {
+	if (!is.null(plan) && (!is.character(plan) || length(plan) != 1L || is.na(plan) || !nzchar(plan))) {
+		.dw_run_stop("`plan` must be NULL or one file path.",
+		             why = "it names the run plan; NULL takes the project profile's dw_run_plan, else run_plan.yml in the repository root.",
+		             fix = "pass the path of run_plan.yml, or leave `plan` out.")
+	}
+	from <- if (!is.null(plan)) "the `plan` argument" else "the project profile's dw_run_plan"
+	if (is.null(plan)) plan <- .dw_run_global_str("dw_run_plan")
+	if (is.na(plan)) { plan <- "run_plan.yml"; from <- "the default, run_plan.yml in the repository root" }
+	path <- if (.dw_run_is_abs(plan)) plan else file.path(root, plan)
+	if (!file.exists(path)) {
+		.dw_run_stop(sprintf("The run plan is not there: %s", path),
+		             lines = sprintf("from %s", from),
+		             why = "dw_run() runs what the plan lists, and nothing without one.",
+		             fix = "pass `plan`, set dw_run_plan in the project profile, or start one from the toolkit's templates/metadata/run_plan.yml.")
+	}
+	normalizePath(path, winslash = "/")
+}
+
+#' Has the checkout moved since the project profile was sourced?
+#'
+#' Compares the profile's `repoBranch` and `repoCommit` with the checkout
+#' now (`.dw_git_info()`). A short commit matches the full one it starts
+#' with; a detached checkout matches the profile's `"HEAD"` or
+#' `"detached-<sha>"`.
+#'
+#' @param root The repository root.
+#' @return A list: `status` (`"same"`, or `"skipped"` with a `note`), and
+#'   `branch`, the branch now (`NA` when git did not answer). Stops when the
+#'   checkout moved.
+#' @keywords internal
+#' @noRd
+.dw_run_checkout <- function(root) {
+	pb <- .dw_run_global_str("repoBranch")
+	pc <- .dw_run_global_str("repoCommit")
+	if (is.na(pb) && is.na(pc)) {
+		return(list(status = "skipped", branch = NA_character_,
+		            note = "the project profile sets neither repoBranch nor repoCommit, so the check that the checkout has not moved was skipped."))
+	}
+	now <- .dw_git_info(file.path(root, ".git"))
+	if (is.na(now$branch) && is.na(now$commit)) {
+		return(list(status = "skipped", branch = NA_character_,
+		            note = "git did not answer in the repository root, so the check that the checkout has not moved was skipped."))
+	}
+	moved <- character(0)
+	if (!is.na(pb) && !is.na(now$branch)) {
+		same <- if (identical(now$branch, "HEAD")) pb == "HEAD" || startsWith(pb, "detached") else identical(pb, now$branch)
+		if (!same) moved <- "branch"
+	}
+	if (!is.na(pc) && !is.na(now$commit) && nchar(pc) >= 4L && pc != "unknown") {
+		a <- tolower(pc); b <- tolower(now$commit)
+		if (!(startsWith(b, a) || startsWith(a, b))) moved <- c(moved, "commit")
+	}
+	if (length(moved)) {
+		.dw_run_stop(sprintf("The checkout moved since the project profile was sourced (its %s), so nothing was run.",
+		                     paste(moved, collapse = " and ")),
+		             lines = c(sprintf("profile sourced on: %s @ %s", if (is.na(pb)) "?" else pb, if (is.na(pc)) "?" else pc),
+		                       sprintf("repository now on:  %s @ %s", now$branch, substr(now$commit, 1L, 7L))),
+		             why = "the project profile records the branch and the commit in the run log and in every sidecar, so a run now would label its outputs with the wrong commit.",
+		             fix = "source the project profile again (source(\"profile_<repo>.R\")), then call dw_run() again.")
+	}
+	list(status = "same", branch = now$branch, note = NULL)
+}
+
+# ============================================================================
+# The plan: reading it, and the rules that stop a run
+# ============================================================================
+
+#' Read a YAML file with every scalar kept as text
+#'
+#' The `yaml` package would read `012` as 12, `1.10` as 1.1, and `yes`,
+#' `no`, `y` and `on` (as values and as keys) as `TRUE` or `FALSE`; a code
+#' or a node named so would change. `~` stays `NULL`.
+#' @keywords internal
+#' @noRd
+.dw_run_yaml <- function(path) {
+	keep <- function(x) x
+	types <- c("bool#yes", "bool#no", "int", "int#hex", "int#oct", "int#base60", "float", "float#fix",
+	           "float#base60", "float#nan", "float#inf", "float#neginf", "timestamp#iso8601",
+	           "timestamp#spaced", "timestamp#ymd")
+	yaml::read_yaml(path, handlers = stats::setNames(rep(list(keep), length(types)), types))
+}
+
+#' Read the run plan into nodes, and find what is wrong with it
+#'
+#' @param file The plan file.
+#' @param root The repository root.
+#' @return A list: `file`, `root`, `code_root` (as written), `code_dir`
+#'   (absolute), `sectors` (the sector names, in plan order) and `nodes`
+#'   (one per sector and per domain, in plan order: a sector, then its
+#'   domains), and `errors`, the plan's problems as lines.
+#' @keywords internal
+#' @noRd
+.dw_run_read_plan <- function(file, root) {
+	errs <- character(0)
+	err <- function(where, msg) errs <<- c(errs, if (nzchar(where)) paste0(where, ": ", msg) else msg)
+	raw <- tryCatch(.dw_run_yaml(file), error = function(e) e)
+	if (inherits(raw, "error")) {
+		m <- sub("^\\([^)]*\\) ", "", conditionMessage(raw))
+		dup <- regmatches(m, regexpr("(?<=Duplicate map key: ')[^']*", m, perl = TRUE))
+		if (length(dup)) {
+			err("", sprintf("two siblings share the name \"%s\": two sectors, or two domains of one sector, have one name (a sector and a domain of another sector may share one)", dup))
+		} else {
+			err("", sprintf("the file is not valid YAML: %s", m))
+		}
+		return(list(file = file, root = root, nodes = list(), sectors = character(0), errors = errs))
+	}
+	if (!is.list(raw) || is.null(names(raw))) {
+		err("", "the file must be a map with `sectors:` (and, optionally, `code_root:`)")
+		return(list(file = file, root = root, nodes = list(), sectors = character(0), errors = errs))
+	}
+	extra <- setdiff(names(raw), c("code_root", "sectors"))
+	if (length(extra)) err("", sprintf("unknown top-level key%s %s (a plan has code_root and sectors)",
+	                                   if (length(extra) > 1) "s" else "", .dw_run_q(extra)))
+	code_root <- raw$code_root
+	if (is.null(code_root)) code_root <- "."
+	if (!is.character(code_root) || length(code_root) != 1L || !nzchar(code_root)) {
+		err("code_root", "must be one folder, relative to the repository root"); code_root <- "."
+	} else if (.dw_run_is_abs(code_root)) {
+		err("code_root", sprintf("must be relative to the repository root, so the plan can move: %s", code_root))
+	}
+	code_dir <- if (.dw_run_is_abs(code_root)) code_root else file.path(root, code_root)
+	if (!dir.exists(code_dir)) err("code_root", sprintf("the folder does not exist: %s", code_dir))
+	secs <- raw$sectors
+	if (!is.list(secs) || !length(secs) || is.null(names(secs))) {
+		err("sectors", "must be a map of the plan's sectors, such as `gn:` and `cpd:`, each with its parts")
+		return(list(file = file, root = root, code_root = code_root, code_dir = code_dir,
+		            nodes = list(), sectors = character(0), errors = errs))
+	}
+	is_map <- function(x) is.null(x) || (is.list(x) && !is.null(names(x)))
+	empty <- function(n) !length(c(n$steps, n$indicators, n$finish, n$compare, n$children))
+	nodes <- list()
+	ord <- character(0)                               # plan order: each sector, then its domains
+	for (s in names(secs)) {
+		x <- secs[[s]]
+		n <- .dw_run_read_node(x, s, NULL, err)
+		doms <- if (is.list(x) && !is.null(names(x))) x$domains else NULL
+		kids <- character(0)
+		if (!is.null(doms)) {
+			if (!is.list(doms) || is.null(names(doms))) {
+				err(s, "`domains` must be a map of the sector's domains, such as `cm:`, each with its parts")
+			} else {
+				for (dn in names(doms)) {
+					m <- .dw_run_read_node(doms[[dn]], s, dn, err)
+					if (is_map(doms[[dn]]) && empty(m)) {
+						err(m$id, "has nothing to run: give it steps, indicators, a finish or a compare block")
+					}
+					kids <- c(kids, m$id)
+					nodes[[m$id]] <- m
+				}
+			}
+		}
+		n$children <- kids
+		if (is_map(x) && empty(n)) err(s, "has nothing to run: give it steps, indicators, a finish, a compare block or domains")
+		nodes[[s]] <- n
+		ord <- c(ord, s, kids)
+	}
+	nodes <- nodes[ord]
+	# A code is made by one script in the whole plan.
+	codes <- unlist(lapply(nodes, function(n) vapply(n$indicators, `[[`, "", "code")), use.names = FALSE)
+	owner <- unlist(lapply(nodes, function(n) rep(n$id, length(n$indicators))), use.names = FALSE)
+	for (cd in unique(codes[duplicated(codes)])) {
+		err("", sprintf("the indicator %s is listed in more than one node (%s): a code is made by one per-indicator script",
+		                cd, paste(unique(owner[codes == cd]), collapse = ", ")))
+	}
+	list(file = file, root = root, code_root = code_root, code_dir = code_dir,
+	     sectors = names(secs), nodes = nodes, errors = errs)
+}
+
+#' Read one node of the plan: a sector, or a domain of one
+#'
+#' @param x The node as YAML gave it.
+#' @param sector,domain The node's sector, and its domain (`NULL` for a
+#'   sector).
+#' @param err The function that records a problem: `err(where, msg)`.
+#' @return The node: `id` (`"gn"`, `"cpd/cm"`), `sector`, `domain`,
+#'   `parent`, `setup`, `steps`, `finish` (character), `indicators` (a list
+#'   of `code`, `script`, `output`, `needs` and `cmp`), `compare` (a list of
+#'   entries) and `selects` (logical).
+#' @keywords internal
+#' @noRd
+.dw_run_read_node <- function(x, sector, domain, err) {
+	id <- if (is.null(domain)) sector else paste0(sector, "/", domain)
+	n <- list(id = id, sector = sector, domain = domain, parent = if (is.null(domain)) NULL else sector,
+	          setup = character(0), steps = character(0), finish = character(0),
+	          indicators = list(), compare = list(), selects = FALSE, children = character(0))
+	if (is.null(x)) return(n)
+	if (!is.list(x) || is.null(names(x))) {
+		err(id, "must be a map of its parts: setup, steps, indicators, finish, compare")
+		return(n)
+	}
+	allowed <- c(.dw_run_node_keys, if (is.null(domain)) "domains")
+	extra <- setdiff(names(x), allowed)
+	if (length(extra)) {
+		err(id, sprintf("unknown key%s %s (a %s has %s)", if (length(extra) > 1) "s" else "", .dw_run_q(extra),
+		                if (is.null(domain)) "sector" else "domain", paste(allowed, collapse = ", ")))
+	}
+	files <- function(k) {
+		v <- x[[k]]
+		if (is.null(v)) return(character(0))
+		if (is.list(v) && all(vapply(v, function(e) is.character(e) && length(e) == 1L, logical(1)))) v <- unlist(v)
+		if (!is.character(v) || anyNA(v) || !all(nzchar(v))) {
+			err(id, sprintf("`%s` must be a list of script paths, relative to code_root", k))
+			return(character(0))
+		}
+		v
+	}
+	n$setup <- files("setup"); n$steps <- files("steps"); n$finish <- files("finish")
+	if (!is.null(x$selects)) {
+		if (identical(x$selects, "indicators")) n$selects <- TRUE
+		else err(id, "`selects` can only be `indicators`: its steps read dw_run_indicators() and make only the codes asked for")
+	}
+	# One value of text, or NULL.
+	str1 <- function(e, k, where, required = FALSE) {
+		v <- e[[k]]
+		if (is.null(v)) { if (required) err(where, sprintf("has no `%s`", k)); return(NULL) }
+		if (!is.character(v) || length(v) != 1L || !nzchar(v)) { err(where, sprintf("`%s` must be one value", k)); return(NULL) }
+		v
+	}
+	strs <- function(e, k, where) {
+		v <- e[[k]]
+		if (is.null(v)) return(NULL)
+		if (is.list(v)) v <- unlist(v)
+		if (!is.character(v) || !length(v) || anyNA(v) || !all(nzchar(v))) { err(where, sprintf("`%s` must be a list of names", k)); return(NULL) }
+		v
+	}
+	# A comparison's settings, from an indicator entry or a compare entry.
+	cmp_of <- function(e, where, need_output) {
+		out <- if (need_output) str1(e, "output", where, required = TRUE) else NULL
+		ref <- str1(e, "reference", where, required = need_output)
+		by <- strs(e, "by", where)
+		if (!is.null(ref) && is.null(by) && is.null(e$by)) err(where, "has no `by`: the columns that identify a row in both files")
+		tol <- e$tol
+		if (!is.null(tol)) {
+			tol <- suppressWarnings(as.numeric(tol))
+			if (length(tol) != 1L || is.na(tol) || tol < 0) { err(where, "`tol` must be one number, 0 or more"); tol <- NULL }
+		}
+		list(output = out, reference = ref, by = by,
+		     numeric_value_cols = strs(e, "numeric_value_cols", where), value_cols = strs(e, "value_cols", where),
+		     tol = tol, label = if (need_output) str1(e, "label", where) else NULL,
+		     indicator_col = str1(e, "indicator_col", where))
+	}
+	inds <- x$indicators
+	if (!is.null(inds)) {
+		if (!is.list(inds) || !is.null(names(inds))) {
+			err(id, "`indicators` must be a list of entries, each {code: , script: , output: }")
+		} else {
+			for (i in seq_along(inds)) {
+				e <- inds[[i]]
+				where <- sprintf("%s: indicators[%d]", id, i)
+				if (!is.list(e) || is.null(names(e))) { err(where, "must be an entry {code: , script: , output: }"); next }
+				code <- str1(e, "code", where, required = TRUE)
+				if (!is.null(code)) where <- sprintf("%s: indicator %s", id, code)
+				extra <- setdiff(names(e), .dw_run_ind_keys)
+				if (length(extra)) err(where, sprintf("unknown key%s %s", if (length(extra) > 1) "s" else "", .dw_run_q(extra)))
+				script <- str1(e, "script", where, required = TRUE)
+				output <- str1(e, "output", where, required = TRUE)
+				cmp <- cmp_of(e, where, need_output = FALSE)
+				set <- intersect(names(e), c("by", "numeric_value_cols", "value_cols", "tol", "indicator_col"))
+				if (is.null(e$reference) && length(set)) {
+					err(where, sprintf("has comparison settings (%s) but no `reference`", paste(set, collapse = ", ")))
+				}
+				if (is.null(code) || is.null(script) || is.null(output)) next
+				n$indicators[[length(n$indicators) + 1L]] <- list(
+					code = code, script = script, output = output, needs = strs(e, "needs", where),
+					cmp = if (is.null(cmp$reference)) NULL else cmp)
+			}
+		}
+	}
+	codes <- vapply(n$indicators, `[[`, "", "code")
+	for (cd in unique(codes[duplicated(codes)])) err(id, sprintf("the indicator %s is listed twice", cd))
+	for (i in seq_along(n$indicators)) {
+		e <- n$indicators[[i]]
+		for (nd in e$needs) {
+			j <- match(nd, codes)
+			where <- sprintf("%s: indicator %s", id, e$code)
+			if (identical(nd, e$code)) err(where, "needs itself")
+			else if (is.na(j)) err(where, sprintf("needs %s, which is not an indicator of %s (`needs` names codes of the same node)", nd, id))
+			else if (j > i) err(where, sprintf("needs %s, which comes later in the list: list it earlier (the list order is the run order)", nd))
+		}
+	}
+	cmps <- x$compare
+	if (!is.null(cmps)) {
+		if (!is.list(cmps) || !is.null(names(cmps))) {
+			err(id, "`compare` must be a list of entries, each {output: , reference: , by: }")
+		} else {
+			for (i in seq_along(cmps)) {
+				e <- cmps[[i]]
+				where <- sprintf("%s: compare[%d]", id, i)
+				if (!is.list(e) || is.null(names(e))) { err(where, "must be an entry {output: , reference: , by: }"); next }
+				extra <- setdiff(names(e), .dw_run_cmp_keys)
+				if (length(extra)) err(where, sprintf("unknown key%s %s", if (length(extra) > 1) "s" else "", .dw_run_q(extra)))
+				cm <- cmp_of(e, where, need_output = TRUE)
+				if (!is.null(cm$output) && !is.null(cm$reference) && !is.null(cm$by)) n$compare[[length(n$compare) + 1L]] <- cm
+			}
+		}
+	}
+	n
+}
+
+#' The rules about files: every step and script exists and is `.R`
+#'
+#' Outputs are relative to the working-data root, steps to `code_root`.
+#'
+#' @param p The plan, from `.dw_run_read_plan()`.
+#' @return The problems, as lines.
+#' @keywords internal
+#' @noRd
+.dw_run_check_files <- function(p) {
+	errs <- character(0)
+	chk <- function(where, f) {
+		if (.dw_run_is_abs(f)) { errs <<- c(errs, sprintf("%s: %s: must be relative to code_root (%s)", where, f, p$code_root)); return() }
+		ext <- tolower(tools::file_ext(f))
+		if (ext == "do") {
+			errs <<- c(errs, sprintf("%s: %s: a Stata do-file; dw_run() runs R steps only, for now (#462, D9)", where, f))
+		} else if (ext != "r") {
+			errs <<- c(errs, sprintf("%s: %s: not an R script (.R)", where, f))
+		}
+		path <- file.path(p$code_dir, f)
+		if (!file.exists(path) || dir.exists(path)) errs <<- c(errs, sprintf("%s: %s: the file does not exist (%s)", where, f, path))
+	}
+	out_ok <- function(where, o) {
+		if (.dw_run_is_abs(o)) errs <<- c(errs, sprintf("%s: output %s: must be relative to the working-data root, dw_root(\"wrk\")", where, o))
+	}
+	for (n in p$nodes) {
+		for (k in c("setup", "steps", "finish")) for (f in n[[k]]) chk(sprintf("%s: %s", n$id, k), f)
+		for (e in n$indicators) { chk(sprintf("%s: indicator %s", n$id, e$code), e$script); out_ok(sprintf("%s: indicator %s", n$id, e$code), e$output) }
+		for (e in n$compare) out_ok(sprintf("%s: compare", n$id), e$output)
+	}
+	errs
+}
+
+#' Read the plan and stop on any of its problems
+#' @keywords internal
+#' @noRd
+.dw_run_plan_load <- function(file, root) {
+	p <- .dw_run_read_plan(file, root)
+	errs <- p$errors
+	if (length(p$nodes)) errs <- c(errs, .dw_run_check_files(p))
+	if (length(errs)) {
+		.dw_run_stop(sprintf("The run plan has %d problem%s, so nothing was run: %s",
+		                     length(errs), if (length(errs) > 1) "s" else "", file),
+		             lines = paste("-", errs),
+		             why = "a plan error found halfway would stop the run after some steps had written their outputs.",
+		             fix = "correct the plan, then call dw_run() again; dw_run(action = \"plan\") checks it and runs nothing.")
+	}
+	p$errors <- NULL
+	p
+}
+
+# ============================================================================
+# The selection: which nodes, and which codes
+# ============================================================================
+
+#' Resolve a call's selection against the plan
+#'
+#' Each selected node gets a mode: `"whole"` (all of it), `"setup"` (only
+#' its setup, for a domain or an indicator below it) or `"codes"` (some of
+#' its indicators: `scripts`, the per-indicator scripts to run with their
+#' `needs`, in list order; `shared`, the codes its shared steps make, read
+#' through `dw_run_indicators()`; `chosen`, the codes asked for). A
+#' selection the plan cannot run stops here, before anything runs.
+#'
+#' @param p The plan.
+#' @param sector,domain,indicator The selection, checked.
+#' @param action `"export"`, `"plan"` or `"load"`. A load may read a code
+#'   from a node that does not say `selects: indicators`.
+#' @return A list: `type` (`"whole"`, `"sector"`, `"domain"` or
+#'   `"indicator"`), and `nodes`, one entry per selected node id, in plan
+#'   order.
+#' @keywords internal
+#' @noRd
+.dw_run_select <- function(p, sector, domain, indicator, action) {
+	kids <- function(s) p$nodes[[s]]$children
+	dname <- function(id) sub("^[^/]*/", "", id)
+	if (!is.null(sector)) {
+		bad <- setdiff(sector, p$sectors)
+		if (length(bad)) {
+			.dw_run_stop(sprintf("%s %s not a sector of the run plan, so nothing was run.", .dw_run_q(bad),
+			                     if (length(bad) > 1) "are" else "is"),
+			             lines = sprintf("the plan's sectors: %s", paste(p$sectors, collapse = ", ")),
+			             why = "dw_run() runs only what the plan lists.",
+			             fix = sprintf("pass a sector the plan lists, or add the sector to %s.", p$file))
+		}
+		sector <- p$sectors[p$sectors %in% sector]
+	}
+	dom_ids <- NULL
+	if (!is.null(domain)) {
+		where_d <- function(d) {
+			ids <- unlist(lapply(p$sectors, kids))
+			hit <- ids[dname(ids) == d]
+			if (length(hit)) sprintf("%s is a domain of %s", d, paste(sub("/.*$", "", hit), collapse = ", ")) else sprintf("no sector of the plan has a domain %s", d)
+		}
+		if (is.null(sector) && is.null(indicator)) {
+			.dw_run_stop("`domain` needs `sector`, so nothing was run.",
+			             lines = vapply(domain, where_d, ""),
+			             why = "a domain name, such as wt, can belong to more than one sector.",
+			             fix = sprintf("name the sector too, for example dw_run(sector = \"<sector>\", domain = %s).",
+			                           if (length(domain) == 1) sprintf('"%s"', domain) else sprintf("c(%s)", .dw_run_q(domain))))
+		}
+		pool <- if (is.null(sector)) p$sectors else sector
+		ids <- unlist(lapply(pool, kids))
+		dom_ids <- ids[dname(ids) %in% domain]
+		missing <- setdiff(domain, dname(dom_ids))
+		if (length(missing)) {
+			.dw_run_stop(sprintf("%s %s not a domain of %s in the run plan, so nothing was run.", .dw_run_q(missing),
+			                     if (length(missing) > 1) "are" else "is", paste(pool, collapse = ", ")),
+			             lines = c(vapply(pool, function(s) sprintf("%s's domains: %s", s,
+			                       if (length(kids(s))) paste(dname(kids(s)), collapse = ", ") else "none"), ""),
+			                       vapply(missing, where_d, "")),
+			             why = "dw_run() runs a domain only when the plan lists it under the sector's `domains:`.",
+			             fix = "pass a domain the plan lists, or add it to the sector's `domains:` in the plan.")
+		}
+		if (!is.null(sector)) {
+			none <- sector[!vapply(sector, function(s) any(dname(kids(s)) %in% domain), logical(1))]
+			if (length(none)) {
+				.dw_run_stop(sprintf("%s %s none of the domains asked for (%s), so nothing was run.", .dw_run_q(none),
+				                     if (length(none) > 1) "have" else "has", paste(domain, collapse = ", ")),
+				             why = "with `domain`, each sector named runs only those of its domains.",
+				             fix = "run that sector in a call of its own, without `domain`.")
+			}
+		}
+	}
+	scope <- if (!is.null(dom_ids)) dom_ids
+		else if (!is.null(sector)) unlist(lapply(sector, function(s) c(s, kids(s))))
+		else names(p$nodes)
+	nodes <- list()
+	node_of <- function(id) list(mode = "whole", scripts = character(0), shared = character(0), chosen = character(0))
+	if (is.null(indicator)) {
+		if (!is.null(dom_ids)) {
+			for (id in dom_ids) {
+				s <- sub("/.*$", "", id)
+				if (is.null(nodes[[s]])) nodes[[s]] <- utils::modifyList(node_of(s), list(mode = "setup"))
+				nodes[[id]] <- node_of(id)
+			}
+			type <- "domain"
+		} else {
+			for (s in if (is.null(sector)) p$sectors else sector) for (id in c(s, kids(s))) nodes[[id]] <- node_of(id)
+			type <- if (is.null(sector)) "whole" else "sector"
+		}
+	} else {
+		type <- "indicator"
+		script_at <- stats::setNames(
+			as.character(unlist(lapply(p$nodes, function(n) rep(n$id, length(n$indicators))), use.names = FALSE)),
+			as.character(unlist(lapply(p$nodes, function(n) vapply(n$indicators, `[[`, "", "code")), use.names = FALSE)))
+		sel_txt <- paste(c(if (!is.null(sector)) sprintf("sector = %s", paste(sector, collapse = ", ")),
+		                   if (!is.null(domain)) sprintf("domain = %s", paste(domain, collapse = ", "))), collapse = ", ")
+		picks <- list()                                   # id -> list(scripts, shared)
+		add <- function(id, k, code) {
+			if (is.null(picks[[id]])) picks[[id]] <<- list(scripts = character(0), shared = character(0))
+			picks[[id]][[k]] <<- c(picks[[id]][[k]], code)
+		}
+		for (code in indicator) {
+			at <- script_at[names(script_at) == code]
+			if (length(at) && at[[1]] %in% scope) { add(at[[1]], "scripts", code); next }
+			if (length(at)) {
+				.dw_run_stop(sprintf("%s is a per-indicator script of %s, which is not in the selection (%s), so nothing was run.",
+				                     code, at[[1]], sel_txt),
+				             why = "dw_run() runs a code only within the sectors and domains asked for.",
+				             fix = sprintf("drop `sector` and `domain` (dw_run(indicator = \"%s\") finds its node), or name %s.", code, at[[1]]))
+			}
+			sel_nodes <- names(Filter(function(n) isTRUE(n$selects), p$nodes))
+			if (is.null(sector) && is.null(domain)) {
+				.dw_run_stop(sprintf("%s is not a per-indicator script in the run plan, so dw_run() cannot tell which node makes it; nothing was run.", code),
+				             lines = sprintf("nodes whose steps read dw_run_indicators() (selects: indicators): %s",
+				                             if (length(sel_nodes)) paste(sel_nodes, collapse = ", ") else "none"),
+				             why = "a code that a node's shared steps make is found through its node until the indicator register (#462) says which node makes it.",
+				             fix = sprintf("name its node: dw_run(sector = \"<sector>\", indicator = \"%s\"), or add it to the plan as a per-indicator script.", code))
+			}
+			cand <- if (action == "load") scope[vapply(scope, function(id) length(p$nodes[[id]]$compare) > 0, logical(1))]
+				else scope[vapply(scope, function(id) isTRUE(p$nodes[[id]]$selects), logical(1))]
+			named <- if (!is.null(dom_ids)) dom_ids else sector
+			if (!length(cand) && action == "load") {
+				.dw_run_stop(sprintf("%s is not a per-indicator script, and the plan lists no output for %s, so there is nothing to read it from.",
+				                     code, paste(named, collapse = ", ")),
+				             why = "action = \"load\" reads the outputs the plan lists: per-indicator outputs and the outputs of `compare:` blocks.",
+				             fix = "add a `compare:` block with the node's output to the plan, or read the file with dw_use().")
+			}
+			if (!length(cand)) {
+				call_sel <- if (!is.null(dom_ids)) sprintf("sector = \"%s\", domain = \"%s\"", sub("/.*$", "", dom_ids[1]), dname(dom_ids[1]))
+					else sprintf("sector = \"%s\"", named[1])
+				has_out <- any(vapply(scope, function(id) length(p$nodes[[id]]$compare) > 0, logical(1)))
+				load_txt <- if (has_out) sprintf("read the code from the deposit, dw_run(%s, indicator = \"%s\", action = \"load\")", call_sel, code)
+					else "add the node's output to a `compare:` block, so action = \"load\" can read the code from the deposit"
+				.dw_run_stop(sprintf("%s is not a per-indicator script, and %s %s not say `selects: indicators`, so its steps would make every code; nothing was run.",
+				                     code, paste(named, collapse = ", "), if (length(named) > 1) "do" else "does"),
+				             why = "a run of one indicator through steps that ignore the selection would make every indicator of the node (DW-Production #447).",
+				             fix = sprintf(paste0("run the whole node, dw_run(%s); or %s; or have the node's steps read ",
+				                                  "dw_run_indicators() and add `selects: indicators` to the node in the plan."),
+				                           call_sel, load_txt))
+			}
+			if (length(cand) > 1 && action != "load") {
+				.dw_run_stop(sprintf("%s could be made by more than one node that says `selects: indicators` (%s); nothing was run.",
+				                     code, paste(cand, collapse = ", ")),
+				             why = "dw_run() gives a code to one node's steps; without the indicator register (#462) it cannot tell which.",
+				             fix = sprintf("name the node's domain: dw_run(sector = \"%s\", domain = \"<domain>\", indicator = \"%s\").",
+				                           sub("/.*$", "", cand[1]), code))
+			}
+			for (id in cand) add(id, "shared", code)
+		}
+		for (id in names(p$nodes)) {
+			pk <- picks[[id]]
+			if (is.null(pk)) next
+			n <- p$nodes[[id]]
+			inds <- n$indicators
+			byc <- stats::setNames(inds, vapply(inds, `[[`, "", "code"))
+			need <- character(0)
+			grab <- function(cd) {
+				if (cd %in% need) return(invisible())
+				for (nd in byc[[cd]]$needs) grab(nd)
+				need <<- c(need, cd)
+			}
+			for (cd in pk$scripts) grab(cd)
+			s <- n$sector
+			if (!is.null(n$parent) && is.null(picks[[s]]) && is.null(nodes[[s]])) {
+				nodes[[s]] <- utils::modifyList(node_of(s), list(mode = "setup"))
+			}
+			nodes[[id]] <- list(mode = "codes", scripts = names(byc)[names(byc) %in% need],
+			                    shared = unique(pk$shared), chosen = unique(c(pk$scripts, pk$shared)))
+		}
+	}
+	list(type = type, nodes = nodes[intersect(names(p$nodes), names(nodes))])
+}
+
+# ============================================================================
+# The steps a call runs, in order
+# ============================================================================
+
+#' List the steps a selection runs, in order
+#'
+#' Per node: `setup`, `steps`, `indicators` (list order), then its domains,
+#' then `finish` and `compare` (plan section 3.6). A run of some
+#' indicators runs no `finish`, and compares only what it remade.
+#'
+#' @param p The plan.
+#' @param sel The selection, from `.dw_run_select()`.
+#' @return A list: `rows`, one list per step (`node`, `sector`, `kind`,
+#'   `step`, `file`, `code`, `output`, `indicators`, `scope_domain`,
+#'   `cmp`), and `notes`, one line per node with what was not run.
+#' @keywords internal
+#' @noRd
+.dw_run_build <- function(p, sel) {
+	rows <- list()
+	notes <- character(0)
+	# `after_finish`: a compare row of a whole node, which compares what its
+	# finish assembled, so it is skipped when the finish did not run.
+	add <- function(n, kind, step = NA_character_, code = NA_character_, output = NA_character_,
+	                indicators = NULL, scope_domain = NULL, cmp = NULL, after_finish = FALSE) {
+		rows[[length(rows) + 1L]] <<- list(
+			node = n$id, sector = n$sector, kind = kind, step = step,
+			file = if (kind %in% c("setup", "steps", "indicator", "finish")) file.path(p$code_dir, step) else NA_character_,
+			code = code, output = output, indicators = indicators, scope_domain = scope_domain, cmp = cmp,
+			after_finish = after_finish)
+	}
+	dname <- function(id) sub("^[^/]*/", "", id)
+	# A node's own part: its steps and indicators, in its mode.
+	own <- function(n, info, scope_domain) {
+		if (info$mode == "whole") {
+			for (f in n$steps) add(n, "steps", f, scope_domain = scope_domain)
+			for (e in n$indicators) add(n, "indicator", e$script, e$code, e$output, indicators = e$code,
+			                            scope_domain = scope_domain, cmp = e$cmp)
+		} else if (info$mode == "codes") {
+			if (length(info$shared)) for (f in n$steps) add(n, "steps", f, indicators = info$shared, scope_domain = scope_domain)
+			for (e in n$indicators) if (e$code %in% info$scripts) {
+				add(n, "indicator", e$script, e$code, e$output, indicators = e$code, scope_domain = scope_domain, cmp = e$cmp)
+			}
+		}
+	}
+	# A node's end: finish and compare, in its mode.
+	end <- function(n, info, scope_domain) {
+		if (info$mode == "whole") {
+			for (f in n$finish) add(n, "finish", f, scope_domain = scope_domain)
+			for (e in n$compare) add(n, "compare", step = e$output, output = e$output, scope_domain = scope_domain, cmp = e,
+			                         after_finish = length(n$finish) > 0)
+		} else if (info$mode == "codes") {
+			ran <- vapply(Filter(function(e) e$code %in% info$scripts, n$indicators), `[[`, "", "output")
+			skipped <- character(0)
+			for (e in n$compare) {
+				if (e$output %in% ran) {
+					add(n, "compare", step = e$output, output = e$output, scope_domain = scope_domain, cmp = e)
+				} else if (length(info$shared)) {
+					add(n, "compare", step = e$output, output = e$output, scope_domain = scope_domain, cmp = e,
+					    indicators = unique(c(info$shared, intersect(info$chosen, info$scripts))))
+				} else {
+					skipped <- c(skipped, e$output)
+				}
+			}
+			msg <- character(0)
+			if (length(n$finish)) {
+				call_sel <- if (is.null(n$domain)) sprintf("sector = \"%s\"", n$sector)
+					else sprintf("sector = \"%s\", domain = \"%s\"", n$sector, n$domain)
+				msg <- sprintf("its finish was not run (a run of some indicators), so its assembled output%s %s not remade; dw_run(%s) remakes %s.",
+				               if (length(n$compare) > 1) "s" else "", if (length(n$compare) > 1) "were" else "was", call_sel,
+				               if (length(n$compare) > 1) "them" else "it")
+			}
+			if (length(skipped)) msg <- c(msg, sprintf("not compared on this run: %s.", paste(skipped, collapse = ", ")))
+			if (length(msg)) notes <<- c(notes, paste0(n$id, ": ", paste(msg, collapse = " ")))
+		}
+	}
+	for (s in p$sectors) {
+		si <- sel$nodes[[s]]
+		if (is.null(si)) next
+		S <- p$nodes[[s]]
+		doms <- intersect(S$children, names(sel$nodes))
+		sd <- if (si$mode == "whole") NULL else dname(doms)
+		if (!length(sd)) sd <- NULL
+		under <- unique(unlist(lapply(c(s, doms), function(id) {
+			i <- sel$nodes[[id]]
+			if (i$mode == "codes") c(i$scripts, i$shared) else NULL
+		})))
+		sub_whole <- all(vapply(c(s, doms), function(id) sel$nodes[[id]]$mode != "codes", logical(1)))
+		for (f in S$setup) add(S, "setup", f, indicators = if (sub_whole) NULL else under, scope_domain = sd)
+		own(S, si, sd)
+		for (id in doms) {
+			di <- sel$nodes[[id]]
+			D <- p$nodes[[id]]
+			dcodes <- if (di$mode == "codes") unique(c(di$scripts, di$shared)) else NULL
+			for (f in D$setup) add(D, "setup", f, indicators = dcodes, scope_domain = D$domain)
+			own(D, di, D$domain)
+			end(D, di, D$domain)
+		}
+		end(S, si, sd)
+	}
+	list(rows = rows, notes = notes)
+}
+
+#' The steps as a data frame, for `action = "plan"` and the result
+#' @keywords internal
+#' @noRd
+.dw_run_rows_df <- function(rows) {
+	chr <- function(k) vapply(rows, function(r) { x <- r[[k]]; if (is.null(x) || !length(x)) NA_character_ else paste(x, collapse = ", ") }, "")
+	ref <- vapply(rows, function(r) if (is.null(r$cmp) || is.null(r$cmp$reference)) NA_character_ else r$cmp$reference, "")
+	data.frame(order = seq_along(rows), node = chr("node"), kind = chr("kind"), step = chr("step"),
+	           code = chr("code"), indicators = chr("indicators"), output = chr("output"),
+	           reference = ref, stringsAsFactors = FALSE)
+}
+
+#' One step as a line, for the plan and the log
+#' @keywords internal
+#' @noRd
+.dw_run_row_txt <- function(r) {
+	switch(r$kind,
+		indicator = paste0(r$step, " -> ", r$output, if (!is.null(r$cmp)) sprintf(" (compared with %s)", r$cmp$reference) else ""),
+		compare = paste0(r$output, " against ", r$cmp$reference,
+		                 if (length(r$indicators)) sprintf(" (only %s)", paste(r$indicators, collapse = ", ")) else ""),
+		paste0(r$step, if (r$kind %in% c("setup", "steps") && length(r$indicators))
+			sprintf("  [dw_run_indicators(): %s]", paste(r$indicators, collapse = ", ")) else ""))
+}
+
+# ============================================================================
+# Running a step, logging, comparing
+# ============================================================================
+
+#' Run one step, with its lines and `on_error`
+#'
+#' `"stop"`: the error is logged, then raised again unchanged, so
+#' `traceback()` shows where it happened. `"continue"`: the error and its
+#' call stack go into the log, and the step is marked failed.
+#'
+#' @param label The step, as the lines name it.
+#' @param fun A function of no arguments that runs the step.
+#' @param on_error `"stop"` or `"continue"`.
+#' @param lines `FALSE`: no Running and Completed lines (a comparison).
+#' @return A list: `ok`, `message` (the error's, or `NA`) and
+#'   `duration_s`.
+#' @keywords internal
+#' @noRd
+.dw_run_exec <- function(label, fun, on_error, lines = TRUE) {
+	ic <- .dw_run_icons
+	t0 <- Sys.time()
+	if (lines) .dw_run_say(paste(ic[["run"]], "Running", label))
+	dur <- function() round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1)
+	stack_lines <- function(calls) {
+		txt <- vapply(calls, function(cl) paste(deparse(cl, width.cutoff = 200L, nlines = 1L), collapse = ""), "")
+		paste0("     ", seq_along(txt), ": ", substr(txt, 1L, 200L))
+	}
+	fail <- function(e, calls) {
+		.dw_run_say(sprintf("%s Error in %s | Message: %s", ic[["err"]], label, conditionMessage(e)), always = TRUE)
+		if (length(calls)) {
+			.dw_run_say("   call stack (most recent last):", console = FALSE)
+			for (l in stack_lines(calls)) .dw_run_say(l, console = FALSE)
+		}
+	}
+	if (identical(on_error, "stop")) {
+		withCallingHandlers(fun(), error = function(e) {
+			fail(e, sys.calls())
+			.dw_run_ctx$stopped_at <- label
+		})
+	} else {
+		calls <- NULL
+		res <- tryCatch(withCallingHandlers(fun(), error = function(e) calls <<- sys.calls()),
+		                error = function(e) e)
+		if (inherits(res, "error")) {
+			fail(res, calls)
+			if (!is.null(.dw_run_ctx$log_con)) .dw_run_say("   the call stack is in the run log", console = TRUE)
+			return(list(ok = FALSE, message = conditionMessage(res), duration_s = dur()))
+		}
+	}
+	d <- dur()
+	if (lines) .dw_run_say(sprintf("%s Completed %s | Duration: %s seconds", ic[["ok"]], label, format(d, nsmall = 1)))
+	list(ok = TRUE, message = NA_character_, duration_s = d)
+}
+
+#' Where a comparison's reference is
+#'
+#' `canonical` is the same path under the canonical working-data root
+#' (`teamsWrkDataCanonical`); any other relative path is taken from that
+#' root too; an absolute path is used as it is.
+#' @return The path, or `NA` when the canonical root is not set.
+#' @keywords internal
+#' @noRd
+.dw_run_ref_path <- function(reference, output) {
+	if (.dw_run_is_abs(reference)) return(reference)
+	canon <- .dw_run_global_str("teamsWrkDataCanonical")
+	if (is.na(canon)) return(NA_character_)
+	file.path(canon, if (identical(reference, "canonical")) output else reference)
+}
+
+#' Log an output, then compare it, as the plan says
+#'
+#' The output is logged once per node a run. A comparison is not made, and
+#' is recorded as one that could not be checked, when the canonical root is
+#' not set or the output is its own reference (in producer mode the run
+#' writes the deposit, so `canonical` is the file just written).
+#'
+#' @param node The node id.
+#' @param output The output, relative to the working-data root.
+#' @param cmp The comparison's settings, or `NULL` to log only.
+#' @param indicators The codes to compare, or `NULL` for every row.
+#' @param v,d Verbose and debug.
+#' @return `NULL`, invisibly.
+#' @keywords internal
+#' @noRd
+.dw_run_log_compare <- function(node, output, cmp, indicators, v, d) {
+	ctx <- .dw_run_ctx
+	cur <- file.path(ctx$wrk, output)
+	key <- paste0(node, "|", normalizePath(cur, winslash = "/", mustWork = FALSE))
+	if (!(key %in% ctx$logged)) {
+		dw_log_output(cur, verbose = v, debug = d)
+		ctx$logged <- c(ctx$logged, key)
+	}
+	if (is.null(cmp) || !file.exists(cur)) return(invisible(NULL))
+	ref <- .dw_run_ref_path(cmp$reference, output)
+	skip <- function(title, why, fix) {
+		.dw_log_alert("dw_run", sprintf("COMPARE SKIPPED for %s: %s", basename(cur), title),
+		              c(sprintf("output: %s", cur), paste("Why:", why), paste("Fix:", fix)))
+		.dw_log_keep("problems", list(kind = "compare_skipped", label = basename(cur),
+		                              detail = sprintf("%s (%s)", title, if (is.na(ref)) cmp$reference else ref)),
+		             run_only = list(current = cur))
+		invisible(NULL)
+	}
+	if (is.na(ref)) {
+		return(skip("the canonical working-data root is not set",
+		            "`teamsWrkDataCanonical`, which the project profile sets, is where the reference is.",
+		            "source the project profile, or give the reference as an absolute path in the plan."))
+	}
+	if (.dw_same_file(cur, ref)) {
+		return(skip("the output is its own reference",
+		            "the run wrote the reference itself (in producer mode the output is the deposit), so a comparison would find no change whatever the data.",
+		            "check a rerun in reviewer mode, which writes to the sandbox and compares with the deposit."))
+	}
+	args <- list(current = cur, reference = ref, by = cmp$by, numeric_value_cols = cmp$numeric_value_cols,
+	             value_cols = cmp$value_cols, verbose = v, debug = d)
+	if (!is.null(cmp$tol)) args$tol <- cmp$tol
+	if (!is.null(cmp$label)) args$label <- cmp$label
+	if (length(indicators)) {
+		args$indicators <- indicators
+		if (!is.null(cmp$indicator_col)) args$indicator_col <- cmp$indicator_col
+	}
+	do.call(dw_log_compare, args)
+	invisible(NULL)
+}
+
+#' Whether a run that ended with `verdict` quits R
+#'
+#' Only an outermost run that was not clean, with `quit_on_failure`, in a
+#' session that is not interactive: RStudio is never closed, and a nested
+#' run never quits.
+#' @keywords internal
+#' @noRd
+.dw_run_should_quit <- function(verdict, quit_on_failure, nested, is_interactive = interactive()) {
+	isTRUE(quit_on_failure) && !isTRUE(nested) && !isTRUE(is_interactive) &&
+		!is.null(verdict) && !identical(verdict, "clean")
+}
+
+#' Quit R with an exit status (a function of its own, so tests can stand in)
+#' @keywords internal
+#' @noRd
+.dw_run_quit <- function(status) quit(save = "no", status = status, runLast = TRUE)
+
+# ============================================================================
+# Verdicts
+# ============================================================================
+
+#' The verdict of each node, and of the run
+#'
+#' A node's verdict is the worst of: errors (a step of the node failed),
+#' differs (a comparison found added, removed or changed rows), unverified
+#' (a comparison could not be made, or the node logged no output, or an
+#' output it logged was not compared) and clean. A node that only ran its
+#' setup, and kept no record, has no verdict.
+#'
+#' An output counts as compared when a comparison of the node read that
+#' file, or tried to and could not (that is counted as a problem), or, for a
+#' comparison of a data frame, carries the file's name as its label. A
+#' per-indicator output also counts as compared when the node's assembled
+#' file, an output of its `compare:` block, was compared on the run: its
+#' rows are in that file. An output logged with `dw_log_output(compare =
+#' FALSE)`, and not compared, is exempt: it is listed, with its note, and
+#' does not count against the node. A path logged twice counts as exempt
+#' only when neither record asks for a comparison.
+#'
+#' @param steps The run's steps, as a list of rows with `status`.
+#' @return A list: `nodes` (a data frame), `exempt` (a data frame: `node`,
+#'   `file`, `path`, `note` of each exempt output), `verdict`, and `errors`.
+#' @keywords internal
+#' @noRd
+.dw_run_verdicts <- function(steps) {
+	ids <- unique(c(vapply(steps, `[[`, "", "node"),
+	                unlist(lapply(c("outputs", "comparisons", "problems"), function(k)
+	                	vapply(.dw_run_state_read()[[k]], function(r) if (is.null(r$node)) NA_character_ else r$node, "")))))
+	ids <- ids[!is.na(ids)]
+	is_diff <- function(x) (x$summary$added + x$summary$removed + x$summary$changed) > 0
+	wrk <- .dw_run_ctx$wrk
+	has_wrk <- is.character(wrk) && length(wrk) == 1L && !is.na(wrk)
+	norm <- function(p) {
+		if (!length(p)) return(character(0))
+		n <- normalizePath(p, winslash = "/", mustWork = FALSE)
+		if (.Platform$OS.type == "windows") tolower(n) else n
+	}
+	# The file each record read, when it read one; the label of those that did not.
+	paths_of <- function(rs) unlist(lapply(rs, function(r) if (is.character(r$current) && length(r$current) == 1L) r$current),
+	                                use.names = FALSE)
+	labels_of <- function(rs) unlist(lapply(rs, function(r) if (is.null(r$current)) as.character(r$label)[1]),
+	                                 use.names = FALSE)
+	out <- list()
+	ex <- list()
+	for (id in ids) {
+		st <- Filter(function(r) identical(r$node, id), steps)
+		rec <- .dw_run_state_read(id)
+		n_out <- length(rec$outputs); n_cmp <- length(rec$comparisons); n_prob <- length(rec$problems)
+		n_diff <- sum(vapply(rec$comparisons, is_diff, logical(1)))
+		errors <- any(vapply(st, function(r) identical(r$status, "error"), logical(1)))
+		producing <- any(vapply(st, function(r) r$kind %in% c("steps", "indicator", "finish", "compare") &&
+		                        !identical(r$status, "skipped"), logical(1)))
+		if (!producing && !errors && !(n_out + n_cmp + n_prob)) next
+		# Every output the node logged, and whether it was compared.
+		tried <- c(rec$comparisons, rec$problems)
+		cmp_paths <- norm(paths_of(tried))
+		rel_of <- function(kind) unlist(lapply(Filter(function(r) identical(r$kind, kind), st), `[[`, "output"),
+		                                use.names = FALSE)
+		per_ind <- if (has_wrk) norm(file.path(wrk, rel_of("indicator"))) else character(0)
+		assembled <- if (has_wrk) norm(file.path(wrk, rel_of("compare"))) else character(0)
+		out_paths <- vapply(rec$outputs, function(r) as.character(r$path)[1], "")
+		covered <- norm(out_paths) %in% cmp_paths | basename(out_paths) %in% labels_of(tried) |
+			(any(assembled %in% cmp_paths) & norm(out_paths) %in% per_ind)
+		# Logged with compare = FALSE: not compared on purpose, unless another record of the path asks for it.
+		on_purpose <- vapply(rec$outputs, function(r) isFALSE(r$compare), logical(1))
+		left <- out_paths[!covered & !on_purpose]
+		left <- left[!duplicated(norm(left))]
+		n_left <- length(left)
+		keep <- !covered & on_purpose & !(norm(out_paths) %in% norm(left)) & !duplicated(norm(out_paths))
+		n_exempt <- sum(keep)
+		if (n_exempt) {
+			ex[[id]] <- data.frame(node = id, file = basename(out_paths[keep]), path = out_paths[keep],
+			                       note = vapply(rec$outputs[keep], function(r) as.character(r$note)[1], ""),
+			                       stringsAsFactors = FALSE)
+		}
+		left_txt <- if (n_left) paste0(paste(basename(utils::head(left, 3L)), collapse = ", "),
+		                               if (n_left > 3L) sprintf(" and %d more", n_left - 3L) else "")
+		reason <- c(if (errors) "a step failed",
+		            if (n_diff) sprintf("%d comparison%s differ%s", n_diff, if (n_diff > 1) "s" else "", if (n_diff > 1) "" else "s"),
+		            if (n_prob) sprintf("%d could not be checked", n_prob),
+		            if (!n_out) "logged no output" else if (!n_cmp) "compared nothing"
+		            else if (n_left) sprintf("%d output%s not compared: %s", n_left, if (n_left > 1) "s" else "", left_txt))
+		unverified <- n_prob > 0 || n_out == 0 || n_cmp == 0 || n_left > 0
+		verdict <- if (errors) "errors" else if (n_diff) "differs" else if (unverified) "unverified" else "clean"
+		out[[id]] <- data.frame(node = id, verdict = verdict, outputs = n_out, comparisons = n_cmp,
+		                        uncompared = n_left, exempt = n_exempt, differing = n_diff, problems = n_prob,
+		                        errors = errors, unverified = unverified,
+		                        reason = if (length(reason)) paste(reason, collapse = "; ") else "",
+		                        stringsAsFactors = FALSE)
+	}
+	nodes <- if (length(out)) do.call(rbind, out) else
+		data.frame(node = character(0), verdict = character(0), outputs = integer(0), comparisons = integer(0),
+		           uncompared = integer(0), exempt = integer(0), differing = integer(0), problems = integer(0),
+		           errors = logical(0), unverified = logical(0), reason = character(0), stringsAsFactors = FALSE)
+	rownames(nodes) <- NULL
+	exempt <- if (length(ex)) do.call(rbind, ex) else
+		data.frame(node = character(0), file = character(0), path = character(0), note = character(0),
+		           stringsAsFactors = FALSE)
+	rownames(exempt) <- NULL
+	errors <- any(vapply(steps, function(r) identical(r$status, "error"), logical(1)))
+	verdict <- if (errors) "errors" else if (any(nodes$differing > 0)) "differs"
+		else if (!nrow(nodes) || any(nodes$unverified)) "unverified" else "clean"
+	list(nodes = nodes, exempt = exempt, verdict = verdict, errors = errors)
+}
+
+#' Print the verdict, with the project conductor's wording
+#' @keywords internal
+#' @noRd
+.dw_run_say_verdict <- function(vv, notes) {
+	ic <- .dw_run_icons
+	st <- .dw_run_state_read()
+	is_diff <- function(x) (x$summary$added + x$summary$removed + x$summary$changed) > 0
+	nd <- sum(vapply(st$comparisons, is_diff, logical(1)))
+	.dw_run_say(sprintf("Run summary: %d output(s) created, %d comparison(s) logged, %d DIFFERING from canonical, %d UNVERIFIED (missing output / skipped or failed comparison)",
+	                    length(st$outputs), length(st$comparisons), nd, length(st$problems)), always = TRUE)
+	n <- vv$nodes
+	for (i in seq_len(nrow(n))) {
+		.dw_run_say(sprintf("   %s: %s (%d output(s), %d comparison(s)%s%s)", n$node[i], n$verdict[i], n$outputs[i],
+		                    n$comparisons[i], if (nzchar(n$reason[i])) paste0("; ", n$reason[i]) else "",
+		                    if (n$exempt[i] > 0) sprintf("; %d not compared on purpose", n$exempt[i]) else ""),
+		            always = TRUE)
+	}
+	ex <- vv$exempt
+	for (i in seq_len(nrow(ex))) {
+		.dw_run_say(sprintf("%s Not compared, on purpose: %s: %s -- %s", ic[["info"]], ex$node[i], ex$file[i], ex$note[i]),
+		            always = TRUE)
+	}
+	for (nt in notes) .dw_run_say(paste(ic[["info"]], nt), always = TRUE)
+	if (identical(vv$verdict, "clean")) {
+		.dw_run_say(paste(ic[["clean"]], if (nrow(ex))
+			sprintf("dw_run() completed -- every compared output reproduces the canonical reference; %d output(s) were not compared, on purpose (listed above).", nrow(ex))
+			else "dw_run() completed -- all outputs reproduce the canonical reference."), always = TRUE)
+		return(invisible(NULL))
+	}
+	bar <- strrep("!", 74)
+	.dw_run_say(bar, always = TRUE)
+	if (vv$errors) .dw_run_say(paste(ic[["err"]], "dw_run() completed WITH ERRORS -- see the messages above."), always = TRUE)
+	if (nd > 0) {
+		.dw_run_say(sprintf("%s  %d output(s) DIFFER from the canonical reference -- reproducibility SIGNAL (not a crash).", ic[["warn"]], nd), always = TRUE)
+		lbl <- vapply(Filter(is_diff, st$comparisons), function(x) as.character(x$label)[1], "")
+		.dw_run_say(paste("   differing:", paste(lbl, collapse = ", ")), always = TRUE)
+	}
+	if (length(st$problems)) {
+		.dw_run_say(sprintf("%s  %d output(s)/comparison(s) could NOT be evaluated (missing output / skipped or failed comparison) -- reproducibility UNVERIFIED.",
+		                    ic[["warn"]], length(st$problems)), always = TRUE)
+	}
+	quiet <- n$node[n$verdict == "unverified" & n$problems == 0 & (n$outputs == 0 | n$comparisons == 0)]
+	if (length(quiet)) {
+		.dw_run_say(sprintf("%s  %d node(s) logged no output or compared nothing (%s) -- reproducibility UNVERIFIED.",
+		                    ic[["warn"]], length(quiet), paste(quiet, collapse = ", ")), always = TRUE)
+	}
+	part <- n$outputs > 0 & n$comparisons > 0 & n$uncompared > 0
+	if (any(part)) {
+		.dw_run_say(sprintf("%s  %d output(s) were logged but not compared (%s) -- reproducibility UNVERIFIED.",
+		                    ic[["warn"]], sum(n$uncompared[part]), paste(n$node[part], collapse = ", ")), always = TRUE)
+	}
+	if (!nrow(n)) .dw_run_say(sprintf("%s  nothing was logged -- reproducibility UNVERIFIED.", ic[["warn"]]), always = TRUE)
+	.dw_run_say(sprintf("%s  See the flagged messages above and escalate to the sector lead.", ic[["warn"]]), always = TRUE)
+	.dw_run_say(bar, always = TRUE)
+	invisible(NULL)
+}
+
+# ============================================================================
+# The actions
+# ============================================================================
+
+#' The working-data root, or a stop
+#' @keywords internal
+#' @noRd
+.dw_run_wrk <- function() {
+	w <- .dw_run_global_str("teamsWrkData")
+	if (is.na(w)) {
+		.dw_run_stop("`teamsWrkData` is not set, so nothing was run.",
+		             why = "the outputs in the plan are relative to the working-data root, dw_root(\"wrk\"), which the project profile sets.",
+		             fix = "source the project profile, which sets teamsWrkData for this session's mode, then call dw_run() again.")
+	}
+	w
+}
+
+#' `action = "plan"`: print the steps, run nothing
+#' @keywords internal
+#' @noRd
+.dw_run_show_plan <- function(b, call_txt, p, checkout, v) {
+	df <- .dw_run_rows_df(b$rows)
+	if (v) {
+		lines <- c(sprintf("[cso_toolkit.dw_run] %s would run %d step(s), from %s; nothing was run:",
+		                   call_txt, nrow(df), p$file))
+		w <- max(c(4L, nchar(df$node)))
+		for (i in seq_along(b$rows)) {
+			r <- b$rows[[i]]
+			lines <- c(lines, sprintf("  %3d  %-*s %-9s %s", i, w, r$node, r$kind, .dw_run_row_txt(r)))
+		}
+		if (length(b$rows) && any(df$kind %in% c("indicator", "compare"))) {
+			lines <- c(lines, "  Every per-indicator output, and every output of a compare block, is logged with dw_log_output().")
+		}
+		for (nt in b$notes) lines <- c(lines, paste0("  Note: ", nt))
+		if (!is.null(checkout$note)) lines <- c(lines, paste0("  Note: ", checkout$note))
+		for (l in lines) message(l)
+	}
+	invisible(df)
+}
+
+#' `action = "load"`: read the selection's deposited outputs
+#'
+#' For a node asked for whole, its `compare:` outputs, or else its
+#' per-indicator outputs; for some codes, each code's own output, or the
+#' rows of those codes in the node's `compare:` outputs. Read with
+#' [dw_use()], which in reviewer mode reads the canonical deposit.
+#' @keywords internal
+#' @noRd
+.dw_run_load <- function(p, sel, v, d) {
+	wrk <- .dw_run_wrk()
+	reads <- list()                                   # output -> list(codes, col); codes NULL = whole
+	want <- function(output, codes = NULL, col = "INDICATOR") {
+		r <- reads[[output]]
+		if (is.null(r)) { reads[[output]] <<- list(codes = codes, col = col, whole = is.null(codes)); return() }
+		reads[[output]] <<- list(codes = unique(c(r$codes, codes)), col = r$col, whole = r$whole || is.null(codes))
+	}
+	empty <- character(0)
+	for (id in names(sel$nodes)) {
+		info <- sel$nodes[[id]]
+		n <- p$nodes[[id]]
+		if (info$mode == "whole") {
+			outs <- if (length(n$compare)) vapply(n$compare, `[[`, "", "output") else vapply(n$indicators, `[[`, "", "output")
+			if (!length(outs) && (length(n$steps) || length(n$finish))) empty <- c(empty, id)
+			for (o in outs) want(o)
+		} else if (info$mode == "codes") {
+			for (e in n$indicators) if (e$code %in% info$chosen) want(e$output)
+			if (length(info$shared)) for (e in n$compare) {
+				want(e$output, info$shared, if (is.null(e$indicator_col)) "INDICATOR" else e$indicator_col)
+			}
+		}
+	}
+	if (length(empty)) {
+		.dw_run_warn(sprintf("The plan lists no output for %s, so nothing of %s was read.", paste(empty, collapse = ", "),
+		                     if (length(empty) > 1) "them" else "it"),
+		             why = "action = \"load\" reads the outputs the plan lists: per-indicator outputs and the outputs of `compare:` blocks.",
+		             fix = "add a `compare:` block with the node's outputs to the plan.")
+	}
+	if (!length(reads)) {
+		.dw_run_stop("The selection has no output in the plan to read.",
+		             why = "action = \"load\" reads the outputs the plan lists: per-indicator outputs and the outputs of `compare:` blocks.",
+		             fix = "add the outputs to the plan, or read the files with dw_use().")
+	}
+	frames <- list()
+	for (o in names(reads)) {
+		r <- reads[[o]]
+		x <- as.data.frame(dw_use(file.path(wrk, o), verbose = v, debug = d))
+		if (!r$whole) {
+			if (!(r$col %in% names(x))) {
+				.dw_run_stop(sprintf("%s has no column %s, so the rows of %s cannot be picked.", o, r$col, paste(r$codes, collapse = ", ")),
+				             why = "the codes' rows are picked by the column that holds the indicator codes.",
+				             fix = "set `indicator_col` in the plan's compare entry for this output.")
+			}
+			x <- x[as.character(x[[r$col]]) %in% r$codes, , drop = FALSE]
+			if (!nrow(x)) {
+				.dw_run_warn(sprintf("%s has no row of %s.", o, paste(r$codes, collapse = ", ")),
+				             why = "the deposited file holds none of those codes.",
+				             fix = "check the codes, and that the node makes them.")
+			}
+		}
+		.dw_dbg("dw_run", sprintf("load: %s, %d rows", o, nrow(x)), d = d)
+		frames[[o]] <- x
+	}
+	out <- dplyr::bind_rows(frames)
+	.dw_msg("dw_run", sprintf("Loaded %d row(s) from %d file(s): %s", nrow(out), length(frames),
+	                          paste(names(frames), collapse = ", ")), v = v)
+	out
+}
+
+#' The rows a run of some indicators just made, read where they were written
+#'
+#' Not through [dw_use()]: in reviewer mode it would return the canonical
+#' copy, not the rows just made.
+#' @keywords internal
+#' @noRd
+.dw_run_fresh_rows <- function(p, sel, steps, v) {
+	failed <- unique(vapply(Filter(function(r) !identical(r$status, "ok"), steps), `[[`, "", "node"))
+	frames <- list()
+	for (id in names(sel$nodes)) {
+		info <- sel$nodes[[id]]
+		if (info$mode != "codes" || id %in% failed) next
+		n <- p$nodes[[id]]
+		for (e in n$indicators) if (e$code %in% info$chosen) {
+			f <- file.path(.dw_run_ctx$wrk, e$output)
+			x <- tryCatch(as.data.frame(data.table::fread(f, showProgress = FALSE)), error = function(e) NULL)
+			if (!is.null(x)) { frames[[f]] <- x; .dw_msg("dw_run", sprintf("Fresh rows of %s: %d, read from %s (the file just written)", e$code, nrow(x), f), v = v) }
+		}
+		if (length(info$shared)) for (e in n$compare) {
+			f <- file.path(.dw_run_ctx$wrk, e$output)
+			col <- if (is.null(e$indicator_col)) "INDICATOR" else e$indicator_col
+			x <- tryCatch(as.data.frame(data.table::fread(f, showProgress = FALSE)), error = function(e) NULL)
+			if (is.null(x) || !(col %in% names(x))) next
+			x <- x[as.character(x[[col]]) %in% info$shared, , drop = FALSE]
+			frames[[f]] <- x
+			.dw_msg("dw_run", sprintf("Fresh rows of %s: %d, read from %s (the file just written)",
+			                          paste(info$shared, collapse = ", "), nrow(x), f), v = v)
+		}
+	}
+	if (!length(frames)) return(NULL)
+	tryCatch(dplyr::bind_rows(frames), error = function(e) {
+		.dw_msg("dw_run", "The fresh rows are in files whose columns do not bind into one frame; `rows` is a list of them, by file.", v = v)
+		frames
+	})
+}
+
+#' Clear the run: the selection, the log, the `log_message()` binding,
+#' the working folder and the run state
+#'
+#' Called by `on.exit()` of the outermost run, whatever way it ends, and
+#' before a quit (which runs no `on.exit()`). Doing it twice is harmless.
+#' @keywords internal
+#' @noRd
+.dw_run_cleanup <- function() {
+	ctx <- .dw_run_ctx
+	if (!isTRUE(ctx$depth > 0)) return(invisible(NULL))
+	if (!isTRUE(ctx$finished)) {
+		at <- if (is.null(ctx$stopped_at)) "" else sprintf(" at %s", ctx$stopped_at)
+		.dw_run_say(sprintf("%s dw_run() stopped%s: the error is raised again; the objects the steps made are in the global environment.",
+		                    .dw_run_icons[["err"]], at), always = TRUE)
+		if (!is.null(ctx$log_file)) .dw_run_say(paste(.dw_run_icons[["log"]], "Log saved to:", ctx$log_file), always = TRUE)
+	}
+	genv <- globalenv()
+	if (isTRUE(ctx$bound_log_message) && exists("log_message", envir = genv, inherits = FALSE) &&
+	    identical(get("log_message", envir = genv), ctx$log_fn)) {
+		if (isTRUE(ctx$had_log_message)) assign("log_message", ctx$old_log_message, envir = genv)
+		else rm(list = "log_message", envir = genv)
+	}
+	if (!is.null(ctx$log_con)) try(close(ctx$log_con), silent = TRUE)
+	if (!is.null(ctx$old_wd)) try(setwd(ctx$old_wd), silent = TRUE)
+	.dw_run_state_clear()
+	seen <- ctx$scope_seen
+	rm(list = ls(ctx, all.names = TRUE), envir = ctx)
+	if (!is.null(seen)) ctx$scope_seen <- seen
+	invisible(NULL)
+}
+
+#' `action = "export"`: run the steps, log, compare, give the verdict
+#' @keywords internal
+#' @noRd
+.dw_run_export <- function(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d) {
+	ctx <- .dw_run_ctx
+	ic <- .dw_run_icons
+	nested <- isTRUE(ctx$depth > 0)
+	if (identical(.try_get("dw_mode"), "producer")) {
+		shared <- unlist(lapply(sel$nodes, `[[`, "shared"))
+		if (length(shared)) {
+			.dw_run_stop(sprintf("In producer mode, %s cannot be made on %s own: %s made by a node's shared steps; nothing was run.",
+			                     paste(unique(shared), collapse = ", "), if (length(shared) > 1) "their" else "its",
+			                     if (length(shared) > 1) "they are" else "it is"),
+			             why = "the filtered steps would write a file with only these codes over the full one in the canonical deposit (#462, D5).",
+			             fix = "rerun them in reviewer mode, which writes to the sandbox; read them with action = \"load\"; or run the whole node.")
+		}
+	}
+	wrk <- .dw_run_wrk()
+	if (nested) {
+		running <- c(ctx$stack, ctx$node)
+		again <- intersect(names(Filter(function(i) i$mode != "setup", sel$nodes)), running)
+		if (length(again)) {
+			.dw_run_stop(sprintf("A dw_run() inside a step of %s runs %s again, which would never end; nothing was run.",
+			                     ctx$node, paste(again, collapse = ", ")),
+			             why = "a step that runs its own node runs itself again, and again.",
+			             fix = "in the step, run other nodes only, or move the step out of the node.")
+		}
+		saved <- mget(c("node", "sector", "codes", "scope_domain", "stack"), envir = ctx, ifnotfound = list(NULL))
+		ctx$stack <- running
+		ctx$depth <- ctx$depth + 1L
+		on.exit({
+			for (k in names(saved)) assign(k, saved[[k]], envir = ctx)
+			ctx$depth <- ctx$depth - 1L
+			.dw_run_state_set_node(saved$node)
+		}, add = TRUE)
+	} else {
+		ctx$depth <- 1L
+		ctx$steps <- list()
+		ctx$logged <- character(0)
+		ctx$finished <- FALSE
+		ctx$quiet <- !v
+		ctx$wrk <- wrk
+		on.exit(.dw_run_cleanup(), add = TRUE)
+		.dw_run_state_activate()
+		ctx$old_wd <- setwd(root)
+		br <- .dw_run_global_str("repoBranch")
+		cm <- .dw_run_global_str("repoCommit")
+		if (is.na(br) || is.na(cm)) {
+			git <- .dw_git_info(file.path(root, ".git"))
+			if (is.na(br)) br <- git$branch
+			if (is.na(cm) && !is.na(git$commit)) cm <- substr(git$commit, 1L, 7L)
+		}
+		user <- .dw_run_global_str("USERNAME")
+		if (is.na(user)) user <- .dw_current_user()
+		if (!isFALSE(log_file)) {
+			if (is.null(log_file)) {
+				log_file <- file.path(root, "logs", sprintf("dw_run_%s_%s.txt",
+				                                            .dw_run_safe_name(if (is.na(br)) "nobranch" else br),
+				                                            .dw_run_safe_name(user)))
+			} else if (!.dw_run_is_abs(log_file)) {
+				log_file <- file.path(root, log_file)
+			}
+			dir.create(dirname(log_file), recursive = TRUE, showWarnings = FALSE)
+			ctx$log_con <- file(log_file, open = "wt", encoding = "UTF-8")
+			ctx$log_file <- log_file
+		}
+		# The run's own log_message(), whatever is there: a project conductor's,
+		# left from a run that has ended, writes to a closed log, and R gives
+		# that log's connection number to the next file it opens, so its lines
+		# would go into another file. What was there is put back at the end.
+		genv <- globalenv()
+		ctx$had_log_message <- exists("log_message", envir = genv, inherits = FALSE)
+		if (ctx$had_log_message) ctx$old_log_message <- get("log_message", envir = genv, inherits = FALSE)
+		ctx$log_fn <- .dw_run_log_message
+		assign("log_message", ctx$log_fn, envir = genv)
+		ctx$bound_log_message <- TRUE
+		.dw_run_say(sprintf("%s Starting %s", ic[["start"]], call_txt), always = TRUE)
+		mode <- .dw_run_global_str("dw_mode")
+		.dw_run_say(sprintf("Branch: %s | Commit: %s | User: %s | Mode: %s | R: %s | Plan: %s",
+		                    if (is.na(br)) "unknown" else br, if (is.na(cm)) "unknown" else cm,
+		                    user, if (is.na(mode)) "not set" else mode, getRversion(), p$file))
+		if (!is.null(checkout$note)) .dw_run_say(paste(ic[["info"]], "Note:", checkout$note))
+	}
+	mine <- integer(0)
+	own_failed <- character(0); child_failed <- character(0); finish_ran <- character(0)
+	last_node <- ""
+	for (r in b$rows) {
+		n <- p$nodes[[r$node]]
+		if (!identical(r$node, last_node)) {
+			.dw_run_say(sprintf("=== %s %s ===", if (is.null(n$domain)) "Sector" else "Domain", r$node))
+			last_node <- r$node
+		}
+		skip <- if (r$node %in% own_failed) "an earlier step of this node failed"
+			else if (!is.null(n$parent) && n$parent %in% own_failed) sprintf("a step of %s failed", n$parent)
+			else if (r$kind == "finish" && r$node %in% child_failed) "a domain of this sector failed"
+			else if (isTRUE(r$after_finish) && !(r$node %in% finish_ran)) "its finish did not run"
+			else NULL
+		row <- c(r[c("node", "kind", "step", "code", "output")], list(indicators = r$indicators, status = "skipped",
+		         duration_s = NA_real_, message = if (is.null(skip)) NA_character_ else skip))
+		i <- length(ctx$steps) + 1L
+		ctx$steps[[i]] <- row
+		mine <- c(mine, i)
+		if (!is.null(skip)) {
+			.dw_run_say(sprintf("   skipped %s %s: %s", r$kind, .dw_run_row_txt(r), skip))
+			next
+		}
+		ctx$node <- r$node; ctx$sector <- r$sector; ctx$codes <- r$indicators; ctx$scope_domain <- r$scope_domain
+		.dw_run_state_set_node(r$node)
+		ctx$steps[[i]]$status <- "running"
+		res <- if (r$kind == "compare") {
+			.dw_run_exec(r$output, function() .dw_run_log_compare(r$node, r$output, r$cmp, r$indicators, v, d),
+			             on_error, lines = FALSE)
+		} else {
+			file <- r$file
+			.dw_run_exec(r$step, function() source(file, local = globalenv()), on_error)
+		}
+		if (res$ok && r$kind == "indicator") {
+			res2 <- .dw_run_exec(r$output, function() .dw_run_log_compare(r$node, r$output, r$cmp, NULL, v, d),
+			                     on_error, lines = FALSE)
+			if (!res2$ok) res <- res2
+		}
+		ctx$steps[[i]]$status <- if (res$ok) "ok" else "error"
+		ctx$steps[[i]]$duration_s <- res$duration_s
+		ctx$steps[[i]]$message <- res$message
+		if (!res$ok) {
+			own_failed <- c(own_failed, r$node)
+			if (!is.null(n$parent)) child_failed <- c(child_failed, n$parent)
+		} else if (r$kind == "finish") {
+			finish_ran <- c(finish_ran, r$node)
+		}
+	}
+	ctx$node <- NULL; ctx$codes <- NULL; ctx$sector <- NULL; ctx$scope_domain <- NULL
+	.dw_run_state_set_node(NULL)
+	to_df <- function(rows) {
+		if (!length(rows)) return(data.frame(order = integer(0), node = character(0), kind = character(0),
+		                                     step = character(0), code = character(0), indicators = character(0),
+		                                     output = character(0), status = character(0), duration_s = numeric(0),
+		                                     message = character(0), stringsAsFactors = FALSE))
+		chr <- function(k) vapply(rows, function(r) { x <- r[[k]]; if (is.null(x) || !length(x)) NA_character_ else paste(x, collapse = ", ") }, "")
+		data.frame(order = seq_along(rows), node = chr("node"), kind = chr("kind"), step = chr("step"), code = chr("code"),
+		           indicators = chr("indicators"), output = chr("output"), status = chr("status"),
+		           duration_s = vapply(rows, function(r) as.numeric(r$duration_s), 0), message = chr("message"),
+		           stringsAsFactors = FALSE)
+	}
+	if (nested) {
+		return(invisible(list(call = call_txt, action = "export", nested = TRUE,
+		                      steps = to_df(ctx$steps[mine]), verdict = NULL)))
+	}
+	vv <- .dw_run_verdicts(ctx$steps)
+	rows <- if (sel$type == "indicator") .dw_run_fresh_rows(p, sel, ctx$steps, v) else NULL
+	.dw_run_say_verdict(vv, b$notes)
+	recs <- lapply(stats::setNames(vv$nodes$node, vv$nodes$node), .dw_run_state_read)
+	# One sector ran: the project profile's run summary, as the project
+	# conductor writes it, from its globals set to this run's records.
+	ran <- unique(vapply(Filter(function(r) !identical(r$status, "skipped"), ctx$steps), function(r) sub("/.*$", "", r$node), ""))
+	if (length(ran) == 1L && exists("dw_run_summary", envir = globalenv(), mode = "function")) {
+		st <- .dw_run_state_read()
+		genv <- globalenv()
+		set <- list(dw_created_files = as.character(vapply(st$outputs, `[[`, "", "path")),
+		            dw_output_records = st$outputs, dw_compare_log = st$comparisons, dw_repro_problems = st$problems)
+		for (k in names(set)) if (exists(k, envir = genv, inherits = FALSE)) assign(k, set[[k]], envir = genv)
+		js <- tryCatch(get("dw_run_summary", envir = genv)(ran),
+		               error = function(e) { .dw_run_say(paste(ic[["warn"]], "run-summary JSON failed for", ran, "--", conditionMessage(e)), always = TRUE); NULL })
+		if (!is.null(js)) .dw_run_say(paste(ic[["json"]], "Run summary JSON:", js))
+	}
+	if (!is.null(ctx$log_file)) .dw_run_say(paste(ic[["log"]], "Log saved to:", ctx$log_file), always = TRUE)
+	res <- list(call = call_txt, action = "export", nested = FALSE, steps = to_df(ctx$steps),
+	            nodes = vv$nodes, exempt = vv$exempt, records = recs,
+	            warnings = stats::setNames(integer(0), character(0)),
+	            verdict = vv$verdict, rows = rows, notes = b$notes,
+	            log_file = if (is.null(ctx$log_file)) NULL else ctx$log_file)
+	ctx$finished <- TRUE
+	.dw_run_cleanup()
+	if (.dw_run_should_quit(vv$verdict, quit_on_failure, nested = FALSE)) .dw_run_quit(1L)
+	invisible(res)
+}
+
+#' The call, as text, for the lines
+#' @keywords internal
+#' @noRd
+.dw_run_call_txt <- function(sector, domain, indicator, action) {
+	one <- function(k, x) if (is.null(x)) NULL else if (length(x) == 1) sprintf('%s = "%s"', k, x)
+		else sprintf("%s = c(%s)", k, .dw_run_q(x))
+	a <- c(one("sector", sector), one("domain", domain), one("indicator", indicator),
+	       if (action != "export") sprintf('action = "%s"', action))
+	sprintf("dw_run(%s)", paste(a, collapse = ", "))
+}
+
+# ============================================================================
+# The public functions
+# ============================================================================
+
+#' Run any part of the pipeline from the run plan
+#'
+#' One function for every level of a repository's pipeline: the whole of
+#' it, one sector, one domain of a sector, some indicators, or one
+#' indicator, the same way at each level, in RStudio or unattended. It runs
+#' what the run plan (`run_plan.yml`) lists for the selection, logs and
+#' compares the outputs the plan names, and gives a verdict for each node
+#' (a sector, or a domain of one) and for the run. It can also read what
+#' was deposited instead of running (`action = "load"`), and list what a
+#' call would run without running it (`action = "plan"`). It is the
+#' function that will replace the project conductor's `run_r()` lines.
+#'
+#' @section The plan file:
+#' The plan is a YAML file whose paths are relative to the repository
+#' root: `code_root` (default the root itself), and `sectors:`, a map of
+#' nodes. A node has up to five parts, and a sector may also have
+#' `domains:`, a map of nodes of its own:
+#' * `setup`: scripts that run whenever anything under the node runs;
+#' * `steps`: the node's own work (multi-indicator scripts, or an existing
+#'   sector conductor as one step);
+#' * `indicators`: one entry per per-indicator script,
+#'   `{code: , script: , output: }`, run in list order; `needs` names codes
+#'   of the same node that must run first; `reference`, `by` and the other
+#'   settings of a `compare:` entry, when the output is to be compared too;
+#' * `finish`: the assembly, after a full run of the node, only if no domain
+#'   of it failed;
+#' * `compare`: the outputs `dw_run()` logs and compares itself after the
+#'   node has run, each `{output: , reference: , by: }`, optionally with
+#'   `numeric_value_cols`, `value_cols`, `tol`, `label` and
+#'   `indicator_col`.
+#'
+#' Steps and scripts are relative to `code_root`; outputs to the
+#' working-data root ([dw_root()] `"wrk"`). `reference: canonical` is the
+#' same output in the canonical deposit (`teamsWrkDataCanonical`); another
+#' relative path is taken from that root, an absolute one as it is. A node
+#' that says `selects: indicators` has steps that read
+#' [dw_run_indicators()] and make only the codes asked for, so those codes
+#' can be selected one or several at a time. The toolkit's template is
+#' `templates/metadata/run_plan.yml`.
+#'
+#' @section What runs:
+#' \tabular{ll}{
+#'   Selection \tab Runs \cr
+#'   whole \tab every sector, in plan order \cr
+#'   sector \tab its `setup`, `steps` and `indicators`, each domain in order,
+#'     its `finish` (if no domain failed), its `compare` \cr
+#'   domain \tab the sector's `setup`, then the domain's `setup`, `steps`,
+#'     `indicators`, `finish` and `compare` \cr
+#'   an indicator with its own script \tab the `setup` of its sector and
+#'     domain, the scripts of its `needs`, then its script; no `finish` \cr
+#'   an indicator made by shared steps \tab the sector's `setup`, then the
+#'     node's `setup` and `steps`, with [dw_run_indicators()] giving the
+#'     codes; no `finish`; the `compare` entries for those codes only \cr
+#' }
+#' Several values of one argument run node by node: each node's `setup`
+#' runs once. Steps run with [source()] in the global environment, as the
+#' project conductor runs its sector conductors, from the repository root.
+#' After an `export` of some indicators, the result holds their fresh rows,
+#' read from the files just written, not through [dw_use()], which in
+#' reviewer mode would return the canonical copy.
+#'
+#' @section What stops a run before it starts:
+#' * the project profile is not loaded (`projectFolder` is not set);
+#' * the checkout moved since the project profile was sourced: its
+#'   `repoBranch` and `repoCommit` against the checkout now (`export` and
+#'   `plan`; a profile that sets neither gets a note, and the check is
+#'   skipped);
+#' * a plan error: the file is missing or not valid YAML, a step or script
+#'   is missing or is not an `.R` file (a `.do` file is refused for now),
+#'   two siblings share a name, a code is listed twice, a `needs` code is
+#'   not an earlier indicator of the same node, a `compare` entry has no
+#'   `output`, `reference` or `by`, or a key is unknown;
+#' * a selection the plan cannot run: a sector or domain the plan does not
+#'   list, `domain` without `sector`, or a code that is neither a
+#'   per-indicator script nor made by the steps of a node that says
+#'   `selects: indicators` (the message names the node and the calls that
+#'   work: the whole node, or `action = "load"`);
+#' * in producer mode, a code made by a node's shared steps: the filtered
+#'   steps would write a partial file into the canonical deposit.
+#'
+#' @section The console, the log and the verdict:
+#' Each step prints `[time] ` and `Running <step>`, then
+#' `Completed <step> | Duration` or `Error in <step> | Message`, marked with
+#' the icons of "Reading the console" in the handbook, each node a heading
+#' line, and the run a start line. The lines go to the console with
+#' [message()] and to the run log. While a run is on, the run binds its own
+#' `log_message()` in the global environment, so scripts that call it, and
+#' [dw_log_output()] and [dw_log_compare()], write into the run log. A
+#' `log_message()` that was there before, such as the one a project
+#' conductor left when it ended, is put back at the end.
+#'
+#' The verdict, for each node and for the run, is the worst of four:
+#' * errors: a step failed;
+#' * differs: a comparison found added, removed or changed rows;
+#' * unverified: a comparison could not be made, or the node ran and
+#'   logged no output, or logged an output that it did not compare;
+#' * clean: every output that was logged was compared, and none differs.
+#'
+#' An output counts as compared when a comparison read that file, or, for a
+#' comparison of a data frame, has the file's name as its `label`. A
+#' per-indicator output also counts as compared when its node's assembled
+#' file, an output of the node's `compare:` block, was compared on the run.
+#' An output logged with `dw_log_output(compare = FALSE)`, whose `note` says
+#' why, is not compared on purpose: it does not count against its node, and
+#' the summary lists it with its note. A node must still compare at least
+#' one output to be clean.
+#'
+#' A `dw_run()` called inside a step uses the run's log and records, gives
+#' no verdict and never quits. Whatever way a run ends, the selection and
+#' the log connection are cleared and `log_message()` is put back as it
+#' was, so a later [source()] of a step never inherits a selection. When
+#' one sector ran and the project profile defines `dw_run_summary()`, it is
+#' called, after the profile's four record globals (those it created) are
+#' set to this run's records.
+#'
+#' @param sector,domain,indicator Character or `NULL`. The selection: one
+#'   value or several each, and `NULL` for everything. `domain` needs
+#'   `sector`, unless `indicator` finds it. `dw_run()` never reads the
+#'   selection from environment variables.
+#' @param action One of `"export"` (the default: run the selection),
+#'   `"load"` (run nothing; read the selection's deposited outputs with
+#'   [dw_use()]: a node's `compare:` outputs, or else its per-indicator
+#'   outputs, and for some codes only their rows; write nothing) or
+#'   `"plan"` (the dry run: check, print the steps `export` would run, run
+#'   nothing).
+#' @param on_error `"stop"` (the default in an interactive session) logs a
+#'   failed step's error, then raises it again, so [traceback()] works and
+#'   the objects the steps made are still in the session. `"continue"`
+#'   (the default otherwise) writes the error and its call stack into the
+#'   log, ends that node, and goes on with the next domain or sector.
+#' @param plan Character or `NULL`. The plan file. `NULL` takes the project
+#'   profile's `dw_run_plan`, else `run_plan.yml` in the repository root
+#'   (`projectFolder`); a relative path is taken from that root.
+#' @param log_file `NULL` (the default) writes the run log to
+#'   `logs/dw_run_<branch>_<user>.txt` under the repository root, a
+#'   different name from the project conductor's `dw_run_log_...`; a path
+#'   names the log; `FALSE` writes none.
+#' @param quit_on_failure Logical. Default `!interactive()`. When `TRUE`, an
+#'   `export` whose verdict is not clean ends R with exit status 1, so a
+#'   scheduled task or CI can tell; only when R is not interactive, never
+#'   in a nested call.
+#' @param verbose Logical or `NULL`. Show the run's lines and the plan on
+#'   the console. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
+#'   see [dw_verbosity()]. With `FALSE`, errors and the verdict still show,
+#'   and the log gets every line.
+#' @param debug Logical or `NULL`. Show internal troubleshooting detail.
+#'   `NULL` (default) inherits `getOption("dw.debug", FALSE)`; implies
+#'   `verbose`. See [dw_verbosity()].
+#'
+#' @return
+#' * `export`: invisibly, a list with `call`, `steps` (a data frame: each
+#'   step's `node`, `kind`, `step`, `code`, `indicators`, `output`,
+#'   `status` (`"ok"`, `"error"` or `"skipped"`), `duration_s` and
+#'   `message`), `nodes` (each node's `verdict`, its counts of outputs,
+#'   comparisons, `uncompared` outputs, `exempt` outputs (logged with
+#'   `dw_log_output(compare = FALSE)` and not compared), differing
+#'   comparisons and problems, and `reason`), `exempt` (each exempt output's
+#'   `node`, `file`, `path` and `note`),
+#'   `records` (each node's outputs, comparisons and problems, as
+#'   [dw_log_output()] and [dw_log_compare()] keep them), `warnings` (the
+#'   register's warning counts by kind; none until the indicator register),
+#'   `verdict` (`"clean"`, `"differs"`, `"unverified"` or `"errors"`),
+#'   `rows` (for a run of some indicators, their fresh rows; otherwise
+#'   `NULL`), `notes` and `log_file`. A nested call returns `call`, `steps`
+#'   and `verdict = NULL`.
+#' * `load`: one data frame, the rows read.
+#' * `plan`: invisibly, a data frame of the steps `export` would run, in
+#'   order: `order`, `node`, `kind`, `step`, `code`, `indicators`, `output`
+#'   and `reference`.
+#'
+#' @section Errors:
+#' Everything that stops a run before it starts (above) stops with a
+#' `[cso_toolkit.dw_run]` envelope, and so does an argument that is not
+#' what it should be. `action = "check"` is not available yet (#462).
+#'
+#' @seealso [dw_run_indicators()] and [dw_run_scope()], which a step reads;
+#'   [dw_log_output()] and [dw_log_compare()], the run's records;
+#'   [dw_use()], which `action = "load"` reads with.
+#' @family run
+#' @examples
+#' # A repository with one sector, gn, in a temporary folder: a step that
+#' # writes gn/dw_gn.csv, and a plan that compares it with the deposit.
+#' root <- tempfile("dw_run_")
+#' dir.create(file.path(root, "codes", "gn"), recursive = TRUE)
+#' writeLines(c(
+#'   "code_root: codes",
+#'   "sectors:",
+#'   "  gn:",
+#'   "    steps: [gn/01_gn_make.R]",
+#'   "    compare:",
+#'   "      - {output: gn/dw_gn.csv, reference: canonical, by: [REF_AREA]}"),
+#'   file.path(root, "run_plan.yml"))
+#' writeLines(c(
+#'   "x <- data.frame(REF_AREA = c('AAA', 'BBB'), OBS_VALUE = c(1, 2))",
+#'   "dir.create(file.path(dw_root('wrk'), 'gn'), showWarnings = FALSE)",
+#'   "utils::write.csv(x, file.path(dw_root('wrk'), 'gn', 'dw_gn.csv'), row.names = FALSE)"),
+#'   file.path(root, "codes", "gn", "01_gn_make.R"))
+#'
+#' # What a project profile sets: the repository root, the mode, and a
+#' # reviewer's working-data roots (the sandbox, and the canonical deposit)
+#' projectFolder <- root
+#' dw_mode <- "reviewer"
+#' teamsWrkData <- file.path(root, "sandbox")
+#' teamsWrkDataCanonical <- file.path(root, "deposit")
+#' dir.create(teamsWrkData)
+#' dir.create(file.path(teamsWrkDataCanonical, "gn"), recursive = TRUE)
+#' utils::write.csv(data.frame(REF_AREA = c("AAA", "BBB"), OBS_VALUE = c(1, 2)),
+#'                  file.path(teamsWrkDataCanonical, "gn", "dw_gn.csv"), row.names = FALSE)
+#'
+#' # The dry run: what dw_run(sector = "gn") would run
+#' dw_run(sector = "gn", action = "plan")
+#'
+#' # The run: the step, then the comparison with the deposit
+#' res <- dw_run(sector = "gn", on_error = "continue", log_file = FALSE,
+#'               quit_on_failure = FALSE)
+#' res$verdict
+#' res$nodes
+#'
+#' # Read what was deposited, running nothing: in reviewer mode, dw_use()
+#' # reads the canonical copy of a sandbox path
+#' dw_run(sector = "gn", action = "load")
+#'
+#' rm(projectFolder, dw_mode, teamsWrkData, teamsWrkDataCanonical)
+#' unlink(root, recursive = TRUE)
+#' @export
+dw_run <- function(sector = NULL, domain = NULL, indicator = NULL,
+                   action = c("export", "load", "plan"),
+                   on_error = if (interactive()) "stop" else "continue",
+                   plan = NULL, log_file = NULL, quit_on_failure = !interactive(),
+                   verbose = NULL, debug = NULL) {
+	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
+	action <- .dw_run_args(action, on_error, log_file, quit_on_failure)
+	sector <- .dw_run_arg_names(sector, "sector")
+	domain <- .dw_run_arg_names(domain, "domain")
+	indicator <- .dw_run_arg_names(indicator, "indicator")
+	root <- .dw_run_root()
+	nested <- isTRUE(.dw_run_ctx$depth > 0)
+	plan_file <- .dw_run_plan_file(plan, root)
+	.dw_dbg("dw_run", "root=", root, " | plan=", plan_file, " | action=", action, " | nested=", nested, d = d)
+	checkout <- if (action == "load" || nested) list(status = "skipped", branch = NA_character_, note = NULL)
+		else .dw_run_checkout(root)
+	.dw_dbg("dw_run", "checkout: ", checkout$status, d = d)
+	p <- .dw_run_plan_load(plan_file, root)
+	sel <- .dw_run_select(p, sector, domain, indicator, action)
+	.dw_dbg("dw_run", "selection: ", sel$type, " | nodes: ",
+	        paste(sprintf("%s (%s)", names(sel$nodes), vapply(sel$nodes, `[[`, "", "mode")), collapse = ", "), d = d)
+	call_txt <- .dw_run_call_txt(sector, domain, indicator, action)
+	if (action == "load") return(.dw_run_load(p, sel, v, d))
+	b <- .dw_run_build(p, sel)
+	if (action == "plan") return(.dw_run_show_plan(b, call_txt, p, checkout, v))
+	.dw_run_export(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d)
+}
+
+#' The indicator codes a run asks a step for
+#'
+#' For a step that `dw_run()` runs: the codes it is asked to make, so that
+#' a step that supports it keeps only those rows. A node says in the plan
+#' that its steps do this (`selects: indicators`).
+#'
+#' Inside a run, it returns the codes selected for the node that is running
+#' (`NULL` when the whole node runs, so the step makes every code). While a
+#' per-indicator script runs, it returns that script's own code. Outside a
+#' run it returns `NULL`, so a step sourced by hand makes everything, and
+#' never a partial file from a selection left behind.
+#'
+#' @param verbose Logical or `NULL`. Accepted for the toolkit's convention;
+#'   nothing is printed. `NULL` (default) inherits
+#'   `getOption("dw.verbose", TRUE)`. See [dw_verbosity()].
+#' @param debug Logical or `NULL`. Show the node and the codes. `NULL`
+#'   (default) inherits `getOption("dw.debug", FALSE)`. See
+#'   [dw_verbosity()].
+#'
+#' @return Character, the codes; or `NULL` for every code.
+#'
+#' @seealso [dw_run()], which sets the selection; [dw_run_scope()], the
+#'   whole selection, with its bridge for sector conductors.
+#' @family run
+#' @examples
+#' # Outside a run: NULL, every code
+#' dw_run_indicators()
+#'
+#' # A step of a node that says `selects: indicators` keeps the codes asked for
+#' x <- data.frame(INDICATOR = c("XX_A", "XX_B"), OBS_VALUE = c(1, 2))
+#' codes <- dw_run_indicators()
+#' if (!is.null(codes)) x <- x[x$INDICATOR %in% codes, ]
+#' nrow(x)
+#' @export
+dw_run_indicators <- function(verbose = NULL, debug = NULL) {
+	vd <- .dw_vd(verbose, debug); d <- vd$d
+	ctx <- .dw_run_ctx
+	if (!isTRUE(ctx$depth > 0) || is.null(ctx$node)) {
+		.dw_dbg("dw_run_indicators", "not in a dw_run() step: NULL (every code)", d = d)
+		return(NULL)
+	}
+	codes <- ctx$codes
+	.dw_dbg("dw_run_indicators", "node ", ctx$node, ": ", if (is.null(codes)) "NULL (every code)" else paste(codes, collapse = ", "), d = d)
+	codes
+}
+
+#' The scope a run gives a step: sector, domains and indicators
+#'
+#' The one accessor for the run scope of DW-Production #447, so that a
+#' sector conductor written against it works the same whether it runs on
+#' its own or as a node's step under [dw_run()].
+#'
+#' Inside a run, it returns the selection as it applies to the node that is
+#' running: its `sector`; `domain`, the domains of that sector that run
+#' (`NULL` when the whole sector runs; a domain's own name in a domain's
+#' steps); and `indicator`, as [dw_run_indicators()] gives it.
+#'
+#' Outside a run, it is the bridge for sector conductors that adopt #447
+#' before [dw_run()]: `domain` and `indicator` come from the environment
+#' variables `DW_SCOPE_DOMAINS` and `DW_SCOPE_INDICATORS` (comma-separated;
+#' empty or unset means `NULL`), and `sector` is `NULL` (a sector conductor
+#' knows its own). The first time it reads a set of values in a session, it
+#' says so in a message: a variable set and forgotten would scope a later
+#' run of a sector conductor. [dw_run()] itself never reads them.
+#'
+#' @param verbose Logical or `NULL`. Show the message that says the scope
+#'   came from the environment. `NULL` (default) inherits
+#'   `getOption("dw.verbose", TRUE)`. See [dw_verbosity()].
+#' @param debug Logical or `NULL`. Show where the scope came from. `NULL`
+#'   (default) inherits `getOption("dw.debug", FALSE)`; implies `verbose`.
+#'   See [dw_verbosity()].
+#'
+#' @return A list with `sector`, `domain` and `indicator`, each character or
+#'   `NULL`; `NULL` means everything.
+#'
+#' @seealso [dw_run()]; [dw_run_indicators()];
+#'   [dw_log_compare()], whose `indicators` takes `dw_run_scope()$indicator`.
+#' @family run
+#' @examples
+#' # Outside a run, a sector conductor reads the scope from the environment
+#' old <- Sys.getenv(c("DW_SCOPE_DOMAINS", "DW_SCOPE_INDICATORS"), unset = NA)
+#' Sys.setenv(DW_SCOPE_DOMAINS = "iod", DW_SCOPE_INDICATORS = "")
+#' scope <- dw_run_scope()
+#' scope$domain
+#' is.null(scope$indicator)
+#'
+#' # Put the environment back
+#' for (k in names(old)) {
+#'   if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, as.list(old[k]))
+#' }
+#' @export
+dw_run_scope <- function(verbose = NULL, debug = NULL) {
+	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
+	ctx <- .dw_run_ctx
+	if (isTRUE(ctx$depth > 0) && !is.null(ctx$node)) {
+		.dw_dbg("dw_run_scope", "inside dw_run(), node ", ctx$node, d = d)
+		return(list(sector = ctx$sector, domain = ctx$scope_domain, indicator = ctx$codes))
+	}
+	read <- function(var) {
+		x <- trimws(strsplit(Sys.getenv(var, ""), ",", fixed = TRUE)[[1]])
+		x <- unique(x[nzchar(x)])
+		if (length(x)) x else NULL
+	}
+	dom <- read("DW_SCOPE_DOMAINS")
+	ind <- read("DW_SCOPE_INDICATORS")
+	key <- paste(paste(dom, collapse = ","), paste(ind, collapse = ","), sep = "|")
+	if (!(key %in% ctx$scope_seen)) {
+		ctx$scope_seen <- c(ctx$scope_seen, key)
+		show <- function(x) if (is.null(x)) "(empty: everything)" else sprintf('"%s"', paste(x, collapse = ","))
+		.dw_msg("dw_run_scope", sprintf(paste0("Outside a dw_run() call, the scope comes from the environment: ",
+		                                       "DW_SCOPE_DOMAINS = %s, DW_SCOPE_INDICATORS = %s. A variable set and forgotten ",
+		                                       "scopes every later run of a sector conductor; dw_run() itself never reads them."),
+		                                show(dom), show(ind)), v = v)
+	}
+	.dw_dbg("dw_run_scope", "from DW_SCOPE_DOMAINS and DW_SCOPE_INDICATORS", d = d)
+	list(sector = NULL, domain = dom, indicator = ind)
+}
