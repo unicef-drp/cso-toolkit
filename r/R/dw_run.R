@@ -19,8 +19,8 @@
 # output of a `compare:` block itself, through dw_log_output() and
 # dw_log_compare() (dw_log.R), whose records it reads per node from the run
 # state; and gives a verdict per node and for the run: errors, differs,
-# unverified or clean. A node that logged no output, or compared nothing,
-# is unverified, never clean.
+# unverified or clean. A node that logged no output, or logged an output it
+# did not compare, is unverified, never clean.
 #
 # The run's own state lives in .dw_run_ctx, an environment created only if
 # it is absent, so it survives this file being sourced again mid-run (as
@@ -968,7 +968,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		.dw_log_alert("dw_run", sprintf("COMPARE SKIPPED for %s: %s", basename(cur), title),
 		              c(sprintf("output: %s", cur), paste("Why:", why), paste("Fix:", fix)))
 		.dw_log_keep("problems", list(kind = "compare_skipped", label = basename(cur),
-		                              detail = sprintf("%s (%s)", title, if (is.na(ref)) cmp$reference else ref)))
+		                              detail = sprintf("%s (%s)", title, if (is.na(ref)) cmp$reference else ref)),
+		             run_only = list(current = cur))
 		invisible(NULL)
 	}
 	if (is.na(ref)) {
@@ -1018,9 +1019,16 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'
 #' A node's verdict is the worst of: errors (a step of the node failed),
 #' differs (a comparison found added, removed or changed rows), unverified
-#' (a comparison could not be made, or the node logged no output, or
-#' compared nothing) and clean. A node that only ran its setup, and kept no
-#' record, has no verdict.
+#' (a comparison could not be made, or the node logged no output, or an
+#' output it logged was not compared) and clean. A node that only ran its
+#' setup, and kept no record, has no verdict.
+#'
+#' An output counts as compared when a comparison of the node read that
+#' file, or tried to and could not (that is counted as a problem), or, for a
+#' comparison of a data frame, carries the file's name as its label. A
+#' per-indicator output also counts as compared when the node's assembled
+#' file, an output of its `compare:` block, was compared on the run: its
+#' rows are in that file.
 #'
 #' @param steps The run's steps, as a list of rows with `status`.
 #' @return A list: `nodes` (a data frame), `verdict`, and the counts.
@@ -1032,6 +1040,18 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	                	vapply(.dw_run_state_read()[[k]], function(r) if (is.null(r$node)) NA_character_ else r$node, "")))))
 	ids <- ids[!is.na(ids)]
 	is_diff <- function(x) (x$summary$added + x$summary$removed + x$summary$changed) > 0
+	wrk <- .dw_run_ctx$wrk
+	has_wrk <- is.character(wrk) && length(wrk) == 1L && !is.na(wrk)
+	norm <- function(p) {
+		if (!length(p)) return(character(0))
+		n <- normalizePath(p, winslash = "/", mustWork = FALSE)
+		if (.Platform$OS.type == "windows") tolower(n) else n
+	}
+	# The file each record read, when it read one; the label of those that did not.
+	paths_of <- function(rs) unlist(lapply(rs, function(r) if (is.character(r$current) && length(r$current) == 1L) r$current),
+	                                use.names = FALSE)
+	labels_of <- function(rs) unlist(lapply(rs, function(r) if (is.null(r$current)) as.character(r$label)[1]),
+	                                 use.names = FALSE)
 	out <- list()
 	for (id in ids) {
 		st <- Filter(function(r) identical(r$node, id), steps)
@@ -1042,21 +1062,38 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		producing <- any(vapply(st, function(r) r$kind %in% c("steps", "indicator", "finish", "compare") &&
 		                        !identical(r$status, "skipped"), logical(1)))
 		if (!producing && !errors && !(n_out + n_cmp + n_prob)) next
+		# Every output the node logged, and whether it was compared.
+		tried <- c(rec$comparisons, rec$problems)
+		cmp_paths <- norm(paths_of(tried))
+		rel_of <- function(kind) unlist(lapply(Filter(function(r) identical(r$kind, kind), st), `[[`, "output"),
+		                                use.names = FALSE)
+		per_ind <- if (has_wrk) norm(file.path(wrk, rel_of("indicator"))) else character(0)
+		assembled <- if (has_wrk) norm(file.path(wrk, rel_of("compare"))) else character(0)
+		out_paths <- vapply(rec$outputs, function(r) as.character(r$path)[1], "")
+		covered <- norm(out_paths) %in% cmp_paths | basename(out_paths) %in% labels_of(tried) |
+			(any(assembled %in% cmp_paths) & norm(out_paths) %in% per_ind)
+		left <- out_paths[!covered]
+		left <- left[!duplicated(norm(left))]
+		n_left <- length(left)
+		left_txt <- if (n_left) paste0(paste(basename(utils::head(left, 3L)), collapse = ", "),
+		                               if (n_left > 3L) sprintf(" and %d more", n_left - 3L) else "")
 		reason <- c(if (errors) "a step failed",
 		            if (n_diff) sprintf("%d comparison%s differ%s", n_diff, if (n_diff > 1) "s" else "", if (n_diff > 1) "" else "s"),
 		            if (n_prob) sprintf("%d could not be checked", n_prob),
-		            if (!n_out) "logged no output" else if (!n_cmp) "compared nothing")
-		unverified <- n_prob > 0 || n_out == 0 || n_cmp == 0
+		            if (!n_out) "logged no output" else if (!n_cmp) "compared nothing"
+		            else if (n_left) sprintf("%d output%s not compared: %s", n_left, if (n_left > 1) "s" else "", left_txt))
+		unverified <- n_prob > 0 || n_out == 0 || n_cmp == 0 || n_left > 0
 		verdict <- if (errors) "errors" else if (n_diff) "differs" else if (unverified) "unverified" else "clean"
 		out[[id]] <- data.frame(node = id, verdict = verdict, outputs = n_out, comparisons = n_cmp,
-		                        differing = n_diff, problems = n_prob, errors = errors, unverified = unverified,
+		                        uncompared = n_left, differing = n_diff, problems = n_prob, errors = errors,
+		                        unverified = unverified,
 		                        reason = if (length(reason)) paste(reason, collapse = "; ") else "",
 		                        stringsAsFactors = FALSE)
 	}
 	nodes <- if (length(out)) do.call(rbind, out) else
 		data.frame(node = character(0), verdict = character(0), outputs = integer(0), comparisons = integer(0),
-		           differing = integer(0), problems = integer(0), errors = logical(0), unverified = logical(0),
-		           reason = character(0), stringsAsFactors = FALSE)
+		           uncompared = integer(0), differing = integer(0), problems = integer(0), errors = logical(0),
+		           unverified = logical(0), reason = character(0), stringsAsFactors = FALSE)
 	rownames(nodes) <- NULL
 	errors <- any(vapply(steps, function(r) identical(r$status, "error"), logical(1)))
 	verdict <- if (errors) "errors" else if (any(nodes$differing > 0)) "differs"
@@ -1100,6 +1137,11 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	if (length(quiet)) {
 		.dw_run_say(sprintf("%s  %d node(s) logged no output or compared nothing (%s) -- reproducibility UNVERIFIED.",
 		                    ic[["warn"]], length(quiet), paste(quiet, collapse = ", ")), always = TRUE)
+	}
+	part <- n$outputs > 0 & n$comparisons > 0 & n$uncompared > 0
+	if (any(part)) {
+		.dw_run_say(sprintf("%s  %d output(s) were logged but not compared (%s) -- reproducibility UNVERIFIED.",
+		                    ic[["warn"]], sum(n$uncompared[part]), paste(n$node[part], collapse = ", ")), always = TRUE)
 	}
 	if (!nrow(n)) .dw_run_say(sprintf("%s  nothing was logged -- reproducibility UNVERIFIED.", ic[["warn"]]), always = TRUE)
 	.dw_run_say(sprintf("%s  See the flagged messages above and escalate to the sector lead.", ic[["warn"]]), always = TRUE)
@@ -1562,9 +1604,13 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' * errors: a step failed;
 #' * differs: a comparison found added, removed or changed rows;
 #' * unverified: a comparison could not be made, or the node ran and
-#'   logged no output, or logged outputs and compared none;
-#' * clean: every node that ran logged at least one output and one
-#'   comparison, and no comparison differs or failed.
+#'   logged no output, or logged an output that it did not compare;
+#' * clean: every output that was logged was compared, and none differs.
+#'
+#' An output counts as compared when a comparison read that file, or, for a
+#' comparison of a data frame, has the file's name as its `label`. A
+#' per-indicator output also counts as compared when its node's assembled
+#' file, an output of the node's `compare:` block, was compared on the run.
 #'
 #' A `dw_run()` called inside a step uses the run's log and records, gives
 #' no verdict and never quits. Whatever way a run ends, the selection, the
@@ -1612,7 +1658,9 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' * `export`: invisibly, a list with `call`, `steps` (a data frame: each
 #'   step's `node`, `kind`, `step`, `code`, `indicators`, `output`,
 #'   `status` (`"ok"`, `"error"` or `"skipped"`), `duration_s` and
-#'   `message`), `nodes` (each node's `verdict`, counts and `reason`),
+#'   `message`), `nodes` (each node's `verdict`, its counts of outputs,
+#'   comparisons, `uncompared` outputs, differing comparisons and problems,
+#'   and `reason`),
 #'   `records` (each node's outputs, comparisons and problems, as
 #'   [dw_log_output()] and [dw_log_compare()] keep them), `warnings` (the
 #'   register's warning counts by kind; none until the indicator register),

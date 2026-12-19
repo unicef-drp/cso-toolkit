@@ -23,7 +23,9 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   every `compare` output itself with `dw_log_output()` and
   `dw_log_compare()`, comparing only the codes a partial run remade, and
   gives a verdict per node and for the run: errors, differs, unverified
-  or clean, where a node that logged no output or compared nothing is
+  or clean. A node is clean only when every output it logged was compared
+  (a per-indicator output counts when its node's assembled file was), so
+  a node that logged no output, or an output it did not compare, is
   unverified. `on_error = "stop"` (RStudio) raises a failed step's error
   again, `"continue"` (unattended) logs it with its call stack and goes on;
   whatever way a run ends, the selection, the log and the `log_message()`

@@ -21,7 +21,7 @@
                   "teamsWrkData", "teamsWrkDataCanonical", "dw_mode", "log_message",
                   "dw_test_trail", "dw_test_shared", "dw_test_nested", "dw_test_summary",
                   "dw_run_summary", "dw_created_files", "dw_compare_log", "dw_repro_problems",
-                  "dw_output_records", "dw_test_env", "dw_test_src", "dw_test_out")
+                  "dw_output_records", "dw_test_env", "dw_test_src", "dw_test_extra", "dw_test_out")
 
 local_run_globals <- function(.frame = parent.frame()) {
 	genv <- globalenv()
@@ -597,6 +597,49 @@ test_that("the verdict: clean, differs, and unverified when a node logged nothin
 	res <- run(sector = "cpd", domain = "cm")
 	expect_equal(res$value$verdict, "differs")
 	expect_match(res$messages, "1 output\\(s\\) DIFFER from the canonical reference", all = FALSE)
+})
+
+test_that("an output that a node logged and did not compare makes it unverified, never clean", {
+	root <- local_project()
+	# gn/02.R also writes extra.csv and logs it, without comparing it
+	extra <- c(
+		'dw_test_extra <- file.path(dw_root("wrk"), "gn", "extra.csv")',
+		'utils::write.csv(data.frame(REF_AREA = "AAA", OBS_VALUE = 1), dw_test_extra, row.names = FALSE)',
+		"dw_log_output(dw_test_extra)")
+	gn02 <- .step("gn/02", "gn/dw_gn.csv", c("GN_A", "GN_B"))
+	put_script(root, "gn/02.R", c(gn02, extra))
+	res <- run(sector = "gn")
+	expect_equal(res$value$verdict, "unverified")
+	expect_equal(res$value$nodes$outputs, 2L)
+	expect_equal(res$value$nodes$comparisons, 1L)
+	expect_equal(res$value$nodes$uncompared, 1L)
+	expect_equal(res$value$nodes$reason, "1 output not compared: extra.csv")
+	expect_match(res$messages, "1 output\\(s\\) were logged but not compared \\(gn\\)", all = FALSE)
+	expect_false(any(grepl("all outputs reproduce", res$messages)))
+
+	# compared by its path: clean
+	utils::write.csv(data.frame(REF_AREA = "AAA", OBS_VALUE = 1), file.path(root, "deposit", "gn", "extra.csv"),
+	                 row.names = FALSE)
+	put_script(root, "gn/02.R", c(gn02, extra,
+		'dw_log_compare(dw_test_extra, file.path(teamsWrkDataCanonical, "gn", "extra.csv"), by = "REF_AREA")'))
+	res <- run(sector = "gn")
+	expect_equal(res$value$verdict, "clean")
+	expect_equal(res$value$nodes$uncompared, 0L)
+
+	# compared as a data frame, under the file's name: clean too
+	put_script(root, "gn/02.R", c(gn02, extra,
+		'dw_log_compare(utils::read.csv(dw_test_extra), file.path(teamsWrkDataCanonical, "gn", "extra.csv"),',
+		'               by = "REF_AREA", label = "extra.csv")'))
+	res <- run(sector = "gn")
+	expect_equal(res$value$verdict, "clean")
+
+	# as a data frame with another label: the file is not compared
+	put_script(root, "gn/02.R", c(gn02, extra,
+		'dw_log_compare(utils::read.csv(dw_test_extra), file.path(teamsWrkDataCanonical, "gn", "extra.csv"),',
+		'               by = "REF_AREA", label = "the extra table")'))
+	res <- run(sector = "gn")
+	expect_equal(res$value$verdict, "unverified")
+	expect_equal(res$value$nodes$reason, "1 output not compared: extra.csv")
 })
 
 test_that("a run that compares its output with itself (producer mode) is unverified, not clean", {

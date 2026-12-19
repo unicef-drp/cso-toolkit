@@ -169,10 +169,12 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 #'
 #' @param kind `"outputs"`, `"comparisons"` or `"problems"`.
 #' @param record The record, a list.
+#' @param run_only Fields that only the run state keeps, a list or `NULL`:
+#'   the globals keep the project profile's records as they are.
 #' @return `NULL`, invisibly.
 #' @keywords internal
 #' @noRd
-.dw_log_keep <- function(kind, record) {
+.dw_log_keep <- function(kind, record, run_only = NULL) {
 	switch(kind,
 		outputs = {
 			.dw_log_mirror("dw_created_files", record$path)
@@ -180,7 +182,7 @@ if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent 
 		},
 		comparisons = .dw_log_mirror("dw_compare_log", list(record)),
 		problems = .dw_log_mirror("dw_repro_problems", list(record)))
-	.dw_run_state_add(kind, record)
+	.dw_run_state_add(kind, c(record, run_only))
 	invisible(NULL)
 }
 
@@ -609,13 +611,16 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (is.null(label)) label <- if (is.character(current)) basename(current) else "current"
 	ref_lbl <- if (is.character(reference)) reference else "the supplied data frame"
+	# The file compared, kept in the run state only: dw_run() checks with it
+	# that every output a node logged was compared.
+	run_only <- if (is.character(current) && length(current) == 1L) list(current = current)
 	# A comparison that is not made: a box of `!` rows and a problem, no stop.
 	refuse <- function(p) {
 		.dw_log_alert("dw_log_compare", sprintf("COMPARE FAILED for %s: %s", label, p$what),
 		              c(sprintf("reference: %s", ref_lbl), p$lines,
 		                paste("Why:", p$why), paste("Fix:", p$fix)))
 		.dw_log_keep("problems", list(kind = "compare_failed", label = label, reference = ref_lbl,
-		                              detail = paste(c(p$what, p$lines), collapse = "; ")))
+		                              detail = paste(c(p$what, p$lines), collapse = "; ")), run_only)
 		invisible(NULL)
 	}
 	if (is.character(reference) && !file.exists(reference)) {
@@ -623,7 +628,7 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 		              c(sprintf("reference: %s", reference),
 		                "Why: reproducibility cannot be verified without the deposit.",
 		                "Fix: confirm the canonical path and the vintage."))
-		.dw_log_keep("problems", list(kind = "compare_skipped", label = label, detail = reference))
+		.dw_log_keep("problems", list(kind = "compare_skipped", label = label, detail = reference), run_only)
 		return(invisible(NULL))
 	}
 	# The output just written, read where it is (not through dw_use(), #111).
@@ -683,7 +688,7 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 			                "Why: reproducibility cannot be verified; a key or schema mismatch, or a file that cannot be read, is the usual cause.",
 			                "Fix: read the error; check that both files can be read and hold the `by` columns."))
 			.dw_log_keep("problems", list(kind = "compare_failed", label = label, reference = ref_lbl,
-			                              detail = conditionMessage(e)))
+			                              detail = conditionMessage(e)), run_only)
 			NULL
 		})
 	if (is.null(res)) return(invisible(NULL))
@@ -707,7 +712,7 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 	n_diff <- s$added + s$removed + s$changed
 	rec <- list(label = label, reference = reference, call = call_txt, summary = s)
 	if (!is.null(scope)) rec$scope <- scope
-	.dw_log_keep("comparisons", rec)
+	.dw_log_keep("comparisons", rec, run_only)
 	if (v) {
 		.dw_log_lines("dw_log_compare", c(
 			sprintf("Compared %s against: %s", label, ref_txt),

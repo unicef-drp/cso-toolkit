@@ -64,7 +64,9 @@ and the log gets every line.}
 \item \code{export}: invisibly, a list with \code{call}, \code{steps} (a data frame: each
 step's \code{node}, \code{kind}, \code{step}, \code{code}, \code{indicators}, \code{output},
 \code{status} (\code{"ok"}, \code{"error"} or \code{"skipped"}), \code{duration_s} and
-\code{message}), \code{nodes} (each node's \code{verdict}, counts and \code{reason}),
+\code{message}), \code{nodes} (each node's \code{verdict}, its counts of outputs,
+comparisons, \code{uncompared} outputs, differing comparisons and problems,
+and \code{reason}),
 \code{records} (each node's outputs, comparisons and problems, as
 \code{\link[=dw_log_output]{dw_log_output()}} and \code{\link[=dw_log_compare]{dw_log_compare()}} keep them), \code{warnings} (the
 register's warning counts by kind; none until the indicator register),
@@ -183,10 +185,14 @@ The verdict, for each node and for the run, is the worst of four:
 \item errors: a step failed;
 \item differs: a comparison found added, removed or changed rows;
 \item unverified: a comparison could not be made, or the node ran and
-logged no output, or logged outputs and compared none;
-\item clean: every node that ran logged at least one output and one
-comparison, and no comparison differs or failed.
+logged no output, or logged an output that it did not compare;
+\item clean: every output that was logged was compared, and none differs.
 }
+
+An output counts as compared when a comparison read that file, or, for a
+comparison of a data frame, has the file's name as its \code{label}. A
+per-indicator output also counts as compared when its node's assembled
+file, an output of the node's \verb{compare:} block, was compared on the run.
 
 A \code{dw_run()} called inside a step uses the run's log and records, gives
 no verdict and never quits. Whatever way a run ends, the selection, the
