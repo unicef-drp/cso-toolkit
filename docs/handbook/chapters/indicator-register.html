@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>12&nbsp; The indicator register – The CSO Handbook</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../chapters/vendoring-and-updates.html" rel="next">
+<link href="../chapters/running-the-pipeline.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/40-new-repository.html">Part III — Setting Up and Running a Repository</a></li><li class="breadcrumb-item"><a href="../chapters/indicator-register.html"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">The indicator register</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">The CSO Handbook</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/unicef-drp/cso-toolkit/tree/main/book/" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+  <a href="" class="quarto-reader-toggle quarto-navigation-tool px-1" onclick="window.quartoToggleReader(); return false;" title="Toggle reader mode">
+  <div class="quarto-reader-toggle-btn">
+  <i class="bi"></i>
+  </div>
+</a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The CSO Handbook</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../front-matter/foreword.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Foreword</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../front-matter/preface.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../front-matter/authors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">About the authors</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../front-matter/acknowledgements.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Acknowledgements</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../front-matter/how-to-cite.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How to cite this work</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../introduction.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Introduction</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Part I — The Contract</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/why-and-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Why a toolkit, and how it fits together</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/21-roles-and-modes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Roles and the mode contract</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/23-provenance-and-errors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Provenance sidecars and the error envelope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Part II — Using the Helpers</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/31-io.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The IO contract</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/32-external-api.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The external-API contract</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/33-aggregation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Aggregation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/34-worked-examples.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Worked examples</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Part III — Setting Up and Running a Repository</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/40-new-repository.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Starting a repository</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/profiles-and-modes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Profiles and the mode switch</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/running-the-pipeline.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Running the pipeline with <code>dw_run()</code></span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/indicator-register.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">The indicator register</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/vendoring-and-updates.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Vendoring and updates</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/checks-and-ci.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Checks and CI</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/46-ai-agents.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Working with AI coding agents</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Part IV — Maintaining the Toolkit</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/44-versioning-release.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Versioning and releases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/parity.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">How the three languages stay in step</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/testing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">How the tests are organised</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/contributing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Contributing</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Part V — The Microdata Archive (datalib)</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/51-microdata-archive.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">The microdata archive: archive, catalogue, tool</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/52-ihsn-grammar.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">The IHSN convention and the folder grammar</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/53-datalib-api-conformance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">The <code>datalib_*</code> API and its conformance suite</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Part VI — The Ecosystem</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/61-ecosystem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">The UNICEF analytics ecosystem: three tiers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/62-unicefdata.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">unicefData: public child statistics in three languages</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Appendices</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/a-coverage-matrix.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">Cross-language coverage matrix</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/b-provenance-schema.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">B</span>&nbsp; <span class="chapter-title">Provenance sidecar schema</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/d-function-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">D</span>&nbsp; <span class="chapter-title">Function reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/e-glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">E</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/f-third-party-functions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#the-metadata-folder" id="toc-the-metadata-folder" class="nav-link active" data-scroll-target="#the-metadata-folder"><span class="header-section-number">12.1</span> The metadata folder</a></li>
+  <li><a href="#a-sector-master" id="toc-a-sector-master" class="nav-link" data-scroll-target="#a-sector-master"><span class="header-section-number">12.2</span> A sector master</a></li>
+  <li><a href="#a-deep-dive" id="toc-a-deep-dive" class="nav-link" data-scroll-target="#a-deep-dive"><span class="header-section-number">12.3</span> A deep dive</a></li>
+  <li><a href="#the-schema" id="toc-the-schema" class="nav-link" data-scroll-target="#the-schema"><span class="header-section-number">12.4</span> The schema</a></li>
+  <li><a href="#dw-indicator-register" id="toc-dw-indicator-register" class="nav-link" data-scroll-target="#dw-indicator-register"><span class="header-section-number">12.5</span> Reading and checking the register: <code>dw_indicator_register()</code></a>
+  <ul class="collapse">
+  <li><a href="#every-value-as-written" id="toc-every-value-as-written" class="nav-link" data-scroll-target="#every-value-as-written"><span class="header-section-number">12.5.1</span> Every value as written</a></li>
+  <li><a href="#what-it-finds" id="toc-what-it-finds" class="nav-link" data-scroll-target="#what-it-finds"><span class="header-section-number">12.5.2</span> What it finds</a></li>
+  </ul></li>
+  <li><a href="#the-generated-tables" id="toc-the-generated-tables" class="nav-link" data-scroll-target="#the-generated-tables"><span class="header-section-number">12.6</span> The generated tables</a></li>
+  <li><a href="#the-owners-and-the-published-copies" id="toc-the-owners-and-the-published-copies" class="nav-link" data-scroll-target="#the-owners-and-the-published-copies"><span class="header-section-number">12.7</span> The owners and the published copies</a></li>
+  <li><a href="#starting-a-register" id="toc-starting-a-register" class="nav-link" data-scroll-target="#starting-a-register"><span class="header-section-number">12.8</span> Starting a register</a></li>
+  <li><a href="#prefilling-the-register" id="toc-prefilling-the-register" class="nav-link" data-scroll-target="#prefilling-the-register"><span class="header-section-number">12.9</span> Prefilling the register</a></li>
+  <li><a href="#checking-the-register" id="toc-checking-the-register" class="nav-link" data-scroll-target="#checking-the-register"><span class="header-section-number">12.10</span> Checking the register</a></li>
+  <li><a href="#where-this-fits" id="toc-where-this-fits" class="nav-link" data-scroll-target="#where-this-fits"><span class="header-section-number">12.11</span> Where this fits</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/indicator-register.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/40-new-repository.html">Part III — Setting Up and Running a Repository</a></li><li class="breadcrumb-item"><a href="../chapters/indicator-register.html"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">The indicator register</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">The indicator register</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Each indicator DW produces has facts about it that many people need: its name and status, how DW makes it (its dataflow, output file, unit, source and aggregation), how it is defined, and how it reports on results. Today those facts sit in several places: the codelist, the pending list, RDM, spec tables and label files. They drift apart, and nobody can see at a glance which indicators are incomplete.</p>
+<p>The <strong>indicator register</strong> is the one home for those facts in a consumer repository. It is a set of YAML files in the metadata folder, kept by each sector’s owners, the <strong>database manager</strong> and the <strong>unit chief</strong>, and read by <code>dw_indicator_register()</code>. The register is where the facts are kept and changed. RDM, the codelist and the SDMX indicator profile publish copies, and the register reports where those copies differ from it.</p>
+<p>The start is gradual. Most fields may stay blank, and everything the register finds is a warning that never stops a run, unless a repository decides otherwise.</p>
+<div class="callout callout-style-simple callout-note">
+<div class="callout-body d-flex">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-body-container">
+<p>The register is part of the run-plan work in <a href="https://github.com/unicef-drp/cso-toolkit/issues/462">#462</a>. This chapter covers the register’s files and <code>dw_indicator_register()</code>. How the run uses the register, how the register is first filled in from what exists, and the checks against the plan, the deposit and the step scripts come in the next steps of that issue; the last two sections of this chapter say what each will add.</p>
+</div>
+</div>
+</div>
+<section id="the-metadata-folder" class="level2" data-number="12.1">
+<h2 data-number="12.1" class="anchored" data-anchor-id="the-metadata-folder"><span class="header-section-number">12.1</span> The metadata folder</h2>
+<p>The register sits in the metadata folder, next to the run plan. In DW-Production that is <code>01_dw_prep/010_metadata/</code>:</p>
+<pre class="text"><code>010_metadata/
+  run_plan.yml
+  register/                    # edited by hand, by each sector's owners
+    _schema.yml                #   what each field means (kept by the DW team)
+    wt.yml                     #   the sector master of wt
+    wt/
+      WT_NEET.yml              #   a deep dive: one indicator, optional
+    ...
+  reference/                   # frozen copies of outside sources; refreshed by a script, never edited
+    cl_unicef_indicator.csv    #   the codelist
+    indicator_codes_pending.csv
+    rdm_indicators.yml         #   RDM's records, from unicefdata
+  generated/                   # written only by dw_indicator_register(write = TRUE); never edited
+    indicator_register.csv
+    metadata_completeness.csv
+    downstream_differences.csv
+    register.schema.json</code></pre>
+<p>The three folders split the files by who changes them and how: people edit <code>register/</code>, a script refreshes <code>reference/</code>, and the toolkit writes <code>generated/</code>.</p>
+</section>
+<section id="a-sector-master" class="level2" data-number="12.2">
+<h2 data-number="12.2" class="anchored" data-anchor-id="a-sector-master"><span class="header-section-number">12.2</span> A sector master</h2>
+<p>Each sector has one <strong>master</strong>, <code>register/&lt;sector&gt;.yml</code>. The sector is the file’s name. It holds what DW makes and how: each indicator’s name, status and domain, the label DW writes, and the <code>production</code> fields. The run reads only the masters.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># yaml-language-server: $schema=../generated/register.schema.json</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">owners</span><span class="kw">:</span><span class="co">                              # who keeps this register and the sector's records in RDM</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">database_manager</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;team handle&gt;"</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">unit_chief</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;team handle&gt;"</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="fu">defaults</span><span class="kw">:</span><span class="co">                            # for every indicator, unless its entry says otherwise</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">production</span><span class="kw">:</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">dataflow</span><span class="kw">:</span><span class="at"> </span><span class="st">"UNICEF:XX(1.0)"</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">output</span><span class="kw">:</span><span class="at"> dw_xx.csv</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">unit</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">multiplier</span><span class="kw">:</span><span class="at"> </span><span class="st">"0"</span><span class="kw">}</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">source</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> </span><span class="st">"Example survey"</span><span class="kw">}</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="fu">uses</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">DM_POP_TOT</span><span class="kw">]</span><span class="co">                   # codes the sector reads as inputs (weights), not codes it makes</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="fu">indicators</span><span class="kw">:</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">XX_EXAMPLE</span><span class="kw">:</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">name</span><span class="kw">:</span><span class="at"> </span><span class="st">"Percentage of children with the example characteristic"</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">status</span><span class="kw">:</span><span class="at"> active</span><span class="co">                   # active | pending | retired</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">domain</span><span class="kw">:</span><span class="at"> </span><span class="st">"Example domain"</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">production</span><span class="kw">:</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">label</span><span class="kw">:</span><span class="at"> </span><span class="ch">~</span><span class="co">                       # only when the label written differs from the name</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">unit</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">measure</span><span class="kw">:</span><span class="at"> PCNT</span><span class="kw">}</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">aggregation</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">aggregable</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="kw">,</span><span class="at"> </span><span class="fu">method</span><span class="kw">:</span><span class="at"> </span><span class="st">"Weighted average"</span><span class="kw">}</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">XX_REQUESTED</span><span class="kw">:</span><span class="co">                      # a pending code: its entry is its request</span></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">name</span><span class="kw">:</span><span class="at"> </span><span class="st">"Number of children with the example characteristic"</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">status</span><span class="kw">:</span><span class="at"> pending</span></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">requested_on</span><span class="kw">:</span><span class="at"> </span><span class="st">"2026-12-18"</span></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">note</span><span class="kw">:</span><span class="at"> </span><span class="st">"An example request for a new code."</span></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">production</span><span class="kw">:</span></span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">label</span><span class="kw">:</span><span class="co">                         # a label by sex</span></span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">_T</span><span class="kw">:</span><span class="at"> </span><span class="st">"Children with the example characteristic"</span></span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">F</span><span class="kw">:</span><span class="at"> </span><span class="st">"Girls with the example characteristic"</span></span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">M</span><span class="kw">:</span><span class="at"> </span><span class="st">"Boys with the example characteristic"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ul>
+<li><strong><code>owners</code></strong> names the sector’s database manager and unit chief by their team handles. It is set once, at the top of the master, and holds for every indicator of the sector.</li>
+<li><strong><code>defaults</code></strong> apply to every indicator of the sector, field by field and into nested fields. An indicator’s own value wins. A <code>~</code> means “not set”: it never erases a default. Above, <code>XX_EXAMPLE</code> gets its dataflow, output and source from the defaults and its own unit measure, and keeps the default multiplier beside it.</li>
+<li><strong><code>uses</code></strong> lists the codes the sector reads as inputs, such as weights, as opposed to the codes it makes.</li>
+<li><strong>A pending code’s entry is its request</strong>: the proposed <code>name</code>, the dataflow, and <code>requested_on</code>, <code>replaces</code> and <code>note</code>, as in the pending list today. A <strong>retired code</strong> keeps its entry, with <code>status: retired</code> and <code>replaced_by:</code>.</li>
+</ul>
+</section>
+<section id="a-deep-dive" class="level2" data-number="12.3">
+<h2 data-number="12.3" class="anchored" data-anchor-id="a-deep-dive"><span class="header-section-number">12.3</span> A deep dive</h2>
+<p>An indicator may have a <strong>deep dive</strong>, <code>register/&lt;sector&gt;/&lt;CODE&gt;.yml</code>. The code is the file’s name, and it must be in the sector’s master. A deep dive holds how the indicator is described and how it reports on results, in three sections: <code>metadata</code>, <code>rbm</code> and <code>flags</code>. Their fields keep RDM’s names, so each compares with RDM field for field.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># yaml-language-server: $schema=../../generated/register.schema.json</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">metadata</span><span class="kw">:</span><span class="co">                            # reference metadata, published by RDM</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">definition</span><span class="kw">:</span><span class="at"> </span><span class="st">"Percentage of children under 5 years of age with the example characteristic"</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">numerator</span><span class="kw">:</span><span class="at"> </span><span class="st">"Number of children under 5 years of age with the example characteristic"</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">denominator</span><span class="kw">:</span><span class="at"> </span><span class="st">"Number of children under 5 years of age"</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="fu">rbm</span><span class="kw">:</span><span class="co">                                 # how the indicator reports on results</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">sdg_target</span><span class="kw">:</span><span class="at"> </span><span class="st">"5.3.1"</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">sp_indicator</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.2</span><span class="co">                  # read as the text "2.2", as written</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">indicator_type</span><span class="kw">:</span><span class="at"> </span><span class="st">"Outcome"</span><span class="co">          # Impact | Outcome | Output | Other</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="fu">flags</span><span class="kw">:</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">is_sdg</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">is_sowc</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A deep dive is optional. An indicator with none still runs, and the completeness table counts what is missing.</p>
+</section>
+<section id="the-schema" class="level2" data-number="12.4">
+<h2 data-number="12.4" class="anchored" data-anchor-id="the-schema"><span class="header-section-number">12.4</span> The schema</h2>
+<p><code>register/_schema.yml</code> says what each field means and which of the two files it lives in. The DW team keeps it. Each field can have:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Key</th>
+<th>What it says</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>file</code></td>
+<td><code>master</code> or <code>deep_dive</code>: the one file the field lives in</td>
+</tr>
+<tr class="even">
+<td><code>scope</code></td>
+<td><code>sector</code> for a field set once at the top of the master, such as <code>owners</code>; the default is <code>indicator</code></td>
+</tr>
+<tr class="odd">
+<td><code>label</code>, <code>description</code></td>
+<td>its plain name, and what it means</td>
+</tr>
+<tr class="even">
+<td><code>type</code></td>
+<td><code>string</code> (the default), <code>logical</code>, <code>integer</code>, <code>date</code> (written <code>YYYY-MM-DD</code>) or <code>string_or_by_sex</code></td>
+</tr>
+<tr class="odd">
+<td><code>required</code>, <code>required_if</code>, <code>expected</code></td>
+<td><code>required</code>: a warning when it is not set; <code>required_if</code>: the same, when a named condition holds (<code>sector_has_domains</code>); <code>expected</code>: only counted</td>
+</tr>
+<tr class="even">
+<td><code>values</code>, <code>values_from</code></td>
+<td>the allowed values, written out or read from a reference (<code>&lt;reference&gt;.&lt;column&gt;</code>)</td>
+</tr>
+<tr class="odd">
+<td><code>compare</code></td>
+<td>the published copy it is compared with, as <code>&lt;reference&gt;.&lt;column&gt;</code></td>
+</tr>
+<tr class="even">
+<td><code>csv</code></td>
+<td>its column in <code>generated/indicator_register.csv</code></td>
+</tr>
+</tbody>
+</table>
+<p>The schema also names the <strong>references</strong>, the frozen tables in <code>reference/</code> keyed by code, and the <strong>enforcement</strong> of each kind of finding:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">references</span><span class="kw">:</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">codelist</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">file</span><span class="kw">:</span><span class="at"> reference/cl_unicef_indicator.csv</span><span class="kw">,</span><span class="at"> </span><span class="fu">key</span><span class="kw">:</span><span class="at"> INDICATOR</span><span class="kw">}</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">pending</span><span class="kw">:</span><span class="at">  </span><span class="kw">{</span><span class="fu">file</span><span class="kw">:</span><span class="at"> reference/indicator_codes_pending.csv</span><span class="kw">,</span><span class="at"> </span><span class="fu">key</span><span class="kw">:</span><span class="at"> INDICATOR</span><span class="kw">}</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">rdm</span><span class="kw">:</span><span class="at">      </span><span class="kw">{</span><span class="fu">file</span><span class="kw">:</span><span class="at"> reference/rdm_indicators.yml</span><span class="kw">,</span><span class="at"> </span><span class="fu">key</span><span class="kw">:</span><span class="at"> code</span><span class="kw">}</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="fu">enforcement</span><span class="kw">:</span><span class="co">                         # warn (the default) or error, per kind of finding</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">required_fields</span><span class="kw">:</span><span class="at"> warn</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">codelist</span><span class="kw">:</span><span class="at">        warn</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="at">  ...</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="fu">fields</span><span class="kw">:</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">name</span><span class="kw">:</span><span class="at">   </span><span class="kw">{</span><span class="fu">file</span><span class="kw">:</span><span class="at"> master</span><span class="kw">,</span><span class="at"> </span><span class="fu">required</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="kw">,</span><span class="at"> </span><span class="fu">compare</span><span class="kw">:</span><span class="at"> codelist.INDICATOR_NAME</span><span class="kw">,</span><span class="at"> </span><span class="fu">csv</span><span class="kw">:</span><span class="at"> NAME</span><span class="kw">}</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">status</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">file</span><span class="kw">:</span><span class="at"> master</span><span class="kw">,</span><span class="at"> </span><span class="fu">required</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="kw">,</span><span class="at"> </span><span class="fu">values</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">active</span><span class="kw">,</span><span class="at"> pending</span><span class="kw">,</span><span class="at"> retired</span><span class="kw">],</span><span class="at"> </span><span class="fu">csv</span><span class="kw">:</span><span class="at"> STATUS</span><span class="kw">}</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">production.unit.measure</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">file</span><span class="kw">:</span><span class="at"> master</span><span class="kw">,</span><span class="at"> </span><span class="fu">expected</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="kw">,</span><span class="at"> </span><span class="fu">csv</span><span class="kw">:</span><span class="at"> UNIT_MEASURE</span><span class="kw">}</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">rbm.sp_indicator</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">file</span><span class="kw">:</span><span class="at"> deep_dive</span><span class="kw">,</span><span class="at"> </span><span class="fu">expected</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="kw">,</span><span class="at"> </span><span class="fu">compare</span><span class="kw">:</span><span class="at"> rdm.sp_indicator</span><span class="kw">,</span><span class="at"> </span><span class="fu">csv</span><span class="kw">:</span><span class="at"> SP_INDICATOR</span><span class="kw">}</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="at">  ...</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A reference is a CSV file, or a YAML file of records keyed by code, such as unicefdata’s <code>_unicefdata_indicators.yaml</code>. The toolkit knows nothing about RDM or the codelist beyond that: the references named <code>codelist</code> and <code>pending</code> are the ones its codelist checks use.</p>
+<p>The toolkit’s template, <code>templates/metadata/register/_schema.yml</code>, has every field of the plan: the owners; the name, status, domain and the fields of a request; the production fields (dataflow, output, label, unit, source, aggregation); and the metadata, RBM and flag fields of the deep dive, with RDM’s names. The RBM fields are optional.</p>
+</section>
+<section id="dw-indicator-register" class="level2" data-number="12.5">
+<h2 data-number="12.5" class="anchored" data-anchor-id="dw-indicator-register"><span class="header-section-number">12.5</span> Reading and checking the register: <code>dw_indicator_register()</code></h2>
+<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
+<p><strong>Languages:</strong> R. Python: Planned (#462): after the DW-Production pilot; Stata: Planned (#462): after Python. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>reg <span class="ot">&lt;-</span> <span class="fu">dw_indicator_register</span>()                 <span class="co"># read and check; writes nothing</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>reg <span class="ot">&lt;-</span> <span class="fu">dw_indicator_register</span>(<span class="at">write =</span> <span class="cn">TRUE</span>)     <span class="co"># also rebuild generated/</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>reg <span class="ot">&lt;-</span> <span class="fu">dw_indicator_register</span>(<span class="at">strict =</span> <span class="cn">TRUE</span>)    <span class="co"># every finding stops, for this call</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The metadata folder is <code>dir</code>. Left out, it is the folder of the project profile’s <code>dw_run_plan</code>, since the register sits next to the run plan; else the profile’s metadata folder, <code>dwMetaData</code> (in DW-Production, <code>01_dw_prep/010_metadata</code>); else <code>projectFolder</code>. The function reads every master and deep dive, merges the defaults, gives every value the type the schema says, checks the register, and returns, invisibly:</p>
+<ul>
+<li><code>register</code>: one row per indicator, sorted by code, with a column per field, named by its path (<code>production.unit.measure</code>), and the file each indicator comes from;</li>
+<li><code>findings</code>: one row per finding, with its kind, severity, sector, indicator, field, file, line and message;</li>
+<li><code>completeness</code> and <code>differences</code>: the tables it writes to <code>generated/</code>;</li>
+<li><code>uses</code>, <code>counts</code> (findings per kind), <code>written</code> and <code>dir</code>.</li>
+</ul>
+<section id="every-value-as-written" class="level3" data-number="12.5.1">
+<h3 data-number="12.5.1" class="anchored" data-anchor-id="every-value-as-written"><span class="header-section-number">12.5.1</span> Every value as written</h3>
+<p>R’s <code>yaml</code> package reads a plain value by its looks. The register reads every value as the text written, then gives it the schema’s type:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Written</th>
+<th><code>yaml</code> alone reads</th>
+<th>The register reads, as a <code>string</code> field</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>1.10</code></td>
+<td>the number 1.1</td>
+<td><code>"1.10"</code></td>
+</tr>
+<tr class="even">
+<td><code>2.2</code></td>
+<td>the number 2.2</td>
+<td><code>"2.2"</code></td>
+</tr>
+<tr class="odd">
+<td><code>012</code></td>
+<td>the number 10 (octal)</td>
+<td><code>"012"</code> (an <code>integer</code> field: 12)</td>
+</tr>
+<tr class="even">
+<td><code>Yes</code></td>
+<td><code>TRUE</code></td>
+<td><code>"Yes"</code> (a <code>logical</code> field: <code>TRUE</code>)</td>
+</tr>
+<tr class="odd">
+<td><code>5.3.1</code></td>
+<td><code>"5.3.1"</code></td>
+<td><code>"5.3.1"</code></td>
+</tr>
+<tr class="even">
+<td><code>~</code></td>
+<td>not set</td>
+<td>not set</td>
+</tr>
+</tbody>
+</table>
+<p>A <code>logical</code> field reads <code>true</code>, <code>false</code>, <code>yes</code>, <code>no</code>, <code>on</code> and <code>off</code>; a <code>date</code> must be a real day written <code>YYYY-MM-DD</code>. A value that does not read as its type is a finding and is left out. A label (<code>string_or_by_sex</code>) is one text, or a map by sex with the keys <code>_T</code>, <code>F</code> and <code>M</code>.</p>
+</section>
+<section id="what-it-finds" class="level3" data-number="12.5.2">
+<h3 data-number="12.5.2" class="anchored" data-anchor-id="what-it-finds"><span class="header-section-number">12.5.2</span> What it finds</h3>
+<p>Everything about the register files is a <strong>finding</strong> of a kind. Every kind warns by default: one warning per kind, with the first five findings, their file and line, why the kind matters and what to do. A kind set to <code>error</code> under <code>enforcement:</code> stops the call with one error, of class <code>dw_register_error</code>, that carries the findings in <code>$findings</code>; <code>strict = TRUE</code> makes every kind stop, for one call. A call that stops writes nothing.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Kind</th>
+<th>What it reports</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>register_files</code></td>
+<td>a file that does not parse (skipped, with its file and line, so its codes are not registered); a field in the wrong file, or not in the schema; a deep dive whose code is not in its master; a code in two masters (registered in neither until one entry goes); a code that cannot name a file on Windows, or two that differ only by case</td>
+</tr>
+<tr class="even">
+<td><code>required_fields</code></td>
+<td>a required field that is not set after the defaults; <code>domain</code>, in a sector that the run plan gives domains (for a sector the plan does not list, or with no plan, in a sector where an indicator has one)</td>
+</tr>
+<tr class="odd">
+<td><code>allowed_values</code></td>
+<td>a value outside the allowed values, or one that does not read as its type</td>
+</tr>
+<tr class="even">
+<td><code>codelist</code></td>
+<td>an active code not in the codelist; a pending code with no name; a pending code now in the codelist, which can become active; a code in the pending list that is not pending in the register</td>
+</tr>
+<tr class="odd">
+<td><code>downstream</code></td>
+<td>a field that differs from its published copy (white space aside); a published text cut short, ending in “…”, which needs refreshing before it can be compared</td>
+</tr>
+<tr class="even">
+<td><code>generated</code></td>
+<td>a table in <code>generated/</code> that is missing or out of date</td>
+</tr>
+<tr class="odd">
+<td><code>plan_register</code></td>
+<td>made by <code>dw_run()</code>, which reads the register with its run plan: a code the plan lists as a per-indicator script under another sector or domain than the register (for running, the plan wins); an active code that no node of the plan makes; a <code>domain</code> that is not one of its sector’s domains in the plan; one output file listed by two nodes. Retired codes are left out, and a pending code needs no node yet</td>
+</tr>
+<tr class="even">
+<td><code>deposit</code>, <code>after_export</code>, <code>script_scan</code></td>
+<td>made by <code>dw_run()</code>’s <code>check</code> action and the end of an export, in the next step of #462</td>
+</tr>
+</tbody>
+</table>
+<p><strong>A broken schema stops.</strong> A schema that names a reference or a column that does not exist, or has a key it does not know, stops the call with one error that lists every problem. A wrong column would otherwise find no differences where there are some. This is the one exception to “everything warns”.</p>
+</section>
+</section>
+<section id="the-generated-tables" class="level2" data-number="12.6">
+<h2 data-number="12.6" class="anchored" data-anchor-id="the-generated-tables"><span class="header-section-number">12.6</span> The generated tables</h2>
+<p>Only <code>dw_indicator_register(write = TRUE)</code> writes, and only the four tables in <code>generated/</code>. They are committed, so that a pull request shows what changed: a new indicator’s row, or a refreshed reference’s differences.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Table</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>indicator_register.csv</code></td>
+<td>one row per indicator: <code>INDICATOR</code>, <code>SECTOR</code>, every field with a <code>csv:</code> column (a label by sex adds <code>&lt;column&gt;_F</code> and <code>&lt;column&gt;_M</code>), <code>SOURCE_FILE</code> and <code>DEEP_DIVE</code>. Long texts stay in the YAML. Stata reads it with <code>import delimited</code></td>
+</tr>
+<tr class="even">
+<td><code>metadata_completeness.csv</code></td>
+<td>for each sector and field: where it lives, whether it is required or expected, the number of indicators, the number filled and the share filled</td>
+</tr>
+<tr class="odd">
+<td><code>downstream_differences.csv</code></td>
+<td>one row per difference with a published copy: <code>INDICATOR</code>, <code>SECTOR</code>, <code>FIELD</code>, <code>TARGET</code> (the reference), <code>REGISTER_VALUE</code>, <code>TARGET_VALUE</code> and <code>DIFFERENCE</code> (<code>differs</code>, <code>register only</code> or <code>target only</code>)</td>
+</tr>
+<tr class="even">
+<td><code>register.schema.json</code></td>
+<td>a JSON Schema made from <code>_schema.yml</code>, for editors</td>
+</tr>
+</tbody>
+</table>
+<p>The tables are written UTF-8 with LF line ends by a plain writer, not <code>dw_save()</code>, which adds sidecars and can ask before overwriting. They are made from the register and <code>reference/</code> alone, sorted by code, with no date, user or path in them, so the same files always give the same bytes, on any computer. A table is rewritten only when its bytes change. Without <code>write = TRUE</code>, a committed table that is out of date is a <code>generated</code> finding.</p>
+<p><strong>Help as you type.</strong> With the YAML extension of VS Code, a first line <code># yaml-language-server: $schema=../generated/register.schema.json</code> in a master (<code>../../</code> in a deep dive) gives each field’s label and meaning, the lists of allowed values, and an error for a field that is not in the schema, as you type.</p>
+</section>
+<section id="the-owners-and-the-published-copies" class="level2" data-number="12.7">
+<h2 data-number="12.7" class="anchored" data-anchor-id="the-owners-and-the-published-copies"><span class="header-section-number">12.7</span> The owners and the published copies</h2>
+<p>RDM’s records are owned by the unit chiefs and database managers, the same people who own each sector’s register, so one team keeps both. A change is made in a register file and reviewed by the sector’s owners in a pull request; only then does it reach RDM and the codelist. <code>downstream_differences.csv</code> is the hand-off list: each sector’s owners take their rows and bring RDM up to date, by hand for now.</p>
+</section>
+<section id="starting-a-register" class="level2" data-number="12.8">
+<h2 data-number="12.8" class="anchored" data-anchor-id="starting-a-register"><span class="header-section-number">12.8</span> Starting a register</h2>
+<p>Copy <code>templates/metadata/</code> from the toolkit into the metadata folder. It holds a schema with every field, an example master (<code>register/xx.yml</code>) and deep dive (<code>register/xx/XX_EXAMPLE.yml</code>), example references, the generated tables, and a README written for database managers and unit chiefs. Then:</p>
+<ol type="1">
+<li>replace the example references with frozen copies of the real codelist, pending list and RDM records;</li>
+<li>rename <code>xx.yml</code> after a sector, and list its indicators;</li>
+<li>run <code>dw_indicator_register(write = TRUE)</code> and commit <code>register/</code>, <code>reference/</code> and <code>generated/</code> together.</li>
+</ol>
+<p>The template register reads with no finding, even with <code>strict = TRUE</code>; the toolkit’s tests check that.</p>
+</section>
+<section id="prefilling-the-register" class="level2" data-number="12.9">
+<h2 data-number="12.9" class="anchored" data-anchor-id="prefilling-the-register"><span class="header-section-number">12.9</span> Prefilling the register</h2>
+<div class="callout callout-style-simple callout-note">
+<div class="callout-body d-flex">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-body-container">
+<p>Coming in the next step of #462. A seed script in the consumer repository gathers each field from what exists today (the deposit, the spec tables, the label files, the codelist, the pending list and unicefdata’s RDM records), and <code>dw_indicator_seed()</code> writes the masters and deep dives from it. Every field the schema lists is written, as <code>~</code> where no source has a value, so that each file shows its own gaps. The seed fills in place: in an existing file it replaces only <code>key: ~</code> lines, and leaves comments, layout and the teams’ values as they were.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="checking-the-register" class="level2" data-number="12.10">
+<h2 data-number="12.10" class="anchored" data-anchor-id="checking-the-register"><span class="header-section-number">12.10</span> Checking the register</h2>
+<div class="callout callout-style-simple callout-note">
+<div class="callout-body d-flex">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-body-container">
+<p>Every <code>dw_run()</code> call already reads the register next to its plan and checks the plan against it (<code>plan_register</code>), with the same kinds, warnings and enforcement as above; <code>dw_run(strict = TRUE)</code> makes them stop (<a href="../chapters/running-the-pipeline.html#the-indicator-register-and-the-run">The indicator register and the run</a>). Coming in the next step of #462: the run’s <code>check</code> action compares the register with the deposit (<code>deposit</code>) and the codes the step scripts name (<code>script_scan</code>), and an export with the run’s outputs (<code>after_export</code>).</p>
+</div>
+</div>
+</div>
+</section>
+<section id="where-this-fits" class="level2" data-number="12.11">
+<h2 data-number="12.11" class="anchored" data-anchor-id="where-this-fits"><span class="header-section-number">12.11</span> Where this fits</h2>
+<p>The register sits beside the run plan in the metadata folder. <a href="../chapters/profiles-and-modes.html#wiring-the-run">Wiring the run</a> explains how the project profile, the project conductor and the sector conductors run the step scripts. <code>dw_run()</code> reads the register next to its plan: it checks the plan against it, finds the node of a code that shared steps make, and counts the register’s warnings beside its verdict (<a href="../chapters/running-the-pipeline.html#the-indicator-register-and-the-run">The indicator register and the run</a>). <code>dw_indicator_register()</code> reads the plan’s sectors and domains too, so that <code>domain</code> is required in the same sectors as in a run.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../chapters/running-the-pipeline.html" class="pagination-link" aria-label="Running the pipeline with `dw_run()`">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Running the pipeline with <code>dw_run()</code></span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../chapters/vendoring-and-updates.html" class="pagination-link" aria-label="Vendoring and updates">
+        <span class="nav-page-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Vendoring and updates</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>UNICEF Chief Statistician Office — Data &amp; Analytics (OSE)</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/indicator-register.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>Built with <a href="https://quarto.org">Quarto</a></p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>
