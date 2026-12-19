@@ -11,7 +11,7 @@
 # files from conformance/fixtures/use_cases/, set up in a temporary folder,
 # so the script runs offline anywhere. Run it from the repository root:
 #     Rscript examples/b-regional-aggregates/r.R
-# Twin: python.py in this folder (Stata has no aggregation commands yet).
+# Twin: python.py in this folder. There is no Stata twin yet.
 
 library(csotoolkit)
 fixtures <- file.path(Sys.getenv("CSO_FIXTURES", "conformance/fixtures"), "use_cases")

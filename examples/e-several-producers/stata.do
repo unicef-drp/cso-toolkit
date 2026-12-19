@@ -4,8 +4,8 @@
 * guards each output: it refuses to replace a file that was changed outside
 * dw_save (or written by another producer since this session started),
 * until the producer has looked and says so with -takeover-, which the new
-* provenance sidecar records. Stata has no dw_set_collaboration yet, so the
-* do-file writes the project's cso_project.yml itself.
+* provenance sidecar records. The do-file writes the project's
+* cso_project.yml itself instead of calling dw_set_collaboration.
 *
 * The project is a temporary folder, so the do-file runs offline anywhere.
 * Run it from the repository root:

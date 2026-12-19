@@ -9,8 +9,7 @@
 # The outputs and caches are made-up files in a temporary folder, so the
 # script runs offline anywhere. Run it from the repository root:
 #     Rscript examples/g-describe-and-publish/r.R
-# Twin: python.py in this folder (Stata has no reporting or publishing
-# commands).
+# Twin: python.py in this folder. There is no Stata twin yet.
 
 library(csotoolkit)
 fixtures <- Sys.getenv("CSO_FIXTURES", "conformance/fixtures")
