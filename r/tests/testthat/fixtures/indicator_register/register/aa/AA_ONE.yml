@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../generated/register.schema.json
+metadata:
+  definition: >-
+    Share of the example population with the example characteristic,
+    measured in the example survey.
+  numerator: "People with the example characteristic"
+rbm:
+  sdg_target: 5.3.1
+  sp_indicator: 2.2
+  indicator_type: Impact
+flags:
+  is_sdg: true

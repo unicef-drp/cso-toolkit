@@ -1,0 +1,827 @@
+# dw_indicator_register() and the seam dw_run() will use (#462, PR 3). The
+# tests run on a copy of the shared fixture register,
+# fixtures/indicator_register/ (from conformance/fixtures/): a schema, two
+# sector masters (aa, with domains, and bb, without), four deep dives (one of
+# them with no master entry), and a codelist, a pending list and an RDM
+# extract in reference/. Each test edits its own copy.
+#
+# What the fixture gives, unedited, with no generated/ yet: 1 register_files
+# finding (BB_GHOST), 3 required_fields (AA_NEW's name, AA_OLD's domain, bb's
+# unit chief), 1 allowed_values (AA_TWO's "maybe"), 4 codelist (BB_ACT not in
+# it, AA_NEW pending with no name, BB_TWO pending but now in it, ZZ_LOST only
+# in the pending list), 4 downstream (3 differences and AA_ONE's cut
+# definition) and 4 generated (none written).
+
+KINDS <- c("register_files", "required_fields", "allowed_values", "codelist", "plan_register",
+           "deposit", "after_export", "downstream", "script_scan", "generated")
+TABLES <- c("indicator_register.csv", "metadata_completeness.csv", "downstream_differences.csv",
+            "register.schema.json")
+
+# A copy of the fixture register, removed when the test ends
+local_register <- function(.frame = parent.frame()) {
+	d <- withr::local_tempdir(.local_envir = .frame)
+	file.copy(list.files(fixture_path("indicator_register"), full.names = TRUE), d, recursive = TRUE)
+	d
+}
+
+# Write lines to a file in the register: UTF-8, LF
+put_file <- function(d, rel, lines) {
+	p <- file.path(d, rel)
+	dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
+	writeBin(charToRaw(paste0(paste(enc2utf8(lines), collapse = "\n"), "\n")), p)
+}
+read_file <- function(d, rel) {
+	x <- readLines(file.path(d, rel), encoding = "UTF-8", warn = FALSE)
+	x
+}
+
+# Replace one line of a register file (it must be there, once) by `to`
+edit_file <- function(d, rel, from, to) {
+	x <- read_file(d, rel)
+	i <- which(x == from)
+	if (length(i) != 1L) stop("edit_file(): ", rel, " has ", length(i), " lines `", from, "`", call. = FALSE)
+	put_file(d, rel, append(x[-i], to, after = i - 1L))
+}
+
+# Replace a text that is in the schema once
+sub_schema <- function(d, from, to) {
+	rel <- "register/_schema.yml"
+	x <- paste(read_file(d, rel), collapse = "\n")
+	n <- lengths(regmatches(x, gregexpr(from, x, fixed = TRUE)))
+	if (n != 1L) stop("sub_schema(): the schema has `", from, "` ", n, " times", call. = FALSE)
+	put_file(d, rel, sub(from, to, x, fixed = TRUE))
+}
+# Add a field at the end of the schema (fields: is its last section), or drop one
+add_field <- function(d, line) put_file(d, "register/_schema.yml", c(read_file(d, "register/_schema.yml"), line))
+drop_field <- function(d, path) {
+	x <- read_file(d, "register/_schema.yml")
+	i <- which(startsWith(x, paste0("  ", path, ":")))
+	stopifnot(length(i) == 1L)
+	put_file(d, "register/_schema.yml", x[-i])
+}
+
+# Set a kind's enforcement in the schema
+set_enforcement <- function(d, kind, value) {
+	rel <- "register/_schema.yml"
+	x <- read_file(d, rel)
+	start <- which(x == "enforcement:")
+	i <- grep(paste0("^  ", kind, ":"), x)
+	i <- i[i > start][1]
+	stopifnot(length(start) == 1L, !is.na(i))
+	x[i] <- sprintf("  %s: %s", kind, value)
+	put_file(d, rel, x)
+}
+
+reg_read <- function(d, ...) suppressWarnings(dw_indicator_register(d, verbose = FALSE, ...))
+row_of <- function(x, code) x$register[x$register$indicator == code, , drop = FALSE]
+kind_of <- function(x, k) x$findings[x$findings$kind == k, , drop = FALSE]
+line_no <- function(d, rel, text) which(read_file(d, rel) == text)
+
+# The warnings a call gives, and its value or the error it stops with
+run_register <- function(d, ...) {
+	w <- character(0)
+	val <- withCallingHandlers(
+		tryCatch(dw_indicator_register(d, verbose = FALSE, ...), dw_register_error = function(e) e),
+		warning = function(cond) {
+			w <<- c(w, conditionMessage(cond))
+			invokeRestart("muffleWarning")
+		})
+	list(value = val, warnings = w)
+}
+
+test_that("the fixture gives the findings expected of each kind, and one warning per kind", {
+	d <- local_register()
+	r <- run_register(d)
+	x <- r$value
+	expect_identical(x$counts, c(register_files = 1L, required_fields = 3L, allowed_values = 1L, codelist = 4L,
+	                             plan_register = 0L, deposit = 0L, after_export = 0L, downstream = 4L,
+	                             script_scan = 0L, generated = 4L))
+	expect_identical(nrow(x$findings), 17L)
+	expect_true(all(x$findings$severity == "warn"))
+	# Findings are listed by kind, in the schema's order of kinds
+	expect_identical(unique(x$findings$kind), KINDS[x$counts > 0])
+
+	expect_length(r$warnings, 6L)
+	expect_true(all(startsWith(r$warnings, "[cso_toolkit.dw_indicator_register] ")))
+	expect_match(r$warnings, "\n  Why: ", fixed = TRUE)
+	expect_match(r$warnings, "\n  Fix: ", fixed = TRUE)
+	expect_match(r$warnings, "This kind warns. To make it stop, set `[a-z_]+: error` under `enforcement:`")
+	expect_match(r$warnings[1], "1 register_files finding: ", fixed = TRUE)
+	expect_match(r$warnings[4], "4 codelist findings: ", fixed = TRUE)
+
+	expect_identical(x$register$indicator, c("AA_NEW", "AA_OLD", "AA_ONE", "AA_TWO", "BB_ACT", "BB_ONE", "BB_TWO"))
+	expect_identical(x$register$sector, rep(c("aa", "bb"), c(4L, 3L)))
+	expect_identical(x$register$source_file, rep(c("register/aa.yml", "register/bb.yml"), c(4L, 3L)))
+	expect_identical(x$register$deep_dive,
+	                 c(NA, NA, "register/aa/AA_ONE.yml", "register/aa/AA_TWO.yml", NA, "register/bb/BB_ONE.yml", NA))
+	expect_equal(x$uses, data.frame(sector = "aa", indicator = "DM_POP_TOT"))
+	expect_identical(x$written, character(0))
+	expect_identical(x$dir, d)
+})
+
+test_that("defaults merge into each indicator, field by field; a ~ never erases a default", {
+	d <- local_register()
+	x <- reg_read(d)
+	one <- row_of(x, "AA_ONE")
+	two <- row_of(x, "AA_TWO")
+	# AA_ONE writes `unit: {measure: ~}`: the default PCNT stays, and so does its sibling
+	expect_identical(one$production.unit.measure, "PCNT")
+	expect_identical(one$production.unit.multiplier, "0")
+	# AA_ONE sets source.indicator only: the default source.name stays beside it
+	expect_identical(one$production.source.name, "SURVEY")
+	expect_identical(one$production.source.indicator, "012")
+	# AA_ONE sets aggregation, which the defaults do not have
+	expect_identical(one$production.aggregation.method, "Weighted average")
+	# An indicator's own value wins
+	expect_identical(two$production.output, "dw_aa_two.csv")
+	expect_identical(one$production.output, "dw_aa.csv")
+	expect_identical(unique(x$register$production.dataflow[x$register$sector == "aa"]), "UNICEF:AA(1.0)")
+	# bb's defaults have no unit
+	expect_true(all(is.na(x$register$production.unit.measure[x$register$sector == "bb"])))
+	# utils::modifyList() would drop the default
+	expect_null(utils::modifyList(list(measure = "PCNT"), list(measure = NULL))$measure)
+	expect_identical(.dw_reg_merge(NULL, "PCNT"), "PCNT")
+})
+
+test_that("a ~ for a whole section, or for one sex of a label, keeps the defaults", {
+	d <- local_register()
+	edit_file(d, "register/aa.yml", "      name: SURVEY",
+	          c("      name: SURVEY", "    label: {_T: Default label, F: Default female}"))
+	edit_file(d, "register/aa.yml", "    replaced_by: AA_NEW", c("    replaced_by: AA_NEW", "    production: ~"))
+	edit_file(d, "register/aa.yml", "    replaces: AA_OLD",
+	          c("    replaces: AA_OLD", "    production: {label: {F: Own female, M: ~}}"))
+	x <- reg_read(d)
+	old <- row_of(x, "AA_OLD")
+	expect_identical(old$production.output, "dw_aa.csv")
+	expect_identical(old$production.unit.measure, "PCNT")
+	expect_identical(old$production.label[[1]], c(`_T` = "Default label", F = "Default female"))
+	# Merged sex by sex: _T from the default, F its own, M not set by either
+	expect_identical(row_of(x, "AA_NEW")$production.label[[1]], c(`_T` = "Default label", F = "Own female"))
+	# One label replaces the default map
+	expect_identical(row_of(x, "AA_TWO")$production.label[[1]], "Indicator two")
+	expect_identical(nrow(kind_of(x, "register_files")), 1L)
+})
+
+test_that("a field in the wrong file, or not in the schema, is reported with its line and not read", {
+	d <- local_register()
+	edit_file(d, "register/aa.yml", "      output: dw_aa_two.csv", c("      output: dw_aa_two.csv", "      colour: blue"))
+	edit_file(d, "register/aa.yml", "    name: \"Example indicator two\"",
+	          c("    name: \"Example indicator two\"", "    rbm: {sp_indicator: \"9.9\"}"))
+	edit_file(d, "register/aa.yml", "defaults:", c("defaults:", "  owners: {unit_chief: \"<other handle>\"}"))
+	edit_file(d, "register/bb.yml", "defaults:", c("status: active", "defaults:"))
+	put_file(d, "register/aa/AA_TWO.yml", c("name: Not here", "rbm:", "  sp_indicator: 1.10"))
+	x <- reg_read(d)
+	f <- kind_of(x, "register_files")
+	at <- function(field, file) f[f$field %in% field & f$file %in% file, , drop = FALSE]
+
+	colour <- at("production.colour", "register/aa.yml")
+	expect_identical(colour$indicator, "AA_TWO")
+	expect_match(colour$message, "`production.colour` is not a field of the schema", fixed = TRUE)
+	expect_identical(colour$line, line_no(d, "register/aa.yml", "      colour: blue"))
+
+	rbm <- at("rbm.sp_indicator", "register/aa.yml")
+	expect_match(rbm$message, "belongs in the deep dive, register/aa/AA_TWO.yml, not in the master", fixed = TRUE)
+	expect_identical(rbm$line, line_no(d, "register/aa.yml", "    rbm: {sp_indicator: \"9.9\"}"))
+
+	owner <- at("owners.unit_chief", "register/aa.yml")
+	expect_match(owner$message, "is set once for the sector, at the top of register/aa.yml, not under `defaults:`", fixed = TRUE)
+
+	status <- at("status", "register/bb.yml")
+	expect_match(status$message, "is set for each indicator", fixed = TRUE)
+	expect_identical(status$line, line_no(d, "register/bb.yml", "status: active"))
+
+	name <- at("name", "register/aa/AA_TWO.yml")
+	expect_match(name$message, "belongs in the sector master", fixed = TRUE)
+	expect_identical(name$line, 1L)
+
+	# None of them is read
+	two <- row_of(x, "AA_TWO")
+	expect_identical(two$rbm.sp_indicator, "1.10")
+	expect_identical(two$name, "Example indicator two")
+	expect_identical(two$owners.unit_chief, "<team handle>")
+	expect_false("production.colour" %in% names(x$register))
+})
+
+test_that("a sector field is set once, at the top of the master, and holds for each of its indicators", {
+	d <- local_register()
+	x <- reg_read(d)
+	expect_identical(unique(x$register$owners.database_manager), "<team handle>")
+	expect_true(all(is.na(x$register$owners.unit_chief[x$register$sector == "bb"])))
+	f <- kind_of(x, "required_fields")
+	u <- f[f$field == "owners.unit_chief", , drop = FALSE]
+	# One finding for the sector, not one per indicator
+	expect_identical(nrow(u), 1L)
+	expect_identical(u$sector, "bb")
+	expect_true(is.na(u$indicator))
+	expect_identical(u$line, 3L)
+	expect_match(u$message, "is required, once for the sector, and is not set", fixed = TRUE)
+
+	# Set in an indicator's entry: reported and not read
+	edit_file(d, "register/bb.yml", "    name: \"Example indicator B one\"",
+	          c("    name: \"Example indicator B one\"", "    owners: {unit_chief: \"<team handle>\"}"))
+	x <- reg_read(d)
+	f <- kind_of(x, "register_files")
+	e <- f[f$indicator %in% "BB_ONE" & f$field %in% "owners.unit_chief", , drop = FALSE]
+	expect_identical(nrow(e), 1L)
+	expect_match(e$message, "is set once for the sector, at the top of register/bb.yml, not in an indicator's entry", fixed = TRUE)
+	expect_true(is.na(row_of(x, "BB_ONE")$owners.unit_chief))
+})
+
+test_that("each value takes the schema's type, not the one YAML would give it", {
+	d <- local_register()
+	x <- reg_read(d)
+	one <- row_of(x, "AA_ONE")
+	two <- row_of(x, "AA_TWO")
+	expect_identical(two$rbm.sp_indicator, "1.10")
+	expect_identical(one$rbm.sp_indicator, "2.2")
+	expect_identical(one$rbm.sdg_target, "5.3.1")
+	# A text field keeps 012 as written; an integer field reads it as twelve
+	expect_identical(one$production.source.indicator, "012")
+	expect_identical(one$production.decimals, 12L)
+	expect_identical(one$production.aggregation.aggregable, TRUE)
+	expect_identical(two$flags.is_sdg, FALSE)
+	expect_identical(one$flags.is_sdg, TRUE)
+	expect_identical(row_of(x, "AA_NEW")$requested_on, "2026-12-04")
+	expect_type(x$register$requested_on, "character")
+	expect_type(x$register$production.decimals, "integer")
+	expect_type(x$register$production.aggregation.aggregable, "logical")
+	# A folded text is one line
+	expect_identical(one$metadata.definition,
+	                 "Share of the example population with the example characteristic, measured in the example survey.")
+	# "maybe" is not a boolean: a finding, and the value is not read
+	expect_true(is.na(two$production.aggregation.aggregable))
+	f <- kind_of(x, "allowed_values")
+	expect_identical(f$indicator, "AA_TWO")
+	expect_identical(f$field, "production.aggregation.aggregable")
+	expect_match(f$message, "is \"maybe\", which does not read as true or false", fixed = TRUE)
+	expect_identical(f$line, line_no(d, "register/aa.yml", "        aggregable: maybe"))
+
+	# What R's yaml package alone gives for the same files
+	raw <- yaml::read_yaml(file.path(d, "register", "aa", "AA_TWO.yml"))
+	expect_identical(raw$rbm$sp_indicator, 1.1)
+	raw <- yaml::read_yaml(file.path(d, "register", "aa", "AA_ONE.yml"))
+	expect_identical(raw$rbm$sp_indicator, 2.2)
+	expect_identical(yaml::yaml.load("a: 012")$a, 10L)
+	expect_identical(yaml::yaml.load("a: Yes")$a, TRUE)
+	expect_identical(yaml::yaml.load("n: 1"), list(`FALSE` = 1L))
+	# The register's reader keeps the text, and the keys
+	expect_identical(.dw_reg_yaml_value("n: 012"), list(n = "012"))
+})
+
+test_that("values that do not read as their type, or are not allowed, are findings", {
+	d <- local_register()
+	edit_file(d, "register/aa.yml", "    requested_on: 2026-12-04", "    requested_on: 2026-02-30")
+	edit_file(d, "register/aa.yml", "      decimals: 012", "      decimals: 1.5")
+	edit_file(d, "register/aa.yml", "    replaced_by: AA_NEW", "    replaced_by: [AA_NEW, AA_ONE]")
+	edit_file(d, "register/bb.yml", "    status: pending", "    status: Pending")
+	edit_file(d, "register/aa/AA_TWO.yml", "  indicator_type: Outcome", "  indicator_type: outcome")
+	x <- reg_read(d)
+	f <- kind_of(x, "allowed_values")
+	msg <- function(code, field) f$message[f$indicator %in% code & f$field %in% field]
+	expect_match(msg("AA_NEW", "requested_on"), "is \"2026-02-30\", which is not a date written YYYY-MM-DD", fixed = TRUE)
+	expect_match(msg("AA_ONE", "production.decimals"), "is \"1.5\", which is not a whole number", fixed = TRUE)
+	expect_match(msg("AA_OLD", "replaced_by"), "is a list, not one value", fixed = TRUE)
+	expect_match(msg("BB_TWO", "status"), "is \"Pending\", which is not one of the allowed values: active, pending, retired", fixed = TRUE)
+	expect_match(msg("AA_TWO", "rbm.indicator_type"), "is \"outcome\", which is not one of the allowed values", fixed = TRUE)
+	expect_identical(f$file[f$indicator %in% "AA_TWO" & f$field %in% "rbm.indicator_type"], "register/aa/AA_TWO.yml")
+	# A value that fails its type is not read; one outside the allowed values is kept
+	expect_true(is.na(row_of(x, "AA_NEW")$requested_on))
+	expect_true(is.na(row_of(x, "AA_ONE")$production.decimals))
+	expect_identical(row_of(x, "BB_TWO")$status, "Pending")
+	# A blank text is not set
+	edit_file(d, "register/bb.yml", "    name: \"Example indicator B two\"", "    name: \"   \"")
+	x <- reg_read(d)
+	expect_true(is.na(row_of(x, "BB_TWO")$name))
+	expect_true(any(kind_of(x, "required_fields")$indicator %in% "BB_TWO"))
+})
+
+test_that("values_from reads the allowed values from a reference column", {
+	d <- local_register()
+	sub_schema(d, "{file: master, csv: SOURCE_INDICATOR}", "{file: master, values_from: codelist.INDICATOR, csv: SOURCE_INDICATOR}")
+	edit_file(d, "register/aa.yml", "        indicator: 012", "        indicator: DM_POP_TOT")
+	x <- reg_read(d)
+	expect_false(any(kind_of(x, "allowed_values")$field %in% "production.source.indicator"))
+	edit_file(d, "register/aa.yml", "        indicator: DM_POP_TOT", "        indicator: NOT_A_CODE")
+	x <- reg_read(d)
+	f <- kind_of(x, "allowed_values")
+	expect_match(f$message[f$field %in% "production.source.indicator"],
+	             "is \"NOT_A_CODE\", which is not one of the allowed values: AA_OLD, AA_ONE, AA_TWO, BB_ONE, BB_TWO, DM_POP_TOT.", fixed = TRUE)
+	# A column the reference does not have: the schema is broken
+	sub_schema(d, "values_from: codelist.INDICATOR,", "values_from: codelist.CODE,")
+	expect_error(dw_indicator_register(d, verbose = FALSE),
+	             "`values_from: codelist.CODE` names the column `CODE`, which reference/cl_unicef_indicator.csv does not have", fixed = TRUE)
+})
+
+test_that("a label is one text or a map by sex, written to three columns", {
+	d <- local_register()
+	x <- reg_read(d, write = TRUE)
+	expect_identical(row_of(x, "AA_ONE")$production.label[[1]],
+	                 c(`_T` = "Indicator one", F = "Indicator one, female", M = "Indicator one, male"))
+	expect_identical(row_of(x, "AA_TWO")$production.label[[1]], "Indicator two")
+	expect_true(is.na(row_of(x, "AA_NEW")$production.label[[1]]))
+	csv <- data.table::fread(file.path(d, "generated", "indicator_register.csv"), colClasses = "character",
+	                         na.strings = NULL, data.table = FALSE)
+	one <- csv[csv$INDICATOR == "AA_ONE", ]
+	expect_identical(c(one$LABEL, one$LABEL_F, one$LABEL_M),
+	                 c("Indicator one", "Indicator one, female", "Indicator one, male"))
+	two <- csv[csv$INDICATOR == "AA_TWO", ]
+	expect_identical(c(two$LABEL, two$LABEL_F, two$LABEL_M), c("Indicator two", "", ""))
+
+	edit_file(d, "register/aa.yml", "      label: \"Indicator two\"", "      label: {T: Indicator two}")
+	x <- reg_read(d)
+	f <- kind_of(x, "allowed_values")
+	expect_match(f$message[f$field %in% "production.label"], "has the key(s) T; a label by sex takes _T, F and M", fixed = TRUE)
+	expect_true(is.na(row_of(x, "AA_TWO")$production.label[[1]]))
+})
+
+test_that("each kind warns by default; enforcement: error makes that kind stop, and the others still warn", {
+	made <- c("register_files", "required_fields", "allowed_values", "codelist", "downstream", "generated")
+	n <- c(register_files = 1L, required_fields = 3L, allowed_values = 1L, codelist = 4L, downstream = 4L, generated = 4L)
+	for (k in made) {
+		d <- local_register()
+		set_enforcement(d, k, "error")
+		r <- run_register(d)
+		e <- r$value
+		expect_s3_class(e, "dw_register_error")
+		expect_identical(unique(e$findings$kind), k, label = k)
+		expect_identical(nrow(e$findings), n[[k]], label = k)
+		expect_true(all(e$findings$severity == "error"))
+		expect_match(conditionMessage(e), sprintf("^\\[cso_toolkit\\.dw_indicator_register\\] The register has findings of kinds that stop: %s \\(%d\\)\\.", k, n[[k]]))
+		expect_match(conditionMessage(e), "This kind stops: `enforcement:` in register/_schema.yml sets it to error", fixed = TRUE)
+		# The other five kinds warned before it stopped
+		expect_length(r$warnings, 5L)
+		expect_false(any(grepl(sprintf(" %s finding", k), r$warnings, fixed = TRUE)))
+	}
+})
+
+test_that("strict = TRUE makes every finding an error for one call, and a call that stops writes nothing", {
+	d <- local_register()
+	r <- run_register(d, strict = TRUE, write = TRUE)
+	e <- r$value
+	expect_s3_class(e, "dw_register_error")
+	# With write = TRUE, the committed tables are not checked: they are about to be written
+	expect_identical(nrow(e$findings), 13L)
+	expect_true(all(e$findings$severity == "error"))
+	expect_length(r$warnings, 0L)
+	expect_false(dir.exists(file.path(d, "generated")))
+	# The schema still says warn: the next call warns
+	expect_identical(nrow(run_register(d)$value$findings), 17L)
+
+	d <- local_register()
+	set_enforcement(d, "codelist", "error")
+	expect_error(suppressWarnings(dw_indicator_register(d, write = TRUE, verbose = FALSE)), class = "dw_register_error")
+	expect_false(dir.exists(file.path(d, "generated")))
+})
+
+test_that("a broken schema stops the call, listing every problem", {
+	cases <- list(
+		list(function(d) unlink(file.path(d, "register", "_schema.yml")), "the file does not exist"),
+		list(function(d) put_file(d, "register/_schema.yml", c("fields:", "  name: {file: master")), "it does not parse (line "),
+		list(function(d) edit_file(d, "register/_schema.yml", "enforcement:", "enforcment:"),
+		     "`enforcment` is not a key of the schema"),
+		list(function(d) set_enforcement(d, "codelist", "stop"), "enforcement: `codelist` is \"stop\"; use warn or error"),
+		list(function(d) edit_file(d, "register/_schema.yml", "enforcement:", c("enforcement:", "  typo_kind: warn")),
+		     "enforcement: `typo_kind` is not a kind of finding"),
+		list(function(d) unlink(file.path(d, "reference", "rdm_indicators.yml")),
+		     "references: `rdm`: the file reference/rdm_indicators.yml does not exist"),
+		list(function(d) put_file(d, "reference/cl_unicef_indicator.csv", c("CODE,INDICATOR_NAME", "AA_ONE,x")),
+		     "it has no column `INDICATOR`, the key the schema gives it"),
+		list(function(d) sub_schema(d, "compare: rdm.definition", "compare: rmd.definition"),
+		     "names the reference `rmd`, which `references:` does not have"),
+		list(function(d) sub_schema(d, "compare: codelist.INDICATOR_NAME", "compare: codelist.NAME"),
+		     "names the column `NAME`, which reference/cl_unicef_indicator.csv does not have"),
+		list(function(d) sub_schema(d, "{file: deep_dive}", "{file: deep_dive, requird: true}"),
+		     "fields: `metadata.numerator`: `requird` is not a key a field can have"),
+		list(function(d) sub_schema(d, "type: integer", "type: number"), "fields: `production.decimals`: `type` must be one of"),
+		list(function(d) sub_schema(d, "{file: master, csv: REPLACES}", "{file: masters, csv: REPLACES}"),
+		     "fields: `replaces`: `file` must be master or deep_dive"),
+		list(function(d) sub_schema(d, "csv: SDG_TARGET", "csv: SP_INDICATOR"), "the column SP_INDICATOR is given twice"),
+		list(function(d) sub_schema(d, "csv: SOURCE}", "csv: LABEL_F}"), "the column LABEL_F is given twice"),
+		list(function(d) sub_schema(d, "{file: deep_dive}", "{file: deep_dive, scope: sector}"),
+		     "a field set once for the sector (scope: sector) lives in the master"),
+		list(function(d) sub_schema(d, "compare: rdm.is_sdg,", "compare: rdm.is_sdg, values: [a, b],"),
+		     "`values` is for text fields; this field's type is logical"),
+		list(function(d) add_field(d, "  production: {file: master}"), "`production` is a field and also holds fields"),
+		list(function(d) add_field(d, "  rbm.owner: {file: master}"), "`rbm` starts fields of both the master and the deep dive"),
+		list(function(d) add_field(d, "  defaults.x: {file: master}"), "`defaults` is a key the sector master keeps for itself"),
+		list(function(d) drop_field(d, "name"),
+		     "fields: `name` must be a field of the master, set for each indicator")
+	)
+	for (cs in cases) {
+		d <- local_register()
+		cs[[1]](d)
+		e <- tryCatch(suppressWarnings(dw_indicator_register(d, write = TRUE, verbose = FALSE)), error = function(e) e)
+		expect_s3_class(e, "error")
+		m <- conditionMessage(e)
+		expect_match(m, "^\\[cso_toolkit\\.dw_indicator_register\\] The register's schema is broken, so the register was not read: register/_schema.yml\n")
+		expect_match(m, cs[[2]], fixed = TRUE)
+		expect_match(m, "\n  Why: ", fixed = TRUE)
+		expect_match(m, "\n  Fix: ", fixed = TRUE)
+		expect_false(inherits(e, "dw_register_error"))
+		expect_false(dir.exists(file.path(d, "generated")))
+	}
+	# Two problems at once: both listed in the one error
+	d <- local_register()
+	sub_schema(d, "compare: rdm.definition", "compare: rmd.definition")
+	sub_schema(d, "type: integer", "type: number")
+	m <- tryCatch(dw_indicator_register(d, verbose = FALSE), error = conditionMessage)
+	expect_match(m, "\n  - fields: `production.decimals`: `type` must be one of", fixed = TRUE)
+	expect_match(m, "\n  - fields: `metadata.definition`: `compare: rmd.definition` names the reference `rmd`", fixed = TRUE)
+})
+
+test_that("a master that does not parse is skipped, with its file and line; its codes are not registered", {
+	d <- local_register()
+	edit_file(d, "register/bb.yml", "    status: pending", "   status: pending")
+	x <- reg_read(d)
+	f <- kind_of(x, "register_files")
+	b <- f[f$file %in% "register/bb.yml", , drop = FALSE]
+	expect_identical(nrow(b), 1L)
+	expect_match(b$message, "register/bb.yml does not parse: ", fixed = TRUE)
+	expect_match(b$message, "The file is skipped, so its indicators are not registered.", fixed = TRUE)
+	expect_identical(b$line, line_no(d, "register/bb.yml", "   status: pending"))
+	expect_false(any(startsWith(x$register$indicator, "BB_")))
+	# Its deep dives are covered by the master's own finding
+	expect_false(any(startsWith(f$file, "register/bb/")))
+	# The other master is read as before
+	expect_identical(x$register$indicator, c("AA_NEW", "AA_OLD", "AA_ONE", "AA_TWO"))
+
+	# A key given twice: the line of the second
+	d <- local_register()
+	edit_file(d, "register/bb.yml", "  BB_ACT:", c("  BB_ONE:", "    name: \"Again\"", "  BB_ACT:"))
+	x <- reg_read(d)
+	b <- kind_of(x, "register_files")
+	b <- b[b$file %in% "register/bb.yml", , drop = FALSE]
+	expect_match(b$message, "Duplicate map key: 'BB_ONE'", fixed = TRUE)
+	expect_identical(b$line, max(line_no(d, "register/bb.yml", "  BB_ONE:")))
+
+	# A deep dive that does not parse: skipped; its indicator stays registered
+	d <- local_register()
+	put_file(d, "register/aa/AA_TWO.yml", c("rbm:", "\tsp_indicator: 1.10"))
+	x <- reg_read(d)
+	b <- kind_of(x, "register_files")
+	b <- b[b$file %in% "register/aa/AA_TWO.yml", , drop = FALSE]
+	expect_identical(b$indicator, "AA_TWO")
+	expect_identical(b$line, 2L)
+	expect_match(b$message, "the indicator has no deep-dive values", fixed = TRUE)
+	expect_true(is.na(row_of(x, "AA_TWO")$rbm.sp_indicator))
+	expect_true(is.na(row_of(x, "AA_TWO")$deep_dive))
+	expect_identical(row_of(x, "AA_TWO")$name, "Example indicator two")
+})
+
+test_that("a code in two masters is registered in neither, and a deep dive needs its master's entry", {
+	d <- local_register()
+	edit_file(d, "register/aa.yml", "  AA_OLD:",
+	          c("  BB_ONE:", "    name: \"Example indicator B one\"", "    status: active", "", "  AA_OLD:"))
+	x <- reg_read(d)
+	f <- kind_of(x, "register_files")
+	two <- f[f$indicator %in% "BB_ONE", , drop = FALSE]
+	expect_identical(two$file, c("register/aa.yml", "register/bb.yml"))
+	expect_match(two$message, "BB_ONE is in more than one sector master (register/aa.yml, register/bb.yml); it is not registered", fixed = TRUE)
+	expect_identical(two$line[1], line_no(d, "register/aa.yml", "  BB_ONE:"))
+	expect_false("BB_ONE" %in% x$register$indicator)
+	# Its deep dive is not reported as one without a master entry
+	expect_false(any(f$file %in% "register/bb/BB_ONE.yml"))
+	y <- .dw_register_load(d, check_generated = FALSE)
+	expect_identical(y$unregistered$indicator, c("BB_ONE", "BB_ONE"))
+	expect_identical(y$unregistered$sector, c("aa", "bb"))
+
+	# The fixture's BB_GHOST: a deep dive whose code is not in its master
+	d <- local_register()
+	put_file(d, "register/cc/CC_ONE.yml", "metadata: {definition: x}")
+	put_file(d, "register/bb/AA_ONE.yml", "metadata: {definition: x}")
+	put_file(d, "register/dd.yaml", "indicators: {DD_ONE: {name: x, status: active}}")
+	x <- reg_read(d)
+	f <- kind_of(x, "register_files")
+	expect_match(f$message[f$file %in% "register/bb/BB_GHOST.yml"],
+	             "BB_GHOST: the deep dive's code is not in the sector master register/bb.yml; the file is not read.", fixed = TRUE)
+	# In the wrong sector's folder
+	expect_match(f$message[f$file %in% "register/bb/AA_ONE.yml"], "AA_ONE: the deep dive's code is not in the sector master register/bb.yml", fixed = TRUE)
+	expect_match(f$message[f$file %in% "register/cc/"], "there is no sector master register/cc.yml", fixed = TRUE)
+	expect_match(f$message[f$file %in% "register/dd.yaml"], "is named .yaml; the register reads .yml files only", fixed = TRUE)
+	expect_false(any(c("BB_GHOST", "CC_ONE", "DD_ONE") %in% x$register$indicator))
+})
+
+test_that("codes are valid Windows file names, and no two differ only by case", {
+	d <- local_register()
+	edit_file(d, "register/bb.yml", "  BB_ACT:",
+	          c("  aa_one:", "    name: x", "    status: active", "  \"BB X\":", "    name: y", "    status: active", "  BB_ACT:"))
+	x <- reg_read(d)
+	f <- kind_of(x, "register_files")
+	expect_match(f$message[f$indicator %in% "BB X"], "BB X is not a valid code: a code uses only A-Z, a-z, 0-9, _ and -, at most 46 characters", fixed = TRUE)
+	expect_match(f$message[f$indicator %in% "aa_one"], "aa_one and AA_ONE differ only by case", fixed = TRUE)
+	expect_match(f$message[f$indicator %in% "AA_ONE"], "AA_ONE and aa_one differ only by case", fixed = TRUE)
+	expect_identical(f$file[f$indicator %in% "AA_ONE"], "register/aa.yml")
+})
+
+test_that("the codelist and the pending list are checked against the register", {
+	d <- local_register()
+	x <- reg_read(d)
+	f <- kind_of(x, "codelist")
+	expect_identical(f$indicator, c("AA_NEW", "BB_ACT", "BB_TWO", "ZZ_LOST"))
+	expect_match(f$message[1], "AA_NEW is pending, but it has no `name`", fixed = TRUE)
+	expect_identical(f$field[1], "name")
+	expect_match(f$message[2], "BB_ACT is active, but it is not in the codelist (reference/cl_unicef_indicator.csv).", fixed = TRUE)
+	expect_match(f$message[3], "BB_TWO is pending, and it is now in the codelist (reference/cl_unicef_indicator.csv): it can become active.", fixed = TRUE)
+	expect_match(f$message[4], "ZZ_LOST is in the pending list (reference/indicator_codes_pending.csv), but it is not in the register.", fixed = TRUE)
+	expect_identical(f$file[4], "reference/indicator_codes_pending.csv")
+	expect_identical(f$line[2], line_no(d, "register/bb.yml", "  BB_ACT:"))
+	# AA_OLD is retired and in the codelist; AA_NEW is pending and in the pending list: no finding
+	expect_false(any(f$indicator %in% "AA_OLD"))
+
+	# A pending-list code that the register has as active
+	x0 <- read_file(d, "reference/indicator_codes_pending.csv")
+	put_file(d, "reference/indicator_codes_pending.csv", c(x0, "BB_ONE,Example indicator B one,UNICEF:BB(1.0),2026-01-01,,"))
+	x <- reg_read(d)
+	f <- kind_of(x, "codelist")
+	expect_match(f$message[f$indicator %in% "BB_ONE"],
+	             "BB_ONE is in the pending list (reference/indicator_codes_pending.csv), but the register has it as active.", fixed = TRUE)
+})
+
+test_that("downstream: differences from the published copies, and texts that are cut short", {
+	d <- local_register()
+	x <- reg_read(d)
+	df <- x$differences
+	expect_identical(names(df), c("INDICATOR", "SECTOR", "FIELD", "TARGET", "REGISTER_VALUE", "TARGET_VALUE", "DIFFERENCE"))
+	expect_identical(df$INDICATOR, c("BB_ACT", "BB_ONE", "BB_ONE"))
+	expect_identical(df$FIELD, c("name", "name", "metadata.definition"))
+	expect_identical(df$TARGET, c("codelist", "codelist", "rdm"))
+	expect_identical(df$DIFFERENCE, c("register only", "differs", "differs"))
+	expect_identical(df$REGISTER_VALUE[2], "Example indicator B one")
+	expect_identical(df$TARGET_VALUE[2], "Example indicator B 1")
+	expect_identical(df$TARGET_VALUE[1], "")
+	f <- kind_of(x, "downstream")
+	cut <- f[grepl("cut short", f$message, fixed = TRUE), , drop = FALSE]
+	expect_identical(cut$indicator, "AA_ONE")
+	expect_identical(cut$field, "metadata.definition")
+	expect_match(cut$message, "refresh reference/rdm_indicators.yml with the full texts", fixed = TRUE)
+	expect_identical(cut$line, 3L)
+	# The register's full text starts with what is left of the cut one: no difference.
+	# 1.10 and '1.10', true and true, no and false are the same. AA_NEW is pending and not
+	# published yet: not compared.
+	expect_false(any(df$INDICATOR %in% c("AA_ONE", "AA_TWO", "AA_NEW")))
+
+	# Differences of white space only are not differences
+	put_file(d, "register/bb/BB_ONE.yml", c("metadata:", "  definition: |", "    Old  definition of example", "    indicator B one."))
+	# A full text that does not start with the cut one: both a cut finding and a difference
+	put_file(d, "register/aa/AA_ONE.yml", c("metadata:", "  definition: Another definition.", "flags:", "  is_sdg: true"))
+	# A boolean that differs
+	put_file(d, "register/aa/AA_TWO.yml", c("rbm:", "  sp_indicator: 1.10", "flags:", "  is_sdg: yes"))
+	x <- reg_read(d)
+	df <- x$differences
+	expect_false(any(df$INDICATOR == "BB_ONE" & df$FIELD == "metadata.definition"))
+	one <- df[df$INDICATOR == "AA_ONE", , drop = FALSE]
+	expect_identical(one$FIELD, c("metadata.definition", "rbm.sp_indicator"))
+	expect_identical(one$DIFFERENCE, c("differs", "target only"))
+	expect_true(any(grepl("cut short", kind_of(x, "downstream")$message, fixed = TRUE)))
+	two <- df[df$INDICATOR == "AA_TWO", , drop = FALSE]
+	expect_identical(two$FIELD, "flags.is_sdg")
+	expect_identical(c(two$REGISTER_VALUE, two$TARGET_VALUE), c("true", "false"))
+})
+
+test_that("write = TRUE writes the four tables: UTF-8, LF only, sorted by code, the same bytes every time", {
+	d1 <- local_register()
+	d2 <- local_register()
+	for (d in c(d1, d2)) {
+		edit_file(d, "register/bb.yml", "    name: \"Example indicator B active\"", "    name: \"Example indicator B act\u00edve\"")
+	}
+	x1 <- reg_read(d1, write = TRUE)
+	expect_identical(x1$written, paste0("generated/", TABLES))
+	# Another folder, another collation order: the same bytes
+	x2 <- withr::with_collate("C", reg_read(d2, write = TRUE))
+	for (f in TABLES) {
+		p1 <- file.path(d1, "generated", f)
+		b1 <- readBin(p1, "raw", file.size(p1))
+		p2 <- file.path(d2, "generated", f)
+		expect_identical(b1, readBin(p2, "raw", file.size(p2)), label = f)
+		expect_false(any(b1 == as.raw(13L)), label = f)
+		expect_identical(b1[length(b1)], as.raw(10L), label = f)
+		expect_false(identical(b1[1:3], as.raw(c(0xef, 0xbb, 0xbf))), label = f)
+		txt <- rawToChar(b1)
+		Encoding(txt) <- "UTF-8"
+		expect_true(validUTF8(txt), label = f)
+	}
+	csv <- data.table::fread(file.path(d1, "generated", "indicator_register.csv"), colClasses = "character",
+	                         na.strings = NULL, encoding = "UTF-8", data.table = FALSE)
+	expect_identical(csv$INDICATOR, sort(csv$INDICATOR, method = "radix"))
+	expect_identical(csv$INDICATOR, x1$register$indicator)
+	expect_identical(names(csv)[1:2], c("INDICATOR", "SECTOR"))
+	expect_identical(utils::tail(names(csv), 2L), c("SOURCE_FILE", "DEEP_DIVE"))
+	expect_identical(csv$NAME[csv$INDICATOR == "BB_ACT"], "Example indicator B act\u00edve")
+	expect_identical(csv$SP_INDICATOR[csv$INDICATOR == "AA_TWO"], "1.10")
+	expect_identical(csv$DECIMALS[csv$INDICATOR == "AA_ONE"], "12")
+	expect_identical(csv$AGGREGABLE[csv$INDICATOR == "AA_ONE"], "TRUE")
+	expect_identical(csv$NAME[csv$INDICATOR == "AA_OLD"], "Example indicator, old")
+	# Fields with no csv: column are not in the table
+	expect_false(any(c("NOTE", "DEFINITION") %in% names(csv)))
+
+	comp <- data.table::fread(file.path(d1, "generated", "metadata_completeness.csv"), colClasses = "character",
+	                          na.strings = NULL, data.table = FALSE)
+	expect_identical(names(comp), c("SECTOR", "SECTION", "FIELD", "FILE", "NEED", "INDICATORS", "FILLED", "SHARE"))
+	row <- function(s, fld) unlist(comp[comp$SECTOR == s & comp$FIELD == fld, c("NEED", "INDICATORS", "FILLED", "SHARE")])
+	expect_identical(unname(row("aa", "name")), c("required", "4", "3", "0.750"))
+	expect_identical(unname(row("bb", "requested_on")), c("optional", "3", "1", "0.333"))
+	expect_identical(unname(row("aa", "domain")), c("required_if sector_has_domains", "4", "3", "0.750"))
+	expect_identical(unname(row("aa", "rbm.sp_indicator")), c("optional", "4", "2", "0.500"))
+	expect_identical(unique(comp$SECTION[startsWith(comp$FIELD, "flags.")]), "flags")
+	expect_identical(nrow(comp), 2L * 25L)
+
+	# Written again: nothing changes, so nothing is written
+	expect_identical(reg_read(d1, write = TRUE)$written, character(0))
+	# The committed tables are up to date
+	expect_identical(nrow(kind_of(reg_read(d1), "generated")), 0L)
+})
+
+test_that("write = FALSE writes nothing, and reports the committed tables that are out of date", {
+	d <- local_register()
+	files <- function() sort(list.files(d, recursive = TRUE, all.files = TRUE, include.dirs = TRUE))
+	before <- files()
+	sums <- tools::md5sum(file.path(d, before[!dir.exists(file.path(d, before))]))
+	x <- reg_read(d)
+	expect_identical(files(), before)
+	expect_identical(tools::md5sum(names(sums)), sums)
+	expect_false(dir.exists(file.path(d, "generated")))
+	g <- kind_of(x, "generated")
+	expect_identical(g$file, paste0("generated/", sort(TABLES, method = "radix")))
+	expect_match(g$message, "is missing: dw_indicator_register(write = TRUE) writes it.", fixed = TRUE)
+
+	reg_read(d, write = TRUE)
+	edit_file(d, "register/bb.yml", "    name: \"Example indicator B two\"", "    name: \"Example indicator B 2\"")
+	x <- reg_read(d)
+	g <- kind_of(x, "generated")
+	expect_identical(g$file, c("generated/downstream_differences.csv", "generated/indicator_register.csv"))
+	expect_match(g$message, "is out of date: it does not match the register and reference/.", fixed = TRUE)
+})
+
+test_that("register.schema.json is valid JSON and covers every field and every key of the register's files", {
+	d <- local_register()
+	reg_read(d, write = TRUE)
+	p <- file.path(d, "generated", "register.schema.json")
+	txt <- rawToChar(readBin(p, "raw", file.size(p)))
+	expect_true(jsonlite::validate(txt))
+	js <- jsonlite::fromJSON(txt, simplifyVector = FALSE)
+	expect_identical(js[["$schema"]], "http://json-schema.org/draft-07/schema#")
+	expect_false(js$additionalProperties)
+
+	resolve <- function(n) {
+		if (!is.null(n[["$ref"]])) return(resolve(js$definitions[[sub("#/definitions/", "", n[["$ref"]], fixed = TRUE)]]))
+		if (!is.null(n$allOf) && is.null(n$properties)) return(resolve(n$allOf[[1]]))
+		if (!is.null(n$anyOf)) {
+			obj <- Filter(function(b) !is.null(resolve(b)$properties), n$anyOf)
+			if (length(obj)) return(resolve(obj[[1]]))
+		}
+		n
+	}
+	# Every field of the schema is a property at its path, typed as the schema says
+	fields <- yaml::read_yaml(file.path(d, "register", "_schema.yml"))$fields
+	expect_identical(length(fields), 25L)
+	for (path in names(fields)) {
+		spec <- fields[[path]]
+		n <- if (spec$file == "master" && !identical(spec$scope, "sector")) js$definitions$indicator else js
+		for (s in strsplit(path, ".", fixed = TRUE)[[1]]) n <- resolve(n)$properties[[s]]
+		expect_false(is.null(n), label = path)
+		type <- spec$type %||% "string"
+		if (type == "logical") expect_identical(unlist(n$type), c("boolean", "null"), label = path)
+		if (type == "integer") expect_identical(unlist(n$type), c("integer", "null"), label = path)
+		if (type == "date") expect_identical(n$pattern, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", label = path)
+		if (type == "string_or_by_sex") expect_false(is.null(n$anyOf), label = path)
+		if (!is.null(spec$values)) expect_true(all(spec$values %in% unlist(n$enum)), label = path)
+	}
+	# Every key of every file of the fixture register is accepted
+	accepts <- function(n, v, where) {
+		if (!is.list(v) || is.null(names(v))) return(character(0))
+		n <- resolve(n)
+		bad <- character(0)
+		for (k in names(v)) {
+			sub <- n$properties[[k]]
+			if (is.null(sub) && is.list(n$additionalProperties)) sub <- n$additionalProperties
+			if (is.null(sub)) bad <- c(bad, paste0(where, k)) else bad <- c(bad, accepts(sub, v[[k]], paste0(where, k, ".")))
+		}
+		bad
+	}
+	files <- list.files(file.path(d, "register"), pattern = "\\.yml$", recursive = TRUE)
+	files <- files[files != "_schema.yml"]
+	expect_length(files, 6L)
+	for (f in files) {
+		v <- yaml::read_yaml(file.path(d, "register", f))
+		expect_identical(accepts(js, v, ""), character(0), label = f)
+	}
+	# ... and a key the schema does not have is not
+	expect_identical(accepts(js, list(indicators = list(AA_ONE = list(production = list(colour = "blue")))), ""),
+	                 "indicators.AA_ONE.production.colour")
+	expect_identical(js$definitions$code$pattern, "^[A-Za-z0-9_-]{1,46}$")
+	# A master cannot have the deep dive's sections
+	expect_identical(js$allOf[[1]][["then"]]$properties, list(metadata = FALSE, rbm = FALSE, flags = FALSE))
+})
+
+test_that("the toolkit's template register reads with no finding, and its generated tables are up to date", {
+	repo <- normalizePath(testthat::test_path("..", "..", ".."), winslash = "/", mustWork = FALSE)
+	tpl <- file.path(repo, "templates", "metadata")
+	skip_if_not(dir.exists(tpl), "templates/ is not here (R CMD check)")
+	d <- withr::local_tempdir()
+	file.copy(list.files(tpl, full.names = TRUE), d, recursive = TRUE)
+	# strict = TRUE: any finding, of any kind, stops the call
+	x <- dw_indicator_register(d, strict = TRUE, verbose = FALSE)
+	expect_identical(nrow(x$findings), 0L)
+	expect_identical(x$register$indicator, c("XX_EXAMPLE", "XX_REQUESTED"))
+	expect_identical(row_of(x, "XX_EXAMPLE")$rbm.sp_indicator, "2.2")
+	sch <- .dw_reg_schema(d, "test")
+	# Every field of the plan's schema (#462, section 3.2) ...
+	plan_fields <- c("owners.database_manager", "owners.unit_chief", "name", "status", "domain", "requested_on",
+	                 "replaces", "note", "replaced_by", "production.dataflow", "production.output", "production.label",
+	                 "production.unit.measure", "production.unit.multiplier", "production.source.name",
+	                 "production.source.indicator", "production.aggregation.aggregable", "production.aggregation.method",
+	                 "production.aggregation.weight", "production.aggregation.universe", "metadata.definition",
+	                 "metadata.numerator", "metadata.denominator", "metadata.computation_method", "metadata.custodian",
+	                 "metadata.sector", "metadata.domain", "metadata.subdomain", "rbm.sdg_target", "rbm.sp_indicator",
+	                 "rbm.indicator_type", "flags.is_sdg", "flags.is_sowc", "flags.is_countdown2030",
+	                 "flags.is_unicef_custodian", "flags.is_emergency", "flags.is_covid")
+	expect_setequal(sch$paths, plan_fields)
+	# ... with the RBM fields optional (D11)
+	rbm <- sch$fields[startsWith(names(sch$fields), "rbm.")]
+	expect_false(any(vapply(rbm, function(f) f$required || !is.na(f$required_if), logical(1))))
+	expect_true(sch$fields[["owners.unit_chief"]]$scope == "sector")
+	expect_identical(sch$fields[["production.label"]]$type, "string_or_by_sex")
+})
+
+test_that("dir defaults to the folder of the profile's dw_run_plan, else dwMetaData, else projectFolder", {
+	d <- local_register()
+	g <- c("projectFolder", "dw_run_plan", "dwMetaData")
+	genv <- globalenv()
+	old <- lapply(g, function(k) if (exists(k, envir = genv, inherits = FALSE)) list(get(k, envir = genv)))
+	names(old) <- g
+	withr::defer(for (k in g) {
+		if (exists(k, envir = genv, inherits = FALSE)) rm(list = k, envir = genv)
+		if (!is.null(old[[k]])) assign(k, old[[k]][[1]], envir = genv)
+	})
+	for (k in g) if (exists(k, envir = genv, inherits = FALSE)) rm(list = k, envir = genv)
+	expect_error(dw_indicator_register(verbose = FALSE), "No metadata folder: `dir` was not given", fixed = TRUE)
+	# A relative dw_run_plan is taken from projectFolder
+	assign("projectFolder", dirname(d), envir = genv)
+	assign("dw_run_plan", file.path(basename(d), "run_plan.yml"), envir = genv)
+	expect_identical(normalizePath(reg_read(NULL)$dir), normalizePath(d))
+	assign("dw_run_plan", file.path(d, "run_plan.yml"), envir = genv)
+	expect_identical(normalizePath(reg_read(NULL)$dir), normalizePath(d))
+	# No dw_run_plan: the profile's metadata folder, then projectFolder
+	rm(list = "dw_run_plan", envir = genv)
+	assign("dwMetaData", d, envir = genv)
+	expect_identical(normalizePath(reg_read(NULL)$dir), normalizePath(d))
+	rm(list = "dwMetaData", envir = genv)
+	expect_error(dw_indicator_register(verbose = FALSE), "There is no register/ folder in ", fixed = TRUE)
+	assign("projectFolder", d, envir = genv)
+	expect_identical(normalizePath(reg_read(NULL)$dir), normalizePath(d))
+	expect_identical(.dw_register_dir("elsewhere"), "elsewhere")
+})
+
+test_that("arguments are checked, and a folder with no register/ is an error", {
+	d <- local_register()
+	expect_error(dw_indicator_register(d, write = NA), "[cso_toolkit.dw_indicator_register] `write` must be TRUE or FALSE", fixed = TRUE)
+	expect_error(dw_indicator_register(d, strict = "yes"), "`strict` must be TRUE or FALSE", fixed = TRUE)
+	expect_error(dw_indicator_register(c(d, d)), "`dir` must be one folder path", fixed = TRUE)
+	expect_error(dw_indicator_register(withr::local_tempdir()), "There is no register/ folder in ", fixed = TRUE)
+})
+
+test_that("verbose shows a summary, debug the detail; both off by verbose = FALSE", {
+	d <- local_register()
+	m <- testthat::capture_messages(suppressWarnings(dw_indicator_register(d, verbose = TRUE)))
+	expect_match(m[1], "2 sector master(s), 7 indicator(s), 3 with a deep dive.", fixed = TRUE)
+	expect_match(m[1], "findings: register_files 1, required_fields 3, allowed_values 1, codelist 4, downstream 4, generated 4", fixed = TRUE)
+	m <- testthat::capture_messages(suppressWarnings(dw_indicator_register(d, write = TRUE, verbose = TRUE)))
+	expect_match(m[2], "wrote generated/indicator_register.csv, ", fixed = TRUE)
+	m <- testthat::capture_messages(suppressWarnings(dw_indicator_register(d, write = TRUE, verbose = TRUE)))
+	expect_match(m[2], "generated/ is up to date: nothing to write", fixed = TRUE)
+	m <- testthat::capture_messages(suppressWarnings(dw_indicator_register(d, debug = TRUE)))
+	expect_true(any(grepl("[cso_toolkit.dw_indicator_register:debug] schema: 25 fields; references: codelist (6 rows), pending (3 rows), rdm (3 rows)", m, fixed = TRUE)))
+	expect_length(testthat::capture_messages(suppressWarnings(dw_indicator_register(d, verbose = FALSE))), 0L)
+})
+
+test_that("the seam for dw_run(): load raises and writes nothing; codes by sector and domain; raise under the caller's name", {
+	d <- local_register()
+	expect_no_warning(y <- .dw_register_load(d))
+	expect_false(dir.exists(file.path(d, "generated")))
+	expect_identical(y$counts[["generated"]], 4L)
+	expect_identical(.dw_register_counts(y$findings), y$counts)
+	expect_identical(y$masters$read, c(TRUE, TRUE))
+	expect_identical(names(y$tables), TABLES)
+
+	codes <- .dw_register_codes(y)
+	expect_identical(names(codes), c("sector", "domain", "indicator", "status"))
+	expect_identical(codes$indicator, c("AA_ONE", "AA_TWO", "AA_NEW", "AA_OLD", "BB_ACT", "BB_ONE", "BB_TWO"))
+	expect_identical(codes$domain, c("Domain A", "Domain A", "Domain B", NA, NA, NA, NA))
+	expect_identical(.dw_register_codes(y, sector = "aa", domain = "Domain A")$indicator, c("AA_ONE", "AA_TWO"))
+	expect_identical(.dw_register_codes(y, sector = "bb")$status, c("active", "active", "pending"))
+	expect_identical(nrow(.dw_register_codes(y, sector = "zz")), 0L)
+	# The export's result works too
+	expect_identical(.dw_register_codes(reg_read(d))$indicator, codes$indicator)
+
+	f <- y$findings
+	f$severity[f$kind == "codelist"] <- "error"
+	w <- character(0)
+	e <- withCallingHandlers(tryCatch(.dw_register_raise(f, fn = "dw_run"), dw_register_error = function(e) e),
+	                         warning = function(cond) { w <<- c(w, conditionMessage(cond)); invokeRestart("muffleWarning") })
+	expect_s3_class(e, "dw_register_error")
+	expect_identical(unique(e$findings$kind), "codelist")
+	expect_match(conditionMessage(e), "^\\[cso_toolkit\\.dw_run\\] ")
+	expect_length(w, 5L)
+	expect_true(all(startsWith(w, "[cso_toolkit.dw_run] ")))
+	expect_identical(.dw_register_raise(f[0, ]), f[0, ])
+})

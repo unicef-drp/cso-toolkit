@@ -11,6 +11,7 @@
 | `dw_run` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
 | `dw_run_indicators` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
 | `dw_run_scope` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
+| `dw_indicator_register` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
 | `dw_merge` | Yes | Yes | Yes |
 | `dw_isid` | Yes | Yes | Yes; also run by `dw_save` through Stata's `isid` on `idvars()` |
 | `dw_verify_z` | Yes | Yes | Yes; `dw_use` also checks the Z: copy on canonical reads |

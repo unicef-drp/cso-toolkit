@@ -39,6 +39,7 @@ book:
         - chapters/40-new-repository.qmd
         - chapters/profiles-and-modes.qmd
         - chapters/running-the-pipeline.qmd
+        - chapters/indicator-register.qmd
         - chapters/vendoring-and-updates.qmd
         - chapters/checks-and-ci.qmd
         - chapters/46-ai-agents.qmd
