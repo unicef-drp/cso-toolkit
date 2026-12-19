@@ -4,13 +4,23 @@
 \alias{dw_log_output}
 \title{Log an output a step wrote, and record it}
 \usage{
-dw_log_output(path, note = "", verbose = NULL, debug = NULL)
+dw_log_output(path, note = "", compare = TRUE, verbose = NULL, debug = NULL)
 }
 \arguments{
 \item{path}{Character. The path of the file the step wrote.}
 
 \item{note}{Character. A short note, printed after the line and kept in
 the record. Default \code{""}, no note.}
+
+\item{compare}{Logical. \code{TRUE} (default): the output is meant to be
+compared with its canonical deposit, by \code{\link[=dw_log_compare]{dw_log_compare()}} or by the run
+plan, and a \code{\link[=dw_run]{dw_run()}} node that logs it without comparing it is
+unverified. \code{FALSE}: the file is recorded but, on purpose, not compared,
+such as an input table or a diagnostics table that is not a deliverable.
+\code{note} must then say why. In a \code{\link[=dw_run]{dw_run()}} run such a file does not count
+against its node, and the run summary lists it with its note; a node
+still has to compare at least one output to be clean. Outside a run,
+only the printed line changes.}
 
 \item{verbose}{Logical or \code{NULL}. Show high-level progress and result
 messages. \code{NULL} (default) inherits \code{getOption("dw.verbose", TRUE)};
@@ -57,13 +67,15 @@ environment, when the project profile has created it: the path to
 \code{dw_repro_problems}. DW-Production's project conductor gives its verdict
 from these globals; the toolkit never creates them. While a toolkit run is
 on, the record also goes into the run's own state, with the node that is
-running.
+running; with \code{compare = FALSE}, that copy also has \code{compare = FALSE}. The
+globals get the project profile's record, without it.
 }
 
 \section{Errors}{
 
 Stops with a \verb{[cso_toolkit.dw_log_output]} envelope only when \code{path} is not
-one string, or \code{note} is not one value.
+one string, \code{note} is not one value, \code{compare} is not \code{TRUE} or \code{FALSE}, or
+\code{compare = FALSE} comes without a \code{note}.
 }
 
 \examples{
@@ -82,6 +94,12 @@ dw_output_records[[1]]$rows
 
 # A path with no file: an OUTPUT MISSING box, and no stop
 dw_log_output(file.path(d, "not_written.csv"))
+
+# A diagnostics table: recorded, and on purpose not compared
+diag <- file.path(d, "xx_diagnostics.csv")
+utils::write.csv(data.frame(step = "aggregate", rows_in = 2L), diag, row.names = FALSE)
+dw_log_output(diag, note = "diagnostics of the aggregation, not a deliverable",
+              compare = FALSE)
 
 rm(dw_created_files, dw_output_records)
 unlink(d, recursive = TRUE)
