@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-554944da459c622dc457c1ed647c448c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -629,7 +629,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="consumer-repositories" class="level2" data-number="2.8">
 <h2 data-number="2.8" class="anchored" data-anchor-id="consumer-repositories"><span class="header-section-number">2.8</span> Consumer repositories</h2>
 <p>A consumer repository vendors the sibling for its language into <code>00_functions/</code> and pins the release in <code>.toolkit_manifest.yml</code>. DW-Production is the first consumer, and the sector pipelines (education, water and sanitation, nutrition, HIV/AIDS, child poverty, immunisation and the rest) consume through it. The CCRI and geospatial work uses the Python sibling directly. Future repositories, such as UNPD-Population and datalib, are expected to vendor the same way.</p>
-<p>The architectural fact is that the dependency from consumer to toolkit is a <em>copy plus a pin</em>, not a live link. That is what lets a consumer be re-run identically years later, and what lets the vintage-sync family detect, without ever forcing, that a consumer has fallen behind the latest release. <a href="../chapters/40-new-repository.html">Starting a repository</a> walks through adopting the toolkit in a new or existing repository.</p>
+<p>The architectural fact is that the dependency from consumer to toolkit is a <em>copy plus a pin</em>, not a live link. That is what lets a consumer be re-run identically years later, and what lets the vintage-sync family detect, without ever forcing, that a consumer has fallen behind the latest release. <a href="../chapters/40-new-repository.html">Starting a repository</a> walks through adopting the toolkit in a new or existing repository. Inside a consumer, a project conductor calls one sector conductor per sector; <a href="../chapters/profiles-and-modes.html#wiring-the-run">Profiles and the mode switch</a> describes the layers and how to read a run’s console.</p>
 </section>
 <section id="the-canonical-deposit" class="level2" data-number="2.9">
 <h2 data-number="2.9" class="anchored" data-anchor-id="the-canonical-deposit"><span class="header-section-number">2.9</span> The canonical deposit</h2>
