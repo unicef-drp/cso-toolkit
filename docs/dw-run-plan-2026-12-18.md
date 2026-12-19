@@ -1,8 +1,10 @@
-# `dw_run()` and the indicator register: plan, 18 December 2026 (v8)
+# `dw_run()` and the indicator register: plan, 18 December 2026 (v9)
 
-Status: **agreed for building, in five PRs** (§5). The first PR, the `dw_log` port, is under way. Design issue: #462. Handbook background: "Wiring the run" (#461). §9 lists what changed in each version, and why.
+Status: **agreed for building, in five PRs** (§5). PR 1, the `dw_log` port, is #464; PR 2, the `dw_run()` core, is #465; PR 3, the indicator register, is #466; all three are in review. Design issue: #462. Handbook background: "Wiring the run" (#461). §9 lists what changed in each version, and why.
 
 v8 (19 Dec) settles what "clean" means, where §3.10 contradicted itself: every output a node logged must be compared (D24, JP). It also has a run bind its own `log_message()` and put back the one that was there.
+
+v9 (19 Dec) lets a sector log a file that it does not compare, on purpose: `dw_log_output(compare = FALSE)`, with a note that says why (D25, JP). DW-Production's trial of PR 1 showed pv logging four outputs and comparing one.
 
 v7 adds §3.14. It proposes `dw_run()` as the toolkit's implementation of DW-Production #447, the run-scope selector, so that the two issues become one design (D23, accepted by JP on 18 Dec).
 
@@ -576,6 +578,8 @@ This control means the register cannot go stale unnoticed: every run shows where
 
   An output counts as compared when a comparison of its node read that file, or tried to and could not (already a problem), or compared a data frame under the file's name as its `label`. A per-indicator output also counts when its node's assembled file, an output of the node's `compare:` block, was compared on the run: its rows are in that file. The comparison's file is kept in the run state only, so the legacy globals keep DW-Production's records as they are.
 
+  An output logged with `dw_log_output(compare = FALSE)` is not compared on purpose, such as an input table or a diagnostics table; its `note`, which is then required, says why. It does not count against its node, and every run summary lists it with its note. A node must still compare at least one output to be clean, and a path that is also logged without `compare = FALSE` counts as an ordinary output (D25). The flag is kept in the run state only.
+
   A node that logs nothing, or compares nothing, can no longer be called clean. The `compare:` block and the automatic logging of per-indicator outputs (§3.1) give such a node a way to be verified.
 - **JSON summary.** When one sector ran and the profile defines `dw_run_summary()`, it is called, as today. It reads the mirrored globals. Once the records are per node, `dw_run_summary` can move into the toolkit and write one JSON per sector for any run (§6, step 4).
 - **The return value.** `dw_run()` returns, invisibly, a list with:
@@ -702,6 +706,7 @@ DW-Production #447 ("Conductor contract: let a run cover one domain, some indica
 | D22 | Documentation | Each PR drafts its own documentation: R help pages, and handbook sections. Two new Part III chapters, "Running the pipeline with `dw_run()`" and "The indicator register"; a README for `010_metadata` written for the owners; DW-Production's handbook pages during the pilot (**JP, 18 Dec**: drafting in each PR, and two separate chapters) | Documentation written with the code stays true to it, and each reader gets a page written for them. |
 | D23 | Run scope (DW-Production #447) | `dw_run()` implements #447's five scopes. The make variables become `dw_run()` arguments; `dw_run_scope()` is the one accessor, and outside a run it reads `DW_SCOPE_*` for conductors; an unsupported selection stops with a clear message; `dw_log_compare(indicators =)` limits a comparison to what ran (§3.14) (**JP, 18 Dec**) | Two designs for one question would leave the sectors with two contracts. |
 | D24 | When a node is clean | Every output the node logged was compared, and none differs; a per-indicator output counts when its node's assembled file was compared (§3.10) (**JP, 19 Dec**) | §3.10 said both "compared nothing is unverified" and "every output compared". Under the first, a node with two outputs and one comparison printed "all outputs reproduce the canonical reference". |
+| D25 | Files not compared on purpose | `dw_log_output(path, note, compare = FALSE)`: the note is required and says why; such a file does not count against its node, every run summary lists it with its note, and a node must still compare at least one output to be clean (§3.10) (**JP, 19 Dec**) | DW-Production's trial of PR 1: pv logs four outputs and compares only its upload file; the other three are an input table, a disaggregation table and a diagnostics table. Under D24 alone, pv would be unverified over files nobody meant to compare. |
 
 ## 5. The toolkit work: five PRs into `develop`
 
@@ -879,3 +884,4 @@ Each PR drafts the documentation for what it adds, in the same PR, following the
 | v6 | Documentation in every PR: R help pages, two new handbook chapters, a README for the owners, DW-Production's pages | JP: include drafting of the handbook sections where relevant. |
 | v8 | D24: clean means every output a node logged was compared; per-indicator outputs count through the node's assembled file | JP, 19 Dec. PR 2's review found §3.10 contradicting itself, and the built code following the weaker rule. |
 | v8 | A run binds its own `log_message()` and puts back the one that was there | JP, 19 Dec. A test showed a finished project conductor's `log_message()` writing into whatever file took its closed log's connection number. |
+| v9 | D25: `dw_log_output(compare = FALSE)`, with a required note, for files not compared on purpose; listed in every run summary | JP, 19 Dec. DW-Production's trial of PR 1 found pv's three uncompared outputs. |
