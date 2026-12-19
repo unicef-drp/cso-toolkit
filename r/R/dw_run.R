@@ -1473,14 +1473,26 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	ctx <- .dw_run_ctx
 	ic <- .dw_run_icons
 	nested <- isTRUE(ctx$depth > 0)
+	# Producer mode: a code made by shared steps, whether its node was named or
+	# found through the register, would leave a partial file in the deposit.
 	if (identical(.try_get("dw_mode"), "producer")) {
-		shared <- unlist(lapply(sel$nodes, `[[`, "shared"))
+		shared <- unique(unlist(lapply(sel$nodes, `[[`, "shared"), use.names = FALSE))
 		if (length(shared)) {
+			at <- names(Filter(function(i) length(i$shared) > 0, sel$nodes))
+			found <- intersect(shared, sel$found)
+			node_call <- function(id) if (grepl("/", id, fixed = TRUE)) sprintf("sector = \"%s\", domain = \"%s\"", sub("/.*$", "", id), sub("^[^/]*/", "", id))
+				else sprintf("sector = \"%s\"", id)
+			many <- length(shared) > 1
+			loads <- vapply(at, function(id) sub("^dw_run\\(", sprintf("dw_run(%s, ", node_call(id)),
+			                                     .dw_run_call_txt(NULL, NULL, sel$nodes[[id]]$shared, "load")), "")
 			.dw_run_stop(sprintf("In producer mode, %s cannot be made on %s own: %s made by a node's shared steps; nothing was run.",
-			                     paste(unique(shared), collapse = ", "), if (length(shared) > 1) "their" else "its",
-			                     if (length(shared) > 1) "they are" else "it is"),
+			                     paste(shared, collapse = ", "), if (many) "their" else "its", if (many) "they are" else "it is"),
+			             lines = c(sprintf("made by the shared steps of %s", paste(at, collapse = ", ")),
+			                       if (length(found)) sprintf("found through the indicator register: %s", paste(found, collapse = ", "))),
 			             why = "the filtered steps would write a file with only these codes over the full one in the canonical deposit (#462, D5).",
-			             fix = "rerun them in reviewer mode, which writes to the sandbox; read them with action = \"load\"; or run the whole node.")
+			             fix = sprintf("rerun %s in reviewer mode, which writes to the sandbox; read %s from the deposit, %s; or run the whole node, %s.",
+			                           if (many) "them" else "it", if (many) "them" else "it", paste(loads, collapse = " and "),
+			                           paste(sprintf("dw_run(%s)", vapply(at, node_call, "")), collapse = " and ")))
 		}
 	}
 	wrk <- .dw_run_wrk()
@@ -1739,8 +1751,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   steps whose node neither the register nor the `sector` and `domain`
 #'   named can tell, or that the register puts in a sector the plan does
 #'   not list, or outside the sectors and domains asked for;
-#' * in producer mode, a code made by a node's shared steps: the filtered
-#'   steps would write a partial file into the canonical deposit;
+#' * in producer mode, a code made by a node's shared steps, whether its
+#'   node was named or found through the register: the filtered steps would
+#'   write a partial file into the canonical deposit (the message gives the
+#'   calls that work: reviewer mode, `action = "load"`, or the whole node);
 #' * the indicator register (below): a broken schema, or findings of a kind
 #'   that stops.
 #'
