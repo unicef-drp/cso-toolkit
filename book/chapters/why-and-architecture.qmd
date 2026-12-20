@@ -174,7 +174,7 @@ The toolkit is not the only shared code a CSO pipeline touches, and this book's 
 
 ### Configuration across the tiers
 
-The tiers do not yet share a configuration contract, and the divergence is deliberate until a common design is agreed. The toolkit reads your block of `~/.config/user_config.yml` through the generated profile and `dw_load_config`. `datalib` reads a `datalib:` block from its own configuration file; `dw_load_config` skips such a block without adopting its keys, so sharing a file is safe for the toolkit. `unicefData` is configured through environment variables and reads no user file at all. If you work across tiers, treat the three as separate namespaces. [Profiles and the mode switch](profiles-and-modes.qmd) covers the toolkit's file; the ecosystem chapter covers the other two.
+The tiers do not yet share a configuration contract, and the divergence is deliberate until a common design is agreed. The toolkit reads your block of `~/.config/user_config.yml` through the generated profile and `dw_load_config`. `datalib` looks for a `datalib:` key in your block of the same file, and then in its own configuration file; `dw_load_config` skips a `datalib:` block without adopting its keys, so sharing the file is safe for the toolkit. `unicefData` is configured through environment variables and reads no user file at all. If you work across tiers, treat the three as separate namespaces. [Profiles and the mode switch](profiles-and-modes.qmd) covers the toolkit's file; the ecosystem chapter covers the other two.
 
 ## What this buys you
 
