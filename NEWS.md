@@ -147,7 +147,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 ### Fixed
 
 - **The handbook is corrected where it had fallen behind, ahead of the
-  road to 1.0 (#447).** The first step of the plan in
+  road to 1.0 (#447, PR #484).** The first step of the plan in
   `docs/road-to-1.0-plan-2026-12-20.md`:
   - ten example lines in three chapters showed a real login name; they
     now show `jdoe`;
