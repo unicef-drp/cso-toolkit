@@ -2,7 +2,7 @@
 
 The chapters before this one take the helpers one at a time. This one shows how they combine: seven everyday tasks, each done from start to finish with the toolkit. Each task is a folder under `examples/` in the repository, with a script for each language it is written in (`r.R`, `python.py`, `stata.do`). The tabs under each task show them.
 
-The scripts are tested, not just shown. Each writes what it found at each step to a small results file, and the test suite of each language runs it and compares that file with the folder's `expected.csv`, so every version must reach the same results. A script that stops working, or starts to disagree with its twins, fails a test. The tests are described in [Testing](testing.qmd#the-use-cases).
+The scripts are tested, not just shown. Each writes what it found at each step to a small results file, and the test suite of each language runs it and compares that file with the folder's `expected.csv`, so every version must reach the same results. A Stata twin reports some of the steps, and each step it reports must match. A script that stops working, or starts to disagree with its twins, fails a test. The tests are described in [Testing](testing.qmd#the-use-cases).
 
 Every script runs offline. Each one sets up a temporary folder that stands in for the Teams folders and the Z: drive, and reads small made-up files from `conformance/fixtures/`, so nothing on a real drive or server is touched. To run one, start from the root of a clone of the repository, with the package installed:
 

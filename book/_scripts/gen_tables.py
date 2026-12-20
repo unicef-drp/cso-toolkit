@@ -366,7 +366,7 @@ def render_api(keys: dict, notes: dict, errors: list) -> str:
         lines.append(f"| `\"{k}\"` | {md_escape(desc.get(k, '?'))} | "
                      f"{'Yes' if v['r'] else 'No'} | {'Yes' if v['python'] else 'No'} | {fmt} |")
     lines.append("")
-    lines.append(f"{len(keys)} keys; Stata reads a `.csv`, `.tsv` or `.dta` cache with `dw_api_cached`, not an `.rds` or `.pkl` one, and fetches `csv` and `github_raw` itself with `dw_api_fetch`.")
+    lines.append(f"{len(keys)} keys; Stata reads a cache in a format `dw_use` reads (`.csv`, `.tsv`, `.csv.gz`, `.tsv.gz`, `.dta`, `.xlsx`) with `dw_api_cached`, not an `.rds` or `.pkl` one, and fetches `csv` and `github_raw` itself with `dw_api_fetch`.")
     return "\n".join(lines) + "\n"
 
 

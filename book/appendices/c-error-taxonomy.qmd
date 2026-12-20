@@ -257,7 +257,7 @@ In Stata, `dw_save` runs the check on its required `idvars()` and stops with err
   Fix: find the duplicates with -duplicates report <keys>-, then drop them or add the variable that tells them apart.
 ```
 
-`dw_isid` is also callable on its own as a pre-flight check (`dw_isid(df, keys)`; in Stata, `dw_isid <keys>`, error 459), and that standalone path raises the `[cso_toolkit.dw_isid]` envelope above. Either way the fix is the same: the duplicates are real — collapse, de-duplicate, or widen the key set so the declared keys truly identify a row. The printed sample tells you *which* keys collide.
+`dw_isid` is also callable on its own as a pre-flight check (`dw_isid(df, keys)`; in Stata, `dw_isid <keys>`, error 459), and that standalone path raises the `[cso_toolkit.dw_isid]` envelope above. Stata words it `<N> duplicate observation(s) on key (<keys>)`, with its own `Fix:` line. Either way the fix is the same: the duplicates are real — collapse, de-duplicate, or widen the key set so the declared keys truly identify a row. The printed sample tells you *which* keys collide.
 
 ### Frozen-copy / staging integrity (`dw_stage`)
 
@@ -292,7 +292,7 @@ Run comparison is informational: a difference between two runs is a **status**, 
 
 - `[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON` — Fix: rewrite the output with `dw_save()` to regenerate its sidecar, or restore the sidecar from version control. A *missing* sidecar is not an error: `dw_provenance_read` returns `NULL` (`None` in Python; `r(found)` is 0 in Stata).
 - `[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.` — Fix: write the output with `dw_save()` (`provenance = TRUE`, the default) before comparing runs.
-- `[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output` — a **warning** (status `output_changed`): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run `dw_compare()` on the two outputs. Pass `warn = FALSE` (Stata: `nowarn`) to silence it.
+- `[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output` (Stata: `Warning: same inputs as the previous run but a different output`) — a **warning** (status `output_changed`): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run `dw_compare()` on the two outputs. Pass `warn = FALSE` (Stata: `nowarn`) to silence it.
 
 ## 5. Vendor drift
 
@@ -364,7 +364,7 @@ When behind, run `cso_toolkit_sync()`: it prints the release notes since the pin
 When you hit a `[cso_toolkit.*]` stop and are not sure which category it is:
 
 1. **Read the `<func>` token** — it tells you the contract layer: `dw_save` / `dw_use` (IO), `dw_api` / `dw_require_no_api` (external API), `dw_isid` / `dw_stage` / `dw_verify_z` (integrity), `cso_toolkit_pull` / `cso_toolkit_sync` / `cso_toolkit_update` (drift).
-2. **Read the second word of the `WHAT` line.** `Reviewer mode forbids` → category 1. `COPY INTEGRITY` / `SANDBOX DRIFT` / `CANONICAL INTEGRITY` → category 4. `duplicate row(s)` → category 4 (`isid`). `HTTP ... returned status` → category 3. `is behind its target version` (a warning), or the informational notice `A newer cso-toolkit release is available` → category 5.
+2. **Read the second word of the `WHAT` line.** `Reviewer mode forbids` → category 1. `COPY INTEGRITY` / `SANDBOX DRIFT` / `CANONICAL INTEGRITY` → category 4. `duplicate row(s)`, or in Stata `duplicate observation(s)` → category 4 (`isid`). `HTTP ... returned status` → category 3. `is behind its target version` (a warning), or the informational notice `A newer cso-toolkit release is available` → category 5.
 3. **Check your `dw_mode` first.** A large share of these stops dissolve once you confirm whether the session is a producer or a reviewer and whether that role is *correct* for the step you are running.
 4. **Grep the consumer project for the prefix** (for example `[cso_toolkit.dw_save]`) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember that the transport errors of the client packages (category 3: `rsdmx`, `wbstats`, `sdmx1`, `wbgapi`) do *not* carry the prefix.
 5. **Do what the `Fix:` block says, in order.** The numbered options are ranked: option 1 is the expected remedy; option 2 is usually the deliberate escape hatch reserved for the Database Manager.

@@ -174,7 +174,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   in prose): the Languages table of the worked examples goes, and so does
   the introduction's list of gaps. Behaviour differences that remain are
   stated: Stata's `dw_save` refuses a missing key value where `dw_isid`
-  accepts one, R and Python cache `github_raw`, `http`, `json_get` and
+  accepts one (unless `idvars()` carries `missok`), R and Python cache `github_raw`, `http`, `json_get` and
   `wb_indicators` as `.rds`/`.pkl`, which Stata cannot read (also in the
   generated API table's footer), and Stata's `dw_merge` keeps the value
   in memory for a shared non-key column.

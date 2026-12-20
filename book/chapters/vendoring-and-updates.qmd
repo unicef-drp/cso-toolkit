@@ -154,7 +154,7 @@ The sync helpers below then update the package copy like any other vendored file
 
 #### Stata {.unnumbered .unlisted}
 
-Copy every `.ado` and `.sthlp` file in `stata/src/` into the project's `ado/` folder (or the `PERSONAL` adopath). The internal `_dw_*.ado` and `_cso_*.ado` files are part of the copy: the public commands call them. Since #334 there is no Python file to copy; a project that vendored `dw_stata_helpers.py` and `_dw_py.ado` can delete them.
+Copy every `.ado` and `.sthlp` file in `stata/src/` into the project's `ado/` folder (or the `PERSONAL` adopath). The internal `_dw_*.ado` and `_cso_*.ado` files are part of the copy: the public commands call them (all but `_cso_version_behind`, which only the vendoring test calls). Since #334 there is no Python file to copy; a project that vendored `dw_stata_helpers.py` and `_dw_py.ado` can delete them.
 
 ```bash
 git -C "$TK" switch --detach v0.12.0
