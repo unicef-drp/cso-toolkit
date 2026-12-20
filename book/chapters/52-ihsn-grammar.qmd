@@ -81,8 +81,8 @@ Enumeration and defaulting are two views of the same ordering. You can ask for t
 
 ```r
 # Enumerate: a data frame with one row per vintage folder, masters and
-# adaptations. With masters v01, v02 and v10 on disk, is_latest marks v10,
-# because versions are compared as numbers, not as strings.
+# adaptations. With masters v01, v02 and v10 on disk, is_latest marks v10
+# among the masters, because versions are compared as numbers, not as strings.
 datalib_vintages("ZWE", 2019, "MICS", root = "Z:/datalib")
 # The adaptation rows only, each with its collection code:
 datalib_adaptations("ZWE", 2019, "MICS", root = "Z:/datalib")
@@ -163,7 +163,7 @@ The grammar is only as trustworthy as the rules every language applies to it, an
 
 **8 — A missing section is an empty listing.** When a resolved vintage exists but one of its section folders (`Doc/`, `Programs/`, `Data/Other/`, and so on) does not, `datalib_files` returns an empty listing, not an error. Only resolving the vintage itself can fail with not-found.
 
-**9 — Enumerators agree on values, not on types.** `datalib_countries`, `datalib_surveys`, `datalib_vintages` and `datalib_adaptations` each return their language's own kind of object — lists in Stata's `r()`, data frames in R, tuples and dataclasses in Python — and the contract does not ask those types to converge. What it pins is the set of values each query yields and their order: country codes and survey folder names in ASCII order, master version numbers in numeric order, and collection names in ASCII order. The conformance cases compare that list, so masters `v09` and `v10` give `9 10` in every language, never the text sort `10 9`.
+**9 — Enumerators agree on values, not on types.** `datalib_countries`, `datalib_surveys`, `datalib_vintages` and `datalib_adaptations` each return their language's own kind of object — lists in Stata's `r()`, data frames in R, lists and dataclasses in Python — and the contract does not ask those types to converge. What it pins is the set of values each query yields and their order: country codes and survey folder names in ASCII order, master version numbers in numeric order, and collection names in ASCII order. The conformance cases compare that list, so masters `v09` and `v10` give `9 10` in every language, never the text sort `10 9`.
 
 ## Deployment topologies
 

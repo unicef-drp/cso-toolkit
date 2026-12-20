@@ -13,4 +13,4 @@ vendored:
   - _folder-grammar.md      # from config/grammar.md § "Folder-name grammar"
   - _error-taxonomy.md      # from config/grammar.md § "Shared semantics" item 6: the table only
   - _public-surface.md      # from config/grammar.md § "Shared public surface": the command list only
-  - collections.yml         # byte-synced copy of config/collections.yml
+  - collections.yml         # copy of config/collections.yml, one header line added

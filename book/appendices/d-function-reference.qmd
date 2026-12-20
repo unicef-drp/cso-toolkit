@@ -39,14 +39,14 @@ The table is generated, so it cannot drift from the code without the `Conformanc
 
 *Access: public — `unicef-drp/datalib-unicef` (public since 2026-07-27).*
 
-This family belongs to **`datalib`**, the survey-microdata archive tool — a different data layer from the toolkit's `dw_*` surface. It shelves and loads survey **microdata** under the `Z:/datalib*` IHSN trees; those deposits never enter the aggregate warehouse `060.DW-MASTER`. It is documented in full in Part V, and appears here only as a directory entry so the two contracts can be found in one place. In **contract v1, as shipped in datalib v0.9.33**, the contract surface is thirteen `datalib_*` functions with the same names in all three languages; their arguments and return types still differ by language, as datalib's `config/surface.yml` declares. All three languages also ship three tools outside the contract: `datalib_explorer` and `datalib_index`, which navigate any folder tree, and an update check (`datalib_update` in R and Python, `datalib , update` in Stata).
+This family belongs to **`datalib`**, the survey-microdata archive tool — a different data layer from the toolkit's `dw_*` surface. It shelves and loads survey **microdata** under the `Z:/datalib*` IHSN trees; those deposits never enter the aggregate warehouse `060.DW-MASTER`. It is documented in full in Part V, and appears here only as a directory entry so the two contracts can be found in one place. In **contract v1, as shipped in datalib v0.9.33**, the contract surface is thirteen `datalib_*` functions with the same names in all three languages; their arguments still differ by language, as datalib's `config/surface.yml` declares, and so do their return types. All three languages also ship three tools outside the contract: `datalib_explorer` and `datalib_index`, which navigate any folder tree, and an update check (`datalib_update` in R and Python, `datalib , update` in Stata).
 
 | Function | R | Python | Stata | Notes |
 |---|---|---|---|---|
 | `datalib_config` | ✅ | ✅ | ✅ | Read the per-operator configuration (the `datalib:` key in the user's block of `~/.config/user_config.yml`, else of `~/.config/datalib_config.yml`); Stata alone can also write it. Python also exports the verbatim alias `getuserconfig`; Stata keeps `getuserconfig` as the original command |
 | `datalib_root` | ✅ | ✅ | ✅ | Resolve the library root (R and Python: explicit arg → `DATALIB_ROOT` → R option → config files → error; Stata's order differs) |
 | `datalib_countries` | ✅ | ✅ | ✅ | Enumerate country folders under a root |
-| `datalib_surveys` | ✅ | ✅ | ✅ | Enumerate survey folders for a country (exact `*_<SURVEY>` suffix match, never substring) |
+| `datalib_surveys` | ✅ | ✅ | ✅ | Enumerate survey folders for a country; R and Stata can narrow them to one survey by exact `*_<SURVEY>` suffix, never substring |
 | `datalib_vintages` | ✅ | ✅ | ✅ | List the vintages of one survey, masters and adaptations; "latest" is the numeric maximum (`v10 > v09`) |
 | `datalib_adaptations` | ✅ | ✅ | ✅ | List the adaptations of one survey, by collection |
 | `datalib_resolve` | ✅ | ✅ | ✅ | Resolve country / year / survey / collection to a verified vintage folder |
