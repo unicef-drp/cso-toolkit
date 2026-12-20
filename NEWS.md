@@ -148,14 +148,17 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 - **ILO fetches warned on every call, and lost a version the caller
   gave (Python and R; #471).** In Python, `dw_api_fetch("ilo", ...)`
-  always passed the version "1.0" on, so the warning of #240, about a
-  version that `sdmx1` cannot send on its own, came on every call with a
-  short `flowRef`, and a caller's own `version` was replaced by "1.0".
-  In R, a caller's `version` stopped the call with R's own error,
-  `formal argument "version" matched by multiple actual arguments`.
-  Python now passes on only the caller's version: none by default, so
-  ILO still serves its latest, and nothing warns. R sends the caller's
-  version and keeps "1.0" as its default.
+  passed the version "1.0" on separately, which `sdmx1` cannot send. So
+  the warning of #240 came on every call with a short `flowRef`, no
+  version was sent (ILO served its latest), and a caller's own `version`
+  was replaced by "1.0". In R, a caller's `version` stopped the call
+  with R's own error, `formal argument "version" matched by multiple
+  actual arguments`. Both languages now ask ILO for "1.0" unless the
+  caller gives another version, and send the caller's. Python puts it in
+  `flowRef` (`"ILO,<flow>,<version>"`), since the agency is always ILO,
+  and nothing warns. Python's default request thus moves from ILO's
+  latest to "1.0"; on 20 Dec 2026 every ILO dataflow was at 1.0, so the
+  data is the same.
 - **A fetcher's error printed credentials (Python; #472).** When a
   fetcher raised `TypeError` or `KeyError`, the `RuntimeError` from
   `dw_api_fetch` listed the fetch arguments as given, so a `token`,
