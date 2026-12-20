@@ -14,11 +14,11 @@ The idea that holds it together is *single-switch routing*. You set `dw_mode` on
 Each person keeps a configuration file at `~/.config/user_config.yml` (on Windows, `%USERPROFILE%/.config/user_config.yml`). It is per machine and per user and is never committed. One file serves every CSO project on the machine. Following DW-Production's template (`_config_template/user_config.yml`, which `create_official_stats_project()` also writes), your settings sit in a block named after your user name: `USERNAME`, then `LOGNAME`, `USER` and `LNAME`, then the operating system's user. That is the name the toolkit records in sidecars, in all three languages.
 
 ```yaml
-jpazevedo:
+jdoe:
   githubFolder: "C:/GitHub/mytasks"                  # read by DW-Production's profile, not the toolkit's templates
-  teamsRoot: "C:/Users/jpazevedo/UNICEF/Chief Statistician Office - Documents"
+  teamsRoot: "C:/Users/jdoe/UNICEF/Chief Statistician Office - Documents"
   dw_mode: "reviewer"                                # producer | reviewer
-  sandboxRoot: "C:/Users/jpazevedo/dw-repro"         # used only when dw_mode = reviewer
+  sandboxRoot: "C:/Users/jdoe/dw-repro"         # used only when dw_mode = reviewer
   dw_mode_by_project:                                # optional, per repository
     learning-mobility: "producer"
 ```
@@ -262,11 +262,11 @@ All three block only in reviewer mode and pass silently for a producer. Call the
 
 ## The conductor shadow pattern
 
-The shadow pattern re-binds the path globals once, at the top of the run driver, so that no sector script needs editing. It is the most error-prone step of the wiring, and where adoption most often succeeds or fails.
+The shadow pattern re-binds the path globals once, at the top of the sector conductor, so that no sector script needs editing. It is the most error-prone step of the wiring, and where adoption most often succeeds or fails.
 
 The problem is scale. A sector typically has ten to forty scripts, each referring to `teamsRawData`, `teamsWrkData` and the other working roots directly. Editing every one to make it mode-aware is exactly wrong: it multiplies the change, it buries the analysis diff under unrelated churn that reviewers then have to read, and sooner or later someone edits thirty-nine scripts and forgets the fortieth.
 
-Instead, at the top of each sector's run driver (`0_execute_conductor.R` in DW-Production), *after* sourcing the profile, the conductor re-binds the working globals. R, Python and Stata all look those names up when each later script runs, so every script keeps its code and still gets the right paths:
+Instead, at the top of each sector conductor (`00_run_<sector>.R`; two older DW-Production sectors still name it `0_execute_conductor.R`), *after* sourcing the profile, the sector conductor re-binds the working globals. R, Python and Stata all look those names up when each later script runs, so every script keeps its code and still gets the right paths:
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -410,7 +410,7 @@ The YAML load in block 5 is the one place a profile *must* read a file directly:
 
 `create_research_project()` and `create_official_stats_project()` do not call `dw_profile_create()`. They write `profile_<project>.R` from `templates/profile/profile.R`, and the official-statistics kind splices in `templates/profile/deposit.R`, the deposit block described above. [Starting a repository](40-new-repository.qmd) covers what each kind writes. Compared with `dw_profile_create()` output, this template finds the repository root (the folder holding `cso_project.yml`) and sets `rootFolder` and `projectFolder` from it. It sources the vendored helpers from `00_functions/` (`zzz.R` first) and reports the vendored version from `.toolkit_manifest.yml`. And it checks packages through a `require_packages()` function that scripts can also call. Its sentinel replaces each run of characters outside `A-Za-z0-9_` with `_`. Both templates follow the same conventions: no default for `dw_mode`, no package installs, sentinel last.
 
-## Scaffolding sector drivers: `dw_create_sector_script()`
+## Scaffolding sector conductors: `dw_create_sector_script()`
 
 {{< include ../_generated/badges/dw_create_sector_script.md >}}
 
@@ -482,7 +482,7 @@ Use the wrapper inside DW-Production and the generic `dw_create_sector_script()`
 
 A repository with several sectors runs in four layers: the project profile, the project conductor, the sector conductors and the step scripts. The toolkit scaffolds two of them, the project profile and the sector conductor; the project conductor and the step scripts belong to the repository. DW-Production's project conductor, `run_DW-Production.R`, is the reference, and this section describes the pattern it follows. Which sectors DW-Production runs, and the state of each, is for that repository's own handbook.
 
-The toolkit's `dw_run()`, one function for every level of the pipeline, will replace the project conductor's `run_r()` lines: [Running the pipeline with `dw_run()`](running-the-pipeline.qmd) describes it. It is new, and DW-Production adopts it only after a pilot; until then, a run goes through the layers below.
+The toolkit's `dw_run()`, one function for every level of the pipeline, will replace the project conductor's `run_r()` lines: [Running the pipeline with `dw_run()`](running-the-pipeline.qmd) describes it. It is new: in a pilot in DW-Production on 20 December 2026 it wrote the same files as the project conductor, and DW-Production adopts it once it vendors a release that has it. Until then, a run goes through the layers below.
 
 | Layer | File | What it does |
 |---|---|---|
@@ -646,7 +646,7 @@ A profile from `dw_profile_create()` with its defaults scores nine passes and on
 A sector is not wired until it passes this short checklist. Steps 4 to 6 are the real test of adoption: they prove the contract holds, rather than that it appears in the code.
 
 1. **The profile loads green.** With `dw_mode: "reviewer"`, sourcing the profile prints the reviewer banner naming the sandbox.
-2. **The conductor shadows the globals.** The run driver computes `finaldir` and shadows the working globals before sourcing any other script.
+2. **The sector conductor shadows the globals.** It computes `finaldir` and shadows the working globals before sourcing any other script.
 3. **No back-door network calls.** No script in the sector calls a remote except through `dw_api_fetch`. Search for the obvious culprits: `httr::GET`, `httr::POST`, `httr::request`, `RETRY` and `read.csv("http` in R, and the equivalents in Python and Stata.
 4. **A reviewer run stays in the sandbox.** An end-to-end reviewer run writes every artefact under `sandboxRoot`, and the modification times in the canonical deposit are the same before and after.
 5. **A producer run reaches the deposit.** An end-to-end producer run writes every artefact to the deposit, exactly as before adoption.

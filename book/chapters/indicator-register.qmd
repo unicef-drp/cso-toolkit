@@ -9,7 +9,7 @@ The **indicator register** is the one home for those facts in a consumer reposit
 The start is gradual. Most fields may stay blank, and everything the register finds is a warning that never stops a run, unless a repository decides otherwise.
 
 ::: {.callout-note}
-The register is part of the run-plan work in [#462](https://github.com/unicef-drp/cso-toolkit/issues/462). This chapter covers the register's files and `dw_indicator_register()`. How the run uses the register, how the register is first filled in from what exists, and the checks against the plan, the deposit and the step scripts come in the next steps of that issue; the last two sections of this chapter say what each will add.
+The register is part of the run-plan work in [#462](https://github.com/unicef-drp/cso-toolkit/issues/462). This chapter covers the register's files and `dw_indicator_register()`. Every `dw_run()` call already reads the register and checks its plan against it. How the register is first filled in from what exists, and the checks against the deposit and the step scripts, come in the next steps of that issue; [Prefilling the register](#prefilling-the-register) and [Checking the register](#checking-the-register) say what each will add.
 :::
 
 ## The metadata folder

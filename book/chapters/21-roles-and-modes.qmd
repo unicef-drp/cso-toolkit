@@ -238,7 +238,7 @@ schema: cso_project/1
 collaboration: multi-producer
 collaboration_since: 2026-11-20
 members:          # optional, informational
-  - jpazevedo
+  - jdoe
   - kbarnes
 ```
 
@@ -334,7 +334,7 @@ Switch with `dw_set_collaboration()`, never by editing the file alone, and commi
 #### R {.unnumbered .unlisted}
 ```r
 dw_set_collaboration("multi-producer", root = rootFolder,
-                     members = c("jpazevedo", "kbarnes"))
+                     members = c("jdoe", "kbarnes"))
 #> [cso_toolkit.dw_set_collaboration] wrote .../cso_project.yml: collaboration = multi-producer
 #> [cso_toolkit.dw_set_collaboration] baselined 37 of 37 provenance sidecar(s) under ...
 ```
@@ -342,12 +342,12 @@ dw_set_collaboration("multi-producer", root = rootFolder,
 #### Python {.unnumbered .unlisted}
 ```python
 dw_set_collaboration("multi-producer", root=root_folder,
-                     members=["jpazevedo", "kbarnes"])
+                     members=["jdoe", "kbarnes"])
 ```
 
 #### Stata {.unnumbered .unlisted}
 ```stata
-dw_set_collaboration multi-producer, root("$rootFolder") members(jpazevedo kbarnes)
+dw_set_collaboration multi-producer, root("$rootFolder") members(jdoe kbarnes)
 ```
 :::
 

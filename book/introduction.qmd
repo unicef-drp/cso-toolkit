@@ -14,7 +14,7 @@ It does this by encoding **one way to read, write, compare, and merge data; one 
 
 ## What cso-toolkit is
 
-`cso-toolkit` (the repository `unicef-drp/cso-toolkit`, currently v0.16.0) is a set of small helpers that enforce one way of doing each task, grouped into five capability families. Part III gives each family its own chapter.
+`cso-toolkit` (the repository `unicef-drp/cso-toolkit`, currently v0.16.0) is a set of small helpers that enforce one way of doing each task, grouped into five capability families. Part II gives the first three a chapter each; Part III covers the other two.
 
 - **IO** — `dw_save`, `dw_use`, `dw_compare`, `dw_merge`, `dw_isid`, `dw_verify_z`, `dw_stage`, `dw_root`, `dw_fetch_inputs`, `dw_check_deposit`, `dw_provenance_read`, `dw_provenance_diff`: uniform file IO with auto-dispatch by extension, an `isid` uniqueness check, an automatic provenance sidecar on writes, a Z: drive mirror on canonical writes (a *canonical* write being the final, signed-off `dw_<sector>` file that downstream products cite, as opposed to an intermediate *working* file), an integrity check on canonical reads, fetch-and-verify of inputs kept out of Git against the deposit, and a run-level comparison of two outputs from their sidecars.
 - **External API** — `dw_api_fetch`, `dw_api_cached`, `dw_api_inventory`: a mode-aware wrapper around external data sources (UIS, SDMX, World Bank, ILO, UNSD-SDG, GitHub-raw, generic HTTP/JSON, flat CSV at a URL) with a deposit-side cache.
@@ -110,7 +110,7 @@ The handbook is organised into six parts and a set of appendices.
 
 - **Part II — Using the Helpers** is the reference for daily work, one chapter per capability family: reading and writing data, external APIs, and aggregation. Each presents R, Python and Stata together; which language has which function is shown on one line under each function, from the coverage matrix.
 
-- **Part III — Setting Up and Running a Repository** is for the people who start or adopt a repository: creating one (or adopting the toolkit in an existing one), profiles and the mode switch, vendoring and updates, checks and CI with check records and the contract auditor, and working with AI coding agents.
+- **Part III — Setting Up and Running a Repository** is for the people who start or adopt a repository: creating one (or adopting the toolkit in an existing one), profiles and the mode switch, running the pipeline with `dw_run()`, the indicator register, vendoring and updates, checks and CI with check records and the contract auditor, and working with AI coding agents.
 
 - **Part IV — Maintaining the Toolkit** is for the toolkit's own maintainers and contributors: versioning and the release discipline, how the three languages are certified to agree, and how to contribute a change.
 

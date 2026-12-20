@@ -400,7 +400,7 @@ Updated with each pull request that carries out a step. Dates are in 2026.
 
 | Step | State |
 |---|---|
-| 0. Fix now | Started 20 December. |
+| 0. Fix now | Started 20 December. The handbook rows are done except three that wait for decisions: ch. Versioning :152 to :169 and ch. Vendoring :224 (D2, D6), and ch. Versioning :167 with ch. Parity :203, which go with the parity cases. Also done: `NEWS.md` names pull requests, and `stata/field_check/README.md`. Still to do: the three **none** cells and the rule that fails on one, `r/R/dw_run.R:185`, and the edit of #447. |
 | 1. v0.17.0 | Waits for step 0, #474 and decision D1. |
 | 2. The gates that need people | Waits for decisions D2, D3, D6 and D7. |
 | 3. v0.18.0 | Not started. |

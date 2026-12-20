@@ -117,7 +117,7 @@ produces a sidecar of this shape:
   "path": "C:/Users/.../teamsWrkData/ed/dw_ed_edu.csv",
   "format": "csv",
   "written_at": "2026-06-28T14:03:51+0000",
-  "user": "jpazevedo",
+  "user": "jdoe",
   "dw_mode": "producer",
   "vintage": "2026-05",
   "sha256": "9f2c1a7b4e0d8c5f3a6b2e1d9c0f4a7b8e3d2c1f0a9b8c7d6e5f4a3b2c1d0e9f",
@@ -166,7 +166,7 @@ An API-cache write made with `refresh = TRUE` over a cache fetched by another us
 "baseline": {
   "collaboration": "multi-producer",
   "at": "2026-11-20T10:02:17+0000",
-  "by": "jpazevedo"
+  "by": "jdoe"
 }
 ```
 
@@ -187,7 +187,7 @@ Stata emits a sidecar built to interoperate with the R and Python siblings — t
   "format": "dw_save.provenance/1",
   "path": "C:\\Users\\...\\teamsWrkData\\ed\\dw_ed_edu.dta",
   "written_at": "2026-06-28T14:03:51+0000",
-  "user": "jpazevedo",
+  "user": "jdoe",
   "dw_mode": "producer",
   "datasignature": "9:9(12345):1234567890:0987654321",
   "sha256": "4b7e0c9d2a…",
