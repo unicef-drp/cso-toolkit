@@ -277,6 +277,6 @@ Relevant source files (paths relative to the repository root):
 - `docs/dw_io_reference.md` — sidecar field overview
 
 ::: {.callout-note}
-## Microdata records provenance structurally, not in a sidecar
-The survey-microdata archive — datalib's `Z:/datalib*` trees, a different data layer from the aggregate warehouse this sidecar serves — records provenance **structurally** rather than in a `.provenance.json` companion: the vintage is encoded in the IHSN folder name (`<CCC>_<YYYY>_<SSSS>_v<MM>_M` and its adaptation extension), and `Data/Original/` is kept untouched so the raw deposit is its own lineage record. Different mechanism, same intent as the sidecar — there is no datalib sidecar to document here. See the IHSN convention chapter.
+## Microdata: provenance in the name, and a proposed checksum sidecar
+The survey-microdata archive — datalib's `Z:/datalib*` trees, a different data layer from the aggregate warehouse this sidecar serves — records where a file came from **structurally**: the vintage is encoded in the IHSN folder name (`<CCC>_<YYYY>_<SSSS>_v<MM>_M` and its adaptation extension), and `Data/Original/` is kept untouched so the producer's release is its own lineage record. Contract v1 writes no sidecar. The draft Standard for promoted vintages (`docs/STANDARD_microdata_archive.md` in `unicef-drp/datalib-unicef`, v0.5, not ratified) proposes one: a `<file>.provenance.json` beside each file, recording its SHA-256 and where it came from, with a manifest under version control away from the storage (rule I1). It shares this sidecar's file-name pattern, but its fields are set by the Standard, not by this appendix. See the IHSN convention chapter.
 :::
