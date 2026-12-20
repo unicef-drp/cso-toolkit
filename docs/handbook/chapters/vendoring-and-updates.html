@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -644,7 +644,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The sync helpers below then update the package copy like any other vendored file (see <a href="#where-an-update-reads-the-release-from">Where an update reads the release from</a>).</p>
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
-<p>Copy the <code>.ado</code> and <code>.sthlp</code> files into the project’s <code>ado/</code> folder (or the <code>PERSONAL</code> adopath). The internal <code>_dw_*.ado</code> files (<code>_dw_shell</code>, <code>_dw_sha256</code>, <code>_dw_utc</code>, <code>_dw_json</code>, <code>_dw_git</code>, <code>_dw_preflight</code>) are part of the copy: <code>dw_save</code> and <code>dw_collaboration</code> call them for the file’s hash, the UTC time, the sidecar and git. Since #334 there is no Python file to copy; a project that vendored <code>dw_stata_helpers.py</code> and <code>_dw_py.ado</code> can delete them.</p>
+<p>Copy every <code>.ado</code> and <code>.sthlp</code> file in <code>stata/src/</code> into the project’s <code>ado/</code> folder (or the <code>PERSONAL</code> adopath). The internal <code>_dw_*.ado</code> and <code>_cso_*.ado</code> files are part of the copy: the public commands call them (all but <code>_cso_version_behind</code>, which only the vendoring test calls). Since #334 there is no Python file to copy; a project that vendored <code>dw_stata_helpers.py</code> and <code>_dw_py.ado</code> can delete them.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> <span class="at">-C</span> <span class="st">"</span><span class="va">$TK</span><span class="st">"</span> switch <span class="at">--detach</span> v0.12.0</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ado</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> <span class="st">"</span><span class="va">$TK</span><span class="st">"</span>/stata/src/<span class="pp">*</span>.ado <span class="st">"</span><span class="va">$TK</span><span class="st">"</span>/stata/src/<span class="pp">*</span>.sthlp ado/</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1245,18 +1245,18 @@ checks + tests  -&gt;  one commit: "Update cso-toolkit v0.11.1 -&gt; v0.12.0"</c
 </div>
 </div>
 </div>
-<p>The R function takes an optional <code>debug</code>; the Python one takes no arguments. Python has no <code>compareVersion</code>, so compare tuples as above.</p>
+<p>The R function takes an optional <code>debug</code>. Python has no <code>compareVersion</code>, so compare tuples as above.</p>
 <div class="callout callout-style-simple callout-warning">
 <div class="callout-body d-flex">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>The stamp is a constant written into each language’s source (<code>_TOOLKIT_VERSION</code> in Python’s <code>dw_io.py</code>), not read from the manifest. The two are meant to move together at each release but can drift (in an earlier release R returned <code>"0.5.0"</code> while Python returned <code>"0.4.0"</code>). Treat the value as a floor for the language you call it from, not as a cross-language equality check, and treat the manifest’s <code>pulled_version</code> as the record of what the repository vendored.</p>
+<p>The stamp is a constant written into each language’s source (<code>_TOOLKIT_VERSION</code> in Python’s <code>dw_io.py</code>), not read from the manifest. In the toolkit’s repository, <code>tools/check_versions.py</code>, run in the Conformance workflow, requires every language’s stamp to equal the release in <code>r/DESCRIPTION</code>; in an earlier release R returned <code>"0.5.0"</code> while Python returned <code>"0.4.0"</code>. A repository’s vendored copies can still come from different tags, so treat the value as a floor for the language you call it from, not as a cross-language equality check, and treat the manifest’s <code>pulled_version</code> as the record of what the repository vendored.</p>
 </div>
 </div>
 </div>
-<p>Stata <code>.ado</code> files carry their own <code>*! version</code> header instead (for example <code>dw_save.ado</code>: <code>*! version 1.3 21NOV2026</code>): a per-file version and date, not the toolkit release.</p>
+<p>Each Stata <code>.ado</code> file also carries its own <code>*! version</code> header (for example <code>dw_save.ado</code>: <code>*! version 1.9 13DEC2026</code>): a per-file version and date, not the toolkit release.</p>
 </section>
 <section id="updating-a-copy-by-hand" class="level2" data-number="13.13">
 <h2 data-number="13.13" class="anchored" data-anchor-id="updating-a-copy-by-hand"><span class="header-section-number">13.13</span> Updating a copy by hand</h2>
