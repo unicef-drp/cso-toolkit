@@ -62,10 +62,10 @@ Configuration is the clearest place where the three tiers are genuinely, deliber
 | Contract | Config source | Mechanism | Reads the toolkit's `user_config.yml`? |
 |---|---|---|---|
 | **Toolkit (tier i)** | `~/.config/user_config.yml` | **The user's block** (keys under the user name, top-level keys as a fallback), read by the generated profile blocks and `dw_load_config` | Yes — this *is* its file |
-| **datalib (tier ii)** | Its own package-specific config file | A `datalib:` block in datalib's own file | No — separate file today |
+| **datalib (tier ii)** | `~/.config/user_config.yml`, then its own `~/.config/datalib_config.yml` | A `datalib:` key in the user's block; the first file that has one wins | Yes — first, before its own file |
 | **unicefData (tier ii)** | Environment variables `UNICEF_DATA_HOME` / `UNICEF_CONFIG_PATH` | Read from the environment; **no user config file is read at all** | No — reads no user file |
 
-The toolkit reads **the user's block** of `~/.config/user_config.yml` (keys under the user name, top-level keys as a fallback), through the generated profile blocks and `dw_load_config`. datalib reads a `datalib:` block from its **own** package-specific config file. `dw_load_config` already skips a `datalib:` block, at the top level or inside the user block, without adopting its keys (v0.7.0, #138), so a shared file is safe for the toolkit; whether datalib reads from it is datalib's decision.
+The toolkit reads **the user's block** of `~/.config/user_config.yml` (keys under the user name, top-level keys as a fallback), through the generated profile blocks and `dw_load_config`. datalib looks for a `datalib:` key in the user's block of that same file first, and then in its **own** `~/.config/datalib_config.yml`; the first file that has the key wins. `dw_load_config` already skips a `datalib:` block, at the top level or inside the user block, without adopting its keys (v0.7.0, #138), so the shared file is safe for the toolkit.
 
 unicefData sits apart from both. It is configured entirely by **environment variables** — `UNICEF_DATA_HOME` and `UNICEF_CONFIG_PATH` — and reads **no user config file at all**. This is not an oversight: unicefData is CRAN-track, and CRAN policy dislikes packages that read user files by surprise. The environment-variable contract keeps it CRAN-clean.
 

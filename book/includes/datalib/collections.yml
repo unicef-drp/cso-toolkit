@@ -1,4 +1,4 @@
-# vendored from datalib-unicef config/collections.yml @ v0.7.0 — do not hand-edit; refresh via _manifest.yml
+# vendored from datalib-unicef config/collections.yml @ v0.9.33 — do not hand-edit; refresh via _manifest.yml
 # datalib collection registry — THE single source of truth for module lists,
 # module levels, and merge keys. R and Python consume synced byte-identical
 # copies (each package's test suite asserts equality). The Stata leg mirrors

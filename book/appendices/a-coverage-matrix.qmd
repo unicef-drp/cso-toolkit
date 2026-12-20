@@ -227,5 +227,5 @@ When you vendor, choose the language that fits the pipeline — and where a Stat
 ## Related contracts outside this matrix
 
 ::: {.callout-note}
-The survey-microdata archive tool **`datalib`** maintains its own trilingual contract — thirteen `datalib_*` functions implemented identically in Stata, R, and Python, pinned by an oracle-style golden-case conformance suite — tracked in its own repository (`unicef-drp/datalib-unicef`, public since 2026-07-27). It is a tier-(ii) package in the ecosystem sense of the architecture chapter, not part of this matrix: its coverage is asserted and tested in its own repository, not here.
+The survey-microdata archive tool **`datalib`** maintains its own trilingual contract — thirteen `datalib_*` functions with the same names in Stata, R, and Python, pinned by an oracle-style golden-case conformance suite — tracked in its own repository (`unicef-drp/datalib-unicef`, public since 2026-07-27). It is a tier-(ii) package in the ecosystem sense of the architecture chapter, not part of this matrix: its coverage is asserted and tested in its own repository, not here.
 :::

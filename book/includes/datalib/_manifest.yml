@@ -6,11 +6,11 @@
 # (history-rewrite-safe).
 source: unicef-drp/datalib-unicef
 contract_version: 1
-pulled_version: v0.7.0
-pulled_date: 2026-07-12
-governance_draft: v0.3
+pulled_version: v0.9.33
+pulled_date: 2026-12-20
+governance_draft: v0.3 (as amended in December 2026)
 vendored:
   - _folder-grammar.md      # from config/grammar.md § "Folder-name grammar"
-  - _error-taxonomy.md      # from config/grammar.md § "Shared semantics" item 6
-  - _public-surface.md      # from config/grammar.md § "Shared public surface"
-  - collections.yml         # byte-synced copy of config/collections.yml
+  - _error-taxonomy.md      # from config/grammar.md § "Shared semantics" item 6: the table only
+  - _public-surface.md      # from config/grammar.md § "Shared public surface": the command list only
+  - collections.yml         # copy of config/collections.yml, one header line added
