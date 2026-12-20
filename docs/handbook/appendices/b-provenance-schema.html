@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -972,11 +972,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Note</span>Microdata records provenance structurally, not in a sidecar
+<span class="screen-reader-only">Note</span>Microdata: provenance in the name, and a proposed checksum sidecar
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>The survey-microdata archive — datalib’s <code>Z:/datalib*</code> trees, a different data layer from the aggregate warehouse this sidecar serves — records provenance <strong>structurally</strong> rather than in a <code>.provenance.json</code> companion: the vintage is encoded in the IHSN folder name (<code>&lt;CCC&gt;_&lt;YYYY&gt;_&lt;SSSS&gt;_v&lt;MM&gt;_M</code> and its adaptation extension), and <code>Data/Original/</code> is kept untouched so the raw deposit is its own lineage record. Different mechanism, same intent as the sidecar — there is no datalib sidecar to document here. See the IHSN convention chapter.</p>
+<p>The survey-microdata archive — datalib’s <code>Z:/datalib*</code> trees, a different data layer from the aggregate warehouse this sidecar serves — records where a file came from <strong>structurally</strong>: the vintage is encoded in the IHSN folder name (<code>&lt;CCC&gt;_&lt;YYYY&gt;_&lt;SSSS&gt;_v&lt;MM&gt;_M</code> and its adaptation extension), and <code>Data/Original/</code> is kept untouched so the producer’s release is its own lineage record. Contract v1 writes no sidecar. The draft Standard for promoted vintages (<code>docs/STANDARD_microdata_archive.md</code> in <code>unicef-drp/datalib-unicef</code>, v0.5, not ratified) proposes one: a <code>&lt;file&gt;.provenance.json</code> beside each file, recording its SHA-256 and where it came from, with a manifest under version control away from the storage (rule I1). It shares this sidecar’s file-name pattern, but its fields are set by the Standard, not by this appendix. See the IHSN convention chapter.</p>
 </div>
 </div>
 

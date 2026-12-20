@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -478,7 +478,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>This part documents datalib <strong>contract v1</strong> as shipped in <strong>datalib v0.7.0</strong>, and the governance model at <strong>draft v0.3</strong>; <code>unicef-drp/datalib-unicef</code> is authoritative — <code>config/grammar.md</code> for the contract, <code>docs/GOVERNANCE_microdata_deposit.md</code> for governance.</p>
+<p>This part documents datalib <strong>contract v1</strong> as shipped in <strong>datalib v0.7.0</strong>, and the governance model at <strong>draft v0.3</strong> as amended in December 2026; <code>unicef-drp/datalib-unicef</code> is authoritative — <code>config/grammar.md</code> for the contract, <code>docs/GOVERNANCE_microdata_deposit.md</code> for governance, and <code>docs/STANDARD_microdata_archive.md</code> for the draft Standard for promoted vintages (v0.5, not ratified).</p>
 </div>
 </div>
 </div>
@@ -602,7 +602,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p><code>datalib_load</code> performs <strong>no recodes and no drops</strong>. It makes exactly two documented <em>schema</em> additions, and never touches the values that were already there: (a) in a person module whose registry <code>linevar</code> is not already <code>line_number</code>, that column is renamed to <code>line_number</code> so the merge keys line up; and (b) provenance columns <code>ctrycode</code> and <code>year</code> are added when absent (and never overwritten). Everything else — every value in <code>Data/Original/</code> — arrives exactly as it was deposited. This is datalib’s provenance mechanism: not a sidecar file, but the untouched original plus a name that encodes the vintage. The provenance-schema appendix contrasts it with the toolkit’s <code>.provenance.json</code> sidecar.</p>
+<p><code>datalib_load</code> performs <strong>no recodes and no drops</strong>. It makes exactly two documented <em>schema</em> additions, and never touches the values that were already there: (a) in a person module whose registry <code>linevar</code> is not already <code>line_number</code>, that column is renamed to <code>line_number</code> so the merge keys line up; and (b) provenance columns <code>ctrycode</code> and <code>year</code> are added when absent (and never overwritten). Everything else arrives exactly as it is stored in the vintage’s data files. In contract v1, the record of where those files came from is the name that encodes the vintage, together with an untouched <code>Data/Original/</code>; no sidecar file is written. The draft Standard proposes adding a checksum sidecar for every file (rule I1). The IHSN-grammar chapter sets out how the two records would fit together, and the provenance-schema appendix contrasts them with the toolkit’s <code>.provenance.json</code> sidecar.</p>
 </div>
 </div>
 <p><strong>Enumerate and catalogue.</strong> Before you resolve, you often need to know what is on the shelf. The enumerate group answers one level at a time; <code>datalib_catalog</code> inventories a whole root at once. Python additionally ships a command-line front end.</p>

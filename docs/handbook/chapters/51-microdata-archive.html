@@ -48,7 +48,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -448,7 +448,7 @@ ul.task-list li input[type="checkbox"] {
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>This part documents datalib <strong>contract v1</strong> as shipped in <strong>datalib v0.7.0</strong>, and the governance model at <strong>draft v0.3</strong>; <code>unicef-drp/datalib-unicef</code> is authoritative — <code>config/grammar.md</code> for the contract, <code>docs/GOVERNANCE_microdata_deposit.md</code> for governance.</p>
+<p>This part documents datalib <strong>contract v1</strong> as shipped in <strong>datalib v0.7.0</strong>, and the governance model at <strong>draft v0.3</strong> as amended in December 2026; <code>unicef-drp/datalib-unicef</code> is authoritative — <code>config/grammar.md</code> for the contract, <code>docs/GOVERNANCE_microdata_deposit.md</code> for governance, and <code>docs/STANDARD_microdata_archive.md</code> for the draft Standard for promoted vintages (v0.5, not ratified).</p>
 </div>
 </div>
 <div class="callout callout-style-simple callout-note">
@@ -470,7 +470,7 @@ ul.task-list li input[type="checkbox"] {
 <li><strong>Folder names that carry no contract.</strong> A directory called <code>Tajikistan final v2 USE THIS</code> tells a script nothing. Which country code, which year, which survey, which vintage? The information a loader needs to resolve a file deterministically is exactly the information a hand-typed folder name tends to omit.</li>
 <li><strong>Transformations with no reverse.</strong> The deposited <code>.dta</code> is three recodes downstream of the original, and the recodes live in a script no one can find. The output cannot be reproduced because its inputs cannot be reconstructed.</li>
 </ul>
-<p>datalib’s answer is to make the <em>shelving convention itself</em> executable. A survey’s country, year, survey instrument, and vintage are encoded in a machine-parseable folder name (the IHSN grammar), the untouched source is preserved alongside every derived form, and one library — in R, Python, and Stata — resolves, loads, and merges by reading that convention rather than trusting a human to remember it. Provenance is recorded <em>structurally</em>: the vintage is in the folder name and <code>Data/Original/</code> is never mutated. That is the same intent as the toolkit’s <code>.provenance.json</code> sidecar, reached by a different mechanism; the provenance-schema appendix carries only a short pointer to this difference, not a second sidecar specification.</p>
+<p>datalib’s answer is to make the <em>shelving convention itself</em> executable. A survey’s country, year, survey instrument, and vintage are encoded in a machine-parseable folder name (the IHSN grammar), the untouched source is preserved alongside every derived form, and one library — in R, Python, and Stata — resolves, loads, and merges by reading that convention rather than trusting a human to remember it. Provenance is recorded <em>structurally</em>: the vintage is in the folder name and <code>Data/Original/</code> is never mutated. That records where a file came from, the same intent as the toolkit’s <code>.provenance.json</code> sidecar reached by a different mechanism. It cannot show that the bytes on disk are still the bytes that were deposited. For that, the draft Standard proposes a checksum record for every file (rule I1), which the tools in <code>unicef-drp/datalib-unicef</code> do not yet write; the IHSN-grammar chapter sets out how the two records divide the work.</p>
 </section>
 <section id="two-data-layers-one-office" class="level2" data-number="20.2">
 <h2 data-number="20.2" class="anchored" data-anchor-id="two-data-layers-one-office"><span class="header-section-number">20.2</span> Two data layers, one office</h2>
@@ -600,12 +600,12 @@ ul.task-list li input[type="checkbox"] {
 <tr class="odd">
 <td>Destination</td>
 <td><code>Z:/staging-area/&lt;domain&gt;/&lt;team-folder-as-is&gt;/</code></td>
-<td>promoted into the domain’s canonical tree as masters / adaptations</td>
+<td>staging first, then promoted into the domain’s canonical tree as masters / adaptations</td>
 </tr>
 <tr class="even">
 <td>Conformance</td>
 <td>never a precondition; progressive, survey by survey</td>
-<td>required at deposit</td>
+<td>already conforms; checked at the gate, like stock, before promotion</td>
 </tr>
 </tbody>
 </table>
@@ -623,7 +623,7 @@ ul.task-list li input[type="checkbox"] {
 <p>A deposit is not simply a file copy. It passes a seven-item review gate before anything is promoted from staging into a canonical tree. The gate is summarised here; the deposit quickstart and the governance draft in the datalib repository (<code>docs/GOVERNANCE_microdata_deposit.md</code>) carry the operative detail, and this chapter points to them rather than reproducing them.</p>
 <ol type="1">
 <li><strong>Inventory logged</strong> — the deposit is recorded.</li>
-<li><strong>Naming conforms</strong> — the IHSN grammar is checked (flow only; stock is exempt).</li>
+<li><strong>Naming conforms</strong> — every vintage to be promoted, stock or flow, follows the IHSN grammar; stock keeps its own names in staging and is checked when a survey from it is conformed for promotion.</li>
 <li><strong>Reproducibility</strong> — a non-author can re-run the deposit’s script from staging.</li>
 <li><strong>No breakage outside its staging folder</strong> — the deposit touches nothing else.</li>
 <li><strong>Licence recorded</strong> — MICS as country-owned, DHS per-project, IPUMS per its conditions.</li>
@@ -680,7 +680,7 @@ ul.task-list li input[type="checkbox"] {
 <tr class="even">
 <td>Chief Statistician</td>
 <td>accountable</td>
-<td>ratifies the standard and resourcing; final arbiter; delegates process guidance</td>
+<td>resourcing; final arbiter; delegates process guidance</td>
 <td>—</td>
 </tr>
 <tr class="odd">
@@ -716,7 +716,7 @@ ul.task-list li input[type="checkbox"] {
 <tbody>
 <tr class="odd">
 <td><strong>Open-internal</strong></td>
-<td>shareable within UNICEF</td>
+<td>any member of the CSO Data &amp; Analytics team</td>
 </tr>
 <tr class="even">
 <td><strong>Licensed</strong></td>
@@ -728,7 +728,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 </tbody>
 </table>
-<p>A fourth, openly-shareable tier arrives only with anonymized public-use files, which are a later-scope concern. Two floors hold across all tiers. First, licensing is producer-defined: MICS microdata is <strong>country-owned</strong>, DHS is licensed <strong>per project</strong>, IPUMS travels under <strong>its own conditions</strong> — the archive records the tier but does not grant beyond it. Second, <strong>only de-identified microdata is admitted</strong>: no direct identifiers, and no geography below the approved level. Finally, remember that <strong>staging is a waypoint, not an archive</strong> — a deposit is reviewed within a quarter and retired after it is either promoted or turned down. Nothing is meant to live in <code>Z:/staging-area/</code> indefinitely.</p>
+<p>A fourth, openly-shareable tier arrives only with anonymized public-use files, which are a later-scope concern. Two floors hold across all tiers. First, licensing is producer-defined: MICS microdata is <strong>country-owned</strong>, DHS is licensed <strong>per project</strong>, IPUMS travels under <strong>its own conditions</strong> — the archive records the tier but does not grant beyond it. Second, <strong>only de-identified microdata is admitted</strong>: no direct identifiers, and no geography below the approved level. Finally, remember that <strong>staging is a waypoint, not an archive</strong> — a deposit is reviewed within a quarter of deposit, and once it is promoted or turned down its staging copy is retired, by agreement with the depositing unit. The draft Standard proposes a third outcome, a hold for a deposit whose terms no tier can honour: the deposit stays in staging with its reason recorded and is reviewed again each quarter (rule A4).</p>
 <div class="callout callout-style-simple callout-warning callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -743,7 +743,7 @@ ul.task-list li input[type="checkbox"] {
 <ol type="1">
 <li><strong>Canonical topology</strong> — one library root versus per-domain roots (<code>Z:/datalib</code>, <code>Z:/datalib-hlt</code>, <code>Z:/datalib-edu</code>, …); to be decided before the first promotion.</li>
 <li><strong>Domain registry</strong> — confirmation of the thematic-domain list.</li>
-<li><strong>Access-tier defaults</strong> — the default tier and its per-survey overrides.</li>
+<li><strong>Access-tier defaults</strong> — confirmation of the three tiers and the request path.</li>
 <li><strong>MICS Harmonized Database deposit route</strong> — reference-in-place versus copy into staging.</li>
 </ol>
 <p>Read Part V as documentation of a working tool and a proposed governance model, not as a ratified office standard. Where the governance draft and this chapter differ, the draft in <code>unicef-drp/datalib-unicef</code> (<code>docs/GOVERNANCE_microdata_deposit.md</code>) is authoritative.</p>
