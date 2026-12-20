@@ -9,7 +9,7 @@ Scope today is deliberately narrow. The archive covers **household surveys for g
 ::: {.callout-note}
 ## Version and source of authority
 
-This part documents datalib **contract v1** as shipped in **datalib v0.7.0**, and the governance model at **draft v0.3**; `unicef-drp/datalib-unicef` is authoritative — `config/grammar.md` for the contract, `docs/GOVERNANCE_microdata_deposit.md` for governance.
+This part documents datalib **contract v1** as shipped in **datalib v0.7.0**, and the governance model at **draft v0.3** as amended in December 2026; `unicef-drp/datalib-unicef` is authoritative — `config/grammar.md` for the contract, `docs/GOVERNANCE_microdata_deposit.md` for governance.
 :::
 
 ::: {.callout-note}
@@ -66,8 +66,8 @@ The archive would never fill if conformance were a precondition for deposit — 
 |---|---|---|
 | Rule of thumb | "copy it as it is, don't touch it" | "name it right from day one" |
 | Naming | preserved *exactly* as-is, folder structure intact so existing scripts keep running | follows the datalib IHSN grammar from the start |
-| Destination | `Z:/staging-area/<domain>/<team-folder-as-is>/` | promoted into the domain's canonical tree as masters / adaptations |
-| Conformance | never a precondition; progressive, survey by survey | required at deposit |
+| Destination | `Z:/staging-area/<domain>/<team-folder-as-is>/` | staging first, then promoted into the domain's canonical tree as masters / adaptations |
+| Conformance | never a precondition; progressive, survey by survey | already conforms; checked at the gate, like stock, before promotion |
 
 Depositing stock as-is is not a compromise; it is the point. Preserving the original folder unlocks a four-phase payoff, each phase enabled by the one before:
 
@@ -83,7 +83,7 @@ Conformance, in other words, is something the archive *arrives at* survey by sur
 A deposit is not simply a file copy. It passes a seven-item review gate before anything is promoted from staging into a canonical tree. The gate is summarised here; the deposit quickstart and the governance draft in the datalib repository (`docs/GOVERNANCE_microdata_deposit.md`) carry the operative detail, and this chapter points to them rather than reproducing them.
 
 1. **Inventory logged** — the deposit is recorded.
-2. **Naming conforms** — the IHSN grammar is checked (flow only; stock is exempt).
+2. **Naming conforms** — every vintage to be promoted, stock or flow, follows the IHSN grammar; stock keeps its own names in staging and is checked when a survey from it is conformed for promotion.
 3. **Reproducibility** — a non-author can re-run the deposit's script from staging.
 4. **No breakage outside its staging folder** — the deposit touches nothing else.
 5. **Licence recorded** — MICS as country-owned, DHS per-project, IPUMS per its conditions.
@@ -99,7 +99,7 @@ The division of labour mirrors the toolkit's producer → reviewer → publisher
 | Data Steward (+ deputy) | operates / promotes | runs gate checks, executes the assisted move, promotes conformed vintages, keeps logs | REVIEWER's operational half + PUBLISHER |
 | Standards Board (all Unit Chiefs) | ratifies | ratify the standard, the domain registry, promotion-to-production | — (governance above the three runners) |
 | Process Lead (a Unit Chief; currently Yves Jaques) | chairs / unblocks | chairs the Standards Board, sets cadence, unblocks | — |
-| Chief Statistician | accountable | ratifies the standard and resourcing; final arbiter; delegates process guidance | — |
+| Chief Statistician | accountable | resourcing; final arbiter; delegates process guidance | — |
 | Unit Chiefs | own | own their unit's deposits and access; name the focal | — |
 
 The toolkit's three session-level runners (see the roles-and-mode-contract chapter) need no ratifying layer above them because the toolkit's governance lives elsewhere; the microdata standard, being an office-wide convention, carries that extra scaffolding of Board, Process Lead, and accountable owner.
@@ -114,11 +114,11 @@ Deposit does **not** re-license anything: the producer's terms travel with the f
 
 | Tier | Meaning |
 |---|---|
-| **Open-internal** | shareable within UNICEF |
+| **Open-internal** | any member of the CSO Data & Analytics team |
 | **Licensed** | use bounded by the producer's licence terms |
 | **Restricted** | tightest access; named users only |
 
-A fourth, openly-shareable tier arrives only with anonymized public-use files, which are a later-scope concern. Two floors hold across all tiers. First, licensing is producer-defined: MICS microdata is **country-owned**, DHS is licensed **per project**, IPUMS travels under **its own conditions** — the archive records the tier but does not grant beyond it. Second, **only de-identified microdata is admitted**: no direct identifiers, and no geography below the approved level. Finally, remember that **staging is a waypoint, not an archive** — a deposit is reviewed within a quarter and retired after it is either promoted or turned down. Nothing is meant to live in `Z:/staging-area/` indefinitely.
+A fourth, openly-shareable tier arrives only with anonymized public-use files, which are a later-scope concern. Two floors hold across all tiers. First, licensing is producer-defined: MICS microdata is **country-owned**, DHS is licensed **per project**, IPUMS travels under **its own conditions** — the archive records the tier but does not grant beyond it. Second, **only de-identified microdata is admitted**: no direct identifiers, and no geography below the approved level. Finally, remember that **staging is a waypoint, not an archive** — a deposit is reviewed within a quarter of deposit, and once it is promoted or turned down its staging copy is retired, by agreement with the depositing unit.
 
 ::: {.callout-warning}
 ## Governance is a draft, not a settled standard
@@ -127,7 +127,7 @@ The governance summarised in this part is **draft v0.3 and pre-ratification.** A
 
 1. **Canonical topology** — one library root versus per-domain roots (`Z:/datalib`, `Z:/datalib-hlt`, `Z:/datalib-edu`, …); to be decided before the first promotion.
 2. **Domain registry** — confirmation of the thematic-domain list.
-3. **Access-tier defaults** — the default tier and its per-survey overrides.
+3. **Access-tier defaults** — confirmation of the three tiers and the request path.
 4. **MICS Harmonized Database deposit route** — reference-in-place versus copy into staging.
 
 Read Part V as documentation of a working tool and a proposed governance model, not as a ratified office standard. Where the governance draft and this chapter differ, the draft in `unicef-drp/datalib-unicef` (`docs/GOVERNANCE_microdata_deposit.md`) is authoritative.

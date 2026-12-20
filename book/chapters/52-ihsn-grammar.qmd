@@ -7,7 +7,7 @@ The boundary the microdata-archive chapter draws governs this chapter as it gove
 ::: {.callout-note}
 ## Version and source of authority
 
-This part documents datalib **contract v1** as shipped in **datalib v0.7.0**, and the governance model at **draft v0.3**; `unicef-drp/datalib-unicef` is authoritative — `config/grammar.md` for the contract, `docs/GOVERNANCE_microdata_deposit.md` for governance.
+This part documents datalib **contract v1** as shipped in **datalib v0.7.0**, and the governance model at **draft v0.3** as amended in December 2026; `unicef-drp/datalib-unicef` is authoritative — `config/grammar.md` for the contract, `docs/GOVERNANCE_microdata_deposit.md` for governance.
 :::
 
 ::: {.callout-note}
