@@ -1259,6 +1259,11 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'
 #' The register's warning counts, when there is a register, go on the line
 #' after the run summary; they do not change the verdict.
+#'
+#' The run summary counts each kind of unverified finding, and the lines
+#' that close the log repeat the same counts (#476): comparisons that could
+#' not be made, outputs that were logged but not compared, and nodes that
+#' logged no output or compared nothing.
 #' @keywords internal
 #' @noRd
 .dw_run_say_verdict <- function(vv, notes, warns = integer(0)) {
@@ -1266,15 +1271,20 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	st <- .dw_run_state_read()
 	is_diff <- function(x) (x$summary$added + x$summary$removed + x$summary$changed) > 0
 	nd <- sum(vapply(st$comparisons, is_diff, logical(1)))
-	.dw_run_say(sprintf("Run summary: %d output(s) created, %d comparison(s) logged, %d DIFFERING from canonical, %d UNVERIFIED (missing output / skipped or failed comparison)",
-	                    length(st$outputs), length(st$comparisons), nd, length(st$problems)), always = TRUE)
+	n <- vv$nodes
+	quiet <- n$node[n$verdict == "unverified" & n$problems == 0 & (n$outputs == 0 | n$comparisons == 0)]
+	part <- n$outputs > 0 & n$comparisons > 0 & n$uncompared > 0
+	n_left <- sum(n$uncompared[part])
+	.dw_run_say(sprintf("Run summary: %d output(s) created, %d comparison(s) logged, %d DIFFERING from canonical; UNVERIFIED: %d comparison(s) failed or missing, %d output(s) not compared%s",
+	                    length(st$outputs), length(st$comparisons), nd, length(st$problems), n_left,
+	                    if (length(quiet)) sprintf(", %d node(s) with no output or no comparison", length(quiet))
+	                    else if (!nrow(n)) ", nothing was logged" else ""), always = TRUE)
 	if (length(warns)) {
 		w <- warns[warns > 0L]
 		.dw_run_say(if (!length(w)) "Register: no warnings."
 		            else sprintf("Register: %d warning(s) by kind: %s -- they do not change the verdict.",
 		                         sum(w), paste(sprintf("%s %d", names(w), w), collapse = ", ")), always = TRUE)
 	}
-	n <- vv$nodes
 	for (i in seq_len(nrow(n))) {
 		.dw_run_say(sprintf("   %s: %s (%d output(s), %d comparison(s)%s%s)", n$node[i], n$verdict[i], n$outputs[i],
 		                    n$comparisons[i], if (nzchar(n$reason[i])) paste0("; ", n$reason[i]) else "",
@@ -1305,15 +1315,13 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		.dw_run_say(sprintf("%s  %d output(s)/comparison(s) could NOT be evaluated (missing output / skipped or failed comparison) -- reproducibility UNVERIFIED.",
 		                    ic[["warn"]], length(st$problems)), always = TRUE)
 	}
-	quiet <- n$node[n$verdict == "unverified" & n$problems == 0 & (n$outputs == 0 | n$comparisons == 0)]
 	if (length(quiet)) {
 		.dw_run_say(sprintf("%s  %d node(s) logged no output or compared nothing (%s) -- reproducibility UNVERIFIED.",
 		                    ic[["warn"]], length(quiet), paste(quiet, collapse = ", ")), always = TRUE)
 	}
-	part <- n$outputs > 0 & n$comparisons > 0 & n$uncompared > 0
 	if (any(part)) {
 		.dw_run_say(sprintf("%s  %d output(s) were logged but not compared (%s) -- reproducibility UNVERIFIED.",
-		                    ic[["warn"]], sum(n$uncompared[part]), paste(n$node[part], collapse = ", ")), always = TRUE)
+		                    ic[["warn"]], n_left, paste(n$node[part], collapse = ", ")), always = TRUE)
 	}
 	if (!nrow(n)) .dw_run_say(sprintf("%s  nothing was logged -- reproducibility UNVERIFIED.", ic[["warn"]]), always = TRUE)
 	.dw_run_say(sprintf("%s  See the flagged messages above and escalate to the sector lead.", ic[["warn"]]), always = TRUE)

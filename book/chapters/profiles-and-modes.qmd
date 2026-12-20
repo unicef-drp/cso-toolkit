@@ -535,7 +535,7 @@ The project conductor and DW-Production's profile mark their console lines with 
 …
 [2026-12-18 10:09:40] ✅ Completed R: 00_run_gn.R | Duration: 449.2 seconds
 [2026-12-18 10:09:40]    recorded for 00_run_gn.R: 1 output(s), 1 comparison(s), 0 differing, 0 unverified
-[2026-12-18 10:09:40] Run summary: 1 output(s) created, 1 comparison(s) logged, 0 DIFFERING from canonical, 0 UNVERIFIED (missing output / skipped or failed comparison)
+[2026-12-18 10:09:40] Run summary: 1 output(s) created, 1 comparison(s) logged, 0 DIFFERING from canonical; UNVERIFIED: 0 comparison(s) failed or missing, 0 output(s) not compared
 [2026-12-18 10:09:40] 🎯 DW-Production pipeline completed -- all outputs reproduce the canonical reference.
 [2026-12-18 10:09:41] 📝 Run summary JSON: <outputs>/last_run_gn.json
 [2026-12-18 10:09:41] 📄 Log saved to: <repo>/logs/dw_run_log_dev_<user>.txt

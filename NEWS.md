@@ -146,6 +146,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **`dw_run()`'s run summary could say "0 UNVERIFIED" above "3 output(s)
+  ... UNVERIFIED" (R; #476).** The headline counted only comparisons
+  that failed or were missing, while the lines that close the log also
+  call unverified an output that was logged but not compared, and a node
+  with no output or no comparison. The headline now counts each kind:
+  `...; UNVERIFIED: 0 comparison(s) failed or missing, 3 output(s) not
+  compared`, and names the nodes' count when there is one. The closing
+  lines repeat the same numbers. A log reader that matched the old
+  headline text (`N UNVERIFIED (missing output / ...)`) needs the new
+  one; verdicts, records and the returned value are unchanged.
 - **ILO fetches warned on every call, and lost a version the caller
   gave (Python and R; #471).** In Python, `dw_api_fetch("ilo", ...)`
   passed the version "1.0" on separately, which `sdmx1` cannot send. So
