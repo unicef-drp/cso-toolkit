@@ -153,6 +153,18 @@ test_that("ilo fixes the provider to ILO and the version to 1.0", {
                    list(providerId = "ILO", flowRef = "DF_X", key = "A..B", version = "1.0", start = "2010"))
 })
 
+test_that("REG-471: ilo sends a version the caller gives", {
+  skip_if_not_installed("rsdmx")
+  seen <- NULL
+  local_mocked_bindings(readSDMX = function(providerId = NULL, resource = NULL, version = NULL,
+                                            flowRef = NULL, key = NULL, start = NULL, end = NULL, ...) {
+    seen <<- list(providerId = providerId, flowRef = flowRef, version = version)
+    data.frame(x = 1)
+  }, .package = "rsdmx")
+  .api_fetch_ilo("DF_X", "A..B", version = "1.2")
+  expect_identical(seen, list(providerId = "ILO", flowRef = "DF_X", version = "1.2"))
+})
+
 test_that("wb_indicators passes its arguments to wbstats::wb_indicators", {
   skip_if_not_installed("wbstats")
   local_mocked_bindings(wb_indicators = function(...) list(...), .package = "wbstats")

@@ -2,10 +2,10 @@
 *
 * A producer has deposited two input files and an output on Teams. A
 * reviewer reruns the step from the deposited inputs into the sandbox and
-* compares the rerun with the producer's output. Stata has no
-* dw_fetch_inputs, dw_check_deposit, dw_stage or provenance commands yet: a
-* Stata reviewer reads the canonical inputs in place, and the do-file
-* checks that a live API call is refused in a reviewer session.
+* compares the rerun with the producer's output. In this twin the reviewer
+* reads the canonical inputs in place, without dw_fetch_inputs,
+* dw_check_deposit or dw_stage, and the do-file checks that a live API call
+* is refused in a reviewer session.
 *
 * The deposit is the made-up one in conformance/fixtures/deposit/, and every
 * folder is temporary, so the do-file runs offline anywhere. Run it from the

@@ -10,7 +10,7 @@ Everything is written in a temporary folder and nothing is installed, so
 the script runs offline anywhere. Run it from the repository root, with
 the package installed:
     python examples/d-start-a-project/python.py
-Twin: r.R in this folder (Stata has no scaffolding commands).
+Twin: r.R in this folder. There is no Stata twin yet.
 """
 
 import os

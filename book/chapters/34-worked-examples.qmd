@@ -1,8 +1,8 @@
 # Worked examples
 
-The chapters before this one take the helpers one at a time. This one shows how they combine: seven everyday tasks, each done from start to finish with the toolkit, in every language that has the functions. Each task is a folder under `examples/` in the repository, with the same script in R (`r.R`), Python (`python.py`) and, where the commands exist, Stata (`stata.do`).
+The chapters before this one take the helpers one at a time. This one shows how they combine: seven everyday tasks, each done from start to finish with the toolkit. Each task is a folder under `examples/` in the repository, with a script for each language it is written in (`r.R`, `python.py`, `stata.do`). The tabs under each task show them.
 
-The scripts are tested, not just shown. Each writes what it found at each step to a small results file, and the test suite of each language runs it and compares that file with the folder's `expected.csv`, so all three versions must reach the same results. A script that stops working, or starts to disagree with its twins, fails a test. The tests are described in [Testing](testing.qmd#the-use-cases).
+The scripts are tested, not just shown. Each writes what it found at each step to a small results file, and the test suite of each language runs it and compares that file with the folder's `expected.csv`, so every version must reach the same results. A Stata twin reports some of the steps, and each step it reports must match. A script that stops working, or starts to disagree with its twins, fails a test. The tests are described in [Testing](testing.qmd#the-use-cases).
 
 Every script runs offline. Each one sets up a temporary folder that stands in for the Teams folders and the Z: drive, and reads small made-up files from `conformance/fixtures/`, so nothing on a real drive or server is touched. To run one, start from the root of a clone of the repository, with the package installed:
 
@@ -12,16 +12,6 @@ python examples/a-produce-an-indicator/python.py
 ```
 
 In Stata, from the same folder: `do examples/a-produce-an-indicator/stata.do`.
-
-| | Task | Languages |
-|---|---|---|
-| A | Produce an indicator file | R, Python, Stata |
-| B | Regional and global aggregates | R, Python |
-| C | Review someone's run | R, Python, Stata |
-| D | Start a project | R, Python |
-| E | Work with several producers | R, Python, Stata |
-| F | Keep the vendored toolkit current | R, Python |
-| G | Describe and publish outputs | R, Python |
 
 Between them the scripts call every public function of the R and Python packages; a test fails when a new function is not in any of them. The old names of renamed functions are the exception: R's `dw_regions()`, the old name of `dw_aggregate_groupings()`, which use case B calls, and the names renamed in v0.16.0, listed in [Contributing](contributing.qmd#naming-a-function) and in NEWS.
 
@@ -43,7 +33,7 @@ From national values to regional and world aggregates. The script keeps the late
 
 ## C. Review someone's run {#sec-uc-c}
 
-A producer has deposited two input files and an output on Teams, with a copy on Z:. A reviewer copies the inputs into a local folder (`dw_fetch_inputs()`) and checks them against the deposit (`dw_check_deposit()`). The reviewer then takes a copy of the producer's output into the sandbox (`dw_stage()`) and reruns the step. Last, the reviewer compares the rerun with the producer's output: first the inputs recorded in the two provenance sidecars (`dw_provenance_read()`, `dw_provenance_diff()`), then the values (`dw_compare()`, `dw_profile_diff()`). The Stata version reruns the step and compares the values, and checks that `dw_require_no_api` stops a reviewer session.
+A producer has deposited two input files and an output on Teams, with a copy on Z:. A reviewer copies the inputs into a local folder (`dw_fetch_inputs()`) and checks them against the deposit (`dw_check_deposit()`). The reviewer then takes a copy of the producer's output into the sandbox (`dw_stage()`) and reruns the step. Last, the reviewer compares the rerun with the producer's output: first the inputs recorded in the two provenance sidecars (`dw_provenance_read()`, `dw_provenance_diff()`), then the values (`dw_compare()`, `dw_profile_diff()`). The R version also logs the rerun and compares it with the deposit as a sector conductor does (`dw_log_output()`, `dw_log_compare()`), keeping the records a project conductor gives its verdict from, and then reruns it with `dw_run()` from a run plan of one step, which logs and compares the rerun itself and gives the verdict (`dw_run_indicators()` and `dw_run_scope()` inside the step). The Stata version reruns the step and compares the values, and checks that `dw_require_no_api` stops a reviewer session.
 
 [Roles and modes](21-roles-and-modes.qmd) describes what a reviewer session may and may not do.
 
@@ -73,6 +63,6 @@ The toolkit source in the script is the repository's own checkout, read at two r
 
 ## G. Describe and publish outputs {#sec-uc-g}
 
-Before outputs leave the project, the script writes a markdown report for an output file and then for every output in the folder (`dw_generate_markdown_report()`, `dw_process_all_csv_files()`). It lists the API caches the outputs were built from (`dw_api_inventory()`), and checks that a remote input's address is on the allowlist (`dw_default_unicef_allowlist()`). Last, it makes a dry run of the publication (`dw_publish()`): this checks the file and returns the submission it would send, without contacting anything.
+Before outputs leave the project, the script writes a markdown report for an output file and then for every output in the folder (`dw_generate_markdown_report()`, `dw_process_all_csv_files()`). It lists the API caches the outputs were built from (`dw_api_inventory()`), and checks that a remote input's address is on the allowlist (`dw_default_unicef_allowlist()`). Then it makes a dry run of the publication (`dw_publish()`): this checks the file and returns the submission it would send, without contacting anything. The R version also starts an [indicator register](indicator-register.qmd) from the toolkit's template, which registers the published code, and checks that it reads with no finding (`dw_indicator_register()`).
 
 {{< include ../_generated/use-cases/g-describe-and-publish.md >}}

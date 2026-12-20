@@ -175,11 +175,12 @@ def test_json_get_parses_json_and_refuses_a_body_that_is_not_json(monkeypatch):
 
 
 def test_ilo_fixes_the_provider_to_ilo_and_the_version_to_1_0(monkeypatch):
+    # sdmx1 takes a version only inside flowRef, so it goes there (#471).
     seen = {}
     monkeypatch.setattr(dw_api, "_fetch_sdmx", lambda **kw: (seen.update(kw), pd.DataFrame({"x": [1]}))[1])
     dw_api._fetch_ilo("DF_X", "A..B", start="2010")
-    assert seen == {"providerId": "ILO", "flowRef": "DF_X", "key": "A..B",
-                    "version": "1.0", "start": "2010", "end": None}
+    assert seen == {"providerId": "ILO", "flowRef": "ILO,DF_X,1.0", "key": "A..B",
+                    "start": "2010", "end": None}
 
 
 def test_wb_indicators_returns_the_wbgapi_series_list_as_a_frame(monkeypatch):

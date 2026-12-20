@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../generated/register.schema.json
+#
+# The deep dive of XX_EXAMPLE: how it is described, and how it reports on
+# results. Optional: an indicator with no deep dive still runs, and
+# generated/metadata_completeness.csv counts what is missing. The fields keep
+# RDM's names, so each compares with RDM field for field.
+
+metadata:                            # reference metadata: published by RDM
+  definition: "Percentage of children under 5 years of age with the example characteristic"
+  numerator: "Number of children under 5 years of age with the example characteristic"
+  denominator: "Number of children under 5 years of age"
+  computation_method: >-
+    The number of children under 5 with the example characteristic, divided by
+    the number of children under 5, multiplied by 100
+  custodian: "Example custodian"
+  sector: "Example sector"
+  domain: "Example domain"
+  subdomain: "Example subdomain"
+
+rbm:                                 # how the indicator reports on results
+  sdg_target: "5.3.1"                # RDM's name for the SDG indicator number
+  sp_indicator: 2.2                  # read as the text "2.2", as written
+  indicator_type: "Outcome"          # Impact | Outcome | Output | Other
+
+flags:
+  is_sdg: true
+  is_sowc: true
+  is_countdown2030: false
+  is_unicef_custodian: true
+  is_emergency: false
+  is_covid: false

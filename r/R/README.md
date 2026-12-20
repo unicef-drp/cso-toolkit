@@ -11,6 +11,23 @@ sector pipeline you are vendoring into.
   Auto-dispatch by extension. Writes `.provenance.json` sidecars.
 - [`dw_api.R`](dw_api.R) — cached API fetcher with reviewer-mode no-API
   enforcement.
+- [`dw_log.R`](dw_log.R) — the run's records: `dw_log_output()` logs each
+  file a step wrote, `dw_log_compare()` compares it with its canonical
+  deposit; both keep a record for the run's verdict. Ported from
+  DW-Production's project profile (#462).
+- [`dw_run.R`](dw_run.R) — `dw_run()`, one function for every level of the
+  pipeline (the whole of it, a sector, a domain, some indicators or one):
+  it runs what the run plan (`run_plan.yml`) lists, logs and compares the
+  outputs, and gives a verdict per node and for the run;
+  `dw_run_indicators()` and `dw_run_scope()` give a step its selection.
+  It reads the indicator register next to the plan (`dw_indicator_register.R`):
+  its findings, the plan against it, and the node of a code that shared
+  steps make. New in #462; DW-Production adopts it after a pilot.
+- [`dw_indicator_register.R`](dw_indicator_register.R) — the indicator
+  register: `dw_indicator_register()` reads each sector's master and deep
+  dives in the metadata folder's `register/`, merges the defaults, types
+  every value from `register/_schema.yml`, reports what it finds by kind,
+  and with `write = TRUE` rebuilds the tables in `generated/` (#462).
 - [`cso_toolkit_sync.R`](cso_toolkit_sync.R) — the vintage helpers:
   `cso_toolkit_check()` (am I behind?), `cso_toolkit_diff()`,
   `cso_toolkit_pull()` and the one-call `cso_toolkit_sync()` (latest tag,
@@ -103,7 +120,9 @@ as well.
 | [`dw_api.R`](dw_api.R) | — |
 | [`dw_deposit.R`](dw_deposit.R) | — |
 | [`dw_groupings.R`](dw_groupings.R) | — |
+| [`dw_indicator_register.R`](dw_indicator_register.R) | — |
 | [`dw_io.R`](dw_io.R) | — |
+| [`dw_log.R`](dw_log.R) | — |
 | [`dw_map_drive.R`](dw_map_drive.R) | — |
 | [`dw_mkdir.R`](dw_mkdir.R) | — |
 | [`dw_nestweight.R`](dw_nestweight.R) | — |
@@ -111,6 +130,7 @@ as well.
 | [`dw_project.R`](dw_project.R) | — |
 | [`dw_provenance.R`](dw_provenance.R) | — |
 | [`dw_publish.R`](dw_publish.R) | — |
+| [`dw_run.R`](dw_run.R) | `dw_log.R`, `dw_indicator_register.R` |
 | [`dw_require_no_api.R`](dw_require_no_api.R) | — |
 | [`generate_markdown_report.R`](generate_markdown_report.R) | — |
 | [`profile_helpers.R`](profile_helpers.R) | — |

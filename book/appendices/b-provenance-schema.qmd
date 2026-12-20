@@ -78,7 +78,7 @@ The following fields appear in every sidecar. The table gives the JSON key, its 
 | `sources` | array\<string\> (R/Py) / string (Stata) | Upstream data sources (e.g. `"UIS bulk SDG_092025"`, `"WPP 2024"`). |
 | `contact` | string | Owner handle (e.g. `@karavan88`). |
 | `vintage` | string | Data vintage; in Stata this lives inside `metadata`, in R/Python it is a top-level field as well. |
-| `inputs` | array\<object\> (R, Python) | The exact input files the output was built from, one record per input: `file` (path relative to the inputs folder), `sha256`, and optionally `origin`. Pass the manifest returned by `dw_fetch_inputs()` (`manifest[, c("file", "sha256", "origin")]`). In Python pass `manifest[["file", "sha256", "origin"]]`; `dw_save` writes a DataFrame in `metadata` as an array of records, as R does. `dw_provenance_diff()` reads this record to tell whether two runs used the same inputs. |
+| `inputs` | array\<object\> | The exact input files the output was built from, one record per input: `file` (path relative to the inputs folder), `sha256`, and optionally `origin`. Pass the manifest returned by `dw_fetch_inputs()` (`manifest[, c("file", "sha256", "origin")]`). In Python pass `manifest[["file", "sha256", "origin"]]`; `dw_save` writes a DataFrame in `metadata` as an array of records, as R does. In Stata pass `inputs()` (`r(inputs)` from `dw_fetch_inputs`); Stata writes `file` and `sha256`, without `origin`. `dw_provenance_diff()` reads this record to tell whether two runs used the same inputs. |
 
 The `inputs` record serialises as an array of objects:
 
@@ -221,11 +221,11 @@ The other differences are smaller but worth cataloguing:
 
 ## A note on the remote-URL freeze sidecar
 
-`dw_save()` is not the only producer of `.provenance.json` files. `dw_use()` called with an allowlisted `http(s)` URL (the remote-URL freeze) downloads the file once and writes its own sidecar with a *different* shape — `url`, `sha256`, `bytes`, `fetched_at`, `fetched_by`, `dw_mode` (which falls back to the literal `"unknown"` when no mode is set). API caches written by `dw_api_fetch()` are not of this kind: they go through `dw_save()` and carry the standard write sidecar, with the fetch details in its `metadata` block. The remote-URL variant records the provenance of a network fetch rather than a local write. It shares the `.provenance.json` extension and the `dw_mode` / hashing conventions, but its key set is distinct; do not parse it with the same reader you use for the write sidecar. This appendix documents only the `dw_save()` write sidecar. Its `fetched_at` is UTC in both languages but spelled differently: R writes `2026-11-24T13:34:49Z`, Python `2026-11-24T13:34:49+0000`; a reader comparing the two should parse the timestamp rather than compare strings.
+`dw_save()` is not the only producer of `.provenance.json` files. `dw_use()` called with an allowlisted `http(s)` URL (the remote-URL freeze) downloads the file once and writes its own sidecar with a *different* shape — `url`, `sha256`, `bytes`, `fetched_at`, `fetched_by`, `dw_mode` (which falls back to the literal `"unknown"` when no mode is set). API caches written by `dw_api_fetch()` are not of this kind: they go through `dw_save()` and carry the standard write sidecar, with the fetch details in its `metadata` block. The remote-URL variant records the provenance of a network fetch rather than a local write. It shares the `.provenance.json` extension and the `dw_mode` / hashing conventions, but its key set is distinct; do not parse it with the same reader you use for the write sidecar. This appendix documents only the `dw_save()` write sidecar. Its `fetched_at` is UTC in each language but spelled differently: R writes `2026-11-24T13:34:49Z`, Python and Stata `2026-11-24T13:34:49+0000`; a reader comparing the two should parse the timestamp rather than compare strings.
 
 ## Consuming the sidecar
 
-A reviewer or a CI check typically does three things with a sidecar: read it, confirm the recorded `sha256` still matches the file on disk, and inspect `dw_mode` / `metadata` for lineage. Reading is plain JSON; in R and Python, `dw_provenance_read()` does it for you (output path or sidecar path; `NULL` / `None` when there is no sidecar):
+A reviewer or a CI check typically does three things with a sidecar: read it, confirm the recorded `sha256` still matches the file on disk, and inspect `dw_mode` / `metadata` for lineage. Reading is plain JSON; `dw_provenance_read()` does it for you (output path or sidecar path; `NULL` / `None` when there is no sidecar, and `r(found)` is 0 in Stata):
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -244,15 +244,15 @@ prov["sha256"] == h
 ```
 #### Stata {.unnumbered .unlisted}
 ```stata
-* Stata has no JSON reader in the toolkit; verify via the native signature
+dw_provenance_read "ed/dw_ed_edu.dta"
+local recorded "`r(datasignature)'"
 use "ed/dw_ed_edu.dta", clear
 datasignature
-* compare r(datasignature) against the sidecar's "datasignature" value by eye
-* or with a small text-parsing do-file
+assert "`r(datasignature)'" == "`recorded'"
 ```
 :::
 
-A `FALSE` / `False` result here means the file changed since it was written — the lineage record no longer describes the bytes on disk, so the sidecar can no longer vouch for the artifact. R and Python can run this byte-integrity check directly because the sidecar records a byte hash, which a Stata sidecar also carries when Stata's `shell` can run (#334). Inside Stata itself, verification uses `datasignature`: re-open the dataset, recompute it, and compare against the value in the sidecar. Stata has no public command that reads a sidecar yet: `dw_save` reads one internally (`_dw_json`, #334), and `dw_provenance_read` is R and Python (see the cross-language coverage matrix appendix).
+A `FALSE` / `False` result here means the file changed since it was written — the lineage record no longer describes the bytes on disk, so the sidecar can no longer vouch for the artifact. R and Python can run this byte-integrity check directly because the sidecar records a byte hash, which a Stata sidecar also carries when Stata's `shell` can run (#334). Inside Stata itself, verification uses `datasignature`: re-open the dataset, recompute it, and compare against the value in the sidecar.
 
 ### Comparing the sidecars of two runs
 
@@ -260,23 +260,23 @@ Two sidecars of the same output answer a fourth question: did the new run reprod
 
 ## Summary
 
-Across R and Python the sidecar is effectively identical — same keys, same types, a byte-level `sha256`, ISO-8601 UTC timestamps, an `isid` array, and a full `schema.columns` list. Stata emits a parallel file with the same intent and most of the same keys, but adds `datasignature` (and, without Python, has it in place of `sha256`, with a local timestamp in place of the UTC one), adds `idvars` beside `isid`, uses a version tag for `format`, and omits `schema.columns`. A cross-language consumer must therefore check whether a Stata sidecar carries `sha256`, normalise the timestamp when it does not, and never compare `datasignature` with an R or Python `sha256`.
+Across R and Python the sidecar is effectively identical — same keys, same types, a byte-level `sha256`, ISO-8601 UTC timestamps, an `isid` array, and a full `schema.columns` list. Stata emits a parallel file with the same intent and most of the same keys, but adds `datasignature` (and, where `shell` cannot run, has it in place of `sha256`, with a local timestamp in place of the UTC one), adds `idvars` beside `isid`, uses a version tag for `format`, and omits `schema.columns`. A cross-language consumer must therefore check whether a Stata sidecar carries `sha256`, normalise the timestamp when it does not, and never compare `datasignature` with an R or Python `sha256`.
 
 Relevant source files (paths relative to the repository root):
 
 - `r/R/dw_io.R` — `.write_provenance()` (R write sidecar) and `.write_remote_provenance()` (remote-URL freeze sidecar)
 - `r/R/dw_io.R` — also the multi-producer guards and lineage fields (`.dw_collab_preflight()`) and `dw_collaboration()`
 - `r/R/dw_project.R` — `dw_set_collaboration()` (writes `cso_project.yml`, inserts the `baseline` object)
-- `python/src/dw_project.py` — the Python siblings of both
+- `python/src/dw_project.py` — the Python siblings of both, and `_sha256_file()` (the SHA-256 that `dw_io.py` imports)
 - `r/R/dw_provenance.R` — `dw_provenance_read()` and `dw_provenance_diff()` (read a sidecar; compare two runs)
 - `r/R/dw_deposit.R` — `dw_fetch_inputs()` (returns the input manifest recorded as `metadata.inputs`)
-- `python/src/dw_io.py` — `_write_provenance()`, `_sha256_file()`, `_utc_now_iso()` (Python write sidecar); `_write_remote_provenance()` (remote-URL freeze sidecar)
+- `python/src/dw_io.py` — `_write_provenance()` and `_utc_now_iso()` (Python write sidecar); `_write_remote_provenance()` (remote-URL freeze sidecar)
 - `python/src/dw_provenance.py` and `python/src/dw_deposit.py` — the Python siblings of `dw_provenance_read()`, `dw_provenance_diff()` and `dw_fetch_inputs()`
 - `stata/src/dw_save.ado` — Stata sidecar emission (`datasignature`, `idvars`, `isid`, `format: dw_save.provenance/1`)
 - `stata/src/_dw_sha256.ado`, `_dw_utc.ado`, `_dw_json.ado`, `_dw_git.ado`, `_dw_preflight.ado` and `_dw_shell.ado` — the internal Stata helpers for `sha256`, the UTC `written_at` and the multi-producer guards (#334)
 - `docs/dw_io_reference.md` — sidecar field overview
 
 ::: {.callout-note}
-## Microdata records provenance structurally, not in a sidecar
-The survey-microdata archive — datalib's `Z:/datalib*` trees, a different data layer from the aggregate warehouse this sidecar serves — records provenance **structurally** rather than in a `.provenance.json` companion: the vintage is encoded in the IHSN folder name (`<CCC>_<YYYY>_<SSSS>_v<MM>_M` and its adaptation extension), and `Data/Original/` is kept untouched so the raw deposit is its own lineage record. Different mechanism, same intent as the sidecar — there is no datalib sidecar to document here. See the IHSN convention chapter.
+## Microdata: provenance in the name, and a proposed checksum sidecar
+The survey-microdata archive — datalib's `Z:/datalib*` trees, a different data layer from the aggregate warehouse this sidecar serves — records where a file came from **structurally**: the vintage is encoded in the IHSN folder name (`<CCC>_<YYYY>_<SSSS>_v<MM>_M` and its adaptation extension), and `Data/Original/` is kept untouched so the producer's release is its own lineage record. Contract v1 writes no sidecar. The draft Standard for promoted vintages (`docs/STANDARD_microdata_archive.md` in `unicef-drp/datalib-unicef`, v0.5, not ratified) proposes one: a `<file>.provenance.json` beside each file, recording its SHA-256 and where it came from, with a manifest under version control away from the storage (rule I1). It shares this sidecar's file-name pattern, but its fields are set by the Standard, not by this appendix. See the IHSN convention chapter.
 :::

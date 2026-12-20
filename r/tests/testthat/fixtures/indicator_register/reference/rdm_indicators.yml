@@ -1,0 +1,22 @@
+# A synthetic stand-in for unicefdata's _unicefdata_indicators.yaml: records
+# keyed by code under `indicators:`, with a shortened definition.
+_metadata:
+  source: synthetic
+indicators:
+  AA_ONE:
+    code: AA_ONE
+    name: Example indicator one
+    definition: Share of the example population with the example...
+    aggregation_method: Weighted average
+    sp_indicator: '2.2'
+    is_sdg: true
+  AA_TWO:
+    code: AA_TWO
+    name: Example indicator two
+    definition: ~
+    sp_indicator: '1.10'
+    is_sdg: false
+  BB_ONE:
+    code: BB_ONE
+    name: Example indicator B 1
+    definition: Old definition of example indicator B one.

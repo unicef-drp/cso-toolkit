@@ -8,6 +8,12 @@
 | `dw_use` | Read a file from disk, dispatching on the file extension | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_compare` | Compare a current dataset against a reference (added / removed / changed) | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_profile_diff` | Profile where a dw_compare() mismatch comes from | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_log_output` | Log an output a step wrote, and record it | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
+| `dw_log_compare` | Compare an output with its canonical deposit, log the result and record it | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
+| `dw_run` | Run any part of the pipeline from the run plan | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
+| `dw_run_indicators` | The indicator codes a run asks a step for | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
+| `dw_run_scope` | The scope a run gives a step: sector, domains and indicators | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
+| `dw_indicator_register` | Read and check the indicator register; rebuild its generated tables | ✓ | — | — | [The indicator register](../chapters/indicator-register.qmd) |
 | `dw_merge` | Stata-style merge with cardinality assertion | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_isid` | Stata-style uniqueness check on a key tuple | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_verify_z` | Verify a canonical Teams file matches its Z: drive mirror | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
