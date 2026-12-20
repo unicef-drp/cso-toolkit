@@ -9,7 +9,7 @@ Scope today is deliberately narrow. The archive covers **household surveys for g
 ::: {.callout-note}
 ## Version and source of authority
 
-This part documents datalib **contract v1** as shipped in **datalib v0.7.0**, and the governance model at **draft v0.3** as amended in December 2026; `unicef-drp/datalib-unicef` is authoritative — `config/grammar.md` for the contract, `docs/GOVERNANCE_microdata_deposit.md` for governance, and `docs/STANDARD_microdata_archive.md` for the draft Standard for promoted vintages (v0.5, not ratified).
+This part documents datalib **contract v1** as shipped in **datalib v0.9.33**, and the governance model at **draft v0.3** as amended in December 2026; `unicef-drp/datalib-unicef` is authoritative — `config/grammar.md` for the contract, `docs/GOVERNANCE_microdata_deposit.md` for governance, and `docs/STANDARD_microdata_archive.md` for the draft Standard for promoted vintages (v0.5, not ratified). The contract is read at the v0.9.33 release; the amended governance and the draft Standard are read on the repository's main branch, because no release carries them yet. Contract v2 is planned for datalib v0.10.0.
 :::
 
 ::: {.callout-note}
@@ -54,7 +54,7 @@ The governance draft frames the initiative as three distinct layers, and confusi
 |---|---|---|---|
 | **Microdata archive** | the governed store of the data files themselves — the `Z:/datalib*` trees, the staging area, and the deposit process that fills them | not a website; not a metadata index | this initiative (all of Part V) |
 | **Microdata catalogue** | the metadata and discovery layer (IHSN / NADA tooling over a DDI model) | not the files themselves | a Phase-2+ product, seeded by the tool's auto-generated inventories |
-| **Tool (datalib)** | software in R, Python, and Stata that encodes the shelving convention as executable code | neither the store nor the catalogue | shipped: contract v1 in datalib v0.7.0 |
+| **Tool (datalib)** | software in R, Python, and Stata that encodes the shelving convention as executable code | neither the store nor the catalogue | shipped: contract v1, in datalib v0.9.33 |
 
 The one-liner is worth memorising: **an archive without a catalogue is unfindable; a catalogue without an archive points at silos; both without a tool are manual drudgery.** The three depend on each other, and datalib is the leg that exists today — the executable convention that also produces the inventories the future catalogue will index.
 
@@ -105,7 +105,7 @@ The division of labour mirrors the toolkit's producer → reviewer → publisher
 The toolkit's three session-level runners (see the roles-and-mode-contract chapter) need no ratifying layer above them because the toolkit's governance lives elsewhere; the microdata standard, being an office-wide convention, carries that extra scaffolding of Board, Process Lead, and accountable owner.
 
 ::: {.callout-note}
-Promotion targets a **thematic domain** tree, not one global folder: health → `Z:/datalib-hlt` (HLT), education → `Z:/datalib-edu` (EDU), nutrition → `Z:/datalib-nut` (NUT), child-protection → `Z:/datalib-chp` (CHP), cross-cutting → `Z:/datalib`. A *domain* is the organisational grouping of holdings; a *collection* is the harmonization code in the folder grammar (the IHSN-grammar chapter covers collections). The two are aligned but not identical — and as of v0.7.0 / contract v1 only HLT (and IPUMS) is registered in datalib's merge registry; EDU, NUT, and CHP become first-class as their module lists and keys are verified in later phases.
+Promotion targets a **thematic domain** tree, not one global folder: health → `Z:/datalib-hlt` (HLT), education → `Z:/datalib-edu` (EDU), nutrition → `Z:/datalib-nut` (NUT), child-protection → `Z:/datalib-chp` (CHP), cross-cutting → `Z:/datalib`. A *domain* is the organisational grouping of holdings; a *collection* is the harmonization code in the folder grammar (the IHSN-grammar chapter covers collections). The two are aligned but not identical — and in contract v1, as shipped in datalib v0.9.33, only HLT and IPUMS are registered in datalib's merge registry; EDU, NUT, and CHP become first-class as their module lists and keys are verified in later phases.
 :::
 
 ## Access and licensing
