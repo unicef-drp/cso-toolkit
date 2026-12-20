@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -538,7 +538,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>Stata:</strong> <code>certify.py</code> writes a small do-file that sets <code>CERT_CASES</code>, <code>CERT_FIX</code>, <code>CERT_OUT</code> and <code>CERT_ADO</code>, then runs <code>conformance/drivers/driver_stata.do</code> in batch (<code>StataMP-64.exe /e</code> on Windows, <code>-b</code> elsewhere). The driver puts <code>stata/src</code> first on the ado-path. Stata comes from <code>STATA_EXE</code> or the usual install folders.</li>
 </ul>
 Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.error.txt</code>; a driver that stops part way is judged on the outputs it did write.</li>
-<li><strong>Each driver writes one output per case:</strong> <code>&lt;id&gt;.csv</code> for a values case, <code>&lt;id&gt;.json</code> for a json case. It also writes <code>_versions.json</code>, recording its language version and, for R and Python, the toolkit version it loaded; Stata’s ado files carry no version stamp, so Stata records its own version and edition.</li>
+<li><strong>Each driver writes one output per case:</strong> <code>&lt;id&gt;.csv</code> for a values case, <code>&lt;id&gt;.json</code> for a json case. It also writes <code>_versions.json</code>, recording its language version and, for R and Python, the toolkit version it loaded; Stata records its own version and edition, and no toolkit version.</li>
 <li><strong>It runs Stata’s own test suites</strong>, every <code>stata/tests/test_*.do</code>, when Stata is found and no <code>--cases</code> subset was asked for (below).</li>
 <li><strong><code>certify.py</code> judges every case in every language</strong> (next sections), and every suite, and prints a table of statuses.</li>
 <li><strong>With <code>--record</code></strong>, if everything passed, it writes the certificate and commits it.</li>
@@ -1186,7 +1186,6 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <li><code>run_plan_levels</code>, Python: dw_run() is built in R first, for the DW-Production pilot; Python follows after the pilot. (#462)</li>
 <li><code>run_plan_levels</code>, Stata: dw_run() is built in R first, for the DW-Production pilot; Stata follows after Python. (#462)</li>
 </ul>
-<p>Gaps are registered for all three languages, and the table shows each one with its reason. Most are in Stata, and each is a scope decision or a documented route: Stata fetches only the <code>csv</code> and <code>github_raw</code> sources (it reads the others’ cache). Python’s one gap is <code>dw_regions</code>, the deprecated name of <code>dw_aggregate_groupings</code>, which is kept in R only (#363). <code>dw_map_drive</code>, <code>dw_mkdir</code>, <code>dw_groupings</code>, <code>dw_aggregate_groupings</code> and <code>dw_publish</code> run in all three languages.</p>
 <section id="which-functions-the-cases-cover" class="level3" data-number="17.5.1">
 <h3 data-number="17.5.1" class="anchored" data-anchor-id="which-functions-the-cases-cover"><span class="header-section-number">17.5.1</span> Which functions the cases cover</h3>
 <p>The same cases, read the other way: for each public function, the cases whose <code>surface</code> names it, in each language. <code>sh tools/docs-tables</code> builds the table from the cases’ <code>surface</code> fields and the list of exported functions, and <code>--check</code> fails when a <code>surface</code> names something a language the case runs does not export, so the table cannot claim coverage that is not there. A <code>dw_</code> alias, such as <code>dw_aggregate_data_v2</code>, counts under the function it aliases. A cell lists the cases that check the function in that language, then, after “gap:”, any case that registers the language as a gap; only the checking cases count towards the totals. A function marked <strong>none</strong> exists in that language but no case checks it yet: until it has a case, or a registered gap, nothing but the unit tests holds it to its siblings.</p>

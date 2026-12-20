@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -624,7 +624,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<p>R raises the same <code>[cso_toolkit.dw_api]</code> envelope from <code>dw_api_fetch()</code> (its fix step 2 says to set <code>dw_mode: producer</code> in <code>user_config.yml</code> and re-source the profile). Stata, which has no fetcher, enforces the lock through a <code>dw_require_no_api</code> guard that aborts with Stata error 459 and its own prefix:</p>
+<p>R and Stata raise the same <code>[cso_toolkit.dw_api]</code> envelope from <code>dw_api_fetch</code> (their fix step 2 says to set <code>dw_mode: producer</code> in <code>user_config.yml</code> and re-run the profile); Stata stops with error 459. For a script that reaches a live API by other means, the <code>dw_require_no_api</code> guard aborts with Stata error 459 and its own prefix:</p>
 <pre class="text"><code>[cso_toolkit.dw_require_no_api] Reviewer mode forbids live API calls.
   Why: reviewer sessions must read frozen producer caches to preserve
   vintage permanence; any live API call breaks provenance.</code></pre>
@@ -635,7 +635,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>Coverage note: Stata ships the <em>guard</em> (<code>dw_require_no_api.ado</code>) but not the <em>fetcher</em>. <code>dw_api_fetch</code> / <code>dw_api_cached</code> / <code>dw_api_inventory</code> are R + Python only. A Stata pipeline that needs live data routes the fetch through R or Python on the producer side, then reads the cached <code>.dta</code>. See the coverage matrix appendix.</p>
+<p>Stata’s <code>dw_api_fetch</code> fetches only <code>csv</code> and <code>github_raw</code> itself. For any other source, a producer session stops with error 198 and <code>[cso_toolkit.dw_api_fetch] Stata fetches from csv and github_raw only</code>; the fix is to fetch with R or Python, then read the cache in Stata. See the coverage matrix appendix.</p>
 </div>
 </div>
 </div>
@@ -650,9 +650,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>In Python the list reads <code>csv, tsv, txt, xlsx, pkl, dta, parquet, json, yml, yaml</code>, and <code>dw_save</code>’s fix adds “or extend dw_save’s dispatch table.”</p>
 <p>The real gap, though, is <strong>coverage asymmetry across siblings</strong> (see the coverage matrix appendix). The format you can write in R is not always the format you can write in Stata or Python:</p>
 <ul>
-<li><strong>Stata <code>dw_save</code> writes <code>.dta</code> only.</strong> It does not dispatch on extension — it always saves a Stata dataset, so there is no Parquet, RDS, or CSV write path on the Stata side. Pipelines that need those formats produce them in R or Python and let Stata consume the <code>.dta</code>.</li>
-<li><strong>Stata <code>dw_use</code> reads <code>.dta</code>, <code>.csv</code>, and <code>.xlsx</code> only.</strong> Parquet, RDS, and RData reads are out of scope on the Stata side; route them through R or Python.</li>
-<li><strong>A name that exists in R but not in Stata</strong> (the API helpers, for example) fails as an <em>unknown command</em>, not as a toolkit envelope — so a “command not found” from Stata is itself a coverage signal, not a bug.</li>
+<li><strong>Stata <code>dw_save</code> never raises the unsupported-extension envelope.</strong> It writes <code>.csv</code>, <code>.tsv</code>, <code>.csv.gz</code> and <code>.tsv.gz</code> by the extension and saves any other name as a <code>.dta</code>, adding <code>.dta</code> when it is missing (<code>out.parquet</code> becomes <code>out.parquet.dta</code>). Pipelines that need Parquet or RDS produce them in R or Python.</li>
+<li><strong>Stata <code>dw_use</code> stops with error 198</strong> and <code>[cso_toolkit.dw_use] Unsupported file extension</code> for anything but <code>.dta</code>, <code>.csv</code>, <code>.tsv</code>, <code>.csv.gz</code>, <code>.tsv.gz</code> and <code>.xlsx</code>; route Parquet, RDS and RData reads through R or Python.</li>
+<li><strong>A name that exists in R but not in Stata</strong> (<code>dw_regions</code>, for example) fails as an <em>unknown command</em>, not as a toolkit envelope — so a “command not found” from Stata is itself a coverage signal, not a bug.</li>
 <li><strong><code>dw_fetch_inputs</code>, <code>dw_check_deposit</code> and <code>dw_stage</code></strong> raise the same envelopes in each language. Python raises <code>FileNotFoundError</code> (no deposit reachable, no input anywhere), <code>ValueError</code> (a path outside <code>local_root</code>, a failed check, Teams and Z: disagreeing), and <code>OSError</code> (a copy that cannot be verified). Stata stops with error 601, 198, 459 and 693 for the same cases.</li>
 <li><strong><code>dw_provenance_read</code> and <code>dw_provenance_diff</code></strong> stop on an invalid sidecar and, for <code>dw_provenance_diff</code>, on a current output without one; <code>output_changed</code> warns. Python raises <code>FileNotFoundError</code> (no current sidecar) and <code>ValueError</code> (an invalid sidecar), with a <code>UserWarning</code> for <code>output_changed</code>. Stata stops with error 601 (no current sidecar) or 610 (an invalid sidecar), with the same envelopes, and prints the <code>output_changed</code> warning unless <code>nowarn</code>.</li>
 <li><strong><code>.RData</code> / <code>.rda</code> writes skip the provenance sidecar</strong> — not an error, but expect it: the write succeeds silently, with no <code>.provenance.json</code> companion.</li>
@@ -728,8 +728,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>dw_api_inventory(<span class="st">"wb"</span>)    <span class="co"># DataFrame: api / cache_key / ext / size_bytes / mtime / fetched_at</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>* No API wrapper <span class="kw">in</span> the Stata sibling — dw_api_fetch / dw_api_cached /</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>* dw_api_inventory are R + Python only (see the coverage <span class="fu">matrix</span> appendix).</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>dw_api_inventory wb    <span class="co">// replaces the data in memory: one row per cache file</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -739,7 +738,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>On the Python side, the toolkit redacts secrets (tokens, keys) from caller keyword arguments before writing them to the provenance sidecar — a <code>&lt;redacted&gt;</code> placeholder replaces the value (the <code>_redact_sensitive</code> helper, added after a Copilot finding on PR #7). If a persisted sidecar’s <code>fetch_args</code> look scrubbed, that is the redaction layer working as intended. This redaction is implemented in the Python sibling; do not assume an R-side equivalent.</p>
+<p>The toolkit redacts secrets (tokens, keys) from caller keyword arguments before writing them to the provenance sidecar — a <code>&lt;redacted&gt;</code> placeholder replaces the value (Python’s <code>_redact_sensitive</code> helper, added after a Copilot finding on PR #7, and its R counterpart <code>.dw_redact_sensitive</code>). If a persisted sidecar’s <code>fetch_args</code> look scrubbed, that is the redaction layer working as intended.</p>
 </div>
 </div>
 </div>
@@ -774,11 +773,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<p>In Stata the uniqueness check is embedded in <code>dw_save</code> (the <code>idvars()</code> option), not exposed as a standalone command. The Stata message carries the same prefix and envelope:</p>
+<p>In Stata, <code>dw_save</code> runs the check on its required <code>idvars()</code> and stops with error 459 and its own envelope:</p>
 <pre class="text"><code>[cso_toolkit.dw_save] idvars [&lt;keys&gt;] do not uniquely identify the dataset (or contain missing). No file written.
   Why: every output must be unique on its id variables, so a later merge or dw_compare is well defined.
   Fix: find the duplicates with -duplicates report &lt;keys&gt;-, then drop them or add the variable that tells them apart.</code></pre>
-<p>In R and Python, <code>dw_isid(df, keys)</code> is also callable on its own as a pre-flight check, and that standalone path raises the full <code>[cso_toolkit.dw_isid]</code> envelope above. Either way the fix is the same: the duplicates are real — collapse, de-duplicate, or widen the key set so the declared keys truly identify a row. The printed sample tells you <em>which</em> keys collide.</p>
+<p><code>dw_isid</code> is also callable on its own as a pre-flight check (<code>dw_isid(df, keys)</code>; in Stata, <code>dw_isid &lt;keys&gt;</code>, error 459), and that standalone path raises the <code>[cso_toolkit.dw_isid]</code> envelope above. Stata words it <code>&lt;N&gt; duplicate observation(s) on key (&lt;keys&gt;)</code>, with its own <code>Fix:</code> line. Either way the fix is the same: the duplicates are real — collapse, de-duplicate, or widen the key set so the declared keys truly identify a row. The printed sample tells you <em>which</em> keys collide.</p>
 </section>
 <section id="frozen-copy-staging-integrity-dw_stage" class="level3" data-number="C.5.2">
 <h3 data-number="C.5.2" class="anchored" data-anchor-id="frozen-copy-staging-integrity-dw_stage"><span class="header-section-number">C.5.2</span> Frozen-copy / staging integrity (<code>dw_stage</code>)</h3>
@@ -792,11 +791,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="z-mirror-integrity-dw_verify_z" class="level3" data-number="C.5.3">
 <h3 data-number="C.5.3" class="anchored" data-anchor-id="z-mirror-integrity-dw_verify_z"><span class="header-section-number">C.5.3</span> Z: mirror integrity (<code>dw_verify_z</code>)</h3>
-<p>On any read that resolves to a canonical file while Z: is available (producer or reviewer mode), <code>dw_use()</code> compares the Teams and Z: copies (by file size by default; <code>verify_z = "sha256"</code> for a deep check). A mismatch emits a <strong>warning</strong> and the read still completes — this is intentionally non-fatal, because a size difference is often a benign line-ending artefact rather than a content divergence. Pass <code>verify_z = FALSE</code> to skip the check, or <code>verify_z = "sha256"</code> when you need certainty. (<code>dw_verify_z</code> is R + Python only; the Stata <code>dw_use</code> runs an equivalent non-blocking size/<code>datasignature</code> check inline.)</p>
+<p>On any read that resolves to a canonical file while Z: is available (producer or reviewer mode), <code>dw_use()</code> compares the Teams and Z: copies (by file size by default; <code>verify_z = "sha256"</code> for a deep check). A mismatch emits a <strong>warning</strong> and the read still completes — this is intentionally non-fatal, because a size difference is often a benign line-ending artefact rather than a content divergence. Pass <code>verify_z = FALSE</code> to skip the check, or <code>verify_z = "sha256"</code> when you need certainty. (Stata’s <code>dw_use</code> runs the same non-blocking check inline; there, <code>verify_z(sha256)</code> compares <code>datasignature</code>, and only for <code>.dta</code> files.)</p>
 </section>
 <section id="input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" class="level3" data-number="C.5.4">
 <h3 data-number="C.5.4" class="anchored" data-anchor-id="input-deposit-integrity-dw_fetch_inputs-dw_check_deposit"><span class="header-section-number">C.5.4</span> Input-deposit integrity (<code>dw_fetch_inputs</code>, <code>dw_check_deposit</code>)</h3>
-<p>For pipelines whose inputs are kept out of Git, the deposit on Teams / Z: is the source of truth, and every local input must have an identical copy there. The stops (R and Python; Python raises the exception types listed in category 2):</p>
+<p>For pipelines whose inputs are kept out of Git, the deposit on Teams / Z: is the source of truth, and every local input must have an identical copy there. The stops (Python raises the exception types, and Stata the error codes, listed in category 2):</p>
 <ul>
 <li><code>[cso_toolkit.dw_fetch_inputs] No input files … were found locally or in the deposit.</code> — nothing matches the pattern in the local folder, on Teams, or on Z:. Fix: deposit the inputs in the Teams folder named in the message (same relative layout) and rerun; if the deposit is unreachable too, source the consumer profile, sync Teams, or connect to Z:.</li>
 <li><code>[cso_toolkit.dw_fetch_inputs] Teams and Z: hold different versions of '&lt;file&gt;'.</code> — a canonical-integrity stop, as in <code>dw_stage</code>: nothing is copied. Fix: decide which version is correct and replace the other.</li>
@@ -805,15 +804,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>[cso_toolkit.dw_check_deposit] Cannot verify the inputs: neither the Teams deposit nor Z: is available.</code> — Fix: source the consumer profile (it sets <code>teamsFolderCanonical</code>, <code>dwZDrive</code>, <code>dw_z_available</code>), sync Teams, or connect to Z:.</li>
 <li><code>[cso_toolkit.dw_check_deposit] N path(s) are not under local_root …</code> — a caller error: the deposit location of such a path is undefined.</li>
 </ul>
-<p><code>dw_check_deposit(..., stop_on_fail = FALSE)</code> returns the per-file report instead of stopping on missing or differing files.</p>
+<p><code>dw_check_deposit(..., stop_on_fail = FALSE)</code> (Stata: <code>nostop</code>) returns the per-file report instead of stopping on missing or differing files.</p>
 </section>
 <section id="run-comparison-dw_provenance_read-dw_provenance_diff" class="level3" data-number="C.5.5">
 <h3 data-number="C.5.5" class="anchored" data-anchor-id="run-comparison-dw_provenance_read-dw_provenance_diff"><span class="header-section-number">C.5.5</span> Run comparison (<code>dw_provenance_read</code>, <code>dw_provenance_diff</code>)</h3>
-<p>Run comparison is informational: a difference between two runs is a <strong>status</strong>, not an error. Only these conditions raise (R and Python):</p>
+<p>Run comparison is informational: a difference between two runs is a <strong>status</strong>, not an error. Only these conditions raise:</p>
 <ul>
-<li><code>[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON</code> — Fix: rewrite the output with <code>dw_save()</code> to regenerate its sidecar, or restore the sidecar from version control. A <em>missing</em> sidecar is not an error: <code>dw_provenance_read</code> returns <code>NULL</code>.</li>
+<li><code>[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON</code> — Fix: rewrite the output with <code>dw_save()</code> to regenerate its sidecar, or restore the sidecar from version control. A <em>missing</em> sidecar is not an error: <code>dw_provenance_read</code> returns <code>NULL</code> (<code>None</code> in Python; <code>r(found)</code> is 0 in Stata).</li>
 <li><code>[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.</code> — Fix: write the output with <code>dw_save()</code> (<code>provenance = TRUE</code>, the default) before comparing runs.</li>
-<li><code>[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output</code> — a <strong>warning</strong> (status <code>output_changed</code>): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run <code>dw_compare()</code> on the two outputs. Pass <code>warn = FALSE</code> to silence it.</li>
+<li><code>[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output</code> (Stata: <code>Warning: same inputs as the previous run but a different output</code>) — a <strong>warning</strong> (status <code>output_changed</code>): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run <code>dw_compare()</code> on the two outputs. Pass <code>warn = FALSE</code> (Stata: <code>nowarn</code>) to silence it.</li>
 </ul>
 </section>
 </section>
@@ -854,7 +853,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <p>Two limits to note:</p>
 <ul>
-<li><strong>Drift detection is tag-level, not file-level.</strong> <code>cso_toolkit_check()</code> compares the pinned manifest version against the upstream latest tag; per-file hash drift (catching a hand-edited vendored copy that <em>claims</em> a clean version) is planned, not shipped. A consumer that locally edited <code>dw_io.R</code> but kept the manifest pin is <strong>not</strong> flagged.</li>
+<li><strong><code>cso_toolkit_check()</code> is tag-level, not file-level.</strong> It compares the pinned manifest version against the upstream latest tag, so a consumer that locally edited <code>dw_io.R</code> but kept the manifest pin is <strong>not</strong> flagged by the check. <code>cso_toolkit_diff()</code> is the file-level view: it reports such a file as <code>local_edit</code> (see <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>).</li>
 <li><strong>The upstream poll needs the network.</strong> <code>cso_toolkit_check()</code> calls the GitHub API only in producer mode; in reviewer mode it skips the poll with a notice. The target-version comparison needs no network, so set <code>target_version:</code> in the manifest to have reviewer sessions warn when they run below it. <code>cso_toolkit_pull()</code> and <code>cso_toolkit_sync()</code> go further and <em>stop</em> in reviewer mode (a diff against a local clone, <code>cso_toolkit_diff(toolkit_source = ...)</code>, still works offline):</li>
 </ul>
 <pre class="text"><code>[cso_toolkit.cso_toolkit_pull] Forbidden in reviewer mode.
@@ -872,9 +871,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>When you hit a <code>[cso_toolkit.*]</code> stop and are not sure which category it is:</p>
 <ol type="1">
 <li><strong>Read the <code>&lt;func&gt;</code> token</strong> — it tells you the contract layer: <code>dw_save</code> / <code>dw_use</code> (IO), <code>dw_api</code> / <code>dw_require_no_api</code> (external API), <code>dw_isid</code> / <code>dw_stage</code> / <code>dw_verify_z</code> (integrity), <code>cso_toolkit_pull</code> / <code>cso_toolkit_sync</code> / <code>cso_toolkit_update</code> (drift).</li>
-<li><strong>Read the second word of the <code>WHAT</code> line.</strong> <code>Reviewer mode forbids</code> → category 1. <code>COPY INTEGRITY</code> / <code>SANDBOX DRIFT</code> / <code>CANONICAL INTEGRITY</code> → category 4. <code>duplicate row(s)</code> → category 4 (<code>isid</code>). <code>HTTP ... returned status</code> → category 3. <code>is behind its target version</code> (a warning), or the informational notice <code>A newer cso-toolkit release is available</code> → category 5.</li>
+<li><strong>Read the second word of the <code>WHAT</code> line.</strong> <code>Reviewer mode forbids</code> → category 1. <code>COPY INTEGRITY</code> / <code>SANDBOX DRIFT</code> / <code>CANONICAL INTEGRITY</code> → category 4. <code>duplicate row(s)</code>, or in Stata <code>duplicate observation(s)</code> → category 4 (<code>isid</code>). <code>HTTP ... returned status</code> → category 3. <code>is behind its target version</code> (a warning), or the informational notice <code>A newer cso-toolkit release is available</code> → category 5.</li>
 <li><strong>Check your <code>dw_mode</code> first.</strong> A large share of these stops dissolve once you confirm whether the session is a producer or a reviewer and whether that role is <em>correct</em> for the step you are running.</li>
-<li><strong>Grep the consumer project for the prefix</strong> (for example <code>[cso_toolkit.dw_save]</code>) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember the R transport errors (category 3) do <em>not</em> carry the prefix.</li>
+<li><strong>Grep the consumer project for the prefix</strong> (for example <code>[cso_toolkit.dw_save]</code>) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember that the transport errors of the client packages (category 3: <code>rsdmx</code>, <code>wbstats</code>, <code>sdmx1</code>, <code>wbgapi</code>) do <em>not</em> carry the prefix.</li>
 <li><strong>Do what the <code>Fix:</code> block says, in order.</strong> The numbered options are ranked: option 1 is the expected remedy; option 2 is usually the deliberate escape hatch reserved for the Database Manager.</li>
 </ol>
 <p>For the precise arguments and return values behind each helper named above, see the function reference appendix; for the sidecar fields the integrity checks compare, see the provenance sidecar schema appendix.</p>

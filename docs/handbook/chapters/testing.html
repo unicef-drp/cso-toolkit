@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -644,11 +644,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="options-tables" class="level2" data-number="18.7">
 <h2 data-number="18.7" class="anchored" data-anchor-id="options-tables"><span class="header-section-number">18.7</span> Options tables</h2>
 <p>A function’s arguments are easy to test one by one and easy to forget one by one. An options table lists, for a family of functions, one row per setting of an argument: the call, then the result it gives or the refusal it makes. <code>conformance/fixtures/options/aggregation.json</code> covers <code>dw_aggregate_data_v2()</code>, <code>dw_aggregate_data()</code>, <code>dw_apply_time_window()</code>, <code>dw_generate_agg_footnote()</code> and <code>dw_nestweight()</code>: each method, each output switch, the coverage threshold at and either side of its limits, renamed columns, and the refusals.</p>
-<p>R and Python run every row: <code>test-options.R</code> and <code>test_options.py</code>. A row that passes in one language and fails in the other is a divergence between them. Each table opens with a <code>format</code> block that says what a row may contain. In short:</p>
+<p>Every language runs every row: <code>test-options.R</code>, <code>test_options.py</code> and <code>stata/tests/test_stata_aggregation.do</code>, which maps each argument to its Stata option. A row that passes in one language and fails in another is a divergence between them. Each table opens with a <code>format</code> block that says what a row may contain. In short:</p>
 <ul>
 <li><code>args</code> uses Python’s argument names; the table’s <code>names</code> block maps them to R’s where they differ (<code>global_</code> is <code>global</code>, <code>pop_coverage</code> is <code>pop.coverage</code>);</li>
 <li><code>expect</code> gives the exact output columns and the values of some or all of them, row by row, or the exact string returned;</li>
-<li><code>error</code> gives a piece of the refusal that both languages share;</li>
+<li><code>error</code> gives a piece of the refusal that the languages share;</li>
 <li><code>warning</code> gives a piece of the one toolkit warning the call must give; a row without it must give none.</li>
 </ul>
 <p>Every expected value is worked out by hand from the input fixture, as for a golden output.</p>

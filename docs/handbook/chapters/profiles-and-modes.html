@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -1471,7 +1471,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dw_apis_allowed</code></td>
 <td>the profile: <code>TRUE</code> only for a producer</td>
 <td><code>dw_api_fetch</code>; <code>cso_toolkit_check</code>, <code>cso_toolkit_diff</code> and <code>cso_toolkit_pull</code>/<code>sync</code>, which refuse a network read without it</td>
-<td>none: <code>dw_require_no_api</code> reads <code>$dw_mode</code></td>
+<td><code>$dw_apis_allowed</code>, or <code>$dw_mode</code> when it is not set</td>
 </tr>
 <tr class="odd">
 <td><code>teamsFolder</code>, <code>teamsRawData</code>, <code>teamsWrkData</code></td>
@@ -1489,37 +1489,37 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>dwMetaData</code></td>
 <td>the deposit block</td>
 <td><code>dw_save</code> / <code>dw_use</code> with <code>name =</code> and <code>kind = "meta"</code></td>
-<td>no</td>
+<td><code>$dwMetaData</code> (<code>dw_root</code>, <code>dw_resolve_path</code>)</td>
 </tr>
 <tr class="even">
 <td><code>dwZDrive</code>, <code>dw_z_available</code></td>
 <td>the deposit block’s Z: probe; see the note below</td>
 <td>the Z: mirror, <code>dw_verify_z</code>, <code>dw_use</code>’s integrity check, <code>dw_deposit</code></td>
-<td><code>$dwZDrive</code> only, from the YAML</td>
+<td>yes; <code>dw_load_config</code> sets only <code>$dwZDrive</code>, from the YAML</td>
 </tr>
 <tr class="odd">
 <td><code>dwFunct</code></td>
 <td>the profile: <code>&lt;rootFolder&gt;/00_functions</code></td>
 <td><code>cso_toolkit_check</code>, <code>_diff</code>, <code>_pull</code>, <code>_sync</code> (where the vendored copy and its manifest live); R reads it from the global environment only, never from the caller</td>
-<td>no</td>
+<td><code>$dwFunct</code></td>
 </tr>
 <tr class="even">
 <td><code>rootFolder</code></td>
 <td>the profile</td>
 <td><code>dw_collaboration</code> (where the upward search for <code>cso_project.yml</code> starts); <code>dw_set_collaboration</code> (writes <code>&lt;rootFolder&gt;/cso_project.yml</code> directly, with no search, so <code>rootFolder</code> must be the repository root)</td>
-<td>no: pass <code>root()</code></td>
+<td><code>dw_set_collaboration</code> only: pass <code>root()</code> to <code>dw_collaboration</code></td>
 </tr>
 <tr class="odd">
 <td><code>githubFolder</code></td>
 <td>not the toolkit’s templates; DW-Production’s profile sets it from <code>user_config.yml</code></td>
 <td><code>dw_use</code>’s frozen-cache root, after <code>dw_frozen_root</code></td>
-<td>no</td>
+<td>yes</td>
 </tr>
 <tr class="even">
 <td><code>dw_frozen_root</code>, <code>dw_url_allowlist</code></td>
 <td>the profile, when it reads URLs</td>
 <td><code>dw_use</code> with an <code>http(s)</code> URL</td>
-<td>no</td>
+<td>yes</td>
 </tr>
 <tr class="odd">
 <td><code>dw_autostage</code></td>
@@ -1583,7 +1583,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>dw_provenance_read</code>, <code>dw_provenance_diff</code>, <code>dw_fetch_inputs</code> and <code>dw_check_deposit</code> print. A <code>verbose</code> or <code>debug</code> argument left at <code>None</code> follows the switch, as in R.</li>
 <li>The IO, project, API and sync modules (<code>dw_save</code>, <code>dw_use</code>, <code>dw_collaboration</code>, <code>dw_api_fetch</code> and the like) log through the standard <code>logging</code> module, under <code>cso_toolkit.*</code> loggers. <code>dw_verbosity()</code> sets the <code>cso_toolkit</code> logger’s level: <code>DEBUG</code> with debug on, <code>INFO</code> with verbose on, <code>WARNING</code> with both off. The package adds no handler, so records below <code>WARNING</code> appear only once the profile or script configures logging, for example with <code>logging.basicConfig(format="%(message)s")</code>.</li>
 </ul>
-<p>The sync helpers, the contract auditor and the report functions keep their own <code>verbose=True</code> default and print their results whatever the switch says. Stata prints what it prints.</p>
+<p>The sync helpers, the contract auditor and the report functions keep their own <code>verbose=True</code> default and print their results whatever the switch says. Stata’s <code>dw_verbosity</code> sets the globals <code>$dw_verbose</code> and <code>$dw_debug</code>, which <code>dw_save</code>, <code>dw_use</code> and most other commands follow for their progress lines; errors and warnings always print.</p>
 </section>
 <section id="environment-variables" class="level3" data-number="10.10.3">
 <h3 data-number="10.10.3" class="anchored" data-anchor-id="environment-variables"><span class="header-section-number">10.10.3</span> Environment variables</h3>

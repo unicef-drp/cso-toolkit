@@ -48,7 +48,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -500,7 +500,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="a-tested-invariant" class="level3" data-number="4.2.4">
 <h3 data-number="4.2.4" class="anchored" data-anchor-id="a-tested-invariant"><span class="header-section-number">4.2.4</span> A tested invariant</h3>
-<p>The envelope is not only a style guide. The R test suite asserts it with an <code>expect_envelope()</code> helper, which checks for the <code>[cso_toolkit.&lt;fn&gt;]</code> prefix and a <code>Fix:</code> block on each raise the tests trigger; a raise that loses either fails the suite. Python has a script that checks the same on its raise paths, run by hand. Stata keeps the prefix everywhere, but the body is fuller in some commands than others: <code>dw_require_no_api</code> prints the full WHAT / Why / Fix, and the <code>dw_save</code> reviewer-mode refusal names the rule, then gives a Why and a Fix that points at the sandbox and the <code>-allow_canonical_write-</code> override. Stata’s adherence is kept by convention and review. Consumer repositories assert their own errors the same way (<a href="../chapters/checks-and-ci.html">Checks and CI</a>); the details of each test are in <a href="../appendices/c-error-taxonomy.html">Appendix C</a>.</p>
+<p>The envelope is not only a style guide. The R test suite asserts it with an <code>expect_envelope()</code> helper, which checks for the <code>[cso_toolkit.&lt;fn&gt;]</code> prefix and a <code>Fix:</code> block on each raise the tests trigger; a raise that loses either fails the suite. Python has a script that checks the same on its raise paths, run by hand. Stata keeps the prefix everywhere, but the body is fuller in some commands than others: <code>dw_require_no_api</code> prints the full WHAT / Why / Fix, and the <code>dw_save</code> reviewer-mode refusal names the rule, then gives a Why and a Fix that points at the sandbox and the <code>-allow_canonical_write-</code> override. The Stata suites check the prefixed message of many of the errors they trigger, and in a few the <code>Fix:</code> line (with <code>_log_has</code>, in <code>stata/tests/_helpers.do</code>). Consumer repositories assert their own errors the same way (<a href="../chapters/checks-and-ci.html">Checks and CI</a>); the details of each test are in <a href="../appendices/c-error-taxonomy.html">Appendix C</a>.</p>
 </section>
 </section>
 <section id="how-the-two-conventions-reinforce-each-other" class="level2" data-number="4.3">
