@@ -560,9 +560,9 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="even">
 <td><strong>datalib (tier ii)</strong></td>
-<td>Its own package-specific config file</td>
-<td>A <code>datalib:</code> block in datalib’s own file</td>
-<td>No — separate file today</td>
+<td><code>~/.config/user_config.yml</code>, then its own <code>~/.config/datalib_config.yml</code></td>
+<td>A <code>datalib:</code> key in the user’s block; the first file that has one wins</td>
+<td>Yes — first, before its own file</td>
 </tr>
 <tr class="odd">
 <td><strong>unicefData (tier ii)</strong></td>
@@ -572,7 +572,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 </tbody>
 </table>
-<p>The toolkit reads <strong>the user’s block</strong> of <code>~/.config/user_config.yml</code> (keys under the user name, top-level keys as a fallback), through the generated profile blocks and <code>dw_load_config</code>. datalib reads a <code>datalib:</code> block from its <strong>own</strong> package-specific config file. <code>dw_load_config</code> already skips a <code>datalib:</code> block, at the top level or inside the user block, without adopting its keys (v0.7.0, #138), so a shared file is safe for the toolkit; whether datalib reads from it is datalib’s decision.</p>
+<p>The toolkit reads <strong>the user’s block</strong> of <code>~/.config/user_config.yml</code> (keys under the user name, top-level keys as a fallback), through the generated profile blocks and <code>dw_load_config</code>. datalib looks for a <code>datalib:</code> key in the user’s block of that same file first, and then in its <strong>own</strong> <code>~/.config/datalib_config.yml</code>; the first file that has the key wins. <code>dw_load_config</code> already skips a <code>datalib:</code> block, at the top level or inside the user block, without adopting its keys (v0.7.0, #138), so the shared file is safe for the toolkit.</p>
 <p>unicefData sits apart from both. It is configured entirely by <strong>environment variables</strong> — <code>UNICEF_DATA_HOME</code> and <code>UNICEF_CONFIG_PATH</code> — and reads <strong>no user config file at all</strong>. This is not an oversight: unicefData is CRAN-track, and CRAN policy dislikes packages that read user files by surprise. The environment-variable contract keeps it CRAN-clean.</p>
 <p>Convergence of these three contracts onto a single shared configuration surface is a <strong>Phase-4 decision</strong>, not something the ecosystem has shipped. Until that decision is taken, the safe mental model is three namespaces that happen to sit near one another, not one namespace with three dialects.</p>
 </section>
