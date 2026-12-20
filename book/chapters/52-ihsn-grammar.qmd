@@ -1,6 +1,6 @@
 # The IHSN convention and the folder grammar
 
-This is the second chapter of Part V, and it takes up the one idea the whole microdata archive rests on: a survey's provenance lives in the *path*. The reproducibility mission the rest of this book serves — a 2026 number must be recomputable from the same records, read from the same place, by a different analyst in 2028 — has an aggregate half kept by the toolkit's `.provenance.json` sidecar (see the provenance sidecars chapter) and a microdata half kept here, by a different mechanism entirely. On the aggregate side, a receipt is written *beside* each output. On the microdata side, the record of where a file came from *is the shelving*: the country, the year, the survey instrument, and the vintage are all encoded in a machine-parseable folder name that follows the IHSN survey-cataloguing convention, and the untouched producer files are preserved under `Data/Original/`. Nothing is stamped onto the data; where a file sits, and what its folder is called, is that record. This chapter documents that grammar — the token positions, the vintage rules, the collection registry, the seven shared semantics every language implementation honours, and the deployment topologies the estate runs today.
+This is the second chapter of Part V, and it takes up the one idea the whole microdata archive rests on: a survey's provenance lives in the *path*. The reproducibility mission the rest of this book serves — a 2026 number must be recomputable from the same records, read from the same place, by a different analyst in 2028 — has an aggregate half kept by the toolkit's `.provenance.json` sidecar (see the provenance sidecars chapter) and a microdata half kept here, by a different mechanism entirely. On the aggregate side, a receipt is written *beside* each output. On the microdata side, the record of where a file came from *is the shelving*: the country, the year, the survey instrument, and the vintage are all encoded in a machine-parseable folder name that follows the IHSN survey-cataloguing convention, and the untouched producer files are preserved under `Data/Original/`. Nothing is stamped onto the data; where a file sits, and what its folder is called, is that record. This chapter documents that grammar — the token positions, the vintage rules, the collection registry, the nine shared semantics of the contract, and the deployment topologies the estate runs today.
 
 The boundary the microdata-archive chapter draws governs this chapter as it governs the rest of Part V. The toolkit's `dw_*` contract serves the **aggregate / indicator warehouse** — the canonical `060.DW-MASTER` Teams deposit. datalib's `datalib_*` contract serves survey **microdata** — the `Z:/datalib*` trees plus a staging area. Same office, same `~/.config/user_config.yml` file, a **different data layer**; a microdata deposit never enters `060.DW-MASTER`. Everything below is about how the microdata side names things so that a loader can find them without trusting a human to remember.
 
@@ -26,7 +26,7 @@ Because the naming carries the provenance, the naming has to be exact. A folder 
 
 ## The folder grammar
 
-The grammar is vendored verbatim from datalib's `config/grammar.md` at the pinned contract version, so that this chapter and the loader can never drift apart:
+The grammar is vendored verbatim from datalib's `config/grammar.md` at a pinned release, so that this chapter and the loader can never drift apart:
 
 {{< include ../includes/datalib/_folder-grammar.md >}}
 
@@ -55,9 +55,10 @@ datalib_resolve("ZWE", 2019, "MICS", collection="HLT", root="Z:/datalib")
 #### Stata {.unnumbered .unlisted}
 
 ```stata
-datalib, country(ZWE) year(2019) survey(MICS) collection(HLT)
-* with no arguments, `datalib` opens interactive folder navigation instead;
-* `datalib help` documents the option set.
+datalib_resolve, country(ZWE) year(2019) survey(MICS) collection(HLT) root("Z:/datalib")
+* The front door `datalib, country(ZWE) year(2019) survey(MICS) collection(HLT)`
+* resolves and then loads; with no arguments it opens interactive folder
+* navigation instead. `help datalib` documents its options.
 ```
 
 :::
@@ -79,10 +80,12 @@ Enumeration and defaulting are two views of the same ordering. You can ask for t
 #### R {.unnumbered .unlisted}
 
 ```r
-# Enumerate — the returned integers are compared numerically, not as strings
+# Enumerate: a data frame with one row per vintage folder, masters and
+# adaptations. With masters v01, v02 and v10 on disk, is_latest marks v10,
+# because versions are compared as numbers, not as strings.
 datalib_vintages("ZWE", 2019, "MICS", root = "Z:/datalib")
-#> [1]  1  2 10        # latest master is v10, NOT v02
-datalib_adaptations("ZWE", 2019, "MICS", collection = "HLT", root = "Z:/datalib")
+# The adaptation rows only, each with its collection code:
+datalib_adaptations("ZWE", 2019, "MICS", root = "Z:/datalib")
 
 # Or omit the versions and let resolve default to the numeric-latest of each
 datalib_resolve("ZWE", 2019, "MICS", collection = "HLT", root = "Z:/datalib")
@@ -92,24 +95,27 @@ datalib_resolve("ZWE", 2019, "MICS", collection = "HLT", root = "Z:/datalib")
 
 ```python
 from datalib import datalib_vintages, datalib_adaptations, datalib_resolve
-datalib_vintages("ZWE", 2019, "MICS", root="Z:/datalib")          # -> [1, 2, 10]
-datalib_adaptations("ZWE", 2019, "MICS", collection="HLT", root="Z:/datalib")
+cat = datalib_vintages("ZWE", 2019, "MICS", root="Z:/datalib")
+cat.masters          # with v01, v02 and v10 on disk: (1, 2, 10)
+cat.latest_master    # 10, the numeric maximum, not 2
+datalib_adaptations("ZWE", 2019, "MICS", root="Z:/datalib")  # one entry per collection
 datalib_resolve("ZWE", 2019, "MICS", collection="HLT", root="Z:/datalib")
 ```
 
 #### Stata {.unnumbered .unlisted}
 
 ```stata
-* Omit year() and the version options; datalib resolves the numeric-latest
+* Omit year() and the version options; datalib_load resolves the numeric-latest
 * at each level — latest year, then latest master, then latest HLT adaptation:
-datalib, country(ZWE) survey(MICS) collection(HLT)
+datalib_load, country(ZWE) survey(MICS) collection(HLT) clear
+* (The front door `datalib` with year() omitted opens folder navigation instead.)
 ```
 
 :::
 
 ## Collections and modules
 
-A **collection** is the harmonisation target named in position 8 of an adaptation folder, and it is more than a label: it fixes *which modules a survey ships*, *what level each module sits at* (one row per household, or one row per person), and *which keys merge them*. That mapping is not hard-coded in each language; it lives in one registry, `config/collections.yml`, vendored here at the pinned contract version:
+A **collection** is the harmonisation target named in position 8 of an adaptation folder, and it is more than a label: it fixes *which modules a survey ships*, *what level each module sits at* (one row per household, or one row per person), and *which keys merge them*. That mapping is not hard-coded in each language; it lives in one registry, `config/collections.yml`, vendored here at the same pinned release:
 
 ::: {.callout-note}
 ## The vendored collection registry (`config/collections.yml`, contract_version 1)
@@ -135,11 +141,11 @@ Rendered as a table, the two registered collections — HLT and IPUMS — and th
 
 The registry is a single source of truth with a hand-mirrored leg. R and Python consume **byte-identical synced copies** of `collections.yml`, and each package's test suite asserts that its copy equals the source. Stata has no YAML parser in the relevant path, so it mirrors the same registry **by hand in `_dlw.ado`**; a change to the registry that is not reflected in the Stata leg is a bug, and the shared conformance cases (see the datalib API and conformance chapter) are the drift guard that catches it. The `contract_version: 1` field is the pin every implementation carries, incremented only when the semantics change.
 
-Two caveats belong on this table. First, the **IPUMS keys are unverified**: at contract time there was no real IPUMS tree to validate against, so the `keys_hh`/`keys_person` shown for IPUMS are the registry's best statement rather than a checked fact. What keeps that honest at run time is the per-module key validation described in the semantics below — every module's keys are checked for uniqueness on load, so an incorrect key stops the merge with a typed error rather than producing a silently wrong join. Second, **collection is not the same thing as domain.** A *domain* is the organisational grouping of holdings that governance uses to route deposits into thematic trees — health → `Z:/datalib-hlt`, education → `Z:/datalib-edu`, nutrition → `Z:/datalib-nut`, child-protection → `Z:/datalib-chp`, cross-cutting → `Z:/datalib` (see the microdata-archive chapter). A *collection* is the harmonisation code in position 8 of the folder grammar. The two are **aligned but not identical**: the HLT domain and the HLT collection point at the same subject matter, but the domain is where a survey is *shelved* and the collection is how a vintage is *harmonised and merged*. As of v0.7.0 / contract v1, only HLT (and IPUMS) is registered in the merge registry; EDU, NUT, and CHP become first-class collections as their module lists and keys are verified in later phases, even though their domains already exist as deposit destinations.
+Two caveats belong on this table. First, the **IPUMS keys are unverified**: at contract time there was no real IPUMS tree to validate against, so the `keys_hh`/`keys_person` shown for IPUMS are the registry's best statement rather than a checked fact. What keeps that honest at run time is the per-module key validation described in the semantics below — when modules are merged, each one's keys are checked for uniqueness first, so an incorrect key stops the merge with a typed error rather than producing a silently wrong join. Second, **collection is not the same thing as domain.** A *domain* is the organisational grouping of holdings that governance uses to route deposits into thematic trees — health → `Z:/datalib-hlt`, education → `Z:/datalib-edu`, nutrition → `Z:/datalib-nut`, child-protection → `Z:/datalib-chp`, cross-cutting → `Z:/datalib` (see the microdata-archive chapter). A *collection* is the harmonisation code in position 8 of the folder grammar. The two are **aligned but not identical**: the HLT domain and the HLT collection point at the same subject matter, but the domain is where a survey is *shelved* and the collection is how a vintage is *harmonised and merged*. In contract v1, as shipped in datalib v0.9.33, only HLT and IPUMS are registered in the merge registry; EDU, NUT, and CHP become first-class collections as their module lists and keys are verified in later phases, even though their domains already exist as deposit destinations.
 
-## The seven shared semantics
+## The nine shared semantics
 
-The grammar is only as trustworthy as the rules every language applies to it, and datalib pins seven. They are the shared semantics of `config/grammar.md`, and each one is a place where an implementation could plausibly differ and is contractually forbidden to.
+The grammar is only as trustworthy as the rules every language applies to it, and datalib pins nine. They are the shared semantics of `config/grammar.md`, and each one is a place where an implementation could plausibly differ. Where the three languages still do differ, the contract says so instead of claiming they agree: an *Alignment status* table in `config/grammar.md` lists each gap and, for most, the release meant to close it, chiefly datalib v0.10.0, when the contract becomes version 2.
 
 **1 — Uppercase once, match exactly.** Case is normalised a single time, at the input boundary, and thereafter matching is exact: a country is matched by its whole code, a survey folder by its exact `*_<SURVEY>` suffix. Matching is never a substring test — `MICS` does not match `MICS6`, and `ZWE` does not match a folder that merely contains those letters. Normalising once and matching exactly is what stops a loose match from resolving the wrong survey.
 
@@ -147,18 +153,22 @@ The grammar is only as trustworthy as the rules every language applies to it, an
 
 **3 — Defaults resolve to the latest, and the target must exist.** Omit the year and get the latest year; omit the master version and get the latest master; omit the adaptation version and get the latest adaptation of the requested collection. Every default is the numeric maximum of its level, and resolution verifies that the chosen vintage folder exists before any load proceeds — a default never resolves to a folder that is not there.
 
-**4 — Loaders never mutate.** A loader reads; it does not recode, drop, or rename values. There are exactly **two documented schema additions**, and both are structural, not analytical. First, a person module whose registry `linevar` is not already `line_number` — HLT's `hhmembers`, whose line variable is `hh_line_number` — has that column *renamed* to `line_number` on load, purely to normalise the merge key. Second, provenance columns `ctrycode` and `year` are added when they are absent, never overwritten when they are present, on every load. Both additions are of a piece with structural provenance: the loader records where a record came from without ever altering what the record says.
+**4 — Loaders never mutate.** A loader reads; it does not recode, drop, or rename values. There are exactly **two documented schema additions**, and both are structural, not analytical. First, a person module whose registry `linevar` is not already `line_number` — HLT's `hhmembers`, whose line variable is `hh_line_number` — has that column *renamed* to `line_number` on load, purely to normalise the merge key. Second, provenance columns `ctrycode` and `year` are added when they are absent, never overwritten when they are present, on every load of a collection's modules, master and adaptation alike. (A load of one named file, which R and Stata allow, returns that file as stored, with nothing added.) Both additions are of a piece with structural provenance: the loader records where a record came from without ever altering what the record says.
 
-**5 — Merge is keyed, per-module-validated, and outer.** Person modules chain **1:1** on `keys_person`; household modules attach **m:1** on `keys_hh` (or 1:1 when only a household module is present). Before any join, each module's declared keys are validated for uniqueness — an isid-equivalent check — and a module whose keys are missing or duplicated stops the merge with a **typed error that names the offending module**, rather than letting a bad key produce a silently wrong result. Unmatched rows are kept (the join is outer), and the merge indicator is not retained in the output. A toolkit reader will recognise the instinct: this is the same cardinality-first discipline as the toolkit's `dw_merge`, and the per-module uniqueness check is the microdata sibling of the toolkit's `dw_isid` guard — declare the grain, prove it, then join.
+**5 — Merge is keyed, per-module-validated, and outer.** Person modules chain **1:1** on `keys_person`; household modules attach **m:1** on `keys_hh` (or 1:1 when only a household module is present). Before two or more modules are joined, each module's declared keys are validated for uniqueness — an isid-equivalent check — and a module whose keys are missing or duplicated stops the merge with a **typed error that names the offending module** (an invalid-input error), rather than letting a bad key produce a silently wrong result. A caller can also skip the merge and take the modules separately (`merge = FALSE` in R and Python, `nomerge` in Stata). Unmatched rows are kept (the join is outer), and the merge indicator is not retained in the output. A toolkit reader will recognise the instinct: this is the same cardinality-first discipline as the toolkit's `dw_merge`, and the per-module uniqueness check is the microdata sibling of the toolkit's `dw_isid` guard — declare the grain, prove it, then join.
 
-**6 — Errors map to a shared taxonomy.** The failure classes — invalid input, not found, config file missing, user block missing, library root unset — map onto Stata exit codes, R condition classes (`datalib_error_*`), and Python exception types, so the same contract violation is recognisable across the three languages. The mapping table is vendored into the error taxonomy appendix, whose datalib section carries it alongside the toolkit's own envelope.
+**6 — Errors map to a shared taxonomy.** The failure classes — invalid input, not found, config file missing, user block missing, library root unset — map onto Stata exit codes, R condition classes (`datalib_error_*`), and Python exception types, so the same contract violation is recognisable across the three languages. The mapping is not one-to-one in every language: Stata has three usable exit codes for five errors, so some codes are shared, and a caller that must tell the errors apart should branch on the R condition class or the Python exception and treat a Stata return code as a hint. The mapping table is vendored into the error taxonomy appendix, whose datalib section carries it alongside the toolkit's own envelope.
 
-**7 — Library-root resolution follows a fixed precedence.** Where a language reads the library root from is ordered, and the order differs by language idiom. In **R and Python** the precedence is: an explicit `root` argument, then the `DATALIB_ROOT` environment variable, then the language option (`option(datalib.root)` in R), then an optional `datalib:` key in the user block of `~/.config/user_config.yml`, then an error if none is set. In **Stata** it is: the `root()` option, then the `${datalib}` session global — which `getuserconfig`/`datalib_config` fills from the config key when it is unset, so a config-derived global outranks the environment variable *once it is loaded* — then `DATALIB_ROOT`, then an error. The precedence orderings are deliberately not identical; they reflect each language's native configuration conventions, and the datalib API and conformance chapter documents the practical consequence.
+**7 — Library-root resolution follows a fixed precedence.** Where a language reads the library root from is ordered, and the order differs by language idiom. In **R and Python** the precedence is: an explicit `root` argument, then the `DATALIB_ROOT` environment variable, then the language option (`options(datalib.root = )` in R), then the configuration files, then an error if none is set. In **Stata** it is: the `root()` option, then the `${datalib}` session global — which `getuserconfig`/`datalib_config` fills from the configuration files when it is unset, so a config-derived global outranks the environment variable *once it is loaded* — then `DATALIB_ROOT`, then an error. The configuration step reads two files in turn: the current user's block in `~/.config/user_config.yml`, then in `~/.config/datalib_config.yml`, and the first whose block carries a non-empty `datalib:` key wins. Resolution only selects a candidate; it does not check the path on disk, so a root that does not exist resolves and the failure comes later, when the library is read. Each language reports which stage the root came from (`source_stage`). The precedence orderings are deliberately not identical; they reflect each language's native configuration conventions, and the datalib API and conformance chapter documents the practical consequence.
+
+**8 — A missing section is an empty listing.** When a resolved vintage exists but one of its section folders (`Doc/`, `Programs/`, `Data/Other/`, and so on) does not, `datalib_files` returns an empty listing, not an error. Only resolving the vintage itself can fail with not-found.
+
+**9 — Enumerators agree on values, not on types.** `datalib_countries`, `datalib_surveys`, `datalib_vintages` and `datalib_adaptations` each return their language's own kind of object — lists in Stata's `r()`, data frames in R, tuples and dataclasses in Python — and the contract does not ask those types to converge. What it pins is the set of values each query yields and their order: country codes and survey folder names in ASCII order, master version numbers in numeric order, and collection names in ASCII order. The conformance cases compare that list, so masters `v09` and `v10` give `9 10` in every language, never the text sort `10 9`.
 
 ## Deployment topologies
 
 The grammar is written for a **single library root**: countries sit directly under `<root>`, and harmonisations live as adaptation folders beneath them. That is the model the contract describes, and it is a complete and valid deployment on its own.
 
-The UNICEF estate today also runs a **multi-root** topology — one tree per thematic domain: `Z:/datalib` for cross-cutting holdings, and `Z:/datalib-hlt`, `Z:/datalib-edu`, `Z:/datalib-nut`, and `Z:/datalib-chp` for health, education, nutrition, and child-protection respectively. Both topologies are valid, and the grammar inside any one root is identical either way — a country folder under `Z:/datalib-hlt` obeys exactly the same token positions as one under `Z:/datalib`. The operational fact that follows is worth stating plainly: **`datalib_catalog` inventories one root per call.** A catalogue of the whole estate under a multi-root layout is the union of one call per domain root, not a single traversal; a caller that forgets this inventories only the domain it happened to point at.
+The UNICEF estate today also runs a **multi-root** topology — one tree per thematic domain: `Z:/datalib` for cross-cutting holdings, and `Z:/datalib-hlt`, `Z:/datalib-edu`, `Z:/datalib-nut`, and `Z:/datalib-chp` for health, education, nutrition, and child-protection respectively. Both topologies are valid, and the grammar inside any one root is identical either way — a country folder under `Z:/datalib-hlt` obeys exactly the same token positions as one under `Z:/datalib`. The operational fact that follows is worth stating plainly: **`datalib_catalog` inventories one root per call.** A catalogue of the whole estate under a multi-root layout is the union of one call per domain root, not a single traversal; a caller that forgets this inventories only the domain it happened to point at. There is also no per-domain configuration key: a user's block carries one `datalib:` key, so a domain tree is named on each call (`root()` in the `datalib_*` commands, `library()` on Stata's `datalib` command) or through a session global set in a startup profile. Stata's optional discovery of an unconfigured library looks only for a tree named `datalib`, so on a multi-root machine it finds the cross-cutting tree, never a domain tree.
 
 Which topology becomes canonical is not settled. Whether UNICEF consolidates to a single library root or keeps per-domain roots is one of the four **open Standards-Board decisions** flagged in the microdata-archive chapter, and the governance draft asks for it to be decided before the first promotion into a canonical tree. Until then, treat both topologies as supported, write code that names its root explicitly, and do not assume a single-root world when catalog-level work may be spanning several domain trees. The grammar is stable across that decision; only the number of roots it is applied under is in question.
