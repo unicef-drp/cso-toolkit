@@ -8,7 +8,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
-- **`dw_run()`, one function for every level of the pipeline (R; #462).**
+- **`dw_run()`, one function for every level of the pipeline (R; #462, PR #465).**
   It runs any part of a repository's pipeline from its run plan,
   `run_plan.yml`: the whole of it, a sector, a domain of a sector, some
   indicators or one indicator, the same way at each level, in RStudio or
@@ -56,7 +56,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   nodes), and finds the node of a code made by shared steps through the
   register, so `dw_run(indicator = "<code>")` needs no sector; in producer
   mode such a code is refused too.
-- **`dw_log_output()` and `dw_log_compare()`, the run's records (R; #462).**
+- **`dw_log_output()` and `dw_log_compare()`, the run's records (R; #462, PR #464).**
   A sector conductor calls `dw_log_output()` after a step writes a file,
   and `dw_log_compare()` to compare that file with its canonical
   deposit. Each prints what it found (the file's size and dims; the
@@ -79,7 +79,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   not make are not reported as removed (DW-Production #447, point 3), and
   the record says how many of the deposit's indicators were compared.
   Python and Stata follow after the DW-Production pilot.
-- **`dw_indicator_register()`, the indicator register (R; #462).** One
+- **`dw_indicator_register()`, the indicator register (R; #462, PR #466).** One
   home for each indicator's metadata in a consumer repository's metadata
   folder: a master per sector (`register/<sector>.yml`: its owners, its
   indicators and how DW makes each one), an optional deep dive per
@@ -107,7 +107,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   with every field, an example master and deep dive, and a README for
   the owners; a new handbook chapter, "The indicator register", explains
   it. Python and Stata follow after the DW-Production pilot.
-- **The handbook explains how a run is wired.** A new section of
+- **The handbook explains how a run is wired (PR #461).** A new section of
   "Profiles and the mode switch", "Wiring the run: the profile and the
   conductors", describes the four layers of a multi-sector repository
   (project profile, project conductor, sector conductor, step scripts),
@@ -126,7 +126,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Changed
 
-- **The parity certificate runs Stata out of sight on Windows.** Batch
+- **The parity certificate runs Stata out of sight on Windows (PR #451).** Batch
   Stata opens a window, and each `shell` it runs (the hasher, the clock,
   git) flashes a console window, so a certificate run kept taking the
   screen. `tools/certify` now starts the Stata driver and the suites on a
@@ -135,7 +135,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   timeouts are unchanged; if the desktop cannot be made, Stata runs as
   before, and `CSO_CERT_VISIBLE=1` turns the change off. No change on
   macOS or Linux, or for R and Python.
-- **The aggregation chapter follows the order of the work.** It takes
+- **The aggregation chapter follows the order of the work (PR #457).** It takes
   the functions in the order a script calls them: the time window, the
   denominators and the map of groups, the core aggregator,
   `dw_aggregate_groupings` (now a section of its own, with an arguments
@@ -146,8 +146,32 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **The handbook is corrected where it had fallen behind, ahead of the
+  road to 1.0 (#447, PR #484).** The first step of the plan in
+  `docs/road-to-1.0-plan-2026-12-20.md`:
+  - ten example lines in three chapters showed a real login name; they
+    now show `jdoe`;
+  - "Running the pipeline" and "Profiles and the mode switch" said the
+    `dw_run()` pilot was still to come, on two sectors; it ran on
+    20 December 2026 on seven, and `dw_run()` wrote the same 32 files as
+    the project conductor;
+  - "Versioning and releases" quoted a plan for `dw_publish()` from
+    v0.4.0 and named only the R stub; it now cites #15 and says the stub
+    is in all three languages;
+  - "Profiles and the mode switch" said "run driver" and "sector
+    drivers" where the same chapter defines the sector conductor;
+  - the introduction pointed to Part III for the families' chapters,
+    which are in Part II, and left two chapters out of Part III;
+  - "The indicator register" said the run does not use the register
+    yet; it does;
+  - "Vendoring and updates" left `dw_run.R` out of the files that need
+    other files.
+
+  Also: each entry in this section and the two above now names its pull
+  request beside its issue, as "Versioning and releases" asks, and the
+  Stata field check's README no longer says "before the next release".
 - **`dw_run()`'s run summary could say "0 UNVERIFIED" above "3 output(s)
-  ... UNVERIFIED" (R; #476).** The headline counted only comparisons
+  ... UNVERIFIED" (R; #476, PR #481).** The headline counted only comparisons
   that failed or were missing, while the lines that close the log also
   call unverified an output that was logged but not compared, and a node
   with no output or no comparison. The headline now counts each kind:
@@ -157,7 +181,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   headline text (`N UNVERIFIED (missing output / ...)`) needs the new
   one; verdicts, records and the returned value are unchanged.
 - **ILO fetches warned on every call, and lost a version the caller
-  gave (Python and R; #471).** In Python, `dw_api_fetch("ilo", ...)`
+  gave (Python and R; #471, PR #473).** In Python, `dw_api_fetch("ilo", ...)`
   passed the version "1.0" on separately, which `sdmx1` cannot send. So
   the warning of #240 came on every call with a short `flowRef`, no
   version was sent (ILO served its latest), and a caller's own `version`
@@ -169,12 +193,12 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   and nothing warns. Python's default request thus moves from ILO's
   latest to "1.0"; on 20 Dec 2026 every ILO dataflow was at 1.0, so the
   data is the same.
-- **A fetcher's error printed credentials (Python; #472).** When a
+- **A fetcher's error printed credentials (Python; #472, PR #473).** When a
   fetcher raised `TypeError` or `KeyError`, the `RuntimeError` from
   `dw_api_fetch` listed the fetch arguments as given, so a `token`,
   `headers` or `api_key` showed in full. The message now redacts them,
   as the provenance sidecar does.
-- **The handbook no longer says Stata lacks commands it has.** Prose
+- **The handbook no longer says Stata lacks commands it has (PR #463).** Prose
   written before Stata gained most of its commands (13–14 Dec) still said
   "Stata has no `dw_isid`", "no fetcher", "no sidecar reader", "R and
   Python only" and the like, in Appendices A–C, a dozen chapters, the
@@ -189,7 +213,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   generated API table's footer), and Stata's `dw_merge` keeps the value
   in memory for a shared non-key column.
 - **The aggregation chapter's time-window example could drop
-  indicators.** `dw_apply_time_window` keeps one row per country in
+  indicators (PR #457).** `dw_apply_time_window` keeps one row per country in
   total, so on a table with several indicators or breakdowns it keeps
   only the latest of them. The chapter now says so, and its example
   windows one indicator at a time; a `by` argument is proposed in #456.
@@ -197,7 +221,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   yours whose name starts with `.` or `_`, which ended with d2cd2bc. Its
   footnote example now picks the group by its code rather than taking
   the first row.
-- **Two appendix sentences about old names were garbled by the rename.**
+- **Two appendix sentences about old names were garbled by the rename (PR #459).**
   The function reference ("`dw_aggregate_data_v2` and
   `dw_aggregate_data_v2`") and the coverage matrix ("`dw_aggregate_data`
   is also reachable as `dw_aggregate_data`") still described the two
@@ -205,7 +229,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   They now say what holds since v0.16.0: the old names run the renamed
   function, warn once a session and are left out of the tables.
 
-- **What each R file needs is listed and tested.** Every R file calls
+- **What each R file needs is listed and tested (PR #452).** Every R file calls
   internals in `dw_io.R` and `zzz.R`, and three call functions in other
   files. [`r/R/README.md`](r/R/README.md#what-each-file-needs) now lists
   each file's needs, and the vendoring chapter says the same. A new test
@@ -218,7 +242,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   corrected: it said the old names run without `dw_io.R`; only their
   warning does.
 - **Part V of the handbook said the microdata archive needs no sidecar,
-  and lagged the December governance amendments.** Chapters 51 to 53,
+  and lagged the December governance amendments (PR #479).** Chapters 51 to 53,
   Appendix B and the glossary said datalib records provenance only in
   folder names and has no sidecar to document. The draft Standard for
   promoted vintages (v0.5, not ratified) in `unicef-drp/datalib-unicef`

@@ -5,7 +5,7 @@ title: "Running the pipeline with `dw_run()`"
 {{< include ../_generated/badges/dw_run.md >}}
 
 ::: {.callout-warning}
-`dw_run()` is new (#462). DW-Production adopts it only after a pilot on two sectors, gn and cpd, in reviewer mode, on a branch. Until the pilot ends, DW-Production runs as [Profiles and the mode switch](profiles-and-modes.qmd#wiring-the-run) describes: the project conductor, `run_DW-Production.R`, runs one sector conductor per active sector. `action = "check"` comes in a later pull request of #462.
+`dw_run()` is new (#462). A pilot in DW-Production ran on 20 December 2026: on a branch, in reviewer mode, `dw_run()` and the project conductor each ran seven sectors and wrote the same 32 files, data and sidecars. DW-Production adopts `dw_run()` once it vendors a release that has it. Until then, DW-Production runs as [Profiles and the mode switch](profiles-and-modes.qmd#wiring-the-run) describes: the project conductor, `run_DW-Production.R`, runs one sector conductor per active sector. `action = "check"` comes in a later pull request of #462.
 :::
 
 A repository with several sectors runs in four layers: the project profile (`profile_<repo>.R`), the project conductor (`run_<repo>.R`), the sector conductors (`<sector>/00_run_<sector>.R`) and the step scripts. "Wiring the run" in [Profiles and the mode switch](profiles-and-modes.qmd#wiring-the-run) describes them. `dw_run()` is one function for every level of that pipeline: the whole of it, one sector, one domain of a sector, some indicators or one indicator, the same way at each level, in RStudio or unattended. It is the function that will replace the project conductor's `run_r()` lines, and DW-Production's `make run-sector` target. This chapter is for the developers of a consumer repository.
@@ -271,7 +271,7 @@ The indicator register ([The indicator register](indicator-register.qmd)) sits n
 
 ## Moving a sector from its sector conductor to `dw_run()`
 
-A sector moves over without a rewrite, one step at a time, and its outputs stay byte for byte the same at each step. During the pilot, run the project conductor and `dw_run()` in reviewer mode on the same commit, and compare: the same outputs and the same verdict, except where a node compared nothing, or logged an output it did not compare, which now shows unverified.
+A sector moves over without a rewrite, one step at a time, and its outputs stay byte for byte the same at each step. To check a move, run the project conductor and `dw_run()` in reviewer mode on the same commit, and compare: the same outputs and the same verdict, except where a node compared nothing, or logged an output it did not compare, which now shows unverified. The pilot of 20 December 2026 checked seven sectors this way.
 
 1. **The sector conductor as one step.** Give the sector a node whose single step is its existing sector conductor: `steps: [gn/00_run_gn.R]`. Its own `dw_log_output()` and `dw_log_compare()` calls keep working, and their records go into the node. `dw_run(sector = "gn", action = "plan")` checks the plan.
 2. **A `compare` block.** List the sector's deliverables in the node's `compare` block, so `dw_run()` logs and compares them itself, then remove the sector conductor's own calls for the same files, so that no output is logged twice.
@@ -279,6 +279,6 @@ A sector moves over without a rewrite, one step at a time, and its outputs stay 
 4. **Domains.** A sector whose parts can run on their own gets `domains:`, one node each, with the steps every domain needs in the sector's `setup`. A domain that keeps state for its scripts, such as cm's `helix_codes`, keeps it in its own `setup`.
 5. **Per-indicator scripts.** Where each indicator has its own script, list the scripts under `indicators`, with their `code`, `output` and `needs`, in today's run order, so each can run alone.
 6. **Shared steps that select.** Where a node's steps make several codes, have them read `dw_run_indicators()` and keep only the codes asked for, then add `selects: indicators` to the node. A sector conductor that already reads `dw_run_scope()` (#447) needs no change.
-7. **The project conductor.** Only after the pilot, the project conductor's `run_r()` lines give way to `dw_run()`, and `make run-sector` to `dw_run(sector, domain, indicator)`, taking `SECTOR`, `DOMAINS` and `INDICATORS`.
+7. **The project conductor.** Last, once the sectors' nodes are in the plan, the project conductor's `run_r()` lines give way to `dw_run()`, and `make run-sector` to `dw_run(sector, domain, indicator)`, taking `SECTOR`, `DOMAINS` and `INDICATORS`.
 
 A sector whose plan has no `domains:` and no `selects:` runs whole or by sector, and every other selection stops with a clear message, so sectors move at their own pace.
