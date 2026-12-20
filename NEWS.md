@@ -234,6 +234,30 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   A4). A master vintage is a release as received, not cleaned data, and
   chapter 53 no longer says the values in `Data/Original/` are what
   loads.
+- **Part V and Appendices A, C and D described datalib as of v0.7.0;
+  they now follow v0.9.33.** The vendored excerpts in
+  `book/includes/datalib/` (the folder grammar, the error taxonomy, the
+  public surface and the collection registry) are copied again from the
+  v0.9.33 release of `unicef-drp/datalib-unicef`, and the version notes
+  of chapters 51 to 53 name that release. Statements that no longer
+  held, or never did, are corrected. The contract pins nine shared
+  semantics, not seven, and the grammar chapter says where the three
+  languages still differ. The thirteen functions share their names, but
+  not yet all their arguments or return types (`config/surface.yml`).
+  A Stata exit code is only a hint, since three codes cover five
+  errors. Keys are checked only when two or more modules are merged,
+  and a key failure is an invalid-input error. `datalib_create`
+  previews by default, and `datalib_browse` keeps no state. The
+  conformance suite has four case files, run in CI for R and Python and
+  by hand for Stata before a release. The examples are fixed too: the R
+  and Python vintage listings show what the functions return,
+  `datalib_adaptations` takes no collection, the Stata resolve and load
+  examples call `datalib_resolve` and `datalib_load`, and
+  `datalib_catalog` gets the `clear` it requires. Chapter 51, the
+  ecosystem chapter and the architecture chapter now say where datalib
+  looks for its `datalib:` key: in `~/.config/user_config.yml` first,
+  then in `~/.config/datalib_config.yml`. The last two said it read
+  only its own file.
 
 ## v0.16.0 (2026-12-14)
 
