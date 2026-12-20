@@ -103,7 +103,7 @@ Each source has a thin internal fetcher that loads its package only when that so
 | `"sdmx_codelist"` | `agency`, `codelist`, `version` (`"1.0"`)                                        | `httr`, `tibble`   | `requests`          |
 | `"wb"`            | `indicator`, `start_date` (2000), `end_date` (current year)                       | `wbstats`          | `wbgapi`            |
 | `"wb_indicators"` | none                                                                             | `wbstats`          | `wbgapi`            |
-| `"ilo"`           | `flowRef`, `key`, `start`, `end`                                                 | `rsdmx`            | `sdmx1`             |
+| `"ilo"`           | `flowRef`, `key`, `version` (R `"1.0"`; Python: in `flowRef`), `start`, `end` | `rsdmx`            | `sdmx1`             |
 | `"unsd_sdg"`      | `series_codes`, `endpoint` (the UNSD `Series/DataCSV` URL)                       | `httr`, `readr`    | `requests`          |
 | `"github_raw"`    | `owner_repo`, `ref` (`"main"`), `path`                                           | `httr`, `readr`    | `requests`          |
 | `"http"`          | `url`, `headers`                                                                 | `httr`             | `requests`          |

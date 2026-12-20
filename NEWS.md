@@ -146,6 +146,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **ILO fetches warned on every call, and lost a version the caller
+  gave (Python and R; #471).** In Python, `dw_api_fetch("ilo", ...)`
+  always passed the version "1.0" on, so the warning of #240, about a
+  version that `sdmx1` cannot send on its own, came on every call with a
+  short `flowRef`, and a caller's own `version` was replaced by "1.0".
+  In R, a caller's `version` stopped the call with R's own error,
+  `formal argument "version" matched by multiple actual arguments`.
+  Python now passes on only the caller's version: none by default, so
+  ILO still serves its latest, and nothing warns. R sends the caller's
+  version and keeps "1.0" as its default.
 - **The aggregation chapter's time-window example could drop
   indicators.** `dw_apply_time_window` keeps one row per country in
   total, so on a table with several indicators or breakdowns it keeps

@@ -782,12 +782,17 @@ def _fetch_wb_indicators(**_: Any) -> pd.DataFrame:
     return wb.series.list().to_frame()
 
 
-def _fetch_ilo(flowRef: str, key: str,
+def _fetch_ilo(flowRef: str, key: str, version: Optional[str] = None,
                start: Optional[str] = None, end: Optional[str] = None,
                **_: Any) -> pd.DataFrame:
-    """ILO SDMX fetcher."""
+    """ILO SDMX fetcher: :func:`_fetch_sdmx` with ``providerId="ILO"``.
+
+    ``version`` is passed on as the caller gave it, so with a short
+    ``flowRef`` it warns as :func:`_fetch_sdmx` does (#240). With none,
+    nothing warns and ILO serves its latest version (R asks for "1.0").
+    """
     return _fetch_sdmx(providerId="ILO", flowRef=flowRef, key=key,
-                       version="1.0", start=start, end=end)
+                       version=version, start=start, end=end)
 
 
 def _fetch_unsd_sdg(series_codes: Sequence[str],

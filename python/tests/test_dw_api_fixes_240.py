@@ -102,6 +102,20 @@ def test_sdmx_version_without_flowref_version_warns(monkeypatch):
     assert ("data", "ILO,DF_X,1.1", "BRA") in calls
 
 
+def test_reg_471_ilo_warns_only_about_a_version_the_caller_gives(monkeypatch):
+    calls = []
+    monkeypatch.setattr(dw_api, "_require", lambda *a, **k: _fake_sdmx(calls))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        dw_api._fetch_ilo("DF_X", key="BRA")
+        dw_api._fetch_ilo("ILO,DF_X,1.2", key="BRA", version="1.2")
+    with pytest.warns(UserWarning, match=r"'ILO,DF_X,1\.2'"):
+        dw_api._fetch_ilo("DF_X", key="BRA", version="1.2")
+    assert calls.count(("client", "ILO")) == 3
+    assert ("data", "DF_X", "BRA") in calls
+    assert ("data", "ILO,DF_X,1.2", "BRA") in calls
+
+
 # ---- 4. a Python wb cache has the long wbstats layout --------------------
 
 def _fake_wbgapi(asked):
