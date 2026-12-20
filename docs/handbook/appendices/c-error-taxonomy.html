@@ -881,7 +881,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="the-datalib-error-taxonomy" class="level2" data-number="C.8">
 <h2 data-number="C.8" class="anchored" data-anchor-id="the-datalib-error-taxonomy"><span class="header-section-number">C.8</span> The datalib error taxonomy</h2>
 <p>The survey-microdata tool <code>datalib</code> uses a <strong>typed</strong> error taxonomy too, but with a <strong>different envelope shape</strong> from the toolkit’s: it raises a stable class/code per failure — a Stata exit code, an R condition class, a Python exception — rather than the toolkit’s <code>[cso_toolkit.&lt;func&gt;]</code> <code>WHAT</code> / <code>Why</code> / <code>Fix:</code> message prefix. The two are complementary, not interchangeable; do not merge them into one table.</p>
-<!-- vendored from datalib-unicef config/grammar.md @ v0.7.0 (§ Shared semantics, item 6) — do not hand-edit; refresh via _manifest.yml -->
+<!-- vendored from datalib-unicef config/grammar.md @ v0.9.33 (§ Shared semantics, item 6, the table) — do not hand-edit; refresh via _manifest.yml -->
 <table class="caption-top table">
 <colgroup>
 <col style="width: 25%">
@@ -891,46 +891,46 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </colgroup>
 <thead>
 <tr class="header">
-<th>Contract error</th>
-<th>Stata</th>
-<th>R class</th>
-<th>Python</th>
+<th>contract error</th>
+<th>Stata rc</th>
+<th>R condition classes</th>
+<th>Python exception</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td>invalid input</td>
+<td><code>input_invalid</code></td>
 <td>198</td>
 <td><code>datalib_error_input</code></td>
 <td><code>InvalidArgumentError</code></td>
 </tr>
 <tr class="even">
-<td>not found (country/survey/vintage/file)</td>
-<td>198/601</td>
-<td><code>datalib_error_input</code></td>
+<td><code>not_found</code></td>
+<td>198 601</td>
+<td><code>datalib_error_not_found</code> <code>datalib_error_input</code></td>
 <td><code>NotFoundError</code></td>
 </tr>
 <tr class="odd">
-<td>config file missing</td>
+<td><code>config_file_missing</code></td>
 <td>601</td>
 <td><code>datalib_error_config_missing</code></td>
 <td><code>ConfigFileNotFound</code></td>
 </tr>
 <tr class="even">
-<td>user block missing</td>
+<td><code>user_block_missing</code></td>
 <td>459</td>
 <td><code>datalib_error_user_missing</code></td>
 <td><code>UserBlockNotFound</code></td>
 </tr>
 <tr class="odd">
-<td>library root unset</td>
+<td><code>root_unset</code></td>
 <td>198</td>
-<td><code>datalib_error_input</code></td>
+<td><code>datalib_error_root_unset</code> <code>datalib_error_input</code></td>
 <td><code>DatalibRootNotSet</code></td>
 </tr>
 </tbody>
 </table>
-<p>Unlike the toolkit envelope, datalib does not contract a <code>Fix:</code> block: the class/code <em>is</em> the machine-actionable surface — the Stata exit code, the <code>datalib_error_*</code> R condition class, or the Python exception type is what a caller catches and branches on. For the functions that raise these, see the datalib API chapter.</p>
+<p>Unlike the toolkit envelope, datalib does not contract a <code>Fix:</code> block: the class/code <em>is</em> the machine-actionable surface — the <code>datalib_error_*</code> R condition class or the Python exception type is what a caller catches and branches on. A Stata exit code is only a hint, because Stata has three usable codes for five errors: <code>198</code> can mean invalid input, not found or an unset root, and <code>601</code> not found or a missing configuration file. Where the table lists two R classes, the specific one comes first and the general <code>datalib_error_input</code> after it, so a handler written for the general class still fires. In Python, <code>NotFoundError</code> has a subclass for each thing that can be missing (a country, a survey, a vintage or a file), and catching the parent catches all four. For the functions that raise these, see the datalib API chapter.</p>
 
 
 </section>

@@ -1023,7 +1023,7 @@ ul.task-list li input[type="checkbox"] {
 <section id="microdata-archive-datalib_" class="level2" data-number="D.6">
 <h2 data-number="D.6" class="anchored" data-anchor-id="microdata-archive-datalib_"><span class="header-section-number">D.6</span> Microdata archive (<code>datalib_*</code>)</h2>
 <p><em>Access: public — <code>unicef-drp/datalib-unicef</code> (public since 2026-07-27).</em></p>
-<p>This family belongs to <strong><code>datalib</code></strong>, the survey-microdata archive tool — a different data layer from the toolkit’s <code>dw_*</code> surface. It shelves and loads survey <strong>microdata</strong> under the <code>Z:/datalib*</code> IHSN trees; those deposits never enter the aggregate warehouse <code>060.DW-MASTER</code>. It is documented in full in Part V, and appears here only as a directory entry so the two contracts can be found in one place. As of datalib <strong>v0.7.0 / contract v1</strong> the surface is thirteen <code>datalib_*</code> functions: Stata and Python export all thirteen; R exports the thirteen canonical names.</p>
+<p>This family belongs to <strong><code>datalib</code></strong>, the survey-microdata archive tool — a different data layer from the toolkit’s <code>dw_*</code> surface. It shelves and loads survey <strong>microdata</strong> under the <code>Z:/datalib*</code> IHSN trees; those deposits never enter the aggregate warehouse <code>060.DW-MASTER</code>. It is documented in full in Part V, and appears here only as a directory entry so the two contracts can be found in one place. In <strong>contract v1, as shipped in datalib v0.9.33</strong>, the contract surface is thirteen <code>datalib_*</code> functions with the same names in all three languages; their arguments still differ by language, as datalib’s <code>config/surface.yml</code> declares, and so do their return types. All three languages also ship three tools outside the contract: <code>datalib_explorer</code> and <code>datalib_index</code>, which navigate any folder tree, and an update check (<code>datalib_update</code> in R and Python, <code>datalib , update</code> in Stata).</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 20%">
@@ -1047,14 +1047,14 @@ ul.task-list li input[type="checkbox"] {
 <td>✅</td>
 <td>✅</td>
 <td>✅</td>
-<td>Load the per-operator config block (the <code>datalib:</code> root key in <code>~/.config/user_config.yml</code>). Python also exports the verbatim alias <code>getuserconfig</code>; Stata keeps <code>getuserconfig</code> as the original command</td>
+<td>Read the per-operator configuration (the <code>datalib:</code> key in the user’s block of <code>~/.config/user_config.yml</code>, else of <code>~/.config/datalib_config.yml</code>); Stata alone can also write it. Python also exports the verbatim alias <code>getuserconfig</code>; Stata keeps <code>getuserconfig</code> as the original command</td>
 </tr>
 <tr class="even">
 <td><code>datalib_root</code></td>
 <td>✅</td>
 <td>✅</td>
 <td>✅</td>
-<td>Resolve the library root (explicit arg → <code>DATALIB_ROOT</code> → language option → config key → error)</td>
+<td>Resolve the library root (R and Python: explicit arg → <code>DATALIB_ROOT</code> → R option → config files → error; Stata’s order differs)</td>
 </tr>
 <tr class="odd">
 <td><code>datalib_countries</code></td>
@@ -1068,21 +1068,21 @@ ul.task-list li input[type="checkbox"] {
 <td>✅</td>
 <td>✅</td>
 <td>✅</td>
-<td>Enumerate survey folders for a country (exact <code>*_&lt;SURVEY&gt;</code> suffix match, never substring)</td>
+<td>Enumerate survey folders for a country; R and Stata can narrow them to one survey by exact <code>*_&lt;SURVEY&gt;</code> suffix, never substring</td>
 </tr>
 <tr class="odd">
 <td><code>datalib_vintages</code></td>
 <td>✅</td>
 <td>✅</td>
 <td>✅</td>
-<td>List master vintages; “latest” is the numeric maximum (<code>v10 &gt; v09</code>)</td>
+<td>List the vintages of one survey, masters and adaptations; “latest” is the numeric maximum (<code>v10 &gt; v09</code>)</td>
 </tr>
 <tr class="even">
 <td><code>datalib_adaptations</code></td>
 <td>✅</td>
 <td>✅</td>
 <td>✅</td>
-<td>List adaptation vintages of a collection</td>
+<td>List the adaptations of one survey, by collection</td>
 </tr>
 <tr class="odd">
 <td><code>datalib_resolve</code></td>
@@ -1110,21 +1110,21 @@ ul.task-list li input[type="checkbox"] {
 <td>✅</td>
 <td>✅</td>
 <td>✅</td>
-<td>Load, normalise, and merge without mutating data; returns a data frame, or a named list when merge is off</td>
+<td>Load, normalise, and merge without mutating data; returns a data frame, or one frame per module when merge is off (a named list in R, a dict in Python)</td>
 </tr>
 <tr class="odd">
 <td><code>datalib_browse</code></td>
 <td>✅</td>
 <td>✅</td>
 <td>✅</td>
-<td>Interactive folder navigation (in Stata, bare <code>datalib</code> with no arguments)</td>
+<td>List the choices one level below a point in the tree, keeping no state (interactive navigation in Stata is bare <code>datalib</code>)</td>
 </tr>
 <tr class="even">
 <td><code>datalib_create</code></td>
 <td>✅</td>
 <td>✅</td>
 <td>✅</td>
-<td>Scaffold a grammar-conforming vintage folder (flow deposits)</td>
+<td>Propose, and when asked create, a grammar-conforming vintage folder (flow deposits); previews by default</td>
 </tr>
 <tr class="odd">
 <td><code>datalib_map_drive</code></td>
@@ -1137,7 +1137,7 @@ ul.task-list li input[type="checkbox"] {
 </table>
 <section id="where-the-per-function-reference-lives-1" class="level3" data-number="D.6.1">
 <h3 data-number="D.6.1" class="anchored" data-anchor-id="where-the-per-function-reference-lives-1"><span class="header-section-number">D.6.1</span> Where the per-function reference lives</h3>
-<p>datalib documents itself in the same three idioms as the toolkit. <strong>R</strong> — roxygen2 man pages for the thirteen canonical names; open one with <code>?datalib_resolve</code>. <strong>Python</strong> — per-function docstrings (<code>help(datalib_resolve)</code> after <code>from datalib import datalib_resolve</code>) plus the CLI entry point <code>python -m datalib</code>. <strong>Stata</strong> — <code>help datalib</code>, and a companion <code>.sthlp</code> file next to each command’s <code>.ado</code>.</p>
+<p>datalib documents itself in the same three idioms as the toolkit. <strong>R</strong> — roxygen2 man pages for each exported function; open one with <code>?datalib_resolve</code>. <strong>Python</strong> — per-function docstrings (<code>help(datalib_resolve)</code> after <code>from datalib import datalib_resolve</code>) plus the CLI entry point <code>python -m datalib</code>. <strong>Stata</strong> — <code>help datalib</code> for the umbrella command, and <code>help datalib_api</code> for the thirteen contract commands, which share that one help file.</p>
 <p>This family is tracked in its own repository, <code>unicef-drp/datalib-unicef</code>, not in this book’s source tree; the coverage-matrix appendix’s datalib note is the authoritative pointer to it. Because datalib is a tier-(ii) ecosystem package (see <a href="../chapters/61-ecosystem.html">The UNICEF analytics ecosystem</a>), its cross-language coverage is asserted and tested in that repository, not in this appendix.</p>
 
 
