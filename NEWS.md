@@ -207,6 +207,23 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   name's warning works from its own file. The v0.16.0 entry for #446 is
   corrected: it said the old names run without `dw_io.R`; only their
   warning does.
+- **Part V of the handbook said the microdata archive needs no sidecar,
+  and lagged the December governance amendments.** Chapters 51 to 53,
+  Appendix B and the glossary said datalib records provenance only in
+  folder names and has no sidecar to document. The draft Standard for
+  promoted vintages (v0.5, not ratified) in `unicef-drp/datalib-unicef`
+  proposes one: each file's SHA-256 in a `<file>.provenance.json`
+  sidecar and in a version-controlled manifest, re-checked on a schedule
+  (rules I1 and I3). The chapters now say that the folder name records
+  where a file came from, that contract v1 writes no sidecar, and what
+  the Standard proposes. Chapter 51 follows the amended governance
+  proposal: gate check 2 covers every vintage promoted, stock or flow;
+  the Standards Board alone ratifies the standard; and the flow row, the
+  Open-internal tier, the retirement of staging copies and open decision
+  3 match its text. It also gains the hold the Standard proposes (rule
+  A4). A master vintage is a release as received, not cleaned data, and
+  chapter 53 no longer says the values in `Data/Original/` are what
+  loads.
 
 ## v0.16.0 (2026-12-14)
 
