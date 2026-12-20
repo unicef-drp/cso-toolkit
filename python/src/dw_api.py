@@ -340,7 +340,7 @@ def dw_api_fetch(
             f"[cso_toolkit.dw_api_fetch] Fetcher for api={api!r} raised "
             f"{type(exc).__name__}: {exc}\n"
             f"  Cache key: {cache_key}\n"
-            f"  Fetch args: {kwargs}\n"
+            f"  Fetch args: {_redact_sensitive(dict(kwargs))}\n"
             "  Fix: this usually means the upstream API changed its "
             "response shape, or the kwargs passed to dw_api_fetch don't "
             "match the per-API helper signature. Check the underlying "

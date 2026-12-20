@@ -156,6 +156,11 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   Python now passes on only the caller's version: none by default, so
   ILO still serves its latest, and nothing warns. R sends the caller's
   version and keeps "1.0" as its default.
+- **A fetcher's error printed credentials (Python; #472).** When a
+  fetcher raised `TypeError` or `KeyError`, the `RuntimeError` from
+  `dw_api_fetch` listed the fetch arguments as given, so a `token`,
+  `headers` or `api_key` showed in full. The message now redacts them,
+  as the provenance sidecar does.
 - **The aggregation chapter's time-window example could drop
   indicators.** `dw_apply_time_window` keeps one row per country in
   total, so on a table with several indicators or breakdowns it keeps
