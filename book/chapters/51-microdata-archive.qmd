@@ -9,7 +9,7 @@ Scope today is deliberately narrow. The archive covers **household surveys for g
 ::: {.callout-note}
 ## Version and source of authority
 
-This part documents datalib **contract v1** as shipped in **datalib v0.7.0**, and the governance model at **draft v0.3** as amended in December 2026; `unicef-drp/datalib-unicef` is authoritative — `config/grammar.md` for the contract, `docs/GOVERNANCE_microdata_deposit.md` for governance.
+This part documents datalib **contract v1** as shipped in **datalib v0.7.0**, and the governance model at **draft v0.3** as amended in December 2026; `unicef-drp/datalib-unicef` is authoritative — `config/grammar.md` for the contract, `docs/GOVERNANCE_microdata_deposit.md` for governance, and `docs/STANDARD_microdata_archive.md` for the draft Standard for promoted vintages (v0.5, not ratified).
 :::
 
 ::: {.callout-note}
@@ -26,7 +26,7 @@ Three things routinely break that promise for microdata specifically.
 - **Folder names that carry no contract.** A directory called `Tajikistan final v2 USE THIS` tells a script nothing. Which country code, which year, which survey, which vintage? The information a loader needs to resolve a file deterministically is exactly the information a hand-typed folder name tends to omit.
 - **Transformations with no reverse.** The deposited `.dta` is three recodes downstream of the original, and the recodes live in a script no one can find. The output cannot be reproduced because its inputs cannot be reconstructed.
 
-datalib's answer is to make the *shelving convention itself* executable. A survey's country, year, survey instrument, and vintage are encoded in a machine-parseable folder name (the IHSN grammar), the untouched source is preserved alongside every derived form, and one library — in R, Python, and Stata — resolves, loads, and merges by reading that convention rather than trusting a human to remember it. Provenance is recorded *structurally*: the vintage is in the folder name and `Data/Original/` is never mutated. That is the same intent as the toolkit's `.provenance.json` sidecar, reached by a different mechanism; the provenance-schema appendix carries only a short pointer to this difference, not a second sidecar specification.
+datalib's answer is to make the *shelving convention itself* executable. A survey's country, year, survey instrument, and vintage are encoded in a machine-parseable folder name (the IHSN grammar), the untouched source is preserved alongside every derived form, and one library — in R, Python, and Stata — resolves, loads, and merges by reading that convention rather than trusting a human to remember it. Provenance is recorded *structurally*: the vintage is in the folder name and `Data/Original/` is never mutated. That records where a file came from, the same intent as the toolkit's `.provenance.json` sidecar reached by a different mechanism. It cannot show that the bytes on disk are still the bytes that were deposited. For that, the draft Standard proposes a checksum record for every file (rule I1), which the tools in `unicef-drp/datalib-unicef` do not yet write; the IHSN-grammar chapter sets out how the two records divide the work.
 
 ## Two data layers, one office
 
@@ -118,7 +118,7 @@ Deposit does **not** re-license anything: the producer's terms travel with the f
 | **Licensed** | use bounded by the producer's licence terms |
 | **Restricted** | tightest access; named users only |
 
-A fourth, openly-shareable tier arrives only with anonymized public-use files, which are a later-scope concern. Two floors hold across all tiers. First, licensing is producer-defined: MICS microdata is **country-owned**, DHS is licensed **per project**, IPUMS travels under **its own conditions** — the archive records the tier but does not grant beyond it. Second, **only de-identified microdata is admitted**: no direct identifiers, and no geography below the approved level. Finally, remember that **staging is a waypoint, not an archive** — a deposit is reviewed within a quarter of deposit, and once it is promoted or turned down its staging copy is retired, by agreement with the depositing unit.
+A fourth, openly-shareable tier arrives only with anonymized public-use files, which are a later-scope concern. Two floors hold across all tiers. First, licensing is producer-defined: MICS microdata is **country-owned**, DHS is licensed **per project**, IPUMS travels under **its own conditions** — the archive records the tier but does not grant beyond it. Second, **only de-identified microdata is admitted**: no direct identifiers, and no geography below the approved level. Finally, remember that **staging is a waypoint, not an archive** — a deposit is reviewed within a quarter of deposit, and once it is promoted or turned down its staging copy is retired, by agreement with the depositing unit. The draft Standard proposes a third outcome, a hold for a deposit whose terms no tier can honour: the deposit stays in staging with its reason recorded and is reviewed again each quarter (rule A4).
 
 ::: {.callout-warning}
 ## Governance is a draft, not a settled standard
