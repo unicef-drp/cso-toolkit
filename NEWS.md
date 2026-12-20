@@ -146,6 +146,24 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **ILO fetches warned on every call, and lost a version the caller
+  gave (Python and R; #471).** In Python, `dw_api_fetch("ilo", ...)`
+  passed the version "1.0" on separately, which `sdmx1` cannot send. So
+  the warning of #240 came on every call with a short `flowRef`, no
+  version was sent (ILO served its latest), and a caller's own `version`
+  was replaced by "1.0". In R, a caller's `version` stopped the call
+  with R's own error, `formal argument "version" matched by multiple
+  actual arguments`. Both languages now ask ILO for "1.0" unless the
+  caller gives another version, and send the caller's. Python puts it in
+  `flowRef` (`"ILO,<flow>,<version>"`), since the agency is always ILO,
+  and nothing warns. Python's default request thus moves from ILO's
+  latest to "1.0"; on 20 Dec 2026 every ILO dataflow was at 1.0, so the
+  data is the same.
+- **A fetcher's error printed credentials (Python; #472).** When a
+  fetcher raised `TypeError` or `KeyError`, the `RuntimeError` from
+  `dw_api_fetch` listed the fetch arguments as given, so a `token`,
+  `headers` or `api_key` showed in full. The message now redacts them,
+  as the provenance sidecar does.
 - **The aggregation chapter's time-window example could drop
   indicators.** `dw_apply_time_window` keeps one row per country in
   total, so on a table with several indicators or breakdowns it keeps

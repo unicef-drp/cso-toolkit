@@ -823,6 +823,8 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #'
 #' @param flowRef Character. ILO dataflow reference.
 #' @param key Character. SDMX key.
+#' @param version Character. Dataflow version. Default `"1.0"`; a version
+#'   the caller gives is sent instead.
 #' @param start,end Character. Optional time bounds.
 #' @param ... Passed to `rsdmx::readSDMX`.
 #'
@@ -830,10 +832,10 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #'
 #' @keywords internal
 #' @noRd
-.api_fetch_ilo <- function(flowRef, key, start = NULL, end = NULL, ...) {
+.api_fetch_ilo <- function(flowRef, key, version = "1.0", start = NULL, end = NULL, ...) {
 	.require("rsdmx")
 	as.data.frame(rsdmx::readSDMX(providerId = "ILO", resource = "data",
-	                              flowRef = flowRef, version = "1.0",
+	                              flowRef = flowRef, version = version,
 	                              key = key, start = start, end = end,
 	                              verbose = FALSE, ...))
 }

@@ -122,6 +122,22 @@ def test_a_fetcher_typeerror_or_keyerror_is_a_runtimeerror(producer, monkeypatch
     assert not (producer / "_apis" / "csv" / "k.csv").exists()
 
 
+def test_reg_472_a_fetcher_error_message_redacts_credentials(producer, monkeypatch):
+    def broken(**kwargs):
+        raise KeyError("records")
+    _stub(monkeypatch, broken)
+    with pytest.raises(RuntimeError) as err:
+        _fetch("csv", cache_key="k", url="https://example.org/x.csv",
+               token="s3cret-token",
+               headers={"Authorization": "Bearer s3cret-bearer"},
+               params={"api_key": "s3cret-key", "q": "kept"})
+    msg = str(err.value)
+    assert "s3cret" not in msg
+    assert "'token': '<redacted>'" in msg
+    assert "'q': 'kept'" in msg
+    assert "https://example.org/x.csv" in msg
+
+
 # dw_api_fetch: provenance --------------------------------------------------
 
 def _meta(path):
