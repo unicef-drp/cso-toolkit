@@ -42,6 +42,7 @@
 | `regions_not_a_frame` | json | dw_aggregate_groupings refuses a data argument that is not a data frame, with the envelope | checked | checked | gap |
 | `regions_old_name` | json | dw_regions, the deprecated name of dw_aggregate_groupings, returns the same rows when taxonomy names the grouping that groupings would | checked | gap | gap |
 | `review_profile_checks` | json | dw_profile_review runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file | checked | checked | checked |
+| `reviewer_guard_refuses` | json | dw_require_no_api stops a reviewer session and lets a producer session go on | checked | checked | checked |
 | `reviewer_refuses_api` | json | Reviewer mode refuses a live API call with the envelope | checked | checked | checked |
 | `root_resolve_paths` | json | dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind | checked | checked | checked |
 | `run_plan_levels` | json | dw_run runs what the run plan lists at each level (whole, domain, an indicator with its own script, an indicator made by shared steps), in order, gives each step its codes, plans and loads without running, and refuses a selection the plan cannot run; dw_run_scope outside a run reads DW_SCOPE_* | checked | gap | gap |
@@ -64,7 +65,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-61 cases: 173 language checks, 10 gaps, 0 divergences. A certificate records each check as a pass.
+62 cases: 176 language checks, 10 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

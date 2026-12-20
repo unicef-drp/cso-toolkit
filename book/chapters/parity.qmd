@@ -204,6 +204,8 @@ A fixture whose exact bytes matter needs its own line in `.gitattributes`. The r
 
 A release is tagged only when `sh tools/certify --verify` passes on the commit being tagged, and the release notes link the certificate (chapter "Versioning and releases"). The release-prep pull request records a fresh certificate after the version stamps change, since `r/R` and `python/src` carry the version.
 
+No function may be left without a case at a release: each public function has, in each language that has it, a case that checks it or a gap a case registers. `sh tools/docs-tables` fails while a function has neither, with or without `--check`, so `sh tools/check` holds this on every commit and the function table never shows a cell reading **none**.
+
 ## What it has found
 
 The first full run, in November 2026, found three defects that had been in the toolkit since May 2026, and fixed them:
