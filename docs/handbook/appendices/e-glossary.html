@@ -48,7 +48,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -557,7 +557,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="ihsn-convention" class="level2" data-number="E.21">
 <h2 data-number="E.21" class="anchored" data-anchor-id="ihsn-convention"><span class="header-section-number">E.21</span> IHSN convention</h2>
-<p>The folder-naming grammar datalib encodes, after the International Household Survey Network’s shelving pattern: country, survey, master and adaptation vintages, each vintage holding <code>Data/</code>, <code>Doc/</code> and <code>Programs/</code>. Because the path names the vintage, the microdata archive records provenance in folder names rather than sidecars. See <a href="../chapters/52-ihsn-grammar.html">The IHSN convention and the folder grammar</a>.</p>
+<p>The folder-naming grammar datalib encodes, after the International Household Survey Network’s shelving pattern: country, survey, master and adaptation vintages, each vintage holding <code>Data/</code>, <code>Doc/</code> and <code>Programs/</code>. Because the path names the vintage, contract v1 records where a file came from in its folder name and writes no sidecar; the draft Standard for promoted vintages (not ratified) proposes adding a checksum sidecar and a manifest. See <a href="../chapters/52-ihsn-grammar.html">The IHSN convention and the folder grammar</a>.</p>
 </section>
 <section id="input-manifest" class="level2" data-number="E.22">
 <h2 data-number="E.22" class="anchored" data-anchor-id="input-manifest"><span class="header-section-number">E.22</span> Input manifest</h2>
@@ -577,7 +577,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="master-vintage" class="level2" data-number="E.26">
 <h2 data-number="E.26" class="anchored" data-anchor-id="master-vintage"><span class="header-section-number">E.26</span> Master vintage</h2>
-<p>A numbered release of a survey’s cleaned data, the block <code>_v&lt;MM&gt;_M</code> after the survey stem. Vintages are integers, and “latest” is the numeric maximum, never the alphabetical one (<code>v10</code> is later than <code>v09</code>). See <a href="../chapters/52-ihsn-grammar.html">The IHSN convention and the folder grammar</a>.</p>
+<p>A numbered vintage holding one release of a survey as received from the producer, the block <code>_v&lt;MM&gt;_M</code> after the survey stem. Vintages are integers, and “latest” is the numeric maximum, never the alphabetical one (<code>v10</code> is later than <code>v09</code>). See <a href="../chapters/52-ihsn-grammar.html">The IHSN convention and the folder grammar</a>.</p>
 </section>
 <section id="microdata-archive" class="level2" data-number="E.27">
 <h2 data-number="E.27" class="anchored" data-anchor-id="microdata-archive"><span class="header-section-number">E.27</span> Microdata archive</h2>
@@ -629,7 +629,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="staging-area" class="level2" data-number="E.39">
 <h2 data-number="E.39" class="anchored" data-anchor-id="staging-area"><span class="header-section-number">E.39</span> Staging area</h2>
-<p>The waypoint tree <code>Z:/staging-area/&lt;domain&gt;/&lt;team-folder-as-is&gt;/</code> where a microdata deposit waits for review, readable by default only by the depositing unit, the Data Steward and the Core Group. It is not an archive: each deposit is promoted or turned down within a quarter. See <a href="../chapters/51-microdata-archive.html">The microdata archive</a>.</p>
+<p>The waypoint tree <code>Z:/staging-area/&lt;domain&gt;/&lt;team-folder-as-is&gt;/</code> where a microdata deposit waits for review, readable by default only by the depositing unit, the Data Steward and the Core Group. It is not an archive: each deposit is reviewed within a quarter of deposit, and once it is promoted or turned down its staging copy is retired, by agreement with the depositing unit. The draft Standard proposes a hold, under which a deposit whose terms no tier can honour stays in staging and is reviewed again each quarter (rule A4). See <a href="../chapters/51-microdata-archive.html">The microdata archive</a>.</p>
 </section>
 <section id="stock-and-flow" class="level2" data-number="E.40">
 <h2 data-number="E.40" class="anchored" data-anchor-id="stock-and-flow"><span class="header-section-number">E.40</span> Stock and flow</h2>
