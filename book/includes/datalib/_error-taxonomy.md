@@ -1,9 +1,9 @@
-<!-- vendored from datalib-unicef config/grammar.md @ v0.7.0 (§ Shared semantics, item 6) — do not hand-edit; refresh via _manifest.yml -->
+<!-- vendored from datalib-unicef config/grammar.md @ v0.9.33 (§ Shared semantics, item 6, the table) — do not hand-edit; refresh via _manifest.yml -->
 
-| Contract error | Stata | R class | Python |
+| contract error | Stata rc | R condition classes | Python exception |
 |---|---|---|---|
-| invalid input | 198 | `datalib_error_input` | `InvalidArgumentError` |
-| not found (country/survey/vintage/file) | 198/601 | `datalib_error_input` | `NotFoundError` |
-| config file missing | 601 | `datalib_error_config_missing` | `ConfigFileNotFound` |
-| user block missing | 459 | `datalib_error_user_missing` | `UserBlockNotFound` |
-| library root unset | 198 | `datalib_error_input` | `DatalibRootNotSet` |
+| `input_invalid` | 198 | `datalib_error_input` | `InvalidArgumentError` |
+| `not_found` | 198 601 | `datalib_error_not_found` `datalib_error_input` | `NotFoundError` |
+| `config_file_missing` | 601 | `datalib_error_config_missing` | `ConfigFileNotFound` |
+| `user_block_missing` | 459 | `datalib_error_user_missing` | `UserBlockNotFound` |
+| `root_unset` | 198 | `datalib_error_root_unset` `datalib_error_input` | `DatalibRootNotSet` |
