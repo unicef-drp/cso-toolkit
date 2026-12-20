@@ -19,10 +19,12 @@
 | `config_user_block` | json | dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default | checked | checked | checked |
 | `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | checked |
 | `file_sha256` | json | Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder | checked | checked | checked |
+| `indicator_register` | json | dw_indicator_register reads the sector masters and deep dives, merges the defaults, types every value from the schema, reports its findings by kind and writes the generated tables only when asked, the same bytes every time | checked | gap | gap |
 | `io_edge_values` | values, fixture | Edge values survive a round trip: commas, quotes, accents, empty, tiny, large and negative numbers | checked | checked | checked |
 | `io_roundtrip_csv` | values, fixture | Read a CSV, save it with dw_save, read it back: the values survive | checked | checked | checked |
 | `io_roundtrip_dta` | values, fixture | Read a CSV, save it as .dta, read the .dta back: the values survive | checked | checked | checked |
 | `isid_keys` | json | dw_isid accepts unique keys and empty data, and refuses duplicates (NA keys included) and unknown keys with the envelope | checked | checked | checked |
+| `log_records` | json | dw_log_output and dw_log_compare record outputs, comparisons and the comparisons that could not be made, in the project profile's globals when they exist | checked | gap | gap |
 | `map_drive_dryrun` | json | dw_map_drive resolves the letter and share from its options or the user config, and a dry run maps nothing; a local disk counts as mapped, discover reports no share on it, and a missing share stops with the envelope | checked | checked | checked |
 | `markdown_report` | json | dw_generate_markdown_report and dw_process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file | checked | checked | checked |
 | `markdown_report_noise` | json | dw_generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages | checked | checked | checked |
@@ -42,6 +44,7 @@
 | `review_profile_checks` | json | dw_profile_review runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file | checked | checked | checked |
 | `reviewer_refuses_api` | json | Reviewer mode refuses a live API call with the envelope | checked | checked | checked |
 | `root_resolve_paths` | json | dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind | checked | checked | checked |
+| `run_plan_levels` | json | dw_run runs what the run plan lists at each level (whole, domain, an indicator with its own script, an indicator made by shared steps), in order, gives each step its codes, plans and loads without running, and refuses a selection the plan cannot run; dw_run_scope outside a run reads DW_SCOPE_* | checked | gap | gap |
 | `save_isid_duplicate` | json | dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope | checked | checked | checked |
 | `save_line_endings` | json | dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes | checked | checked | checked |
 | `save_overwrite_default` | json | dw_save's overwrite default: a reviewer's re-save replaces a sandbox file; an explicit overwrite = FALSE, a reviewer's canonical target and a session without dw_mode refuse, with the envelope (step 4, decision 1) | checked | checked | checked |
@@ -61,11 +64,17 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-58 cases: 170 language checks, 4 gaps, 0 divergences. A certificate records each check as a pass.
+61 cases: 173 language checks, 10 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
 - `compare_float_text`, Stata: The case builds data frames of two column types in memory; Stata's dw_compare reads the reference from a file and sets the types itself. (#399)
+- `indicator_register`, Python: The indicator register is built in R first, for DW-Production's pilot; Python follows after the pilot, with dw_run(). (#462)
+- `indicator_register`, Stata: The indicator register is built in R first; Stata follows after Python, and reads generated/indicator_register.csv with import delimited meanwhile. (#462)
+- `log_records`, Python: The run-record helpers are ported from DW-Production's R project profile first; Python follows after the DW-Production pilot, with dw_run(). (#462)
+- `log_records`, Stata: The run-record helpers are ported from DW-Production's R project profile first; Stata follows after Python. (#462)
 - `regions_not_a_frame`, Stata: Stata works on the data in memory, which is always a dataset, so there is no argument that could be something else. (coverage matrix)
 - `regions_old_name`, Python: dw_regions is a deprecated name kept in R only; Python never had it and has dw_aggregate_groupings. (#363)
 - `regions_old_name`, Stata: dw_regions is a deprecated name kept in R only. (#363)
+- `run_plan_levels`, Python: dw_run() is built in R first, for the DW-Production pilot; Python follows after the pilot. (#462)
+- `run_plan_levels`, Stata: dw_run() is built in R first, for the DW-Production pilot; Stata follows after Python. (#462)

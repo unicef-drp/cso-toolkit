@@ -454,7 +454,7 @@ The generated R script has these parts:
 
 - **0. Profile verification**: `if (!exists(profile_name) || is.null(profile_name)) stop(...)`, telling you to source `profile_file`. Any non-null value satisfies it. The R default checks `projectFolder` rather than the sentinel because the script also builds its paths from `projectFolder`, so the guard and the paths share one source of truth.
 - **A `log_message()` fallback**: a minimal timestamped logger, installed only if the profile did not define one.
-- **An `errorOccurred` flag**, initialised to `FALSE` so the error handler can set it with `<<-` for the top-level runner to read.
+- **An `errorOccurred` flag**, initialised to `FALSE` so the error handler can set it with `<<-` for the project conductor to read.
 - **1. Logging**: a "Starting <sector> module" line and `start_time`.
 - **2. Sector execution block**: a `tryCatch()` that defines `input_folder` and `output_folder` from `projectFolder`, creates the output folder, leaves commented placeholders for load, process and export, and logs the duration. On error it sets `errorOccurred <<- TRUE` and logs the message.
 
@@ -477,6 +477,121 @@ create_dw_sector_script("WASH", "ws")   # from the DW-Production root
 ```
 
 Use the wrapper inside DW-Production and the generic `dw_create_sector_script()` everywhere else.
+
+## Wiring the run: the profile and the conductors {#wiring-the-run}
+
+A repository with several sectors runs in four layers: the project profile, the project conductor, the sector conductors and the step scripts. The toolkit scaffolds two of them, the project profile and the sector conductor; the project conductor and the step scripts belong to the repository. DW-Production's project conductor, `run_DW-Production.R`, is the reference, and this section describes the pattern it follows. Which sectors DW-Production runs, and the state of each, is for that repository's own handbook.
+
+The toolkit's `dw_run()`, one function for every level of the pipeline, will replace the project conductor's `run_r()` lines: [Running the pipeline with `dw_run()`](running-the-pipeline.qmd) describes it. It is new, and DW-Production adopts it only after a pilot; until then, a run goes through the layers below.
+
+| Layer | File | What it does |
+|---|---|---|
+| Project profile | `profile_<repo>.R` | Reads `user_config.yml`, resolves `dw_mode`, sets the path globals, records the branch and commit, starts the run's records and sets the sentinel. Sourced once a session. |
+| Project conductor | `run_<repo>.R` | Checks the sentinel and that the checkout has not moved, opens the run log, runs one sector conductor per active sector, then gives the verdict and the exit status. |
+| Sector conductor | `<sector>/00_run_<sector>.R` | Shadows the path globals (see [the conductor shadow pattern](#the-conductor-shadow-pattern)) and runs the sector's step scripts in order. |
+| Step scripts | the sector's own scripts | Read with `dw_use()`, write with `dw_save()`, compare with `dw_compare()`. |
+
+### Starting a run
+
+Source two files, in this order:
+
+```r
+source("profile_DW-Production.R")
+source("run_DW-Production.R")
+```
+
+From a terminal or a scheduled task, put the same two calls in one `Rscript -e "..."`. The project conductor checks two things before it starts. It stops if the profile's sentinel is not set. And it stops if the branch or the commit has changed since the profile was sourced: the profile stamps both into the log and into every sidecar, so a run after a `git checkout` without re-sourcing would label its outputs with the wrong commit. The message gives both commits and says to source both files again.
+
+### Which sectors run
+
+The project conductor has one line per sector. A sector runs when its line is not commented out:
+
+```r
+run_r(file.path(projectFolder, "01_dw_prep/012_codes/gn/00_run_gn.R"))
+# run_r(file.path(projectFolder, "01_dw_prep/012_codes/im/00_run_im.R"))
+```
+
+`run_r()` runs one sector conductor. It logs the conductor's start and end, times it and adds its sector to the run. It also keeps the run's records whole. Sourcing the profile starts the records afresh, and some sectors' step scripts source the profile again. So before each sector conductor, `run_r()` empties the records; afterwards, even after an error, it adds what that conductor recorded to the run's totals and logs one line for it: how many outputs and comparisons it recorded, how many differ and how many could not be checked.
+
+A sector conductor that fails is logged, the run is marked as failed, and the project conductor goes on to the next line. A sector conductor file that is missing or empty stops the run: an active sector must have a sector conductor, and skipping it quietly would hide the gap. `run_stata()` runs a do-file with the same start, end and error lines, but keeps no records. Both are the project conductor's own functions, not toolkit functions, and the sector conductors do not use them: each runs its steps with its own `source()` calls.
+
+### Running one sector on its own
+
+A sector conductor also runs without the project conductor: source it in RStudio, or run it with `Rscript` from the repository root. DW-Production's `make run-sector SECTOR=<code>` runs one sector this way, from a terminal. It sources the profile itself if the profile is not loaded. Run this way, the steps run and write their outputs as usual, and any comparison the conductor makes is printed. What is missing is the project conductor's part: there is no run log file, no verdict, no `last_run_<sector>.json` and no exit status, and nothing checks that the checkout has not moved. Run a sector conductor on its own while you work on a sector; use the project conductor for a run whose result counts. `dw_run(sector = "<code>")` will give a run of one sector the project conductor's part: the checks, the log, the verdict and the exit status ([Running the pipeline with `dw_run()`](running-the-pipeline.qmd)).
+
+### What a run records, and how it ends
+
+This section moved to [Running the pipeline with `dw_run()`](running-the-pipeline.qmd#what-a-run-records-and-how-it-ends): the records `dw_log_output()` and `dw_log_compare()` keep, and the verdicts. The project conductor ends its run as that section says, from the project profile's globals: it sets the records back to the run's totals, logs the counts, then its verdict, and when R is not interactive any verdict but clean ends the session with exit status 1. When exactly one sector ran, it also writes `last_run_<sector>.json`; with more than one it skips the file, because its records are kept for the whole run, not for each sector.
+
+### Reading the console {#run-console-icons}
+
+The project conductor and DW-Production's profile mark their console lines with icons, so that a long run can be read at a glance. The icons are Unicode characters in the message text, not an RStudio feature, and the log file keeps them. Give the same meaning to the same icon in any conductor you write, so that every repository's console reads the same way. A clean reviewer run of one sector ends like this (times, durations and paths differ; the sector conductor's own lines between ▶️ and ✅ are left out):
+
+```text
+[2026-12-18 10:02:11] 🚀 Starting DW-Production pipeline
+[2026-12-18 10:02:11] Branch: dev | Commit: <commit> | User: <user> | Mode: reviewer | R: 4.6.1
+[2026-12-18 10:02:11] Log settings: openOnFailure = FALSE | openOnComplete = FALSE
+[2026-12-18 10:02:11] ▶️ Running R: 00_run_gn.R
+…
+[2026-12-18 10:09:40] ✅ Completed R: 00_run_gn.R | Duration: 449.2 seconds
+[2026-12-18 10:09:40]    recorded for 00_run_gn.R: 1 output(s), 1 comparison(s), 0 differing, 0 unverified
+[2026-12-18 10:09:40] Run summary: 1 output(s) created, 1 comparison(s) logged, 0 DIFFERING from canonical, 0 UNVERIFIED (missing output / skipped or failed comparison)
+[2026-12-18 10:09:40] 🎯 DW-Production pipeline completed -- all outputs reproduce the canonical reference.
+[2026-12-18 10:09:41] 📝 Run summary JSON: <outputs>/last_run_gn.json
+[2026-12-18 10:09:41] 📄 Log saved to: <repo>/logs/dw_run_log_dev_<user>.txt
+```
+
+Each icon means one thing:
+
+| Icon | Meaning | What to do |
+|---|---|---|
+| 🚀 | The run started. The next line gives the branch, commit, user, mode and R version. | Check that the mode and the branch are the ones you meant. |
+| ▶️ | A sector conductor, or a Stata do-file, started. | |
+| ✅ | A step finished or a check passed: the configuration loaded, reviewer mode set, the packages loaded, a sector conductor completed (with its duration). | |
+| ❌ | Something failed. In the profile, or before the run starts, it stops everything. During the run it marks a failed sector conductor; the run carries on and ends with errors. | Read the message and fix the cause it names. |
+| 👉 | What to do about the ❌ just above. | Do it, then source both files again. |
+| ⚠️ | Needs a look, but not a crash: outputs differ, a comparison could not be made, the run summary was skipped. | Read the flagged lines; take differences to the sector lead. |
+| 🎯 | A clean finish: every output reproduces the canonical deposit. | |
+| ℹ️ | Information, such as how `dw_mode` was resolved and from which setting. | |
+| 🌿 | The branch and commit this session records. | |
+| 📁 | A folder was set from the configuration, or created. | |
+| 🔄 | A helper file was sourced from `00_functions/`. | |
+| 🔍 | The environment check follows: user, branch, folders, R version. | |
+| 📦 | A sector module started (the line the toolkit's sector conductor template writes). | |
+| 📝 | The run summary was written; the line gives its path. | |
+| 📄 | The log was saved; the line gives its path. | |
+| 📂 | The log is being opened, because `openLogOnComplete` is set. | |
+
+Three alerts use plain characters instead of an icon or a colour, so that they read the same in RStudio, in a terminal and in the log file:
+
+- A box of `!` rows that says `!!! PRODUCER MODE`: this session writes to the canonical deposit, not to a sandbox. The profile also raises an R warning, so the alert shows again when the profile finishes.
+- `[!] Network drive (Z:) not mounted — NON-BLOCKING`: the run goes on, without the Z: copy and the check against it.
+- The end-of-run box of `!` rows around the verdicts above.
+
+RStudio adds some behaviour of its own:
+
+- It shows everything that `message()` and `warning()` print in its error colour, red in the default theme. The project conductor logs with `message()`, so most of a healthy run is red: read the icon, not the colour.
+- R holds warnings until the call returns. A warning raised while the profile is sourced appears after the profile's last line, as `Warning message:`; when there are more than ten, R prints only their number, and `warnings()` lists them.
+- `stop()` prints its message after `Error` and ends the `source()` call: nothing after it runs.
+- The RStudio console is not a terminal, so code that colours text only when `isatty(stdout())` is true prints plain text there.
+
+#### In Python and Stata
+
+The toolkit's own messages use text markers instead of icons, in all three languages; the 📦 line of the R sector conductor template is the one exception:
+
+| Marker | Meaning | Icon in an R conductor |
+|---|---|---|
+| `[i]` | Information | ℹ️ |
+| `[*]` | A module started | 📦 |
+| `[OK]` | Done, or a check passed | ✅ |
+| `[!]` | Needs a look | ⚠️ |
+| `[X]` | Failed | ❌ |
+
+Use the markers, not icons, in Python and Stata:
+
+- **Python** on Windows writes to a file or a pipe in the Windows code page (cp1252), not in UTF-8. A scheduled run, a CI job and a captured log all write there, and `print("✅")` then stops the script with `UnicodeEncodeError` (seen with Python 3.14 on Windows 11). An interactive console prints the icon. Setting `PYTHONUTF8=1` avoids the error, but a script should not rely on every machine setting it.
+- **Stata** keeps the characters: `display "✅"` sends them to the Results window and to the log. Whether the Results window draws them depends on its font. Stata colours a line by its SMCL style (`display as error` is red), so a marker with `as error` says more than an icon.
+- **R package code** has to stay ASCII for `R CMD check`, so write an icon there as an escape (`"\u2705"`), as the toolkit's conductor template does. A repository's own scripts can hold the characters themselves.
 
 ## Auditing a profile: `dw_profile_review()`
 

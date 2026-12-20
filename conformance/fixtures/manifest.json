@@ -91,6 +91,11 @@
       "sha256": "19bbf8b30efa2fc3ce486c61304e6fe9efabbd92331c4f2e4406a3bd70c3b68b",
       "about": "Two rows with the same keys: isid fails and a save with keys is refused."
     },
+    "dw_log/profile_dw_log_4afab04.R": {
+      "bytes": 9616,
+      "sha256": "a96e24e3315de82f15b8d68211a018183a4d717a23dba3d2891a6b0d3a5c0583",
+      "about": "DW-Production's own dw_log_output() and dw_log_compare(), with the registries and helpers they use, copied verbatim from profile_DW-Production.R at 4afab04 (lines 697-719 and 748-862). R source, not data: test-dw_log.R runs it beside the toolkit's port and checks they keep the same records and counts."
+    },
     "edge_values.csv": {
       "bytes": 201,
       "sha256": "84f5361453e53d6fb100a4bddcee5b1ecc3ed9dbd09d613b0c0e0a8c1b11e72e",
@@ -112,8 +117,8 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 32393,
-      "sha256": "1f2459338378cdf3a432baf740f48863d4c5773df1d458a25def932669f25d05",
+      "bytes": 33495,
+      "sha256": "5e6f3ce72135a51c356844d95b88d33ef12fed2c74e51c2b70e24af3fd6eb416",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/deposit_fetch_inputs.csv": {
@@ -135,6 +140,56 @@
       "bytes": 76,
       "sha256": "cc6dbe07a45ca161889979594719ee007f9c8c9205aa6ecbc82e1693c692da07",
       "about": "Golden output of the parity case time_window_latest: each country's latest year in the window."
+    },
+    "indicator_register/reference/cl_unicef_indicator.csv": {
+      "bytes": 211,
+      "sha256": "ff4b195d0a0b3f64f470049d9e871e45ce619c8f57cee8d95dd3042c8333789b",
+      "about": "The codelist reference (INDICATOR, INDICATOR_NAME): BB_ONE named differently, BB_TWO now in it, BB_ACT not in it."
+    },
+    "indicator_register/reference/indicator_codes_pending.csv": {
+      "bytes": 295,
+      "sha256": "0cf2c1905c5a774de762b1e08eac549af0dace65cff2d3e0680c1647b7f19205",
+      "about": "The pending list reference, with DW-Production's columns: AA_NEW and BB_TWO, and ZZ_LOST, which no sector has."
+    },
+    "indicator_register/reference/rdm_indicators.yml": {
+      "bytes": 633,
+      "sha256": "6da561636f42f70f544e0507b94848028e1677d5d395546e6303795125156b6a",
+      "about": "An RDM reference in the shape of unicefdata's indicators file: records keyed by code under indicators:, with a cut definition and quoted '2.2' and '1.10'."
+    },
+    "indicator_register/register/_schema.yml": {
+      "bytes": 2841,
+      "sha256": "8043d665cbd8b9174e9289c84ec85c0d8d7c412342a65f7b1711bd873a3bed82",
+      "about": "The indicator register's schema for the tests (dw_indicator_register): 25 fields, one of each type, a label by sex, nested production fields, a codelist, a pending list and an RDM extract to compare with."
+    },
+    "indicator_register/register/aa.yml": {
+      "bytes": 1147,
+      "sha256": "3e8f3f401ece1c2cb82837dde99cc1308b16e8c2582166d41fc3a80bad2d4c46",
+      "about": "Sector master aa, with domains: owners, defaults (dataflow, output, unit, source) and uses; AA_ONE (a label by sex, unit.measure ~ that keeps the default, Yes, 012), AA_TWO (its own output, aggregable maybe), AA_NEW (pending, no name), AA_OLD (retired, no domain)."
+    },
+    "indicator_register/register/aa/AA_ONE.yml": {
+      "bytes": 347,
+      "sha256": "76d5814ef59dc47e5b0e0917a79600fdbfce6e12d2c6d9ddeb054140c8f8c429",
+      "about": "AA_ONE's deep dive: a folded definition that RDM has cut short, sdg_target 5.3.1, sp_indicator 2.2, is_sdg true."
+    },
+    "indicator_register/register/aa/AA_TWO.yml": {
+      "bytes": 72,
+      "sha256": "513ceb706057ec7c29403f36c029c49f0e8aecd9bfd86a1be241d2fb24cc0985",
+      "about": "AA_TWO's deep dive: sp_indicator 1.10 (yaml alone reads 1.1), is_sdg no."
+    },
+    "indicator_register/register/bb.yml": {
+      "bytes": 379,
+      "sha256": "5fe1535cef5d2683af66ee8567ded9ce464cbddba2d52960859ef389f0babd1e",
+      "about": "Sector master bb, without domains: no unit chief; BB_ONE (its name differs from the codelist's), BB_TWO (pending but now in the codelist), BB_ACT (active but not in the codelist)."
+    },
+    "indicator_register/register/bb/BB_GHOST.yml": {
+      "bytes": 78,
+      "sha256": "0163023d88c02b2c8ceb00db0b387e85117897c66dea22f0b63a08b9ad124fd8",
+      "about": "A deep dive whose code is not in its sector master (a register_files finding)."
+    },
+    "indicator_register/register/bb/BB_ONE.yml": {
+      "bytes": 69,
+      "sha256": "a877d8d8f75b2a04c7f701f03ffaa02a23cb4f6a50dca75172f54fe5eb36a829",
+      "about": "BB_ONE's deep dive: a definition that differs from RDM's."
     },
     "indicators.csv": {
       "bytes": 280,

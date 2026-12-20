@@ -12,6 +12,11 @@ surface_file <- function() {
 as_surface <- function(section) lapply(section, function(args) as.character(unlist(args)))
 
 test_that("every export, argument and default matches the API-surface file", {
+	# covr instruments the branches of a default such as dw_run()'s
+	# `on_error = if (interactive()) "stop" else "continue"`, so under coverage
+	# the deparsed default is covr's code, not ours. The lock runs in every
+	# R CMD check job; the coverage job only measures.
+	skip_on_covr()
 	diff <- api_surface_diff(api_surface_r(), as_surface(surface_file()$r))
 	expect(length(diff) == 0, paste0(
 		"The R API differs from conformance/fixtures/expected/api_surface.json:\n  ",
