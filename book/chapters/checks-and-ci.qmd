@@ -328,7 +328,7 @@ Every rule has five fields: `id`, `family`, `pattern`, `message` and `suggest`. 
 
 {{< include ../_generated/audit-rules.md >}}
 
-The two registries differ because the raw calls differ by ecosystem. The R rules target base R and the tidyverse, data.table, haven, readxl / openxlsx / writexl, arrow, jsonlite, yaml, httr / httr2, rsdmx, wbstats, Rilostat and curl. They catch both the bare and the namespaced form of a call (`read_csv(` and `readr::read_csv(`), and use a negative lookbehind so that `my_read_csv(` or `dw_save(` does not match. A few rules reach further than their names suggest: `io-xlsx` also flags sheet enumeration (`getSheetNames`, `excel_sheets`, `loadWorkbook`), because `dw_use(sheet = NULL)` reads all sheets; `io-load-save` flags any `save(` or `load(`; `api-httr` flags `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and httr2's `request`; and `api-download` flags `download.file` and curl's `curl_download`, `curl_fetch_memory` and `curl_fetch_disk`.
+The registries differ because the raw calls differ by ecosystem. The R rules target base R and the tidyverse, data.table, haven, readxl / openxlsx / writexl, arrow, jsonlite, yaml, httr / httr2, rsdmx, wbstats, Rilostat and curl. They catch both the bare and the namespaced form of a call (`read_csv(` and `readr::read_csv(`), and use a negative lookbehind so that `my_read_csv(` or `dw_save(` does not match. A few rules reach further than their names suggest: `io-xlsx` also flags sheet enumeration (`getSheetNames`, `excel_sheets`, `loadWorkbook`), because `dw_use(sheet = NULL)` reads all sheets; `io-load-save` flags any `save(` or `load(`; `api-httr` flags `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and httr2's `request`; and `api-download` flags `download.file` and curl's `curl_download`, `curl_fetch_memory` and `curl_fetch_disk`.
 
 The Python rules target pandas (`read_*` and the `.to_*` methods), pickle, json, yaml, requests, httpx (including `Client` and `AsyncClient`), urllib, sdmx, wbgapi and wbdata. `io-json` flags `json.dump` and `json.load` on file handles, not `json.dumps` or `json.loads` on strings. `io-open` is a heuristic: it flags `open()` called with an explicit mode, read or write, as `open(<path>, "<mode>")` or `open(..., mode="<mode>")`, and leaves `open(path)` with no mode alone; its suggestion notes that a raw `open()` is fine for scratch files but should not touch warehouse paths. It cannot tell a read mode from a write mode, because the mode is a string literal and literals are blanked before matching. Up to v0.13.0 it was called `io-open-write`; `# cso-allow: io-open-write` still silences it.
 
@@ -386,7 +386,7 @@ A custom rule under some other family is reported but never fails a build, which
 
 ### Reporting and the build gate
 
-With the default `verbose = TRUE`, the auditor prints a fixed-format block: a header, the file count, the violation count, then one stanza per violation with the rule id, file and line, message, offending line and suggested replacement. (It shows every column except `family`, which only governs the gate.) A clean run prints `[OK] Clean.`. The format is the same in both languages.
+With the default `verbose = TRUE`, the auditor prints a fixed-format block: a header, the file count, the violation count, then one stanza per violation with the rule id, file and line, message, offending line and suggested replacement. (It shows every column except `family`, which only governs the gate.) A clean run prints `[OK] Clean.`. The format is the same in every language.
 
 ```text
 cso-toolkit contract audit
@@ -583,7 +583,7 @@ They are a reading aid, not part of the contract. They read and write the paths 
 
 ::: {.callout-warning}
 ## Same version, not necessarily the same rules
-`python/pyproject.toml` and `r/DESCRIPTION` declare the same version in each release. That is not a promise that the two registries catch the same calls: R has 16 rules and Python 19, as the table shows. If a rule matters to your contract, check that the vintage you vendored carries it in the language you use. Adding a rule can newly fail a build that was green, so rule-set changes follow the same semantic-versioning discipline as the rest of the API ([Versioning and releases](44-versioning-release.qmd)).
+`python/pyproject.toml`, `r/DESCRIPTION` and `stata/cso_toolkit.pkg` declare the same version in each release. That is not a promise that the languages' rule registries catch the same calls: the table of rules above shows where they differ. If a rule matters to your contract, check that the vintage you vendored carries it in the language you use. Adding a rule can newly fail a build that was green, so rule-set changes follow the same semantic-versioning discipline as the rest of the API ([Versioning and releases](44-versioning-release.qmd)).
 :::
 
 ### A note on the name

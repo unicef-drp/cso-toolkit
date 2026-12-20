@@ -669,15 +669,15 @@ In R these are variables in the global environment; in Python, keys of `cso_tool
 | Global | Set by | Read by | Stata |
 |---|---|---|---|
 | `dw_mode` | the profile, from `user_config.yml` | every mode guard | `$dw_mode` (`dw_load_config`) |
-| `dw_apis_allowed` | the profile: `TRUE` only for a producer | `dw_api_fetch`; `cso_toolkit_check`, `cso_toolkit_diff` and `cso_toolkit_pull`/`sync`, which refuse a network read without it | none: `dw_require_no_api` reads `$dw_mode` |
+| `dw_apis_allowed` | the profile: `TRUE` only for a producer | `dw_api_fetch`; `cso_toolkit_check`, `cso_toolkit_diff` and `cso_toolkit_pull`/`sync`, which refuse a network read without it | `$dw_apis_allowed`, or `$dw_mode` when it is not set |
 | `teamsFolder`, `teamsRawData`, `teamsWrkData` | the deposit block: the deposit for a producer, `sandboxRoot` for a reviewer | `dw_save`, `dw_use`, `dw_api_*`, `dw_stage` | `$teamsRawData`, `$teamsWrkData` |
 | `teamsFolderCanonical`, `teamsRawDataCanonical`, `teamsWrkDataCanonical` | the deposit block: always the deposit | the canonical-write guard, reviewer read fallback, Z: mirror paths | yes |
-| `dwMetaData` | the deposit block | `dw_save` / `dw_use` with `name =` and `kind = "meta"` | no |
-| `dwZDrive`, `dw_z_available` | the deposit block's Z: probe; see the note below | the Z: mirror, `dw_verify_z`, `dw_use`'s integrity check, `dw_deposit` | `$dwZDrive` only, from the YAML |
-| `dwFunct` | the profile: `<rootFolder>/00_functions` | `cso_toolkit_check`, `_diff`, `_pull`, `_sync` (where the vendored copy and its manifest live); R reads it from the global environment only, never from the caller | no |
-| `rootFolder` | the profile | `dw_collaboration` (where the upward search for `cso_project.yml` starts); `dw_set_collaboration` (writes `<rootFolder>/cso_project.yml` directly, with no search, so `rootFolder` must be the repository root) | no: pass `root()` |
-| `githubFolder` | not the toolkit's templates; DW-Production's profile sets it from `user_config.yml` | `dw_use`'s frozen-cache root, after `dw_frozen_root` | no |
-| `dw_frozen_root`, `dw_url_allowlist` | the profile, when it reads URLs | `dw_use` with an `http(s)` URL | no |
+| `dwMetaData` | the deposit block | `dw_save` / `dw_use` with `name =` and `kind = "meta"` | `$dwMetaData` (`dw_root`, `dw_resolve_path`) |
+| `dwZDrive`, `dw_z_available` | the deposit block's Z: probe; see the note below | the Z: mirror, `dw_verify_z`, `dw_use`'s integrity check, `dw_deposit` | yes; `dw_load_config` sets only `$dwZDrive`, from the YAML |
+| `dwFunct` | the profile: `<rootFolder>/00_functions` | `cso_toolkit_check`, `_diff`, `_pull`, `_sync` (where the vendored copy and its manifest live); R reads it from the global environment only, never from the caller | `$dwFunct` |
+| `rootFolder` | the profile | `dw_collaboration` (where the upward search for `cso_project.yml` starts); `dw_set_collaboration` (writes `<rootFolder>/cso_project.yml` directly, with no search, so `rootFolder` must be the repository root) | `dw_set_collaboration` only: pass `root()` to `dw_collaboration` |
+| `githubFolder` | not the toolkit's templates; DW-Production's profile sets it from `user_config.yml` | `dw_use`'s frozen-cache root, after `dw_frozen_root` | yes |
+| `dw_frozen_root`, `dw_url_allowlist` | the profile, when it reads URLs | `dw_use` with an `http(s)` URL | yes |
 | `dw_autostage` | the profile, optional | `dw_use`: stage every canonical read ([`dw_stage`](31-io.qmd)) | no |
 | `dw_collaboration_model`, `dw_project_file`, `dw_session_start` | `dw_collaboration()`; never set them by hand | `dw_save`'s multi-producer guards ([Roles and the mode contract](21-roles-and-modes.qmd#modes-are-per-session-the-collaboration-model-is-per-project)) | yes, set by `dw_collaboration` |
 
@@ -704,7 +704,7 @@ Python has the same switch: `dw_verbosity(verbose=, debug=)` stores it in `_stat
 - `dw_provenance_read`, `dw_provenance_diff`, `dw_fetch_inputs` and `dw_check_deposit` print. A `verbose` or `debug` argument left at `None` follows the switch, as in R.
 - The IO, project, API and sync modules (`dw_save`, `dw_use`, `dw_collaboration`, `dw_api_fetch` and the like) log through the standard `logging` module, under `cso_toolkit.*` loggers. `dw_verbosity()` sets the `cso_toolkit` logger's level: `DEBUG` with debug on, `INFO` with verbose on, `WARNING` with both off. The package adds no handler, so records below `WARNING` appear only once the profile or script configures logging, for example with `logging.basicConfig(format="%(message)s")`.
 
-The sync helpers, the contract auditor and the report functions keep their own `verbose=True` default and print their results whatever the switch says. Stata prints what it prints.
+The sync helpers, the contract auditor and the report functions keep their own `verbose=True` default and print their results whatever the switch says. Stata's `dw_verbosity` sets the globals `$dw_verbose` and `$dw_debug`, which `dw_save`, `dw_use` and most other commands follow for their progress lines; errors and warnings always print.
 
 ### Environment variables
 

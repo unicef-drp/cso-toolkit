@@ -114,7 +114,7 @@ The fix for a reviewer is to confirm the producer has deposited the cache — mo
 The `Fix:` block here is genuinely the *expected* remedy for a reviewer: **verify the cache exists**, not "switch to producer." Switching modes is the producer's path. A reviewer who flips `dw_apis_allowed = TRUE` to make this stop go away has silently left the reproducibility floor.
 :::
 
-R raises the same `[cso_toolkit.dw_api]` envelope from `dw_api_fetch()` (its fix step 2 says to set `dw_mode: producer` in `user_config.yml` and re-source the profile). Stata, which has no fetcher, enforces the lock through a `dw_require_no_api` guard that aborts with Stata error 459 and its own prefix:
+R and Stata raise the same `[cso_toolkit.dw_api]` envelope from `dw_api_fetch` (their fix step 2 says to set `dw_mode: producer` in `user_config.yml` and re-run the profile); Stata stops with error 459. For a script that reaches a live API by other means, the `dw_require_no_api` guard aborts with Stata error 459 and its own prefix:
 
 ```text
 [cso_toolkit.dw_require_no_api] Reviewer mode forbids live API calls.
@@ -125,7 +125,7 @@ R raises the same `[cso_toolkit.dw_api]` envelope from `dw_api_fetch()` (its fix
 A repo profile may also define its own `dw_require_no_api()` for scripts that call the network directly; its exact text depends on that profile, so match on the `dw_require_no_api` token rather than on a fixed string.
 
 ::: {.callout-note}
-Coverage note: Stata ships the *guard* (`dw_require_no_api.ado`) but not the *fetcher*. `dw_api_fetch` / `dw_api_cached` / `dw_api_inventory` are R + Python only. A Stata pipeline that needs live data routes the fetch through R or Python on the producer side, then reads the cached `.dta`. See the coverage matrix appendix.
+Stata's `dw_api_fetch` fetches only `csv` and `github_raw` itself. For any other source, a producer session stops with error 198 and `[cso_toolkit.dw_api_fetch] Stata fetches from csv and github_raw only`; the fix is to fetch with R or Python, then read the cache in Stata. See the coverage matrix appendix.
 :::
 
 ## 2. Unsupported / mismatched format
@@ -142,9 +142,9 @@ In Python the list reads `csv, tsv, txt, xlsx, pkl, dta, parquet, json, yml, yam
 
 The real gap, though, is **coverage asymmetry across siblings** (see the coverage matrix appendix). The format you can write in R is not always the format you can write in Stata or Python:
 
-- **Stata `dw_save` writes `.dta` only.** It does not dispatch on extension — it always saves a Stata dataset, so there is no Parquet, RDS, or CSV write path on the Stata side. Pipelines that need those formats produce them in R or Python and let Stata consume the `.dta`.
-- **Stata `dw_use` reads `.dta`, `.csv`, and `.xlsx` only.** Parquet, RDS, and RData reads are out of scope on the Stata side; route them through R or Python.
-- **A name that exists in R but not in Stata** (the API helpers, for example) fails as an *unknown command*, not as a toolkit envelope — so a "command not found" from Stata is itself a coverage signal, not a bug.
+- **Stata `dw_save` never raises the unsupported-extension envelope.** It writes `.csv`, `.tsv`, `.csv.gz` and `.tsv.gz` by the extension and saves any other name as a `.dta`, adding `.dta` when it is missing (`out.parquet` becomes `out.parquet.dta`). Pipelines that need Parquet or RDS produce them in R or Python.
+- **Stata `dw_use` stops with error 198** and `[cso_toolkit.dw_use] Unsupported file extension` for anything but `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz` and `.xlsx`; route Parquet, RDS and RData reads through R or Python.
+- **A name that exists in R but not in Stata** (`dw_regions`, for example) fails as an *unknown command*, not as a toolkit envelope — so a "command not found" from Stata is itself a coverage signal, not a bug.
 - **`dw_fetch_inputs`, `dw_check_deposit` and `dw_stage`** raise the same envelopes in each language. Python raises `FileNotFoundError` (no deposit reachable, no input anywhere), `ValueError` (a path outside `local_root`, a failed check, Teams and Z: disagreeing), and `OSError` (a copy that cannot be verified). Stata stops with error 601, 198, 459 and 693 for the same cases.
 - **`dw_provenance_read` and `dw_provenance_diff`** stop on an invalid sidecar and, for `dw_provenance_diff`, on a current output without one; `output_changed` warns. Python raises `FileNotFoundError` (no current sidecar) and `ValueError` (an invalid sidecar), with a `UserWarning` for `output_changed`. Stata stops with error 601 (no current sidecar) or 610 (an invalid sidecar), with the same envelopes, and prints the `output_changed` warning unless `nowarn`.
 - **`.RData` / `.rda` writes skip the provenance sidecar** — not an error, but expect it: the write succeeds silently, with no `.provenance.json` companion.
@@ -200,13 +200,12 @@ dw_api_inventory("wb")    # DataFrame: api / cache_key / ext / size_bytes / mtim
 #### Stata {.unnumbered .unlisted}
 
 ```stata
-* No API wrapper in the Stata sibling — dw_api_fetch / dw_api_cached /
-* dw_api_inventory are R + Python only (see the coverage matrix appendix).
+dw_api_inventory wb    // replaces the data in memory: one row per cache file
 ```
 :::
 
 ::: {.callout-note}
-On the Python side, the toolkit redacts secrets (tokens, keys) from caller keyword arguments before writing them to the provenance sidecar — a `<redacted>` placeholder replaces the value (the `_redact_sensitive` helper, added after a Copilot finding on PR #7). If a persisted sidecar's `fetch_args` look scrubbed, that is the redaction layer working as intended. This redaction is implemented in the Python sibling; do not assume an R-side equivalent.
+The toolkit redacts secrets (tokens, keys) from caller keyword arguments before writing them to the provenance sidecar — a `<redacted>` placeholder replaces the value (Python's `_redact_sensitive` helper, added after a Copilot finding on PR #7, and its R counterpart `.dw_redact_sensitive`). If a persisted sidecar's `fetch_args` look scrubbed, that is the redaction layer working as intended.
 :::
 
 ## 4. Integrity / `isid` failure
@@ -250,7 +249,7 @@ dw_save, filename("dw_ed_edu.dta") path("$teamsWrkData/ed") ///
 ```
 :::
 
-In Stata the uniqueness check is embedded in `dw_save` (the `idvars()` option), not exposed as a standalone command. The Stata message carries the same prefix and envelope:
+In Stata, `dw_save` runs the check on its required `idvars()` and stops with error 459 and its own envelope:
 
 ```text
 [cso_toolkit.dw_save] idvars [<keys>] do not uniquely identify the dataset (or contain missing). No file written.
@@ -258,7 +257,7 @@ In Stata the uniqueness check is embedded in `dw_save` (the `idvars()` option), 
   Fix: find the duplicates with -duplicates report <keys>-, then drop them or add the variable that tells them apart.
 ```
 
-In R and Python, `dw_isid(df, keys)` is also callable on its own as a pre-flight check, and that standalone path raises the full `[cso_toolkit.dw_isid]` envelope above. Either way the fix is the same: the duplicates are real — collapse, de-duplicate, or widen the key set so the declared keys truly identify a row. The printed sample tells you *which* keys collide.
+`dw_isid` is also callable on its own as a pre-flight check (`dw_isid(df, keys)`; in Stata, `dw_isid <keys>`, error 459), and that standalone path raises the `[cso_toolkit.dw_isid]` envelope above. Stata words it `<N> duplicate observation(s) on key (<keys>)`, with its own `Fix:` line. Either way the fix is the same: the duplicates are real — collapse, de-duplicate, or widen the key set so the declared keys truly identify a row. The printed sample tells you *which* keys collide.
 
 ### Frozen-copy / staging integrity (`dw_stage`)
 
@@ -272,11 +271,11 @@ An upstream-changed condition (the sandbox still matches its own archive, but th
 
 ### Z: mirror integrity (`dw_verify_z`)
 
-On any read that resolves to a canonical file while Z: is available (producer or reviewer mode), `dw_use()` compares the Teams and Z: copies (by file size by default; `verify_z = "sha256"` for a deep check). A mismatch emits a **warning** and the read still completes — this is intentionally non-fatal, because a size difference is often a benign line-ending artefact rather than a content divergence. Pass `verify_z = FALSE` to skip the check, or `verify_z = "sha256"` when you need certainty. (`dw_verify_z` is R + Python only; the Stata `dw_use` runs an equivalent non-blocking size/`datasignature` check inline.)
+On any read that resolves to a canonical file while Z: is available (producer or reviewer mode), `dw_use()` compares the Teams and Z: copies (by file size by default; `verify_z = "sha256"` for a deep check). A mismatch emits a **warning** and the read still completes — this is intentionally non-fatal, because a size difference is often a benign line-ending artefact rather than a content divergence. Pass `verify_z = FALSE` to skip the check, or `verify_z = "sha256"` when you need certainty. (Stata's `dw_use` runs the same non-blocking check inline; there, `verify_z(sha256)` compares `datasignature`, and only for `.dta` files.)
 
 ### Input-deposit integrity (`dw_fetch_inputs`, `dw_check_deposit`)
 
-For pipelines whose inputs are kept out of Git, the deposit on Teams / Z: is the source of truth, and every local input must have an identical copy there. The stops (R and Python; Python raises the exception types listed in category 2):
+For pipelines whose inputs are kept out of Git, the deposit on Teams / Z: is the source of truth, and every local input must have an identical copy there. The stops (Python raises the exception types, and Stata the error codes, listed in category 2):
 
 - `[cso_toolkit.dw_fetch_inputs] No input files … were found locally or in the deposit.` — nothing matches the pattern in the local folder, on Teams, or on Z:. Fix: deposit the inputs in the Teams folder named in the message (same relative layout) and rerun; if the deposit is unreachable too, source the consumer profile, sync Teams, or connect to Z:.
 - `[cso_toolkit.dw_fetch_inputs] Teams and Z: hold different versions of '<file>'.` — a canonical-integrity stop, as in `dw_stage`: nothing is copied. Fix: decide which version is correct and replace the other.
@@ -285,15 +284,15 @@ For pipelines whose inputs are kept out of Git, the deposit on Teams / Z: is the
 - `[cso_toolkit.dw_check_deposit] Cannot verify the inputs: neither the Teams deposit nor Z: is available.` — Fix: source the consumer profile (it sets `teamsFolderCanonical`, `dwZDrive`, `dw_z_available`), sync Teams, or connect to Z:.
 - `[cso_toolkit.dw_check_deposit] N path(s) are not under local_root …` — a caller error: the deposit location of such a path is undefined.
 
-`dw_check_deposit(..., stop_on_fail = FALSE)` returns the per-file report instead of stopping on missing or differing files.
+`dw_check_deposit(..., stop_on_fail = FALSE)` (Stata: `nostop`) returns the per-file report instead of stopping on missing or differing files.
 
 ### Run comparison (`dw_provenance_read`, `dw_provenance_diff`)
 
-Run comparison is informational: a difference between two runs is a **status**, not an error. Only these conditions raise (R and Python):
+Run comparison is informational: a difference between two runs is a **status**, not an error. Only these conditions raise:
 
-- `[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON` — Fix: rewrite the output with `dw_save()` to regenerate its sidecar, or restore the sidecar from version control. A *missing* sidecar is not an error: `dw_provenance_read` returns `NULL`.
+- `[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON` — Fix: rewrite the output with `dw_save()` to regenerate its sidecar, or restore the sidecar from version control. A *missing* sidecar is not an error: `dw_provenance_read` returns `NULL` (`None` in Python; `r(found)` is 0 in Stata).
 - `[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.` — Fix: write the output with `dw_save()` (`provenance = TRUE`, the default) before comparing runs.
-- `[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output` — a **warning** (status `output_changed`): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run `dw_compare()` on the two outputs. Pass `warn = FALSE` to silence it.
+- `[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output` (Stata: `Warning: same inputs as the previous run but a different output`) — a **warning** (status `output_changed`): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run `dw_compare()` on the two outputs. Pass `warn = FALSE` (Stata: `nowarn`) to silence it.
 
 ## 5. Vendor drift
 
@@ -343,7 +342,7 @@ cso_toolkit_pull v0.10.0, noconfirm toolkitsource("$TK")  // refresh the vendore
 
 Two limits to note:
 
-- **Drift detection is tag-level, not file-level.** `cso_toolkit_check()` compares the pinned manifest version against the upstream latest tag; per-file hash drift (catching a hand-edited vendored copy that *claims* a clean version) is planned, not shipped. A consumer that locally edited `dw_io.R` but kept the manifest pin is **not** flagged.
+- **`cso_toolkit_check()` is tag-level, not file-level.** It compares the pinned manifest version against the upstream latest tag, so a consumer that locally edited `dw_io.R` but kept the manifest pin is **not** flagged by the check. `cso_toolkit_diff()` is the file-level view: it reports such a file as `local_edit` (see [Vendoring and updates](../chapters/vendoring-and-updates.qmd)).
 - **The upstream poll needs the network.** `cso_toolkit_check()` calls the GitHub API only in producer mode; in reviewer mode it skips the poll with a notice. The target-version comparison needs no network, so set `target_version:` in the manifest to have reviewer sessions warn when they run below it. `cso_toolkit_pull()` and `cso_toolkit_sync()` go further and *stop* in reviewer mode (a diff against a local clone, `cso_toolkit_diff(toolkit_source = ...)`, still works offline):
 
 ```text
@@ -365,9 +364,9 @@ When behind, run `cso_toolkit_sync()`: it prints the release notes since the pin
 When you hit a `[cso_toolkit.*]` stop and are not sure which category it is:
 
 1. **Read the `<func>` token** — it tells you the contract layer: `dw_save` / `dw_use` (IO), `dw_api` / `dw_require_no_api` (external API), `dw_isid` / `dw_stage` / `dw_verify_z` (integrity), `cso_toolkit_pull` / `cso_toolkit_sync` / `cso_toolkit_update` (drift).
-2. **Read the second word of the `WHAT` line.** `Reviewer mode forbids` → category 1. `COPY INTEGRITY` / `SANDBOX DRIFT` / `CANONICAL INTEGRITY` → category 4. `duplicate row(s)` → category 4 (`isid`). `HTTP ... returned status` → category 3. `is behind its target version` (a warning), or the informational notice `A newer cso-toolkit release is available` → category 5.
+2. **Read the second word of the `WHAT` line.** `Reviewer mode forbids` → category 1. `COPY INTEGRITY` / `SANDBOX DRIFT` / `CANONICAL INTEGRITY` → category 4. `duplicate row(s)`, or in Stata `duplicate observation(s)` → category 4 (`isid`). `HTTP ... returned status` → category 3. `is behind its target version` (a warning), or the informational notice `A newer cso-toolkit release is available` → category 5.
 3. **Check your `dw_mode` first.** A large share of these stops dissolve once you confirm whether the session is a producer or a reviewer and whether that role is *correct* for the step you are running.
-4. **Grep the consumer project for the prefix** (for example `[cso_toolkit.dw_save]`) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember the R transport errors (category 3) do *not* carry the prefix.
+4. **Grep the consumer project for the prefix** (for example `[cso_toolkit.dw_save]`) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember that the transport errors of the client packages (category 3: `rsdmx`, `wbstats`, `sdmx1`, `wbgapi`) do *not* carry the prefix.
 5. **Do what the `Fix:` block says, in order.** The numbered options are ranked: option 1 is the expected remedy; option 2 is usually the deliberate escape hatch reserved for the Database Manager.
 
 For the precise arguments and return values behind each helper named above, see the function reference appendix; for the sidecar fields the integrity checks compare, see the provenance sidecar schema appendix.
