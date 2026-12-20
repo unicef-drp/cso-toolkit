@@ -668,6 +668,29 @@ test_that("an output that a node logged and did not compare makes it unverified,
 	expect_equal(res$value$nodes$reason, "1 output not compared: extra.csv")
 })
 
+test_that("REG-476: the run summary counts each kind of unverified finding, as the closing lines do", {
+	headline <- function(res) grep("Run summary: ", res$messages, fixed = TRUE, value = TRUE)
+	root <- local_project()
+	# clean: every count is zero, and no node is counted
+	h <- headline(run(sector = "cpd", domain = "cm"))
+	expect_length(h, 1L)
+	expect_match(h, "0 DIFFERING from canonical; UNVERIFIED: 0 comparison(s) failed or missing, 0 output(s) not compared",
+	             fixed = TRUE)
+	expect_false(grepl("node(s)", h, fixed = TRUE))
+	# an output logged and not compared: the same count in the summary and in the closing line
+	put_script(root, "gn/02.R", c(.step("gn/02", "gn/dw_gn.csv", c("GN_A", "GN_B")),
+		'dw_test_extra <- file.path(dw_root("wrk"), "gn", "extra.csv")',
+		'utils::write.csv(data.frame(REF_AREA = "AAA", OBS_VALUE = 1), dw_test_extra, row.names = FALSE)',
+		"dw_log_output(dw_test_extra)"))
+	res <- run(sector = "gn")
+	expect_match(headline(res), "UNVERIFIED: 0 comparison(s) failed or missing, 1 output(s) not compared", fixed = TRUE)
+	expect_match(res$messages, "1 output(s) were logged but not compared (gn)", fixed = TRUE, all = FALSE)
+	# a node that compared nothing
+	res <- run(indicator = "B")
+	expect_match(headline(res), "0 output(s) not compared, 1 node(s) with no output or no comparison", fixed = TRUE)
+	expect_match(res$messages, "1 node(s) logged no output or compared nothing (cpd/cm)", fixed = TRUE, all = FALSE)
+})
+
 test_that("an output logged with compare = FALSE is listed with its note and does not count against its node", {
 	root <- local_project()
 	gn02 <- .step("gn/02", "gn/dw_gn.csv", c("GN_A", "GN_B"))
@@ -737,6 +760,9 @@ test_that("a run that compares its output with itself (producer mode) is unverif
 	expect_equal(res$value$verdict, "unverified")
 	expect_equal(res$value$records[["cpd/cm"]]$problems[[1]]$kind, "compare_skipped")
 	expect_match(res$messages, "COMPARE SKIPPED for C.csv: the output is its own reference", all = FALSE)
+	# REG-476: the summary counts it, as the closing line does
+	expect_match(res$messages, "UNVERIFIED: 1 comparison(s) failed or missing", fixed = TRUE, all = FALSE)
+	expect_match(res$messages, "1 output(s)/comparison(s) could NOT be evaluated", fixed = TRUE, all = FALSE)
 })
 
 test_that("in producer mode a code made by shared steps is refused; a per-indicator script runs", {
