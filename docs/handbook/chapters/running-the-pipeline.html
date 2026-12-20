@@ -495,7 +495,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><code>dw_run()</code> is new (#462). DW-Production adopts it only after a pilot on two sectors, gn and cpd, in reviewer mode, on a branch. Until the pilot ends, DW-Production runs as <a href="../chapters/profiles-and-modes.html#wiring-the-run">Profiles and the mode switch</a> describes: the project conductor, <code>run_DW-Production.R</code>, runs one sector conductor per active sector. <code>action = "check"</code> comes in a later pull request of #462.</p>
+<p><code>dw_run()</code> is new (#462). A pilot in DW-Production ran on 20 December 2026: on a branch, in reviewer mode, <code>dw_run()</code> and the project conductor each ran seven sectors and wrote the same 32 files, data and sidecars. DW-Production adopts <code>dw_run()</code> once it vendors a release that has it. Until then, DW-Production runs as <a href="../chapters/profiles-and-modes.html#wiring-the-run">Profiles and the mode switch</a> describes: the project conductor, <code>run_DW-Production.R</code>, runs one sector conductor per active sector. <code>action = "check"</code> comes in a later pull request of #462.</p>
 </div>
 </div>
 </div>
@@ -864,7 +864,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="moving-a-sector-from-its-sector-conductor-to-dw_run" class="level2" data-number="11.9">
 <h2 data-number="11.9" class="anchored" data-anchor-id="moving-a-sector-from-its-sector-conductor-to-dw_run"><span class="header-section-number">11.9</span> Moving a sector from its sector conductor to <code>dw_run()</code></h2>
-<p>A sector moves over without a rewrite, one step at a time, and its outputs stay byte for byte the same at each step. During the pilot, run the project conductor and <code>dw_run()</code> in reviewer mode on the same commit, and compare: the same outputs and the same verdict, except where a node compared nothing, or logged an output it did not compare, which now shows unverified.</p>
+<p>A sector moves over without a rewrite, one step at a time, and its outputs stay byte for byte the same at each step. To check a move, run the project conductor and <code>dw_run()</code> in reviewer mode on the same commit, and compare: the same outputs and the same verdict, except where a node compared nothing, or logged an output it did not compare, which now shows unverified. The pilot of 20 December 2026 checked seven sectors this way.</p>
 <ol type="1">
 <li><strong>The sector conductor as one step.</strong> Give the sector a node whose single step is its existing sector conductor: <code>steps: [gn/00_run_gn.R]</code>. Its own <code>dw_log_output()</code> and <code>dw_log_compare()</code> calls keep working, and their records go into the node. <code>dw_run(sector = "gn", action = "plan")</code> checks the plan.</li>
 <li><strong>A <code>compare</code> block.</strong> List the sector’s deliverables in the node’s <code>compare</code> block, so <code>dw_run()</code> logs and compares them itself, then remove the sector conductor’s own calls for the same files, so that no output is logged twice.</li>
@@ -872,7 +872,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>Domains.</strong> A sector whose parts can run on their own gets <code>domains:</code>, one node each, with the steps every domain needs in the sector’s <code>setup</code>. A domain that keeps state for its scripts, such as cm’s <code>helix_codes</code>, keeps it in its own <code>setup</code>.</li>
 <li><strong>Per-indicator scripts.</strong> Where each indicator has its own script, list the scripts under <code>indicators</code>, with their <code>code</code>, <code>output</code> and <code>needs</code>, in today’s run order, so each can run alone.</li>
 <li><strong>Shared steps that select.</strong> Where a node’s steps make several codes, have them read <code>dw_run_indicators()</code> and keep only the codes asked for, then add <code>selects: indicators</code> to the node. A sector conductor that already reads <code>dw_run_scope()</code> (#447) needs no change.</li>
-<li><strong>The project conductor.</strong> Only after the pilot, the project conductor’s <code>run_r()</code> lines give way to <code>dw_run()</code>, and <code>make run-sector</code> to <code>dw_run(sector, domain, indicator)</code>, taking <code>SECTOR</code>, <code>DOMAINS</code> and <code>INDICATORS</code>.</li>
+<li><strong>The project conductor.</strong> Last, once the sectors’ nodes are in the plan, the project conductor’s <code>run_r()</code> lines give way to <code>dw_run()</code>, and <code>make run-sector</code> to <code>dw_run(sector, domain, indicator)</code>, taking <code>SECTOR</code>, <code>DOMAINS</code> and <code>INDICATORS</code>.</li>
 </ol>
 <p>A sector whose plan has no <code>domains:</code> and no <code>selects:</code> runs whole or by sector, and every other selection stops with a clear message, so sectors move at their own pace.</p>
 
