@@ -17,9 +17,9 @@
       "about": "The same shape for aggregate_data(): means, weighted means and coverage by region and for the world."
     },
     "blank_text.csv": {
-      "bytes": 17,
-      "sha256": "3174ac9b79b254e48aad2cb855b12f611c9713adfc93862f946e81a973b6077b",
-      "about": "A text column with an empty cell and a quoted empty string: both read as missing."
+      "bytes": 22,
+      "sha256": "27c4392e53a4262f775ff8c67ce310f2cbede892dea7bd1642141b4375825700",
+      "about": "A text column with an empty cell, a quoted empty string, a value and a cell that is exactly NA: all but the value read as missing."
     },
     "compare_current.csv": {
       "bytes": 88,
