@@ -153,6 +153,13 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **Chapter 52 showed the collection registry's comments as headings.**
+  Since 12 July the chapter has included the vendored
+  `config/collections.yml` as plain text, so each of its `#` comment
+  lines was rendered as a heading, numbered 22 to 42 on the page. The
+  registry is now shown as a YAML block inside a callout, and the
+  chapter's own headings run 21.1 to 21.6.
+
 - **Three functions added in v0.16.0 had no parity case (#447, PR #488).**
   Stata's `dw_api_fetch`, and `dw_require_no_api` in R and Python, were
   checked by no case, because the case `reviewer_refuses_api` still said
