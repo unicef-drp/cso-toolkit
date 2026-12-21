@@ -269,6 +269,31 @@ def compare_diagnose(cid: str) -> None:
               "keys": vals(p["keys"]), "added": vals(p["added"]), "removed": vals(p["removed"])}, cid)
 
 
+def compare_bad_keys(cid: str) -> None:
+    plain()
+    cur = m.dw_use(fx("compare_current.csv"))
+    ref = m.dw_use(fx("compare_reference.csv"))
+    dup = m.dw_use(fx("duplicate_keys.csv"))
+    k = ["REF_AREA", "TIME_PERIOD"]
+
+    def try_cmp(a, b, by) -> dict:
+        try:
+            m.dw_compare(a, b, by=by)
+        except Exception as e:  # noqa: BLE001
+            return {"refused": True, "envelope": is_envelope(e), "msg": str(e)}
+        return {"refused": False, "envelope": False, "msg": ""}
+
+    u = try_cmp(cur, ref, k)
+    mb = try_cmp(cur, ref, ["REF_AREA", "NO_SUCH_KEY"])
+    dc = try_cmp(dup, ref, k)
+    dr = try_cmp(cur, dup, k)
+    out_json({"unique_ok": not u["refused"],
+              "missing_by_refused": mb["refused"], "missing_by_envelope": mb["envelope"],
+              "missing_by_named": "NO_SUCH_KEY" in mb["msg"],
+              "dup_current_refused": dc["refused"], "dup_current_envelope": dc["envelope"],
+              "dup_reference_refused": dr["refused"], "dup_reference_envelope": dr["envelope"]}, cid)
+
+
 def compare_same_file(cid: str) -> None:
     plain()
     p = fx("compare_reference.csv")
@@ -1930,6 +1955,7 @@ CASES = {
     "version_compare": version_compare,
     "config_user_block": config_user_block,
     "compare_diagnose": compare_diagnose,
+    "compare_bad_keys": compare_bad_keys,
     "compare_same_file": compare_same_file,
     "deposit_fetch_inputs": deposit_fetch_inputs,
     "provenance_diff_status": provenance_diff_status,

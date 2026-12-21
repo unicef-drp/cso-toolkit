@@ -11,6 +11,7 @@
 | `canonical_paths` | json | dw_is_canonical: a canonical root and its descendants, the Z: copy (dwZDrive) and the OneDrive-synced Teams library are canonical; siblings of a root and other folders are not | checked | checked | checked |
 | `collab_out_of_band` | json | Multi-producer: dw_save stops on an out-of-band change; takeover overrides | checked | checked | checked |
 | `collab_project_file` | json | dw_set_collaboration writes the same cso_project.yml (LF) and baselines existing sidecars once; dw_collaboration finds it from a subfolder, stops at the repository root, and both stop with the envelope on bad input or in reviewer mode | checked | checked | checked |
+| `compare_bad_keys` | json | dw_compare refuses, with the envelope, a by column missing from a side and keys that repeat on either side | checked | checked | checked |
 | `compare_counts` | json | dw_compare counts added, removed and changed rows the same way (tolerance 1e-6) | checked | checked | checked |
 | `compare_diagnose` | json | dw_compare(diagnose = TRUE) profiles the mismatch the same way | checked | checked | checked |
 | `compare_float_text` | json | dw_compare matches a float column with an integer column of the same values, as a key and as a value, and writes floats with 15 significant digits | checked | checked | gap |
@@ -65,7 +66,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-62 cases: 176 language checks, 10 gaps, 0 divergences. A certificate records each check as a pass.
+63 cases: 179 language checks, 10 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

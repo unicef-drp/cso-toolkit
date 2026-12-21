@@ -1305,6 +1305,30 @@ cases <- list(
 		              removed = I(p$removed$value[p$removed$key == "REF_AREA"])), id)
 	},
 
+	compare_bad_keys = function(id) {
+		plain()
+		cur <- as.data.frame(dw_use(fx("compare_current.csv")))
+		ref <- as.data.frame(dw_use(fx("compare_reference.csv")))
+		dup <- as.data.frame(dw_use(fx("duplicate_keys.csv")))
+		k <- c("REF_AREA", "TIME_PERIOD")
+		try_cmp <- function(a, b, by) {
+			e <- tryCatch({dw_compare(a, b, by = by, verbose = FALSE); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e),
+			     msg = if (is.null(e)) "" else conditionMessage(e))
+		}
+		u <- try_cmp(cur, ref, k)
+		mb <- try_cmp(cur, ref, c("REF_AREA", "NO_SUCH_KEY"))
+		dc <- try_cmp(dup, ref, k)
+		dr <- try_cmp(cur, dup, k)
+		out_json(list(
+			unique_ok = !u$refused,
+			missing_by_refused = mb$refused, missing_by_envelope = mb$envelope,
+			missing_by_named = grepl("NO_SUCH_KEY", mb$msg, fixed = TRUE),
+			dup_current_refused = dc$refused, dup_current_envelope = dc$envelope,
+			dup_reference_refused = dr$refused, dup_reference_envelope = dr$envelope
+		), id)
+	},
+
 	compare_same_file = function(id) {
 		plain()
 		p <- fx("compare_reference.csv")
