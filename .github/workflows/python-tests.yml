@@ -64,13 +64,18 @@ jobs:
       - name: Install the package and its test dependencies
         run: pip install -e "./python[yaml,excel,parquet,http,test]"
 
+      # A missing test dependency is an error here, not a skip (#474).
       - name: Run the tests
         if: ${{ !matrix.coverage }}
+        env:
+          CSO_STRICT_DEPS: "1"
         run: python -m pytest python/tests conformance/tests book/_scripts tools -q -rs
 
       # The same tests under coverage.py, lines and branches of the package.
       - name: Run the tests, measuring coverage
         if: ${{ matrix.coverage }}
+        env:
+          CSO_STRICT_DEPS: "1"
         run: |
           pip install coverage==7.18.0
           python -m coverage run --branch --source=cso_toolkit -m pytest python/tests conformance/tests book/_scripts tools -q -rs

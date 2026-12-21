@@ -39,7 +39,7 @@ Each language finds a fixture through one helper:
 | `fixture_path("sha256", "crlf.csv")`, `fixture_bytes()`, `fixture_text()` | `fixture_path("sha256", "crlf.csv")`, `fixture_bytes()` | `_fixture "sha256/crlf.csv"` (returns `r(path)`), `$cso_fixtures` |
 | `r/tests/testthat/helper-fixtures.R` | `python/tests/cso_test_helpers.py` | `stata/tests/_helpers.do` |
 
-A missing fixture is an error, never a skip. A test that skipped when its input was gone would pass after someone deleted the input.
+A missing fixture is an error, never a skip. A test that skipped when its input was gone would pass after someone deleted the input. A missing optional package is a skip only in a plain local run: a Python test file that needs one calls `require_test_dep()` from `cso_test_helpers.py`, which fails instead when `CSO_STRICT_DEPS=1`, as in CI and `sh tools/check --full`.
 
 Write data inline in a test when it is the point of that one test (a file with a stray quote, a cell that is only spaces) and no other test or language needs it. Put it in `conformance/fixtures/` when a parity case reads it, or when two languages' tests would otherwise each write the same bytes.
 

@@ -1,4 +1,5 @@
-"""Helpers the test files share: git, the shared fixtures and the error envelope.
+"""Helpers the test files share: git, the shared fixtures, the error envelope and
+optional test dependencies.
 
 pytest puts this folder on sys.path (python/tests has no __init__.py), so a
 test file imports them with ``from cso_test_helpers import git, fixture_path``.
@@ -9,8 +10,12 @@ expect_envelope() in r/tests/testthat/helper-state.R, stata/tests/_helpers.do.
 """
 from __future__ import annotations
 
+import importlib
+import os
 import subprocess
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 # The shared synthetic fixtures; conformance/fixtures/manifest.json says what
@@ -186,3 +191,35 @@ def write_region_release(root, frame=None, ref: str = "a" * 40, raw=None, sideca
     if set_session:
         _state.configure(dw_frozen_root=str(frozen_root), dw_grouping_ref=ref)
     return path
+
+
+# The environment variable that makes a missing test dependency an error
+# (#474). CI and `sh tools/check --full` set it.
+STRICT_DEPS = "CSO_STRICT_DEPS"
+# The extra of python/pyproject.toml that installs each optional module a test
+# file needs, and the install line CI uses for all of them.
+TEST_DEP_EXTRAS = {"requests": "http", "yaml": "yaml"}
+ALL_TEST_DEPS = 'pip install -e "./python[yaml,excel,parquet,http,test]"'
+
+
+def require_test_dep(module: str):
+    """Import an optional module a test file needs, or skip the whole file.
+
+    Call it at the top of the file, in place of ``pytest.importorskip``:
+    ``requests = require_test_dep("requests")``. Without the module the file
+    skips, so a plain ``pytest`` on a light install still runs. With
+    ``CSO_STRICT_DEPS=1`` the missing module is an error instead, naming the
+    package to install, so a run that is meant to be full (CI, ``sh tools/check
+    --full``) cannot pass with a file left out. A missing fixture is never a
+    skip either (``fixture_path``).
+    """
+    try:
+        return importlib.import_module(module)
+    except ImportError:
+        extra = TEST_DEP_EXTRAS.get(module)
+        how = f'pip install -e "./python[{extra}]"' if extra else f"pip install {module}"
+        msg = (f"the test dependency {module} is not installed. Install it with {how}, "
+               f"or every test dependency with {ALL_TEST_DEPS}.")
+        if os.environ.get(STRICT_DEPS) == "1":
+            pytest.fail(f"{STRICT_DEPS}=1 and {msg}", pytrace=False)
+        pytest.skip(msg, allow_module_level=True)
