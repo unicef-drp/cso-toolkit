@@ -15,7 +15,9 @@ import pytest
 
 import cso_toolkit as m
 
-pytest.importorskip("yaml")
+from cso_test_helpers import require_test_dep
+
+require_test_dep("yaml")
 
 
 def test_sector_script_runs_against_create_profile(tmp_path):

@@ -126,6 +126,14 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Changed
 
+- **A missing Python test dependency fails a full run (#474).** Three
+  test files skipped themselves when `requests` or `yaml` was missing, so
+  a "full" local run could pass while CI failed (it let a test through in
+  #473). They now call `require_test_dep()`, which still skips in a plain
+  run but fails, naming the package to install, when `CSO_STRICT_DEPS=1`.
+  CI's Python jobs and `sh tools/check --full` set it. "Contributing" now
+  gives the install line for the test dependencies.
+
 - **A public function with no parity case now fails the checks (PR #488).** Each
   public function must have, in each language that has it, a case that
   checks it or a gap that a case registers. `sh tools/docs-tables`, and so

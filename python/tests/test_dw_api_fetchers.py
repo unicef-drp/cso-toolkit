@@ -15,7 +15,9 @@ import pytest
 
 from cso_toolkit import dw_api
 
-requests = pytest.importorskip("requests")
+from cso_test_helpers import require_test_dep
+
+requests = require_test_dep("requests")
 
 UIS = "https://api.uis.unesco.org/api/public/data/indicators"
 

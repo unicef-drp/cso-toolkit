@@ -118,6 +118,14 @@ The suite is in `r/tests/testthat/`. CI also runs `R CMD check` on Ubuntu (R rel
 ```bash
 python -m pytest python/tests conformance/tests book/_scripts tools
 ```
+Install the package with every test dependency first, as CI does:
+
+```bash
+pip install -e "./python[yaml,excel,parquet,http,test]"
+```
+
+Without those packages, a test file that needs one skips, with a line naming the package to install. CI and `sh tools/check --full` set `CSO_STRICT_DEPS=1`, which turns that skip into an error, so a full run is either full or it fails.
+
 `python/tests/` is the package's suite, `conformance/tests/` tests the parity harness, `book/_scripts/` tests the handbook table generator, and `tools/` tests the version-stamp check. Two scripts under `python/tests/manual/` (a smoke test and the error-envelope check) are run by hand. They run their checks when imported, so `python/tests/conftest.py` keeps pytest from collecting them.
 #### Stata {.unnumbered .unlisted}
 ```stata

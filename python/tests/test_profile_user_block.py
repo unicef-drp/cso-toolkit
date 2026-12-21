@@ -18,7 +18,9 @@ import pytest
 
 import cso_toolkit as m
 
-pytest.importorskip("yaml")
+from cso_test_helpers import require_test_dep
+
+require_test_dep("yaml")
 
 
 def _run(tmp_path: Path, config, username: str = "tester", repo: str = "proj-x",
