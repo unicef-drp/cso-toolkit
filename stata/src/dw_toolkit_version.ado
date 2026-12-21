@@ -16,7 +16,7 @@
 cap program drop dw_toolkit_version
 program define   dw_toolkit_version, rclass
     syntax
-    local v "0.16.0"
+    local v "0.17.0"
     if ("$dw_verbose" != "0" | "$dw_debug" == "1") noi di as txt "{pstd}cso-toolkit `v'{p_end}"
     return local version "`v'"
 end

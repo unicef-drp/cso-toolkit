@@ -25,8 +25,8 @@ d report on CSV files (dw_generate_markdown_report,
 d dw_process_all_csv_files) and audit do-files for raw IO and network
 d commands (dw_test_scripts).
 d
-d Version: 0.16.0
-d Distribution-Date: 20261214
+d Version: 0.17.0
+d Distribution-Date: 20261221
 d License: MIT
 d
 d Author: UNICEF Chief Statistician Office
