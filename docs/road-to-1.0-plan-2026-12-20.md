@@ -65,6 +65,8 @@ Section 2 gives the evidence. Section 3 is the corrected sequence, with the hand
 
 ## 2. Corrections to #447 as written
 
+Applied to #447 on 21 December 2026, after v0.17.0: rows 1, 2, 7 and 15 as done; rows 3 to 6, 8, 11, 14, 16 and 18 by naming the decision each waits on; rows 9, 10, 12, 13 and 17 as written here. The changes to other issues are not made yet: #15's milestone and title (row 5), #334's banner and scope (row 6), the boxes of #363 and #320 (rows 8 and 11), Stata in #307 and #261 (rows 9 and 12), an issue for Stata's key check (row 10), and #338 and #340 rewritten to what remains (row 17).
+
 | # | What #447 says | What is true on `98f1cee` | Correction |
 |---|---|---|---|
 | 1 | "The plan is v0.16.0 (Stata parity), then v0.17.0 (the breaking clean-up)" | v0.16.0 shipped on 14 December. `develop` holds additive, R-only features: `dw_run()`, `dw_log_output()`, `dw_log_compare()`, `dw_indicator_register()`, plus the ILO fix. No file in the repository names v0.17.0. | State the order: v0.17.0 releases what is on `develop`; the breaking clean-up follows as v0.18.0. Renumbering costs nothing: the deprecation messages say "a later minor release". |
@@ -394,6 +396,8 @@ Updated with each pull request that carries out a step. Dates are in 2026.
 
 - #476 is fixed (#481): the run summary counts each kind of unverified finding. Step 1's row on ch. Running :204, :256 and ch. Profiles :538 is done with it.
 - #474 is fixed (#490): with `CSO_STRICT_DEPS=1`, which CI and `tools/check --full` set, a missing Python test dependency fails instead of skipping. Step 1's row on ch. Contributing is done with it.
+- **v0.17.0 is released** (21 December): tag `v0.17.0` at `main` 9db6329, preparation #492, release #494, parity certificate `bd6e738e178c`.
+- **#447 is rewritten** (21 December) with the corrections of section 2 and a status at its head.
 - #478 is open: the note in the parity case `use_blank_text_cell` still says Stata reads `NA` as text.
 - #479 corrected Part V of the handbook, the glossary and App. B. Line numbers in those files have moved; re-read each one before editing.
 
@@ -401,9 +405,9 @@ Updated with each pull request that carries out a step. Dates are in 2026.
 
 | Step | State |
 |---|---|
-| 0. Fix now | Done except what waits for decisions. Merged in #484: the handbook rows, the pull request numbers in `NEWS.md`, and `stata/field_check/README.md`. Merged in #488: cases for the three **none** cells, the rule that fails on one, `r/R/dw_run.R:185`, and the rows on ch. Parity :203 and ch. Versioning :167. Waiting: ch. Versioning :152 to :169 and ch. Vendoring :224 (decisions D2 and D6). #447 is renumbered when v0.17.0 is tagged (D1). |
-| 1. v0.17.0 | Cut on 21 December from `develop`: the version stamps, `NEWS.md` and the README row are in the preparation pull request. Not done, and free to follow the tag since they change no code: the rows on Intro :19 to :23, ch. Running and ch. Register (what v0.17.0 ships), ch. New repository :101, the Glossary entries and "Domain", App. C, ch. Versioning :133 and `coverage.json`. |
+| 0. Fix now | Done except what waits for decisions. Merged in #484: the handbook rows, the pull request numbers in `NEWS.md`, and `stata/field_check/README.md`. Merged in #488: cases for the three **none** cells, the rule that fails on one, `r/R/dw_run.R:185`, and the rows on ch. Parity :203 and ch. Versioning :167. Waiting: ch. Versioning :152 to :169 and ch. Vendoring :224 (decisions D2 and D6). #447 was renumbered and rewritten on 21 December. |
+| 1. v0.17.0 | Released on 21 December (#492, #494). Not done, and free to follow the tag since they change no code: the rows on Intro :19 to :23, ch. Running and ch. Register (what v0.17.0 ships), ch. New repository :101, the Glossary entries and "Domain", App. C, ch. Versioning :133 and `coverage.json`. |
 | 2. The gates that need people | Waits for decisions D2, D3, D6 and D7. |
-| 3. v0.18.0 | Not started. |
+| 3. v0.18.0 | Not started. Ready to build: 3e, `dw_compare()`'s keys (#455). Waiting: 3a on decision D4; 3b (#307) on one choice, reading caches written before it or asking for one refresh; 3c on a new issue; 3d on decision D9; 3f (#261) on the lead's decision. |
 | 4. The quiet cycle | Waits for decision D11. |
 | 5. v1.0.0 | Not started. |
