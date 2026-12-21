@@ -27,7 +27,7 @@ Most toolkit errors are *deliberate stops that protect reproducibility*, not bug
 | Mode-contract violation | `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_use:remote]`, `[cso_toolkit.dw_api]`, `[cso_toolkit.dw_set_collaboration]`, `[cso_toolkit.dw_collaboration]` | A session in the wrong role tried a forbidden action (reviewer writing canonical, reviewer reaching the network, reviewer changing the collaboration model), or, in a multi-producer project, a write would replace an output changed outside `dw_save()` or written by another user during the session (fix: reconcile, or `takeover = TRUE`). | IO contract, external-API contract, roles and modes (collaboration model) |
 | Unsupported / mismatched format | `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_use]` | A file extension the toolkit does not dispatch, or a format unavailable in the language sibling you are using. | IO contract |
 | API failure / blocked | `[cso_toolkit.dw_api]` | Reviewer-mode lockout with no cache, or a live HTTP failure (timeout, connection, non-2xx status). | External-API contract |
-| Integrity / `isid` failure | `[cso_toolkit.dw_isid]`, `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_stage]`, `[cso_toolkit.dw_verify_z]`, `[cso_toolkit.dw_fetch_inputs]`, `[cso_toolkit.dw_check_deposit]`, `[cso_toolkit.dw_provenance_read]`, `[cso_toolkit.dw_provenance_diff]` | Declared keys are not unique, two copies of a "frozen" artefact disagree by hash, a local input is missing from or differs from the deposit, or a provenance sidecar is missing or unreadable. | IO contract, staging, input deposit, run comparison |
+| Integrity / `isid` failure | `[cso_toolkit.dw_isid]`, `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_compare]`, `[cso_toolkit.dw_stage]`, `[cso_toolkit.dw_verify_z]`, `[cso_toolkit.dw_fetch_inputs]`, `[cso_toolkit.dw_check_deposit]`, `[cso_toolkit.dw_provenance_read]`, `[cso_toolkit.dw_provenance_diff]` | Declared keys are not unique or, in a comparison, not in both files, two copies of a "frozen" artefact disagree by hash, a local input is missing from or differs from the deposit, or a provenance sidecar is missing or unreadable. | IO contract, staging, input deposit, run comparison |
 | Vendor drift | `[cso-toolkit]` (sync log), `[cso_toolkit.cso_toolkit_pull]` | The vendored helper version trails the upstream tag pinned in the manifest. | Vintage-sync contract |
 
 ## 1. Mode-contract violation
@@ -210,7 +210,7 @@ The toolkit redacts secrets (tokens, keys) from caller keyword arguments before 
 
 ## 4. Integrity / `isid` failure
 
-This category protects the *content* of an artefact, not the *permission* to write it. Three sub-cases.
+This category protects the *content* of an artefact, not the *permission* to write it. Six sub-cases.
 
 ### `isid` uniqueness failure
 
@@ -258,6 +258,36 @@ In Stata, `dw_save` runs the check on its required `idvars()` and stops with err
 ```
 
 `dw_isid` is also callable on its own as a pre-flight check (`dw_isid(df, keys)`; in Stata, `dw_isid <keys>`, error 459), and that standalone path raises the `[cso_toolkit.dw_isid]` envelope above. Stata words it `<N> duplicate observation(s) on key (<keys>)`, with its own `Fix:` line. Either way the fix is the same: the duplicates are real — collapse, de-duplicate, or widen the key set so the declared keys truly identify a row. The printed sample tells you *which* keys collide.
+
+### Comparison keys (`dw_compare`)
+
+`dw_compare` joins the two sides on `by` (`idvars()` in Stata). When a key column is missing from either side, or a key is on more than one row, that join would pair rows that are not the same, so the call stops before comparing anything ([#455](https://github.com/unicef-drp/cso-toolkit/issues/455)). R and Python fold the keys first, as they do for the comparison, so `"NA"` and `""` are one key value. R's message:
+
+```text
+[cso_toolkit.dw_compare] the `by` columns are not all in both files:
+ missing from the reference: <columns>
+ columns of current: <up to eight names>
+ columns of the reference: <up to eight names>
+ Why: a key without them would match rows that are not the same (#455).
+ Fix: pass in `by` the columns that identify a row in both files.
+
+[cso_toolkit.dw_compare] the `by` keys are not unique:
+ in current, 1 row repeats a key; for example REF_AREA = "AAA", TIME_PERIOD = "2020" is on 2 rows
+ Why: with a key on several rows, the join pairs each of them with each row of that key on the other side, so the counts are wrong, and on a large file the join can run out of memory (#455).
+ Fix: add to `by` the columns that tell those rows apart (dw_isid() checks a key), or remove the repeated rows.
+```
+
+Python raises `ValueError` with the same text, indented by two spaces. An empty `by` stops too, with the message that no `by` columns were given. Stata stops with error 198 on a missing column and with `isid`'s error 459 on a repeated key:
+
+```text
+[cso_toolkit.dw_compare] idvars() [<columns>] not found in reference. Its columns: <names>.
+  Fix: pass id variables that are in both files.
+
+[cso_toolkit.dw_compare] idvars [<keys>] do not uniquely identify current.
+  Fix: add the variables that make a row unique to idvars(), or remove the duplicate rows.
+```
+
+Stata checks the values as stored, and its `isid` also stops on a key with a missing value; R and Python accept one such row. In an R project conductor, `dw_log_compare()` runs the same check before it compares, so the run goes on and the comparison is recorded as one that could not be checked.
 
 ### Frozen-copy / staging integrity (`dw_stage`)
 
