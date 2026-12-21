@@ -126,6 +126,13 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Changed
 
+- **A public function with no parity case now fails the checks (PR #488).** Each
+  public function must have, in each language that has it, a case that
+  checks it or a gap that a case registers. `sh tools/docs-tables`, and so
+  `sh tools/check`, now stops while one has neither, and names it. The
+  function table can no longer show a cell reading **none**. This holds
+  the parity gate of #447 on every commit.
+
 - **The parity certificate runs Stata out of sight on Windows (PR #451).** Batch
   Stata opens a window, and each `shell` it runs (the hasher, the clock,
   git) flashes a console window, so a certificate run kept taking the
@@ -145,6 +152,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   default method is the unweighted mean. It also covers the old names.
 
 ### Fixed
+
+- **Three functions added in v0.16.0 had no parity case (#447, PR #488).**
+  Stata's `dw_api_fetch`, and `dw_require_no_api` in R and Python, were
+  checked by no case, because the case `reviewer_refuses_api` still said
+  "Stata has no dw_api_fetch" and ran a different function in Stata. It
+  now runs `dw_api_fetch` in all three languages, and a new case,
+  `reviewer_guard_refuses`, runs `dw_require_no_api` in all three: it
+  stops a reviewer session and lets a producer session go on. Also, the
+  reason `dw_run(action = "check")` gives for not being available no
+  longer says it "comes with the indicator register", which has merged.
 
 - **The handbook is corrected where it had fallen behind, ahead of the
   road to 1.0 (#447, PR #484).** The first step of the plan in

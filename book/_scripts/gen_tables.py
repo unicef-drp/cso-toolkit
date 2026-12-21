@@ -5,6 +5,9 @@
     sh tools/docs-tables --check    fail if book/_generated/ is stale or the
                                     coverage notes disagree with the code
 
+Both fail when a language has a public function that no parity case checks
+and no case registers as a gap (a **none** cell in parity-functions.md).
+
 Reads, without running R, Python or Stata:
 - r/NAMESPACE (R exports), python/src/__init__.py (__all__), stata/src/*.ado;
 - the API dispatch tables in r/R/dw_api.R and python/src/dw_api.py;
@@ -488,6 +491,26 @@ def surface_errors(cs: list) -> list:
     return errs
 
 
+def parity_none_cells(sections, cells, cs: list, extra_ids: set) -> list:
+    """(function, language) pairs a language has but no case checks and no gap registers."""
+    have = all_exports()
+    surf = {c["id"]: {lg: [canonical(n, have[lg]) for n in names]
+                      for lg, names in case_surface(c).items()} for c in cs}
+    out = []
+    for sec in sections:
+        for row in sec["rows"]:
+            if row in extra_ids:
+                continue
+            for lg in LANGS:
+                if not cells[row][lg].startswith("Yes"):
+                    continue
+                named = any(row in surf[c["id"]].get(lg, []) and (lg in c.get("languages", []) or lg in c.get("gaps", {}))
+                            for c in cs)
+                if not named:
+                    out.append((row, lg))
+    return out
+
+
 def render_parity_functions(sections, cells, cs: list, extra_ids: set) -> str:
     """One row per public function: the cases that check it, in each language."""
     have = all_exports()
@@ -524,8 +547,8 @@ def render_parity_functions(sections, cells, cs: list, extra_ids: set) -> str:
     lines.append("")
     lines.append("Functions with at least one case: " + "; ".join(
         f"{LANG_NAME[lg]} {covered[lg]} of {total[lg]}" for lg in LANGS) + ". "
-        "A dash means the language does not have the function; **none** means it has it, "
-        "but no case checks it there yet.")
+        "A dash means the language does not have the function. A cell with neither a case nor a gap "
+        "would read **none**; the table is not built while one remains.")
     internal = [c for c in cs if not any(surf[c["id"]].values())]
     if internal:
         lines.append("")
@@ -594,6 +617,10 @@ def build() -> tuple:
         files["function-index.md"] = render_index(sections, cells, notes, errors)
         files["parity-functions.md"] = render_parity_functions(
             sections, cells, cs, set(notes.get("extra_rows", {})))
+        for row, lg in parity_none_cells(sections, cells, cs, set(notes.get("extra_rows", {}))):
+            errors.append(f"`{row}` has no parity case and no registered gap in {LANG_NAME[lg]}. "
+                          f"Name it in the `surface` of a case in conformance/cases/ that {LANG_NAME[lg]} "
+                          f"runs, or register the gap in that case's `gaps`.")
     files["api-keys.md"] = render_api(api_keys(), notes, errors)
     files["audit-rules.md"] = render_rules(audit_rules())
     files["parity-cases.md"] = render_cases(cs)

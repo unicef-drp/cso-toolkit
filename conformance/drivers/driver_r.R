@@ -1180,6 +1180,16 @@ cases <- list(
 		out_json(list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e)), id)
 	},
 
+	reviewer_guard_refuses = function(id) {
+		set_state(dw_mode = "reviewer")
+		e <- tryCatch({dw_require_no_api(context = "certify"); NULL}, error = identity)
+		set_state(dw_mode = "producer")
+		passes <- !inherits(tryCatch(dw_require_no_api(context = "certify"), error = identity), "error")
+		plain()
+		out_json(list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e),
+		              producer_passes = passes), id)
+	},
+
 	provenance_sidecar = function(id) {
 		plain()
 		x <- as.data.frame(dw_use(fx("indicators.csv")))

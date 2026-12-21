@@ -182,7 +182,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	if (identical(action, c("export", "load", "plan"))) action <- "export"
 	if (identical(action, "check")) {
 		.dw_run_stop("action = \"check\" is not available yet.",
-		             why = "the check of scripts, deposit, plan and register comes with the indicator register (#462).",
+		             why = "the check of scripts, deposit, plan and register is a later step of #462.",
 		             fix = "use action = \"plan\" to check the plan and list what would run.")
 	}
 	if (!is.character(action) || length(action) != 1L || !(action %in% c("export", "load", "plan"))) {
