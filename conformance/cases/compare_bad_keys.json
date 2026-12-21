@@ -1,0 +1,31 @@
+{
+  "id": "compare_bad_keys",
+  "title": "dw_compare refuses, with the envelope, a by column missing from a side and keys that repeat on either side",
+  "surface": [
+    "dw_compare"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "compare_reference.csv",
+    "compare_current.csv",
+    "duplicate_keys.csv"
+  ],
+  "expect": {
+    "unique_ok": true,
+    "missing_by_refused": true,
+    "missing_by_envelope": true,
+    "missing_by_named": true,
+    "dup_current_refused": true,
+    "dup_current_envelope": true,
+    "dup_reference_refused": true,
+    "dup_reference_envelope": true
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The keys are REF_AREA and TIME_PERIOD. missing_by passes NO_SUCH_KEY as a second key; named is whether the message names it. duplicate_keys.csv repeats AAA 2020, and is the current side, then the reference side, against the other compare file. Until #455, R and Python left a missing key column out of the key and joined repeated keys many to many; Stata refused both already. Stata also refuses a single missing key value, which R and Python accept as dw_isid does; that difference is left to the issue on Stata's key check and is not tested here.",
+  "gaps": {},
+  "divergences": {}
+}

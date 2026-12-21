@@ -29,7 +29,10 @@ warns ("nothing loaded to compare").}
 unreadable reference (a first producer deposit -- nothing in Teams/Z yet)
 is treated as empty with a warning, not an error.}
 
-\item{by}{Character vector of key columns.}
+\item{by}{Character vector of key columns. Each must be in both sides,
+and together they must identify the rows of each side after the
+folding above; one row whose keys are all empty is a key like any
+other. Otherwise the comparison stops (see Errors).}
 
 \item{value_cols}{Character vector of columns to value-compare. Default
 `NULL` (= all non-key columns present on both sides).}
@@ -81,6 +84,14 @@ canonical deposit, so `dw_compare(sandbox_path, canonical_path)` would
 read the deposit twice and report a false `0 changed`), stops with a
 `[cso_toolkit.dw_compare]` envelope (#111). Pass `current` as an
 in-memory data frame.
+
+Also stops, with the same envelope, when a `by` column is missing from
+either side (it names the column and lists each side's columns), and
+when the `by` keys are not unique in either side (it names the side,
+how many rows repeat a key and one such key). Until #455 a missing
+column was left out of the key without a message, and repeated keys
+were joined many to many, which can match rows that are not the same
+and outgrow the memory.
 }
 
 \examples{

@@ -12,8 +12,8 @@
 # and counts. Two differences, both on purpose:
 #   - the messages carry the toolkit's envelope, with Why and Fix lines;
 #   - dw_log_compare() does not compare on `by` columns that are missing from
-#     a side, or on keys that are not unique, which dw_compare() does not
-#     check (#455). It records a comparison that could not be made instead.
+#     a side, or on keys that are not unique (#455). It records a comparison
+#     that could not be made instead; dw_compare() itself now stops on both.
 # One addition: dw_log_compare(indicators = ) compares only the indicators a
 # partial run made, so it does not report the others as removed
 # (DW-Production #447, point 3).
@@ -408,59 +408,6 @@ dw_log_output <- function(path, note = "", compare = TRUE, verbose = NULL, debug
 # dw_log_compare
 # ============================================================================
 
-#' What is wrong with the `by` keys, if anything (#455)
-#'
-#' Every `by` column must be in both sides, and the keys must be unique in
-#' each, after the folding [dw_compare()] applies (text, trimmed, the empty
-#' equivalents made `""`), since that is what it joins on. A side that is
-#' still a path (it could not be read here) is left to [dw_compare()].
-#'
-#' @param current,reference A data frame, or a path.
-#' @param by The key columns, or `NULL` when none was given.
-#' @return `NULL`, or a list with `what`, `lines`, `why` and `fix`.
-#' @keywords internal
-#' @noRd
-.dw_log_keys_problem <- function(current, reference, by) {
-	if (!is.character(by) || !length(by) || anyNA(by) || !all(nzchar(by))) {
-		return(list(what = "no `by` columns were given", lines = character(0),
-		            why = "a comparison needs the columns that identify a row.",
-		            fix = "pass `by`, the key columns of the output, such as c(\"REF_AREA\", \"INDICATOR\", \"TIME_PERIOD\")."))
-	}
-	sides <- list(current = current, "the reference" = reference)
-	sides <- sides[vapply(sides, is.data.frame, logical(1))]
-	gone <- lapply(sides, function(x) setdiff(by, names(x)))
-	gone <- gone[lengths(gone) > 0]
-	if (length(gone)) {
-		return(list(what = "the `by` columns are not all in both files",
-		            lines = sprintf("missing from %s: %s", names(gone), vapply(gone, paste, "", collapse = ", ")),
-		            why = "dw_compare() would leave them out of the key and join on the rest, so rows that are not the same would be matched (#455).",
-		            fix = "pass in `by` the columns that identify a row in both files."))
-	}
-	fold <- function(z) {
-		z <- trimws(as.character(z))
-		z[is.na(z) | z %in% c("NA", "N/A", "NULL", ".")] <- ""
-		z
-	}
-	lines <- character(0)
-	for (s in names(sides)) {
-		x <- sides[[s]]
-		cols <- lapply(by, function(b) fold(x[[b]]))
-		keys <- do.call(paste, c(cols, sep = "\037"))
-		dup <- duplicated(keys)
-		n <- sum(dup)
-		if (!n) next
-		i <- which(dup)[1]
-		example <- paste(sprintf("%s = \"%s\"", by, vapply(cols, `[`, "", i)), collapse = ", ")
-		lines <- c(lines, sprintf("in %s, %s; for example %s is on %d rows", s,
-		                          if (n == 1L) "1 row repeats a key" else sprintf("%d rows repeat a key", n),
-		                          example, sum(keys == keys[i])))
-	}
-	if (!length(lines)) return(NULL)
-	list(what = "the `by` keys are not unique", lines = lines,
-	     why = "with a key on several rows, the join pairs each of them with each row of that key on the other side, so the counts are wrong, and on a large file the join can run out of memory (#455).",
-	     fix = "add to `by` the columns that tell those rows apart (dw_isid() checks a key), or remove the repeated rows.")
-}
-
 #' What stops a comparison of some indicators only, if anything
 #'
 #' The rows of the indicators are picked by `indicator_col` in each side, so
@@ -529,10 +476,11 @@ dw_log_output <- function(path, note = "", compare = TRUE, verbose = NULL, debug
 #' comparison would report no change (#111). `reference` is read with
 #' [dw_use()], as [dw_compare()] reads it.
 #'
-#' Unlike [dw_compare()], which leaves out of the key a `by` column that one
-#' side lacks and does not check that the keys are unique, this function
-#' compares nothing in either case (#455): on such keys the join matches rows
-#' that are not the same, and its result can grow past the memory.
+#' A `by` column that one side lacks, or keys that are not unique, make
+#' [dw_compare()] stop (#455): on such keys the join matches rows that are
+#' not the same, and its result can grow past the memory. This function
+#' checks the same two things first, and records the comparison as failed
+#' instead of stopping, so the run goes on.
 #'
 #' A run that makes only some of the indicators in the deposit, such as a
 #' sector conductor run for one indicator, passes their codes in
@@ -705,7 +653,7 @@ dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
 			if (n_out) sprintf("; the other %d %s not compared", n_out, if (n_out == 1L) "was" else "were") else "",
 			if (length(codes) > n_in) sprintf("; %d more not in the reference", length(codes) - n_in) else "")
 	}
-	keys <- .dw_log_keys_problem(cur_in, ref_in, if (missing(by)) NULL else by)
+	keys <- .dw_compare_keys_problem(cur_in, ref_in, if (missing(by)) NULL else by)
 	if (!is.null(keys)) return(refuse(keys))
 	res <- tryCatch(
 		dw_compare(current = cur_in, reference = ref_in, by = by,

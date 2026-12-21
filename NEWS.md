@@ -6,6 +6,37 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Migration notes
+
+- **Callers of `dw_compare()` in R and Python:** a `by` column missing
+  from either side, or a key on more than one row, now stops the call
+  with an error that names the columns or the repeated key (#455).
+  Before, a missing column was dropped from the key, and repeated keys
+  were joined many to many, so the counts were wrong. A script that
+  compares files whose keys may not identify the rows should check them
+  first with `dw_isid()`, or add to `by` the columns that tell the rows
+  apart. Stata's `dw_compare` refused both already, and
+  `dw_log_compare()` already recorded such a comparison as not made.
+- **Python's `by` as a string:** `dw_compare(..., by="REF_AREA")` now
+  means that one column, as in R. Before, each letter was read as a
+  column name, and the call stopped unless one of them was.
+
+### Changed
+
+- **`dw_compare()` stops on a missing or repeated key (R + Python; #455, PR #498).
+  Breaking.** Every `by` column must be in both sides, and the keys must
+  identify the rows of each side after the folding the comparison
+  already does, so `"NA"` and `""` are one key value. One row with an
+  empty key is accepted, as `dw_isid()` accepts it. The message names
+  the missing columns and both sides' columns, or the side, the number
+  of repeated rows and one key with its count. The check is the one
+  `dw_log_compare()` ran, moved into `dw_compare()`; `dw_log_compare()`
+  still checks first, so a run goes on and records the comparison as
+  not made. Parity case `compare_bad_keys` checks all three languages.
+  Stata still stops on a single missing key value, which R and Python
+  accept; that is left to v0.18.0. The IO chapter, the run chapter and
+  Appendix C say so.
+
 ### Fixed
 
 - **The parity case for blank text cells checks the `NA` cell too (#478, PR #496).**

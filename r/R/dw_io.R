@@ -2710,6 +2710,66 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 # dw_compare -- generalised compare-vs-canonical (lifted from nt/5b)
 # ============================================================================
 
+# The folding dw_compare() applies to every column the two sides share
+# before it joins them: text, trimmed, and the empty equivalents made "".
+# Its keys are checked on the same folded values (#455).
+.dw_compare_fold <- function(v) {
+	v <- trimws(as.character(v))
+	v[is.na(v) | v %in% c("NA", "N/A", "NULL", ".")] <- ""
+	v
+}
+
+#' What is wrong with the `by` keys of a comparison, if anything (#455)
+#'
+#' Every `by` column must be in both sides, and the keys must be unique in
+#' each after the folding [dw_compare()] applies, since that is what it
+#' joins on. One row whose keys are all empty is a key like any other; two
+#' such rows repeat it. A side that is not a data frame (a path that could
+#' not be read) is not checked. [dw_compare()] stops on a problem;
+#' [dw_log_compare()] records it and goes on.
+#'
+#' @param current,reference A data frame, or a path.
+#' @param by The key columns, or `NULL` when none was given.
+#' @return `NULL`, or a list with `kind` (`"no_by"`, `"missing"` or
+#'   `"duplicated"`), `what`, `lines`, `why` and `fix`.
+#' @keywords internal
+#' @noRd
+.dw_compare_keys_problem <- function(current, reference, by) {
+	if (!is.character(by) || !length(by) || anyNA(by) || !all(nzchar(by))) {
+		return(list(kind = "no_by", what = "no `by` columns were given", lines = character(0),
+		            why = "a comparison needs the columns that identify a row.",
+		            fix = "pass `by`, the key columns of the output, such as c(\"REF_AREA\", \"INDICATOR\", \"TIME_PERIOD\")."))
+	}
+	sides <- list(current = current, "the reference" = reference)
+	sides <- sides[vapply(sides, is.data.frame, logical(1))]
+	gone <- lapply(sides, function(x) setdiff(by, names(x)))
+	gone <- gone[lengths(gone) > 0]
+	if (length(gone)) {
+		return(list(kind = "missing", what = "the `by` columns are not all in both files",
+		            lines = sprintf("missing from %s: %s", names(gone), vapply(gone, paste, "", collapse = ", ")),
+		            why = "a key without them would match rows that are not the same (#455).",
+		            fix = "pass in `by` the columns that identify a row in both files."))
+	}
+	lines <- character(0)
+	for (s in names(sides)) {
+		x <- sides[[s]]
+		cols <- lapply(by, function(b) .dw_compare_fold(x[[b]]))
+		keys <- do.call(paste, c(cols, sep = "\037"))
+		dup <- duplicated(keys)
+		n <- sum(dup)
+		if (!n) next
+		i <- which(dup)[1]
+		example <- paste(sprintf("%s = \"%s\"", by, vapply(cols, `[`, "", i)), collapse = ", ")
+		lines <- c(lines, sprintf("in %s, %s; for example %s is on %d rows", s,
+		                          if (n == 1L) "1 row repeats a key" else sprintf("%d rows repeat a key", n),
+		                          example, sum(keys == keys[i])))
+	}
+	if (!length(lines)) return(NULL)
+	list(kind = "duplicated", what = "the `by` keys are not unique", lines = lines,
+	     why = "with a key on several rows, the join pairs each of them with each row of that key on the other side, so the counts are wrong, and on a large file the join can run out of memory (#455).",
+	     fix = "add to `by` the columns that tell those rows apart (dw_isid() checks a key), or remove the repeated rows.")
+}
+
 #' Compare a current dataset against a reference (added / removed / changed)
 #'
 #' Three-way comparison of two data frames keyed on `by`, returning the
@@ -2727,7 +2787,10 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' @param reference Data frame or character path. The "old" side. A missing or
 #'   unreadable reference (a first producer deposit -- nothing in Teams/Z yet)
 #'   is treated as empty with a warning, not an error.
-#' @param by Character vector of key columns.
+#' @param by Character vector of key columns. Each must be in both sides,
+#'   and together they must identify the rows of each side after the
+#'   folding above; one row whose keys are all empty is a key like any
+#'   other. Otherwise the comparison stops (see Errors).
 #' @param value_cols Character vector of columns to value-compare. Default
 #' `NULL` (= all non-key columns present on both sides).
 #' @param numeric_value_cols Subset of `value_cols` to treat as numeric
@@ -2755,6 +2818,14 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' read the deposit twice and report a false `0 changed`), stops with a
 #' `[cso_toolkit.dw_compare]` envelope (#111). Pass `current` as an
 #' in-memory data frame.
+#'
+#' Also stops, with the same envelope, when a `by` column is missing from
+#' either side (it names the column and lists each side's columns), and
+#' when the `by` keys are not unique in either side (it names the side,
+#' how many rows repeat a key and one such key). Until #455 a missing
+#' column was left out of the key without a message, and repeated keys
+#' were joined many to many, which can match rows that are not the same
+#' and outgrow the memory.
 #'
 #' @seealso [dw_use()] (used to materialise the inputs when paths are
 #' supplied); [dw_merge()] for a Stata-style join with cardinality
@@ -2856,16 +2927,23 @@ dw_compare <- function(current, reference,
 	if (is.null(reference) && is.data.frame(current)) reference <- current[0, , drop = FALSE]
 
 	common <- intersect(names(current), names(reference))
-	by <- by[by %in% common]
-	if (length(by) == 0) {
-		cur_cols <- paste(utils::head(names(current), 8), collapse = ", ")
-		if (length(names(current)) > 8) cur_cols <- paste0(cur_cols, "...")
-		ref_cols <- paste(utils::head(names(reference), 8), collapse = ", ")
-		if (length(names(reference)) > 8) ref_cols <- paste0(ref_cols, "...")
-		stop(sprintf(
-			"[cso_toolkit.dw_compare] No `by` columns are present in both sides.\n Current columns: %s\n Reference columns: %s\n Fix: pass at least one column name that appears in BOTH data frames as a join key.",
-			cur_cols, ref_cols
-		), call. = FALSE)
+	# Every `by` column in both sides, and keys that identify the rows of each:
+	# a column left out, or a key on several rows, would match rows that are not
+	# the same, and a many-to-many join can outgrow the memory (#455).
+	kp <- .dw_compare_keys_problem(current, reference, if (missing(by)) NULL else by)
+	if (!is.null(kp)) {
+		lines <- kp$lines
+		if (identical(kp$kind, "missing")) {
+			cols_of <- function(x) {
+				n <- names(x)
+				paste0(paste(utils::head(n, 8), collapse = ", "), if (length(n) > 8) ", ..." else "")
+			}
+			lines <- c(lines, sprintf("columns of current: %s", cols_of(current)),
+			           sprintf("columns of the reference: %s", cols_of(reference)))
+		}
+		stop(sprintf("[cso_toolkit.dw_compare] %s%s\n Why: %s\n Fix: %s", kp$what,
+		             if (length(lines)) paste0(":\n ", paste(lines, collapse = "\n ")) else ".",
+		             kp$why, kp$fix), call. = FALSE)
 	}
 	value_cols <- if (is.null(value_cols)) setdiff(common, by) else value_cols[value_cols %in% common]
 	numeric_value_cols <- intersect(numeric_value_cols, value_cols)
@@ -2874,13 +2952,8 @@ dw_compare <- function(current, reference,
 	 label, nrow(current), nrow(reference),
 	 paste(by, collapse = ", "), paste(value_cols, collapse = ", ")), v = v)
 
-	norm <- function(v) {
-		v <- trimws(as.character(v))
-		v[is.na(v) | v %in% c("NA", "N/A", "NULL", ".")] <- ""
-		v
-	}
-	current <- dplyr::mutate(current, dplyr::across(dplyr::all_of(common), norm))
-	reference <- dplyr::mutate(reference, dplyr::across(dplyr::all_of(common), norm))
+	current <- dplyr::mutate(current, dplyr::across(dplyr::all_of(common), .dw_compare_fold))
+	reference <- dplyr::mutate(reference, dplyr::across(dplyr::all_of(common), .dw_compare_fold))
 
 	added <- dplyr::anti_join(current, reference, by = by)
 	removed <- dplyr::anti_join(reference, current, by = by)
