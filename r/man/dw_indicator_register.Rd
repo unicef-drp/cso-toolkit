@@ -254,8 +254,9 @@ res$kind
 unlink(d, recursive = TRUE)
 }
 \seealso{
-\code{\link[=dw_log_output]{dw_log_output()}} and \code{\link[=dw_log_compare]{dw_log_compare()}}, the run's records;
-\code{\link[=dw_root]{dw_root()}} for the profile's folders. The handbook chapter "The
+\code{\link[=dw_indicator_register_seed]{dw_indicator_register_seed()}}, to write a sector's deep dives
+from a reference; \code{\link[=dw_log_output]{dw_log_output()}} and \code{\link[=dw_log_compare]{dw_log_compare()}}, the run's
+records; \code{\link[=dw_root]{dw_root()}} for the profile's folders. The handbook chapter "The
 indicator register" and \verb{templates/metadata/} in the toolkit, with a
 schema to start from and a README for the owners.
 }

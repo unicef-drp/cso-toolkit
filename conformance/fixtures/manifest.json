@@ -117,8 +117,8 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 33495,
-      "sha256": "5e6f3ce72135a51c356844d95b88d33ef12fed2c74e51c2b70e24af3fd6eb416",
+      "bytes": 33702,
+      "sha256": "0c6abb8a4e9ab741801d1c55bcc1245421a71ec7af8e69827f998f7fe319fc1d",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/deposit_fetch_inputs.csv": {
@@ -190,6 +190,36 @@
       "bytes": 69,
       "sha256": "a877d8d8f75b2a04c7f701f03ffaa02a23cb4f6a50dca75172f54fe5eb36a829",
       "about": "BB_ONE's deep dive: a definition that differs from RDM's."
+    },
+    "indicator_register_seed/reference/codelist.csv": {
+      "bytes": 252,
+      "sha256": "b91362a06463459dd566310c6ccf4b88ea10dab92ab9e345d8ffe552ac41d12d",
+      "about": "The seed register's codelist: names, and a CUSTODIAN column that one deep-dive field is compared with, so that a seed from rdm leaves it alone and a seed from the codelist writes only it."
+    },
+    "indicator_register_seed/reference/rdm_indicators.yml": {
+      "bytes": 1364,
+      "sha256": "af71963fd400f1b55a7e03ba5836bb8062d806da76e958b0516b404b6a87eb3c",
+      "about": "The seed register's RDM reference: AA_FULL fills every seeded field (quotes, a backslash, non-ASCII, two lines, a list, a date, a whole number, a boolean), AA_PART some (a cut definition, 'Yes', a type outside the allowed values, 0 for false), AA_EMPTY none, AA_KEPT has a deep dive already."
+    },
+    "indicator_register_seed/register/_schema.yml": {
+      "bytes": 1592,
+      "sha256": "41cacea2f7e39e6a904ec99767a4f9025d87d6757ce55752f51afb52b4918356",
+      "about": "A schema for dw_indicator_register_seed(): deep-dive fields of each type compared with rdm, one compared with the codelist, and a master field compared with rdm, which a seed never writes."
+    },
+    "indicator_register_seed/register/aa.yml": {
+      "bytes": 620,
+      "sha256": "72d297bba5b5146ce7c85cef9fd0220900e33b8717a1e6448499ffc62e335fa3",
+      "about": "The seeded sector's master: a code the reference fills fully (AA_FULL), partly (AA_PART), not at all (AA_EMPTY), one with a deep dive (AA_KEPT) and one the reference does not have (AA_NONE)."
+    },
+    "indicator_register_seed/register/aa/AA_KEPT.yml": {
+      "bytes": 54,
+      "sha256": "5c704788eb591eb642573751d64c6ca384ed05c88005d56dedb162fb1dc5c297",
+      "about": "A deep dive that exists before the seed, with the owners' own definition: kept unless overwrite = TRUE."
+    },
+    "indicator_register_seed/register/bb.yml": {
+      "bytes": 169,
+      "sha256": "7ed4191f46565dcf0b008bfbcd748a6b2cd1ff237e65bbc51debf1eb5ba17865",
+      "about": "A second sector master with no deep-dive folder: a seed of aa does not touch it, and a seed of bb makes the folder."
     },
     "indicators.csv": {
       "bytes": 280,

@@ -24,6 +24,12 @@
 # schema's `enforcement:` sets that kind to error, or strict = TRUE makes
 # every kind an error for one call (D18).
 #
+# dw_indicator_register_seed() (#500) writes a sector's deep dives from a
+# reference (RDM by default): the deep-dive fields whose `compare:` names
+# it, copied as they are, so that the register starts the same as the
+# published copy and its owners keep the files from then on. It writes only
+# register/<sector>/, and never replaces a deep dive unless asked.
+#
 # Kinds made here: register_files, required_fields, allowed_values, codelist,
 # downstream and generated, and plan_register when dw_run() reads the
 # register with its run plan. The schema also names deposit, after_export
@@ -2184,8 +2190,9 @@
 #'   have not changed);
 #' * `dir`: the metadata folder.
 #'
-#' @seealso [dw_log_output()] and [dw_log_compare()], the run's records;
-#'   [dw_root()] for the profile's folders. The handbook chapter "The
+#' @seealso [dw_indicator_register_seed()], to write a sector's deep dives
+#'   from a reference; [dw_log_output()] and [dw_log_compare()], the run's
+#'   records; [dw_root()] for the profile's folders. The handbook chapter "The
 #'   indicator register" and `templates/metadata/` in the toolkit, with a
 #'   schema to start from and a README for the owners.
 #' @examples
@@ -2269,4 +2276,426 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 	}
 	invisible(list(register = x$register, findings = x$findings, completeness = x$completeness,
 	               differences = x$differences, uses = x$uses, counts = x$counts, written = written, dir = dir))
+}
+
+# ============================================================================
+# Seeding the deep dives from a reference (#500)
+# ============================================================================
+
+#' The deep-dive fields a reference seeds: those whose `compare:` names it
+#'
+#' @return The fields, in the schema's order, each with `column`: the
+#'   reference's column it is compared with (the first, if it names two).
+#' @keywords internal
+#' @noRd
+.dw_reg_seed_fields <- function(sch, reference) {
+	out <- list()
+	for (f in sch$fields) {
+		if (f$file != "deep_dive") next
+		for (target in f$compare) {
+			rc <- .dw_reg_ref_col(target)
+			if (!is.null(rc) && rc[1] == reference) {
+				f$column <- rc[2]
+				out[[f$path]] <- f
+				break
+			}
+		}
+	}
+	out
+}
+
+#' A reference's value as a YAML scalar of its field's type
+#'
+#' @param s The reference's text, trimmed and set.
+#' @param f The field.
+#' @return `list(yaml)`: the scalar as the deep dive writes it (a text in
+#'   double quotes with JSON's escapes, which YAML reads the same; a boolean
+#'   as true or false; a whole number in digits; a date as quoted text); or
+#'   `list(problem)`: words for the error.
+#' @keywords internal
+#' @noRd
+.dw_reg_seed_scalar <- function(s, f) {
+	switch(f$type,
+		logical = {
+			l <- .dw_reg_logical(s, numeric = TRUE)
+			if (is.na(l)) list(problem = "does not read as true or false") else list(yaml = if (l) "true" else "false")
+		},
+		integer = {
+			i <- if (grepl("^[+-]?[0-9]+$", s)) suppressWarnings(as.integer(s)) else NA_integer_
+			if (is.na(i)) list(problem = "is not a whole number") else list(yaml = as.character(i))
+		},
+		date = {
+			ok <- grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", s) && !is.na(as.Date(s, format = "%Y-%m-%d", optional = TRUE))
+			if (ok) list(yaml = .dw_reg_json_str(s)) else list(problem = "is not a date written YYYY-MM-DD")
+		},
+		list(yaml = .dw_reg_json_str(s)))
+}
+
+#' A deep dive's lines: its fields nested by path, in the schema's order
+#'
+#' @param items A list, in the schema's order, each with `seg` (the field's
+#'   path, split at its dots) and either `yaml` (its value) or `note` (why it
+#'   is not set, written as a comment where the value would be).
+#' @keywords internal
+#' @noRd
+.dw_reg_seed_body <- function(items, depth = 0L) {
+	pad <- strrep("  ", depth)
+	out <- character(0)
+	for (h in unique(vapply(items, function(it) it$seg[1], ""))) {
+		mine <- Filter(function(it) it$seg[1] == h, items)
+		if (length(mine[[1]]$seg) == 1L) {
+			# A path is a field or holds fields, never both: one item here.
+			it <- mine[[1]]
+			out <- c(out, if (!is.null(it$yaml)) paste0(pad, h, ": ", it$yaml)
+			              else paste0(pad, "# ", strwrap(paste0(h, ": ", it$note), width = 76L - nchar(pad))))
+		} else {
+			out <- c(out, paste0(pad, h, ":"),
+			         .dw_reg_seed_body(lapply(mine, function(it) { it$seg <- it$seg[-1L]; it }), depth + 1L))
+		}
+	}
+	out
+}
+
+#' A seeded deep dive's header: what it is, where its values come from, and
+#' who keeps it
+#' @keywords internal
+#' @noRd
+.dw_reg_seed_header <- function(code, name, ref, day) {
+	txt <- c(
+		sprintf("The deep dive of %s%s: how it is described, and how it reports on results.",
+		        code, if (is.na(name)) "" else sprintf(" (%s)", name)),
+		sprintf(paste0("Seeded on %s by dw_indicator_register_seed() from the reference %s (%s), its record for %s: ",
+		               "each value below is the reference's, copied as it is."), day, ref$name, ref$file, code),
+		paste0("The sector's owners keep this file from here on: a value changed here and not yet in the reference ",
+		       "shows in generated/downstream_differences.csv, from which the published copy is brought up to date."))
+	c("# yaml-language-server: $schema=../../generated/register.schema.json",
+	  paste0("# ", unlist(lapply(txt, strwrap, width = 76L))))
+}
+
+#' Seed a sector's deep dives from a reference
+#'
+#' Writes a deep dive, `register/<sector>/<CODE>.yml`, for each code of a
+#' sector's master that a reference (by default RDM, `reference/` holding a
+#' frozen copy) has, with the values the register compares with that
+#' reference. After the seed, the register's `downstream` check finds no
+#' difference on the fields copied: the published copy and the register
+#' start the same, and the sector's owners keep the deep dives from then on.
+#'
+#' **Which values.** The fields are the deep-dive fields whose `compare:` in
+#' `register/_schema.yml` names the reference (`compare: rdm.definition`
+#' seeds `metadata.definition` from the reference's `definition` column), in
+#' the schema's order; a master's field is never written. For each code, a
+#' value is copied when the reference sets it:
+#' * a text as it is, in double quotes with JSON's escapes, so that `2.2`,
+#'   `1.10` and `Yes` stay the texts written and a line break or a quote
+#'   survives; a list in a YAML reference is its items joined with `"; "`, as
+#'   the register compares it;
+#' * a `logical` field as `true` or `false` (the reference may write `1` and
+#'   `0`), an `integer` field in digits, a `date` field as `"YYYY-MM-DD"`;
+#' * a text that ends in `"..."` or an ellipsis is cut short: it is not
+#'   copied, and a comment where it would be says so, for the owners to set
+#'   it from the full text.
+#'
+#' A value outside a field's `values:` is copied as it is; the register's
+#' `allowed_values` check then shows it.
+#'
+#' **Which files.** A deep dive that exists is kept as it is unless
+#' `overwrite = TRUE`, which replaces the whole file (values the owners
+#' added by hand go too; git keeps the old file). A code the reference does
+#' not have, or for which it has nothing to copy, gets no file. So does a
+#' code the register cannot give a file: one in two masters, one that is not
+#' a valid code, or one that differs from another only by case. Each file
+#' starts with a header: the day, the reference and its record, and that the
+#' sector's owners keep the file from then on. Files are UTF-8 with LF line
+#' ends; the same register, reference and `date` give the same bytes.
+#'
+#' Run [dw_indicator_register()] with `write = TRUE` next: it checks the
+#' register with the new deep dives and rebuilds `generated/`.
+#'
+#' @section Errors:
+#' Stops with a `[cso_toolkit.dw_indicator_register_seed]` envelope, and
+#' writes nothing, when an argument is wrong; when there is no `register/`
+#' folder, the schema is broken (as [dw_indicator_register()] reports it), it
+#' has no reference of that name, or no deep-dive field is compared with it;
+#' when the sector has no master or its master does not parse; and when a
+#' value to copy does not read as its field's type (every such value is
+#' listed): a reference column that does not hold what the schema says
+#' should be put right before anything is copied from it.
+#'
+#' @param sector Character. The sector, as its master's file name without
+#'   `.yml` (`"xx"` for `register/xx.yml`).
+#' @param dir Character or `NULL`. The metadata folder, which holds
+#'   `register/` and `reference/`. `NULL` (default): found as
+#'   [dw_indicator_register()] finds it, from the project profile.
+#' @param reference Character. The reference to seed from, a name in the
+#'   schema's `references:`. Default `"rdm"`.
+#' @param overwrite Logical. `TRUE` replaces a deep dive that exists (a file
+#'   with the same bytes is left alone). Default `FALSE`: it is kept.
+#' @param date A `Date`, or text written `YYYY-MM-DD`: the day each header
+#'   records. Default: today.
+#' @param verbose Logical or `NULL`. Show a summary: the deep dives written,
+#'   kept and skipped, and the values not copied by reason. `NULL` (default)
+#'   inherits `getOption("dw.verbose", TRUE)`; set `TRUE`/`FALSE` to override
+#'   for this call. See [dw_verbosity()]. Errors are raised either way.
+#' @param debug Logical or `NULL`. Show internal troubleshooting detail (the
+#'   folder used, the reference and the fields seeded). `NULL` (default)
+#'   inherits `getOption("dw.debug", FALSE)`; implies `verbose`. See
+#'   [dw_verbosity()].
+#'
+#' @return Invisibly, a list:
+#' * `files`: a data frame, one row per code of the sector's master, in its
+#'   order: `indicator`, `file` (its deep dive, in the metadata folder),
+#'   `status` (`"written"`, `"overwritten"`, `"unchanged"`, `"kept"` or
+#'   `"skipped"`), `values` (the values copied into it) and `why` (for a
+#'   file kept or skipped; `NA` otherwise);
+#' * `values`: a data frame, one row per field for each code the reference
+#'   has (a code skipped for its name has none): `indicator`, `field`,
+#'   `reference` (`<reference>.<column>`), `value` (the reference's text),
+#'   `copied` and `why` (why it was not copied: not set in the reference,
+#'   cut short, or the deep dive exists; `NA` when copied);
+#' * `written`: the files written by this call, in the metadata folder;
+#' * `dir`: the metadata folder.
+#'
+#' @seealso [dw_indicator_register()], which checks the register and
+#'   compares it with the references. The handbook chapter "The indicator
+#'   register".
+#' @examples
+#' d <- tempfile("dw_register_seed_")
+#' dir.create(file.path(d, "register"), recursive = TRUE)
+#' dir.create(file.path(d, "reference"))
+#' writeLines(c(
+#'   "references:",
+#'   "  rdm: {file: reference/rdm.yml, key: code}",
+#'   "fields:",
+#'   "  name: {file: master, required: true}",
+#'   "  status: {file: master, required: true, values: [active, pending, retired]}",
+#'   "  metadata.definition: {file: deep_dive, compare: rdm.definition}",
+#'   "  rbm.sp_indicator: {file: deep_dive, compare: rdm.sp_indicator}",
+#'   "  flags.is_sdg: {file: deep_dive, type: logical, compare: rdm.is_sdg}"),
+#'   file.path(d, "register", "_schema.yml"))
+#' writeLines(c(
+#'   "indicators:",
+#'   "  XX_ONE: {name: \"Example indicator one\", status: active}",
+#'   "  XX_TWO: {name: \"Example indicator two\", status: pending}"),
+#'   file.path(d, "register", "xx.yml"))
+#' # A frozen copy of the reference: XX_TWO is not in it yet
+#' writeLines(c(
+#'   "indicators:",
+#'   "  XX_ONE:",
+#'   "    definition: Share of the example population with the example characteristic.",
+#'   "    sp_indicator: '1.10'",
+#'   "    is_sdg: true"),
+#'   file.path(d, "reference", "rdm.yml"))
+#'
+#' s <- dw_indicator_register_seed("xx", d, date = "2026-12-21")
+#' s$files
+#' cat(readLines(file.path(d, "register", "xx", "XX_ONE.yml")), sep = "\n")
+#'
+#' # The register and the reference now agree on every field copied
+#' reg <- suppressWarnings(dw_indicator_register(d, verbose = FALSE))
+#' reg$differences
+#'
+#' # A second seed keeps the deep dive the owners now keep
+#' dw_indicator_register_seed("xx", d)$files[, c("indicator", "status")]
+#'
+#' unlink(d, recursive = TRUE)
+#' @export
+dw_indicator_register_seed <- function(sector, dir = NULL, reference = "rdm", overwrite = FALSE, date = Sys.Date(),
+                                       verbose = NULL, debug = NULL) {
+	fn <- "dw_indicator_register_seed"
+	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
+	stop_env <- function(...) stop(paste0("[cso_toolkit.", fn, "] ", ...), call. = FALSE)
+	one <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(trimws(x))
+	if (missing(sector) || !one(sector)) {
+		stop_env("`sector` must be one sector, such as \"xx\".\n",
+		         "  Why: the deep dives are seeded one sector at a time, for the codes of its master, register/<sector>.yml.\n",
+		         "  Fix: pass the sector as its master's file name without .yml.")
+	}
+	if (!one(reference)) {
+		stop_env("`reference` must be one reference's name, such as \"rdm\".\n",
+		         "  Fix: pass a name that register/_schema.yml gives under `references:`.")
+	}
+	if (!is.logical(overwrite) || length(overwrite) != 1L || is.na(overwrite)) {
+		stop_env("`overwrite` must be TRUE or FALSE.\n  Fix: pass overwrite = TRUE or overwrite = FALSE.")
+	}
+	day <- NA_character_
+	if (inherits(date, "Date") && length(date) == 1L && !is.na(date)) {
+		day <- format(date, "%Y-%m-%d")
+	} else if (one(date)) {
+		s <- trimws(date)
+		if (grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", s) && !is.na(as.Date(s, format = "%Y-%m-%d", optional = TRUE))) day <- s
+	}
+	if (is.na(day)) {
+		stop_env("`date` must be one day: a Date, or text written YYYY-MM-DD.\n",
+		         "  Why: it is the day the header of each deep dive records.\n",
+		         "  Fix: leave it out for today, or pass one such as \"2026-12-21\".")
+	}
+	sector <- trimws(sector)
+	reference <- trimws(reference)
+	dir <- .dw_register_dir(dir, fn)
+	if (!dir.exists(file.path(dir, "register"))) {
+		stop_env(sprintf("There is no register/ folder in %s.\n", dir),
+		         "  Why: the deep dives are seeded into the register: register/_schema.yml, a master per sector and their deep dives.\n",
+		         "  Fix: pass the metadata folder as `dir`; to start a register, copy templates/metadata/ from the toolkit.")
+	}
+	sch <- .dw_reg_schema(dir, fn)
+	ref <- sch$references[[reference]]
+	if (is.null(ref)) {
+		stop_env(sprintf("register/_schema.yml has no reference `%s`; its references are %s.\n", reference,
+		                 if (length(sch$references)) paste(names(sch$references), collapse = ", ") else "none"),
+		         "  Why: the deep dives are seeded from a frozen reference that the schema names under `references:`.\n",
+		         "  Fix: pass one of those names as `reference`, or add the reference to the schema.")
+	}
+	fields <- .dw_reg_seed_fields(sch, reference)
+	if (!length(fields)) {
+		stop_env(sprintf("No deep-dive field is compared with the reference `%s`: none has `compare: %s.<column>` in register/_schema.yml, so there is nothing to seed.\n",
+		                 reference, reference),
+		         "  Why: the seed copies only the fields the register compares with the reference, so that what it writes is what the downstream check reads.\n",
+		         "  Fix: pass another reference, or give the deep-dive fields their `compare:` in the schema.")
+	}
+	.dw_dbg(fn, sprintf("metadata folder: %s | reference %s: %s, %d record(s) | fields: %s | overwrite=%s | date=%s",
+	                    dir, reference, ref$file, nrow(ref$table), paste(names(fields), collapse = ", "), overwrite, day), d = d)
+	col <- .dw_reg_collector()
+	rd <- .dw_reg_read_masters(dir, sch, col)
+	info <- rd$sectors[[sector]]
+	if (is.null(info)) {
+		stop_env(sprintf("There is no sector master register/%s.yml; the masters are %s.\n", sector,
+		                 if (length(rd$sectors)) paste(names(rd$sectors), collapse = ", ") else "none"),
+		         "  Why: the codes to seed are the ones the sector's master registers.\n",
+		         "  Fix: pass one of those sectors, or write the sector's master first.")
+	}
+	if (!isTRUE(info$ok)) {
+		y <- .dw_reg_yaml(file.path(dir, info$file))
+		why <- if (!y$ok) sprintf("it does not parse%s: %s", if (is.na(y$line)) "" else sprintf(" (line %d)", y$line), y$why)
+		       else "it is not a map of keys (its sector-wide fields, defaults, uses, indicators)"
+		stop_env(sprintf("%s cannot be read, so its codes are not known: %s.\n", info$file, sub("[.]$", "", why)),
+		         "  Why: the codes to seed are the ones the sector's master registers.\n",
+		         "  Fix: correct the master; dw_indicator_register() reports the same problem.")
+	}
+
+	cut_rx <- "(\\.\\.\\.|\u2026)$"
+	registered <- names(rd$entries)
+	low <- tolower(registered)
+	keys <- ref$table[[ref$key]]
+	kept_why <- "the deep dive exists; overwrite = TRUE replaces it"
+	files <- list()
+	vals <- list()
+	bad <- character(0)
+	todo <- list()
+	add_file <- function(code, rel, status, n, why) {
+		files[[code]] <<- list(indicator = code, file = rel, status = status, values = as.integer(n), why = why)
+	}
+	for (code in unique(info$codes)) {
+		rel <- sprintf("register/%s/%s.yml", sector, code)
+		path <- file.path(dir, "register", sector, paste0(code, ".yml"))
+		skip <- if (code %in% rd$unregistered$indicator) {
+			"it is in more than one sector master, so it is not registered"
+		} else if (!grepl("^[A-Za-z0-9_-]{1,46}$", code)) {
+			"it is not a valid code, so it cannot name its deep-dive file"
+		} else if (sum(low == tolower(code)) > 1L) {
+			sprintf("it differs from %s only by case, so on Windows their deep dives would be one file",
+			        paste(setdiff(registered[low == tolower(code)], code), collapse = ", "))
+		} else {
+			NA_character_
+		}
+		if (!is.na(skip)) { add_file(code, rel, "skipped", 0L, skip); next }
+		j <- match(code, keys)
+		if (is.na(j)) { add_file(code, rel, "skipped", 0L, sprintf("the reference %s does not have it", reference)); next }
+		exists <- file.exists(path)
+		keep <- exists && !overwrite
+		items <- list()
+		for (f in fields) {
+			tv <- ref$table[[f$column]][j]
+			where <- paste0(reference, ".", f$column)
+			why <- NA_character_
+			if (is.na(tv) || !nzchar(tv)) {
+				why <- "not set in the reference"
+			} else if (grepl(cut_rx, tv)) {
+				ending <- regmatches(tv, regexpr(cut_rx, tv))
+				why <- sprintf("cut short in the reference (it ends in \"%s\")", ending)
+				items[[length(items) + 1L]] <- list(seg = f$seg, note = sprintf(
+					"the reference's text (%s) is cut short: it ends in \"%s\", so it was not copied. Set it here from the full text.",
+					where, ending))
+			} else if (keep) {
+				why <- kept_why
+			} else {
+				sc <- .dw_reg_seed_scalar(tv, f)
+				if (!is.null(sc$problem)) {
+					bad <- c(bad, sprintf("%s: `%s` (%s) is \"%s\", which %s", code, f$path, where, tv, sc$problem))
+					why <- sc$problem
+				} else {
+					items[[length(items) + 1L]] <- list(seg = f$seg, yaml = sc$yaml)
+				}
+			}
+			vals[[length(vals) + 1L]] <- list(indicator = code, field = f$path, reference = where, value = tv,
+			                                  copied = is.na(why), why = why)
+		}
+		if (keep) { add_file(code, rel, "kept", 0L, kept_why); next }
+		n <- sum(vapply(items, function(it) !is.null(it$yaml), NA))
+		if (n == 0L) {
+			add_file(code, rel, "skipped", 0L, sprintf("the reference %s has no value to copy for it", reference))
+			next
+		}
+		e <- rd$entries[[code]]
+		nm <- .dw_reg_merge(.dw_reg_leaf(e$own, "name"), .dw_reg_leaf(info$defaults, "name"))
+		name <- if (.dw_reg_is_scalar(nm) && !is.na(nm) && nzchar(trimws(as.character(nm)))) .dw_reg_norm(as.character(nm)) else NA_character_
+		todo[[code]] <- list(rel = rel, path = path, exists = exists,
+		                     lines = c(.dw_reg_seed_header(code, name, ref, day), .dw_reg_seed_body(items)))
+		add_file(code, rel, if (exists) "overwritten" else "written", n, NA_character_)
+	}
+	if (length(bad)) {
+		shown <- utils::head(bad, 25L)
+		stop_env(sprintf("%d value(s) of the reference %s do not read as their field's type, so no deep dive was written:\n", length(bad), reference),
+		         paste0("  - ", shown, collapse = "\n"),
+		         if (length(bad) > 25L) sprintf("\n  - and %d more", length(bad) - 25L) else "", "\n",
+		         "  Why: the register would not read such a value, and a column of them means the schema and the reference disagree on what it holds.\n",
+		         "  Fix: correct the field's `type:` or `compare:` in register/_schema.yml, or the reference in ", ref$file, ".")
+	}
+
+	written <- character(0)
+	sdir <- file.path(dir, "register", sector)
+	if (length(todo) && !dir.exists(sdir) && !dir.create(sdir, recursive = TRUE, showWarnings = FALSE)) {
+		stop_env(sprintf("Cannot create register/%s/, so no deep dive was written.\n", sector),
+		         "  Fix: check that the metadata folder can be written to, then run again.")
+	}
+	for (code in names(todo)) {
+		t <- todo[[code]]
+		bytes <- charToRaw(enc2utf8(paste0(paste(t$lines, collapse = "\n"), "\n")))
+		if (t$exists && identical(readBin(t$path, "raw", file.size(t$path)), bytes)) {
+			files[[code]]$status <- "unchanged"
+			next
+		}
+		ok <- tryCatch(.dw_reg_write_bytes(t$path, bytes), error = conditionMessage, warning = conditionMessage)
+		if (!isTRUE(ok)) {
+			stop_env(sprintf("Cannot write %s: %s\n", t$rel, ok),
+			         sprintf("  Why: %s.\n", if (length(written)) paste("written before it:", paste(written, collapse = ", ")) else "nothing was written before it"),
+			         "  Fix: check that the folder can be written to, then run again: a file written already is kept, unless overwrite = TRUE.")
+		}
+		written <- c(written, t$rel)
+	}
+
+	col_of <- function(x, k, type) vapply(x, function(r) r[[k]], type, USE.NAMES = FALSE)
+	fdf <- .dw_reg_df(list(indicator = col_of(files, "indicator", ""), file = col_of(files, "file", ""),
+	                       status = col_of(files, "status", ""), values = col_of(files, "values", 0L),
+	                       why = col_of(files, "why", "")), length(files))
+	vdf <- .dw_reg_df(list(indicator = col_of(vals, "indicator", ""), field = col_of(vals, "field", ""),
+	                       reference = col_of(vals, "reference", ""), value = col_of(vals, "value", ""),
+	                       copied = col_of(vals, "copied", NA), why = col_of(vals, "why", "")), length(vals))
+	if (v) {
+		st <- table(factor(fdf$status, levels = c("written", "overwritten", "unchanged", "kept", "skipped")))
+		st <- st[st > 0L]
+		nv <- sum(fdf$values[fdf$status %in% c("written", "overwritten")])
+		not <- vdf$why[!vdf$copied & vdf$why != kept_why]
+		not <- sub(" \\(it ends in .*$", "", not)
+		nt <- table(not)
+		.dw_msg(fn, sprintf("register/%s/ from the reference %s (%s), %d field(s), %d code(s): %s; %d value(s) written.",
+		                    sector, reference, ref$file, length(fields), nrow(fdf),
+		                    if (length(st)) paste(sprintf("%d %s", as.integer(st), names(st)), collapse = ", ") else "no code",
+		                    nv),
+		        if (length(nt)) paste0("\n  not copied: ", paste(sprintf("%d %s", as.integer(nt), names(nt)), collapse = ", ")) else "",
+		        if (any(fdf$status == "kept")) "\n  kept: a deep dive that exists is the owners'; overwrite = TRUE replaces it." else "",
+		        if (length(written)) "\n  Next: dw_indicator_register(write = TRUE) checks the register and rebuilds generated/." else "",
+		        v = v)
+	}
+	invisible(list(files = fdf, values = vdf, written = written, dir = dir))
 }
