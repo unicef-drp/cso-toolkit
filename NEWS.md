@@ -8,7 +8,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
-- **The parity case for blank text cells checks the `NA` cell too (#478).**
+- **The parity case for blank text cells checks the `NA` cell too (#478, PR #496).**
   Its note still said Stata reads a cell that is exactly `NA` as the text
   `"NA"`. That has not been true since Stata's `dw_use` 1.4 (#410), and
   the case left the cell out. Its fixture, `blank_text.csv`, now has an
