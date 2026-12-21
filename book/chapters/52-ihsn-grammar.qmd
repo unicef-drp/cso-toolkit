@@ -125,21 +125,30 @@ A **collection** is the harmonisation target named in position 8 of an adaptatio
 ```
 :::
 
-Rendered as a table, the two registered collections — HLT and IPUMS — and their modules read as follows. This table is authored from the registry above; it mirrors the vendored YAML rather than adding to it.
+Rendered as a table, the two registered collections — HLT and IPUMS — and their modules read as follows. The first five columns are authored from the registry above and mirror the vendored YAML. The last three name the variables that describe each survey's sample design; they are not in the registry, and were read from the deposits themselves (see below the table).
 
-| Collection | Module | Level | `line_number` source | Merge keys |
-|---|---|---|---|---|
-| HLT | `household` | hh | — | `svy_id`, `cluster_id`, `household_id` |
-| HLT | `hhmembers` | person | `hh_line_number` → `line_number` | `svy_id`, `cluster_id`, `household_id`, `line_number` |
-| HLT | `adult` | person | `line_number` | `svy_id`, `cluster_id`, `household_id`, `line_number` |
-| HLT | `children` | person | `line_number` | `svy_id`, `cluster_id`, `household_id`, `line_number` |
-| IPUMS | `hh` | hh | — | `svy_id`, `household_id` |
-| IPUMS | `bh` | person | `line_number` | `svy_id`, `household_id`, `line_number` |
-| IPUMS | `ch` | person | `line_number` | `svy_id`, `household_id`, `line_number` |
-| IPUMS | `fs` | person | `line_number` | `svy_id`, `household_id`, `line_number` |
-| IPUMS | `hl` | person | `line_number` | `svy_id`, `household_id`, `line_number` |
-| IPUMS | `mn` | person | `line_number` | `svy_id`, `household_id`, `line_number` |
-| IPUMS | `wm` | person | `line_number` | `svy_id`, `household_id`, `line_number` |
+| Collection | Module | Level | `line_number` source | Merge keys | Strata | Cluster (PSU) | Weight (type) |
+|---|---|---|---|---|---|---|---|
+| HLT | `household` | hh | — | `svy_id`, `cluster_id`, `household_id` | `stratum_id` | `psu`, `cluster_id` | `hh_sample_weight` (household) |
+| HLT | `hhmembers` | person | `hh_line_number` → `line_number` | `svy_id`, `cluster_id`, `household_id`, `line_number` | from household | `cluster_id`; `psu` from household | from household |
+| HLT | `adult` | person | `line_number` | `svy_id`, `cluster_id`, `household_id`, `line_number` | from household | `cluster_id`; `psu` from household | `adult_sample_weight` (adult) |
+| HLT | `children` | person | `line_number` | `svy_id`, `cluster_id`, `household_id`, `line_number` | from household | `cluster_id`; `psu` from household | `child_sample_weight` (child) |
+| IPUMS | `hh` | hh | — | `svy_id`, `household_id` | `stratum` | `psu`, `cluster` | `weighthh` (household) |
+| IPUMS | `bh` | person | `line_number` | `svy_id`, `household_id`, `line_number` | from `hh` | `cluster`; `psu` from `hh` | `weightwm` (women's) |
+| IPUMS | `ch` | person | `line_number` | `svy_id`, `household_id`, `line_number` | from `hh` | `cluster`; `psu` from `hh` | `weightch` (children under 5) |
+| IPUMS | `fs` | person | `line_number` | `svy_id`, `household_id`, `line_number` | from `hh` | `cluster`; `psu` from `hh` | `weightfs` (children aged 5–17); `weightfsh` (children aged 5–17, household) |
+| IPUMS | `hl` | person | `line_number` | `svy_id`, `household_id`, `line_number` | from `hh` | `cluster`; `psu` from `hh` | `weighthh` (household) |
+| IPUMS | `mn` | person | `line_number` | `svy_id`, `household_id`, `line_number` | from `hh` | `cluster`; `psu` from `hh` | `weightmn` (men's) |
+| IPUMS | `wm` | person | `line_number` | `svy_id`, `household_id`, `line_number` | from `hh` | `cluster`; `psu` from `hh` | `weightwm` (women's) |
+
+**The design columns come from the deposits, not from the registry.** On 21 December 2026 the header of every HLT and IPUMS module file in the archive's inventory of 20 December was read: 621 HLT files from 157 surveys, and 3,476 IPUMS files from 216 surveys, in up to four adaptation vintages. The values of these variables were then read in every HLT file and in every file of IPUMS's latest adaptation, v04, the one a load gets by default (1,125 files). "From household" means the module has no variable of its own and gets the household module's when the two are merged. Every weight is a sampling weight, which Stata's `svyset` takes as a `pweight`; the brackets name the population it weights. IPUMS labels every design variable. HLT files carry no variable labels, so for HLT the brackets are read from the variable's name.
+
+**A name in a file's header is not a filled column.** Check the design variables before declaring a survey's design:
+
+- **HLT.** `psu` is empty in 21 of the 156 household files, among them all 13 MICS surveys of 2005–2007, and it differs from `cluster_id` in 7 of the other 135. `stratum_id` is empty in 15. Where `psu` is empty, `cluster_id` is the file's only cluster variable. In a few files a column is filled for only some rows; the largest gaps, about a third of rows, are in the adult files of Madagascar 2018 and Kosovo (UNSCR 1244) 2014, both MICS.
+- **IPUMS v04.** No design variable is empty in any file, though `psu` is filled for only 64–74% of rows in Montenegro 2018's person modules. Not every file has them all: ten `hh` files, all from the 2000 round of MICS, have no `stratum`, and nine, eight of them from that round, have no `psu`. The person modules carry `psu` in only some files (77 of 216 in `hl`, `wm` and `ch`), and the others get it from `hh`. Where an `hh` file has both, `psu` differs from `cluster` in 10 of 207. The earlier IPUMS vintages, v01 to v03, carry `psu` in every module file.
+- **Weights.** Most average about 1, as normalised weights do. A few are on another scale: the household, adult and child weights of three HLT MICS surveys (Argentina 2012, Costa Rica 2018 and Panama 2013) and IPUMS's household, women's and child weights for Argentina 2011 and Thailand 2005 average between 60 and 515, and HLT's household weight for Pakistan's 2007 DHS averages 0.1. IPUMS's 5–17 weight `weightfs` averages between 1 and 3.6. HLT's child weight is empty in two files (Afghanistan 2011 and Albania 2005, both MICS), and six IPUMS v04 `bh` files have no `weightwm`.
+- **Subsamples.** Some files carry a further weight for a subsample: the domestic violence module (`dvweight` and `dvhweight`, in 9 or 10 IPUMS v04 `wm` files) and water-quality testing (`wqweightsample` and `wqweightsource`, in 46 v04 `hh` files). IPUMS v04 also adds cross-sample identifiers (`imicsstratum`, `imicspsu` and `imicscluster`) for pooling samples.
 
 The registry is a single source of truth with a hand-mirrored leg. R and Python consume **byte-identical synced copies** of `collections.yml`, and each package's test suite asserts that its copy equals the source. Stata has no YAML parser in the relevant path, so it mirrors the same registry **by hand in `_dlw.ado`**; a change to the registry that is not reflected in the Stata leg is a bug, and the shared conformance cases (see the datalib API and conformance chapter) are the drift guard that catches it. The `contract_version: 1` field is the pin every implementation carries, incremented only when the semantics change.
 
