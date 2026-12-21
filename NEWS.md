@@ -23,7 +23,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Changed
 
-- **`dw_compare()` stops on a missing or repeated key (R + Python; #455).
+- **`dw_compare()` stops on a missing or repeated key (R + Python; #455, PR #498).
   Breaking.** Every `by` column must be in both sides, and the keys must
   identify the rows of each side after the folding the comparison
   already does, so `"NA"` and `""` are one key value. One row with an
