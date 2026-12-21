@@ -570,7 +570,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>A missing fixture is an error, never a skip. A test that skipped when its input was gone would pass after someone deleted the input.</p>
+<p>A missing fixture is an error, never a skip. A test that skipped when its input was gone would pass after someone deleted the input. A missing optional package is a skip only in a plain local run: a Python test file that needs one calls <code>require_test_dep()</code> from <code>cso_test_helpers.py</code>, which fails instead when <code>CSO_STRICT_DEPS=1</code>, as in CI and <code>sh tools/check --full</code>.</p>
 <p>Write data inline in a test when it is the point of that one test (a file with a stray quote, a cell that is only spaces) and no other test or language needs it. Put it in <code>conformance/fixtures/</code> when a parity case reads it, or when two languages’ tests would otherwise each write the same bytes.</p>
 </section>
 <section id="shared-helpers" class="level2" data-number="18.4">
