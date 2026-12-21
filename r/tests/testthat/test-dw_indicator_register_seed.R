@@ -394,3 +394,85 @@ test_that("verbose shows a summary, debug the detail; both off by verbose = FALS
 	withr::local_options(dw.verbose = FALSE)
 	expect_length(testthat::capture_messages(dw_indicator_register_seed("aa", d, date = "2026-12-21")), 0L)
 })
+
+test_that("line breaks, control characters and the characters YAML folds or does not allow read back the same", {
+	d <- local_seed_register()
+	sub_text(d, "register/_schema.yml", "  rdm:      {file: reference/rdm_indicators.yml, key: code}",
+	         "  rdm:      {file: reference/rdm_indicators.yml, key: code}\n  extra:    {file: reference/extra.csv, key: code}")
+	put_text(d, "register/_schema.yml", c(get_text(d, "register/_schema.yml"),
+	                                       "  metadata.note: {file: deep_dive, compare: extra.note}"))
+	# C1 controls (U+0096 is an en dash read in the wrong encoding), DEL,
+	# NEL, the line and paragraph separators, U+FFFE and U+FFFF, C0 controls
+	odd <- paste0("a", intToUtf8(c(0x96, 0x85, 0x7F, 0x80, 0x9F, 0x2028, 0x2029, 0xFFFE, 0xFFFF, 0x01, 0x1B, 0x09)), "b\u00e9")
+	put_text(d, "reference/extra.csv", c("code,note", paste0("AA_FULL,\"", odd, "\"")))
+	s <- dw_indicator_register_seed("aa", d, reference = "extra", date = "2026-12-21", verbose = FALSE)
+	expect_identical(status_of(s)[["AA_FULL"]], "written")
+	x <- get_text(d, "register/aa/AA_FULL.yml")
+	expect_identical(x[!startsWith(x, "#")], c("metadata:",
+		"  note: \"a\\u0096\\u0085\\u007f\\u0080\\u009f\\u2028\\u2029\\ufffe\\uffff\\u0001\\u001b\\tb\u00e9\""))
+	r <- check(d)
+	expect_identical(r$register$metadata.note[r$register$indicator == "AA_FULL"], odd)
+	expect_identical(r$counts[["register_files"]], 0L)
+	expect_false(any(r$differences$INDICATOR == "AA_FULL" & r$differences$FIELD == "metadata.note"))
+})
+
+test_that("a path's name that YAML reads as null or a boolean is quoted, and reads back", {
+	d <- local_seed_register()
+	put_text(d, "register/_schema.yml", c(get_text(d, "register/_schema.yml"),
+	                                       "  rbm.null: {file: deep_dive, compare: rdm.sp_indicator}",
+	                                       "  on.y: {file: deep_dive, type: logical, compare: rdm.is_sdg}"))
+	seed(d)
+	x <- get_text(d, "register/aa/AA_FULL.yml")
+	expect_true(all(c("  \"null\": \"1.10\"", "\"on\":", "  \"y\": true") %in% x))
+	r <- check(d)
+	i <- r$register$indicator == "AA_FULL"
+	expect_identical(r$register$rbm.null[i], "1.10")
+	expect_identical(r$register$on.y[i], TRUE)
+	expect_identical(r$counts[["register_files"]], 0L)
+	expect_false(any(r$differences$FIELD %in% c("rbm.null", "on.y") & r$differences$INDICATOR %in% c("AA_FULL", "AA_PART")))
+})
+
+test_that("a field compared with two columns of the reference is copied only when they agree", {
+	d <- local_seed_register()
+	sub_text(d, "register/_schema.yml", "compare: codelist.CUSTODIAN}", "compare: [rdm.custodian, rdm.custodian_also]}")
+	sub_text(d, "reference/rdm_indicators.yml", "    aggregation_method: Weighted average\n",
+	         "    aggregation_method: Weighted average\n    custodian: Example custodian\n    custodian_also: Example custodian\n")
+	sub_text(d, "reference/rdm_indicators.yml", "    is_sdg: 0\n", "    is_sdg: 0\n    custodian: One\n    custodian_also: Two\n")
+	sub_text(d, "reference/rdm_indicators.yml", "    definition: Definition of example indicator B one.",
+	         "    definition: Definition of example indicator B one.\n    custodian: Only one")
+	s <- rbind(seed(d)$values, seed(d, "bb")$values)
+	cu <- s[s$field == "metadata.custodian", ]
+	got <- stats::setNames(cu$copied, cu$indicator)
+	expect_identical(got[c("AA_FULL", "AA_PART", "BB_ONE")], c(AA_FULL = TRUE, AA_PART = FALSE, BB_ONE = FALSE))
+	expect_identical(unique(cu$reference), "rdm.custodian, rdm.custodian_also")
+	why <- "the reference's columns rdm.custodian, rdm.custodian_also do not hold the same value"
+	expect_identical(cu$why[cu$indicator == "AA_PART"], why)
+	expect_identical(cu$value[cu$indicator == "AA_PART"], "One | Two")
+	# One column set and the other empty: not the same value either
+	expect_identical(cu$why[cu$indicator == "BB_ONE"], why)
+	r <- check(d)
+	expect_false(any(r$differences$INDICATOR == "AA_FULL" & r$differences$FIELD == "metadata.custodian"))
+	expect_true(any(get_text(d, "register/aa/AA_FULL.yml") == "  custodian: \"Example custodian\""))
+})
+
+test_that("a deep dive's path that is a folder is skipped, with or without overwrite", {
+	d <- local_seed_register()
+	dir.create(file.path(d, "register", "aa", "AA_PART.yml"))
+	for (ow in c(FALSE, TRUE)) {
+		s <- seed(d, overwrite = ow)
+		expect_identical(status_of(s)[["AA_PART"]], "skipped")
+		expect_identical(s$files$why[s$files$indicator == "AA_PART"], "register/aa/AA_PART.yml is a folder, not a deep dive")
+		expect_false("AA_PART" %in% s$values$indicator)
+	}
+	expect_true(dir.exists(file.path(d, "register", "aa", "AA_PART.yml")))
+	expect_true(file.exists(file.path(d, "register", "aa", "AA_FULL.yml")))
+})
+
+test_that("a whole number too large for an integer field stops the seed, and says so", {
+	d <- local_seed_register()
+	sub_text(d, "reference/rdm_indicators.yml", "    baseline_year: 2015\n", "    baseline_year: 99999999999\n")
+	e <- tryCatch(seed(d), error = identity)
+	expect_envelope(e, "dw_indicator_register_seed")
+	expect_match(conditionMessage(e), "AA_FULL: `rbm.baseline_year` (rdm.baseline_year) is \"99999999999\", which is a whole number too large for an integer field", fixed = TRUE)
+	expect_false(file.exists(file.path(d, "register", "aa", "AA_FULL.yml")))
+})

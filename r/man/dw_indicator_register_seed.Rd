@@ -50,10 +50,11 @@ order: \code{indicator}, \code{file} (its deep dive, in the metadata folder),
 \code{"skipped"}), \code{values} (the values copied into it) and \code{why} (for a
 file kept or skipped; \code{NA} otherwise);
 \item \code{values}: a data frame, one row per field for each code the reference
-has (a code skipped for its name has none): \code{indicator}, \code{field},
-\code{reference} (\verb{<reference>.<column>}), \code{value} (the reference's text),
-\code{copied} and \code{why} (why it was not copied: not set in the reference,
-cut short, or the deep dive exists; \code{NA} when copied);
+has (a code skipped for its name or its path has none): \code{indicator},
+\code{field}, \code{reference} (\verb{<reference>.<column>}), \code{value} (the reference's
+text), \code{copied} and \code{why} (why it was not copied: not set in the
+reference, the deep dive exists, the reference's two columns differ, or
+cut short; \code{NA} when copied);
 \item \code{written}: the files written by this call, in the metadata folder;
 \item \code{dir}: the metadata folder.
 }
@@ -69,13 +70,16 @@ start the same, and the sector's owners keep the deep dives from then on.
 \details{
 \strong{Which values.} The fields are the deep-dive fields whose \verb{compare:} in
 \verb{register/_schema.yml} names the reference (\code{compare: rdm.definition}
-seeds \code{metadata.definition} from the reference's \code{definition} column), in
-the schema's order; a master's field is never written. For each code, a
-value is copied when the reference sets it:
+seeds \code{metadata.definition} from the reference's \code{definition} column); a
+master's field is never written. They are grouped by their first name
+(such as \code{metadata}), each group and each field in the order the schema
+gives them. For each code, a value is copied when the reference sets it:
 \itemize{
 \item a text as it is, in double quotes with JSON's escapes, so that \code{2.2},
-\code{1.10} and \code{Yes} stay the texts written and a line break or a quote
-survives; a list in a YAML reference is its items joined with \code{"; "}, as
+\code{1.10} and \code{Yes} stay the texts written; a line break, a quote, a
+control character and the few characters YAML folds or does not allow
+in a file are written as escapes, so the register reads back the same
+text. A list in a YAML reference is its items joined with \code{"; "}, as
 the register compares it;
 \item a \code{logical} field as \code{true} or \code{false} (the reference may write \code{1} and
 \code{0}), an \code{integer} field in digits, a \code{date} field as \code{"YYYY-MM-DD"};
@@ -85,14 +89,18 @@ it from the full text.
 }
 
 A value outside a field's \verb{values:} is copied as it is; the register's
-\code{allowed_values} check then shows it.
+\code{allowed_values} check then shows it. A field compared with two columns
+of the reference is copied only when both hold the same value, since the
+register compares it with each.
 
 \strong{Which files.} A deep dive that exists is kept as it is unless
 \code{overwrite = TRUE}, which replaces the whole file (values the owners
 added by hand go too; git keeps the old file). A code the reference does
-not have, or for which it has nothing to copy, gets no file. So does a
-code the register cannot give a file: one in two masters, one that is not
-a valid code, or one that differs from another only by case. Each file
+not have, or for which it has nothing to copy, gets no file, and a deep
+dive it has already is left as it is. So does a code the register cannot
+give a file: one in two masters, one that is not a valid code, or one
+that differs from another only by case; and a code whose deep-dive path
+is a folder. Each file
 starts with a header: the day, the reference and its record, and that the
 sector's owners keep the file from then on. Files are UTF-8 with LF line
 ends; the same register, reference and \code{date} give the same bytes.

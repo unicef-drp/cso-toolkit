@@ -100,7 +100,7 @@ sector's rows of `downstream_differences.csv` and bring RDM up to date.
 You do not need to type your deep dives from scratch. In R:
 
 ```r
-dw_indicator_register_seed("wt")       # write register/wt/<CODE>.yml from RDM
+dw_indicator_register_seed("xx")       # write register/xx/<CODE>.yml from RDM
 dw_indicator_register(write = TRUE)    # check, and rebuild generated/
 ```
 

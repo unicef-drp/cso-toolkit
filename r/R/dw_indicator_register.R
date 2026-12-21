@@ -2284,24 +2284,47 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 
 #' The deep-dive fields a reference seeds: those whose `compare:` names it
 #'
-#' @return The fields, in the schema's order, each with `column`: the
-#'   reference's column it is compared with (the first, if it names two).
+#' @return The fields, in the schema's order, each with `columns`: the
+#'   reference's columns it is compared with (usually one).
 #' @keywords internal
 #' @noRd
 .dw_reg_seed_fields <- function(sch, reference) {
 	out <- list()
 	for (f in sch$fields) {
 		if (f$file != "deep_dive") next
-		for (target in f$compare) {
-			rc <- .dw_reg_ref_col(target)
-			if (!is.null(rc) && rc[1] == reference) {
-				f$column <- rc[2]
-				out[[f$path]] <- f
-				break
-			}
-		}
+		rcs <- lapply(f$compare, .dw_reg_ref_col)
+		cols <- unique(vapply(Filter(function(rc) !is.null(rc) && rc[1] == reference, rcs), function(rc) rc[2], ""))
+		if (!length(cols)) next
+		f$columns <- cols
+		out[[f$path]] <- f
 	}
 	out
+}
+
+#' A text as a YAML double-quoted scalar that reads back as the same text
+#'
+#' JSON's escapes, which YAML reads the same, and `\uXXXX` for the
+#' characters YAML does not allow in a file (DEL, the C1 controls, U+FFFE
+#' and U+FFFF) or reads as a line break and folds (U+0085, U+2028, U+2029).
+#' @keywords internal
+#' @noRd
+.dw_reg_yaml_str <- function(s) {
+	s <- .dw_reg_json_str(s)
+	cps <- utf8ToInt(s)
+	odd <- unique(cps[(cps >= 0x7FL & cps <= 0x9FL) | cps %in% c(0x2028L, 0x2029L, 0xFFFEL, 0xFFFFL)])
+	for (cp in odd) s <- gsub(intToUtf8(cp), sprintf("\\u%04x", cp), s, fixed = TRUE)
+	s
+}
+
+#' A field path's name as a YAML key that reads back as the same name
+#'
+#' A path's names are letters, digits and _, but YAML reads a few of them
+#' as something else when they are not quoted: `null` as no key at all,
+#' `true`, `yes`, `on` and the like as booleans.
+#' @keywords internal
+#' @noRd
+.dw_reg_yaml_key <- function(k) {
+	if (tolower(k) %in% c("null", "true", "false", "yes", "no", "on", "off", "y", "n")) paste0("\"", k, "\"") else k
 }
 
 #' A reference's value as a YAML scalar of its field's type
@@ -2309,8 +2332,8 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 #' @param s The reference's text, trimmed and set.
 #' @param f The field.
 #' @return `list(yaml)`: the scalar as the deep dive writes it (a text in
-#'   double quotes with JSON's escapes, which YAML reads the same; a boolean
-#'   as true or false; a whole number in digits; a date as quoted text); or
+#'   double quotes, escaped by `.dw_reg_yaml_str()`; a boolean as true or
+#'   false; a whole number in digits; a date as quoted text); or
 #'   `list(problem)`: words for the error.
 #' @keywords internal
 #' @noRd
@@ -2322,16 +2345,20 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 		},
 		integer = {
 			i <- if (grepl("^[+-]?[0-9]+$", s)) suppressWarnings(as.integer(s)) else NA_integer_
-			if (is.na(i)) list(problem = "is not a whole number") else list(yaml = as.character(i))
+			if (!is.na(i)) list(yaml = as.character(i))
+			else list(problem = if (grepl("^[+-]?[0-9]+$", s)) "is a whole number too large for an integer field" else "is not a whole number")
 		},
 		date = {
 			ok <- grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", s) && !is.na(as.Date(s, format = "%Y-%m-%d", optional = TRUE))
-			if (ok) list(yaml = .dw_reg_json_str(s)) else list(problem = "is not a date written YYYY-MM-DD")
+			if (ok) list(yaml = .dw_reg_yaml_str(s)) else list(problem = "is not a date written YYYY-MM-DD")
 		},
-		list(yaml = .dw_reg_json_str(s)))
+		list(yaml = .dw_reg_yaml_str(s)))
 }
 
-#' A deep dive's lines: its fields nested by path, in the schema's order
+#' A deep dive's lines: its fields nested by path
+#'
+#' Grouped by their first name (such as `metadata`), then by the next: each
+#' group, and each field in it, in the order the schema first gives it.
 #'
 #' @param items A list, in the schema's order, each with `seg` (the field's
 #'   path, split at its dots) and either `yaml` (its value) or `note` (why it
@@ -2346,10 +2373,10 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 		if (length(mine[[1]]$seg) == 1L) {
 			# A path is a field or holds fields, never both: one item here.
 			it <- mine[[1]]
-			out <- c(out, if (!is.null(it$yaml)) paste0(pad, h, ": ", it$yaml)
+			out <- c(out, if (!is.null(it$yaml)) paste0(pad, .dw_reg_yaml_key(h), ": ", it$yaml)
 			              else paste0(pad, "# ", strwrap(paste0(h, ": ", it$note), width = 76L - nchar(pad))))
 		} else {
-			out <- c(out, paste0(pad, h, ":"),
+			out <- c(out, paste0(pad, .dw_reg_yaml_key(h), ":"),
 			         .dw_reg_seed_body(lapply(mine, function(it) { it$seg <- it$seg[-1L]; it }), depth + 1L))
 		}
 	}
@@ -2383,12 +2410,15 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 #'
 #' **Which values.** The fields are the deep-dive fields whose `compare:` in
 #' `register/_schema.yml` names the reference (`compare: rdm.definition`
-#' seeds `metadata.definition` from the reference's `definition` column), in
-#' the schema's order; a master's field is never written. For each code, a
-#' value is copied when the reference sets it:
+#' seeds `metadata.definition` from the reference's `definition` column); a
+#' master's field is never written. They are grouped by their first name
+#' (such as `metadata`), each group and each field in the order the schema
+#' gives them. For each code, a value is copied when the reference sets it:
 #' * a text as it is, in double quotes with JSON's escapes, so that `2.2`,
-#'   `1.10` and `Yes` stay the texts written and a line break or a quote
-#'   survives; a list in a YAML reference is its items joined with `"; "`, as
+#'   `1.10` and `Yes` stay the texts written; a line break, a quote, a
+#'   control character and the few characters YAML folds or does not allow
+#'   in a file are written as escapes, so the register reads back the same
+#'   text. A list in a YAML reference is its items joined with `"; "`, as
 #'   the register compares it;
 #' * a `logical` field as `true` or `false` (the reference may write `1` and
 #'   `0`), an `integer` field in digits, a `date` field as `"YYYY-MM-DD"`;
@@ -2397,14 +2427,18 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 #'   it from the full text.
 #'
 #' A value outside a field's `values:` is copied as it is; the register's
-#' `allowed_values` check then shows it.
+#' `allowed_values` check then shows it. A field compared with two columns
+#' of the reference is copied only when both hold the same value, since the
+#' register compares it with each.
 #'
 #' **Which files.** A deep dive that exists is kept as it is unless
 #' `overwrite = TRUE`, which replaces the whole file (values the owners
 #' added by hand go too; git keeps the old file). A code the reference does
-#' not have, or for which it has nothing to copy, gets no file. So does a
-#' code the register cannot give a file: one in two masters, one that is not
-#' a valid code, or one that differs from another only by case. Each file
+#' not have, or for which it has nothing to copy, gets no file, and a deep
+#' dive it has already is left as it is. So does a code the register cannot
+#' give a file: one in two masters, one that is not a valid code, or one
+#' that differs from another only by case; and a code whose deep-dive path
+#' is a folder. Each file
 #' starts with a header: the day, the reference and its record, and that the
 #' sector's owners keep the file from then on. Files are UTF-8 with LF line
 #' ends; the same register, reference and `date` give the same bytes.
@@ -2449,10 +2483,11 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 #'   `"skipped"`), `values` (the values copied into it) and `why` (for a
 #'   file kept or skipped; `NA` otherwise);
 #' * `values`: a data frame, one row per field for each code the reference
-#'   has (a code skipped for its name has none): `indicator`, `field`,
-#'   `reference` (`<reference>.<column>`), `value` (the reference's text),
-#'   `copied` and `why` (why it was not copied: not set in the reference,
-#'   cut short, or the deep dive exists; `NA` when copied);
+#'   has (a code skipped for its name or its path has none): `indicator`,
+#'   `field`, `reference` (`<reference>.<column>`), `value` (the reference's
+#'   text), `copied` and `why` (why it was not copied: not set in the
+#'   reference, the deep dive exists, the reference's two columns differ, or
+#'   cut short; `NA` when copied);
 #' * `written`: the files written by this call, in the metadata folder;
 #' * `dir`: the metadata folder.
 #'
@@ -2601,23 +2636,30 @@ dw_indicator_register_seed <- function(sector, dir = NULL, reference = "rdm", ov
 		if (!is.na(skip)) { add_file(code, rel, "skipped", 0L, skip); next }
 		j <- match(code, keys)
 		if (is.na(j)) { add_file(code, rel, "skipped", 0L, sprintf("the reference %s does not have it", reference)); next }
+		if (dir.exists(path)) { add_file(code, rel, "skipped", 0L, sprintf("%s is a folder, not a deep dive", rel)); next }
 		exists <- file.exists(path)
 		keep <- exists && !overwrite
 		items <- list()
 		for (f in fields) {
-			tv <- ref$table[[f$column]][j]
-			where <- paste0(reference, ".", f$column)
+			tvs <- vapply(f$columns, function(cn) { x <- ref$table[[cn]][j]; if (is.na(x)) "" else x }, "", USE.NAMES = FALSE)
+			tv <- tvs[1]
+			where <- paste(paste0(reference, ".", f$columns), collapse = ", ")
 			why <- NA_character_
-			if (is.na(tv) || !nzchar(tv)) {
+			if (!any(nzchar(tvs))) {
+				tv <- ""
 				why <- "not set in the reference"
+			} else if (keep) {
+				why <- kept_why
+			} else if (!all(vapply(tvs[-1], .dw_reg_same, NA, tv = tv, type = f$type))) {
+				# The register compares the field with each column: one value cannot match both.
+				tv <- paste(tvs, collapse = " | ")
+				why <- sprintf("the reference's columns %s do not hold the same value", where)
 			} else if (grepl(cut_rx, tv)) {
 				ending <- regmatches(tv, regexpr(cut_rx, tv))
 				why <- sprintf("cut short in the reference (it ends in \"%s\")", ending)
 				items[[length(items) + 1L]] <- list(seg = f$seg, note = sprintf(
 					"the reference's text (%s) is cut short: it ends in \"%s\", so it was not copied. Set it here from the full text.",
 					where, ending))
-			} else if (keep) {
-				why <- kept_why
 			} else {
 				sc <- .dw_reg_seed_scalar(tv, f)
 				if (!is.null(sc$problem)) {
@@ -2661,7 +2703,8 @@ dw_indicator_register_seed <- function(sector, dir = NULL, reference = "rdm", ov
 	for (code in names(todo)) {
 		t <- todo[[code]]
 		bytes <- charToRaw(enc2utf8(paste0(paste(t$lines, collapse = "\n"), "\n")))
-		if (t$exists && identical(readBin(t$path, "raw", file.size(t$path)), bytes)) {
+		old <- if (t$exists) tryCatch(readBin(t$path, "raw", file.size(t$path)), error = function(e) NULL)
+		if (!is.null(old) && identical(old, bytes)) {
 			files[[code]]$status <- "unchanged"
 			next
 		}

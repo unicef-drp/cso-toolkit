@@ -231,17 +231,17 @@ The template register reads with no finding, even with `strict = TRUE`; the tool
 {{< include ../_generated/badges/dw_indicator_register_seed.md >}}
 
 ```r
-s <- dw_indicator_register_seed("wt")                     # from RDM, into register/wt/
-s <- dw_indicator_register_seed("wt", overwrite = TRUE)   # also replace the deep dives that exist
+s <- dw_indicator_register_seed("xx")                     # from RDM, into register/xx/
+s <- dw_indicator_register_seed("xx", overwrite = TRUE)   # also replace the deep dives that exist
 reg <- dw_indicator_register(write = TRUE)                # then check, and rebuild generated/
 ```
 
 A sector's deep dives need not be typed from scratch: RDM already publishes most of what they hold. `dw_indicator_register_seed()` writes `register/<sector>/<CODE>.yml` for each code of the sector's master that a reference has: by default `rdm`, read from its frozen copy in `reference/`. After the seed, the register and the published copy agree on every value it copied. The downstream check starts clean, and from then on it shows what the owners change.
 
-- **Which fields.** The deep-dive fields whose `compare:` names the reference: `compare: rdm.definition` seeds `metadata.definition` from RDM's `definition`. A master's field is never written. A field compared with another reference is left for a seed from that one (`reference = "codelist"`).
-- **As written.** A text is copied as it is, in double quotes with JSON's escapes, so `1.10` and `Yes` stay texts and a quote or a line break survives. A `logical` field is written `true` or `false` (the reference may write `1` and `0`), an `integer` in digits, a `date` as `"YYYY-MM-DD"`. A value outside a field's `values` is copied as it is, and the check's `allowed_values` shows it.
+- **Which fields.** The deep-dive fields whose `compare:` names the reference: `compare: rdm.definition` seeds `metadata.definition` from RDM's `definition`. A master's field is never written. A field compared with another reference is left for a seed from that one (`reference = "codelist"`). A field compared with two columns of the reference is copied only when both hold the same value, since the register compares it with each.
+- **As written.** A text is copied as it is, in double quotes with JSON's escapes, so `1.10` and `Yes` stay texts. A quote, a line break, a control character and the few characters YAML folds or does not allow in a file are written as escapes, so the register reads back the same text. A `logical` field is written `true` or `false` (the reference may write `1` and `0`), an `integer` in digits, a `date` as `"YYYY-MM-DD"`. A value outside a field's `values` is copied as it is, and the check's `allowed_values` shows it.
 - **Cut texts.** A text that ends in "..." or "…" is cut short. It is not copied, and a comment where it would be says so, for the owners to set the full text.
-- **Never over the owners' files.** A deep dive that exists is kept. `overwrite = TRUE` replaces the whole file, values written by hand included (git keeps the old one); a file whose bytes would not change is left alone. A code the reference does not have, or for which it has nothing to copy, gets no file.
+- **Never over the owners' files.** A deep dive that exists is kept. `overwrite = TRUE` replaces the whole file, values written by hand included (git keeps the old one); a file whose bytes would not change is left alone. A code the reference does not have, or for which it has nothing to copy, gets no file, and a deep dive it has already is left as it is.
 - **A header.** Each file starts with the schema hint, then says that it was seeded, on which day (`date`, by default today), from which reference and record, and that the sector's owners keep it from then on.
 - **It stops before writing.** A value that does not read as its field's type stops the call and lists every such value, and nothing is written. A reference column that does not hold what the schema says should be put right first.
 

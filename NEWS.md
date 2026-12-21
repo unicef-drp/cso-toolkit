@@ -27,9 +27,12 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   (R; #500).** It writes `register/<sector>/<CODE>.yml` for each code of
   the sector's master that a reference has, by default RDM's frozen copy
   in `reference/`. It copies the deep-dive fields whose `compare:` names
-  that reference, and only those: texts as they are (JSON's escapes in
-  double quotes, so `1.10` and `Yes` stay texts), booleans as true or
-  false, whole numbers in digits, dates as `"YYYY-MM-DD"`. A text cut
+  that reference, and only those: texts as they are (in double quotes,
+  with escapes for line breaks, control characters and the characters YAML
+  folds, so `1.10` and `Yes` stay texts and every text reads back the
+  same), booleans as true or false, whole numbers in digits, dates as
+  `"YYYY-MM-DD"`. A field compared with two columns of the reference is
+  copied only when they agree. A text cut
   short (ending in "...") is not copied; a comment marks where it goes. A
   deep dive that exists is kept unless `overwrite = TRUE`. Each file's
   header says that it was seeded, on which day and from which record, and
