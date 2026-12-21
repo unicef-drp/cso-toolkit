@@ -120,7 +120,9 @@ A **collection** is the harmonisation target named in position 8 of an adaptatio
 ::: {.callout-note}
 ## The vendored collection registry (`config/collections.yml`, contract_version 1)
 
+```yaml
 {{< include ../includes/datalib/collections.yml >}}
+```
 :::
 
 Rendered as a table, the two registered collections — HLT and IPUMS — and their modules read as follows. This table is authored from the registry above; it mirrors the vendored YAML rather than adding to it.
