@@ -15,6 +15,7 @@
         "dw_run_indicators",
         "dw_run_scope",
         "dw_indicator_register",
+        "dw_indicator_register_seed",
         "dw_merge",
         "dw_isid",
         "dw_verify_z",
@@ -138,6 +139,11 @@
     "dw_indicator_register": {
       "python": "Planned (#462): after the DW-Production pilot",
       "stata": "Planned (#462): after Python",
+      "chapter": "indicator-register"
+    },
+    "dw_indicator_register_seed": {
+      "python": "Planned (#462): with the register's Python port",
+      "stata": "Planned (#462): with the register's Stata port",
       "chapter": "indicator-register"
     },
     "dw_verify_z": {

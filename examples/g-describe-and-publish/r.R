@@ -63,6 +63,14 @@ file.copy(list.files("templates/metadata", full.names = TRUE), meta, recursive =
 register <- dw_indicator_register(meta, strict = TRUE)
 stopifnot(nrow(register$findings) == 0, "XX_EXAMPLE" %in% register$register$indicator,
           length(dw_indicator_register(meta, write = TRUE)$written) == 0)
+# A sector's deep dives can start from RDM (#500). With the example deep dive
+# taken away, a seed writes it again from the RDM extract in reference/, and
+# the register still reads with no finding: the seed copies every value the
+# register compares with RDM.
+file.remove(file.path(meta, "register", "xx", "XX_EXAMPLE.yml"))
+seeded <- dw_indicator_register_seed("xx", meta)
+stopifnot(identical(seeded$written, "register/xx/XX_EXAMPLE.yml"),
+          nrow(dw_indicator_register(meta, write = TRUE, strict = TRUE)$findings) == 0)
 
 result <- data.frame(
   step = c("report_written", "reports", "caches", "apis", "unicef_url_allowed",
