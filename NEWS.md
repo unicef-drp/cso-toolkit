@@ -126,7 +126,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Changed
 
-- **A missing Python test dependency fails a full run (#474).** Three
+- **A missing Python test dependency fails a full run (#474, PR #490).** Three
   test files skipped themselves when `requests` or `yaml` was missing, so
   a "full" local run could pass while CI failed (it let a test through in
   #473). They now call `require_test_dep()`, which still skips in a plain
