@@ -126,7 +126,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Changed
 
-- **A public function with no parity case now fails the checks.** Each
+- **A public function with no parity case now fails the checks (PR #488).** Each
   public function must have, in each language that has it, a case that
   checks it or a gap that a case registers. `sh tools/docs-tables`, and so
   `sh tools/check`, now stops while one has neither, and names it. The
@@ -153,7 +153,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
-- **Three functions added in v0.16.0 had no parity case (#447).**
+- **Three functions added in v0.16.0 had no parity case (#447, PR #488).**
   Stata's `dw_api_fetch`, and `dw_require_no_api` in R and Python, were
   checked by no case, because the case `reviewer_refuses_api` still said
   "Stata has no dw_api_fetch" and ran a different function in Stata. It
