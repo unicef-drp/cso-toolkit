@@ -6,6 +6,49 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.17.0 (2026-12-21)
+
+The run, its records and the indicator register, in R. `dw_run()` runs
+any part of a repository's pipeline from its run plan, the same way at
+every level: the whole of it, a sector, a domain, some indicators or one
+indicator. It logs every output and comparison with `dw_log_output()` and
+`dw_log_compare()`, and gives a verdict per node and for the run: errors,
+differs, unverified or clean. The two log functions are the helpers of
+the same names in DW-Production's project profile, moved into the toolkit
+with the same arguments and records. `dw_indicator_register()` reads a
+sector's indicator metadata from one register and its schema, reports
+what is missing, not allowed or out of step with RDM and the codelist,
+and writes the generated tables; `dw_run()` reads the register before
+anything runs. The three are R only for now: Python and Stata follow
+after the DW-Production pilot, which ran `dw_run()` on seven sectors on
+20 December and wrote the same 32 files as the project conductor. ILO
+fetches no longer warn on every call and keep a version the caller gives,
+and a Python fetcher's error no longer prints credentials. The run
+summary counts each kind of unverified finding. Every public function
+has a parity case again, and a function without one now fails the
+checks; a missing Python test dependency fails a full run. The handbook
+gains chapters on running the pipeline and on the register, explains how
+a run is wired, and is corrected where it had fallen behind the code. No
+export is removed or renamed.
+
+### Migration notes
+
+- **Repositories that vendor the toolkit:** nothing is removed or
+  renamed. R adds `dw_log.R`, `dw_run.R` and `dw_indicator_register.R`;
+  `dw_run.R` needs the other two. Add them to the manifest to use them
+  (`vendor = TRUE` in a new project copies none of them). A repository
+  that vendors `dw_log.R` can delete its own `dw_log_output()` and
+  `dw_log_compare()`. Unlike DW-Production's copy, `dw_log_compare()`
+  refuses to compare on missing or duplicated keys (#455).
+- **Python's ILO default:** `dw_api_fetch("ilo", ...)` now asks for
+  version "1.0" unless the caller gives another; before, no version was
+  sent and ILO served its latest. On 20 December 2026 every ILO dataflow
+  was at 1.0, so the data is the same (#471).
+- **Readers of `dw_run()`'s log:** the run summary's headline changed
+  (#476). A script that matched `N UNVERIFIED (missing output / ...)`
+  needs `UNVERIFIED: N comparison(s) failed or missing, M output(s) not
+  compared`. Verdicts, records and the returned value are unchanged.
+
 ### Added
 
 - **`dw_run()`, one function for every level of the pipeline (R; #462, PR #465).**

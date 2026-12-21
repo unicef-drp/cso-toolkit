@@ -393,15 +393,16 @@ Updated with each pull request that carries out a step. Dates are in 2026.
 **Since the review was read (`98f1cee`).**
 
 - #476 is fixed (#481): the run summary counts each kind of unverified finding. Step 1's row on ch. Running :204, :256 and ch. Profiles :538 is done with it.
+- #474 is fixed (#490): with `CSO_STRICT_DEPS=1`, which CI and `tools/check --full` set, a missing Python test dependency fails instead of skipping. Step 1's row on ch. Contributing is done with it.
 - #478 is open: the note in the parity case `use_blank_text_cell` still says Stata reads `NA` as text.
 - #479 corrected Part V of the handbook, the glossary and App. B. Line numbers in those files have moved; re-read each one before editing.
 
-**Decisions (section 5).** None is taken yet.
+**Decisions (section 5).** D1 is taken: on 21 December the lead chose to release `develop` as v0.17.0 and to move the breaking clean-up to v0.18.0. The others are open.
 
 | Step | State |
 |---|---|
-| 0. Fix now | Done except what waits for decisions. Merged in #484: the handbook rows, the pull request numbers in `NEWS.md`, and `stata/field_check/README.md`. In the pull request after it: cases for the three **none** cells, the rule that fails on one, `r/R/dw_run.R:185`, and the rows on ch. Parity :203 and ch. Versioning :167. Waiting: ch. Versioning :152 to :169 and ch. Vendoring :224 (decisions D2 and D6), and the edit of #447. |
-| 1. v0.17.0 | Waits for step 0, #474 and decision D1. |
+| 0. Fix now | Done except what waits for decisions. Merged in #484: the handbook rows, the pull request numbers in `NEWS.md`, and `stata/field_check/README.md`. Merged in #488: cases for the three **none** cells, the rule that fails on one, `r/R/dw_run.R:185`, and the rows on ch. Parity :203 and ch. Versioning :167. Waiting: ch. Versioning :152 to :169 and ch. Vendoring :224 (decisions D2 and D6). #447 is renumbered when v0.17.0 is tagged (D1). |
+| 1. v0.17.0 | Cut on 21 December from `develop`: the version stamps, `NEWS.md` and the README row are in the preparation pull request. Not done, and free to follow the tag since they change no code: the rows on Intro :19 to :23, ch. Running and ch. Register (what v0.17.0 ships), ch. New repository :101, the Glossary entries and "Domain", App. C, ch. Versioning :133 and `coverage.json`. |
 | 2. The gates that need people | Waits for decisions D2, D3, D6 and D7. |
 | 3. v0.18.0 | Not started. |
 | 4. The quiet cycle | Waits for decision D11. |
