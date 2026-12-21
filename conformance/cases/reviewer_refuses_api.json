@@ -1,18 +1,10 @@
 {
   "id": "reviewer_refuses_api",
   "title": "Reviewer mode refuses a live API call with the envelope",
-  "surface": {
-    "r": [
-      "dw_api_fetch"
-    ],
-    "python": [
-      "dw_api_fetch"
-    ],
-    "stata": [
-      "dw_require_no_api"
-    ]
-  },
-  "surface_detail": "the reviewer-mode API guard: dw_api_fetch in R and Python, dw_require_no_api in Stata",
+  "surface": [
+    "dw_api_fetch"
+  ],
+  "surface_detail": "the check dw_api_fetch makes itself before a live fetch, in all three languages",
   "kind": "json",
   "fixtures": [],
   "expect": {
@@ -24,7 +16,7 @@
     "python",
     "stata"
   ],
-  "notes": "R and Python: dw_api_fetch() with no cache in reviewer mode. Stata has no dw_api_fetch; dw_require_no_api is its guard.",
+  "notes": "dw_api_fetch() for a CSV at a URL, with no cache, in reviewer mode with dw_apis_allowed off: it stops with the envelope before any request is made. R and Python call dw_api_fetch(\"csv\", cache_key = \"never_cached\", url = ...); Stata calls dw_api_fetch csv, cachekey(never_cached) url(...). The guard a script calls itself, dw_require_no_api, has its own case, reviewer_guard_refuses.",
   "gaps": {},
   "divergences": {}
 }

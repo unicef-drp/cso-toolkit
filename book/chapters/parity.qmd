@@ -30,7 +30,7 @@ The CI round trip is a fast guard on the input/output contract. The certificate 
    - **Stata:** `certify.py` writes a small do-file that sets `CERT_CASES`, `CERT_FIX`, `CERT_OUT` and `CERT_ADO`, then runs `conformance/drivers/driver_stata.do` in batch (`StataMP-64.exe /e` on Windows, `-b` elsewhere). The driver puts `stata/src` first on the ado-path. Stata comes from `STATA_EXE` or the usual install folders.
 
    Each driver gets up to 30 minutes. A case that crashes writes `<id>.error.txt`; a driver that stops part way is judged on the outputs it did write.
-3. **Each driver writes one output per case:** `<id>.csv` for a values case, `<id>.json` for a json case. It also writes `_versions.json`, recording its language version and, for R and Python, the toolkit version it loaded; Stata's ado files carry no version stamp, so Stata records its own version and edition.
+3. **Each driver writes one output per case:** `<id>.csv` for a values case, `<id>.json` for a json case. It also writes `_versions.json`, recording its language version and, for R and Python, the toolkit version it loaded; Stata records its own version and edition, and no toolkit version.
 4. **It runs Stata's own test suites**, every `stata/tests/test_*.do`, when Stata is found and no `--cases` subset was asked for (below).
 5. **`certify.py` judges every case in every language** (next sections), and every suite, and prints a table of statuses.
 6. **With `--record`**, if everything passed, it writes the certificate and commits it.
@@ -108,8 +108,6 @@ The json kind is how behaviour that has no data output is checked: refusals, gua
 The table is generated from `conformance/cases/*.json` by `sh tools/docs-tables`. "Checked" means the case runs in that language and a passing certificate records it as a pass; a gap is a language the case lists as not implementing it, with the reason.
 
 {{< include ../_generated/parity-cases.md >}}
-
-Gaps are registered for all three languages, and the table shows each one with its reason. Most are in Stata, and each is a scope decision or a documented route: Stata fetches only the `csv` and `github_raw` sources (it reads the others' cache). Python's one gap is `dw_regions`, the deprecated name of `dw_aggregate_groupings`, which is kept in R only (#363). `dw_map_drive`, `dw_mkdir`, `dw_groupings`, `dw_aggregate_groupings` and `dw_publish` run in all three languages.
 
 ### Which functions the cases cover
 
@@ -205,6 +203,8 @@ A fixture whose exact bytes matter needs its own line in `.gitattributes`. The r
 ## In the release checklist
 
 A release is tagged only when `sh tools/certify --verify` passes on the commit being tagged, and the release notes link the certificate (chapter "Versioning and releases"). The release-prep pull request records a fresh certificate after the version stamps change, since `r/R` and `python/src` carry the version.
+
+No function may be left without a case at a release: each public function has, in each language that has it, a case that checks it or a gap a case registers. `sh tools/docs-tables` fails while a function has neither, with or without `--check`, so `sh tools/check` holds this on every commit and the function table never shows a cell reading **none**.
 
 ## What it has found
 

@@ -202,6 +202,32 @@ def test_the_function_table_counts_cases_gaps_and_none():
     assert "Functions with at least one case: R 3 of" in text
 
 
+def test_the_committed_cases_leave_no_function_without_a_case_or_a_gap():
+    sections, cells, _ = gt.coverage(NOTES)
+    assert gt.parity_none_cells(sections, cells, gt.cases(), set(NOTES.get("extra_rows", {}))) == []
+
+
+def test_a_function_with_neither_a_case_nor_a_gap_is_found_and_a_gap_is_enough():
+    n = copy.deepcopy(NOTES)
+    sections, cells, _ = gt.coverage(n)
+    cs = [_case(id="c1", surface=["dw_save"]),                      # R and Python run it; Stata is a gap
+          _case(id="c2", languages=["r"], gaps={}, surface=["dw_isid"])]
+    none = gt.parity_none_cells(sections, cells, cs, set(n.get("extra_rows", {})))
+    assert ("dw_save", "r") not in none and ("dw_save", "python") not in none
+    assert ("dw_save", "stata") not in none                         # the registered gap is enough
+    assert ("dw_isid", "r") not in none
+    assert ("dw_isid", "python") in none and ("dw_isid", "stata") in none
+
+
+def test_a_none_cell_fails_the_build(monkeypatch):
+    real = gt.cases()
+    kept = [c for c in real if c["id"] != "reviewer_guard_refuses"]
+    assert len(kept) == len(real) - 1
+    monkeypatch.setattr(gt, "cases", lambda: kept)
+    errors = gt.build()[1]
+    assert any("`dw_require_no_api` has no parity case and no registered gap in" in e for e in errors)
+
+
 def test_index_links_use_chapter_titles():
     sections, cells, _ = gt.coverage(NOTES)
     errors = []

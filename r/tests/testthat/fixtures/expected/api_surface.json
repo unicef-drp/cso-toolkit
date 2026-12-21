@@ -317,6 +317,13 @@
       "verbose = NULL",
       "debug = NULL"
     ],
+    "dw_indicator_register": [
+      "dir = NULL",
+      "write = FALSE",
+      "strict = FALSE",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
     "dw_is_canonical": [
       "path",
       "debug = NULL"
@@ -325,6 +332,26 @@
       "df",
       "keys",
       "where = \"<unknown>\"",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
+    "dw_log_compare": [
+      "current",
+      "reference",
+      "by",
+      "numeric_value_cols = NULL",
+      "value_cols = NULL",
+      "tol = 1e-05",
+      "label = NULL",
+      "indicators = NULL",
+      "indicator_col = \"INDICATOR\"",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
+    "dw_log_output": [
+      "path",
+      "note = \"\"",
+      "compare = TRUE",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -468,6 +495,27 @@
     ],
     "dw_root": [
       "kind = c(\"wrk\", \"raw\", \"meta\")",
+      "debug = NULL"
+    ],
+    "dw_run": [
+      "sector = NULL",
+      "domain = NULL",
+      "indicator = NULL",
+      "action = c(\"export\", \"load\", \"plan\")",
+      "on_error = if (interactive()) \"stop\" else \"continue\"",
+      "plan = NULL",
+      "strict = FALSE",
+      "log_file = NULL",
+      "quit_on_failure = !interactive()",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
+    "dw_run_indicators": [
+      "verbose = NULL",
+      "debug = NULL"
+    ],
+    "dw_run_scope": [
+      "verbose = NULL",
       "debug = NULL"
     ],
     "dw_save": [

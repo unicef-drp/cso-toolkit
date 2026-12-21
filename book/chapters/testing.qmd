@@ -39,7 +39,7 @@ Each language finds a fixture through one helper:
 | `fixture_path("sha256", "crlf.csv")`, `fixture_bytes()`, `fixture_text()` | `fixture_path("sha256", "crlf.csv")`, `fixture_bytes()` | `_fixture "sha256/crlf.csv"` (returns `r(path)`), `$cso_fixtures` |
 | `r/tests/testthat/helper-fixtures.R` | `python/tests/cso_test_helpers.py` | `stata/tests/_helpers.do` |
 
-A missing fixture is an error, never a skip. A test that skipped when its input was gone would pass after someone deleted the input.
+A missing fixture is an error, never a skip. A test that skipped when its input was gone would pass after someone deleted the input. A missing optional package is a skip only in a plain local run: a Python test file that needs one calls `require_test_dep()` from `cso_test_helpers.py`, which fails instead when `CSO_STRICT_DEPS=1`, as in CI and `sh tools/check --full`.
 
 Write data inline in a test when it is the point of that one test (a file with a stray quote, a cell that is only spaces) and no other test or language needs it. Put it in `conformance/fixtures/` when a parity case reads it, or when two languages' tests would otherwise each write the same bytes.
 
@@ -90,11 +90,11 @@ The file also shows, in one place, how the languages differ: compare a function'
 
 A function's arguments are easy to test one by one and easy to forget one by one. An options table lists, for a family of functions, one row per setting of an argument: the call, then the result it gives or the refusal it makes. `conformance/fixtures/options/aggregation.json` covers `dw_aggregate_data_v2()`, `dw_aggregate_data()`, `dw_apply_time_window()`, `dw_generate_agg_footnote()` and `dw_nestweight()`: each method, each output switch, the coverage threshold at and either side of its limits, renamed columns, and the refusals.
 
-R and Python run every row: `test-options.R` and `test_options.py`. A row that passes in one language and fails in the other is a divergence between them. Each table opens with a `format` block that says what a row may contain. In short:
+Every language runs every row: `test-options.R`, `test_options.py` and `stata/tests/test_stata_aggregation.do`, which maps each argument to its Stata option. A row that passes in one language and fails in another is a divergence between them. Each table opens with a `format` block that says what a row may contain. In short:
 
 - `args` uses Python's argument names; the table's `names` block maps them to R's where they differ (`global_` is `global`, `pop_coverage` is `pop.coverage`);
 - `expect` gives the exact output columns and the values of some or all of them, row by row, or the exact string returned;
-- `error` gives a piece of the refusal that both languages share;
+- `error` gives a piece of the refusal that the languages share;
 - `warning` gives a piece of the one toolkit warning the call must give; a row without it must give none.
 
 Every expected value is worked out by hand from the input fixture, as for a golden output.

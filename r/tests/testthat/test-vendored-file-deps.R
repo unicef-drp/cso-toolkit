@@ -1,0 +1,193 @@
+# What each R file needs: the table in r/R/README.md ("What each file
+# needs") is the record. Consumers vendor the files and source them, so
+# each file is sourced here the way a consumer would: into a clean R
+# session, with only zzz.R, dw_io.R and the files its row lists, and then
+# one real call with synthetic data. A clean session, not this one, where
+# load_all() can put the package's internals in scope. Needs the source
+# files, so it skips under R CMD check.
+
+.deps_src <- function() {
+  src <- testthat::test_path("..", "..", "R")
+  skip_if_not(file.exists(file.path(src, "README.md")), "the R source files are not here (R CMD check)")
+  normalizePath(src, winslash = "/")
+}
+
+# The table's rows: file -> the files it needs besides zzz.R and dw_io.R.
+.deps_table <- function(src) {
+  lines <- readLines(file.path(src, "README.md"), encoding = "UTF-8")
+  start <- grep("^## What each file needs", lines)
+  expect_length(start, 1L)
+  rest <- lines[(start + 1L):length(lines)]
+  end <- grep("^## ", rest)
+  body <- rest[seq_len(if (length(end)) end[1] - 1L else length(rest))]
+  rows <- grep("^\\| \\[`[^`]+\\.R`\\]", body, value = TRUE)
+  cells <- strsplit(rows, "|", fixed = TRUE)
+  files <- vapply(cells, function(c) regmatches(c[2], regexpr("[A-Za-z0-9_]+\\.R", c[2])), "")
+  needs <- lapply(cells, function(c) {
+    m <- regmatches(c[3], gregexpr("`[A-Za-z0-9_]+\\.R`", c[3]))[[1]]
+    gsub("`", "", m)
+  })
+  stats::setNames(needs, files)
+}
+
+# One call per file, evaluated where the file was sourced. `x`, `nat` and
+# `W` (the work folder) are set by the driver below.
+.deps_calls <- list(
+  "aggregate_data.R" = quote(dw_aggregate_data(x, "value", "weight", "Region_Code",
+                                               method = "mean", verbose = FALSE)),
+  "aggregate_data_v2.R" = quote(dw_aggregate_data_v2(x, value = "value", weight = "weight",
+                                                     by = "Region_Code", method = "mean",
+                                                     verbose = FALSE)),
+  "create_project.R" = quote(create_research_project(file.path(W, "proj"),
+                                                     collaboration = "single-producer",
+                                                     toolkit_source = toolkit_root,
+                                                     verbose = FALSE)),
+  "create_sector_script.R" = quote(dw_create_sector_script("Test", "tst", base_dir = file.path(W, "sec"),
+                                                           verbose = FALSE)),
+  "cso_toolkit_sync.R" = quote(cso_toolkit_check(quiet = TRUE, verbose = FALSE)),
+  "dw_aggregate_groupings.R" = quote(dw_aggregate_groupings(nat, value = "OBS_VALUE", verbose = FALSE)),
+  "dw_api.R" = quote(dw_api_inventory(verbose = FALSE)),
+  "dw_deposit.R" = quote(dw_check_deposit(file.path(W, "dep", "a.csv"), file.path(W, "dep"), "inputs",
+                                          stop_on_fail = FALSE, verbose = FALSE)),
+  "dw_groupings.R" = quote(dw_groupings(verbose = FALSE)),
+  "dw_indicator_register.R" = quote(dw_indicator_register(file.path(W, "meta"), write = TRUE, verbose = FALSE)),
+  "dw_io.R" = quote(dw_isid(x, "REF_AREA", verbose = FALSE)),
+  "dw_log.R" = quote(dw_log_compare(file.path(W, "obs.csv"), file.path(W, "obs.csv"),
+                                    by = c("REF_AREA", "TIME_PERIOD"), verbose = FALSE)),
+  # A run of a one-step plan in W/run (made below): the step writes obs.csv
+  # in the working-data root, and dw_run() logs it with dw_log.R's helpers.
+  "dw_run.R" = quote({
+    assign("projectFolder", file.path(W, "run"), envir = globalenv())
+    dw_run(on_error = "continue", log_file = FALSE, quit_on_failure = FALSE, verbose = FALSE)$verdict
+  }),
+  "dw_map_drive.R" = quote(dw_map_drive(letter = "y", unc = "\\\\host\\share", dryrun = TRUE,
+                                        verbose = FALSE)),
+  "dw_mkdir.R" = quote(dw_mkdir(W, "made", verbose = FALSE)),
+  "dw_nestweight.R" = quote(dw_nestweight(x, value = "value", by = "Region_Code", weight = "weight",
+                                          verbose = FALSE)),
+  "dw_pop.R" = quote(dw_pop(verbose = FALSE)),
+  "dw_project.R" = quote(dw_set_collaboration("single-producer", root = file.path(W, "collab"),
+                                              verbose = FALSE)),
+  "dw_provenance.R" = quote(dw_provenance_read(file.path(W, "obs.csv"), verbose = FALSE)),
+  "dw_publish.R" = quote(dw_publish(path = file.path(W, "obs.csv"), indicator = "X", vintage = "2025",
+                                    sector = "tst", dry_run = TRUE, verbose = FALSE)),
+  "dw_require_no_api.R" = quote(dw_require_no_api(context = "a test")),
+  "generate_markdown_report.R" = quote(dw_generate_markdown_report(
+    file.path(W, "obs.csv"), "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
+    output_path = file.path(W, "report.md"), verbose = FALSE)),
+  "profile_helpers.R" = quote(dw_profile_create("proj-x", output_path = file.path(W, "profile_proj-x.R"),
+                                                verbose = FALSE)),
+  "test_scripts.R" = quote(dw_test_scripts(file.path(W, "scripts"), verbose = FALSE))
+)
+
+# Runs in the clean session: one line per file, "<file>\t<ok or the error>".
+.deps_driver <- '
+a <- commandArgs(TRUE)
+spec <- readRDS(a[1])
+src <- spec$src; W <- spec$work; toolkit_root <- spec$toolkit_root
+x <- data.frame(REF_AREA = c("BFA", "MLI", "NER", "TCD", "SEN"),
+                Region_Code = c("R1", "R1", "R1", "R2", "R2"),
+                value = c(10, 20, NA, 5, 8), weight = c(1, 3, 2, 2, 4))
+nat <- data.frame(REF_AREA = x$REF_AREA, INDICATOR = "MyInd", TIME_PERIOD = 2023,
+                  OBS_VALUE = c(0.50, 0.45, 0.60, 0.30, 0.55))
+teamsRawData <- teamsRawDataCanonical <- file.path(W, "raw")
+teamsWrkData <- teamsWrkDataCanonical <- file.path(W, "wrk")
+teamsFolder <- teamsFolderCanonical <- file.path(W, "teams")
+dw_frozen_root <- file.path(W, "_frozen")
+dw_mode <- "producer"; dw_apis_allowed <- FALSE
+options(dw.grouping_ref = spec$ref)
+fns <- function() Filter(function(n) is.function(get(n, globalenv())), ls(globalenv(), all.names = TRUE))
+before <- fns()
+for (f in names(spec$calls)) {
+  e <- new.env(parent = globalenv())
+  r <- tryCatch({
+    for (g in unique(c("zzz.R", "dw_io.R", spec$needs[[f]], f))) sys.source(file.path(src, g), envir = e)
+    suppressMessages(eval(spec$calls[[f]], e))
+    "ok"
+  }, error = function(err) gsub("\\n", " ", conditionMessage(err)))
+  # A function a file leaves in the global environment would serve the
+  # next file and hide a missing row.
+  leaked <- setdiff(fns(), before)
+  if (length(leaked)) r <- paste("left functions in the global environment:", paste(leaked, collapse = ", "))
+  cat(f, "\\t", r, "\\n", sep = "")
+}
+'
+
+test_that("the table lists every R file once", {
+  src <- .deps_src()
+  tab <- .deps_table(src)
+  expect_false(anyDuplicated(names(tab)) > 0)
+  expect_setequal(names(tab), list.files(src, pattern = "\\.R$"))
+  # Every file a row names exists.
+  expect_true(all(unlist(tab) %in% names(tab)))
+  # Every file but zzz.R has a call below.
+  expect_setequal(names(.deps_calls), setdiff(names(tab), "zzz.R"))
+})
+
+test_that("each R file runs, sourced with only zzz.R, dw_io.R and the files in its row", {
+  src <- .deps_src()
+  tab <- .deps_table(src)
+  W <- withr::local_tempdir()
+
+  # A synthetic region release (helper-groupings.R) for the groupings files.
+  ref <- grouping_ref("a")
+  rel <- region_release_path(file.path(W, "_frozen"), ref)
+  dir.create(dirname(rel), recursive = TRUE)
+  utils::write.csv(region_release_frame(data.frame(
+    REF_AREA = c("BFA", "MLI", "NER", "TCD", "SEN"),
+    GROUP = c("R_A", "R_A", "R_A", "R_B", "R_B"), stringsAsFactors = FALSE)),
+    rel, row.names = FALSE, na = "")
+  jsonlite::write_json(list(sha256 = digest::digest(file = rel, algo = "sha256")),
+                       paste0(rel, ".provenance.json"), auto_unbox = TRUE)
+  # A population cache for dw_pop(), with no network.
+  dir.create(file.path(W, "raw", "_apis", "wb"), recursive = TRUE)
+  utils::write.csv(data.frame(iso3c = c("BFA", "MLI", "NER", "TCD", "SEN"), country = "x", date = 2023,
+                              value = c(22e6, 22e6, 27e6, 18e6, 18e6)),
+                   file.path(W, "raw", "_apis", "wb", "wb_population_sp_pop_totl.csv"), row.names = FALSE)
+  # A data file with a sidecar, a deposited input, a project and a script.
+  utils::write.csv(data.frame(REF_AREA = c("BFA", "MLI"), TIME_PERIOD = 2023, INDICATOR = "X",
+                              OBS_VALUE = c(1, 2)), file.path(W, "obs.csv"), row.names = FALSE)
+  jsonlite::write_json(list(sha256 = digest::digest(file = file.path(W, "obs.csv"), algo = "sha256")),
+                       file.path(W, "obs.csv.provenance.json"), auto_unbox = TRUE)
+  dir.create(file.path(W, "dep")); dir.create(file.path(W, "teams", "inputs"), recursive = TRUE)
+  writeLines(c("a,b", "1,2"), file.path(W, "dep", "a.csv"))
+  file.copy(file.path(W, "dep", "a.csv"), file.path(W, "teams", "inputs"))
+  dir.create(file.path(W, "collab", ".git"), recursive = TRUE)
+  dir.create(file.path(W, "scripts"))
+  writeLines("y <- 1", file.path(W, "scripts", "a.R"))
+  # A repository with a run plan of one step, for dw_run(), and an
+  # indicator register next to the plan, which dw_run() reads with
+  # dw_indicator_register.R's helpers.
+  dir.create(file.path(W, "run", "register"), recursive = TRUE)
+  writeLines(c("sectors:", "  tst:", "    steps: [step.R]", "    compare:",
+               "      - {output: run_out.csv, reference: canonical, by: [REF_AREA]}"),
+             file.path(W, "run", "run_plan.yml"))
+  writeLines(c("fields:", "  name: {file: master, required: true}", "  status: {file: master, required: true}"),
+             file.path(W, "run", "register", "_schema.yml"))
+  writeLines(c("indicators:", "  TST_ONE: {name: One, status: active}"),
+             file.path(W, "run", "register", "tst.yml"))
+  writeLines(c("dir.create(teamsWrkData, recursive = TRUE, showWarnings = FALSE)",
+               "utils::write.csv(data.frame(REF_AREA = 'A'), file.path(teamsWrkData, 'run_out.csv'), row.names = FALSE)"),
+             file.path(W, "run", "step.R"))
+  # A one-sector indicator register, for dw_indicator_register().
+  dir.create(file.path(W, "meta", "register"), recursive = TRUE)
+  writeLines(c("fields:", "  name: {file: master, required: true, csv: NAME}",
+               "  status: {file: master, required: true, csv: STATUS}"),
+             file.path(W, "meta", "register", "_schema.yml"))
+  writeLines(c("indicators:", "  XX_ONE: {name: One, status: active}"),
+             file.path(W, "meta", "register", "xx.yml"))
+
+  spec <- file.path(W, "spec.rds")
+  saveRDS(list(src = src, work = W, toolkit_root = normalizePath(file.path(src, "..", ".."), winslash = "/"),
+               ref = ref, needs = tab, calls = .deps_calls), spec)
+  driver <- file.path(W, "driver.R")
+  writeLines(.deps_driver, driver)
+  rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+  out <- suppressWarnings(system2(rscript, c("--no-init-file", shQuote(driver), shQuote(spec)),
+                                  stdout = TRUE, stderr = TRUE))
+  res <- grep("^[A-Za-z0-9_]+\\.R\t", out, value = TRUE)
+  got <- stats::setNames(sub("^[^\t]*\t", "", res), sub("\t.*$", "", res))
+  expect_setequal(names(got), names(.deps_calls))
+  info <- paste(out, collapse = "\n")
+  for (f in names(.deps_calls)) expect_identical(unname(got[f]), "ok", label = f, info = info)
+})

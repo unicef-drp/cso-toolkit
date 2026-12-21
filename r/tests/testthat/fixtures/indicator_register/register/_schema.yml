@@ -1,0 +1,46 @@
+# A synthetic register schema for the tests: two sectors' worth of fields,
+# with one of each type, a by-sex label, nested production fields and a
+# comparison with each reference.
+references:
+  codelist: {file: reference/cl_unicef_indicator.csv, key: INDICATOR}
+  pending:  {file: reference/indicator_codes_pending.csv, key: INDICATOR}
+  rdm:      {file: reference/rdm_indicators.yml, key: code}
+
+enforcement:
+  register_files:  warn
+  required_fields: warn
+  allowed_values:  warn
+  codelist:        warn
+  plan_register:   warn
+  deposit:         warn
+  after_export:    warn
+  downstream:      warn
+  script_scan:     warn
+  generated:       warn
+
+fields:
+  owners.database_manager:         {file: master, scope: sector, required: true, csv: DATABASE_MANAGER}
+  owners.unit_chief:               {file: master, scope: sector, required: true, csv: UNIT_CHIEF}
+  name:                            {file: master, required: true, compare: codelist.INDICATOR_NAME, csv: NAME}
+  status:                          {file: master, required: true, values: [active, pending, retired], csv: STATUS}
+  domain:                          {file: master, required_if: sector_has_domains, csv: DOMAIN}
+  requested_on:                    {file: master, type: date, csv: REQUESTED_ON}
+  replaces:                        {file: master, csv: REPLACES}
+  note:                            {file: master}
+  replaced_by:                     {file: master, csv: REPLACED_BY}
+  production.dataflow:             {file: master, required: true, csv: DATAFLOW}
+  production.output:               {file: master, required: true, csv: OUTPUT}
+  production.label:                {file: master, type: string_or_by_sex, csv: LABEL}
+  production.unit.measure:         {file: master, expected: true, csv: UNIT_MEASURE}
+  production.unit.multiplier:      {file: master, expected: true, csv: UNIT_MULTIPLIER}
+  production.source.name:          {file: master, expected: true, csv: SOURCE}
+  production.source.indicator:     {file: master, csv: SOURCE_INDICATOR}
+  production.aggregation.aggregable: {file: master, type: logical, csv: AGGREGABLE}
+  production.aggregation.method:   {file: master, expected: true, compare: rdm.aggregation_method, csv: AGGREGATION_METHOD}
+  production.decimals:             {file: master, type: integer, csv: DECIMALS}
+  metadata.definition:             {file: deep_dive, expected: true, compare: rdm.definition}
+  metadata.numerator:              {file: deep_dive}
+  rbm.sdg_target:                  {file: deep_dive, csv: SDG_TARGET}
+  rbm.sp_indicator:                {file: deep_dive, compare: rdm.sp_indicator, csv: SP_INDICATOR}
+  rbm.indicator_type:              {file: deep_dive, values: [Impact, Outcome, Output, Other], csv: INDICATOR_TYPE}
+  flags.is_sdg:                    {file: deep_dive, type: logical, compare: rdm.is_sdg, csv: IS_SDG}

@@ -12,7 +12,7 @@ troubleshooting. `NULL` (default) inherits `getOption("dw.debug", FALSE)`.
 See [dw_verbosity()].}
 }
 \value{
-Character. Currently `"0.16.0"`.
+Character. Currently `"0.17.0"`.
 }
 \description{
 Returns the upstream `cso-toolkit` tag the current `dw_io.R` /
@@ -39,6 +39,8 @@ Other io:
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},
 \code{\link{dw_isid}()},
+\code{\link{dw_log_compare}()},
+\code{\link{dw_log_output}()},
 \code{\link{dw_map_drive}()},
 \code{\link{dw_merge}()},
 \code{\link{dw_mkdir}()},

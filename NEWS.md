@@ -6,6 +6,351 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.17.0 (2026-12-21)
+
+The run, its records and the indicator register, in R. `dw_run()` runs
+any part of a repository's pipeline from its run plan, the same way at
+every level: the whole of it, a sector, a domain, some indicators or one
+indicator. It logs every output and comparison with `dw_log_output()` and
+`dw_log_compare()`, and gives a verdict per node and for the run: errors,
+differs, unverified or clean. The two log functions are the helpers of
+the same names in DW-Production's project profile, moved into the toolkit
+with the same arguments and records. `dw_indicator_register()` reads a
+sector's indicator metadata from one register and its schema, reports
+what is missing, not allowed or out of step with RDM and the codelist,
+and writes the generated tables; `dw_run()` reads the register before
+anything runs. The three are R only for now: Python and Stata follow
+after the DW-Production pilot, which ran `dw_run()` on seven sectors on
+20 December and wrote the same 32 files as the project conductor. ILO
+fetches no longer warn on every call and keep a version the caller gives,
+and a Python fetcher's error no longer prints credentials. The run
+summary counts each kind of unverified finding. Every public function
+has a parity case again, and a function without one now fails the
+checks; a missing Python test dependency fails a full run. The handbook
+gains chapters on running the pipeline and on the register, explains how
+a run is wired, and is corrected where it had fallen behind the code. No
+export is removed or renamed.
+
+### Migration notes
+
+- **Repositories that vendor the toolkit:** nothing is removed or
+  renamed. R adds `dw_log.R`, `dw_run.R` and `dw_indicator_register.R`;
+  `dw_run.R` needs the other two. Add them to the manifest to use them
+  (`vendor = TRUE` in a new project copies none of them). A repository
+  that vendors `dw_log.R` can delete its own `dw_log_output()` and
+  `dw_log_compare()`. Unlike DW-Production's copy, `dw_log_compare()`
+  refuses to compare on missing or duplicated keys (#455).
+- **Python's ILO default:** `dw_api_fetch("ilo", ...)` now asks for
+  version "1.0" unless the caller gives another; before, no version was
+  sent and ILO served its latest. On 20 December 2026 every ILO dataflow
+  was at 1.0, so the data is the same (#471).
+- **Readers of `dw_run()`'s log:** the run summary's headline changed
+  (#476). A script that matched `N UNVERIFIED (missing output / ...)`
+  needs `UNVERIFIED: N comparison(s) failed or missing, M output(s) not
+  compared`. Verdicts, records and the returned value are unchanged.
+
+### Added
+
+- **`dw_run()`, one function for every level of the pipeline (R; #462, PR #465).**
+  It runs any part of a repository's pipeline from its run plan,
+  `run_plan.yml`: the whole of it, a sector, a domain of a sector, some
+  indicators or one indicator, the same way at each level, in RStudio or
+  unattended. The plan lists, per sector and domain, a `setup`, `steps`,
+  per-indicator scripts (`indicators`, with `needs`), a `finish` and a
+  `compare` block; the template is `templates/metadata/run_plan.yml`.
+  Before anything runs, it checks that the project profile is loaded,
+  that the checkout has not moved since it was sourced, the plan (missing
+  or non-R steps, duplicate names, `needs`, `compare` entries) and that
+  the selection can be run (a code made by shared steps needs a node that
+  says `selects: indicators`). It logs every per-indicator output and
+  every `compare` output itself with `dw_log_output()` and
+  `dw_log_compare()`, comparing only the codes a partial run remade, and
+  gives a verdict per node and for the run: errors, differs, unverified
+  or clean. A node is clean only when every output it logged was compared
+  (a per-indicator output counts when its node's assembled file was), so
+  a node that logged no output, or an output it did not compare, is
+  unverified. A file that is on purpose not compared, such as an input
+  or diagnostics table, is logged with `dw_log_output(compare = FALSE)`
+  and a `note` that says why: it does not count against its node, and
+  the run summary lists it with its note. `on_error = "stop"` (RStudio) raises a failed step's error
+  again, `"continue"` (unattended) logs it with its call stack and goes on.
+  A run binds its own `log_message()`; whatever way it ends, the
+  selection and the log are cleared and the `log_message()` that was there
+  before is put back. `action = "plan"` lists what would run;
+  `action = "load"` reads the deposited outputs and writes nothing. A run
+  of some indicators returns their fresh rows; in producer mode, a code
+  made by shared steps is refused, since the filtered steps would write a
+  partial file into the deposit. Steps read `dw_run_indicators()`, the
+  codes asked for, and `dw_run_scope()`, the run's sector, domains and
+  indicators, which outside a run reads `DW_SCOPE_DOMAINS` and
+  `DW_SCOPE_INDICATORS` for sector conductors that adopt DW-Production
+  #447 first. New handbook chapter: "Running the pipeline with
+  `dw_run()`", which "What a run records, and how it ends" moves into.
+  DW-Production adopts it after a pilot; `action = "check"` comes in a
+  later pull request of #462, and Python and Stata after the pilot.
+  With the indicator register (below) next to its plan, `dw_run()` reads
+  it before anything runs: each kind of finding warns, a kind the
+  schema's `enforcement:` sets to error, or any finding with the new
+  `strict = TRUE`, stops the run at the start, and an export counts the
+  warnings by kind in its result (`warnings`) and beside its verdict,
+  which they do not change. It checks the plan against the register
+  (`plan_register`: a code under another sector or domain, an active code
+  no node makes, a domain the plan does not have, one output listed by two
+  nodes), and finds the node of a code made by shared steps through the
+  register, so `dw_run(indicator = "<code>")` needs no sector; in producer
+  mode such a code is refused too.
+- **`dw_log_output()` and `dw_log_compare()`, the run's records (R; #462, PR #464).**
+  A sector conductor calls `dw_log_output()` after a step writes a file,
+  and `dw_log_compare()` to compare that file with its canonical
+  deposit. Each prints what it found (the file's size and dims; the
+  reference, the `dw_compare()` call and the counts of added, removed and
+  changed rows) and keeps a record for the run's verdict. Nothing either
+  finds stops the run: a missing output, a missing deposit and a
+  comparison that cannot be made are printed in a box of `!` rows and
+  recorded as unverified, and a difference also warns. Both are the
+  helpers of the same names in DW-Production's project profile, moved
+  into the toolkit with the same arguments and records, and they keep
+  filling the project profile's four globals (`dw_created_files`,
+  `dw_compare_log`, `dw_repro_problems`, `dw_output_records`) when the
+  project profile has created them, so its project conductor and
+  `dw_run_summary()` work unchanged; a repository that vendors this
+  version can delete its own copies. Unlike
+  the copy it replaces, `dw_log_compare()` refuses to compare on missing
+  or duplicated keys; see #455. It also takes `indicators` (and
+  `indicator_col`, default `"INDICATOR"`): a run that made only some
+  indicators compares their rows only, in both files, so the ones it did
+  not make are not reported as removed (DW-Production #447, point 3), and
+  the record says how many of the deposit's indicators were compared.
+  Python and Stata follow after the DW-Production pilot.
+- **`dw_indicator_register()`, the indicator register (R; #462, PR #466).** One
+  home for each indicator's metadata in a consumer repository's metadata
+  folder: a master per sector (`register/<sector>.yml`: its owners, its
+  indicators and how DW makes each one), an optional deep dive per
+  indicator (`register/<sector>/<CODE>.yml`: its reference metadata, how
+  it reports on results and its flags) and a schema
+  (`register/_schema.yml`) that says which file each field lives in, its
+  type, whether it is required, its allowed values and the published
+  copy it is compared with. `dw_indicator_register()` merges each
+  master's defaults field by field (a `~` never erases one), reads every
+  value with the schema's type, so `1.10`, `2.2`, `012` and `Yes` stay as
+  written, and returns one row per indicator with its findings by kind:
+  files that do not parse or put a field in the wrong place, required
+  fields not set, values not allowed, codes on which the register and
+  the codelist or pending list disagree, fields that differ from RDM or
+  the codelist (and published texts cut short), and generated tables out
+  of date. Every finding warns; the schema's `enforcement:` or
+  `strict = TRUE` makes a kind stop, and a broken schema always stops.
+  `domain` is required in a sector that the run plan next to the register
+  gives domains (else, where one of the sector's indicators has one).
+  With `write = TRUE` it writes `generated/indicator_register.csv`,
+  `metadata_completeness.csv`, `downstream_differences.csv` (the list
+  each sector's database manager and unit chief bring RDM up to date
+  from) and `register.schema.json` (field hints in the editor), UTF-8 and
+  LF, the same bytes every time. `templates/metadata/` holds a schema
+  with every field, an example master and deep dive, and a README for
+  the owners; a new handbook chapter, "The indicator register", explains
+  it. Python and Stata follow after the DW-Production pilot.
+- **The handbook explains how a run is wired (PR #461).** A new section of
+  "Profiles and the mode switch", "Wiring the run: the profile and the
+  conductors", describes the four layers of a multi-sector repository
+  (project profile, project conductor, sector conductor, step scripts),
+  with DW-Production's `run_DW-Production.R` as the reference project
+  conductor. It covers how a run starts and the stale-profile check, how
+  a commented-out line turns a sector off, how `run_r()` keeps the run's
+  records whole when a step script sources the profile again, what is
+  lost when a sector conductor runs on its own (as `make run-sector`
+  does), the run's records, and the four verdicts
+  and the exit status. "Reading the console" gives the meaning of each
+  icon the project conductor prints in RStudio,
+  the text markers (`[i]`, `[*]`, `[OK]`, `[!]`, `[X]`) the toolkit
+  prints in all three languages, and why Python and Stata code should
+  use the markers: on Windows, Python stops with `UnicodeEncodeError`
+  when it prints an icon to a file or a pipe.
+
+### Changed
+
+- **A missing Python test dependency fails a full run (#474, PR #490).** Three
+  test files skipped themselves when `requests` or `yaml` was missing, so
+  a "full" local run could pass while CI failed (it let a test through in
+  #473). They now call `require_test_dep()`, which still skips in a plain
+  run but fails, naming the package to install, when `CSO_STRICT_DEPS=1`.
+  CI's Python jobs and `sh tools/check --full` set it. "Contributing" now
+  gives the install line for the test dependencies.
+
+- **A public function with no parity case now fails the checks (PR #488).** Each
+  public function must have, in each language that has it, a case that
+  checks it or a gap that a case registers. `sh tools/docs-tables`, and so
+  `sh tools/check`, now stops while one has neither, and names it. The
+  function table can no longer show a cell reading **none**. This holds
+  the parity gate of #447 on every commit.
+
+- **The parity certificate runs Stata out of sight on Windows (PR #451).** Batch
+  Stata opens a window, and each `shell` it runs (the hasher, the clock,
+  git) flashes a console window, so a certificate run kept taking the
+  screen. `tools/certify` now starts the Stata driver and the suites on a
+  desktop of their own, at below-normal priority; their child processes,
+  a suite's child Stata included, run there too. Exit codes, logs and
+  timeouts are unchanged; if the desktop cannot be made, Stata runs as
+  before, and `CSO_CERT_VISIBLE=1` turns the change off. No change on
+  macOS or Linux, or for R and Python.
+- **The aggregation chapter follows the order of the work (PR #457).** It takes
+  the functions in the order a script calls them: the time window, the
+  denominators and the map of groups, the core aggregator,
+  `dw_aggregate_groupings` (now a section of its own, with an arguments
+  table), then the footnote. `dw_nestweight` moves to a section of its
+  own as a survey-stage helper. A new section covers `dw_aggregate_data`,
+  the first aggregator, which the chapter had never mentioned: its
+  default method is the unweighted mean. It also covers the old names.
+
+### Fixed
+
+- **Three functions added in v0.16.0 had no parity case (#447, PR #488).**
+  Stata's `dw_api_fetch`, and `dw_require_no_api` in R and Python, were
+  checked by no case, because the case `reviewer_refuses_api` still said
+  "Stata has no dw_api_fetch" and ran a different function in Stata. It
+  now runs `dw_api_fetch` in all three languages, and a new case,
+  `reviewer_guard_refuses`, runs `dw_require_no_api` in all three: it
+  stops a reviewer session and lets a producer session go on. Also, the
+  reason `dw_run(action = "check")` gives for not being available no
+  longer says it "comes with the indicator register", which has merged.
+
+- **The handbook is corrected where it had fallen behind, ahead of the
+  road to 1.0 (#447, PR #484).** The first step of the plan in
+  `docs/road-to-1.0-plan-2026-12-20.md`:
+  - ten example lines in three chapters showed a real login name; they
+    now show `jdoe`;
+  - "Running the pipeline" and "Profiles and the mode switch" said the
+    `dw_run()` pilot was still to come, on two sectors; it ran on
+    20 December 2026 on seven, and `dw_run()` wrote the same 32 files as
+    the project conductor;
+  - "Versioning and releases" quoted a plan for `dw_publish()` from
+    v0.4.0 and named only the R stub; it now cites #15 and says the stub
+    is in all three languages;
+  - "Profiles and the mode switch" said "run driver" and "sector
+    drivers" where the same chapter defines the sector conductor;
+  - the introduction pointed to Part III for the families' chapters,
+    which are in Part II, and left two chapters out of Part III;
+  - "The indicator register" said the run does not use the register
+    yet; it does;
+  - "Vendoring and updates" left `dw_run.R` out of the files that need
+    other files.
+
+  Also: each entry in this section and the two above now names its pull
+  request beside its issue, as "Versioning and releases" asks, and the
+  Stata field check's README no longer says "before the next release".
+- **`dw_run()`'s run summary could say "0 UNVERIFIED" above "3 output(s)
+  ... UNVERIFIED" (R; #476, PR #481).** The headline counted only comparisons
+  that failed or were missing, while the lines that close the log also
+  call unverified an output that was logged but not compared, and a node
+  with no output or no comparison. The headline now counts each kind:
+  `...; UNVERIFIED: 0 comparison(s) failed or missing, 3 output(s) not
+  compared`, and names the nodes' count when there is one. The closing
+  lines repeat the same numbers. A log reader that matched the old
+  headline text (`N UNVERIFIED (missing output / ...)`) needs the new
+  one; verdicts, records and the returned value are unchanged.
+- **ILO fetches warned on every call, and lost a version the caller
+  gave (Python and R; #471, PR #473).** In Python, `dw_api_fetch("ilo", ...)`
+  passed the version "1.0" on separately, which `sdmx1` cannot send. So
+  the warning of #240 came on every call with a short `flowRef`, no
+  version was sent (ILO served its latest), and a caller's own `version`
+  was replaced by "1.0". In R, a caller's `version` stopped the call
+  with R's own error, `formal argument "version" matched by multiple
+  actual arguments`. Both languages now ask ILO for "1.0" unless the
+  caller gives another version, and send the caller's. Python puts it in
+  `flowRef` (`"ILO,<flow>,<version>"`), since the agency is always ILO,
+  and nothing warns. Python's default request thus moves from ILO's
+  latest to "1.0"; on 20 Dec 2026 every ILO dataflow was at 1.0, so the
+  data is the same.
+- **A fetcher's error printed credentials (Python; #472, PR #473).** When a
+  fetcher raised `TypeError` or `KeyError`, the `RuntimeError` from
+  `dw_api_fetch` listed the fetch arguments as given, so a `token`,
+  `headers` or `api_key` showed in full. The message now redacts them,
+  as the provenance sidecar does.
+- **The handbook no longer says Stata lacks commands it has (PR #463).** Prose
+  written before Stata gained most of its commands (13–14 Dec) still said
+  "Stata has no `dw_isid`", "no fetcher", "no sidecar reader", "R and
+  Python only" and the like, in Appendices A–C, a dozen chapters, the
+  introduction and the worked-example script headers. Those sentences are
+  corrected, or deleted where the generated badges and tables already say
+  which languages have a function (the handbook's rule against coverage
+  in prose): the Languages table of the worked examples goes, and so does
+  the introduction's list of gaps. Behaviour differences that remain are
+  stated: Stata's `dw_save` refuses a missing key value where `dw_isid`
+  accepts one (unless `idvars()` carries `missok`), R and Python cache `github_raw`, `http`, `json_get` and
+  `wb_indicators` as `.rds`/`.pkl`, which Stata cannot read (also in the
+  generated API table's footer), and Stata's `dw_merge` keeps the value
+  in memory for a shared non-key column.
+- **The aggregation chapter's time-window example could drop
+  indicators (PR #457).** `dw_apply_time_window` keeps one row per country in
+  total, so on a table with several indicators or breakdowns it keeps
+  only the latest of them. The chapter now says so, and its example
+  windows one indicator at a time; a `by` argument is proposed in #456.
+  The chapter also no longer says that the function drops any column of
+  yours whose name starts with `.` or `_`, which ended with d2cd2bc. Its
+  footnote example now picks the group by its code rather than taking
+  the first row.
+- **Two appendix sentences about old names were garbled by the rename (PR #459).**
+  The function reference ("`dw_aggregate_data_v2` and
+  `dw_aggregate_data_v2`") and the coverage matrix ("`dw_aggregate_data`
+  is also reachable as `dw_aggregate_data`") still described the two
+  names of v0.15.0 and earlier, with both rewritten into the new one.
+  They now say what holds since v0.16.0: the old names run the renamed
+  function, warn once a session and are left out of the tables.
+
+- **What each R file needs is listed and tested (PR #452).** Every R file calls
+  internals in `dw_io.R` and `zzz.R`, and three call functions in other
+  files. [`r/R/README.md`](r/R/README.md#what-each-file-needs) now lists
+  each file's needs, and the vendoring chapter says the same. A new test
+  sources each file into a clean R session with only the files its row
+  lists and makes one call with synthetic data. It replaces the test of
+  #446 that sourced each file alone and called each old name with no
+  arguments, which stopped on the missing argument before reaching the
+  function; a narrower test now checks only what #446 added, that an old
+  name's warning works from its own file. The v0.16.0 entry for #446 is
+  corrected: it said the old names run without `dw_io.R`; only their
+  warning does.
+- **Part V of the handbook said the microdata archive needs no sidecar,
+  and lagged the December governance amendments (PR #479).** Chapters 51 to 53,
+  Appendix B and the glossary said datalib records provenance only in
+  folder names and has no sidecar to document. The draft Standard for
+  promoted vintages (v0.5, not ratified) in `unicef-drp/datalib-unicef`
+  proposes one: each file's SHA-256 in a `<file>.provenance.json`
+  sidecar and in a version-controlled manifest, re-checked on a schedule
+  (rules I1 and I3). The chapters now say that the folder name records
+  where a file came from, that contract v1 writes no sidecar, and what
+  the Standard proposes. Chapter 51 follows the amended governance
+  proposal: gate check 2 covers every vintage promoted, stock or flow;
+  the Standards Board alone ratifies the standard; and the flow row, the
+  Open-internal tier, the retirement of staging copies and open decision
+  3 match its text. It also gains the hold the Standard proposes (rule
+  A4). A master vintage is a release as received, not cleaned data, and
+  chapter 53 no longer says the values in `Data/Original/` are what
+  loads.
+- **Part V and Appendices A, C and D described datalib as of v0.7.0;
+  they now follow v0.9.33.** The vendored excerpts in
+  `book/includes/datalib/` (the folder grammar, the error taxonomy, the
+  public surface and the collection registry) are copied again from the
+  v0.9.33 release of `unicef-drp/datalib-unicef`, and the version notes
+  of chapters 51 to 53 name that release. Statements that no longer
+  held, or never did, are corrected. The contract pins nine shared
+  semantics, not seven, and the grammar chapter says where the three
+  languages still differ. The thirteen functions share their names, but
+  not yet all their arguments or return types (`config/surface.yml`).
+  A Stata exit code is only a hint, since three codes cover five
+  errors. Keys are checked only when two or more modules are merged,
+  and a key failure is an invalid-input error. `datalib_create`
+  previews by default, and `datalib_browse` keeps no state. The
+  conformance suite has four case files, run in CI for R and Python and
+  by hand for Stata before a release. The examples are fixed too: the R
+  and Python vintage listings show what the functions return,
+  `datalib_adaptations` takes no collection, the Stata resolve and load
+  examples call `datalib_resolve` and `datalib_load`, and
+  `datalib_catalog` gets the `clear` it requires. Chapter 51, the
+  ecosystem chapter and the architecture chapter now say where datalib
+  looks for its `datalib:` key: in `~/.config/user_config.yml` first,
+  then in `~/.config/datalib_config.yml`. The last two said it read
+  only its own file.
+
 ## v0.16.0 (2026-12-14)
 
 Stata reaches parity with R and Python. It goes from eight public
@@ -439,16 +784,17 @@ notes).
   does, stopped Stata's `dw_collaboration` with `invalid syntax` (r(198)),
   and so every `dw_save` in such a project. The file is now read without
   expanding its text. No change for files without a backtick.
-- **Old function names work when one file or module is used on its own
-  (R and Python).** The fourteen old names kept by the renames (#363) and
-  `dw_regions()` warn once a session and run even when a repository
-  vendors a single R file without `dw_io.R`: each R file with an old name
-  carries a guarded copy of the warning helper, and loading another file
-  later keeps the record of which names have warned. In Python,
-  `from cso_toolkit.<module> import <old name>` works, as it did up to
-  v0.15.0: each old name is also set in the module of its new name.
-  Stata never had the old names. Tests source each R file alone and
-  import each old name from its module (#446).
+- **Old function names warn from the file that defines them, and import
+  from their module (R and Python).** The fourteen old names kept by the
+  renames (#363) and `dw_regions()` warn once a session. Each R file with
+  an old name carries a guarded copy of the warning helper, so the
+  warning itself does not need `dw_io.R`, and loading another file later
+  keeps the record of which names have warned. The functions still need
+  `dw_io.R` and `zzz.R` loaded with them, as every R file always has. In
+  Python, `from cso_toolkit.<module> import <old name>` works, as it did
+  up to v0.15.0: each old name is also set in the module of its new
+  name. Stata never had the old names. Tests import each old name from
+  its module (#446).
 
 ## v0.15.0 (2026-12-11)
 

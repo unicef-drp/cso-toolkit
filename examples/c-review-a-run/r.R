@@ -85,6 +85,45 @@ cmp <- dw_compare(read.csv(rerun), read.csv(staged), by = "REF_AREA",
                   numeric_value_cols = "OBS_VALUE")
 profile <- dw_profile_diff(cmp, by = "REF_AREA", numeric_value_cols = "OBS_VALUE")
 
+# 8. R only for now (#462): log the rerun and compare it with the deposit, as
+#    a sector conductor does, keeping the records a project conductor gives
+#    its verdict from. The project profile creates the records; here the
+#    script does. dw_log_compare() reads the rerun where it is, so its path
+#    can be passed.
+dw_created_files <- character(0)
+dw_output_records <- list()
+dw_compare_log <- list()
+dw_repro_problems <- list()
+dw_log_output(rerun)
+dw_log_compare(rerun, canonical_out, by = "REF_AREA", numeric_value_cols = "OBS_VALUE")
+stopifnot(length(dw_compare_log) == 1, length(dw_repro_problems) == 0)
+
+# 9. R only for now (#462): the same rerun with dw_run(), one function for
+#    every level of a pipeline. A run plan in the repository root lists the
+#    rerun as a step, and the output dw_run() compares with the deposit
+#    (its relative `reference` is taken from the canonical root). Inside the
+#    step, dw_run_indicators() and dw_run_scope() give the run's selection:
+#    here the whole sector, so no codes. "plan" lists what would run;
+#    the call without it runs it and gives the verdict.
+projectFolder <- file.path(root, "repo")
+dir.create(file.path(projectFolder, "code"), recursive = TRUE)
+writeLines(c(
+  "sectors:",
+  "  xx:",
+  "    steps: [code/xx_rerun.R]",
+  "    compare:",
+  "      - {output: out/totals_run.csv, reference: out/totals.csv, by: [REF_AREA], numeric_value_cols: [OBS_VALUE]}"),
+  file.path(projectFolder, "run_plan.yml"))
+writeLines(c(
+  "step_scope <- dw_run_scope()",
+  "stopifnot(is.null(dw_run_indicators()))",
+  "dw_save(the_step(file.path(local_inputs, manifest$file)),",
+  "        path = file.path(dw_root(\"wrk\"), \"out\", \"totals_run.csv\"))"),
+  file.path(projectFolder, "code", "xx_rerun.R"))
+planned <- dw_run(action = "plan")
+run <- dw_run(on_error = "continue", log_file = FALSE, quit_on_failure = FALSE)
+stopifnot(nrow(planned) == 2, identical(run$verdict, "clean"), identical(step_scope$sector, "xx"))
+
 result <- data.frame(
   step = c("live_api_refused", "inputs_fetched", "inputs_match_deposit", "staged_in_sandbox",
            "inputs_status", "inputs_changed", "rows_in_rerun", "added",

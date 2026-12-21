@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>11&nbsp; Running the pipeline with dw_run() – The CSO Handbook</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../chapters/indicator-register.html" rel="next">
+<link href="../chapters/profiles-and-modes.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/40-new-repository.html">Part III — Setting Up and Running a Repository</a></li><li class="breadcrumb-item"><a href="../chapters/running-the-pipeline.html"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Running the pipeline with <code>dw_run()</code></span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">The CSO Handbook</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/unicef-drp/cso-toolkit/tree/main/book/" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+  <a href="" class="quarto-reader-toggle quarto-navigation-tool px-1" onclick="window.quartoToggleReader(); return false;" title="Toggle reader mode">
+  <div class="quarto-reader-toggle-btn">
+  <i class="bi"></i>
+  </div>
+</a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The CSO Handbook</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../front-matter/foreword.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Foreword</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../front-matter/preface.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../front-matter/authors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">About the authors</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../front-matter/acknowledgements.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Acknowledgements</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../front-matter/how-to-cite.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How to cite this work</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../introduction.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Introduction</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Part I — The Contract</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/why-and-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Why a toolkit, and how it fits together</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/21-roles-and-modes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Roles and the mode contract</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/23-provenance-and-errors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Provenance sidecars and the error envelope</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Part II — Using the Helpers</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/31-io.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The IO contract</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/32-external-api.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">The external-API contract</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/33-aggregation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Aggregation</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/34-worked-examples.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Worked examples</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Part III — Setting Up and Running a Repository</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/40-new-repository.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Starting a repository</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/profiles-and-modes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Profiles and the mode switch</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/running-the-pipeline.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Running the pipeline with <code>dw_run()</code></span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/indicator-register.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">The indicator register</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/vendoring-and-updates.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Vendoring and updates</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/checks-and-ci.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Checks and CI</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/46-ai-agents.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Working with AI coding agents</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Part IV — Maintaining the Toolkit</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/44-versioning-release.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Versioning and releases</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/parity.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">How the three languages stay in step</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/testing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">How the tests are organised</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/contributing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Contributing</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Part V — The Microdata Archive (datalib)</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/51-microdata-archive.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">The microdata archive: archive, catalogue, tool</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/52-ihsn-grammar.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">The IHSN convention and the folder grammar</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/53-datalib-api-conformance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">The <code>datalib_*</code> API and its conformance suite</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Part VI — The Ecosystem</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/61-ecosystem.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">The UNICEF analytics ecosystem: three tiers</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/62-unicefdata.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">24</span>&nbsp; <span class="chapter-title">unicefData: public child statistics in three languages</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Appendices</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/a-coverage-matrix.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">Cross-language coverage matrix</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/b-provenance-schema.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">B</span>&nbsp; <span class="chapter-title">Provenance sidecar schema</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/d-function-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">D</span>&nbsp; <span class="chapter-title">Function reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/e-glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">E</span>&nbsp; <span class="chapter-title">Glossary</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/f-third-party-functions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">F</span>&nbsp; <span class="chapter-title">Curated third-party functions</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#why-one-function-for-every-level" id="toc-why-one-function-for-every-level" class="nav-link active" data-scroll-target="#why-one-function-for-every-level"><span class="header-section-number">11.1</span> Why one function for every level</a></li>
+  <li><a href="#the-plan-file" id="toc-the-plan-file" class="nav-link" data-scroll-target="#the-plan-file"><span class="header-section-number">11.2</span> The plan file</a>
+  <ul class="collapse">
+  <li><a href="#nodes-and-their-five-parts" id="toc-nodes-and-their-five-parts" class="nav-link" data-scroll-target="#nodes-and-their-five-parts"><span class="header-section-number">11.2.1</span> Nodes and their five parts</a></li>
+  <li><a href="#what-stops-a-run-before-it-starts" id="toc-what-stops-a-run-before-it-starts" class="nav-link" data-scroll-target="#what-stops-a-run-before-it-starts"><span class="header-section-number">11.2.2</span> What stops a run before it starts</a></li>
+  </ul></li>
+  <li><a href="#the-calls-at-each-level" id="toc-the-calls-at-each-level" class="nav-link" data-scroll-target="#the-calls-at-each-level"><span class="header-section-number">11.3</span> The calls at each level</a>
+  <ul class="collapse">
+  <li><a href="#a-selection-the-plan-cannot-run" id="toc-a-selection-the-plan-cannot-run" class="nav-link" data-scroll-target="#a-selection-the-plan-cannot-run"><span class="header-section-number">11.3.1</span> A selection the plan cannot run</a></li>
+  <li><a href="#what-a-step-is-given-dw_run_indicators-and-dw_run_scope" id="toc-what-a-step-is-given-dw_run_indicators-and-dw_run_scope" class="nav-link" data-scroll-target="#what-a-step-is-given-dw_run_indicators-and-dw_run_scope"><span class="header-section-number">11.3.2</span> What a step is given: <code>dw_run_indicators()</code> and <code>dw_run_scope()</code></a></li>
+  </ul></li>
+  <li><a href="#the-actions" id="toc-the-actions" class="nav-link" data-scroll-target="#the-actions"><span class="header-section-number">11.4</span> The actions</a></li>
+  <li><a href="#single-indicator-runs" id="toc-single-indicator-runs" class="nav-link" data-scroll-target="#single-indicator-runs"><span class="header-section-number">11.5</span> Single-indicator runs</a></li>
+  <li><a href="#on_error" id="toc-on_error" class="nav-link" data-scroll-target="#on_error"><span class="header-section-number">11.6</span> <code>on_error</code></a>
+  <ul class="collapse">
+  <li><a href="#nesting" id="toc-nesting" class="nav-link" data-scroll-target="#nesting"><span class="header-section-number">11.6.1</span> Nesting</a></li>
+  </ul></li>
+  <li><a href="#the-console-the-log-and-the-verdict" id="toc-the-console-the-log-and-the-verdict" class="nav-link" data-scroll-target="#the-console-the-log-and-the-verdict"><span class="header-section-number">11.7</span> The console, the log and the verdict</a>
+  <ul class="collapse">
+  <li><a href="#what-a-run-records-and-how-it-ends" id="toc-what-a-run-records-and-how-it-ends" class="nav-link" data-scroll-target="#what-a-run-records-and-how-it-ends"><span class="header-section-number">11.7.1</span> What a run records, and how it ends</a></li>
+  </ul></li>
+  <li><a href="#the-indicator-register-and-the-run" id="toc-the-indicator-register-and-the-run" class="nav-link" data-scroll-target="#the-indicator-register-and-the-run"><span class="header-section-number">11.8</span> The indicator register and the run</a></li>
+  <li><a href="#moving-a-sector-from-its-sector-conductor-to-dw_run" id="toc-moving-a-sector-from-its-sector-conductor-to-dw_run" class="nav-link" data-scroll-target="#moving-a-sector-from-its-sector-conductor-to-dw_run"><span class="header-section-number">11.9</span> Moving a sector from its sector conductor to <code>dw_run()</code></a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/running-the-pipeline.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/40-new-repository.html">Part III — Setting Up and Running a Repository</a></li><li class="breadcrumb-item"><a href="../chapters/running-the-pipeline.html"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Running the pipeline with <code>dw_run()</code></span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Running the pipeline with <code>dw_run()</code></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
+<p><strong>Languages:</strong> R. Python: Planned (#462): after the DW-Production pilot; Stata: Planned (#462): after Python. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
+<div class="callout callout-style-simple callout-warning">
+<div class="callout-body d-flex">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-body-container">
+<p><code>dw_run()</code> is new (#462). A pilot in DW-Production ran on 20 December 2026: on a branch, in reviewer mode, <code>dw_run()</code> and the project conductor each ran seven sectors and wrote the same 32 files, data and sidecars. DW-Production adopts <code>dw_run()</code> once it vendors a release that has it. Until then, DW-Production runs as <a href="../chapters/profiles-and-modes.html#wiring-the-run">Profiles and the mode switch</a> describes: the project conductor, <code>run_DW-Production.R</code>, runs one sector conductor per active sector. <code>action = "check"</code> comes in a later pull request of #462.</p>
+</div>
+</div>
+</div>
+<p>A repository with several sectors runs in four layers: the project profile (<code>profile_&lt;repo&gt;.R</code>), the project conductor (<code>run_&lt;repo&gt;.R</code>), the sector conductors (<code>&lt;sector&gt;/00_run_&lt;sector&gt;.R</code>) and the step scripts. “Wiring the run” in <a href="../chapters/profiles-and-modes.html#wiring-the-run">Profiles and the mode switch</a> describes them. <code>dw_run()</code> is one function for every level of that pipeline: the whole of it, one sector, one domain of a sector, some indicators or one indicator, the same way at each level, in RStudio or unattended. It is the function that will replace the project conductor’s <code>run_r()</code> lines, and DW-Production’s <code>make run-sector</code> target. This chapter is for the developers of a consumer repository.</p>
+<section id="why-one-function-for-every-level" class="level2" data-number="11.1">
+<h2 data-number="11.1" class="anchored" data-anchor-id="why-one-function-for-every-level"><span class="header-section-number">11.1</span> Why one function for every level</h2>
+<p>Today each level is run its own way. The whole pipeline runs through the project conductor; one sector runs through <code>make run-sector</code>, or by sourcing its sector conductor, which gives no run log, no verdict and no exit status; one domain runs only where a sector conductor has its own switch, such as nutrition’s <code>nt_build_groups</code>; and one indicator runs nowhere. DW-Production #447 asks for one way to ask for each of these scopes. <code>dw_run()</code> is that way:</p>
+<ul>
+<li><strong>The wiring is in one file.</strong> The run plan, <code>run_plan.yml</code>, lists what each sector and domain runs, in order. The code that runs is unchanged: the plan points at the scripts.</li>
+<li><strong>Every level gets the same checks.</strong> Before anything runs, the call checks that the project profile is loaded, that the checkout has not moved since it was sourced, that the plan is sound and that the selection can be run. A run of one indicator is checked as a run of the whole pipeline is.</li>
+<li><strong>Every level gets the same records and verdict.</strong> Each run, whatever its size, writes a run log, logs and compares the outputs the plan names, and ends with a verdict for each sector or domain and for the run.</li>
+<li><strong>Partial runs stay honest.</strong> A run of some indicators compares only what it remade, never reports the codes it skipped as removed, and in producer mode never writes a partial file over a full one in the canonical deposit.</li>
+</ul>
+</section>
+<section id="the-plan-file" class="level2" data-number="11.2">
+<h2 data-number="11.2" class="anchored" data-anchor-id="the-plan-file"><span class="header-section-number">11.2</span> The plan file</h2>
+<p>The plan is a YAML file in the repository. <code>dw_run()</code> reads its <code>plan</code> argument, else the project profile’s <code>dw_run_plan</code>, else <code>run_plan.yml</code> in the repository root (<code>projectFolder</code>). Every path in it is relative to the repository root, so the file can move without edits, and every value is read as text, so a code such as <code>012</code> or a domain named <code>no</code> stays as written. The toolkit’s commented template is <a href="https://github.com/unicef-drp/cso-toolkit/blob/main/templates/metadata/run_plan.yml"><code>templates/metadata/run_plan.yml</code></a>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">code_root</span><span class="kw">:</span><span class="at"> 01_dw_prep/012_codes</span><span class="co">          # step and script paths are relative to this</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sectors</span><span class="kw">:</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">gn</span><span class="kw">:</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">steps</span><span class="kw">:</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> gn/01_gn_get_data_api.R</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> gn/02_gn_aggregate.R</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">selects</span><span class="kw">:</span><span class="at"> indicators</span><span class="co">                  # the steps keep only the codes asked for</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">compare</span><span class="kw">:</span><span class="co">                             # dw_run() logs and compares these itself</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">output</span><span class="kw">:</span><span class="at"> dw_gn.csv</span><span class="kw">,</span><span class="at"> </span><span class="fu">reference</span><span class="kw">:</span><span class="at"> canonical</span><span class="kw">,</span><span class="at"> </span><span class="fu">by</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">INDICATOR</span><span class="kw">,</span><span class="at"> REF_AREA</span><span class="kw">,</span><span class="at"> TIME_PERIOD</span><span class="kw">,</span><span class="at"> SEX</span><span class="kw">]}</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">cpd</span><span class="kw">:</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">setup</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">cpd/0_cpd_dataflow.R</span><span class="kw">]</span><span class="co">        # runs before any domain of cpd</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">domains</span><span class="kw">:</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">cm</span><span class="kw">:</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">setup</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">cpd/cm/00_cm_setup.R</span><span class="kw">]</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">indicators</span><span class="kw">:</span><span class="co">                      # run order = list order</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">code</span><span class="kw">:</span><span class="at"> PT_F_20-24_MRD_U15</span><span class="kw">,</span><span class="at">     </span><span class="fu">script</span><span class="kw">:</span><span class="at"> cpd/cm/PT_F_20-24_MRD_U15_dw.R</span><span class="kw">,</span><span class="at">     </span><span class="fu">output</span><span class="kw">:</span><span class="at"> CPD/cm/PT_F_20-24_MRD_U15.csv</span><span class="kw">}</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">code</span><span class="kw">:</span><span class="at"> PT_F_20-24_MRD_U18_PRJ</span><span class="kw">,</span><span class="at"> </span><span class="fu">script</span><span class="kw">:</span><span class="at"> cpd/cm/PT_F_20-24_MRD_U18_PRJ_dw.R</span><span class="kw">,</span><span class="at"> </span><span class="fu">output</span><span class="kw">:</span><span class="at"> CPD/cm/PT_F_20-24_MRD_U18_PRJ.csv</span><span class="kw">}</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">code</span><span class="kw">:</span><span class="at"> PT_F_20-24_MRD_U18_TND</span><span class="kw">,</span><span class="at"> </span><span class="fu">script</span><span class="kw">:</span><span class="at"> cpd/cm/PT_F_20-24_MRD_U18_TND_dw.R</span><span class="kw">,</span><span class="at"> </span><span class="fu">output</span><span class="kw">:</span><span class="at"> CPD/cm/PT_F_20-24_MRD_U18_TND.csv</span><span class="kw">,</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="at">             </span><span class="fu">needs</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">PT_F_20-24_MRD_U18_PRJ</span><span class="kw">]}</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">finish</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">cpd/cm/00_cm_assemble.R</span><span class="kw">]</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">pt</span><span class="kw">:</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">cpd/pt/00_run_pt.R</span><span class="kw">]</span><span class="co">      # an existing sector conductor as a single step</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The paths and columns above are placeholders; a repository takes its own from its code. Comment out a line or a block to turn that part off.</p>
+<section id="nodes-and-their-five-parts" class="level3" data-number="11.2.1">
+<h3 data-number="11.2.1" class="anchored" data-anchor-id="nodes-and-their-five-parts"><span class="header-section-number">11.2.1</span> Nodes and their five parts</h3>
+<p>A node is a sector, or a domain of one. Its parts run in this order:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>What it holds</th>
+<th>When it runs</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>setup</code></td>
+<td>Scripts every run under the node needs: a dataflow, the codes a domain’s scripts read</td>
+<td>Whenever anything under the node runs, once a call</td>
+</tr>
+<tr class="even">
+<td><code>steps</code></td>
+<td>The node’s own work: multi-indicator scripts, or an existing sector conductor as one step</td>
+<td>When the node runs</td>
+</tr>
+<tr class="odd">
+<td><code>indicators</code></td>
+<td>One entry per per-indicator script, <code>{code, script, output}</code>; <code>needs</code> names codes of the same node that must run first, listed earlier</td>
+<td>When the node runs, in list order; alone, for a run of some indicators</td>
+</tr>
+<tr class="even">
+<td><code>finish</code></td>
+<td>The assembly of the node’s file from its parts</td>
+<td>After a full run of the node, and only if no domain of it failed</td>
+</tr>
+<tr class="odd">
+<td><code>compare</code></td>
+<td>The outputs <code>dw_run()</code> logs and compares itself, each <code>{output, reference, by}</code>, optionally with <code>numeric_value_cols</code>, <code>value_cols</code>, <code>tol</code>, <code>label</code> and <code>indicator_col</code></td>
+<td>After the node’s steps and finish</td>
+</tr>
+</tbody>
+</table>
+<p>A sector runs its <code>setup</code>, <code>steps</code> and <code>indicators</code>, then each domain in order, then its <code>finish</code> and its <code>compare</code>. Outputs are relative to the working-data root, <code>dw_root("wrk")</code>, which the project profile sets for the session’s mode: the sandbox for a reviewer, the canonical deposit for a producer. <code>reference: canonical</code> is the same output in the canonical deposit (<code>teamsWrkDataCanonical</code>); another relative path is taken from that root, and an absolute path is used as it is. An indicator entry may also carry <code>reference</code>, <code>by</code> and the other settings of a <code>compare</code> entry, and its output is then compared too.</p>
+<p><code>dw_run()</code> logs every per-indicator <code>output</code> and every output of a <code>compare</code> block itself, with <code>dw_log_output()</code>, and compares it with <code>dw_log_compare()</code> when the plan gives a reference (see <a href="#what-a-run-records-and-how-it-ends">What a run records, and how it ends</a>). A node gets a way to be verified without a line of code.</p>
+<p>A node may also say <code>selects: indicators</code>. Its steps then read <code>dw_run_indicators()</code> and keep only the codes asked for, so the codes those steps make can be selected one or several at a time. A node that does not say so can still be run whole, by sector or by domain.</p>
+</section>
+<section id="what-stops-a-run-before-it-starts" class="level3" data-number="11.2.2">
+<h3 data-number="11.2.2" class="anchored" data-anchor-id="what-stops-a-run-before-it-starts"><span class="header-section-number">11.2.2</span> What stops a run before it starts</h3>
+<p><code>dw_run(action = "plan")</code> checks the plan and lists what a call would run, and every other call makes the same checks before its first step. A problem found halfway would stop a run after some steps had written their outputs, so these stop it at the start, with all the problems listed:</p>
+<ul>
+<li>the project profile is not loaded (<code>projectFolder</code> is not set);</li>
+<li>the checkout moved since the project profile was sourced: its <code>repoBranch</code> and <code>repoCommit</code> against the checkout now. A project profile that sets neither, such as the one the toolkit’s scaffolder writes, gets a note in the log, and the check is skipped;</li>
+<li>a step or script is missing, or is not an <code>.R</code> file (a Stata do-file is refused for now);</li>
+<li>two sectors, or two domains of one sector, share a name (<code>wt</code> may be both a sector and a domain of cpd);</li>
+<li>a code is listed in more than one node;</li>
+<li>a <code>needs</code> code is not an earlier indicator of the same node;</li>
+<li>a <code>compare</code> entry has no <code>output</code>, <code>reference</code> or <code>by</code>;</li>
+<li>a key the plan does not know, such as a misspelt part;</li>
+<li>a selection the plan cannot run (below);</li>
+<li>the indicator register next to the plan: a broken schema, or findings of a kind that stops (<a href="#the-indicator-register-and-the-run">The indicator register and the run</a>).</li>
+</ul>
+<p>In producer mode, a code made by shared steps is refused too, before anything runs (<a href="#single-indicator-runs">Single-indicator runs</a>).</p>
+</section>
+</section>
+<section id="the-calls-at-each-level" class="level2" data-number="11.3">
+<h2 data-number="11.3" class="anchored" data-anchor-id="the-calls-at-each-level"><span class="header-section-number">11.3</span> The calls at each level</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_run</span>()                                     <span class="co"># the whole plan</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_run</span>(<span class="at">sector =</span> <span class="st">"gn"</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_run</span>(<span class="at">sector =</span> <span class="st">"cpd"</span>, <span class="at">domain =</span> <span class="st">"cm"</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_run</span>(<span class="at">indicator =</span> <span class="st">"PT_F_20-24_MRD_U18_TND"</span>) <span class="co"># finds cpd/cm through the plan</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_run</span>(<span class="at">indicator =</span> <span class="st">"&lt;code&gt;"</span>)                 <span class="co"># a code that shared steps make: its node found through the register</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_run</span>(<span class="at">sector =</span> <span class="fu">c</span>(<span class="st">"gn"</span>, <span class="st">"ed"</span>))</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_run</span>(<span class="at">sector =</span> <span class="st">"cpd"</span>, <span class="at">domain =</span> <span class="fu">c</span>(<span class="st">"cm"</span>, <span class="st">"fgm"</span>))</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_run</span>(<span class="at">indicator =</span> <span class="fu">c</span>(<span class="st">"&lt;code 1&gt;"</span>, <span class="st">"&lt;code 2&gt;"</span>))</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_run</span>(<span class="at">sector =</span> <span class="st">"gn"</span>, <span class="at">indicator =</span> <span class="st">"&lt;code&gt;"</span>)  <span class="co"># the same, naming the node</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_run</span>(<span class="at">sector =</span> <span class="st">"gn"</span>, <span class="at">strict =</span> <span class="cn">TRUE</span>)         <span class="co"># any register finding stops the run, for this call</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Selection</th>
+<th>Runs</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>whole</td>
+<td>every sector in the plan, in order</td>
+</tr>
+<tr class="even">
+<td>sector</td>
+<td>its <code>setup</code>, <code>steps</code> and <code>indicators</code>, then each domain in order, then its <code>finish</code> (if no domain failed), then its <code>compare</code></td>
+</tr>
+<tr class="odd">
+<td>domain</td>
+<td>the sector’s <code>setup</code>, then the domain’s <code>setup</code>, <code>steps</code>, <code>indicators</code>, <code>finish</code> and <code>compare</code></td>
+</tr>
+<tr class="even">
+<td>an indicator with its own script</td>
+<td>the <code>setup</code> of its sector and domain, the scripts of its <code>needs</code> (each once), then its own script; no <code>finish</code></td>
+</tr>
+<tr class="odd">
+<td>an indicator made by shared steps</td>
+<td>the sector’s <code>setup</code>, then the <code>setup</code> and <code>steps</code> of its node, with <code>dw_run_indicators()</code> giving the code; no <code>finish</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each argument takes one value or several, and <code>NULL</code> means everything. Several values run node by node: each node’s <code>setup</code> runs once, then the scripts of its selected codes, or its shared steps once with all of its selected codes. <code>domain</code> needs <code>sector</code>, because a domain name can belong to more than one sector, unless <code>indicator</code> finds it.</p>
+<p>Steps run with <code>source()</code> in the global environment, as the project conductor runs its sector conductors, from the repository root, so the objects one step makes are there for the next. <code>dw_run()</code> never changes <code>dw_mode</code>: writes go where the session’s mode sends them.</p>
+<section id="a-selection-the-plan-cannot-run" class="level3" data-number="11.3.1">
+<h3 data-number="11.3.1" class="anchored" data-anchor-id="a-selection-the-plan-cannot-run"><span class="header-section-number">11.3.1</span> A selection the plan cannot run</h3>
+<p>A selection stops at the start, with a message that names the node and the calls that work, when:</p>
+<ul>
+<li>a sector or domain is not in the plan;</li>
+<li>a code is a per-indicator script of a node outside the sectors and domains asked for;</li>
+<li>a code is not a per-indicator script, and its node does not say <code>selects: indicators</code>: its steps would make every code. The message offers the whole node, <code>dw_run(sector = "gn")</code>, and reading the code from the deposit with <code>action = "load"</code>;</li>
+<li>the indicator register puts the code in a sector the plan does not list, or outside the sectors and domains asked for;</li>
+<li>a code is not a per-indicator script, the register does not have it, and no sector is named.</li>
+</ul>
+<p>A code made by shared steps is found through the indicator register next to the plan, which says its sector and its domain: its domain’s node, when the plan has that domain, else the node of its sector that says <code>selects: indicators</code>. Two such nodes stop the run: give the code its domain in the register, or name the domain. Without a register, or for a code it does not have, name the node: its sector, and its domain if the sector has more than one node that says <code>selects: indicators</code>.</p>
+</section>
+<section id="what-a-step-is-given-dw_run_indicators-and-dw_run_scope" class="level3" data-number="11.3.2">
+<h3 data-number="11.3.2" class="anchored" data-anchor-id="what-a-step-is-given-dw_run_indicators-and-dw_run_scope"><span class="header-section-number">11.3.2</span> What a step is given: <code>dw_run_indicators()</code> and <code>dw_run_scope()</code></h3>
+<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
+<p><strong>Languages:</strong> R. Python: Planned (#462): after the DW-Production pilot; Stata: Planned (#462): after Python. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
+<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
+<p><strong>Languages:</strong> R. Python: Planned (#462): after the DW-Production pilot; Stata: Planned (#462): after Python. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
+<p>A step that supports a partial run reads what the call asks of it:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">dw_use</span>(<span class="fu">file.path</span>(<span class="fu">dw_root</span>(<span class="st">"raw"</span>), <span class="st">"gn"</span>, <span class="st">"gn_input.csv"</span>))</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>codes <span class="ot">&lt;-</span> <span class="fu">dw_run_indicators</span>()                 <span class="co"># NULL: every code</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(codes)) x <span class="ot">&lt;-</span> x[x<span class="sc">$</span>INDICATOR <span class="sc">%in%</span> codes, ]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>dw_run_indicators()</code> returns the codes selected for the node that is running, or <code>NULL</code> when the whole node runs. While a per-indicator script runs, it returns that script’s own code. Outside a run it returns <code>NULL</code>, so a step sourced by hand always makes everything, and never writes a partial file from a selection left behind.</p>
+<p><code>dw_run_scope()</code> returns the whole selection as it applies to the node that is running: <code>list(sector, domain, indicator)</code>, where <code>NULL</code> means everything. It is the one accessor for the run scope of DW-Production #447. Outside a <code>dw_run()</code> call it is the bridge for sector conductors that adopt #447 before <code>dw_run()</code>: it reads the environment variables <code>DW_SCOPE_DOMAINS</code> and <code>DW_SCOPE_INDICATORS</code> (comma-separated; empty means <code>NULL</code>), and says so in a message the first time it reads a set of values in a session, because a variable set and forgotten would scope every later run. A sector conductor written against <code>dw_run_scope()</code> then works unchanged when it becomes a node’s step. <code>dw_run()</code> itself never reads those variables, so a call in RStudio always runs what it says; after the pilot, the make targets turn them into arguments.</p>
+</section>
+</section>
+<section id="the-actions" class="level2" data-number="11.4">
+<h2 data-number="11.4" class="anchored" data-anchor-id="the-actions"><span class="header-section-number">11.4</span> The actions</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th><code>action</code></th>
+<th>What it does</th>
+<th>Writes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>"export"</code> (the default)</td>
+<td>Runs the selection, logs and compares its outputs, and gives the verdict</td>
+<td>Where <code>dw_mode</code> sends them, and the run log</td>
+</tr>
+<tr class="even">
+<td><code>"load"</code></td>
+<td>Runs nothing. Reads the selection’s outputs with <code>dw_use()</code> and returns one data frame: a node’s <code>compare</code> outputs, or else its per-indicator outputs, and for some codes only their rows</td>
+<td>Nothing</td>
+</tr>
+<tr class="odd">
+<td><code>"plan"</code></td>
+<td>The dry run: checks the plan and the selection, prints the steps <code>export</code> would run, in order, and returns them invisibly as a data frame</td>
+<td>Nothing</td>
+</tr>
+<tr class="even">
+<td><code>"check"</code></td>
+<td>Not yet: whether scripts, deposit, plan and register agree (#462)</td>
+<td>Nothing</td>
+</tr>
+</tbody>
+</table>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_run</span>(<span class="at">sector =</span> <span class="st">"gn"</span>, <span class="at">action =</span> <span class="st">"plan"</span>)                    <span class="co"># what would run</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> <span class="fu">dw_run</span>(<span class="at">sector =</span> <span class="st">"gn"</span>, <span class="at">indicator =</span> <span class="st">"&lt;code&gt;"</span>, <span class="at">action =</span> <span class="st">"load"</span>)   <span class="co"># the deposited rows</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>In reviewer mode <code>dw_use()</code> reads a sandbox path from the canonical deposit first, so <code>load</code> returns what was deposited. It reads whole files; a large load is slow over Teams.</p>
+<p>An <code>export</code> returns, invisibly, a list: the steps with their status (<code>"ok"</code>, <code>"error"</code> or <code>"skipped"</code>), duration and message; each node’s verdict, counts and reason; each node’s records; the register’s warnings, counted by kind (<code>warnings</code>); the verdict of the run; for a run of some indicators, their fresh rows; the notes; and the path of the log.</p>
+</section>
+<section id="single-indicator-runs" class="level2" data-number="11.5">
+<h2 data-number="11.5" class="anchored" data-anchor-id="single-indicator-runs"><span class="header-section-number">11.5</span> Single-indicator runs</h2>
+<p>A run of one or some indicators is a working tool: rerun a script you changed, see its rows, compare them with the deposit, without running the whole sector.</p>
+<ul>
+<li><strong>What runs.</strong> For an indicator with its own script: the setups of its sector and domain, the scripts it <code>needs</code>, then its own. For an indicator made by shared steps: the setups and the steps of its node, with <code>dw_run_indicators()</code> giving the code. No <code>finish</code> runs, so the node’s assembled file is not remade, and the verdict’s notes give the call that remakes it, such as <code>dw_run(sector = "cpd", domain = "cm")</code>.</li>
+<li><strong>The fresh rows.</strong> The result’s <code>rows</code> holds the rows just made, read from the file just written, not through <code>dw_use()</code>, which in reviewer mode would return the canonical copy. The message says where the file is.</li>
+<li><strong>Only what ran is compared.</strong> A <code>compare</code> entry of the node is compared only for the codes that ran (<code>dw_log_compare(indicators = )</code>), so the codes the run skipped are not reported as removed. An entry for the assembled file, which the run did not remake, is not compared, and the notes say so.</li>
+<li><strong>Producer mode.</strong> An indicator with its own script may be exported: its script writes only its own file, and that file is complete. An indicator made by shared steps is refused, with an envelope error, whether its node was named or found through the register: the filtered steps would write a partial sector file into the canonical deposit. The error names the node, and offers reviewer mode, which writes to the sandbox, <code>action = "load"</code>, or a run of the whole node.</li>
+</ul>
+</section>
+<section id="on_error" class="level2" data-number="11.6">
+<h2 data-number="11.6" class="anchored" data-anchor-id="on_error"><span class="header-section-number">11.6</span> <code>on_error</code></h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th><code>on_error</code></th>
+<th>Default</th>
+<th>A failed step</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>"stop"</code></td>
+<td>in RStudio (<code>interactive()</code>)</td>
+<td>is logged, then its error is raised again, unchanged. RStudio shows it, <code>traceback()</code> works, and the objects the steps made are still in the session for debugging.</td>
+</tr>
+<tr class="even">
+<td><code>"continue"</code></td>
+<td>unattended</td>
+<td>is logged with its call stack, in the log only; the rest of its node is skipped, since later steps depend on it, and the run goes on with the next domain or sector. The verdict says errors.</td>
+</tr>
+</tbody>
+</table>
+<p>A sector’s <code>finish</code> does not run when one of its domains failed. Whatever way a run ends, normally or on an error, <code>on.exit()</code> clears the selection, closes the run log and puts <code>log_message()</code> back as it was before the run, so a later <code>source()</code> of a shared step never inherits a selection and writes a partial file.</p>
+<p><code>quit_on_failure</code> (default <code>!interactive()</code>) ends R with exit status 1 when an unattended run’s verdict is not clean, so a scheduled task or CI can tell; RStudio is never closed.</p>
+<section id="nesting" class="level3" data-number="11.6.1">
+<h3 data-number="11.6.1" class="anchored" data-anchor-id="nesting"><span class="header-section-number">11.6.1</span> Nesting</h3>
+<p>A <code>dw_run()</code> called inside a step uses the run’s log, adds to the same records, gives no verdict of its own and never quits. A step that would run its own node again is stopped.</p>
+</section>
+</section>
+<section id="the-console-the-log-and-the-verdict" class="level2" data-number="11.7">
+<h2 data-number="11.7" class="anchored" data-anchor-id="the-console-the-log-and-the-verdict"><span class="header-section-number">11.7</span> The console, the log and the verdict</h2>
+<p>Each step prints <code>▶️ Running &lt;step&gt;</code>, then <code>✅ Completed &lt;step&gt; | Duration</code> or <code>❌ Error in &lt;step&gt; | Message</code>, each line with its time, to the console with <code>message()</code> and to the run log; each node gets a heading line, and the run a 🚀 start line. The icons mean what <a href="../chapters/profiles-and-modes.html#run-console-icons">Reading the console</a> says they mean. A clean run of one sector, in reviewer mode, reads like this (times, durations and paths differ):</p>
+<pre class="text"><code>[2026-12-18 10:02:11] 🚀 Starting dw_run(sector = "gn")
+[2026-12-18 10:02:11] Branch: dev | Commit: &lt;commit&gt; | User: &lt;user&gt; | Mode: reviewer | R: 4.6.1 | Plan: &lt;repo&gt;/01_dw_prep/010_metadata/run_plan.yml
+[2026-12-18 10:02:11] === Sector gn ===
+[2026-12-18 10:02:11] ▶️ Running gn/01_gn_get_data_api.R
+[2026-12-18 10:06:02] ✅ Completed gn/01_gn_get_data_api.R | Duration: 231.4 seconds
+[2026-12-18 10:06:02] ▶️ Running gn/02_gn_aggregate.R
+[2026-12-18 10:09:39] ✅ Completed gn/02_gn_aggregate.R | Duration: 217.0 seconds
+[2026-12-18 10:09:39] [cso_toolkit.dw_log_output] Output created: &lt;sandbox&gt;/dw_gn.csv (…)
+[2026-12-18 10:09:40] [cso_toolkit.dw_log_compare] Compared dw_gn.csv against: &lt;deposit&gt;/dw_gn.csv
+…
+[2026-12-18 10:09:40] Run summary: 1 output(s) created, 1 comparison(s) logged, 0 DIFFERING from canonical; UNVERIFIED: 0 comparison(s) failed or missing, 0 output(s) not compared
+[2026-12-18 10:09:40] Register: 3 warning(s) by kind: required_fields 2, downstream 1 -- they do not change the verdict.
+[2026-12-18 10:09:40]    gn: clean (1 output(s), 1 comparison(s))
+[2026-12-18 10:09:40] 🎯 dw_run() completed -- all outputs reproduce the canonical reference.
+[2026-12-18 10:09:41] 📄 Log saved to: &lt;repo&gt;/logs/dw_run_dev_&lt;user&gt;.txt</code></pre>
+<p>The run log is <code>logs/dw_run_&lt;branch&gt;_&lt;user&gt;.txt</code> under the repository root, a different name from the project conductor’s <code>dw_run_log_&lt;branch&gt;_&lt;user&gt;.txt</code>, so both can run on one commit. <code>log_file</code> names another file, or <code>FALSE</code> writes none. While a run is on, it binds its own <code>log_message()</code> in the global environment, so existing scripts that call it write into the run log. At the end it puts back what was there before. That matters in RStudio: after the project conductor has ended, its <code>log_message()</code> is still in the session and writes to a log it has closed, and R gives that log’s connection number to the next file opened, so its lines would land in another file. With <code>verbose = FALSE</code> the console shows only errors and the verdict; the log gets every line.</p>
+<section id="what-a-run-records-and-how-it-ends" class="level3" data-number="11.7.1">
+<h3 data-number="11.7.1" class="anchored" data-anchor-id="what-a-run-records-and-how-it-ends"><span class="header-section-number">11.7.1</span> What a run records, and how it ends</h3>
+<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
+<p><strong>Languages:</strong> R. Python: Planned (#462): after the DW-Production pilot; Stata: Planned (#462): after Python. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
+<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
+<p><strong>Languages:</strong> R. Python: Planned (#462): after the DW-Production pilot; Stata: Planned (#462): after Python. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
+<p>A run keeps three records, and two toolkit functions add to them, <code>dw_log_output()</code> for each file a step wrote and <code>dw_log_compare()</code> for each comparison of such a file with the canonical deposit:</p>
+<ul>
+<li>the files the run wrote;</li>
+<li>each comparison, with its counts of added, removed and changed rows;</li>
+<li>the outputs and comparisons that could not be checked: a missing output, or a comparison that was skipped, that failed, or that was not made because its keys cannot tell the rows apart.</li>
+</ul>
+<p><code>dw_run()</code> calls them itself for the outputs its plan names. A sector conductor that runs as a step can still call them after the step that writes its output, as it does today under the project conductor:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>out <span class="ot">&lt;-</span> <span class="fu">file.path</span>(<span class="fu">dw_root</span>(<span class="st">"wrk"</span>), <span class="st">"gn"</span>, <span class="st">"dw_gn.csv"</span>)     <span class="co"># just written with dw_save()</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_log_output</span>(out)</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_log_compare</span>(out, <span class="fu">file.path</span>(teamsWrkDataCanonical, <span class="st">"gn"</span>, <span class="st">"dw_gn.csv"</span>),</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>               <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"DATAFLOW"</span>, <span class="st">"REF_AREA"</span>, <span class="st">"INDICATOR"</span>, <span class="st">"SEX"</span>, <span class="st">"AGE"</span>, <span class="st">"TIME_PERIOD"</span>),</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>               <span class="at">numeric_value_cols =</span> <span class="fu">c</span>(<span class="st">"OBS_VALUE"</span>, <span class="st">"OBS_VALUE_RAW"</span>, <span class="st">"POP_COVERAGE"</span>),</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>               <span class="at">indicators =</span> <span class="fu">dw_run_scope</span>()<span class="sc">$</span>indicator)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Each prints what it found, and nothing either finds stops the run: a missing output, a missing deposit and a comparison that cannot be made are printed in a box of <code>!</code> rows and recorded, and a difference also raises a warning. <code>dw_log_compare()</code> reads the new file where it is, not through <code>dw_use()</code>, for the reason given under “Never compare a file with itself” in <a href="../chapters/31-io.html">The IO contract</a>. It does not compare when a <code>by</code> column is missing from either file or a key is on more than one row, because the join would then match rows that are not the same (<a href="https://github.com/unicef-drp/cso-toolkit/issues/455">#455</a>); it records that comparison as one that could not be checked. A run that made only some of the deposit’s indicators passes their codes in <code>indicators</code>: both files are then cut to those rows before the comparison, so the indicators the run did not make are not reported as removed.</p>
+<p>Not every file a step writes is a deliverable. A step may also save an input table on its way, or a table of diagnostics. Such a file can be recorded and, on purpose, left out of the comparison:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_log_output</span>(diag, <span class="at">note =</span> <span class="st">"diagnostics of the aggregation, not a deliverable"</span>, <span class="at">compare =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The note is required: it is the reason the run summary gives. In a <code>dw_run()</code> run, such a file does not make its node unverified. The node’s line counts it (<code>; 1 not compared on purpose</code>), and a line of its own names it with its note (<code>ℹ️ Not compared, on purpose: &lt;node&gt;: &lt;file&gt; -- &lt;note&gt;</code>). A node must still compare at least one output to be clean. A file that is also logged without <code>compare = FALSE</code>, or that a comparison reads, counts as an ordinary output. Keep <code>compare = FALSE</code> for files that nobody reads as data downstream; a file that feeds the deposit, or that a user of the data may read, should be compared. Outside <code>dw_run()</code>, <code>compare = FALSE</code> changes only the printed line, and the project profile’s globals get the same record as before.</p>
+<p>Inside a <code>dw_run()</code> call, the records are kept per node, a sector or a domain of one, and the verdict is given per node. In a producer run, a comparison of an output with <code>reference: canonical</code> would compare the file just written with itself, so it is recorded as one that could not be checked, never as a match.</p>
+<p>The two functions began in DW-Production’s project profile. The toolkit’s have the same names and take the same arguments, plus <code>indicators</code>, <code>indicator_col</code>, <code>verbose</code> and <code>debug</code>, and <code>compare</code> for <code>dw_log_output()</code>; while the records move they keep filling the project profile’s own: each record is appended to the project profile’s global for it (<code>dw_created_files</code>, <code>dw_compare_log</code>, <code>dw_repro_problems</code> or <code>dw_output_records</code>) when the project profile has created that global, and the toolkit never creates one. The project conductor’s verdict and the run summary therefore read the same records as before, and a repository that has vendored this version of the toolkit can delete its own copies of the two functions.</p>
+<p>At the end of a run, the counts are logged, then each node’s verdict, then the run’s. The counts name each kind of unverified finding: comparisons that failed or are missing, outputs that were logged but not compared and, when there are any, nodes with no output or no comparison. The lines that close the log repeat the same numbers. The verdict, per node and for the run, is the worst of four:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Verdict</th>
+<th>The last lines say</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Clean</td>
+<td>🎯 <code>… all outputs reproduce the canonical reference.</code>, or, when some outputs were not compared on purpose, <code>… every compared output reproduces the canonical reference; N output(s) were not compared, on purpose (listed above).</code></td>
+<td>Every output that was logged was compared, except those logged with <code>compare = FALSE</code>, and no comparison differs. An output counts as compared when a comparison read that file, or compared a data frame under the file’s name (<code>label</code>). A per-indicator output also counts when its node’s assembled file, an output of its <code>compare</code> block, was compared on the run, since its rows are in that file.</td>
+</tr>
+<tr class="even">
+<td>Differs</td>
+<td>⚠️ <code>N output(s) DIFFER from the canonical reference</code></td>
+<td>A reproducibility signal, not a crash: the rerun changed the numbers. Escalate to the sector lead.</td>
+</tr>
+<tr class="odd">
+<td>Unverified</td>
+<td>⚠️ <code>N output(s)/comparison(s) could NOT be evaluated</code>, <code>N node(s) logged no output or compared nothing</code>, or <code>N output(s) were logged but not compared</code></td>
+<td>Something could not be checked, so the run shows neither that it reproduces nor that it does not. A node that ran and logged no output, or logged an output that it did not compare, is unverified, never clean; the node’s line names the files. Its <code>compare</code> block, a <code>reference</code> on its per-indicator outputs, or a <code>dw_log_compare()</code> call in its step gives each output a way to be verified.</td>
+</tr>
+<tr class="even">
+<td>Errors</td>
+<td>❌ <code>… completed WITH ERRORS</code></td>
+<td>A step failed; its message is above.</td>
+</tr>
+</tbody>
+</table>
+<p>The last three can appear together, framed by two rows of <code>!</code>. When R is not interactive (<code>Rscript</code>, a scheduled task, CI), any of them ends the session with exit status 1 if <code>quit_on_failure</code> is on, its default there; in RStudio the session stays open. The project conductor ends its runs the same way today, with the same wording, from the project profile’s globals. When exactly one sector ran and the project profile defines <code>dw_run_summary()</code>, it is called, as the project conductor calls it, after the project profile’s record globals are set to the run’s records; it writes <code>last_run_&lt;sector&gt;.json</code>, which feeds the sector dashboards.</p>
+</section>
+</section>
+<section id="the-indicator-register-and-the-run" class="level2" data-number="11.8">
+<h2 data-number="11.8" class="anchored" data-anchor-id="the-indicator-register-and-the-run"><span class="header-section-number">11.8</span> The indicator register and the run</h2>
+<p>The indicator register (<a href="../chapters/indicator-register.html">The indicator register</a>) sits next to the plan: <code>register/</code> in the plan’s folder. When it is there, <code>dw_run()</code> reads it with the plan before anything runs; a plan with no <code>register/</code> beside it runs on the plan alone.</p>
+<ul>
+<li><strong>Its findings warn.</strong> Each kind of finding is one warning, in the <code>[cso_toolkit.dw_run]</code> envelope, with the first five findings, their file and line, and what to do. The run goes on.</li>
+<li><strong>A kind that stops.</strong> A kind that the schema’s <code>enforcement:</code> sets to <code>error</code> stops the run before its first step, with one error of class <code>dw_register_error</code> that carries the findings and says that nothing was run. <code>strict = TRUE</code> does the same for every kind, for one call. A broken schema always stops.</li>
+<li><strong>Which actions.</strong> <code>export</code> and <code>plan</code> raise the findings, so the dry run shows them too. <code>load</code>, and a <code>dw_run()</code> inside a step, read the register only to find codes.</li>
+<li><strong>The plan against the register.</strong> The plan is checked against the register (<code>plan_register</code> findings): a code that the plan lists under another sector or domain than the register, an active code that no node of the plan makes, a domain that is not in the plan, and one output file listed by two nodes. For running, the plan wins. In the register, <code>domain</code> is required in a sector that the plan gives domains.</li>
+<li><strong>Codes made by shared steps.</strong> The register says which node makes them, so <code>dw_run(indicator = "&lt;code&gt;")</code> needs no sector (<a href="#a-selection-the-plan-cannot-run">A selection the plan cannot run</a>).</li>
+<li><strong>The counts.</strong> An export counts the warnings by kind in its result (<code>warnings</code>) and on the line after its run summary. They do not change the verdict: a clean run with register warnings is still clean.</li>
+</ul>
+</section>
+<section id="moving-a-sector-from-its-sector-conductor-to-dw_run" class="level2" data-number="11.9">
+<h2 data-number="11.9" class="anchored" data-anchor-id="moving-a-sector-from-its-sector-conductor-to-dw_run"><span class="header-section-number">11.9</span> Moving a sector from its sector conductor to <code>dw_run()</code></h2>
+<p>A sector moves over without a rewrite, one step at a time, and its outputs stay byte for byte the same at each step. To check a move, run the project conductor and <code>dw_run()</code> in reviewer mode on the same commit, and compare: the same outputs and the same verdict, except where a node compared nothing, or logged an output it did not compare, which now shows unverified. The pilot of 20 December 2026 checked seven sectors this way.</p>
+<ol type="1">
+<li><strong>The sector conductor as one step.</strong> Give the sector a node whose single step is its existing sector conductor: <code>steps: [gn/00_run_gn.R]</code>. Its own <code>dw_log_output()</code> and <code>dw_log_compare()</code> calls keep working, and their records go into the node. <code>dw_run(sector = "gn", action = "plan")</code> checks the plan.</li>
+<li><strong>A <code>compare</code> block.</strong> List the sector’s deliverables in the node’s <code>compare</code> block, so <code>dw_run()</code> logs and compares them itself, then remove the sector conductor’s own calls for the same files, so that no output is logged twice.</li>
+<li><strong>The steps in the plan.</strong> Replace the sector conductor with its steps, in order: the scripts every run needs go in <code>setup</code>, the work in <code>steps</code>, the assembly in <code>finish</code>. The sector conductor’s own <code>source()</code> lines then go.</li>
+<li><strong>Domains.</strong> A sector whose parts can run on their own gets <code>domains:</code>, one node each, with the steps every domain needs in the sector’s <code>setup</code>. A domain that keeps state for its scripts, such as cm’s <code>helix_codes</code>, keeps it in its own <code>setup</code>.</li>
+<li><strong>Per-indicator scripts.</strong> Where each indicator has its own script, list the scripts under <code>indicators</code>, with their <code>code</code>, <code>output</code> and <code>needs</code>, in today’s run order, so each can run alone.</li>
+<li><strong>Shared steps that select.</strong> Where a node’s steps make several codes, have them read <code>dw_run_indicators()</code> and keep only the codes asked for, then add <code>selects: indicators</code> to the node. A sector conductor that already reads <code>dw_run_scope()</code> (#447) needs no change.</li>
+<li><strong>The project conductor.</strong> Last, once the sectors’ nodes are in the plan, the project conductor’s <code>run_r()</code> lines give way to <code>dw_run()</code>, and <code>make run-sector</code> to <code>dw_run(sector, domain, indicator)</code>, taking <code>SECTOR</code>, <code>DOMAINS</code> and <code>INDICATORS</code>.</li>
+</ol>
+<p>A sector whose plan has no <code>domains:</code> and no <code>selects:</code> runs whole or by sector, and every other selection stops with a clear message, so sectors move at their own pace.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../chapters/profiles-and-modes.html" class="pagination-link" aria-label="Profiles and the mode switch">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Profiles and the mode switch</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../chapters/indicator-register.html" class="pagination-link" aria-label="The indicator register">
+        <span class="nav-page-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">The indicator register</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>UNICEF Chief Statistician Office — Data &amp; Analytics (OSE)</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/running-the-pipeline.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>Built with <a href="https://quarto.org">Quarto</a></p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

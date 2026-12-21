@@ -1180,6 +1180,16 @@ cases <- list(
 		out_json(list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e)), id)
 	},
 
+	reviewer_guard_refuses = function(id) {
+		set_state(dw_mode = "reviewer")
+		e <- tryCatch({dw_require_no_api(context = "certify"); NULL}, error = identity)
+		set_state(dw_mode = "producer")
+		passes <- !inherits(tryCatch(dw_require_no_api(context = "certify"), error = identity), "error")
+		plain()
+		out_json(list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e),
+		              producer_passes = passes), id)
+	},
+
 	provenance_sidecar = function(id) {
 		plain()
 		x <- as.data.frame(dw_use(fx("indicators.csv")))
@@ -1300,6 +1310,170 @@ cases <- list(
 		p <- fx("compare_reference.csv")
 		e <- tryCatch({dw_compare(p, p, by = c("REF_AREA", "TIME_PERIOD")); NULL}, error = identity)
 		out_json(list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e)), id)
+	},
+
+	indicator_register = function(id) {
+		plain()
+		d <- .cert_fresh(id)
+		copy <- function(to) {
+			dir.create(to)
+			file.copy(list.files(fx("indicator_register"), full.names = TRUE), to, recursive = TRUE)
+			to
+		}
+		quiet <- function(...) suppressMessages(suppressWarnings(dw_indicator_register(..., verbose = FALSE)))
+		a <- copy(file.path(d, "a"))
+		x <- quiet(a)
+		reg <- x$register
+		paths <- c("AA_ONE.production.unit.measure", "AA_ONE.production.source.name", "AA_ONE.production.source.indicator",
+		           "AA_ONE.production.decimals", "AA_ONE.production.aggregation.aggregable", "AA_ONE.rbm.sp_indicator",
+		           "AA_ONE.rbm.sdg_target", "AA_TWO.rbm.sp_indicator", "AA_TWO.flags.is_sdg", "AA_TWO.production.output",
+		           "AA_NEW.requested_on")
+		val <- function(p) {
+			code <- sub("\\..*$", "", p)
+			reg[[sub("^[^.]*\\.", "", p)]][reg$indicator == code]
+		}
+		written_without <- dir.exists(file.path(a, "generated"))
+		# Written into two fresh copies: the same bytes; written again: nothing changes
+		b <- copy(file.path(d, "b"))
+		quiet(a, write = TRUE)
+		quiet(b, write = TRUE)
+		tabs <- c("indicator_register.csv", "metadata_completeness.csv", "downstream_differences.csv", "register.schema.json")
+		same <- all(vapply(tabs, function(f) identical(unname(tools::md5sum(file.path(a, "generated", f))),
+		                                               unname(tools::md5sum(file.path(b, "generated", f)))), logical(1)))
+		again <- quiet(a, write = TRUE)
+		e <- tryCatch(quiet(copy(file.path(d, "c")), write = TRUE, strict = TRUE), dw_register_error = function(e) e)
+		n_lines <- function(f) length(readLines(file.path(a, "generated", f), warn = FALSE))
+		out_json(list(
+			counts = as.list(x$counts),
+			indicators = I(reg$indicator),
+			values = stats::setNames(lapply(paths, val), paths),
+			label_by_sex = as.list(reg$production.label[[which(reg$indicator == "AA_ONE")]]),
+			differences = I(do.call(paste, unname(as.list(x$differences[, c("INDICATOR", "FIELD", "TARGET", "DIFFERENCE")])))),
+			written_without_write = written_without,
+			tables = stats::setNames(lapply(tabs[1:3], n_lines), tabs[1:3]),
+			same_bytes_twice = same,
+			rewrite_writes_nothing = length(again$written) == 0L,
+			strict_stops_with = if (inherits(e, "dw_register_error")) nrow(e$findings) else NA
+		), id)
+	},
+
+	log_records = function(id) {
+		plain()
+		d <- .cert_fresh(id)
+		out <- file.path(d, "dw_xx.csv")
+		file.copy(fx("compare_current.csv"), out)
+		g <- c("dw_created_files", "dw_compare_log", "dw_repro_problems", "dw_output_records")
+		on.exit({rm(list = intersect(g, ls(globalenv())), envir = globalenv()); plain()})
+		keys <- c("REF_AREA", "TIME_PERIOD")
+		suppressMessages(dw_log_output(out))
+		absent <- !any(vapply(g, exists, logical(1), envir = globalenv(), inherits = FALSE))
+		for (k in g) assign(k, if (k == "dw_created_files") character(0) else list(), envir = globalenv())
+		suppressMessages(suppressWarnings({
+			dw_log_output(out)
+			dw_log_output(file.path(d, "not_written.csv"))
+			dw_log_compare(out, fx("compare_reference.csv"), by = keys, numeric_value_cols = "OBS_VALUE", tol = 1e-6)
+			dw_log_compare(out, file.path(d, "no_deposit.csv"), by = keys)
+			dw_log_compare(out, fx("compare_reference.csv"), by = c(keys, "SEX"))
+			dw_log_compare(out, fx("compare_reference.csv"), by = "TIME_PERIOD")
+		}))
+		o <- dw_output_records[[1]]
+		s <- dw_compare_log[[1]]$summary
+		out_json(list(
+			globals_absent_stay_absent = absent,
+			output = list(rows = o$rows, cols = o$cols, ref_areas = o$ref_areas, dims_source = o$dims_source),
+			comparison = list(added = s$added, removed = s$removed, changed = s$changed),
+			problem_kinds = I(vapply(dw_repro_problems, `[[`, "", "kind")),
+			counts = list(outputs = length(dw_created_files), comparisons = length(dw_compare_log),
+			              differing = sum(vapply(dw_compare_log, function(x)
+			              	(x$summary$added + x$summary$removed + x$summary$changed) > 0, logical(1))),
+			              unverified = length(dw_repro_problems))
+		), id)
+	},
+
+	run_plan_levels = function(id) {
+		plain()
+		d <- .cert_fresh(id)
+		put <- function(rel, lines) {
+			f <- file.path(d, rel)
+			dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+			writeLines(lines, f)
+		}
+		# Each step adds "<name>:<the codes it was given, joined by +>" to cert_trail.
+		mark <- function(name) sprintf('cert_trail <- c(cert_trail, paste0("%s:", paste(dw_run_indicators(), collapse = "+")))', name)
+		write_rows <- function(out, codes) c(
+			sprintf('f <- file.path(teamsWrkData, "%s"); dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)', out),
+			sprintf('x <- data.frame(INDICATOR = rep(c(%s), each = 2L), REF_AREA = rep(c("AAA", "BBB"), %d), OBS_VALUE = 1)',
+			        paste0('"', codes, '"', collapse = ", "), length(codes)),
+			'if (!is.null(dw_run_indicators())) x <- x[x$INDICATOR %in% dw_run_indicators(), , drop = FALSE]',
+			'utils::write.csv(x, f, row.names = FALSE)')
+		put("code/gn/01.R", c(mark("gn/01"), write_rows("gn/dw_gn.csv", c("GN_A", "GN_B"))))
+		put("code/cpd/setup.R", mark("cpd/setup"))
+		put("code/cpd/cm/setup.R", c(mark("cm/setup"), 'cert_scope <- dw_run_scope()$domain'))
+		put("code/cpd/cm/A.R", c(mark("cm/A"), write_rows("CPD/cm/A.csv", "A")))
+		put("code/cpd/cm/B.R", c(mark("cm/B"), write_rows("CPD/cm/B.csv", "B")))
+		put("code/cpd/cm/finish.R", c(mark("cm/finish"),
+			'x <- rbind(utils::read.csv(file.path(teamsWrkData, "CPD/cm/A.csv")), utils::read.csv(file.path(teamsWrkData, "CPD/cm/B.csv")))',
+			'utils::write.csv(x, file.path(teamsWrkData, "CPD/PT_CM.csv"), row.names = FALSE)'))
+		put("run_plan.yml", c(
+			"code_root: code",
+			"sectors:",
+			"  gn:",
+			"    selects: indicators",
+			"    steps: [gn/01.R]",
+			"    compare:",
+			"      - {output: gn/dw_gn.csv, reference: canonical, by: [INDICATOR, REF_AREA]}",
+			"  cpd:",
+			"    setup: [cpd/setup.R]",
+			"    domains:",
+			"      cm:",
+			"        setup: [cpd/cm/setup.R]",
+			"        indicators:",
+			"          - {code: A, script: cpd/cm/A.R, output: CPD/cm/A.csv}",
+			"          - {code: B, script: cpd/cm/B.R, output: CPD/cm/B.csv, needs: [A]}",
+			"        finish: [cpd/cm/finish.R]",
+			"        compare:",
+			"          - {output: CPD/PT_CM.csv, reference: canonical, by: [INDICATOR, REF_AREA]}"))
+		# The deposit a full run reproduces.
+		dep <- file.path(d, "deposit")
+		rows <- function(codes) data.frame(INDICATOR = rep(codes, each = 2L), REF_AREA = rep(c("AAA", "BBB"), length(codes)), OBS_VALUE = 1)
+		for (f in list(list("gn/dw_gn.csv", c("GN_A", "GN_B")), list("CPD/PT_CM.csv", c("A", "B")))) {
+			dir.create(dirname(file.path(dep, f[[1]])), recursive = TRUE, showWarnings = FALSE)
+			utils::write.csv(rows(f[[2]]), file.path(dep, f[[1]]), row.names = FALSE)
+		}
+		dir.create(file.path(d, "sandbox"))
+		set_state(projectFolder = d, teamsWrkData = file.path(d, "sandbox"), teamsWrkDataCanonical = dep, dw_mode = "reviewer")
+		old_env <- Sys.getenv(c("DW_SCOPE_DOMAINS", "DW_SCOPE_INDICATORS"), unset = NA)
+		on.exit({
+			set_state(projectFolder = NULL, teamsWrkData = NULL, teamsWrkDataCanonical = NULL,
+			          cert_trail = NULL, cert_scope = NULL)
+			for (k in names(old_env)) if (is.na(old_env[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, as.list(old_env[k]))
+			plain()
+		})
+		run <- function(...) {
+			set_state(cert_trail = character(0))
+			r <- suppressMessages(suppressWarnings(dw_run(..., on_error = "continue", log_file = FALSE,
+			                                              quit_on_failure = FALSE)))
+			list(steps = I(get("cert_trail", envir = globalenv())), verdict = r$verdict)
+		}
+		whole <- run()
+		domain <- run(sector = "cpd", domain = "cm")
+		domain$scope_domain <- get("cert_scope", envir = globalenv())
+		one <- run(indicator = "B")
+		shared <- run(sector = "gn", indicator = "GN_A")
+		plan <- suppressMessages(dw_run(indicator = "B", action = "plan"))
+		load <- suppressMessages(dw_run(sector = "gn", indicator = "GN_B", action = "load"))
+		e <- tryCatch({suppressMessages(dw_run(indicator = "GN_A", quit_on_failure = FALSE)); NULL}, error = identity)
+		Sys.setenv(DW_SCOPE_DOMAINS = "cm, pt", DW_SCOPE_INDICATORS = "")
+		scope <- suppressMessages(dw_run_scope())
+		out_json(list(
+			whole = whole, domain = domain, indicator_own_script = one, indicator_shared_steps = shared,
+			plan_kinds = I(plan$kind), plan_steps = I(plan$step),
+			load_rows = nrow(load), load_codes = I(unique(load$INDICATOR)),
+			unrunnable_refused = !is.null(e), unrunnable_envelope = !is.null(e) && is_envelope(e),
+			scope_outside = list(sector_null = is.null(scope$sector), domain = I(scope$domain),
+			                     indicator_null = is.null(scope$indicator)),
+			indicators_outside_null = is.null(dw_run_indicators())
+		), id)
 	},
 
 	deposit_fetch_inputs = function(id) {

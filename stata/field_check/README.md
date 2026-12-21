@@ -9,8 +9,8 @@ longer use Stata's Python. They call operating-system tools through
 - the clock (`reg query`, with PowerShell as a fallback);
 - `git`.
 
-These were tested on one development laptop only. Before the next
-release, someone who uses Stata in a sector team runs
+These were tested on one development laptop only. Before v1.0.0
+(#447), someone who uses Stata in a sector team runs
 [`field_check.do`](field_check.do) once on their own computer and
 sends back the log it writes. It checks that each tool runs there, as
 Stata runs it, and then makes one end-to-end guarded `dw_save`.

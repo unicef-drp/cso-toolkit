@@ -1,6 +1,6 @@
 # Glossary
 
-This glossary defines the terms the handbook uses with a precise meaning, as of `cso-toolkit` **v0.16.0** (2026-12-14). Some carry contractual weight: a *canonical deposit*, for instance, is a status that depends on which role is acting, not just a place on disk. Entries are alphabetical; each links to the chapter or appendix that owns the detail. Which languages implement what is in the [coverage matrix](a-coverage-matrix.qmd).
+This glossary defines the terms the handbook uses with a precise meaning, as of `cso-toolkit` **v0.17.0** (2026-12-21). Some carry contractual weight: a *canonical deposit*, for instance, is a status that depends on which role is acting, not just a place on disk. Entries are alphabetical; each links to the chapter or appendix that owns the detail. Which languages implement what is in the [coverage matrix](a-coverage-matrix.qmd).
 
 ------------------------------------------------------------------------
 
@@ -86,7 +86,7 @@ The store of upstream API responses, `<rawdata>/_apis/<api>/<cache_key>.<ext>` w
 
 ## IHSN convention
 
-The folder-naming grammar datalib encodes, after the International Household Survey Network's shelving pattern: country, survey, master and adaptation vintages, each vintage holding `Data/`, `Doc/` and `Programs/`. Because the path names the vintage, the microdata archive records provenance in folder names rather than sidecars. See [The IHSN convention and the folder grammar](../chapters/52-ihsn-grammar.qmd).
+The folder-naming grammar datalib encodes, after the International Household Survey Network's shelving pattern: country, survey, master and adaptation vintages, each vintage holding `Data/`, `Doc/` and `Programs/`. Because the path names the vintage, contract v1 records where a file came from in its folder name and writes no sidecar; the draft Standard for promoted vintages (not ratified) proposes adding a checksum sidecar and a manifest. See [The IHSN convention and the folder grammar](../chapters/52-ihsn-grammar.qmd).
 
 ## Input manifest
 
@@ -106,7 +106,7 @@ The committed YAML file in `00_functions/` that records which toolkit release a 
 
 ## Master vintage
 
-A numbered release of a survey's cleaned data, the block `_v<MM>_M` after the survey stem. Vintages are integers, and "latest" is the numeric maximum, never the alphabetical one (`v10` is later than `v09`). See [The IHSN convention and the folder grammar](../chapters/52-ihsn-grammar.qmd).
+A numbered vintage holding one release of a survey as received from the producer, the block `_v<MM>_M` after the survey stem. Vintages are integers, and "latest" is the numeric maximum, never the alphabetical one (`v10` is later than `v09`). See [The IHSN convention and the folder grammar](../chapters/52-ihsn-grammar.qmd).
 
 ## Microdata archive
 
@@ -158,7 +158,7 @@ The variable a generated profile sets last, `profile_<repo> <- TRUE`, to show it
 
 ## Staging area
 
-The waypoint tree `Z:/staging-area/<domain>/<team-folder-as-is>/` where a microdata deposit waits for review, readable by default only by the depositing unit, the Data Steward and the Core Group. It is not an archive: each deposit is promoted or turned down within a quarter. See [The microdata archive](../chapters/51-microdata-archive.qmd).
+The waypoint tree `Z:/staging-area/<domain>/<team-folder-as-is>/` where a microdata deposit waits for review, readable by default only by the depositing unit, the Data Steward and the Core Group. It is not an archive: each deposit is reviewed within a quarter of deposit, and once it is promoted or turned down its staging copy is retired, by agreement with the depositing unit. The draft Standard proposes a hold, under which a deposit whose terms no tier can honour stays in staging and is reviewed again each quarter (rule A4). See [The microdata archive](../chapters/51-microdata-archive.qmd).
 
 ## Stock and flow
 

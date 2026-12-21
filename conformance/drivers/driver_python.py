@@ -143,6 +143,24 @@ def reviewer_refuses_api(cid: str) -> None:
     out_json({"refused": err is not None, "envelope": err is not None and is_envelope(err)}, cid)
 
 
+def reviewer_guard_refuses(cid: str) -> None:
+    state.configure(dw_mode="reviewer")
+    err = None
+    try:
+        m.dw_require_no_api(context="certify")
+    except Exception as e:  # noqa: BLE001
+        err = e
+    state.configure(dw_mode="producer")
+    passes = True
+    try:
+        m.dw_require_no_api(context="certify")
+    except Exception:  # noqa: BLE001
+        passes = False
+    plain()
+    out_json({"refused": err is not None, "envelope": err is not None and is_envelope(err),
+              "producer_passes": passes}, cid)
+
+
 def provenance_sidecar(cid: str) -> None:
     plain()
     x = m.dw_use(fx("indicators.csv"))
@@ -1902,6 +1920,7 @@ CASES = {
     "save_isid_duplicate": save_isid_duplicate,
     "save_overwrite_default": save_overwrite_default,
     "reviewer_refuses_api": reviewer_refuses_api,
+    "reviewer_guard_refuses": reviewer_guard_refuses,
     "provenance_sidecar": provenance_sidecar,
     "compare_counts": compare_counts,
     "compare_fold_strings": compare_fold_strings,

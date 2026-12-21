@@ -16,8 +16,7 @@
 # The outputs and caches are made-up files in a temporary folder, so the
 # script runs offline anywhere. Run it from the repository root:
 #     Rscript examples/g-describe-and-publish/r.R
-# Twin: python.py in this folder (Stata has no reporting or publishing
-# commands).
+# Twin: python.py in this folder. There is no Stata twin yet.
 
 library(csotoolkit)
 fixtures <- Sys.getenv("CSO_FIXTURES", "conformance/fixtures")
@@ -60,6 +59,18 @@ other_url <- "https://example.org/data.csv"
 file <- file.path(outputs, "dw_xx_example.csv")
 sub <- dw_publish(path = file, indicator = "XX_EXAMPLE", vintage = "2026", sector = "xx")
 
+# 6. R only for now (#462): the indicator register says what each published
+#    code is. Start one from the toolkit's template, which registers
+#    XX_EXAMPLE in the example sector xx: it reads with no finding, even with
+#    strict = TRUE, and its generated tables are already up to date, so a
+#    write changes nothing.
+meta <- file.path(root, "metadata")
+dir.create(meta)
+file.copy(list.files("templates/metadata", full.names = TRUE), meta, recursive = TRUE)
+register <- dw_indicator_register(meta, strict = TRUE)
+stopifnot(nrow(register$findings) == 0, "XX_EXAMPLE" %in% register$register$indicator,
+          length(dw_indicator_register(meta, write = TRUE)$written) == 0)
+
 result <- data.frame(
   step = c("report_written", "reports", "caches", "apis", "unicef_url_allowed",
            "other_url_allowed", "publish_status", "payload_hash_is_the_file",
@@ -92,7 +103,7 @@ The outputs and caches are made-up files in a temporary folder, so the
 script runs offline anywhere. Run it from the repository root, with the
 package installed:
     python examples/g-describe-and-publish/python.py
-Twin: r.R in this folder (Stata has no reporting or publishing commands).
+Twin: r.R in this folder. There is no Stata twin yet.
 """
 
 import hashlib

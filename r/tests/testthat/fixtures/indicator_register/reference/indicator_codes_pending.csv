@@ -1,0 +1,4 @@
+INDICATOR,INDICATOR_NAME,DATAFLOW,REQUESTED_ON,REPLACES,NOTE
+AA_NEW,Example indicator new,UNICEF:AA(1.0),2026-12-04,AA_OLD,Requested with the example dataflow.
+BB_TWO,Example indicator B two,UNICEF:BB(1.0),2026-11-30,,
+ZZ_LOST,Example indicator lost,UNICEF:ZZ(1.0),2026-10-01,,No sector has it.

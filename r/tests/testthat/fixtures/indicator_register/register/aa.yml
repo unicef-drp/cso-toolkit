@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=../generated/register.schema.json
+owners:
+  database_manager: "<team handle>"
+  unit_chief: "<team handle>"
+
+defaults:
+  production:
+    dataflow: "UNICEF:AA(1.0)"
+    output: dw_aa.csv
+    unit:
+      measure: PCNT
+      multiplier: "0"
+    source:
+      name: SURVEY
+
+uses: [DM_POP_TOT]
+
+indicators:
+  AA_ONE:
+    name: "Example indicator one"
+    status: active
+    domain: Domain A
+    production:
+      label:
+        _T: "Indicator one"
+        F: "Indicator one, female"
+        M: "Indicator one, male"
+      unit: {measure: ~}
+      aggregation:
+        aggregable: Yes
+        method: "Weighted average"
+      decimals: 012
+      source:
+        indicator: 012
+
+  AA_TWO:
+    name: "Example indicator two"
+    status: active
+    domain: Domain A
+    production:
+      output: dw_aa_two.csv
+      label: "Indicator two"
+      aggregation:
+        aggregable: maybe
+
+  AA_NEW:
+    status: pending
+    domain: Domain B
+    requested_on: 2026-12-04
+    replaces: AA_OLD
+    note: "Requested with the example dataflow."
+
+  AA_OLD:
+    name: "Example indicator, old"
+    status: retired
+    replaced_by: AA_NEW

@@ -11,6 +11,23 @@ sector pipeline you are vendoring into.
   Auto-dispatch by extension. Writes `.provenance.json` sidecars.
 - [`dw_api.R`](dw_api.R) — cached API fetcher with reviewer-mode no-API
   enforcement.
+- [`dw_log.R`](dw_log.R) — the run's records: `dw_log_output()` logs each
+  file a step wrote, `dw_log_compare()` compares it with its canonical
+  deposit; both keep a record for the run's verdict. Ported from
+  DW-Production's project profile (#462).
+- [`dw_run.R`](dw_run.R) — `dw_run()`, one function for every level of the
+  pipeline (the whole of it, a sector, a domain, some indicators or one):
+  it runs what the run plan (`run_plan.yml`) lists, logs and compares the
+  outputs, and gives a verdict per node and for the run;
+  `dw_run_indicators()` and `dw_run_scope()` give a step its selection.
+  It reads the indicator register next to the plan (`dw_indicator_register.R`):
+  its findings, the plan against it, and the node of a code that shared
+  steps make. New in #462; DW-Production adopts it after a pilot.
+- [`dw_indicator_register.R`](dw_indicator_register.R) — the indicator
+  register: `dw_indicator_register()` reads each sector's master and deep
+  dives in the metadata folder's `register/`, merges the defaults, types
+  every value from `register/_schema.yml`, reports what it finds by kind,
+  and with `write = TRUE` rebuilds the tables in `generated/` (#462).
 - [`cso_toolkit_sync.R`](cso_toolkit_sync.R) — the vintage helpers:
   `cso_toolkit_check()` (am I behind?), `cso_toolkit_diff()`,
   `cso_toolkit_pull()` and the one-call `cso_toolkit_sync()` (latest tag,
@@ -57,6 +74,7 @@ sector pipeline you are vendoring into.
 In the consumer repo's `00_functions/`:
 
 ```r
+source(file.path(rootFolder, "00_functions", "zzz.R"))
 source(file.path(rootFolder, "00_functions", "dw_io.R"))
 source(file.path(rootFolder, "00_functions", "dw_api.R"))
 source(file.path(rootFolder, "00_functions", "cso_toolkit_sync.R"))
@@ -78,6 +96,51 @@ file) and re-pins the manifest. `cso_toolkit_update()` does all of that
 on a new branch, runs the tests and commits. See
 [`templates/.toolkit_manifest.yml`](https://github.com/unicef-drp/cso-toolkit/blob/main/templates/.toolkit_manifest.yml)
 for the full schema (fields, optional helpers, `local_edits` opt-out).
+
+## What each file needs
+
+Every file here calls small internals defined in two others: `dw_io.R`
+(messages, verbosity, session state, `dw_save()` and `dw_use()`) and
+`zzz.R` (the check that a package is installed). Vendor those two with
+any file and source them first, `zzz.R` before `dw_io.R`. A few files
+also call functions in other files, listed below; vendor those too. The
+profile a scaffolder writes sources every `.R` file in `00_functions/`,
+so a repository that vendors a file's row is covered. A script or unit
+test that sources one file on its own must source the files in its row
+as well.
+
+| File | Also needs, besides `zzz.R` and `dw_io.R` |
+|---|---|
+| [`aggregate_data.R`](aggregate_data.R) | — |
+| [`aggregate_data_v2.R`](aggregate_data_v2.R) | — |
+| [`create_project.R`](create_project.R) | `cso_toolkit_sync.R` |
+| [`create_sector_script.R`](create_sector_script.R) | — |
+| [`cso_toolkit_sync.R`](cso_toolkit_sync.R) | — |
+| [`dw_aggregate_groupings.R`](dw_aggregate_groupings.R) | `dw_groupings.R`, `dw_pop.R`, `dw_api.R`, `aggregate_data_v2.R` |
+| [`dw_api.R`](dw_api.R) | — |
+| [`dw_deposit.R`](dw_deposit.R) | — |
+| [`dw_groupings.R`](dw_groupings.R) | — |
+| [`dw_indicator_register.R`](dw_indicator_register.R) | — |
+| [`dw_io.R`](dw_io.R) | — |
+| [`dw_log.R`](dw_log.R) | — |
+| [`dw_map_drive.R`](dw_map_drive.R) | — |
+| [`dw_mkdir.R`](dw_mkdir.R) | — |
+| [`dw_nestweight.R`](dw_nestweight.R) | — |
+| [`dw_pop.R`](dw_pop.R) | `dw_api.R` |
+| [`dw_project.R`](dw_project.R) | — |
+| [`dw_provenance.R`](dw_provenance.R) | — |
+| [`dw_publish.R`](dw_publish.R) | — |
+| [`dw_run.R`](dw_run.R) | `dw_log.R`, `dw_indicator_register.R` |
+| [`dw_require_no_api.R`](dw_require_no_api.R) | — |
+| [`generate_markdown_report.R`](generate_markdown_report.R) | — |
+| [`profile_helpers.R`](profile_helpers.R) | — |
+| [`test_scripts.R`](test_scripts.R) | — |
+| [`zzz.R`](zzz.R) | — |
+
+A test, `r/tests/testthat/test-vendored-file-deps.R`, reads this table.
+It sources each file into a clean R session with only `zzz.R`, `dw_io.R`
+and the files in its row, and makes one call with synthetic data. A file
+added here without a row, or a row that misses a file, fails it.
 
 ## See also
 

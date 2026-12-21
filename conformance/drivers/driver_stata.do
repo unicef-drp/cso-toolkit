@@ -135,16 +135,42 @@ end
 
 program define case_reviewer_refuses_api
     local id reviewer_refuses_api
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    capture mkdir "`d'"
     global dw_mode "reviewer"
-    _cert_try, id(`id') cmd(dw_require_no_api, context(certify))
+    global dw_apis_allowed "FALSE"
+    global teamsRawData "`d'"
+    global teamsRawDataCanonical "`d'"
+    _cert_try, id(`id') cmd(dw_api_fetch csv, cachekey(never_cached) url("https://example.org/x.csv"))
     local refused = r(rc) != 0
-    local env = r(envelope)
-    global dw_mode ""
+    local env = r(rc) != 0 & r(envelope)
+    _cert_unset dw_mode dw_apis_allowed teamsRawData teamsRawDataCanonical
     _cert_bool `refused'
     local s_ref `r(s)'
     _cert_bool `env'
     local s_env `r(s)'
     _cert_json, id(`id') body(`"{"refused": `s_ref', "envelope": `s_env'}"')
+end
+
+program define case_reviewer_guard_refuses
+    local id reviewer_guard_refuses
+    global dw_mode "reviewer"
+    _cert_try, id(`id') cmd(dw_require_no_api, context(certify))
+    local refused = r(rc) != 0
+    local env = r(rc) != 0 & r(envelope)
+    global dw_mode "producer"
+    capture dw_require_no_api, context(certify)
+    local passes = _rc == 0
+    global dw_mode ""
+    _cert_bool `refused'
+    local s_ref `r(s)'
+    _cert_bool `env'
+    local s_env `r(s)'
+    _cert_bool `passes'
+    local s_pass `r(s)'
+    _cert_json, id(`id') body(`"{"refused": `s_ref', "envelope": `s_env', "producer_passes": `s_pass'}"')
 end
 
 program define case_provenance_sidecar

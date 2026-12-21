@@ -1,6 +1,6 @@
 # Cross-language coverage matrix
 
-The promise of `cso-toolkit` is parity: the same command names, the same arguments, and the same enforced behaviour across R, Python, and Stata. Parity is the goal, but it is not yet uniform. R is the reference implementation and the most complete; Python is a near-complete port; Stata covers a deliberately scoped subset of the contract that fits its idioms. This appendix sets out exactly where the three siblings agree and where they diverge — first by function, then by file format, then by the supporting machinery (documentation, tests, CI) that surrounds each language.
+The promise of `cso-toolkit` is parity: the same command names, the same arguments, and the same enforced behaviour across R, Python, and Stata. Parity is the goal, but it is not yet uniform. R is the reference implementation. This appendix sets out exactly where the three siblings agree and where they diverge — first by function, then by file format, then by the supporting machinery (documentation, tests, CI) that surrounds each language.
 
 Read this page as a map of expectations. If you are vendoring the helpers into a Stata-only pipeline, the gaps here tell you which capabilities you must route through R or Python instead. But if you are an author wiring a multi-language sector, the matrix tells you which call sites will behave identically on both sides of the language boundary.
 
@@ -35,12 +35,12 @@ The mode contract itself is at parity across all three languages: a reviewer-ses
 
 ::: {.callout-note}
 ## A version skew worth knowing
-The repository version is carried by the R package (`csotoolkit`, `r/DESCRIPTION`), the Python package (`__version__` in `python/src/__init__.py`, and `python/pyproject.toml`) and the shared `NEWS.md`. The R and Python version stamps are now level; the Stata package versions per-command via its `.ado` files. A matching version number is a floor, not a guarantee of feature parity, though: where a cell below says "Yes" for a recent feature, R is the sibling guaranteed to have it first.
+The repository version is carried by the R package (`csotoolkit`, `r/DESCRIPTION`), the Python package (`__version__` in `python/src/__init__.py`, and `python/pyproject.toml`), the Stata package (`d Version:` in `stata/cso_toolkit.pkg`, and `dw_toolkit_version.ado`) and the shared `NEWS.md`; `tools/check_versions.py` checks that they all name the same release. Each Stata `.ado` file also has its own `*! version` line (`dw_use` is at 1.4), which counts that command's changes, not the release. A matching release number does not mean matching features: the tables below say which language has each function.
 :::
 
 ## Function coverage matrix
 
-The tables below are grouped by the five capability families. Each row is one public function; each cell is the state of that function in that language. They are generated from the code (`r/NAMESPACE`, Python's `__all__`, `stata/src/*.ado`) by `sh tools/docs-tables`, with the notes kept in `book/_data/coverage.json`; the check fails when a function has no row or a note contradicts the code. (R and Python both export `dw_`-prefixed aliases of the bare-named helpers — `dw_save`/`dw_use` already carry the prefix, while `dw_aggregate_data` is also reachable as `dw_aggregate_data` in both. The aliases are the same objects, not separate functions, and are omitted from the rows below.)
+The tables below are grouped by the five capability families. Each row is one public function; each cell is the state of that function in that language. They are generated from the code (`r/NAMESPACE`, Python's `__all__`, `stata/src/*.ado`) by `sh tools/docs-tables`, with the notes kept in `book/_data/coverage.json`; the check fails when a function has no row or a note contradicts the code. (R and Python also export the old names of the functions renamed in v0.16.0, such as `aggregate_data` for `dw_aggregate_data`. Each runs the function under its new name and warns once a session; the old names are left out of the rows below. `dw_regions`, the name `dw_aggregate_groupings` had in R up to v0.14.0, has a row of its own.)
 
 ### IO contract
 
@@ -48,17 +48,11 @@ The tables below are grouped by the five capability families. Each row is one pu
 
 A few caveats sit behind the "Yes" cells:
 
-- **`dw_use` reached Stata at v0.4.0.** The Stata package README and source catalogue confirm it shipped, scoped to `.dta` / `.csv` / `.xlsx`. Treat it as available.
-- **`dw_merge` and `dw_verify_z` are R-and-Python only.** There is no Stata sibling and none is planned. `dw_merge` is a join-with-duplicate-key guard (it warns when left/right duplicate structure does not match the declared `how`); `dw_verify_z` compares a file against its Z:-drive mirror, by file size (default, fast) or by deep SHA-256. A Stata pipeline needing either routes through R or Python.
-- **`dw_mkdir` started in Stata.** Stata's built-in `mkdir` does not accept nested paths, so Stata needed it first. R and Python now have it too, with the same rule: the parent must exist, and only the folders under it are created. Their standard libraries (`dir.create(recursive = TRUE)`, `os.makedirs`) would also create a mistyped parent without a word.
-- **`dw_root` and `dw_stage` run in all three languages.** `dw_root` resolves the mode-aware repo/canonical root for a vendored `kind` (`"wrk"` / `"raw"` / `"meta"`) so a sector script can build paths without knowing whether the session is producer or reviewer; `dw_stage` copies a canonical input into the reviewer's sandbox once and hash-guards the copy with a `.staged.json` sidecar (`dw_use(stage = TRUE)`, or the `dw_autostage` session key, calls it), the same in each language. Stata's `dw_use` has no `stage` option: a Stata reviewer calls `dw_stage` and reads the path it returns. The parity cases `stage_lifecycle` and `stage_canonical_target` check that the three agree, the sidecar included.
-- **`dw_fetch_inputs` and `dw_check_deposit` run in all three languages.** They serve pipelines that keep raw inputs out of Git in a local folder mirroring a deposit folder: `dw_fetch_inputs` copies deposit-only inputs locally (or reads them in place), keeps the folder layout visible with `.gitkeep` placeholders, and returns an input manifest; `dw_check_deposit` proves every local input has an identical SHA-256 copy on Teams or Z:. Stata returns the manifest and the report in `r()` and, with `frame()`, as a frame. The parity case `deposit_fetch_inputs` checks the three return the same manifest.
-- **`dw_provenance_read` and `dw_provenance_diff` run in all three languages.** They read the `dw_save` sidecar and compare two runs of an output from their sidecars (`reproduced`, `output_changed`, `inputs_changed`, `first_run`, `no_input_record`). Stata's `dw_save` writes the input record with `inputs()`, and Stata sidecars carry `sha256` (#334: the operating system's hasher, run through `shell`), so each language can compare the others' outputs. Stata returns the sidecar and the status in `r()`. The parity case `provenance_diff_status` checks the three agree on all five statuses.
-- **The collaboration model is in all three languages (Stata since #168).** `dw_collaboration()` reads the project's `cso_project.yml` (`single-producer` or `multi-producer`), `dw_set_collaboration()` writes it and baselines the existing sidecars, and in a multi-producer project `dw_save()` refuses out-of-band and concurrent writes (unless `takeover`) and records lineage fields in the sidecar. Stata's `dw_collaboration.ado` and `dw_save.ado` apply the same rules (`takeover` option) and write the same lineage fields. Stata has no SHA-256, UTC clock, JSON reader or git call built in, so internal `.ado` files supply them without Python (#334): `_dw_sha256` runs the operating system's hasher through `shell` (`certutil` on Windows, `shasum` on macOS, `sha256sum` on Linux), with a Mata fallback for files up to 1 MB; `_dw_utc` reads the time-zone offset from the system; `_dw_json` reads the sidecar in Mata; and `_dw_git` asks git through `shell`. Every Stata sidecar then records `sha256` and an ISO-8601 UTC `written_at`. Where `shell` cannot run, a multi-producer write stops (it cannot be guarded) unless `takeover` is passed; single-producer projects are unaffected. One difference remains: R and Python give each git call `CSO_GIT_TIMEOUT` seconds, and Stata has no time limit (its git calls are local). Stata's `dw_set_collaboration` writes the same `cso_project.yml` bytes and the same sidecar baseline. The parity certificate's `collab_out_of_band` and `collab_project_file` cases check the three agree. See the roles and mode-contract chapter.
-
-::: {.callout-note}
-`dw_isid` is not a missing Stata feature. The uniqueness check it performs is built directly into `dw_save.ado` via Stata's native `isid`, so the guarantee runs at every write — there is simply no separately callable `dw_isid` command. Declare your key with `idvars(...)` and the check fires.
-:::
+- **`dw_merge` treats a shared column differently in each language.** A column in both inputs that is not a key keeps the value in memory in Stata (`joinby`'s rule); R adds `.x`/`.y` suffixes and Python `_x`/`_y`.
+- **`dw_mkdir` creates only the folders under an existing parent**, in each language. Stata's built-in `mkdir` cannot nest; R's `dir.create(recursive = TRUE)` and Python's `os.makedirs` would also create a mistyped parent without a word.
+- **Stata's `dw_use` has no `stage` option.** A Stata reviewer calls `dw_stage` and reads the path it returns; R and Python can also stage through `dw_use(stage = TRUE)` or the `dw_autostage` session key. The `.staged.json` sidecar is the same in each language; the parity cases `stage_lifecycle` and `stage_canonical_target` check that the three agree.
+- **Sidecars compare across languages.** Stata sidecars carry `sha256` when `shell` can run (#334), and Stata's `dw_save` records the input files with `inputs()`, so `dw_provenance_diff` in one language can compare outputs written in another. The parity case `provenance_diff_status` checks the three agree on all five statuses.
+- **Stata's multi-producer guards run without Python (#334).** Internal `.ado` files supply what Stata lacks: `_dw_sha256` runs the operating system's hasher through `shell` (see the content-integrity section below), `_dw_utc` gets the UTC time from the operating system, `_dw_json` reads the sidecar in Mata and `_dw_git` asks git through `shell`. `dw_set_collaboration` writes the same `cso_project.yml` bytes and sidecar baseline in each language; the parity cases `collab_out_of_band` and `collab_project_file` check the three agree. See the roles and mode-contract chapter.
 
 The `dw_save` call is the clearest illustration of name-and-argument parity with idiomatic spelling:
 
@@ -91,15 +85,15 @@ Note the surface difference in how metadata is passed: R and Python accept a sin
 
 {{< include ../_generated/functions-api.md >}}
 
-The largest gap in the toolkit: **Stata fetches only two of the eleven sources.** Stata's `dw_api_fetch` keeps the same cache and mode contract, and reads any source's CSV cache, but it fetches only `csv` (a CSV at a URL) and `github_raw` itself. The other sources must be pulled in R or Python, which writes the result into the deposit cache (`teamsRawData/_apis/<api>/<cache_key>.<ext>`, the canonical landing place for fetched upstream data, mirrored to the Z: drive). The Stata pipeline then reads that cache with `dw_api_fetch` or `dw_api_cached`, lists it with `dw_api_inventory`, and reads population with `dw_pop`.
+For a source that Stata does not fetch, an R or Python producer writes the deposit cache (`teamsRawData/_apis/<api>/<cache_key>.<ext>`, the canonical landing place for fetched upstream data, mirrored to the Z: drive), and the Stata pipeline reads it with `dw_api_fetch` or `dw_api_cached`.
 
-What Stata *does* provide is the reviewer-side guard. `dw_require_no_api` is a preflight gate you place at the top of any `.do` script that would otherwise reach a live API; in a reviewer session it aborts with error 459 before any network code runs, naming the failing call site via its `context()` option. So Stata enforces the no-network half of the mode contract even though it cannot perform the network half.
+In a reviewer session, Stata's `dw_api_fetch` refuses a live call with error 459, as R and Python do. `dw_require_no_api` is the preflight gate for a `.do` script that would reach a live API by other means: in a reviewer session it aborts with error 459 before any network code runs, naming the failing call site via its `context()` option.
 
 ::: {.callout-warning}
 A Stata-only pipeline can fetch a CSV at a URL or a file from GitHub, but nothing else. If your sector runs entirely in Stata, the producer step that hits UIS, SDMX, the World Bank, ILO or UNSD-SDG must be written in R or Python. Plan the language split at design time, not after the fact.
 :::
 
-R and Python share all **eleven** `api=` dispatch keys — `uis`, `sdmx`, `sdmx_codelist`, `wb`, `wb_indicators`, `ilo`, `unsd_sdg`, `github_raw`, `http`, `json_get` and `csv` — with complete parity. `csv` (flat CSV-at-a-URL: SDMX REST-CSV, World Bank Data360 file URLs, ILOSTAT rplumber `format=.csv`) came to R in v0.6.0 and to Python in v0.12.0.
+The eleven `api =` keys, and the languages that fetch each, are listed in the external-API contract chapter.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -123,7 +117,7 @@ dw_api_fetch wb, cachekey(wb_SI.POV.DDAY)
 
 {{< include ../_generated/functions-aggregation.md >}}
 
-Most of the aggregation family is R-and-Python; of the two demographics convenience wrappers added at v0.4.0, `dw_pop` and `dw_aggregate_groupings` (`dw_regions` until v0.14.0) now ship in all three languages, as does `dw_groupings`, the map of groups and countries it reads; `dw_regions` itself, the deprecated name, is kept in R only. In Stata, `dw_pop` reads the cached World Bank fetch only, and `dw_aggregate_groupings` weights by it, as in R and Python. `dw_nestweight` ports the World Bank EduAnalyticsToolkit's Stata command `edukit_nestweight` to R and Python; it was deliberately not ported back to Stata, since a Stata pipeline can call the upstream `edukit` command directly. `dw_pop` wraps `dw_api_fetch()` for the World Bank total-population indicator (`SP.POP.TOTL`); `dw_aggregate_groupings` reads the groups of countries from `dw_groupings()` and appends the aggregate of each group, computed via `dw_aggregate_data_v2()`.
+`dw_nestweight` ports the World Bank EduAnalyticsToolkit's Stata command `edukit_nestweight`. `dw_pop` wraps `dw_api_fetch()` for the World Bank total-population indicator (`SP.POP.TOTL`); `dw_aggregate_groupings` reads the groups of countries from `dw_groupings()` and appends the aggregate of each group, computed via `dw_aggregate_data_v2()`.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -140,8 +134,10 @@ out = dw_aggregate_data_v2(df, value="OBS_VALUE", by=["REGION"],
 ```
 #### Stata {.unnumbered .unlisted}
 ```stata
-* No dw_aggregate_data_v2 in Stata. Aggregate natively (collapse / egen)
-* or perform the aggregation in R/Python and dw_save the result for Stata.
+* Replaces the data in memory, as collapse does
+dw_aggregate_data_v2, value(OBS_VALUE) by(REGION)   ///
+    method(weighted_mean) weight(POP)               ///
+    coveragethreshold(0.5)
 ```
 :::
 
@@ -149,7 +145,7 @@ out = dw_aggregate_data_v2(df, value="OBS_VALUE", by=["REGION"],
 
 {{< include ../_generated/functions-sync.md >}}
 
-The version-drift helpers run in all three languages. They read the consumer's `.toolkit_manifest.yml`, ask GitHub for the latest tag (Stata with `git ls-remote`), and warn when the pin is behind; `cso_toolkit_sync` (or `_diff` + `_pull`) refreshes the vendored files from a release tag and re-pins the manifest. Stata's commands read the release from a local clone and never ask before writing: a pull that would write needs `noconfirm`. They update the vendored R and Python helpers; a Stata `.ado` copy is still updated by hand. See [Vendoring and updates](../chapters/vendoring-and-updates.qmd) for the manifest schema and upgrade flow.
+The version-drift helpers read the consumer's `.toolkit_manifest.yml`, ask GitHub for the latest tag (Stata with `git ls-remote`), and warn when the pin is behind; `cso_toolkit_sync` (or `_diff` + `_pull`) refreshes the vendored files from a release tag and re-pins the manifest. Stata's commands read the release from a local clone and never ask before writing: a pull that would write needs `noconfirm`. They update the vendored R and Python helpers; a Stata `.ado` copy is still updated by hand. See [Vendoring and updates](../chapters/vendoring-and-updates.qmd) for the manifest schema and upgrade flow.
 
 ### Scaffolding and contract auditor
 
@@ -157,11 +153,10 @@ The version-drift helpers run in all three languages. They read the consumer's `
 
 Three points here:
 
-- **The repository and sector-script generators run in Stata, natively.** `create_research_project` and `create_official_stats_project` write the same files, byte for byte, as R and Python, with the same statuses and refusals; the parity cases `project_scaffold` and `project_scaffold_guards` check the three agree. Stata reads the templates from a cso-toolkit clone (the one whose `stata/src` is on the adopath, else `toolkitsource()` or `CSO_TOOLKIT_ROOT`), because `net install` does not carry a folder tree. `dw_create_sector_script` and `create_dw_sector_script` write each language's own script: `00_run_<code>.R`, `.py`, or in Stata a do-file that the parity case `sector_scripts` runs against a profile. R's older name `create_sector_script` (#363) has no Stata copy.
+- **Stata reads the project templates from a cso-toolkit clone**: the one whose `stata/src` is on the adopath, else `toolkitsource()` or `CSO_TOOLKIT_ROOT`, because `net install` does not carry a folder tree. `create_research_project` and `create_official_stats_project` write the same files, byte for byte, in each language, with the same statuses and refusals; the parity cases `project_scaffold` and `project_scaffold_guards` check the three agree. The sector-script generators write each language's own script; `sector_scripts` checks those.
 
-- **The contract auditor covers all three languages, each scanning its own scripts.** `dw_test_scripts` scans `.R` scripts in R, `.py` scripts in Python and `.do` / `.ado` files in Stata, flagging raw IO/API calls the toolkit is meant to wrap (its `io-xlsx` rule, for instance, catches `getSheetNames`/`excel_sheets`/`loadWorkbook` in R and `import excel`/`export excel` in Stata, and points the author at `dw_use`). The rule ids and families are shared; the patterns are each language's own commands (Stata's are `use`, `save`, `import`/`export delimited`, Excel, `yaml read`/`write`, `copy` from a URL, `sdmxuse`, `wbopendata` and shell downloads). Stata's escape hatch is a `// cso-allow: <rule-id>` comment and its CI mode is `erroronviolation`; results come back in `r()`, or as data with `clear`. The parity case `script_rules` checks that the three flag the same lines. Stata's runs locally, not in CI. See [Checks and CI](../chapters/checks-and-ci.qmd).
-- **The profile writer, its reviewer and the data report are in all three languages.** Stata's `dw_profile_create` writes `profile_<repo>.do`, which loads the user config through `dw_load_config`; `dw_profile_review` runs the same ten checks on it and returns the verdicts in `r()`. `dw_generate_markdown_report` and `dw_process_all_csv_files` write the same Markdown report; Stata names the columns with `country()`, `year()`, `indicator()` and `value()`. The parity cases `review_profile_checks`, `markdown_report` and `markdown_report_noise` check the three agree.
-- **`dw_load_config` is Stata's standalone analogue of the profile config-load step.** In R and Python, `dw_profile_create` emits the YAML config load and `dw_mode` resolution into the scaffolded profile. Stata exposes a dedicated `dw_load_config.ado` that reads `~/.config/user_config.yml` with a hand-rolled parser (no external dependency, AppLocker-safe) and populates the session globals. Since v0.11.0 it reads the user's block and `dw_mode_by_project` as the R and Python profiles do (#180; parity case `config_user_block`). Same effect, different packaging — note that `dw_load_config` sets exactly the keys the YAML provides; it does not derive mode-aware globals on its own.
+- **The contract auditor has the same two rule families, `io-` and `api-`, in each language; the rule ids and patterns are each language's own.** Only `io-yaml` and `api-sdmx` are ids in all three. `dw_test_scripts` flags raw IO/API calls the toolkit is meant to wrap (its `io-xlsx` rule, for instance, catches `getSheetNames`/`excel_sheets`/`loadWorkbook` in R and `import excel`/`export excel` in Stata, and points the author at `dw_use`). Stata's patterns are `use`, `save`, `import`/`export delimited`, Excel, `yaml read`/`write`, `copy` from a URL, a file read from a URL, `sdmxuse`, `wbopendata` and shell downloads. Stata's escape hatch is a `// cso-allow: <rule-id>` comment and its CI mode is `erroronviolation`; results come back in `r()`, or as data with `clear`. The parity case `script_rules` checks that the three flag the same lines. See [Checks and CI](../chapters/checks-and-ci.qmd).
+- **`dw_load_config` is Stata's standalone analogue of the profile config-load step.** Stata's `dw_profile_create` writes `profile_<repo>.do`, which loads the user config through it. In R and Python, `dw_profile_create` emits the YAML config load and `dw_mode` resolution into the scaffolded profile. Stata exposes a dedicated `dw_load_config.ado` that reads `~/.config/user_config.yml` with a hand-rolled parser (no external dependency, AppLocker-safe) and populates the session globals. Since v0.11.0 it reads the user's block and `dw_mode_by_project` as the R and Python profiles do (#180; parity case `config_user_block`). Same effect, different packaging — note that `dw_load_config` sets exactly the keys the YAML provides; it does not derive mode-aware globals on its own.
 
 ## File-format support matrix
 
@@ -170,9 +165,9 @@ Auto-dispatch by file extension is the heart of the IO contract: you call `dw_sa
 | Format | Extension | R | Python | Stata |
 |---|---|---|---|---|
 | CSV | `.csv` | Yes | Yes | Yes |
-| Gzipped CSV/TSV | `.csv.gz`, `.tsv.gz` | Yes | Yes | n/a |
-| TSV / tab-delimited | `.tsv`, `.txt` | Yes | Yes | n/a |
-| Excel | `.xlsx` | Yes | Yes (needs `openpyxl`) | Yes |
+| Gzipped CSV/TSV | `.csv.gz`, `.tsv.gz` | Yes | Yes | Yes (needs Stata 17 or later) |
+| TSV / tab-delimited | `.tsv`, `.txt` | Yes | Yes | `.tsv` only |
+| Excel | `.xlsx` | Yes | Yes (needs `openpyxl`) | Read only (`dw_use`) |
 | Stata | `.dta` | Yes | Yes | Yes (native) |
 | Parquet | `.parquet` | Yes | Yes (needs `pyarrow`) | Route via R/Python |
 | JSON | `.json` | Yes | Yes | n/a |
@@ -183,7 +178,7 @@ Auto-dispatch by file extension is the heart of the IO contract: you call `dw_sa
 
 The cross-language reading of this table:
 
-- **Stata's IO is scoped to `.dta` / `.csv` / `.xlsx`.** This is an explicit design boundary. Parquet and the R/Python binary serialization formats (`.rds`, `.pkl`) are out of scope for Stata; a Stata pipeline needing a binary interchange format routes through R or Python, which `dw_save`s to `.dta` for Stata consumption.
+- **Parquet, `.rds` and `.pkl` are out of reach in Stata.** Stata 17 has no reader or writer for them (#334), so a Stata pipeline that needs one routes through R or Python, which `dw_save`s to `.dta` for Stata.
 - **`.rds` (R) and `.pkl`/`.pickle` (Python) are language-native mirrors.** Each language has exactly one native fast-serialization format, and the toolkit recognises only that language's format. They are analogues of one another, not a shared capability.
 - **`.RData` / `.rda` writes skip the provenance sidecar.** This is the one IO path where a write does *not* emit `.provenance.json`, because the format can hold multiple objects and the sidecar's single-object schema does not apply. Every other write path emits the sidecar by default (opt out with `provenance = FALSE`).
 - **Optional Python dependencies are lazy-imported.** Excel, Parquet, and YAML support in Python load `openpyxl`, `pyarrow`, and `PyYAML` only when the corresponding reader/writer is actually called. If you vendor the Python helpers without those extras, the core CSV / `.dta` / JSON paths still work; the format-specific paths raise only when invoked.
@@ -206,13 +201,13 @@ Parity is about more than the functions. The scaffolding around each language �
 
 | Capability | R | Python | Stata |
 |---|---|---|---|
-| Native package install | `devtools::install_local("r/")` | `pip install -e python/` | n/a (vendoring only; no native install) |
+| Native package install | `devtools::install_local("r/")` | `pip install -e python/` | `net install cso_toolkit, from("<clone>/stata")` (`stata/cso_toolkit.pkg`) |
 | Generated API reference | Yes (Roxygen → a help page in `r/man/` for every exported function; `r/_pkgdown.yml` groups them, but no pkgdown site is built or published) | No autodoc; prose reference in `docs/` only | `.sthlp` help file per command |
-| Type/interface metadata | NAMESPACE exports (the functions and their `dw_` aliases) | PEP 561 `py.typed`, full type hints | n/a |
+| Type/interface metadata | NAMESPACE exports | PEP 561 `py.typed`, full type hints | n/a |
 | Unit/regression test suite | Yes (`testthat` suite in `r/tests/testthat/`) | pytest suite (`python/tests/`) + manual smoke and error-envelope scripts (`python/tests/manual/`) | Suites in `stata/tests/` (`test_*.do`), run by `sh tools/certify` and recorded in the parity certificate |
 | Wired into CI | Yes (`r-check.yml`: Ubuntu release+devel, macOS, Windows) | Yes (`python-tests.yml`: Windows, macOS, Linux, Python 3.11), plus the conformance round-trip (`conformance.yml`) | No (Stata conformance driver pending license provisioning, issue #133) |
 | Cross-language conformance gate | Yes (driver + comparator in `conformance.yml`; parity certificate) | Yes (driver + comparator in `conformance.yml`; parity certificate) | Parity certificate, run locally (`sh tools/certify`, #190); CI pending (issue #133) |
-| Error-envelope verification | `expect_envelope()` helper used across the suite | dedicated `tests/manual/error_envelope_test.py` | Checked in the Stata suites (`stata/tests/`), which assert the envelope on each refusal |
+| Error-envelope verification | `expect_envelope()` helper used across the suite | dedicated `tests/manual/error_envelope_test.py` | Checked in the Stata suites (`stata/tests/`), which read the envelope text from the log (`_log_has`) |
 
 The headline gaps:
 
@@ -223,14 +218,14 @@ The headline gaps:
 
 ## Summary: how complete is each sibling?
 
-- **R** is the reference implementation: every capability family, the full format set including `.rds` and gzipped CSV/TSV, and the only generated reference (`.Rd` help pages). Its version stamp is v0.16.0, level with Python. If a behaviour is ambiguous, R defines it.
-- **Python** is a near-complete functional port — core IO (including `.pkl`), all eleven external-API dispatch keys, aggregation, vintage sync, and scaffolding — with full type hints, but no generated reference site and one R export it lacks, `dw_regions`, the deprecated name of `dw_aggregate_groupings` (`dw_groupings`, `dw_aggregate_groupings`, `dw_publish`, `dw_verbosity`, `dw_root` and `dw_stage` now ship in Python too). Its version stamp matches R at 0.16.0, as the three siblings are versioned together.
-- **Stata** covers the IO and mode contract for reading `.dta` / `.csv` / `.tsv` / `.xlsx` and writing `.dta` / `.csv` / `.tsv` (gzipped too), with R's and Python's overwrite rule; the paths and keys (`dw_root`, `dw_resolve_path`, `dw_is_canonical`, `dw_verify_z`, `dw_isid`, `dw_merge`); `dw_compare`; the collaboration model and multi-producer guards (`dw_collaboration`, `dw_save … takeover`); `dw_map_drive`; the reviewer no-API gate; recursive `mkdir`; `dw_verbosity`, `dw_toolkit_version` and config loading; the API cache readers (`dw_api_cached`, `dw_api_inventory`) and `dw_api_fetch` for the `csv` and `github_raw` sources (the other sources are fetched in R or Python), with the remote-URL freeze in `dw_use`; aggregation (`dw_pop`, `dw_aggregate_data`, `dw_aggregate_groupings`); `dw_publish`'s dry run; the vendoring commands; the profile writer and reviewer, the Markdown data report and the contract auditor for `.do` / `.ado` files; and the repository and sector-script generators — but **no Parquet/binary formats**. It installs with `net install` (`stata/cso_toolkit.pkg`) or by copying the files. Its tests (`stata/tests/`) run locally in the parity certificate, not in CI. It enforces every half of the mode contract it can reach, and routes everything else through R or Python.
+- **R** is the reference implementation, with the only generated reference (`.Rd` help pages). Its version stamp is v0.17.0, level with Python. If a behaviour is ambiguous, R defines it.
+- **Python** has full type hints, but no generated reference site. Its version stamp matches R at 0.17.0, as the three siblings are versioned together.
+- **Stata** installs with `net install` (`stata/cso_toolkit.pkg`) or by copying the files. Its tests (`stata/tests/`) run locally in the parity certificate, not in CI. Where it differs from R and Python, the cells above say so.
 
 When you vendor, choose the language that fits the pipeline — and where a Stata pipeline needs a capability this matrix marks "Route via R/Python," plan that crossing explicitly. [Vendoring and updates](../chapters/vendoring-and-updates.qmd) and [Starting a repository](../chapters/40-new-repository.qmd) walk through how to wire a multi-language sector so the crossings are clean.
 
 ## Related contracts outside this matrix
 
 ::: {.callout-note}
-The survey-microdata archive tool **`datalib`** maintains its own trilingual contract — thirteen `datalib_*` functions implemented identically in Stata, R, and Python, pinned by an oracle-style golden-case conformance suite — tracked in its own repository (`unicef-drp/datalib-unicef`, internal at the time of writing). It is a tier-(ii) package in the ecosystem sense of the architecture chapter, not part of this matrix: its coverage is asserted and tested in its own repository, not here.
+The survey-microdata archive tool **`datalib`** maintains its own trilingual contract — thirteen `datalib_*` functions with the same names in Stata, R, and Python, pinned by an oracle-style golden-case conformance suite — tracked in its own repository (`unicef-drp/datalib-unicef`, public since 2026-07-27). It is a tier-(ii) package in the ecosystem sense of the architecture chapter, not part of this matrix: its coverage is asserted and tested in its own repository, not here.
 :::
