@@ -6,6 +6,23 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.18.0 (2026-12-22)
+
+Comparisons that check their keys, and deep dives seeded from a
+reference. `dw_compare()` in R and Python now stops when a `by` column
+is missing from either side, or when a key is on more than one row.
+Before, it dropped the column or joined the rows many to many, and the
+counts were wrong. This is the release's one breaking change, and the
+migration notes below say what a script must do.
+`dw_indicator_register_seed()` writes a sector's deep dives from a
+reference, such as RDM's frozen copy, so that the register's downstream
+check starts clean. It is R only, like the register. A CSV reference
+that is not UTF-8 now stops the register with the file and line named.
+The parity case for blank text cells checks an `NA` cell in all three
+languages. DW-Production's pilot re-seeded one sector's deep dives with
+the new function. They hold the same values as before, and the sector's
+run still reproduces its deposit.
+
 ### Migration notes
 
 - **Callers of `dw_compare()` in R and Python:** a `by` column missing
@@ -58,7 +75,7 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   still checks first, so a run goes on and records the comparison as
   not made. Parity case `compare_bad_keys` checks all three languages.
   Stata still stops on a single missing key value, which R and Python
-  accept; that is left to v0.18.0. The IO chapter, the run chapter and
+  accept; that is left to a later release. The IO chapter, the run chapter and
   Appendix C say so.
 
 ### Fixed

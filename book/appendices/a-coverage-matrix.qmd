@@ -218,8 +218,8 @@ The headline gaps:
 
 ## Summary: how complete is each sibling?
 
-- **R** is the reference implementation, with the only generated reference (`.Rd` help pages). Its version stamp is v0.17.0, level with Python. If a behaviour is ambiguous, R defines it.
-- **Python** has full type hints, but no generated reference site. Its version stamp matches R at 0.17.0, as the three siblings are versioned together.
+- **R** is the reference implementation, with the only generated reference (`.Rd` help pages). Its version stamp is v0.18.0, level with Python. If a behaviour is ambiguous, R defines it.
+- **Python** has full type hints, but no generated reference site. Its version stamp matches R at 0.18.0, as the three siblings are versioned together.
 - **Stata** installs with `net install` (`stata/cso_toolkit.pkg`) or by copying the files. Its tests (`stata/tests/`) run locally in the parity certificate, not in CI. Where it differs from R and Python, the cells above say so.
 
 When you vendor, choose the language that fits the pipeline — and where a Stata pipeline needs a capability this matrix marks "Route via R/Python," plan that crossing explicitly. [Vendoring and updates](../chapters/vendoring-and-updates.qmd) and [Starting a repository](../chapters/40-new-repository.qmd) walk through how to wire a multi-language sector so the crossings are clean.
