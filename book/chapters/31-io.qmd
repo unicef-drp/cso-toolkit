@@ -84,7 +84,7 @@ dw_save , filename("dw_ed_edu") path("$teamsWrkData/ed") ///
 ```
 :::
 
-Stata's `dw_save` uses its built-in `isid`, which reports no count or sample and also fails when a key variable has missing values, unless `idvars()` carries `isid`'s `missok` option (`idvars(id, missok)`); R and Python check duplicates only. The duplicates check is available on its own as `dw_isid`. Stata's `dw_isid` works like R's and Python's, so it accepts one row with a missing key where Stata's `dw_save`, without `missok`, stops.
+All three check the keys with `dw_isid`, whose message names the file, gives the count and lists up to five duplicates (Stata stops with error 459). One row with a missing key is accepted; two rows with the same missing key are duplicates. Before v0.19.0, Stata's `dw_save` used Stata's own `isid`, which stopped on any missing key unless `idvars()` carried `isid`'s `missok` option (#512). `idvars()` still takes `missok` and `sort` after a comma: `missok` changes nothing, `sort` sorts the saved file, and any other option stops with error 198. The duplicates check is available on its own as `dw_isid`.
 
 ### Metadata and the provenance sidecar
 
@@ -283,9 +283,13 @@ dw_isid(df, keys = c("REF_AREA", "TIME_PERIOD"))
 ```python
 dw_isid(df, keys=["REF_AREA", "TIME_PERIOD"])
 ```
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_isid REF_AREA TIME_PERIOD
+```
 :::
 
-On failure it stops with the duplicate count and up to five offending rows. It also catches a key column that does not exist in the data.
+On failure it stops with the duplicate count and up to five offending rows (in Stata, error 459). It also catches a key column that does not exist in the data (error 111). One row with a missing key is accepted; two rows with the same missing key are duplicates. `where` labels the message, for example with the file about to be written; `dw_save` passes the path it writes to.
 
 ### `dw_verify_z`: the Z: mirror check
 
@@ -456,7 +460,7 @@ The languages differ in four ways:
 
 - **Arguments.** R and Python take `value_cols` and `numeric_value_cols`; Stata takes `valuevars()` and decides numeric or string comparison from each variable's storage type.
 - **Tolerance.** The default is `1e-5` in R and Python and `1e-8` in Stata, so set `tol` explicitly when it matters. R and Python apply it only to the columns named in `numeric_value_cols` (the others are compared as strings), Stata to every numeric variable.
-- **Key columns.** R and Python trim and fold the `by` columns as they do the value columns, so `" AGO"` and `"AGO"`, or `"NA"` and `""`, are one key. Stata merges on the `idvars()` values as stored, so the same pair is one added and one removed row. The uniqueness check follows the same rule: in R and Python, `" AGO"` and `"AGO"` in one file are a repeated key. Stata checks the stored values with `isid`, which also stops on a key with a missing value; R and Python accept one such row, as `dw_isid` does.
+- **Key columns.** R and Python trim and fold the `by` columns as they do the value columns, so `" AGO"` and `"AGO"`, or `"NA"` and `""`, are one key. Stata merges on the `idvars()` values as stored, so the same pair is one added and one removed row. The uniqueness check follows the same rule: in R and Python, `" AGO"` and `"AGO"` in one file are a repeated key. Stata checks the stored values with `dw_isid`. All three accept one row with a missing key on each side and match the two; two rows with the same missing key are duplicates.
 - **Output.** Stata prints a console summary and, with `report()`, writes a short Markdown file of row counts and per-column change counts, sized for a publication-gate check. Its `r(n_changed_rows)` is R's and Python's changed-row count; `r(n_changed)` counts the changed cells.
 
 In the value columns, all three trim strings and read `""`, `"NA"`, `"N/A"`, `"NULL"` and `"."` as one value before comparing.

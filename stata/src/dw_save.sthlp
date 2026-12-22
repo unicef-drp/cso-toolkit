@@ -52,9 +52,12 @@ enforces a five-step quality contract before writing:{p_end}
    save stops with error 602 and writes nothing.{p_end}
 
 {phang}
-4. {bf:Row uniqueness}: {bf:isid `idvars'} is run; the save aborts if
-   {it:idvars} do not uniquely identify the dataset or contain
-   missings.{p_end}
+4. {bf:Row uniqueness}: {help dw_isid} checks {it:idvars}, as R's and
+   Python's {bf:dw_save()} check theirs, and the save stops, writing
+   nothing, if they do not identify every observation. One observation
+   with a missing key is accepted; two with the same missing key are
+   duplicates. The message names the file and lists up to five
+   duplicates.{p_end}
 
 {phang}
 5. {bf:Write}: by the extension of {it:filename}: {bf:.csv}, {bf:.tsv},
@@ -95,7 +98,11 @@ refuse to. With neither, the default of R and Python applies (see
 
 {phang}
 {cmdab:idvars(}{it:string}{cmd:)} — variables that uniquely identify a
-row. Stata's {bf:isid} runs against these; failure aborts the save.{p_end}
+row, checked with {help dw_isid}; failure stops the save. After a comma,
+{bf:isid}'s two options are accepted, as they were when {bf:dw_save}
+called {bf:isid}: {cmd:missok} changes nothing, since one missing key is
+already accepted, and {cmd:sort} sorts the data by {it:idvars} before
+the save. Any other option stops the save (error 198).{p_end}
 
 {phang}
 {cmdab:metadata(}{it:string asis}{cmd:)} — pass-through key/value pairs,

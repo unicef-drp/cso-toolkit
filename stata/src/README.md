@@ -12,8 +12,9 @@ sector that runs partly in Stata and partly in R uses the same producer
 
 - [`dw_save.ado`](dw_save.ado) — uniform Stata `save` wrapper. Validates
   the target directory, enforces row uniqueness on declared id vars via
-  `isid`, compresses, saves, and writes a sibling **`.provenance.json`**
-  sidecar with the same shape the R `dw_save()` helper emits. Honours
+  `dw_isid` (as R and Python do, #512), compresses, saves, and writes a
+  sibling **`.provenance.json`** sidecar with the same shape the R
+  `dw_save()` helper emits. Honours
   the producer / reviewer mode contract via `$dw_mode`; canonical writes
   in reviewer mode are BLOCKED unless `allow_canonical_write` is passed.
   An existing file is replaced only with `overwrite`, or by default for a
@@ -42,9 +43,10 @@ sector that runs partly in Stata and partly in R uses the same producer
   [`_dw_iso_ms.ado`](_dw_iso_ms.ado) (an ISO-8601 time in milliseconds UTC) and
   [`_dw_preflight.ado`](_dw_preflight.ado) (the multi-producer guards).
 - [`dw_compare.ado`](dw_compare.ado) — `dw_compare(current, reference,
-  idvars, valuevars, tol, report, label)`. Merges two `.dta` files on
-  the declared id key and classifies each value column as identical,
-  numerically-equivalent (within `tol()`), or different. Reports
+  idvars, valuevars, tol, report, label)`. Checks each side's id key
+  with `dw_isid`, merges two `.dta` files on it and classifies each
+  value column as identical, numerically-equivalent (within `tol()`),
+  or different. Reports
   `added` / `removed` / `common` / `changed cells` counts plus a
   per-column breakdown. Optional Markdown summary via `report()`;
   `diagnose` profiles the mismatch (the columns, the drift of

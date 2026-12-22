@@ -1,4 +1,4 @@
-*! version 1.9 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.10 22DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax
@@ -29,13 +29,20 @@
 *! v1.9: -inputs()- records the input files and their SHA-256 in the
 *!       sidecar's metadata, as R and Python's metadata = list(inputs = ...),
 *!       so dw_provenance_diff can tell whether a new run reproduced the last
+*! v1.10: the keys are checked with dw_isid, as R and Python check them:
+*!       one observation with a missing key is accepted (Stata's -isid-
+*!       refused it), two with the same missing key are duplicates, and the
+*!       message lists up to five duplicates and names the file. -missok-
+*!       in idvars() is accepted and changes nothing; -sort- still sorts
+*!       by the keys; any other option stops with r(198) (#512)
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
 * Behaviour:
 *   1. Validate that the target directory exists.
 *   2. Refuse to replace an existing file unless overwrite applies (below).
-*   3. Enforce row uniqueness on `idvars()` via `isid`.
+*   3. Enforce row uniqueness on `idvars()` via `dw_isid`, as R and Python
+*      do: one missing key is accepted, two are duplicates (#512).
 *   4. `compress` the dataset (.dta only).
 *   5. Write <path>/<filename>: .csv, .tsv, .csv.gz or .tsv.gz by the
 *      filename's extension (_dw_csv_write), otherwise .dta (`save`).
@@ -221,23 +228,42 @@ program define   dw_save, rclass
     }
 
     *----------------------------------------------------------
-    * 4. isid contract
+    * 4. isid contract: dw_isid, the rule R and Python's dw_save use
+    *    (#512). One observation with a missing key is accepted; two
+    *    with the same missing key are duplicates. Stata's own -isid-
+    *    refused even one missing key unless -missok- was given.
     *----------------------------------------------------------
-    capture isid `idvars'
-    if _rc != 0 {
-        local rc = _rc
-        noi di as error "{phang}[cso_toolkit.dw_save] idvars [`idvars'] do not uniquely identify the dataset (or contain missing). No file written.{p_end}"
-        noi di as error "{phang}  Why: every output must be unique on its id variables, so a later merge or dw_compare is well defined.{p_end}"
-        noi di as error "{phang}  Fix: find the duplicates with -duplicates report `idvars'-, then drop them or add the variable that tells them apart.{p_end}"
-        error `rc'
+    * idvars() may carry -isid-'s options after a comma, as before:
+    * -missok- is accepted and changes nothing, since dw_isid already
+    * accepts one missing key; -sort- still sorts the data by the keys.
+    gettoken isid_names isid_opts : idvars, parse(",")
+    if `"`isid_opts'"' != "" {
+        local isid_zero `"`0'"'
+        local 0 `"`isid_opts'"'
+        capture syntax [, Sort MISSok]
+        local opts_rc = _rc
+        local 0 `"`isid_zero'"'
+        if `opts_rc' {
+            noi di as error `"{phang}[cso_toolkit.dw_save] idvars() takes the id variables and, after a comma, only -missok- or -sort-, as -isid- did; it got: `isid_opts'. No file written.{p_end}"'
+            noi di as error "{phang}  Fix: drop the other options from idvars().{p_end}"
+            error 198
+        }
     }
-    * The id variables for the sidecar's "isid", abbreviations expanded.
-    * idvars() may carry an -isid- option after a comma (missok); only the
-    * names are expanded, and here, before anything is written: expanded
-    * after the save, an option stopped dw_save with the file written and
-    * no sidecar (review of #319).
-    gettoken isid_names : idvars, parse(",")
+    * dw_isid's message names the file about to be written, as R's does.
+    * Its "OK" line is left out, as R's dw_save leaves it out (verbose =
+    * FALSE); $dw_verbose is put back whatever happens.
+    local isid_verbose `"$dw_verbose"'
+    global dw_verbose 0
+    capture noisily dw_isid `isid_names', where(`"`fullpath'"')
+    local isid_rc = _rc
+    global dw_verbose `"`isid_verbose'"'
+    * -exit-, not -error-: dw_isid has printed the message already
+    if `isid_rc' exit `isid_rc'
+    * The id variables for the sidecar's "isid", abbreviations expanded,
+    * here, before anything is written: expanded after the save, an option
+    * stopped dw_save with the file written and no sidecar (review of #319).
     unab isid_vars : `isid_names'
+    if "`sort'" != "" sort `isid_vars'
 
     *----------------------------------------------------------
     * 4b. Collaboration model and multi-producer guards (#168)

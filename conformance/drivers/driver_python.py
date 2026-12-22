@@ -100,6 +100,30 @@ def save_isid_duplicate(cid: str) -> None:
               "file_written": p.exists()}, cid)
 
 
+def save_isid_missing_key(cid: str) -> None:
+    plain()
+    k = ["REF_AREA", "TIME_PERIOD"]
+
+    def save_one(fixture: str, suffix: str) -> dict:
+        x = m.dw_use(fx(fixture))
+        p = work / f"{cid}_{suffix}.csv"
+        if p.exists():
+            p.unlink()
+        err = None
+        try:
+            m.dw_save(x, path=str(p), isid=k, overwrite=True, provenance=False)
+        except Exception as e:  # noqa: BLE001
+            err = e
+        return {"error": err is not None, "envelope": err is not None and is_envelope(err),
+                "written": p.exists()}
+
+    one = save_one("missing_key_one.csv", "one")
+    two = save_one("missing_key_two.csv", "two")
+    out_json({"one_missing_written": not one["error"] and one["written"],
+              "two_missing_refused": two["error"], "two_missing_envelope": two["envelope"],
+              "two_missing_not_written": not two["written"]}, cid)
+
+
 def save_overwrite_default(cid: str) -> None:
     # Save a = 1, then try a = 9 over it with the same arguments.
     d = work / cid
@@ -292,6 +316,36 @@ def compare_bad_keys(cid: str) -> None:
               "missing_by_named": "NO_SUCH_KEY" in mb["msg"],
               "dup_current_refused": dc["refused"], "dup_current_envelope": dc["envelope"],
               "dup_reference_refused": dr["refused"], "dup_reference_envelope": dr["envelope"]}, cid)
+
+
+def compare_missing_key(cid: str) -> None:
+    plain()
+    k = ["REF_AREA", "TIME_PERIOD"]
+    ref = m.dw_use(fx("missing_key_one.csv"))
+    cur = m.dw_use(fx("missing_key_one_current.csv"))
+    two = m.dw_use(fx("missing_key_two.csv"))
+    res: dict = {"one_missing_ok": False, "added": -1, "removed": -1, "changed": -1}
+    try:
+        r = m.dw_compare(cur, ref, by=k, value_cols=["OBS_VALUE"],
+                         numeric_value_cols=["OBS_VALUE"], tol=1e-6)
+        s = r["summary"].iloc[0] if isinstance(r, dict) else r.summary.iloc[0]
+        res = {"one_missing_ok": True, "added": int(s["added"]),
+               "removed": int(s["removed"]), "changed": int(s["changed"])}
+    except Exception:  # noqa: BLE001
+        pass
+
+    def try_cmp(a, b) -> dict:
+        try:
+            m.dw_compare(a, b, by=k)
+        except Exception as e:  # noqa: BLE001
+            return {"refused": True, "envelope": is_envelope(e)}
+        return {"refused": False, "envelope": False}
+
+    dc = try_cmp(two, ref)
+    dr = try_cmp(cur, two)
+    res.update({"dup_current_refused": dc["refused"], "dup_current_envelope": dc["envelope"],
+                "dup_reference_refused": dr["refused"], "dup_reference_envelope": dr["envelope"]})
+    out_json(res, cid)
 
 
 def compare_same_file(cid: str) -> None:
@@ -1943,6 +1997,7 @@ CASES = {
     "io_roundtrip_dta": lambda cid: roundtrip("indicators.csv", "dta", cid),
     "io_edge_values": lambda cid: roundtrip("edge_values.csv", "csv", cid),
     "save_isid_duplicate": save_isid_duplicate,
+    "save_isid_missing_key": save_isid_missing_key,
     "save_overwrite_default": save_overwrite_default,
     "reviewer_refuses_api": reviewer_refuses_api,
     "reviewer_guard_refuses": reviewer_guard_refuses,
@@ -1956,6 +2011,7 @@ CASES = {
     "config_user_block": config_user_block,
     "compare_diagnose": compare_diagnose,
     "compare_bad_keys": compare_bad_keys,
+    "compare_missing_key": compare_missing_key,
     "compare_same_file": compare_same_file,
     "deposit_fetch_inputs": deposit_fetch_inputs,
     "provenance_diff_status": provenance_diff_status,

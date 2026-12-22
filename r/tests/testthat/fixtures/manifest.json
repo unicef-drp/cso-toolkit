@@ -236,6 +236,21 @@
       "sha256": "a7ca97393fe66015f3f96c7e04488fa2f99258429a5bd24be739437b90e9e914",
       "about": "The right side of a merge, with a key the left side lacks."
     },
+    "missing_key_one.csv": {
+      "bytes": 61,
+      "sha256": "c36bb165bd4e1b5f843882dfa6d6a97591017350ad78705c85c111f2a4520051",
+      "about": "One row with a missing key (REF_AREA empty): accepted by dw_isid, dw_save and dw_compare in every language (#512)."
+    },
+    "missing_key_one_current.csv": {
+      "bytes": 61,
+      "sha256": "63a2a84d5b27d6590a542374c3da8b9a555eb92df8004ea9d7da4dcbd0800b8d",
+      "about": "missing_key_one.csv with the missing-key row's value changed (3 to 4): the comparison matches the two missing keys and reports one changed row (#512)."
+    },
+    "missing_key_two.csv": {
+      "bytes": 58,
+      "sha256": "f3b061a4cbeee8280f5096bc45d64301adaa4abcf65746d9fe811d96a6c1f3c7",
+      "about": "Two rows with the same missing key: duplicates, refused by dw_save and dw_compare in every language (#512)."
+    },
     "nestweight_input.csv": {
       "bytes": 124,
       "sha256": "ec670897fce55c027e9e20ccb16fe15ed7e29390df9e6b454ac83441c0e9e407",
