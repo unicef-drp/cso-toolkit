@@ -1107,6 +1107,32 @@ test_that("the register next to the plan: its findings warn and the run goes on;
 	expect_length(run(sector = "gn")$warnings, 0L)
 })
 
+test_that("the run reads a register laid out by the schema's layout:", {
+	root <- local_project()
+	put_register(root)
+	lay <- c("layout:", "  master: \"{sector}/register.yml\"", "  deep_dive: \"{sector}/indicators/{code}.yml\"")
+	move_masters <- function(masters) {
+		for (s in names(masters)) {
+			dir.create(file.path(root, s), showWarnings = FALSE)
+			writeLines(masters[[s]], file.path(root, s, "register.yml"))
+			unlink(file.path(root, "register", paste0(s, ".yml")))
+		}
+	}
+	move_masters(list(gn = .REG_GN, cpd = .REG_CPD))
+	writeLines(c(.REG_SCHEMA, lay), file.path(root, "register", "_schema.yml"))
+	suppressWarnings(dw_indicator_register(root, write = TRUE, verbose = FALSE))
+	res <- run(sector = "gn")
+	expect_length(res$warnings, 0L)
+	expect_equal(res$value$verdict, "clean")
+	expect_equal(ran(), c("gn/01", "gn/02"))
+	# A finding in a master that is not in register/ reaches the run
+	move_masters(list(gn = .REG_GN_NO_NAME))
+	reset_trail()
+	res <- run(sector = "gn")
+	expect_match(paste(res$warnings, collapse = "\n"), "GN_B: `name` is required and is not set", fixed = TRUE)
+	expect_equal(res$value$verdict, "clean")
+})
+
 test_that("the register's warnings are counted by kind in the result and beside the verdict, which they do not change", {
 	root <- local_project()
 	put_register(root, masters = list(gn = .REG_GN_NO_NAME, cpd = .REG_CPD))
