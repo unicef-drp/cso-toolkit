@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -774,11 +774,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<p>In Stata, <code>dw_save</code> runs the check on its required <code>idvars()</code> and stops with error 459 and its own envelope:</p>
-<pre class="text"><code>[cso_toolkit.dw_save] idvars [&lt;keys&gt;] do not uniquely identify the dataset (or contain missing). No file written.
-  Why: every output must be unique on its id variables, so a later merge or dw_compare is well defined.
-  Fix: find the duplicates with -duplicates report &lt;keys&gt;-, then drop them or add the variable that tells them apart.</code></pre>
-<p><code>dw_isid</code> is also callable on its own as a pre-flight check (<code>dw_isid(df, keys)</code>; in Stata, <code>dw_isid &lt;keys&gt;</code>, error 459), and that standalone path raises the <code>[cso_toolkit.dw_isid]</code> envelope above. Stata words it <code>&lt;N&gt; duplicate observation(s) on key (&lt;keys&gt;)</code>, with its own <code>Fix:</code> line. Either way the fix is the same: the duplicates are real — collapse, de-duplicate, or widen the key set so the declared keys truly identify a row. The printed sample tells you <em>which</em> keys collide.</p>
+<p>In Stata, <code>dw_save</code> runs the same <code>dw_isid</code> check on its required <code>idvars()</code> and stops with error 459. Stata words the envelope <code>&lt;N&gt; duplicate observation(s) on key (&lt;keys&gt;)</code>, with its own <code>Fix:</code> line:</p>
+<pre class="text"><code>[cso_toolkit.dw_isid] (&lt;path&gt;) &lt;N&gt; duplicate observation(s) on key (&lt;keys&gt;).
+  First duplicates:
+  &lt;sample rows&gt;
+  Fix: drop the duplicates (-duplicates drop &lt;keys&gt;, force-, after checking them)
+  or add the variable that tells them apart to the keys.</code></pre>
+<p>In all three languages one row with a missing key is accepted, and two rows with the same missing key are duplicates. Before v0.19.0, Stata’s <code>dw_save</code> used Stata’s own <code>isid</code> and stopped on any missing key, with a <code>[cso_toolkit.dw_save]</code> envelope (#512). <code>idvars()</code> still takes <code>missok</code> (which changes nothing) and <code>sort</code> after a comma; any other option stops with error 198 and writes nothing.</p>
+<p><code>dw_isid</code> is also callable on its own as a pre-flight check (<code>dw_isid(df, keys)</code>; in Stata, <code>dw_isid &lt;keys&gt;</code>, error 459), with the same envelope. Either way the fix is the same: the duplicates are real — collapse, de-duplicate, or widen the key set so the declared keys truly identify a row. The printed sample tells you <em>which</em> keys collide.</p>
 </section>
 <section id="comparison-keys-dw_compare" class="level3" data-number="C.5.2">
 <h3 data-number="C.5.2" class="anchored" data-anchor-id="comparison-keys-dw_compare"><span class="header-section-number">C.5.2</span> Comparison keys (<code>dw_compare</code>)</h3>
