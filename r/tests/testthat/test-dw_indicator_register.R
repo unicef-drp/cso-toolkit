@@ -429,6 +429,44 @@ test_that("a broken schema stops the call, listing every problem", {
 	expect_match(m, "\n  - fields: `metadata.definition`: `compare: rmd.definition` names the reference `rmd`", fixed = TRUE)
 })
 
+test_that("a reference that is not UTF-8 text stops the call, naming its file and first line that is not (#503)", {
+	# Put one byte at the end of line `n` of a file, in its raw bytes
+	put_byte <- function(d, rel, n, byte) {
+		p <- file.path(d, rel)
+		b <- readBin(p, "raw", file.size(p))
+		at <- which(b == as.raw(0x0a))[n] - 1L
+		writeBin(c(b[seq_len(at)], as.raw(byte), b[(at + 1L):length(b)]), p)
+	}
+	stops_with <- function(d, text) {
+		e <- tryCatch(suppressWarnings(dw_indicator_register(d, write = TRUE, verbose = FALSE)), error = function(e) e)
+		expect_s3_class(e, "error")
+		m <- conditionMessage(e)
+		expect_match(m, "^\\[cso_toolkit\\.dw_indicator_register\\] The register's schema is broken, so the register was not read: register/_schema.yml\n")
+		expect_match(m, text, fixed = TRUE)
+		expect_false(inherits(e, "dw_register_error"))
+		expect_false(dir.exists(file.path(d, "generated")))
+	}
+	csv <- "reference/cl_unicef_indicator.csv"
+	# A CSV saved in Latin-1 (here an o-circumflex, 0xF4), as a spreadsheet may save it: before #503,
+	# R's bare "input string ... is invalid UTF-8", with no file named
+	d <- local_register()
+	put_byte(d, csv, 3L, 0xF4)
+	stops_with(d, sprintf("\n  - references: `codelist` (%s): it is not UTF-8 text (line 3); save it as UTF-8\n", csv))
+	# A NUL byte is not text either
+	d <- local_register()
+	put_byte(d, csv, 2L, 0x00)
+	stops_with(d, "(reference/cl_unicef_indicator.csv): it is not UTF-8 text (line 2); save it as UTF-8")
+	# A YAML reference that is not UTF-8 keeps the message it had
+	d <- local_register()
+	put_byte(d, "reference/rdm_indicators.yml", 3L, 0xF4)
+	stops_with(d, "\n  - references: `rdm` (reference/rdm_indicators.yml): it does not parse: it is not UTF-8 text\n")
+	# A UTF-8 byte-order mark is UTF-8: the CSV reads as it did without one
+	d <- local_register()
+	p <- file.path(d, csv)
+	writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)), readBin(p, "raw", file.size(p))), p)
+	expect_identical(reg_read(d)$findings, reg_read(local_register())$findings)
+})
+
 test_that("a master that does not parse is skipped, with its file and line; its codes are not registered", {
 	d <- local_register()
 	edit_file(d, "register/bb.yml", "    status: pending", "   status: pending")
