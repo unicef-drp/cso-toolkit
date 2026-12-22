@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -2355,22 +2355,30 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb17-63"><a href="#cb17-63" aria-hidden="true" tabindex="-1"></a>register <span class="ot">&lt;-</span> <span class="fu">dw_indicator_register</span>(meta, <span class="at">strict =</span> <span class="cn">TRUE</span>)</span>
 <span id="cb17-64"><a href="#cb17-64" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">nrow</span>(register<span class="sc">$</span>findings) <span class="sc">==</span> <span class="dv">0</span>, <span class="st">"XX_EXAMPLE"</span> <span class="sc">%in%</span> register<span class="sc">$</span>register<span class="sc">$</span>indicator,</span>
 <span id="cb17-65"><a href="#cb17-65" aria-hidden="true" tabindex="-1"></a>          <span class="fu">length</span>(<span class="fu">dw_indicator_register</span>(meta, <span class="at">write =</span> <span class="cn">TRUE</span>)<span class="sc">$</span>written) <span class="sc">==</span> <span class="dv">0</span>)</span>
-<span id="cb17-66"><a href="#cb17-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-67"><a href="#cb17-67" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb17-68"><a href="#cb17-68" aria-hidden="true" tabindex="-1"></a>  <span class="at">step =</span> <span class="fu">c</span>(<span class="st">"report_written"</span>, <span class="st">"reports"</span>, <span class="st">"caches"</span>, <span class="st">"apis"</span>, <span class="st">"unicef_url_allowed"</span>,</span>
-<span id="cb17-69"><a href="#cb17-69" aria-hidden="true" tabindex="-1"></a>           <span class="st">"other_url_allowed"</span>, <span class="st">"publish_status"</span>, <span class="st">"payload_hash_is_the_file"</span>,</span>
-<span id="cb17-70"><a href="#cb17-70" aria-hidden="true" tabindex="-1"></a>           <span class="st">"payload_indicator"</span>),</span>
-<span id="cb17-71"><a href="#cb17-71" aria-hidden="true" tabindex="-1"></a>  <span class="at">value =</span> <span class="fu">c</span>(<span class="fu">tolower</span>(<span class="fu">file.exists</span>(<span class="fu">file.path</span>(root, <span class="st">"report"</span>, <span class="st">"dw_xx_example.md"</span>))),</span>
-<span id="cb17-72"><a href="#cb17-72" aria-hidden="true" tabindex="-1"></a>            <span class="fu">paste</span>(reports, <span class="at">collapse =</span> <span class="st">","</span>), <span class="fu">nrow</span>(caches),</span>
-<span id="cb17-73"><a href="#cb17-73" aria-hidden="true" tabindex="-1"></a>            <span class="fu">paste</span>(<span class="fu">sort</span>(<span class="fu">unique</span>(caches<span class="sc">$</span>api)), <span class="at">collapse =</span> <span class="st">","</span>),</span>
-<span id="cb17-74"><a href="#cb17-74" aria-hidden="true" tabindex="-1"></a>            <span class="fu">tolower</span>(<span class="fu">allowed</span>(unicef_url)), <span class="fu">tolower</span>(<span class="fu">allowed</span>(other_url)),</span>
-<span id="cb17-75"><a href="#cb17-75" aria-hidden="true" tabindex="-1"></a>            sub<span class="sc">$</span>status,</span>
-<span id="cb17-76"><a href="#cb17-76" aria-hidden="true" tabindex="-1"></a>            <span class="fu">tolower</span>(sub<span class="sc">$</span>response_body<span class="sc">$</span>sha256 <span class="sc">==</span> digest<span class="sc">::</span><span class="fu">digest</span>(<span class="at">file =</span> file, <span class="at">algo =</span> <span class="st">"sha256"</span>)),</span>
-<span id="cb17-77"><a href="#cb17-77" aria-hidden="true" tabindex="-1"></a>            sub<span class="sc">$</span>response_body<span class="sc">$</span>indicator))</span>
-<span id="cb17-78"><a href="#cb17-78" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(result)</span>
-<span id="cb17-79"><a href="#cb17-79" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">nzchar</span>(<span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>))) {</span>
-<span id="cb17-80"><a href="#cb17-80" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write.csv</span>(result, <span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb17-81"><a href="#cb17-81" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb17-66"><a href="#cb17-66" aria-hidden="true" tabindex="-1"></a><span class="co"># A sector's deep dives can start from RDM (#500). With the example deep dive</span></span>
+<span id="cb17-67"><a href="#cb17-67" aria-hidden="true" tabindex="-1"></a><span class="co"># taken away, a seed writes it again from the RDM extract in reference/, and</span></span>
+<span id="cb17-68"><a href="#cb17-68" aria-hidden="true" tabindex="-1"></a><span class="co"># the register still reads with no finding: the seed copies every value the</span></span>
+<span id="cb17-69"><a href="#cb17-69" aria-hidden="true" tabindex="-1"></a><span class="co"># register compares with RDM.</span></span>
+<span id="cb17-70"><a href="#cb17-70" aria-hidden="true" tabindex="-1"></a><span class="fu">file.remove</span>(<span class="fu">file.path</span>(meta, <span class="st">"register"</span>, <span class="st">"xx"</span>, <span class="st">"XX_EXAMPLE.yml"</span>))</span>
+<span id="cb17-71"><a href="#cb17-71" aria-hidden="true" tabindex="-1"></a>seeded <span class="ot">&lt;-</span> <span class="fu">dw_indicator_register_seed</span>(<span class="st">"xx"</span>, meta)</span>
+<span id="cb17-72"><a href="#cb17-72" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">identical</span>(seeded<span class="sc">$</span>written, <span class="st">"register/xx/XX_EXAMPLE.yml"</span>),</span>
+<span id="cb17-73"><a href="#cb17-73" aria-hidden="true" tabindex="-1"></a>          <span class="fu">nrow</span>(<span class="fu">dw_indicator_register</span>(meta, <span class="at">write =</span> <span class="cn">TRUE</span>, <span class="at">strict =</span> <span class="cn">TRUE</span>)<span class="sc">$</span>findings) <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb17-74"><a href="#cb17-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-75"><a href="#cb17-75" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb17-76"><a href="#cb17-76" aria-hidden="true" tabindex="-1"></a>  <span class="at">step =</span> <span class="fu">c</span>(<span class="st">"report_written"</span>, <span class="st">"reports"</span>, <span class="st">"caches"</span>, <span class="st">"apis"</span>, <span class="st">"unicef_url_allowed"</span>,</span>
+<span id="cb17-77"><a href="#cb17-77" aria-hidden="true" tabindex="-1"></a>           <span class="st">"other_url_allowed"</span>, <span class="st">"publish_status"</span>, <span class="st">"payload_hash_is_the_file"</span>,</span>
+<span id="cb17-78"><a href="#cb17-78" aria-hidden="true" tabindex="-1"></a>           <span class="st">"payload_indicator"</span>),</span>
+<span id="cb17-79"><a href="#cb17-79" aria-hidden="true" tabindex="-1"></a>  <span class="at">value =</span> <span class="fu">c</span>(<span class="fu">tolower</span>(<span class="fu">file.exists</span>(<span class="fu">file.path</span>(root, <span class="st">"report"</span>, <span class="st">"dw_xx_example.md"</span>))),</span>
+<span id="cb17-80"><a href="#cb17-80" aria-hidden="true" tabindex="-1"></a>            <span class="fu">paste</span>(reports, <span class="at">collapse =</span> <span class="st">","</span>), <span class="fu">nrow</span>(caches),</span>
+<span id="cb17-81"><a href="#cb17-81" aria-hidden="true" tabindex="-1"></a>            <span class="fu">paste</span>(<span class="fu">sort</span>(<span class="fu">unique</span>(caches<span class="sc">$</span>api)), <span class="at">collapse =</span> <span class="st">","</span>),</span>
+<span id="cb17-82"><a href="#cb17-82" aria-hidden="true" tabindex="-1"></a>            <span class="fu">tolower</span>(<span class="fu">allowed</span>(unicef_url)), <span class="fu">tolower</span>(<span class="fu">allowed</span>(other_url)),</span>
+<span id="cb17-83"><a href="#cb17-83" aria-hidden="true" tabindex="-1"></a>            sub<span class="sc">$</span>status,</span>
+<span id="cb17-84"><a href="#cb17-84" aria-hidden="true" tabindex="-1"></a>            <span class="fu">tolower</span>(sub<span class="sc">$</span>response_body<span class="sc">$</span>sha256 <span class="sc">==</span> digest<span class="sc">::</span><span class="fu">digest</span>(<span class="at">file =</span> file, <span class="at">algo =</span> <span class="st">"sha256"</span>)),</span>
+<span id="cb17-85"><a href="#cb17-85" aria-hidden="true" tabindex="-1"></a>            sub<span class="sc">$</span>response_body<span class="sc">$</span>indicator))</span>
+<span id="cb17-86"><a href="#cb17-86" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(result)</span>
+<span id="cb17-87"><a href="#cb17-87" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">nzchar</span>(<span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>))) {</span>
+<span id="cb17-88"><a href="#cb17-88" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write.csv</span>(result, <span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb17-89"><a href="#cb17-89" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 <div id="tabset-7-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-7-2-tab">
