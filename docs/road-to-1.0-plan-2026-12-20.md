@@ -404,13 +404,23 @@ Updated with each pull request that carries out a step. Dates are in 2026.
 - **v0.18.0 is released** (22 December): tag `v0.18.0` at `main` af14db3, preparation #506, release #508, parity certificate `36bbbe5afcac`. It carries step 3e, `dw_compare()`'s keys (#455, #498), and `dw_indicator_register_seed()` (#500, #501).
 - #479 corrected Part V of the handbook, the glossary and App. B. Line numbers in those files have moved; re-read each one before editing.
 
-**Decisions (section 5).** D1 is taken: on 21 December the lead chose to release `develop` as v0.17.0 and to move the breaking clean-up to v0.18.0. On 22 December the lead released `develop` again, as v0.18.0, and moved the rest of the clean-up to v0.19.0. The others are open.
+**Decisions (section 5).** D1 is taken: on 21 December the lead chose to release `develop` as v0.17.0 and to move the breaking clean-up to v0.18.0. On 22 December the lead released `develop` again, as v0.18.0, and moved the rest of the clean-up to v0.19.0. The same day the lead took three more:
+
+- **D4: remove the old names in v0.19.0,** against this review's recommendation. The review counted 78 calls to three old names in DW-Production. A recount on its `dev` (22 December) found that only 17 of them reach the toolkit's aliases: 6 to `aggregate_data_v2()` and 11 to `generate_markdown_report()`. The 60 calls to `aggregate_data()` use a function DW-Production defines itself, and one of the 78 matches is text inside a message. The names have warned since v0.16.0, three releases. Step 3a follows its "If the names are removed" table. When DW-Production next updates its vendored helpers, it renames the 17 calls or defines the two names it needs as its own aliases.
+- **D9: the rules for #320 (step 3d).**
+  - A CSV cell that holds only spaces reads as missing in all three languages. Stata's current behaviour is still unchecked (section 6).
+  - Comparisons trim Unicode spaces and treat `""`, `"NA"`, `"N/A"`, `"NULL"` and `"."` as one missing value, and nothing else. Python stops treating `"nan"` and `"None"` as missing, because "None" can be a real category. R trims Unicode spaces as Python and Stata do.
+  - Only a missing reference file is a first deposit. A reference that exists but cannot be read stops the comparison with an error.
+  - The remaining `generate_markdown_report` formatting differences are dropped from the 1.0 list. The handbook says the languages write the same content and lists the differences that remain.
+- **#307: convert old caches on first read (step 3b).** A cache written before v0.19.0 is read once in the language that wrote it and written in the new format with the same content, with its original fetch time kept in the sidecar. A refresh would replace the frozen data with today's, so it is not the migration path. A reviewer session, which only reads the frozen cache, reads an old one without converting it. Still open: whether Stata reads the `.json` caches, since it has no built-in JSON reader.
+
+The others are open.
 
 | Step | State |
 |---|---|
 | 0. Fix now | Done except what waits for decisions. Merged in #484: the handbook rows, the pull request numbers in `NEWS.md`, and `stata/field_check/README.md`. Merged in #488: cases for the three **none** cells, the rule that fails on one, `r/R/dw_run.R:185`, and the rows on ch. Parity :203 and ch. Versioning :167. Waiting: ch. Versioning :152 to :169 and ch. Vendoring :224 (decisions D2 and D6). #447 was renumbered and rewritten on 21 December. |
 | 1. v0.17.0 | Released on 21 December (#492, #494). Not done, and free to follow the tag since they change no code: the rows on Intro :19 to :23, ch. Running and ch. Register (what v0.17.0 ships), ch. New repository :101, the Glossary entries and "Domain", App. C, ch. Versioning :133 and `coverage.json`. |
 | 2. The gates that need people | Waits for decisions D2, D3, D6 and D7. |
-| 3. v0.19.0 (was v0.18.0) | 3e is done: `dw_compare()`'s keys (#455) shipped in v0.18.0 (#498), with its rows on ch. IO, ch. Running and App. C. Its row on ch. New repository :412 needs no change: the example compares on the columns it saves with. Waiting: 3a on decision D4; 3b (#307) on one choice, reading caches written before it or asking for one refresh; 3c on a new issue; 3d on decision D9; 3f (#261) on the lead's decision. |
+| 3. v0.19.0 (was v0.18.0) | 3e is done: `dw_compare()`'s keys (#455) shipped in v0.18.0 (#498), with its rows on ch. IO, ch. Running and App. C. Its row on ch. New repository :412 needs no change: the example compares on the columns it saves with. Decided on 22 December: 3a (D4, remove), 3b (#307, convert old caches on first read; open: Stata and `.json`) and 3d (D9). Waiting: 3c on a new issue; 3f (#261) on the lead's decision. |
 | 4. The quiet cycle | Waits for decision D11. |
 | 5. v1.0.0 | Not started. |
