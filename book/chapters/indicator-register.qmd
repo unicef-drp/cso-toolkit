@@ -145,6 +145,8 @@ fields:
 
 A reference is a CSV file, or a YAML file of records keyed by code, such as unicefdata's `_unicefdata_indicators.yaml`. The toolkit knows nothing about RDM or the codelist beyond that: the references named `codelist` and `pending` are the ones its codelist checks use.
 
+A reference must be UTF-8 text, like every file of the register. A CSV that a spreadsheet saved in another encoding, such as Latin-1, stops the call with the broken-schema error (below), which names the file and its first line that is not UTF-8: save it again as UTF-8.
+
 The toolkit's template, `templates/metadata/register/_schema.yml`, has every field of the plan: the owners; the name, status, domain and the fields of a request; the production fields (dataflow, output, label, unit, source, aggregation); and the metadata, RBM and flag fields of the deep dive, with RDM's names. The RBM fields are optional.
 
 ## Reading and checking the register: `dw_indicator_register()` {#dw-indicator-register}

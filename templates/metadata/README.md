@@ -120,7 +120,9 @@ day and from which RDM record. From then on the files are yours, and
    run plan.
 2. Replace the files in `reference/` with frozen copies of the real
    codelist, pending list and RDM records, and note where and when each
-   came from.
+   came from. Save each as UTF-8: a CSV that a spreadsheet saved in
+   another encoding stops the check, naming its first line that is not
+   UTF-8.
 3. Rename `register/xx.yml` after your sector, replace the example
    indicators with yours, and remove `register/xx/` or rename it too.
 4. Seed the deep dives from RDM with `dw_indicator_register_seed()`, as
