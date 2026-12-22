@@ -19,9 +19,9 @@ reference, such as RDM's frozen copy, so that the register's downstream
 check starts clean. It is R only, like the register. A CSV reference
 that is not UTF-8 now stops the register with the file and line named.
 The parity case for blank text cells checks an `NA` cell in all three
-languages. DW-Production's pilot re-seeded one sector's 24 deep dives
-with the new function. They hold the same 177 values as before, and the
-sector's run still reproduces its deposit.
+languages. DW-Production's pilot re-seeded one sector's deep dives with
+the new function. They hold the same values as before, and the sector's
+run still reproduces its deposit.
 
 ### Migration notes
 
