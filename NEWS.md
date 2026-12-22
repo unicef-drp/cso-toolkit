@@ -19,6 +19,26 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   package:** `dw_save.ado` and `dw_compare.ado` now call `dw_isid.ado`,
   so copy it with them. Installing the package installs it already.
 
+### Added
+
+- **The register's schema can say where the masters and the deep dives
+  are (`layout:`).** By default they are `register/<sector>.yml` and
+  `register/<sector>/<CODE>.yml`. A `layout:` block in
+  `register/_schema.yml`, with `master:` and `deep_dive:` path templates
+  (`{sector}` and `{code}` stand for the sector and the code), puts them
+  elsewhere in the metadata folder: a repository whose code sits in a
+  folder per sector can mirror it, with `master: "{sector}/register.yml"`
+  and `deep_dive: "{sector}/indicators/{code}.yml"`. The schema's own
+  path, `reference/` and `generated/` do not move. `dw_indicator_register()`,
+  `dw_indicator_register_seed()` and `dw_run()` read and write the files
+  where the layout says, name them so in their findings and messages,
+  and the seed writes the editor's `$schema` line with as many `../` as
+  the file is deep. A template that is not a relative `.yml` path with
+  `{sector}` once (and, for a deep dive, `{code}` once in the file's
+  name) is a broken schema, which stops the call. A sector whose name
+  starts with `_` is not read as one, in any layout. Registers without
+  `layout:` are read as before.
+
 ### Changed
 
 - **Stata's `dw_save` and `dw_compare` check their keys as R and Python do (#512).**

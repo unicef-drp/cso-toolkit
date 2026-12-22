@@ -12,6 +12,9 @@
 #                                 DW makes each one
 #   register/<sector>/<CODE>.yml  a deep dive, optional: how one indicator is
 #                                 described and how it reports on results
+#                                 (the schema's `layout:` can put the masters
+#                                 and deep dives elsewhere, such as a folder
+#                                 per sector; the schema's own path is fixed)
 #   reference/                    frozen copies of outside sources (the
 #                                 codelist, the pending list, RDM), keyed by code
 #   generated/                    tables made from all of the above, written
@@ -83,6 +86,11 @@
 .dw_reg_csv_fixed <- c("INDICATOR", "SECTOR", "SOURCE_FILE", "DEEP_DIVE")
 .dw_reg_table_names <- c("indicator_register.csv", "metadata_completeness.csv",
                          "downstream_differences.csv", "register.schema.json")
+# Where the masters and the deep dives are, relative to the metadata folder,
+# unless the schema's `layout:` says otherwise. `{sector}` stands for the
+# sector and `{code}` for the indicator's code, which names the file.
+.dw_reg_layout_default <- list(master = "register/{sector}.yml", deep_dive = "register/{sector}/{code}.yml")
+.dw_reg_layout_keys <- c("master", "deep_dive")
 
 # ============================================================================
 # Small helpers
@@ -111,6 +119,148 @@
 #' @keywords internal
 #' @noRd
 .dw_reg_is_abs <- function(p) grepl("^(/|\\\\|[A-Za-z]:[/\\\\]|~)", p)
+
+#' The path of a master or a deep dive, from the layout's template
+#'
+#' @param lay The schema's `layout` (templates with `{sector}` and `{code}`).
+#' @param what `"master"` or `"deep_dive"`.
+#' @param code The code, for a deep dive; `"<CODE>"` for any of them.
+#' @return The path, relative to the metadata folder, with `/`.
+#' @keywords internal
+#' @noRd
+.dw_reg_path <- function(lay, what, sector, code = "<CODE>") {
+	p <- gsub("{sector}", sector, lay[[what]], fixed = TRUE)
+	if (what == "deep_dive") p <- gsub("{code}", code, p, fixed = TRUE)
+	p
+}
+
+#' The folder the layout puts a sector's masters or deep dives in, with a `/`
+#' @keywords internal
+#' @noRd
+.dw_reg_folder <- function(lay, what, sector) {
+	d <- dirname(.dw_reg_path(lay, what, sector, "x"))
+	if (d == ".") "" else paste0(d, "/")
+}
+
+#' Text as a regular expression that matches it and nothing else
+#' @keywords internal
+#' @noRd
+.dw_reg_rx_escape <- function(x) gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", x)
+
+#' One segment of a layout template, as a regular expression
+#'
+#' @return `rx`, anchored, with one group per placeholder, and `names`, the
+#'   placeholders in the order of the groups (none for a literal segment).
+#' @keywords internal
+#' @noRd
+.dw_reg_seg_rx <- function(seg) {
+	m <- gregexpr("\\{(sector|code)\\}", seg)[[1]]
+	if (m[1] == -1L) return(list(rx = paste0("^", .dw_reg_rx_escape(seg), "$"), names = character(0)))
+	starts <- as.integer(m)
+	lens <- attr(m, "match.length")
+	rx <- ""
+	nms <- character(0)
+	pos <- 1L
+	for (i in seq_along(starts)) {
+		rx <- paste0(rx, .dw_reg_rx_escape(substr(seg, pos, starts[i] - 1L)), "([^/]+)")
+		nms <- c(nms, substr(seg, starts[i] + 1L, starts[i] + lens[i] - 2L))
+		pos <- starts[i] + lens[i]
+	}
+	list(rx = paste0("^", rx, .dw_reg_rx_escape(substr(seg, pos, nchar(seg))), "$"), names = nms)
+}
+
+#' The files a layout template matches, with the sector and code each names
+#'
+#' Walks the template's segments under `dir`: a literal segment is entered as
+#' it is; a segment with `{sector}` or `{code}` is matched against the
+#' folder's entries. Files only, sorted by path; folders that do not exist
+#' give nothing.
+#'
+#' @param ext The extension in place of the template's `.yml`: `".yaml"`, with
+#'   `ignore_case = TRUE`, finds the files to warn about.
+#' @return A data frame: `rel` (the path, relative to `dir`, with `/`),
+#'   `sector` and `code` (`NA` for a master).
+#' @keywords internal
+#' @noRd
+.dw_reg_find <- function(dir, template, ext = ".yml", ignore_case = FALSE) {
+	segs <- strsplit(sub("\\.yml$", ext, template), "/", fixed = TRUE)[[1]]
+	hits <- list()
+	walk <- function(path, i, vals) {
+		here <- if (nzchar(path)) file.path(dir, path) else dir
+		s <- .dw_reg_seg_rx(segs[i])
+		cand <- if (length(s$names)) list.files(here) else segs[i]
+		cand <- cand[grepl(s$rx, cand, ignore.case = ignore_case)]
+		for (cd in cand) {
+			full <- if (nzchar(path)) paste0(path, "/", cd) else cd
+			v <- vals
+			if (length(s$names)) v[s$names] <- regmatches(cd, regexec(s$rx, cd, ignore.case = ignore_case))[[1]][-1L]
+			if (i == length(segs)) {
+				if (file.exists(file.path(dir, full)) && !dir.exists(file.path(dir, full))) hits[[length(hits) + 1L]] <<- c(rel = full, v)
+			} else if (dir.exists(file.path(dir, full))) {
+				walk(full, i + 1L, v)
+			}
+		}
+	}
+	walk("", 1L, c(sector = NA_character_, code = NA_character_))
+	out <- data.frame(rel = vapply(hits, `[[`, "", "rel"), sector = vapply(hits, `[[`, "", "sector"),
+	                  code = vapply(hits, `[[`, "", "code"), stringsAsFactors = FALSE)
+	out[order(out$rel, method = "radix"), , drop = FALSE]
+}
+
+#' What is wrong with a schema's `layout:`, if anything
+#'
+#' @return The problems, as the schema check lists them; none when it is fine.
+#' @keywords internal
+#' @noRd
+.dw_reg_layout_check <- function(l) {
+	if (!.dw_reg_is_map(l)) return("`layout` must map `master` and `deep_dive` to a path template each")
+	p <- character(0)
+	bad <- setdiff(names(l), .dw_reg_layout_keys)
+	if (length(bad)) p <- c(p, sprintf("layout: `%s` is not a key of layout (master, deep_dive)", bad))
+	ph <- "\\{(sector|code)\\}"
+	for (k in intersect(.dw_reg_layout_keys, names(l))) {
+		t <- l[[k]]
+		where <- sprintf("layout: `%s`", k)
+		if (!.dw_reg_is_scalar(t) || is.na(t) || !nzchar(trimws(as.character(t)))) {
+			p <- c(p, sprintf("%s must be one path template, such as %s", where, .dw_reg_layout_default[[k]]))
+			next
+		}
+		t <- as.character(t)
+		segs <- strsplit(t, "/", fixed = TRUE)[[1]]
+		if (grepl("\\\\", t) || .dw_reg_is_abs(t) || any(segs %in% c("", ".", ".."))) {
+			p <- c(p, sprintf("%s must be a path relative to the metadata folder, with / between its folders and no . or .. in it", where))
+		}
+		if (!grepl("\\.yml$", t)) p <- c(p, sprintf("%s must end in .yml", where))
+		rest <- gsub(ph, "", t)
+		if (grepl("[{}]", rest)) p <- c(p, sprintf("%s: the only placeholders are {sector} and {code}", where))
+		n_s <- lengths(regmatches(t, gregexpr("{sector}", t, fixed = TRUE)))
+		n_c <- lengths(regmatches(t, gregexpr("{code}", t, fixed = TRUE)))
+		if (n_s != 1L) p <- c(p, sprintf("%s must have {sector} once", where))
+		if (k == "master" && n_c != 0L) p <- c(p, sprintf("%s must not have {code}: a master is the sector's", where))
+		if (k == "deep_dive") {
+			if (n_c != 1L) {
+				p <- c(p, sprintf("%s must have {code} once", where))
+			} else if (!grepl("{code}", segs[length(segs)], fixed = TRUE)) {
+				p <- c(p, sprintf("%s must have {code} in the file's name: the code names its deep dive", where))
+			}
+		}
+		if (any(lengths(regmatches(segs, gregexpr(ph, segs))) > 1L)) {
+			p <- c(p, sprintf("%s must have {sector} and {code} in different parts of the path", where))
+		}
+	}
+	if (!length(p)) {
+		# A master, or the schema, that the deep-dive template matches too would be read as a deep dive
+		full <- .dw_reg_layout_default
+		for (k in intersect(.dw_reg_layout_keys, names(l))) full[[k]] <- as.character(l[[k]])
+		segs <- strsplit(full$deep_dive, "/", fixed = TRUE)[[1]]
+		drx <- paste0("^", paste(vapply(segs, function(s) sub("^\\^(.*)\\$$", "\\1", .dw_reg_seg_rx(s)$rx), ""), collapse = "/"), "$")
+		taken <- c(gsub("{sector}", "s", full$master, fixed = TRUE), "register/_schema.yml")
+		if (any(grepl(drx, taken))) {
+			p <- c(p, "layout: `deep_dive` matches a master's path or register/_schema.yml too, so they would be read as deep dives; put the deep dives in a folder of their own")
+		}
+	}
+	p
+}
 
 #' A YAML 1.1 boolean, read from its text; `NA` when it is not one
 #' @param numeric Also read `1` and `0`, as a reference's CSV may write them.
@@ -433,8 +583,16 @@
 	s <- y$value
 	if (!.dw_reg_is_map(s)) broken("it is not a map with the keys references, enforcement and fields")
 	p <- character(0)
-	bad <- setdiff(names(s), c("references", "enforcement", "fields"))
-	if (length(bad)) p <- c(p, sprintf("`%s` is not a key of the schema (references, enforcement, fields)", bad))
+	bad <- setdiff(names(s), c("references", "enforcement", "fields", "layout"))
+	if (length(bad)) p <- c(p, sprintf("`%s` is not a key of the schema (references, enforcement, fields, layout)", bad))
+
+	# layout: where the masters and the deep dives are (the default: register/)
+	lay <- .dw_reg_layout_default
+	l <- s[["layout"]]
+	if (!is.null(l)) {
+		lp <- .dw_reg_layout_check(l)
+		if (length(lp)) p <- c(p, lp) else for (k in names(l)) lay[[k]] <- as.character(l[[k]])
+	}
 
 	# enforcement: warn or error, per kind
 	enf <- stats::setNames(rep("warn", length(.dw_reg_kinds)), .dw_reg_kinds)
@@ -620,7 +778,7 @@
 		v <- refs[[rc[1]]]$table[[rc[2]]]
 		fields[[fp]]$values <- sort(unique(c(fields[[fp]]$values, v[nzchar(v)])), method = "radix")
 	}
-	list(file = rel, fields = fields, paths = paths, groups = groups, enforcement = enf, references = refs)
+	list(file = rel, fields = fields, paths = paths, groups = groups, enforcement = enf, references = refs, layout = lay)
 }
 
 # ============================================================================
@@ -711,20 +869,21 @@
 #' @param found Where it was found: "entry", "top", "defaults" or "deep_dive".
 #' @keywords internal
 #' @noRd
-.dw_reg_belongs <- function(f, found, sector, code = NA_character_) {
-	dd <- sprintf("register/%s/%s.yml", sector, if (is.na(code)) "<CODE>" else code)
+.dw_reg_belongs <- function(f, found, sector, code = NA_character_, lay = .dw_reg_layout_default) {
+	dd <- .dw_reg_path(lay, "deep_dive", sector, if (is.na(code)) "<CODE>" else code)
+	master <- .dw_reg_path(lay, "master", sector)
 	if (f$file == "deep_dive") {
 		return(switch(found,
 			entry = sprintf("belongs in the deep dive, %s, not in the master", dd),
 			sprintf("belongs in each indicator's deep dive (%s), not in the master", dd)))
 	}
 	if (f$scope == "sector") {
-		return(sprintf("is set once for the sector, at the top of register/%s.yml%s", sector,
+		return(sprintf("is set once for the sector, at the top of %s%s", master,
 		               switch(found, entry = ", not in an indicator's entry", defaults = ", not under `defaults:`",
 		                      deep_dive = ", not in a deep dive", "")))
 	}
 	switch(found,
-		deep_dive = sprintf("belongs in the sector master, in the indicator's entry in register/%s.yml, not in its deep dive", sector),
+		deep_dive = sprintf("belongs in the sector master, in the indicator's entry in %s, not in its deep dive", master),
 		"is set for each indicator: in its entry under `indicators:`, or for all of them under `defaults:`")
 }
 
@@ -760,7 +919,7 @@
 		if (ok(f)) {
 			keep[[p]] <- fl$leaves[[p]]
 		} else {
-			.dw_reg_add(col, "register_files", sprintf("%s`%s` %s; it is not read here.", pre, p, .dw_reg_belongs(f, found, sector, code)),
+			.dw_reg_add(col, "register_files", sprintf("%s`%s` %s; it is not read here.", pre, p, .dw_reg_belongs(f, found, sector, code, sch$layout)),
 			            sector = sector, indicator = code, field = p, file = file, line = .dw_reg_line_of(lines, keys_of(f$seg)))
 		}
 	}
@@ -776,21 +935,21 @@
 #' @keywords internal
 #' @noRd
 .dw_reg_read_masters <- function(dir, sch, col) {
-	reg_dir <- file.path(dir, "register")
-	all <- sort(list.files(reg_dir), method = "radix")
-	files <- all[!dir.exists(file.path(reg_dir, all))]
-	for (f in files[grepl("\\.yaml$", files, ignore.case = TRUE)]) {
-		.dw_reg_add(col, "register_files", sprintf("register/%s is named .yaml; the register reads .yml files only, so it is not read.", f),
-		            file = paste0("register/", f))
+	lay <- sch$layout
+	yamls <- .dw_reg_find(dir, lay$master, ext = ".yaml", ignore_case = TRUE)
+	for (f in yamls$rel) {
+		.dw_reg_add(col, "register_files", sprintf("%s is named .yaml; the register reads .yml files only, so it is not read.", f), file = f)
 	}
-	masters <- files[grepl("\\.yml$", files) & !startsWith(files, "_")]
+	# A sector whose name starts with _ is not one: register/_schema.yml, and any other file kept beside the masters.
+	masters <- .dw_reg_find(dir, lay$master)
+	masters <- masters[!startsWith(masters$sector, "_"), , drop = FALSE]
 	sectors <- list()
 	entries <- list()
 	is_master_ind <- function(f) f$file == "master" && f$scope == "indicator"
-	for (mf in masters) {
-		sector <- sub("\\.yml$", "", mf)
-		rel <- paste0("register/", mf)
-		y <- .dw_reg_yaml(file.path(reg_dir, mf))
+	for (i in seq_len(nrow(masters))) {
+		sector <- masters$sector[i]
+		rel <- masters$rel[i]
+		y <- .dw_reg_yaml(file.path(dir, rel))
 		info <- list(sector = sector, file = rel, lines = y$lines, ok = FALSE, top = list(),
 		             defaults = list(), uses = character(0), codes = character(0))
 		if (!y$ok) {
@@ -917,30 +1076,29 @@
 #' @keywords internal
 #' @noRd
 .dw_reg_read_deep_dives <- function(dir, sch, rd, col) {
-	reg_dir <- file.path(dir, "register")
-	all <- sort(list.files(reg_dir), method = "radix")
-	folders <- all[dir.exists(file.path(reg_dir, all))]
-	for (s in folders) {
-		files <- sort(list.files(file.path(reg_dir, s)), method = "radix")
-		files <- files[!dir.exists(file.path(reg_dir, s, files))]
-		ymls <- files[grepl("\\.yml$", files)]
-		for (f in files[grepl("\\.yaml$", files, ignore.case = TRUE)]) {
-			.dw_reg_add(col, "register_files", sprintf("register/%s/%s is named .yaml; the register reads .yml files only, so it is not read.", s, f),
-			            sector = s, file = sprintf("register/%s/%s", s, f))
-		}
+	lay <- sch$layout
+	yamls <- .dw_reg_find(dir, lay$deep_dive, ext = ".yaml", ignore_case = TRUE)
+	yamls <- yamls[!startsWith(yamls$sector, "_"), , drop = FALSE]
+	for (i in seq_len(nrow(yamls))) {
+		.dw_reg_add(col, "register_files", sprintf("%s is named .yaml; the register reads .yml files only, so it is not read.", yamls$rel[i]),
+		            sector = yamls$sector[i], file = yamls$rel[i])
+	}
+	dives <- .dw_reg_find(dir, lay$deep_dive)
+	dives <- dives[!startsWith(dives$sector, "_"), , drop = FALSE]
+	for (s in unique(dives$sector)) {
+		mine <- dives[dives$sector == s, , drop = FALSE]
 		info <- rd$sectors[[s]]
 		if (is.null(info)) {
-			if (length(ymls)) {
-				.dw_reg_add(col, "register_files",
-				            sprintf("register/%s/ holds %d deep dive(s), but there is no sector master register/%s.yml; they are not read.", s, length(ymls), s),
-				            sector = s, file = sprintf("register/%s/", s))
-			}
+			.dw_reg_add(col, "register_files",
+			            sprintf("%s holds %d deep dive(s), but there is no sector master %s; they are not read.",
+			                    .dw_reg_folder(lay, "deep_dive", s), nrow(mine), .dw_reg_path(lay, "master", s)),
+			            sector = s, file = .dw_reg_folder(lay, "deep_dive", s))
 			next
 		}
 		if (!isTRUE(info$ok)) next  # the master's own finding covers its deep dives
-		for (f in ymls) {
-			code <- sub("\\.yml$", "", f)
-			rel <- sprintf("register/%s/%s", s, f)
+		for (j in seq_len(nrow(mine))) {
+			code <- mine$code[j]
+			rel <- mine$rel[j]
 			e <- rd$entries[[code]]
 			if (is.null(e) || e$sector != s) {
 				if (code %in% rd$unregistered$indicator[rd$unregistered$sector == s]) next
@@ -949,7 +1107,7 @@
 				            sector = s, indicator = code, file = rel)
 				next
 			}
-			y <- .dw_reg_yaml(file.path(reg_dir, s, f))
+			y <- .dw_reg_yaml(file.path(dir, rel))
 			if (!y$ok) {
 				.dw_reg_add(col, "register_files", sprintf("%s does not parse: %s. The file is skipped, so the indicator has no deep-dive values.", rel, y$why),
 				            sector = s, indicator = code, file = rel, line = y$line)
@@ -1176,7 +1334,7 @@
 				line <- .dw_reg_line_of(rd$sectors[[s]]$lines, c("indicators", code))
 				tail <- " (after the master's defaults)"
 			} else {
-				file <- if (is.na(reg$deep_dive[i])) sprintf("register/%s/%s.yml", s, code) else reg$deep_dive[i]
+				file <- if (is.na(reg$deep_dive[i])) .dw_reg_path(sch$layout, "deep_dive", s, code) else reg$deep_dive[i]
 				line <- NA_integer_
 				tail <- if (is.na(reg$deep_dive[i])) " (the indicator has no deep dive yet)" else ""
 			}
@@ -1302,7 +1460,7 @@
 		for (f in cmp) {
 			x <- reg[[f$path]]
 			rv <- .dw_reg_as_text(if (is.list(x)) x[[i]] else x[i])
-			file <- if (f$file == "master") reg$source_file[i] else if (is.na(reg$deep_dive[i])) sprintf("register/%s/%s.yml", s, code) else reg$deep_dive[i]
+			file <- if (f$file == "master") reg$source_file[i] else if (is.na(reg$deep_dive[i])) .dw_reg_path(sch$layout, "deep_dive", s, code) else reg$deep_dive[i]
 			for (target in f$compare) {
 				rc <- .dw_reg_ref_col(target)
 				ref <- sch$references[[rc[1]]]
@@ -1670,7 +1828,8 @@
 	out <- list(
 		"$schema" = "http://json-schema.org/draft-07/schema#",
 		title = "Indicator register file",
-		description = paste("A sector master (register/<sector>.yml) or a deep dive (register/<sector>/<CODE>.yml).",
+		description = paste(sprintf("A sector master (%s) or a deep dive (%s).",
+		                            .dw_reg_path(sch$layout, "master", "<sector>"), .dw_reg_path(sch$layout, "deep_dive", "<sector>", "<CODE>")),
 		                    "Made from register/_schema.yml by dw_indicator_register(write = TRUE); do not edit."),
 		type = "object",
 		properties = props,
@@ -2062,6 +2221,15 @@
 #' database manager and its unit chief, keep the master and the deep dives;
 #' the DW team keeps the schema.
 #'
+#' Those are the places by default. The schema's `layout:` can put the
+#' masters and the deep dives elsewhere in the metadata folder, with
+#' `{sector}` and `{code}` standing for the sector and the code: a
+#' repository whose code sits in a folder per sector can mirror it, with
+#' `master: "{sector}/register.yml"` and
+#' `deep_dive: "{sector}/indicators/{code}.yml"`. The schema itself,
+#' `reference/` and `generated/` stay where they are. A sector whose name
+#' starts with `_` is not read as one.
+#'
 #' The function reads every master and deep dive, merges each master's
 #' `defaults` into its indicators, reads every value with the type the
 #' schema gives it, and checks the register. It returns the merged register,
@@ -2158,8 +2326,9 @@
 #' * `register.schema.json`: a JSON Schema made from `_schema.yml`, for
 #'   editors. A first line
 #'   `# yaml-language-server: $schema=../generated/register.schema.json` in a
-#'   master (`../../` in a deep dive) gives field hints, lists of allowed
-#'   values and errors as you type in VS Code.
+#'   master (`../../` in a deep dive: as many `../` as the file is deep)
+#'   gives field hints, lists of allowed values and errors as you type in
+#'   VS Code.
 #'
 #' @section Errors:
 #' Stops with a `[cso_toolkit.dw_indicator_register]` envelope when the
@@ -2288,7 +2457,7 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 		reg <- x$register
 		counts <- x$counts[x$counts > 0L]
 		.dw_msg(fn, sprintf("%s: %d sector master(s), %d indicator(s), %d with a deep dive.",
-		                    file.path(dir, "register"), nrow(x$masters), nrow(reg), sum(!is.na(reg$deep_dive))),
+		                    dir, nrow(x$masters), nrow(reg), sum(!is.na(reg$deep_dive))),
 		        "\n  findings: ", if (length(counts)) paste(sprintf("%s %d", names(counts), counts), collapse = ", ") else "none", v = v)
 	}
 	.dw_register_raise(x$findings, fn = fn)
@@ -2411,7 +2580,9 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 #' who keeps it
 #' @keywords internal
 #' @noRd
-.dw_reg_seed_header <- function(code, name, ref, day) {
+.dw_reg_seed_header <- function(code, name, ref, day, rel = "register/<sector>/<CODE>.yml") {
+	# generated/ is in the metadata folder: as many ../ as the deep dive is deep
+	up <- strrep("../", lengths(regmatches(rel, gregexpr("/", rel, fixed = TRUE))))
 	txt <- c(
 		sprintf("The deep dive of %s%s: how it is described, and how it reports on results.",
 		        code, if (is.na(name)) "" else sprintf(" (%s)", name)),
@@ -2419,13 +2590,14 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 		               "each value below is the reference's, copied as it is."), day, ref$name, ref$file, code),
 		paste0("The sector's owners keep this file from here on: a value changed here and not yet in the reference ",
 		       "shows in generated/downstream_differences.csv, from which the published copy is brought up to date."))
-	c("# yaml-language-server: $schema=../../generated/register.schema.json",
+	c(sprintf("# yaml-language-server: $schema=%sgenerated/register.schema.json", up),
 	  paste0("# ", unlist(lapply(txt, strwrap, width = 76L))))
 }
 
 #' Seed a sector's deep dives from a reference
 #'
-#' Writes a deep dive, `register/<sector>/<CODE>.yml`, for each code of a
+#' Writes a deep dive, `register/<sector>/<CODE>.yml` (or where the schema's
+#' `layout:` puts it), for each code of a
 #' sector's master that a reference (by default RDM, `reference/` holding a
 #' frozen copy) has, with the values the register compares with that
 #' reference. After the seed, the register's `downstream` check finds no
@@ -2480,8 +2652,8 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 #' listed): a reference column that does not hold what the schema says
 #' should be put right before anything is copied from it.
 #'
-#' @param sector Character. The sector, as its master's file name without
-#'   `.yml` (`"xx"` for `register/xx.yml`).
+#' @param sector Character. The sector, as it is named in its master's path
+#'   (`"xx"` for `register/xx.yml`).
 #' @param dir Character or `NULL`. The metadata folder, which holds
 #'   `register/` and `reference/`. `NULL` (default): found as
 #'   [dw_indicator_register()] finds it, from the project profile.
@@ -2567,8 +2739,8 @@ dw_indicator_register_seed <- function(sector, dir = NULL, reference = "rdm", ov
 	one <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(trimws(x))
 	if (missing(sector) || !one(sector)) {
 		stop_env("`sector` must be one sector, such as \"xx\".\n",
-		         "  Why: the deep dives are seeded one sector at a time, for the codes of its master, register/<sector>.yml.\n",
-		         "  Fix: pass the sector as its master's file name without .yml.")
+		         "  Why: the deep dives are seeded one sector at a time, for the codes of its master (register/<sector>.yml, unless the schema's `layout:` puts it elsewhere).\n",
+		         "  Fix: pass the sector as it is named in its master's path.")
 	}
 	if (!one(reference)) {
 		stop_env("`reference` must be one reference's name, such as \"rdm\".\n",
@@ -2618,7 +2790,7 @@ dw_indicator_register_seed <- function(sector, dir = NULL, reference = "rdm", ov
 	rd <- .dw_reg_read_masters(dir, sch, col)
 	info <- rd$sectors[[sector]]
 	if (is.null(info)) {
-		stop_env(sprintf("There is no sector master register/%s.yml; the masters are %s.\n", sector,
+		stop_env(sprintf("There is no sector master %s; the masters are %s.\n", .dw_reg_path(sch$layout, "master", sector),
 		                 if (length(rd$sectors)) paste(names(rd$sectors), collapse = ", ") else "none"),
 		         "  Why: the codes to seed are the ones the sector's master registers.\n",
 		         "  Fix: pass one of those sectors, or write the sector's master first.")
@@ -2645,8 +2817,8 @@ dw_indicator_register_seed <- function(sector, dir = NULL, reference = "rdm", ov
 		files[[code]] <<- list(indicator = code, file = rel, status = status, values = as.integer(n), why = why)
 	}
 	for (code in unique(info$codes)) {
-		rel <- sprintf("register/%s/%s.yml", sector, code)
-		path <- file.path(dir, "register", sector, paste0(code, ".yml"))
+		rel <- .dw_reg_path(sch$layout, "deep_dive", sector, code)
+		path <- file.path(dir, rel)
 		skip <- if (code %in% rd$unregistered$indicator) {
 			"it is in more than one sector master, so it is not registered"
 		} else if (!grepl("^[A-Za-z0-9_-]{1,46}$", code)) {
@@ -2706,7 +2878,7 @@ dw_indicator_register_seed <- function(sector, dir = NULL, reference = "rdm", ov
 		nm <- .dw_reg_merge(.dw_reg_leaf(e$own, "name"), .dw_reg_leaf(info$defaults, "name"))
 		name <- if (.dw_reg_is_scalar(nm) && !is.na(nm) && nzchar(trimws(as.character(nm)))) .dw_reg_norm(as.character(nm)) else NA_character_
 		todo[[code]] <- list(rel = rel, path = path, exists = exists,
-		                     lines = c(.dw_reg_seed_header(code, name, ref, day), .dw_reg_seed_body(items)))
+		                     lines = c(.dw_reg_seed_header(code, name, ref, day, rel), .dw_reg_seed_body(items)))
 		add_file(code, rel, if (exists) "overwritten" else "written", n, NA_character_)
 	}
 	if (length(bad)) {
@@ -2719,9 +2891,10 @@ dw_indicator_register_seed <- function(sector, dir = NULL, reference = "rdm", ov
 	}
 
 	written <- character(0)
-	sdir <- file.path(dir, "register", sector)
+	sfolder <- .dw_reg_folder(sch$layout, "deep_dive", sector)
+	sdir <- if (nzchar(sfolder)) file.path(dir, sub("/$", "", sfolder)) else dir
 	if (length(todo) && !dir.exists(sdir) && !dir.create(sdir, recursive = TRUE, showWarnings = FALSE)) {
-		stop_env(sprintf("Cannot create register/%s/, so no deep dive was written.\n", sector),
+		stop_env(sprintf("Cannot create %s, so no deep dive was written.\n", sfolder),
 		         "  Fix: check that the metadata folder can be written to, then run again.")
 	}
 	for (code in names(todo)) {
@@ -2755,8 +2928,8 @@ dw_indicator_register_seed <- function(sector, dir = NULL, reference = "rdm", ov
 		not <- vdf$why[!vdf$copied & vdf$why != kept_why]
 		not <- sub(" \\(it ends in .*$", "", not)
 		nt <- table(not)
-		.dw_msg(fn, sprintf("register/%s/ from the reference %s (%s), %d field(s), %d code(s): %s; %d value(s) written.",
-		                    sector, reference, ref$file, length(fields), nrow(fdf),
+		.dw_msg(fn, sprintf("%s from the reference %s (%s), %d field(s), %d code(s): %s; %d value(s) written.",
+		                    .dw_reg_folder(sch$layout, "deep_dive", sector), reference, ref$file, length(fields), nrow(fdf),
 		                    if (length(st)) paste(sprintf("%d %s", as.integer(st), names(st)), collapse = ", ") else "no code",
 		                    nv),
 		        if (length(nt)) paste0("\n  not copied: ", paste(sprintf("%d %s", as.integer(nt), names(nt)), collapse = ", ")) else "",

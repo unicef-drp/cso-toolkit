@@ -863,3 +863,116 @@ test_that("the seam for dw_run(): load raises and writes nothing; codes by secto
 	expect_true(all(startsWith(w, "[cso_toolkit.dw_run] ")))
 	expect_identical(.dw_register_raise(f[0, ]), f[0, ])
 })
+
+# The fixture register laid out as the schema's `layout:` says: by default a
+# folder per sector, <sector>/register.yml and <sector>/indicators/<CODE>.yml
+mirror_register <- function(d, master = "{sector}/register.yml", deep_dive = "{sector}/indicators/{code}.yml") {
+	move <- function(from, to) {
+		dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
+		stopifnot(file.rename(from, to))
+	}
+	for (s in c("aa", "bb")) {
+		move(file.path(d, "register", paste0(s, ".yml")), file.path(d, gsub("{sector}", s, master, fixed = TRUE)))
+		for (f in list.files(file.path(d, "register", s))) {
+			to <- gsub("{code}", sub("\\.yml$", "", f), gsub("{sector}", s, deep_dive, fixed = TRUE), fixed = TRUE)
+			move(file.path(d, "register", s, f), file.path(d, to))
+		}
+		if (!length(list.files(file.path(d, "register", s)))) unlink(file.path(d, "register", s), recursive = TRUE)
+	}
+	add_field(d, c("layout:", sprintf("  master: \"%s\"", master), sprintf("  deep_dive: \"%s\"", deep_dive)))
+	d
+}
+
+test_that("the schema's layout puts the masters and the deep dives where the repository wants them", {
+	x0 <- reg_read(local_register())
+	d <- mirror_register(local_register())
+	x <- reg_read(d)
+	# The same register, read from the new places
+	same <- setdiff(names(x$register), c("source_file", "deep_dive"))
+	expect_identical(x$register[same], x0$register[same])
+	expect_identical(x$register$source_file, rep(c("aa/register.yml", "bb/register.yml"), c(4L, 3L)))
+	expect_identical(x$register$deep_dive,
+	                 c(NA, NA, "aa/indicators/AA_ONE.yml", "aa/indicators/AA_TWO.yml", NA, "bb/indicators/BB_ONE.yml", NA))
+	expect_identical(x$counts, x0$counts)
+	expect_identical(.dw_register_load(d, check_generated = FALSE)$masters$file, c("aa/register.yml", "bb/register.yml"))
+	t0 <- .dw_register_load(local_register(), check_generated = FALSE)$tables
+	t1 <- .dw_register_load(d, check_generated = FALSE)$tables
+	expect_identical(t1[c("metadata_completeness.csv", "downstream_differences.csv")],
+	                 t0[c("metadata_completeness.csv", "downstream_differences.csv")])
+	expect_match(t1[["register.schema.json"]],
+	             "A sector master (<sector>/register.yml) or a deep dive (<sector>/indicators/<CODE>.yml).", fixed = TRUE)
+	# Findings name the files where they are
+	f <- kind_of(x, "register_files")
+	expect_identical(f$file, "bb/indicators/BB_GHOST.yml")
+	expect_match(f$message, "the deep dive's code is not in the sector master bb/register.yml", fixed = TRUE)
+	expect_true(all(kind_of(x, "required_fields")$file %in% c("aa/register.yml", "bb/register.yml")))
+	expect_identical(kind_of(x, "downstream")$file[kind_of(x, "downstream")$indicator == "AA_ONE"][1], "aa/indicators/AA_ONE.yml")
+	# A field in the wrong file is told where it belongs, by the layout's paths
+	edit_file(d, "aa/register.yml", "  AA_TWO:", c("  AA_TWO:", "    metadata: {definition: here}"))
+	edit_file(d, "aa/indicators/AA_ONE.yml", "metadata:", c("status: active", "metadata:"))
+	f <- kind_of(reg_read(d), "register_files")
+	expect_match(f$message[f$indicator %in% "AA_TWO" & f$field == "metadata.definition"],
+	             "belongs in the deep dive, aa/indicators/AA_TWO.yml, not in the master", fixed = TRUE)
+	expect_match(f$message[f$indicator %in% "AA_ONE" & f$field == "status"],
+	             "belongs in the sector master, in the indicator's entry in aa/register.yml, not in its deep dive", fixed = TRUE)
+	# A folder whose name starts with _ is not a sector
+	put_file(d, "_archive/register.yml", "indicators: {ZZ_OLD: {name: x, status: active}}")
+	put_file(d, "_archive/indicators/ZZ_OLD.yml", "metadata: {definition: x}")
+	y <- reg_read(d)
+	expect_false("ZZ_OLD" %in% y$register$indicator)
+	expect_false(any(grepl("_archive", y$findings$file)))
+	# A .yaml, and deep dives with no master, are reported where they are
+	put_file(d, "cc/register.yaml", "indicators: {}")
+	put_file(d, "cc/indicators/CC_ONE.yml", "metadata: {definition: x}")
+	put_file(d, "aa/indicators/AA_NEW.yaml", "metadata: {definition: x}")
+	f <- kind_of(reg_read(d), "register_files")
+	expect_match(f$message[f$file %in% "cc/register.yaml"], "cc/register.yaml is named .yaml; the register reads .yml files only", fixed = TRUE)
+	expect_match(f$message[f$file %in% "cc/indicators/"],
+	             "cc/indicators/ holds 1 deep dive(s), but there is no sector master cc/register.yml; they are not read.", fixed = TRUE)
+	expect_match(f$message[f$file %in% "aa/indicators/AA_NEW.yaml"], "aa/indicators/AA_NEW.yaml is named .yaml", fixed = TRUE)
+	# generated/ stays in the metadata folder
+	w <- reg_read(d, write = TRUE)
+	expect_true(file.exists(file.path(d, "generated", "indicator_register.csv")))
+	csv <- read_file(d, "generated/indicator_register.csv")
+	expect_match(csv[2], ",aa/register.yml,", fixed = TRUE)
+	# Only the masters may move: the register then has none in register/
+	d2 <- mirror_register(local_register(), deep_dive = "register/{sector}/{code}.yml")
+	z <- reg_read(d2)
+	expect_identical(z$register$source_file, rep(c("aa/register.yml", "bb/register.yml"), c(4L, 3L)))
+	expect_identical(z$register$deep_dive, x0$register$deep_dive)
+})
+
+test_that("a layout that is not a relative .yml template with its placeholders is a broken schema", {
+	cases <- list(
+		list("layout: [a, b]", "`layout` must map `master` and `deep_dive` to a path template each"),
+		list("layout: {master: \"register/{sector}.yml\", other: x}", "layout: `other` is not a key of layout (master, deep_dive)"),
+		list("layout: {master: ~}", "layout: `master` must be one path template, such as register/{sector}.yml"),
+		list("layout: {master: \"/abs/{sector}.yml\"}", "layout: `master` must be a path relative to the metadata folder, with / between its folders and no . or .. in it"),
+		list("layout: {master: \"../{sector}.yml\"}", "layout: `master` must be a path relative to the metadata folder"),
+		list("layout: {master: \"register\\\\{sector}.yml\"}", "layout: `master` must be a path relative to the metadata folder"),
+		list("layout: {master: \"{sector}/register.yaml\"}", "layout: `master` must end in .yml"),
+		list("layout: {master: \"register/{sector}/{code}.yml\"}", "layout: `master` must not have {code}: a master is the sector's"),
+		list("layout: {master: \"register/all.yml\"}", "layout: `master` must have {sector} once"),
+		list("layout: {master: \"register/{sektor}.yml\"}", "layout: `master`: the only placeholders are {sector} and {code}"),
+		list("layout: {deep_dive: \"register/{sector}/dives.yml\"}", "layout: `deep_dive` must have {code} once"),
+		list("layout: {deep_dive: \"register/{code}/{sector}.yml\"}", "layout: `deep_dive` must have {code} in the file's name: the code names its deep dive"),
+		list("layout: {deep_dive: \"register/{sector}_{code}.yml\"}", "layout: `deep_dive` must have {sector} and {code} in different parts of the path"),
+		list("layout: {deep_dive: \"{sector}/{code}.yml\"}", "layout: `deep_dive` matches a master's path or register/_schema.yml too"),
+		list("layout: {master: \"{sector}/register.yml\", deep_dive: \"{sector}/{code}.yml\"}", "layout: `deep_dive` matches a master's path or register/_schema.yml too")
+	)
+	for (cs in cases) {
+		d <- local_register()
+		add_field(d, cs[[1]])
+		e <- tryCatch(reg_read(d), error = function(e) e)
+		expect_s3_class(e, "error")
+		m <- conditionMessage(e)
+		expect_match(m, "The register's schema is broken, so the register was not read: register/_schema.yml\n", fixed = TRUE)
+		expect_match(m, cs[[2]], fixed = TRUE)
+		expect_false(inherits(e, "dw_register_error"))
+	}
+	# The default layout, written out, changes nothing
+	d <- local_register()
+	add_field(d, c("layout:", "  master: \"register/{sector}.yml\"", "  deep_dive: \"register/{sector}/{code}.yml\""))
+	x <- reg_read(d)
+	expect_identical(x$register, reg_read(local_register())$register)
+})

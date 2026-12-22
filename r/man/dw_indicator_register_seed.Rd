@@ -15,8 +15,8 @@ dw_indicator_register_seed(
 )
 }
 \arguments{
-\item{sector}{Character. The sector, as its master's file name without
-\code{.yml} (\code{"xx"} for \code{register/xx.yml}).}
+\item{sector}{Character. The sector, as it is named in its master's path
+(\code{"xx"} for \code{register/xx.yml}).}
 
 \item{dir}{Character or \code{NULL}. The metadata folder, which holds
 \verb{register/} and \verb{reference/}. \code{NULL} (default): found as
@@ -60,7 +60,8 @@ cut short; \code{NA} when copied);
 }
 }
 \description{
-Writes a deep dive, \verb{register/<sector>/<CODE>.yml}, for each code of a
+Writes a deep dive, \verb{register/<sector>/<CODE>.yml} (or where the schema's
+\code{layout:} puts it), for each code of a
 sector's master that a reference (by default RDM, \verb{reference/} holding a
 frozen copy) has, with the values the register compares with that
 reference. After the seed, the register's \code{downstream} check finds no

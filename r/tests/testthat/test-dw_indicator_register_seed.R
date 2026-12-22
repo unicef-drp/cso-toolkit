@@ -492,3 +492,44 @@ test_that("a whole number too large for an integer field stops the seed, and say
 	expect_match(conditionMessage(e), "AA_FULL: `rbm.baseline_year` (rdm.baseline_year) is \"99999999999\", which is a whole number too large for an integer field", fixed = TRUE)
 	expect_false(file.exists(file.path(d, "register", "aa", "AA_FULL.yml")))
 })
+
+test_that("a seed writes the deep dives where the schema's layout puts them, the $schema line as deep as the file", {
+	# A folder per sector: <sector>/register.yml and <sector>/indicators/<CODE>.yml
+	d <- local_seed_register()
+	move <- function(from, to) {
+		dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
+		stopifnot(file.rename(from, to))
+	}
+	move(file.path(d, "register", "aa.yml"), file.path(d, "aa", "register.yml"))
+	move(file.path(d, "register", "bb.yml"), file.path(d, "bb", "register.yml"))
+	move(file.path(d, "register", "aa", "AA_KEPT.yml"), file.path(d, "aa", "indicators", "AA_KEPT.yml"))
+	unlink(file.path(d, "register", "aa"), recursive = TRUE)
+	put_text(d, "register/_schema.yml", c(get_text(d, "register/_schema.yml"), "layout:",
+	                                      "  master: \"{sector}/register.yml\"", "  deep_dive: \"{sector}/indicators/{code}.yml\""))
+	kept_before <- get_bytes(d, "aa/indicators/AA_KEPT.yml")
+	m <- testthat::capture_messages(s <- dw_indicator_register_seed("aa", d, date = "2026-12-21", verbose = TRUE))
+	expect_identical(status_of(s), c(AA_FULL = "written", AA_PART = "written", AA_EMPTY = "skipped",
+	                                 AA_KEPT = "kept", AA_NONE = "skipped"))
+	expect_identical(s$files$file[s$files$indicator == "AA_FULL"], "aa/indicators/AA_FULL.yml")
+	expect_identical(s$written, c("aa/indicators/AA_FULL.yml", "aa/indicators/AA_PART.yml"))
+	expect_true(file.exists(file.path(d, "aa", "indicators", "AA_FULL.yml")))
+	expect_false(dir.exists(file.path(d, "register", "aa")))
+	expect_identical(get_bytes(d, "aa/indicators/AA_KEPT.yml"), kept_before)
+	expect_match(m[1], "aa/indicators/ from the reference rdm (reference/rdm_indicators.yml)", fixed = TRUE)
+	x <- get_text(d, "aa/indicators/AA_FULL.yml")
+	expect_identical(x[1:2], HEADER("AA_FULL", "Example indicator, every value"))
+	# The check reads them there, and the copied fields match the reference
+	r <- check(d)
+	expect_identical(r$register$deep_dive[r$register$indicator %in% c("AA_FULL", "AA_PART", "AA_KEPT")],
+	                 c("aa/indicators/AA_FULL.yml", "aa/indicators/AA_KEPT.yml", "aa/indicators/AA_PART.yml"))
+	expect_false(any(r$differences$INDICATOR == "AA_FULL" & r$differences$FIELD %in% SEED_FIELDS))
+	# A sector the layout has no master for
+	expect_error(seed(d, "cc"), "There is no sector master cc/register.yml; the masters are aa, bb.", fixed = TRUE)
+
+	# Deep dives one folder deep get one ../
+	d1 <- local_seed_register()
+	put_text(d1, "register/_schema.yml", c(get_text(d1, "register/_schema.yml"), "layout:", "  deep_dive: \"{sector}_dives/{code}.yml\""))
+	s1 <- seed(d1)
+	expect_identical(status_of(s1)[["AA_KEPT"]], "written")  # register/aa/AA_KEPT.yml is not where the layout looks
+	expect_identical(get_text(d1, "aa_dives/AA_FULL.yml")[1], "# yaml-language-server: $schema=../generated/register.schema.json")
+})
