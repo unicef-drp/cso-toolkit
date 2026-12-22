@@ -4,7 +4,7 @@ This is the working plan for the road to v1.0.0. It reviews issue #447, corrects
 
 **Where it comes from.** The review was written on 20 December 2026 in the DW-Production project, the toolkit's first consumer, and moved here the same day so the plan lives with the code it changes. It was read-only: nothing in cso-toolkit was changed, posted or run to write it.
 
-**How it is kept.** Sections 1 to 6 are the review as written, read at `develop` commit `98f1cee`. They are not rewritten as work lands. Section 7 records what has been done and what has been decided, and is updated with each pull request that carries out a step.
+**How it is kept.** Sections 1 to 6 are the review as written, read at `develop` commit `98f1cee`. They are not rewritten as work lands. Section 7 records what has been done and what has been decided, and is updated with each pull request that carries out a step. One exception: on 22 December the breaking clean-up was renumbered from v0.18.0 to v0.19.0, and sections 4 and 5 say v0.19.0 wherever the version is still to come. The corrections to #447 in section 2 and decision D1 keep the numbers they had when written.
 
 ## How to read this document
 
@@ -210,9 +210,11 @@ If it is declared experimental instead:
 | ADD | ch. Parity, after :40, "Stata's own suites" | A paragraph: what the field check covers, where it passed (operating system, Stata version and edition), and that it is not part of the certificate. |
 | CHANGE | App. A :214 | "Stata is the only sibling whose tests do not run in CI": add the platforms it has been run on. |
 
-### Step 3. v0.18.0: the breaking clean-up
+### Step 3. v0.19.0: the breaking clean-up
 
 Every item here changes what a consumer's code does. Each needs a "Migration" note in NEWS (ch. Versioning :64).
+
+This step was v0.18.0 when the review was written. On 22 December `develop` was released as v0.18.0 instead, with item 3e, and the rest of the step moved to v0.19.0 (section 7).
 
 #### 3a. Old names (#363)
 
@@ -223,7 +225,7 @@ If the names are removed:
 | Action | Where | What |
 |---|---|---|
 | REMOVE | ch. Aggregation :466 to :472, "Old names"; :13 | The section and its badge; the clause about old names at :13. |
-| CHANGE | App. D :15 | "removed in v0.18.0; see NEWS". |
+| CHANGE | App. D :15 | "removed in v0.19.0; see NEWS". |
 | REMOVE | App. A :43 | The parenthesis on old names and `dw_regions`. |
 | CHANGE | Intro :21 | Drop "(the earlier `dw_aggregate_data` and `dw_regions` are kept for back-compat)". |
 | REMOVE | ch. Examples :16; ch. Testing :118 | The old-name exceptions. |
@@ -246,7 +248,7 @@ If they stay through 1.x:
 | CHANGE | ch. API :17 | "`dw_api_cached(api, cache_key, ext = "csv")`" and what it says about RDS and pickle caches. |
 | CHANGE | ch. API :117 | "default to RDS in R and pickle in Python". |
 | CHANGE | ch. API :232 | "Stata cannot read those" becomes: every default cache reads in all three languages. |
-| ADD | ch. API :202, "The cache and its provenance" | A migration note for caches written before v0.18.0. |
+| ADD | ch. API :202, "The cache and its provenance" | A migration note for caches written before v0.19.0. |
 | CHANGE | `book/_scripts/gen_tables.py:369`; ch. API :95 (includes the generated key table) | The footer "not an `.rds` or `.pkl` one" and the "Default cache format" column; regenerate. |
 | CHANGE | App. A :181 | "Parquet, `.rds` and `.pkl` are out of reach in Stata": add that API caches no longer use them. |
 | CHANGE | ch. IO :35 | Only if Stata gains JSON or text reads. |
@@ -352,7 +354,7 @@ Each is stated with a recommendation where the evidence supports one.
 | D1 | Release `develop` now as v0.17.0 and move the clean-up to v0.18.0? | Yes. The features are additive, DW-Production's pilot passed on them, and renumbering changes only #447's text. |
 | D2 | What is "the pilot", and what does "lands" mean? | The `dw_run()` pilot in DW-Production; "lands" when its two adoption pull requests merge into `dev`. It is the only pilot with a recorded result. |
 | D3 | `dw_publish()`: a gate, or experimental outside the promise? | Experimental. #15 has not moved since June, and a gate with no owner blocks 1.0 indefinitely. |
-| D4 | Old names: remove in v0.18.0, or keep through 1.x? | Keep as warning aliases through 1.x. DW-Production alone has 78 calls across 11 sector folders, and database managers are still moving to the toolkit. |
+| D4 | Old names: remove in v0.19.0, or keep through 1.x? | Keep as warning aliases through 1.x. DW-Production alone has 78 calls across 11 sector folders, and database managers are still moving to the toolkit. |
 | D5 | #32: rescope to opt-in, or take the default-on verification before 1.0? | Rescope to opt-in, and leave it a not-gate. |
 | D6 | Second consumer: "sector" or "repository", and which one? | "Repository". It is the stricter test and what ch. Versioning :163 argues for. The candidate is the lead's to name. |
 | D7 | Who runs the Stata field check, and does it cover all v0.16.0 commands or only the first helpers? | No recommendation; it depends on who in a sector team has Stata and the time. |
@@ -398,16 +400,17 @@ Updated with each pull request that carries out a step. Dates are in 2026.
 - #474 is fixed (#490): with `CSO_STRICT_DEPS=1`, which CI and `tools/check --full` set, a missing Python test dependency fails instead of skipping. Step 1's row on ch. Contributing is done with it.
 - **v0.17.0 is released** (21 December): tag `v0.17.0` at `main` 9db6329, preparation #492, release #494, parity certificate `bd6e738e178c`.
 - **#447 is rewritten** (21 December) with the corrections of section 2 and a status at its head.
-- #478 is open: the note in the parity case `use_blank_text_cell` still says Stata reads `NA` as text.
+- #478 is fixed (#496): the parity case `use_blank_text_cell` checks an `NA` cell in all three languages.
+- **v0.18.0 is released** (22 December): tag `v0.18.0` at `main` af14db3, preparation #506, release #508, parity certificate `36bbbe5afcac`. It carries step 3e, `dw_compare()`'s keys (#455, #498), and `dw_indicator_register_seed()` (#500, #501).
 - #479 corrected Part V of the handbook, the glossary and App. B. Line numbers in those files have moved; re-read each one before editing.
 
-**Decisions (section 5).** D1 is taken: on 21 December the lead chose to release `develop` as v0.17.0 and to move the breaking clean-up to v0.18.0. The others are open.
+**Decisions (section 5).** D1 is taken: on 21 December the lead chose to release `develop` as v0.17.0 and to move the breaking clean-up to v0.18.0. On 22 December the lead released `develop` again, as v0.18.0, and moved the rest of the clean-up to v0.19.0. The others are open.
 
 | Step | State |
 |---|---|
 | 0. Fix now | Done except what waits for decisions. Merged in #484: the handbook rows, the pull request numbers in `NEWS.md`, and `stata/field_check/README.md`. Merged in #488: cases for the three **none** cells, the rule that fails on one, `r/R/dw_run.R:185`, and the rows on ch. Parity :203 and ch. Versioning :167. Waiting: ch. Versioning :152 to :169 and ch. Vendoring :224 (decisions D2 and D6). #447 was renumbered and rewritten on 21 December. |
 | 1. v0.17.0 | Released on 21 December (#492, #494). Not done, and free to follow the tag since they change no code: the rows on Intro :19 to :23, ch. Running and ch. Register (what v0.17.0 ships), ch. New repository :101, the Glossary entries and "Domain", App. C, ch. Versioning :133 and `coverage.json`. |
 | 2. The gates that need people | Waits for decisions D2, D3, D6 and D7. |
-| 3. v0.18.0 | Not started. Ready to build: 3e, `dw_compare()`'s keys (#455). Waiting: 3a on decision D4; 3b (#307) on one choice, reading caches written before it or asking for one refresh; 3c on a new issue; 3d on decision D9; 3f (#261) on the lead's decision. |
+| 3. v0.19.0 (was v0.18.0) | 3e is done: `dw_compare()`'s keys (#455) shipped in v0.18.0 (#498), with its rows on ch. IO, ch. Running and App. C. Its row on ch. New repository :412 needs no change: the example compares on the columns it saves with. Waiting: 3a on decision D4; 3b (#307) on one choice, reading caches written before it or asking for one refresh; 3c on a new issue; 3d on decision D9; 3f (#261) on the lead's decision. |
 | 4. The quiet cycle | Waits for decision D11. |
 | 5. v1.0.0 | Not started. |
