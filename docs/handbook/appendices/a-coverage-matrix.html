@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -629,114 +629,120 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Planned (#462): after Python</td>
 </tr>
 <tr class="odd">
+<td><code>dw_indicator_register_seed</code></td>
+<td>Yes</td>
+<td>Planned (#462): with the register’s Python port</td>
+<td>Planned (#462): with the register’s Stata port</td>
+</tr>
+<tr class="even">
 <td><code>dw_merge</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_isid</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes; also run by <code>dw_save</code> through Stata’s <code>isid</code> on <code>idvars()</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_verify_z</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes; <code>dw_use</code> also checks the Z: copy on canonical reads</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_stage</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: <code>dw_stage "path"</code> stages into the sandbox in reviewer mode; its <code>.staged.json</code> sidecar verifies in R and Python too</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_fetch_inputs</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: the manifest in <code>r()</code> and, with <code>frame()</code>, a frame; <code>r(inputs)</code> feeds <code>dw_save, inputs()</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_check_deposit</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: the report in <code>r()</code> and, with <code>frame()</code>, a frame</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_provenance_read</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: <code>dw_provenance_read "path"</code> returns the sidecar in <code>r()</code>; <code>saving()</code> keeps a copy for the next comparison</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_provenance_diff</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: <code>dw_provenance_diff, previous() current()</code>, the same five statuses; <code>dw_save</code>’s <code>inputs()</code> records the input files and their SHA-256</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_collaboration</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes (<code>dw_collaboration.ado</code>, #168)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_set_collaboration</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: <code>dw_set_collaboration multi-producer, root() members()</code>; results in <code>r()</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_save</code> multi-producer guards + lineage fields (<code>takeover</code>)</td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes (#168), without Python since #334: the OS hasher, clock and git through <code>shell</code>; where <code>shell</code> cannot run a multi-producer write stops unless <code>takeover</code>. No git timeout (<code>CSO_GIT_TIMEOUT</code> is R and Python only)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_root</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_resolve_path</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_is_canonical</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_mkdir</code></td>
 <td>Yes (folders under an existing parent, as Stata’s)</td>
 <td>Yes (folders under an existing parent, as Stata’s)</td>
 <td>Yes (<code>dw_mkdir.ado</code>: Stata’s built-in cannot nest)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_verbosity</code></td>
 <td>Yes (session verbose/debug switch)</td>
 <td>Yes (session verbose/debug switch in <code>_state</code>; also sets the <code>cso_toolkit</code> logger’s level)</td>
 <td>Yes (session switches <code>$dw_verbose</code> and <code>$dw_debug</code>; the <code>dw_*</code> commands follow them)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_toolkit_version</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_default_unicef_allowlist</code></td>
 <td>Yes (remote-URL freeze allowlist)</td>
 <td>Yes</td>
 <td>Yes: <code>dw_default_unicef_allowlist, set</code> puts the patterns in <code>$dw_url_allowlist</code>, which <code>dw_use</code> checks before it reads a URL</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_map_drive</code></td>
 <td>Yes (Windows; <code>net use</code>, from <code>dwZDrive</code> / <code>dwZDriveUNC</code>)</td>
 <td>Yes (Windows; <code>net use</code>, from <code>dwZDrive</code> / <code>dwZDriveUNC</code>)</td>
