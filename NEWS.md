@@ -70,6 +70,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `NA` row, so one case checks in all three languages that a blank, an
   empty quoted field and an `NA` cell read as missing. No toolkit code
   changes.
+- **A CSV reference that is not UTF-8 text names its file and line (R; #503).**
+  A reference saved in Latin-1, as a spreadsheet may save it, stopped
+  `dw_indicator_register()` and `dw_indicator_register_seed()` with R's
+  own "input string ... is invalid UTF-8", which named no file. It now
+  stops them with the broken-schema error, like a YAML reference that is
+  not UTF-8:
+  `` references: `codelist` (reference/codelist.csv): it is not UTF-8 text (line 3); save it as UTF-8 ``.
+  A NUL byte counts as not text too. A UTF-8 byte-order mark is still
+  read as before.
 
 ## v0.17.0 (2026-12-21)
 

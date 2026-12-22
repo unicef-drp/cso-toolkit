@@ -333,6 +333,22 @@ test_that("a reference the schema does not have, or that no deep-dive field is c
 	expect_false(file.exists(file.path(d, "register", "aa", "AA_FULL.yml")))
 })
 
+test_that("a reference that is not UTF-8 text stops the seed before it writes anything (#503)", {
+	d <- local_seed_register()
+	# One Latin-1 byte (o-circumflex) at the end of the codelist's line 3, as a spreadsheet may save it
+	b <- get_bytes(d, "reference/codelist.csv")
+	at <- which(b == as.raw(0x0a))[3] - 1L
+	writeBin(c(b[seq_len(at)], as.raw(0xF4), b[(at + 1L):length(b)]), file.path(d, "reference", "codelist.csv"))
+	before <- sort(list.files(d, recursive = TRUE, all.files = TRUE))
+	e <- tryCatch(seed(d), error = identity)
+	expect_s3_class(e, "error")
+	expect_match(conditionMessage(e), "[cso_toolkit.dw_indicator_register_seed] The register's schema is broken", fixed = TRUE)
+	expect_match(conditionMessage(e),
+	             "references: `codelist` (reference/codelist.csv): it is not UTF-8 text (line 3); save it as UTF-8",
+	             fixed = TRUE)
+	expect_identical(sort(list.files(d, recursive = TRUE, all.files = TRUE)), before)
+})
+
 test_that("arguments are checked, and a folder with no register/ is an error", {
 	d <- local_seed_register()
 	f <- function(...) tryCatch(dw_indicator_register_seed(..., verbose = FALSE), error = identity)

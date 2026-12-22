@@ -185,6 +185,23 @@
 	txt
 }
 
+#' The first line of a file that is not UTF-8 text (it is not valid UTF-8, or
+#' holds a NUL byte), counted from 1; `NA` when there is none (#503)
+#' @keywords internal
+#' @noRd
+.dw_reg_bad_line <- function(path) {
+	n <- file.size(path)
+	bytes <- if (is.na(n) || n == 0) raw(0) else readBin(path, "raw", n = n)
+	ends <- c(which(bytes == as.raw(0x0a)), length(bytes) + 1L)
+	start <- 1L
+	for (i in seq_along(ends)) {
+		seg <- if (ends[i] > start) bytes[start:(ends[i] - 1L)] else raw(0)
+		if (any(seg == as.raw(0)) || !validUTF8(rawToChar(seg))) return(i)
+		start <- ends[i] + 1L
+	}
+	NA_integer_
+}
+
 #' How far a line is indented, in spaces
 #' @keywords internal
 #' @noRd
@@ -313,7 +330,9 @@
 #' the key), or a list of records each with the key; either may sit under a
 #' top-level `indicators:`, as in unicefdata's metadata files, whose other
 #' top-level names starting with `_` (such as `_metadata`) are skipped. Every
-#' value is text; an empty cell is `""`.
+#' value is text; an empty cell is `""`. Either file must be UTF-8 text: a CSV
+#' that is not (one saved in Latin-1 by a spreadsheet, say) is reported with
+#' its first line that is not, before it is read (#503).
 #'
 #' @param path The file.
 #' @param key The key column.
@@ -324,6 +343,11 @@
 .dw_reg_read_reference <- function(path, key) {
 	ext <- tolower(sub("^.*\\.", "", basename(path)))
 	if (ext == "csv") {
+		if (is.null(.dw_reg_read_text(path))) {
+			ln <- .dw_reg_bad_line(path)
+			return(sprintf("it is not UTF-8 text%s; save it as UTF-8",
+			               if (is.na(ln)) "" else sprintf(" (line %d)", ln)))
+		}
 		tab <- tryCatch(data.table::fread(path, colClasses = "character", na.strings = "", encoding = "UTF-8",
 		                                  sep = ",", showProgress = FALSE, data.table = FALSE),
 		                error = function(e) e, warning = function(w) w)
