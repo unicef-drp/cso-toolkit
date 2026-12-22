@@ -62,8 +62,10 @@ contract (publication-gate sized), not for full editorial diffs.{p_end}
 
 {phang}
 {cmdab:idvars(}{it:string}{cmd:)} — variables that uniquely identify a
-row in {bf:both} datasets. {bf:isid} runs on each side; a non-unique
-key aborts the compare.{p_end}
+row in {bf:both} datasets. {help dw_isid} checks them on each side, as R's
+and Python's {bf:dw_compare()} do: one observation with a missing key is
+accepted, two with the same missing key are duplicates, and a non-unique
+key stops the compare.{p_end}
 
 {phang}
 {cmdab:valuevars(}{it:string}{cmd:)} — variables to compare. If omitted,

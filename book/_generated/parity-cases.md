@@ -16,6 +16,7 @@
 | `compare_diagnose` | json | dw_compare(diagnose = TRUE) profiles the mismatch the same way | checked | checked | checked |
 | `compare_float_text` | json | dw_compare matches a float column with an integer column of the same values, as a key and as a value, and writes floats with 15 significant digits | checked | checked | gap |
 | `compare_fold_strings` | json | dw_compare folds the missing-equivalent strings and counts a row with two changed cells once | checked | checked | checked |
+| `compare_missing_key` | json | dw_compare accepts one missing key on each side and matches the two, and refuses two rows with the same missing key on either side | checked | checked | checked |
 | `compare_same_file` | json | dw_compare refuses to compare a file with itself | checked | checked | checked |
 | `config_user_block` | json | dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default | checked | checked | checked |
 | `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | checked |
@@ -49,6 +50,7 @@
 | `root_resolve_paths` | json | dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind | checked | checked | checked |
 | `run_plan_levels` | json | dw_run runs what the run plan lists at each level (whole, domain, an indicator with its own script, an indicator made by shared steps), in order, gives each step its codes, plans and loads without running, and refuses a selection the plan cannot run; dw_run_scope outside a run reads DW_SCOPE_* | checked | gap | gap |
 | `save_isid_duplicate` | json | dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope | checked | checked | checked |
+| `save_isid_missing_key` | json | dw_save writes data with one missing key, and refuses two rows with the same missing key, writing nothing | checked | checked | checked |
 | `save_line_endings` | json | dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes | checked | checked | checked |
 | `save_overwrite_default` | json | dw_save's overwrite default: a reviewer's re-save replaces a sandbox file; an explicit overwrite = FALSE, a reviewer's canonical target and a session without dw_mode refuse, with the envelope (step 4, decision 1) | checked | checked | checked |
 | `script_rules` | json | dw_test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit | checked | checked | checked |
@@ -67,7 +69,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-64 cases: 180 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
+66 cases: 186 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

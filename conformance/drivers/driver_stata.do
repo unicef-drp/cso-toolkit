@@ -133,6 +133,28 @@ program define case_save_isid_duplicate
     _cert_json, id(`id') body(`"{"error": `s_err', "envelope": `s_env', "file_written": `s_wr'}"')
 end
 
+* One missing key is accepted; two with the same missing key are refused
+* and nothing is written (#512).
+program define case_save_isid_missing_key
+    local id save_isid_missing_key
+    foreach w in one two {
+        capture erase "$CERT_WORK/`id'_`w'.dta"
+        dw_use, filename(missing_key_`w'.csv) path("$CERT_FIX")
+        capture rename *, upper
+        _cert_try, id(`id'_`w') cmd(dw_save, filename(`id'_`w') path("$CERT_WORK") idvars(REF_AREA TIME_PERIOD) nosidecar)
+        local rc_`w' = r(rc)
+        local env_`w' = r(envelope)
+        capture confirm file "$CERT_WORK/`id'_`w'.dta"
+        local wr_`w' = _rc == 0
+    }
+    local w1 = `rc_one' == 0 & `wr_one'
+    local r2 = `rc_two' != 0
+    local nw2 = !`wr_two'
+    _cert_flags one_missing_written `w1' two_missing_refused `r2' two_missing_envelope `env_two' ///
+        two_missing_not_written `nw2'
+    _cert_json, id(`id') body(`"{`r(s)'}"')
+end
+
 program define case_reviewer_refuses_api
     local id reviewer_refuses_api
     _cert_fresh `id'
@@ -421,6 +443,33 @@ program define case_compare_bad_keys
     _cert_flags unique_ok `u' missing_by_refused `m_r' missing_by_envelope `m_e' missing_by_named `m_n' ///
         dup_current_refused `c_r' dup_current_envelope `c_e' dup_reference_refused `r_r' dup_reference_envelope `r_e'
     _cert_json, id(`id') body(`"{`r(s)'}"')
+end
+
+* One missing key on each side is accepted and the two are matched (#512).
+program define case_compare_missing_key
+    local id compare_missing_key
+    foreach f in missing_key_one missing_key_one_current missing_key_two {
+        import delimited using "$CERT_FIX/`f'.csv", clear varnames(1) case(preserve) asdouble
+        quietly save "$CERT_WORK/cmk_`f'.dta", replace
+    }
+    local ref "$CERT_WORK/cmk_missing_key_one.dta"
+    local cur "$CERT_WORK/cmk_missing_key_one_current.dta"
+    local two "$CERT_WORK/cmk_missing_key_two.dta"
+    capture dw_compare, current("`cur'") reference("`ref'") idvars(REF_AREA TIME_PERIOD) ///
+        valuevars(OBS_VALUE) tol(1e-6)
+    local ok = _rc == 0
+    local add = cond(`ok', r(n_added), -1)
+    local rem = cond(`ok', r(n_removed), -1)
+    local chg = cond(`ok', r(n_changed_rows), -1)
+    _cert_try, id(`id'_dupcur) cmd(dw_compare, current("`two'") reference("`ref'") idvars(REF_AREA TIME_PERIOD))
+    local c_r = r(rc) != 0
+    local c_e = r(envelope)
+    _cert_try, id(`id'_dupref) cmd(dw_compare, current("`cur'") reference("`two'") idvars(REF_AREA TIME_PERIOD))
+    local r_r = r(rc) != 0
+    local r_e = r(envelope)
+    _cert_flags one_missing_ok `ok' dup_current_refused `c_r' dup_current_envelope `c_e' ///
+        dup_reference_refused `r_r' dup_reference_envelope `r_e'
+    _cert_json, id(`id') body(`"{`r(s)', "added": `add', "removed": `rem', "changed": `chg'}"')
 end
 
 program define case_compare_same_file

@@ -6,6 +6,39 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Migration notes
+
+- **Stata scripts that save or compare data with a missing key:**
+  `dw_save` and `dw_compare` now accept one observation with a missing
+  key, as R and Python do (#512). Two with the same missing key are
+  still duplicates. A script that counted on Stata stopping at a single
+  missing key must now check for it itself, for example with
+  `assert !missing(<key>)` before `dw_save`. `idvars(<keys>, missok)`
+  is still accepted and changes nothing.
+- **Projects that copy the Stata `.ado` files instead of installing the
+  package:** `dw_save.ado` and `dw_compare.ado` now call `dw_isid.ado`,
+  so copy it with them. Installing the package installs it already.
+
+### Changed
+
+- **Stata's `dw_save` and `dw_compare` check their keys as R and Python do (#512).**
+  Both now run `dw_isid` on `idvars()`, as R's and Python's `dw_save()`
+  and `dw_compare()` do. One observation with a missing key is accepted
+  and, in `dw_compare`, matched with the other side's; two with the same
+  missing key are duplicates. Before, they used Stata's own `isid`,
+  which stopped on any missing key unless `idvars()` carried `missok`.
+  This closes the gap v0.18.0 left for a later release. `dw_save`'s
+  refusal is now `dw_isid`'s envelope, which names the file, counts the
+  duplicates and lists up to five; `dw_compare` keeps its own messages
+  and return codes. `idvars()` still takes `missok` (now a no-op) and
+  `sort` after a comma; any other option stops `dw_save` with error 198
+  and a message that says so, and writes nothing. `dw_isid`'s message
+  no longer puts a space before the first key: `on key (id)`, as R
+  writes it. Parity cases `save_isid_missing_key` and
+  `compare_missing_key` check all three languages, and example A's
+  Stata twin checks its keys with `dw_isid`, as its R and Python twins
+  do. The IO chapter, Appendix C and the three help files say so.
+
 ## v0.18.0 (2026-12-22)
 
 Comparisons that check their keys, and deep dives seeded from a

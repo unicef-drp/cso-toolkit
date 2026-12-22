@@ -1144,6 +1144,26 @@ cases <- list(
 		              file_written = file.exists(p)), id)
 	},
 
+	save_isid_missing_key = function(id) {
+		plain()
+		k <- c("REF_AREA", "TIME_PERIOD")
+		save_one <- function(fixture, suffix) {
+			x <- as.data.frame(dw_use(fx(fixture)))
+			p <- file.path(work, paste0(id, "_", suffix, ".csv"))
+			if (file.exists(p)) unlink(p)
+			e <- tryCatch({dw_save(x, path = p, isid = k, overwrite = TRUE,
+			                       provenance = FALSE, verbose = FALSE); NULL},
+			              error = identity)
+			list(error = !is.null(e), envelope = !is.null(e) && is_envelope(e),
+			     written = file.exists(p))
+		}
+		one <- save_one("missing_key_one.csv", "one")
+		two <- save_one("missing_key_two.csv", "two")
+		out_json(list(one_missing_written = !one$error && one$written,
+		              two_missing_refused = two$error, two_missing_envelope = two$envelope,
+		              two_missing_not_written = !two$written), id)
+	},
+
 	save_overwrite_default = function(id) {
 		# Save a = 1, then try a = 9 over it with the same arguments.
 		d <- file.path(work, id)
@@ -1324,6 +1344,32 @@ cases <- list(
 			unique_ok = !u$refused,
 			missing_by_refused = mb$refused, missing_by_envelope = mb$envelope,
 			missing_by_named = grepl("NO_SUCH_KEY", mb$msg, fixed = TRUE),
+			dup_current_refused = dc$refused, dup_current_envelope = dc$envelope,
+			dup_reference_refused = dr$refused, dup_reference_envelope = dr$envelope
+		), id)
+	},
+
+	compare_missing_key = function(id) {
+		plain()
+		k <- c("REF_AREA", "TIME_PERIOD")
+		ref <- as.data.frame(dw_use(fx("missing_key_one.csv")))
+		cur <- as.data.frame(dw_use(fx("missing_key_one_current.csv")))
+		two <- as.data.frame(dw_use(fx("missing_key_two.csv")))
+		r <- tryCatch(dw_compare(cur, ref, by = k, value_cols = "OBS_VALUE",
+		                         numeric_value_cols = "OBS_VALUE", tol = 1e-6, verbose = FALSE),
+		              error = identity)
+		ok <- !inherits(r, "error")
+		try_cmp <- function(a, b) {
+			e <- tryCatch({dw_compare(a, b, by = k, verbose = FALSE); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+		dc <- try_cmp(two, ref)
+		dr <- try_cmp(cur, two)
+		out_json(list(
+			one_missing_ok = ok,
+			added = if (ok) r$summary$added else -1L,
+			removed = if (ok) r$summary$removed else -1L,
+			changed = if (ok) r$summary$changed else -1L,
 			dup_current_refused = dc$refused, dup_current_envelope = dc$envelope,
 			dup_reference_refused = dr$refused, dup_reference_envelope = dr$envelope
 		), id)
