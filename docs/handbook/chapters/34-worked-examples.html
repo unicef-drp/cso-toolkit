@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -675,95 +675,96 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>* A producer reads an API download and a country <span class="ot">list</span>, checks the keys,</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>* joins them, saves the result to the canonical working-<span class="kw">data</span> folder (which</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>* writes the provenance sidecar) and compares it with the previous vintage.</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>* In <span class="kw">this</span> twin the download is read with -import delimited-, the keys are</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>* checked with -<span class="kw">isid</span>- and the join is -<span class="kw">merge</span>-, Stata's own commands; it</span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>* saves with -dw_save- and compares with -dw_compare-. It makes no Z: copy.</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>*</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>* Everything happens <span class="kw">in</span> a temporary folder that stands <span class="kw">in</span> <span class="kw">for</span> the Teams</span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>* folders, so the <span class="kw">do</span>-file runs offline anywhere. Run it from the repository</span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>* root:</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>*     <span class="kw">do</span> examples/a-produce-an-indicator/stata.<span class="kw">do</span></span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>* Twins: <span class="fu">r</span>.R and python.py <span class="kw">in</span> <span class="kw">this</span> folder.</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="kw">version</span> 16</span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="kw">clear</span> <span class="ot">all</span></span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="kw">adopath</span> ++ <span class="st">"`c(pwd)'/stata/src"</span></span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> fixtures : env CSO_FIXTURES</span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="st">"`fixtures'"</span> == <span class="st">""</span> <span class="kw">local</span> fixtures <span class="st">"conformance/fixtures"</span></span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>* 1. The session: a producer, with every root <span class="kw">in</span> a temporary folder</span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> root = <span class="fu">subinstr</span>(c(tmpdir), <span class="st">"</span><span class="ch">\"</span><span class="st">, "</span>/<span class="st">", .)</span></span>
-<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="st">local stamp = string(clock("</span><span class="ot">`c(current_date)'</span> <span class="ot">`c(current_time)'</span><span class="st">", "</span>DMYhms<span class="st">"), "</span>%15.0f<span class="st">")</span></span>
-<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="st">local root = regexr("</span><span class="ot">`root'</span><span class="st">", "</span>/$<span class="st">", "") + "</span>/use_case_a_<span class="ot">`stamp'</span><span class="st">"</span></span>
-<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="st">mkdir "</span><span class="ot">`root'</span><span class="st">"</span></span>
-<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="st">* The settings come from a user config, as on a laptop</span></span>
-<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="st">* (~/.config/user_config.yml); this one is written for the example.</span></span>
-<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="st">tempname fh</span></span>
-<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a><span class="st">file open `fh' using "</span><span class="ot">`root'</span>/user_config.yml<span class="st">", write text replace</span></span>
-<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a><span class="st">file write `fh' `"</span>dw_mode: <span class="st">"producer""' _n</span></span>
-<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a><span class="st">file write `fh' `"</span>teamsFolderCanonical: <span class="st">"`root'/teams""' _n</span></span>
-<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="st">file write `fh' `"</span>teamsRawData: <span class="st">"`root'/teams/raw""' _n</span></span>
-<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a><span class="st">file write `fh' `"</span>teamsRawDataCanonical: <span class="st">"`root'/teams/raw""' _n</span></span>
-<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a><span class="st">file write `fh' `"</span>teamsWrkData: <span class="st">"`root'/teams/wrk""' _n</span></span>
-<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a><span class="st">file write `fh' `"</span>teamsWrkDataCanonical: <span class="st">"`root'/teams/wrk""' _n</span></span>
-<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="st">file close `fh'</span></span>
-<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a><span class="st">dw_load_config , filepath("</span><span class="ot">`root'</span>/user_config.yml<span class="st">")</span></span>
-<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a><span class="st">assert "</span><span class="ot">$dw_mode</span><span class="st">" == "</span>producer<span class="st">"</span></span>
-<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a><span class="st">global teamsFolder "</span><span class="ot">$teamsFolderCanonical</span><span class="st">"</span></span>
-<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a><span class="st">* On a Windows laptop the network share behind Z: is mapped once, from the</span></span>
-<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a><span class="st">* letter and share in the config. Here only a dry run, with the letter and</span></span>
-<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a><span class="st">* share given, so nothing is mapped and no config is read.</span></span>
-<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a><span class="st">if "</span><span class="ot">`c(os)'</span><span class="st">" == "</span>Windows<span class="st">" {</span></span>
-<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a><span class="st">    dw_map_drive , letter(Y:) unc(</span><span class="ch">\\</span><span class="st">host\share) dryrun force</span></span>
-<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a><span class="st">}</span></span>
-<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a><span class="st">mkdir "</span><span class="ot">$teamsFolder</span><span class="st">"</span></span>
-<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a><span class="st">dw_mkdir, parent("</span><span class="ot">$teamsFolder</span><span class="st">") newfolders("</span>raw/_apis/wb<span class="st">")</span></span>
-<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a><span class="st">dw_mkdir, parent("</span><span class="ot">$teamsFolder</span><span class="st">") newfolders("</span>wrk/xx<span class="st">")</span></span>
-<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a><span class="st">* 2. The inputs: the country list, then the API download</span></span>
-<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a><span class="st">import delimited using "</span><span class="ot">`fixtures'</span>/merge_right.csv<span class="st">", varnames(1) case(preserve) stringcols(_all) clear</span></span>
-<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a><span class="st">tempfile names</span></span>
-<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a><span class="st">save `names'</span></span>
-<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a><span class="st">import delimited using "</span><span class="ot">`fixtures'</span>/compare_current.csv<span class="st">", varnames(1) case(preserve) clear</span></span>
-<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a><span class="st">* 3. Check the keys, then join (one name per country)</span></span>
-<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a><span class="st">isid REF_AREA TIME_PERIOD</span></span>
-<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a><span class="st">merge 1:1 REF_AREA using `names', keep(master match) nogenerate</span></span>
-<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a><span class="st">local rows_saved = _N</span></span>
-<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a><span class="st">* 4. Save: the sidecar is written beside the file</span></span>
-<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a><span class="st">dw_save, filename(dw_xx_example) path("</span><span class="ot">$teamsWrkData</span>/xx<span class="st">") ///</span></span>
-<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a><span class="st">    idvars(REF_AREA TIME_PERIOD) title("</span>Example indicator<span class="st">") vintage("</span>2026-12<span class="st">")</span></span>
-<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a><span class="st">capture confirm file "</span><span class="ot">$teamsWrkData</span>/xx/dw_xx_example.dta.provenance.json<span class="st">"</span></span>
-<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a><span class="st">local sidecar = cond(_rc == 0, "</span>true<span class="st">", "</span>false<span class="st">")</span></span>
-<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a><span class="st">* 5. Compare with the previous vintage</span></span>
-<span id="cb4-70"><a href="#cb4-70" aria-hidden="true" tabindex="-1"></a><span class="st">import delimited using "</span><span class="ot">`fixtures'</span>/compare_reference.csv<span class="st">", varnames(1) case(preserve) clear</span></span>
-<span id="cb4-71"><a href="#cb4-71" aria-hidden="true" tabindex="-1"></a><span class="st">save "</span><span class="ot">`root'</span>/previous.dta<span class="st">"</span></span>
-<span id="cb4-72"><a href="#cb4-72" aria-hidden="true" tabindex="-1"></a><span class="st">dw_use, filename("</span>dw_xx_example.dta<span class="st">") path("</span><span class="ot">$teamsWrkData</span>/xx<span class="st">")</span></span>
-<span id="cb4-73"><a href="#cb4-73" aria-hidden="true" tabindex="-1"></a><span class="st">save "</span><span class="ot">`root'</span>/current.dta<span class="st">"</span></span>
-<span id="cb4-74"><a href="#cb4-74" aria-hidden="true" tabindex="-1"></a><span class="st">dw_compare, current("</span><span class="ot">`root'</span>/current.dta<span class="st">") reference("</span><span class="ot">`root'</span>/previous.dta<span class="st">") ///</span></span>
-<span id="cb4-75"><a href="#cb4-75" aria-hidden="true" tabindex="-1"></a><span class="st">    idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE) tol(1e-5)</span></span>
-<span id="cb4-76"><a href="#cb4-76" aria-hidden="true" tabindex="-1"></a><span class="st">local added = r(n_added)</span></span>
-<span id="cb4-77"><a href="#cb4-77" aria-hidden="true" tabindex="-1"></a><span class="st">local removed = r(n_removed)</span></span>
-<span id="cb4-78"><a href="#cb4-78" aria-hidden="true" tabindex="-1"></a><span class="st">local changed = r(n_changed_rows)</span></span>
-<span id="cb4-79"><a href="#cb4-79" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-80"><a href="#cb4-80" aria-hidden="true" tabindex="-1"></a><span class="st">* The result, as the R and Python twins write it (the steps Stata has)</span></span>
-<span id="cb4-81"><a href="#cb4-81" aria-hidden="true" tabindex="-1"></a><span class="st">* The test suite names the file in $cso_example_result (Stata cannot set</span></span>
-<span id="cb4-82"><a href="#cb4-82" aria-hidden="true" tabindex="-1"></a><span class="st">* an environment variable for itself); a shell can use CSO_EXAMPLE_RESULT.</span></span>
-<span id="cb4-83"><a href="#cb4-83" aria-hidden="true" tabindex="-1"></a><span class="st">local out "</span><span class="ot">$cso_example_result</span><span class="st">"</span></span>
-<span id="cb4-84"><a href="#cb4-84" aria-hidden="true" tabindex="-1"></a><span class="st">if "</span><span class="ot">`out'</span><span class="st">" == "" local out : env CSO_EXAMPLE_RESULT</span></span>
-<span id="cb4-85"><a href="#cb4-85" aria-hidden="true" tabindex="-1"></a><span class="st">display as result "</span>rows_saved <span class="ot">`rows_saved'</span>; sidecar <span class="ot">`sidecar'</span>; added <span class="ot">`added'</span>; removed <span class="ot">`removed'</span>; changed <span class="ot">`changed'</span><span class="st">"</span></span>
-<span id="cb4-86"><a href="#cb4-86" aria-hidden="true" tabindex="-1"></a><span class="st">if "</span><span class="ot">`out'</span><span class="st">" != "" {</span></span>
-<span id="cb4-87"><a href="#cb4-87" aria-hidden="true" tabindex="-1"></a><span class="st">    tempname fh</span></span>
-<span id="cb4-88"><a href="#cb4-88" aria-hidden="true" tabindex="-1"></a><span class="st">    file open `fh' using "</span><span class="ot">`out'</span><span class="st">", write text replace</span></span>
-<span id="cb4-89"><a href="#cb4-89" aria-hidden="true" tabindex="-1"></a><span class="st">    file write `fh' `""step"</span>,<span class="st">"value""' _n</span></span>
-<span id="cb4-90"><a href="#cb4-90" aria-hidden="true" tabindex="-1"></a><span class="st">    foreach s in rows_saved sidecar added removed changed {</span></span>
-<span id="cb4-91"><a href="#cb4-91" aria-hidden="true" tabindex="-1"></a><span class="st">        file write `fh' `""`s'"</span>,<span class="st">"``s''""' _n</span></span>
-<span id="cb4-92"><a href="#cb4-92" aria-hidden="true" tabindex="-1"></a><span class="st">    }</span></span>
-<span id="cb4-93"><a href="#cb4-93" aria-hidden="true" tabindex="-1"></a><span class="st">    file close `fh'</span></span>
-<span id="cb4-94"><a href="#cb4-94" aria-hidden="true" tabindex="-1"></a><span class="st">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>* In <span class="kw">this</span> twin the download is read with -import delimited- and the join is</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>* -<span class="kw">merge</span>-, Stata's own commands; the keys are checked with -dw_isid-, <span class="kw">as</span> <span class="kw">in</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>* R and Python (-<span class="kw">isid</span>- refuses a <span class="fu">missing</span> key, #512); it saves with -dw_save-</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>* and compares with -dw_compare-. It makes no Z: copy.</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>*</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>* Everything happens <span class="kw">in</span> a temporary folder that stands <span class="kw">in</span> <span class="kw">for</span> the Teams</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>* folders, so the <span class="kw">do</span>-file runs offline anywhere. Run it from the repository</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>* root:</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>*     <span class="kw">do</span> examples/a-produce-an-indicator/stata.<span class="kw">do</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>* Twins: <span class="fu">r</span>.R and python.py <span class="kw">in</span> <span class="kw">this</span> folder.</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="kw">version</span> 16</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="kw">clear</span> <span class="ot">all</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="kw">adopath</span> ++ <span class="st">"`c(pwd)'/stata/src"</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> fixtures : env CSO_FIXTURES</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="st">"`fixtures'"</span> == <span class="st">""</span> <span class="kw">local</span> fixtures <span class="st">"conformance/fixtures"</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>* 1. The session: a producer, with every root <span class="kw">in</span> a temporary folder</span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> root = <span class="fu">subinstr</span>(c(tmpdir), <span class="st">"</span><span class="ch">\"</span><span class="st">, "</span>/<span class="st">", .)</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="st">local stamp = string(clock("</span><span class="ot">`c(current_date)'</span> <span class="ot">`c(current_time)'</span><span class="st">", "</span>DMYhms<span class="st">"), "</span>%15.0f<span class="st">")</span></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="st">local root = regexr("</span><span class="ot">`root'</span><span class="st">", "</span>/$<span class="st">", "") + "</span>/use_case_a_<span class="ot">`stamp'</span><span class="st">"</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="st">mkdir "</span><span class="ot">`root'</span><span class="st">"</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="st">* The settings come from a user config, as on a laptop</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="st">* (~/.config/user_config.yml); this one is written for the example.</span></span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a><span class="st">tempname fh</span></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a><span class="st">file open `fh' using "</span><span class="ot">`root'</span>/user_config.yml<span class="st">", write text replace</span></span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a><span class="st">file write `fh' `"</span>dw_mode: <span class="st">"producer""' _n</span></span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="st">file write `fh' `"</span>teamsFolderCanonical: <span class="st">"`root'/teams""' _n</span></span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a><span class="st">file write `fh' `"</span>teamsRawData: <span class="st">"`root'/teams/raw""' _n</span></span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a><span class="st">file write `fh' `"</span>teamsRawDataCanonical: <span class="st">"`root'/teams/raw""' _n</span></span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a><span class="st">file write `fh' `"</span>teamsWrkData: <span class="st">"`root'/teams/wrk""' _n</span></span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="st">file write `fh' `"</span>teamsWrkDataCanonical: <span class="st">"`root'/teams/wrk""' _n</span></span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a><span class="st">file close `fh'</span></span>
+<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a><span class="st">dw_load_config , filepath("</span><span class="ot">`root'</span>/user_config.yml<span class="st">")</span></span>
+<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a><span class="st">assert "</span><span class="ot">$dw_mode</span><span class="st">" == "</span>producer<span class="st">"</span></span>
+<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a><span class="st">global teamsFolder "</span><span class="ot">$teamsFolderCanonical</span><span class="st">"</span></span>
+<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a><span class="st">* On a Windows laptop the network share behind Z: is mapped once, from the</span></span>
+<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a><span class="st">* letter and share in the config. Here only a dry run, with the letter and</span></span>
+<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a><span class="st">* share given, so nothing is mapped and no config is read.</span></span>
+<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a><span class="st">if "</span><span class="ot">`c(os)'</span><span class="st">" == "</span>Windows<span class="st">" {</span></span>
+<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a><span class="st">    dw_map_drive , letter(Y:) unc(</span><span class="ch">\\</span><span class="st">host\share) dryrun force</span></span>
+<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a><span class="st">}</span></span>
+<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a><span class="st">mkdir "</span><span class="ot">$teamsFolder</span><span class="st">"</span></span>
+<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a><span class="st">dw_mkdir, parent("</span><span class="ot">$teamsFolder</span><span class="st">") newfolders("</span>raw/_apis/wb<span class="st">")</span></span>
+<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a><span class="st">dw_mkdir, parent("</span><span class="ot">$teamsFolder</span><span class="st">") newfolders("</span>wrk/xx<span class="st">")</span></span>
+<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a><span class="st">* 2. The inputs: the country list, then the API download</span></span>
+<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a><span class="st">import delimited using "</span><span class="ot">`fixtures'</span>/merge_right.csv<span class="st">", varnames(1) case(preserve) stringcols(_all) clear</span></span>
+<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a><span class="st">tempfile names</span></span>
+<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a><span class="st">save `names'</span></span>
+<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a><span class="st">import delimited using "</span><span class="ot">`fixtures'</span>/compare_current.csv<span class="st">", varnames(1) case(preserve) clear</span></span>
+<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a><span class="st">* 3. Check the keys, then join (one name per country)</span></span>
+<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a><span class="st">dw_isid REF_AREA TIME_PERIOD, where("</span>API download<span class="st">")</span></span>
+<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a><span class="st">merge 1:1 REF_AREA using `names', keep(master match) nogenerate</span></span>
+<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a><span class="st">local rows_saved = _N</span></span>
+<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a><span class="st">* 4. Save: the sidecar is written beside the file</span></span>
+<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a><span class="st">dw_save, filename(dw_xx_example) path("</span><span class="ot">$teamsWrkData</span>/xx<span class="st">") ///</span></span>
+<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a><span class="st">    idvars(REF_AREA TIME_PERIOD) title("</span>Example indicator<span class="st">") vintage("</span>2026-12<span class="st">")</span></span>
+<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a><span class="st">capture confirm file "</span><span class="ot">$teamsWrkData</span>/xx/dw_xx_example.dta.provenance.json<span class="st">"</span></span>
+<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a><span class="st">local sidecar = cond(_rc == 0, "</span>true<span class="st">", "</span>false<span class="st">")</span></span>
+<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-70"><a href="#cb4-70" aria-hidden="true" tabindex="-1"></a><span class="st">* 5. Compare with the previous vintage</span></span>
+<span id="cb4-71"><a href="#cb4-71" aria-hidden="true" tabindex="-1"></a><span class="st">import delimited using "</span><span class="ot">`fixtures'</span>/compare_reference.csv<span class="st">", varnames(1) case(preserve) clear</span></span>
+<span id="cb4-72"><a href="#cb4-72" aria-hidden="true" tabindex="-1"></a><span class="st">save "</span><span class="ot">`root'</span>/previous.dta<span class="st">"</span></span>
+<span id="cb4-73"><a href="#cb4-73" aria-hidden="true" tabindex="-1"></a><span class="st">dw_use, filename("</span>dw_xx_example.dta<span class="st">") path("</span><span class="ot">$teamsWrkData</span>/xx<span class="st">")</span></span>
+<span id="cb4-74"><a href="#cb4-74" aria-hidden="true" tabindex="-1"></a><span class="st">save "</span><span class="ot">`root'</span>/current.dta<span class="st">"</span></span>
+<span id="cb4-75"><a href="#cb4-75" aria-hidden="true" tabindex="-1"></a><span class="st">dw_compare, current("</span><span class="ot">`root'</span>/current.dta<span class="st">") reference("</span><span class="ot">`root'</span>/previous.dta<span class="st">") ///</span></span>
+<span id="cb4-76"><a href="#cb4-76" aria-hidden="true" tabindex="-1"></a><span class="st">    idvars(REF_AREA TIME_PERIOD) valuevars(OBS_VALUE) tol(1e-5)</span></span>
+<span id="cb4-77"><a href="#cb4-77" aria-hidden="true" tabindex="-1"></a><span class="st">local added = r(n_added)</span></span>
+<span id="cb4-78"><a href="#cb4-78" aria-hidden="true" tabindex="-1"></a><span class="st">local removed = r(n_removed)</span></span>
+<span id="cb4-79"><a href="#cb4-79" aria-hidden="true" tabindex="-1"></a><span class="st">local changed = r(n_changed_rows)</span></span>
+<span id="cb4-80"><a href="#cb4-80" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-81"><a href="#cb4-81" aria-hidden="true" tabindex="-1"></a><span class="st">* The result, as the R and Python twins write it (the steps Stata has)</span></span>
+<span id="cb4-82"><a href="#cb4-82" aria-hidden="true" tabindex="-1"></a><span class="st">* The test suite names the file in $cso_example_result (Stata cannot set</span></span>
+<span id="cb4-83"><a href="#cb4-83" aria-hidden="true" tabindex="-1"></a><span class="st">* an environment variable for itself); a shell can use CSO_EXAMPLE_RESULT.</span></span>
+<span id="cb4-84"><a href="#cb4-84" aria-hidden="true" tabindex="-1"></a><span class="st">local out "</span><span class="ot">$cso_example_result</span><span class="st">"</span></span>
+<span id="cb4-85"><a href="#cb4-85" aria-hidden="true" tabindex="-1"></a><span class="st">if "</span><span class="ot">`out'</span><span class="st">" == "" local out : env CSO_EXAMPLE_RESULT</span></span>
+<span id="cb4-86"><a href="#cb4-86" aria-hidden="true" tabindex="-1"></a><span class="st">display as result "</span>rows_saved <span class="ot">`rows_saved'</span>; sidecar <span class="ot">`sidecar'</span>; added <span class="ot">`added'</span>; removed <span class="ot">`removed'</span>; changed <span class="ot">`changed'</span><span class="st">"</span></span>
+<span id="cb4-87"><a href="#cb4-87" aria-hidden="true" tabindex="-1"></a><span class="st">if "</span><span class="ot">`out'</span><span class="st">" != "" {</span></span>
+<span id="cb4-88"><a href="#cb4-88" aria-hidden="true" tabindex="-1"></a><span class="st">    tempname fh</span></span>
+<span id="cb4-89"><a href="#cb4-89" aria-hidden="true" tabindex="-1"></a><span class="st">    file open `fh' using "</span><span class="ot">`out'</span><span class="st">", write text replace</span></span>
+<span id="cb4-90"><a href="#cb4-90" aria-hidden="true" tabindex="-1"></a><span class="st">    file write `fh' `""step"</span>,<span class="st">"value""' _n</span></span>
+<span id="cb4-91"><a href="#cb4-91" aria-hidden="true" tabindex="-1"></a><span class="st">    foreach s in rows_saved sidecar added removed changed {</span></span>
+<span id="cb4-92"><a href="#cb4-92" aria-hidden="true" tabindex="-1"></a><span class="st">        file write `fh' `""`s'"</span>,<span class="st">"``s''""' _n</span></span>
+<span id="cb4-93"><a href="#cb4-93" aria-hidden="true" tabindex="-1"></a><span class="st">    }</span></span>
+<span id="cb4-94"><a href="#cb4-94" aria-hidden="true" tabindex="-1"></a><span class="st">    file close `fh'</span></span>
+<span id="cb4-95"><a href="#cb4-95" aria-hidden="true" tabindex="-1"></a><span class="st">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>

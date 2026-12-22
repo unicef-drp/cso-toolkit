@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -795,6 +795,14 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 </tr>
 <tr class="odd">
+<td><code>compare_missing_key</code></td>
+<td>json</td>
+<td>dw_compare accepts one missing key on each side and matches the two, and refuses two rows with the same missing key on either side</td>
+<td>checked</td>
+<td>checked</td>
+<td>checked</td>
+</tr>
+<tr class="even">
 <td><code>compare_same_file</code></td>
 <td>json</td>
 <td>dw_compare refuses to compare a file with itself</td>
@@ -802,7 +810,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>config_user_block</code></td>
 <td>json</td>
 <td>dw_mode from user_config.yml: the user’s block, dw_mode_by_project, the top-level fallback, no default</td>
@@ -810,7 +818,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>deposit_fetch_inputs</code></td>
 <td>values</td>
 <td>dw_fetch_inputs fills an empty local folder from the deposit: the same manifest</td>
@@ -818,7 +826,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>file_sha256</code></td>
 <td>json</td>
 <td>Each language’s file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder</td>
@@ -826,7 +834,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>indicator_register</code></td>
 <td>json</td>
 <td>dw_indicator_register reads the sector masters and deep dives, merges the defaults, types every value from the schema, reports its findings by kind and writes the generated tables only when asked, the same bytes every time</td>
@@ -834,7 +842,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>indicator_register_seed</code></td>
 <td>json</td>
 <td>dw_indicator_register_seed writes a sector’s deep dives from a reference: the deep-dive fields compared with it, copied as they are, a cut text left as a comment, a deep dive that exists kept, the same bytes every time, and no downstream difference after on a value copied</td>
@@ -842,7 +850,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io_edge_values</code></td>
 <td>values, fixture</td>
 <td>Edge values survive a round trip: commas, quotes, accents, empty, tiny, large and negative numbers</td>
@@ -850,7 +858,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>io_roundtrip_csv</code></td>
 <td>values, fixture</td>
 <td>Read a CSV, save it with dw_save, read it back: the values survive</td>
@@ -858,7 +866,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>io_roundtrip_dta</code></td>
 <td>values, fixture</td>
 <td>Read a CSV, save it as .dta, read the .dta back: the values survive</td>
@@ -866,7 +874,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>isid_keys</code></td>
 <td>json</td>
 <td>dw_isid accepts unique keys and empty data, and refuses duplicates (NA keys included) and unknown keys with the envelope</td>
@@ -874,7 +882,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>log_records</code></td>
 <td>json</td>
 <td>dw_log_output and dw_log_compare record outputs, comparisons and the comparisons that could not be made, in the project profile’s globals when they exist</td>
@@ -882,7 +890,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>map_drive_dryrun</code></td>
 <td>json</td>
 <td>dw_map_drive resolves the letter and share from its options or the user config, and a dry run maps nothing; a local disk counts as mapped, discover reports no share on it, and a missing share stops with the envelope</td>
@@ -890,7 +898,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>markdown_report</code></td>
 <td>json</td>
 <td>dw_generate_markdown_report and dw_process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file</td>
@@ -898,7 +906,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>markdown_report_noise</code></td>
 <td>json</td>
 <td>dw_generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages</td>
@@ -906,7 +914,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>merge_cardinality</code></td>
 <td>json</td>
 <td>dw_merge left-joins in left order, reads <code>using</code> from a path, warns on each side whose duplicates contradict <code>how</code>, and refuses an unknown <code>how</code></td>
@@ -914,7 +922,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>mkdir_nested</code></td>
 <td>json</td>
 <td>dw_mkdir creates every missing folder of a nested path, accepts backslashes, runs again without error, and refuses a missing parent with the envelope, creating nothing</td>
@@ -922,7 +930,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>nestweight_redistribute</code></td>
 <td>values</td>
 <td>dw_nestweight moves each stratum’s weight onto its observed rows (given weights, unit weights, an <code>only</code> mask); NA strata, NA weights and all-missing strata get 0</td>
@@ -930,7 +938,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>pop_from_cache</code></td>
 <td>values</td>
 <td>dw_pop reads the cached World Bank population, drops rows missing a country code, a year or a number, and returns each country’s latest year, or the years and countries asked for</td>
@@ -938,7 +946,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>project_scaffold</code></td>
 <td>values</td>
 <td>create_research_project and create_official_stats_project write the same files with the same bytes, vendored helpers and manifest included</td>
@@ -946,7 +954,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>project_scaffold_guards</code></td>
 <td>json</td>
 <td>the project generators stop with the envelope on a missing or unknown collaboration model, on a file that differs (before writing anything), and when vendoring is pointed at a folder that is not a clone, or at a missing tag; a second run changes nothing; overwrite replaces</td>
@@ -954,7 +962,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>provenance_diff_status</code></td>
 <td>json</td>
 <td>dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart</td>
@@ -962,7 +970,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>provenance_sidecar</code></td>
 <td>json</td>
 <td>dw_save writes a sidecar with the shared keys, and its sha256 is the file’s</td>
@@ -970,7 +978,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>publish_dry_run</code></td>
 <td>json</td>
 <td>dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission</td>
@@ -978,7 +986,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>region_map</code></td>
 <td>json</td>
 <td>dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope</td>
@@ -986,7 +994,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>regions_append</code></td>
 <td>json</td>
 <td>dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the cached World Bank population, warns with the envelope about countries in no group, and refuses bad input with the envelope</td>
@@ -994,7 +1002,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>regions_not_a_frame</code></td>
 <td>json</td>
 <td>dw_aggregate_groupings refuses a data argument that is not a data frame, with the envelope</td>
@@ -1002,7 +1010,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>regions_old_name</code></td>
 <td>json</td>
 <td>dw_regions, the deprecated name of dw_aggregate_groupings, returns the same rows when taxonomy names the grouping that groupings would</td>
@@ -1010,7 +1018,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>review_profile_checks</code></td>
 <td>json</td>
 <td>dw_profile_review runs the same checks with the same verdicts on the language’s generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file</td>
@@ -1018,7 +1026,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>reviewer_guard_refuses</code></td>
 <td>json</td>
 <td>dw_require_no_api stops a reviewer session and lets a producer session go on</td>
@@ -1026,7 +1034,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>reviewer_refuses_api</code></td>
 <td>json</td>
 <td>Reviewer mode refuses a live API call with the envelope</td>
@@ -1034,7 +1042,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>root_resolve_paths</code></td>
 <td>json</td>
 <td>dw_root returns each kind’s root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind</td>
@@ -1042,7 +1050,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>run_plan_levels</code></td>
 <td>json</td>
 <td>dw_run runs what the run plan lists at each level (whole, domain, an indicator with its own script, an indicator made by shared steps), in order, gives each step its codes, plans and loads without running, and refuses a selection the plan cannot run; dw_run_scope outside a run reads DW_SCOPE_*</td>
@@ -1050,10 +1058,18 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>save_isid_duplicate</code></td>
 <td>json</td>
 <td>dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope</td>
+<td>checked</td>
+<td>checked</td>
+<td>checked</td>
+</tr>
+<tr class="odd">
+<td><code>save_isid_missing_key</code></td>
+<td>json</td>
+<td>dw_save writes data with one missing key, and refuses two rows with the same missing key, writing nothing</td>
 <td>checked</td>
 <td>checked</td>
 <td>checked</td>
@@ -1196,7 +1212,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>64 cases: 180 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.</p>
+<p>66 cases: 186 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
 <li><code>compare_float_text</code>, Stata: The case builds data frames of two column types in memory; Stata’s dw_compare reads the reference from a file and sets the types itself. (#399)</li>
@@ -1234,9 +1250,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <tbody>
 <tr class="odd">
 <td><code>dw_save</code></td>
-<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>provenance_sidecar</code>, <code>save_isid_duplicate</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code></td>
-<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>provenance_sidecar</code>, <code>save_isid_duplicate</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code></td>
-<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>provenance_sidecar</code>, <code>save_isid_duplicate</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code></td>
+<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>provenance_sidecar</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code></td>
+<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>provenance_sidecar</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code></td>
+<td><code>collab_out_of_band</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>provenance_sidecar</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_use</code></td>
@@ -1246,9 +1262,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="odd">
 <td><code>dw_compare</code></td>
-<td><code>compare_bad_keys</code>, <code>compare_counts</code>, <code>compare_diagnose</code>, <code>compare_float_text</code>, <code>compare_fold_strings</code>, <code>compare_same_file</code></td>
-<td><code>compare_bad_keys</code>, <code>compare_counts</code>, <code>compare_diagnose</code>, <code>compare_float_text</code>, <code>compare_fold_strings</code>, <code>compare_same_file</code></td>
-<td><code>compare_bad_keys</code>, <code>compare_counts</code>, <code>compare_diagnose</code>, <code>compare_fold_strings</code>, <code>compare_same_file</code>; gap: <code>compare_float_text</code></td>
+<td><code>compare_bad_keys</code>, <code>compare_counts</code>, <code>compare_diagnose</code>, <code>compare_float_text</code>, <code>compare_fold_strings</code>, <code>compare_missing_key</code>, <code>compare_same_file</code></td>
+<td><code>compare_bad_keys</code>, <code>compare_counts</code>, <code>compare_diagnose</code>, <code>compare_float_text</code>, <code>compare_fold_strings</code>, <code>compare_missing_key</code>, <code>compare_same_file</code></td>
+<td><code>compare_bad_keys</code>, <code>compare_counts</code>, <code>compare_diagnose</code>, <code>compare_fold_strings</code>, <code>compare_missing_key</code>, <code>compare_same_file</code>; gap: <code>compare_float_text</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_profile_diff</code></td>
