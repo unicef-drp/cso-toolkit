@@ -915,12 +915,20 @@ test_that("the schema's layout puts the masters and the deep dives where the rep
 	             "belongs in the deep dive, aa/indicators/AA_TWO.yml, not in the master", fixed = TRUE)
 	expect_match(f$message[f$indicator %in% "AA_ONE" & f$field == "status"],
 	             "belongs in the sector master, in the indicator's entry in aa/register.yml, not in its deep dive", fixed = TRUE)
-	# A folder whose name starts with _ is not a sector
+	# A sector whose name starts with _ is not one: its master is not read, and
+	# its deep dives are reported as having no master, as under register/
 	put_file(d, "_archive/register.yml", "indicators: {ZZ_OLD: {name: x, status: active}}")
 	put_file(d, "_archive/indicators/ZZ_OLD.yml", "metadata: {definition: x}")
+	put_file(d, "_archive/indicators/ZZ_OLD2.yaml", "metadata: {definition: x}")
+	put_file(d, "_archive/register.yaml", "indicators: {}")
 	y <- reg_read(d)
 	expect_false("ZZ_OLD" %in% y$register$indicator)
-	expect_false(any(grepl("_archive", y$findings$file)))
+	expect_false("_archive" %in% .dw_register_load(d, check_generated = FALSE)$masters$sector)
+	f <- y$findings[grepl("^_archive", y$findings$file), ]
+	expect_setequal(f$file, c("_archive/indicators/", "_archive/indicators/ZZ_OLD2.yaml", "_archive/register.yaml"))
+	expect_match(f$message[f$file == "_archive/indicators/"],
+	             "_archive/indicators/ holds 1 deep dive(s), but there is no sector master _archive/register.yml; they are not read.", fixed = TRUE)
+	unlink(file.path(d, "_archive"), recursive = TRUE)
 	# A .yaml, and deep dives with no master, are reported where they are
 	put_file(d, "cc/register.yaml", "indicators: {}")
 	put_file(d, "cc/indicators/CC_ONE.yml", "metadata: {definition: x}")
@@ -975,4 +983,27 @@ test_that("a layout that is not a relative .yml template with its placeholders i
 	add_field(d, c("layout:", "  master: \"register/{sector}.yml\"", "  deep_dive: \"register/{sector}/{code}.yml\""))
 	x <- reg_read(d)
 	expect_identical(x$register, reg_read(local_register())$register)
+})
+
+test_that("with no layout: the register is read and reported as it was before the option", {
+	# A folder under register/ whose name starts with _ : its deep dives have no master, and a .yaml is named
+	d <- local_register()
+	put_file(d, "register/_archive/ZZ_OLD.yml", "metadata: {definition: x}")
+	put_file(d, "register/_archive/ZZ_OLD2.yaml", "metadata: {definition: x}")
+	put_file(d, "register/_notes.yaml", "a: 1")
+	put_file(d, "register/_notes.yml", "a: 1")
+	f <- kind_of(reg_read(d), "register_files")
+	expect_match(f$message[f$file %in% "register/_archive/"],
+	             "register/_archive/ holds 1 deep dive(s), but there is no sector master register/_archive.yml; they are not read.", fixed = TRUE)
+	expect_match(f$message[f$file %in% "register/_archive/ZZ_OLD2.yaml"], "register/_archive/ZZ_OLD2.yaml is named .yaml", fixed = TRUE)
+	expect_match(f$message[f$file %in% "register/_notes.yaml"], "register/_notes.yaml is named .yaml", fixed = TRUE)
+	expect_false(any(f$file %in% "register/_notes.yml"))
+	expect_identical(.dw_register_load(d, check_generated = FALSE)$masters$sector, c("aa", "bb"))
+	# The summary names register/, where the masters are; with a layout, the metadata folder
+	m <- testthat::capture_messages(suppressWarnings(dw_indicator_register(local_register(), verbose = TRUE)))
+	expect_match(m[1], "/register: 2 sector master(s), 7 indicator(s), 3 with a deep dive.", fixed = TRUE)
+	d <- mirror_register(local_register())
+	m <- testthat::capture_messages(suppressWarnings(dw_indicator_register(d, verbose = TRUE)))
+	expect_match(m[1], ": 2 sector master(s), 7 indicator(s), 3 with a deep dive.", fixed = TRUE)
+	expect_no_match(m[1], "/register: 2 sector master(s)", fixed = TRUE)
 })

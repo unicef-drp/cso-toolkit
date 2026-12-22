@@ -1078,13 +1078,11 @@
 .dw_reg_read_deep_dives <- function(dir, sch, rd, col) {
 	lay <- sch$layout
 	yamls <- .dw_reg_find(dir, lay$deep_dive, ext = ".yaml", ignore_case = TRUE)
-	yamls <- yamls[!startsWith(yamls$sector, "_"), , drop = FALSE]
 	for (i in seq_len(nrow(yamls))) {
 		.dw_reg_add(col, "register_files", sprintf("%s is named .yaml; the register reads .yml files only, so it is not read.", yamls$rel[i]),
 		            sector = yamls$sector[i], file = yamls$rel[i])
 	}
 	dives <- .dw_reg_find(dir, lay$deep_dive)
-	dives <- dives[!startsWith(dives$sector, "_"), , drop = FALSE]
 	for (s in unique(dives$sector)) {
 		mine <- dives[dives$sector == s, , drop = FALSE]
 		info <- rd$sectors[[s]]
@@ -2457,7 +2455,8 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 		reg <- x$register
 		counts <- x$counts[x$counts > 0L]
 		.dw_msg(fn, sprintf("%s: %d sector master(s), %d indicator(s), %d with a deep dive.",
-		                    dir, nrow(x$masters), nrow(reg), sum(!is.na(reg$deep_dive))),
+		                    if (identical(x$schema$layout, .dw_reg_layout_default)) file.path(dir, "register") else dir,
+		                    nrow(x$masters), nrow(reg), sum(!is.na(reg$deep_dive))),
 		        "\n  findings: ", if (length(counts)) paste(sprintf("%s %d", names(counts), counts), collapse = ", ") else "none", v = v)
 	}
 	.dw_register_raise(x$findings, fn = fn)
