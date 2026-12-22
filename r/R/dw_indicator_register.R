@@ -171,13 +171,16 @@
 
 #' The files a layout template matches, with the sector and code each names
 #'
-#' Walks the template's segments under `dir`: a literal segment is entered as
-#' it is; a segment with `{sector}` or `{code}` is matched against the
-#' folder's entries. Files only, sorted by path; folders that do not exist
-#' give nothing.
+#' Walks the template's segments under `dir`, matching each one against the
+#' folder's entries: a literal segment must be an entry spelled exactly so,
+#' also where the file system ignores case, so that every machine reads the
+#' same register; a segment with `{sector}` or `{code}` takes each entry that
+#' fits. Files only, sorted by path; folders that do not exist give nothing.
 #'
 #' @param ext The extension in place of the template's `.yml`: `".yaml"`, with
 #'   `ignore_case = TRUE`, finds the files to warn about.
+#' @param ignore_case Match the file's name, the last segment, in any case.
+#'   Folders are always matched as spelled.
 #' @return A data frame: `rel` (the path, relative to `dir`, with `/`),
 #'   `sector` and `code` (`NA` for a master).
 #' @keywords internal
@@ -188,12 +191,13 @@
 	walk <- function(path, i, vals) {
 		here <- if (nzchar(path)) file.path(dir, path) else dir
 		s <- .dw_reg_seg_rx(segs[i])
-		cand <- if (length(s$names)) list.files(here) else segs[i]
-		cand <- cand[grepl(s$rx, cand, ignore.case = ignore_case)]
+		ic <- ignore_case && i == length(segs)
+		cand <- if (length(s$names)) list.files(here) else list.files(here, all.files = TRUE, no.. = TRUE)
+		cand <- cand[grepl(s$rx, cand, ignore.case = ic)]
 		for (cd in cand) {
 			full <- if (nzchar(path)) paste0(path, "/", cd) else cd
 			v <- vals
-			if (length(s$names)) v[s$names] <- regmatches(cd, regexec(s$rx, cd, ignore.case = ignore_case))[[1]][-1L]
+			if (length(s$names)) v[s$names] <- regmatches(cd, regexec(s$rx, cd, ignore.case = ic))[[1]][-1L]
 			if (i == length(segs)) {
 				if (file.exists(file.path(dir, full)) && !dir.exists(file.path(dir, full))) hits[[length(hits) + 1L]] <<- c(rel = full, v)
 			} else if (dir.exists(file.path(dir, full))) {

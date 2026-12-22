@@ -1007,3 +1007,24 @@ test_that("with no layout: the register is read and reported as it was before th
 	expect_match(m[1], ": 2 sector master(s), 7 indicator(s), 3 with a deep dive.", fixed = TRUE)
 	expect_no_match(m[1], "/register: 2 sector master(s)", fixed = TRUE)
 })
+
+test_that("a layout's fixed names are matched as spelled, on every file system", {
+	# Windows and macOS open cc/register.yml for cc/REGISTER.YML; Linux does not.
+	# The register must be the same on all three, so the name is read from the folder.
+	d <- mirror_register(local_register())
+	put_file(d, "cc/REGISTER.YML", "indicators: {CC_ONE: {name: x, status: active}}")
+	put_file(d, "dd/Register.YAML", "indicators: {}")
+	put_file(d, "ee/register.yml", "indicators: {EE_ONE: {name: x, status: active}}")
+	put_file(d, "ee/Indicators/EE_ONE.yml", "metadata: {definition: x}")
+	x <- reg_read(d)
+	expect_identical(.dw_register_load(d, check_generated = FALSE)$masters$sector, c("aa", "bb", "ee"))
+	expect_false("CC_ONE" %in% x$register$indicator)
+	expect_true(is.na(x$register$deep_dive[x$register$indicator == "EE_ONE"]))
+	f <- kind_of(x, "register_files")
+	expect_true("dd/Register.YAML" %in% f$file)
+	expect_match(f$message[f$file %in% "dd/Register.YAML"], "dd/Register.YAML is named .yaml", fixed = TRUE)
+	# With no layout too: register/ is the folder's name, and a master's extension is .yml
+	d <- local_register()
+	put_file(d, "register/CC.YML", "indicators: {CC_ONE: {name: x, status: active}}")
+	expect_identical(.dw_register_load(d, check_generated = FALSE)$masters$sector, c("aa", "bb"))
+})
