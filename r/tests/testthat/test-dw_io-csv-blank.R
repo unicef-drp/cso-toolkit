@@ -2,7 +2,8 @@
 # (step 4, decision 2, docs/qa-audit-2026-12-05/decisions.md). fread() kept
 # it as "", so the same file gave "" in R and NaN in Python, and an R round
 # trip turned NA into "" (dw_save() writes NA as a blank). The parity case
-# use_blank_text_cell checks that R and Python agree.
+# use_blank_text_cell checks that R, Python and Stata agree, the NA cell
+# included (#478).
 
 write_lines_raw <- function(path, lines) writeBin(charToRaw(paste0(paste(lines, collapse = "\n"), "\n")), path)
 

@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -451,9 +451,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#the-generated-tables" id="toc-the-generated-tables" class="nav-link" data-scroll-target="#the-generated-tables"><span class="header-section-number">12.6</span> The generated tables</a></li>
   <li><a href="#the-owners-and-the-published-copies" id="toc-the-owners-and-the-published-copies" class="nav-link" data-scroll-target="#the-owners-and-the-published-copies"><span class="header-section-number">12.7</span> The owners and the published copies</a></li>
   <li><a href="#starting-a-register" id="toc-starting-a-register" class="nav-link" data-scroll-target="#starting-a-register"><span class="header-section-number">12.8</span> Starting a register</a></li>
-  <li><a href="#prefilling-the-register" id="toc-prefilling-the-register" class="nav-link" data-scroll-target="#prefilling-the-register"><span class="header-section-number">12.9</span> Prefilling the register</a></li>
-  <li><a href="#checking-the-register" id="toc-checking-the-register" class="nav-link" data-scroll-target="#checking-the-register"><span class="header-section-number">12.10</span> Checking the register</a></li>
-  <li><a href="#where-this-fits" id="toc-where-this-fits" class="nav-link" data-scroll-target="#where-this-fits"><span class="header-section-number">12.11</span> Where this fits</a></li>
+  <li><a href="#dw-indicator-register-seed" id="toc-dw-indicator-register-seed" class="nav-link" data-scroll-target="#dw-indicator-register-seed"><span class="header-section-number">12.9</span> Seeding the deep dives: <code>dw_indicator_register_seed()</code></a></li>
+  <li><a href="#prefilling-the-register" id="toc-prefilling-the-register" class="nav-link" data-scroll-target="#prefilling-the-register"><span class="header-section-number">12.10</span> Prefilling the register</a></li>
+  <li><a href="#checking-the-register" id="toc-checking-the-register" class="nav-link" data-scroll-target="#checking-the-register"><span class="header-section-number">12.11</span> Checking the register</a></li>
+  <li><a href="#where-this-fits" id="toc-where-this-fits" class="nav-link" data-scroll-target="#where-this-fits"><span class="header-section-number">12.12</span> Where this fits</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/indicator-register.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -644,6 +645,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">rbm.sp_indicator</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">file</span><span class="kw">:</span><span class="at"> deep_dive</span><span class="kw">,</span><span class="at"> </span><span class="fu">expected</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="kw">,</span><span class="at"> </span><span class="fu">compare</span><span class="kw">:</span><span class="at"> rdm.sp_indicator</span><span class="kw">,</span><span class="at"> </span><span class="fu">csv</span><span class="kw">:</span><span class="at"> SP_INDICATOR</span><span class="kw">}</span></span>
 <span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="at">  ...</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>A reference is a CSV file, or a YAML file of records keyed by code, such as unicefdata’s <code>_unicefdata_indicators.yaml</code>. The toolkit knows nothing about RDM or the codelist beyond that: the references named <code>codelist</code> and <code>pending</code> are the ones its codelist checks use.</p>
+<p>A reference must be UTF-8 text, like every file of the register. A CSV that a spreadsheet saved in another encoding, such as Latin-1, stops the call with the broken-schema error (below), which names the file and its first line that is not UTF-8: save it again as UTF-8.</p>
 <p>The toolkit’s template, <code>templates/metadata/register/_schema.yml</code>, has every field of the plan: the owners; the name, status, domain and the fields of a request; the production fields (dataflow, output, label, unit, source, aggregation); and the metadata, RBM and flag fields of the deep dive, with RDM’s names. The RBM fields are optional.</p>
 </section>
 <section id="dw-indicator-register" class="level2" data-number="12.5">
@@ -809,25 +811,50 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ol type="1">
 <li>replace the example references with frozen copies of the real codelist, pending list and RDM records;</li>
 <li>rename <code>xx.yml</code> after a sector, and list its indicators;</li>
+<li>seed the sector’s deep dives from RDM with <code>dw_indicator_register_seed()</code> (below), or write them by hand;</li>
 <li>run <code>dw_indicator_register(write = TRUE)</code> and commit <code>register/</code>, <code>reference/</code> and <code>generated/</code> together.</li>
 </ol>
 <p>The template register reads with no finding, even with <code>strict = TRUE</code>; the toolkit’s tests check that.</p>
 </section>
-<section id="prefilling-the-register" class="level2" data-number="12.9">
-<h2 data-number="12.9" class="anchored" data-anchor-id="prefilling-the-register"><span class="header-section-number">12.9</span> Prefilling the register</h2>
+<section id="dw-indicator-register-seed" class="level2" data-number="12.9">
+<h2 data-number="12.9" class="anchored" data-anchor-id="dw-indicator-register-seed"><span class="header-section-number">12.9</span> Seeding the deep dives: <code>dw_indicator_register_seed()</code></h2>
+<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
+<p><strong>Languages:</strong> R. Python: Planned (#462): with the register’s Python port; Stata: Planned (#462): with the register’s Stata port. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>s <span class="ot">&lt;-</span> <span class="fu">dw_indicator_register_seed</span>(<span class="st">"xx"</span>)                     <span class="co"># from RDM, into register/xx/</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>s <span class="ot">&lt;-</span> <span class="fu">dw_indicator_register_seed</span>(<span class="st">"xx"</span>, <span class="at">overwrite =</span> <span class="cn">TRUE</span>)   <span class="co"># also replace the deep dives that exist</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>reg <span class="ot">&lt;-</span> <span class="fu">dw_indicator_register</span>(<span class="at">write =</span> <span class="cn">TRUE</span>)                <span class="co"># then check, and rebuild generated/</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A sector’s deep dives need not be typed from scratch: RDM already publishes most of what they hold. <code>dw_indicator_register_seed()</code> writes <code>register/&lt;sector&gt;/&lt;CODE&gt;.yml</code> for each code of the sector’s master that a reference has: by default <code>rdm</code>, read from its frozen copy in <code>reference/</code>. After the seed, the register and the published copy agree on every value it copied. The downstream check starts clean, and from then on it shows what the owners change.</p>
+<ul>
+<li><strong>Which fields.</strong> The deep-dive fields whose <code>compare:</code> names the reference: <code>compare: rdm.definition</code> seeds <code>metadata.definition</code> from RDM’s <code>definition</code>. A master’s field is never written. A field compared with another reference is left for a seed from that one (<code>reference = "codelist"</code>). A field compared with two columns of the reference is copied only when both hold the same value, since the register compares it with each.</li>
+<li><strong>As written.</strong> A text is copied as it is, in double quotes with JSON’s escapes, so <code>1.10</code> and <code>Yes</code> stay texts. A quote, a line break, a control character and the few characters YAML folds or does not allow in a file are written as escapes, so the register reads back the same text. A <code>logical</code> field is written <code>true</code> or <code>false</code> (the reference may write <code>1</code> and <code>0</code>), an <code>integer</code> in digits, a <code>date</code> as <code>"YYYY-MM-DD"</code>. A value outside a field’s <code>values</code> is copied as it is, and the check’s <code>allowed_values</code> shows it.</li>
+<li><strong>Cut texts.</strong> A text that ends in “…” or “…” is cut short. It is not copied, and a comment where it would be says so, for the owners to set the full text.</li>
+<li><strong>Never over the owners’ files.</strong> A deep dive that exists is kept. <code>overwrite = TRUE</code> replaces the whole file, values written by hand included (git keeps the old one); a file whose bytes would not change is left alone. A code the reference does not have, or for which it has nothing to copy, gets no file, and a deep dive it has already is left as it is.</li>
+<li><strong>A header.</strong> Each file starts with the schema hint, then says that it was seeded, on which day (<code>date</code>, by default today), from which reference and record, and that the sector’s owners keep it from then on.</li>
+<li><strong>It stops before writing.</strong> A value that does not read as its field’s type stops the call and lists every such value, and nothing is written. A reference column that does not hold what the schema says should be put right first.</li>
+</ul>
+<p>It returns, invisibly:</p>
+<ul>
+<li><code>files</code>: one row per code of the master, with its deep dive and its status (<code>written</code>, <code>overwritten</code>, <code>unchanged</code>, <code>kept</code> or <code>skipped</code>), the number of values copied, and why a file was kept or skipped;</li>
+<li><code>values</code>: one row per field for each code the reference has, with the reference’s value, whether it was copied, and why not;</li>
+<li><code>written</code> and <code>dir</code>.</li>
+</ul>
+<p>The same register, reference and <code>date</code> give the same bytes.</p>
+</section>
+<section id="prefilling-the-register" class="level2" data-number="12.10">
+<h2 data-number="12.10" class="anchored" data-anchor-id="prefilling-the-register"><span class="header-section-number">12.10</span> Prefilling the register</h2>
 <div class="callout callout-style-simple callout-note">
 <div class="callout-body d-flex">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>Coming in the next step of #462. A seed script in the consumer repository gathers each field from what exists today (the deposit, the spec tables, the label files, the codelist, the pending list and unicefdata’s RDM records), and <code>dw_indicator_seed()</code> writes the masters and deep dives from it. Every field the schema lists is written, as <code>~</code> where no source has a value, so that each file shows its own gaps. The seed fills in place: in an existing file it replaces only <code>key: ~</code> lines, and leaves comments, layout and the teams’ values as they were.</p>
+<p><code>dw_indicator_register_seed()</code> (above) already seeds the deep dives from one reference. Coming in the next step of #462: a seed script in the consumer repository gathers each field from what exists today (the deposit, the spec tables, the label files, the codelist, the pending list and unicefdata’s RDM records), and <code>dw_indicator_seed()</code> writes the masters and deep dives from it. Every field the schema lists is written, as <code>~</code> where no source has a value, so that each file shows its own gaps. The seed fills in place: in an existing file it replaces only <code>key: ~</code> lines, and leaves comments, layout and the teams’ values as they were.</p>
 </div>
 </div>
 </div>
 </section>
-<section id="checking-the-register" class="level2" data-number="12.10">
-<h2 data-number="12.10" class="anchored" data-anchor-id="checking-the-register"><span class="header-section-number">12.10</span> Checking the register</h2>
+<section id="checking-the-register" class="level2" data-number="12.11">
+<h2 data-number="12.11" class="anchored" data-anchor-id="checking-the-register"><span class="header-section-number">12.11</span> Checking the register</h2>
 <div class="callout callout-style-simple callout-note">
 <div class="callout-body d-flex">
 <div class="callout-icon-container">
@@ -839,8 +866,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </section>
-<section id="where-this-fits" class="level2" data-number="12.11">
-<h2 data-number="12.11" class="anchored" data-anchor-id="where-this-fits"><span class="header-section-number">12.11</span> Where this fits</h2>
+<section id="where-this-fits" class="level2" data-number="12.12">
+<h2 data-number="12.12" class="anchored" data-anchor-id="where-this-fits"><span class="header-section-number">12.12</span> Where this fits</h2>
 <p>The register sits beside the run plan in the metadata folder. <a href="../chapters/profiles-and-modes.html#wiring-the-run">Wiring the run</a> explains how the project profile, the project conductor and the sector conductors run the step scripts. <code>dw_run()</code> reads the register next to its plan: it checks the plan against it, finds the node of a code that shared steps make, and counts the register’s warnings beside its verdict (<a href="../chapters/running-the-pipeline.html#the-indicator-register-and-the-run">The indicator register and the run</a>). <code>dw_indicator_register()</code> reads the plan’s sectors and domains too, so that <code>domain</code> is required in the same sectors as in a run.</p>
 
 

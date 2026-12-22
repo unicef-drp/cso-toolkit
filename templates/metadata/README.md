@@ -95,15 +95,38 @@ The register is where these facts are kept and changed. RDM and the
 codelist publish copies. When your register and RDM differ, take your
 sector's rows of `downstream_differences.csv` and bring RDM up to date.
 
+## Starting your deep dives from RDM
+
+You do not need to type your deep dives from scratch. In R:
+
+```r
+dw_indicator_register_seed("xx")       # write register/xx/<CODE>.yml from RDM
+dw_indicator_register(write = TRUE)    # check, and rebuild generated/
+```
+
+The seed writes a deep dive for each code of your master that RDM has.
+It copies the RDM values the register compares (the definition,
+numerator, flags and the other fields whose `compare:` names `rdm`) as
+they are. A definition that RDM cut short (it ends in "...") is not
+copied: a comment marks where it goes, for you to fill in. A deep dive
+that exists is kept: the seed never changes your files unless you pass
+`overwrite = TRUE`. Each file's header says that it was seeded, on which
+day and from which RDM record. From then on the files are yours, and
+`downstream_differences.csv` shows where they and RDM part.
+
 ## Starting a new register
 
 1. Copy this folder into the repository's metadata folder, next to the
    run plan.
 2. Replace the files in `reference/` with frozen copies of the real
    codelist, pending list and RDM records, and note where and when each
-   came from.
+   came from. Save each as UTF-8: a CSV that a spreadsheet saved in
+   another encoding stops the check, naming its first line that is not
+   UTF-8.
 3. Rename `register/xx.yml` after your sector, replace the example
    indicators with yours, and remove `register/xx/` or rename it too.
-4. Run `dw_indicator_register(write = TRUE)` and commit the folder.
+4. Seed the deep dives from RDM with `dw_indicator_register_seed()`, as
+   above, or write them by hand.
+5. Run `dw_indicator_register(write = TRUE)` and commit the folder.
 
 The handbook chapter "The indicator register" explains every rule.

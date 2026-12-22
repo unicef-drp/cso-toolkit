@@ -1,0 +1,114 @@
+{
+  "id": "indicator_register_seed",
+  "title": "dw_indicator_register_seed writes a sector's deep dives from a reference: the deep-dive fields compared with it, copied as they are, a cut text left as a comment, a deep dive that exists kept, the same bytes every time, and no downstream difference after on a value copied",
+  "surface": [
+    "dw_indicator_register_seed"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "indicator_register_seed/register/_schema.yml",
+    "indicator_register_seed/register/aa.yml",
+    "indicator_register_seed/register/bb.yml",
+    "indicator_register_seed/register/aa/AA_KEPT.yml",
+    "indicator_register_seed/reference/codelist.csv",
+    "indicator_register_seed/reference/rdm_indicators.yml"
+  ],
+  "expect": {
+    "status": {
+      "AA_FULL": "written",
+      "AA_PART": "written",
+      "AA_EMPTY": "skipped",
+      "AA_KEPT": "kept",
+      "AA_NONE": "skipped"
+    },
+    "values": {
+      "AA_FULL": 8,
+      "AA_PART": 3,
+      "AA_EMPTY": 0,
+      "AA_KEPT": 0,
+      "AA_NONE": 0
+    },
+    "not_copied": {
+      "cut short in the reference": 1,
+      "not set in the reference": 18,
+      "the deep dive exists": 2
+    },
+    "aa_full": [
+      "# yaml-language-server: $schema=../../generated/register.schema.json",
+      "# The deep dive of AA_FULL (Example indicator, every value): how it is",
+      "# described, and how it reports on results.",
+      "# Seeded on 2026-12-21 by dw_indicator_register_seed() from the reference rdm",
+      "# (reference/rdm_indicators.yml), its record for AA_FULL: each value below is",
+      "# the reference's, copied as it is.",
+      "# The sector's owners keep this file from here on: a value changed here and",
+      "# not yet in the reference shows in generated/downstream_differences.csv,",
+      "# from which the published copy is brought up to date.",
+      "metadata:",
+      "  definition: \"Share of children aged 0–4 with a \\\"registered\\\" birth (C:\\\\records), ≥ 1 visit.\"",
+      "  numerator: \"Children with a registered birth\\nin the example register\"",
+      "  reviewed_on: \"2026-11-30\"",
+      "rbm:",
+      "  sdg_target: \"16.9.1; 17.19.2\"",
+      "  sp_indicator: \"1.10\"",
+      "  indicator_type: \"Outcome\"",
+      "  baseline_year: 2015",
+      "flags:",
+      "  is_sdg: true"
+    ],
+    "aa_part": [
+      "# yaml-language-server: $schema=../../generated/register.schema.json",
+      "# The deep dive of AA_PART (Example indicator, some values): how it is",
+      "# described, and how it reports on results.",
+      "# Seeded on 2026-12-21 by dw_indicator_register_seed() from the reference rdm",
+      "# (reference/rdm_indicators.yml), its record for AA_PART: each value below is",
+      "# the reference's, copied as it is.",
+      "# The sector's owners keep this file from here on: a value changed here and",
+      "# not yet in the reference shows in generated/downstream_differences.csv,",
+      "# from which the published copy is brought up to date.",
+      "metadata:",
+      "  # definition: the reference's text (rdm.definition) is cut short: it ends",
+      "  # in \"...\", so it was not copied. Set it here from the full text.",
+      "rbm:",
+      "  sp_indicator: \"Yes\"",
+      "  indicator_type: \"Result\"",
+      "flags:",
+      "  is_sdg: false"
+    ],
+    "other_sector_untouched": true,
+    "downstream_before": 17,
+    "downstream_after": 6,
+    "differences_on_copied": 0,
+    "same_bytes_twice": true,
+    "second_seed": {
+      "AA_FULL": "kept",
+      "AA_PART": "kept",
+      "AA_EMPTY": "skipped",
+      "AA_KEPT": "kept",
+      "AA_NONE": "skipped"
+    },
+    "overwrite": {
+      "AA_FULL": "unchanged",
+      "AA_PART": "unchanged",
+      "AA_EMPTY": "skipped",
+      "AA_KEPT": "overwritten",
+      "AA_NONE": "skipped"
+    },
+    "wrong_type_stops": true,
+    "wrong_type_writes_nothing": true
+  },
+  "languages": [
+    "r"
+  ],
+  "gaps": {
+    "python": {
+      "issue": "#462",
+      "reason": "The seed (#500) is built in R first, with the indicator register; Python follows with the register's Python port."
+    },
+    "stata": {
+      "issue": "#462",
+      "reason": "The seed (#500) is built in R first, with the indicator register; Stata follows with the register's Stata port."
+    }
+  },
+  "notes": "The fixture register is copied to a fresh folder and sector aa is seeded from the reference rdm with date 2026-12-21. AA_FULL gets its 8 values (a text with quotes, a backslash and non-ASCII characters in JSON's escapes, two lines as \\n, a list joined with '; ', a date, a whole number, a boolean); AA_PART 3 ('Yes' stays a text, 0 is false, a type outside the allowed values is copied as it is) and a comment for its cut definition; AA_EMPTY and AA_NONE get no file; AA_KEPT's deep dive is kept. The register's downstream findings go from 17 to 6, none of them on a value copied. A second copy seeded gives the same bytes; a second seed keeps every deep dive; overwrite = TRUE leaves the files with the same bytes and replaces AA_KEPT's. A logical value that reads as neither true nor false stops the seed with an envelope, and nothing is written. `not_copied` counts the values not copied by reason.",
+  "divergences": {}
+}

@@ -396,6 +396,33 @@ program define case_collab_out_of_band
     _cert_json, id(`id') body(`"{"blocked": `s_b', "envelope": `s_e', "takeover_written": `s_ok'}"')
 end
 
+* dw_compare refuses a missing id variable and repeated ids on either side (#455).
+program define case_compare_bad_keys
+    local id compare_bad_keys
+    foreach f in compare_current compare_reference duplicate_keys {
+        import delimited using "$CERT_FIX/`f'.csv", clear varnames(1) case(preserve) asdouble
+        quietly save "$CERT_WORK/cbk_`f'.dta", replace
+    }
+    local cur "$CERT_WORK/cbk_compare_current.dta"
+    local ref "$CERT_WORK/cbk_compare_reference.dta"
+    local dup "$CERT_WORK/cbk_duplicate_keys.dta"
+    capture dw_compare, current("`cur'") reference("`ref'") idvars(REF_AREA TIME_PERIOD)
+    local u = _rc == 0
+    _cert_try, id(`id'_missing) cmd(dw_compare, current("`cur'") reference("`ref'") idvars(REF_AREA NO_SUCH_KEY)) find(NO_SUCH_KEY)
+    local m_r = r(rc) != 0
+    local m_e = r(envelope)
+    local m_n = r(found)
+    _cert_try, id(`id'_dupcur) cmd(dw_compare, current("`dup'") reference("`ref'") idvars(REF_AREA TIME_PERIOD))
+    local c_r = r(rc) != 0
+    local c_e = r(envelope)
+    _cert_try, id(`id'_dupref) cmd(dw_compare, current("`cur'") reference("`dup'") idvars(REF_AREA TIME_PERIOD))
+    local r_r = r(rc) != 0
+    local r_e = r(envelope)
+    _cert_flags unique_ok `u' missing_by_refused `m_r' missing_by_envelope `m_e' missing_by_named `m_n' ///
+        dup_current_refused `c_r' dup_current_envelope `c_e' dup_reference_refused `r_r' dup_reference_envelope `r_e'
+    _cert_json, id(`id') body(`"{`r(s)'}"')
+end
+
 program define case_compare_same_file
     local id compare_same_file
     import delimited using "$CERT_FIX/compare_reference.csv", clear varnames(1) case(preserve) asdouble

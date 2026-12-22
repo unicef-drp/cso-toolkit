@@ -14,6 +14,7 @@
 | `dw_run_indicators` | The indicator codes a run asks a step for | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
 | `dw_run_scope` | The scope a run gives a step: sector, domains and indicators | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
 | `dw_indicator_register` | Read and check the indicator register; rebuild its generated tables | ✓ | — | — | [The indicator register](../chapters/indicator-register.qmd) |
+| `dw_indicator_register_seed` | Seed a sector's deep dives from a reference | ✓ | — | — | [The indicator register](../chapters/indicator-register.qmd) |
 | `dw_merge` | Stata-style merge with cardinality assertion | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_isid` | Stata-style uniqueness check on a key tuple | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_verify_z` | Verify a canonical Teams file matches its Z: drive mirror | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |

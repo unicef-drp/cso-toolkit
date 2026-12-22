@@ -1305,6 +1305,30 @@ cases <- list(
 		              removed = I(p$removed$value[p$removed$key == "REF_AREA"])), id)
 	},
 
+	compare_bad_keys = function(id) {
+		plain()
+		cur <- as.data.frame(dw_use(fx("compare_current.csv")))
+		ref <- as.data.frame(dw_use(fx("compare_reference.csv")))
+		dup <- as.data.frame(dw_use(fx("duplicate_keys.csv")))
+		k <- c("REF_AREA", "TIME_PERIOD")
+		try_cmp <- function(a, b, by) {
+			e <- tryCatch({dw_compare(a, b, by = by, verbose = FALSE); NULL}, error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e),
+			     msg = if (is.null(e)) "" else conditionMessage(e))
+		}
+		u <- try_cmp(cur, ref, k)
+		mb <- try_cmp(cur, ref, c("REF_AREA", "NO_SUCH_KEY"))
+		dc <- try_cmp(dup, ref, k)
+		dr <- try_cmp(cur, dup, k)
+		out_json(list(
+			unique_ok = !u$refused,
+			missing_by_refused = mb$refused, missing_by_envelope = mb$envelope,
+			missing_by_named = grepl("NO_SUCH_KEY", mb$msg, fixed = TRUE),
+			dup_current_refused = dc$refused, dup_current_envelope = dc$envelope,
+			dup_reference_refused = dr$refused, dup_reference_envelope = dr$envelope
+		), id)
+	},
+
 	compare_same_file = function(id) {
 		plain()
 		p <- fx("compare_reference.csv")
@@ -1354,6 +1378,60 @@ cases <- list(
 			same_bytes_twice = same,
 			rewrite_writes_nothing = length(again$written) == 0L,
 			strict_stops_with = if (inherits(e, "dw_register_error")) nrow(e$findings) else NA
+		), id)
+	},
+
+	indicator_register_seed = function(id) {
+		plain()
+		d <- .cert_fresh(id)
+		copy <- function(to) {
+			dir.create(to)
+			file.copy(list.files(fx("indicator_register_seed"), full.names = TRUE), to, recursive = TRUE)
+			to
+		}
+		check <- function(dir) suppressWarnings(dw_indicator_register(dir, verbose = FALSE))
+		seed <- function(dir, ...) dw_indicator_register_seed("aa", dir, date = "2026-12-21", verbose = FALSE, ...)
+		lines <- function(dir, f) readLines(file.path(dir, "register", "aa", f), encoding = "UTF-8", warn = FALSE)
+		bytes <- function(dir, f) {
+			p <- file.path(dir, "register", "aa", f)
+			readBin(p, "raw", file.size(p))
+		}
+		status <- function(r) as.list(stats::setNames(r$files$status, r$files$indicator))
+		# Seed sector aa of a fresh copy, with the register checked before and after
+		a <- copy(file.path(d, "a"))
+		before <- check(a)
+		s <- seed(a)
+		after <- check(a)
+		copied <- paste(s$values$indicator, s$values$field)[s$values$copied]
+		not <- sub(" \\(it ends in .*$|; overwrite = TRUE replaces it$", "", s$values$why[!s$values$copied])
+		# A second copy gives the same bytes; a second seed keeps every deep dive
+		b <- copy(file.path(d, "b"))
+		seed(b)
+		same <- all(vapply(c("AA_FULL.yml", "AA_PART.yml"), function(f) identical(bytes(a, f), bytes(b, f)), logical(1)))
+		again <- seed(a)
+		over <- seed(a, overwrite = TRUE)
+		# A value that does not read as its field's type stops the seed
+		w <- copy(file.path(d, "w"))
+		rdm <- file.path(w, "reference", "rdm_indicators.yml")
+		x <- readLines(rdm, encoding = "UTF-8", warn = FALSE)
+		x[x == "    is_sdg: 0"] <- "    is_sdg: maybe"
+		writeBin(charToRaw(paste0(paste(x, collapse = "\n"), "\n")), rdm)
+		e <- tryCatch({seed(w); NULL}, error = identity)
+		out_json(list(
+			status = status(s),
+			values = as.list(stats::setNames(s$files$values, s$files$indicator)),
+			not_copied = as.list(table(not)),
+			aa_full = I(lines(a, "AA_FULL.yml")),
+			aa_part = I(lines(a, "AA_PART.yml")),
+			other_sector_untouched = !dir.exists(file.path(a, "register", "bb")),
+			downstream_before = before$counts[["downstream"]],
+			downstream_after = after$counts[["downstream"]],
+			differences_on_copied = sum(copied %in% paste(after$differences$INDICATOR, after$differences$FIELD)),
+			same_bytes_twice = same,
+			second_seed = status(again),
+			overwrite = status(over),
+			wrong_type_stops = !is.null(e) && is_envelope(e),
+			wrong_type_writes_nothing = identical(sort(list.files(file.path(w, "register", "aa"))), "AA_KEPT.yml")
 		), id)
 	},
 

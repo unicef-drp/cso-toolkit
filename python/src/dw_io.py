@@ -1,6 +1,6 @@
 """Uniform read/write helpers for DW-Production Python pipelines.
 
-Toolkit version: 0.17.0
+Toolkit version: 0.18.0
 
 Python port of ``r/R/dw_io.R``.  Auto-dispatch by file extension; same
 mode contract (reviewer sessions cannot write to canonical without an
@@ -41,7 +41,7 @@ Public entry points:
 * :func:`dw_verify_z` — Teams vs Z: integrity check
 * :func:`dw_stage` — reviewer copy of a canonical input, hash-guarded
 * :func:`dw_isid` — Stata-style uniqueness check
-* :func:`dw_toolkit_version` — return the version stamp ("0.17.0")
+* :func:`dw_toolkit_version` — return the version stamp ("0.18.0")
 """
 
 from __future__ import annotations
@@ -114,7 +114,7 @@ def _dw_root_for(kind: str) -> Optional[str]:
 #: both to ``0.4.0``).  Exposed publicly via :func:`dw_toolkit_version`
 #: so callers can stamp logs / provenance and assert minimum-contract
 #: requirements in profile scripts.
-_TOOLKIT_VERSION = "0.17.0"
+_TOOLKIT_VERSION = "0.18.0"
 
 
 def dw_toolkit_version() -> str:
@@ -123,13 +123,13 @@ def dw_toolkit_version() -> str:
     Returns
     -------
     str
-        Semver string (``"0.17.0"``).
+        Semver string (``"0.18.0"``).
 
     Examples
     --------
     >>> from cso_toolkit import dw_toolkit_version
     >>> dw_toolkit_version()
-    '0.17.0'
+    '0.18.0'
     """
     return _TOOLKIT_VERSION
 
@@ -2047,6 +2047,54 @@ def _norm_str(s: pd.Series) -> pd.Series:
     return out
 
 
+def _dw_compare_keys_problem(current, reference, by: Sequence[str]) -> Optional[dict]:
+    """What is wrong with the ``by`` keys of a comparison, if anything (#455).
+
+    Every ``by`` column must be in both sides, and the keys must be unique
+    in each after the folding :func:`dw_compare` applies (:func:`_norm_str`),
+    since that is what it merges on. One row whose keys are all empty is a
+    key like any other; two such rows repeat it. A side that is not a
+    DataFrame is not checked. Returns ``None`` or a dict with ``kind``
+    (``"no_by"``, ``"missing"`` or ``"duplicated"``), ``what``, ``lines``,
+    ``why`` and ``fix``, worded as R's ``.dw_compare_keys_problem()``.
+    """
+    if not by or any((not isinstance(b, str)) or b == "" for b in by):
+        return {"kind": "no_by", "what": "no `by` columns were given", "lines": [],
+                "why": "a comparison needs the columns that identify a row.",
+                "fix": 'pass `by`, the key columns of the output, such as '
+                       '["REF_AREA", "INDICATOR", "TIME_PERIOD"].'}
+    sides = [(name, x) for name, x in (("current", current), ("the reference", reference))
+             if isinstance(x, pd.DataFrame)]
+    gone = [(name, [b for b in by if b not in x.columns]) for name, x in sides]
+    gone = [(name, g) for name, g in gone if g]
+    if gone:
+        return {"kind": "missing", "what": "the `by` columns are not all in both files",
+                "lines": [f"missing from {name}: {', '.join(g)}" for name, g in gone],
+                "why": "a key without them would match rows that are not the same (#455).",
+                "fix": "pass in `by` the columns that identify a row in both files."}
+    lines = []
+    for name, x in sides:
+        keys = pd.DataFrame({b: _norm_str(x[b]).to_numpy() for b in by})
+        dup = keys.duplicated()
+        n = int(dup.sum())
+        if not n:
+            continue
+        i = int(dup.to_numpy().nonzero()[0][0])
+        first = keys.iloc[i]
+        example = ", ".join(f'{b} = "{first[b]}"' for b in by)
+        on = int((keys == first).all(axis=1).sum())
+        what = "1 row repeats a key" if n == 1 else f"{n} rows repeat a key"
+        lines.append(f"in {name}, {what}; for example {example} is on {on} rows")
+    if not lines:
+        return None
+    return {"kind": "duplicated", "what": "the `by` keys are not unique", "lines": lines,
+            "why": "with a key on several rows, the join pairs each of them with each "
+                   "row of that key on the other side, so the counts are wrong, and on "
+                   "a large file the join can run out of memory (#455).",
+            "fix": "add to `by` the columns that tell those rows apart (dw_isid() "
+                   "checks a key), or remove the repeated rows."}
+
+
 def dw_compare(
     current: Optional[Union[pd.DataFrame, str, Path]],
     reference: Optional[Union[pd.DataFrame, str, Path]],
@@ -2079,7 +2127,10 @@ def dw_compare(
         missing or cannot be read is a first deposit: a warning, and every
         current row reports as added (as in R).
     by
-        Key columns.
+        Key columns; one string is one column, as in R. Each must be in
+        both sides, and together they must identify the rows of each side
+        after the folding above; one row whose keys are all empty is a key
+        like any other. Otherwise the comparison stops (see Raises).
     value_cols
         Columns to value-compare.  Default ``None`` = all non-key columns
         present on both sides.
@@ -2110,11 +2161,13 @@ def dw_compare(
     ------
     ValueError
         When both ``current`` and ``reference`` are ``None`` (or a missing
-        reference with no current); when none of the supplied ``by``
-        columns are present in both ``current`` and ``reference``; or when
-        both are paths that resolve
-        to the same file (#111): in reviewer mode a sandbox path is read
-        network-first from the canonical deposit, so
+        reference with no current); when ``by`` is empty; when a ``by``
+        column is missing from either side (the message names it and lists
+        each side's columns); when the ``by`` keys are not unique in either
+        side (it names the side, how many rows repeat a key and one such
+        key); or when both are paths that resolve to the same file (#111):
+        in reviewer mode a sandbox path is read network-first from the
+        canonical deposit, so
         ``dw_compare(sandbox_path, canonical_path)`` would compare the
         deposit with itself and report a false "0 changed". Pass
         ``current`` as a DataFrame.
@@ -2211,17 +2264,27 @@ def dw_compare(
         reference = current.iloc[0:0].copy()
 
     common = [c for c in current.columns if c in reference.columns]
-    by = [k for k in by if k in common]
-    if not by:
-        cur_cols = ", ".join(current.columns[:8]) + ("..." if len(current.columns) > 8 else "")
-        ref_cols = ", ".join(reference.columns[:8]) + ("..." if len(reference.columns) > 8 else "")
+    # Every `by` column in both sides, and keys that identify the rows of
+    # each: a column left out, or a key on several rows, would match rows
+    # that are not the same, and a many-to-many merge can outgrow the memory
+    # (#455).
+    if isinstance(by, str):
+        by = [by]
+    by = list(by) if by is not None else []
+    problem = _dw_compare_keys_problem(current, reference, by)
+    if problem is not None:
+        lines = list(problem["lines"])
+        if problem["kind"] == "missing":
+            def _cols(x: pd.DataFrame) -> str:
+                n = [str(c) for c in x.columns]
+                return ", ".join(n[:8]) + (", ..." if len(n) > 8 else "")
+            lines += [f"columns of current: {_cols(current)}",
+                      f"columns of the reference: {_cols(reference)}"]
+        body = (":\n  " + "\n  ".join(lines)) if lines else "."
         raise ValueError(
-            "[cso_toolkit.dw_compare] No `by` columns are present in both "
-            "sides.\n"
-            f"  Current columns:   {cur_cols}\n"
-            f"  Reference columns: {ref_cols}\n"
-            "  Fix: pass at least one column name that appears in BOTH "
-            "DataFrames as a join key."
+            f"[cso_toolkit.dw_compare] {problem['what']}{body}\n"
+            f"  Why: {problem['why']}\n"
+            f"  Fix: {problem['fix']}"
         )
 
     if value_cols is None:

@@ -87,10 +87,11 @@ indicators; or \code{\link[=dw_compare]{dw_compare()}} stopped with an error.
 comparison would report no change (#111). \code{reference} is read with
 \code{\link[=dw_use]{dw_use()}}, as \code{\link[=dw_compare]{dw_compare()}} reads it.
 
-Unlike \code{\link[=dw_compare]{dw_compare()}}, which leaves out of the key a \code{by} column that one
-side lacks and does not check that the keys are unique, this function
-compares nothing in either case (#455): on such keys the join matches rows
-that are not the same, and its result can grow past the memory.
+A \code{by} column that one side lacks, or keys that are not unique, make
+\code{\link[=dw_compare]{dw_compare()}} stop (#455): on such keys the join matches rows that are
+not the same, and its result can grow past the memory. This function
+checks the same two things first, and records the comparison as failed
+instead of stopping, so the run goes on.
 
 A run that makes only some of the indicators in the deposit, such as a
 sector conductor run for one indicator, passes their codes in

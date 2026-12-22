@@ -168,17 +168,20 @@ test_that("the same inputs give the project profile's records, counts and lines"
 	for (w in t$warnings) expect_envelope(w, "dw_log_compare")
 })
 
-test_that("a missing or repeated key is not compared, unlike the project profile's copy (#455)", {
+test_that("a missing or repeated key is not compared, by this copy or, since dw_compare() refuses it, the project profile's (#455)", {
 	W <- .log_files(local_tempdir())
 	withr::local_options(dw.verbose = FALSE)
 	local_run_state()
 	prof <- .profile_helpers()
 	f <- function(n) file.path(W, n)
 
-	# The project profile's copy drops SEX from the key and compares on the rest.
+	# The project profile's copy left SEX out of the key and compared on the
+	# rest, until dw_compare() itself refused such a key (#455). Now it records
+	# dw_compare()'s error as a failed comparison.
 	suppressMessages(suppressWarnings(prof$dw_log_compare(f("cur.csv"), f("ref.csv"), by = c(KEYS, "SEX"))))
-	expect_length(prof$dw_compare_log, 1L)
-	expect_length(prof$dw_repro_problems, 0L)
+	expect_length(prof$dw_compare_log, 0L)
+	expect_length(prof$dw_repro_problems, 1L)
+	expect_match(prof$dw_repro_problems[[1]]$detail, "missing from current: SEX", fixed = TRUE)
 
 	local_log_globals()
 	r <- .capture(res <- dw_log_compare(f("cur.csv"), f("ref.csv"), by = c(KEYS, "SEX")))
@@ -197,9 +200,11 @@ test_that("a missing or repeated key is not compared, unlike the project profile
 	expect_match(alert, "!!!   Fix: ")
 	expect_length(r$warnings, 0L)
 
-	# A key on several rows: the project profile's copy joins every pair; the toolkit's compares nothing.
+	# A key on several rows: the project profile's copy joined every pair until
+	# dw_compare() refused (#455); neither copy compares now.
 	suppressMessages(suppressWarnings(prof$dw_log_compare(f("cur.csv"), f("ref.csv"), by = "TIME_PERIOD")))
-	expect_length(prof$dw_compare_log, 2L)
+	expect_length(prof$dw_compare_log, 0L)
+	expect_match(prof$dw_repro_problems[[2]]$detail, "the `by` keys are not unique", fixed = TRUE)
 	r <- .capture(dw_log_compare(f("cur.csv"), f("ref.csv"), by = "TIME_PERIOD"))
 	g <- log_globals()
 	expect_length(g$dw_compare_log, 0L)

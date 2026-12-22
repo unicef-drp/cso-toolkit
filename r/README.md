@@ -10,7 +10,7 @@ functions each language has.
 Defined in [`DESCRIPTION`](DESCRIPTION):
 
 - **Name** — `csotoolkit`
-- **Version** — `0.17.0` (`Version` in `DESCRIPTION`;
+- **Version** — `0.18.0` (`Version` in `DESCRIPTION`;
   `dw_toolkit_version()` at run time)
 - **License** — MIT + file [`LICENSE`](LICENSE)
 - **Authors** — Joao Pedro Azevedo (cre, aut); UNICEF Data & Analytics
@@ -80,7 +80,7 @@ r/
 │   ├── dw_io.R         # IO contract; dw_collaboration; dw_verbosity
 │   ├── dw_log.R        # dw_log_output, dw_log_compare (the run's records)
 │   ├── dw_run.R        # dw_run, dw_run_indicators, dw_run_scope (one function for every level)
-│   ├── dw_indicator_register.R  # dw_indicator_register (the indicator register)
+│   ├── dw_indicator_register.R  # dw_indicator_register, dw_indicator_register_seed (the indicator register)
 │   ├── dw_deposit.R    # dw_fetch_inputs, dw_check_deposit
 │   ├── dw_provenance.R # dw_provenance_read, dw_provenance_diff
 │   ├── dw_project.R    # dw_set_collaboration (cso_project.yml)

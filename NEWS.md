@@ -6,6 +6,97 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.18.0 (2026-12-22)
+
+Comparisons that check their keys, and deep dives seeded from a
+reference. `dw_compare()` in R and Python now stops when a `by` column
+is missing from either side, or when a key is on more than one row.
+Before, it dropped the column or joined the rows many to many, and the
+counts were wrong. This is the release's one breaking change, and the
+migration notes below say what a script must do.
+`dw_indicator_register_seed()` writes a sector's deep dives from a
+reference, such as RDM's frozen copy, so that the register's downstream
+check starts clean. It is R only, like the register. A CSV reference
+that is not UTF-8 now stops the register with the file and line named.
+The parity case for blank text cells checks an `NA` cell in all three
+languages. DW-Production's pilot re-seeded one sector's deep dives with
+the new function. They hold the same values as before, and the sector's
+run still reproduces its deposit.
+
+### Migration notes
+
+- **Callers of `dw_compare()` in R and Python:** a `by` column missing
+  from either side, or a key on more than one row, now stops the call
+  with an error that names the columns or the repeated key (#455).
+  Before, a missing column was dropped from the key, and repeated keys
+  were joined many to many, so the counts were wrong. A script that
+  compares files whose keys may not identify the rows should check them
+  first with `dw_isid()`, or add to `by` the columns that tell the rows
+  apart. Stata's `dw_compare` refused both already, and
+  `dw_log_compare()` already recorded such a comparison as not made.
+- **Python's `by` as a string:** `dw_compare(..., by="REF_AREA")` now
+  means that one column, as in R. Before, each letter was read as a
+  column name, and the call stopped unless one of them was.
+
+### Added
+
+- **`dw_indicator_register_seed()`: a sector's deep dives from a reference
+  (R; #500).** It writes `register/<sector>/<CODE>.yml` for each code of
+  the sector's master that a reference has, by default RDM's frozen copy
+  in `reference/`. It copies the deep-dive fields whose `compare:` names
+  that reference, and only those: texts as they are (in double quotes,
+  with escapes for line breaks, control characters and the characters YAML
+  folds, so `1.10` and `Yes` stay texts and every text reads back the
+  same), booleans as true or false, whole numbers in digits, dates as
+  `"YYYY-MM-DD"`. A field compared with two columns of the reference is
+  copied only when they agree. A text cut
+  short (ending in "...") is not copied; a comment marks where it goes. A
+  deep dive that exists is kept unless `overwrite = TRUE`. Each file's
+  header says that it was seeded, on which day and from which record, and
+  that the sector's owners keep it from then on. A value that does not
+  read as its field's type stops the call before anything is written. It
+  returns what was written, kept and skipped, and each value not copied
+  with the reason. After a seed, the register's downstream check finds no
+  difference on a value copied. Parity case `indicator_register_seed`;
+  Python and Stata follow with the register's ports. The handbook's
+  chapter "The indicator register" and `templates/metadata/README.md` say
+  how to use it.
+
+### Changed
+
+- **`dw_compare()` stops on a missing or repeated key (R + Python; #455, PR #498).
+  Breaking.** Every `by` column must be in both sides, and the keys must
+  identify the rows of each side after the folding the comparison
+  already does, so `"NA"` and `""` are one key value. One row with an
+  empty key is accepted, as `dw_isid()` accepts it. The message names
+  the missing columns and both sides' columns, or the side, the number
+  of repeated rows and one key with its count. The check is the one
+  `dw_log_compare()` ran, moved into `dw_compare()`; `dw_log_compare()`
+  still checks first, so a run goes on and records the comparison as
+  not made. Parity case `compare_bad_keys` checks all three languages.
+  Stata still stops on a single missing key value, which R and Python
+  accept; that is left to a later release. The IO chapter, the run chapter and
+  Appendix C say so.
+
+### Fixed
+
+- **The parity case for blank text cells checks the `NA` cell too (#478, PR #496).**
+  Its note still said Stata reads a cell that is exactly `NA` as the text
+  `"NA"`. That has not been true since Stata's `dw_use` 1.4 (#410), and
+  the case left the cell out. Its fixture, `blank_text.csv`, now has an
+  `NA` row, so one case checks in all three languages that a blank, an
+  empty quoted field and an `NA` cell read as missing. No toolkit code
+  changes.
+- **A CSV reference that is not UTF-8 text names its file and line (R; #503).**
+  A reference saved in Latin-1, as a spreadsheet may save it, stopped
+  `dw_indicator_register()` and `dw_indicator_register_seed()` with R's
+  own "input string ... is invalid UTF-8", which named no file. It now
+  stops them with the broken-schema error, like a YAML reference that is
+  not UTF-8:
+  `` references: `codelist` (reference/codelist.csv): it is not UTF-8 text (line 3); save it as UTF-8 ``.
+  A NUL byte counts as not text too. A UTF-8 byte-order mark is still
+  read as before.
+
 ## v0.17.0 (2026-12-21)
 
 The run, its records and the indicator register, in R. `dw_run()` runs
