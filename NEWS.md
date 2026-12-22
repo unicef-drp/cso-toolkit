@@ -21,6 +21,30 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   means that one column, as in R. Before, each letter was read as a
   column name, and the call stopped unless one of them was.
 
+### Added
+
+- **`dw_indicator_register_seed()`: a sector's deep dives from a reference
+  (R; #500).** It writes `register/<sector>/<CODE>.yml` for each code of
+  the sector's master that a reference has, by default RDM's frozen copy
+  in `reference/`. It copies the deep-dive fields whose `compare:` names
+  that reference, and only those: texts as they are (in double quotes,
+  with escapes for line breaks, control characters and the characters YAML
+  folds, so `1.10` and `Yes` stay texts and every text reads back the
+  same), booleans as true or false, whole numbers in digits, dates as
+  `"YYYY-MM-DD"`. A field compared with two columns of the reference is
+  copied only when they agree. A text cut
+  short (ending in "...") is not copied; a comment marks where it goes. A
+  deep dive that exists is kept unless `overwrite = TRUE`. Each file's
+  header says that it was seeded, on which day and from which record, and
+  that the sector's owners keep it from then on. A value that does not
+  read as its field's type stops the call before anything is written. It
+  returns what was written, kept and skipped, and each value not copied
+  with the reason. After a seed, the register's downstream check finds no
+  difference on a value copied. Parity case `indicator_register_seed`;
+  Python and Stata follow with the register's ports. The handbook's
+  chapter "The indicator register" and `templates/metadata/README.md` say
+  how to use it.
+
 ### Changed
 
 - **`dw_compare()` stops on a missing or repeated key (R + Python; #455, PR #498).

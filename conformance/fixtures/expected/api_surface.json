@@ -324,6 +324,15 @@
       "verbose = NULL",
       "debug = NULL"
     ],
+    "dw_indicator_register_seed": [
+      "sector",
+      "dir = NULL",
+      "reference = \"rdm\"",
+      "overwrite = FALSE",
+      "date = Sys.Date()",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
     "dw_is_canonical": [
       "path",
       "debug = NULL"

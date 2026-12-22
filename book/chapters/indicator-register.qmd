@@ -221,14 +221,42 @@ Copy `templates/metadata/` from the toolkit into the metadata folder. It holds a
 
 1. replace the example references with frozen copies of the real codelist, pending list and RDM records;
 2. rename `xx.yml` after a sector, and list its indicators;
-3. run `dw_indicator_register(write = TRUE)` and commit `register/`, `reference/` and `generated/` together.
+3. seed the sector's deep dives from RDM with `dw_indicator_register_seed()` (below), or write them by hand;
+4. run `dw_indicator_register(write = TRUE)` and commit `register/`, `reference/` and `generated/` together.
 
 The template register reads with no finding, even with `strict = TRUE`; the toolkit's tests check that.
+
+## Seeding the deep dives: `dw_indicator_register_seed()` {#dw-indicator-register-seed}
+
+{{< include ../_generated/badges/dw_indicator_register_seed.md >}}
+
+```r
+s <- dw_indicator_register_seed("xx")                     # from RDM, into register/xx/
+s <- dw_indicator_register_seed("xx", overwrite = TRUE)   # also replace the deep dives that exist
+reg <- dw_indicator_register(write = TRUE)                # then check, and rebuild generated/
+```
+
+A sector's deep dives need not be typed from scratch: RDM already publishes most of what they hold. `dw_indicator_register_seed()` writes `register/<sector>/<CODE>.yml` for each code of the sector's master that a reference has: by default `rdm`, read from its frozen copy in `reference/`. After the seed, the register and the published copy agree on every value it copied. The downstream check starts clean, and from then on it shows what the owners change.
+
+- **Which fields.** The deep-dive fields whose `compare:` names the reference: `compare: rdm.definition` seeds `metadata.definition` from RDM's `definition`. A master's field is never written. A field compared with another reference is left for a seed from that one (`reference = "codelist"`). A field compared with two columns of the reference is copied only when both hold the same value, since the register compares it with each.
+- **As written.** A text is copied as it is, in double quotes with JSON's escapes, so `1.10` and `Yes` stay texts. A quote, a line break, a control character and the few characters YAML folds or does not allow in a file are written as escapes, so the register reads back the same text. A `logical` field is written `true` or `false` (the reference may write `1` and `0`), an `integer` in digits, a `date` as `"YYYY-MM-DD"`. A value outside a field's `values` is copied as it is, and the check's `allowed_values` shows it.
+- **Cut texts.** A text that ends in "..." or "…" is cut short. It is not copied, and a comment where it would be says so, for the owners to set the full text.
+- **Never over the owners' files.** A deep dive that exists is kept. `overwrite = TRUE` replaces the whole file, values written by hand included (git keeps the old one); a file whose bytes would not change is left alone. A code the reference does not have, or for which it has nothing to copy, gets no file, and a deep dive it has already is left as it is.
+- **A header.** Each file starts with the schema hint, then says that it was seeded, on which day (`date`, by default today), from which reference and record, and that the sector's owners keep it from then on.
+- **It stops before writing.** A value that does not read as its field's type stops the call and lists every such value, and nothing is written. A reference column that does not hold what the schema says should be put right first.
+
+It returns, invisibly:
+
+- `files`: one row per code of the master, with its deep dive and its status (`written`, `overwritten`, `unchanged`, `kept` or `skipped`), the number of values copied, and why a file was kept or skipped;
+- `values`: one row per field for each code the reference has, with the reference's value, whether it was copied, and why not;
+- `written` and `dir`.
+
+The same register, reference and `date` give the same bytes.
 
 ## Prefilling the register {#prefilling-the-register}
 
 ::: {.callout-note}
-Coming in the next step of #462. A seed script in the consumer repository gathers each field from what exists today (the deposit, the spec tables, the label files, the codelist, the pending list and unicefdata's RDM records), and `dw_indicator_seed()` writes the masters and deep dives from it. Every field the schema lists is written, as `~` where no source has a value, so that each file shows its own gaps. The seed fills in place: in an existing file it replaces only `key: ~` lines, and leaves comments, layout and the teams' values as they were.
+`dw_indicator_register_seed()` (above) already seeds the deep dives from one reference. Coming in the next step of #462: a seed script in the consumer repository gathers each field from what exists today (the deposit, the spec tables, the label files, the codelist, the pending list and unicefdata's RDM records), and `dw_indicator_seed()` writes the masters and deep dives from it. Every field the schema lists is written, as `~` where no source has a value, so that each file shows its own gaps. The seed fills in place: in an existing file it replaces only `key: ~` lines, and leaves comments, layout and the teams' values as they were.
 :::
 
 ## Checking the register {#checking-the-register}

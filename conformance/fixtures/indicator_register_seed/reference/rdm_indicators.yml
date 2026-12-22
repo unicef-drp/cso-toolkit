@@ -1,0 +1,41 @@
+# A synthetic stand-in for unicefdata's _unicefdata_indicators.yaml: records
+# keyed by code under `indicators:`. AA_FULL fills every field (a text with
+# quotes, a backslash and non-ASCII characters, two lines, a list, a date, a
+# whole number, a boolean); AA_PART some, with a cut definition and a type
+# outside the allowed values; AA_EMPTY none; AA_KEPT has a deep dive already.
+_metadata:
+  source: synthetic
+indicators:
+  AA_FULL:
+    code: AA_FULL
+    name: Example indicator, every value
+    definition: 'Share of children aged 0–4 with a "registered" birth (C:\records), ≥ 1 visit.'
+    numerator: |-
+      Children with a registered birth
+      in the example register
+    reviewed_on: '2026-11-30'
+    sdg_target: [16.9.1, 17.19.2]
+    sp_indicator: '1.10'
+    indicator_type: Outcome
+    baseline_year: 2015
+    is_sdg: true
+    aggregation_method: Weighted average
+  AA_PART:
+    code: AA_PART
+    name: Example indicator, some values
+    definition: Share of the example population with the example...
+    sp_indicator: Yes
+    indicator_type: Result
+    is_sdg: 0
+  AA_EMPTY:
+    code: AA_EMPTY
+    name: Example indicator, no value
+    definition: ~
+    sp_indicator: ''
+  AA_KEPT:
+    code: AA_KEPT
+    definition: The reference's definition.
+    is_sdg: false
+  BB_ONE:
+    code: BB_ONE
+    definition: Definition of example indicator B one.
