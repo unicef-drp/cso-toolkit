@@ -32,8 +32,10 @@ references:                          # frozen tables in reference/, keyed by cod
 # {sector} and {code} stand for the sector and the indicator's code, which
 # names the file. A repository whose code sits in a folder per sector can
 # mirror it: master: "{sector}/register.yml", deep_dive:
-# "{sector}/indicators/{code}.yml". This file, reference/ and generated/ stay
-# where they are, and a sector whose name starts with _ is not read as one.
+# "{sector}/indicators/{code}.yml". Keep the quotes: an unquoted { starts a
+# map. This file, reference/ and generated/ stay where they are; a master
+# whose sector would start with _ is not read; and the names a template
+# fixes (register.yml, indicators/) are matched as they are spelled.
 
 enforcement:                         # warn (the default) or error, per kind of finding
   register_files:  warn

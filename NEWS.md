@@ -29,15 +29,25 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   elsewhere in the metadata folder: a repository whose code sits in a
   folder per sector can mirror it, with `master: "{sector}/register.yml"`
   and `deep_dive: "{sector}/indicators/{code}.yml"`. The schema's own
-  path, `reference/` and `generated/` do not move. `dw_indicator_register()`,
-  `dw_indicator_register_seed()` and `dw_run()` read and write the files
-  where the layout says, name them so in their findings and messages,
-  and the seed writes the editor's `$schema` line with as many `../` as
-  the file is deep. A template that is not a relative `.yml` path with
-  `{sector}` once (and, for a deep dive, `{code}` once in the file's
-  name) is a broken schema, which stops the call. A sector whose name
-  starts with `_` is not read as one, in any layout. Registers without
-  `layout:` are read as before.
+  path, `reference/` and `generated/` do not move. `dw_indicator_register()`
+  and `dw_run()` read the files where the layout says,
+  `dw_indicator_register_seed()` writes the deep dives there, and all
+  three name the files so in their findings and messages; the seed
+  writes the editor's `$schema` line with as many `../` as the file is
+  deep. Quote each template: an unquoted `{` starts a YAML map. A
+  template must be a relative `.yml` path with `{sector}` once and, for
+  a deep dive, `{code}` once, in the file's name and in another part of
+  the path than `{sector}`. It must have no character that a file name
+  cannot have on every system, and it must not fit `register/_schema.yml`
+  or `run_plan.yml`; a deep dive's must not fit a master's path either.
+  A template that breaks a rule is a broken schema, which stops the
+  call. The names a template fixes, such as `register.yml` or
+  `indicators/`, are matched as they are spelled on every file system,
+  so the register is the same on Windows, macOS and Linux. A path that
+  fits both templates for some sector's name is read as the master, and
+  a finding says so. A master whose sector would start with `_` is not
+  read, in any layout. Registers without `layout:` are read and
+  reported as before.
 
 ### Changed
 

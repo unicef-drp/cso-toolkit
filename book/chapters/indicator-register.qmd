@@ -46,7 +46,9 @@ layout:
   deep_dive: "{sector}/indicators/{code}.yml"   # the default: register/{sector}/{code}.yml
 ```
 
-The schema itself stays at `register/_schema.yml`, and `reference/` and `generated/` stay where they are. The check's findings name the files where they are. A sector whose name starts with `_` is not read as one, so a folder such as `_archive/` is left alone. Each template must be a relative path ending in `.yml`, with `{sector}` once and, in the deep dive's file name, `{code}` once; a template that breaks these rules is a broken schema, which stops the call.
+The schema itself stays at `register/_schema.yml`, and `reference/` and `generated/` stay where they are. The check's findings name the files where they are. A master whose sector would start with `_` is not read, so `register/_schema.yml` is never a sector and neither is a folder such as `_archive/`; deep dives under such a folder are reported as having no master, as any deep dives without one are. The names a template fixes, such as `register.yml` or `indicators/`, are matched as they are spelled on every file system: Windows and macOS would open `register.yml` for `REGISTER.YML` and Linux would not, and the register must be the same on all three.
+
+Quote each template, because an unquoted `{` starts a YAML map. Each must be a relative path ending in `.yml`, with `{sector}` once and, in the deep dive's file name, `{code}` once, in a different part of the path from `{sector}`. It must have no character that a file name cannot have on every system (`< > : " | ? *`), and it must not fit `register/_schema.yml` or `run_plan.yml`; the deep dive's must not fit a master's path either. A template that breaks one of these rules is a broken schema, which stops the call. Two templates can still fit one path for some sector's name; that file is read as the master, and a `register_files` finding says so. When a register moves to a new layout, move every file: one left in its old place is not read, and nothing reports it.
 
 ## A sector master
 

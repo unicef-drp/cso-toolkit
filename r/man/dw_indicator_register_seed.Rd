@@ -61,7 +61,7 @@ cut short; \code{NA} when copied);
 }
 \description{
 Writes a deep dive, \verb{register/<sector>/<CODE>.yml} (or where the schema's
-\code{layout:} puts it), for each code of a
+\verb{layout:} puts it), for each code of a
 sector's master that a reference (by default RDM, \verb{reference/} holding a
 frozen copy) has, with the values the register compares with that
 reference. After the seed, the register's \code{downstream} check finds no

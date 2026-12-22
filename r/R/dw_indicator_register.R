@@ -2253,7 +2253,9 @@
 #' `master: "{sector}/register.yml"` and
 #' `deep_dive: "{sector}/indicators/{code}.yml"`. The schema itself,
 #' `reference/` and `generated/` stay where they are. A sector whose name
-#' starts with `_` is not read as one.
+#' starts with `_` is not read as one. The names a template fixes, such as
+#' `register.yml`, are matched as they are spelled on every file system, so
+#' that the register is the same on Windows, macOS and Linux.
 #'
 #' The function reads every master and deep dive, merges each master's
 #' `defaults` into its indicators, reads every value with the type the
