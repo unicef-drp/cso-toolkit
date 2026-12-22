@@ -965,8 +965,19 @@ test_that("a layout that is not a relative .yml template with its placeholders i
 		list("layout: {deep_dive: \"register/{sector}/dives.yml\"}", "layout: `deep_dive` must have {code} once"),
 		list("layout: {deep_dive: \"register/{code}/{sector}.yml\"}", "layout: `deep_dive` must have {code} in the file's name: the code names its deep dive"),
 		list("layout: {deep_dive: \"register/{sector}_{code}.yml\"}", "layout: `deep_dive` must have {sector} and {code} in different parts of the path"),
-		list("layout: {deep_dive: \"{sector}/{code}.yml\"}", "layout: `deep_dive` matches a master's path or register/_schema.yml too"),
-		list("layout: {master: \"{sector}/register.yml\", deep_dive: \"{sector}/{code}.yml\"}", "layout: `deep_dive` matches a master's path or register/_schema.yml too")
+		list("layout: {deep_dive: \"{sector}/{code}.yml\"}", "layout: `deep_dive` matches register/_schema.yml too, which would be read as a deep dive; give the deep dives a folder or a file name of their own"),
+		list("layout: {master: \"{sector}/register.yml\", deep_dive: \"{sector}/{code}.yml\"}", "layout: `deep_dive` matches a master's path too, so the masters would be read as deep dives"),
+		list("layout: {master: \"m/{sector}.yml\", deep_dive: \"m/{sector}/../{code}.yml\"}", "layout: `deep_dive` must be a path relative to the metadata folder"),
+		# A template that fits a file the register keeps for something else
+		list("layout: {master: \"{sector}.yml\", deep_dive: \"dives/{sector}/{code}.yml\"}", "layout: `master` matches run_plan.yml too, which would be read as a sector master; give the masters a folder or a file name of their own"),
+		list("layout: {master: \"register/_{sector}.yml\"}", "layout: `master` matches register/_schema.yml too, which would be read as a sector master"),
+		list("layout: {master: \"{sector}/_schema.yml\", deep_dive: \"d/{sector}/{code}.yml\"}", "layout: `master` matches register/_schema.yml too"),
+		# A path no file can have, or that never matches
+		list("layout: {master: \" register/{sector}.yml\"}", "layout: `master` must have no space at the start or the end of the path or of a folder's name"),
+		list("layout: {master: \"register /{sector}.yml\"}", "layout: `master` must have no space at the start or the end of the path or of a folder's name"),
+		list("layout: {master: \"reg*?/{sector}.yml\"}", "layout: `master` must not have any of < > : \" | ? *"),
+		list("layout: {master: \"C:x/{sector}.yml\"}", "layout: `master` must not have any of < > : \" | ? *"),
+		list("layout: {master: \"m/{sector}/.yml\", deep_dive: \"d/{sector}/{code}.yml\"}", "layout: `master` must name the file before its .yml")
 	)
 	for (cs in cases) {
 		d <- local_register()
@@ -983,6 +994,13 @@ test_that("a layout that is not a relative .yml template with its placeholders i
 	add_field(d, c("layout:", "  master: \"register/{sector}.yml\"", "  deep_dive: \"register/{sector}/{code}.yml\""))
 	x <- reg_read(d)
 	expect_identical(x$register, reg_read(local_register())$register)
+	# Text that a regular expression would read otherwise is taken as written
+	d <- mirror_register(local_register(), master = "meta (v1.0)+[x]/{sector}.reg.yml", deep_dive = "dives/s_{sector}/dd.{code}.yml")
+	put_file(d, "meta (v1x0)+[x]/zz.reg.yml", "indicators: {}")
+	put_file(d, "dives/s_aa/ddXAA_TWO.yml", "metadata: {definition: x}")
+	x <- reg_read(d)
+	expect_identical(.dw_register_load(d, check_generated = FALSE)$masters$file, c("meta (v1.0)+[x]/aa.reg.yml", "meta (v1.0)+[x]/bb.reg.yml"))
+	expect_identical(x$register$deep_dive[x$register$indicator == "AA_TWO"], "dives/s_aa/dd.AA_TWO.yml")
 })
 
 test_that("with no layout: the register is read and reported as it was before the option", {
@@ -1027,4 +1045,17 @@ test_that("a layout's fixed names are matched as spelled, on every file system",
 	d <- local_register()
 	put_file(d, "register/CC.YML", "indicators: {CC_ONE: {name: x, status: active}}")
 	expect_identical(.dw_register_load(d, check_generated = FALSE)$masters$sector, c("aa", "bb"))
+})
+
+test_that("a path that fits both of a layout's templates is read as the master, and said", {
+	# m/xray.yml is sector xray's master; it is also sector m's deep dive of code ray
+	d <- mirror_register(local_register(), master = "m/{sector}.yml", deep_dive = "{sector}/x{code}.yml")
+	put_file(d, "m/xray.yml", "indicators: {XR_ONE: {name: x, status: active}}")
+	x <- reg_read(d)
+	expect_true("XR_ONE" %in% x$register$indicator)
+	f <- kind_of(x, "register_files")
+	expect_match(f$message[f$file %in% "m/xray.yml"],
+	             "m/xray.yml is a sector master, and its path fits the layout's `deep_dive` too; it is read as the master only. Change `layout:` in register/_schema.yml so that no path fits both.",
+	             fixed = TRUE)
+	expect_false(any(grepl("holds 1 deep dive", f$message, fixed = TRUE)))
 })

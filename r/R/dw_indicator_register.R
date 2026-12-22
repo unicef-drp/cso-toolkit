@@ -235,6 +235,9 @@
 			p <- c(p, sprintf("%s must be a path relative to the metadata folder, with / between its folders and no . or .. in it", where))
 		}
 		if (!grepl("\\.yml$", t)) p <- c(p, sprintf("%s must end in .yml", where))
+		if (t != trimws(t) || any(segs != trimws(segs))) p <- c(p, sprintf("%s must have no space at the start or the end of the path or of a folder's name", where))
+		if (grepl("[<>:\"|?*]", t)) p <- c(p, sprintf("%s must not have any of < > : \" | ? * : no file can be named so on every system", where))
+		if (grepl("^\\.*\\.yml$", segs[length(segs)])) p <- c(p, sprintf("%s must name the file before its .yml", where))
 		rest <- gsub(ph, "", t)
 		if (grepl("[{}]", rest)) p <- c(p, sprintf("%s: the only placeholders are {sector} and {code}", where))
 		n_s <- lengths(regmatches(t, gregexpr("{sector}", t, fixed = TRUE)))
@@ -253,14 +256,26 @@
 		}
 	}
 	if (!length(p)) {
-		# A master, or the schema, that the deep-dive template matches too would be read as a deep dive
+		# A file the register keeps for something else must not fit a template: it would be read as a master or a deep dive
 		full <- .dw_reg_layout_default
 		for (k in intersect(.dw_reg_layout_keys, names(l))) full[[k]] <- as.character(l[[k]])
-		segs <- strsplit(full$deep_dive, "/", fixed = TRUE)[[1]]
-		drx <- paste0("^", paste(vapply(segs, function(s) sub("^\\^(.*)\\$$", "\\1", .dw_reg_seg_rx(s)$rx), ""), collapse = "/"), "$")
-		taken <- c(gsub("{sector}", "s", full$master, fixed = TRUE), "register/_schema.yml")
-		if (any(grepl(drx, taken))) {
-			p <- c(p, "layout: `deep_dive` matches a master's path or register/_schema.yml too, so they would be read as deep dives; put the deep dives in a folder of their own")
+		rx_of <- function(t) {
+			segs <- strsplit(t, "/", fixed = TRUE)[[1]]
+			paste0("^", paste(vapply(segs, function(s) sub("^\\^(.*)\\$$", "\\1", .dw_reg_seg_rx(s)$rx), ""), collapse = "/"), "$")
+		}
+		fixed <- c("register/_schema.yml", "run_plan.yml")
+		for (k in .dw_reg_layout_keys) {
+			hit <- fixed[grepl(rx_of(full[[k]]), fixed)]
+			# A master whose sector would start with _ is never read as one (the default layout and the schema)
+			if (k == "master") hit <- hit[!startsWith(vapply(regmatches(hit, regexec(rx_of(full[[k]]), hit)), `[`, "", 2L), "_")]
+			if (length(hit)) {
+				p <- c(p, sprintf("layout: `%s` matches %s too, which would be read as a %s; give the %s a folder or a file name of their own",
+				                  k, paste(hit, collapse = " and "), if (k == "master") "sector master" else "deep dive",
+				                  if (k == "master") "masters" else "deep dives"))
+			}
+		}
+		if (grepl(rx_of(full$deep_dive), gsub("{sector}", "s", full$master, fixed = TRUE))) {
+			p <- c(p, "layout: `deep_dive` matches a master's path too, so the masters would be read as deep dives; put the deep dives in a folder of their own")
 		}
 	}
 	p
@@ -1087,6 +1102,14 @@
 		            sector = yamls$sector[i], file = yamls$rel[i])
 	}
 	dives <- .dw_reg_find(dir, lay$deep_dive)
+	# A layout can have a path that fits both templates, for some sector's name: such a file is the master
+	both <- dives$rel %in% vapply(rd$sectors, function(s) s$file, "")
+	for (f in dives$rel[both]) {
+		.dw_reg_add(col, "register_files",
+		            sprintf("%s is a sector master, and its path fits the layout's `deep_dive` too; it is read as the master only. Change `layout:` in %s so that no path fits both.",
+		                    f, sch$file), file = f)
+	}
+	dives <- dives[!both, , drop = FALSE]
 	for (s in unique(dives$sector)) {
 		mine <- dives[dives$sector == s, , drop = FALSE]
 		info <- rd$sectors[[s]]
