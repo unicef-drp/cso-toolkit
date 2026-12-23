@@ -296,7 +296,7 @@ void _csop_files(string scalar kind, string scalar name, string scalar title,
     if (cols(members)) {
         s = "members:" + nl
         for (i = 1; i <= cols(members); i++) s = s + "  - " + members[i] + nl
-        proj = _csop_edit(proj, "# members:" + nl + "#   - jpazevedo" + nl + "#   - kbarnes" + nl, s,
+        proj = _csop_edit(proj, "# members:" + nl + "#   - jdoe" + nl + "#   - kbarnes" + nl, s,
                           "cso_project.yml", fn)
     }
     _csop_put(F, K, "cso_project.yml", proj)

@@ -439,9 +439,9 @@ dw_resolve_path <- function(path = NULL, name = NULL, sector = NULL,
 #'
 #' Internal. Resolves short 8.3 names to long names by normalising the
 #' nearest *existing* parent directory and reattaching the missing
-#' suffix. Without this, on Windows `normalizePath("/tmp/JPAZEV~1/file.csv")`
+#' suffix. Without this, on Windows `normalizePath("/tmp/JDOE~1/file.csv")`
 #' returns the SHORT name when `file.csv` doesn't exist but the LONG
-#' name (e.g. `jpazevedo`) when it does -- making prefix comparisons
+#' name (e.g. `jdoe`) when it does -- making prefix comparisons
 #' silently wrong.
 #'
 #' @keywords internal
@@ -3278,7 +3278,7 @@ dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose 
 #   collaboration: single-producer | multi-producer
 #   collaboration_since: 2026-11-20
 #   members:            # optional, informational
-#     - jpazevedo
+#     - jdoe
 #
 # An absent file means `single-producer`: the toolkit behaves exactly as it
 # did before the file existed. In a `multi-producer` project, dw_save()
