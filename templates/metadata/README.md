@@ -31,6 +31,9 @@ In `register/`:
   flags. `xx/XX_EXAMPLE.yml` is an example.
 - **`_schema.yml`**, kept by the DW team: what each field means, which of
   the two files it goes in, and which values it can take.
+  It can also say where the masters and the deep dives are (`layout:`),
+  such as a folder per sector; the check then names the files where they
+  are.
 
 ## Editing your files
 

@@ -38,6 +38,18 @@ The register sits in the metadata folder, next to the run plan. In DW-Production
 
 The three folders split the files by who changes them and how: people edit `register/`, a script refreshes `reference/`, and the toolkit writes `generated/`.
 
+Those are the places by default. A repository whose code sits in a folder per sector may want its metadata to mirror it, with each sector's master and deep dives beside the sector's other reference files. The schema's `layout:` says where the masters and the deep dives are, relative to the metadata folder, with `{sector}` standing for the sector and `{code}` for the indicator's code, which names the file:
+
+```yaml
+layout:
+  master:    "{sector}/register.yml"            # the default: register/{sector}.yml
+  deep_dive: "{sector}/indicators/{code}.yml"   # the default: register/{sector}/{code}.yml
+```
+
+The schema itself stays at `register/_schema.yml`, and `reference/` and `generated/` stay where they are. The check's findings name the files where they are. A master whose sector would start with `_` is not read, so `register/_schema.yml` is never a sector and neither is a folder such as `_archive/`; deep dives under such a folder are reported as having no master, as any deep dives without one are. The names a template fixes, such as `register.yml` or `indicators/`, are matched as they are spelled on every file system: Windows and macOS would open `register.yml` for `REGISTER.YML` and Linux would not, and the register must be the same on all three.
+
+Quote each template, because an unquoted `{` starts a YAML map. Each must be a relative path ending in `.yml`, with `{sector}` once and, in the deep dive's file name, `{code}` once, in a different part of the path from `{sector}`. It must have no character that a file name cannot have on every system (`< > : " | ? *`), and it must not fit `register/_schema.yml` or `run_plan.yml`; the deep dive's must not fit a master's path either. A template that breaks one of these rules is a broken schema, which stops the call. Two templates can still fit one path for some sector's name; that file is read as the master, and a `register_files` finding says so. When a register moves to a new layout, move every file: one left in its old place is not read, and nothing reports it.
+
 ## A sector master
 
 Each sector has one **master**, `register/<sector>.yml`. The sector is the file's name. It holds what DW makes and how: each indicator's name, status and domain, the label DW writes, and the `production` fields. The run reads only the masters.
@@ -211,7 +223,7 @@ Only `dw_indicator_register(write = TRUE)` writes, and only the four tables in `
 
 The tables are written UTF-8 with LF line ends by a plain writer, not `dw_save()`, which adds sidecars and can ask before overwriting. They are made from the register and `reference/` alone, sorted by code, with no date, user or path in them, so the same files always give the same bytes, on any computer. A table is rewritten only when its bytes change. Without `write = TRUE`, a committed table that is out of date is a `generated` finding.
 
-**Help as you type.** With the YAML extension of VS Code, a first line `# yaml-language-server: $schema=../generated/register.schema.json` in a master (`../../` in a deep dive) gives each field's label and meaning, the lists of allowed values, and an error for a field that is not in the schema, as you type.
+**Help as you type.** With the YAML extension of VS Code, a first line `# yaml-language-server: $schema=../generated/register.schema.json` in a master (`../../` in a deep dive: as many `../` as the file is deep) gives each field's label and meaning, the lists of allowed values, and an error for a field that is not in the schema, as you type.
 
 ## The owners and the published copies
 

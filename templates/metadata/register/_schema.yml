@@ -1,7 +1,8 @@
 # The indicator register's schema: what each field means, which file it lives
 # in, its type, whether it is required, its allowed values and where it is
 # published. The DW team keeps this file; each sector's owners keep their
-# master (register/<sector>.yml) and its deep dives (register/<sector>/<CODE>.yml).
+# master (register/<sector>.yml) and its deep dives (register/<sector>/<CODE>.yml),
+# or wherever `layout:` below puts them.
 #
 # Each field can have:
 #   file:        master or deep_dive: the one file it lives in
@@ -24,6 +25,17 @@ references:                          # frozen tables in reference/, keyed by cod
   codelist: {file: reference/cl_unicef_indicator.csv, key: INDICATOR}
   pending:  {file: reference/indicator_codes_pending.csv, key: INDICATOR}
   rdm:      {file: reference/rdm_indicators.yml, key: code}
+
+# layout:                            # where the masters and the deep dives are; the default:
+#   master:    "register/{sector}.yml"
+#   deep_dive: "register/{sector}/{code}.yml"
+# {sector} and {code} stand for the sector and the indicator's code, which
+# names the file. A repository whose code sits in a folder per sector can
+# mirror it: master: "{sector}/register.yml", deep_dive:
+# "{sector}/indicators/{code}.yml". Keep the quotes: an unquoted { starts a
+# map. This file, reference/ and generated/ stay where they are; a master
+# whose sector would start with _ is not read; and the names a template
+# fixes (register.yml, indicators/) are matched as they are spelled.
 
 enforcement:                         # warn (the default) or error, per kind of finding
   register_files:  warn

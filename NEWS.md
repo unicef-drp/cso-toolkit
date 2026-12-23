@@ -19,6 +19,36 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   package:** `dw_save.ado` and `dw_compare.ado` now call `dw_isid.ado`,
   so copy it with them. Installing the package installs it already.
 
+### Added
+
+- **The register's schema can say where the masters and the deep dives
+  are (`layout:`).** By default they are `register/<sector>.yml` and
+  `register/<sector>/<CODE>.yml`. A `layout:` block in
+  `register/_schema.yml`, with `master:` and `deep_dive:` path templates
+  (`{sector}` and `{code}` stand for the sector and the code), puts them
+  elsewhere in the metadata folder: a repository whose code sits in a
+  folder per sector can mirror it, with `master: "{sector}/register.yml"`
+  and `deep_dive: "{sector}/indicators/{code}.yml"`. The schema's own
+  path, `reference/` and `generated/` do not move. `dw_indicator_register()`
+  and `dw_run()` read the files where the layout says,
+  `dw_indicator_register_seed()` writes the deep dives there, and all
+  three name the files so in their findings and messages; the seed
+  writes the editor's `$schema` line with as many `../` as the file is
+  deep. Quote each template: an unquoted `{` starts a YAML map. A
+  template must be a relative `.yml` path with `{sector}` once and, for
+  a deep dive, `{code}` once, in the file's name and in another part of
+  the path than `{sector}`. It must have no character that a file name
+  cannot have on every system, and it must not fit `register/_schema.yml`
+  or `run_plan.yml`; a deep dive's must not fit a master's path either.
+  A template that breaks a rule is a broken schema, which stops the
+  call. The names a template fixes, such as `register.yml` or
+  `indicators/`, are matched as they are spelled on every file system,
+  so the register is the same on Windows, macOS and Linux. A path that
+  fits both templates for some sector's name is read as the master, and
+  a finding says so. A master whose sector would start with `_` is not
+  read, in any layout. Registers without `layout:` are read and
+  reported as before.
+
 ### Changed
 
 - **Stata's `dw_save` and `dw_compare` check their keys as R and Python do (#512).**
