@@ -249,15 +249,19 @@ dw_save, filename("dw_ed_edu.dta") path("$teamsWrkData/ed") ///
 ```
 :::
 
-In Stata, `dw_save` runs the check on its required `idvars()` and stops with error 459 and its own envelope:
+In Stata, `dw_save` runs the same `dw_isid` check on its required `idvars()` and stops with error 459. Stata words the envelope `<N> duplicate observation(s) on key (<keys>)`, with its own `Fix:` line:
 
 ```text
-[cso_toolkit.dw_save] idvars [<keys>] do not uniquely identify the dataset (or contain missing). No file written.
-  Why: every output must be unique on its id variables, so a later merge or dw_compare is well defined.
-  Fix: find the duplicates with -duplicates report <keys>-, then drop them or add the variable that tells them apart.
+[cso_toolkit.dw_isid] (<path>) <N> duplicate observation(s) on key (<keys>).
+  First duplicates:
+  <sample rows>
+  Fix: drop the duplicates (-duplicates drop <keys>, force-, after checking them)
+  or add the variable that tells them apart to the keys.
 ```
 
-`dw_isid` is also callable on its own as a pre-flight check (`dw_isid(df, keys)`; in Stata, `dw_isid <keys>`, error 459), and that standalone path raises the `[cso_toolkit.dw_isid]` envelope above. Stata words it `<N> duplicate observation(s) on key (<keys>)`, with its own `Fix:` line. Either way the fix is the same: the duplicates are real — collapse, de-duplicate, or widen the key set so the declared keys truly identify a row. The printed sample tells you *which* keys collide.
+In all three languages one row with a missing key is accepted, and two rows with the same missing key are duplicates. Before v0.19.0, Stata's `dw_save` used Stata's own `isid` and stopped on any missing key, with a `[cso_toolkit.dw_save]` envelope (#512). `idvars()` still takes `missok` (which changes nothing) and `sort` after a comma; any other option stops with error 198 and writes nothing.
+
+`dw_isid` is also callable on its own as a pre-flight check (`dw_isid(df, keys)`; in Stata, `dw_isid <keys>`, error 459), with the same envelope. Either way the fix is the same: the duplicates are real — collapse, de-duplicate, or widen the key set so the declared keys truly identify a row. The printed sample tells you *which* keys collide.
 
 ### Comparison keys (`dw_compare`)
 

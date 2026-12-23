@@ -1,6 +1,6 @@
 #-------------------------------------------------------------------
 # 00_functions/dw_io.R
-# Toolkit version: 0.18.0
+# Toolkit version: 0.19.0
 # Purpose: Uniform read/write helpers for DW-Production R scripts.
 # Auto-dispatch by file extension; supports every IO form the
 # sector scripts currently use; enforces the reviewer/producer
@@ -439,9 +439,9 @@ dw_resolve_path <- function(path = NULL, name = NULL, sector = NULL,
 #'
 #' Internal. Resolves short 8.3 names to long names by normalising the
 #' nearest *existing* parent directory and reattaching the missing
-#' suffix. Without this, on Windows `normalizePath("/tmp/JPAZEV~1/file.csv")`
+#' suffix. Without this, on Windows `normalizePath("/tmp/JDOE~1/file.csv")`
 #' returns the SHORT name when `file.csv` doesn't exist but the LONG
-#' name (e.g. `jpazevedo`) when it does -- making prefix comparisons
+#' name (e.g. `jdoe`) when it does -- making prefix comparisons
 #' silently wrong.
 #'
 #' @keywords internal
@@ -551,7 +551,7 @@ dw_is_canonical <- function(path, debug = NULL) {
 #' rely on a v0.4.0+ contract (e.g. network-first reviewer reads,
 #' mirror-to-both producer writes).
 #'
-#' @return Character. Currently `"0.18.0"`.
+#' @return Character. Currently `"0.19.0"`.
 #'
 #' @examples
 #' if (utils::compareVersion(dw_toolkit_version(), "0.4.0") < 0) {
@@ -566,8 +566,8 @@ dw_is_canonical <- function(path, debug = NULL) {
 #'   See [dw_verbosity()].
 #' @export
 dw_toolkit_version <- function(debug = NULL) {
-	.dw_dbg("dw_toolkit_version", "vendored tag = 0.18.0", d = .dw_d(debug))
-	"0.18.0"
+	.dw_dbg("dw_toolkit_version", "vendored tag = 0.19.0", d = .dw_d(debug))
+	"0.19.0"
 }
 
 # ============================================================================
@@ -3278,7 +3278,7 @@ dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose 
 #   collaboration: single-producer | multi-producer
 #   collaboration_since: 2026-11-20
 #   members:            # optional, informational
-#     - jpazevedo
+#     - jdoe
 #
 # An absent file means `single-producer`: the toolkit behaves exactly as it
 # did before the file existed. In a `multi-producer` project, dw_save()

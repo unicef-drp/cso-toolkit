@@ -1,0 +1,17 @@
+{
+  "id": "save_isid_missing_key",
+  "title": "dw_save writes data with one missing key, and refuses two rows with the same missing key, writing nothing",
+  "surface": ["dw_save"],
+  "kind": "json",
+  "fixtures": ["missing_key_one.csv", "missing_key_two.csv"],
+  "expect": {
+    "one_missing_written": true,
+    "two_missing_refused": true,
+    "two_missing_envelope": true,
+    "two_missing_not_written": true
+  },
+  "languages": ["r", "python", "stata"],
+  "notes": "The keys are REF_AREA and TIME_PERIOD; REF_AREA is empty on one row, then on two. Stata's dw_save refused even one missing key until #512, when it moved from -isid- to dw_isid.",
+  "gaps": {},
+  "divergences": {}
+}

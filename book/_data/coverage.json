@@ -109,7 +109,7 @@
     },
     "dw_merge": {},
     "dw_isid": {
-      "stata": "Yes; also run by `dw_save` through Stata's `isid` on `idvars()`"
+      "stata": "Yes; also run by `dw_save` on `idvars()` and by `dw_compare` on each side, as in R and Python (#512)"
     },
     "dw_log_output": {
       "python": "Planned (#462): after the DW-Production pilot",

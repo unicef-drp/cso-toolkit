@@ -14,7 +14,7 @@
 | `dw_indicator_register` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
 | `dw_indicator_register_seed` | Yes | Planned (#462): with the register's Python port | Planned (#462): with the register's Stata port |
 | `dw_merge` | Yes | Yes | Yes |
-| `dw_isid` | Yes | Yes | Yes; also run by `dw_save` through Stata's `isid` on `idvars()` |
+| `dw_isid` | Yes | Yes | Yes; also run by `dw_save` on `idvars()` and by `dw_compare` on each side, as in R and Python (#512) |
 | `dw_verify_z` | Yes | Yes | Yes; `dw_use` also checks the Z: copy on canonical reads |
 | `dw_stage` | Yes | Yes | Yes: `dw_stage "path"` stages into the sandbox in reviewer mode; its `.staged.json` sidecar verifies in R and Python too |
 | `dw_fetch_inputs` | Yes | Yes | Yes: the manifest in `r()` and, with `frame()`, a frame; `r(inputs)` feeds `dw_save, inputs()` |

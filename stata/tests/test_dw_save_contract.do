@@ -1,9 +1,11 @@
 *! test_dw_save_contract.do -- dw_save's isid contract and sidecar JSON.
 *
 * Mirrors r/tests/testthat/test-dw_io-save-roundtrip.R and
-* python/tests/test_dw_io_mode_contract.py: ids that are duplicated or
-* missing stop dw_save (r(459)) with the envelope, and no file or sidecar is
-* written. A sidecar whose title(), sources() and metadata() hold quotes,
+* python/tests/test_dw_io_mode_contract.py: duplicated ids stop dw_save
+* (r(459)) with dw_isid's envelope, and no file or sidecar is written. One
+* missing id is accepted; two with the same missing id are duplicates
+* (#512). idvars() takes -missok- (a no-op) and -sort- after a comma; any
+* other option stops dw_save with r(198) and writes nothing. A sidecar whose title(), sources() and metadata() hold quotes,
 * backslashes, a tab and a newline is valid JSON that reads back to the same
 * values (the hand-written escaping, #190). The file name gets ".dta" once,
 * and a three-letter name is kept. The sidecar's "isid" lists the id
@@ -34,23 +36,35 @@ gen id = cond(_n == 3, 2, _n)
 gen v = _n
 _run "`lf'" dw_save, filename(dupids) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
-_log_has "`lf'" "[cso_toolkit.dw_save] idvars [id] do not uniquely identify the dataset"
-assert "`r(found)'" == "1"
-_log_has "`lf'" "Fix:"
-assert "`r(found)'" == "1"
+* (the log wraps the long temp path mid-word, so the texts around it; the
+*  message prints once: dw_save passes dw_isid's return code on with -exit-)
+foreach t in "[cso_toolkit.dw_isid]" "2 duplicate observation(s) on key (id)." "Fix:" {
+    _log_has "`lf'" "`t'"
+    assert "`r(found)'" == "1"
+}
+python: import sfi; t = open(sfi.Macro.getLocal("lf"), encoding="utf-8").read(); sfi.Macro.setLocal("n", str(t.count("something that should be true of your data is not")))
+assert "`n'" == "1"
 capture confirm file "`d'/dupids.dta"
 assert _rc == 601
 capture confirm file "`d'/dupids.dta.provenance.json"
 assert _rc == 601
 
-* 2. a missing id: the same
-replace id = . in 3
+* 2. two observations with the same missing id are duplicates: the same
+replace id = . in 2/3
 _run "`lf'" dw_save, filename(dupids) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
 capture confirm file "`d'/dupids.dta"
 assert _rc == 601
 capture confirm file "`d'/dupids.dta.provenance.json"
 assert _rc == 601
+
+* 2a. one missing id is accepted, as R and Python accept it, without
+*     -missok- (#512: -isid- refused it)
+replace id = 2 in 2
+_run "`lf'" dw_save, filename(onemiss) path("`d'") idvars(id) overwrite
+assert r(rc) == 0
+confirm file "`d'/onemiss.dta"
+confirm file "`d'/onemiss.dta.provenance.json"
 
 * 2b. control: unique ids save the file and its sidecar
 replace id = 3 in 3
@@ -116,6 +130,30 @@ assert r(rc) == 0
 confirm file "`d'/isid.dta"
 python: import json, sfi; L = sfi.Macro.getLocal; j = json.load(open(L("d") + "/isid.dta.provenance.json", encoding="utf-8")); sfi.Macro.setLocal("ok", "1" if j.get("isid") == ["id"] else "0"); print(repr(j.get("isid")))
 assert "`ok'" == "1"
+
+* 7. -sort- after the comma still sorts the saved file by the ids (#512)
+clear
+quietly set obs 3
+gen id = 4 - _n
+gen v = _n
+capture erase "`d'/sorted.dta"
+_run "`lf'" dw_save, filename(sorted) path("`d'") idvars(id, sort) overwrite nosidecar
+assert r(rc) == 0
+preserve
+use "`d'/sorted.dta", clear
+local by : sortedby
+assert "`by'" == "id"
+assert id[1] == 1 & id[3] == 3
+restore
+
+* 8. any other option after the comma: r(198), the envelope, no file
+capture erase "`d'/badopt.dta"
+_run "`lf'" dw_save, filename(badopt) path("`d'") idvars(id, bogus) overwrite nosidecar
+assert r(rc) == 198
+_log_has "`lf'" "[cso_toolkit.dw_save] idvars() takes the id variables"
+assert "`r(found)'" == "1"
+capture confirm file "`d'/badopt.dta"
+assert _rc == 601
 
 display as result "PASS: dw_save writes nothing on bad ids, and its sidecar JSON keeps quotes, backslashes, tabs and newlines."
 

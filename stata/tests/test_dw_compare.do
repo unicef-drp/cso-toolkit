@@ -10,6 +10,8 @@
 * no value column), each with the envelope. The data in memory is kept.
 * Check 10: r(n_changed_rows) beside the cells, and strings folded as in R
 * and Python (step 4, decision 7, docs/qa-audit-2026-12-05/decisions.md).
+* Check 11: one missing id on each side is accepted and matched; two with
+* the same missing id are duplicates (#512).
 *
 * A local gate (no Stata runner in CI, #133). From the repository root:
 *     do stata/tests/test_dw_compare.do
@@ -294,6 +296,32 @@ replace s = "a." in 1
 quietly save "`d'/fcur2.dta"
 quietly dw_compare, current("`d'/fcur2.dta") reference("`d'/fref.dta") idvars(id) valuevars(s)
 assert r(n_changed) == 2
+
+* 11. one missing id on each side is accepted, and the two rows are matched,
+*     as in R and Python; two rows with the same missing id are duplicates
+*     (#512: -isid- refused one)
+clear
+quietly set obs 3
+gen id = cond(_n == 3, ., _n)
+gen double v = _n
+quietly save "`d'/kref.dta"
+replace v = 9 in 3
+quietly save "`d'/kcur.dta"
+replace id = . in 2
+quietly save "`d'/kcur2.dta"
+_run "`lf'" dw_compare, current("`d'/kcur.dta") reference("`d'/kref.dta") idvars(id)
+assert r(rc) == 0
+quietly dw_compare, current("`d'/kcur.dta") reference("`d'/kref.dta") idvars(id)
+assert r(n_added) == 0 & r(n_removed) == 0 & r(n_common) == 3
+assert r(n_changed) == 1 & r(n_changed_rows) == 1
+foreach side in current reference {
+    if "`side'" == "current" local args current("`d'/kcur2.dta") reference("`d'/kref.dta")
+    else                     local args current("`d'/kcur.dta") reference("`d'/kcur2.dta")
+    _run "`lf'" dw_compare, `args' idvars(id)
+    assert r(rc) == 459
+    _log_has "`lf'" "[cso_toolkit.dw_compare] idvars [id] do not uniquely identify `side'"
+    assert "`r(found)'" == "1"
+}
 
 display as result "PASS: dw_compare counts, tolerance, returns, report and refusals."
 

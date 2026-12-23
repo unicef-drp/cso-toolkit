@@ -73,6 +73,17 @@ database manager and its unit chief, keep the master and the deep dives;
 the DW team keeps the schema.
 }
 \details{
+Those are the places by default. The schema's \verb{layout:} can put the
+masters and the deep dives elsewhere in the metadata folder, with
+\code{{sector}} and \code{{code}} standing for the sector and the code: a
+repository whose code sits in a folder per sector can mirror it, with
+\code{master: "{sector}/register.yml"} and
+\code{deep_dive: "{sector}/indicators/{code}.yml"}. The schema itself,
+\verb{reference/} and \verb{generated/} stay where they are. A sector whose name
+starts with \verb{_} is not read as one. The names a template fixes, such as
+\code{register.yml}, are matched as they are spelled on every file system, so
+that the register is the same on Windows, macOS and Linux.
+
 The function reads every master and deep dive, merges each master's
 \code{defaults} into its indicators, reads every value with the type the
 schema gives it, and checks the register. It returns the merged register,
@@ -179,8 +190,9 @@ published copies up to date from their rows;
 \item \code{register.schema.json}: a JSON Schema made from \verb{_schema.yml}, for
 editors. A first line
 \verb{# yaml-language-server: $schema=../generated/register.schema.json} in a
-master (\verb{../../} in a deep dive) gives field hints, lists of allowed
-values and errors as you type in VS Code.
+master (\verb{../../} in a deep dive: as many \verb{../} as the file is deep)
+gives field hints, lists of allowed values and errors as you type in
+VS Code.
 }
 }
 

@@ -17,7 +17,7 @@
 # non-event. Commit the result as ONE reviewed pull request.
 #
 #   dw_set_collaboration("multi-producer", root = rootFolder,
-#                        members = c("jpazevedo", "kbarnes"))
+#                        members = c("jdoe", "kbarnes"))
 #
 # See the handbook, "Roles and the mode contract" > "Collaboration model".
 
@@ -37,5 +37,5 @@ collaboration_since: 2026-11-20
 
 # Optional, informational: the collaborators' user names or handles.
 # members:
-#   - jpazevedo
+#   - jdoe
 #   - kbarnes

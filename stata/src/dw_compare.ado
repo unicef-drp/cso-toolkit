@@ -1,4 +1,8 @@
-*! version 1.6 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.7 22DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! v1.7: the keys are checked with dw_isid, as R and Python check them:
+*!       one observation with a missing key is accepted on either side
+*!       (Stata's -isid- refused it), two with the same missing key are
+*!       duplicates (#512). The messages and return codes are unchanged.
 *! v1.6: -diagnose- profiles where the mismatch comes from, as R's
 *!       dw_compare(diagnose = TRUE) and dw_profile_diff() do: the columns
 *!       that differ, the drift of numericvars() (absolute and relative
@@ -113,7 +117,10 @@ program define   dw_compare, rclass
         restore
         error 198
     }
-    capture isid `idvars'
+    * dw_isid's rule, as R and Python's dw_compare: one missing key is
+    * accepted, two with the same missing key are duplicates (#512). Under
+    * -capture- its own message stays silent; this one names the side.
+    capture dw_isid `idvars', where(reference)
     if _rc {
         local saved_rc = _rc
         noi di as error "{phang}[cso_toolkit.dw_compare] idvars [`idvars'] do not uniquely identify reference.{p_end}"
@@ -169,7 +176,7 @@ program define   dw_compare, rclass
     * 3. Load current, merge against reference
     *----------------------------------------------------------
     quietly use "`current_path'", clear
-    capture isid `idvars'
+    capture dw_isid `idvars', where(current)
     if _rc {
         local saved_rc = _rc
         noi di as error "{phang}[cso_toolkit.dw_compare] idvars [`idvars'] do not uniquely identify current.{p_end}"

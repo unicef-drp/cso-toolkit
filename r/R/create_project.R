@@ -70,7 +70,7 @@
 .CSO_AUDIT_PATHS_LINE <- '  AUDIT_PATHS = "R",'
 .CSO_AUDIT_MODE_LINE <- '  AUDIT_MODE  = "blocking",'
 .CSO_SOURCE_DIRS <- 'SOURCE_DIRS <- c("R")'
-.CSO_MEMBERS_EXAMPLE <- "# members:\n#   - jpazevedo\n#   - kbarnes\n"
+.CSO_MEMBERS_EXAMPLE <- "# members:\n#   - jdoe\n#   - kbarnes\n"
 .CSO_DEPOSIT_BLOCK <- "{{deposit_block}}\n"
 
 # The git and release-tag helpers (.cso_bytes(), .cso_toolkit_source(),

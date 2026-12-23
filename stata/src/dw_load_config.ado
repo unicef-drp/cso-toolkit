@@ -15,7 +15,7 @@
 * settings sit in a block named after their user name, and top-level
 * keys are read as a fallback (the older, flat layout):
 *
-*     jpazevedo:                         <- the user block
+*     jdoe:                              <- the user block
 *       dw_mode: "reviewer"              <- default for every project
 *       dw_mode_by_project:              <- optional, per repository
 *         learning-mobility: "producer"
