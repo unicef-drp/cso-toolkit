@@ -20,6 +20,21 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   how). No expected table is committed. If the three languages' pins
   differ, the case fails.
 
+### Changed
+
+- **`dw_groupings()` reads the region release of 22 December 2026 by
+  default (PR #526).** R, Python and Stata pin commit `bcb388c` of the
+  Country and Region Metadata release in place of the release of
+  7 November 2026, and check its SHA-256 on every read; R and Python
+  still recognise the old release by its recorded SHA-256. The new
+  release changes the groups: some are replaced, some dropped and
+  others added (158 current groups become 177), so a group code a
+  project uses may no longer exist. Such a project can keep the old
+  release by pinning its commit (`options(dw.grouping_ref = ...)` in R,
+  `dw_grouping_ref` in Python, `$dw_grouping_ref` in Stata); in Stata
+  the old release then needs its provenance record, since Stata records
+  only its default release.
+
 ## v0.19.0 (2026-12-23)
 
 The register's files can sit where the repository wants them, and
