@@ -308,13 +308,13 @@ def test_the_default_release_is_refused_when_its_bytes_are_not_the_release(tmp_p
     ref = mod._DEFAULT_REF
     path = write_region_release(tmp_path, region_release_frame(REF_AREA="KEN", GROUP="A"), ref=ref)
     _state.configure(dw_grouping_ref=None, dw_mode=mode)
-    with pytest.raises(ValueError, match="is not the release of 2026-11-07") as e:
+    with pytest.raises(ValueError, match="is not the release of 2026-12-22") as e:
         q()
     msg = assert_envelope(e.value, "dw_groupings")
     assert mod._RELEASES[ref]["sha256"] in msg
     assert sha(path) in msg
     # The same commit in capitals is the same release, with the same check.
-    with pytest.raises(ValueError, match="is not the release of 2026-11-07"):
+    with pytest.raises(ValueError, match="is not the release of 2026-12-22"):
         q(ref=ref.upper())
 
 
@@ -417,7 +417,7 @@ def test_a_fetched_default_release_with_the_wrong_bytes_is_refused_and_not_froze
     _state.configure(dw_mode="producer", dw_frozen_root=str(tmp_path / "_frozen"), dw_grouping_ref=None)
     monkeypatch.setattr(mod, "_download", lambda ref, dest: region_release_frame(
         REF_AREA="KEN", GROUP="A").to_csv(dest, index=False) or True)
-    with pytest.raises(ValueError, match="The fetched file is not the release of 2026-11-07") as e:
+    with pytest.raises(ValueError, match="The fetched file is not the release of 2026-12-22") as e:
         q()
     msg = assert_envelope(e.value, "dw_groupings")
     assert "was not frozen" in msg

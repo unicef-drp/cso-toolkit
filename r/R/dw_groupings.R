@@ -13,7 +13,7 @@
 #       <dw_frozen_root>/raw.githubusercontent.com/<repo>/<commit>/country_region.csv
 #     which is where dw_use(<url>) freezes a remote file, so a deposit made
 #     for dw_use() is read here and the other way round.
-#   - The default commit is the release of 7 November 2026.  Its SHA-256 is
+#   - The default commit is the release of 22 December 2026.  Its SHA-256 is
 #     recorded below and checked on every read.  A file of another commit
 #     is checked against the `sha256` of its provenance record, which it
 #     must have.
@@ -39,10 +39,14 @@
 
 .DW_GROUPING_REPO <- "unicef-drp/Country-and-Region-Metadata-API-DB"
 .DW_GROUPING_FILE <- "country_region.csv"
-.DW_GROUPING_REF  <- "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
+.DW_GROUPING_REF  <- "bcb388cbb101b21ae555e6a2222f6b1fefae6564"
 
 # Releases whose bytes are known: commit -> release date and SHA-256.
 .DW_GROUPING_RELEASES <- list(
+	bcb388cbb101b21ae555e6a2222f6b1fefae6564 = list(
+		date   = "2026-12-22",
+		sha256 = "d9934a4bfab107da38fc834dded06f0d70ccadbf79261bdbe178eb85b94037ca"
+	),
 	efc7276f0592ef857caa4b2abd4cea10ff0d8c7f = list(
 		date   = "2026-11-07",
 		sha256 = "74a5512441d7e2b7d6c2402ed978fbe30ea71f8894eaa2a9701a2f8ed6a928bd"
@@ -363,7 +367,7 @@
 #' countries in every output.
 #'
 #' The map is read from `country_region.csv` at a pinned commit of the
-#' release repository.  The default is the release of 7 November 2026, and
+#' release repository.  The default is the release of 22 December 2026, and
 #' its SHA-256, recorded in the toolkit, is checked on every read.  A file
 #' of another commit is checked on every read against the `sha256` of its
 #' provenance record, and is refused when it has none.  The file is kept

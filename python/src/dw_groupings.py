@@ -16,7 +16,7 @@ Source and pinning (as in R):
 * The file is read from the frozen-file store, at
   ``<dw_frozen_root>/raw.githubusercontent.com/<repo>/<commit>/country_region.csv``,
   which is where ``dw_use(<url>)`` freezes a remote file.
-* The default commit is the release of 7 November 2026.  Its SHA-256 is
+* The default commit is the release of 22 December 2026.  Its SHA-256 is
   recorded below and checked on every read.  A file of another commit is
   checked against the ``sha256`` of its provenance record, which it must have.
 * ``ref`` is a full commit hash, so that a pin cannot move and cannot be
@@ -52,10 +52,14 @@ __all__ = ["dw_groupings", "dw_aggregate_groupings"]
 
 _REPO = "unicef-drp/Country-and-Region-Metadata-API-DB"
 _FILE = "country_region.csv"
-_DEFAULT_REF = "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
+_DEFAULT_REF = "bcb388cbb101b21ae555e6a2222f6b1fefae6564"
 
 #: Releases whose bytes are known: commit -> release date and SHA-256.
 _RELEASES: Dict[str, Dict[str, str]] = {
+    "bcb388cbb101b21ae555e6a2222f6b1fefae6564": {
+        "date": "2026-12-22",
+        "sha256": "d9934a4bfab107da38fc834dded06f0d70ccadbf79261bdbe178eb85b94037ca",
+    },
     "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f": {
         "date": "2026-11-07",
         "sha256": "74a5512441d7e2b7d6c2402ed978fbe30ea71f8894eaa2a9701a2f8ed6a928bd",
@@ -416,7 +420,7 @@ def dw_groupings(
     release repository, kept in the frozen-file store at
     ``<dw_frozen_root>/raw.githubusercontent.com/<repository>/<commit>/country_region.csv``
     with a ``.provenance.json`` beside it.  The default is the release of
-    7 November 2026, whose SHA-256 is checked on every read; a file of another
+    22 December 2026, whose SHA-256 is checked on every read; a file of another
     commit is checked against its provenance record and refused without one.
     The repository is private: in producer mode a missing file is fetched with
     the GitHub CLI (``gh``) or a token in ``GH_TOKEN``, ``GITHUB_TOKEN`` or
