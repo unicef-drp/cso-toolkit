@@ -6,6 +6,22 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.19.0 (2026-12-23)
+
+The register's files can sit where the repository wants them, and
+Stata checks its keys as R and Python do. A `layout:` block in the
+register's schema gives the paths of the sector masters and the deep
+dives, so a repository whose code sits in a folder per sector can keep
+each sector's register files in that sector's folder. A register
+without it is read and reported as before. It is R only, like the
+register. Stata's `dw_save` and `dw_compare` now check their keys with
+`dw_isid`: one observation with a missing key is accepted, as in R and
+Python. That is the release's one change to what existing code does,
+and the migration notes below say what a Stata script must do. The
+examples in the source and the templates show the placeholder `jdoe`
+where they showed a real login name. The breaking clean-up on the road
+to 1.0 moves to v0.20.0.
+
 ### Migration notes
 
 - **Stata scripts that save or compare data with a missing key:**
