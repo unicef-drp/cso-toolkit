@@ -312,12 +312,12 @@ test_that("the default release is refused when its bytes are not the release's, 
   withr::local_options(list(dw.grouping_ref = NULL))
   for (mode in c("producer", "reviewer")) {
     local_state(dw_mode = mode, dw_frozen_root = file.path(d, "_frozen"))
-    err <- expect_error(dw_groupings(verbose = FALSE), "is not the release of 2026-11-07", fixed = TRUE)
+    err <- expect_error(dw_groupings(verbose = FALSE), "is not the release of 2026-12-22", fixed = TRUE)
     expect_envelope(err, "dw_groupings")
     expect_match(conditionMessage(err), .DW_GROUPING_RELEASES[[ref]]$sha256, fixed = TRUE)
     expect_match(conditionMessage(err), digest::digest(file = path, algo = "sha256"), fixed = TRUE)
     # The same commit in capitals is the same release, with the same check.
-    expect_error(dw_groupings(ref = toupper(ref), verbose = FALSE), "is not the release of 2026-11-07", fixed = TRUE)
+    expect_error(dw_groupings(ref = toupper(ref), verbose = FALSE), "is not the release of 2026-12-22", fixed = TRUE)
   }
 })
 
@@ -426,7 +426,7 @@ test_that("a fetched default release with the wrong bytes is refused and not fro
     close(con)
     TRUE
   })
-  err <- expect_error(dw_groupings(verbose = FALSE), "The fetched file is not the release of 2026-11-07", fixed = TRUE)
+  err <- expect_error(dw_groupings(verbose = FALSE), "The fetched file is not the release of 2026-12-22", fixed = TRUE)
   expect_envelope(err, "dw_groupings")
   expect_match(conditionMessage(err), "was not frozen", fixed = TRUE)
   expect_false(grepl("Rtmp", conditionMessage(err), fixed = TRUE))       # no path of a deleted temporary file

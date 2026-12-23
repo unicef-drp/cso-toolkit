@@ -467,7 +467,7 @@ assert _rc == 459
 capture cf _all using `map'
 assert _rc == 0
 * the default release is checked against the hash the toolkit records
-local def "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
+local def "bcb388cbb101b21ae555e6a2222f6b1fefae6564"
 local fz2 "`d'/_frozen/raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB/`def'"
 capture mkdir "`fz2'"
 copy "`fz'/country_region.csv" "`fz2'/country_region.csv", replace

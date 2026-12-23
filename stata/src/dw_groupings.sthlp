@@ -35,7 +35,7 @@ Only the rows marked {bf:is_latest = True} are read. {cmd:REF_AREA_NAME} is the 
 
 {phang}{cmd:groupings(}{it:codes}{cmd:)} keep these groupings; an unknown one stops.{p_end}
 
-{phang}{cmd:ref(}{it:commit}{cmd:)} the full commit hash of the release (40 hexadecimal characters); default the global {cmd:dw_grouping_ref}, else the toolkit's release of 7 November 2026.{p_end}
+{phang}{cmd:ref(}{it:commit}{cmd:)} the full commit hash of the release (40 hexadecimal characters); default the global {cmd:dw_grouping_ref}, else the toolkit's release of 22 December 2026.{p_end}
 
 {phang}{cmd:noderive} the memberships as released, without the three rules.{p_end}
 
