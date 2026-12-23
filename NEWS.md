@@ -6,6 +6,20 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Added
+
+- **A live parity case for `dw_groupings()`.** Parity case
+  `region_map_live` reads the real region release, not a synthetic
+  file. R and Python fetch the toolkit's default release from GitHub,
+  as `dw_groupings()` does outside reviewer mode; Stata does not fetch,
+  so its driver fetches the commit of Stata's own pin, and Stata reads
+  it in reviewer mode. All three check the release's SHA-256 and must
+  return the same full table, row by row. It is the harness's first
+  case that needs the network: recording a certificate now needs read
+  access to the private release repository (the parity chapter says
+  how). No expected table is committed. If the three languages' pins
+  differ, the case fails.
+
 ## v0.19.0 (2026-12-23)
 
 The register's files can sit where the repository wants them, and

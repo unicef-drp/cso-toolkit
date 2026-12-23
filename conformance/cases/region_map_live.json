@@ -1,0 +1,31 @@
+{
+  "id": "region_map_live",
+  "title": "dw_groupings fetches the toolkit's default region release from GitHub, checks it against its recorded SHA-256, and returns the same full table in R, Python and Stata",
+  "surface": [
+    "dw_groupings"
+  ],
+  "kind": "values",
+  "fixtures": [],
+  "columns": [
+    "GROUPING",
+    "GROUP",
+    "GROUP_NAME",
+    "REF_AREA",
+    "REF_AREA_NAME",
+    "derived"
+  ],
+  "keys": [
+    "GROUPING",
+    "GROUP",
+    "REF_AREA"
+  ],
+  "tolerance": 0,
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "gaps": {},
+  "divergences": {},
+  "notes": "A live case: unlike region_map, which reads a small synthetic file, it reads the real release. Each language starts from an empty frozen-file store, outside reviewer mode, and asks for the toolkit's default release (its own pin: R's .DW_GROUPING_REF, Python's _DEFAULT_REF, Stata's known_ref). R and Python fetch it as dw_groupings() does (the GitHub CLI, or a token in GH_TOKEN, GITHUB_TOKEN or GITHUB_PAT), check its SHA-256 against the one the toolkit records, and freeze it. Stata does not fetch, by design: the driver fetches the commit of Stata's own pin with the GitHub CLI into the store, as a producer would deposit it, and Stata then reads it in reviewer mode, which checks the same SHA-256. Python's and Stata's tables are compared with R's, row by row; derived is written as 0/1. No expected table is committed: the release repository is private, and this repository is public. The case needs the network and read access to unicef-drp/Country-and-Region-Metadata-API-DB; without them it errors, with the fetch's own message in R and Python. When the default release moves, the case follows it with no edit; if the three languages' pins differ, it fails."
+}

@@ -1156,6 +1156,65 @@ program define case_region_map
     _cert_json, id(region_map) body(`"{"columns": [`cols'], "pairs": `pairs', "groupings": [`gs'], "derived": `derived', "country_names": [`names'], "as_released": `asrel', "one_grouping": `one', "unknown_grouping": `unknown', "file_without_columns": `nocols', "not_frozen_in_reviewer_mode": `notfrozen', "file_without_provenance_record": `norecord', "ref_not_a_full_commit_hash": `badref'}"')
 end
 
+* The commit of Stata's own default release: the known_ref line of the ado
+* file under test ("" if there is none).
+mata:
+string scalar _cert_pin(string scalar f)
+{
+    string colvector L
+    real scalar i
+    L = cat(f)
+    for (i = 1; i <= rows(L); i++) {
+        if (ustrregexm(L[i], `"^\s*local known_ref "([0-9a-f]{40})""')) return(ustrregexs(1))
+    }
+    return("")
+}
+end
+
+* Live: the toolkit's default release, fetched from GitHub. Stata does not
+* fetch, by design, so the driver fetches the commit of Stata's own pin with
+* the GitHub CLI into an empty frozen-file store, as a producer would deposit
+* it; Stata then reads it in reviewer mode, which checks the SHA-256 the
+* toolkit records. Needs the network and read access to the private release
+* repository.
+program define case_region_map_live
+    _cert_fresh region_map_live
+    local d "`r(d)'"
+    mata: st_local("ref", _cert_pin(st_global("CERT_ADO") + "/dw_groupings.ado"))
+    if "`ref'" == "" {
+        di as error "region_map_live: no known_ref line in $CERT_ADO/dw_groupings.ado"
+        exit 198
+    }
+    local dir "`d'/_frozen/raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB/`ref'"
+    _cert_mkdirs "`dir'"
+    local f "`dir'/country_region.csv"
+    capture erase "`f'"
+    capture erase "`f'.provenance.json"
+    local fw = subinstr("`f'", "/", "\", .)
+    shell gh api -H "Accept: application/vnd.github.raw" "repos/unicef-drp/Country-and-Region-Metadata-API-DB/contents/country_region.csv?ref=`ref'" > "`fw'"
+    capture checksum "`f'"
+    if _rc | r(filelen) == 0 {
+        di as error "region_map_live: the GitHub CLI fetched no file for commit `ref' (no network, gh not signed in, or no read access to unicef-drp/Country-and-Region-Metadata-API-DB)"
+        exit 601
+    }
+    global dw_grouping_ref ""
+    global dw_mode "reviewer"
+    global dw_frozen_root "`d'/_frozen"
+    global dw_verbose "0"
+    capture noisily dw_groupings
+    local rc = _rc
+    local got "`r(ref)'"
+    _cert_unset dw_grouping_ref dw_mode dw_frozen_root dw_verbose
+    if `rc' exit `rc'
+    if "`got'" != "`ref'" {
+        di as error "region_map_live: dw_groupings read commit `got', not the pinned `ref'"
+        exit 9
+    }
+    keep GROUPING GROUP GROUP_NAME REF_AREA REF_AREA_NAME derived
+    order GROUPING GROUP GROUP_NAME REF_AREA REF_AREA_NAME derived
+    _cert_export region_map_live
+end
+
 * Group rows (REF_AREA not among the data's countries), sorted: areas and values.
 program define _cert_regional, rclass
     preserve
