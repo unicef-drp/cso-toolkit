@@ -123,7 +123,7 @@ dw_collaboration()          # "single-producer" | "multi-producer"
                             # with dw_project_file and dw_session_start
 
 dw_set_collaboration("multi-producer", root = rootFolder,
-                     members = c("jpazevedo", "kbarnes"))
+                     members = c("jdoe", "kbarnes"))
 # writes cso_project.yml and adds a `baseline` object to every existing
 # *.provenance.json under root without changing sha256 or any other field;
 # returns (invisibly) project_file, collaboration, project_file_changed,

@@ -32,7 +32,7 @@
 #' `dw_mode`, and the profile stops with the exact YAML to add, user name
 #' filled in, when neither is set:
 #' \preformatted{
-#' jpazevedo:
+#' jdoe:
 #'   dw_mode: "reviewer"
 #'   dw_mode_by_project:
 #'     My-Sector-Project: "producer"

@@ -11,7 +11,7 @@ property of the PROJECT, committed in the repository as ``cso_project.yml``::
     collaboration: single-producer | multi-producer
     collaboration_since: 2026-11-20
     members:            # optional, informational
-      - jpazevedo
+      - jdoe
 
 An absent file means ``single-producer``: the toolkit behaves exactly as it
 did before the file existed.  In a ``multi-producer`` project,

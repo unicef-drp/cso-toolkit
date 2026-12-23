@@ -10,11 +10,11 @@ profile and its conductor scripts. This is the operational counterpart to
 Each user keeps a personal block in `~/.config/user_config.yml`:
 
 ```yaml
-jpazevedo:
+jdoe:
   githubFolder: "C:/GitHub/mytasks"
-  teamsRoot: "C:/Users/jpazevedo/UNICEF/Chief Statistician Office - Documents"
+  teamsRoot: "C:/Users/jdoe/UNICEF/Chief Statistician Office - Documents"
   dw_mode: "reviewer"                                  # producer | reviewer
-  sandboxRoot: "C:/Users/jpazevedo/dw-repro"           # only used when dw_mode = reviewer
+  sandboxRoot: "C:/Users/jdoe/dw-repro"                # only used when dw_mode = reviewer
 ```
 
 `dw_mode` is **required**. Profile loading must hard-fail if it is absent —
@@ -132,7 +132,7 @@ committed, so it is the same for every collaborator:
 schema: cso_project/1
 collaboration: multi-producer      # single-producer | multi-producer
 collaboration_since: 2026-11-20
-members: [jpazevedo, kbarnes]      # optional, informational
+members: [jdoe, kbarnes]           # optional, informational
 ```
 
 No file means `single-producer`: one Database Manager owns the deposit and

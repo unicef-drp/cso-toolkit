@@ -93,7 +93,7 @@ _DATA_DIRS_OFFICIAL = '  DATA_DIRS   = "data inputs _apis _frozen 011_rawdata",'
 _AUDIT_PATHS_LINE = '  AUDIT_PATHS = "R",'
 _AUDIT_MODE_LINE = '  AUDIT_MODE  = "blocking",'
 _SOURCE_DIRS = 'SOURCE_DIRS <- c("R")'
-_MEMBERS_EXAMPLE = "# members:\n#   - jpazevedo\n#   - kbarnes\n"
+_MEMBERS_EXAMPLE = "# members:\n#   - jdoe\n#   - kbarnes\n"
 _DEPOSIT_BLOCK = "{{deposit_block}}\n"
 
 
