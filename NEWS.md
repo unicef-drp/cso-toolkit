@@ -6,6 +6,57 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.19.1 (2026-12-23)
+
+The toolkit's default region release moves to the one of 22 December
+2026. `dw_groupings()` reads it in R, Python and Stata, and a new
+parity case checks that the three languages return the same table from
+the real release, fetched from GitHub. The new release replaces some
+groups, drops others and adds more (158 current groups become 177).
+That is the release's one change to what existing code returns: a
+project that names a group the new release no longer has must move to
+the group that replaces it, or keep the old release, as the migration
+note below says. Recording a parity certificate now needs read access
+to the private release repository.
+
+### Migration notes
+
+- **Projects that name a region group:** check that each group code
+  they use is still in the release of 22 December 2026. If one is not,
+  move to the group that replaces it, or keep the release of 7 November
+  2026 by pinning its commit, `efc7276f0592ef857caa4b2abd4cea10ff0d8c7f`,
+  as the `dw_groupings()` entry under Changed says. In Stata the old
+  release also needs its provenance record.
+
+### Added
+
+- **A live parity case for `dw_groupings()`.** Parity case
+  `region_map_live` reads the real region release, not a synthetic
+  file. R and Python fetch the toolkit's default release from GitHub,
+  as `dw_groupings()` does outside reviewer mode; Stata does not fetch,
+  so its driver fetches the commit of Stata's own pin, and Stata reads
+  it in reviewer mode. All three check the release's SHA-256 and must
+  return the same full table, row by row. It is the harness's first
+  case that needs the network: recording a certificate now needs read
+  access to the private release repository (the parity chapter says
+  how). No expected table is committed. If the three languages' pins
+  differ, the case fails.
+
+### Changed
+
+- **`dw_groupings()` reads the region release of 22 December 2026 by
+  default (PR #526).** R, Python and Stata pin commit `bcb388c` of the
+  Country and Region Metadata release in place of the release of
+  7 November 2026, and check its SHA-256 on every read; R and Python
+  still recognise the old release by its recorded SHA-256. The new
+  release changes the groups: some are replaced, some dropped and
+  others added (158 current groups become 177), so a group code a
+  project uses may no longer exist. Such a project can keep the old
+  release by pinning its commit (`options(dw.grouping_ref = ...)` in R,
+  `dw_grouping_ref` in Python, `$dw_grouping_ref` in Stata); in Stata
+  the old release then needs its provenance record, since Stata records
+  only its default release.
+
 ## v0.19.0 (2026-12-23)
 
 The register's files can sit where the repository wants them, and

@@ -125,6 +125,8 @@ The same cases, read the other way: for each public function, the cases whose `s
 
 It then commits the file on its own, with the message `Parity certificate <hash>`.
 
+**One case needs the network.** `region_map_live` fetches the toolkit's default region release from GitHub, so recording a certificate also needs read access to the private repository `unicef-drp/Country-and-Region-Metadata-API-DB`: the GitHub CLI signed in, or a token in `GH_TOKEN`, `GITHUB_TOKEN` or `GITHUB_PAT`. Without it the case errors and no certificate is written. Every other case runs offline.
+
 **The name is a content hash:** SHA-256 over the git trees, at `HEAD`, of the eight certified paths:
 - `r/R`, `python/src` and `stata/src`, the three implementations;
 - `stata/tests`, Stata's own suites;

@@ -1901,6 +1901,29 @@ def region_map(cid: str) -> None:
         plain()
 
 
+def region_map_live(cid: str) -> None:
+    """Live: the toolkit's default release, fetched from GitHub into an empty store.
+
+    Outside reviewer mode, dw_groupings() fetches it, checks its SHA-256 and
+    freezes it. Needs the network and read access to the private release repository.
+    """
+    d = _fresh(cid).resolve()
+    groupings = importlib.import_module("cso_toolkit.dw_groupings")
+    plain()
+    try:
+        state.configure(dw_frozen_root=str(d / "_frozen"), dw_grouping_ref=None)
+        x = m.dw_groupings(verbose=False)
+        frozen = (d / "_frozen" / "raw.githubusercontent.com" / "unicef-drp"
+                  / "Country-and-Region-Metadata-API-DB" / groupings._DEFAULT_REF / "country_region.csv")
+        if not frozen.is_file():
+            raise RuntimeError(f"region_map_live: dw_groupings() returned without freezing the release at {frozen}")
+        x = x.assign(derived=x["derived"].astype(int))
+        out_csv(x[["GROUPING", "GROUP", "GROUP_NAME", "REF_AREA", "REF_AREA_NAME", "derived"]], cid)
+    finally:
+        state.configure(dw_frozen_root=None, dw_grouping_ref=None)
+        plain()
+
+
 def regions_append(cid: str) -> None:
     d = _fresh(cid).resolve()
     (d / "_apis" / "wb").mkdir(parents=True)
@@ -1988,6 +2011,7 @@ CASES = {
     "verbosity_options": verbosity_options,
     "publish_dry_run": publish_dry_run,
     "region_map": region_map,
+    "region_map_live": region_map_live,
     "regions_append": regions_append,
     "regions_not_a_frame": regions_not_a_frame,
     "mkdir_nested": mkdir_nested,

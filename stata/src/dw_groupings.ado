@@ -28,7 +28,7 @@
 * sha256 of its .provenance.json, which it must have.
 *
 * ref() is the full commit hash (40 hexadecimal characters); the default is
-* $dw_grouping_ref, else the toolkit's release of 7 November 2026.
+* $dw_grouping_ref, else the toolkit's release of 22 December 2026.
 * groupings() keeps the groupings named; an unknown one stops. Only the
 * rows marked is_latest = True are read. REF_AREA_NAME is the file's
 * unicef_country_name, one per country over the whole file (the first in
@@ -52,9 +52,9 @@ program define   dw_groupings, rclass
     local fn "dw_groupings"
     local repo "unicef-drp/Country-and-Region-Metadata-API-DB"
     local file "country_region.csv"
-    local known_ref "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
-    local known_sha "74a5512441d7e2b7d6c2402ed978fbe30ea71f8894eaa2a9701a2f8ed6a928bd"
-    local known_date "2026-11-07"
+    local known_ref "bcb388cbb101b21ae555e6a2222f6b1fefae6564"
+    local known_sha "d9934a4bfab107da38fc834dded06f0d70ccadbf79261bdbe178eb85b94037ca"
+    local known_date "2026-12-22"
     local cols "is_latest unicef_root_code unicef_aggregate_code country_iso3 native_aggregate_name native_country_name unicef_country_name"
 
     if `"`ref'"' == "" local ref `"$dw_grouping_ref"'

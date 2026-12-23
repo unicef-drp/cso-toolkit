@@ -57,7 +57,7 @@ countries in every output.
 }
 \details{
 The map is read from `country_region.csv` at a pinned commit of the
-release repository.  The default is the release of 7 November 2026, and
+release repository.  The default is the release of 22 December 2026, and
 its SHA-256, recorded in the toolkit, is checked on every read.  A file
 of another commit is checked on every read against the `sha256` of its
 provenance record, and is refused when it has none.  The file is kept
