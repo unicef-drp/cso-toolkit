@@ -38,6 +38,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `compare_missing_key` check all three languages, and example A's
   Stata twin checks its keys with `dw_isid`, as its R and Python twins
   do. The IO chapter, Appendix C and the three help files say so.
+- **Examples show a placeholder instead of a real login name (#261).**
+  The comment examples in the R, Python and Stata source, the three
+  copies of the `cso_project.yml` template, the `members:` example that
+  `create_research_project()` writes in all three languages, the help
+  for `dw_profile_create()`, two notes in `docs/` and the paths in one R
+  test now show `jdoe` where they showed the maintainer's login.
+  Projects that vendor the toolkit had copied these lines; projects
+  created from now on get the placeholder. What the toolkit records is
+  unchanged: sidecars and the manifest still record the login name until
+  the settable identity of #261 lands.
 
 ## v0.18.0 (2026-12-22)
 
