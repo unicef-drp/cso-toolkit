@@ -347,6 +347,25 @@ cases <- list(
 		), id)
 	},
 
+	# Live: the toolkit's default release, fetched from GitHub into an empty
+	# frozen-file store (outside reviewer mode, so dw_groupings() fetches it,
+	# checks its SHA-256 and freezes it). Needs the network and read access to
+	# the private release repository.
+	region_map_live = function(id) {
+		d <- .cert_fresh(id)
+		plain()
+		old <- options(dw.grouping_ref = NULL)
+		on.exit({options(old); set_state(dw_frozen_root = NULL); plain()})
+		set_state(dw_frozen_root = file.path(d, "_frozen"))
+		m <- as.data.frame(dw_groupings(verbose = FALSE))
+		frozen <- file.path(d, "_frozen", "raw.githubusercontent.com", "unicef-drp",
+		                    "Country-and-Region-Metadata-API-DB", .DW_GROUPING_REF, "country_region.csv")
+		if (!file.exists(frozen))
+			stop("region_map_live: dw_groupings() returned without freezing the release at ", frozen)
+		m$derived <- as.integer(m$derived)
+		out_csv(m[, c("GROUPING", "GROUP", "GROUP_NAME", "REF_AREA", "REF_AREA_NAME", "derived")], id)
+	},
+
 	regions_append = function(id) {
 		d <- .cert_fresh(id)
 		dir.create(file.path(d, "_apis", "wb"), recursive = TRUE)
