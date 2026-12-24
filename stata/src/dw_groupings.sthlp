@@ -43,7 +43,7 @@ Only the rows marked {bf:is_latest = True} are read. {cmd:REF_AREA_NAME} is the 
 {title:Examples}
 
 {phang}{cmd:. dw_groupings}{p_end}
-{phang}{cmd:. dw_groupings, groupings(UNICEF_REP_REG_GLOBAL)}{p_end}
+{phang}{cmd:. dw_groupings, groupings(WB_INCOME)}{p_end}
 {phang}{cmd:. tabulate GROUP}{p_end}
 
 {marker stored_results}{...}

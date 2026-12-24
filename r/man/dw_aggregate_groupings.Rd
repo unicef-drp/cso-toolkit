@@ -33,7 +33,7 @@ treated as an existing column in `data`.}
 [dw_aggregate_data_v2()].  Default `"weighted_mean"`.}
 
 \item{groupings}{Character vector of grouping codes to aggregate to
-(for example `"UNICEF_REP_REG_GLOBAL"`), or `NULL` (default) for
+(for example `"WB_INCOME"`), or `NULL` (default) for
 every grouping of the release.  See [dw_groupings()].}
 
 \item{by}{Character vector.  Columns of `data` that survive the
@@ -130,8 +130,8 @@ rm(dw_frozen_root)
 # With the default release and World Bank population weights
 national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 enriched <- dw_aggregate_groupings(national, value = "OBS_VALUE")
-unicef <- dw_aggregate_groupings(national, value = "OBS_VALUE",
-                                 groupings = "UNICEF_REP_REG_GLOBAL")
+income <- dw_aggregate_groupings(national, value = "OBS_VALUE",
+                                 groupings = "WB_INCOME")
 }
 }
 \seealso{

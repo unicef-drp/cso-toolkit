@@ -50,7 +50,7 @@ The weight is World Bank population by default, as in R and Python: {cmd:weight(
 {phang}{cmd:. gen TIME_PERIOD = 2020}{p_end}
 {phang}{cmd:. gen value = real(word("10 20 30", _n))}{p_end}
 {phang}{cmd:. gen w = real(word("1 3 2", _n))}{p_end}
-{phang}{cmd:. dw_aggregate_groupings, value(value) weight(w) groupings(UNICEF_REP_REG_GLOBAL)}{p_end}
+{phang}{cmd:. dw_aggregate_groupings, value(value) weight(w) groupings(WB_INCOME)}{p_end}
 {phang}{cmd:. list}{p_end}
 
 {marker stored_results}{...}

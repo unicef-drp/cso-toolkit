@@ -288,9 +288,9 @@ foreach part in _frozen raw.githubusercontent.com unicef-drp Country-and-Region-
 tempname fh
 file open `fh' using "`fz'/country_region.csv", write text replace
 file write `fh' "is_latest,unicef_root_code,unicef_aggregate_code,country_iso3,native_aggregate_name,native_country_name,unicef_country_name" _n
-file write `fh' "True,UNICEF_REP_REG_GLOBAL,UNICEF_ESA,AAA,Eastern and Southern Africa,Alpha,Alpha" _n
-file write `fh' "True,UNICEF_REP_REG_GLOBAL,UNICEF_ESA,BBB,Eastern and Southern Africa,Beta,Beta" _n
-file write `fh' "True,UNICEF_REP_REG_GLOBAL,UNICEF_WCA,CCC,West and Central Africa,Gamma,Gamma" _n
+file write `fh' "True,WB_INCOME,WB_HI,AAA,High income,Alpha,Alpha" _n
+file write `fh' "True,WB_INCOME,WB_HI,BBB,High income,Beta,Beta" _n
+file write `fh' "True,WB_INCOME,WB_LI,CCC,Low income,Gamma,Gamma" _n
 file close `fh'
 _dw_sha256 using "`fz'/country_region.csv"
 file open `fh' using "`fz'/country_region.csv.provenance.json", write text replace
@@ -299,8 +299,8 @@ file close `fh'
 global dw_frozen_root "`d'/_frozen"
 global dw_grouping_ref "`ref'"
 dw_groupings
-assert _N == 3 & GROUP[1] == "UNICEF_ESA" & REF_AREA_NAME[3] == "Gamma"
-dw_groupings, groupings(UNICEF_REP_REG_GLOBAL)
+assert _N == 3 & GROUP[1] == "WB_HI" & REF_AREA_NAME[3] == "Gamma"
+dw_groupings, groupings(WB_INCOME)
 tabulate GROUP
 assert r(r) == 2
 clear
@@ -310,9 +310,9 @@ gen str1 INDICATOR = "X"
 gen TIME_PERIOD = 2020
 gen value = real(word("10 20 30", _n))
 gen w = real(word("1 3 2", _n))
-dw_aggregate_groupings, value(value) weight(w) groupings(UNICEF_REP_REG_GLOBAL)
+dw_aggregate_groupings, value(value) weight(w) groupings(WB_INCOME)
 list
-assert _N == 5 & REF_AREA[4] == "UNICEF_ESA" & value[4] == 17.5 & REF_AREA[5] == "UNICEF_WCA" & value[5] == 30
+assert _N == 5 & REF_AREA[4] == "WB_HI" & value[4] == 17.5 & REF_AREA[5] == "WB_LI" & value[5] == 30
 global dw_frozen_root ""
 global dw_grouping_ref ""
 

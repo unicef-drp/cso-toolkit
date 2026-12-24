@@ -15,7 +15,7 @@ dw_groupings(
 }
 \arguments{
 \item{groupings}{Character vector of grouping codes to keep (for
-example `"UNICEF_REP_REG_GLOBAL"`), or `NULL` (default) for every
+example `"WB_INCOME"`), or `NULL` (default) for every
 grouping.}
 
 \item{ref}{Character.  Full commit hash (40 hexadecimal characters) of
@@ -130,7 +130,7 @@ rm(dw_frozen_root)
 \dontrun{
 # With the default release
 map <- dw_groupings()                              # every grouping
-unicef <- dw_groupings("UNICEF_REP_REG_GLOBAL")    # one grouping
+income <- dw_groupings("WB_INCOME")                # one grouping
 as_released <- dw_groupings(derive = FALSE)        # without the derived rows
 }
 }
