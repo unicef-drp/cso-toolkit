@@ -6,6 +6,33 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.19.2 (2026-12-24)
+
+Two options for the indicator register, both in R: the folders the
+toolkit reads and writes can sit together in a `_system/` folder, and
+`dw_indicator_register(write = TRUE)` can write a comparison table for
+each sector. A metadata folder that uses neither gives the same register
+and the same generated tables as before, and needs no change.
+
+### Added
+
+- **`dw_indicator_register()`: `register/` and `generated/` can sit in a
+  `_system/` folder** (R). A metadata folder that also holds a folder per
+  sector can keep what the toolkit reads and writes in one place, so that
+  only the sectors' folders are beside it. There is nothing to set: the
+  schema is looked for at `register/_schema.yml`, then at
+  `_system/register/_schema.yml`, and one in each place stops the call.
+  Paths in the schema stay relative to the metadata folder.
+  `dw_indicator_register_seed()` and `dw_run()` follow. A register in
+  `register/` is read as before.
+- **`dw_indicator_register()`: a comparison table for each sector** (R).
+  With `compare: "{sector}/compare_with_sources.csv"` under the schema's
+  `layout:`, `write = TRUE` also writes one table per sector, with a row
+  for each indicator and each published column a field is compared with,
+  whatever the result: the register's value, the published one, and whether they agree.
+  `downstream_differences.csv` has only the rows that differ, for all
+  sectors. Without the key nothing more is written.
+
 ## v0.19.1 (2026-12-23)
 
 The toolkit's default region release moves to the one of 22 December
