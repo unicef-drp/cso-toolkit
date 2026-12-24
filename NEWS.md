@@ -6,6 +6,14 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.19.2 (2026-12-24)
+
+Two options for the indicator register, both in R: the folders the
+toolkit reads and writes can sit together in a `_system/` folder, and
+`dw_indicator_register(write = TRUE)` can write a comparison table for
+each sector. A metadata folder that uses neither gives the same register
+and the same generated tables as before, and needs no change.
+
 ### Added
 
 - **`dw_indicator_register()`: `register/` and `generated/` can sit in a
