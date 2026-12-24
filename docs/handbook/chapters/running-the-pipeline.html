@@ -852,7 +852,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="the-indicator-register-and-the-run" class="level2" data-number="11.8">
 <h2 data-number="11.8" class="anchored" data-anchor-id="the-indicator-register-and-the-run"><span class="header-section-number">11.8</span> The indicator register and the run</h2>
-<p>The indicator register (<a href="../chapters/indicator-register.html">The indicator register</a>) sits next to the plan: <code>register/</code> in the plan’s folder. When it is there, <code>dw_run()</code> reads it with the plan before anything runs; a plan with no <code>register/</code> beside it runs on the plan alone.</p>
+<p>The indicator register (<a href="../chapters/indicator-register.html">The indicator register</a>) sits next to the plan: <code>register/</code> in the plan’s folder, or in its <code>_system/</code>. When it is there, <code>dw_run()</code> reads it with the plan before anything runs; a plan with neither runs on the plan alone.</p>
 <ul>
 <li><strong>Its findings warn.</strong> Each kind of finding is one warning, in the <code>[cso_toolkit.dw_run]</code> envelope, with the first five findings, their file and line, and what to do. The run goes on.</li>
 <li><strong>A kind that stops.</strong> A kind that the schema’s <code>enforcement:</code> sets to <code>error</code> stops the run before its first step, with one error of class <code>dw_register_error</code> that carries the findings and says that nothing was run. <code>strict = TRUE</code> does the same for every kind, for one call. A broken schema always stops.</li>
