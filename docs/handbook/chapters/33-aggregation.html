@@ -630,8 +630,8 @@ window.Quarto = {
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Every grouping</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>map <span class="ot">&lt;-</span> <span class="fu">dw_groupings</span>()</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># The UNICEF reporting regions only</span></span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>unicef <span class="ot">&lt;-</span> <span class="fu">dw_groupings</span>(<span class="st">"UNICEF_REP_REG_GLOBAL"</span>)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># The World Bank income groups only</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>income <span class="ot">&lt;-</span> <span class="fu">dw_groupings</span>(<span class="st">"WB_INCOME"</span>)</span>
 <span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="co"># The release as published, without the derived rows</span></span>
 <span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>as_released <span class="ot">&lt;-</span> <span class="fu">dw_groupings</span>(<span class="at">derive =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -640,13 +640,13 @@ window.Quarto = {
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> dw_groupings</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>groupings_map <span class="op">=</span> dw_groupings()</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>unicef <span class="op">=</span> dw_groupings(<span class="st">"UNICEF_REP_REG_GLOBAL"</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>income <span class="op">=</span> dw_groupings(<span class="st">"WB_INCOME"</span>)</span>
 <span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>as_released <span class="op">=</span> dw_groupings(derive<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-3-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-3-3-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>* Like the R and Python calls, each replaces the <span class="kw">data</span> <span class="kw">in</span> <span class="dv">memory</span> with the map</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>dw_groupings</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>dw_groupings, groupings(UNICEF_REP_REG_GLOBAL)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>dw_groupings, groupings(WB_INCOME)</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>dw_groupings, noderive</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
@@ -921,8 +921,8 @@ window.Quarto = {
 <span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Add a population-weighted row for every group of every grouping</span></span>
 <span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>enriched <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(national, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>)</span>
 <span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="co"># The UNICEF reporting regions only</span></span>
-<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>unicef <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(national, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>, <span class="at">groupings =</span> <span class="st">"UNICEF_REP_REG_GLOBAL"</span>)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="co"># The World Bank income groups only</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>income <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(national, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>, <span class="at">groupings =</span> <span class="st">"WB_INCOME"</span>)</span>
 <span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Or weight by a sector-specific column already in the data</span></span>
 <span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>alt <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(national, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>, <span class="at">weight =</span> <span class="st">"births_under5"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -932,7 +932,7 @@ window.Quarto = {
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>national <span class="op">=</span> dw_use(name<span class="op">=</span><span class="st">"dw_ed_edu.csv"</span>, sector<span class="op">=</span><span class="st">"ed"</span>, kind<span class="op">=</span><span class="st">"wrk"</span>)</span>
 <span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>enriched <span class="op">=</span> dw_aggregate_groupings(national, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>)</span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>unicef <span class="op">=</span> dw_aggregate_groupings(national, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>, groupings<span class="op">=</span><span class="st">"UNICEF_REP_REG_GLOBAL"</span>)</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>income <span class="op">=</span> dw_aggregate_groupings(national, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>, groupings<span class="op">=</span><span class="st">"WB_INCOME"</span>)</span>
 <span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>alt <span class="op">=</span> dw_aggregate_groupings(national, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>, weight<span class="op">=</span><span class="st">"births_under5"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-5-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-5-3-tab">
@@ -940,7 +940,7 @@ window.Quarto = {
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>* The <span class="kw">default</span> <span class="kw">weight</span> is the cached World Bank population (dw_pop)</span>
 <span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>dw_aggregate_groupings, <span class="ot">value</span>(OBS_VALUE)</span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>dw_aggregate_groupings, <span class="ot">value</span>(OBS_VALUE) groupings(UNICEF_REP_REG_GLOBAL)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>dw_aggregate_groupings, <span class="ot">value</span>(OBS_VALUE) groupings(WB_INCOME)</span>
 <span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>dw_aggregate_groupings, <span class="ot">value</span>(OBS_VALUE) <span class="kw">weight</span>(births_under5)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
