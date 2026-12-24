@@ -20,8 +20,8 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 - **`dw_indicator_register()`: a comparison table for each sector** (R).
   With `compare: "{sector}/compare_with_sources.csv"` under the schema's
   `layout:`, `write = TRUE` also writes one table per sector, with a row
-  for each indicator and compared field, whatever the result: the
-  register's value, the published one, and whether they agree.
+  for each indicator and each published column a field is compared with,
+  whatever the result: the register's value, the published one, and whether they agree.
   `downstream_differences.csv` has only the rows that differ, for all
   sectors. Without the key nothing more is written.
 

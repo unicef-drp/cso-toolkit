@@ -1159,9 +1159,50 @@ test_that("the layout's compare gives each sector a table of every compared fiel
 	expect_identical(all$INDICATOR, x$differences$INDICATOR)
 	expect_identical(all$FIELD, x$differences$FIELD)
 	expect_identical(all$RESULT, x$differences$DIFFERENCE)
+	expect_identical(sub("[.].*", "", all$TARGET), x$differences$TARGET)
+	expect_identical(all$REGISTER_VALUE, x$differences$REGISTER_VALUE)
+	expect_identical(all$TARGET_VALUE, x$differences$TARGET_VALUE)
+	# A sector's whole table, as written
+	expect_identical(read_file(d, "_system/aa/compare_with_sources.csv"), c(
+		"INDICATOR,FIELD,TARGET,REGISTER_VALUE,TARGET_VALUE,RESULT",
+		'AA_NEW,name,codelist.INDICATOR_NAME,,,not published',
+		'AA_NEW,production.aggregation.method,rdm.aggregation_method,,,not published',
+		'AA_NEW,metadata.definition,rdm.definition,,,not published',
+		'AA_NEW,rbm.sp_indicator,rdm.sp_indicator,,,not published',
+		'AA_NEW,flags.is_sdg,rdm.is_sdg,,,not published',
+		'AA_OLD,name,codelist.INDICATOR_NAME,"Example indicator, old","Example indicator, old",same',
+		'AA_OLD,production.aggregation.method,rdm.aggregation_method,,,not set',
+		'AA_OLD,metadata.definition,rdm.definition,,,not set',
+		'AA_OLD,rbm.sp_indicator,rdm.sp_indicator,,,not set',
+		'AA_OLD,flags.is_sdg,rdm.is_sdg,,,not set',
+		'AA_ONE,name,codelist.INDICATOR_NAME,Example indicator one,Example indicator one,same',
+		'AA_ONE,production.aggregation.method,rdm.aggregation_method,Weighted average,Weighted average,same',
+		'AA_ONE,metadata.definition,rdm.definition,"Share of the example population with the example characteristic, measured in the example survey.",Share of the example population with the example...,cut short',
+		'AA_ONE,rbm.sp_indicator,rdm.sp_indicator,2.2,2.2,same',
+		'AA_ONE,flags.is_sdg,rdm.is_sdg,true,true,same',
+		'AA_TWO,name,codelist.INDICATOR_NAME,Example indicator two,Example indicator two,same',
+		'AA_TWO,production.aggregation.method,rdm.aggregation_method,,,not set',
+		'AA_TWO,metadata.definition,rdm.definition,,,not set',
+		'AA_TWO,rbm.sp_indicator,rdm.sp_indicator,1.10,1.10,same',
+		'AA_TWO,flags.is_sdg,rdm.is_sdg,false,false,same'))
 	one <- do.call(rbind, tab)
 	expect_true("cut short" %in% one$RESULT[one$INDICATOR == "AA_ONE"])
 	expect_true(all(one$RESULT[one$INDICATOR == "AA_NEW"] == "not published"))
+	# A sector whose master is gone: its table is reported, one put away is not
+	d2 <- local_register()
+	add_field(d2, c("layout:", "  compare: \"{sector}/c.csv\""))
+	reg_read(d2, write = TRUE)
+	put_file(d2, "_old/c.csv", read_file(d2, "bb/c.csv"))
+	put_file(d2, "zz/c.csv", "not,a,comparison")
+	unlink(file.path(d2, "register", "bb.yml"))
+	reg_read(d2, write = TRUE)
+	f <- kind_of(reg_read(d2), "generated")
+	expect_identical(f$file, "bb/c.csv")
+	expect_match(f$message, "bb/c.csv is a comparison table, but there is no sector master register/bb.yml", fixed = TRUE)
+	w <- testthat::capture_warnings(dw_indicator_register(d2, verbose = FALSE))
+	expect_match(w[grepl("bb/c.csv", w, fixed = TRUE)], "delete a table that has no sector, then commit the tables", fixed = TRUE)
+	put_file(d2, "register/bb.yml", "indicators: [")
+	expect_identical(nrow(kind_of(reg_read(d2), "generated")[kind_of(reg_read(d2), "generated")$file == "bb/c.csv", ]), 0L)
 	# Up to date, then out of date
 	expect_identical(unname(reg_read(d)$counts["generated"]), 0L)
 	put_file(d, "_system/aa/compare_with_sources.csv", c(paste(.dw_reg_compare_cols, collapse = ","), "x,x,x,x,x,x"))
@@ -1182,7 +1223,29 @@ test_that("compare never writes over another file, and a wrong template is a bro
 	expect_identical(read_file(d, "bb/notes.csv"), c("mine", "1"))
 	expect_false(file.exists(file.path(d, "aa", "notes.csv")))
 	expect_false(dir.exists(file.path(d, "generated")))
+	# Also when the file has the name of one of the tables in generated/
+	d <- local_register()
+	add_field(d, c("layout:", "  compare: \"out/{sector}/indicator_register.csv\""))
+	put_file(d, "out/aa/indicator_register.csv", "mine")
+	expect_error(reg_read(d, write = TRUE), "out/aa/indicator_register.csv exists and is not a comparison table")
+	expect_identical(read_file(d, "out/aa/indicator_register.csv"), "mine")
+	d <- system_register(local_register())
+	put_file(d, "_system/register/_schema.yml", c(read_file(d, "_system/register/_schema.yml"), "layout:",
+	                                              "  compare: \"{sector}/downstream_differences.csv\""))
+	put_file(d, "aa/downstream_differences.csv", "mine")
+	expect_error(reg_read(d, write = TRUE), "aa/downstream_differences.csv exists and is not a comparison table")
+	expect_identical(read_file(d, "aa/downstream_differences.csv"), "mine")
+	# A folder there, or an emptied table
+	d <- local_register()
+	add_field(d, c("layout:", "  compare: \"{sector}/c.csv\""))
+	dir.create(file.path(d, "aa", "c.csv"), recursive = TRUE)
+	expect_error(reg_read(d, write = TRUE), "[cso_toolkit.dw_indicator_register]", fixed = TRUE)
+	unlink(file.path(d, "aa"), recursive = TRUE)
+	dir.create(file.path(d, "aa"))
+	file.create(file.path(d, "aa", "c.csv"))
+	expect_error(reg_read(d, write = TRUE), "a comparison table that was damaged .*, delete it")
 	for (cs in list(
+		list("Generated/{sector}_register.csv", "`compare` matches generated/indicator_register.csv too"),
 		list("compare.csv", "`compare` must have {sector} once"),
 		list("{sector}/{code}.csv", "`compare` must not have {code}"),
 		list("{sector}/compare.yml", "`compare` must end in .csv"),

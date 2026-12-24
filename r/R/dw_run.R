@@ -31,7 +31,7 @@
 # a later source() of a step never inherits a selection.
 #
 # The indicator register (dw_indicator_register.R) sits next to the plan:
-# register/ in the plan's folder. When it is there, dw_run() reads it with
+# register/ in the plan's folder, or in its _system/. When it is there, dw_run() reads it with
 # the plan before anything runs and raises its findings, by kind, with the
 # plan-against-register rules (plan_register): each kind warns, unless the
 # schema's `enforcement:` sets it to error, or strict = TRUE makes every kind
@@ -612,8 +612,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 
 #' Read the indicator register next to the plan, and raise its findings
 #'
-#' The register is `register/` in the plan's folder (#462, plan section
-#' 3.1); a plan with no `register/` beside it runs on the plan alone. A
+#' The register is `register/` in the plan's folder, or in its `_system/`
+#' (#462, plan section 3.1); a plan with neither runs on the plan alone. A
 #' broken schema stops the call, whatever the action. The findings are
 #' raised for `export` and `plan`, the validation before a run (plan
 #' section 3.9): one warning per kind that warns, then one error, of class
@@ -800,7 +800,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 						.dw_run_stop(sprintf("%s is not a per-indicator script in the run plan, so dw_run() cannot tell which node makes it; nothing was run.", code),
 						             lines = sprintf("nodes whose steps read dw_run_indicators() (selects: indicators): %s",
 						                             if (length(sel_nodes)) paste(sel_nodes, collapse = ", ") else "none"),
-						             why = "a code that a node's shared steps make is found through the indicator register next to the plan, and the plan's folder has no register/; without one, name the node.",
+						             why = "a code that a node's shared steps make is found through the indicator register next to the plan, and the plan's folder has no register/, nor has its _system/; without one, name the node.",
 						             fix = sprintf("name its node: dw_run(sector = \"<sector>\", indicator = \"%s\"), or add it to the plan as a per-indicator script.", code))
 					}
 					.dw_run_stop(sprintf("%s is not a per-indicator script in the run plan, nor a code of the indicator register, so dw_run() cannot tell which node makes it; nothing was run.", code),
@@ -1799,9 +1799,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   that stops.
 #'
 #' @section The indicator register:
-#' When the plan's folder holds `register/`, the indicator register that
+#' When the plan's folder, or its `_system/`, holds `register/`, the
+#' indicator register that
 #' [dw_indicator_register()] reads, `dw_run()` reads it too, before anything
-#' runs; a plan with no `register/` beside it runs on the plan alone. Each
+#' runs; a plan with neither runs on the plan alone. Each
 #' kind of finding is a warning, one per kind, unless the schema's
 #' `enforcement:` sets the kind to `error`, or `strict = TRUE` makes every
 #' kind an error for this call: then the run stops before it starts, with

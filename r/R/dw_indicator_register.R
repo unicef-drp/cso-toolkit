@@ -326,7 +326,8 @@
 		}
 		if (!is.null(l[["compare"]])) {
 			own <- paste0(base, "generated/", .dw_reg_table_names)
-			hit <- own[grepl(rx_of(as.character(l[["compare"]])), own)]
+			# In any case: on Windows and macOS, Generated/ is generated/
+			hit <- own[grepl(rx_of(as.character(l[["compare"]])), own, ignore.case = TRUE)]
 			if (length(hit)) {
 				p <- c(p, sprintf("layout: `compare` matches %s too, which the register writes itself; give the comparison tables a folder or a file name of their own",
 				                  paste(hit, collapse = " and ")))
@@ -721,7 +722,7 @@
 	if (!is.null(lay$compare) && !length(p)) {
 		tpl <- strsplit(lay$compare, "{sector}", fixed = TRUE)[[1]]
 		rx <- paste0("^", paste(.dw_reg_rx_escape(c(tpl, "")[1:2]), collapse = "[^/]+"), "$")
-		for (rf in refs) if (grepl(rx, rf$file)) {
+		for (rf in refs) if (grepl(rx, rf$file, ignore.case = TRUE)) {
 			p <- c(p, sprintf("layout: `compare` matches %s too, which is the reference `%s`; give the comparison tables a folder or a file name of their own", rf$file, rf$name))
 		}
 	}
@@ -1560,7 +1561,7 @@
 				ref <- sch$references[[rc[1]]]
 				j <- match(code, ref$table[[ref$key]])
 				# A pending code is not published yet: no copy to compare with.
-				seen <- function(tv, result) every[[length(every) + 1L]] <<- c(code, s, f$path, rc[1], rv, tv, result)
+				seen <- function(tv, result) every[[length(every) + 1L]] <<- c(code, s, f$path, paste(rc, collapse = "."), rv, tv, result)
 				if (is.na(j) && identical(reg$status[i], "pending")) { seen("", "not published"); next }
 				tv <- if (is.na(j)) "" else ref$table[[rc[2]]][j]
 				where <- sprintf("%s.%s", rc[1], rc[2])
@@ -1966,9 +1967,12 @@
 #' generated: a committed table that does not match what the register makes
 #' @param tables The tables as text, named by their paths in the metadata
 #'   folder.
+#' @param sch The schema. When its layout has a `compare`, a comparison table
+#'   of a sector that has no master any more is reported too.
+#' @param sectors Every sector with a master, read or not.
 #' @keywords internal
 #' @noRd
-.dw_reg_check_generated <- function(dir, tables, col) {
+.dw_reg_check_generated <- function(dir, tables, col, sch = NULL, sectors = character(0)) {
 	for (rel in names(tables)) {
 		path <- file.path(dir, rel)
 		if (!file.exists(path)) {
@@ -1980,7 +1984,24 @@
 			.dw_reg_add(col, "generated", sprintf("%s is out of date: it does not match the register and reference/.", rel), file = rel)
 		}
 	}
+	if (!is.null(sch$layout$compare)) {
+		found <- .dw_reg_find(dir, sch$layout$compare)
+		# A sector never starts with _ : a table under such a folder was put away
+		found <- found[!found$sector %in% sectors & !startsWith(found$sector, "_"), , drop = FALSE]
+		for (i in seq_len(nrow(found))) if (.dw_reg_is_compare(file.path(dir, found$rel[i]))) {
+			.dw_reg_add(col, "generated", sprintf("%s is a comparison table, but there is no sector master %s: delete the table, or put the master back.",
+			                                      found$rel[i], .dw_reg_path(sch$layout, "master", found$sector[i])), file = found$rel[i])
+		}
+	}
 	invisible(NULL)
+}
+
+#' Is the file a sector's comparison table, by its header line?
+#' @keywords internal
+#' @noRd
+.dw_reg_is_compare <- function(path) {
+	!dir.exists(path) &&
+		identical(sub("\r$", "", readLines(path, n = 1L, warn = FALSE)), paste(.dw_reg_compare_cols, collapse = ","))
 }
 
 #' Write bytes to a file as they are
@@ -1997,13 +2018,13 @@
 #' @return The tables written, as paths in the metadata folder.
 #' @keywords internal
 #' @noRd
-.dw_reg_write_generated <- function(dir, tables, fn) {
+.dw_reg_write_generated <- function(dir, tables, fn, base = "") {
 	paths <- file.path(dir, names(tables))
 	# A comparison table goes where the schema's template says: never over a file that is not one
-	for (rel in names(tables)[!basename(names(tables)) %in% .dw_reg_table_names]) {
+	for (rel in setdiff(names(tables), paste0(base, "generated/", .dw_reg_table_names))) {
 		path <- file.path(dir, rel)
-		if (file.exists(path) && !identical(sub("\r$", "", readLines(path, n = 1L, warn = FALSE)), paste(.dw_reg_compare_cols, collapse = ","))) {
-			stop(sprintf("[cso_toolkit.%s] %s exists and is not a comparison table, so nothing was written.\n  Why: `layout: compare:` in the schema puts a sector's comparison table there, and writing it would replace the file.\n  Fix: give the comparison tables another file name in the schema, or move the file.", fn, path), call. = FALSE)
+		if (file.exists(path) && !.dw_reg_is_compare(path)) {
+			stop(sprintf("[cso_toolkit.%s] %s exists and is not a comparison table, so nothing was written.\n  Why: `layout: compare:` in the schema puts a sector's comparison table there, and writing it would replace the file.\n  Fix: give the comparison tables another file name in the schema, or move the file. If it is a comparison table that was damaged (emptied, or left with merge-conflict marks), delete it.", fn, path), call. = FALSE)
 		}
 	}
 	for (gdir in unique(dirname(paths))) {
@@ -2096,6 +2117,11 @@
 #' @noRd
 .dw_reg_block <- function(kind, f, stops, schema_file, base = "") {
 	txt <- .dw_reg_kind_text(kind, base)
+	# A sector's comparison table can be anywhere in the metadata folder
+	if (kind == "generated" && !all(startsWith(f$file, paste0(base, "generated/")))) {
+		txt[2] <- "the generated tables are committed, and must be what the register and reference/ make."
+		txt[3] <- "run dw_indicator_register(write = TRUE), delete a table that has no sector, then commit the tables."
+	}
 	n <- nrow(f)
 	shown <- utils::head(f, 5L)
 	# The file and line, unless the message starts with the file
@@ -2253,7 +2279,7 @@
 		"downstream_differences.csv" = .dw_reg_csv(diffs),
 		"register.schema.json" = .dw_reg_json_schema(sch))
 	files <- c(stats::setNames(tables, paste0(sch$base, "generated/", names(tables))), .dw_reg_compare_tables(sch, rd, down$all))
-	if (check_generated) .dw_reg_check_generated(dir, files, col)
+	if (check_generated) .dw_reg_check_generated(dir, files, col, sch, names(rd$sectors))
 	findings <- .dw_reg_findings(col, sch$enforcement, strict)
 	masters <- data.frame(sector = names(rd$sectors),
 	                      file = vapply(rd$sectors, function(s) s$file, "", USE.NAMES = FALSE),
@@ -2474,14 +2500,15 @@
 #'   published copies up to date from their rows;
 #' * a comparison table for each sector, only when the schema's `layout:` has a
 #'   `compare:` path, such as `"{sector}/compare_with_sources.csv"`: one row
-#'   per indicator and compared field, whatever the result, with `INDICATOR`,
-#'   `FIELD`, `TARGET`, `REGISTER_VALUE`, `TARGET_VALUE` and `RESULT`: `same`,
+#'   per indicator and column a field is compared with, whatever the result,
+#'   with `INDICATOR`, `FIELD`, `TARGET` (`<reference>.<column>`), `REGISTER_VALUE`, `TARGET_VALUE` and `RESULT`: `same`,
 #'   `differs`, `register only`, `target only`, `not set` (in neither), `cut
 #'   short` (the reference's text is cut, and the register's starts with what
 #'   is left) or `not published` (a `pending` code the reference does not have
 #'   yet). A sector's owners see there, side by side, what they wrote and what
 #'   is published. It is written and checked like the tables in `generated/`,
-#'   and never over a file that is not a comparison table;
+#'   and never over a file that is not a comparison table; the table of a
+#'   sector that no longer has a master is a `generated` finding;
 #' * `register.schema.json`: a JSON Schema made from `_schema.yml`, for
 #'   editors. A first line
 #'   `# yaml-language-server: $schema=../generated/register.schema.json` in a
@@ -2625,7 +2652,7 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 	.dw_register_raise(x$findings, fn = fn, schema_file = x$schema$file, base = x$schema$base)
 	written <- character(0)
 	if (write) {
-		written <- .dw_reg_write_generated(dir, x$files, fn)
+		written <- .dw_reg_write_generated(dir, x$files, fn, x$schema$base)
 		.dw_msg(fn, if (length(written)) paste0("wrote ", paste(written, collapse = ", ")) else paste0(x$schema$base, "generated/ is up to date: nothing to write"),
 		        if (length(written) && length(written) < length(x$files)) sprintf("; %d unchanged", length(x$files) - length(written)) else "", v = v)
 	}
@@ -2803,6 +2830,9 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 #' starts with a header: the day, the reference and its record, and that the
 #' sector's owners keep the file from then on. Files are UTF-8 with LF line
 #' ends; the same register, reference and `date` give the same bytes.
+#'
+#' A register in the metadata folder's `_system/` is found there, as
+#' [dw_indicator_register()] finds it: the paths above are then in `_system/`.
 #'
 #' Run [dw_indicator_register()] with `write = TRUE` next: it checks the
 #' register with the new deep dives and rebuilds `generated/`.

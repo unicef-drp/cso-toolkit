@@ -260,7 +260,7 @@ The last three can appear together, framed by two rows of `!`. When R is not int
 
 ## The indicator register and the run {#the-indicator-register-and-the-run}
 
-The indicator register ([The indicator register](indicator-register.qmd)) sits next to the plan: `register/` in the plan's folder. When it is there, `dw_run()` reads it with the plan before anything runs; a plan with no `register/` beside it runs on the plan alone.
+The indicator register ([The indicator register](indicator-register.qmd)) sits next to the plan: `register/` in the plan's folder, or in its `_system/`. When it is there, `dw_run()` reads it with the plan before anything runs; a plan with neither runs on the plan alone.
 
 - **Its findings warn.** Each kind of finding is one warning, in the `[cso_toolkit.dw_run]` envelope, with the first five findings, their file and line, and what to do. The run goes on.
 - **A kind that stops.** A kind that the schema's `enforcement:` sets to `error` stops the run before its first step, with one error of class `dw_register_error` that carries the findings and says that nothing was run. `strict = TRUE` does the same for every kind, for one call. A broken schema always stops.

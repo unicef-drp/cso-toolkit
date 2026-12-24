@@ -202,13 +202,14 @@ number of \code{INDICATORS}, the number \code{FILLED} and their \code{SHARE};
 published copies up to date from their rows;
 \item a comparison table for each sector, only when the schema's \verb{layout:} has a
 \verb{compare:} path, such as \code{"{sector}/compare_with_sources.csv"}: one row
-per indicator and compared field, whatever the result, with \code{INDICATOR},
-\code{FIELD}, \code{TARGET}, \code{REGISTER_VALUE}, \code{TARGET_VALUE} and \code{RESULT}: \code{same},
+per indicator and column a field is compared with, whatever the result,
+with \code{INDICATOR}, \code{FIELD}, \code{TARGET} (\verb{<reference>.<column>}), \code{REGISTER_VALUE}, \code{TARGET_VALUE} and \code{RESULT}: \code{same},
 \code{differs}, \verb{register only}, \verb{target only}, \verb{not set} (in neither), \verb{cut short} (the reference's text is cut, and the register's starts with what
 is left) or \verb{not published} (a \code{pending} code the reference does not have
 yet). A sector's owners see there, side by side, what they wrote and what
 is published. It is written and checked like the tables in \verb{generated/},
-and never over a file that is not a comparison table;
+and never over a file that is not a comparison table; the table of a
+sector that no longer has a master is a \code{generated} finding;
 \item \code{register.schema.json}: a JSON Schema made from \verb{_schema.yml}, for
 editors. A first line
 \verb{# yaml-language-server: $schema=../generated/register.schema.json} in a
