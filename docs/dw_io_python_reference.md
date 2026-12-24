@@ -29,7 +29,7 @@ counterpart.
 | `dw_provenance_diff`  | Compares the sidecars of two runs and returns a `status`; writes nothing                    | Same                                                                                              |
 | `dw_collaboration`    | Returns `"single-producer"` or `"multi-producer"` from `cso_project.yml` (no file: single-producer); cached for the session | Same                                                 |
 | `dw_set_collaboration`| Writes `cso_project.yml` and, with `baseline=True`, adds a `baseline` object to existing sidecars | Raises `PermissionError`: the call writes                                                   |
-| `dw_toolkit_version`  | Returns the toolkit version, `"0.19.1"` in this release                                    | Same                                                                                              |
+| `dw_toolkit_version`  | Returns the toolkit version, `"0.19.2"` in this release                                    | Same                                                                                              |
 
 The package exports more than this file covers (`__all__` in
 [`python/src/__init__.py`](../python/src/__init__.py)); the API functions
