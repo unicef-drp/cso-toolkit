@@ -106,6 +106,9 @@ starts with a header: the day, the reference and its record, and that the
 sector's owners keep the file from then on. Files are UTF-8 with LF line
 ends; the same register, reference and \code{date} give the same bytes.
 
+A register in the metadata folder's \verb{_system/} is found there, as
+\code{\link[=dw_indicator_register]{dw_indicator_register()}} finds it: the paths above are then in \verb{_system/}.
+
 Run \code{\link[=dw_indicator_register]{dw_indicator_register()}} with \code{write = TRUE} next: it checks the
 register with the new deep dives and rebuilds \verb{generated/}.
 }

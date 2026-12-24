@@ -187,9 +187,10 @@ that stops.
 
 \section{The indicator register}{
 
-When the plan's folder holds \verb{register/}, the indicator register that
+When the plan's folder, or its \verb{_system/}, holds \verb{register/}, the
+indicator register that
 \code{\link[=dw_indicator_register]{dw_indicator_register()}} reads, \code{dw_run()} reads it too, before anything
-runs; a plan with no \verb{register/} beside it runs on the plan alone. Each
+runs; a plan with neither runs on the plan alone. Each
 kind of finding is a warning, one per kind, unless the schema's
 \verb{enforcement:} sets the kind to \code{error}, or \code{strict = TRUE} makes every
 kind an error for this call: then the run stops before it starts, with

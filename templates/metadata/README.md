@@ -97,6 +97,8 @@ a run unless the DW team makes a kind stop.
 The register is where these facts are kept and changed. RDM and the
 codelist publish copies. When your register and RDM differ, take your
 sector's rows of `downstream_differences.csv` and bring RDM up to date.
+If your schema's `layout:` has a `compare:` path, your sector also has a
+table of its own there, with every compared value, the same or not.
 
 ## Starting your deep dives from RDM
 

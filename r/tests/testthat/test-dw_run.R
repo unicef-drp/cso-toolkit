@@ -1107,6 +1107,23 @@ test_that("the register next to the plan: its findings warn and the run goes on;
 	expect_length(run(sector = "gn")$warnings, 0L)
 })
 
+test_that("the run reads a register in _system/ next to the plan, and names it there", {
+	root <- local_project()
+	put_register(root, masters = list(gn = .REG_GN_NO_NAME, cpd = .REG_CPD))
+	dir.create(file.path(root, "_system"))
+	for (f in c("register", "generated")) stopifnot(file.rename(file.path(root, f), file.path(root, "_system", f)))
+	suppressWarnings(dw_indicator_register(root, write = TRUE, verbose = FALSE))
+	res <- run(sector = "gn")
+	expect_length(res$warnings, 1L)
+	expect_match(res$warnings, "GN_B: `name` is required and is not set", fixed = TRUE)
+	expect_match(res$warnings, "under `enforcement:` in _system/register/_schema.yml", fixed = TRUE)
+	expect_error(run(sector = "gn", strict = TRUE), class = "dw_register_error")
+	# two registers: the run stops, and does not choose
+	dir.create(file.path(root, "register"))
+	writeLines(.REG_SCHEMA, file.path(root, "register", "_schema.yml"))
+	expect_error(run(sector = "gn"), "[cso_toolkit.dw_run] There are two registers", fixed = TRUE)
+})
+
 test_that("the run reads a register laid out by the schema's layout:", {
 	root <- local_project()
 	put_register(root)

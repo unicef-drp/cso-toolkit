@@ -46,9 +46,24 @@ layout:
   deep_dive: "{sector}/indicators/{code}.yml"   # the default: register/{sector}/{code}.yml
 ```
 
-The schema itself stays at `register/_schema.yml`, and `reference/` and `generated/` stay where they are. The check's findings name the files where they are. A master whose sector would start with `_` is not read, so `register/_schema.yml` is never a sector and neither is a folder such as `_archive/`; deep dives under such a folder are reported as having no master, as any deep dives without one are. The names a template fixes, such as `register.yml` or `indicators/`, are matched as they are spelled on every file system: Windows and macOS would open `register.yml` for `REGISTER.YML` and Linux would not, and the register must be the same on all three.
+The templates do not move the schema, `reference/` or `generated/`. The check's findings name the files where they are. A master whose sector would start with `_` is not read, so `register/_schema.yml` is never a sector and neither is a folder such as `_archive/`; deep dives under such a folder are reported as having no master, as any deep dives without one are. The names a template fixes, such as `register.yml` or `indicators/`, are matched as they are spelled on every file system: Windows and macOS would open `register.yml` for `REGISTER.YML` and Linux would not, and the register must be the same on all three.
 
 Quote each template, because an unquoted `{` starts a YAML map. Each must be a relative path ending in `.yml`, with `{sector}` once and, in the deep dive's file name, `{code}` once, in a different part of the path from `{sector}`. It must have no character that a file name cannot have on every system (`< > : " | ? *`), and it must not fit `register/_schema.yml` or `run_plan.yml`; the deep dive's must not fit a master's path either. A template that breaks one of these rules is a broken schema, which stops the call. Two templates can still fit one path for some sector's name; that file is read as the master, and a `register_files` finding says so. When a register moves to a new layout, move every file: one left in its old place is not read, and nothing reports it.
+
+### Keeping the shared files in `_system/`
+
+When the metadata folder has a folder for each sector, `register/` and `generated/` sit among them. They can be moved together into `_system/`:
+
+```
+<metadata folder>/
+  _system/
+    register/                  # the schema, and the masters unless the layout puts them elsewhere
+    generated/                 # written by the toolkit
+  reference/                   # or _system/reference/: the schema's `references:` say where
+  <sector>/                    # the sector's own files
+```
+
+There is nothing to set. The toolkit looks for the schema at `register/_schema.yml`, then at `_system/register/_schema.yml`. A schema in both places stops the call, because reading one would hide the other; an empty `register/` left behind does not matter. Every path in the schema stays relative to the metadata folder: a reference moved into `_system/reference/` is written `file: _system/reference/codelist.csv`. The default places of the masters and deep dives become `_system/register/<sector>.yml` and `_system/register/<sector>/<CODE>.yml`. After the move, change the `$schema=` line at the top of any file that is no longer the same number of folders away from `generated/`, then run `dw_indicator_register(write = TRUE)`. The run plan, `run_plan.yml`, stays in the metadata folder, not in `_system/`: `dw_run()` looks for the register from the plan's folder. If `generated/` was not moved with `register/`, the old one is left unread; delete it. Elsewhere this chapter writes `register/` and `generated/` for either place.
 
 ## A sector master
 
@@ -212,7 +227,7 @@ Everything about the register files is a **finding** of a kind. Every kind warns
 
 ## The generated tables
 
-Only `dw_indicator_register(write = TRUE)` writes, and only the four tables in `generated/`. They are committed, so that a pull request shows what changed: a new indicator's row, or a refreshed reference's differences.
+Only `dw_indicator_register(write = TRUE)` writes, and only the four tables in `generated/` and, when the layout asks for them, the sectors' comparison tables. They are committed, so that a pull request shows what changed: a new indicator's row, or a refreshed reference's differences.
 
 | Table | What it holds |
 |---|---|
@@ -222,6 +237,29 @@ Only `dw_indicator_register(write = TRUE)` writes, and only the four tables in `
 | `register.schema.json` | a JSON Schema made from `_schema.yml`, for editors |
 
 The tables are written UTF-8 with LF line ends by a plain writer, not `dw_save()`, which adds sidecars and can ask before overwriting. They are made from the register and `reference/` alone, sorted by code, with no date, user or path in them, so the same files always give the same bytes, on any computer. A table is rewritten only when its bytes change. Without `write = TRUE`, a committed table that is out of date is a `generated` finding.
+
+Git for Windows turns line ends into CRLF by default (`core.autocrlf`), and a fresh checkout would then report every table as out of date. Keep them LF in the `.gitattributes` at the root of the repository: `**/generated/** text eol=lf` and, for the comparison tables below, `**/compare_with_sources.csv text eol=lf`.
+
+**A comparison table for each sector.** `downstream_differences.csv` has every sector's differences in one file, and nothing on the values that agree. For a table each sector can open and read through, give the layout a third path, with `{sector}` once and ending in `.csv`:
+
+```yaml
+layout:
+  compare: "{sector}/compare_with_sources.csv"
+```
+
+`write = TRUE` then also writes that file for each sector: one row per indicator and column a field is compared with: `INDICATOR`, `FIELD`, `TARGET` (`<reference>.<column>`), `REGISTER_VALUE`, `TARGET_VALUE` and `RESULT`:
+
+| `RESULT` | What it means |
+|---|---|
+| `same` | the two agree, white space aside |
+| `differs` | both are set, and they differ |
+| `register only` | the published copy has no value |
+| `target only` | the register has no value |
+| `not set` | neither has one |
+| `cut short` | the published text is cut, and the register's starts with what is left of it |
+| `not published` | the code is `pending`, and the published copy does not have it yet |
+
+The table is checked with the others. It is never written over a file that is not a comparison table, and a sector whose master cannot be read keeps the table it has. When a sector's master is removed, its table is reported, for you to delete. A new `compare:` path leaves the old tables where they were: delete them too.
 
 **Help as you type.** With the YAML extension of VS Code, a first line `# yaml-language-server: $schema=../generated/register.schema.json` in a master (`../../` in a deep dive: as many `../` as the file is deep) gives each field's label and meaning, the lists of allowed values, and an error for a field that is not in the schema, as you type.
 

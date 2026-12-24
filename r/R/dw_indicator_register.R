@@ -15,6 +15,10 @@
 #                                 (the schema's `layout:` can put the masters
 #                                 and deep dives elsewhere, such as a folder
 #                                 per sector; the schema's own path is fixed)
+#   _system/                      optional: a folder that holds register/ and
+#                                 generated/ in place of the metadata folder,
+#                                 so that only the sectors' folders are beside
+#                                 it (.dw_reg_base())
 #   reference/                    frozen copies of outside sources (the
 #                                 codelist, the pending list, RDM), keyed by code
 #   generated/                    tables made from all of the above, written
@@ -91,6 +95,14 @@
 # sector and `{code}` for the indicator's code, which names the file.
 .dw_reg_layout_default <- list(master = "register/{sector}.yml", deep_dive = "register/{sector}/{code}.yml")
 .dw_reg_layout_keys <- c("master", "deep_dive")
+# The folder that may hold register/ and generated/ in place of the metadata
+# folder itself.
+.dw_reg_system <- "_system/"
+# The tables in generated/.
+.dw_reg_table_names <- c("indicator_register.csv", "metadata_completeness.csv", "downstream_differences.csv",
+                         "register.schema.json")
+# The columns of a sector's comparison table (the layout's `compare`).
+.dw_reg_compare_cols <- c("INDICATOR", "FIELD", "TARGET", "REGISTER_VALUE", "TARGET_VALUE", "RESULT")
 
 # ============================================================================
 # Small helpers
@@ -120,10 +132,41 @@
 #' @noRd
 .dw_reg_is_abs <- function(p) grepl("^(/|\\\\|[A-Za-z]:[/\\\\]|~)", p)
 
-#' The path of a master or a deep dive, from the layout's template
+#' Where register/ and generated/ are: the metadata folder, or `_system/` in it
+#'
+#' The schema says where everything else is, so its own place cannot be a
+#' setting: it is looked for in `register/`, then in `_system/register/`. A
+#' folder without a schema counts only when neither has one, so an empty
+#' `register/` left behind by a move does not hide the register.
+#'
+#' @param dir The metadata folder.
+#' @param fn The calling function's name, for the envelope.
+#' @return `""`, `"_system/"`, or `NA` when there is no register. Stops when
+#'   both places have a schema.
+#' @keywords internal
+#' @noRd
+.dw_reg_base <- function(dir, fn = "dw_indicator_register") {
+	bases <- c("", .dw_reg_system)
+	has <- file.exists(file.path(dir, paste0(bases, "register/_schema.yml")))
+	if (all(has)) {
+		stop(sprintf(paste0(
+			"[cso_toolkit.%s] There are two registers in %s: register/_schema.yml and _system/register/_schema.yml.\n",
+			"  Why: only one can be the register, and reading either would hide the other.\n",
+			"  Fix: keep the one in use, and move or delete the other register/ folder."), fn, dir), call. = FALSE)
+	}
+	if (!any(has)) has <- dir.exists(file.path(dir, paste0(bases, "register")))
+	if (any(has)) bases[has][1L] else NA_character_
+}
+
+#' The default layout, for a register in the metadata folder or in `_system/`
+#' @keywords internal
+#' @noRd
+.dw_reg_layout_at <- function(base = "") lapply(.dw_reg_layout_default, function(x) paste0(base, x))
+
+#' The path of a master, a deep dive or a comparison table, from the layout
 #'
 #' @param lay The schema's `layout` (templates with `{sector}` and `{code}`).
-#' @param what `"master"` or `"deep_dive"`.
+#' @param what `"master"`, `"deep_dive"` or `"compare"`.
 #' @param code The code, for a deep dive; `"<CODE>"` for any of them.
 #' @return The path, relative to the metadata folder, with `/`.
 #' @keywords internal
@@ -213,20 +256,23 @@
 
 #' What is wrong with a schema's `layout:`, if anything
 #'
+#' @param base Where the register is (see [.dw_reg_base()]).
 #' @return The problems, as the schema check lists them; none when it is fine.
 #' @keywords internal
 #' @noRd
-.dw_reg_layout_check <- function(l) {
+.dw_reg_layout_check <- function(l, base = "") {
 	if (!.dw_reg_is_map(l)) return("`layout` must map `master` and `deep_dive` to a path template each")
 	p <- character(0)
-	bad <- setdiff(names(l), .dw_reg_layout_keys)
-	if (length(bad)) p <- c(p, sprintf("layout: `%s` is not a key of layout (master, deep_dive)", bad))
+	bad <- setdiff(names(l), c(.dw_reg_layout_keys, "compare"))
+	if (length(bad)) p <- c(p, sprintf("layout: `%s` is not a key of layout (master, deep_dive, compare)", bad))
 	ph <- "\\{(sector|code)\\}"
-	for (k in intersect(.dw_reg_layout_keys, names(l))) {
+	for (k in intersect(c(.dw_reg_layout_keys, "compare"), names(l))) {
+		ext <- if (k == "compare") "csv" else "yml"
 		t <- l[[k]]
 		where <- sprintf("layout: `%s`", k)
 		if (!.dw_reg_is_scalar(t) || is.na(t) || !nzchar(trimws(as.character(t)))) {
-			p <- c(p, sprintf("%s must be one path template, such as %s", where, .dw_reg_layout_default[[k]]))
+			p <- c(p, sprintf("%s must be one path template, such as %s", where,
+			                  if (k == "compare") paste0(base, "{sector}/compare_with_sources.csv") else .dw_reg_layout_at(base)[[k]]))
 			next
 		}
 		t <- as.character(t)
@@ -234,16 +280,17 @@
 		if (grepl("\\\\", t) || .dw_reg_is_abs(t) || any(segs %in% c("", ".", ".."))) {
 			p <- c(p, sprintf("%s must be a path relative to the metadata folder, with / between its folders and no . or .. in it", where))
 		}
-		if (!grepl("\\.yml$", t)) p <- c(p, sprintf("%s must end in .yml", where))
+		if (!grepl(paste0("\\.", ext, "$"), t)) p <- c(p, sprintf("%s must end in .%s", where, ext))
 		if (t != trimws(t) || any(segs != trimws(segs))) p <- c(p, sprintf("%s must have no space at the start or the end of the path or of a folder's name", where))
 		if (grepl("[<>:\"|?*]", t)) p <- c(p, sprintf("%s must not have any of < > : \" | ? * : no file can be named so on every system", where))
-		if (grepl("^\\.*\\.yml$", segs[length(segs)])) p <- c(p, sprintf("%s must name the file before its .yml", where))
+		if (grepl(paste0("^\\.*\\.", ext, "$"), segs[length(segs)])) p <- c(p, sprintf("%s must name the file before its .%s", where, ext))
 		rest <- gsub(ph, "", t)
 		if (grepl("[{}]", rest)) p <- c(p, sprintf("%s: the only placeholders are {sector} and {code}", where))
 		n_s <- lengths(regmatches(t, gregexpr("{sector}", t, fixed = TRUE)))
 		n_c <- lengths(regmatches(t, gregexpr("{code}", t, fixed = TRUE)))
 		if (n_s != 1L) p <- c(p, sprintf("%s must have {sector} once", where))
 		if (k == "master" && n_c != 0L) p <- c(p, sprintf("%s must not have {code}: a master is the sector's", where))
+		if (k == "compare" && n_c != 0L) p <- c(p, sprintf("%s must not have {code}: there is one table for each sector", where))
 		if (k == "deep_dive") {
 			if (n_c != 1L) {
 				p <- c(p, sprintf("%s must have {code} once", where))
@@ -257,13 +304,13 @@
 	}
 	if (!length(p)) {
 		# A file the register keeps for something else must not fit a template: it would be read as a master or a deep dive
-		full <- .dw_reg_layout_default
+		full <- .dw_reg_layout_at(base)
 		for (k in intersect(.dw_reg_layout_keys, names(l))) full[[k]] <- as.character(l[[k]])
 		rx_of <- function(t) {
 			segs <- strsplit(t, "/", fixed = TRUE)[[1]]
 			paste0("^", paste(vapply(segs, function(s) sub("^\\^(.*)\\$$", "\\1", .dw_reg_seg_rx(s)$rx), ""), collapse = "/"), "$")
 		}
-		fixed <- c("register/_schema.yml", "run_plan.yml")
+		fixed <- c(paste0(base, "register/_schema.yml"), "run_plan.yml")
 		for (k in .dw_reg_layout_keys) {
 			hit <- fixed[grepl(rx_of(full[[k]]), fixed)]
 			# A master whose sector would start with _ is never read as one (the default layout and the schema)
@@ -276,6 +323,15 @@
 		}
 		if (grepl(rx_of(full$deep_dive), gsub("{sector}", "s", full$master, fixed = TRUE))) {
 			p <- c(p, "layout: `deep_dive` matches a master's path too, so the masters would be read as deep dives; put the deep dives in a folder of their own")
+		}
+		if (!is.null(l[["compare"]])) {
+			own <- paste0(base, "generated/", .dw_reg_table_names)
+			# In any case: on Windows and macOS, Generated/ is generated/
+			hit <- own[grepl(rx_of(as.character(l[["compare"]])), own, ignore.case = TRUE)]
+			if (length(hit)) {
+				p <- c(p, sprintf("layout: `compare` matches %s too, which the register writes itself; give the comparison tables a folder or a file name of their own",
+				                  paste(hit, collapse = " and ")))
+			}
 		}
 	}
 	p
@@ -582,8 +638,10 @@
 #' @keywords internal
 #' @noRd
 .dw_reg_schema <- function(dir, fn) {
-	rel <- "register/_schema.yml"
-	path <- file.path(dir, "register", "_schema.yml")
+	base <- .dw_reg_base(dir, fn)
+	if (is.na(base)) base <- ""
+	rel <- paste0(base, "register/_schema.yml")
+	path <- file.path(dir, rel)
 	broken <- function(problems) {
 		shown <- utils::head(problems, 25L)
 		stop(paste0(
@@ -606,10 +664,10 @@
 	if (length(bad)) p <- c(p, sprintf("`%s` is not a key of the schema (references, enforcement, fields, layout)", bad))
 
 	# layout: where the masters and the deep dives are (the default: register/)
-	lay <- .dw_reg_layout_default
+	lay <- .dw_reg_layout_at(base)
 	l <- s[["layout"]]
 	if (!is.null(l)) {
-		lp <- .dw_reg_layout_check(l)
+		lp <- .dw_reg_layout_check(l, base)
 		if (length(lp)) p <- c(p, lp) else for (k in names(l)) lay[[k]] <- as.character(l[[k]])
 	}
 
@@ -657,6 +715,15 @@
 			tab <- .dw_reg_read_reference(rp, k)
 			if (is.character(tab)) { p <- c(p, sprintf("%s (%s): %s", where, f, tab)); next }
 			refs[[nm]] <- list(name = nm, file = f, key = k, table = tab)
+		}
+	}
+
+	# The comparison tables are written: none may be a file the register reads
+	if (!is.null(lay$compare) && !length(p)) {
+		tpl <- strsplit(lay$compare, "{sector}", fixed = TRUE)[[1]]
+		rx <- paste0("^", paste(.dw_reg_rx_escape(c(tpl, "")[1:2]), collapse = "[^/]+"), "$")
+		for (rf in refs) if (grepl(rx, rf$file, ignore.case = TRUE)) {
+			p <- c(p, sprintf("layout: `compare` matches %s too, which is the reference `%s`; give the comparison tables a folder or a file name of their own", rf$file, rf$name))
 		}
 	}
 
@@ -797,7 +864,7 @@
 		v <- refs[[rc[1]]]$table[[rc[2]]]
 		fields[[fp]]$values <- sort(unique(c(fields[[fp]]$values, v[nzchar(v)])), method = "radix")
 	}
-	list(file = rel, fields = fields, paths = paths, groups = groups, enforcement = enf, references = refs, layout = lay)
+	list(file = rel, fields = fields, paths = paths, groups = groups, enforcement = enf, references = refs, layout = lay, base = base)
 }
 
 # ============================================================================
@@ -1469,16 +1536,19 @@
 #' that ends in "..." is cut short: a finding of its own, and no difference
 #' when the register's text starts with what is left of it.
 #'
-#' @return The differences table: one row per difference, sorted by code,
-#'   then by the schema's order of fields.
+#' @return `differences`, the differences table: one row per difference,
+#'   sorted by code, then by the schema's order of fields; and `all`, the same
+#'   order with one row per code and compared field, whatever the result
+#'   (`RESULT`: `same`, `differs`, `register only`, `target only`, `not set`
+#'   in either, `cut short`, or `not published` for a pending code the
+#'   reference does not have).
 #' @keywords internal
 #' @noRd
 .dw_reg_downstream <- function(sch, reg, rd, col) {
 	cut_rx <- "(\\.\\.\\.|\u2026)$"
-	out <- list(INDICATOR = character(0), SECTOR = character(0), FIELD = character(0), TARGET = character(0),
-	            REGISTER_VALUE = character(0), TARGET_VALUE = character(0), DIFFERENCE = character(0))
 	cmp <- Filter(function(f) length(f$compare) > 0L, sch$fields)
 	rows <- list()
+	every <- list()
 	for (i in seq_len(nrow(reg))) {
 		code <- reg$indicator[i]
 		s <- reg$sector[i]
@@ -1491,7 +1561,8 @@
 				ref <- sch$references[[rc[1]]]
 				j <- match(code, ref$table[[ref$key]])
 				# A pending code is not published yet: no copy to compare with.
-				if (is.na(j) && identical(reg$status[i], "pending")) next
+				seen <- function(tv, result) every[[length(every) + 1L]] <<- c(code, s, f$path, paste(rc, collapse = "."), rv, tv, result)
+				if (is.na(j) && identical(reg$status[i], "pending")) { seen("", "not published"); next }
 				tv <- if (is.na(j)) "" else ref$table[[rc[2]]][j]
 				where <- sprintf("%s.%s", rc[1], rc[2])
 				add <- function(msg) .dw_reg_add(col, "downstream", msg, sector = s, indicator = code, field = f$path,
@@ -1500,10 +1571,11 @@
 					add(sprintf("%s: %s is cut short (it ends in \"...\"); refresh %s with the full texts before comparing `%s` with it.",
 					            code, where, ref$file, f$path))
 					stem <- .dw_reg_norm(sub(cut_rx, "", tv))
-					if (nzchar(rv) && startsWith(.dw_reg_norm(rv), stem)) next
+					if (nzchar(rv) && startsWith(.dw_reg_norm(rv), stem)) { seen(tv, "cut short"); next }
 				}
-				if (.dw_reg_same(rv, tv, f$type)) next
+				if (.dw_reg_same(rv, tv, f$type)) { seen(tv, if (nzchar(rv)) "same" else "not set"); next }
 				dif <- if (!nzchar(rv)) "target only" else if (!nzchar(tv)) "register only" else "differs"
+				seen(tv, dif)
 				add(switch(dif,
 					"target only" = sprintf("%s: %s has a value, and the register's `%s` is not set.", code, where, f$path),
 					"register only" = sprintf("%s: `%s` is set in the register, and %s has no value%s.", code, f$path, where,
@@ -1513,11 +1585,35 @@
 			}
 		}
 	}
-	if (length(rows)) {
-		m <- do.call(rbind, rows)
-		for (k in seq_along(out)) out[[k]] <- unname(m[, k])
+	table_of <- function(rows, cols) {
+		out <- stats::setNames(rep(list(character(0)), length(cols)), cols)
+		if (length(rows)) {
+			m <- do.call(rbind, rows)
+			for (k in seq_along(out)) out[[k]] <- unname(m[, k])
+		}
+		.dw_reg_df(out, length(rows))
 	}
-	.dw_reg_df(out, length(rows))
+	cols <- c("INDICATOR", "SECTOR", "FIELD", "TARGET", "REGISTER_VALUE", "TARGET_VALUE")
+	list(differences = table_of(rows, c(cols, "DIFFERENCE")), all = table_of(every, c(cols, "RESULT")))
+}
+
+#' The comparison tables, one for each sector whose master was read
+#'
+#' @param sch,rd The schema and the masters, as read.
+#' @param all The `all` table of [.dw_reg_downstream()].
+#' @return The tables as CSV text, named by their paths in the metadata
+#'   folder; none when the layout has no `compare`.
+#' @keywords internal
+#' @noRd
+.dw_reg_compare_tables <- function(sch, rd, all) {
+	if (is.null(sch$layout$compare)) return(list())
+	secs <- names(rd$sectors)[vapply(rd$sectors, function(s) isTRUE(s$ok), NA)]
+	out <- lapply(secs, function(s) {
+		tab <- all[all$SECTOR == s, .dw_reg_compare_cols, drop = FALSE]
+		rownames(tab) <- NULL
+		.dw_reg_csv(tab)
+	})
+	stats::setNames(out, vapply(secs, function(s) .dw_reg_path(sch$layout, "compare", s), ""))
 }
 
 #' plan_register: the register against the run plan
@@ -1855,7 +1951,7 @@
 		title = "Indicator register file",
 		description = paste(sprintf("A sector master (%s) or a deep dive (%s).",
 		                            .dw_reg_path(sch$layout, "master", "<sector>"), .dw_reg_path(sch$layout, "deep_dive", "<sector>", "<CODE>")),
-		                    "Made from register/_schema.yml by dw_indicator_register(write = TRUE); do not edit."),
+		                    sprintf("Made from %s by dw_indicator_register(write = TRUE); do not edit.", sch$file)),
 		type = "object",
 		properties = props,
 		additionalProperties = FALSE)
@@ -1869,22 +1965,43 @@
 }
 
 #' generated: a committed table that does not match what the register makes
+#' @param tables The tables as text, named by their paths in the metadata
+#'   folder.
+#' @param sch The schema. When its layout has a `compare`, a comparison table
+#'   of a sector that has no master any more is reported too.
+#' @param sectors Every sector with a master, read or not.
 #' @keywords internal
 #' @noRd
-.dw_reg_check_generated <- function(dir, tables, col) {
-	for (nm in names(tables)) {
-		rel <- paste0("generated/", nm)
-		path <- file.path(dir, "generated", nm)
+.dw_reg_check_generated <- function(dir, tables, col, sch = NULL, sectors = character(0)) {
+	for (rel in names(tables)) {
+		path <- file.path(dir, rel)
 		if (!file.exists(path)) {
 			.dw_reg_add(col, "generated", sprintf("%s is missing: dw_indicator_register(write = TRUE) writes it.", rel), file = rel)
 			next
 		}
 		have <- readBin(path, "raw", n = max(1, file.size(path)))
-		if (!identical(have, charToRaw(enc2utf8(tables[[nm]])))) {
+		if (!identical(have, charToRaw(enc2utf8(tables[[rel]])))) {
 			.dw_reg_add(col, "generated", sprintf("%s is out of date: it does not match the register and reference/.", rel), file = rel)
 		}
 	}
+	if (!is.null(sch$layout$compare)) {
+		found <- .dw_reg_find(dir, sch$layout$compare)
+		# A sector never starts with _ : a table under such a folder was put away
+		found <- found[!found$sector %in% sectors & !startsWith(found$sector, "_"), , drop = FALSE]
+		for (i in seq_len(nrow(found))) if (.dw_reg_is_compare(file.path(dir, found$rel[i]))) {
+			.dw_reg_add(col, "generated", sprintf("%s is a comparison table, but there is no sector master %s: delete the table, or put the master back.",
+			                                      found$rel[i], .dw_reg_path(sch$layout, "master", found$sector[i])), file = found$rel[i])
+		}
+	}
 	invisible(NULL)
+}
+
+#' Is the file a sector's comparison table, by its header line?
+#' @keywords internal
+#' @noRd
+.dw_reg_is_compare <- function(path) {
+	!dir.exists(path) &&
+		identical(sub("\r$", "", readLines(path, n = 1L, warn = FALSE)), paste(.dw_reg_compare_cols, collapse = ","))
 }
 
 #' Write bytes to a file as they are
@@ -1901,22 +2018,31 @@
 #' @return The tables written, as paths in the metadata folder.
 #' @keywords internal
 #' @noRd
-.dw_reg_write_generated <- function(dir, tables, fn) {
-	gdir <- file.path(dir, "generated")
-	if (!dir.exists(gdir) && !dir.create(gdir, recursive = TRUE, showWarnings = FALSE)) {
-		stop(sprintf("[cso_toolkit.%s] Could not create %s.\n  Why: the generated tables are written there.\n  Fix: check that the metadata folder can be written to.", fn, gdir), call. = FALSE)
+.dw_reg_write_generated <- function(dir, tables, fn, base = "") {
+	paths <- file.path(dir, names(tables))
+	# A comparison table goes where the schema's template says: never over a file that is not one
+	for (rel in setdiff(names(tables), paste0(base, "generated/", .dw_reg_table_names))) {
+		path <- file.path(dir, rel)
+		if (file.exists(path) && !.dw_reg_is_compare(path)) {
+			stop(sprintf("[cso_toolkit.%s] %s exists and is not a comparison table, so nothing was written.\n  Why: `layout: compare:` in the schema puts a sector's comparison table there, and writing it would replace the file.\n  Fix: give the comparison tables another file name in the schema, or move the file. If it is a comparison table that was damaged (emptied, or left with merge-conflict marks), delete it.", fn, path), call. = FALSE)
+		}
+	}
+	for (gdir in unique(dirname(paths))) {
+		if (!dir.exists(gdir) && !dir.create(gdir, recursive = TRUE, showWarnings = FALSE)) {
+			stop(sprintf("[cso_toolkit.%s] Could not create %s.\n  Why: the generated tables are written there.\n  Fix: check that the metadata folder can be written to.", fn, gdir), call. = FALSE)
+		}
 	}
 	written <- character(0)
-	for (nm in names(tables)) {
-		path <- file.path(gdir, nm)
-		want <- charToRaw(enc2utf8(tables[[nm]]))
+	for (rel in names(tables)) {
+		path <- file.path(dir, rel)
+		want <- charToRaw(enc2utf8(tables[[rel]]))
 		if (file.exists(path) && identical(readBin(path, "raw", n = max(1, file.size(path))), want)) next
 		ok <- tryCatch(.dw_reg_write_bytes(path, want), error = function(e) conditionMessage(e),
 		               warning = function(w) conditionMessage(w))
 		if (!isTRUE(ok)) {
 			stop(sprintf("[cso_toolkit.%s] Could not write %s: %s\n  Why: the generated tables are written there.\n  Fix: check that the file is not open elsewhere and the folder can be written to.", fn, path, ok), call. = FALSE)
 		}
-		written <- c(written, paste0("generated/", nm))
+		written <- c(written, rel)
 	}
 	written
 }
@@ -1948,8 +2074,8 @@
 #' What each kind of finding is about, why it matters and what to do
 #' @keywords internal
 #' @noRd
-.dw_reg_kind_text <- function(kind) {
-	switch(kind,
+.dw_reg_kind_text <- function(kind, base = "") {
+	txt <- switch(kind,
 		register_files = c("register files that are not as the schema expects",
 			"a file that cannot be read, or a field in the wrong place, leaves its indicators or values out of the register.",
 			"correct each file at the line given; the metadata folder's README says what goes in which file."),
@@ -1981,13 +2107,21 @@
 			"the tables in generated/ are committed, and must be what the register and reference/ make.",
 			"run dw_indicator_register(write = TRUE), then commit generated/."),
 		c(kind, "", ""))
+	# A register in _system/: its folders are named where they are
+	if (nzchar(base)) txt <- gsub("(^| )(register/_schema\\.yml|generated/)", paste0("\\1", base, "\\2"), txt)
+	txt
 }
 
 #' One kind's findings, as lines of a message
 #' @keywords internal
 #' @noRd
-.dw_reg_block <- function(kind, f, stops, schema_file) {
-	txt <- .dw_reg_kind_text(kind)
+.dw_reg_block <- function(kind, f, stops, schema_file, base = "") {
+	txt <- .dw_reg_kind_text(kind, base)
+	# A sector's comparison table can be anywhere in the metadata folder
+	if (kind == "generated" && !all(startsWith(f$file, paste0(base, "generated/")))) {
+		txt[2] <- "the generated tables are committed, and must be what the register and reference/ make."
+		txt[3] <- "run dw_indicator_register(write = TRUE), delete a table that has no sector, then commit the tables."
+	}
 	n <- nrow(f)
 	shown <- utils::head(f, 5L)
 	# The file and line, unless the message starts with the file
@@ -2119,9 +2253,9 @@
 #' @noRd
 .dw_register_load <- function(dir, strict = FALSE, check_generated = TRUE, fn = "dw_indicator_register", d = FALSE,
                               plan = NULL) {
-	if (!dir.exists(file.path(dir, "register"))) {
+	if (is.na(.dw_reg_base(dir, fn))) {
 		stop(sprintf(paste0(
-			"[cso_toolkit.%s] There is no register/ folder in %s.\n",
+			"[cso_toolkit.%s] There is no register/ folder in %s, nor in its _system/ folder.\n",
 			"  Why: the register is register/_schema.yml, a master per sector and their deep dives, in the metadata folder.\n",
 			"  Fix: pass the metadata folder as `dir`; to start a register, copy templates/metadata/ from the toolkit."), fn, dir), call. = FALSE)
 	}
@@ -2136,14 +2270,16 @@
 	.dw_reg_check_required(sch, reg, rd, col, plan)
 	.dw_reg_check_codelist(sch, reg, rd, col)
 	if (!is.null(plan$nodes)) .dw_reg_check_plan(reg, rd, col, plan)
-	diffs <- .dw_reg_downstream(sch, reg, rd, col)
+	down <- .dw_reg_downstream(sch, reg, rd, col)
+	diffs <- down$differences
 	comp <- .dw_reg_completeness(sch, reg)
 	tables <- list(
 		"indicator_register.csv" = .dw_reg_csv(.dw_reg_register_table(sch, reg)),
 		"metadata_completeness.csv" = .dw_reg_csv(comp),
 		"downstream_differences.csv" = .dw_reg_csv(diffs),
 		"register.schema.json" = .dw_reg_json_schema(sch))
-	if (check_generated) .dw_reg_check_generated(dir, tables, col)
+	files <- c(stats::setNames(tables, paste0(sch$base, "generated/", names(tables))), .dw_reg_compare_tables(sch, rd, down$all))
+	if (check_generated) .dw_reg_check_generated(dir, files, col, sch, names(rd$sectors))
 	findings <- .dw_reg_findings(col, sch$enforcement, strict)
 	masters <- data.frame(sector = names(rd$sectors),
 	                      file = vapply(rd$sectors, function(s) s$file, "", USE.NAMES = FALSE),
@@ -2152,7 +2288,7 @@
 	.dw_dbg(fn, sprintf("masters: %s; deep dives read: %d", paste(sprintf("%s%s", masters$sector, ifelse(masters$read, "", " (not read)")), collapse = ", "),
 	                    sum(!is.na(reg$deep_dive))), d = d)
 	list(dir = dir, schema = sch, register = reg, findings = findings, completeness = comp, differences = diffs,
-	     uses = rd$uses, unregistered = rd$unregistered, tables = tables, counts = .dw_register_counts(findings),
+	     uses = rd$uses, unregistered = rd$unregistered, tables = tables, files = files, counts = .dw_register_counts(findings),
 	     masters = masters)
 }
 
@@ -2203,16 +2339,17 @@
 #' @param schema_file The schema, as the messages name it.
 #' @param stopped Said after "kinds that stop" in the error: `dw_run()`
 #'   adds that nothing was run.
+#' @param base Where the register is (see [.dw_reg_base()]).
 #' @return `findings`, invisibly, when nothing stops.
 #' @keywords internal
 #' @noRd
 .dw_register_raise <- function(findings, fn = "dw_indicator_register", schema_file = "register/_schema.yml",
-                               stopped = "") {
+                               stopped = "", base = "") {
 	if (!nrow(findings)) return(invisible(findings))
 	kinds <- .dw_reg_kinds[.dw_reg_kinds %in% findings$kind]
 	for (k in kinds) {
 		f <- findings[findings$kind == k & findings$severity == "warn", , drop = FALSE]
-		if (nrow(f)) warning(paste0("[cso_toolkit.", fn, "] ", paste(.dw_reg_block(k, f, FALSE, schema_file), collapse = "\n")), call. = FALSE)
+		if (nrow(f)) warning(paste0("[cso_toolkit.", fn, "] ", paste(.dw_reg_block(k, f, FALSE, schema_file, base), collapse = "\n")), call. = FALSE)
 	}
 	err <- findings[findings$severity == "error", , drop = FALSE]
 	if (nrow(err)) {
@@ -2220,7 +2357,7 @@
 		n <- vapply(ks, function(k) sum(err$kind == k), 0L)
 		msg <- paste0("[cso_toolkit.", fn, "] The register has findings of kinds that stop", stopped, ": ",
 		              paste(sprintf("%s (%d)", ks, n), collapse = ", "), ".\n",
-		              paste(vapply(ks, function(k) paste(.dw_reg_block(k, err[err$kind == k, , drop = FALSE], TRUE, schema_file), collapse = "\n"), ""),
+		              paste(vapply(ks, function(k) paste(.dw_reg_block(k, err[err$kind == k, , drop = FALSE], TRUE, schema_file, base), collapse = "\n"), ""),
 		                    collapse = "\n"))
 		stop(structure(class = c("dw_register_error", "error", "condition"),
 		               list(message = msg, call = NULL, findings = err)))
@@ -2251,8 +2388,8 @@
 #' `{sector}` and `{code}` standing for the sector and the code: a
 #' repository whose code sits in a folder per sector can mirror it, with
 #' `master: "{sector}/register.yml"` and
-#' `deep_dive: "{sector}/indicators/{code}.yml"`. The schema itself,
-#' `reference/` and `generated/` stay where they are. A sector whose name
+#' `deep_dive: "{sector}/indicators/{code}.yml"`. The templates
+#' do not move the schema, `reference/` or `generated/`. A sector whose name
 #' starts with `_` is not read as one. The names a template fixes, such as
 #' `register.yml`, are matched as they are spelled on every file system, so
 #' that the register is the same on Windows, macOS and Linux.
@@ -2261,7 +2398,18 @@
 #' `defaults` into its indicators, reads every value with the type the
 #' schema gives it, and checks the register. It returns the merged register,
 #' one row per indicator, and what it found. Only `write = TRUE` writes, and
-#' only the four tables in `generated/`.
+#' only the four tables in `generated/`, and the sectors' comparison tables
+#' when the layout asks for them.
+#'
+#' **A `_system/` folder.** `register/` and `generated/` can sit together in
+#' `_system/` in the metadata folder, so that what the toolkit reads and writes
+#' is in one place and the folders beside it are the sectors'. There is nothing
+#' to set: the schema is looked for at `register/_schema.yml`, then at
+#' `_system/register/_schema.yml`, and one in each place stops the call.
+#' Every path in the schema (`layout:`, `references:`) stays relative to the
+#' metadata folder, so `reference/` can be anywhere in it, and the default
+#' layout is then `_system/register/<sector>.yml` and
+#' `_system/register/<sector>/<CODE>.yml`.
 #'
 #' **What stops, and what warns.** A broken schema stops the call: a
 #' reference or a column it names does not exist, or it has a key it does
@@ -2350,6 +2498,17 @@
 #'   `REGISTER_VALUE`, `TARGET_VALUE` and `DIFFERENCE` (`differs`,
 #'   `register only` or `target only`): each sector's owners bring the
 #'   published copies up to date from their rows;
+#' * a comparison table for each sector, only when the schema's `layout:` has a
+#'   `compare:` path, such as `"{sector}/compare_with_sources.csv"`: one row
+#'   per indicator and column a field is compared with, whatever the result,
+#'   with `INDICATOR`, `FIELD`, `TARGET` (`<reference>.<column>`), `REGISTER_VALUE`, `TARGET_VALUE` and `RESULT`: `same`,
+#'   `differs`, `register only`, `target only`, `not set` (in neither), `cut
+#'   short` (the reference's text is cut, and the register's starts with what
+#'   is left) or `not published` (a `pending` code the reference does not have
+#'   yet). A sector's owners see there, side by side, what they wrote and what
+#'   is published. It is written and checked like the tables in `generated/`,
+#'   and never over a file that is not a comparison table; the table of a
+#'   sector that no longer has a master is a `generated` finding;
 #' * `register.schema.json`: a JSON Schema made from `_schema.yml`, for
 #'   editors. A first line
 #'   `# yaml-language-server: $schema=../generated/register.schema.json` in a
@@ -2372,12 +2531,14 @@
 #' line, why the kind matters and what to do.
 #'
 #' @param dir Character or `NULL`. The metadata folder, which holds
-#'   `register/`, `reference/` and `generated/`. `NULL` (default): the
+#'   `register/`, `reference/` and `generated/` (the first and the last may
+#'   be in its `_system/` folder). `NULL` (default): the
 #'   folder of the project profile's `dw_run_plan` (the register sits next to
 #'   the run plan; a relative `dw_run_plan` is taken from `projectFolder`),
 #'   else the profile's metadata folder, `dwMetaData`, else
 #'   `projectFolder`.
-#' @param write Logical. `TRUE` writes the four tables in `generated/`;
+#' @param write Logical. `TRUE` writes the four tables in `generated/`, and
+#'   the sectors' comparison tables when the layout asks for them;
 #'   `FALSE` (default) writes nothing, and reports the committed tables that
 #'   are out of date.
 #' @param strict Logical. `TRUE` makes every finding an error, for this call
@@ -2484,16 +2645,16 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 		reg <- x$register
 		counts <- x$counts[x$counts > 0L]
 		.dw_msg(fn, sprintf("%s: %d sector master(s), %d indicator(s), %d with a deep dive.",
-		                    if (identical(x$schema$layout, .dw_reg_layout_default)) file.path(dir, "register") else dir,
+		                    if (identical(x$schema$layout[.dw_reg_layout_keys], .dw_reg_layout_at(x$schema$base))) file.path(dir, paste0(x$schema$base, "register")) else dir,
 		                    nrow(x$masters), nrow(reg), sum(!is.na(reg$deep_dive))),
 		        "\n  findings: ", if (length(counts)) paste(sprintf("%s %d", names(counts), counts), collapse = ", ") else "none", v = v)
 	}
-	.dw_register_raise(x$findings, fn = fn)
+	.dw_register_raise(x$findings, fn = fn, schema_file = x$schema$file, base = x$schema$base)
 	written <- character(0)
 	if (write) {
-		written <- .dw_reg_write_generated(dir, x$tables, fn)
-		.dw_msg(fn, if (length(written)) paste0("wrote ", paste(written, collapse = ", ")) else "generated/ is up to date: nothing to write",
-		        if (length(written) && length(written) < length(x$tables)) sprintf("; %d unchanged", length(x$tables) - length(written)) else "", v = v)
+		written <- .dw_reg_write_generated(dir, x$files, fn, x$schema$base)
+		.dw_msg(fn, if (length(written)) paste0("wrote ", paste(written, collapse = ", ")) else paste0(x$schema$base, "generated/ is up to date: nothing to write"),
+		        if (length(written) && length(written) < length(x$files)) sprintf("; %d unchanged", length(x$files) - length(written)) else "", v = v)
 	}
 	invisible(list(register = x$register, findings = x$findings, completeness = x$completeness,
 	               differences = x$differences, uses = x$uses, counts = x$counts, written = written, dir = dir))
@@ -2608,16 +2769,19 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 #' who keeps it
 #' @keywords internal
 #' @noRd
-.dw_reg_seed_header <- function(code, name, ref, day, rel = "register/<sector>/<CODE>.yml") {
-	# generated/ is in the metadata folder: as many ../ as the deep dive is deep
-	up <- strrep("../", lengths(regmatches(rel, gregexpr("/", rel, fixed = TRUE))))
+.dw_reg_seed_header <- function(code, name, ref, day, rel = "register/<sector>/<CODE>.yml", base = "") {
+	# generated/ is in the metadata folder, or in _system/ in it: as many ../ as
+	# the deep dive is deep below the folder that holds both
+	shared <- nzchar(base) && startsWith(rel, base)
+	below <- if (shared) substring(rel, nchar(base) + 1L) else rel
+	up <- paste0(strrep("../", lengths(regmatches(below, gregexpr("/", below, fixed = TRUE)))), if (!shared) base)
 	txt <- c(
 		sprintf("The deep dive of %s%s: how it is described, and how it reports on results.",
 		        code, if (is.na(name)) "" else sprintf(" (%s)", name)),
 		sprintf(paste0("Seeded on %s by dw_indicator_register_seed() from the reference %s (%s), its record for %s: ",
 		               "each value below is the reference's, copied as it is."), day, ref$name, ref$file, code),
 		paste0("The sector's owners keep this file from here on: a value changed here and not yet in the reference ",
-		       "shows in generated/downstream_differences.csv, from which the published copy is brought up to date."))
+		       "shows in ", base, "generated/downstream_differences.csv, from which the published copy is brought up to date."))
 	c(sprintf("# yaml-language-server: $schema=%sgenerated/register.schema.json", up),
 	  paste0("# ", unlist(lapply(txt, strwrap, width = 76L))))
 }
@@ -2666,6 +2830,9 @@ dw_indicator_register <- function(dir = NULL, write = FALSE, strict = FALSE, ver
 #' starts with a header: the day, the reference and its record, and that the
 #' sector's owners keep the file from then on. Files are UTF-8 with LF line
 #' ends; the same register, reference and `date` give the same bytes.
+#'
+#' A register in the metadata folder's `_system/` is found there, as
+#' [dw_indicator_register()] finds it: the paths above are then in `_system/`.
 #'
 #' Run [dw_indicator_register()] with `write = TRUE` next: it checks the
 #' register with the new deep dives and rebuilds `generated/`.
@@ -2792,23 +2959,23 @@ dw_indicator_register_seed <- function(sector, dir = NULL, reference = "rdm", ov
 	sector <- trimws(sector)
 	reference <- trimws(reference)
 	dir <- .dw_register_dir(dir, fn)
-	if (!dir.exists(file.path(dir, "register"))) {
-		stop_env(sprintf("There is no register/ folder in %s.\n", dir),
+	if (is.na(.dw_reg_base(dir, fn))) {
+		stop_env(sprintf("There is no register/ folder in %s, nor in its _system/ folder.\n", dir),
 		         "  Why: the deep dives are seeded into the register: register/_schema.yml, a master per sector and their deep dives.\n",
 		         "  Fix: pass the metadata folder as `dir`; to start a register, copy templates/metadata/ from the toolkit.")
 	}
 	sch <- .dw_reg_schema(dir, fn)
 	ref <- sch$references[[reference]]
 	if (is.null(ref)) {
-		stop_env(sprintf("register/_schema.yml has no reference `%s`; its references are %s.\n", reference,
+		stop_env(sprintf("%s has no reference `%s`; its references are %s.\n", sch$file, reference,
 		                 if (length(sch$references)) paste(names(sch$references), collapse = ", ") else "none"),
 		         "  Why: the deep dives are seeded from a frozen reference that the schema names under `references:`.\n",
 		         "  Fix: pass one of those names as `reference`, or add the reference to the schema.")
 	}
 	fields <- .dw_reg_seed_fields(sch, reference)
 	if (!length(fields)) {
-		stop_env(sprintf("No deep-dive field is compared with the reference `%s`: none has `compare: %s.<column>` in register/_schema.yml, so there is nothing to seed.\n",
-		                 reference, reference),
+		stop_env(sprintf("No deep-dive field is compared with the reference `%s`: none has `compare: %s.<column>` in %s, so there is nothing to seed.\n",
+		                 reference, reference, sch$file),
 		         "  Why: the seed copies only the fields the register compares with the reference, so that what it writes is what the downstream check reads.\n",
 		         "  Fix: pass another reference, or give the deep-dive fields their `compare:` in the schema.")
 	}
@@ -2906,7 +3073,7 @@ dw_indicator_register_seed <- function(sector, dir = NULL, reference = "rdm", ov
 		nm <- .dw_reg_merge(.dw_reg_leaf(e$own, "name"), .dw_reg_leaf(info$defaults, "name"))
 		name <- if (.dw_reg_is_scalar(nm) && !is.na(nm) && nzchar(trimws(as.character(nm)))) .dw_reg_norm(as.character(nm)) else NA_character_
 		todo[[code]] <- list(rel = rel, path = path, exists = exists,
-		                     lines = c(.dw_reg_seed_header(code, name, ref, day, rel), .dw_reg_seed_body(items)))
+		                     lines = c(.dw_reg_seed_header(code, name, ref, day, rel, sch$base), .dw_reg_seed_body(items)))
 		add_file(code, rel, if (exists) "overwritten" else "written", n, NA_character_)
 	}
 	if (length(bad)) {
@@ -2915,7 +3082,7 @@ dw_indicator_register_seed <- function(sector, dir = NULL, reference = "rdm", ov
 		         paste0("  - ", shown, collapse = "\n"),
 		         if (length(bad) > 25L) sprintf("\n  - and %d more", length(bad) - 25L) else "", "\n",
 		         "  Why: the register would not read such a value, and a column of them means the schema and the reference disagree on what it holds.\n",
-		         "  Fix: correct the field's `type:` or `compare:` in register/_schema.yml, or the reference in ", ref$file, ".")
+		         "  Fix: correct the field's `type:` or `compare:` in ", sch$file, ", or the reference in ", ref$file, ".")
 	}
 
 	written <- character(0)
@@ -2962,7 +3129,7 @@ dw_indicator_register_seed <- function(sector, dir = NULL, reference = "rdm", ov
 		                    nv),
 		        if (length(nt)) paste0("\n  not copied: ", paste(sprintf("%d %s", as.integer(nt), names(nt)), collapse = ", ")) else "",
 		        if (any(fdf$status == "kept")) "\n  kept: a deep dive that exists is the owners'; overwrite = TRUE replaces it." else "",
-		        if (length(written)) "\n  Next: dw_indicator_register(write = TRUE) checks the register and rebuilds generated/." else "",
+		        if (length(written)) paste0("\n  Next: dw_indicator_register(write = TRUE) checks the register and rebuilds ", sch$base, "generated/.") else "",
 		        v = v)
 	}
 	invisible(list(files = fdf, values = vdf, written = written, dir = dir))
