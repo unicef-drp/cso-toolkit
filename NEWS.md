@@ -18,6 +18,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   the release of 28 November 2026. Code that pins the release of 7
   November 2026 can keep `UNICEF_REP_REG_GLOBAL`.
 
+### Documentation
+
+- **The help of `dw_groupings()` shows how to pin a release** (R,
+  Python, Stata): the call with `ref`, the full commit hash of the
+  release of 7 November 2026, and the session setting that pins it for
+  every later call (`options(dw.grouping_ref = )` in R,
+  `_state.configure(dw_grouping_ref=)` in Python, the global
+  `dw_grouping_ref` in Stata). Stata's examples test runs both calls on
+  a made-up file frozen at that commit.
+
 ## v0.19.2 (2026-12-24)
 
 Two options for the indicator register, both in R: the folders the

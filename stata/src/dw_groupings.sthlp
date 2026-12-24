@@ -42,9 +42,19 @@ Only the rows marked {bf:is_latest = True} are read. {cmd:REF_AREA_NAME} is the 
 {marker examples}{...}
 {title:Examples}
 
+{pstd}With the default release:{p_end}
+
 {phang}{cmd:. dw_groupings}{p_end}
 {phang}{cmd:. dw_groupings, groupings(WB_INCOME)}{p_end}
 {phang}{cmd:. tabulate GROUP}{p_end}
+
+{pstd}With a release pinned by its full commit hash, here the release of 7 November 2026 (the default before v0.19.1), the groups stay the same when the toolkit's default moves. Its file and {bf:.provenance.json} must be frozen first, by R's or Python's {bf:dw_groupings()}:{p_end}
+
+{phang}{cmd:. dw_groupings, groupings(WB_INCOME) ref(efc7276f0592ef857caa4b2abd4cea10ff0d8c7f)}{p_end}
+
+{pstd}or, for every later call:{p_end}
+
+{phang}{cmd:. global dw_grouping_ref efc7276f0592ef857caa4b2abd4cea10ff0d8c7f}{p_end}
 
 {marker stored_results}{...}
 {title:Stored results}
