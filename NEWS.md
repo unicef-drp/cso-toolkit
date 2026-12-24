@@ -6,6 +6,18 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Fixed
+
+- **The examples of `dw_groupings()` and `dw_aggregate_groupings()` use
+  `WB_INCOME`** (R, Python, Stata). They used `UNICEF_REP_REG_GLOBAL`,
+  which the default region release since v0.19.1 (22 December 2026) does
+  not have, so with the default release those calls stopped with
+  "Unknown grouping(s)". The help pages, the handbook's examples and the
+  hint in the error for a `groupings` that is not a character vector now
+  name `WB_INCOME`, which every release the function reads has, except
+  the release of 28 November 2026. Code that pins the release of 7
+  November 2026 can keep `UNICEF_REP_REG_GLOBAL`.
+
 ## v0.19.2 (2026-12-24)
 
 Two options for the indicator register, both in R: the folders the

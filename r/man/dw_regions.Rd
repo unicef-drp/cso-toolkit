@@ -72,11 +72,11 @@ national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 
 # Old name: still works, and warns once a session
 out <- dw_regions(national, value = "OBS_VALUE",
-                  taxonomy = "UNICEF_REP_REG_GLOBAL")
+                  taxonomy = "WB_INCOME")
 
 # The call to write instead
 out <- dw_aggregate_groupings(national, value = "OBS_VALUE",
-                              groupings = "UNICEF_REP_REG_GLOBAL")
+                              groupings = "WB_INCOME")
 }
 }
 \seealso{

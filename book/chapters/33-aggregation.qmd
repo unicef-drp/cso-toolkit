@@ -114,8 +114,8 @@ Every sector aggregates with the same map of groups and member countries, so tha
 # Every grouping
 map <- dw_groupings()
 
-# The UNICEF reporting regions only
-unicef <- dw_groupings("UNICEF_REP_REG_GLOBAL")
+# The World Bank income groups only
+income <- dw_groupings("WB_INCOME")
 
 # The release as published, without the derived rows
 as_released <- dw_groupings(derive = FALSE)
@@ -126,7 +126,7 @@ as_released <- dw_groupings(derive = FALSE)
 from cso_toolkit import dw_groupings
 
 groupings_map = dw_groupings()
-unicef = dw_groupings("UNICEF_REP_REG_GLOBAL")
+income = dw_groupings("WB_INCOME")
 as_released = dw_groupings(derive=False)
 ```
 
@@ -134,7 +134,7 @@ as_released = dw_groupings(derive=False)
 ```stata
 * Like the R and Python calls, each replaces the data in memory with the map
 dw_groupings
-dw_groupings, groupings(UNICEF_REP_REG_GLOBAL)
+dw_groupings, groupings(WB_INCOME)
 dw_groupings, noderive
 ```
 :::
@@ -274,8 +274,8 @@ national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 # Add a population-weighted row for every group of every grouping
 enriched <- dw_aggregate_groupings(national, value = "OBS_VALUE")
 
-# The UNICEF reporting regions only
-unicef <- dw_aggregate_groupings(national, value = "OBS_VALUE", groupings = "UNICEF_REP_REG_GLOBAL")
+# The World Bank income groups only
+income <- dw_aggregate_groupings(national, value = "OBS_VALUE", groupings = "WB_INCOME")
 
 # Or weight by a sector-specific column already in the data
 alt <- dw_aggregate_groupings(national, value = "OBS_VALUE", weight = "births_under5")
@@ -287,7 +287,7 @@ from cso_toolkit import dw_aggregate_groupings, dw_use
 
 national = dw_use(name="dw_ed_edu.csv", sector="ed", kind="wrk")
 enriched = dw_aggregate_groupings(national, value="OBS_VALUE")
-unicef = dw_aggregate_groupings(national, value="OBS_VALUE", groupings="UNICEF_REP_REG_GLOBAL")
+income = dw_aggregate_groupings(national, value="OBS_VALUE", groupings="WB_INCOME")
 alt = dw_aggregate_groupings(national, value="OBS_VALUE", weight="births_under5")
 ```
 
@@ -297,7 +297,7 @@ dw_use , filename("dw_ed_edu.csv") path("$teamsWrkData/ed")
 
 * The default weight is the cached World Bank population (dw_pop)
 dw_aggregate_groupings, value(OBS_VALUE)
-dw_aggregate_groupings, value(OBS_VALUE) groupings(UNICEF_REP_REG_GLOBAL)
+dw_aggregate_groupings, value(OBS_VALUE) groupings(WB_INCOME)
 dw_aggregate_groupings, value(OBS_VALUE) weight(births_under5)
 ```
 :::

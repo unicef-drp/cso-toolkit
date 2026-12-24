@@ -126,7 +126,7 @@ def _groupings_arg(groupings: object, fn: str) -> Optional[List[str]]:
     if not ok:
         raise ValueError(
             f"[cso_toolkit.{fn}] `groupings` must be a list of grouping codes, or None.\n"
-            "  Fix: pass, for example, groupings=\"UNICEF_REP_REG_GLOBAL\", or leave it out "
+            "  Fix: pass, for example, groupings=\"WB_INCOME\", or leave it out "
             "for every grouping."
         )
     return list(groupings)
@@ -443,7 +443,7 @@ def dw_groupings(
     Parameters
     ----------
     groupings
-        Grouping code(s) to keep (for example ``"UNICEF_REP_REG_GLOBAL"``), or
+        Grouping code(s) to keep (for example ``"WB_INCOME"``), or
         ``None`` (default) for every grouping.
     ref
         Full commit hash (40 hexadecimal characters) of the release to read.
@@ -496,7 +496,7 @@ def dw_groupings(
     With the default release:
 
     >>> groupings_map = dw_groupings()                         # doctest: +SKIP
-    >>> unicef = dw_groupings("UNICEF_REP_REG_GLOBAL")         # doctest: +SKIP
+    >>> income = dw_groupings("WB_INCOME")                     # doctest: +SKIP
     >>> as_released = dw_groupings(derive=False)               # doctest: +SKIP
     """
     v, d = _state._vd(verbose, debug)
@@ -701,8 +701,8 @@ def dw_aggregate_groupings(
     With the default release and World Bank population weights:
 
     >>> out = dw_aggregate_groupings(national, value="OBS_VALUE")           # doctest: +SKIP
-    >>> unicef = dw_aggregate_groupings(national, value="OBS_VALUE",
-    ...                                 groupings="UNICEF_REP_REG_GLOBAL")  # doctest: +SKIP
+    >>> income = dw_aggregate_groupings(national, value="OBS_VALUE",
+    ...                                 groupings="WB_INCOME")              # doctest: +SKIP
     """
     fn = "dw_aggregate_groupings"
     v, d = _state._vd(verbose, debug)
