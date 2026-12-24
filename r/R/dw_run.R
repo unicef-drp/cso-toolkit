@@ -634,17 +634,18 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' @noRd
 .dw_run_register <- function(p, root, strict, raise, d) {
 	dir <- dirname(p$file)
-	if (!dir.exists(file.path(dir, "register"))) {
+	base <- .dw_reg_base(dir, "dw_run")
+	if (is.na(base)) {
 		.dw_dbg("dw_run", "register: none next to the plan, in ", dir, ", so the run reads the plan alone", d = d)
 		return(NULL)
 	}
 	x <- .dw_register_load(dir, strict = strict, check_generated = TRUE, fn = "dw_run", d = d,
 	                       plan = .dw_run_plan_view(p))
-	schema <- file.path(dir, "register", "_schema.yml")
+	schema <- file.path(dir, paste0(base, "register/_schema.yml"))
 	if (startsWith(schema, paste0(root, "/"))) schema <- substring(schema, nchar(root) + 2L)
-	.dw_dbg("dw_run", "register: ", file.path(dir, "register"), " | ", nrow(x$register), " code(s), ",
+	.dw_dbg("dw_run", "register: ", dirname(file.path(dir, paste0(base, "register/_schema.yml"))), " | ", nrow(x$register), " code(s), ",
 	        nrow(x$findings), " finding(s)", if (isTRUE(strict)) " (strict: every one an error)" else "", d = d)
-	if (raise) .dw_register_raise(x$findings, fn = "dw_run", schema_file = schema, stopped = ", so nothing was run")
+	if (raise) .dw_register_raise(x$findings, fn = "dw_run", schema_file = schema, stopped = ", so nothing was run", base = base)
 	x
 }
 

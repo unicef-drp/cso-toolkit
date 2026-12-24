@@ -533,3 +533,28 @@ test_that("a seed writes the deep dives where the schema's layout puts them, the
 	expect_identical(status_of(s1)[["AA_KEPT"]], "written")  # register/aa/AA_KEPT.yml is not where the layout looks
 	expect_identical(get_text(d1, "aa_dives/AA_FULL.yml")[1], "# yaml-language-server: $schema=../generated/register.schema.json")
 })
+
+test_that("a seed finds a register in _system/, and its $schema line leads to the schema there", {
+	d <- local_seed_register()
+	dir.create(file.path(d, "_system"))
+	stopifnot(file.rename(file.path(d, "register"), file.path(d, "_system", "register")))
+	m <- testthat::capture_messages(s <- dw_indicator_register_seed("aa", d, date = "2026-12-21", verbose = TRUE))
+	expect_identical(s$written, c("_system/register/aa/AA_FULL.yml", "_system/register/aa/AA_PART.yml"))
+	expect_match(paste(m, collapse = ""), "rebuilds _system/generated/.", fixed = TRUE)
+	x <- get_text(d, "_system/register/aa/AA_FULL.yml")
+	expect_identical(x[1], "# yaml-language-server: $schema=../../generated/register.schema.json")
+	expect_match(gsub("\n# ", " ", paste(x, collapse = "\n"), fixed = TRUE), "shows in _system/generated/downstream_differences.csv", fixed = TRUE)
+	expect_error(dw_indicator_register_seed("aa", d, reference = "nope", verbose = FALSE),
+	             "_system/register/_schema.yml has no reference `nope`", fixed = TRUE)
+	# Deep dives outside _system/: the line goes up to the metadata folder, then into it
+	put_text(d, "_system/register/_schema.yml", c(get_text(d, "_system/register/_schema.yml"), "layout:",
+	                                              "  deep_dive: \"{sector}/indicators/{code}.yml\""))
+	seed(d)
+	x <- get_text(d, "aa/indicators/AA_FULL.yml")
+	expect_identical(x[1], "# yaml-language-server: $schema=../../_system/generated/register.schema.json")
+	dw_indicator_register(d, write = TRUE, verbose = FALSE) |> suppressWarnings()
+	expect_true(file.exists(file.path(d, "aa", "indicators", "../../_system/generated/register.schema.json")))
+	# No register at all
+	unlink(file.path(d, "_system"), recursive = TRUE)
+	expect_error(seed(d), "There is no register/ folder in .*, nor in its _system/ folder")
+})

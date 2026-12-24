@@ -14,13 +14,15 @@ dw_indicator_register(
 }
 \arguments{
 \item{dir}{Character or \code{NULL}. The metadata folder, which holds
-\verb{register/}, \verb{reference/} and \verb{generated/}. \code{NULL} (default): the
+\verb{register/}, \verb{reference/} and \verb{generated/} (the first and the last may
+be in its \verb{_system/} folder). \code{NULL} (default): the
 folder of the project profile's \code{dw_run_plan} (the register sits next to
 the run plan; a relative \code{dw_run_plan} is taken from \code{projectFolder}),
 else the profile's metadata folder, \code{dwMetaData}, else
 \code{projectFolder}.}
 
-\item{write}{Logical. \code{TRUE} writes the four tables in \verb{generated/};
+\item{write}{Logical. \code{TRUE} writes the four tables in \verb{generated/}, and
+the sectors' comparison tables when the layout asks for them;
 \code{FALSE} (default) writes nothing, and reports the committed tables that
 are out of date.}
 
@@ -78,8 +80,8 @@ masters and the deep dives elsewhere in the metadata folder, with
 \code{{sector}} and \code{{code}} standing for the sector and the code: a
 repository whose code sits in a folder per sector can mirror it, with
 \code{master: "{sector}/register.yml"} and
-\code{deep_dive: "{sector}/indicators/{code}.yml"}. The schema itself,
-\verb{reference/} and \verb{generated/} stay where they are. A sector whose name
+\code{deep_dive: "{sector}/indicators/{code}.yml"}. The templates
+do not move the schema, \verb{reference/} or \verb{generated/}. A sector whose name
 starts with \verb{_} is not read as one. The names a template fixes, such as
 \code{register.yml}, are matched as they are spelled on every file system, so
 that the register is the same on Windows, macOS and Linux.
@@ -88,7 +90,18 @@ The function reads every master and deep dive, merges each master's
 \code{defaults} into its indicators, reads every value with the type the
 schema gives it, and checks the register. It returns the merged register,
 one row per indicator, and what it found. Only \code{write = TRUE} writes, and
-only the four tables in \verb{generated/}.
+only the four tables in \verb{generated/}, and the sectors' comparison tables
+when the layout asks for them.
+
+\strong{A \verb{_system/} folder.} \verb{register/} and \verb{generated/} can sit together in
+\verb{_system/} in the metadata folder, so that what the toolkit reads and writes
+is in one place and the folders beside it are the sectors'. There is nothing
+to set: the schema is looked for at \verb{register/_schema.yml}, then at
+\verb{_system/register/_schema.yml}, and one in each place stops the call.
+Every path in the schema (\verb{layout:}, \verb{references:}) stays relative to the
+metadata folder, so \verb{reference/} can be anywhere in it, and the default
+layout is then \verb{_system/register/<sector>.yml} and
+\verb{_system/register/<sector>/<CODE>.yml}.
 
 \strong{What stops, and what warns.} A broken schema stops the call: a
 reference or a column it names does not exist, or it has a key it does
@@ -187,6 +200,15 @@ number of \code{INDICATORS}, the number \code{FILLED} and their \code{SHARE};
 \code{REGISTER_VALUE}, \code{TARGET_VALUE} and \code{DIFFERENCE} (\code{differs},
 \verb{register only} or \verb{target only}): each sector's owners bring the
 published copies up to date from their rows;
+\item a comparison table for each sector, only when the schema's \verb{layout:} has a
+\verb{compare:} path, such as \code{"{sector}/compare_with_sources.csv"}: one row
+per indicator and compared field, whatever the result, with \code{INDICATOR},
+\code{FIELD}, \code{TARGET}, \code{REGISTER_VALUE}, \code{TARGET_VALUE} and \code{RESULT}: \code{same},
+\code{differs}, \verb{register only}, \verb{target only}, \verb{not set} (in neither), \verb{cut short} (the reference's text is cut, and the register's starts with what
+is left) or \verb{not published} (a \code{pending} code the reference does not have
+yet). A sector's owners see there, side by side, what they wrote and what
+is published. It is written and checked like the tables in \verb{generated/},
+and never over a file that is not a comparison table;
 \item \code{register.schema.json}: a JSON Schema made from \verb{_schema.yml}, for
 editors. A first line
 \verb{# yaml-language-server: $schema=../generated/register.schema.json} in a
