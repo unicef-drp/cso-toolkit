@@ -27,7 +27,9 @@ sector pipeline you are vendoring into.
   register: `dw_indicator_register()` reads each sector's master and deep
   dives in the metadata folder's `register/`, merges the defaults, types
   every value from `register/_schema.yml`, reports what it finds by kind,
-  and with `write = TRUE` rebuilds the tables in `generated/` (#462);
+  and with `write = TRUE` rebuilds the tables in `generated/` (#462)
+  and, when the schema's `layout:` asks, a comparison table per sector
+  (`register/` and `generated/` may sit in a `_system/` folder);
   `dw_indicator_register_seed()` writes a sector's deep dives from a
   reference, RDM by default (#500).
 - [`cso_toolkit_sync.R`](cso_toolkit_sync.R) — the vintage helpers:
