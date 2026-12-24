@@ -313,6 +313,19 @@ gen w = real(word("1 3 2", _n))
 dw_aggregate_groupings, value(value) weight(w) groupings(WB_INCOME)
 list
 assert _N == 5 & REF_AREA[4] == "WB_HI" & value[4] == 17.5 & REF_AREA[5] == "WB_LI" & value[5] == 30
+* The help's pinned release: the synthetic file frozen again at that commit.
+* Stata records the SHA-256 of its default release only, so a file of
+* another commit is checked against its provenance record.
+local nov "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
+local fznov "`d'/_frozen/raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB/`nov'"
+capture mkdir "`fznov'"
+copy "`fz'/country_region.csv" "`fznov'/country_region.csv"
+copy "`fz'/country_region.csv.provenance.json" "`fznov'/country_region.csv.provenance.json"
+dw_groupings, groupings(WB_INCOME) ref(efc7276f0592ef857caa4b2abd4cea10ff0d8c7f)
+assert _N == 3 & "`r(ref)'" == "`nov'"
+global dw_grouping_ref efc7276f0592ef857caa4b2abd4cea10ff0d8c7f
+dw_groupings, groupings(WB_INCOME)
+assert _N == 3 & "`r(ref)'" == "`nov'"
 global dw_frozen_root ""
 global dw_grouping_ref ""
 

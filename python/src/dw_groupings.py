@@ -498,6 +498,17 @@ def dw_groupings(
     >>> groupings_map = dw_groupings()                         # doctest: +SKIP
     >>> income = dw_groupings("WB_INCOME")                     # doctest: +SKIP
     >>> as_released = dw_groupings(derive=False)               # doctest: +SKIP
+
+    With a release pinned by its full commit hash, here the release of
+    7 November 2026 (the default before v0.19.1), the groups stay the same when
+    the toolkit's default moves:
+
+    >>> nov = "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
+    >>> income_nov = dw_groupings("WB_INCOME", ref=nov)        # doctest: +SKIP
+
+    or, for every later call:
+
+    >>> _state.configure(dw_grouping_ref=nov)                  # doctest: +SKIP
     """
     v, d = _state._vd(verbose, debug)
     groupings = _groupings_arg(groupings, "dw_groupings")

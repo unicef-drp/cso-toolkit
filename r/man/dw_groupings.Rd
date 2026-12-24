@@ -132,6 +132,13 @@ rm(dw_frozen_root)
 map <- dw_groupings()                              # every grouping
 income <- dw_groupings("WB_INCOME")                # one grouping
 as_released <- dw_groupings(derive = FALSE)        # without the derived rows
+
+# With a release pinned by its full commit hash, here the release of
+# 7 November 2026 (the default before v0.19.1): the groups stay the same
+# when the toolkit's default moves
+nov <- "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
+income_nov <- dw_groupings("WB_INCOME", ref = nov)
+options(dw.grouping_ref = nov)                     # or for every later call
 }
 }
 \seealso{
