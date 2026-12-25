@@ -1,7 +1,8 @@
 """dw_compare on an empty or missing side follows R (step 4, decision 6,
 docs/qa-audit-2026-12-05/decisions.md; audit gap 12): an empty side warns, a
-missing or unreadable reference is a first deposit (warned, every current
-row added), and both sides absent stops. Python compared an empty side
+missing reference is a first deposit (warned, every current row added), and
+both sides absent stops. A reference file that exists but cannot be read
+stops too (#320). Python compared an empty side
 silently and raised from dw_use on a missing reference. Mirror of
 r/tests/testthat/test-dw_io-compare-degenerate.R.
 """
@@ -14,6 +15,7 @@ import pandas as pd
 import pytest
 
 import cso_toolkit as m
+from cso_test_helpers import assert_envelope
 
 ROWS = pd.DataFrame({"REF_AREA": ["AGO", "BFA"], "OBS_VALUE": [1.0, 2.0]})
 
@@ -42,7 +44,8 @@ def test_a_missing_reference_path_is_a_first_deposit(tmp_path):
     msgs = [str(w.message) for w in rec]
     hit = [s for s in msgs if s.startswith("[cso_toolkit.dw_compare] `reference` is empty")]
     assert hit, msgs
-    assert "first deposit" in hit[0] and "unreadable" in hit[0] and "Fix:" in hit[0]
+    assert "first deposit" in hit[0] and "(no file: [cso_toolkit.dw_use] File not found" in hit[0]
+    assert "Fix:" in hit[0]
     assert _counts(res) == (2, 0)
 
 
@@ -106,3 +109,37 @@ def test_reg_399_float_columns_match_integer_and_text_columns(tmp_path):
     res = m.dw_compare(cur.iloc[:2], path, by=["TIME_PERIOD"], value_cols=["OBS_VALUE"])
     s = res["summary"].iloc[0]
     assert (int(s["added"]), int(s["removed"]), int(s["changed"])) == (0, 0, 1)
+
+
+def _unreadable(ref) -> str:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        with pytest.raises(ValueError) as err:
+            m.dw_compare(CUR, str(ref), by=["k"])
+    msg = assert_envelope(err.value, "dw_compare")
+    assert "the reference file exists but cannot be read" in msg
+    assert "Only a missing reference is a first deposit." in msg
+    return msg
+
+
+CUR = pd.DataFrame({"k": ["a", "b"], "v": ["1", "2"]})
+
+
+def test_only_a_missing_reference_is_a_first_deposit(tmp_path):
+    # #320: until then any reference dw_use() could not read was a first
+    # deposit, so a damaged deposit reported every current row as added.
+    zero = tmp_path / "zero.csv"
+    zero.write_bytes(b"")
+    _unreadable(zero)
+    folder = tmp_path / "folder.csv"
+    folder.mkdir()
+    _unreadable(folder)
+    bad = tmp_path / "bad.csv"
+    bad.write_bytes(b"k,v\na,\xff\xfe\nb,2\n")
+    assert "utf-8" in _unreadable(bad).lower()
+    # A header with no rows reads: an empty reference, a first deposit.
+    header = tmp_path / "header.csv"
+    header.write_bytes(b"k,v\n")
+    with pytest.warns(UserWarning, match="treating as a first deposit"):
+        res = m.dw_compare(CUR, str(header), by=["k"])
+    assert _counts(res) == (2, 0)

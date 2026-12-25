@@ -1334,10 +1334,49 @@ def dw_save(
 # dw_use — uniform read
 # ---------------------------------------------------------------------------
 
+# The Unicode White_Space characters: tab to carriage return, space, next
+# line, no-break space, ogham space mark, en quad to hair space, the line and
+# paragraph separators, narrow no-break space, medium mathematical space and
+# ideographic space. Written out rather than left to ``str.isspace`` (which
+# also takes the four ASCII separators U+001C to U+001F), so that R
+# (``.DW_WS_CLASS``), Python and Stata (``dw_use``, ``dw_compare``) mean the same
+# characters by "whitespace" (#320).
+_WS_CHARS = ("\t\n\x0b\x0c\r \x85\xa0\u1680"
+             + "".join(chr(c) for c in range(0x2000, 0x200B))
+             + "\u2028\u2029\u202f\u205f\u3000")
+
+
+def _is_blank_str(v: Any) -> bool:
+    """True for a string of ``_WS_CHARS`` only, ``""`` included."""
+    return isinstance(v, str) and v.strip(_WS_CHARS) == ""
+
+
 def _read_csv(path: str, sep: str, cols: Optional[Sequence[str]] = None,
               **kwargs: Any) -> pd.DataFrame:
-    """CSV/TSV/TXT reader (pandas wrapper)."""
-    return pd.read_csv(path, sep=sep, usecols=list(cols) if cols else None, **kwargs)
+    """CSV/TSV/TXT reader (pandas wrapper).
+
+    A cell of whitespace only, quoted or not (spaces, tabs, a no-break space
+    or any other character of ``_WS_CHARS``), reads as ``NaN``, as a blank
+    cell does, in every column (#320). pandas keeps it as text and then
+    reads a number column holding one as text, so the file is read again
+    with those strings as ``na_values``: the column gets the type it would
+    have had without them. Skipped when the caller passes ``na_values``,
+    ``keep_default_na``, ``na_filter``, ``dtype`` or ``converters``, or reads
+    in chunks.
+    """
+    usecols = list(cols) if cols else None
+    df = pd.read_csv(path, sep=sep, usecols=usecols, **kwargs)
+    own = ("na_values", "keep_default_na", "na_filter", "dtype", "converters")
+    if not isinstance(df, pd.DataFrame) or any(k in kwargs for k in own):
+        return df
+    blanks: set = set()
+    for c in df.columns:
+        col = df[c]
+        if col.dtype == object or pd.api.types.is_string_dtype(col):
+            blanks.update(v for v in pd.unique(col.dropna()) if _is_blank_str(v))
+    if not blanks:
+        return df
+    return pd.read_csv(path, sep=sep, usecols=usecols, na_values=sorted(blanks), **kwargs)
 
 
 def _read_xlsx(path: str, sheet: Union[str, int] = 0,
@@ -1723,6 +1762,12 @@ def dw_use(
         canonical source even when a staged copy exists.
     **kwargs
         Format-specific arguments passed through to the underlying reader.
+        For ``.csv``, ``.tsv`` and ``.txt`` that is ``pandas.read_csv``; a
+        blank cell and a cell of whitespace only (spaces, tabs, a no-break
+        space or any other Unicode space, quoted or not) read as ``NaN``, as
+        in R and Stata, and a number column with such a cell stays numeric
+        (#320). Passing ``na_values``, ``keep_default_na``, ``na_filter``,
+        ``dtype`` or ``converters`` leaves the whitespace cells to pandas.
 
     Returns
     -------
@@ -2091,7 +2136,7 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
 # ---------------------------------------------------------------------------
 
 def _norm_str(s: pd.Series) -> pd.Series:
-    """Trim, coerce to string, normalise missing-equivalents to ``""``.
+    """Coerce to string, trim, normalise missing-equivalents to ``""``.
 
     Floats are written as R's ``as.character()`` writes them, with 15
     significant digits, so ``2020.0`` reads ``"2020"`` and matches an integer
@@ -2101,8 +2146,11 @@ def _norm_str(s: pd.Series) -> pd.Series:
         out = s.map(lambda x: format(x, ".15g") if pd.notna(x) else "").astype(object)
     else:
         out = s.astype(str)
-    out = out.str.strip()
-    out = out.where(~out.isin({"NA", "N/A", "NULL", ".", "nan", "None"}), "")
+    # Every Unicode space is trimmed, and only these five spellings are
+    # missing: "nan" and "None" are text, since "None" can be a category
+    # (#320). A real NaN or None is still missing, by the line after.
+    out = out.str.strip(_WS_CHARS)
+    out = out.where(~out.isin({"NA", "N/A", "NULL", "."}), "")
     out = out.where(~s.isna(), "")
     return out
 
@@ -2171,9 +2219,10 @@ def dw_compare(
     Three-way comparison of two data frames keyed on ``by``, returning the
     rows added on the current side, removed on the reference side, and
     value-changed rows on the intersection.  Numeric value columns use a
-    tolerance-based equality; string columns normalise to trimmed strings
-    with missing-equivalents (``""``, ``"NA"``, ``"N/A"``, ``"NULL"``,
-    ``"."``) folded to ``""``.
+    tolerance-based equality; string columns normalise to strings trimmed
+    of every Unicode space, with the missing-equivalents (``""``, ``"NA"``,
+    ``"N/A"``, ``"NULL"``, ``"."``) folded to ``""``; ``"nan"`` and
+    ``"None"`` are text (#320).
 
     Parameters
     ----------
@@ -2183,9 +2232,10 @@ def dw_compare(
         as removed.  A frame with no columns (``pd.DataFrame()``) counts as
         ``None`` and takes the other side's columns.
     reference
-        Same as ``current``.  An empty frame, ``None``, or a path that is
-        missing or cannot be read is a first deposit: a warning, and every
-        current row reports as added (as in R).
+        Same as ``current``.  An empty frame, ``None``, or a path to a file
+        that is missing is a first deposit: a warning, and every current row
+        reports as added (as in R).  A file that is there but cannot be read
+        stops the comparison (see Raises).
     by
         Key columns; one string is one column, as in R. Each must be in
         both sides, and together they must identify the rows of each side
@@ -2230,7 +2280,10 @@ def dw_compare(
         canonical deposit, so
         ``dw_compare(sandbox_path, canonical_path)`` would compare the
         deposit with itself and report a false "0 changed". Pass
-        ``current`` as a DataFrame.
+        ``current`` as a DataFrame. Also when ``reference`` is a path to a
+        file that exists but cannot be read (:func:`dw_use` fails on it, or
+        it reads with no columns): until #320 any such file was a first
+        deposit, so a damaged deposit reported every current row as added.
 
     Examples
     --------
@@ -2269,16 +2322,33 @@ def dw_compare(
             )
     if current is not None and not isinstance(current, pd.DataFrame):
         current = dw_use(current)
-    # The reference (the deposited "old" side) may be absent on a first
-    # producer run: a missing or unreadable reference becomes None, warned
-    # below as a first deposit, as in R (step 4, decision 6).
-    ref_unreadable = None
+    # The reference (the deposited "old" side) is absent on a first producer
+    # run: a missing file becomes None, warned below as a first deposit, as
+    # in R (step 4, decision 6). A file that is there but cannot be read
+    # stops, as does one that reads with no columns: treating it as a first
+    # deposit would report every current row as added (#320).
+    ref_missing = None
     if reference is not None and not isinstance(reference, pd.DataFrame):
+        ref_path = str(reference)
+
+        def _unreadable(why: str) -> ValueError:
+            return ValueError(
+                "[cso_toolkit.dw_compare] the reference file exists but cannot be "
+                "read, so there is nothing to compare against:\n"
+                f"  reference: {ref_path}\n  Why: {why}\n"
+                "  Only a missing reference is a first deposit.\n"
+                "  Fix: repair or replace the file, or point `reference` at the "
+                "deposited one."
+            )
         try:
             reference = dw_use(reference)
-        except Exception as exc:  # noqa: BLE001 -- any read failure
-            ref_unreadable = str(exc)
+        except FileNotFoundError as exc:
+            ref_missing = str(exc)
             reference = None
+        except Exception as exc:  # noqa: BLE001 -- any other read failure
+            raise _unreadable(str(exc)) from exc
+        if isinstance(reference, pd.DataFrame) and reference.shape[1] == 0:
+            raise _unreadable("it reads with no columns, as an empty (zero-byte) file does.")
 
     # A frame with no columns (pd.DataFrame()) carries nothing to compare
     # on: treat it as None, so it takes the other side's columns below.
@@ -2308,7 +2378,7 @@ def dw_compare(
             "DataFrame); check the upstream step produced data.",
             UserWarning, stacklevel=2)
     if _empty(reference):
-        why = f" (unreadable: {ref_unreadable})" if ref_unreadable else ""
+        why = f" (no file: {ref_missing})" if ref_missing else ""
         warnings.warn(
             f"[cso_toolkit.dw_compare] `reference` is empty{why} -- treating "
             "as a first deposit: nothing to compare against; every `current` "

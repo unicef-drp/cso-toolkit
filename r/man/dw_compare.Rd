@@ -25,9 +25,10 @@ network-first and redirected to the canonical deposit, so a path can
 silently compare the deposit against itself. An empty/0-row `current`
 warns ("nothing loaded to compare").}
 
-\item{reference}{Data frame or character path. The "old" side. A missing or
-unreadable reference (a first producer deposit -- nothing in Teams/Z yet)
-is treated as empty with a warning, not an error.}
+\item{reference}{Data frame or character path. The "old" side. A missing
+reference file (a first producer deposit -- nothing in Teams/Z yet) is
+treated as empty with a warning, not an error. A file that is there but
+cannot be read stops the comparison (see Errors).}
 
 \item{by}{Character vector of key columns. Each must be in both sides,
 and together they must identify the rows of each side after the
@@ -73,8 +74,9 @@ Three-way comparison of two data frames keyed on `by`, returning the
 rows added on the current side, removed on the reference side, and
 value-changed rows on the intersection. Numeric value columns can use a
 tolerance-based equality. Before comparing, every column on both sides
-is read as text and trimmed (case is kept), and the empty equivalents
-(`""`, `"NA"`, `"N/A"`, `"NULL"`, `"."`) are folded together.
+is read as text and trimmed of every Unicode space (case is kept), and
+the empty equivalents (`""`, `"NA"`, `"N/A"`, `"NULL"`, `"."`) are
+folded together.
 }
 \section{Errors}{
 
@@ -92,6 +94,12 @@ how many rows repeat a key and one such key). Until #455 a missing
 column was left out of the key without a message, and repeated keys
 were joined many to many, which can match rows that are not the same
 and outgrow the memory.
+
+Also stops when `reference` is a path to a file that exists but cannot
+be read: [dw_use()] fails on it, it reads with no columns (a zero-byte
+file), or it holds text that is not UTF-8. Until #320 any such file was
+a first deposit, so a damaged deposit reported every current row as
+added. A missing file is still a first deposit.
 }
 
 \examples{

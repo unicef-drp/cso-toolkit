@@ -1,4 +1,10 @@
-*! version 1.7 22DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.8 25DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! v1.8: a missing reference file is a first deposit, compared with a
+*!       warning as R and Python compare it (it stopped with 601). A
+*!       reference that exists but cannot be read (a folder, a zero-byte or
+*!       damaged .dta) stops with the envelope; so does a current file that
+*!       cannot be read. Strings are trimmed of every Unicode space, the
+*!       set R and Python trim (#320).
 *! v1.7: the keys are checked with dw_isid, as R and Python check them:
 *!       one observation with a missing key is accepted on either side
 *!       (Stata's -isid- refused it), two with the same missing key are
@@ -61,14 +67,31 @@ program define   dw_compare, rclass
     *----------------------------------------------------------
     * 1. Validate inputs
     *----------------------------------------------------------
+    * A missing reference file is a first deposit (#320): it is compared as
+    * an empty reference, with a warning, as R and Python compare it. A
+    * folder in its place is not missing: it cannot be read, so it stops.
+    local ref_missing 0
     foreach side in current reference {
-        local f ``side''
+        local given ``side''
+        local f "`given'"
         if substr("`f'", -4, .) != ".dta" local f "`f'.dta"
         cap confirm file "`f'"
         if _rc {
-            noi di as error "{phang}[cso_toolkit.dw_compare] File not found (`side'): `f'{p_end}"
-            noi di as error "{phang}  Fix: check the path; a name without .dta gets it added.{p_end}"
-            error 601
+            mata: st_local("isdir", strofreal(direxists(st_local("given")) | direxists(st_local("f"))))
+            if "`side'" == "reference" & !`isdir' {
+                local ref_missing 1
+            }
+            else if `isdir' {
+                noi di as error "{phang}[cso_toolkit.dw_compare] `side'() is a folder, not a file, so it cannot be read: `given'{p_end}"
+                if "`side'" == "reference" noi di as error "{phang}  Only a missing reference is a first deposit.{p_end}"
+                noi di as error "{phang}  Fix: point `side'() at the .dta file.{p_end}"
+                error 603
+            }
+            else {
+                noi di as error "{phang}[cso_toolkit.dw_compare] File not found (`side'): `f'{p_end}"
+                noi di as error "{phang}  Fix: check the path; a name without .dta gets it added.{p_end}"
+                error 601
+            }
         }
         local `side'_path "`f'"
     }
@@ -83,11 +106,24 @@ program define   dw_compare, rclass
     }
     if "`label'" == "" local label "dw_compare"
 
-    * The columns of each side, read without loading the data.
-    quietly describe using "`current_path'", varlist
-    local cur_vars `r(varlist)'
-    quietly describe using "`reference_path'", varlist
-    local ref_vars `r(varlist)'
+    * The columns of each side, read without loading the data. A file that
+    * is there but does not read as a Stata dataset (zero bytes, damaged)
+    * stops: a reference like that is not a first deposit (#320).
+    foreach side in current reference {
+        if "`side'" == "reference" & `ref_missing' continue
+        capture quietly describe using "``side'_path'", varlist
+        if _rc {
+            local saved_rc = _rc
+            noi di as error "{phang}[cso_toolkit.dw_compare] `side'() exists but cannot be read as a Stata dataset (error `saved_rc'): ``side'_path'{p_end}"
+            if "`side'" == "reference" noi di as error "{phang}  Only a missing reference is a first deposit.{p_end}"
+            noi di as error "{phang}  Fix: repair or replace the file, or point `side'() at the right one.{p_end}"
+            error `saved_rc'
+        }
+        if "`side'" == "current" local cur_vars `r(varlist)'
+        else local ref_vars `r(varlist)'
+    }
+    * A missing reference takes the current file's columns, with no rows.
+    if `ref_missing' local ref_vars `cur_vars'
     local col_only_ref : list ref_vars - cur_vars
     local col_only_cur : list cur_vars - ref_vars
 
@@ -96,7 +132,11 @@ program define   dw_compare, rclass
     *----------------------------------------------------------
     preserve
 
-    quietly use "`reference_path'", clear
+    if `ref_missing' {
+        quietly use "`current_path'", clear
+        quietly drop if 1
+    }
+    else quietly use "`reference_path'", clear
     * Every id variable must be in both files (abbreviations are expanded
     * against the reference, as before).
     capture unab ids : `idvars'
@@ -224,10 +264,13 @@ program define   dw_compare, rclass
                   | (!missing(`v') & !missing(`v'_ref) & abs(`v' - `v'_ref) > `tol') )
         }
         else {
-            * String: trimmed, and the missing-equivalents "", "NA", "N/A",
-            * "NULL" and "." read as one value, as in R and Python.
-            quietly gen `norm_cur' = ustrtrim(`v')
-            quietly gen `norm_ref' = ustrtrim(`v'_ref)
+            * String: trimmed of every Unicode space (the class dw_use
+            * reads as blank, and R and Python trim, #320), and the
+            * missing-equivalents "", "NA", "N/A", "NULL" and "." read as
+            * one value, as in R and Python.
+            local ws "[\x{0009}-\x{000D}\x{0020}\x{0085}\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]"
+            quietly gen `norm_cur' = ustrregexra(`v', "^`ws'+|`ws'+$", "")
+            quietly gen `norm_ref' = ustrregexra(`v'_ref, "^`ws'+|`ws'+$", "")
             foreach z in norm_cur norm_ref {
                 quietly replace ``z'' = "" if ``z'' == "NA" | ``z'' == "N/A" ///
                     | ``z'' == "NULL" | ``z'' == "."
@@ -269,9 +312,12 @@ program define   dw_compare, rclass
 
     * An empty side makes added / removed a mass delta (all added or all
     * removed): say so, as R and Python warn (step 4, decision 6,
-    * docs/qa-audit-2026-12-05/decisions.md). A missing file stops (601).
+    * docs/qa-audit-2026-12-05/decisions.md). A missing reference file is
+    * one too (#320); a missing current file stops (601).
     if `n_ref' == 0 {
-        noi di as text "{phang}[cso_toolkit.dw_compare] Warning: reference is empty -- treating it as a first deposit: every current row reports as added.{p_end}"
+        local nofile
+        if `ref_missing' local nofile " (no file: `reference_path')"
+        noi di as text "{phang}[cso_toolkit.dw_compare] Warning: reference is empty`nofile' -- treating it as a first deposit: every current row reports as added.{p_end}"
         noi di as text "{phang}  Fix: expected on a first deposit; otherwise check that reference() holds the deposited data.{p_end}"
     }
     if `n_cur' == 0 {

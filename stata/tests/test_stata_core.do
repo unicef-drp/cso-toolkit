@@ -266,6 +266,33 @@ foreach ext in csv tsv {
     assert txt[2] == "" & txt[3] == "NAN" & txt[1] == "a"
 }
 
+* 13. A CSV cell of whitespace only is missing, quoted or not, as in R and
+* Python (#320): spaces, a tab, a no-break space, an ideographic space. A
+* numeric column with such a cell stays numeric; a cell with text and
+* spaces is kept.
+local nb = uchar(160)
+local ideo = uchar(12288)
+tempname fh
+file open `fh' using "`d'/ws.csv", write text replace
+file write `fh' "id,s,n" _n
+file write `fh' "1,x,1" _n
+file write `fh' "2,   ,2" _n
+file write `fh' `"3,"   ",3"' _n
+file write `fh' "4," _char(9) ",4" _n
+file write `fh' "5,`nb',5" _n
+file write `fh' "6,`ideo',6" _n
+file write `fh' `"7,x,"  ""' _n
+file write `fh' "8,a b,8" _n
+file close `fh'
+dw_use, filename(ws.csv) path("`d'")
+confirm numeric variable n
+confirm string variable s
+forvalues i = 2/6 {
+    assert s[`i'] == ""
+}
+assert s[1] == "x" & s[7] == "x" & s[8] == "a b"
+assert n[1] == 1 & n[6] == 6 & missing(n[7]) & n[8] == 8
+
 display as result "PASS: the Stata core (dw_verbosity ... dw_verify_z, dw_save overwrite and text output)."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
