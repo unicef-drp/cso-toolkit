@@ -6,6 +6,15 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.19.4 (2026-12-25)
+
+A patch for `dw_use()`. It refuses the URL of the region release file,
+`country_region.csv` of the Country and Region Metadata release, and
+names `dw_groupings(ref = )` instead, so that the file is frozen only
+after `dw_groupings()` has checked it against its commit. No argument
+is added. Code that read that file with `dw_use()` now stops; no
+toolkit or DW-Production code did.
+
 ### Fixed
 
 - **`dw_use()` refuses the region release file's URL** (R, Python,

@@ -10,7 +10,7 @@ functions each language has.
 Defined in [`DESCRIPTION`](DESCRIPTION):
 
 - **Name** — `csotoolkit`
-- **Version** — `0.19.3` (`Version` in `DESCRIPTION`;
+- **Version** — `0.19.4` (`Version` in `DESCRIPTION`;
   `dw_toolkit_version()` at run time)
 - **License** — MIT + file [`LICENSE`](LICENSE)
 - **Authors** — Joao Pedro Azevedo (cre, aut); UNICEF Data & Analytics
