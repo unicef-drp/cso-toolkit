@@ -987,6 +987,14 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 </tr>
 <tr class="odd">
+<td><code>region_fetch_commit_check</code></td>
+<td>json</td>
+<td>dw_groupings checks a fetched release file against its commit before freezing it: a file whose git blob id is the one GitHub gives for the commit is frozen with the id in its provenance record; one whose id differs is refused; with no id from GitHub, a recorded release is checked against its SHA-256 and frozen, and any other commit is refused</td>
+<td>checked</td>
+<td>checked</td>
+<td>gap</td>
+</tr>
+<tr class="even">
 <td><code>region_map</code></td>
 <td>json</td>
 <td>dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope</td>
@@ -994,7 +1002,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>region_map_live</code></td>
 <td>values</td>
 <td>dw_groupings fetches the toolkit’s default region release from GitHub, checks it against its recorded SHA-256, and returns the same full table in R, Python and Stata</td>
@@ -1002,7 +1010,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>regions_append</code></td>
 <td>json</td>
 <td>dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the cached World Bank population, warns with the envelope about countries in no group, and refuses bad input with the envelope</td>
@@ -1010,7 +1018,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>regions_not_a_frame</code></td>
 <td>json</td>
 <td>dw_aggregate_groupings refuses a data argument that is not a data frame, with the envelope</td>
@@ -1018,7 +1026,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>regions_old_name</code></td>
 <td>json</td>
 <td>dw_regions, the deprecated name of dw_aggregate_groupings, returns the same rows when taxonomy names the grouping that groupings would</td>
@@ -1026,7 +1034,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 <td>gap</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>review_profile_checks</code></td>
 <td>json</td>
 <td>dw_profile_review runs the same checks with the same verdicts on the language’s generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file</td>
@@ -1034,7 +1042,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>reviewer_guard_refuses</code></td>
 <td>json</td>
 <td>dw_require_no_api stops a reviewer session and lets a producer session go on</td>
@@ -1042,7 +1050,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>reviewer_refuses_api</code></td>
 <td>json</td>
 <td>Reviewer mode refuses a live API call with the envelope</td>
@@ -1050,7 +1058,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>root_resolve_paths</code></td>
 <td>json</td>
 <td>dw_root returns each kind’s root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind</td>
@@ -1058,7 +1066,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>run_plan_levels</code></td>
 <td>json</td>
 <td>dw_run runs what the run plan lists at each level (whole, domain, an indicator with its own script, an indicator made by shared steps), in order, gives each step its codes, plans and loads without running, and refuses a selection the plan cannot run; dw_run_scope outside a run reads DW_SCOPE_*</td>
@@ -1066,7 +1074,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>gap</td>
 <td>gap</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>save_isid_duplicate</code></td>
 <td>json</td>
 <td>dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope</td>
@@ -1074,7 +1082,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>save_isid_missing_key</code></td>
 <td>json</td>
 <td>dw_save writes data with one missing key, and refuses two rows with the same missing key, writing nothing</td>
@@ -1082,7 +1090,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>save_line_endings</code></td>
 <td>json</td>
 <td>dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes</td>
@@ -1090,7 +1098,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>save_overwrite_default</code></td>
 <td>json</td>
 <td>dw_save’s overwrite default: a reviewer’s re-save replaces a sandbox file; an explicit overwrite = FALSE, a reviewer’s canonical target and a session without dw_mode refuse, with the envelope (step 4, decision 1)</td>
@@ -1098,7 +1106,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>script_rules</code></td>
 <td>json</td>
 <td>dw_test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit</td>
@@ -1106,7 +1114,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>sector_scripts</code></td>
 <td>json</td>
 <td>dw_create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit’s input and output folders, a header naming the sector, code that parses, and the envelope when the script exists</td>
@@ -1114,7 +1122,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>stage_canonical_target</code></td>
 <td>json</td>
 <td>dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226)</td>
@@ -1122,7 +1130,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>stage_lifecycle</code></td>
 <td>json</td>
 <td>dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement</td>
@@ -1130,7 +1138,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>time_window_latest</code></td>
 <td>values</td>
 <td>dw_apply_time_window keeps each country’s latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones</td>
@@ -1138,7 +1146,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>toolkit_version_stamp</code></td>
 <td>json</td>
 <td>dw_toolkit_version returns its own package’s version (R DESCRIPTION; Python pyproject.toml and <strong>version</strong>), in the release grammar of tools/check_versions.py</td>
@@ -1146,7 +1154,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>unicef_allowlist</code></td>
 <td>json</td>
 <td>dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https</td>
@@ -1154,7 +1162,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>use_blank_text_cell</code></td>
 <td>json</td>
 <td>dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing</td>
@@ -1162,7 +1170,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>vendor_check_target</code></td>
 <td>json</td>
 <td>cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically</td>
@@ -1170,7 +1178,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>vendor_package_folder</code></td>
 <td>json</td>
 <td>The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way</td>
@@ -1178,7 +1186,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>vendor_update_command</code></td>
 <td>json</td>
 <td>cso_toolkit_update against an offline upstream repository: the same branch, commit message, changed files, vendored bytes, manifest, pull-request body and printed commands, the same dry-run plan, and the same refusals</td>
@@ -1186,7 +1194,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>vendor_update_path</code></td>
 <td>json</td>
 <td>cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals</td>
@@ -1194,7 +1202,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>verbosity_options</code></td>
 <td>json</td>
 <td>dw_verbosity sets the session verbose and debug switches, leaves a setting it is not given unchanged, and returns the effective settings, where debug implies verbose</td>
@@ -1202,7 +1210,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>verify_z_mirror</code></td>
 <td>json</td>
 <td>dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops</td>
@@ -1210,7 +1218,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>version_compare</code></td>
 <td>json</td>
 <td>Toolkit versions compare numerically (0.10.0 is newer than 0.9.1)</td>
@@ -1220,7 +1228,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>67 cases: 189 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.</p>
+<p>68 cases: 191 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
 <li><code>compare_float_text</code>, Stata: The case builds data frames of two column types in memory; Stata’s dw_compare reads the reference from a file and sets the types itself. (#399)</li>
@@ -1230,6 +1238,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <li><code>indicator_register_seed</code>, Stata: The seed (#500) is built in R first, with the indicator register; Stata follows with the register’s Stata port. (#462)</li>
 <li><code>log_records</code>, Python: The run-record helpers are ported from DW-Production’s R project profile first; Python follows after the DW-Production pilot, with dw_run(). (#462)</li>
 <li><code>log_records</code>, Stata: The run-record helpers are ported from DW-Production’s R project profile first; Stata follows after Python. (#462)</li>
+<li><code>region_fetch_commit_check</code>, Stata: Stata does not fetch the release file: it reads only a frozen file, which R or Python fetch, check against its commit and deposit with its provenance record. (#528)</li>
 <li><code>regions_not_a_frame</code>, Stata: Stata works on the data in memory, which is always a dataset, so there is no argument that could be something else. (coverage matrix)</li>
 <li><code>regions_old_name</code>, Python: dw_regions is a deprecated name kept in R only; Python never had it and has dw_aggregate_groupings. (#363)</li>
 <li><code>regions_old_name</code>, Stata: dw_regions is a deprecated name kept in R only. (#363)</li>
@@ -1498,9 +1507,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="odd">
 <td><code>dw_groupings</code></td>
-<td><code>region_map</code>, <code>region_map_live</code></td>
-<td><code>region_map</code>, <code>region_map_live</code></td>
-<td><code>region_map</code>, <code>region_map_live</code></td>
+<td><code>region_fetch_commit_check</code>, <code>region_map</code>, <code>region_map_live</code></td>
+<td><code>region_fetch_commit_check</code>, <code>region_map</code>, <code>region_map_live</code></td>
+<td><code>region_map</code>, <code>region_map_live</code>; gap: <code>region_fetch_commit_check</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_aggregate_groupings</code></td>
