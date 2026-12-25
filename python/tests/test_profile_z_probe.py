@@ -17,7 +17,7 @@ import cso_toolkit as m
 
 
 def _generate(tmp_path: Path, include_z: bool) -> Path:
-    return Path(m.create_profile("zprobe", output_path=tmp_path,
+    return Path(m.dw_profile_create("zprobe", output_path=tmp_path,
                                  include_z_drive_check=include_z))
 
 

@@ -238,7 +238,7 @@ def compare_float_text(cid: str) -> None:
 def aggregate_weighted_mean(cid: str) -> None:
     plain()
     x = m.dw_use(fx("aggregate_input.csv"))
-    a = m.aggregate_data_v2(x, value="value", weight="weight", by=["Region_Code"],
+    a = m.dw_aggregate_data_v2(x, value="value", weight="weight", by=["Region_Code"],
                             method="weighted_mean", global_=True, global_label="WORLD")
     out_csv(a, cid)
 
@@ -246,7 +246,7 @@ def aggregate_weighted_mean(cid: str) -> None:
 def aggregate_total(cid: str) -> None:
     plain()
     x = m.dw_use(fx("aggregate_total_input.csv"))
-    a = m.aggregate_data_v2(x, value="value", weight="weight", by=["Region_Code"],
+    a = m.dw_aggregate_data_v2(x, value="value", weight="weight", by=["Region_Code"],
                             method="total", global_=True, global_label="WORLD")
     out_csv(a, cid)
 
@@ -261,7 +261,7 @@ def config_user_block(cid: str) -> None:
     case = json.loads((REPO / "conformance" / "cases" / f"{cid}.json").read_text(encoding="utf-8"))
     d = work / cid
     (d / "repo" / ".git").mkdir(parents=True, exist_ok=True)
-    profile = Path(m.create_profile(case["project"], output_path=d / "repo"))
+    profile = Path(m.dw_profile_create(case["project"], output_path=d / "repo"))
     modes = []
     for i, f in enumerate(case["fixtures"], start=1):
         home = d / f"home{i}"
@@ -391,17 +391,17 @@ def provenance_diff_status(cid: str) -> None:
     st = []
     run(df1, in1)
     st.append(m.dw_provenance_diff(None, p, verbose=False)["status"])
-    prev = m.dw_read_provenance(p, verbose=False)
+    prev = m.dw_provenance_read(p, verbose=False)
     run(df1, in1)
     st.append(m.dw_provenance_diff(prev, p, verbose=False)["status"])
-    prev = m.dw_read_provenance(p, verbose=False)
+    prev = m.dw_provenance_read(p, verbose=False)
     run(df1.assign(v=df1["v"] * 10), in1)
     st.append(m.dw_provenance_diff(prev, p, warn=False, verbose=False)["status"])
-    prev = m.dw_read_provenance(p, verbose=False)
+    prev = m.dw_provenance_read(p, verbose=False)
     run(df1, inp(["a.csv", "c.csv"], ["aaa2", "ccc"]))
     r4 = m.dw_provenance_diff(prev, p, verbose=False)
     st.append(r4["status"])
-    prev = m.dw_read_provenance(p, verbose=False)
+    prev = m.dw_provenance_read(p, verbose=False)
     run(df1, None)
     st.append(m.dw_provenance_diff(prev, p, verbose=False)["status"])
     out_json({"statuses": st, "inputs_added": r4["inputs_added"],
@@ -712,7 +712,7 @@ def aggregate_v1(cid: str) -> None:
     x = m.dw_use(fx("aggregate_v1_input.csv"))
 
     def run(method: str) -> pd.DataFrame:
-        a = m.aggregate_data(x, value="value", weight="weight", by=["Region_Code"], method=method,
+        a = m.dw_aggregate_data(x, value="value", weight="weight", by=["Region_Code"], method=method,
                              pop_coverage=True, country_coverage=True)
         a = a[["Region_Code", "Aggregate", "Pop_Covered", "Country_Coverage"]]
         return a.assign(method=method)[["method", "Region_Code", "Aggregate", "Pop_Covered",
@@ -724,7 +724,7 @@ def aggregate_v1(cid: str) -> None:
 def time_window_latest(cid: str) -> None:
     plain()
     x = m.dw_use(fx("time_window_input.csv"))
-    out_csv(m.apply_time_window(x, start_year=2016, end_year=2020, exemptions=["CCC"],
+    out_csv(m.dw_apply_time_window(x, start_year=2016, end_year=2020, exemptions=["CCC"],
                                 exclusions=["DDD"]), cid)
 
 
@@ -1078,13 +1078,13 @@ def review_profile_checks(cid: str) -> None:
     plain()
     d = _fresh(cid)
     (d / "repo" / ".git").mkdir(parents=True)
-    p = m.create_profile("certproj", output_path=d / "repo")
-    good = m.review_profile(p, verbose=False)
+    p = m.dw_profile_create("certproj", output_path=d / "repo")
+    good = m.dw_profile_review(p, verbose=False)
     bare = d / "bare.py"
     bare.write_text("x = 1\n", encoding="utf-8")
-    b = m.review_profile(bare, verbose=False)
-    lax = m.review_profile(bare, require_dw_mode=False, verbose=False)
-    miss = _refused(lambda: m.review_profile(d / "absent.py", verbose=False))
+    b = m.dw_profile_review(bare, verbose=False)
+    lax = m.dw_profile_review(bare, require_dw_mode=False, verbose=False)
+    miss = _refused(lambda: m.dw_profile_review(d / "absent.py", verbose=False))
     # Python names its last check "Imports block", R "Packages block": the same check.
     chk = ["dependencies block" if c == "Imports block" else c for c in good["check"]]
     out_json({"checks": chk, "generated": good["status"].tolist(),
@@ -1586,18 +1586,18 @@ def script_rules(cid: str) -> None:
             out.append([rel, int(ln), neutral.get(rule, "unmapped:" + rule), fam])
         return sorted(out)
 
-    every = m.test_scripts(str(d), verbose=False)
-    style = m.test_scripts(str(d / "style"), custom_rules=custom, error_on_violation=True,
+    every = m.dw_test_scripts(str(d), verbose=False)
+    style = m.dw_test_scripts(str(d / "style"), custom_rules=custom, error_on_violation=True,
                            verbose=False)
-    fail = _refused(lambda: m.test_scripts(str(d), error_on_violation=True, verbose=False))
-    miss = _refused(lambda: m.test_scripts(str(d / "absent"), verbose=False))
-    clean = m.test_scripts(str(d / "clean.py"), verbose=False)
+    fail = _refused(lambda: m.dw_test_scripts(str(d), error_on_violation=True, verbose=False))
+    miss = _refused(lambda: m.dw_test_scripts(str(d / "absent"), verbose=False))
+    clean = m.dw_test_scripts(str(d / "clean.py"), verbose=False)
     out_json({
         "all": rows(every),
-        "not_recursive": rows(m.test_scripts(str(d), recursive=False, verbose=False)),
-        "one_file": [r[1:] for r in rows(m.test_scripts(str(d / "sub" / "other.py"),
+        "not_recursive": rows(m.dw_test_scripts(str(d), recursive=False, verbose=False)),
+        "one_file": [r[1:] for r in rows(m.dw_test_scripts(str(d / "sub" / "other.py"),
                                                          verbose=False))],
-        "custom": [r[1:] for r in rows(m.test_scripts(str(d / "bad.py"), custom_rules=custom,
+        "custom": [r[1:] for r in rows(m.dw_test_scripts(str(d / "bad.py"), custom_rules=custom,
                                                        verbose=False))],
         # error_on_violation=True, but a style rule never fails the audit
         "style_only_passes": rows(style),
@@ -1648,8 +1648,8 @@ def markdown_report(cid: str) -> None:
     import contextlib
     import io
     with contextlib.redirect_stdout(io.StringIO()):
-        m.process_all_csv_files(str(src), *cols, output_path=str(out))
-        miss = _refused(lambda: m.generate_markdown_report(str(src / "absent.csv"), *cols,
+        m.dw_process_all_csv_files(str(src), *cols, output_path=str(out))
+        miss = _refused(lambda: m.dw_generate_markdown_report(str(src / "absent.csv"), *cols,
                                                            output_path=str(out)))
     rep = _md_report(out / "report_input.md")
     sec = _md_report(out / "second.md")
@@ -1665,7 +1665,7 @@ def markdown_report_noise(cid: str) -> None:
     import contextlib
     import io
     with contextlib.redirect_stdout(io.StringIO()):
-        m.generate_markdown_report(str(d / "report_noise.csv"), "REF_AREA", "TIME_PERIOD",
+        m.dw_generate_markdown_report(str(d / "report_noise.csv"), "REF_AREA", "TIME_PERIOD",
                                    "INDICATOR", "OBS_VALUE", output_path=str(d))
     rep = _md_report(d / "report_noise.md")
     out_json({"variable_rows": rep["variable_rows"], "summaries": rep["summaries"]}, cid)
@@ -1811,8 +1811,8 @@ def sector_scripts(cid: str) -> None:
         Path(dw).write_bytes(b"# edited by hand\n")
         over = m.create_dw_sector_script("Water and Sanitation", "ws", project_root=d / "dw",
                                          overwrite=True)
-        gen = m.create_sector_script("Nutrition", "nt", base_dir=d / "gen")
-        custom = m.create_sector_script("Nutrition", "nt", base_dir=d / "custom",
+        gen = m.dw_create_sector_script("Nutrition", "nt", base_dir=d / "gen")
+        custom = m.dw_create_sector_script("Nutrition", "nt", base_dir=d / "custom",
                                         input_subpath=["in", "raw"], output_subpath=["out"])
     out_json({"dw": first, "exists_refused": again["refused"],
               "exists_envelope": again["envelope"], "overwrite_same_path": Path(over) == Path(dw),

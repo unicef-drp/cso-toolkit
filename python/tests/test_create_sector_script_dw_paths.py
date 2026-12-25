@@ -29,14 +29,14 @@ def test_dw_wrapper_uses_the_deposit_stages(tmp_path):
 
 
 def test_generic_defaults_are_the_deposit_stages(tmp_path):
-    body = _paths(m.create_sector_script("Nutrition", "nt", base_dir=tmp_path))
+    body = _paths(m.dw_create_sector_script("Nutrition", "nt", base_dir=tmp_path))
     assert "input_folder = Path(projectFolder, '01_dw_prep', '011_rawdata', 'nt')" in body
     assert "output_folder = Path(projectFolder, '01_dw_prep', '013_wrkdata', 'nt')" in body
     assert "011_input" not in body and "013_output" not in body
 
 
 def test_explicit_subpaths_still_win(tmp_path):
-    body = _paths(m.create_sector_script("Nutrition", "nt", base_dir=tmp_path,
+    body = _paths(m.dw_create_sector_script("Nutrition", "nt", base_dir=tmp_path,
                                          input_subpath=("in",), output_subpath=("out",)))
     assert "input_folder = Path(projectFolder, 'in', 'nt')" in body
     assert "output_folder = Path(projectFolder, 'out', 'nt')" in body
