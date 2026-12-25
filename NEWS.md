@@ -44,7 +44,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   the names of modules (`aggregate_data`, `create_sector_script`,
   `generate_markdown_report` and `test_scripts`): `hasattr` still
   returns `True` and importing the module still works, but calling it
-  raises the error. Stata never had the old names.
+  raises the error. Stata never had the old names. To find your calls,
+  run `cso_toolkit_update("v0.20.0", dry_run = TRUE)` or
+  `cso_toolkit_check(quiet = FALSE)`: both list them, with file and line
+  (see Added).
 - **A reference file that cannot be read now stops `dw_compare()`**
   (#320). Code that passed a path to a deposit that is damaged, empty
   (zero bytes) or a folder used to get a first-deposit warning and every
@@ -61,6 +64,23 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   that held such cells as text holds missing values instead, and a
   number column that `dw_use()` read as text because of one is now a
   number column. Code that tested for `" "` should test for missing.
+
+### Added
+
+- **An update lists the calls to the names its release removes** (R,
+  Python; #363). Before anything is vendored, `cso_toolkit_update()`
+  reads the repository's R and Python code (`.R` and `.py` files and the
+  r and python chunks of `.Rmd` and `.qmd` files that git tracks or does
+  not ignore, the vendored folder left out) and lists each call to a name
+  the target release removes, with file, line, old name and new name: in
+  the plan, in the result's `removed_calls` and in the pull-request body.
+  Comments and strings are not code, and a name the repository defines
+  itself is listed as its own, not flagged. `cso_toolkit_check(quiet =
+  FALSE)` lists the same calls for a producer behind its target or the
+  latest release. The names come from the target release's
+  `conformance/removed_names.json`, so the lists start with v0.20.0.
+  Stata's `cso_toolkit_update` does not scan. Parity case
+  `removed_names_scan`.
 
 ### Changed
 

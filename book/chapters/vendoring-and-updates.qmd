@@ -333,6 +333,10 @@ and raises
 
 In producer mode the middle line reads "Pipelines run on the older helpers until the re-vendor." A pin at or above the target passes silently, and an `inrepo` pin is never behind. The `vintage` check of `tools/check.R` runs this comparison and fails when the copy is behind its target; a newer upstream release is not a failure there ([Checks and CI](checks-and-ci.qmd)).
 
+### Calls to names a release removes
+
+With `quiet = FALSE`, a producer whose copy is behind its target, or behind the latest release, also gets the repository's calls to the names that release removes, found as [`cso_toolkit_update()` finds them](#update-removed-calls): one line per call, with the file, the line, the old name and the new one. The list of removed names comes from the release itself, through a shallow clone without file contents, so the scan needs the network: reviewer mode skips it and says so, and `quiet = TRUE`, the default at session start, never runs it. The result's `removed_calls` holds the calls, or `NULL` when there was no scan.
+
 ### How the latest release is found
 
 The lookup tries three routes in order:
@@ -533,7 +537,7 @@ cso_toolkit_update("v0.16.0", test_command=["python", "-m", "pytest", "tests"])
 In order, it:
 
 1. **Refuses** in reviewer mode; without `target_version`; for a downgrade; outside a git repository; on a detached `HEAD`; when the branch already exists; with uncommitted changes (to tracked files anywhere in the repository, or anything in `00_functions/`, untracked files included); when an `add` file is already vendored, not in the release, or already in `00_functions/` (the pull would overwrite it); when the manifest could not be rewritten for the update (a `README.md` whose folder cannot be told once the files change, or a `files:` block line it cannot read); and when the test program is not on the `PATH`. Already at the target, it says so and returns nothing. A dry run lists a detached `HEAD`, an existing branch, uncommitted changes and a missing test program instead of stopping; the other refusals stop it too.
-2. **Prints the release notes** since `pulled_version`, as `cso_toolkit_sync()` does, and **the plan**: the files the release drops, the files it keeps, the files it adds, the files new in the release that it will not take, and the test command.
+2. **Prints the release notes** since `pulled_version`, as `cso_toolkit_sync()` does, and **the plan**: the files the release drops, the files it keeps, the files it adds, the files new in the release that it will not take, the test command, and, when the release lists the names it removes, your calls to them ([below](#update-removed-calls)).
 3. **Makes the branch** from the current one.
 4. **Drops what the release dropped.** A vendored file the release no longer has is deleted, and its `vendored:` line removed, only when `pulled_version` shipped it and it is unchanged since. Every other such file stays and is listed as kept: one listed under `local_edits:` (by name, or by a path ending in it), one edited here, and one `pulled_version` never shipped, such as your own file in `00_functions/cso_toolkit/` or one git ignores. When the `pulled_version` tag cannot be read (`inrepo`, or a tag the source lacks), nothing is deleted.
 5. **Adds what you named.** Each `add` file gets a `vendored:` line. A file new in the release is never taken by itself, because a release can add files your repository does not need; the plan and the commit list the ones not taken. A rename upstream is a drop and an add: the old file goes by itself, and you name the new one in `add`.
@@ -545,7 +549,20 @@ In order, it:
 
 If a step after the branch fails, nothing is committed. The branch and the changes stay for you to inspect, and the error says how to go back: `git checkout -f <your branch>`, then `git branch -D <the update branch>`.
 
-Its outcome is the same in R, Python and Stata, down to the commit message, the manifest bytes and the pull-request body: a parity case runs the update with each language on the same repository and compares them. In Stata, `cso_toolkit_update <tag>, toolkitsource("<clone>")` returns the result in `r()`; `testcommand()` gives the test command and `notest` skips the tests.
+#### Calls to names the release removes {#update-removed-calls}
+
+From v0.20.0, a release lists the names it removes, with the function to call instead, in `conformance/removed_names.json`. Before anything is vendored, the update reads your repository's R and Python code: the `.R` and `.py` files, and the `r` and `python` chunks of `.Rmd` and `.qmd` files, that git tracks or does not ignore, leaving out the vendored folder. It lists each call to a name removed after `pulled_version`, with the file, the line, the old name and the new one:
+
+```text
+   calls to names v0.20.0 removes: 2 (rename them; the update does not)
+      scripts/run.R:2  aggregate_data_v2() -> dw_aggregate_data_v2()
+      scripts/report.py:3  aggregate_data_v2() -> dw_aggregate_data_v2()
+      defined in this repository, not flagged: aggregate_data
+```
+
+Comments, strings and prose are not code, so a name mentioned there is not listed. A name your repository defines itself is listed apart as your own, and its calls are not flagged: a repository with its own `aggregate_data()` keeps calling it. The list is in the plan, in the result's `removed_calls` and in the pull-request body, so the reviewer sees it too. It is a report: the update renames nothing, and once the release is vendored, each call it listed stops with a message that names the new function. Rename the calls in the same pull request, or before it.
+
+Its outcome is the same in R, Python and Stata, down to the commit message, the manifest bytes and the pull-request body (apart from the list of calls to removed names, which only R and Python write): a parity case runs the update with each language on the same repository and compares them. In Stata, `cso_toolkit_update <tag>, toolkitsource("<clone>")` returns the result in `r()`; `testcommand()` gives the test command and `notest` skips the tests.
 
 The vendored copy of `cso_toolkit_sync.R` holds the command from v0.16.0 on. A repository on an older release can run it from a clone of the toolkit, in the repository's root folder: `pkgload::load_all("<clone>/r")`, then `cso_toolkit_update("v0.16.0", toolkit_source = "<clone>")`.
 
