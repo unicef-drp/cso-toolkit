@@ -2089,6 +2089,47 @@ def regions_not_a_frame(cid: str) -> None:
         lambda: m.dw_aggregate_groupings({"a": 1}, value="value", verbose=False))}, cid)
 
 
+def removed_names_scan(cid: str) -> None:
+    import subprocess
+    from cso_toolkit.cso_toolkit_sync import _cso_removed_body, _cso_removed_calls, _cso_tag
+    inp = _case(cid)["input"]
+    # Outside any repository (the work folder may be in one): a new git
+    # repository, and a plain folder.
+    base = Path(tempfile.mkdtemp(prefix="cert_scan_"))
+    try:
+        def write_files(root: Path) -> None:
+            for rel, text in inp["files"].items():
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(text.encode("utf-8"))
+        g, plain = base / "git", base / "plain"
+        write_files(g)
+        write_files(plain)
+        subprocess.run(["git", "-C", str(g), "init", "--quiet"], capture_output=True)
+
+        def scan(root, frm=inp["from"], to=inp["to"]):
+            return _cso_removed_calls(root, inp["removed"], frm, to, inp["exclude"])
+        rc = scan(g)
+        past = scan(g, frm=inp["to"])
+        tag = _cso_tag(inp["to"])
+        found = {c["old"] for c in rc["calls"]}
+        later = [c["old"] for c in scan(g, to="v0.21.0")["calls"]]
+        out_json({
+            "calls": rc["calls"],
+            "own": rc["own"],
+            "outside_git_files": sorted({c["file"] for c in scan(plain)["calls"]}),
+            "already_past_count": len(past["calls"]),
+            "before_removal_count": len(scan(g, to="v0.19.9")["calls"]),
+            "not_a_version_count": len(scan(g, frm="inrepo")["calls"]),
+            "later_release_new": [o for o in dict.fromkeys(later) if o not in found],
+            "body": _cso_removed_body(rc, tag),
+            "body_no_calls": _cso_removed_body(past, tag),
+            "body_no_list": _cso_removed_body(None, tag),
+        }, cid)
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
 CASES = {
     "api_inventory": api_inventory,
     "pop_from_cache": pop_from_cache,
@@ -2122,6 +2163,7 @@ CASES = {
     "region_fetch_commit_check": region_fetch_commit_check,
     "regions_append": regions_append,
     "regions_not_a_frame": regions_not_a_frame,
+    "removed_names_scan": removed_names_scan,
     "mkdir_nested": mkdir_nested,
     "map_drive_dryrun": map_drive_dryrun,
     "unicef_allowlist": unicef_allowlist,

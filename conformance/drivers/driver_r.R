@@ -466,6 +466,43 @@ cases <- list(
 		out_json(list(not_a_frame = list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))), id)
 	},
 
+	removed_names_scan = function(id) {
+		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
+		                           simplifyVector = FALSE)
+		inp <- case$input
+		# Outside any repository (the work folder may be in one): a new git
+		# repository, and a plain folder.
+		base <- tempfile("cert_scan_")
+		on.exit(unlink(base, recursive = TRUE, force = TRUE))
+		write_files <- function(root) for (rel in names(inp$files)) {
+			p <- file.path(root, rel)
+			dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
+			writeBin(charToRaw(enc2utf8(inp$files[[rel]])), p)
+		}
+		g <- file.path(base, "git")
+		plain <- file.path(base, "plain")
+		write_files(g)
+		write_files(plain)
+		system2("git", c("-C", shQuote(g), "init", "--quiet"), stdout = FALSE, stderr = FALSE)
+		scan <- function(root, from = inp$from, to = inp$to)
+			.cso_removed_calls(root, inp$removed, from, to, as.character(unlist(inp$exclude)))
+		rc <- scan(g)
+		past <- scan(g, from = inp$to)
+		tag <- .cso_tag(inp$to)
+		out_json(list(
+			calls = rc$calls,
+			own = rc$own,
+			outside_git_files = I(sort(unique(scan(plain)$calls$file), method = "radix")),
+			already_past_count = nrow(past$calls),
+			before_removal_count = nrow(scan(g, to = "v0.19.9")$calls),
+			not_a_version_count = nrow(scan(g, from = "inrepo")$calls),
+			later_release_new = I(setdiff(scan(g, to = "v0.21.0")$calls$old, rc$calls$old)),
+			body = I(.cso_removed_body(rc, tag)),
+			body_no_calls = I(.cso_removed_body(past, tag)),
+			body_no_list = I(.cso_removed_body(NULL, tag))
+		), id)
+	},
+
 	project_scaffold = function(id) {
 		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
 		                           simplifyVector = FALSE)
