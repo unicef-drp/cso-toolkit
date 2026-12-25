@@ -297,7 +297,7 @@ def _blob_from_answer(text: Union[str, bytes]) -> Optional[str]:
 def _remote_blob(ref: str) -> Optional[str]:
     """Ask GitHub for the git blob id of the release file at a commit.
 
-    The routes of the fetch: the API without a token (it answers once the
+    Routes like the fetch's: the API without a token (it answers once the
     repository is public), the GitHub CLI, then a token in ``GH_TOKEN``,
     ``GITHUB_TOKEN`` or ``GITHUB_PAT``.  Returns the id, or ``None`` when no
     route gives one.

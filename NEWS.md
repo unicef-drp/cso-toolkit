@@ -25,9 +25,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   the file in the commit's tree, is the one GitHub gives for
   `country_region.csv` at the commit that `ref` names; otherwise the
   call stops and nothing is frozen. The id is written into the
-  `.provenance.json` as `git_blob`. GitHub is asked by the routes of the
-  fetch (the API, the GitHub CLI, then a token), so a session that can
-  fetch the file can check it. When no route gives the id, a release
+  `.provenance.json` as `git_blob`. GitHub is asked by three routes: the
+  API without a token, which answers once the repository is public, the
+  GitHub CLI, then a token. While the repository is private, the fetch
+  and the check need the same access. When no route gives the id, a release
   whose SHA-256 the toolkit records is still checked against it, and
   any other commit stops, with the ways to give access. No argument is
   added. Reads of a frozen file do not change, and neither does Stata,

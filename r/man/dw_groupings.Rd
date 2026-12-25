@@ -80,7 +80,7 @@ against it, and any other commit stops, with nothing frozen.
 
 Only current memberships are kept (`is_latest`), and only rows with a
 group code and an ISO3 code; a member the release lists without an
-ISO3 code is left out (the default release has 77 such rows, and the
+ISO3 code is left out (the default release has 78 such rows, and the
 first rule below fills one).  A grouping is the release's
 `unicef_root_code` and a group its `unicef_aggregate_code`.  In the
 default release no group code belongs to two groupings.  A country can
