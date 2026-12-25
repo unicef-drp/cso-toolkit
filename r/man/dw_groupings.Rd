@@ -71,6 +71,13 @@ frozen remote file (as [dw_use()] with a URL): reviewer mode alone
 forbids it, and `dw_apis_allowed` is not consulted.  Keep the frozen
 folder out of git in a public repository; the project templates do.
 
+A fetched file is checked against its commit before it is frozen: its
+git blob id, the SHA-1 that names the file in the commit's tree, must be
+the one GitHub gives for `country_region.csv` at that commit, and it is
+written into the provenance record as `git_blob`.  When no route gives
+that id, a release whose SHA-256 the toolkit records is still checked
+against it, and any other commit stops, with nothing frozen.
+
 Only current memberships are kept (`is_latest`), and only rows with a
 group code and an ISO3 code; a member the release lists without an
 ISO3 code is left out (the default release has 77 such rows, and the

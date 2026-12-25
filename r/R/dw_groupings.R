@@ -17,6 +17,11 @@
 #     recorded below and checked on every read.  A file of another commit
 #     is checked against the `sha256` of its provenance record, which it
 #     must have.
+#   - A fetched file is checked against its commit before it is frozen: its
+#     git blob id must be the one GitHub gives for the file at that commit,
+#     and it is written into the provenance record as `git_blob` (#528).
+#     Without GitHub's answer, a recorded release is still checked against
+#     its SHA-256, and any other commit stops.
 #   - `ref` is a full commit hash, so that a pin cannot move and cannot be
 #     spelled two ways.
 #   - The repository is private.  In producer mode a missing file is fetched
@@ -210,6 +215,112 @@
 	isTRUE(ok)
 }
 
+#' Git blob id of a file, as `git hash-object` computes it
+#'
+#' The SHA-1 of `blob <size>`, a zero byte, then the file's bytes.  A
+#' commit's tree names each of its files by this id, so the id ties the
+#' bytes to the commit.
+#' @keywords internal
+#' @noRd
+.dw_git_blob_id <- function(path) {
+	.require("digest")
+	n <- file.size(path)
+	bytes <- readBin(path, what = "raw", n = n)
+	header <- c(charToRaw(sprintf("blob %.0f", n)), as.raw(0L))
+	digest::digest(c(header, bytes), algo = "sha1", serialize = FALSE)
+}
+
+#' The git blob id in an answer of GitHub's contents API, or `NULL`
+#'
+#' GitHub's answer for a file carries the file's blob id as `sha`, also
+#' when the file is too large for its content to be sent inline.  An
+#' answer that is not about a file, or whose `sha` is not a lower-case
+#' 40-character hash, gives `NULL`.
+#' @keywords internal
+#' @noRd
+.dw_grouping_blob_from_answer <- function(txt) {
+	.require("jsonlite")
+	x <- tryCatch(jsonlite::fromJSON(paste(txt, collapse = "\n"), simplifyVector = FALSE),
+	              error = function(e) NULL)
+	if (!is.list(x) || is.null(names(x)) || !identical(x[["type"]], "file")) return(NULL)
+	sha <- x[["sha"]]
+	if (is.character(sha) && length(sha) == 1L && grepl("^[0-9a-f]{40}$", sha)) sha else NULL
+}
+
+#' Ask GitHub for the git blob id of the release file at a commit
+#'
+#' The routes of the fetch: the API without a token (it answers once the
+#' repository is public), the GitHub CLI, then a token in `GH_TOKEN`,
+#' `GITHUB_TOKEN` or `GITHUB_PAT`.  Returns the id, or `NULL` when no route
+#' gives one.
+#' @keywords internal
+#' @noRd
+.dw_grouping_remote_blob <- function(ref) {
+	api_path <- sprintf("repos/%s/contents/%s?ref=%s", .DW_GROUPING_REPO, .DW_GROUPING_FILE, ref)
+	url <- paste0("https://api.github.com/", api_path)
+	tmp <- tempfile(fileext = ".json")
+	on.exit(unlink(tmp), add = TRUE)
+	answer <- function() {
+		if (!file.exists(tmp)) return(NULL)
+		.dw_grouping_blob_from_answer(readLines(tmp, warn = FALSE))
+	}
+	blob <- tryCatch({
+		status <- suppressWarnings(utils::download.file(url, destfile = tmp, mode = "wb", quiet = TRUE))
+		if (identical(as.integer(status), 0L)) answer() else NULL
+	}, error = function(e) NULL)
+	if (is.null(blob) && nzchar(Sys.which("gh"))) {
+		unlink(tmp)
+		status <- tryCatch(
+			suppressWarnings(system2("gh", c("api", shQuote(api_path)), stdout = tmp, stderr = FALSE)),
+			error = function(e) 1L
+		)
+		if (identical(as.integer(status), 0L)) blob <- answer()
+	}
+	if (is.null(blob) && requireNamespace("httr", quietly = TRUE)) {
+		token <- Sys.getenv(c("GH_TOKEN", "GITHUB_TOKEN", "GITHUB_PAT"))
+		token <- token[nzchar(token)]
+		if (length(token) > 0) {
+			unlink(tmp)
+			resp <- tryCatch(
+				httr::GET(url,
+				          httr::add_headers(Authorization = paste("Bearer", token[[1]]),
+				                            Accept = "application/vnd.github+json"),
+				          httr::write_disk(tmp, overwrite = TRUE)),
+				error = function(e) NULL
+			)
+			if (!is.null(resp) && httr::status_code(resp) == 200L) blob <- answer()
+		}
+	}
+	blob
+}
+
+#' Stop unless a fetched release file is the file of its commit
+#'
+#' Compares the git blob id of the fetched bytes with `remote`, the id
+#' GitHub gives for the file at `ref`.  With no id from GitHub
+#' (`remote = NULL`), a commit whose SHA-256 the toolkit records goes on to
+#' that check, and any other commit stops.  Returns the blob id when the
+#' file was checked against its commit, else `NULL`.
+#' @keywords internal
+#' @noRd
+.dw_grouping_check_commit <- function(path, ref, remote, frozen) {
+	if (is.null(remote)) {
+		if (!is.null(.DW_GROUPING_RELEASES[[ref]])) return(invisible(NULL))
+		stop(sprintf(
+			"[cso_toolkit.dw_groupings] The fetched file could not be checked against commit %s, so it was not frozen: no route returned the file's git blob id.\n  A commit whose SHA-256 the toolkit does not record is checked against the commit itself, which needs GitHub's answer for the file.\n  Fix: any one of\n   1. Sign in to the GitHub CLI (`gh auth login`) with an account that can read the repository.\n   2. Set GH_TOKEN to a token that can read it.\n   3. Copy the frozen file and its .provenance.json from the deposit to: %s",
+			ref, frozen
+		), call. = FALSE)
+	}
+	got <- .dw_git_blob_id(path)
+	if (!identical(got, remote)) {
+		stop(sprintf(
+			"[cso_toolkit.dw_groupings] The fetched file is not the file of commit %s, so it was not frozen.\n  Git blob id at the commit: %s\n  Git blob id of the file:   %s\n  Fix: fetch again. If the id differs again, something between this computer and GitHub changes the download (a proxy or a sign-in page): copy the frozen file and its .provenance.json from the deposit.",
+			ref, remote, got
+		), call. = FALSE)
+	}
+	invisible(got)
+}
+
 #' Path of the frozen release file, fetching it once in producer mode
 #' @keywords internal
 #' @noRd
@@ -239,6 +350,8 @@
 			.DW_GROUPING_REPO, ref, .DW_GROUPING_FILE, frozen
 		), call. = FALSE)
 	}
+	blob <- .dw_grouping_check_commit(tmp, ref, .dw_grouping_remote_blob(ref), frozen)
+	if (!is.null(blob)) .dw_dbg("dw_groupings", "git blob id ", blob, " is the commit's", d = d)
 	.dw_grouping_verify(tmp, ref, fetched = TRUE)
 	dir.create(dirname(frozen), recursive = TRUE, showWarnings = FALSE)
 	if (!file.copy(tmp, frozen, overwrite = TRUE)) {
@@ -247,7 +360,8 @@
 			frozen
 		), call. = FALSE)
 	}
-	sidecar <- .write_remote_provenance(url, frozen)
+	sidecar <- .write_remote_provenance(url, frozen,
+	                                    extra = if (!is.null(blob)) list(git_blob = blob))
 	.dw_msg("dw_groupings", "frozen to ", frozen, "; deposit it with ", basename(sidecar),
 	        " so that later runs read the same bytes", v = v)
 	frozen
@@ -380,6 +494,13 @@
 #' frozen remote file (as [dw_use()] with a URL): reviewer mode alone
 #' forbids it, and `dw_apis_allowed` is not consulted.  Keep the frozen
 #' folder out of git in a public repository; the project templates do.
+#'
+#' A fetched file is checked against its commit before it is frozen: its
+#' git blob id, the SHA-1 that names the file in the commit's tree, must be
+#' the one GitHub gives for `country_region.csv` at that commit, and it is
+#' written into the provenance record as `git_blob`.  When no route gives
+#' that id, a release whose SHA-256 the toolkit records is still checked
+#' against it, and any other commit stops, with nothing frozen.
 #'
 #' Only current memberships are kept (`is_latest`), and only rows with a
 #' group code and an ISO3 code; a member the release lists without an

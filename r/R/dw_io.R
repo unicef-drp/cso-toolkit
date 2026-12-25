@@ -2499,9 +2499,11 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 
 #' Write a `.provenance.json` sidecar for a frozen remote file
 #'
+#' `extra`: a named list of fields written after `sha256`, such as the
+#' `git_blob` of a region release checked against its commit.
 #' @keywords internal
 #' @noRd
-.write_remote_provenance <- function(url, frozen_path) {
+.write_remote_provenance <- function(url, frozen_path, extra = NULL) {
 	.require("digest")
 	.require("jsonlite")
 	prov <- list(
@@ -2512,6 +2514,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 		fetched_by = .dw_current_user(),
 		dw_mode = .try_get("dw_mode") %||% "unknown"
 	)
+	if (length(extra) > 0) prov <- append(prov, extra, after = 2L)
 	sidecar <- paste0(frozen_path, ".provenance.json")
 	tryCatch(
 		jsonlite::write_json(prov, sidecar, auto_unbox = TRUE, pretty = TRUE),

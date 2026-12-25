@@ -17,6 +17,22 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   name `WB_INCOME`, which every release the function reads has, except
   the release of 28 November 2026. Code that pins the release of 7
   November 2026 can keep `UNICEF_REP_REG_GLOBAL`.
+- **`dw_groupings()` checks a fetched region release against its
+  commit** (R, Python; #528). A file fetched for a commit whose SHA-256
+  the toolkit does not record used to be frozen unchecked, and later
+  reads were checked only against the hash written at that fetch. Now a
+  fetched file is frozen only when its git blob id, the SHA-1 that names
+  the file in the commit's tree, is the one GitHub gives for
+  `country_region.csv` at the commit that `ref` names; otherwise the
+  call stops and nothing is frozen. The id is written into the
+  `.provenance.json` as `git_blob`. GitHub is asked by the routes of the
+  fetch (the API, the GitHub CLI, then a token), so a session that can
+  fetch the file can check it. When no route gives the id, a release
+  whose SHA-256 the toolkit records is still checked against it, and
+  any other commit stops, with the ways to give access. No argument is
+  added. Reads of a frozen file do not change, and neither does Stata,
+  which does not fetch. A new parity case, `region_fetch_commit_check`,
+  checks the rules in R and Python; Stata is a registered gap.
 
 ### Documentation
 

@@ -2,11 +2,21 @@
 #
 # The release file is private, so every test reads a synthetic file in its
 # layout (helper-regions.R). No test goes to the network: the one fetch is
-# replaced by a mock.
+# replaced by a mock, and so is the request for the file's git blob id
+# (#528).
 
 rm_map <- function(...) data.frame(..., stringsAsFactors = FALSE)
 
 rm_pairs <- function(out, region) sort(out$REF_AREA[out$GROUP == region])
+
+# A synthetic release file, written once, for a mocked fetch to copy.
+rm_release_file <- function(d, group = "A") {
+  f <- file.path(d, paste0("release_", group, ".csv"))
+  con <- file(f, open = "wb")
+  utils::write.csv(region_release_frame(rm_map(REF_AREA = "KEN", GROUP = group)), con, row.names = FALSE)
+  close(con)
+  f
+}
 
 test_that("the map has one row per current region and country, sorted, with the release's codes", {
   local_region_release(rm_map(
@@ -347,7 +357,8 @@ test_that("reviewer mode reads a frozen release and never fetches a missing one"
   d <- withr::local_tempdir()
   local_region_release(rm_map(REF_AREA = "KEN", GROUP = "A"), root = d)
   local_state(dw_mode = "reviewer", dw_frozen_root = file.path(d, "_frozen"))
-  local_mocked_bindings(.dw_grouping_download = function(...) stop("the network was used"))
+  local_mocked_bindings(.dw_grouping_download = function(...) stop("the network was used"),
+                        .dw_grouping_remote_blob = function(...) stop("the network was used"))
   expect_identical(dw_groupings(verbose = FALSE)$GROUP, "A")
   expect_identical(dw_groupings(refresh = TRUE, verbose = FALSE)$GROUP, "A")   # refresh is ignored
   err <- expect_error(dw_groupings(ref = grouping_ref("0"), verbose = FALSE),
@@ -361,14 +372,16 @@ test_that("producer mode fetches a missing release once, freezes it and writes i
   local_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
   withr::local_options(list(dw.grouping_ref = grouping_ref("f")))
   calls <- 0L
+  fetched <- NULL
   local_mocked_bindings(.dw_grouping_download = function(ref, dest) {
     calls <<- calls + 1L
     con <- file(dest, open = "wb")
     utils::write.csv(region_release_frame(rm_map(REF_AREA = "KEN", GROUP = paste0("FETCH", calls))),
                      con, row.names = FALSE)
     close(con)
+    fetched <<- dest
     TRUE
-  })
+  }, .dw_grouping_remote_blob = function(ref) .dw_git_blob_id(fetched))
   expect_identical(dw_groupings(verbose = FALSE)$GROUP, "FETCH1")
   path <- region_release_path(file.path(d, "_frozen"), grouping_ref("f"))
   expect_true(file.exists(path))
@@ -376,6 +389,7 @@ test_that("producer mode fetches a missing release once, freezes it and writes i
   expect_identical(prov$url, paste0("https://raw.githubusercontent.com/unicef-drp/",
                                     "Country-and-Region-Metadata-API-DB/", grouping_ref("f"), "/country_region.csv"))
   expect_identical(prov$sha256, digest::digest(file = path, algo = "sha256"))
+  expect_identical(prov$git_blob, .dw_git_blob_id(path))
   # A second call reads the frozen file; refresh = TRUE fetches again.
   expect_identical(dw_groupings(verbose = FALSE)$GROUP, "FETCH1")
   expect_identical(calls, 1L)
@@ -425,7 +439,7 @@ test_that("a fetched default release with the wrong bytes is refused and not fro
     utils::write.csv(region_release_frame(rm_map(REF_AREA = "KEN", GROUP = "A")), con, row.names = FALSE)
     close(con)
     TRUE
-  })
+  }, .dw_grouping_remote_blob = function(ref) NULL)   # no blob id: the recorded SHA-256 decides
   err <- expect_error(dw_groupings(verbose = FALSE), "The fetched file is not the release of 2026-12-22", fixed = TRUE)
   expect_envelope(err, "dw_groupings")
   expect_match(conditionMessage(err), "was not frozen", fixed = TRUE)
@@ -433,6 +447,105 @@ test_that("a fetched default release with the wrong bytes is refused and not fro
   path <- region_release_path(file.path(d, "_frozen"), .DW_GROUPING_REF)
   expect_false(file.exists(path))
   expect_false(file.exists(paste0(path, ".provenance.json")))
+})
+
+test_that("the git blob id is the one git computes", {
+  d <- withr::local_tempdir()
+  hello <- file.path(d, "hello.txt"); writeBin(charToRaw("hello\n"), hello)
+  empty <- file.path(d, "empty.txt"); writeBin(raw(0), empty)
+  # The ids `git hash-object` gives for these bytes.
+  expect_identical(.dw_git_blob_id(hello), "ce013625030ba8dba906f756967f9e9ca394464a")
+  expect_identical(.dw_git_blob_id(empty), "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391")
+})
+
+test_that("GitHub's answer gives the blob id, also without the file's content", {
+  sha <- strrep("ab", 20)
+  answer <- function(...) jsonlite::toJSON(list(...), auto_unbox = TRUE)
+  # A large file: the answer carries the id but not the content.
+  expect_identical(.dw_grouping_blob_from_answer(answer(type = "file", name = "country_region.csv", sha = sha,
+                                                        size = 5000000, content = "", encoding = "none")), sha)
+  expect_identical(.dw_grouping_blob_from_answer(answer(type = "file", sha = sha, content = "aXNfbGF0ZXN0\n",
+                                                        encoding = "base64")), sha)
+  expect_null(.dw_grouping_blob_from_answer(answer(type = "dir", sha = sha)))
+  expect_null(.dw_grouping_blob_from_answer(answer(type = "file", content = "")))
+  expect_null(.dw_grouping_blob_from_answer(answer(type = "file", sha = toupper(sha))))
+  expect_null(.dw_grouping_blob_from_answer(answer(type = "file", sha = substr(sha, 1, 7))))
+  expect_null(.dw_grouping_blob_from_answer('[{"type": "file", "sha": "x"}]'))
+  expect_null(.dw_grouping_blob_from_answer("<html>sign in</html>"))
+  expect_null(.dw_grouping_blob_from_answer(character(0)))
+})
+
+test_that("a fetch whose git blob id is its commit's is frozen, with the id in its record", {
+  d <- withr::local_tempdir()
+  local_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
+  src <- rm_release_file(d)
+  asked <- character(0)
+  local_mocked_bindings(
+    .dw_grouping_download = function(ref, dest) file.copy(src, dest, overwrite = TRUE),
+    .dw_grouping_remote_blob = function(ref) {
+      asked <<- c(asked, ref)
+      .dw_git_blob_id(src)
+    })
+  expect_identical(dw_groupings(ref = grouping_ref("9"), verbose = FALSE)$GROUP, "A")
+  expect_identical(asked, grouping_ref("9"))
+  path <- region_release_path(file.path(d, "_frozen"), grouping_ref("9"))
+  prov <- jsonlite::fromJSON(paste0(path, ".provenance.json"))
+  expect_identical(prov$git_blob, .dw_git_blob_id(path))
+  expect_identical(names(prov)[1:3], c("url", "sha256", "git_blob"))
+})
+
+test_that("a fetch whose git blob id is not its commit's is refused and not frozen, for any release", {
+  d <- withr::local_tempdir()
+  local_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
+  src <- rm_release_file(d)
+  local_mocked_bindings(
+    .dw_grouping_download = function(ref, dest) file.copy(src, dest, overwrite = TRUE),
+    .dw_grouping_remote_blob = function(ref) strrep("0", 40))
+  for (ref in c(grouping_ref("8"), .DW_GROUPING_REF)) {
+    err <- expect_error(dw_groupings(ref = ref, verbose = FALSE), paste("is not the file of commit", ref), fixed = TRUE)
+    expect_envelope(err, "dw_groupings")
+    expect_match(conditionMessage(err), "was not frozen", fixed = TRUE)
+    expect_match(conditionMessage(err), strrep("0", 40), fixed = TRUE)
+    expect_match(conditionMessage(err), .dw_git_blob_id(src), fixed = TRUE)
+    expect_false(grepl("Rtmp", conditionMessage(err), fixed = TRUE))     # no path of a deleted temporary file
+    path <- region_release_path(file.path(d, "_frozen"), ref)
+    expect_false(file.exists(path))
+    expect_false(file.exists(paste0(path, ".provenance.json")))
+  }
+})
+
+test_that("with no blob id from GitHub, a recorded release is checked against its SHA-256 and another commit stops", {
+  d <- withr::local_tempdir()
+  local_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
+  src <- rm_release_file(d)
+  recorded <- grouping_ref("7")
+  releases <- .DW_GROUPING_RELEASES
+  releases[[recorded]] <- list(date = "2026-01-01", sha256 = digest::digest(file = src, algo = "sha256"))
+  local_mocked_bindings(
+    .DW_GROUPING_RELEASES = releases,
+    .dw_grouping_download = function(ref, dest) file.copy(src, dest, overwrite = TRUE),
+    .dw_grouping_remote_blob = function(ref) NULL)
+  # Another commit: nothing to check the file against, so nothing is frozen.
+  other <- grouping_ref("6")
+  err <- expect_error(dw_groupings(ref = other, verbose = FALSE),
+                      paste("could not be checked against commit", other), fixed = TRUE)
+  expect_envelope(err, "dw_groupings")
+  expect_match(conditionMessage(err), "gh auth login", fixed = TRUE)
+  expect_match(conditionMessage(err), "GH_TOKEN", fixed = TRUE)
+  path <- region_release_path(file.path(d, "_frozen"), other)
+  expect_false(file.exists(path))
+  expect_false(file.exists(paste0(path, ".provenance.json")))
+  # A recorded release: checked against its SHA-256 and frozen, with no git_blob.
+  expect_identical(dw_groupings(ref = recorded, verbose = FALSE)$GROUP, "A")
+  path <- region_release_path(file.path(d, "_frozen"), recorded)
+  expect_true(file.exists(path))
+  expect_null(jsonlite::fromJSON(paste0(path, ".provenance.json"))$git_blob)
+  # ... and refused when its bytes are not the recorded ones.
+  releases[[recorded]]$sha256 <- strrep("0", 64)
+  local_mocked_bindings(.DW_GROUPING_RELEASES = releases)
+  err <- expect_error(dw_groupings(ref = recorded, refresh = TRUE, verbose = FALSE),
+                      "The fetched file is not the release of 2026-01-01", fixed = TRUE)
+  expect_envelope(err, "dw_groupings")
 })
 
 test_that("a download counts only when it starts with the release's header", {

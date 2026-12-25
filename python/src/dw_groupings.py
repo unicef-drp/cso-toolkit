@@ -19,6 +19,11 @@ Source and pinning (as in R):
 * The default commit is the release of 22 December 2026.  Its SHA-256 is
   recorded below and checked on every read.  A file of another commit is
   checked against the ``sha256`` of its provenance record, which it must have.
+* A fetched file is checked against its commit before it is frozen: its git
+  blob id must be the one GitHub gives for the file at that commit, and it is
+  written into the provenance record as ``git_blob`` (#528).  Without GitHub's
+  answer, a recorded release is still checked against its SHA-256, and any
+  other commit stops.
 * ``ref`` is a full commit hash, so that a pin cannot move and cannot be
   spelled two ways.  ``_state.dw_grouping_ref`` sets it for the session
   (R: ``options(dw.grouping_ref =)``).
@@ -30,6 +35,8 @@ as a deprecated alias.  Python never had that name, so it has no alias.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -258,6 +265,114 @@ def _download(ref: str, dest: Union[str, Path]) -> bool:
     return ok
 
 
+def _git_blob_id(path: Union[str, Path]) -> str:
+    """Git blob id of a file, as ``git hash-object`` computes it.
+
+    The SHA-1 of ``blob <size>``, a zero byte, then the file's bytes.  A
+    commit's tree names each of its files by this id, so the id ties the bytes
+    to the commit.
+    """
+    data = Path(path).read_bytes()
+    return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
+
+
+def _blob_from_answer(text: Union[str, bytes]) -> Optional[str]:
+    """The git blob id in an answer of GitHub's contents API, or ``None``.
+
+    GitHub's answer for a file carries the file's blob id as ``sha``, also when
+    the file is too large for its content to be sent inline.  An answer that is
+    not about a file, or whose ``sha`` is not a lower-case 40-character hash,
+    gives ``None``.
+    """
+    try:
+        x = json.loads(text)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(x, dict) or x.get("type") != "file":
+        return None
+    sha = x.get("sha")
+    return sha if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha) else None
+
+
+def _remote_blob(ref: str) -> Optional[str]:
+    """Ask GitHub for the git blob id of the release file at a commit.
+
+    The routes of the fetch: the API without a token (it answers once the
+    repository is public), the GitHub CLI, then a token in ``GH_TOKEN``,
+    ``GITHUB_TOKEN`` or ``GITHUB_PAT``.  Returns the id, or ``None`` when no
+    route gives one.
+    """
+    api_path = f"repos/{_REPO}/contents/{_FILE}?ref={ref}"
+    url = f"https://api.github.com/{api_path}"
+    blob = None
+    try:
+        with urllib.request.urlopen(url) as resp:  # noqa: S310 (fixed https URL)
+            if resp.status == 200:
+                blob = _blob_from_answer(resp.read())
+    except Exception:  # noqa: BLE001 -- any failure passes the turn to the next route
+        blob = None
+    if blob is None and shutil.which("gh"):
+        try:
+            out = subprocess.run(["gh", "api", api_path], capture_output=True, check=False)
+            if out.returncode == 0:
+                blob = _blob_from_answer(out.stdout)
+        except OSError:
+            blob = None
+    if blob is None:
+        token = next((os.environ[k] for k in ("GH_TOKEN", "GITHUB_TOKEN", "GITHUB_PAT")
+                      if os.environ.get(k)), None)
+        if token:
+            req = urllib.request.Request(
+                url,
+                headers={"Authorization": f"Bearer {token}",
+                         "Accept": "application/vnd.github+json"},
+            )
+            try:
+                with urllib.request.urlopen(req) as resp:  # noqa: S310
+                    if resp.status == 200:
+                        blob = _blob_from_answer(resp.read())
+            except Exception:  # noqa: BLE001
+                blob = None
+    return blob
+
+
+def _check_commit(path: Union[str, Path], ref: str, remote: Optional[str], frozen: str) -> Optional[str]:
+    """Raise unless a fetched release file is the file of its commit.
+
+    Compares the git blob id of the fetched bytes with ``remote``, the id GitHub
+    gives for the file at ``ref``.  With no id from GitHub (``remote=None``), a
+    commit whose SHA-256 is recorded here goes on to that check, and any other
+    commit stops.  Returns the blob id when the file was checked against its
+    commit, else ``None``.
+    """
+    if remote is None:
+        if ref in _RELEASES:
+            return None
+        raise RuntimeError(
+            f"[cso_toolkit.dw_groupings] The fetched file could not be checked against commit {ref}, "
+            "so it was not frozen: no route returned the file's git blob id.\n"
+            "  A commit whose SHA-256 the toolkit does not record is checked against the commit "
+            "itself, which needs GitHub's answer for the file.\n"
+            "  Fix: any one of\n"
+            "   1. Sign in to the GitHub CLI (`gh auth login`) with an account that can read the "
+            "repository.\n"
+            "   2. Set GH_TOKEN to a token that can read it.\n"
+            f"   3. Copy the frozen file and its .provenance.json from the deposit to: {frozen}"
+        )
+    got = _git_blob_id(path)
+    if got != remote:
+        raise ValueError(
+            f"[cso_toolkit.dw_groupings] The fetched file is not the file of commit {ref}, "
+            "so it was not frozen.\n"
+            f"  Git blob id at the commit: {remote}\n"
+            f"  Git blob id of the file:   {got}\n"
+            "  Fix: fetch again. If the id differs again, something between this computer and "
+            "GitHub changes the download (a proxy or a sign-in page): copy the frozen file and "
+            "its .provenance.json from the deposit."
+        )
+    return got
+
+
 def _file(ref: str, refresh: bool = False, v: bool = True, d: bool = False) -> str:
     """Path of the frozen release file, fetching it once in producer mode."""
     url = _url(ref)
@@ -292,6 +407,9 @@ def _file(ref: str, refresh: bool = False, v: bool = True, d: bool = False) -> s
                 "   2. Set GH_TOKEN to a token that can read it.\n"
                 f"   3. Copy the frozen file and its .provenance.json from the deposit to: {frozen}"
             )
+        blob = _check_commit(tmp, ref, _remote_blob(ref), frozen)
+        if blob is not None:
+            _dbg("dw_groupings", d, f"git blob id {blob} is the commit's")
         _verify(tmp, ref, fetched=True)
         try:
             Path(frozen).parent.mkdir(parents=True, exist_ok=True)
@@ -308,7 +426,8 @@ def _file(ref: str, refresh: bool = False, v: bool = True, d: bool = False) -> s
             os.remove(tmp)
         except OSError:
             pass
-    sidecar = _write_remote_provenance(url, frozen)
+    sidecar = _write_remote_provenance(url, frozen,
+                                       extra={"git_blob": blob} if blob is not None else None)
     _say("dw_groupings", v, f"frozen to {frozen}; deposit it with {Path(sidecar).name} "
                            "so that later runs read the same bytes")
     return frozen
@@ -426,6 +545,13 @@ def dw_groupings(
     the GitHub CLI (``gh``) or a token in ``GH_TOKEN``, ``GITHUB_TOKEN`` or
     ``GITHUB_PAT``; in reviewer mode it must already be frozen.  Reviewer mode
     alone forbids the fetch; ``dw_apis_allowed`` is not consulted.
+
+    A fetched file is checked against its commit before it is frozen: its git
+    blob id, the SHA-1 that names the file in the commit's tree, must be the one
+    GitHub gives for ``country_region.csv`` at that commit, and it is written
+    into the provenance record as ``git_blob``.  When no route gives that id, a
+    release whose SHA-256 the toolkit records is still checked against it, and
+    any other commit stops, with nothing frozen.
 
     Only current memberships (``is_latest``) with a group code and an ISO3
     code are kept.  ``GROUP_NAME`` is one name per group: where the release

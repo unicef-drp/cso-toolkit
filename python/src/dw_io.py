@@ -1409,11 +1409,16 @@ def _url_to_frozen_path(url: str) -> str:
     return str(Path(_dw_frozen_root()) / rel).replace("\\", "/")
 
 
-def _write_remote_provenance(url: str, frozen_path: str) -> str:
-    """Write a `.provenance.json` sidecar for a frozen remote file."""
+def _write_remote_provenance(url: str, frozen_path: str, extra: Optional[dict] = None) -> str:
+    """Write a `.provenance.json` sidecar for a frozen remote file.
+
+    ``extra``: fields written after ``sha256``, such as the ``git_blob`` of a
+    region release checked against its commit.
+    """
     prov = {
         "url": url,
         "sha256": _sha256_file(frozen_path),
+        **(extra or {}),
         "bytes": Path(frozen_path).stat().st_size,
         "fetched_at": _utc_now_iso(),
         "fetched_by": _current_user(),
