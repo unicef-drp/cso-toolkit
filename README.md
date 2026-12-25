@@ -21,10 +21,10 @@ documents the contract once for all three languages.
 
 | Component | Folder | Version | Requires | README | Changelog |
 |---|---|---|---|---|---|
-| **R** package `csotoolkit` | [`r/`](r/) | 0.19.2 | R | [r/README.md](r/README.md) | [NEWS.md](NEWS.md) |
-| **Python** package `cso_toolkit` | [`python/`](python/) | 0.19.2 | Python 3.9+ | [python/README.md](python/README.md) | [NEWS.md](NEWS.md) |
-| **Stata** commands | [`stata/`](stata/) | 0.19.2 | Stata 16+ | [stata/README.md](stata/README.md) | [NEWS.md](NEWS.md) |
-| **The CSO Handbook** | [`book/`](book/) | 0.19.2 | — | [online](https://unicef-drp.github.io/cso-toolkit/handbook/) | [NEWS.md](NEWS.md) |
+| **R** package `csotoolkit` | [`r/`](r/) | 0.19.3 | R | [r/README.md](r/README.md) | [NEWS.md](NEWS.md) |
+| **Python** package `cso_toolkit` | [`python/`](python/) | 0.19.3 | Python 3.9+ | [python/README.md](python/README.md) | [NEWS.md](NEWS.md) |
+| **Stata** commands | [`stata/`](stata/) | 0.19.3 | Stata 16+ | [stata/README.md](stata/README.md) | [NEWS.md](NEWS.md) |
+| **The CSO Handbook** | [`book/`](book/) | 0.19.3 | — | [online](https://unicef-drp.github.io/cso-toolkit/handbook/) | [NEWS.md](NEWS.md) |
 
 The three libraries and the handbook ship together in one release and
 carry one version number. What each language implements is in the
@@ -593,6 +593,7 @@ Semantic versioning (MAJOR.MINOR.PATCH).
 | `v0.19.0` | 2026-12-23 | Where the register's files are: the schema's `layout:` puts the sector masters and the deep dives in a folder per sector, or anywhere in the metadata folder, and a register without it is read as before (R; [#518](https://github.com/unicef-drp/cso-toolkit/pull/518), closes #517); Stata's `dw_save` and `dw_compare` check their keys with `dw_isid`, as R and Python do ([#514](https://github.com/unicef-drp/cso-toolkit/pull/514), closes #512); examples show a placeholder instead of a real login name ([#519](https://github.com/unicef-drp/cso-toolkit/pull/519), part of #261). MINOR: one change to what existing code does, Stata's key check (see NEWS, Migration notes). |
 | `v0.19.1` | 2026-12-23 | Patch: `dw_groupings()` reads the region release of 22 December 2026 by default, in R, Python and Stata ([#526](https://github.com/unicef-drp/cso-toolkit/pull/526)); a parity case checks that the three languages return the same table from the real release, fetched live ([#527](https://github.com/unicef-drp/cso-toolkit/pull/527)). One change to what existing code returns: a group code a project uses may no longer exist (see NEWS, Migration notes). |
 | `v0.19.2` | 2026-12-24 | Patch: the indicator register's own files can sit in a `_system/` folder, and `dw_indicator_register(write = TRUE)` can write a comparison table for each sector (R; [#534](https://github.com/unicef-drp/cso-toolkit/pull/534)). A register without either is read as before. |
+| `v0.19.3` | 2026-12-25 | Patch: `dw_groupings()` checks a release file it fetches against the commit that `ref` names before freezing it (R, Python; [#546](https://github.com/unicef-drp/cso-toolkit/pull/546), for #528); its examples use `WB_INCOME`, which the default release has ([#542](https://github.com/unicef-drp/cso-toolkit/pull/542)); its help shows how to pin a release ([#544](https://github.com/unicef-drp/cso-toolkit/pull/544)), and the handbook lists the releases there are ([#538](https://github.com/unicef-drp/cso-toolkit/pull/538)). |
 | `v1.0.0` | _committed API_ | After the `ed` sector pilot lands and a second sector vendors the helpers without modification. |
 
 **Changelog.** Per-release notes — including breaking-change migration
@@ -677,7 +678,7 @@ give the detail.
 Code under [MIT](LICENSE); documentation under CC BY 4.0.
 
 > UNICEF Chief Statistician Office, *cso-toolkit: Shared helpers and
-> operating model for child-indicator data warehousing*, v0.19.2 (2026),
+> operating model for child-indicator data warehousing*, v0.19.3 (2026),
 > <https://github.com/unicef-drp/cso-toolkit>
 
 ---
