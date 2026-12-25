@@ -15,8 +15,8 @@
 * sorted by GROUPING, GROUP and REF_AREA, byte by byte. A group is a region
 * or a thematic set of countries; a grouping is one family of groups.
 *
-* The file is read from the frozen-file store, where R's and Python's
-* dw_use() freeze a remote file:
+* The file is read from the frozen-file store, in the layout of a remote
+* file frozen by dw_use (which refuses this file's URL, #552):
 *
 *   <frozen root>/raw.githubusercontent.com/<repository>/<commit>/country_region.csv
 *

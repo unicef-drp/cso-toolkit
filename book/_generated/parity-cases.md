@@ -63,6 +63,7 @@
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | checked |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | checked |
 | `use_blank_text_cell` | json | dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing | checked | checked | checked |
+| `use_region_release_url` | json | dw_use refuses the region release file's URL in every GitHub form, before the allowlist, and names dw_groupings with the commit; other files go on to the allowlist | checked | checked | checked |
 | `vendor_check_target` | json | cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically | checked | checked | checked |
 | `vendor_package_folder` | json | The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way | checked | checked | checked |
 | `vendor_update_command` | json | cso_toolkit_update against an offline upstream repository: the same branch, commit message, changed files, vendored bytes, manifest, pull-request body and printed commands, the same dry-run plan, and the same refusals | checked | checked | checked |
@@ -71,7 +72,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-68 cases: 191 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
+69 cases: 194 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

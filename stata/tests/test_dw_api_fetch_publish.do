@@ -10,8 +10,9 @@
 *     and Python;
 *   dw_publish: r() and the payload's JSON;
 *   the URL freeze in dw_use: a frozen copy read in either mode, the frozen
-*     root from $githubFolder, a reviewer's missing copy and a URL outside
-*     the allowlist.
+*     root from $githubFolder, a reviewer's missing copy, a URL outside
+*     the allowlist, and the region release file, refused in every form
+*     (#552).
 * No test touches the network.
 *
 * A local gate (no Stata runner in CI, #133). From the repository root:
@@ -190,6 +191,49 @@ foreach bad in "https://github.com/other-org/repo/raw/main/t.csv" "http://github
 }
 _dw_url_allowed "https://github.com/unicef-drp/repo"
 assert r(allowed) == 1 & `"`r(pattern)'"' == "^https://github\.com/unicef-drp/"
+
+* The region release file is read with dw_groupings, not dw_use (#552):
+* refused in either mode, even with a frozen copy at the path dw_groupings
+* reads, and the fix names the commit.
+local sha "bcb388cbb101b21ae555e6a2222f6b1fefae6564"
+local rr "raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB"
+global dw_frozen_root "`d'/rr"
+_dw_files mkdir "`d'/rr/`rr'/`sha'"
+mata: _t_put("`d'/rr/`rr'/`sha'/country_region.csv", "a,b`nl'1,x`nl'")
+foreach m in reviewer producer {
+    global dw_mode "`m'"
+    _run "`lf'" dw_use, filename("https://`rr'/`sha'/country_region.csv")
+    assert r(rc) == 459
+    _log_has "`lf'" "[cso_toolkit.dw_use] The region release file is read with dw_groupings, not dw_use"
+    assert r(found) == "1"
+    _log_has "`lf'" "Fix: dw_groupings, ref(`sha')"
+    assert r(found) == "1"
+}
+* Every GitHub form, before the allowlist (empty here, so a missed form
+* stops at the allowlist without a fetch); a ref that is not a hash shows a
+* placeholder, and a hash in upper case is shown in lower case.
+global dw_url_allowlist ""
+local up = upper("`sha'")
+foreach u in "https://`rr'/main/country_region.csv" "https://raw.githubusercontent.com/unicef-drp/country-and-region-metadata-api-db/main/country_region.csv" "https://RAW.GITHUBUSERCONTENT.COM/UNICEF-DRP/Country-and-Region-Metadata-API-DB/main/COUNTRY_REGION.CSV" "https://github.com/unicef-drp/Country-and-Region-Metadata-API-DB/raw/main/country_region.csv" "https://github.com/unicef-drp/Country-and-Region-Metadata-API-DB/blob/main/country_region.csv?raw=true" "http://`rr'/refs/heads/staging/country_region.csv#top" "https://`rr'/`up'/country_region.csv" {
+    _run "`lf'" dw_use, filename("`u'")
+    assert r(rc) == 459
+    _log_has "`lf'" "The region release file is read with dw_groupings"
+    assert r(found) == "1"
+}
+_log_has "`lf'" "Fix: dw_groupings, ref(`sha')"
+assert r(found) == "1"
+_run "`lf'" dw_use, filename("https://`rr'/main/country_region.csv")
+_log_has "`lf'" "Fix: dw_groupings, ref(<full commit hash>)"
+assert r(found) == "1"
+* Other files and other repositories are left to the allowlist.
+foreach u in "https://`rr'/main/README.md" "https://`rr'/main/country_region.csv.bak" "https://raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB-fork/main/country_region.csv" "https://raw.githubusercontent.com/other-org/Country-and-Region-Metadata-API-DB/main/country_region.csv" {
+    _run "`lf'" dw_use, filename("`u'")
+    assert r(rc) == 459
+    _log_has "`lf'" "[cso_toolkit.dw_use] URL not in the dw_url_allowlist global"
+    assert r(found) == "1"
+    _log_has "`lf'" "read with dw_groupings"
+    assert r(found) == "0"
+}
 
 foreach g in dw_mode dw_verbose dw_apis_allowed teamsRawData teamsRawDataCanonical dw_url_allowlist dw_frozen_root githubFolder {
     global `g' ""

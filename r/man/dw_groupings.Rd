@@ -77,6 +77,9 @@ the one GitHub gives for `country_region.csv` at that commit, and it is
 written into the provenance record as `git_blob`.  When no route gives
 that id, a release whose SHA-256 the toolkit records is still checked
 against it, and any other commit stops, with nothing frozen.
+This is why [dw_use()] refuses the file's URL, at any ref and in
+every mode, and names this function: it would freeze the file at the
+same path without the check.
 
 Only current memberships are kept (`is_latest`), and only rows with a
 group code and an ISO3 code; a member the release lists without an
