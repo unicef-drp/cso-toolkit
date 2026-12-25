@@ -33,7 +33,9 @@ Invisibly, a named list with `source`, `pinned_version`,
   `upstream_version` (`NA` when not polled), `updates_available`
   (`NA` when not polled), `target_version`, `target_source`
   (`"argument"`, `"manifest"` or `NA`), `behind_target` (`NA` when there
-  is no target), and `updated_files`; or `NULL` (see above).
+  is no target), `updated_files`, and `removed_calls` (`NULL` when the
+  calls were not looked for; otherwise as in [cso_toolkit_update()]); or
+  `NULL` (see above).
 }
 \description{
 Compares the version recorded in the consumer's
@@ -62,6 +64,13 @@ Versions are compared numerically (`0.10.0` is newer than `0.9.1`); a
 
 Returns `NULL` (invisibly) when the manifest is missing, and in reviewer
 mode when no target version is set (nothing can be checked offline).
+
+With `quiet = FALSE`, a producer whose vendored copy is behind its
+target version, or behind the latest release, also gets the
+repository's calls to the names that release removes, as
+[cso_toolkit_update()] lists them. The list of removed names is read
+from the release (a shallow clone without file contents), so reviewer
+mode skips the scan, and so does `quiet = TRUE`.
 }
 \section{Warnings}{
 

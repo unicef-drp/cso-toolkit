@@ -32,6 +32,7 @@ from __future__ import annotations
 import datetime as _dt
 import difflib
 import hashlib
+import json
 import logging
 import os
 import re
@@ -857,6 +858,13 @@ def cso_toolkit_check(quiet: bool = True,
     Returns ``None`` when the manifest is missing, and in reviewer mode when
     no target version is set.  Mirror of R ``cso_toolkit_check()``.
 
+    With ``quiet=False``, a producer whose vendored copy is behind its
+    target version, or behind the latest release, also gets the
+    repository's calls to the names that release removes, as
+    :func:`cso_toolkit_update` lists them. The list of removed names is read
+    from the release (a shallow clone without file contents), so reviewer
+    mode skips the scan, and so does ``quiet=True``.
+
     Parameters
     ----------
     quiet
@@ -871,7 +879,9 @@ def cso_toolkit_check(quiet: bool = True,
     dict or None
         Keys: ``source``, ``pinned_version``, ``upstream_version``,
         ``updates_available``, ``target_version``, ``target_source``,
-        ``behind_target``, ``updated_files``.
+        ``behind_target``, ``updated_files``, ``removed_calls`` (``None``
+        when the calls were not looked for; otherwise as in
+        :func:`cso_toolkit_update`).
 
     Examples
     --------
@@ -909,6 +919,7 @@ def cso_toolkit_check(quiet: bool = True,
         "target_source": target_source,
         "behind_target": behind_target,
         "updated_files": None,
+        "removed_calls": None,
     }
 
     # --- Upstream poll (producer mode only) ---------------------------------
@@ -973,6 +984,31 @@ def cso_toolkit_check(quiet: bool = True,
     elif not quiet and res["upstream_version"]:
         _log.info("[cso-toolkit] %s: vendored %s, latest upstream %s (up to date)",
                   source, _cso_tag(pinned), _cso_tag(res["upstream_version"]))
+
+    # --- Calls to the names the release removes (quiet=False only) ----------
+    scan_tag = (_cso_tag(target) if behind_target else
+                _cso_tag(res["upstream_version"]) if res["updates_available"] else None)
+    if not quiet and scan_tag is not None:
+        if reviewer:
+            _log.info("cso_toolkit_check: the scan for calls to removed names was skipped "
+                      "(reviewer mode forbids network calls)")
+        else:
+            rows = _cso_removed_list_remote(source, scan_tag)
+            if rows is False:
+                _log.info("cso_toolkit_check: could not read the list of names %s removes "
+                          "from %r.", scan_tag, source)
+            elif rows is not None:
+                sr = _cso_scan_root(_cso_manifest_path().parent, m)
+                rc = _cso_removed_calls(sr["root"], rows, pinned, scan_tag, sr["exclude"])
+                res["removed_calls"] = rc
+                n = len(rc["calls"])
+                _log.warning("\n" + _cso_box(
+                    [f"{n} call(s) to names {scan_tag} removes" if n else
+                     f"No calls to names {scan_tag} removes"]
+                    + _cso_removed_lines(rc, "  ")
+                    + (["", "Rename each call to its new name before updating;",
+                        "cso_toolkit_update() lists them too, and does not rename them."]
+                       if n else [])))
 
     # Reviewer mode with no target, or producer mode with neither upstream nor
     # target: nothing could be checked (as before).
@@ -1438,8 +1474,316 @@ def _cso_run_tests(root: Path, cmd: List[str]) -> int:
         return 127
 
 
+# ---------------------------------------------------------------------------
+# Calls to removed names (#363). Before anything is vendored, an update or a
+# check lists the consumer's calls to the names the target release removes:
+# file, line, old name and new name. A name the consumer defines itself is
+# its own: it is listed apart, and its calls are not flagged. The names come
+# from the target release's conformance/removed_names.json. The scan reads R
+# and Python code (.R, .py, and the r and python chunks of .Rmd and .qmd);
+# Stata never had the removed names. The list is a report: renaming the
+# calls stays a human edit.
+# Mirror: r/R/cso_toolkit_sync.R (.cso_removed_*).
+# ---------------------------------------------------------------------------
+
+_CSO_REMOVED_LIST = "conformance/removed_names.json"
+
+# Strings and comments, matched left to right, so that a # inside a string
+# is not a comment and a quote inside a comment is not a string. R keeps
+# backticked names as they are; Python's triple-quoted strings come first.
+# R's .CSO_TOKENS holds the same patterns.
+_CSO_TOKENS = {
+    "r": (r"`[^`\n]*`"
+          r'|"[^"\\]*(?:\\[\s\S][^"\\]*)*"'
+          r"|'[^'\\]*(?:\\[\s\S][^'\\]*)*'"
+          r"|#[^\n]*"),
+    "python": (r"'''[^'\\]*(?:(?:\\[\s\S]|'(?!''))[^'\\]*)*'''"
+               r'|"""[^"\\]*(?:(?:\\[\s\S]|"(?!""))[^"\\]*)*"""'
+               r"|'[^'\\\n]*(?:\\[\s\S][^'\\\n]*)*'"
+               r'|"[^"\\\n]*(?:\\[\s\S][^"\\\n]*)*"'
+               r"|#[^\n]*"),
+}
+
+
+def _cso_removed_list(d: Union[str, Path], sha: str) -> Optional[List[dict]]:
+    """A release's list of removed names (conformance/removed_names.json):
+    the rows (name, replacement, removed_in, languages), or None when the
+    release has no list (releases before v0.20.0) or it cannot be read."""
+    b = _cso_git_blob(d, sha, _CSO_REMOVED_LIST)
+    if b is None:
+        return None
+    try:
+        rows = json.loads(b.decode("utf-8")).get("removed")
+    except (ValueError, UnicodeDecodeError, AttributeError):
+        return None
+    if not isinstance(rows, list):
+        return None
+    return [r for r in rows if isinstance(r, dict) and isinstance(r.get("name"), str)
+            and isinstance(r.get("replacement"), str) and isinstance(r.get("removed_in"), str)]
+
+
+def _cso_removed_list_remote(source_repo: Optional[str], tag: str):
+    """A release's list of removed names, read over the network: a shallow
+    clone without file contents, then the one file. False when the tag
+    cannot be read; otherwise as _cso_removed_list()."""
+    if not shutil.which("git") or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",
+                                                   source_repo or ""):
+        return False
+    d = tempfile.mkdtemp(prefix="cso_removed_")
+    try:
+        dest = os.path.join(d, "clone")
+        res = _cso_git_net(["clone", "--quiet", "--depth", "1", "--filter=blob:none",
+                            "--no-checkout", "--branch", tag, _cso_remote_url(source_repo), dest],
+                           120)
+        if res.returncode != 0:
+            return False
+        sha = _cso_git_out(dest, "rev-parse", "HEAD")
+        if not sha:
+            return False
+        # Reading the file fetches its contents: no credential prompt.
+        old = os.environ.get("GIT_TERMINAL_PROMPT")
+        os.environ["GIT_TERMINAL_PROMPT"] = "0"
+        try:
+            return _cso_removed_list(dest, sha[0])
+        finally:
+            if old is None:
+                os.environ.pop("GIT_TERMINAL_PROMPT", None)
+            else:
+                os.environ["GIT_TERMINAL_PROMPT"] = old
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _cso_scan_root(mdir: Path, m: dict) -> Dict[str, Any]:
+    """Where a scan reads: the git work tree that holds the manifest, or else
+    the working folder; the vendored folder is left out (when the manifest
+    is at the root, the files under ``vendored:`` are)."""
+    top = _cso_git_out(mdir, "rev-parse", "--show-toplevel")
+    if top:
+        root = Path(top[0]).resolve()
+        pre = (_cso_git_out(mdir, "rev-parse", "--show-prefix") or [""])
+        rel = (pre[0] if pre else "").rstrip("/") or "."
+    else:
+        root = Path.cwd().resolve()
+        md = Path(mdir).resolve()
+        if md == root:
+            rel = "."
+        else:
+            try:
+                rel = md.relative_to(root).as_posix()
+            except ValueError:
+                rel = None
+    if rel is None:
+        exclude: List[str] = []
+    elif rel == ".":
+        exclude = [str(x) for x in (m.get("vendored") or [])]
+    else:
+        exclude = [rel]
+    return {"root": root, "exclude": exclude}
+
+
+def _cso_scan_files(root: Union[str, Path], exclude: Optional[List[str]] = None) -> List[str]:
+    """The files a scan reads, relative to ``root`` and sorted: in a git work
+    tree the tracked files and the untracked ones git does not ignore,
+    elsewhere every file not hidden; less ``exclude`` (folders or files)."""
+    root = Path(root)
+    if shutil.which("git") and _cso_git_out(root, "rev-parse", "--show-toplevel") is not None:
+        out = _cso_git_out(root, "-c", "core.quotepath=off", "ls-files", "--cached", "--others",
+                           "--exclude-standard") or []
+        files = list(dict.fromkeys(f for f in out if not f.startswith('"')))
+    else:
+        files = []
+        for d, dirs, names in os.walk(root):
+            dirs[:] = [x for x in dirs if not x.startswith(".")]
+            for n in names:
+                if not n.startswith("."):
+                    files.append((Path(d) / n).relative_to(root).as_posix())
+    files = [f.replace("\\", "/") for f in files]
+    ex = [e.replace("\\", "/").rstrip("/") for e in (exclude or [])]
+    ex = [e for e in ex if e and e != "."]
+    files = [f for f in files if not any(f == e or f.startswith(e + "/") for e in ex)]
+    return sorted(files)
+
+
+def _cso_scan_kind(f: str) -> Optional[str]:
+    """What a file holds: "r", "python", "chunks" (.Rmd, .qmd) or None."""
+    mt = re.search(r"\.[^./]+$", f)
+    if not mt:
+        return None
+    return {".r": "r", ".py": "python", ".rmd": "chunks", ".qmd": "chunks"}.get(mt.group(0).lower())
+
+
+def _cso_chunk_lines(lines: List[str]) -> Dict[str, List[str]]:
+    """The r and python chunks of a .Rmd or .qmd, each as the file's lines
+    with every other line blank, so that line numbers stay the file's."""
+    out = {"r": [""] * len(lines), "python": [""] * len(lines)}
+    cur = None
+    for i, ln in enumerate(lines):
+        if cur is None:
+            mt = re.match(r"[ \t]*```+[ \t]*\{[ \t]*([A-Za-z]+)", ln)
+            if mt:
+                lang = mt.group(1).lower()
+                cur = lang if lang in ("r", "python") else "other"
+        elif re.fullmatch(r"[ \t]*```+[ \t\r]*", ln):
+            cur = None
+        elif cur != "other":
+            out[cur][i] = ln
+    return out
+
+
+def _cso_strip_code(text: str, lang: str) -> Dict[str, List[str]]:
+    """Code without its comments, as lines: ``code`` with the strings
+    emptied, ``keep`` with them as they are."""
+    def code_rep(mt):
+        t = mt.group(0)
+        if t.startswith("#"):
+            return ""
+        if t.startswith("`"):
+            return t
+        return '"' + "\n" * t.count("\n") + '"'
+
+    def keep_rep(mt):
+        t = mt.group(0)
+        return "" if t.startswith("#") else t
+
+    pat = re.compile(_CSO_TOKENS[lang], re.ASCII)
+    return {"code": pat.sub(code_rep, text).split("\n"),
+            "keep": pat.sub(keep_rep, text).split("\n")}
+
+
+def _cso_scan_text(code: List[str], keep: List[str], names: Dict[str, str],
+                   lang: str) -> Dict[str, List[tuple]]:
+    """The lines that call, and that define, each name (old -> new)."""
+    calls: List[tuple] = []
+    defs: List[tuple] = []
+    pre = r"(?<![A-Za-z0-9._$@])" if lang == "r" else r"(?<![A-Za-z0-9_])"
+    for old in names:
+        e = re.escape(old)
+        call = re.compile(pre + e + r"\s*\(", re.ASCII)
+        for i, ln in enumerate(code, start=1):
+            starts = [mt.start() for mt in call.finditer(ln)]
+            if not starts:
+                continue
+            if lang == "r" or any(not re.search(r"(?:^|[^A-Za-z0-9_])(?:def|class)\s+$", ln[:s],
+                                                re.ASCII) for s in starts):
+                calls.append((i, old))
+        if lang == "r":
+            d1 = re.compile(pre + e + r"\s*(?:<<-|<-|=)\s*(?:function\b|\\\()", re.ASCII)
+            d2 = re.compile(r"^\s*" + e + r"\s*(?:<<-|<-)", re.ASCII)
+            d3 = re.compile(r"\bassign\s*\(\s*[\"']" + e + r"[\"']", re.ASCII)
+            hits = [i for i, ln in enumerate(code, start=1)
+                    if d1.search(ln) or d2.search(ln)
+                    or (i <= len(keep) and d3.search(keep[i - 1]))]
+        else:
+            d = re.compile(r"^\s*(?:(?:async\s+)?def\s+" + e + r"\s*\(|class\s+" + e + r"\b|" + e
+                           + r"\s*(?::[^=]*)?=(?!=))", re.ASCII)
+            hits = [i for i, ln in enumerate(code, start=1) if d.search(ln)]
+        defs += [(i, old) for i in hits]
+    return {"calls": calls, "defs": defs}
+
+
+def _cso_removed_calls(root: Union[str, Path], rows: List[dict], frm: Optional[str],
+                       to: str, exclude: Optional[List[str]] = None) -> Dict[str, List[dict]]:
+    """The consumer's calls to the names removed after ``frm`` (any, when
+    ``frm`` is not a version), up to ``to``.
+
+    Returns ``{"calls": [...], "own": [...]}``: each call a dict of
+    ``file``, ``line``, ``language``, ``old`` and ``new``, one per line and
+    name, in file and line order; each name the consumer defines itself a
+    dict of ``name``, ``language``, ``file`` and ``line`` (its first
+    definition). Calls to such a name are left out of ``calls``. Mirror of R
+    ``.cso_removed_calls()``.
+    """
+    def in_range(ri):
+        b = _cso_version_behind(frm, ri)
+        return _cso_version_behind(to, ri) is False and (b is None or b)
+
+    tab: Dict[str, Dict[str, str]] = {"r": {}, "python": {}}
+    for r in rows:
+        if not in_range(r["removed_in"]):
+            continue
+        for lg in r.get("languages") or []:
+            if lg in tab:
+                tab[lg][r["name"]] = r["replacement"]
+    calls: List[dict] = []
+    defs: List[dict] = []
+    if tab["r"] or tab["python"]:
+        root = Path(root)
+        for f in _cso_scan_files(root, exclude):
+            kind = _cso_scan_kind(f)
+            p = root / f
+            if kind is None or not p.is_file():
+                continue
+            b = p.read_bytes()
+            if b"\x00" in b:
+                continue
+            text = b.decode("utf-8", "replace")
+            if kind == "chunks":
+                texts = {k: "\n".join(v) for k, v in _cso_chunk_lines(text.split("\n")).items()}
+            else:
+                texts = {kind: text}
+            for lg, tx in texts.items():
+                if not tab[lg] or not tx:
+                    continue
+                s = _cso_strip_code(tx, lg)
+                h = _cso_scan_text(s["code"], s["keep"], tab[lg], lg)
+                calls += [{"file": f, "line": i, "language": lg, "old": o, "new": tab[lg][o]}
+                          for i, o in h["calls"]]
+                defs += [{"name": o, "language": lg, "file": f, "line": i} for i, o in h["defs"]]
+    defs.sort(key=lambda x: (x["file"], x["line"], x["name"]))
+    own: List[dict] = []
+    seen = set()
+    for x in defs:
+        if (x["language"], x["name"]) not in seen:
+            seen.add((x["language"], x["name"]))
+            own.append(x)
+    own.sort(key=lambda x: (x["name"], x["language"]))
+    calls = [c for c in calls if (c["language"], c["old"]) not in seen]
+    calls.sort(key=lambda x: (x["file"], x["line"], x["old"]))
+    return {"calls": calls, "own": own}
+
+
+def _cso_removed_scan(mdir: Path, m: dict, d: Union[str, Path], sha: str, frm: Optional[str],
+                      to: str) -> Optional[Dict[str, List[dict]]]:
+    """The scan an update or a check runs: None when the release has no list."""
+    rows = _cso_removed_list(d, sha)
+    if rows is None:
+        return None
+    sr = _cso_scan_root(mdir, m)
+    return _cso_removed_calls(sr["root"], rows, frm, to, sr["exclude"])
+
+
+def _cso_removed_lines(rc: Dict[str, List[dict]], indent: str, mx: int = 20) -> List[str]:
+    """The calls as console lines: at most ``mx``, then how many more."""
+    n = len(rc["calls"])
+    out = [f"{indent}{c['file']}:{c['line']}  {c['old']}() -> {c['new']}()" for c in rc["calls"][:mx]]
+    if n > mx:
+        out.append(f"{indent}... and {n - mx} more (the result's removed_calls lists them all)")
+    if rc["own"]:
+        out.append(f"{indent}defined in this repository, not flagged: "
+                   + ", ".join(dict.fromkeys(x["name"] for x in rc["own"])))
+    return out
+
+
+def _cso_removed_body(rc: Optional[Dict[str, List[dict]]], tag: str) -> List[str]:
+    """The scan in the pull-request body of an update (the same bytes as R
+    ``.cso_removed_body()``); nothing when the release has no list."""
+    if rc is None:
+        return []
+    if rc["calls"]:
+        out = [f"Calls to names {tag} removes (rename each; the update does not):"]
+        out += [f"- `{c['file']}:{c['line']}`: `{c['old']}()` -> `{c['new']}()`" for c in rc["calls"]]
+    else:
+        out = [f"Calls to names {tag} removes: none."]
+    if rc["own"]:
+        out.append("Names this repository defines itself, not flagged: "
+                   + ", ".join(f"`{x['name']}` (`{x['file']}:{x['line']}`)" for x in rc["own"]) + ".")
+    return [""] + out
+
+
 def _cso_update_text(frm: str, tag: str, sha: str, source: str, lst: Dict[str, Any],
-                     verified: str, tests: str, flagged: List[str]) -> Dict[str, str]:
+                     verified: str, tests: str, flagged: List[str],
+                     removed: Optional[Dict[str, List[dict]]] = None) -> Dict[str, str]:
     """The commit message and pull-request body of an update (the same
     bytes as R ``.cso_update_text()``)."""
     def j(x):
@@ -1463,6 +1807,7 @@ def _cso_update_text(frm: str, tag: str, sha: str, source: str, lst: Dict[str, A
     body += (["Release notes flagged Breaking or Changed (read them before merging):"]
              + [f"- {x}" for x in flagged]) if flagged else \
         ["Release notes flagged Breaking or Changed: none."]
+    body += _cso_removed_body(removed, tag)
     return {"title": title, "message": "\n".join(msg) + "\n", "body": "\n".join(body) + "\n"}
 
 
@@ -1505,14 +1850,29 @@ def cso_toolkit_update(target_version: Optional[str] = None, add: Optional[List[
     repository's git folder.  With ``dry_run=True`` it prints the notes, the plan and the
     diff and lists what would stop a real run; it writes nothing.
 
+    **Calls to removed names.** When the release lists the names it removes
+    (``conformance/removed_names.json``, from v0.20.0), the update reads the
+    repository's R and Python code before anything is vendored: ``.R`` and
+    ``.py`` files and the r and python chunks of ``.Rmd`` and ``.qmd`` files
+    that git tracks or does not ignore, the vendored folder left out. It
+    lists each call to a name removed after ``pulled_version``: file, line,
+    old name and new name. Comments and strings are not read as code. A name
+    the repository defines itself is listed as its own, and its calls are
+    not flagged. The list is in the plan, in the result (``removed_calls``)
+    and in the pull-request body; renaming the calls stays a human edit.
+
     Returns
     -------
     dict or None
         ``from``, ``to``, ``branch``, ``base``, ``commit``, ``files`` (the
         pull frame), ``updated``, ``added``, ``dropped``, ``skipped``,
         ``kept``, ``not_taken``, ``verified``, ``tests``, ``message``,
-        ``pr_body``, ``pr_body_file``, ``commands``, ``news``; a dry run
-        returns ``problems`` and no ``message``.
+        ``pr_body``, ``pr_body_file``, ``commands``, ``news``,
+        ``removed_calls`` (``None`` when the release lists no removed names;
+        otherwise ``{"calls": [...], "own": [...]}``: each call a dict of
+        ``file``, ``line``, ``language``, ``old`` and ``new``, each name the
+        repository defines itself a dict of ``name``, ``language``, ``file``
+        and ``line``); a dry run returns ``problems`` and no ``message``.
 
     Examples
     --------
@@ -1651,6 +2011,8 @@ def cso_toolkit_update(target_version: Optional[str] = None, add: Optional[List[
                               base_commit=m.get("pulled_commit"), debug=debug)
     try:
         nw = _cso_news_show(fn, tree, pinned_s, tag, verbose)
+        # Calls to the names the release removes, read before anything is vendored.
+        rc = _cso_removed_scan(mdir, m, tree.dir, tree.sha, pinned_s, tag)
         pre, _ = _cso_diff_core(m, mdir, tree, fn)
         pre_files = [r["file"] for r in pre]
         # A file not in the release is deleted only when pulled_version shipped
@@ -1733,7 +2095,10 @@ def cso_toolkit_update(target_version: Optional[str] = None, add: Optional[List[
                 f"   keep (not in {tag}; edited here, or not from {frm}): {j(kept)}",
                 f"   add (add=): {j(add)}",
                 f"   new in {tag}, not taken: {nts}",
-                f"   tests: {tests_s}"]))
+                f"   tests: {tests_s}"]
+                + ([f"   calls to names {tag} removes: "
+                    + (f"{len(rc['calls'])} (rename them; the update does not)" if rc["calls"]
+                       else "none")] + _cso_removed_lines(rc, "      ") if rc is not None else [])))
         ctx = {"tree": tree, "m": m2, "skip_dirty": True, "drop": drop}
 
         if dry_run:
@@ -1746,7 +2111,7 @@ def cso_toolkit_update(target_version: Optional[str] = None, add: Optional[List[
             return {"from": frm, "to": tag, "branch": br, "base": base, "commit": None,
                     "files": df, "dropped": drop, "kept": kept, "added": add,
                     "not_taken": not_taken, "tests": tests_s, "news": nw["lines"],
-                    "problems": problems}
+                    "problems": problems, "removed_calls": rc}
 
         # --- branch, drops and adds, pull --------------------------------------------
         r = _cso_git_run(root, "checkout", "--quiet", "-b", br)
@@ -1825,7 +2190,7 @@ def cso_toolkit_update(target_version: Optional[str] = None, add: Optional[List[
                "skipped": [f for f in df["file"] if acts[f] == "skipped_local_edit"],
                "kept": kept, "not_taken": not_taken}
         txt = _cso_update_text(frm, tag, tree.sha, m["source"], lst, verified, tests["text"],
-                               nw["flagged"])
+                               nw["flagged"], rc)
         fd_, mfile = tempfile.mkstemp(prefix="cso_update_msg_")
         try:
             with os.fdopen(fd_, "wb") as fh:
@@ -1865,6 +2230,6 @@ def cso_toolkit_update(target_version: Optional[str] = None, add: Optional[List[
                 "skipped": lst["skipped"], "kept": kept, "not_taken": not_taken,
                 "verified": verified, "tests": tests["text"], "message": txt["message"],
                 "pr_body": txt["body"], "pr_body_file": body_file, "commands": cmds,
-                "news": nw["lines"]}
+                "news": nw["lines"], "removed_calls": rc}
     finally:
         tree.cleanup()
