@@ -8,6 +8,43 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Migration notes
 
+- **The old names of renamed functions now stop** (R, Python; #363).
+  The fourteen names renamed in v0.16.0, and `dw_regions()`, which R
+  renamed `dw_aggregate_groupings()` in v0.15.0, were removed. In R each
+  old name is still exported, but calling it stops with an error of
+  class `defunctError` whose message names the function to call. In
+  Python the old names are no longer in `cso_toolkit`; using one, as
+  `cso_toolkit.aggregate_data_v2` or in
+  `from cso_toolkit import aggregate_data_v2`, raises
+  `RemovedNameError`, a kind of `ImportError`, with the same message.
+  Rename each call; the new name takes the same arguments, except that
+  `dw_aggregate_groupings()` takes `groupings` where `dw_regions()` took
+  `taxonomy`.
+
+  | Old name | New name |
+  |---|---|
+  | `aggregate_data()` | `dw_aggregate_data()` |
+  | `aggregate_data_v2()` | `dw_aggregate_data_v2()` |
+  | `apply_time_window()` | `dw_apply_time_window()` |
+  | `generate_agg_footnote()` | `dw_generate_agg_footnote()` |
+  | `generate_markdown_report()` | `dw_generate_markdown_report()` |
+  | `process_all_csv_files()` | `dw_process_all_csv_files()` |
+  | `create_sector_script()` | `dw_create_sector_script()` |
+  | `test_scripts()` | `dw_test_scripts()` |
+  | `create_profile()` | `dw_profile_create()` |
+  | `dw_create_profile()` | `dw_profile_create()` |
+  | `review_profile()` | `dw_profile_review()` |
+  | `dw_review_profile()` | `dw_profile_review()` |
+  | `dw_read_provenance()` | `dw_provenance_read()` |
+  | `dw_diff_profile()` | `dw_profile_diff()` |
+  | `dw_regions()` | `dw_aggregate_groupings()` |
+
+  In Python, `hasattr(cso_toolkit, name)` now raises that error for ten
+  of the old names, where it returned `True`. The other four are also
+  the names of modules (`aggregate_data`, `create_sector_script`,
+  `generate_markdown_report` and `test_scripts`): `hasattr` still
+  returns `True` and importing the module still works, but calling it
+  raises the error. Stata never had the old names.
 - **A reference file that cannot be read now stops `dw_compare()`**
   (#320). Code that passed a path to a deposit that is damaged, empty
   (zero bytes) or a folder used to get a first-deposit warning and every
@@ -67,6 +104,17 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   email address. Version numbers and dates are unchanged. The
   maintainer's address in the R, Python and citation metadata is
   corrected.
+
+### Removed
+
+- **The old names of renamed functions** (R, Python; #363, decision
+  D4): see the migration note. R's help page `?csotoolkit-deprecated`
+  is now `?csotoolkit-defunct`, and `dw_regions()` has no page of its
+  own. `conformance/removed_names.json` lists the fifteen names, their
+  replacements and the release that removed them, and
+  `tools/check_names.py` checks that R and Python agree with it. The
+  parity case `regions_old_name`, which checked that `dw_regions()`
+  returned the rows of `dw_aggregate_groupings()`, is retired.
 
 ## v0.19.4 (2026-12-25)
 

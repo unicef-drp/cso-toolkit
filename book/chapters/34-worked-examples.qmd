@@ -13,7 +13,7 @@ python examples/a-produce-an-indicator/python.py
 
 In Stata, from the same folder: `do examples/a-produce-an-indicator/stata.do`.
 
-Between them the scripts call every public function of the R and Python packages; a test fails when a new function is not in any of them. The old names of renamed functions are the exception: R's `dw_regions()`, the old name of `dw_aggregate_groupings()`, which use case B calls, and the names renamed in v0.16.0, listed in [Contributing](contributing.qmd#naming-a-function) and in NEWS.
+Between them the scripts call every public function of the R and Python packages; a test fails when a new function is not in any of them. The old names of renamed functions, removed in v0.20.0, are the exception: R keeps each one only to stop with a message naming its new name. `conformance/removed_names.json` and NEWS list them.
 
 ## A. Produce an indicator file {#sec-uc-a}
 
