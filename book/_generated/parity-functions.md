@@ -44,7 +44,6 @@
 | `dw_pop` | `pop_from_cache` | `pop_from_cache` | `pop_from_cache` |
 | `dw_groupings` | `region_fetch_commit_check`, `region_map`, `region_map_live` | `region_fetch_commit_check`, `region_map`, `region_map_live` | `region_map`, `region_map_live`; gap: `region_fetch_commit_check` |
 | `dw_aggregate_groupings` | `regions_append`, `regions_not_a_frame` | `regions_append`, `regions_not_a_frame` | `regions_append`; gap: `regions_not_a_frame` |
-| `dw_regions` | `regions_old_name` | — | — |
 | `cso_toolkit_check` | `vendor_check_target` | `vendor_check_target` | `vendor_check_target` |
 | `cso_toolkit_diff` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` |
 | `cso_toolkit_pull` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` |
@@ -61,7 +60,7 @@
 | `dw_test_scripts` | `script_rules` | `script_rules` | `script_rules` |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 57 of 57; Python 49 of 49; Stata 50 of 50. A dash means the language does not have the function. A cell with neither a case nor a gap would read **none**; the table is not built while one remains.
+Functions with at least one case: R 56 of 56; Python 49 of 49; Stata 50 of 50. A dash means the language does not have the function. A cell with neither a case nor a gap would read **none**; the table is not built while one remains.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 

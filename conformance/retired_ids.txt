@@ -8,4 +8,4 @@
 #
 # Format: <id> <YYYY-MM-DD> <reason>, one per line.
 #
-# No case has been retired yet.
+regions_old_name 2026-12-25 dw_regions() was removed in v0.20.0 (#363); the case checked its deprecated alias, which now stops with a message.

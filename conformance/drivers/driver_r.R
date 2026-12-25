@@ -466,25 +466,6 @@ cases <- list(
 		out_json(list(not_a_frame = list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))), id)
 	},
 
-	regions_old_name = function(id) {
-		d <- .cert_fresh(id)
-		.cert_region_release(d, .cert_ref("c"), data.frame(
-			is_latest = "True", unicef_root_code = "G", unicef_aggregate_code = c("R1", "R1", "R2"),
-			country_iso3 = c("AAA", "BBB", "CCC"), native_aggregate_name = "", native_country_name = "",
-			unicef_country_name = "", stringsAsFactors = FALSE))
-		x <- data.frame(INDICATOR = "X", TIME_PERIOD = 2020L, REF_AREA = c("AAA", "BBB", "CCC"),
-		                value = c(10, 20, 30), w = c(1, 3, 2), stringsAsFactors = FALSE)
-		plain()
-		old <- options(dw.grouping_ref = .cert_ref("c"))
-		on.exit({options(old); set_state(dw_frozen_root = NULL); plain()})
-		set_state(dw_mode = "reviewer", dw_frozen_root = file.path(d, "_frozen"))
-		out_json(list(
-			old_name_same_rows = identical(
-				suppressWarnings(dw_regions(x, value = "value", weight = "w", taxonomy = "G")),
-				suppressWarnings(dw_aggregate_groupings(x, value = "value", weight = "w", groupings = "G")))
-		), id)
-	},
-
 	project_scaffold = function(id) {
 		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
 		                           simplifyVector = FALSE)
