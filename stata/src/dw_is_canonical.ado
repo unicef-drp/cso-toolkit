@@ -1,4 +1,4 @@
-*! version 1.0 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 *! v1.0: public command; the test dw_save ran since v1.4 as _dwsave_canon
 

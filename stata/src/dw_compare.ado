@@ -1,4 +1,4 @@
-*! version 1.8 25DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.8 25DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! v1.8: a missing reference file is a first deposit, compared with a
 *!       warning as R and Python compare it (it stopped with 601). A
 *!       reference that exists but cannot be read (a folder, a zero-byte or

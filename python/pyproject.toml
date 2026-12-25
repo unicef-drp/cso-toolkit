@@ -10,7 +10,7 @@ readme = "src/README.md"
 requires-python = ">=3.9"
 license = {text = "MIT"}
 authors = [
-    {name = "Joao Pedro Azevedo", email = "jazevedo@unicef.org"}
+    {name = "Joao Pedro Azevedo", email = "jpazevedo@unicef.org"}
 ]
 maintainers = [
     {name = "UNICEF Data & Analytics"}

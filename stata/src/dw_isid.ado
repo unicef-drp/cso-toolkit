@@ -1,4 +1,4 @@
-*! version 1.1 22DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.1 22DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! v1.1: the header's note on -isid, missok- corrected; dw_save and
 *!       dw_compare now check their keys with dw_isid (#512); the message
 *!       names the key without a leading space, "on key (id)", as R does

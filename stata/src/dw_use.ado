@@ -1,4 +1,4 @@
-*! version 1.5 25DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.5 25DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 *! v1.1: the Z: size check reads sizes with -checksum- (it called a
 *!       filesize() function Stata does not have, and stopped the read)

@@ -1,4 +1,4 @@
-*! version 1.3 14DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.3 14DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 *! v1.3: reads a cso_project.yml whose comments hold a backtick (the shipped template)
 *! v1.2: the bad-value message points to Stata's dw_set_collaboration

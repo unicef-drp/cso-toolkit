@@ -1,4 +1,4 @@
-*! version 1.1 11DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.1 11DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _dw_sha256 -- the SHA-256 of a file, as R's digest and Python's hashlib give it.

@@ -4,7 +4,7 @@ Title: Shared Helpers for UNICEF DW-Production Database Managers
 Version: 0.19.4
 Date: 2026-12-25
 Authors@R: c(
-    person("Joao Pedro", "Azevedo", email = "jazevedo@unicef.org",
+    person("Joao Pedro", "Azevedo", email = "jpazevedo@unicef.org",
            role = c("aut", "cre"),
            comment = "UNICEF Chief Statistician"),
     person("UNICEF Data & Analytics", role = "cph")

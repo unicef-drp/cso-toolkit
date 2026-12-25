@@ -1,4 +1,4 @@
-*! version 1.0 07DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 07DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _dw_utc -- the current UTC time, as R and Python write it in a sidecar.
