@@ -1,4 +1,4 @@
-*! version 1.4 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.5 25DEC2026 cso-toolkit cso-toolkit@unicef.org
 *! Author: João Pedro Azevedo
 *! v1.1: the Z: size check reads sizes with -checksum- (it called a
 *!       filesize() function Stata does not have, and stopped the read)
@@ -11,6 +11,12 @@
 *! v1.4: a path that starts with http:// or https:// goes through the
 *!       remote-URL freeze (_dw_url_freeze), as in R and Python: allowlisted
 *!       URLs only, a frozen copy read as is, a reviewer never fetches
+*! v1.5: a CSV or TSV cell of whitespace only (spaces, tabs, a no-break
+*!       space or any other Unicode space, quoted or not) is read as
+*!       missing, as in R and Python, and a number column with such a cell
+*!       still becomes numeric. A CSV or TSV is read as UTF-8, as R and
+*!       Python read it; import delimited guessed, and read a UTF-8 file as
+*!       Latin-1 in some sessions (#320)
 
 * dw_use -- Stata sibling of the R / Python dw_use() helper.
 *
@@ -336,7 +342,11 @@ program define   dw_use, rclass
     else if inlist("`ext'", "csv", "tsv") {
         local delim ""
         if "`ext'" == "tsv" local delim "delimiters(tab)"
-        quietly import delimited `"`readpath'"', clear varnames(1) bindquote(strict) stringcols(_all) case(`case') `delim'
+        * Read as UTF-8, as R and Python read it and dw_save writes it (as
+        * dw_groupings reads its CSV). Left to guess, import delimited read
+        * the same UTF-8 file as Latin-1 in some sessions, so a no-break
+        * space became two characters (#320).
+        quietly import delimited `"`readpath'"', clear varnames(1) bindquote(strict) stringcols(_all) case(`case') encoding(utf-8) `delim'
         * Promote each numeric-looking column independently. Wrapping
         * `destring _all` in a single `capture` would let one
         * non-convertible variable abort the whole pass, leaving every
@@ -344,12 +354,19 @@ program define   dw_use, rclass
         * gets its own try.  Variables that can't be cleanly converted
         * stay as strings (no data loss).
         * A cell that is exactly NA is missing, as R's and Python's
-        * readers read it (#410); Stata's missing string is "". It is
-        * cleared before the numeric pass, so a numeric column with an NA
-        * cell still becomes numeric.
+        * readers read it (#410); Stata's missing string is "". So is a
+        * cell of whitespace only (#320). The class lists the Unicode
+        * White_Space characters, as R's .DW_WS_CLASS and Python's
+        * _WS_CHARS do, and as dw_compare trims them: tab to carriage
+        * return, space, next line, no-break space, ogham space mark, en
+        * quad to hair space, the line and paragraph separators, narrow
+        * no-break space, medium mathematical space, ideographic space.
+        * Both are cleared before the numeric pass, so a numeric column
+        * with such a cell still becomes numeric.
+        local ws "[\x{0009}-\x{000D}\x{0020}\x{0085}\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]"
         quietly describe, varlist
         foreach v of varlist `r(varlist)' {
-            quietly replace `v' = "" if `v' == "NA"
+            quietly replace `v' = "" if `v' == "NA" | ustrregexm(`v', "^`ws'+$")
         }
         foreach v of varlist `r(varlist)' {
             capture quietly destring `v', replace

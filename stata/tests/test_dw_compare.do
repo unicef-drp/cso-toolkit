@@ -198,7 +198,8 @@ foreach t in "[cso_toolkit.dw_compare] No value columns to compare" "Fix:" {
 * 9. an empty side is compared, with a warning, as in R and Python (step 4,
 *    decision 6, docs/qa-audit-2026-12-05/decisions.md): an empty reference
 *    is a first deposit (every current row added), an empty current reports
-*    every reference row removed. A missing file still stops with 601 (8a).
+*    every reference row removed. A missing current file still stops with
+*    601 (8a); a missing reference file is a first deposit (check 13).
 use "`d'/ref.dta", clear
 quietly drop if 1
 quietly save "`d'/ref_empty.dta"
@@ -322,6 +323,75 @@ foreach side in current reference {
     _log_has "`lf'" "[cso_toolkit.dw_compare] idvars [id] do not uniquely identify `side'"
     assert "`r(found)'" == "1"
 }
+
+* 12. strings are trimmed of every Unicode space, and only "", "NA", "N/A",
+*     "NULL" and "." are one value: "nan", "None" and "na" are text (#320)
+local nb = uchar(160)
+local ideo = uchar(12288)
+clear
+quietly set obs 7
+gen id = _n
+gen strL s = ""
+replace s = "x" in 1
+replace s = "x" in 2
+replace s = "" in 3
+replace s = "" in 4
+replace s = "" in 5
+replace s = "" in 6
+replace s = "x" in 7
+quietly save "`d'/uref.dta"
+replace s = "x`nb'" in 1
+replace s = "`ideo'x" + char(9) in 2
+replace s = "`nb'NA" in 3
+replace s = "nan" in 4
+replace s = "None" in 5
+replace s = "na" in 6
+replace s = "x" in 7
+quietly save "`d'/ucur.dta"
+quietly dw_compare, current("`d'/ucur.dta") reference("`d'/uref.dta") idvars(id) valuevars(s)
+assert r(n_changed) == 3 & r(n_changed_rows) == 3
+
+* 13. only a missing reference file is a first deposit (#320): it is
+*     compared as an empty reference, with a warning that names the path,
+*     and every current row is added. A reference that exists but cannot be
+*     read stops with the envelope: a folder (603), a zero-byte or damaged
+*     .dta (610).
+quietly log using "`lf'", text replace name(_sg)
+capture noisily dw_compare, current("`d'/cur.dta") reference("`d'/no_ref.dta") idvars(id)
+local rc = _rc
+local na = r(n_added)
+local nr = r(n_removed)
+local nref = r(n_ref)
+quietly log close _sg
+assert `rc' == 0
+assert `na' == 5 & `nr' == 0 & `nref' == 0
+foreach t in "[cso_toolkit.dw_compare] Warning: reference is empty (no file:" "first deposit" "Fix:" {
+    _log_has "`lf'" "`t'"
+    assert "`r(found)'" == "1"
+}
+*     the name without .dta, as the other refusals take it
+quietly dw_compare, current("`d'/cur.dta") reference("`d'/no_ref") idvars(id)
+assert r(n_added) == 5 & r(n_ref) == 0
+capture mkdir "`d'/ref_folder.dta"
+tempname fh
+file open `fh' using "`d'/ref_zero.dta", write binary replace
+file close `fh'
+file open `fh' using "`d'/ref_bad.dta", write text replace
+file write `fh' "not a Stata dataset" _n
+file close `fh'
+foreach f in ref_folder ref_zero ref_bad {
+    _run "`lf'" dw_compare, current("`d'/cur.dta") reference("`d'/`f'.dta") idvars(id)
+    assert r(rc) == cond("`f'" == "ref_folder", 603, 610)
+    foreach t in "[cso_toolkit.dw_compare] reference()" "Only a missing reference is a first deposit." "Fix:" {
+        _log_has "`lf'" "`t'"
+        assert "`r(found)'" == "1"
+    }
+}
+*     a current file that cannot be read stops the same way
+_run "`lf'" dw_compare, current("`d'/ref_zero.dta") reference("`d'/ref.dta") idvars(id)
+assert r(rc) == 610
+_log_has "`lf'" "[cso_toolkit.dw_compare] current() exists but cannot be read as a Stata dataset"
+assert "`r(found)'" == "1"
 
 display as result "PASS: dw_compare counts, tolerance, returns, report and refusals."
 

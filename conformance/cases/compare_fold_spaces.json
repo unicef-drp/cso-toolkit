@@ -1,0 +1,27 @@
+{
+  "id": "compare_fold_spaces",
+  "title": "dw_compare trims every Unicode space and folds only \"\", \"NA\", \"N/A\", \"NULL\" and \".\"",
+  "surface": [
+    "dw_compare"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "added": 0,
+    "removed": 0,
+    "changed": 3,
+    "changed_keys": [
+      "D",
+      "E",
+      "F"
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Built in memory (Stata: two .dta files), one text value column v keyed on k. Reference and current by key: A x and x + no-break space; B x and ideographic space + x + tab; C blank and no-break space + NA; D blank and nan; E blank and None; F blank and na; G x and x. A to C and G are the same; nan, None and na are text, so D to F changed. Until #320 (decision D9) R trimmed only spaces, tabs and line ends (A and C changed), and Python folded nan and None (D and E the same). Not read from a CSV, because pandas reads nan and None in a file as missing.",
+  "gaps": {},
+  "divergences": {}
+}

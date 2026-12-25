@@ -15,8 +15,10 @@
 | `compare_counts` | json | dw_compare counts added, removed and changed rows the same way (tolerance 1e-6) | checked | checked | checked |
 | `compare_diagnose` | json | dw_compare(diagnose = TRUE) profiles the mismatch the same way | checked | checked | checked |
 | `compare_float_text` | json | dw_compare matches a float column with an integer column of the same values, as a key and as a value, and writes floats with 15 significant digits | checked | checked | gap |
+| `compare_fold_spaces` | json | dw_compare trims every Unicode space and folds only "", "NA", "N/A", "NULL" and "." | checked | checked | checked |
 | `compare_fold_strings` | json | dw_compare folds the missing-equivalent strings and counts a row with two changed cells once | checked | checked | checked |
 | `compare_missing_key` | json | dw_compare accepts one missing key on each side and matches the two, and refuses two rows with the same missing key on either side | checked | checked | checked |
+| `compare_ref_unreadable` | json | dw_compare treats only a missing reference file as a first deposit; one that exists but cannot be read is refused with the envelope | checked | checked | checked |
 | `compare_same_file` | json | dw_compare refuses to compare a file with itself | checked | checked | checked |
 | `config_user_block` | json | dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default | checked | checked | checked |
 | `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | checked |
@@ -64,6 +66,7 @@
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | checked |
 | `use_blank_text_cell` | json | dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing | checked | checked | checked |
 | `use_region_release_url` | json | dw_use refuses the region release file's URL in every GitHub form, before the allowlist, and names dw_groupings with the commit; other files go on to the allowlist | checked | checked | checked |
+| `use_whitespace_cell` | json | dw_use reads a cell of whitespace only as missing, quoted or not, and a number column with one stays numeric | checked | checked | checked |
 | `vendor_check_target` | json | cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically | checked | checked | checked |
 | `vendor_package_folder` | json | The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way | checked | checked | checked |
 | `vendor_update_command` | json | cso_toolkit_update against an offline upstream repository: the same branch, commit message, changed files, vendored bytes, manifest, pull-request body and printed commands, the same dry-run plan, and the same refusals | checked | checked | checked |
@@ -72,7 +75,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-69 cases: 194 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
+72 cases: 203 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

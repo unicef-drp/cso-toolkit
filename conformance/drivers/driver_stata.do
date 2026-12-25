@@ -114,6 +114,96 @@ program define case_use_blank_text_cell
     _cert_json, id(`id') body(`"{"missing": [`body'], "rows": `=_N'}"')
 end
 
+* missing() of s and of n by row, and whether n is numeric (#320).
+program define case_use_whitespace_cell
+    local id use_whitespace_cell
+    dw_use, filename(whitespace_cells.csv) path("$CERT_FIX")
+    destring id, replace
+    sort id
+    local sm
+    local nm
+    forvalues i = 1/`=_N' {
+        local sep = cond(`i' > 1, ", ", "")
+        local sm "`sm'`sep'`=cond(missing(s[`i']), "true", "false")'"
+        local nm "`nm'`sep'`=cond(missing(n[`i']), "true", "false")'"
+    }
+    capture confirm numeric variable n
+    local num = cond(_rc == 0, "true", "false")
+    _cert_json, id(`id') body(`"{"s_missing": [`sm'], "n_numeric": `num', "n_missing": [`nm'], "rows": `=_N'}"')
+end
+
+* The fold, one key at a time: dw_compare returns counts, not the changed
+* keys, so each key is compared on its own (#320).
+program define case_compare_fold_spaces
+    local id compare_fold_spaces
+    local nb = uchar(160)
+    local ideo = uchar(12288)
+    local refv `""x" "x" "" "" "" "" "x""'
+    local curv `""x`nb'" "`ideo'x`=char(9)'" "`nb'NA" "nan" "None" "na" "x""'
+    clear
+    quietly set obs 7
+    gen str1 k = char(64 + _n)
+    gen strL v = ""
+    forvalues i = 1/7 {
+        local a : word `i' of `refv'
+        quietly replace v = `"`a'"' in `i'
+    }
+    quietly save "$CERT_WORK/cfs_ref.dta", replace
+    forvalues i = 1/7 {
+        local a : word `i' of `curv'
+        quietly replace v = `"`a'"' in `i'
+    }
+    quietly save "$CERT_WORK/cfs_cur.dta", replace
+    dw_compare, current("$CERT_WORK/cfs_cur.dta") reference("$CERT_WORK/cfs_ref.dta") idvars(k) valuevars(v)
+    local added = r(n_added)
+    local removed = r(n_removed)
+    local changed = r(n_changed_rows)
+    local keys
+    forvalues i = 1/7 {
+        foreach side in ref cur {
+            use "$CERT_WORK/cfs_`side'.dta", clear
+            quietly keep in `i'
+            quietly save "$CERT_WORK/cfs_`side'_`i'.dta", replace
+        }
+        local kk = k[1]
+        quietly dw_compare, current("$CERT_WORK/cfs_cur_`i'.dta") reference("$CERT_WORK/cfs_ref_`i'.dta") idvars(k) valuevars(v)
+        if r(n_changed_rows) > 0 local keys `keys' `kk'
+    }
+    _cert_jlist `keys'
+    _cert_json, id(`id') body(`"{"added": `added', "removed": `removed', "changed": `changed', "changed_keys": `r(s)'}"')
+end
+
+* A missing reference is a first deposit; a zero-byte one and a folder are
+* refused (#320). The current side has two rows.
+program define case_compare_ref_unreadable
+    local id compare_ref_unreadable
+    local d "$CERT_WORK/`id'"
+    capture mkdir "`d'"
+    clear
+    quietly set obs 2
+    gen str1 k = cond(_n == 1, "a", "b")
+    gen str1 v = cond(_n == 1, "1", "2")
+    quietly save "`d'/cur.dta", replace
+    _cert_try, id(`id'_missing) cmd(dw_compare, current("`d'/cur.dta") reference("`d'/no_such_reference.dta") idvars(k)) find(first)
+    local first = r(rc) == 0 & r(found)
+    quietly dw_compare, current("`d'/cur.dta") reference("`d'/no_such_reference.dta") idvars(k)
+    local added = r(n_added)
+    tempname fh
+    file open `fh' using "`d'/zero.dta", write binary replace
+    file close `fh'
+    capture mkdir "`d'/folder.dta"
+    _cert_try, id(`id'_zero) cmd(dw_compare, current("`d'/cur.dta") reference("`d'/zero.dta") idvars(k))
+    local z_r = r(rc) != 0
+    local z_e = r(envelope)
+    _cert_try, id(`id'_folder) cmd(dw_compare, current("`d'/cur.dta") reference("`d'/folder.dta") idvars(k))
+    local f_r = r(rc) != 0
+    local f_e = r(envelope)
+    _cert_flags missing_first_deposit `first'
+    local a `"`r(s)'"'
+    _cert_flags zero_refused `z_r' zero_envelope `z_e' folder_refused `f_r' folder_envelope `f_e'
+    _cert_json, id(`id') body(`"{`a', "missing_added": `added', `r(s)'}"')
+end
+
 program define case_save_isid_duplicate
     local id save_isid_duplicate
     dw_use, filename(duplicate_keys.csv) path("$CERT_FIX")

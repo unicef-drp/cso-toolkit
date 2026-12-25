@@ -620,6 +620,45 @@ def use_blank_text_cell(cid: str) -> None:
     out_json({"missing": [bool(v) for v in x["s"].isna()], "rows": len(x)}, cid)
 
 
+def use_whitespace_cell(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("whitespace_cells.csv")).sort_values("id")
+    out_json({"s_missing": [bool(v) for v in x["s"].isna()],
+              "n_numeric": bool(pd.api.types.is_numeric_dtype(x["n"])),
+              "n_missing": [bool(v) for v in x["n"].isna()], "rows": len(x)}, cid)
+
+
+def compare_fold_spaces(cid: str) -> None:
+    plain()
+    ref = pd.DataFrame({"k": list("ABCDEFG"), "v": ["x", "x", "", "", "", "", "x"]})
+    cur = pd.DataFrame({"k": list("ABCDEFG"),
+                        "v": ["x\u00a0", "\u3000x\t", "\u00a0NA", "nan", "None", "na", "x"]})
+    r = m.dw_compare(cur, ref, by=["k"], value_cols=["v"])
+    s = r["summary"].iloc[0]
+    out_json({"added": int(s["added"]), "removed": int(s["removed"]), "changed": int(s["changed"]),
+              "changed_keys": sorted(str(k) for k in r["changed"]["k"])}, cid)
+
+
+def compare_ref_unreadable(cid: str) -> None:
+    plain()
+    d = work / cid
+    d.mkdir(parents=True, exist_ok=True)
+    cur = pd.DataFrame({"k": ["a", "b"], "v": ["1", "2"]})
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter("always")
+        r = m.dw_compare(cur, str(d / "no_such_reference.csv"), by=["k"])
+    first = any("first deposit" in str(w.message) for w in rec)
+    zero = d / "zero.csv"
+    zero.write_bytes(b"")
+    folder = d / "folder.csv"
+    folder.mkdir(exist_ok=True)
+    z = _refused(lambda: m.dw_compare(cur, str(zero), by=["k"]))
+    f = _refused(lambda: m.dw_compare(cur, str(folder), by=["k"]))
+    out_json({"missing_first_deposit": first, "missing_added": int(r["summary"].iloc[0]["added"]),
+              "zero_refused": z["refused"], "zero_envelope": z["envelope"],
+              "folder_refused": f["refused"], "folder_envelope": f["envelope"]}, cid)
+
+
 def _refused(fn) -> dict:
     try:
         fn()
@@ -2115,6 +2154,9 @@ CASES = {
     "file_sha256": file_sha256,
     "save_line_endings": save_line_endings,
     "use_blank_text_cell": use_blank_text_cell,
+    "use_whitespace_cell": use_whitespace_cell,
+    "compare_fold_spaces": compare_fold_spaces,
+    "compare_ref_unreadable": compare_ref_unreadable,
 }
 
 for cid in case_ids:

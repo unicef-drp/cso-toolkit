@@ -320,6 +320,11 @@
       "bytes": 238,
       "sha256": "f02ecce0349a958c190569d7ff0df562108164505e9436257ecd755817e62b43",
       "about": "A cached World Bank population table for made-up areas: dw_pop() and population-weighted groupings without the network."
+    },
+    "whitespace_cells.csv": {
+      "bytes": 61,
+      "sha256": "4f97dce9a13893e6dad69e0d63933129c08c361f8c3af68f7d3d5de22fff17a9",
+      "about": "A text column s and a number column n with cells of whitespace only: unquoted spaces, quoted spaces, a tab, a no-break space and an ideographic space in s, quoted spaces in n. Each reads as missing, and n stays a number column (#320)."
     }
   }
 }

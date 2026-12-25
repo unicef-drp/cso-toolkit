@@ -1741,8 +1741,10 @@ dw_save <- function(x,
 #' `stage` is not active.
 #' @param ... Format-specific arguments passed through to the underlying
 #' reader. For `.csv`, `.tsv` and `.txt` that is `data.table::fread()`; a
-#' blank cell in a text column (`,,` or `,"",`) reads as `NA`, as in
-#' Python and Stata. Pass `na.strings` to choose the missing strings
+#' blank cell (`,,` or `,"",`) and a cell of whitespace only (spaces, tabs,
+#' a no-break space or any other Unicode space, quoted or not) read as
+#' `NA`, as in Python and Stata, and a number column with such a cell stays
+#' a number column (#320). Pass `na.strings` to choose the missing strings
 #' yourself: `na.strings = NULL` keeps a blank as `""`.
 #'
 #' @return The loaded object. Tabular formats are coerced to the requested
@@ -2050,11 +2052,11 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	if (needs_copy) {
 		src <- first_src()
 		if (is.null(src)) {
-			stop(sprintf(
+			.dw_stop_not_found(sprintf(
 				"[cso_toolkit.dw_stage] '%s' not found in sandbox, Z:, or Teams.\n Looked: %s\n Fix: ask the producer to deposit this input, or remount the missing canonical drive.",
 				basename(sandbox_path),
 				paste(unique(c(sandbox_path, unname(src_candidates))), collapse = "\n        ")
-			), call. = FALSE)
+			))
 		}
 		# cross-mirror integrity: if BOTH mirrors exist, they must agree
 		if (!is.na(src_candidates["z"]) && !is.na(src_candidates["teams"]) &&
@@ -2185,7 +2187,13 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #' A blank cell in a text column, `,,` or `,"",`, reads as `NA`, as in
 #' Python (pandas) and Stata, where it is the missing string (step 4,
 #' decision 2, docs/qa-audit-2026-12-05/decisions.md). `fread()` keeps it as
-#' `""`. Skipped when the caller passes `na.strings`.
+#' `""`. So does a cell of whitespace only, quoted or not: spaces, tabs, a
+#' no-break space or any other Unicode space (`.DW_WS_CLASS`), in every
+#' column (#320). A column that `fread()` read as text only because of such
+#' cells is typed again without them, so a number column with a `"  "` cell
+#' stays a number column. Skipped when the caller passes `na.strings`; the
+#' typing is also skipped when the caller passes `colClasses` or
+#' `keepLeadingZeros`.
 #'
 #' @return A `data.table`.
 #'
@@ -2198,10 +2206,12 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	dots <- list(...)
 	unescape <- !identical(dots$quote, "")
 	blank_na <- !("na.strings" %in% names(dots))
+	retype <- blank_na && !any(c("colClasses", "keepLeadingZeros") %in% names(dots))
 	if (!unescape && !blank_na) return(dt)
 	for (j in which(vapply(dt, is.character, logical(1)))) {
 		x <- dt[[j]]
 		changed <- FALSE
+		spaces <- FALSE
 		if (unescape) {
 			hit <- !is.na(x) & grepl('""', x, fixed = TRUE)
 			if (any(hit)) {
@@ -2210,12 +2220,14 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 			}
 		}
 		if (blank_na) {
-			blank <- !is.na(x) & x == ""
+			blank <- .dw_is_blank(x)
 			if (any(blank)) {
+				spaces <- any(x[blank] != "")
 				x[blank] <- NA_character_
 				changed <- TRUE
 			}
 		}
+		if (spaces && retype) x <- .dw_retype(x, dots)
 		if (changed) data.table::set(dt, j = j, value = x)
 	}
 	# A text column read as a factor (stringsAsFactors = TRUE) gets the same
@@ -2225,13 +2237,83 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 		lv <- levels(x)
 		new <- lv
 		if (unescape) new <- gsub('""', '"', new, fixed = TRUE)
-		if (blank_na) new[new == ""] <- NA_character_
+		if (blank_na) new[.dw_is_blank(new)] <- NA_character_
 		if (!identical(new, lv)) {
 			levels(x) <- new
 			data.table::set(dt, j = j, value = x)
 		}
 	}
 	dt
+}
+
+# The Unicode White_Space characters, as a regular-expression class for
+# perl = TRUE: tab to carriage return, space, next line, no-break space,
+# ogham space mark, en quad to hair space, the line and paragraph
+# separators, narrow no-break space, medium mathematical space and
+# ideographic space. Written out rather than left to each engine's \s, so
+# that R, Python (_WS_CHARS) and Stata (dw_use, dw_compare) mean the same
+# characters by "whitespace" (#320).
+.DW_WS_CLASS <- "[\t-\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
+
+#' Which strings hold only whitespace (#320)
+#'
+#' @param x A vector, read as text.
+#' @return A logical vector: `TRUE` for `""` and for a string made only of
+#'   `.DW_WS_CLASS` characters, `FALSE` for `NA` and for a string that is
+#'   not valid UTF-8 (a regular expression cannot read it).
+#' @keywords internal
+#' @noRd
+.dw_is_blank <- function(x) {
+	x <- enc2utf8(as.character(x))
+	ok <- !is.na(x) & validUTF8(x)
+	out <- logical(length(x))
+	out[ok] <- grepl(paste0("^", .DW_WS_CLASS, "*$"), x[ok], perl = TRUE)
+	out
+}
+
+#' Strings with whitespace removed from both ends (#320)
+#'
+#' `trimws()` removes only spaces, tabs and line ends; this removes every
+#' `.DW_WS_CLASS` character, as Python's and Stata's comparisons do.
+#'
+#' @param x A vector, read as text.
+#' @return A character vector; `NA` and strings that are not valid UTF-8
+#'   are returned as they are.
+#' @keywords internal
+#' @noRd
+.dw_trim_ws <- function(x) {
+	x <- enc2utf8(as.character(x))
+	ok <- !is.na(x) & validUTF8(x)
+	x[ok] <- gsub(paste0("^", .DW_WS_CLASS, "+|", .DW_WS_CLASS, "+$"), "",
+	              x[ok], perl = TRUE)
+	x
+}
+
+#' Type a text column again once its whitespace cells are `NA` (#320)
+#'
+#' `fread()` reads a column as text when one cell is `"  "`, even if every
+#' other cell is a number. Reading the cleaned column again with `fread()`
+#' gives the type it would have had, by `fread()`'s own rules. The column
+#' stays text when a value holds a comma, quote or line end (the column is
+#' re-read as one-column text, so such a value would split), or when the
+#' read fails.
+#'
+#' @param x Character vector, its whitespace cells already `NA`.
+#' @param dots The arguments the caller passed to `fread()`.
+#' @return `x`, or the column `fread()` reads from it.
+#' @keywords internal
+#' @noRd
+.dw_retype <- function(x, dots) {
+	vals <- x[!is.na(x)]
+	if (any(grepl("[,\"\r\n]", vals))) return(x)
+	args <- c(list(text = c("v", ifelse(is.na(x), "", x)), sep = ",", quote = "",
+	               header = TRUE, na.strings = "", strip.white = FALSE,
+	               showProgress = FALSE),
+	          dots[intersect(names(dots), c("dec", "integer64", "logical01", "logicalYN"))])
+	got <- tryCatch(do.call(data.table::fread, args), error = function(e) NULL)
+	if (is.null(got) || nrow(got) != length(x) || ncol(got) != 1L) return(x)
+	y <- got[[1L]]
+	if (is.character(y)) x else y
 }
 
 #' Cheap schema-only introspection for the `cols_lenient` path in dw_use
@@ -2711,11 +2793,11 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	}
 
 	# 4. Hard-stop
-	stop(sprintf(
+	.dw_stop_not_found(sprintf(
 		"[cso_toolkit.dw_use] Reviewer-mode read: file '%s' not found on Teams, Z:, or in the repo.\n Attempted:\n %s\n Fix: the producer has not deposited this artifact yet, or your network mount is missing. Contact the sector producer.",
 		basename(path),
 		paste(unique(attempted), collapse = "\n ")
-	), call. = FALSE)
+	))
 }
 
 #' Resolve a read path with LOCAL-FIRST order (producer mode; v0.3.0
@@ -2726,10 +2808,10 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 .resolve_for_read_producer <- function(path, fallback_canonical) {
 	if (file.exists(path)) return(path)
 	if (!isTRUE(fallback_canonical)) {
-		stop(sprintf(
+		.dw_stop_not_found(sprintf(
 			"[cso_toolkit.dw_use] File not found and fallback_canonical = FALSE: %s\n Fix: drop the fallback_canonical = FALSE argument, or verify the path exists.",
 			path
-		), call. = FALSE)
+		))
 	}
 	swaps <- list(
 		c(.try_get("teamsRawData"), .try_get("teamsRawDataCanonical")),
@@ -2748,10 +2830,24 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 			}
 		}
 	}
-	stop(sprintf(
+	.dw_stop_not_found(sprintf(
 		"[cso_toolkit.dw_use] File not found at literal path or under any configured canonical root.\n Attempted:\n %s\n Fix: confirm the file was produced by the upstream pipeline, or that team*Canonical globals are set to the right roots.",
 		paste(attempted, collapse = "\n ")
-	), call. = FALSE)
+	))
+}
+
+#' Stop because a file to read is not there (#320)
+#'
+#' As `stop(msg, call. = FALSE)`, with the class `cso_toolkit_not_found` on
+#' the error, so that [dw_compare()] can tell a reference that is missing (a
+#' first deposit) from one that exists but cannot be read (an error).
+#'
+#' @param msg The message, with its envelope.
+#' @keywords internal
+#' @noRd
+.dw_stop_not_found <- function(msg) {
+	stop(structure(class = c("cso_toolkit_not_found", "error", "condition"),
+	               list(message = msg, call = NULL)))
 }
 
 # ============================================================================
@@ -2759,12 +2855,43 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 # ============================================================================
 
 # The folding dw_compare() applies to every column the two sides share
-# before it joins them: text, trimmed, and the empty equivalents made "".
-# Its keys are checked on the same folded values (#455).
+# before it joins them: text, trimmed of every Unicode space (#320), and the
+# empty equivalents made "". Its keys are checked on the same folded values
+# (#455).
 .dw_compare_fold <- function(v) {
-	v <- trimws(as.character(v))
+	v <- .dw_trim_ws(v)
 	v[is.na(v) | v %in% c("NA", "N/A", "NULL", ".")] <- ""
 	v
+}
+
+#' Stop when a side read from a file holds text that is not UTF-8 (#320)
+#'
+#' Python cannot read such a file at all; R reads its bytes, and its
+#' comparison then failed inside the fold with R's own error. A reference
+#' file goes to `unreadable()`, as any reference that cannot be read does;
+#' a current file stops with the same envelope.
+#'
+#' @param x The data frame read from the file.
+#' @param side `"current"` or `"reference"`.
+#' @param unreadable `NULL`, or the function that stops for the reference.
+#' @keywords internal
+#' @noRd
+.dw_compare_check_utf8 <- function(x, side, unreadable) {
+	if (!is.data.frame(x)) return(invisible(NULL))
+	for (nm in names(x)) {
+		col <- x[[nm]]
+		if (is.factor(col)) col <- levels(col)
+		if (!is.character(col)) next
+		bad <- !is.na(col) & !validUTF8(enc2utf8(col))
+		if (!any(bad)) next
+		why <- sprintf("column `%s` holds text that is not UTF-8 (row %d is the first).",
+		               nm, which(bad)[1])
+		if (!is.null(unreadable)) unreadable(why)
+		stop(sprintf(
+			"[cso_toolkit.dw_compare] `%s` cannot be compared: %s\n Fix: save the file as UTF-8, or read it with dw_use(..., encoding = \"Latin-1\") and pass the data frame.",
+			side, why), call. = FALSE)
+	}
+	invisible(NULL)
 }
 
 #' What is wrong with the `by` keys of a comparison, if anything (#455)
@@ -2824,17 +2951,19 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' rows added on the current side, removed on the reference side, and
 #' value-changed rows on the intersection. Numeric value columns can use a
 #' tolerance-based equality. Before comparing, every column on both sides
-#' is read as text and trimmed (case is kept), and the empty equivalents
-#' (`""`, `"NA"`, `"N/A"`, `"NULL"`, `"."`) are folded together.
+#' is read as text and trimmed of every Unicode space (case is kept), and
+#' the empty equivalents (`""`, `"NA"`, `"N/A"`, `"NULL"`, `"."`) are
+#' folded together.
 #'
 #' @param current Data frame or character path. The "new" side. In REVIEWER
 #'   mode prefer an **in-memory** data frame: a wrk-rooted path is resolved
 #'   network-first and redirected to the canonical deposit, so a path can
 #'   silently compare the deposit against itself. An empty/0-row `current`
 #'   warns ("nothing loaded to compare").
-#' @param reference Data frame or character path. The "old" side. A missing or
-#'   unreadable reference (a first producer deposit -- nothing in Teams/Z yet)
-#'   is treated as empty with a warning, not an error.
+#' @param reference Data frame or character path. The "old" side. A missing
+#'   reference file (a first producer deposit -- nothing in Teams/Z yet) is
+#'   treated as empty with a warning, not an error. A file that is there but
+#'   cannot be read stops the comparison (see Errors).
 #' @param by Character vector of key columns. Each must be in both sides,
 #'   and together they must identify the rows of each side after the
 #'   folding above; one row whose keys are all empty is a key like any
@@ -2874,6 +3003,12 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' column was left out of the key without a message, and repeated keys
 #' were joined many to many, which can match rows that are not the same
 #' and outgrow the memory.
+#'
+#' Also stops when `reference` is a path to a file that exists but cannot
+#' be read: [dw_use()] fails on it, it reads with no columns (a zero-byte
+#' file), or it holds text that is not UTF-8. Until #320 any such file was
+#' a first deposit, so a damaged deposit reported every current row as
+#' added. A missing file is still a first deposit.
 #'
 #' @seealso [dw_use()] (used to materialise the inputs when paths are
 #' supplied); [dw_merge()] for a Stata-style join with cardinality
@@ -2932,17 +3067,30 @@ dw_compare <- function(current, reference,
 	}
 	if (is.character(current) && length(current) == 1) {
 		current <- dw_use(current, verbose = v, debug = d)
+		.dw_compare_check_utf8(current, "current", NULL)
 	}
-	# The reference (deposited "old" side) may legitimately be absent on a first
-	# producer run -- materialise it under tryCatch so a missing/unreadable
-	# reference becomes NULL (warned below as a first deposit) instead of
-	# stopping the whole comparison.
-	ref_unreadable <- NULL
+	# The reference (deposited "old" side) is absent on a first producer run:
+	# a missing file becomes NULL, warned below as a first deposit. A file
+	# that is there but cannot be read stops, as does one that reads with no
+	# columns (a zero-byte file) or with text that is not UTF-8: treating it
+	# as a first deposit would report every current row as added (#320).
+	ref_missing <- NULL
 	if (is.character(reference) && length(reference) == 1) {
+		ref_path <- reference
+		unreadable <- function(why) {
+			stop(sprintf(
+				"[cso_toolkit.dw_compare] the reference file exists but cannot be read, so there is nothing to compare against:\n reference: %s\n Why: %s\n Only a missing reference is a first deposit.\n Fix: repair or replace the file, or point `reference` at the deposited one.",
+				ref_path, why), call. = FALSE)
+		}
 		reference <- tryCatch(
 			dw_use(reference, verbose = v, debug = d),
-			error = function(e) { ref_unreadable <<- conditionMessage(e); NULL }
+			cso_toolkit_not_found = function(e) { ref_missing <<- conditionMessage(e); NULL },
+			error = function(e) unreadable(conditionMessage(e))
 		)
+		if (is.data.frame(reference) && ncol(reference) == 0L) {
+			unreadable("it reads with no columns, as an empty (zero-byte) file does.")
+		}
+		.dw_compare_check_utf8(reference, "reference", unreadable)
 	}
 
 	# A frame with no columns (data.frame()) carries nothing to compare on:
@@ -2966,7 +3114,7 @@ dw_compare <- function(current, reference,
 	if (side_empty(reference)) {
 		warning(sprintf(
 			"[cso_toolkit.dw_compare] `reference` is empty%s -- treating as a first deposit: nothing to compare against; every `current` row reports as added.\n Fix: expected on a first deposit; otherwise check the reference path/deposit is present and readable.",
-			if (!is.null(ref_unreadable)) sprintf(" (unreadable: %s)", ref_unreadable) else ""), call. = FALSE)
+			if (!is.null(ref_missing)) sprintf(" (no file: %s)", ref_missing) else ""), call. = FALSE)
 	}
 
 	# Backfill a NULL side with a 0-row frame matching the other's columns so the

@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.6 13DEC2026}{...}
+{* *! version 1.8 25DEC2026}{...}
 {viewerjumpto "Syntax" "dw_compare##syntax"}{...}
 {viewerjumpto "Description" "dw_compare##description"}{...}
 {viewerjumpto "Options" "dw_compare##options"}{...}
@@ -74,8 +74,10 @@ all non-id columns common to both files are compared.{p_end}
 {phang}
 {cmd:tol(}{it:#}{cmd:)} — numeric tolerance for value differences (default
 {bf:1e-8}), applied to every numeric variable. Strings are compared as in
-R and Python: trimmed, with {bf:""}, {bf:"NA"}, {bf:"N/A"}, {bf:"NULL"}
-and {bf:"."} read as one value.{p_end}
+R and Python: trimmed of every Unicode space (tabs, no-break spaces and
+the others, as {help dw_use:dw_use} reads a cell of them as blank), with
+{bf:""}, {bf:"NA"}, {bf:"N/A"}, {bf:"NULL"} and {bf:"."} read as one value
+(#320).{p_end}
 
 {phang}
 {cmdab:report(}{it:string}{cmd:)} — optional path for a Markdown summary
@@ -126,8 +128,11 @@ Compare a fresh production run against the canonical deposit:{p_end}
 change (#111).{p_end}
 
 {pstd}
-It also stops, with a message that says what to fix, when a file is
-missing (error 601), when an id variable is missing from either file or
+It also stops, with a message that says what to fix, when the
+{cmd:current()} file is missing (error 601), when a file is a folder
+(error 603) or does not read as a Stata dataset, such as a zero-byte or
+damaged {cmd:.dta} (the error {cmd:describe} gives, 610 for those), when
+an id variable is missing from either file or
 a {cmd:valuevars()} column from either file (error 198), when
 {cmd:idvars()} do not identify the rows of either file uniquely (error
 459), and when the files share no column besides {cmd:idvars()} (error
@@ -138,7 +143,11 @@ summary and returned in {cmd:r(col_only_ref)} or {cmd:r(col_only_cur)}.{p_end}
 A file with no rows is compared, with a warning, as in R and Python: an
 empty reference is treated as a first deposit, so every current row
 reports as added; an empty current reports every reference row as
-removed.{p_end}
+removed. A missing {cmd:reference()} file is a first deposit too, compared
+as an empty file with the current file's columns; the warning names the
+path (#320). Only a missing reference is: one that exists but cannot be
+read stops, as above, since treating it as a first deposit would report
+every current row as added.{p_end}
 
 {marker returns}{...}
 {title:Returns}

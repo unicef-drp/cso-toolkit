@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.4 13DEC2026}{...}
+{* *! version 1.5 25DEC2026}{...}
 {viewerjumpto "Syntax" "dw_use##syntax"}{...}
 {viewerjumpto "Description" "dw_use##description"}{...}
 {viewerjumpto "Options" "dw_use##options"}{...}
@@ -41,8 +41,10 @@ calling {cmd:dw_use} from Stata.{p_end}
 
 {pstd}
 In a CSV or TSV, a cell that is exactly {bf:NA} is read as missing, as R and
-Python read it, and each column that is then wholly numeric becomes
-numeric.{p_end}
+Python read it. So is a cell of whitespace only, quoted or not: spaces,
+tabs, a no-break space or any other Unicode space (#320). Each column that
+is then wholly numeric becomes numeric. A CSV or TSV is read as UTF-8, as
+R and Python read it and {help dw_save:dw_save} writes it.{p_end}
 
 {marker mode}{...}
 {title:Mode contract (v0.4.0)}

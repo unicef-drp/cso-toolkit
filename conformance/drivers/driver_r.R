@@ -1870,6 +1870,50 @@ cases <- list(
 		out_json(list(missing = is.na(x$s), rows = nrow(x)), id)
 	},
 
+	use_whitespace_cell = function(id) {
+		plain()
+		x <- as.data.frame(dw_use(fx("whitespace_cells.csv")))
+		x <- x[order(x$id), ]
+		out_json(list(s_missing = is.na(x$s), n_numeric = is.numeric(x$n),
+		              n_missing = is.na(x$n), rows = nrow(x)), id)
+	},
+
+	compare_fold_spaces = function(id) {
+		plain()
+		ref <- data.frame(k = LETTERS[1:7], v = c("x", "x", "", "", "", "", "x"))
+		cur <- data.frame(k = LETTERS[1:7],
+		                  v = c("x\u00a0", "\u3000x\t", "\u00a0NA", "nan", "None", "na", "x"))
+		r <- dw_compare(cur, ref, by = "k", value_cols = "v", verbose = FALSE)
+		out_json(list(added = r$summary$added, removed = r$summary$removed,
+		              changed = r$summary$changed, changed_keys = I(sort(r$changed$k))), id)
+	},
+
+	compare_ref_unreadable = function(id) {
+		plain()
+		d <- file.path(work, id)
+		dir.create(d, showWarnings = FALSE, recursive = TRUE)
+		cur <- data.frame(k = c("a", "b"), v = c("1", "2"))
+		warns <- character(0)
+		r <- withCallingHandlers(
+			dw_compare(cur, file.path(d, "no_such_reference.csv"), by = "k", verbose = FALSE),
+			warning = function(w) { warns <<- c(warns, conditionMessage(w)); invokeRestart("muffleWarning") })
+		zero <- file.path(d, "zero.csv")
+		file.create(zero)
+		folder <- file.path(d, "folder.csv")
+		dir.create(folder, showWarnings = FALSE)
+		refused <- function(ref) {
+			e <- tryCatch({suppressWarnings(dw_compare(cur, ref, by = "k", verbose = FALSE)); NULL},
+			              error = identity)
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
+		}
+		z <- refused(zero)
+		f <- refused(folder)
+		out_json(list(missing_first_deposit = any(grepl("first deposit", warns, fixed = TRUE)),
+		              missing_added = r$summary$added,
+		              zero_refused = z$refused, zero_envelope = z$envelope,
+		              folder_refused = f$refused, folder_envelope = f$envelope), id)
+	},
+
 	isid_keys = function(id) {
 		plain()
 		refused <- function(expr) {

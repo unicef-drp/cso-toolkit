@@ -90,3 +90,32 @@ def test_by_as_one_string_is_one_column_as_in_r():
 def test_no_by_columns_stops_with_the_envelope():
     msg = _refusal(current=CUR, reference=REF, by=[])
     assert msg.startswith("[cso_toolkit.dw_compare] no `by` columns were given.")
+
+
+def _verdict(a, b) -> str:
+    r = m.dw_compare(pd.DataFrame({"k": ["a"], "v": [a]}), pd.DataFrame({"k": ["a"], "v": [b]}),
+                     by=["k"], value_cols=["v"])
+    return "changed" if len(r["changed"]) else "same"
+
+
+@pytest.mark.parametrize("a,b,want", [
+    ("x", "x\u00a0", "same"),
+    ("\u3000x\t", "x", "same"),
+    ("\u00a0NA", "", "same"),
+    (".", "", "same"),
+    ("N/A", "NULL", "same"),
+    ("nan", "", "changed"),
+    ("None", "", "changed"),
+    ("na", "", "changed"),
+    ("x\x1c", "x", "changed"),
+])
+def test_the_fold_trims_unicode_spaces_and_folds_only_the_five_spellings(a, b, want):
+    # #320: one rule in all three languages. Python also folded "nan" and
+    # "None", which can be a real category; a real NaN or None is still
+    # missing. U+001C, which str.isspace() takes, is not trimmed.
+    assert _verdict(a, b) == want
+
+
+def test_a_real_nan_or_none_is_still_missing():
+    assert _verdict(float("nan"), "") == "same"
+    assert _verdict(None, "NA") == "same"
