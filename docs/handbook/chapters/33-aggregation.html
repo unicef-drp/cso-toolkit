@@ -651,7 +651,7 @@ window.Quarto = {
 </div>
 </div>
 </div>
-<p>The columns are <code>GROUPING</code>, <code>GROUP</code>, <code>GROUP_NAME</code>, <code>REF_AREA</code> (ISO3), <code>REF_AREA_NAME</code> and <code>derived</code>. A grouping is a family of groups, such as <code>UNICEF_REP_REG_GLOBAL</code>, <code>UNSDG_REGION_GLOBAL</code>, <code>WB_INCOME</code> or <code>WHO_REG_GLOBAL</code>. A country can be in several groups of one grouping: <code>UNICEF_SSA</code> holds the countries of <code>UNICEF_ESA</code> and <code>UNICEF_WCA</code>. The default release has 157 groups in 20 groupings, and none of its group codes is in two groupings. <code>GROUP_NAME</code> is one name per group. Where the release names a group differently on different rows (<code>UNSDG_LDC</code> is “LDC Africa”, “LDC Asia” and so on), the name is the words those names share at the start (“LDC”).</p>
+<p>The columns are <code>GROUPING</code>, <code>GROUP</code>, <code>GROUP_NAME</code>, <code>REF_AREA</code> (ISO3), <code>REF_AREA_NAME</code> and <code>derived</code>. A grouping is a family of groups, such as <code>UNSDG_REGION_GLOBAL</code>, <code>WB_INCOME</code> or <code>WHO_REG_GLOBAL</code>. A country can be in several groups of one grouping: <code>UNICEF_SSA</code> holds the countries of <code>UNICEF_ESA</code> and <code>UNICEF_WCA</code>. The default release has 176 groups in 24 groupings, and none of its group codes is in two groupings. <code>GROUP_NAME</code> is one name per group. Where the release names a group differently on different rows (<code>UNSDG_LDC</code> is “LDC Africa”, “LDC Asia” and so on), the name is the words those names share at the start (“LDC”).</p>
 <p><code>REF_AREA_NAME</code> is the country’s name in the release’s <code>unicef_country_name</code> column. A country has one such name, on every row of it and on the derived rows, whichever groupings you ask for. The name each source gives a country (<code>native_country_name</code>) is not used, because sources name some countries differently. A country the release gives no UNICEF name has an empty name, and no other name is put in its place: the default release has 16 such codes, and <code>unique(map$REF_AREA[map$REF_AREA_NAME == ""])</code> lists them. A release that gave a code two UNICEF names would get a warning naming the code, and the first name in byte order.</p>
 <p><strong>Three derived groups.</strong> The release has three gaps that sector outputs need. With <code>derive = TRUE</code> (the default) they are filled by rule, and the rows are marked <code>derived</code>:</p>
 <ol type="1">
@@ -659,7 +659,7 @@ window.Quarto = {
 <li><code>AU_AFRICA</code> is the union of the African Union regions. The release has <code>AU_AFRICA</code> only as the name of the grouping.</li>
 <li><code>UNSDG_OCEANIAexAUSNZL</code> is <code>UNSDG_OCEANIA</code> without the members of <code>UNSDG_AUSTRALIANEWZEALAND</code>.</li>
 </ol>
-<p>The rules are temporary. Each applies only while the release gives the group or the member no ISO3 code, so it stops by itself when the release fills the gap. With them the default map has 159 groups.</p>
+<p>The rules are temporary. Each applies only while the release gives the group or the member no ISO3 code, so it stops by itself when the release fills the gap. With them the default map has 178 groups.</p>
 <div class="callout callout-style-simple callout-note callout-titled">
 <div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
@@ -672,8 +672,242 @@ window.Quarto = {
 </div>
 <div id="callout-2" class="callout-2-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
-<p><strong>The release.</strong> The function reads <code>country_region.csv</code> at one pinned commit of the release repository. The default is the release of 7 November 2026. Its SHA-256 is recorded in the toolkit and checked on every read, so a changed or damaged copy stops the run. Only current memberships are kept, and only rows with a group code and an ISO3 code. A member that the release lists without an ISO3 code is left out: the default release has 77 such rows, and the first derived-group rule above fills one of them. <code>ref</code> reads another commit, and <code>options(dw.grouping_ref = "&lt;commit&gt;")</code> in R, <code>_state.configure(dw_grouping_ref="&lt;commit&gt;")</code> in Python or <code>global dw_grouping_ref &lt;commit&gt;</code> in Stata sets it for a session. <code>ref</code> must be a full commit hash of 40 characters; a branch, a tag or a short hash is refused, because it could move or name the same commit twice. A file of another commit is checked on every read against the <code>sha256</code> in its <code>.provenance.json</code>, and is refused when it has none.</p>
-<p><strong>The frozen copy.</strong> It is a frozen remote file, like one read with <code>dw_use(&lt;url&gt;)</code>: it sits under <code>dw_frozen_root</code>, at <code>raw.githubusercontent.com/&lt;repository&gt;/&lt;commit&gt;/country_region.csv</code>, with a <code>.provenance.json</code> beside it. In reviewer mode the file must already be there. In producer mode a missing file is fetched once, by R or Python; Stata never fetches it, and stops with error 601 when it is not there (the frozen root is <code>$dw_frozen_root</code>, else <code>$githubFolder/_frozen</code>, else <code>_frozen</code> in the working folder). The repository is private, so the fetch uses your own access: the GitHub CLI (<code>gh auth login</code>) or a token in <code>GH_TOKEN</code>, <code>GITHUB_TOKEN</code> or <code>GITHUB_PAT</code>. A download is frozen only when it starts with the file’s header and, for the default release, has the recorded hash. Deposit the frozen file and its sidecar so that reviewers read the same bytes. Keep the frozen folder out of git in a public repository; the project templates ignore <code>_frozen/</code>.</p>
+<p><strong>The release.</strong> The function reads <code>country_region.csv</code> at one pinned commit of the release repository. The default is the release of 22 December 2026 (since v0.19.1; before, it was the release of 7 November 2026). R and Python record the SHA-256 of both releases, and Stata that of its default; a recorded hash is checked on every read, so a changed or damaged copy stops the run. Only current memberships are kept, and only rows with a group code and an ISO3 code. A member that the release lists without an ISO3 code is left out: the default release has 78 such rows, and the first derived-group rule above fills one of them. <code>ref</code> reads another commit, and <code>options(dw.grouping_ref = "&lt;commit&gt;")</code> in R, <code>_state.configure(dw_grouping_ref="&lt;commit&gt;")</code> in Python or <code>global dw_grouping_ref &lt;commit&gt;</code> in Stata sets it for a session. <code>ref</code> must be a full commit hash of 40 characters; a branch, a tag or a short hash is refused, because it could move or name the same commit twice. A file of another commit is checked on every read against the <code>sha256</code> in its <code>.provenance.json</code>, and is refused when it has none.</p>
+<p><strong>The frozen copy.</strong> It is a frozen remote file, like one read with <code>dw_use(&lt;url&gt;)</code>: it sits under <code>dw_frozen_root</code>, at <code>raw.githubusercontent.com/&lt;repository&gt;/&lt;commit&gt;/country_region.csv</code>, with a <code>.provenance.json</code> beside it. In reviewer mode the file must already be there. In producer mode a missing file is fetched once, by R or Python; Stata never fetches it, and stops with error 601 when it is not there (the frozen root is <code>$dw_frozen_root</code>, else <code>$githubFolder/_frozen</code>, else <code>_frozen</code> in the working folder). The repository is private, so the fetch uses your own access: the GitHub CLI (<code>gh auth login</code>) or a token in <code>GH_TOKEN</code>, <code>GITHUB_TOKEN</code> or <code>GITHUB_PAT</code>. A download is frozen only when it starts with the file’s header and, for a recorded release, has the recorded hash. Deposit the frozen file and its sidecar so that reviewers read the same bytes. Keep the frozen folder out of git in a public repository; the project templates ignore <code>_frozen/</code>.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>The releases there are
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>The release repository publishes a new release when its pipeline finds a change, as one commit of <code>country_region.csv</code> on its <code>staging</code> branch. Each one can be read with <code>ref</code>. Since 22 December 2026 a release also has a tag, <code>data/&lt;date and time in UTC&gt;</code>, and a <code>country_region.provenance.json</code> beside the file that records the file’s SHA-256 and the tag. A tag names a release in words, but <code>ref</code> takes the commit, which cannot move.</p>
+<p>The table lists the releases up to 24 December 2026, oldest first, with what <code>dw_groupings()</code> returns for each (with <code>derive = TRUE</code>, the default): groupings, groups and memberships (rows), and how the map differs from the release above it. A membership is one country in one group; the comparison is made on them and on their names. The file changes at every release, also when the map does not, so compare maps, not files.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Released (UTC)</th>
+<th>Commit, for <code>ref</code></th>
+<th>Tag</th>
+<th style="text-align: right;">Groupings</th>
+<th style="text-align: right;">Groups</th>
+<th style="text-align: right;">Memberships</th>
+<th>Compared with the release above</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2026-09-05 00:21</td>
+<td><code>7b7e4e99dd582f6f5fe92d6f2a88def9e63d984c</code></td>
+<td></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td>Not read: an earlier layout of the file</td>
+</tr>
+<tr class="even">
+<td>2026-09-12 00:20</td>
+<td><code>242aac7d9a41030937a4658aeb5a86987e3eba6e</code></td>
+<td></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td>Not read: an earlier layout of the file</td>
+</tr>
+<tr class="odd">
+<td>2026-09-19 00:20</td>
+<td><code>c8fdd77ffdffc69f3c826fd1fa69100ab8147f2c</code></td>
+<td></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td>Not read: an earlier layout of the file</td>
+</tr>
+<tr class="even">
+<td>2026-09-26 00:21</td>
+<td><code>2701e09d710756db56b3e18eb7660036ee9bcadc</code></td>
+<td></td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">4,292</td>
+<td>The first release in the layout the function reads</td>
+</tr>
+<tr class="odd">
+<td>2026-10-03 00:21</td>
+<td><code>5df0a6359116a68d9d393ffa0c2d6fcaa5424bae</code></td>
+<td></td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">4,292</td>
+<td>Same map</td>
+</tr>
+<tr class="even">
+<td>2026-10-10 00:23</td>
+<td><code>72b857aeb134d8450c8df7148ecf7e8e1df55560</code></td>
+<td></td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">153</td>
+<td style="text-align: right;">4,065</td>
+<td>The WHO regions are missing: 227 memberships fewer</td>
+</tr>
+<tr class="odd">
+<td>2026-10-17 00:19</td>
+<td><code>3b9ba8d39df518a8670bf7ef09ab44dfb6a4ee5e</code></td>
+<td></td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">4,292</td>
+<td>The WHO regions are back</td>
+</tr>
+<tr class="even">
+<td>2026-10-24 00:20</td>
+<td><code>069375b2da4912a97c65d708596b9fd665f98d13</code></td>
+<td></td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">4,292</td>
+<td>Same map</td>
+</tr>
+<tr class="odd">
+<td>2026-10-31 00:13</td>
+<td><code>51a63c7a0305e578f4282361c7c70fb4f987cc91</code></td>
+<td></td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">153</td>
+<td style="text-align: right;">4,065</td>
+<td>The WHO regions are missing again: 227 memberships fewer</td>
+</tr>
+<tr class="even">
+<td>2026-11-07 00:12</td>
+<td><code>efc7276f0592ef857caa4b2abd4cea10ff0d8c7f</code></td>
+<td></td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">4,292</td>
+<td>The WHO regions are back. <strong>Recorded</strong> in R and Python; the default until v0.19.1</td>
+</tr>
+<tr class="odd">
+<td>2026-11-14 00:13</td>
+<td><code>3a213733c5af038c82144df9bb5657a95ae87ab0</code></td>
+<td></td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">4,292</td>
+<td>Same map</td>
+</tr>
+<tr class="even">
+<td>2026-11-21 00:13</td>
+<td><code>8a0f965866d5516e9b1f7e28ce3794b8a220b1fa</code></td>
+<td></td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">4,292</td>
+<td>Same map</td>
+</tr>
+<tr class="odd">
+<td>2026-11-28 00:12</td>
+<td><code>3ac0ed838ea3e6f28f6eade0e7c502a4524bd202</code></td>
+<td></td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">148</td>
+<td style="text-align: right;">3,860</td>
+<td>The World Bank’s income and regional groupings are missing: 432 memberships fewer</td>
+</tr>
+<tr class="even">
+<td>2026-12-05 00:13</td>
+<td><code>23970176b65610b6d418bc19fe5c56a115953af6</code></td>
+<td></td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">4,292</td>
+<td>The World Bank’s groupings are back</td>
+</tr>
+<tr class="odd">
+<td>2026-12-12 00:15</td>
+<td><code>f2f1d9f7fa62afed6f15d73e602ad5d169c80957</code></td>
+<td></td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">4,292</td>
+<td>Same map</td>
+</tr>
+<tr class="even">
+<td>2026-12-19 00:11</td>
+<td><code>d304a13aa0b7d318797ca806d2a3fef51381270b</code></td>
+<td></td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">4,291</td>
+<td>One membership fewer</td>
+</tr>
+<tr class="odd">
+<td>2026-12-22 11:03</td>
+<td><code>cb1ac18e0bbc9aac8649277430b2026b935d061a</code></td>
+<td></td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">4,291</td>
+<td>Same map</td>
+</tr>
+<tr class="even">
+<td>2026-12-22 12:29</td>
+<td><code>532990fd6aa1295abf615be259c451552f13ff16</code></td>
+<td><code>data/20261222T122852Z</code></td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">180</td>
+<td style="text-align: right;">5,112</td>
+<td>Rebuilt: 3 groupings dropped and 7 added, 1,727 memberships added and 906 removed</td>
+</tr>
+<tr class="odd">
+<td>2026-12-22 12:36</td>
+<td><code>77d7fec372c14cd7b9b4a05599e5cef1011dd860</code></td>
+<td><code>data/20261222T123630Z</code></td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">178</td>
+<td style="text-align: right;">5,177</td>
+<td>144 memberships added and 79 removed; the file now also keeps superseded rows</td>
+</tr>
+<tr class="even">
+<td>2026-12-22 12:49</td>
+<td><code>b4dc794c16a3b41ad5bab1a18a607f82c0994816</code></td>
+<td><code>data/20261222T124921Z</code></td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">178</td>
+<td style="text-align: right;">5,177</td>
+<td>Same map</td>
+</tr>
+<tr class="odd">
+<td>2026-12-22 17:39</td>
+<td><code>bcb388cbb101b21ae555e6a2222f6b1fefae6564</code></td>
+<td><code>data/20261222T173921Z</code></td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">178</td>
+<td style="text-align: right;">5,177</td>
+<td>39 memberships of one grouping replaced by 39 others. <strong>Recorded</strong> in R, Python and Stata; <strong>the default</strong> since v0.19.1</td>
+</tr>
+</tbody>
+</table>
+<p>To list the releases yourself, newer ones included (this needs read access to the repository):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">gh</span> api <span class="st">"repos/unicef-drp/Country-and-Region-Metadata-API-DB/commits?sha=staging&amp;path=country_region.csv&amp;per_page=100"</span> <span class="dt">\</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--jq</span> <span class="st">'.[] | "\(.sha)  \(.commit.committer.date)  \(.commit.message | split("\n")[0])"'</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A release the toolkit does not record is checked on every read against the <code>sha256</code> of its <code>.provenance.json</code>, which R and Python write when they first fetch it; that first fetch is not yet checked against the commit (#528).</p>
 </div>
 </div>
 </div>
@@ -689,28 +923,28 @@ window.Quarto = {
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-4-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-1" role="tab" aria-controls="tabset-4-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-2" role="tab" aria-controls="tabset-4-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-3" role="tab" aria-controls="tabset-4-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-4-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-4-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>agg <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_data_v2</span>(</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  data,</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">value  =</span> <span class="st">"OBS_VALUE"</span>,</span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">weight =</span> <span class="st">"population"</span>,</span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">by     =</span> <span class="fu">c</span>(<span class="st">"INDICATOR"</span>, <span class="st">"TIME_PERIOD"</span>),</span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">"weighted_mean"</span>,</span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">coverage_threshold =</span> <span class="fl">0.5</span></span>
-<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<div id="tabset-4-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>agg <span class="op">=</span> dw_aggregate_data_v2(</span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    data,</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    value<span class="op">=</span><span class="st">"OBS_VALUE"</span>,</span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    weight<span class="op">=</span><span class="st">"population"</span>,</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    by<span class="op">=</span>[<span class="st">"INDICATOR"</span>, <span class="st">"TIME_PERIOD"</span>],</span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    method<span class="op">=</span><span class="st">"weighted_mean"</span>,</span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    coverage_threshold<span class="op">=</span><span class="fl">0.5</span>,</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>agg <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_data_v2</span>(</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  data,</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">value  =</span> <span class="st">"OBS_VALUE"</span>,</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">weight =</span> <span class="st">"population"</span>,</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">by     =</span> <span class="fu">c</span>(<span class="st">"INDICATOR"</span>, <span class="st">"TIME_PERIOD"</span>),</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">"weighted_mean"</span>,</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">coverage_threshold =</span> <span class="fl">0.5</span></span>
 <span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<div id="tabset-4-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-2-tab">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>agg <span class="op">=</span> dw_aggregate_data_v2(</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    data,</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    value<span class="op">=</span><span class="st">"OBS_VALUE"</span>,</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    weight<span class="op">=</span><span class="st">"population"</span>,</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    by<span class="op">=</span>[<span class="st">"INDICATOR"</span>, <span class="st">"TIME_PERIOD"</span>],</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    method<span class="op">=</span><span class="st">"weighted_mean"</span>,</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    coverage_threshold<span class="op">=</span><span class="fl">0.5</span>,</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
 <div id="tabset-4-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>dw_aggregate_data_v2, <span class="ot">value</span>(OBS_VALUE) <span class="kw">weight</span>(population) <span class="co">///</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">by</span>(INDICATOR TIME_PERIOD) method(weighted_mean) coveragethreshold(0.5)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>dw_aggregate_data_v2, <span class="ot">value</span>(OBS_VALUE) <span class="kw">weight</span>(population) <span class="co">///</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">by</span>(INDICATOR TIME_PERIOD) method(weighted_mean) coveragethreshold(0.5)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -894,8 +1128,8 @@ window.Quarto = {
 </ul>
 <p><code>coverage_threshold</code> turns <code>Pop_Covered</code> into a gate. Give it a fraction in <code>[0, 1]</code> and the aggregator sets <code>Aggregate</code> to missing for any group below it, while still returning the coverage columns so the reader can see <em>why</em>. The common UNICEF convention, and the value the error message suggests, is <code>0.5</code>: report a regional figure only when the reporting countries hold at least half the population. With validation on, a value outside <code>[0, 1]</code> is an error.</p>
 <p>The output always starts with the <code>by</code> columns and <code>Aggregate</code>, then adds the metadata columns you asked for:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Output column order, with the default flags:</span></span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="co">#   &lt;by...&gt;, Aggregate, Pop_Covered, Country_Coverage, Total_Countries</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Output column order, with the default flags:</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="co">#   &lt;by...&gt;, Aggregate, Pop_Covered, Country_Coverage, Total_Countries</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 <section id="the-global-row" class="level3" data-number="7.3.4">
 <h3 data-number="7.3.4" class="anchored" data-anchor-id="the-global-row"><span class="header-section-number">7.3.4</span> The global row</h3>
@@ -915,33 +1149,33 @@ window.Quarto = {
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-5-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-1" role="tab" aria-controls="tabset-5-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-5-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-2" role="tab" aria-controls="tabset-5-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-5-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-3" role="tab" aria-controls="tabset-5-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-5-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-5-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Country-level tibble with INDICATOR + TIME_PERIOD + OBS_VALUE</span></span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>national <span class="ot">&lt;-</span> <span class="fu">dw_use</span>(<span class="at">name =</span> <span class="st">"dw_ed_edu.csv"</span>, <span class="at">sector =</span> <span class="st">"ed"</span>, <span class="at">kind =</span> <span class="st">"wrk"</span>)</span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Add a population-weighted row for every group of every grouping</span></span>
-<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>enriched <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(national, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>)</span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="co"># The World Bank income groups only</span></span>
-<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>income <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(national, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>, <span class="at">groupings =</span> <span class="st">"WB_INCOME"</span>)</span>
-<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Or weight by a sector-specific column already in the data</span></span>
-<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>alt <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(national, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>, <span class="at">weight =</span> <span class="st">"births_under5"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Country-level tibble with INDICATOR + TIME_PERIOD + OBS_VALUE</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>national <span class="ot">&lt;-</span> <span class="fu">dw_use</span>(<span class="at">name =</span> <span class="st">"dw_ed_edu.csv"</span>, <span class="at">sector =</span> <span class="st">"ed"</span>, <span class="at">kind =</span> <span class="st">"wrk"</span>)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Add a population-weighted row for every group of every grouping</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>enriched <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(national, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="co"># The World Bank income groups only</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>income <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(national, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>, <span class="at">groupings =</span> <span class="st">"WB_INCOME"</span>)</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Or weight by a sector-specific column already in the data</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>alt <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(national, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>, <span class="at">weight =</span> <span class="st">"births_under5"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-5-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-5-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> dw_aggregate_groupings, dw_use</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>national <span class="op">=</span> dw_use(name<span class="op">=</span><span class="st">"dw_ed_edu.csv"</span>, sector<span class="op">=</span><span class="st">"ed"</span>, kind<span class="op">=</span><span class="st">"wrk"</span>)</span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>enriched <span class="op">=</span> dw_aggregate_groupings(national, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>)</span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>income <span class="op">=</span> dw_aggregate_groupings(national, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>, groupings<span class="op">=</span><span class="st">"WB_INCOME"</span>)</span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>alt <span class="op">=</span> dw_aggregate_groupings(national, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>, weight<span class="op">=</span><span class="st">"births_under5"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> dw_aggregate_groupings, dw_use</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>national <span class="op">=</span> dw_use(name<span class="op">=</span><span class="st">"dw_ed_edu.csv"</span>, sector<span class="op">=</span><span class="st">"ed"</span>, kind<span class="op">=</span><span class="st">"wrk"</span>)</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>enriched <span class="op">=</span> dw_aggregate_groupings(national, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>income <span class="op">=</span> dw_aggregate_groupings(national, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>, groupings<span class="op">=</span><span class="st">"WB_INCOME"</span>)</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>alt <span class="op">=</span> dw_aggregate_groupings(national, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>, weight<span class="op">=</span><span class="st">"births_under5"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-5-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-5-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>dw_use , filename(<span class="st">"dw_ed_edu.csv"</span>) path(<span class="st">"$teamsWrkData/ed"</span>)</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>* The <span class="kw">default</span> <span class="kw">weight</span> is the cached World Bank population (dw_pop)</span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>dw_aggregate_groupings, <span class="ot">value</span>(OBS_VALUE)</span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>dw_aggregate_groupings, <span class="ot">value</span>(OBS_VALUE) groupings(WB_INCOME)</span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>dw_aggregate_groupings, <span class="ot">value</span>(OBS_VALUE) <span class="kw">weight</span>(births_under5)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>dw_use , filename(<span class="st">"dw_ed_edu.csv"</span>) path(<span class="st">"$teamsWrkData/ed"</span>)</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>* The <span class="kw">default</span> <span class="kw">weight</span> is the cached World Bank population (dw_pop)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>dw_aggregate_groupings, <span class="ot">value</span>(OBS_VALUE)</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>dw_aggregate_groupings, <span class="ot">value</span>(OBS_VALUE) groupings(WB_INCOME)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>dw_aggregate_groupings, <span class="ot">value</span>(OBS_VALUE) <span class="kw">weight</span>(births_under5)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -1035,26 +1269,26 @@ window.Quarto = {
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-6-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-6-1" role="tab" aria-controls="tabset-6-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-6-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-6-2" role="tab" aria-controls="tabset-6-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-6-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-6-3" role="tab" aria-controls="tabset-6-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-6-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-6-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>note <span class="ot">&lt;-</span> <span class="fu">dw_generate_agg_footnote</span>(</span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">country_coverage =</span> <span class="dv">41</span>,</span>
-<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">total_countries  =</span> <span class="dv">48</span>,</span>
-<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">pop_coverage     =</span> <span class="fl">0.87</span>,</span>
-<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">start_year =</span> <span class="dv">2015</span>, <span class="at">end_year =</span> <span class="dv">2023</span></span>
-<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="co"># "Based on latest estimates from 2015 to 2023. 41/48 countries (87 % population coverage)"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>note <span class="ot">&lt;-</span> <span class="fu">dw_generate_agg_footnote</span>(</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">country_coverage =</span> <span class="dv">41</span>,</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">total_countries  =</span> <span class="dv">48</span>,</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">pop_coverage     =</span> <span class="fl">0.87</span>,</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">start_year =</span> <span class="dv">2015</span>, <span class="at">end_year =</span> <span class="dv">2023</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="co"># "Based on latest estimates from 2015 to 2023. 41/48 countries (87 % population coverage)"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-6-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-6-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>note <span class="op">=</span> dw_generate_agg_footnote(</span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    country_coverage<span class="op">=</span><span class="dv">41</span>,</span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    total_countries<span class="op">=</span><span class="dv">48</span>,</span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    pop_coverage<span class="op">=</span><span class="fl">0.87</span>,</span>
-<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    start_year<span class="op">=</span><span class="dv">2015</span>, end_year<span class="op">=</span><span class="dv">2023</span>,</span>
-<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>note <span class="op">=</span> dw_generate_agg_footnote(</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    country_coverage<span class="op">=</span><span class="dv">41</span>,</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    total_countries<span class="op">=</span><span class="dv">48</span>,</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    pop_coverage<span class="op">=</span><span class="fl">0.87</span>,</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    start_year<span class="op">=</span><span class="dv">2015</span>, end_year<span class="op">=</span><span class="dv">2023</span>,</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-6-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-6-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>dw_generate_agg_footnote, countrycoverage(41) totalcountries(48) <span class="co">///</span></span>
-<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    popcoverage(0.87) startyear(2015) endyear(2023)</span>
-<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="kw">display</span> <span class="fu">r</span>(footnote)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>dw_generate_agg_footnote, countrycoverage(41) totalcountries(48) <span class="co">///</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    popcoverage(0.87) startyear(2015) endyear(2023)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="kw">display</span> <span class="fu">r</span>(footnote)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -1063,23 +1297,23 @@ window.Quarto = {
 <section id="agg-together" class="level2" data-number="7.6">
 <h2 data-number="7.6" class="anchored" data-anchor-id="agg-together"><span class="header-section-number">7.6</span> Putting it together</h2>
 <p>Once you have one row per country and year for one indicator, a regional pipeline in R reads:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> <span class="fu">dw_apply_time_window</span>(national, <span class="at">start_year =</span> <span class="dv">2015</span>, <span class="at">end_year =</span> <span class="dv">2023</span>,</span>
-<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>                            <span class="at">exemptions =</span> <span class="fu">c</span>(<span class="st">"SOM"</span>, <span class="st">"YEM"</span>))</span>
-<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>out    <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(latest, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>, <span class="at">by =</span> <span class="st">"INDICATOR"</span>)</span>
-<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>ssa  <span class="ot">&lt;-</span> out[out<span class="sc">$</span>REF_AREA <span class="sc">==</span> <span class="st">"UNICEF_SSA"</span>, ]   <span class="co"># the row of the group you report</span></span>
-<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>note <span class="ot">&lt;-</span> <span class="fu">dw_generate_agg_footnote</span>(</span>
-<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">country_coverage =</span> ssa<span class="sc">$</span>Country_Coverage,</span>
-<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">total_countries  =</span> ssa<span class="sc">$</span>Total_Countries,</span>
-<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">pop_coverage     =</span> ssa<span class="sc">$</span>Pop_Covered,</span>
-<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">start_year =</span> <span class="dv">2015</span>, <span class="at">end_year =</span> <span class="dv">2023</span>,</span>
-<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">exemptions =</span> <span class="fu">c</span>(<span class="st">"SOM"</span>, <span class="st">"YEM"</span>)</span>
-<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> <span class="fu">dw_apply_time_window</span>(national, <span class="at">start_year =</span> <span class="dv">2015</span>, <span class="at">end_year =</span> <span class="dv">2023</span>,</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>                            <span class="at">exemptions =</span> <span class="fu">c</span>(<span class="st">"SOM"</span>, <span class="st">"YEM"</span>))</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>out    <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(latest, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>, <span class="at">by =</span> <span class="st">"INDICATOR"</span>)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>ssa  <span class="ot">&lt;-</span> out[out<span class="sc">$</span>REF_AREA <span class="sc">==</span> <span class="st">"UNICEF_SSA"</span>, ]   <span class="co"># the row of the group you report</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>note <span class="ot">&lt;-</span> <span class="fu">dw_generate_agg_footnote</span>(</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">country_coverage =</span> ssa<span class="sc">$</span>Country_Coverage,</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">total_countries  =</span> ssa<span class="sc">$</span>Total_Countries,</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">pop_coverage     =</span> ssa<span class="sc">$</span>Pop_Covered,</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">start_year =</span> <span class="dv">2015</span>, <span class="at">end_year =</span> <span class="dv">2023</span>,</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">exemptions =</span> <span class="fu">c</span>(<span class="st">"SOM"</span>, <span class="st">"YEM"</span>)</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Pass <code>by = "INDICATOR"</code> here. After <code>dw_apply_time_window()</code> each country’s row can come from a different year, so grouping on <code>TIME_PERIOD</code> as well (the default) would split each region by year; the regional rows come back with <code>TIME_PERIOD</code> missing. The population merge still uses each country’s own year.</p>
 <p>For several indicators, window each one on its own and stack the results, because <code>dw_apply_time_window()</code> keeps one row per country in total (<a href="https://github.com/unicef-drp/cso-toolkit/issues/456">#456</a>). A breakdown such as sex needs the same treatment.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(<span class="fu">lapply</span>(<span class="fu">split</span>(national, national<span class="sc">$</span>INDICATOR), <span class="cf">function</span>(d)</span>
-<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">dw_apply_time_window</span>(d, <span class="at">start_year =</span> <span class="dv">2015</span>, <span class="at">end_year =</span> <span class="dv">2023</span>,</span>
-<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>                       <span class="at">exemptions =</span> <span class="fu">c</span>(<span class="st">"SOM"</span>, <span class="st">"YEM"</span>))))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(<span class="fu">lapply</span>(<span class="fu">split</span>(national, national<span class="sc">$</span>INDICATOR), <span class="cf">function</span>(d)</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">dw_apply_time_window</span>(d, <span class="at">start_year =</span> <span class="dv">2015</span>, <span class="at">end_year =</span> <span class="dv">2023</span>,</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>                       <span class="at">exemptions =</span> <span class="fu">c</span>(<span class="st">"SOM"</span>, <span class="st">"YEM"</span>))))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>In Python the same step is <code>pd.concat([dw_apply_time_window(d, start_year=2015, end_year=2023, exemptions=["SOM", "YEM"]) for _, d in national.groupby("INDICATOR")])</code>.</p>
 <p>Python runs the same chain: <code>dw_apply_time_window(...)</code>, then <code>dw_aggregate_groupings(latest, value="OBS_VALUE", by="INDICATOR")</code>, then <code>dw_generate_agg_footnote(...)</code> with the coverage figures of the group’s row. So does Stata, on the data of one indicator at a time: <code>dw_apply_time_window, ...</code>, then <code>dw_aggregate_groupings, value(OBS_VALUE) by(INDICATOR)</code>, then <code>dw_generate_agg_footnote, ...</code> with the coverage figures of the group’s row.</p>
 </section>
@@ -1095,26 +1329,26 @@ window.Quarto = {
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-7-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-7-1" role="tab" aria-controls="tabset-7-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-7-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-7-2" role="tab" aria-controls="tabset-7-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-7-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-7-3" role="tab" aria-controls="tabset-7-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-7-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-7-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>adj <span class="ot">&lt;-</span> <span class="fu">dw_nestweight</span>(</span>
-<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  data,</span>
-<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">value      =</span> <span class="st">"stunting"</span>,</span>
-<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">by         =</span> <span class="st">"stratum_id"</span>,</span>
-<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">weight     =</span> <span class="st">"hh_weight"</span>,</span>
-<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">new_weight =</span> <span class="st">"hh_weight_adj"</span></span>
-<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a><span class="co"># adj now has hh_weight_adj; sum(hh_weight_adj) == sum(hh_weight) per stratum</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>adj <span class="ot">&lt;-</span> <span class="fu">dw_nestweight</span>(</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>  data,</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">value      =</span> <span class="st">"stunting"</span>,</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">by         =</span> <span class="st">"stratum_id"</span>,</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">weight     =</span> <span class="st">"hh_weight"</span>,</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">new_weight =</span> <span class="st">"hh_weight_adj"</span></span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a><span class="co"># adj now has hh_weight_adj; sum(hh_weight_adj) == sum(hh_weight) per stratum</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-7-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-7-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>adj <span class="op">=</span> dw_nestweight(</span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    data,</span>
-<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    value<span class="op">=</span><span class="st">"stunting"</span>,</span>
-<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    by<span class="op">=</span><span class="st">"stratum_id"</span>,</span>
-<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    weight<span class="op">=</span><span class="st">"hh_weight"</span>,</span>
-<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    new_weight<span class="op">=</span><span class="st">"hh_weight_adj"</span>,</span>
-<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>adj <span class="op">=</span> dw_nestweight(</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    data,</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    value<span class="op">=</span><span class="st">"stunting"</span>,</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    by<span class="op">=</span><span class="st">"stratum_id"</span>,</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    weight<span class="op">=</span><span class="st">"hh_weight"</span>,</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    new_weight<span class="op">=</span><span class="st">"hh_weight_adj"</span>,</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-7-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-7-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>dw_nestweight stunting, <span class="kw">by</span>(stratum_id) <span class="kw">weight</span>(hh_weight) newweight(hh_weight_adj)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>dw_nestweight stunting, <span class="kw">by</span>(stratum_id) <span class="kw">weight</span>(hh_weight) newweight(hh_weight_adj)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
