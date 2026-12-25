@@ -32,8 +32,9 @@ Source and pinning (as in R):
 * The repository is private.  In producer mode a missing file is fetched
   with the GitHub CLI or a token; in reviewer mode it must already be frozen.
 
-R also keeps ``dw_regions()``, the old name of ``dw_aggregate_groupings()``,
-as a deprecated alias.  Python never had that name, so it has no alias.
+R's ``dw_regions()``, the old name of ``dw_aggregate_groupings()``, was
+removed in v0.20.0 (an R stub now stops with a message).  Python never had
+that name.
 """
 from __future__ import annotations
 

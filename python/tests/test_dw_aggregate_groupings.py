@@ -3,8 +3,8 @@
 Strategy: drop a fixture CSV at the cache path of the World Bank population
 fetch and freeze a synthetic region release (cso_test_helpers), then run the
 merge, aggregate and append steps without the network.
-Mirror: r/tests/testthat/test-dw_aggregate_groupings.R. R's test of the
-deprecated name dw_regions() has no counterpart: that name is kept in R only.
+Mirror: r/tests/testthat/test-dw_aggregate_groupings.R. R's old name
+dw_regions(), removed in v0.20.0, was R's only: test-defunct_names.R.
 """
 from __future__ import annotations
 
