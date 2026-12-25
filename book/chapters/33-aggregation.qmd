@@ -139,7 +139,7 @@ dw_groupings, noderive
 ```
 :::
 
-The columns are `GROUPING`, `GROUP`, `GROUP_NAME`, `REF_AREA` (ISO3), `REF_AREA_NAME` and `derived`. A grouping is a family of groups, such as `UNICEF_REP_REG_GLOBAL`, `UNSDG_REGION_GLOBAL`, `WB_INCOME` or `WHO_REG_GLOBAL`. A country can be in several groups of one grouping: `UNICEF_SSA` holds the countries of `UNICEF_ESA` and `UNICEF_WCA`. The default release has 157 groups in 20 groupings, and none of its group codes is in two groupings. `GROUP_NAME` is one name per group. Where the release names a group differently on different rows (`UNSDG_LDC` is "LDC Africa", "LDC Asia" and so on), the name is the words those names share at the start ("LDC").
+The columns are `GROUPING`, `GROUP`, `GROUP_NAME`, `REF_AREA` (ISO3), `REF_AREA_NAME` and `derived`. A grouping is a family of groups, such as `UNSDG_REGION_GLOBAL`, `WB_INCOME` or `WHO_REG_GLOBAL`. A country can be in several groups of one grouping: `UNICEF_SSA` holds the countries of `UNICEF_ESA` and `UNICEF_WCA`. The default release has 176 groups in 24 groupings, and none of its group codes is in two groupings. `GROUP_NAME` is one name per group. Where the release names a group differently on different rows (`UNSDG_LDC` is "LDC Africa", "LDC Asia" and so on), the name is the words those names share at the start ("LDC").
 
 `REF_AREA_NAME` is the country's name in the release's `unicef_country_name` column. A country has one such name, on every row of it and on the derived rows, whichever groupings you ask for. The name each source gives a country (`native_country_name`) is not used, because sources name some countries differently. A country the release gives no UNICEF name has an empty name, and no other name is put in its place: the default release has 16 such codes, and `unique(map$REF_AREA[map$REF_AREA_NAME == ""])` lists them. A release that gave a code two UNICEF names would get a warning naming the code, and the first name in byte order.
 
@@ -149,13 +149,53 @@ The columns are `GROUPING`, `GROUP`, `GROUP_NAME`, `REF_AREA` (ISO3), `REF_AREA_
 2. `AU_AFRICA` is the union of the African Union regions. The release has `AU_AFRICA` only as the name of the grouping.
 3. `UNSDG_OCEANIAexAUSNZL` is `UNSDG_OCEANIA` without the members of `UNSDG_AUSTRALIANEWZEALAND`.
 
-The rules are temporary. Each applies only while the release gives the group or the member no ISO3 code, so it stops by itself when the release fills the gap. With them the default map has 159 groups.
+The rules are temporary. Each applies only while the release gives the group or the member no ISO3 code, so it stops by itself when the release fills the gap. With them the default map has 178 groups.
 
 ::: {.callout-note collapse="true"}
 ## Where the map comes from, and where it is kept
-**The release.** The function reads `country_region.csv` at one pinned commit of the release repository. The default is the release of 7 November 2026. Its SHA-256 is recorded in the toolkit and checked on every read, so a changed or damaged copy stops the run. Only current memberships are kept, and only rows with a group code and an ISO3 code. A member that the release lists without an ISO3 code is left out: the default release has 77 such rows, and the first derived-group rule above fills one of them. `ref` reads another commit, and `options(dw.grouping_ref = "<commit>")` in R, `_state.configure(dw_grouping_ref="<commit>")` in Python or `global dw_grouping_ref <commit>` in Stata sets it for a session. `ref` must be a full commit hash of 40 characters; a branch, a tag or a short hash is refused, because it could move or name the same commit twice. A file of another commit is checked on every read against the `sha256` in its `.provenance.json`, and is refused when it has none.
+**The release.** The function reads `country_region.csv` at one pinned commit of the release repository. The default is the release of 22 December 2026 (since v0.19.1; before, it was the release of 7 November 2026). R and Python record the SHA-256 of both releases, and Stata that of its default; a recorded hash is checked on every read, so a changed or damaged copy stops the run. Only current memberships are kept, and only rows with a group code and an ISO3 code. A member that the release lists without an ISO3 code is left out: the default release has 78 such rows, and the first derived-group rule above fills one of them. `ref` reads another commit, and `options(dw.grouping_ref = "<commit>")` in R, `_state.configure(dw_grouping_ref="<commit>")` in Python or `global dw_grouping_ref <commit>` in Stata sets it for a session. `ref` must be a full commit hash of 40 characters; a branch, a tag or a short hash is refused, because it could move or name the same commit twice. A file of another commit is checked on every read against the `sha256` in its `.provenance.json`, and is refused when it has none.
 
-**The frozen copy.** It is a frozen remote file, like one read with `dw_use(<url>)`: it sits under `dw_frozen_root`, at `raw.githubusercontent.com/<repository>/<commit>/country_region.csv`, with a `.provenance.json` beside it. In reviewer mode the file must already be there. In producer mode a missing file is fetched once, by R or Python; Stata never fetches it, and stops with error 601 when it is not there (the frozen root is `$dw_frozen_root`, else `$githubFolder/_frozen`, else `_frozen` in the working folder). The repository is private, so the fetch uses your own access: the GitHub CLI (`gh auth login`) or a token in `GH_TOKEN`, `GITHUB_TOKEN` or `GITHUB_PAT`. A download is frozen only when it starts with the file's header and, for the default release, has the recorded hash. Deposit the frozen file and its sidecar so that reviewers read the same bytes. Keep the frozen folder out of git in a public repository; the project templates ignore `_frozen/`.
+**The frozen copy.** It is a frozen remote file, like one read with `dw_use(<url>)`: it sits under `dw_frozen_root`, at `raw.githubusercontent.com/<repository>/<commit>/country_region.csv`, with a `.provenance.json` beside it. In reviewer mode the file must already be there. In producer mode a missing file is fetched once, by R or Python; Stata never fetches it, and stops with error 601 when it is not there (the frozen root is `$dw_frozen_root`, else `$githubFolder/_frozen`, else `_frozen` in the working folder). The repository is private, so the fetch uses your own access: the GitHub CLI (`gh auth login`) or a token in `GH_TOKEN`, `GITHUB_TOKEN` or `GITHUB_PAT`. A download is frozen only when it starts with the file's header and, for a recorded release, has the recorded hash. Deposit the frozen file and its sidecar so that reviewers read the same bytes. Keep the frozen folder out of git in a public repository; the project templates ignore `_frozen/`.
+:::
+
+::: {.callout-note collapse="true"}
+## The releases there are
+The release repository publishes a new release when its pipeline finds a change, as one commit of `country_region.csv` on its `staging` branch. Each one can be read with `ref`. Since 22 December 2026 a release also has a tag, `data/<date and time in UTC>`, and a `country_region.provenance.json` beside the file that records the file's SHA-256 and the tag. A tag names a release in words, but `ref` takes the commit, which cannot move.
+
+The table lists the releases up to 24 December 2026, oldest first, with what `dw_groupings()` returns for each (with `derive = TRUE`, the default): groupings, groups and memberships (rows), and how the map differs from the release above it. A membership is one country in one group; the comparison is made on them and on their names. The file changes at every release, also when the map does not, so compare maps, not files.
+
+| Released (UTC) | Commit, for `ref` | Tag | Groupings | Groups | Memberships | Compared with the release above |
+|---|---|---|--:|--:|--:|---|
+| 2026-09-05 00:21 | `7b7e4e99dd582f6f5fe92d6f2a88def9e63d984c` |  |  |  |  | Not read: an earlier layout of the file |
+| 2026-09-12 00:20 | `242aac7d9a41030937a4658aeb5a86987e3eba6e` |  |  |  |  | Not read: an earlier layout of the file |
+| 2026-09-19 00:20 | `c8fdd77ffdffc69f3c826fd1fa69100ab8147f2c` |  |  |  |  | Not read: an earlier layout of the file |
+| 2026-09-26 00:21 | `2701e09d710756db56b3e18eb7660036ee9bcadc` |  | 20 | 159 | 4,292 | The first release in the layout the function reads |
+| 2026-10-03 00:21 | `5df0a6359116a68d9d393ffa0c2d6fcaa5424bae` |  | 20 | 159 | 4,292 | Same map |
+| 2026-10-10 00:23 | `72b857aeb134d8450c8df7148ecf7e8e1df55560` |  | 19 | 153 | 4,065 | The WHO regions are missing: 227 memberships fewer |
+| 2026-10-17 00:19 | `3b9ba8d39df518a8670bf7ef09ab44dfb6a4ee5e` |  | 20 | 159 | 4,292 | The WHO regions are back |
+| 2026-10-24 00:20 | `069375b2da4912a97c65d708596b9fd665f98d13` |  | 20 | 159 | 4,292 | Same map |
+| 2026-10-31 00:13 | `51a63c7a0305e578f4282361c7c70fb4f987cc91` |  | 19 | 153 | 4,065 | The WHO regions are missing again: 227 memberships fewer |
+| 2026-11-07 00:12 | `efc7276f0592ef857caa4b2abd4cea10ff0d8c7f` |  | 20 | 159 | 4,292 | The WHO regions are back. **Recorded** in R and Python; the default until v0.19.1 |
+| 2026-11-14 00:13 | `3a213733c5af038c82144df9bb5657a95ae87ab0` |  | 20 | 159 | 4,292 | Same map |
+| 2026-11-21 00:13 | `8a0f965866d5516e9b1f7e28ce3794b8a220b1fa` |  | 20 | 159 | 4,292 | Same map |
+| 2026-11-28 00:12 | `3ac0ed838ea3e6f28f6eade0e7c502a4524bd202` |  | 18 | 148 | 3,860 | The World Bank's income and regional groupings are missing: 432 memberships fewer |
+| 2026-12-05 00:13 | `23970176b65610b6d418bc19fe5c56a115953af6` |  | 20 | 159 | 4,292 | The World Bank's groupings are back |
+| 2026-12-12 00:15 | `f2f1d9f7fa62afed6f15d73e602ad5d169c80957` |  | 20 | 159 | 4,292 | Same map |
+| 2026-12-19 00:11 | `d304a13aa0b7d318797ca806d2a3fef51381270b` |  | 20 | 159 | 4,291 | One membership fewer |
+| 2026-12-22 11:03 | `cb1ac18e0bbc9aac8649277430b2026b935d061a` |  | 20 | 159 | 4,291 | Same map |
+| 2026-12-22 12:29 | `532990fd6aa1295abf615be259c451552f13ff16` | `data/20261222T122852Z` | 24 | 180 | 5,112 | Rebuilt: 3 groupings dropped and 7 added, 1,727 memberships added and 906 removed |
+| 2026-12-22 12:36 | `77d7fec372c14cd7b9b4a05599e5cef1011dd860` | `data/20261222T123630Z` | 24 | 178 | 5,177 | 144 memberships added and 79 removed; the file now also keeps superseded rows |
+| 2026-12-22 12:49 | `b4dc794c16a3b41ad5bab1a18a607f82c0994816` | `data/20261222T124921Z` | 24 | 178 | 5,177 | Same map |
+| 2026-12-22 17:39 | `bcb388cbb101b21ae555e6a2222f6b1fefae6564` | `data/20261222T173921Z` | 24 | 178 | 5,177 | 39 memberships of one grouping replaced by 39 others. **Recorded** in R, Python and Stata; **the default** since v0.19.1 |
+
+To list the releases yourself, newer ones included (this needs read access to the repository):
+
+```bash
+gh api "repos/unicef-drp/Country-and-Region-Metadata-API-DB/commits?sha=staging&path=country_region.csv&per_page=100" \
+  --jq '.[] | "\(.sha)  \(.commit.committer.date)  \(.commit.message | split("\n")[0])"'
+```
+
+A release the toolkit does not record is checked on every read against the `sha256` of its `.provenance.json`, which R and Python write when they first fetch it; that first fetch is not yet checked against the commit (#528).
 :::
 
 ## The core aggregator: `dw_aggregate_data_v2`
