@@ -161,4 +161,4 @@ __all__ = [
     "dw_review_profile", "dw_read_provenance", "dw_diff_profile",
 ]
 
-__version__ = "0.19.3"
+__version__ = "0.19.4"

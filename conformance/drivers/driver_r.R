@@ -1978,6 +1978,22 @@ cases <- list(
 		              empty_allowlist_matches = empty), id)
 	},
 
+	use_region_release_url = function(id) {
+		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
+		                           simplifyVector = FALSE)
+		# An empty allowlist: a URL the rule misses stops there, unfetched.
+		set_state(dw_url_allowlist = NULL)
+		errs <- lapply(case$urls, function(u) tryCatch({dw_use(u); NULL}, error = identity))
+		msgs <- vapply(errs, function(e) if (is.null(e)) "" else conditionMessage(e), character(1))
+		refused <- grepl("The region release file is read with", msgs, fixed = TRUE)
+		sha <- regmatches(case$urls[[1]], regexpr("[0-9a-f]{40}", case$urls[[1]]))
+		out_json(list(
+			refused = I(refused),
+			envelope = !is.null(errs[[1]]) && is_envelope(errs[[1]]),
+			fix_names_commit = grepl(paste0("Fix: dw_groupings(ref = \"", sha, "\")"), msgs[[1]], fixed = TRUE),
+			others_reach_allowlist = all(grepl("dw_url_allowlist", msgs[!refused], fixed = TRUE))), id)
+	},
+
 	root_resolve_paths = function(id) {
 		plain()
 		set_state(teamsWrkData = "/cert/wrk", teamsRawData = "/cert/raw", dwMetaData = NULL)

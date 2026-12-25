@@ -1,6 +1,6 @@
 # Glossary
 
-This glossary defines the terms the handbook uses with a precise meaning, as of `cso-toolkit` **v0.19.3** (2026-12-25). Some carry contractual weight: a *canonical deposit*, for instance, is a status that depends on which role is acting, not just a place on disk. Entries are alphabetical; each links to the chapter or appendix that owns the detail. Which languages implement what is in the [coverage matrix](a-coverage-matrix.qmd).
+This glossary defines the terms the handbook uses with a precise meaning, as of `cso-toolkit` **v0.19.4** (2026-12-25). Some carry contractual weight: a *canonical deposit*, for instance, is a status that depends on which role is acting, not just a place on disk. Entries are alphabetical; each links to the chapter or appendix that owns the detail. Which languages implement what is in the [coverage matrix](a-coverage-matrix.qmd).
 
 ------------------------------------------------------------------------
 
@@ -82,7 +82,7 @@ The store of upstream API responses, `<rawdata>/_apis/<api>/<cache_key>.<ext>` w
 
 ## HTTPS-URL freeze
 
-`dw_use()` accepting an HTTPS URL in place of a path: a producer's first read saves the file as `<host>/<path>` under the frozen-cache root, with a sidecar, and later reads use that copy. Only URLs matching the profile's `dw_url_allowlist` (empty by default) are accepted; a reviewer never downloads. See [The IO contract](../chapters/31-io.qmd).
+`dw_use()` accepting an HTTPS URL in place of a path: a producer's first read saves the file as `<host>/<path>` under the frozen-cache root, with a sidecar, and later reads use that copy. Only URLs matching the profile's `dw_url_allowlist` (empty by default) are accepted; a reviewer never downloads. The region release file is refused: `dw_groupings()` reads it. See [The IO contract](../chapters/31-io.qmd).
 
 ## IHSN convention
 

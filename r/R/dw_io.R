@@ -1,6 +1,6 @@
 #-------------------------------------------------------------------
 # 00_functions/dw_io.R
-# Toolkit version: 0.19.3
+# Toolkit version: 0.19.4
 # Purpose: Uniform read/write helpers for DW-Production R scripts.
 # Auto-dispatch by file extension; supports every IO form the
 # sector scripts currently use; enforces the reviewer/producer
@@ -551,7 +551,7 @@ dw_is_canonical <- function(path, debug = NULL) {
 #' rely on a v0.4.0+ contract (e.g. network-first reviewer reads,
 #' mirror-to-both producer writes).
 #'
-#' @return Character. Currently `"0.19.3"`.
+#' @return Character. Currently `"0.19.4"`.
 #'
 #' @examples
 #' if (utils::compareVersion(dw_toolkit_version(), "0.4.0") < 0) {
@@ -566,8 +566,8 @@ dw_is_canonical <- function(path, debug = NULL) {
 #'   See [dw_verbosity()].
 #' @export
 dw_toolkit_version <- function(debug = NULL) {
-	.dw_dbg("dw_toolkit_version", "vendored tag = 0.19.3", d = .dw_d(debug))
-	"0.19.3"
+	.dw_dbg("dw_toolkit_version", "vendored tag = 0.19.4", d = .dw_d(debug))
+	"0.19.4"
 }
 
 # ============================================================================
@@ -2543,12 +2543,57 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	invisible(frozen_path)
 }
 
+#' Is the URL the region release file that dw_groupings() reads?
+#'
+#' Internal. `country_region.csv` of the Country and Region Metadata
+#' release, as a raw GitHub URL (`raw.githubusercontent.com/...` or
+#' `github.com/.../raw|blob/...`), at any ref. Case is ignored, as GitHub
+#' ignores it in the owner and the repository. The pattern is kept here,
+#' not taken from dw_groupings.R, so that dw_io.R stands alone; a test
+#' checks that it matches the URL dw_groupings() builds (#552).
+#'
+#' @keywords internal
+#' @noRd
+.dw_is_region_release_url <- function(url) {
+	grepl(paste0(
+		"^https?://(raw\\.githubusercontent\\.com/unicef-drp/country-and-region-metadata-api-db/",
+		"|github\\.com/unicef-drp/country-and-region-metadata-api-db/(raw|blob)/)",
+		"[^?#]*/country_region\\.csv([?#].*)?$"
+	), url, ignore.case = TRUE, perl = TRUE)
+}
+
+#' Refuse the region release file in dw_use() (#552)
+#'
+#' Internal. dw_groupings() checks a fetched release file against its
+#' commit before it freezes it; dw_use() would freeze the same file
+#' unchecked, at the path dw_groupings() reads. So dw_use() refuses the
+#' file's URL in every mode, fetching or reading, and names
+#' dw_groupings(ref = ) instead.
+#'
+#' @keywords internal
+#' @noRd
+.dw_refuse_region_release_url <- function(url) {
+	seg <- sub(paste0(
+		"^https?://(raw\\.githubusercontent\\.com/[^/]+/[^/]+/",
+		"|github\\.com/[^/]+/[^/]+/(raw|blob)/)([^/?#]+).*$"
+	), "\\3", url, ignore.case = TRUE, perl = TRUE)
+	ref <- if (grepl("^[0-9a-fA-F]{40}$", seg)) tolower(seg) else "<full commit hash>"
+	stop(sprintf(paste0(
+		"[cso_toolkit.dw_use] The region release file is read with dw_groupings(), not dw_use(): %s\n",
+		" dw_groupings() checks the file against its commit before it freezes it; dw_use() would freeze it unchecked, at the path dw_groupings() reads.\n",
+		" Fix: dw_groupings(ref = \"%s\"); ref is the full commit hash of the release, not a branch or a tag.",
+		" For the file itself, read the copy dw_groupings() freezes, by its local path:",
+		" <dw_frozen_root>/raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB/<commit>/country_region.csv"
+	), url, ref), call. = FALSE)
+}
+
 #' Resolve a remote URL -- freeze on first download, error in reviewer
 #' mode if not yet frozen
 #'
 #' @keywords internal
 #' @noRd
 .resolve_remote_url <- function(url) {
+	if (.dw_is_region_release_url(url)) .dw_refuse_region_release_url(url)
 	if (!.is_allowlisted_url(url)) {
 		allow <- .try_get("dw_url_allowlist")
 		allow_str <- if (length(allow) == 0 ||

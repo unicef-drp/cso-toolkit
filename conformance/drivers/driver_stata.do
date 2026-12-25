@@ -1905,6 +1905,38 @@ program define case_unicef_allowlist
     _cert_json, id(`id') body(`"{"patterns": [`pats'], "matches": [`ms'], `r(s)'}"')
 end
 
+* dw_use refuses the region release file (#552). An empty allowlist: a URL
+* the rule misses stops there, unfetched. The messages are read from the
+* try log one line at a time; each phrase sought fits on a line.
+program define case_use_region_release_url
+    local id use_region_release_url
+    local cf = regexr("$CERT_FIX", "/fixtures/?$", "/cases") + "/`id'.json"
+    mata: _cert_urls = _cert_json_strlist(st_local("cf"), "urls")
+    mata: st_local("nurl", strofreal(rows(_cert_urls)))
+    global dw_url_allowlist ""
+    local rs ""
+    local others 1
+    forvalues i = 1/`nurl' {
+        mata: st_local("u", _cert_urls[`i'])
+        _cert_try, id(`id') cmd(dw_use, filename("`u'")) find(The region release file is read with)
+        local found = r(found)
+        if `i' == 1 local env = r(rc) != 0 & r(envelope)
+        local b = cond(`found', "true", "false")
+        local rs = cond("`rs'" == "", "`b'", "`rs', `b'")
+        if !`found' {
+            _cert_try, id(`id') cmd(dw_use, filename("`u'")) find(URL not in the dw_url_allowlist global)
+            if !r(found) local others 0
+        }
+    }
+    mata: st_local("u", _cert_urls[1])
+    local sha ""
+    if ustrregexm(`"`u'"', "[0-9a-f]{40}") local sha = ustrregexs(0)
+    _cert_try, id(`id') cmd(dw_use, filename("`u'")) find(Fix: dw_groupings, ref(`sha'))
+    local fix = r(found) & "`sha'" != ""
+    _cert_flags envelope `env' fix_names_commit `fix' others_reach_allowlist `others'
+    _cert_json, id(`id') body(`"{"refused": [`rs'], `r(s)'}"')
+end
+
 * ---- Vendoring (cso_toolkit_check ... cso_toolkit_update) ------------------
 *
 * As driver_python.py: each case builds the upstream repository from the

@@ -473,7 +473,7 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p>This glossary defines the terms the handbook uses with a precise meaning, as of <code>cso-toolkit</code> <strong>v0.19.3</strong> (2026-12-25). Some carry contractual weight: a <em>canonical deposit</em>, for instance, is a status that depends on which role is acting, not just a place on disk. Entries are alphabetical; each links to the chapter or appendix that owns the detail. Which languages implement what is in the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
+<p>This glossary defines the terms the handbook uses with a precise meaning, as of <code>cso-toolkit</code> <strong>v0.19.4</strong> (2026-12-25). Some carry contractual weight: a <em>canonical deposit</em>, for instance, is a status that depends on which role is acting, not just a place on disk. Entries are alphabetical; each links to the chapter or appendix that owns the detail. Which languages implement what is in the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
 <hr>
 <section id="adaptation-vintage" class="level2" data-number="E.1">
 <h2 data-number="E.1" class="anchored" data-anchor-id="adaptation-vintage"><span class="header-section-number">E.1</span> Adaptation (vintage)</h2>
@@ -553,7 +553,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="https-url-freeze" class="level2" data-number="E.20">
 <h2 data-number="E.20" class="anchored" data-anchor-id="https-url-freeze"><span class="header-section-number">E.20</span> HTTPS-URL freeze</h2>
-<p><code>dw_use()</code> accepting an HTTPS URL in place of a path: a producer’s first read saves the file as <code>&lt;host&gt;/&lt;path&gt;</code> under the frozen-cache root, with a sidecar, and later reads use that copy. Only URLs matching the profile’s <code>dw_url_allowlist</code> (empty by default) are accepted; a reviewer never downloads. See <a href="../chapters/31-io.html">The IO contract</a>.</p>
+<p><code>dw_use()</code> accepting an HTTPS URL in place of a path: a producer’s first read saves the file as <code>&lt;host&gt;/&lt;path&gt;</code> under the frozen-cache root, with a sidecar, and later reads use that copy. Only URLs matching the profile’s <code>dw_url_allowlist</code> (empty by default) are accepted; a reviewer never downloads. The region release file is refused: <code>dw_groupings()</code> reads it. See <a href="../chapters/31-io.html">The IO contract</a>.</p>
 </section>
 <section id="ihsn-convention" class="level2" data-number="E.21">
 <h2 data-number="E.21" class="anchored" data-anchor-id="ihsn-convention"><span class="header-section-number">E.21</span> IHSN convention</h2>

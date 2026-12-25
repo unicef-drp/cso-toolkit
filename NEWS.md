@@ -6,6 +6,32 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.19.4 (2026-12-25)
+
+A patch for `dw_use()`. It refuses the URL of the region release file,
+`country_region.csv` of the Country and Region Metadata release, and
+names `dw_groupings(ref = )` instead, so that the file is frozen only
+after `dw_groupings()` has checked it against its commit. No argument
+is added. Code that read that file with `dw_use()` now stops; no
+toolkit or DW-Production code did.
+
+### Fixed
+
+- **`dw_use()` refuses the region release file's URL** (R, Python,
+  Stata; #552). `country_region.csv` of the Country and Region Metadata
+  release is read with `dw_groupings()`, which checks a fetched file
+  against its commit before it freezes it. `dw_use()` with the file's
+  raw GitHub URL froze it unchecked, at the path `dw_groupings()` reads,
+  where a later `dw_groupings()` for an unrecorded commit trusted it.
+  Now `dw_use()` stops on that URL in every mode, before the allowlist,
+  in any GitHub form (`raw.githubusercontent.com`, or `github.com` with
+  `raw` or `blob`), at any ref and in any letter case, and its message
+  names `dw_groupings(ref = )` with the URL's commit (Stata:
+  `dw_groupings, ref()`). Other files of the repository, and other
+  repositories, are not affected. No toolkit or DW-Production code read
+  the file with `dw_use()`; the gap would open only once the release
+  repository is public. Parity case `use_region_release_url`.
+
 ## v0.19.3 (2026-12-25)
 
 A patch for `dw_groupings()`. A release file that R or Python fetch is
