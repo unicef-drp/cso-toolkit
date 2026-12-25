@@ -90,6 +90,12 @@ A {cmd:filename()} (or {cmd:path()}{bf:/}{cmd:filename()}) that starts
 with {bf:http://} or {bf:https://} is read through the remote-URL freeze,
 as in R and Python:{p_end}
 
+{phang2}- The region release file, {bf:country_region.csv} of the Country
+and Region Metadata release (a raw GitHub URL, at any ref), stops with
+error 459 in every mode, before the allowlist: {helpb dw_groupings} reads
+it, and a copy frozen here would sit unchecked at the path it reads.
+Stata does not fetch the release; a producer fetches it once with R's or
+Python's {bf:dw_groupings()}.{p_end}
 {phang2}- The URL must match a pattern in {bf:$dw_url_allowlist}, a list of
 quoted regular expressions; an empty list reads no URL. {helpb dw_default_unicef_allowlist}{cmd:, set}
 puts the two unicef-drp GitHub patterns there. Otherwise it stops with

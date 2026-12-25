@@ -15,7 +15,9 @@ Source and pinning (as in R):
 
 * The file is read from the frozen-file store, at
   ``<dw_frozen_root>/raw.githubusercontent.com/<repo>/<commit>/country_region.csv``,
-  which is where ``dw_use(<url>)`` freezes a remote file.
+  the layout ``dw_use(<url>)`` gives a frozen remote file.  ``dw_use()``
+  refuses this file's URL (#552), so that it never freezes an unchecked copy
+  at this path.
 * The default commit is the release of 22 December 2026.  Its SHA-256 is
   recorded below and checked on every read.  A file of another commit is
   checked against the ``sha256`` of its provenance record, which it must have.
@@ -551,7 +553,9 @@ def dw_groupings(
     GitHub gives for ``country_region.csv`` at that commit, and it is written
     into the provenance record as ``git_blob``.  When no route gives that id, a
     release whose SHA-256 the toolkit records is still checked against it, and
-    any other commit stops, with nothing frozen.
+    any other commit stops, with nothing frozen.  This is why :func:`dw_use`
+    refuses the file's URL, at any ref and in every mode, and names this
+    function: it would freeze the file at the same path without the check.
 
     Only current memberships (``is_latest``) with a group code and an ISO3
     code are kept.  ``GROUP_NAME`` is one name per group: where the release
