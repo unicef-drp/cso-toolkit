@@ -61,6 +61,12 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   says that no file was found. R's not-found errors from `dw_use()` and
   `dw_stage()` carry the class `cso_toolkit_not_found`. Parity case
   `compare_ref_unreadable`.
+- **Questions and reports go through the Issues tab.** The header line
+  of each Stata command, which Stata shows with `which`, names
+  <https://github.com/unicef-drp/cso-toolkit/issues> instead of a team
+  email address. Version numbers and dates are unchanged. The
+  maintainer's address in the R, Python and citation metadata is
+  corrected.
 
 ## v0.19.4 (2026-12-25)
 
