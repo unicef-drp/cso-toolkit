@@ -10,4 +10,3 @@
 | `dw_pop` | Yes | Yes | Yes: reads the cache only (no fetch); a producer fetches it with R or Python |
 | `dw_groupings` | Yes | Yes | Yes (reads the frozen release file only; a producer fetches it with R or Python) |
 | `dw_aggregate_groupings` | Yes | Yes | Yes (`weight(population)` reads the cached World Bank population with `dw_pop`) |
-| `dw_regions` | Yes | No (deprecated name of dw_aggregate_groupings, kept in R only) | No (deprecated name of dw_aggregate_groupings, kept in R only) |
