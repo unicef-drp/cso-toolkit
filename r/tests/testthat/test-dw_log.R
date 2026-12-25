@@ -66,8 +66,9 @@ local_run_state <- function(.frame = parent.frame()) {
 
 # The project profile's helpers, sourced from the fixture into an environment of
 # their own, where their four registries live and their `<<-` writes. The
-# profile calls dw_diff_profile(), the old name of dw_profile_diff(): bound
-# here to the new name, so that the old name's warning stays out.
+# profile calls dw_diff_profile(), the old name of dw_profile_diff(), which
+# was removed in v0.20.0 and now stops: bound here to the new name, as the
+# fixture is a copy of a consumer's profile from before the removal.
 .profile_helpers <- function() {
 	e <- new.env(parent = asNamespace("csotoolkit"))
 	e$dw_diff_profile <- dw_profile_diff

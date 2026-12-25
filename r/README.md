@@ -87,7 +87,7 @@ r/
 │   ├── dw_api.R        # cached external API
 │   ├── dw_pop.R        # World Bank population through dw_api_fetch
 │   ├── dw_groupings.R  # the map of groups and member countries
-│   ├── dw_aggregate_groupings.R  # group aggregates; dw_regions (deprecated name)
+│   ├── dw_aggregate_groupings.R  # group aggregates; dw_regions (removed: stops)
 │   ├── dw_publish.R    # dw_publish (stub: dry run only)
 │   ├── dw_mkdir.R      # dw_mkdir
 │   ├── dw_map_drive.R  # dw_map_drive (Windows net use)
@@ -160,12 +160,13 @@ missing; a reviewer session needs it already frozen.
 country-level table for each group with `dw_aggregate_data_v2()`, and
 returns the table with the group rows appended. It aggregates to every
 grouping unless `groupings` names some. `dw_regions()` is the name it
-had up to v0.14.0: it is deprecated and warns once a session.
+had up to v0.14.0: it was removed in v0.20.0 and now stops with a
+message naming `dw_aggregate_groupings()`.
 
 Both exist in R, Python and Stata. Stata's `dw_groupings` reads only
 the frozen release file and never fetches it, and its
 `weight(population)` reads the cached World Bank population with
-`dw_pop`. The deprecated name `dw_regions()` exists in R only.
+`dw_pop`.
 
 ## Mode contract (R side)
 

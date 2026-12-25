@@ -133,16 +133,23 @@
 .dw_dbg <- function(fn, ..., d = FALSE)
 	if (isTRUE(d)) message("[cso_toolkit.", fn, ":debug] ", ...)
 
-#' Old names of renamed functions
+#' Old names of renamed functions, removed in v0.20.0
 #'
-#' Up to v0.15.0 these functions had other names. They were renamed so that
+#' Up to v0.15.0 these functions had other names, and up to v0.14.0
+#' \code{dw_aggregate_groupings()} was \code{dw_regions()}. They were renamed so that
 #' every exported function starts with \code{dw_} and a family of functions puts
-#' the family first (\code{dw_profile_*}, \code{dw_provenance_*}). The old names still
-#' work: each runs the function under its new name, with the same arguments,
-#' and warns once a session. They will be removed in a later minor release.
+#' the family first (\code{dw_profile_*}, \code{dw_provenance_*}). The old names
+#' warned once a session from v0.16.0 (\code{dw_regions()} from v0.15.0) and were
+#' removed in v0.20.0. Each is kept only as a stub that stops with a message
+#' naming the function to call, instead of R's "could not find function". The
+#' error has class \code{defunctError}, as the error from \code{.Defunct()}
+#' does. Rename the call: the new name takes the same arguments, except that
+#' \code{dw_aggregate_groupings()} takes \code{groupings} where
+#' \code{dw_regions()} took \code{taxonomy}.
 #'
 #' \tabular{ll}{
 #'    Old name \tab New name \cr
+#'    \code{dw_regions()} \tab \code{\link[=dw_aggregate_groupings]{dw_aggregate_groupings()}} \cr
 #'    \code{aggregate_data()} \tab \code{\link[=dw_aggregate_data]{dw_aggregate_data()}} \cr
 #'    \code{aggregate_data_v2()} \tab \code{\link[=dw_aggregate_data_v2]{dw_aggregate_data_v2()}} \cr
 #'    \code{apply_time_window()} \tab \code{\link[=dw_apply_time_window]{dw_apply_time_window()}} \cr
@@ -159,34 +166,31 @@
 #'    \code{dw_diff_profile()} \tab \code{\link[=dw_profile_diff]{dw_profile_diff()}} \cr
 #' }
 #'
-#' @name csotoolkit-deprecated
+#' @name csotoolkit-defunct
 #' @keywords internal
 NULL
 
-# Old names that have already warned in this session (dw_regions() and the
-# names renamed in #363). Each file with an old name also carries a guarded
-# copy of this line and of .dw_deprecate_once(), so that a file sourced on
-# its own keeps its old names working; the guard keeps a later file from
-# emptying the list.
-if (!exists(".dw_deprecated_seen", inherits = FALSE)) .dw_deprecated_seen <- new.env(parent = emptyenv())
-
-#' Warn, once a session, that a function's old name is deprecated
+#' Stop: a function's old name was removed in v0.20.0
 #'
-#' Each old name is defined next to its function as a copy of it whose body
-#' starts with this call, so it takes the same arguments and does the same.
+#' Each removed old name is a stub, \code{function(...)}, that calls this, so a
+#' call stops with a message naming the function to call. Each file with a
+#' stub also carries a guarded copy of this function, so that a file sourced
+#' on its own stops with the same message. The list of removed names that
+#' consumers' updates read is conformance/removed_names.json; tests check
+#' that the stubs follow it.
 #'
 #' @param old,new The old and the new name, without parentheses.
-#' @return `NULL`, invisibly.
+#' @param fix The text after "Fix:", or \code{NULL} for "rename the call to
+#'   <new>()".
+#' @return Does not return: signals an error of class \code{defunctError}.
 #' @keywords internal
 #' @noRd
-.dw_deprecate_once <- function(old, new) {
-	if (!isTRUE(.dw_deprecated_seen[[old]])) {
-		assign(old, TRUE, envir = .dw_deprecated_seen)
-		warning(sprintf(paste0("[cso_toolkit.%s] %s() is deprecated; use %s(), the same function under its new name.\n",
-		                       "  Fix: rename the call to %s(). %s() will be removed in a later minor release."),
-		                old, old, new, new, old), call. = FALSE)
-	}
-	invisible(NULL)
+.dw_defunct <- function(old, new, fix = NULL) {
+	if (is.null(fix)) fix <- sprintf("rename the call to %s().", new)
+	stop(structure(class = c("defunctError", "error", "condition"), list(
+		message = sprintf("[cso_toolkit.%s] %s() was removed in v0.20.0; use %s(), the same function under its new name.\n  Fix: %s",
+		                  old, old, new, fix),
+		call = NULL)))
 }
 
 #' Set toolkit verbosity for the session
@@ -3855,13 +3859,12 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 }
 
 # -----------------------------------------------------------------------------
-# Old names (#363): each is a copy of the function under its new name, whose
-# body first warns once a session that the old name is deprecated. Defined in
-# this file so that a repository that vendors only this file keeps them.
+# Old names (#363), removed in v0.20.0: each is a stub that stops with a
+# message naming the function to call. Defined in this file so that a
+# repository that vendors only this file gets the message too.
 # -----------------------------------------------------------------------------
 
-#' @rdname csotoolkit-deprecated
+#' @rdname csotoolkit-defunct
 #' @usage NULL
 #' @export
-dw_diff_profile <- dw_profile_diff
-body(dw_diff_profile) <- call("{", quote(.dw_deprecate_once("dw_diff_profile", "dw_profile_diff")), body(dw_profile_diff))
+dw_diff_profile <- function(...) .dw_defunct("dw_diff_profile", "dw_profile_diff")

@@ -54,9 +54,9 @@
 # package is built, so nothing is assigned into the locked namespace at call
 # time (the functions below only change the environment's contents); in the
 # global environment, or the environment a file is sourced into, at every
-# source(), where it keeps the existing state. The same guard keeps dw_io.R's
-# .dw_deprecated_seen. An option would also survive a source(), but it would
-# be one more piece of session state outside the global environment.
+# source(), where it keeps the existing state. An option would also survive
+# a source(), but it would be one more piece of session state outside the
+# global environment.
 if (!exists(".dw_run_state", inherits = FALSE)) .dw_run_state <- new.env(parent = emptyenv())
 
 #' Switch the run state off and drop its records

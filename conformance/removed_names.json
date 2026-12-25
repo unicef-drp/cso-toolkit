@@ -1,0 +1,20 @@
+{
+  "about": "Public names removed from cso-toolkit, with the release that removed each and the name to call instead. cso_toolkit_update() and cso_toolkit_check() read this file from the release they update to and list a consumer's calls to the names removed after its vendored version. Keep this path and these keys: older copies of the toolkit read the file from newer releases. Each removed R name stays as a stub that stops with a message naming its replacement; Python raises the same message for a removed name. Tests in R and Python check that the stubs follow this file.",
+  "removed": [
+    {"name": "aggregate_data", "replacement": "dw_aggregate_data", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "aggregate_data_v2", "replacement": "dw_aggregate_data_v2", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "apply_time_window", "replacement": "dw_apply_time_window", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "generate_agg_footnote", "replacement": "dw_generate_agg_footnote", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "generate_markdown_report", "replacement": "dw_generate_markdown_report", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "process_all_csv_files", "replacement": "dw_process_all_csv_files", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "create_sector_script", "replacement": "dw_create_sector_script", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "test_scripts", "replacement": "dw_test_scripts", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "create_profile", "replacement": "dw_profile_create", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "dw_create_profile", "replacement": "dw_profile_create", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "review_profile", "replacement": "dw_profile_review", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "dw_review_profile", "replacement": "dw_profile_review", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "dw_read_provenance", "replacement": "dw_provenance_read", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "dw_diff_profile", "replacement": "dw_profile_diff", "removed_in": "0.20.0", "languages": ["r", "python"]},
+    {"name": "dw_regions", "replacement": "dw_aggregate_groupings", "removed_in": "0.20.0", "languages": ["r"], "note": "pass groupings where you passed taxonomy"}
+  ]
+}
