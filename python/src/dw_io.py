@@ -1452,13 +1452,68 @@ def _download_and_freeze(url: str, frozen_path: str) -> str:
     return frozen_path
 
 
+_REGION_RELEASE_URL = re.compile(
+    r"^https?://(raw\.githubusercontent\.com/unicef-drp/country-and-region-metadata-api-db/"
+    r"|github\.com/unicef-drp/country-and-region-metadata-api-db/(raw|blob)/)"
+    r"[^?#]*/country_region\.csv([?#].*)?$",
+    re.IGNORECASE,
+)
+_REF_SEGMENT = re.compile(
+    r"^https?://(raw\.githubusercontent\.com/[^/]+/[^/]+/"
+    r"|github\.com/[^/]+/[^/]+/(raw|blob)/)([^/?#]+)",
+    re.IGNORECASE,
+)
+
+
+def _is_region_release_url(url: str) -> bool:
+    """Is ``url`` the region release file that :func:`dw_groupings` reads?
+
+    ``country_region.csv`` of the Country and Region Metadata release, as a
+    raw GitHub URL (``raw.githubusercontent.com/...`` or
+    ``github.com/.../raw|blob/...``), at any ref.  Case is ignored, as GitHub
+    ignores it in the owner and the repository.  The pattern is kept here,
+    not taken from dw_groupings.py, so that dw_io.py stands alone; a test
+    checks that it matches the URL dw_groupings builds (#552).
+    """
+    return _REGION_RELEASE_URL.match(url) is not None
+
+
+def _refuse_region_release_url(url: str) -> None:
+    """Refuse the region release file in dw_use() (#552).
+
+    :func:`dw_groupings` checks a fetched release file against its commit
+    before it freezes it; :func:`dw_use` would freeze the same file
+    unchecked, at the path dw_groupings reads.  So dw_use refuses the
+    file's URL in every mode, fetching or reading, and names
+    ``dw_groupings(ref=)`` instead.
+    """
+    m = _REF_SEGMENT.match(url)
+    seg = m.group(3) if m else ""
+    ref = seg.lower() if re.fullmatch(r"[0-9a-fA-F]{40}", seg) else "<full commit hash>"
+    raise ValueError(
+        "[cso_toolkit.dw_use] The region release file is read with "
+        f"dw_groupings(), not dw_use(): {url}\n"
+        "  dw_groupings() checks the file against its commit before it "
+        "freezes it; dw_use() would freeze it unchecked, at the path "
+        "dw_groupings() reads.\n"
+        f'  Fix: dw_groupings(ref="{ref}"); ref is the full commit hash of '
+        "the release, not a branch or a tag. For the file itself, read the "
+        "copy dw_groupings() freezes, by its local path: "
+        "<dw_frozen_root>/raw.githubusercontent.com/unicef-drp/"
+        "Country-and-Region-Metadata-API-DB/<commit>/country_region.csv"
+    )
+
+
 def _resolve_remote_url(url: str) -> str:
     """Resolve a remote URL to a frozen local path.
 
     Producer mode: downloads once if not already frozen.  Reviewer
     mode: refuses with the standard envelope when the frozen copy
-    isn't on disk yet.
+    isn't on disk yet.  The region release file is refused in every
+    mode: :func:`dw_groupings` reads it (#552).
     """
+    if _is_region_release_url(url):
+        _refuse_region_release_url(url)
     if not _is_allowlisted_url(url):
         allow = _state._get("dw_url_allowlist", ())
         allow_str = ", ".join(allow) if allow else "<empty>"

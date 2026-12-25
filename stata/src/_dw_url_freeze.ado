@@ -6,6 +6,14 @@
 * Internal; dw_use calls it for a path that starts with http:// or
 * https://. The Stata sibling of R's and Python's remote-URL freeze:
 *
+*   0. The region release file (country_region.csv of the Country and
+*      Region Metadata release, as a raw GitHub URL at any ref, case
+*      ignored) stops with the [cso_toolkit.dw_use] envelope (459) in
+*      every mode, fetching or reading: dw_groupings reads it, and checks
+*      it against its commit, while a copy frozen here would sit
+*      unchecked at the path dw_groupings reads (#552). The pattern is
+*      R's .dw_is_region_release_url() and Python's
+*      _is_region_release_url().
 *   1. The URL must match $dw_url_allowlist (_dw_url_allowed); otherwise
 *      it stops with the [cso_toolkit.dw_use] envelope (459).
 *   2. The frozen copy is <root>/<url without its scheme>, where <root> is
@@ -25,6 +33,17 @@ program define   _dw_url_freeze, rclass
     version 16
     args url
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
+
+    if ustrregexm(`"`url'"', "^https?://(raw\.githubusercontent\.com/unicef-drp/country-and-region-metadata-api-db/|github\.com/unicef-drp/country-and-region-metadata-api-db/(raw|blob)/)[^?#]*/country_region\.csv([?#].*)?$", 1) {
+        local ref "<full commit hash>"
+        if ustrregexm(`"`url'"', "^https?://(raw\.githubusercontent\.com/[^/]+/[^/]+/|github\.com/[^/]+/[^/]+/(raw|blob)/)([0-9a-f]{40})([/?#]|$)", 1) {
+            local ref = lower(ustrregexs(3))
+        }
+        noi di as error `"{phang}[cso_toolkit.dw_use] The region release file is read with dw_groupings, not dw_use: `url'{p_end}"'
+        noi di as error "{phang}  dw_groupings checks the file against its commit; dw_use would freeze it unchecked, at the path dw_groupings reads.{p_end}"
+        noi di as error `"{phang}  Fix: dw_groupings, ref(`ref'), where ref() is the full commit hash of the release, not a branch or a tag. Stata does not fetch the release: a producer fetches and freezes it once with dw_groupings() in R or Python. For the file itself, read that frozen copy by its local path: <dw_frozen_root>/raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB/<commit>/country_region.csv{p_end}"'
+        error 459
+    }
 
     quietly _dw_url_allowed `"`url'"'
     if !r(allowed) {
