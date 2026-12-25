@@ -860,6 +860,29 @@ def unicef_allowlist(cid: str) -> None:
         state.configure(dw_url_allowlist=())
 
 
+def use_region_release_url(cid: str) -> None:
+    import re
+    case = _case(cid)
+    # An empty allowlist: a URL the rule misses stops there, unfetched.
+    state.configure(dw_url_allowlist=())
+    errs = []
+    for u in case["urls"]:
+        try:
+            m.dw_use(u)
+            errs.append(None)
+        except Exception as e:  # noqa: BLE001
+            errs.append(e)
+    msgs = ["" if e is None else str(e) for e in errs]
+    refused = ["The region release file is read with" in s for s in msgs]
+    sha = re.search(r"[0-9a-f]{40}", case["urls"][0]).group(0)
+    out_json({"refused": refused,
+              "envelope": errs[0] is not None and is_envelope(errs[0]),
+              "fix_names_commit": f'Fix: dw_groupings(ref="{sha}")' in msgs[0],
+              "others_reach_allowlist": all("dw_url_allowlist" in s
+                                            for s, r in zip(msgs, refused) if not r)},
+             cid)
+
+
 def _case(cid: str) -> dict:
     return json.loads((REPO / "conformance" / "cases" / f"{cid}.json").read_text(encoding="utf-8"))
 
@@ -2063,6 +2086,7 @@ CASES = {
     "mkdir_nested": mkdir_nested,
     "map_drive_dryrun": map_drive_dryrun,
     "unicef_allowlist": unicef_allowlist,
+    "use_region_release_url": use_region_release_url,
     "io_roundtrip_csv": lambda cid: roundtrip("indicators.csv", "csv", cid),
     "io_roundtrip_dta": lambda cid: roundtrip("indicators.csv", "dta", cid),
     "io_edge_values": lambda cid: roundtrip("edge_values.csv", "csv", cid),
