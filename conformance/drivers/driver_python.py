@@ -729,7 +729,7 @@ def time_window_latest(cid: str) -> None:
 
 
 def agg_footnote(cid: str) -> None:
-    f = m.generate_agg_footnote
+    f = m.dw_generate_agg_footnote
     out_json({"text": [
         f(12, 20, 0.625),
         f(12, 20, 0.375),
