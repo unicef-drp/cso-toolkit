@@ -366,6 +366,50 @@ cases <- list(
 		out_csv(m[, c("GROUPING", "GROUP", "GROUP_NAME", "REF_AREA", "REF_AREA_NAME", "derived")], id)
 	},
 
+	# The fetch checks the file against its commit (#528), without the
+	# network: the download and GitHub's answer for the file's git blob id
+	# are stand-ins, and one made-up commit is recorded for the session.
+	region_fetch_commit_check = function(id) {
+		d <- .cert_fresh(id)
+		bytes <- charToRaw(paste0(
+			"is_latest,unicef_root_code,unicef_aggregate_code,country_iso3,native_aggregate_name,native_country_name,unicef_country_name\n",
+			"True,G,R1,AAA,,,\n", "True,G,R1,BBB,,,\n"))
+		answer <- NULL
+		releases <- .DW_GROUPING_RELEASES
+		releases[[.cert_ref("7")]] <- list(
+			date = "2026-01-01", sha256 = "996f804053e71f56d8d62b673efccd4bd41ce6bb822781da66b109974d9c533e")
+		testthat::local_mocked_bindings(
+			.DW_GROUPING_RELEASES = releases,
+			.dw_grouping_download = function(ref, dest) {
+				writeBin(bytes, dest)
+				TRUE
+			},
+			.dw_grouping_remote_blob = function(ref) answer,
+			.package = "csotoolkit")
+		plain()
+		old <- options(dw.grouping_ref = NULL)
+		# add = TRUE keeps the stand-ins' own clean-up, which a plain on.exit()
+		# would replace, leaving them in place for the cases run after this one.
+		on.exit({options(old); set_state(dw_frozen_root = NULL); plain()}, add = TRUE)
+		set_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
+		fetch <- function(ref, remote) {
+			answer <<- remote
+			path <- file.path(d, "_frozen", "raw.githubusercontent.com", "unicef-drp",
+			                  "Country-and-Region-Metadata-API-DB", ref, "country_region.csv")
+			e <- tryCatch({dw_groupings(ref = ref, verbose = FALSE); NULL}, error = identity)
+			prov <- paste0(path, ".provenance.json")
+			blob <- if (file.exists(prov)) jsonlite::fromJSON(prov)$git_blob else NULL
+			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e),
+			     frozen = file.exists(path), git_blob = if (is.null(blob)) "" else blob)
+		}
+		out_json(list(
+			blob_matches = fetch(.cert_ref("9"), "0c23cfa0c356dc487f36b17370172c1795663f4b"),
+			blob_differs = fetch(.cert_ref("8"), strrep("0", 40)),
+			no_blob_recorded_release = fetch(.cert_ref("7"), NULL),
+			no_blob_other_commit = fetch(.cert_ref("6"), NULL)
+		), id)
+	},
+
 	regions_append = function(id) {
 		d <- .cert_fresh(id)
 		dir.create(file.path(d, "_apis", "wb"), recursive = TRUE)

@@ -444,6 +444,7 @@ test_that("refresh_metadata fetches the release again in producer mode, and only
   d <- reg_setup()
   local_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
   calls <- 0L
+  fetched <- NULL
   local_mocked_bindings(.dw_grouping_download = function(ref, dest) {
     calls <<- calls + 1L
     con <- file(dest, open = "wb")
@@ -451,8 +452,9 @@ test_that("refresh_metadata fetches the release again in producer mode, and only
                                                      stringsAsFactors = FALSE)),
                      con, row.names = FALSE)
     close(con)
+    fetched <<- dest
     TRUE
-  })
+  }, .dw_grouping_remote_blob = function(ref) .dw_git_blob_id(fetched))
   out <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE)
   expect_identical(calls, 0L)                                      # the frozen copy is read
   expect_true("WCA" %in% out$REF_AREA)
@@ -466,12 +468,14 @@ test_that("refresh_metadata fetches the release again in producer mode, and only
 test_that("a first fetch and the request to deposit are shown, and verbose = FALSE hides them", {
   d <- reg_setup()
   local_state(dw_mode = "producer", dw_frozen_root = file.path(d, "_frozen"))
+  fetched <- NULL
   local_mocked_bindings(.dw_grouping_download = function(ref, dest) {
     con <- file(dest, open = "wb")
     utils::write.csv(region_release_frame(.dw_aggregate_groupings_taxonomy_fixture()), con, row.names = FALSE)
     close(con)
+    fetched <<- dest
     TRUE
-  })
+  }, .dw_grouping_remote_blob = function(ref) .dw_git_blob_id(fetched))
   shown <- testthat::capture_messages(
     dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("c"), verbose = TRUE))
   expect_true(any(grepl("fetching the region release", shown, fixed = TRUE)))
@@ -486,13 +490,15 @@ test_that("the release is fetched without dw_apis_allowed, and never in reviewer
   # the fetch. The population cache still needs no network here.
   d <- reg_setup()
   calls <- 0L
+  fetched <- NULL
   local_mocked_bindings(.dw_grouping_download = function(ref, dest) {
     calls <<- calls + 1L
     con <- file(dest, open = "wb")
     utils::write.csv(region_release_frame(.dw_aggregate_groupings_taxonomy_fixture()), con, row.names = FALSE)
     close(con)
+    fetched <<- dest
     TRUE
-  })
+  }, .dw_grouping_remote_blob = function(ref) .dw_git_blob_id(fetched))
   local_state(dw_mode = "producer", dw_apis_allowed = FALSE, dw_frozen_root = file.path(d, "_frozen"))
   dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", ref = grouping_ref("c"), verbose = FALSE)
   expect_identical(calls, 1L)

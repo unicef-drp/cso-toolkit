@@ -42,7 +42,7 @@
 | `dw_generate_agg_footnote` | `agg_footnote` | `agg_footnote` | `agg_footnote` |
 | `dw_nestweight` | `nestweight_redistribute` | `nestweight_redistribute` | `nestweight_redistribute` |
 | `dw_pop` | `pop_from_cache` | `pop_from_cache` | `pop_from_cache` |
-| `dw_groupings` | `region_map`, `region_map_live` | `region_map`, `region_map_live` | `region_map`, `region_map_live` |
+| `dw_groupings` | `region_fetch_commit_check`, `region_map`, `region_map_live` | `region_fetch_commit_check`, `region_map`, `region_map_live` | `region_map`, `region_map_live`; gap: `region_fetch_commit_check` |
 | `dw_aggregate_groupings` | `regions_append`, `regions_not_a_frame` | `regions_append`, `regions_not_a_frame` | `regions_append`; gap: `regions_not_a_frame` |
 | `dw_regions` | `regions_old_name` | — | — |
 | `cso_toolkit_check` | `vendor_check_target` | `vendor_check_target` | `vendor_check_target` |

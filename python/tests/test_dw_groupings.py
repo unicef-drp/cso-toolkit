@@ -2,7 +2,8 @@
 
 The release file is private, so every test reads a synthetic file in its
 layout (cso_test_helpers.region_release_frame). No test goes to the network:
-the one fetch is replaced by a stand-in.
+the one fetch is replaced by a stand-in, and so is the request for the
+file's git blob id (#528).
 Mirror: r/tests/testthat/test-dw_groupings.R.
 """
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import shutil
 import tempfile
 import warnings
 
@@ -37,6 +39,20 @@ def q(*a, **k):
 
 def sha(path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def release_file(tmp_path, group: str = "A"):
+    """A synthetic release file, written once, for a stand-in fetch to copy."""
+    f = tmp_path / f"release_{group}.csv"
+    region_release_frame(REF_AREA="KEN", GROUP=group).to_csv(f, index=False)
+    return f
+
+
+def copy_of(src):
+    def fetch(ref, dest):
+        shutil.copyfile(src, dest)
+        return True
+    return fetch
 
 
 def test_one_row_per_current_group_and_country_sorted_with_the_release_codes(tmp_path):
@@ -350,6 +366,7 @@ def test_reviewer_mode_reads_a_frozen_release_and_never_fetches_a_missing_one(tm
         raise AssertionError("the network was used")
 
     monkeypatch.setattr(mod, "_download", no_network)
+    monkeypatch.setattr(mod, "_remote_blob", no_network)
     assert q()["GROUP"].tolist() == ["A"]
     assert q(refresh=True)["GROUP"].tolist() == ["A"]                       # refresh is ignored
     with pytest.raises(PermissionError, match="Reviewer mode forbids fetching from the network") as e:
@@ -361,13 +378,16 @@ def test_producer_mode_fetches_a_missing_release_once_freezes_it_and_writes_prov
     _state.configure(dw_mode="producer", dw_frozen_root=str(tmp_path / "_frozen"),
                      dw_grouping_ref=grouping_ref("f"))
     calls = []
+    fetched = []
 
     def fetch(ref, dest):
         calls.append(ref)
         region_release_frame(REF_AREA="KEN", GROUP=f"FETCH{len(calls)}").to_csv(dest, index=False)
+        fetched.append(dest)
         return True
 
     monkeypatch.setattr(mod, "_download", fetch)
+    monkeypatch.setattr(mod, "_remote_blob", lambda ref: mod._git_blob_id(fetched[-1]))
     assert q()["GROUP"].tolist() == ["FETCH1"]
     path = region_release_path(tmp_path / "_frozen", grouping_ref("f"))
     assert path.is_file()
@@ -375,6 +395,7 @@ def test_producer_mode_fetches_a_missing_release_once_freezes_it_and_writes_prov
     assert prov["url"] == ("https://raw.githubusercontent.com/unicef-drp/Country-and-Region-Metadata-API-DB/"
                            f"{grouping_ref('f')}/country_region.csv")
     assert prov["sha256"] == sha(path)
+    assert prov["git_blob"] == mod._git_blob_id(path)
     # A second call reads the frozen file; refresh=True fetches again.
     assert q()["GROUP"].tolist() == ["FETCH1"] and len(calls) == 1
     assert q(refresh=True)["GROUP"].tolist() == ["FETCH2"] and len(calls) == 2
@@ -417,6 +438,7 @@ def test_a_fetched_default_release_with_the_wrong_bytes_is_refused_and_not_froze
     _state.configure(dw_mode="producer", dw_frozen_root=str(tmp_path / "_frozen"), dw_grouping_ref=None)
     monkeypatch.setattr(mod, "_download", lambda ref, dest: region_release_frame(
         REF_AREA="KEN", GROUP="A").to_csv(dest, index=False) or True)
+    monkeypatch.setattr(mod, "_remote_blob", lambda ref: None)   # no blob id: the recorded SHA-256 decides
     with pytest.raises(ValueError, match="The fetched file is not the release of 2026-12-22") as e:
         q()
     msg = assert_envelope(e.value, "dw_groupings")
@@ -425,6 +447,139 @@ def test_a_fetched_default_release_with_the_wrong_bytes_is_refused_and_not_froze
     path = region_release_path(tmp_path / "_frozen", mod._DEFAULT_REF)
     assert not path.exists()
     assert not (path.parent / (path.name + ".provenance.json")).exists()
+
+
+def test_the_git_blob_id_is_the_one_git_computes(tmp_path):
+    hello = tmp_path / "hello.txt"; hello.write_bytes(b"hello\n")
+    empty = tmp_path / "empty.txt"; empty.write_bytes(b"")
+    # The ids `git hash-object` gives for these bytes.
+    assert mod._git_blob_id(hello) == "ce013625030ba8dba906f756967f9e9ca394464a"
+    assert mod._git_blob_id(empty) == "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+
+
+def test_github_answer_gives_the_blob_id_also_without_the_file_content():
+    blob = "ab" * 20
+
+    def answer(**k):
+        return json.dumps(k)
+
+    # A large file: the answer carries the id but not the content.
+    assert mod._blob_from_answer(answer(type="file", name="country_region.csv", sha=blob,
+                                        size=5000000, content="", encoding="none")) == blob
+    assert mod._blob_from_answer(answer(type="file", sha=blob, content="aXNfbGF0ZXN0\n",
+                                        encoding="base64").encode()) == blob
+    assert mod._blob_from_answer(answer(type="dir", sha=blob)) is None
+    assert mod._blob_from_answer(answer(type="file", content="")) is None
+    assert mod._blob_from_answer(answer(type="file", sha=blob.upper())) is None
+    assert mod._blob_from_answer(answer(type="file", sha=blob[:7])) is None
+    assert mod._blob_from_answer('[{"type": "file", "sha": "x"}]') is None
+    assert mod._blob_from_answer("<html>sign in</html>") is None
+    assert mod._blob_from_answer("") is None
+
+
+def test_a_fetch_whose_git_blob_id_is_its_commit_is_frozen_with_the_id_in_its_record(tmp_path, monkeypatch):
+    _state.configure(dw_mode="producer", dw_frozen_root=str(tmp_path / "_frozen"))
+    src = release_file(tmp_path)
+    asked = []
+
+    def remote(ref):
+        asked.append(ref)
+        return mod._git_blob_id(src)
+
+    monkeypatch.setattr(mod, "_download", copy_of(src))
+    monkeypatch.setattr(mod, "_remote_blob", remote)
+    assert q(ref=grouping_ref("9"))["GROUP"].tolist() == ["A"]
+    assert asked == [grouping_ref("9")]
+    path = region_release_path(tmp_path / "_frozen", grouping_ref("9"))
+    prov = json.loads((path.parent / (path.name + ".provenance.json")).read_text(encoding="utf-8"))
+    assert prov["git_blob"] == mod._git_blob_id(path)
+    assert list(prov)[:3] == ["url", "sha256", "git_blob"]
+
+
+def test_a_fetch_whose_git_blob_id_is_not_its_commit_is_refused_and_not_frozen_for_any_release(
+        tmp_path, monkeypatch):
+    _state.configure(dw_mode="producer", dw_frozen_root=str(tmp_path / "_frozen"))
+    src = release_file(tmp_path)
+    monkeypatch.setattr(mod, "_download", copy_of(src))
+    monkeypatch.setattr(mod, "_remote_blob", lambda ref: "0" * 40)
+    for ref in (grouping_ref("8"), mod._DEFAULT_REF):
+        with pytest.raises(ValueError, match=f"is not the file of commit {ref}") as e:
+            q(ref=ref)
+        msg = assert_envelope(e.value, "dw_groupings")
+        assert "was not frozen" in msg and "0" * 40 in msg and mod._git_blob_id(src) in msg
+        assert tempfile.gettempdir().lower() not in msg.lower()      # no path of a deleted temporary file
+        path = region_release_path(tmp_path / "_frozen", ref)
+        assert not path.exists()
+        assert not (path.parent / (path.name + ".provenance.json")).exists()
+
+
+def test_with_no_blob_id_from_github_a_recorded_release_is_checked_and_another_commit_stops(
+        tmp_path, monkeypatch):
+    _state.configure(dw_mode="producer", dw_frozen_root=str(tmp_path / "_frozen"))
+    src = release_file(tmp_path)
+    recorded = grouping_ref("7")
+    monkeypatch.setitem(mod._RELEASES, recorded, {"date": "2026-01-01", "sha256": sha(src)})
+    monkeypatch.setattr(mod, "_download", copy_of(src))
+    monkeypatch.setattr(mod, "_remote_blob", lambda ref: None)
+    # Another commit: nothing to check the file against, so nothing is frozen.
+    other = grouping_ref("6")
+    with pytest.raises(RuntimeError, match=f"could not be checked against commit {other}") as e:
+        q(ref=other)
+    msg = assert_envelope(e.value, "dw_groupings")
+    assert "gh auth login" in msg and "GH_TOKEN" in msg
+    path = region_release_path(tmp_path / "_frozen", other)
+    assert not path.exists()
+    assert not (path.parent / (path.name + ".provenance.json")).exists()
+    # A recorded release: checked against its SHA-256 and frozen, with no git_blob.
+    assert q(ref=recorded)["GROUP"].tolist() == ["A"]
+    path = region_release_path(tmp_path / "_frozen", recorded)
+    assert path.is_file()
+    prov = json.loads((path.parent / (path.name + ".provenance.json")).read_text(encoding="utf-8"))
+    assert "git_blob" not in prov
+    # ... and refused when its bytes are not the recorded ones.
+    monkeypatch.setitem(mod._RELEASES, recorded, {"date": "2026-01-01", "sha256": "0" * 64})
+    with pytest.raises(ValueError, match="The fetched file is not the release of 2026-01-01") as e:
+        q(ref=recorded, refresh=True)
+    assert_envelope(e.value, "dw_groupings")
+
+
+def test_the_blob_id_request_tries_each_route(monkeypatch):
+    # The routes themselves, without the network: the API without a token
+    # fails, there is no gh, and the token route returns GitHub's answer.
+    blob = "cd" * 20
+    seen = {}
+
+    class Resp:
+        status = 200
+
+        def __init__(self, body):
+            self._b = body
+
+        def read(self, *a):
+            return self._b
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def urlopen(req):
+        if isinstance(req, str):
+            raise OSError("404: the repository is private")
+        seen["auth"] = req.get_header("Authorization")
+        seen["url"] = req.full_url
+        return Resp(json.dumps({"type": "file", "sha": blob, "content": "", "encoding": "none"}).encode())
+
+    monkeypatch.setattr(mod.shutil, "which", lambda name: None)
+    monkeypatch.setattr(mod.urllib.request, "urlopen", urlopen)
+    for k in ("GH_TOKEN", "GITHUB_TOKEN", "GITHUB_PAT"):
+        monkeypatch.delenv(k, raising=False)
+    assert mod._remote_blob(grouping_ref("a")) is None              # no token: no route left
+    monkeypatch.setenv("GH_TOKEN", "t0ken")
+    assert mod._remote_blob(grouping_ref("a")) == blob
+    assert seen["auth"] == "Bearer t0ken"
+    assert seen["url"].endswith(f"/contents/country_region.csv?ref={grouping_ref('a')}")
 
 
 def test_a_download_counts_only_when_it_starts_with_the_release_header(tmp_path):
