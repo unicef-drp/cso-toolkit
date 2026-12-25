@@ -1,0 +1,315 @@
+{
+  "id": "removed_names_scan",
+  "title": "cso_toolkit_update() and cso_toolkit_check() list a consumer's calls to the names a release removes, and leave out the names it defines itself",
+  "surface": [
+    "cso_toolkit_update",
+    "cso_toolkit_check"
+  ],
+  "surface_detail": "the scan both run before anything is vendored (.cso_removed_calls() in R, _cso_removed_calls() in Python), and the lines it adds to the update's pull-request body",
+  "kind": "json",
+  "fixtures": [],
+  "languages": [
+    "r",
+    "python"
+  ],
+  "gaps": {
+    "stata": {
+      "issue": "#363",
+      "reason": "The scan reads R and Python code: the removed names were R and Python functions, and Stata never had them."
+    }
+  },
+  "input": {
+    "removed": [
+      {
+        "name": "aggregate_data",
+        "replacement": "dw_aggregate_data",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "aggregate_data_v2",
+        "replacement": "dw_aggregate_data_v2",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "apply_time_window",
+        "replacement": "dw_apply_time_window",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "generate_agg_footnote",
+        "replacement": "dw_generate_agg_footnote",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "generate_markdown_report",
+        "replacement": "dw_generate_markdown_report",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "process_all_csv_files",
+        "replacement": "dw_process_all_csv_files",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "create_sector_script",
+        "replacement": "dw_create_sector_script",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "test_scripts",
+        "replacement": "dw_test_scripts",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "create_profile",
+        "replacement": "dw_profile_create",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "dw_create_profile",
+        "replacement": "dw_profile_create",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "review_profile",
+        "replacement": "dw_profile_review",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "dw_review_profile",
+        "replacement": "dw_profile_review",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "dw_read_provenance",
+        "replacement": "dw_provenance_read",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "dw_diff_profile",
+        "replacement": "dw_profile_diff",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      },
+      {
+        "name": "dw_regions",
+        "replacement": "dw_aggregate_groupings",
+        "removed_in": "0.20.0",
+        "languages": [
+          "r"
+        ]
+      },
+      {
+        "name": "dw_old_later",
+        "replacement": "dw_new_later",
+        "removed_in": "0.21.0",
+        "languages": [
+          "r",
+          "python"
+        ]
+      }
+    ],
+    "files": {
+      "scripts/run.R": "library(csotoolkit)\nx <- aggregate_data_v2(d)\n# aggregate_data_v2(d) in a comment\ns <- \"aggregate_data_v2(d) in a string\"\ny <- csotoolkit::dw_read_provenance(p)\nz <- my.aggregate_data_v2(1); w <- obj$aggregate_data_v2(2)\nm <- \"a # not a comment\"; test_scripts ( \"x\" )\nlong <- \"two\nlines aggregate_data_v2(x)\"\ndw_regions (data, taxonomy = \"G\")\nf <- function(d) generate_markdown_report(d)\ndw_old_later(1)\n",
+      "scripts/helpers.R": "# This repository defines its own aggregate_data()\naggregate_data <- function(df, ...) df\nprocess_all_csv_files = function(path) path\nassign(\"create_profile\", function() NULL)\n",
+      "scripts/use_own.R": "a <- aggregate_data(df)\nb <- process_all_csv_files(\"x\")\nc <- create_profile()\n",
+      "scripts/report.py": "import cso_toolkit as ct\nfrom cso_toolkit import dw_aggregate_data_v2\nr = ct.aggregate_data_v2(d)\n\"\"\"\naggregate_data_v2(d) in a docstring\n\"\"\"\n# ct.test_scripts()\ndef dw_read_provenance(p):\n    return p\nq = dw_read_provenance(r)\ndw_regions(r)\ns = 'aggregate_data_v2(x)'; t = ct.apply_time_window (r)\nclass review_profile:\n    pass\n",
+      "notes.qmd": "# Notes\n\nProse that names aggregate_data_v2(x) is not code.\n\n```{r}\nv <- aggregate_data_v2(d)\n```\n\n```{python}\nct.test_scripts()\n```\n\n```r\nnot_run <- aggregate_data_v2(d)\n```\n",
+      "00_functions/aggregate_data_v2.R": "aggregate_data_v2 <- function(...) .dw_defunct(\"aggregate_data_v2\", \"dw_aggregate_data_v2\")\naggregate_data_v2(1)\n",
+      "scratch/try.R": "aggregate_data_v2(1)\n",
+      ".gitignore": "scratch/\n"
+    },
+    "from": "v0.19.3",
+    "to": "v0.20.0",
+    "exclude": [
+      "00_functions"
+    ]
+  },
+  "expect": {
+    "calls": [
+      {
+        "file": "notes.qmd",
+        "line": 6,
+        "language": "r",
+        "old": "aggregate_data_v2",
+        "new": "dw_aggregate_data_v2"
+      },
+      {
+        "file": "notes.qmd",
+        "line": 10,
+        "language": "python",
+        "old": "test_scripts",
+        "new": "dw_test_scripts"
+      },
+      {
+        "file": "scripts/report.py",
+        "line": 3,
+        "language": "python",
+        "old": "aggregate_data_v2",
+        "new": "dw_aggregate_data_v2"
+      },
+      {
+        "file": "scripts/report.py",
+        "line": 12,
+        "language": "python",
+        "old": "apply_time_window",
+        "new": "dw_apply_time_window"
+      },
+      {
+        "file": "scripts/run.R",
+        "line": 2,
+        "language": "r",
+        "old": "aggregate_data_v2",
+        "new": "dw_aggregate_data_v2"
+      },
+      {
+        "file": "scripts/run.R",
+        "line": 5,
+        "language": "r",
+        "old": "dw_read_provenance",
+        "new": "dw_provenance_read"
+      },
+      {
+        "file": "scripts/run.R",
+        "line": 7,
+        "language": "r",
+        "old": "test_scripts",
+        "new": "dw_test_scripts"
+      },
+      {
+        "file": "scripts/run.R",
+        "line": 10,
+        "language": "r",
+        "old": "dw_regions",
+        "new": "dw_aggregate_groupings"
+      },
+      {
+        "file": "scripts/run.R",
+        "line": 11,
+        "language": "r",
+        "old": "generate_markdown_report",
+        "new": "dw_generate_markdown_report"
+      }
+    ],
+    "own": [
+      {
+        "name": "aggregate_data",
+        "language": "r",
+        "file": "scripts/helpers.R",
+        "line": 2
+      },
+      {
+        "name": "create_profile",
+        "language": "r",
+        "file": "scripts/helpers.R",
+        "line": 4
+      },
+      {
+        "name": "dw_read_provenance",
+        "language": "python",
+        "file": "scripts/report.py",
+        "line": 8
+      },
+      {
+        "name": "process_all_csv_files",
+        "language": "r",
+        "file": "scripts/helpers.R",
+        "line": 3
+      },
+      {
+        "name": "review_profile",
+        "language": "python",
+        "file": "scripts/report.py",
+        "line": 13
+      }
+    ],
+    "outside_git_files": [
+      "notes.qmd",
+      "scratch/try.R",
+      "scripts/report.py",
+      "scripts/run.R"
+    ],
+    "already_past_count": 0,
+    "before_removal_count": 0,
+    "not_a_version_count": 9,
+    "later_release_new": [
+      "dw_old_later"
+    ],
+    "body": [
+      "",
+      "Calls to names v0.20.0 removes (rename each; the update does not):",
+      "- `notes.qmd:6`: `aggregate_data_v2()` -> `dw_aggregate_data_v2()`",
+      "- `notes.qmd:10`: `test_scripts()` -> `dw_test_scripts()`",
+      "- `scripts/report.py:3`: `aggregate_data_v2()` -> `dw_aggregate_data_v2()`",
+      "- `scripts/report.py:12`: `apply_time_window()` -> `dw_apply_time_window()`",
+      "- `scripts/run.R:2`: `aggregate_data_v2()` -> `dw_aggregate_data_v2()`",
+      "- `scripts/run.R:5`: `dw_read_provenance()` -> `dw_provenance_read()`",
+      "- `scripts/run.R:7`: `test_scripts()` -> `dw_test_scripts()`",
+      "- `scripts/run.R:10`: `dw_regions()` -> `dw_aggregate_groupings()`",
+      "- `scripts/run.R:11`: `generate_markdown_report()` -> `dw_generate_markdown_report()`",
+      "Names this repository defines itself, not flagged: `aggregate_data` (`scripts/helpers.R:2`), `create_profile` (`scripts/helpers.R:4`), `dw_read_provenance` (`scripts/report.py:8`), `process_all_csv_files` (`scripts/helpers.R:3`), `review_profile` (`scripts/report.py:13`)."
+    ],
+    "body_no_calls": [
+      "",
+      "Calls to names v0.20.0 removes: none."
+    ],
+    "body_no_list": []
+  },
+  "notes": "The consumer's files are written to a new git repository (and, for outside_git_files, to a folder outside git). calls and own come from scanning it for the names removed after v0.19.3 up to v0.20.0, leaving out the vendored folder 00_functions. A call in a comment, a string, a docstring, a prose line or a plain ```r block is not code; my.name() and obj$name() are other functions; a name the repository defines (name <- function, name = function, assign(\"name\", ...), def, class) is its own, in that language only. scratch/ is ignored by git, so only the scan outside git reads it. dw_old_later is removed in v0.21.0, so it is flagged only when the scan reaches v0.21.0. body is what the update adds to its pull-request body.",
+  "divergences": {}
+}

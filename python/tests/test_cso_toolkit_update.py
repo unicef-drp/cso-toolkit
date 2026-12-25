@@ -65,10 +65,10 @@ def put(d: Path, rel: str, text: str) -> None:
     p.write_bytes(text.encode("utf-8"))
 
 
-def make_upstream(root: Path) -> Path:
+def make_upstream(root: Path, removed: str = None, name: str = "upstream") -> Path:
     if shutil.which("git") is None:
         pytest.skip("git not installed")
-    d = root / "upstream"
+    d = root / name
     d.mkdir(parents=True)
     put(d, "r/DESCRIPTION", "Package: csotoolkit\nVersion: 0.0.1\n")
     for f in ("a", "b", "c", "gone", "kept"):
@@ -87,6 +87,8 @@ def make_upstream(root: Path) -> Path:
     (d / "r/R/gone.R").unlink()
     (d / "r/R/kept.R").unlink()
     put(d, "NEWS.md", NEWS_2)
+    if removed is not None:
+        put(d, "conformance/removed_names.json", removed)
     git(d, "add", "-A")
     git(d, "commit", "--quiet", "-m", "v0.2.0")
     git(d, "tag", "-a", "v0.2.0", "-m", "v0.2.0")
@@ -570,3 +572,66 @@ def test_files_block_helpers_on_odd_lines():
     assert sync._cso_files_block_read(out, 1) == {"a.R": "1" * 64, "b.R": c, "n.R": "2" * 64}
     # A line with no hash reads as None; the stray line is not an entry.
     assert sync._cso_files_block_read(lines, 1) == {"a.R": None, "b.R": a, "c.R": b}
+
+
+# --- calls to removed names (#363) -------------------------------------------------
+# v0.2.0 lists old_a (R and Python) and old_b (R) as removed in it, and old_c
+# as removed in v0.3.0. The consumer calls all three and defines old_b.
+REMOVED = ('{"removed": ['
+           '{"name": "old_a", "replacement": "dw_a", "removed_in": "0.2.0", "languages": ["r", "python"]}, '
+           '{"name": "old_b", "replacement": "dw_b", "removed_in": "0.2.0", "languages": ["r"]}, '
+           '{"name": "old_c", "replacement": "dw_c", "removed_in": "0.3.0", "languages": ["r"]}]}')
+USE = "x <- old_a(1)\n# old_a(2)\ny <- old_b(3); z <- old_c(4)\n"
+
+
+def scripts(fd: Path) -> None:
+    put(fd.parent, "scripts/use.R", USE)
+    put(fd.parent, "scripts/mine.R", "old_b <- function(...) NULL\n")
+    git(fd.parent, "add", "-A")
+    git(fd.parent, "commit", "--quiet", "-m", "scripts")
+
+
+def test_update_lists_calls_to_removed_names(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("CSO_TOOLKIT_ROOT", raising=False)
+    up = make_upstream(tmp_path, removed=REMOVED, name="upstream_rm")
+    fd = make_repo(tmp_path, up, name="rm1")
+    scripts(fd)
+    monkeypatch.setattr(_state, "dwFunct", str(fd), raising=False)
+    monkeypatch.setattr(_state, "dw_apis_allowed", True, raising=False)
+    dry = upd(up, "v0.2.0", dry_run=True, test_command=False, verbose=True)
+    rc = dry["removed_calls"]
+    assert rc == {"calls": [{"file": "scripts/use.R", "line": 1, "language": "r", "old": "old_a",
+                             "new": "dw_a"}],
+                  "own": [{"name": "old_b", "language": "r", "file": "scripts/mine.R", "line": 1}]}
+    plan = capsys.readouterr().out
+    assert "   calls to names v0.2.0 removes: 1 (rename them; the update does not)" in plan
+    assert "      scripts/use.R:1  old_a() -> dw_a()" in plan
+    assert "      defined in this repository, not flagged: old_b" in plan
+    res = upd(up, "v0.2.0", test_command=False)
+    assert res["removed_calls"] == rc
+    assert res["pr_body"].endswith(
+        "\n\nCalls to names v0.2.0 removes (rename each; the update does not):\n"
+        "- `scripts/use.R:1`: `old_a()` -> `dw_a()`\n"
+        "Names this repository defines itself, not flagged: `old_b` (`scripts/mine.R:1`).\n")
+    assert "old_a" not in res["message"]          # the commit message is unchanged
+    # A report: the scripts are not renamed.
+    assert (fd.parent / "scripts" / "use.R").read_bytes() == USE.encode()
+
+
+def test_update_release_without_list_adds_nothing(env):
+    up, repo = env
+    fd = repo()
+    scripts(fd)
+    dry = upd(up, "v0.2.0", dry_run=True, test_command=False)
+    assert "removed_calls" in dry and dry["removed_calls"] is None
+    res = upd(up, "v0.2.0", test_command=False)
+    assert res["removed_calls"] is None
+    assert "removes" not in res["pr_body"]
+
+
+def test_scan_root_leaves_out_the_vendored_copy(tmp_path, monkeypatch):
+    assert sync._cso_scan_root(tmp_path, {"vendored": ["a.R"]})["exclude"] == []   # outside the working folder
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "00_functions").mkdir()
+    assert sync._cso_scan_root(tmp_path / "00_functions", {})["exclude"] == ["00_functions"]
+    assert sync._cso_scan_root(tmp_path, {"vendored": ["a.R", "b.py"]})["exclude"] == ["a.R", "b.py"]

@@ -12,7 +12,7 @@ This appendix is a directory, not a manual. It lists every public function of th
 
 ## Names
 
-Up to v0.15.0, twelve functions in R and Python had other names, fourteen old names in all, such as `aggregate_data_v2`, `create_profile` and `test_scripts`. v0.16.0 renamed them to follow one naming scheme (#363): those three are now `dw_aggregate_data_v2`, `dw_profile_create` and `dw_test_scripts`. The old names still work until a later minor release removes them: each runs the function under its new name and warns once a session. The table lists each function once, under its current name. The v0.16.0 entry in `NEWS.md` lists every old name with its new one, and [Contributing](../chapters/contributing.qmd#naming-a-function) explains the scheme.
+Up to v0.15.0, twelve functions in R and Python had other names, fourteen old names in all, such as `aggregate_data_v2`, `create_profile` and `test_scripts`. v0.16.0 renamed them to follow one naming scheme (#363): those three are now `dw_aggregate_data_v2`, `dw_profile_create` and `dw_test_scripts`. v0.20.0 removed the old names: in R each one now stops with a message naming its new name, and in Python using one raises an error with that message. The table lists each function once, under its current name. `conformance/removed_names.json` lists every old name with its new one, and [Contributing](../chapters/contributing.qmd#naming-a-function) explains the scheme.
 
 ## The functions
 

@@ -10,7 +10,7 @@ A regional figure is made in five steps, and this chapter takes them in order:
 4. **Every group in one call.** `dw_aggregate_groupings()` runs steps 2 and 3 for every group of the map and appends the group rows to the country table. Most scripts call it rather than the core aggregator.
 5. **The caption.** `dw_generate_agg_footnote()` turns the coverage figures into the caption that travels with the result.
 
-[Putting it together](#agg-together) shows the whole route as one short script. Two sections follow it. `dw_nestweight()` works one level down, on the survey rows behind a country's value, before there is a country value at all. And older code may call `dw_aggregate_data()`, the first version of the aggregator, or an old name of one of these functions.
+[Putting it together](#agg-together) shows the whole route as one short script. Two sections follow it. `dw_nestweight()` works one level down, on the survey rows behind a country's value, before there is a country value at all. And older code may call `dw_aggregate_data()`, the first version of the aggregator, or an old name of one of these functions, which now stops with a message naming the new one.
 
 ## One value per country: `dw_apply_time_window`
 
@@ -505,8 +505,6 @@ When you move code to the second version, pass `method` explicitly, so that the 
 
 ### Old names
 
-{{< include ../_generated/badges/dw_regions.md >}}
+Up to v0.14.0 `dw_aggregate_groupings()` was `dw_regions()`, with `taxonomy` where it now has `groupings`. Up to v0.15.0, in R and Python, four of the functions in this chapter had names without the `dw_` prefix: `aggregate_data()`, `aggregate_data_v2()`, `apply_time_window()` and `generate_agg_footnote()`.
 
-Up to v0.14.0 `dw_aggregate_groupings()` was `dw_regions()`, with `taxonomy` where it now has `groupings`. `dw_regions()` still works: it warns once a session and passes `taxonomy` on. It will be removed in a later minor release ([#363](https://github.com/unicef-drp/cso-toolkit/issues/363) has the naming scheme).
-
-Up to v0.15.0, in R and Python, four of the functions in this chapter had names without the `dw_` prefix: `aggregate_data()`, `aggregate_data_v2()`, `apply_time_window()` and `generate_agg_footnote()`. The old names still work and warn once a session; [Contributing](contributing.qmd#naming-a-function) explains the scheme.
+v0.20.0 removed these old names ([#363](https://github.com/unicef-drp/cso-toolkit/issues/363)). In R each one is still there, but calling it only stops, with a message naming the function to call. In Python the name is gone, and using it raises an error with the same message. Rename the call; for `dw_regions()`, also pass `groupings` where you passed `taxonomy`. [Contributing](contributing.qmd#naming-a-function) explains the naming scheme.

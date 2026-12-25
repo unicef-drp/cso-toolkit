@@ -93,9 +93,9 @@ is merged into `data` by `REF_AREA` + `TIME_PERIOD`.  Pass a
 different string (matching a column already present in `data`) to
 use a sector-specific weight instead.
 
-`dw_regions()` is the name this function had up to v0.14.0.  It is
-deprecated: it warns once a session, passes `taxonomy` on as
-`groupings`, and will be removed in a later minor release.
+`dw_regions()` is the name this function had up to v0.14.0.  It was
+removed in v0.20.0 and now stops with a message naming this
+function; pass `groupings` where it took `taxonomy`.
 }
 \examples{
 # A made-up release with one grouping, frozen in a temporary folder (the
@@ -141,7 +141,6 @@ income <- dw_aggregate_groupings(national, value = "OBS_VALUE",
 
 Other demographics: 
 \code{\link{dw_groupings}()},
-\code{\link{dw_pop}()},
-\code{\link{dw_regions}()}
+\code{\link{dw_pop}()}
 }
 \concept{demographics}

@@ -108,19 +108,26 @@ from .create_project import (
 # Contract auditor
 from .test_scripts import dw_test_scripts
 
-# Old names of renamed functions (#363): each warns once a session, then
-# runs the function under its new name (_deprecation.py).
-# Each is also set in the module that defines the new name, where the old
-# name lived up to v0.15.0, so `from cso_toolkit.<module> import <old name>`
-# keeps working; the package and the module share one wrapper.
+# Old names of renamed functions, removed in v0.20.0 (#363): asking the
+# package, or the module that defines the new name (where the old name lived
+# up to v0.15.0), for one raises RemovedNameError with a message naming the
+# function to call (_deprecation.py). Neither keeps the old names. Four old
+# names are also names of this package's modules: calling such a module
+# raises the same error.
 import sys as _sys  # noqa: E402
+import types as _types  # noqa: E402
 
-from ._deprecation import RENAMED as _RENAMED, renamed as _renamed  # noqa: E402
+from ._deprecation import (  # noqa: E402
+    RENAMED as _RENAMED, RemovedNameModule as _RemovedNameModule,
+    module_getattr as _module_getattr)
 
-for _old, _new in _RENAMED.items():
-    globals()[_old] = _renamed(_old, globals()[_new])
-    setattr(_sys.modules[globals()[_new].__module__], _old, globals()[_old])
-del _old, _new, _sys
+__getattr__ = _module_getattr(__name__)
+for _module in sorted({globals()[_new].__module__ for _new in _RENAMED.values()}):
+    _sys.modules[_module].__getattr__ = _module_getattr(_module)
+for _old in _RENAMED:
+    if isinstance(globals().get(_old), _types.ModuleType):
+        globals()[_old].__class__ = _RemovedNameModule
+del _module, _old, _sys, _types
 
 __all__ = [
     "_state",
@@ -153,12 +160,8 @@ __all__ = [
     "create_research_project", "create_official_stats_project",
     "dw_test_scripts",
     "dw_require_no_api",
-    # Old names of renamed functions; each warns once a session (#363).
-    # The same names as _deprecation.RENAMED (a test checks).
-    "aggregate_data", "aggregate_data_v2", "apply_time_window", "generate_agg_footnote",
-    "generate_markdown_report", "process_all_csv_files", "create_sector_script",
-    "test_scripts", "create_profile", "dw_create_profile", "review_profile",
-    "dw_review_profile", "dw_read_provenance", "dw_diff_profile",
+    # The old names of renamed functions were removed in v0.20.0 (#363): none
+    # is listed here (a test checks).
 ]
 
 __version__ = "0.19.4"

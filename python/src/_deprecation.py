@@ -1,21 +1,35 @@
-"""Old names of renamed functions (#363).
+"""Old names of renamed functions, removed in v0.20.0 (#363).
 
 Up to v0.15.0 some functions had other names. They were renamed so that
 every exported function starts with ``dw_`` and a family of functions puts
-the family first (``dw_profile_*``, ``dw_provenance_*``). Each old name still
-works: it runs the function under its new name, with the same arguments,
-and warns once a session (a ``FutureWarning``, which Python shows by
-default). The old names will be removed in a later minor release.
+the family first (``dw_profile_*``, ``dw_provenance_*``). The old names warned
+once a session from v0.16.0 and were removed in v0.20.0.
 
-Mirror: the old names in the R package, documented in ``?csotoolkit-deprecated``.
+The package keeps none of them. Asking the package, or the module where an
+old name lived up to v0.15.0, for one raises :class:`RemovedNameError`, whose
+message names the function to call: ``cso_toolkit.aggregate_data_v2(...)``
+and ``from cso_toolkit import aggregate_data_v2`` both say to use
+``dw_aggregate_data_v2()``, instead of a bare "has no attribute" or
+"cannot import name".
+
+Four old names are also the names of modules of the package
+(``aggregate_data``, ``create_sector_script``, ``generate_markdown_report``,
+``test_scripts``), so ``cso_toolkit.<name>`` is that module. Calling one of
+those modules raises the same error, so ``cso_toolkit.aggregate_data(df)``
+and ``from cso_toolkit import aggregate_data`` followed by a call also name
+the function to call; the module itself works as before.
+
+Mirror: R keeps each old name as a stub that stops with the same message,
+documented in ``?csotoolkit-defunct``. The list that consumers' updates read
+is conformance/removed_names.json; tests check that this table follows it.
 """
 from __future__ import annotations
 
-import functools
-import warnings
-from typing import Callable, Dict, Set
+import types
+from typing import Any, Callable, Dict
 
-# old name -> new name; the same table as R's ?csotoolkit-deprecated
+# old name -> new name; the same table as R's ?csotoolkit-defunct (R also
+# has dw_regions -> dw_aggregate_groupings, a name Python never had)
 RENAMED: Dict[str, str] = {
     "aggregate_data": "dw_aggregate_data",
     "aggregate_data_v2": "dw_aggregate_data_v2",
@@ -33,30 +47,48 @@ RENAMED: Dict[str, str] = {
     "dw_diff_profile": "dw_profile_diff",
 }
 
-# Old names that have already warned in this session.
-_seen: Set[str] = set()
+# The release that removed them.
+REMOVED_IN = "v0.20.0"
 
 
-def _deprecate_once(old: str, new: str) -> None:
-    if old in _seen:
-        return
-    _seen.add(old)
-    warnings.warn(
-        f"[cso_toolkit.{old}] {old}() is deprecated; use {new}(), the same function under its new name.\n"
-        f"  Fix: rename the call to {new}(). {old}() will be removed in a later minor release.",
-        FutureWarning, stacklevel=3)
+class RemovedNameError(ImportError):
+    """A name removed from cso_toolkit; the message names the function to call.
+
+    An ``ImportError``, not an ``AttributeError``: in ``from cso_toolkit
+    import <old name>`` Python replaces an ``AttributeError`` with its own
+    "cannot import name", which would hide the message.
+    """
 
 
-def renamed(old: str, function: Callable) -> Callable:
-    """The function under its old name: warns once a session, then runs it."""
-    new = function.__name__
+def removed_message(old: str) -> str:
+    """The message for a removed old name, as R's stub words it."""
+    new = RENAMED[old]
+    return (f"[cso_toolkit.{old}] {old}() was removed in {REMOVED_IN}; use {new}(), "
+            f"the same function under its new name.\n"
+            f"  Fix: rename the call to {new}().")
 
-    @functools.wraps(function)
-    def old_name(*args, **kwargs):
-        _deprecate_once(old, new)
-        return function(*args, **kwargs)
 
-    old_name.__name__ = old_name.__qualname__ = old
-    old_name.__doc__ = (f"Deprecated: the old name of :func:`{new}`, which see.\n\n"
-                        f"Runs {new}() with the same arguments and warns once a session.\n")
-    return old_name
+class RemovedNameModule(types.ModuleType):
+    """A module named like a removed function: calling it raises RemovedNameError.
+
+    The package sets it as the class of each such module, which otherwise
+    works as before.
+    """
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        raise RemovedNameError(removed_message(self.__name__.rsplit(".", 1)[-1]))
+
+
+def module_getattr(module_name: str) -> Callable[[str], Any]:
+    """A module ``__getattr__`` that raises RemovedNameError for an old name.
+
+    Python calls it only for a name the module does not have; any name other
+    than an old one gets the usual ``AttributeError``, so ``hasattr()`` and
+    ``getattr(module, name, default)`` behave as before for those.
+    """
+    def __getattr__(name: str) -> Any:
+        if name in RENAMED:
+            raise RemovedNameError(removed_message(name))
+        raise AttributeError(f"module {module_name!r} has no attribute {name!r}")
+
+    return __getattr__

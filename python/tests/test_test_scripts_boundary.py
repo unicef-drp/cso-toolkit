@@ -16,7 +16,7 @@ def _rules(tmp_path, line: str) -> list:
     d = tmp_path / "scripts"
     d.mkdir(exist_ok=True)
     (d / "s.py").write_text(line + "\n", encoding="utf-8")
-    return m.test_scripts(str(d), verbose=False)["rule"].tolist()
+    return m.dw_test_scripts(str(d), verbose=False)["rule"].tolist()
 
 
 @pytest.mark.parametrize("line, rule", [

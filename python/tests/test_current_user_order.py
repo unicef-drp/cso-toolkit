@@ -97,14 +97,14 @@ def test_report_preamble_and_generated_headers_name_the_same_user(monkeypatch, t
     f = tmp_path / "in.csv"
     f.write_text("REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE\nAAA,2019,ED_1,12.5\n",
                  encoding="utf-8")
-    m.generate_markdown_report(f, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
+    m.dw_generate_markdown_report(f, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
                                output_path=tmp_path)
     assert "- **User**: lg" in (tmp_path / "in.md").read_text(encoding="utf-8").splitlines()
 
-    s = m.create_sector_script("Water", "ws", base_dir=tmp_path)
+    s = m.dw_create_sector_script("Water", "ws", base_dir=tmp_path)
     assert "Author   : lg" in Path(s).read_text(encoding="utf-8").splitlines()
 
-    p = m.create_profile("proj-x", output_path=tmp_path)
+    p = m.dw_profile_create("proj-x", output_path=tmp_path)
     assert "Author : lg" in Path(p).read_text(encoding="utf-8").splitlines()
 
 
@@ -122,8 +122,8 @@ def test_report_preamble_and_sector_script_survive_no_user_at_all(monkeypatch, t
     f = tmp_path / "in.csv"
     f.write_text("REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE\nAAA,2019,ED_1,12.5\n",
                  encoding="utf-8")
-    m.generate_markdown_report(f, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
+    m.dw_generate_markdown_report(f, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
                                output_path=tmp_path)
     assert "- **User**: " in (tmp_path / "in.md").read_text(encoding="utf-8").splitlines()
-    s = m.create_sector_script("Water", "ws", base_dir=tmp_path)
+    s = m.dw_create_sector_script("Water", "ws", base_dir=tmp_path)
     assert Path(s).exists()

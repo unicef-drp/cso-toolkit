@@ -231,8 +231,7 @@ and Python have every function except Stata's `dw_load_config`, the
 run-record helpers `dw_log_output` and `dw_log_compare`, the run
 functions `dw_run`, `dw_run_indicators` and `dw_run_scope`, and the
 indicator register's `dw_indicator_register` and
-`dw_indicator_register_seed`, which are in R only for now (and R keeps the deprecated name `dw_regions`, which Python
-does not have). Stata
+`dw_indicator_register_seed`, which are in R only for now. Stata
 has the IO contract, the path, session and collaboration helpers, the
 reviewer no-API gate, the aggregation helpers, the API fetchers, the
 vendoring commands, the profile writer and reviewer, the data report,

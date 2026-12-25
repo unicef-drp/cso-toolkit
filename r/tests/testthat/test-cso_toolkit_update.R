@@ -20,7 +20,7 @@ U_NEWS_2 <- paste0("# NEWS\n\n## v0.2.0 (2026-02-01)\n\n### Changed\n\n- a.R now
                    "### Removed\n\n- gone.R, replaced by n.R; kept.R\n\n",
                    "## v0.1.0 (2026-01-01)\n\n### Added\n\n- first release\n")
 
-upd_upstream <- function(.frame = parent.frame()) {
+upd_upstream <- function(removed = NULL, .frame = parent.frame()) {
 	skip_if(!nzchar(Sys.which("git")), "git not installed")
 	d <- tempfile("upd_up_")
 	withr::defer(unlink(d, recursive = TRUE, force = TRUE), envir = .frame)
@@ -38,6 +38,7 @@ upd_upstream <- function(.frame = parent.frame()) {
 	uput(d, "python/src/p.py", "# p at v0.2.0\n")
 	unlink(file.path(d, c("r/R/gone.R", "r/R/kept.R")))
 	uput(d, "NEWS.md", U_NEWS_2)
+	if (!is.null(removed)) uput(d, "conformance/removed_names.json", removed)
 	test_git(d, "add", "-A")
 	test_git(d, "commit", "--quiet", "-m", "v0.2.0")
 	test_git(d, "tag", "-a", "v0.2.0", "-m", "v0.2.0")
@@ -513,4 +514,76 @@ test_that(".cso_files_block_set and _read on odd lines", {
 	expect_identical(.cso_files_block_read(out, 2L), c(a.R = strrep("1", 64), b.R = c, n.R = strrep("2", 64)))
 	# A line with no hash reads as NA; the stray line is not an entry.
 	expect_identical(.cso_files_block_read(lines, 2L), c(a.R = NA_character_, b.R = a, c.R = b))
+})
+
+# --- calls to removed names (#363) -------------------------------------------------
+# v0.2.0 lists old_a (R and Python) and old_b (R) as removed in it, and old_c
+# as removed in v0.3.0. The consumer calls all three and defines old_b.
+U_REMOVED <- paste0(
+	'{"removed": [',
+	'{"name": "old_a", "replacement": "dw_a", "removed_in": "0.2.0", "languages": ["r", "python"]}, ',
+	'{"name": "old_b", "replacement": "dw_b", "removed_in": "0.2.0", "languages": ["r"]}, ',
+	'{"name": "old_c", "replacement": "dw_c", "removed_in": "0.3.0", "languages": ["r"]}]}')
+U_USE <- "x <- old_a(1)\n# old_a(2)\ny <- old_b(3); z <- old_c(4)\n"
+
+upd_scripts <- function(fd) {
+	d <- dirname(fd)
+	uput(d, "scripts/use.R", U_USE)
+	uput(d, "scripts/mine.R", "old_b <- function(...) NULL\n")
+	test_git(d, "add", "-A")
+	test_git(d, "commit", "--quiet", "-m", "scripts")
+}
+
+test_that("update lists the calls to names the release removes: plan, result, PR body (#363)", {
+	up <- upd_upstream(removed = U_REMOVED)
+	fd <- upd_repo(up)
+	upd_scripts(fd)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	msgs <- character(0)
+	dry <- withCallingHandlers(
+		suppressWarnings(cso_toolkit_update("v0.2.0", dry_run = TRUE, test_command = FALSE, toolkit_source = up)),
+		message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") })
+	rc <- dry$removed_calls
+	expect_identical(rc$calls, data.frame(file = "scripts/use.R", line = 1L, language = "r", old = "old_a",
+	                                      new = "dw_a", stringsAsFactors = FALSE))
+	expect_identical(rc$own, data.frame(name = "old_b", language = "r", file = "scripts/mine.R", line = 1L,
+	                                    stringsAsFactors = FALSE))
+	plan <- paste(msgs, collapse = "\n")
+	expect_match(plan, "   calls to names v0.2.0 removes: 1 (rename them; the update does not)", fixed = TRUE)
+	expect_match(plan, "      scripts/use.R:1  old_a() -> dw_a()", fixed = TRUE)
+	expect_match(plan, "      defined in this repository, not flagged: old_b", fixed = TRUE)
+	res <- suppressWarnings(cso_toolkit_update("v0.2.0", test_command = FALSE, toolkit_source = up,
+	                                           verbose = FALSE))
+	expect_identical(res$removed_calls, rc)
+	expect_true(endsWith(res$pr_body, paste0(
+		"\n\nCalls to names v0.2.0 removes (rename each; the update does not):\n",
+		"- `scripts/use.R:1`: `old_a()` -> `dw_a()`\n",
+		"Names this repository defines itself, not flagged: `old_b` (`scripts/mine.R:1`).\n")))
+	expect_false(grepl("old_a", res$message, fixed = TRUE))      # the commit message is unchanged
+	# A report: the scripts are not renamed.
+	expect_identical(rawToChar(ubytes(file.path(dirname(fd), "scripts", "use.R"))), U_USE)
+})
+
+test_that("update: a release without a list of removed names adds nothing (#363)", {
+	up <- upd_upstream()
+	fd <- upd_repo(up)
+	upd_scripts(fd)
+	local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+	dry <- suppressWarnings(cso_toolkit_update("v0.2.0", dry_run = TRUE, test_command = FALSE,
+	                                           toolkit_source = up, verbose = FALSE))
+	expect_true("removed_calls" %in% names(dry))
+	expect_null(dry$removed_calls)
+	res <- suppressWarnings(cso_toolkit_update("v0.2.0", test_command = FALSE, toolkit_source = up,
+	                                           verbose = FALSE))
+	expect_null(res$removed_calls)
+	expect_false(grepl("removes", res$pr_body, fixed = TRUE))
+})
+
+test_that(".cso_scan_root leaves out the vendored folder, or the vendored files at the root (#363)", {
+	d <- withr::local_tempdir()
+	expect_identical(.cso_scan_root(d, list(vendored = list("a.R")))$exclude, character(0))  # outside the working folder
+	withr::local_dir(d)
+	dir.create("00_functions")
+	expect_identical(.cso_scan_root(file.path(d, "00_functions"), list())$exclude, "00_functions")
+	expect_identical(.cso_scan_root(d, list(vendored = list("a.R", "b.py")))$exclude, c("a.R", "b.py"))
 })

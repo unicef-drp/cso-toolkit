@@ -15,9 +15,20 @@ def test_this_tree_follows_the_naming_scheme():
 
 def test_the_rename_tables_are_found_in_both_languages():
     r, py = cn.r_renamed(), cn.python_renamed()
+    assert r.pop("dw_regions") == "dw_aggregate_groupings"  # R only
     assert r == py
     assert r["dw_read_provenance"] == "dw_provenance_read"
     assert len(r) == 14
+
+
+def test_the_tables_follow_the_removed_names_list():
+    listed = cn.removed_list()
+    assert cn.removed_list_problems(cn.r_renamed(), cn.python_renamed(), listed) == []
+    out = cn.removed_list_problems({"a": "dw_a", "b": "dw_b"}, {"a": "dw_x"},
+                                   {"r": {"a": "dw_a"}, "python": {"a": "dw_a"}})
+    assert len(out) == 2
+    assert out[0].startswith("r: the old names do not follow") and "not listed: ['b']" in out[0]
+    assert "other replacement: ['a']" in out[1]
 
 
 def test_a_name_outside_the_scheme_is_reported():
@@ -34,9 +45,11 @@ def test_tables_that_disagree_are_reported():
     assert any("python: `a` is renamed `dw_x`, which is not exported" in p for p in out)
 
 
-def test_an_old_name_that_is_not_exported_is_reported():
-    out = cn.renamed_problems({"a": "dw_a"}, {"a": "dw_a"}, {"r": {"dw_a"}, "python": {"a", "dw_a"}})
-    assert out == ["r: the old name `a` is not exported"]
+def test_an_old_name_that_is_not_exported_in_r_or_still_exported_in_python_is_reported():
+    out = cn.renamed_problems({"a": "dw_a"}, {"a": "dw_a"}, {"r": {"dw_a"}, "python": {"dw_a"}})
+    assert out == ["r: the old name `a` is not exported (R keeps it as a stub)"]
+    out = cn.renamed_problems({"a": "dw_a"}, {"a": "dw_a"}, {"r": {"a", "dw_a"}, "python": {"a", "dw_a"}})
+    assert out == ["python: the old name `a` is still in __all__ (it was removed)"]
 
 
 def test_a_name_defined_in_two_files_is_reported(tmp_path):

@@ -40,7 +40,7 @@ The repository version is carried by the R package (`csotoolkit`, `r/DESCRIPTION
 
 ## Function coverage matrix
 
-The tables below are grouped by the five capability families. Each row is one public function; each cell is the state of that function in that language. They are generated from the code (`r/NAMESPACE`, Python's `__all__`, `stata/src/*.ado`) by `sh tools/docs-tables`, with the notes kept in `book/_data/coverage.json`; the check fails when a function has no row or a note contradicts the code. (R and Python also export the old names of the functions renamed in v0.16.0, such as `aggregate_data` for `dw_aggregate_data`. Each runs the function under its new name and warns once a session; the old names are left out of the rows below. `dw_regions`, the name `dw_aggregate_groupings` had in R up to v0.14.0, has a row of its own.)
+The tables below are grouped by the five capability families. Each row is one public function; each cell is the state of that function in that language. They are generated from the code (`r/NAMESPACE`, Python's `__all__`, `stata/src/*.ado`) by `sh tools/docs-tables`, with the notes kept in `book/_data/coverage.json`; the check fails when a function has no row or a note contradicts the code. (The old names of renamed functions, such as `aggregate_data` for `dw_aggregate_data` and `dw_regions` for `dw_aggregate_groupings`, were removed in v0.20.0 and have no rows. R keeps each as a stub that stops with a message naming the new function; Python no longer has them.)
 
 ### IO contract
 

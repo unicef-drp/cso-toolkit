@@ -220,5 +220,5 @@ def test_manifest_round_trips_through_dw_save_metadata(fx, tmp_path):
     _state.configure(dw_mode=None)
     m.dw_save(pd.DataFrame({"a": [1]}), path=str(out), overwrite=True,
               metadata={"inputs": mf[["file", "sha256", "origin"]]})
-    prov = m.dw_read_provenance(out, verbose=False)
+    prov = m.dw_provenance_read(out, verbose=False)
     assert prov["metadata"]["inputs"]["file"].tolist() == mf["file"].tolist()

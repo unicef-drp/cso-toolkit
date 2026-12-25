@@ -61,8 +61,7 @@
         "dw_nestweight",
         "dw_pop",
         "dw_groupings",
-        "dw_aggregate_groupings",
-        "dw_regions"
+        "dw_aggregate_groupings"
       ],
       "chapter": "33-aggregation"
     },
@@ -237,10 +236,6 @@
     },
     "dw_aggregate_groupings": {
       "stata": "Yes (`weight(population)` reads the cached World Bank population with `dw_pop`)"
-    },
-    "dw_regions": {
-      "python": "No (deprecated name of dw_aggregate_groupings, kept in R only)",
-      "stata": "No (deprecated name of dw_aggregate_groupings, kept in R only)"
     },
     "cso_toolkit_check": {
       "stata": "Yes: `cso_toolkit_check [tag]` returns the versions and `r(behind_target)` in `r()`; `noquiet` prints the box"

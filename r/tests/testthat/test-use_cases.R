@@ -88,9 +88,8 @@ test_that("the use cases call every exported function", {
   seen <- lapply(intersect(used, exports), function(n) getExportedValue("csotoolkit", n))
   covered <- vapply(exports, function(n) n %in% used ||
     any(vapply(seen, identical, TRUE, getExportedValue("csotoolkit", n))), TRUE)
-  # dw_regions() is the old name of dw_aggregate_groupings(), which B uses;
-  # the old names of the functions renamed in #363 (?csotoolkit-deprecated)
-  # are not expected either.
+  # The old names removed in v0.20.0 (#363, ?csotoolkit-defunct) are stubs
+  # that stop, so no example calls them.
   old_names <- c("dw_regions", "aggregate_data", "aggregate_data_v2", "apply_time_window",
                  "generate_agg_footnote", "generate_markdown_report", "process_all_csv_files",
                  "create_sector_script", "test_scripts", "create_profile", "dw_create_profile",

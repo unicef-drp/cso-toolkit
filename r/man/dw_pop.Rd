@@ -84,7 +84,6 @@ pop_sahel <- dw_pop(countries = c("BFA", "MLI", "NER", "TCD"))
 
 Other demographics: 
 \code{\link{dw_aggregate_groupings}()},
-\code{\link{dw_groupings}()},
-\code{\link{dw_regions}()}
+\code{\link{dw_groupings}()}
 }
 \concept{demographics}

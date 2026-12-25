@@ -56,7 +56,6 @@
 | `dw_pop` | Latest country-level population numbers | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
 | `dw_groupings` | The groups of countries of the Country and Region Metadata release | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
 | `dw_aggregate_groupings` | Group aggregates appended to a country-level tibble | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
-| `dw_regions` | Deprecated name of dw_aggregate_groupings() | ✓ | — | — | [Aggregation](../chapters/33-aggregation.qmd) |
 
 ### Vintage sync
 

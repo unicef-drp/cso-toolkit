@@ -168,3 +168,73 @@ def test_t13_no_manifest_returns_none(tmp_path, monkeypatch):
     monkeypatch.setattr(_state, "dwFunct", str(tmp_path / "empty"), raising=False)
     monkeypatch.setattr(_state, "dw_apis_allowed", True, raising=False)
     assert m.cso_toolkit_check(quiet=True) is None
+
+
+# --- calls to removed names (#363) -----------------------------------------------
+# With quiet=False, a producer behind its target or the latest release gets
+# the calls to the names that release removes. A project folder (not git)
+# holds the vendored folder and a script; the list is mocked (no network).
+SCAN_ROWS = [{"name": "old_a", "replacement": "dw_a", "removed_in": "0.2.0", "languages": ["r"]}]
+
+
+@pytest.fixture
+def scan_project(tmp_path, monkeypatch):
+    def _make(pulled: str, target: str | None = None, apis: bool = True):
+        fd = tmp_path / "00_functions"
+        fd.mkdir(exist_ok=True)
+        lines = ['source: "unicef-drp/cso-toolkit"', f'pulled_version: "{pulled}"']
+        if target is not None:
+            lines.append(f'target_version: "{target}"')
+        (fd / ".toolkit_manifest.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (fd / "vendored.R").write_text("old_a <- function(...) stop('removed')\n", encoding="utf-8")
+        (tmp_path / "use.R").write_text("x <- old_a(1)\ny <- dw_a(2)\n", encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(_state, "dwFunct", str(fd), raising=False)
+        monkeypatch.setattr(_state, "dw_apis_allowed", apis, raising=False)
+    return _make
+
+
+def test_check_lists_calls_to_removed_names_quiet_false_only(scan_project, monkeypatch, caplog):
+    scan_project("v0.1.0")
+    asked = []
+    monkeypatch.setattr(sync, "_cso_upstream_latest_tag", lambda *_: "v0.2.0")
+    monkeypatch.setattr(sync, "_cso_removed_list_remote",
+                        lambda source, tag: asked.append(tag) or SCAN_ROWS)
+    res = m.cso_toolkit_check(quiet=True)
+    assert "removed_calls" in res and res["removed_calls"] is None
+    assert asked == []                        # quiet: no network read for the scan
+    with caplog.at_level(logging.INFO, logger=sync._log.name):
+        res = m.cso_toolkit_check(quiet=False)
+    assert asked == ["v0.2.0"]
+    assert [(c["file"], c["line"]) for c in res["removed_calls"]["calls"]] == [("use.R", 1)]
+    box = caplog.text
+    assert "1 call(s) to names v0.2.0 removes" in box
+    assert "use.R:1  old_a() -> dw_a()" in box
+    assert "does not rename them" in box
+
+
+def test_check_scan_target_reviewer_and_unreadable(scan_project, monkeypatch, caplog):
+    scan_project("v0.1.0", target="v0.2.0")
+    asked = []
+    monkeypatch.setattr(sync, "_cso_upstream_latest_tag", lambda *_: "v0.3.0")
+    monkeypatch.setattr(sync, "_cso_removed_list_remote",
+                        lambda source, tag: asked.append(tag) or SCAN_ROWS)
+    with pytest.warns(UserWarning):
+        res = m.cso_toolkit_check(quiet=False)
+    assert asked == ["v0.2.0"]
+    assert len(res["removed_calls"]["calls"]) == 1
+    monkeypatch.setattr(sync, "_cso_removed_list_remote", lambda *_: False)
+    with caplog.at_level(logging.INFO, logger=sync._log.name), pytest.warns(UserWarning):
+        res = m.cso_toolkit_check(quiet=False)
+    assert "could not read the list of names v0.2.0 removes" in caplog.text
+    assert res["removed_calls"] is None
+    caplog.clear()
+    monkeypatch.setattr(_state, "dw_apis_allowed", False, raising=False)
+
+    def no_network(*_):
+        raise AssertionError("no network in reviewer mode")
+    monkeypatch.setattr(sync, "_cso_removed_list_remote", no_network)
+    with caplog.at_level(logging.INFO, logger=sync._log.name), pytest.warns(UserWarning):
+        res = m.cso_toolkit_check(quiet=False)
+    assert "skipped (reviewer mode" in caplog.text
+    assert res["removed_calls"] is None

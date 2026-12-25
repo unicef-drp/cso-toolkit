@@ -53,7 +53,11 @@ Invisibly, `NULL` when already at the target; otherwise a list:
   (the [cso_toolkit_pull()] data frame), `updated`, `added`, `dropped`,
   `skipped`, `kept`, `not_taken` (`NULL` when it cannot tell),
   `verified`, `tests`, `message`, `pr_body`, `pr_body_file`, `commands`,
-  `news`, and with `dry_run = TRUE` `problems` (what would stop a real
+  `news`, `removed_calls` (`NULL` when the release lists no removed
+  names; otherwise a list: `calls`, a data frame of `file`, `line`,
+  `language`, `old` and `new`, and `own`, the names the repository
+  defines itself, with `name`, `language`, `file` and `line`), and
+  with `dry_run = TRUE` `problems` (what would stop a real
   run).
 }
 \description{
@@ -72,7 +76,8 @@ a producer runs it once. It never pushes. In order, it
     command cannot be found; and stops, saying so, when `pulled_version`
     is already the target;
   \item prints the release notes since `pulled_version`, as
-    [cso_toolkit_sync()] does, and the plan;
+    [cso_toolkit_sync()] does, and the plan, with the calls to the names
+    the release removes (below);
   \item makes the branch (`chore/vendor-cso-toolkit-<tag>` unless
     `branch` is given) from the current one;
   \item handles the files the release drops: a file that
@@ -105,6 +110,17 @@ a producer runs it once. It never pushes. In order, it
 \details{
 When a step after the branch fails, nothing is committed: the branch
 and the changes stay for inspection, and the error says how to go back.
+
+**Calls to removed names.** When the release lists the names it removes
+(`conformance/removed_names.json`, from v0.20.0), the update reads the
+repository's R and Python code before anything is vendored: `.R` and
+`.py` files and the r and python chunks of `.Rmd` and `.qmd` files that
+git tracks or does not ignore, the vendored folder left out. It lists
+each call to a name removed after `pulled_version`: file, line, old
+name and new name. Comments and strings are not read as code. A name
+the repository defines itself is listed as its own, and its calls are
+not flagged. The list is in the plan, in the result (`removed_calls`)
+and in the pull-request body; renaming the calls stays a human edit.
 }
 \section{Errors}{
 

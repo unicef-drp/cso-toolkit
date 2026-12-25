@@ -48,9 +48,10 @@ sector pipeline you are vendoring into.
 - [`aggregate_data_v2.R`](aggregate_data_v2.R) — `dw_aggregate_data_v2()` with
   `weighted_mean`, `mean`, `sum`, `proportion`, `total`; coverage threshold;
   metadata columns. Also ships `dw_generate_agg_footnote()` and
-  `dw_apply_time_window()`, and the deprecated old names
+  `dw_apply_time_window()`, and stubs for the old names
   `aggregate_data_v2()`, `generate_agg_footnote()` and
-  `apply_time_window()`, which warn once a session.
+  `apply_time_window()`, removed in v0.20.0, which stop with a message
+  naming the new ones.
 - [`generate_markdown_report.R`](generate_markdown_report.R) — turn a CSV (or
   a folder of CSVs) into a Markdown descriptive-statistics report with
   variable details and optional country / year / indicator summaries.

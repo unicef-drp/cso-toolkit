@@ -466,22 +466,40 @@ cases <- list(
 		out_json(list(not_a_frame = list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))), id)
 	},
 
-	regions_old_name = function(id) {
-		d <- .cert_fresh(id)
-		.cert_region_release(d, .cert_ref("c"), data.frame(
-			is_latest = "True", unicef_root_code = "G", unicef_aggregate_code = c("R1", "R1", "R2"),
-			country_iso3 = c("AAA", "BBB", "CCC"), native_aggregate_name = "", native_country_name = "",
-			unicef_country_name = "", stringsAsFactors = FALSE))
-		x <- data.frame(INDICATOR = "X", TIME_PERIOD = 2020L, REF_AREA = c("AAA", "BBB", "CCC"),
-		                value = c(10, 20, 30), w = c(1, 3, 2), stringsAsFactors = FALSE)
-		plain()
-		old <- options(dw.grouping_ref = .cert_ref("c"))
-		on.exit({options(old); set_state(dw_frozen_root = NULL); plain()})
-		set_state(dw_mode = "reviewer", dw_frozen_root = file.path(d, "_frozen"))
+	removed_names_scan = function(id) {
+		case <- jsonlite::fromJSON(file.path(repo, "conformance", "cases", paste0(id, ".json")),
+		                           simplifyVector = FALSE)
+		inp <- case$input
+		# Outside any repository (the work folder may be in one): a new git
+		# repository, and a plain folder.
+		base <- tempfile("cert_scan_")
+		on.exit(unlink(base, recursive = TRUE, force = TRUE))
+		write_files <- function(root) for (rel in names(inp$files)) {
+			p <- file.path(root, rel)
+			dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
+			writeBin(charToRaw(enc2utf8(inp$files[[rel]])), p)
+		}
+		g <- file.path(base, "git")
+		plain <- file.path(base, "plain")
+		write_files(g)
+		write_files(plain)
+		system2("git", c("-C", shQuote(g), "init", "--quiet"), stdout = FALSE, stderr = FALSE)
+		scan <- function(root, from = inp$from, to = inp$to)
+			.cso_removed_calls(root, inp$removed, from, to, as.character(unlist(inp$exclude)))
+		rc <- scan(g)
+		past <- scan(g, from = inp$to)
+		tag <- .cso_tag(inp$to)
 		out_json(list(
-			old_name_same_rows = identical(
-				suppressWarnings(dw_regions(x, value = "value", weight = "w", taxonomy = "G")),
-				suppressWarnings(dw_aggregate_groupings(x, value = "value", weight = "w", groupings = "G")))
+			calls = rc$calls,
+			own = rc$own,
+			outside_git_files = I(sort(unique(scan(plain)$calls$file), method = "radix")),
+			already_past_count = nrow(past$calls),
+			before_removal_count = nrow(scan(g, to = "v0.19.9")$calls),
+			not_a_version_count = nrow(scan(g, from = "inrepo")$calls),
+			later_release_new = I(setdiff(scan(g, to = "v0.21.0")$calls$old, rc$calls$old)),
+			body = I(.cso_removed_body(rc, tag)),
+			body_no_calls = I(.cso_removed_body(past, tag)),
+			body_no_list = I(.cso_removed_body(NULL, tag))
 		), id)
 	},
 

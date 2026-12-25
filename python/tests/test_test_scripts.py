@@ -51,7 +51,7 @@ def _dir(root: Path, files: dict) -> Path:
 
 
 def _audit(path, **kw):
-    return m.test_scripts(str(path), verbose=False, **kw)
+    return m.dw_test_scripts(str(path), verbose=False, **kw)
 
 
 def test_a_clean_folder_gives_an_empty_frame_with_the_seven_columns(tmp_path):
