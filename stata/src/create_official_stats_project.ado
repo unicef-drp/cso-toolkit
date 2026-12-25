@@ -1,4 +1,4 @@
-*! version 1.0 14DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 14DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * create_official_stats_project -- start a new official-statistics repository (production pipeline).

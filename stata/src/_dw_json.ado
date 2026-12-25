@@ -1,4 +1,4 @@
-*! version 1.2 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.2 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! v1.2: an array's value is its number of elements, so a caller can walk it.
 *! v1.1: a string value holding a backquote no longer stops the reader.
 *! Author: João Pedro Azevedo

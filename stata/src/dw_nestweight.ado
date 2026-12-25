@@ -1,4 +1,4 @@
-*! version 1.0 13DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 13DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo (port); original edukit_nestweight by Diana Goldemberg
 
 * dw_nestweight -- move each stratum's weight onto its observed rows.

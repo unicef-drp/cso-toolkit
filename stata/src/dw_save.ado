@@ -1,4 +1,4 @@
-*! version 1.10 22DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.10 22DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax

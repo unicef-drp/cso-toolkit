@@ -1,4 +1,4 @@
-*! version 1.0 14DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 14DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * create_dw_sector_script -- dw_create_sector_script with DW-Production's
