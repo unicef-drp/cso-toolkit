@@ -452,10 +452,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul class="collapse">
   <li><a href="#isid-uniqueness-failure" id="toc-isid-uniqueness-failure" class="nav-link" data-scroll-target="#isid-uniqueness-failure"><span class="header-section-number">C.5.1</span> <code>isid</code> uniqueness failure</a></li>
   <li><a href="#comparison-keys-dw_compare" id="toc-comparison-keys-dw_compare" class="nav-link" data-scroll-target="#comparison-keys-dw_compare"><span class="header-section-number">C.5.2</span> Comparison keys (<code>dw_compare</code>)</a></li>
-  <li><a href="#frozen-copy-staging-integrity-dw_stage" id="toc-frozen-copy-staging-integrity-dw_stage" class="nav-link" data-scroll-target="#frozen-copy-staging-integrity-dw_stage"><span class="header-section-number">C.5.3</span> Frozen-copy / staging integrity (<code>dw_stage</code>)</a></li>
-  <li><a href="#z-mirror-integrity-dw_verify_z" id="toc-z-mirror-integrity-dw_verify_z" class="nav-link" data-scroll-target="#z-mirror-integrity-dw_verify_z"><span class="header-section-number">C.5.4</span> Z: mirror integrity (<code>dw_verify_z</code>)</a></li>
-  <li><a href="#input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" id="toc-input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" class="nav-link" data-scroll-target="#input-deposit-integrity-dw_fetch_inputs-dw_check_deposit"><span class="header-section-number">C.5.5</span> Input-deposit integrity (<code>dw_fetch_inputs</code>, <code>dw_check_deposit</code>)</a></li>
-  <li><a href="#run-comparison-dw_provenance_read-dw_provenance_diff" id="toc-run-comparison-dw_provenance_read-dw_provenance_diff" class="nav-link" data-scroll-target="#run-comparison-dw_provenance_read-dw_provenance_diff"><span class="header-section-number">C.5.6</span> Run comparison (<code>dw_provenance_read</code>, <code>dw_provenance_diff</code>)</a></li>
+  <li><a href="#a-reference-that-cannot-be-read-dw_compare" id="toc-a-reference-that-cannot-be-read-dw_compare" class="nav-link" data-scroll-target="#a-reference-that-cannot-be-read-dw_compare"><span class="header-section-number">C.5.3</span> A reference that cannot be read (<code>dw_compare</code>)</a></li>
+  <li><a href="#frozen-copy-staging-integrity-dw_stage" id="toc-frozen-copy-staging-integrity-dw_stage" class="nav-link" data-scroll-target="#frozen-copy-staging-integrity-dw_stage"><span class="header-section-number">C.5.4</span> Frozen-copy / staging integrity (<code>dw_stage</code>)</a></li>
+  <li><a href="#z-mirror-integrity-dw_verify_z" id="toc-z-mirror-integrity-dw_verify_z" class="nav-link" data-scroll-target="#z-mirror-integrity-dw_verify_z"><span class="header-section-number">C.5.5</span> Z: mirror integrity (<code>dw_verify_z</code>)</a></li>
+  <li><a href="#input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" id="toc-input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" class="nav-link" data-scroll-target="#input-deposit-integrity-dw_fetch_inputs-dw_check_deposit"><span class="header-section-number">C.5.6</span> Input-deposit integrity (<code>dw_fetch_inputs</code>, <code>dw_check_deposit</code>)</a></li>
+  <li><a href="#run-comparison-dw_provenance_read-dw_provenance_diff" id="toc-run-comparison-dw_provenance_read-dw_provenance_diff" class="nav-link" data-scroll-target="#run-comparison-dw_provenance_read-dw_provenance_diff"><span class="header-section-number">C.5.7</span> Run comparison (<code>dw_provenance_read</code>, <code>dw_provenance_diff</code>)</a></li>
   </ul></li>
   <li><a href="#vendor-drift" id="toc-vendor-drift" class="nav-link" data-scroll-target="#vendor-drift"><span class="header-section-number">C.6</span> 5. Vendor drift</a></li>
   <li><a href="#reading-any-envelope-a-debugging-recipe" id="toc-reading-any-envelope-a-debugging-recipe" class="nav-link" data-scroll-target="#reading-any-envelope-a-debugging-recipe"><span class="header-section-number">C.7</span> Reading any envelope: a debugging recipe</a></li>
@@ -803,10 +804,27 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 [cso_toolkit.dw_compare] idvars [&lt;keys&gt;] do not uniquely identify current.
   Fix: add the variables that make a row unique to idvars(), or remove the duplicate rows.</code></pre>
-<p>Stata checks the values as stored, and its <code>isid</code> also stops on a key with a missing value; R and Python accept one such row. In an R project conductor, <code>dw_log_compare()</code> runs the same check before it compares, so the run goes on and the comparison is recorded as one that could not be checked.</p>
+<p>Stata checks the values as stored, with <code>dw_isid</code>’s rule since v0.19.0: one row with a missing key is accepted, as in R and Python, and two with the same missing key are duplicates (#512). In an R project conductor, <code>dw_log_compare()</code> runs the same check before it compares, so the run goes on and the comparison is recorded as one that could not be checked.</p>
 </section>
-<section id="frozen-copy-staging-integrity-dw_stage" class="level3" data-number="C.5.3">
-<h3 data-number="C.5.3" class="anchored" data-anchor-id="frozen-copy-staging-integrity-dw_stage"><span class="header-section-number">C.5.3</span> Frozen-copy / staging integrity (<code>dw_stage</code>)</h3>
+<section id="a-reference-that-cannot-be-read-dw_compare" class="level3" data-number="C.5.3">
+<h3 data-number="C.5.3" class="anchored" data-anchor-id="a-reference-that-cannot-be-read-dw_compare"><span class="header-section-number">C.5.3</span> A reference that cannot be read (<code>dw_compare</code>)</h3>
+<p>Only a missing reference file is a first deposit, compared with a warning. A reference file that exists but cannot be read stops the comparison, because treating it as a first deposit would report every current row as added (<a href="https://github.com/unicef-drp/cso-toolkit/issues/320">#320</a>). Before v0.20.0, R and Python treated any reference they could not read as a first deposit. R’s message, where <code>Why</code> is the reader’s own error or what was wrong:</p>
+<pre class="text"><code>[cso_toolkit.dw_compare] the reference file exists but cannot be read, so there is nothing to compare against:
+ reference: &lt;path&gt;
+ Why: &lt;the read error; or "it reads with no columns, as an empty (zero-byte) file does."; or "column `&lt;name&gt;` holds text that is not UTF-8 (row &lt;n&gt; is the first)."&gt;
+ Only a missing reference is a first deposit.
+ Fix: repair or replace the file, or point `reference` at the deposited one.</code></pre>
+<p>Python raises <code>ValueError</code> with the same text, indented by two spaces. A current file whose text is not UTF-8 stops R with <code>[cso_toolkit.dw_compare] `current` cannot be compared: ...</code>. Stata, which compares <code>.dta</code> files, stops with error 603 on a folder and with <code>describe</code>’s error (610 for a zero-byte or damaged file) on a file that does not read as a Stata dataset, for either side:</p>
+<pre class="text"><code>[cso_toolkit.dw_compare] reference() exists but cannot be read as a Stata dataset (error 610): &lt;path&gt;
+  Only a missing reference is a first deposit.
+  Fix: repair or replace the file, or point reference() at the right one.
+
+[cso_toolkit.dw_compare] reference() is a folder, not a file, so it cannot be read: &lt;path&gt;
+  Only a missing reference is a first deposit.
+  Fix: point reference() at the .dta file.</code></pre>
+</section>
+<section id="frozen-copy-staging-integrity-dw_stage" class="level3" data-number="C.5.4">
+<h3 data-number="C.5.4" class="anchored" data-anchor-id="frozen-copy-staging-integrity-dw_stage"><span class="header-section-number">C.5.4</span> Frozen-copy / staging integrity (<code>dw_stage</code>)</h3>
 <p>The staging lifecycle copies a canonical artefact into the reviewer’s sandbox and hashes it, so a reviewer reruns against a byte-verified local copy. Several integrity stops live here, each with its own <code>WHAT</code> token:</p>
 <ul>
 <li><code>[cso_toolkit.dw_stage] COPY INTEGRITY</code> — the freshly staged copy’s hash does not match the source hash after a retry. The copy is corrupt; the staged file and sidecar are not trusted.</li>
@@ -815,12 +833,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
 <p>An upstream-changed condition (the sandbox still matches its own archive, but the Z:/Teams source has since changed) is a <strong>warning, not a stop</strong> (<code>UPSTREAM CHANGED</code>): the sandbox is never auto-refreshed, because re-staging is the reviewer’s explicit decision.</p>
 </section>
-<section id="z-mirror-integrity-dw_verify_z" class="level3" data-number="C.5.4">
-<h3 data-number="C.5.4" class="anchored" data-anchor-id="z-mirror-integrity-dw_verify_z"><span class="header-section-number">C.5.4</span> Z: mirror integrity (<code>dw_verify_z</code>)</h3>
+<section id="z-mirror-integrity-dw_verify_z" class="level3" data-number="C.5.5">
+<h3 data-number="C.5.5" class="anchored" data-anchor-id="z-mirror-integrity-dw_verify_z"><span class="header-section-number">C.5.5</span> Z: mirror integrity (<code>dw_verify_z</code>)</h3>
 <p>On any read that resolves to a canonical file while Z: is available (producer or reviewer mode), <code>dw_use()</code> compares the Teams and Z: copies (by file size by default; <code>verify_z = "sha256"</code> for a deep check). A mismatch emits a <strong>warning</strong> and the read still completes — this is intentionally non-fatal, because a size difference is often a benign line-ending artefact rather than a content divergence. Pass <code>verify_z = FALSE</code> to skip the check, or <code>verify_z = "sha256"</code> when you need certainty. (Stata’s <code>dw_use</code> runs the same non-blocking check inline; there, <code>verify_z(sha256)</code> compares <code>datasignature</code>, and only for <code>.dta</code> files.)</p>
 </section>
-<section id="input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" class="level3" data-number="C.5.5">
-<h3 data-number="C.5.5" class="anchored" data-anchor-id="input-deposit-integrity-dw_fetch_inputs-dw_check_deposit"><span class="header-section-number">C.5.5</span> Input-deposit integrity (<code>dw_fetch_inputs</code>, <code>dw_check_deposit</code>)</h3>
+<section id="input-deposit-integrity-dw_fetch_inputs-dw_check_deposit" class="level3" data-number="C.5.6">
+<h3 data-number="C.5.6" class="anchored" data-anchor-id="input-deposit-integrity-dw_fetch_inputs-dw_check_deposit"><span class="header-section-number">C.5.6</span> Input-deposit integrity (<code>dw_fetch_inputs</code>, <code>dw_check_deposit</code>)</h3>
 <p>For pipelines whose inputs are kept out of Git, the deposit on Teams / Z: is the source of truth, and every local input must have an identical copy there. The stops (Python raises the exception types, and Stata the error codes, listed in category 2):</p>
 <ul>
 <li><code>[cso_toolkit.dw_fetch_inputs] No input files … were found locally or in the deposit.</code> — nothing matches the pattern in the local folder, on Teams, or on Z:. Fix: deposit the inputs in the Teams folder named in the message (same relative layout) and rerun; if the deposit is unreachable too, source the consumer profile, sync Teams, or connect to Z:.</li>
@@ -832,8 +850,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
 <p><code>dw_check_deposit(..., stop_on_fail = FALSE)</code> (Stata: <code>nostop</code>) returns the per-file report instead of stopping on missing or differing files.</p>
 </section>
-<section id="run-comparison-dw_provenance_read-dw_provenance_diff" class="level3" data-number="C.5.6">
-<h3 data-number="C.5.6" class="anchored" data-anchor-id="run-comparison-dw_provenance_read-dw_provenance_diff"><span class="header-section-number">C.5.6</span> Run comparison (<code>dw_provenance_read</code>, <code>dw_provenance_diff</code>)</h3>
+<section id="run-comparison-dw_provenance_read-dw_provenance_diff" class="level3" data-number="C.5.7">
+<h3 data-number="C.5.7" class="anchored" data-anchor-id="run-comparison-dw_provenance_read-dw_provenance_diff"><span class="header-section-number">C.5.7</span> Run comparison (<code>dw_provenance_read</code>, <code>dw_provenance_diff</code>)</h3>
 <p>Run comparison is informational: a difference between two runs is a <strong>status</strong>, not an error. Only these conditions raise:</p>
 <ul>
 <li><code>[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON</code> — Fix: rewrite the output with <code>dw_save()</code> to regenerate its sidecar, or restore the sidecar from version control. A <em>missing</em> sidecar is not an error: <code>dw_provenance_read</code> returns <code>NULL</code> (<code>None</code> in Python; <code>r(found)</code> is 0 in Stata).</li>
@@ -858,22 +876,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-4-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-1" role="tab" aria-controls="tabset-4-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-2" role="tab" aria-controls="tabset-4-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-3" role="tab" aria-controls="tabset-4-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-4-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-4-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_check</span>()       <span class="co"># warns if behind the target; logs if behind upstream</span></span>
-<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_sync</span>()        <span class="co"># release notes, per-file diff, then pull (producer only)</span></span>
-<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_diff</span>()        <span class="co"># or step by step: what changed between pinned and latest</span></span>
-<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.10.0"</span>) <span class="co"># refresh the vendored copy to a tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_check</span>()       <span class="co"># warns if behind the target; logs if behind upstream</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_sync</span>()        <span class="co"># release notes, per-file diff, then pull (producer only)</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_diff</span>()        <span class="co"># or step by step: what changed between pinned and latest</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="fu">cso_toolkit_pull</span>(<span class="st">"v0.10.0"</span>) <span class="co"># refresh the vendored copy to a tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check()</span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync()</span>
-<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff()</span>
-<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.10.0"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check()</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync()</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff()</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull(<span class="st">"v0.10.0"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check                     <span class="co">// warns if behind the target; logs if behind upstream</span></span>
-<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync, toolkitsource(<span class="st">"$TK"</span>) dryrun   <span class="co">// release notes, then what the pull would do</span></span>
-<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff, toolkitsource(<span class="st">"$TK"</span>)          <span class="co">// or step by step: what changed</span></span>
-<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull v0.10.0, noconfirm toolkitsource(<span class="st">"$TK"</span>)  <span class="co">// refresh the vendored copy to a tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>cso_toolkit_check                     <span class="co">// warns if behind the target; logs if behind upstream</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>cso_toolkit_sync, toolkitsource(<span class="st">"$TK"</span>) dryrun   <span class="co">// release notes, then what the pull would do</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>cso_toolkit_diff, toolkitsource(<span class="st">"$TK"</span>)          <span class="co">// or step by step: what changed</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>cso_toolkit_pull v0.10.0, noconfirm toolkitsource(<span class="st">"$TK"</span>)  <span class="co">// refresh the vendored copy to a tag</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
