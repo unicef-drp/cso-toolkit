@@ -6,6 +6,18 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.19.3 (2026-12-25)
+
+A patch for `dw_groupings()`. A release file that R or Python fetch is
+checked against the commit that `ref` names before it is frozen; the
+examples use `WB_INCOME`, which the default release has; and the help
+shows how to pin a release. No argument is added. For a commit whose
+SHA-256 the toolkit does not record, a fetch used to freeze the file
+unchecked; now it stops when the file is not the commit's, or when
+GitHub cannot be asked. For the two releases the toolkit records,
+including the default, nothing changes except that the frozen copy's
+record gains `git_blob` when GitHub answers.
+
 ### Fixed
 
 - **The examples of `dw_groupings()` and `dw_aggregate_groupings()` use
@@ -44,6 +56,11 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `_state.configure(dw_grouping_ref=)` in Python, the global
   `dw_grouping_ref` in Stata). Stata's examples test runs both calls on
   a made-up file frozen at that commit.
+- **The handbook lists the region releases there are** (chapter 33;
+  #538): each release up to 24 December 2026, oldest first, with the
+  commit to pass as `ref`, its tag, and the groupings, groups and
+  memberships `dw_groupings()` returns for it, compared with the
+  release before.
 
 ## v0.19.2 (2026-12-24)
 
