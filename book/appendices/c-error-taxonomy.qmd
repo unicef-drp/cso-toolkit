@@ -291,7 +291,31 @@ Python raises `ValueError` with the same text, indented by two spaces. An empty 
   Fix: add the variables that make a row unique to idvars(), or remove the duplicate rows.
 ```
 
-Stata checks the values as stored, and its `isid` also stops on a key with a missing value; R and Python accept one such row. In an R project conductor, `dw_log_compare()` runs the same check before it compares, so the run goes on and the comparison is recorded as one that could not be checked.
+Stata checks the values as stored, with `dw_isid`'s rule since v0.19.0: one row with a missing key is accepted, as in R and Python, and two with the same missing key are duplicates (#512). In an R project conductor, `dw_log_compare()` runs the same check before it compares, so the run goes on and the comparison is recorded as one that could not be checked.
+
+### A reference that cannot be read (`dw_compare`)
+
+Only a missing reference file is a first deposit, compared with a warning. A reference file that exists but cannot be read stops the comparison, because treating it as a first deposit would report every current row as added ([#320](https://github.com/unicef-drp/cso-toolkit/issues/320)). Before v0.20.0, R and Python treated any reference they could not read as a first deposit. R's message, where `Why` is the reader's own error or what was wrong:
+
+```text
+[cso_toolkit.dw_compare] the reference file exists but cannot be read, so there is nothing to compare against:
+ reference: <path>
+ Why: <the read error; or "it reads with no columns, as an empty (zero-byte) file does."; or "column `<name>` holds text that is not UTF-8 (row <n> is the first).">
+ Only a missing reference is a first deposit.
+ Fix: repair or replace the file, or point `reference` at the deposited one.
+```
+
+Python raises `ValueError` with the same text, indented by two spaces. A current file whose text is not UTF-8 stops R with ``[cso_toolkit.dw_compare] `current` cannot be compared: ...``. Stata, which compares `.dta` files, stops with error 603 on a folder and with `describe`'s error (610 for a zero-byte or damaged file) on a file that does not read as a Stata dataset, for either side:
+
+```text
+[cso_toolkit.dw_compare] reference() exists but cannot be read as a Stata dataset (error 610): <path>
+  Only a missing reference is a first deposit.
+  Fix: repair or replace the file, or point reference() at the right one.
+
+[cso_toolkit.dw_compare] reference() is a folder, not a file, so it cannot be read: <path>
+  Only a missing reference is a first deposit.
+  Fix: point reference() at the .dta file.
+```
 
 ### Frozen-copy / staging integrity (`dw_stage`)
 

@@ -6,6 +6,62 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Migration notes
+
+- **A reference file that cannot be read now stops `dw_compare()`**
+  (#320). Code that passed a path to a deposit that is damaged, empty
+  (zero bytes) or a folder used to get a first-deposit warning and every
+  current row reported as added; it now gets an error. A missing file is
+  still a first deposit. `dw_log_compare()` does not stop: it records
+  the comparison as one that could not be made, as before for a missing
+  deposit.
+- **Comparisons can change verdict** (#320). `"nan"` and `"None"` are
+  text in Python's `dw_compare()`, as in R and Stata, so a value that
+  changed from a blank to `"None"` is now a change. A value that differs
+  only by a no-break space or another Unicode space is now the same in
+  R, as in Python and Stata.
+- **Cells of whitespace only now read as missing** (#320). A column
+  that held such cells as text holds missing values instead, and a
+  number column that `dw_use()` read as text because of one is now a
+  number column. Code that tested for `" "` should test for missing.
+
+### Changed
+
+- **One rule for a cell of whitespace only** (R, Python, Stata; #320,
+  decision D9). `dw_use()` reads a `.csv`, `.tsv` or `.txt` cell of
+  whitespace only as missing, quoted or not, in every column: spaces, a
+  tab, a no-break space or any other character of Unicode's White_Space
+  property, a set each language writes out so that the three agree. A
+  number column with such a cell stays a number column. R kept every
+  such cell but unquoted spaces, Python kept them all and read a number
+  column holding one as text, and Stata kept them in text columns.
+  Passing `na.strings` in R, or `na_values`, `keep_default_na`,
+  `na_filter`, `dtype` or `converters` in Python, keeps them as the
+  reader reads them. Stata's `dw_use` also reads a CSV or TSV as UTF-8,
+  as R and Python do; `import delimited` guessed, and in some sessions
+  read a no-break space as two Latin-1 characters. Parity case
+  `use_whitespace_cell`.
+- **One rule for folding strings in `dw_compare()`** (R, Python, Stata;
+  #320, decision D9). All three trim every Unicode space from a string
+  and read `""`, `"NA"`, `"N/A"`, `"NULL"` and `"."` as one missing
+  value, and nothing else. R trimmed only spaces, tabs and line ends;
+  Python also read `"nan"` and `"None"` as missing, though `"None"` can
+  be a category (a real `NaN` or `None` is still missing). Parity case
+  `compare_fold_spaces`.
+- **Only a missing reference is a first deposit in `dw_compare()`** (R,
+  Python, Stata; #320, decision D9). A reference file that exists but
+  cannot be read stops with the envelope: a folder, a zero-byte or
+  damaged file and, in R, text that is not UTF-8 (Python cannot read
+  such a file). R and Python treated any reference they could not read
+  as a first deposit, so a damaged deposit reported every current row as
+  added. Stata, which stopped with error 601 on a missing reference,
+  compares it as an empty reference with the warning, as R and Python
+  do; it stops with error 603 on a folder and with `describe`'s error on
+  a file that is not a Stata dataset, on either side. The warning now
+  says that no file was found. R's not-found errors from `dw_use()` and
+  `dw_stage()` carry the class `cso_toolkit_not_found`. Parity case
+  `compare_ref_unreadable`.
+
 ## v0.19.4 (2026-12-25)
 
 A patch for `dw_use()`. It refuses the URL of the region release file,
