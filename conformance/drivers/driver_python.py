@@ -1924,6 +1924,51 @@ def region_map_live(cid: str) -> None:
         plain()
 
 
+def region_fetch_commit_check(cid: str) -> None:
+    """The fetch checks the file against its commit (#528), without the network.
+
+    The download and GitHub's answer for the file's git blob id are stand-ins,
+    and one made-up commit is recorded for the session.
+    """
+    d = _fresh(cid).resolve()
+    g = importlib.import_module("cso_toolkit.dw_groupings")
+    data = ("is_latest,unicef_root_code,unicef_aggregate_code,country_iso3,native_aggregate_name,native_country_name,unicef_country_name\n"
+            "True,G,R1,AAA,,,\n" "True,G,R1,BBB,,,\n").encode()
+    answer = {"blob": None}
+
+    def download(ref, dest):
+        Path(dest).write_bytes(data)
+        return True
+
+    def fetch(ref, remote):
+        answer["blob"] = remote
+        path = (d / "_frozen" / "raw.githubusercontent.com" / "unicef-drp"
+                / "Country-and-Region-Metadata-API-DB" / ref / "country_region.csv")
+        r = _refused(lambda: m.dw_groupings(ref=ref, verbose=False))
+        prov = path.parent / (path.name + ".provenance.json")
+        blob = json.loads(prov.read_text(encoding="utf-8")).get("git_blob") if prov.is_file() else None
+        return {**r, "frozen": path.is_file(), "git_blob": blob or ""}
+
+    saved = (g._download, g._remote_blob)
+    g._download, g._remote_blob = download, (lambda ref: answer["blob"])
+    g._RELEASES[_cert_ref("7")] = {
+        "date": "2026-01-01", "sha256": "996f804053e71f56d8d62b673efccd4bd41ce6bb822781da66b109974d9c533e"}
+    plain()
+    try:
+        state.configure(dw_mode="producer", dw_frozen_root=str(d / "_frozen"), dw_grouping_ref=None)
+        out_json({
+            "blob_matches": fetch(_cert_ref("9"), "0c23cfa0c356dc487f36b17370172c1795663f4b"),
+            "blob_differs": fetch(_cert_ref("8"), "0" * 40),
+            "no_blob_recorded_release": fetch(_cert_ref("7"), None),
+            "no_blob_other_commit": fetch(_cert_ref("6"), None),
+        }, cid)
+    finally:
+        g._download, g._remote_blob = saved
+        g._RELEASES.pop(_cert_ref("7"), None)
+        state.configure(dw_frozen_root=None, dw_grouping_ref=None)
+        plain()
+
+
 def regions_append(cid: str) -> None:
     d = _fresh(cid).resolve()
     (d / "_apis" / "wb").mkdir(parents=True)
@@ -2012,6 +2057,7 @@ CASES = {
     "publish_dry_run": publish_dry_run,
     "region_map": region_map,
     "region_map_live": region_map_live,
+    "region_fetch_commit_check": region_fetch_commit_check,
     "regions_append": regions_append,
     "regions_not_a_frame": regions_not_a_frame,
     "mkdir_nested": mkdir_nested,

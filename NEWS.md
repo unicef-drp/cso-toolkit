@@ -6,6 +6,62 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.19.3 (2026-12-25)
+
+A patch for `dw_groupings()`. A release file that R or Python fetch is
+checked against the commit that `ref` names before it is frozen; the
+examples use `WB_INCOME`, which the default release has; and the help
+shows how to pin a release. No argument is added. For a commit whose
+SHA-256 the toolkit does not record, a fetch used to freeze the file
+unchecked; now it stops when the file is not the commit's, or when
+GitHub cannot be asked. For the two releases the toolkit records,
+including the default, nothing changes except that the frozen copy's
+record gains `git_blob` when GitHub answers.
+
+### Fixed
+
+- **The examples of `dw_groupings()` and `dw_aggregate_groupings()` use
+  `WB_INCOME`** (R, Python, Stata). They used `UNICEF_REP_REG_GLOBAL`,
+  which the default region release since v0.19.1 (22 December 2026) does
+  not have, so with the default release those calls stopped with
+  "Unknown grouping(s)". The help pages, the handbook's examples and the
+  hint in the error for a `groupings` that is not a character vector now
+  name `WB_INCOME`, which every release the function reads has, except
+  the release of 28 November 2026. Code that pins the release of 7
+  November 2026 can keep `UNICEF_REP_REG_GLOBAL`.
+- **`dw_groupings()` checks a fetched region release against its
+  commit** (R, Python; #528). A file fetched for a commit whose SHA-256
+  the toolkit does not record used to be frozen unchecked, and later
+  reads were checked only against the hash written at that fetch. Now a
+  fetched file is frozen only when its git blob id, the SHA-1 that names
+  the file in the commit's tree, is the one GitHub gives for
+  `country_region.csv` at the commit that `ref` names; otherwise the
+  call stops and nothing is frozen. The id is written into the
+  `.provenance.json` as `git_blob`. GitHub is asked by three routes: the
+  API without a token, which answers once the repository is public, the
+  GitHub CLI, then a token. While the repository is private, the fetch
+  and the check need the same access. When no route gives the id, a release
+  whose SHA-256 the toolkit records is still checked against it, and
+  any other commit stops, with the ways to give access. No argument is
+  added. Reads of a frozen file do not change, and neither does Stata,
+  which does not fetch. A new parity case, `region_fetch_commit_check`,
+  checks the rules in R and Python; Stata is a registered gap.
+
+### Documentation
+
+- **The help of `dw_groupings()` shows how to pin a release** (R,
+  Python, Stata): the call with `ref`, the full commit hash of the
+  release of 7 November 2026, and the session setting that pins it for
+  every later call (`options(dw.grouping_ref = )` in R,
+  `_state.configure(dw_grouping_ref=)` in Python, the global
+  `dw_grouping_ref` in Stata). Stata's examples test runs both calls on
+  a made-up file frozen at that commit.
+- **The handbook lists the region releases there are** (chapter 33;
+  #538): each release up to 24 December 2026, oldest first, with the
+  commit to pass as `ref`, its tag, and the groupings, groups and
+  memberships `dw_groupings()` returns for it, compared with the
+  release before.
+
 ## v0.19.2 (2026-12-24)
 
 Two options for the indicator register, both in R: the folders the

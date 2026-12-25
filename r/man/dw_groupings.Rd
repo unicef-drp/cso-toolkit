@@ -15,7 +15,7 @@ dw_groupings(
 }
 \arguments{
 \item{groupings}{Character vector of grouping codes to keep (for
-example `"UNICEF_REP_REG_GLOBAL"`), or `NULL` (default) for every
+example `"WB_INCOME"`), or `NULL` (default) for every
 grouping.}
 
 \item{ref}{Character.  Full commit hash (40 hexadecimal characters) of
@@ -71,9 +71,16 @@ frozen remote file (as [dw_use()] with a URL): reviewer mode alone
 forbids it, and `dw_apis_allowed` is not consulted.  Keep the frozen
 folder out of git in a public repository; the project templates do.
 
+A fetched file is checked against its commit before it is frozen: its
+git blob id, the SHA-1 that names the file in the commit's tree, must be
+the one GitHub gives for `country_region.csv` at that commit, and it is
+written into the provenance record as `git_blob`.  When no route gives
+that id, a release whose SHA-256 the toolkit records is still checked
+against it, and any other commit stops, with nothing frozen.
+
 Only current memberships are kept (`is_latest`), and only rows with a
 group code and an ISO3 code; a member the release lists without an
-ISO3 code is left out (the default release has 77 such rows, and the
+ISO3 code is left out (the default release has 78 such rows, and the
 first rule below fills one).  A grouping is the release's
 `unicef_root_code` and a group its `unicef_aggregate_code`.  In the
 default release no group code belongs to two groupings.  A country can
@@ -130,8 +137,15 @@ rm(dw_frozen_root)
 \dontrun{
 # With the default release
 map <- dw_groupings()                              # every grouping
-unicef <- dw_groupings("UNICEF_REP_REG_GLOBAL")    # one grouping
+income <- dw_groupings("WB_INCOME")                # one grouping
 as_released <- dw_groupings(derive = FALSE)        # without the derived rows
+
+# With a release pinned by its full commit hash, here the release of
+# 7 November 2026 (the default before v0.19.1): the groups stay the same
+# when the toolkit's default moves
+nov <- "efc7276f0592ef857caa4b2abd4cea10ff0d8c7f"
+income_nov <- dw_groupings("WB_INCOME", ref = nov)
+options(dw.grouping_ref = nov)                     # or for every later call
 }
 }
 \seealso{

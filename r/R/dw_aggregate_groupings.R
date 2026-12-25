@@ -74,7 +74,7 @@
 #' @param method Character.  Aggregation method forwarded to
 #'   [dw_aggregate_data_v2()].  Default `"weighted_mean"`.
 #' @param groupings Character vector of grouping codes to aggregate to
-#'   (for example `"UNICEF_REP_REG_GLOBAL"`), or `NULL` (default) for
+#'   (for example `"WB_INCOME"`), or `NULL` (default) for
 #'   every grouping of the release.  See [dw_groupings()].
 #' @param by Character vector.  Columns of `data` that survive the
 #'   aggregate inside each group (typically `INDICATOR` and
@@ -125,8 +125,8 @@
 #' # With the default release and World Bank population weights
 #' national <- dw_use(name = "dw_ed_edu.csv", sector = "ed", kind = "wrk")
 #' enriched <- dw_aggregate_groupings(national, value = "OBS_VALUE")
-#' unicef <- dw_aggregate_groupings(national, value = "OBS_VALUE",
-#'                                  groupings = "UNICEF_REP_REG_GLOBAL")
+#' income <- dw_aggregate_groupings(national, value = "OBS_VALUE",
+#'                                  groupings = "WB_INCOME")
 #' }
 #' @seealso [dw_groupings()] (the map of groups and countries); [dw_pop()]
 #'   (population denominators); [dw_aggregate_data_v2()] (the underlying
@@ -154,7 +154,7 @@ dw_aggregate_groupings <- function(data,
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (!is.null(groupings) &&
 	    (!is.character(groupings) || length(groupings) == 0L || anyNA(groupings))) {
-		stop("[cso_toolkit.dw_aggregate_groupings] `groupings` must be a character vector of grouping codes, or NULL.\n  Fix: pass, for example, groupings = \"UNICEF_REP_REG_GLOBAL\", or leave it out for every grouping.",
+		stop("[cso_toolkit.dw_aggregate_groupings] `groupings` must be a character vector of grouping codes, or NULL.\n  Fix: pass, for example, groupings = \"WB_INCOME\", or leave it out for every grouping.",
 		     call. = FALSE)
 	}
 	refresh_metadata <- .dw_grouping_flag(refresh_metadata, "refresh_metadata", fn = "dw_aggregate_groupings")
@@ -387,11 +387,11 @@ if (!exists(".dw_deprecate_once", mode = "function", inherits = FALSE)) {
 #'
 #' # Old name: still works, and warns once a session
 #' out <- dw_regions(national, value = "OBS_VALUE",
-#'                   taxonomy = "UNICEF_REP_REG_GLOBAL")
+#'                   taxonomy = "WB_INCOME")
 #'
 #' # The call to write instead
 #' out <- dw_aggregate_groupings(national, value = "OBS_VALUE",
-#'                               groupings = "UNICEF_REP_REG_GLOBAL")
+#'                               groupings = "WB_INCOME")
 #' }
 #' @export
 dw_regions <- function(data,

@@ -40,6 +40,7 @@
 | `provenance_diff_status` | json | dw_provenance_diff tells first run, reproduced, output changed, inputs changed and no input record apart | checked | checked | checked |
 | `provenance_sidecar` | json | dw_save writes a sidecar with the shared keys, and its sha256 is the file's | checked | checked | checked |
 | `publish_dry_run` | json | dw_publish builds the Helix payload for an existing file without submitting it, and refuses with the envelope reviewer mode, missing, empty or vector arguments, a missing file, a folder, another endpoint and a live submission | checked | checked | checked |
+| `region_fetch_commit_check` | json | dw_groupings checks a fetched release file against its commit before freezing it: a file whose git blob id is the one GitHub gives for the commit is frozen with the id in its provenance record; one whose id differs is refused; with no id from GitHub, a recorded release is checked against its SHA-256 and frozen, and any other commit is refused | checked | checked | gap |
 | `region_map` | json | dw_groupings returns one row per current group and country of the frozen release file, fills the three gaps by rule and marks them, gives each country its UNICEF name, keeps the groupings asked for, and refuses bad input with the envelope | checked | checked | checked |
 | `region_map_live` | values | dw_groupings fetches the toolkit's default region release from GitHub, checks it against its recorded SHA-256, and returns the same full table in R, Python and Stata | checked | checked | checked |
 | `regions_append` | json | dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the cached World Bank population, warns with the envelope about countries in no group, and refuses bad input with the envelope | checked | checked | checked |
@@ -70,7 +71,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-67 cases: 189 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
+68 cases: 191 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
@@ -81,6 +82,7 @@ Gaps:
 - `indicator_register_seed`, Stata: The seed (#500) is built in R first, with the indicator register; Stata follows with the register's Stata port. (#462)
 - `log_records`, Python: The run-record helpers are ported from DW-Production's R project profile first; Python follows after the DW-Production pilot, with dw_run(). (#462)
 - `log_records`, Stata: The run-record helpers are ported from DW-Production's R project profile first; Stata follows after Python. (#462)
+- `region_fetch_commit_check`, Stata: Stata does not fetch the release file: it reads only a frozen file, which R or Python fetch, check against its commit and deposit with its provenance record. (#528)
 - `regions_not_a_frame`, Stata: Stata works on the data in memory, which is always a dataset, so there is no argument that could be something else. (coverage matrix)
 - `regions_old_name`, Python: dw_regions is a deprecated name kept in R only; Python never had it and has dw_aggregate_groupings. (#363)
 - `regions_old_name`, Stata: dw_regions is a deprecated name kept in R only. (#363)

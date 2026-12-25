@@ -1,6 +1,6 @@
 #-------------------------------------------------------------------
 # 00_functions/dw_io.R
-# Toolkit version: 0.19.2
+# Toolkit version: 0.19.3
 # Purpose: Uniform read/write helpers for DW-Production R scripts.
 # Auto-dispatch by file extension; supports every IO form the
 # sector scripts currently use; enforces the reviewer/producer
@@ -551,7 +551,7 @@ dw_is_canonical <- function(path, debug = NULL) {
 #' rely on a v0.4.0+ contract (e.g. network-first reviewer reads,
 #' mirror-to-both producer writes).
 #'
-#' @return Character. Currently `"0.19.2"`.
+#' @return Character. Currently `"0.19.3"`.
 #'
 #' @examples
 #' if (utils::compareVersion(dw_toolkit_version(), "0.4.0") < 0) {
@@ -566,8 +566,8 @@ dw_is_canonical <- function(path, debug = NULL) {
 #'   See [dw_verbosity()].
 #' @export
 dw_toolkit_version <- function(debug = NULL) {
-	.dw_dbg("dw_toolkit_version", "vendored tag = 0.19.2", d = .dw_d(debug))
-	"0.19.2"
+	.dw_dbg("dw_toolkit_version", "vendored tag = 0.19.3", d = .dw_d(debug))
+	"0.19.3"
 }
 
 # ============================================================================
@@ -2499,9 +2499,11 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 
 #' Write a `.provenance.json` sidecar for a frozen remote file
 #'
+#' `extra`: a named list of fields written after `sha256`, such as the
+#' `git_blob` of a region release checked against its commit.
 #' @keywords internal
 #' @noRd
-.write_remote_provenance <- function(url, frozen_path) {
+.write_remote_provenance <- function(url, frozen_path, extra = NULL) {
 	.require("digest")
 	.require("jsonlite")
 	prov <- list(
@@ -2512,6 +2514,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 		fetched_by = .dw_current_user(),
 		dw_mode = .try_get("dw_mode") %||% "unknown"
 	)
+	if (length(extra) > 0) prov <- append(prov, extra, after = 2L)
 	sidecar <- paste0(frozen_path, ".provenance.json")
 	tryCatch(
 		jsonlite::write_json(prov, sidecar, auto_unbox = TRUE, pretty = TRUE),
