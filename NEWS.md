@@ -89,6 +89,17 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   rule. Stata's `report()` file used to be a shorter summary with the two
   paths; with `diagnose`, the profile is now written beside the report,
   as `<report>_profile.txt`, and no longer inside it.
+- **`dw_run()` writes the detailed report of a comparison** (R).
+  `report: true` in a `compare:` entry of the run plan, or in a
+  per-indicator entry with a `reference`, writes
+  `<label>_compare.md`, with the rows that differ in CSV files beside
+  it, into the folder `compare` beside the run log, under the output's
+  own folder. `unit_col`, `base_units`, `group_col`, `level_names` and
+  `max_lines` are the report's settings; `base_units_pattern` gives a
+  regular expression in place of the codes, such as `"^[A-Z]{3}$"`.
+  `dw_log_compare()` has the same settings, with `report_to` for the
+  folder, and its record of a comparison then has `report`, the path of
+  the file. The plan is checked before anything runs.
 - **`dw_apply_time_window()` keeps the latest row of each series with
   `by`** (R, Python, Stata; #456). With `by = c("INDICATOR", "SEX")`
   (Python `by=["INDICATOR", "SEX"]`, Stata `by(INDICATOR SEX)`), the
