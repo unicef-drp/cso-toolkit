@@ -211,6 +211,17 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   hasher worked, still passes on `datasignature`, as before.
   Repositories scaffolded earlier keep the old check until
   `tools/check.R` is copied again.
+- **`contract-audit` names the Python and Stata files it does not
+  read** (templates; #571). The check runs R's `dw_test_scripts()`,
+  which reads `.R` files only, and printed PASS over a folder of `.py`,
+  `.do` or `.ado` files it had never read. The scaffolders write the
+  same `tools/check.R` whichever language runs them, so a Python or
+  Stata repository passed the audit unread. Those files are now listed
+  in a WARN, with the commands that audit them by hand
+  (`cso_toolkit.dw_test_scripts()`, Stata's `dw_test_scripts`); the
+  vendored folder is skipped as before. A WARN does not fail the run,
+  so a repository that passed still passes. Running the Python and
+  Stata auditors from the check is #569.
 
 ## v0.19.4 (2026-12-25)
 

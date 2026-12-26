@@ -367,6 +367,17 @@ check[["contract-audit"]] <- function(name) {
   hits <- do.call(rbind, lapply(paths, function(p) {
     get("dw_test_scripts", globalenv())(p, ignore_dirs = ign, verbose = FALSE)
   }))
+  # The audit reads .R files only. Python and Stata files under AUDIT_PATHS
+  # are named, so that a PASS never stands for code nobody read.
+  other <- unlist(lapply(paths, list.files, pattern = "\\.(py|do|ado)$", recursive = TRUE,
+                         full.names = TRUE, ignore.case = TRUE))
+  other <- other[!vapply(strsplit(other, "/", fixed = TRUE), function(s) any(s %in% ign), logical(1))]
+  unread <- if (length(other)) {
+    c(sprintf("%d Python or Stata file(s) not audited: this audit reads .R files only", length(other)),
+      paste0("  ", utils::head(other, 20)),
+      if (length(other) > 20) sprintf("  ... and %d more", length(other) - 20))
+  }
+  unread_fix <- "audit Python files with cso_toolkit.dw_test_scripts(\"<folder>\") and Stata files with dw_test_scripts \"<folder>\"."
   if (!is.null(hits) && nrow(hits) > 0) {
     cols <- intersect(c("file", "line", "rule"), names(hits))
     detail <- apply(hits[, cols, drop = FALSE], 1, paste, collapse = "  ")
@@ -374,9 +385,14 @@ check[["contract-audit"]] <- function(name) {
       detail <- c(sprintf("%d violation(s); AUDIT_MODE = \"advisory\", so the run does not fail", nrow(hits)),
                   detail)
     }
-    report(if (identical(mode, "advisory")) "WARN" else "FAIL", name, detail,
+    report(if (identical(mode, "advisory")) "WARN" else "FAIL", name, c(detail, unread),
            why = "raw IO and HTTP calls bypass the dw_* wrappers, so they leave no provenance and ignore reviewer mode.",
-           fix = "route the call through the dw_* wrapper the rule names, or mark a documented exception with `# cso-allow: <rule>` (handbook chapter 'Checks and CI').")
+           fix = c("route the call through the dw_* wrapper the rule names, or mark a documented exception with `# cso-allow: <rule>` (handbook chapter 'Checks and CI').",
+                   if (length(other)) unread_fix))
+  } else if (length(other)) {
+    report("WARN", name, c(sprintf("dw_test_scripts(): no violations in the .R files of %s", paste(paths, collapse = ", ")), unread),
+           why = "raw IO and HTTP calls in those files go unchecked: they bypass the dw_* wrappers, leave no provenance and ignore reviewer mode.",
+           fix = unread_fix)
   } else {
     report("PASS", name, sprintf("dw_test_scripts(): no violations in %s", paste(paths, collapse = ", ")))
   }

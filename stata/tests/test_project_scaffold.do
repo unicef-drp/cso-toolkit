@@ -186,6 +186,9 @@ assert `ok'
 local stata_sidecar `""datasignature"); hash_key <- "sha256""'
 mata: st_local("ok", strofreal(strpos(_t_get("`os'/tools/check.R"), st_local("stata_sidecar")) > 0))
 assert `ok'
+* contract-audit names the .py, .do and .ado files it does not read (#571).
+mata: st_local("ok", strofreal(strpos(_t_get("`os'/tools/check.R"), "Python or Stata file(s) not audited: this audit reads .R files only") > 0))
+assert `ok'
 * The research kind: advisory audit, its own source folders, the title.
 local rs "`d'/paper"
 create_research_project "`rs'", collaboration(multi-producer)
