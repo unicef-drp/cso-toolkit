@@ -482,6 +482,7 @@
       "vintage = NULL",
       "allow_canonical_write = FALSE",
       "takeover = FALSE",
+      "review = TRUE",
       "verbose = NULL",
       "debug = NULL",
       "..."

@@ -1455,7 +1455,14 @@ dw_save <- function(x,
 	# A sandbox write only: with allow_canonical_write the file written is
 	# the deposit itself. Never stops the save.
 	if (is_reviewer && !is_canon && isTRUE(review)) {
-		.dw_review_after_save(path, x, isid, v, d)
+		if (exists(".dw_review_after_save", mode = "function")) {
+			.dw_review_after_save(path, x, isid, v, d)
+		} else if (!isTRUE(getOption("dw.review_missing_said"))) {
+			# A project that vendors dw_io.R without dw_review.R: say so once.
+			options(dw.review_missing_said = TRUE)
+			.dw_msg("dw_save", "the reviewer's check against the deposit is skipped: dw_review.R is not sourced. ",
+			        "Vendor it beside dw_io.R, or pass review = FALSE.", v = TRUE)
+		}
 	}
 
 	# === Producer-mode redundant mirror writes (v0.4.0) ===

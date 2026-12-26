@@ -87,8 +87,13 @@
 	target <- .dw_review_target(path)
 	if (is.null(target) || !requireNamespace("digest", quietly = TRUE)) return(NULL)
 	ref <- target$ref
-	side <- function(p) tryCatch(suppressMessages(dw_provenance_read(p, verbose = FALSE, debug = FALSE)),
-	                             error = function(e) NULL)
+	# The provenance record beside a file. Read here, not with
+	# dw_provenance_read(), so that this file needs only zzz.R and dw_io.R.
+	side <- function(p) {
+		f <- paste0(p, ".provenance.json")
+		if (!file.exists(f) || !requireNamespace("jsonlite", quietly = TRUE)) return(NULL)
+		tryCatch(jsonlite::read_json(f, simplifyVector = TRUE), error = function(e) NULL)
+	}
 	own <- side(path)
 	cur_sha <- .dw_review_str(own$sha256)
 	if (is.na(cur_sha)) cur_sha <- .dw_sha256_file(path)
@@ -315,7 +320,8 @@
 			line <- .dw_review_line(rec)
 			# What reproduces is said like the rest of dw_save(); what does not is said always.
 			if (rec$status %in% c("same", "same rows", "not deposited")) .dw_msg("dw_save", line, v = v)
-			else .dw_log_lines("dw_save", line)
+			else if (exists(".dw_log_lines", mode = "function")) .dw_log_lines("dw_save", line)
+			else .dw_msg("dw_save", line, v = TRUE)
 			dir <- .dw_review_dir()
 			if (!is.null(dir)) .dw_review_write(dir, rec)
 		}

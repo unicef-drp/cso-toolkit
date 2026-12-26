@@ -72,6 +72,21 @@
   "dw_publish.R" = quote(dw_publish(path = file.path(W, "obs.csv"), indicator = "X", vintage = "2025",
                                     sector = "tst", dry_run = TRUE, verbose = FALSE)),
   "dw_require_no_api.R" = quote(dw_require_no_api(context = "a test")),
+  # A reviewer's sandbox beside the deposit, the same file in each: the
+  # check finds the deposited file the same and writes the review file.
+  "dw_review.R" = quote({
+    old <- get("teamsWrkData", envir = globalenv())
+    assign("teamsWrkData", file.path(W, "box"), envir = globalenv())
+    tryCatch({
+      for (f in file.path(W, c("box", "wrk"), "tst", "a.csv")) {
+        dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+        writeLines(c("a,b", "1,2"), f)
+      }
+      r <- .dw_review_check(file.path(W, "box", "tst", "a.csv"))
+      .dw_review_write(file.path(W, "review"), r)
+      stopifnot(identical(r$status, "same"), file.exists(file.path(W, "review", "tst.yml")))
+    }, finally = assign("teamsWrkData", old, envir = globalenv()))
+  }),
   "generate_markdown_report.R" = quote(dw_generate_markdown_report(
     file.path(W, "obs.csv"), "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE",
     output_path = file.path(W, "report.md"), verbose = FALSE)),
