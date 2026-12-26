@@ -73,17 +73,22 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 ### Added
 
 - **`dw_compare()` writes a detailed report of the differences** (R,
-  Python; Stata to follow). `report = TRUE` (Python `report=True`) adds
-  `report` to the result: the counts, the columns that differ, and the
-  changes of each numeric column by size. With `unit_col`, a key column
-  such as the area, it lists every unit with a changed, added or removed
-  row, with the number of rows and the median and largest relative
-  change; `base_units` splits the units into two levels, such as
-  countries and aggregates, and `group_col` breaks each unit down by a
-  second key column, such as the indicator. With `write_report_to` the
-  report is written as `<label>_compare.md`. R and Python write the same
-  bytes for the same data: the file holds no date, path or user name,
-  and percentages are rounded by one stated rule.
+  Python, Stata). `report = TRUE` (Python `report=True`) adds `report`
+  to the result: the counts, the columns that differ, and the changes of
+  each numeric column by size. With `unit_col`, a key column such as the
+  area, it lists every unit with a changed, added or removed row, with
+  the number of rows and the median and largest relative change;
+  `base_units` splits the units into two levels, such as countries and
+  aggregates, and `group_col` breaks each unit down by a second key
+  column, such as the indicator. With `write_report_to` the report is
+  written as `<label>_compare.md`. In Stata, `dw_compare, report()`
+  writes it, with `unitvar()`, `baseunits()`, `groupvar()`,
+  `levelnames()` and `maxlines()`. The three languages write the same
+  bytes for the same data (parity case `compare_report`): the file holds
+  no date, path or user name, and percentages are rounded by one stated
+  rule. Stata's `report()` file used to be a shorter summary with the two
+  paths; with `diagnose`, the profile is now written beside the report,
+  as `<report>_profile.txt`, and no longer inside it.
 - **`dw_apply_time_window()` keeps the latest row of each series with
   `by`** (R, Python, Stata; #456). With `by = c("INDICATOR", "SEX")`
   (Python `by=["INDICATOR", "SEX"]`, Stata `by(INDICATOR SEX)`), the

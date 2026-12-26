@@ -463,7 +463,7 @@ The languages differ in four ways:
 - **Arguments.** R and Python take `value_cols` and `numeric_value_cols`; Stata takes `valuevars()` and decides numeric or string comparison from each variable's storage type.
 - **Tolerance.** The default is `1e-5` in R and Python and `1e-8` in Stata, so set `tol` explicitly when it matters. R and Python apply it only to the columns named in `numeric_value_cols` (the others are compared as strings), Stata to every numeric variable.
 - **Key columns.** R and Python trim and fold the `by` columns as they do the value columns, so `" AGO"` and `"AGO"`, or `"NA"` and `""`, are one key. Stata merges on the `idvars()` values as stored, so the same pair is one added and one removed row. The uniqueness check follows the same rule: in R and Python, `" AGO"` and `"AGO"` in one file are a repeated key. Stata checks the stored values with `dw_isid`. All three accept one row with a missing key on each side and match the two; two rows with the same missing key are duplicates.
-- **Output.** Stata prints a console summary and, with `report()`, writes a short Markdown file of row counts and per-column change counts, sized for a publication-gate check. Its `r(n_changed_rows)` is R's and Python's changed-row count; `r(n_changed)` counts the changed cells.
+- **Output.** R and Python return the added, removed and changed rows as data frames. Stata returns no rows: it prints a console summary and returns the counts in `r()`. Its `r(n_changed_rows)` is R's and Python's changed-row count; `r(n_changed)` counts the changed cells. The detailed report (below) is the same file in the three languages.
 
 Before v0.20.0, R trimmed only spaces, tabs and line ends, so a no-break space made two values differ, and Python also read `"nan"` and `"None"` as missing, though `"None"` can be a category. Parity cases `compare_fold_strings` and `compare_fold_spaces` check the rule.
 
@@ -489,6 +489,59 @@ dw_compare, current("result.dta") reference("canonical.dta") ///
 matrix list r(diag_magnitude)   // abs_/rel_ q50, q90, q99, max per numeric column
 display "`r(diag_columns)'"      // the value columns that differ, most first
 ```
+
+**The detailed report: which units moved, and by how much.** A count of changed rows does not say whether the countries' own numbers moved or only the aggregates built from them. `report = TRUE` (Stata: `report()`) adds a report in Markdown with four parts: the counts of rows (in the reference, in the current data, same, changed, added, removed); the columns that differ; the changes of each numeric column by size, relative to the reference value (under 0.01%, 0.01% to 0.1%, 0.1% to 1%, 1% to 10%, 10% and over, and not measured where the reference is 0 or missing); and, when you name the column that holds the unit, every unit with a changed, added or removed row, with its number of rows and its median and largest change. Give the codes of the base units, such as the countries, and the report splits the units into two levels and gives the counts for each; give a second key column, such as the indicator, and it adds a table of the units by that column.
+
+::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+cmp <- dw_compare(current, reference, by = key, numeric_value_cols = "OBS_VALUE",
+                  label = "dw_ed_edu", report = TRUE,
+                  unit_col = "REF_AREA", base_units = countries,   # the country codes
+                  group_col = "INDICATOR", level_names = c("countries", "aggregates"),
+                  write_report_to = file.path(tempdir(), "ed_compare"))
+cmp$report$levels    # one row per level: units, same, changed, added, removed
+cmp$report$cells     # one row per unit, status and indicator
+cat(cmp$report$text, sep = "\n")
+```
+#### Python {.unnumbered .unlisted}
+```python
+cmp = dw_compare(current, reference, by=key, numeric_value_cols=["OBS_VALUE"],
+                 label="dw_ed_edu", report=True,
+                 unit_col="REF_AREA", base_units=countries,
+                 group_col="INDICATOR", level_names=("countries", "aggregates"),
+                 write_report_to=out_dir)
+cmp["report"]["levels"]
+cmp["report"]["cells"]
+```
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_compare , current("dw_ed_edu.dta") reference("ref_dw_ed_edu.dta") ///
+    idvars(REF_AREA INDICATOR TIME_PERIOD) tol(0.00001) label("dw_ed_edu") ///
+    report("ed_compare/dw_ed_edu_compare.md") unitvar(REF_AREA) ///
+    baseunits($countries) groupvar(INDICATOR) levelnames(countries aggregates)
+```
+:::
+
+With `write_report_to`, R and Python write the report as `<label>_compare.md`, and the table of units as `<label>_by_unit.csv`; Stata writes the report to the path in `report()`. Part of a report reads:
+
+```markdown
+## Levels
+
+| Level | Units in the reference | Units in the current data | Same | Changed | Added | Removed |
+|---|---:|---:|---:|---:|---:|---:|
+| countries | 3 | 4 | 5 | 2 | 2 | 1 |
+| aggregates | 3 | 3 | 0 | 5 | 3 | 3 |
+
+## Aggregates that differ
+
+| REF_AREA | Status | Rows | Median change | Largest change |
+|---|---|---:|---:|---:|
+| REG_NEW | added | 2 |  |  |
+| REG_ONE | changed | 3 | 4.00% | 10.0% |
+```
+
+The three languages write the same file, byte for byte, for the same data (parity case `compare_report`). The file holds no date, path or user name, so two runs on the same data give the same file, and a difference between two reports is a difference in the data. The changes listed for a unit are those of the first numeric column. A table of units shows at most `max_lines` lines (Stata: `maxlines()`; 1,000 by default) and says so when it is cut; `report$cells` and the CSV file keep every line. The report describes a comparison: keep it with the run's other outputs, not in the repository.
 
 **Never compare a file with itself.** In reviewer mode `dw_use` reads a sandbox path network-first from the canonical deposit, so `dw_compare(sandbox_path, canonical_path)` would read the deposit on both sides and report a false "0 changed". When both arguments resolve to the same file, `dw_compare` stops with an envelope (#111); Stata compares the literal paths. Pass the new output as an in-memory data frame instead.
 
