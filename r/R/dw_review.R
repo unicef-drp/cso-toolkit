@@ -23,7 +23,7 @@
 # producer (from the deposit's record) and the reviewer (the user of the
 # session) of each file.
 #
-# R only for now; the Python and Stata dw_save() do not make the check yet.
+# R and Python (dw_review.py) for now; Stata's dw_save does not make the check yet.
 # ============================================================================
 
 .dw_review_statuses <- c("same", "same rows", "differs", "not deposited", "not checked")

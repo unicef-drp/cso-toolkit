@@ -912,6 +912,7 @@
       "vintage=None",
       "allow_canonical_write=False",
       "takeover=False",
+      "review=True",
       "**kwargs"
     ],
     "dw_set_collaboration": [
