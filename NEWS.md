@@ -89,6 +89,18 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   rule. Stata's `report()` file used to be a shorter summary with the two
   paths; with `diagnose`, the profile is now written beside the report,
   as `<report>_profile.txt`, and no longer inside it.
+- **`dw_run()` can keep one log per run, by sector** (R). When the
+  project profile sets `dw_run_log_dir` to a folder, a run no longer
+  replaces the log of the run before it: it writes
+  `<dw_run_log_dir>/<sector>/dw_run_<sector>_<date>_<time>.txt`, named for
+  the time the run began, or `<dw_run_log_dir>/_all/dw_run_all_<date>_<time>.txt`
+  when it runs more than one sector. A relative folder is taken from the
+  repository root. `log_file` still names another file, and `FALSE` still
+  writes none. A setting that is not one folder name stops the call before
+  anything runs. Without the setting nothing changes: the log is
+  `logs/dw_run_<branch>_<user>.txt`. The detailed reports of a run's
+  comparisons stay in the folder `compare` beside its log, so they are in
+  the sector's folder too; each run replaces them.
 - **`dw_run()` writes the detailed report of a comparison** (R).
   `report: true` in a `compare:` entry of the run plan, or in a
   per-indicator entry with a `reference`, writes
