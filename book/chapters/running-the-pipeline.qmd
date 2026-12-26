@@ -72,13 +72,13 @@ A sector runs its `setup`, `steps` and `indicators`, then each domain in order, 
 
 ```yaml
     compare:
-      - {output: dm/dw_dm.csv, reference: canonical, by: [REF_AREA, INDICATOR, TIME_PERIOD],
+      - {output: gn/dw_gn.csv, reference: canonical, by: [REF_AREA, INDICATOR, TIME_PERIOD],
          numeric_value_cols: [OBS_VALUE],
          report: true, unit_col: REF_AREA, base_units_pattern: "^[A-Z]{3}$",
          group_col: INDICATOR, level_names: [countries, aggregates]}
 ```
 
-`dw_run()` then writes the detailed report of `dw_compare()` (chapter "The IO contract") as `<label>_compare.md`, with the rows that differ in CSV files beside it. The files go into the folder `compare` beside the run log, under the output's own folder: `logs/compare/dm/dw_dm.csv_compare.md` here. The run log and the run's record name the file. `base_units` lists the codes of the base units, such as the countries; `base_units_pattern` gives a regular expression in its place, and the units whose code it matches are the base units. The report says, for each level, how many units and rows are the same, changed, added and removed, so a reader sees at once whether the countries' own numbers moved or only the aggregates. It is written on every run, also when nothing differs, so the folder never holds the report of an earlier run. The folder of the run log is not for committing: keep it out of the repository's tracked files.
+`dw_run()` then writes the detailed report of `dw_compare()` (chapter "The IO contract") as `<label>_compare.md`, with the rows that differ in CSV files beside it. The files go into the folder `compare` beside the run log, under the output's own folder: `logs/compare/gn/dw_gn.csv_compare.md` here. The run log and the run's record name the file. `base_units` lists the codes of the base units, such as the countries; `base_units_pattern` gives a regular expression in its place, and the units whose code it matches are the base units. The report says, for each level, how many units and rows are the same, changed, added and removed, so a reader sees at once whether the countries' own numbers moved or only the aggregates. It is written on every run, also when nothing differs, so the folder never holds the report of an earlier run. The folder of the run log is not for committing: keep it out of the repository's tracked files.
 
 A node may also say `selects: indicators`. Its steps then read `dw_run_indicators()` and keep only the codes asked for, so the codes those steps make can be selected one or several at a time. A node that does not say so can still be run whole, by sector or by domain.
 
