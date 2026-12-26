@@ -8,14 +8,14 @@ clear all
 run "stata/src/dw_load_config.ado"
 run "stata/src/dw_map_drive.ado"
 
-* 1. explicit letter + unc, dryrun -> no config needed. force keeps the test
+* SMOKE-01. explicit letter + unc, dryrun -> no config needed. force keeps the test
 *    machine-independent (dryrun never executes, so nothing is mapped).
 dw_map_drive, letter(Y:) unc(\\host\share) dryrun force
 assert "`r(status)'"=="dryrun"
 assert "`r(letter)'"=="Y:"
 assert `"`r(unc)'"'=="\\host\share"
 
-* 2. config-driven dryrun: picks up dwZDrive + dwZDriveUNC via dw_load_config
+* DET-01. config-driven dryrun: picks up dwZDrive + dwZDriveUNC via dw_load_config
 tempfile cfg
 tempname fh
 file open `fh' using "`cfg'", write text replace
@@ -30,7 +30,7 @@ assert "`r(status)'"=="dryrun"
 assert "`r(letter)'"=="Z:"
 assert `"`r(unc)'"'=="\\srv\dwshare"
 
-* 3. no share configured -> envelope-shaped error 198
+* ERR-01. no share configured -> envelope-shaped error 198
 tempfile cfg2
 file open `fh' using "`cfg2'", write text replace
 file write `fh' "dw_mode: reviewer" _n

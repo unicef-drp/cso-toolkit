@@ -61,29 +61,29 @@ end
 
 global dw_mode "reviewer"
 
-* 1. every canonical root, and a folder below it
+* ERR-01. every canonical root, and a folder below it
 _expect 459 "`d'/can_wrk"
 _expect 459 "`d'/can_wrk/sub"
 _expect 459 "`d'/can_raw"
 _expect 459 "`d'/teams/x"
 _expect 459 "`d'/z/y"
 
-* 2. backslashes in the path, or a trailing slash, change nothing
+* ERR-02. backslashes in the path, or a trailing slash, change nothing
 _expect 459 `"`=subinstr("`d'/can_wrk/sub", "/", "\", .)'"'
 _expect 459 "`d'/can_wrk/sub/"
 
-* 3. letter case does not matter on Windows, where paths ignore it
+* ERR-03. letter case does not matter on Windows, where paths ignore it
 if "`c(os)'" == "Windows" _expect 459 `"`=upper("`d'/can_wrk/sub")'"'
 
-* 4. the OneDrive-synced Teams library
+* ERR-04. the OneDrive-synced Teams library
 _expect 459 "`od'/wrk"
 
-* 4b. "." and ".." are resolved before comparing (Copilot, #287)
+* ERR-04b. "." and ".." are resolved before comparing (Copilot, #287)
 _expect 459 "`d'/sandbox/../can_wrk/sub"
 _expect 459 "`d'/can_wrk/./sub"
 _expect 0 "`d'/can_wrk/../sandbox"
 
-* 4c. a relative root and a relative path are both read from the working
+* ERR-04c. a relative root and a relative path are both read from the working
 *     folder (Copilot, #287)
 local here = c(pwd)
 quietly cd "`d'"
@@ -94,14 +94,14 @@ _expect 0 "sandbox"
 global teamsWrkDataCanonical "`d'/can_wrk"
 quietly cd "`here'"
 
-* 5. a sibling whose name starts with a root's name is not under it
+* EDGE-01. a sibling whose name starts with a root's name is not under it
 _expect 0 "`d'/can_wrk-canary"
 
-* 6. the sandbox is writable, and allow_canonical_write lets a write through
+* DET-01. the sandbox is writable, and allow_canonical_write lets a write through
 _expect 0 "`d'/sandbox"
 _expect 0 "`d'/can_wrk/sub" allow_canonical_write
 
-* 7. outside reviewer mode the guard does not apply
+* DET-02. outside reviewer mode the guard does not apply
 global dw_mode ""
 _expect 0 "`d'/can_wrk/sub"
 

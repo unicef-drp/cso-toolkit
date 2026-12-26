@@ -62,7 +62,7 @@ string scalar _t_get(string scalar f)
 end
 
 *------------------------------------------------------------------
-* 1. dw_profile_create: the file, its refusal, replace, the sentinel
+* DET-01. dw_profile_create: the file, its refusal, replace, the sentinel
 *------------------------------------------------------------------
 dw_profile_create certproj, outputpath("`d'/repo")
 local p "`r(path)'"
@@ -81,7 +81,7 @@ mata: st_local("ok", strofreal(strpos(_t_get(st_local("p2")), "global profile_My
 assert `ok'
 
 *------------------------------------------------------------------
-* 2. The generated profile runs, against a synthetic config
+* DET-02. The generated profile runs, against a synthetic config
 *------------------------------------------------------------------
 mata: _t_put(st_local("d") + "/user_config.yml", "tester:" + char(10) + "  dw_mode: " + char(34) + "producer" + char(34) + char(10))
 mata: _t_put(st_local("d") + "/repo/run_profile.do", subinstr(_t_get(st_local("p")), "dw_load_config, project(", "dw_load_config, filepath(" + char(34) + st_local("d") + "/user_config.yml" + char(34) + ") user(tester) project("))
@@ -99,7 +99,7 @@ foreach g in profile_certproj dw_mode dw_apis_allowed repo_name rootFolder proje
 }
 
 *------------------------------------------------------------------
-* 3. dw_profile_review: the generated profile, the variants, the globals
+* DET-03. dw_profile_review: the generated profile, the variants, the globals
 *------------------------------------------------------------------
 dw_profile_review "`p'"
 assert r(n) == 10 & r(nfail) == 0 & r(nwarn) == 1
@@ -130,6 +130,7 @@ assert "`r(status9)'" == "warn" & strpos("`r(detail9)'", "cannot be read") > 0
 foreach g in dw_collaboration_model dw_project_file dw_session_start {
     global `g' ""
 }
+* ERR-01. dw_profile_review: a file that is not UTF-8 stops with 610
 * A file that is not UTF-8.
 mata: _t_put(st_local("d") + "/latin1.do", "* caf" + char(233) + char(10))
 _run "`lf'" dw_profile_review "`d'/latin1.do"
@@ -138,7 +139,7 @@ _log_has "`lf'" "is not UTF-8"
 assert "`r(found)'" == "1"
 
 *------------------------------------------------------------------
-* 4. dw_test_scripts: comments, strings, prefixes, URLs, options
+* DET-04. dw_test_scripts: comments, strings, prefixes, URLs, options
 *------------------------------------------------------------------
 local s "`d'/scripts"
 mata: _t_put(st_local("s") + "/a.do", ///
@@ -183,6 +184,7 @@ dw_test_scripts "`s'/sub", clear
 assert _N == 2 & line[1] == 1 & rule[2] == "io-export-delimited"
 confirm string variable file rule family message suggest snippet
 confirm numeric variable line
+* ERR-02. dw_test_scripts: erroronviolation stops with 459 and names the files; a malformed custom rule stops with 198
 _run "`lf'" dw_test_scripts "`s'", erroronviolation
 assert r(rc) == 459
 _log_has "`lf'" "Contract audit failed: 12 io/api violation(s) across 3 file(s)."
@@ -197,7 +199,7 @@ _run "`lf'" dw_test_scripts "`s'", customrules(("id" "style" "x" "y" "z" "notraw
 assert r(rc) == 198
 
 *------------------------------------------------------------------
-* 5. The report: formats, absent columns, a missing key, the data kept
+* META-01. The report: formats, absent columns, a missing key, the data kept
 *------------------------------------------------------------------
 local c "`d'/csv"
 mata: _t_put(st_local("c") + "/in/fmt.csv", "REF_AREA,TIME_PERIOD,OBS_VALUE" + char(10) + ///
@@ -230,6 +232,7 @@ quietly cd "`c'"
 dw_generate_markdown_report "in/fmt.csv", country(REF_AREA) year(TIME_PERIOD) indicator(INDICATOR) value(OBS_VALUE)
 confirm file "`c'/fmt.md"
 quietly cd "`here'"
+* META-02. dw_process_all_csv_files: one report per CSV, none for an empty folder, 601 for a missing folder
 * dw_process_all_csv_files: the CSVs only; an empty folder; a missing one.
 dw_process_all_csv_files "`c'/in", country(REF_AREA) year(TIME_PERIOD) indicator(INDICATOR) ///
     value(OBS_VALUE) outputpath("`c'/all")

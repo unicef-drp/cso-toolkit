@@ -8,9 +8,9 @@
 * valuevars(), the report() file, and the refusals (a missing file, the same
 * file twice, an id variable missing on one side, ids that are not unique,
 * no value column), each with the envelope. The data in memory is kept.
-* Check 10: r(n_changed_rows) beside the cells, and strings folded as in R
+* Check DET-05: r(n_changed_rows) beside the cells, and strings folded as in R
 * and Python (step 4, decision 7, docs/qa-audit-2026-12-05/decisions.md).
-* Check 11: one missing id on each side is accepted and matched; two with
+* Check EDGE-03: one missing id on each side is accepted and matched; two with
 * the same missing id are duplicates (#512).
 *
 * A local gate (no Stata runner in CI, #133). From the repository root:
@@ -55,7 +55,7 @@ replace s = "a6" in 5
 replace w = 7 in 5
 quietly save "`d'/cur.dta"
 
-* 1. counts and returns, with the default tolerance (1e-8)
+* DET-01. counts and returns, with the default tolerance (1e-8)
 _run "`lf'" dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id)
 assert r(rc) == 0
 dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id)
@@ -67,19 +67,19 @@ assert `"`r(col_identical)'"' == " w"
 _log_has "`lf'" "dw_compare [dw_compare]"
 assert "`r(found)'" == "1"
 
-* 2. tol(): 0.5 within tol(1); 1e-10 counted with tol(1e-12)
+* DET-02. tol(): 0.5 within tol(1); 1e-10 counted with tol(1e-12)
 quietly dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id) tol(1)
 assert r(n_changed) == 1 & `"`r(col_changed)'"' == " s(1)"
 quietly dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id) tol(1e-12)
 assert r(n_changed) == 3 & `"`r(col_changed)'"' == " v(2) s(1)"
 assert r(n_changed_rows) == 3
 
-* 3. a ".dta" is added to a name without one; valuevars() limits the columns
+* DET-03. a ".dta" is added to a name without one; valuevars() limits the columns
 quietly dw_compare, current("`d'/cur") reference("`d'/ref") idvars(id) valuevars(s w)
 assert r(n_changed) == 1
 assert `"`r(col_changed)'"' == " s(1)" & `"`r(col_identical)'"' == " w"
 
-* 4. missing values: missing on one side is a change, missing on both is not
+* EDGE-01. missing values: missing on one side is a change, missing on both is not
 clear
 quietly set obs 3
 gen id = _n
@@ -90,7 +90,7 @@ quietly save "`d'/mcur.dta"
 quietly dw_compare, current("`d'/mcur.dta") reference("`d'/mref.dta") idvars(id)
 assert r(n_changed) == 1 & `"`r(col_changed)'"' == " x(1)"
 
-* 5. a column on one side only is left out, as the help says ("all non-id
+* DATA-01. a column on one side only is left out, as the help says ("all non-id
 *    columns common to both files"); it does not stop the comparison
 use "`d'/ref.dta", clear
 gen only_ref = 1
@@ -107,7 +107,7 @@ assert "`r(col_only_ref)'" == "only_ref" & "`r(col_only_cur)'" == "only_cur"
 _log_has "`lf'" "columns only in reference : only_ref"
 assert "`r(found)'" == "1"
 
-* 6. report(): the detailed report, with the label
+* META-01. report(): the detailed report, with the label
 *    (test_dw_compare_report.do checks the report itself)
 _run "`lf'" dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id) ///
     report("`d'/cmp.md") label(wave2)
@@ -122,7 +122,7 @@ foreach line in "# Comparison report: wave2" "- Key: BTidBT" "| In the reference
     assert strpos(`"|`md'|"', `"|`line'|"') > 0
 }
 
-* 7. the data in memory is kept, after a comparison and after a refusal
+* DET-04. the data in memory is kept, after a comparison and after a refusal
 clear
 quietly set obs 2
 gen keepme = _n
@@ -132,8 +132,8 @@ capture dw_compare, current("`d'/nope.dta") reference("`d'/ref.dta") idvars(id)
 assert _rc == 601
 assert _N == 2 & keepme[2] == 2
 
-* 8. refusals, each with the envelope
-*    a. a missing file: r(601)
+* ERR-01. refusals, each with the envelope
+* ERR-01a. a missing file: r(601)
 _run "`lf'" dw_compare, current("`d'/nope.dta") reference("`d'/ref.dta") idvars(id)
 assert r(rc) == 601
 * (the log wraps the long temp path mid-word, so only the text before it)
@@ -141,14 +141,14 @@ foreach t in "[cso_toolkit.dw_compare] File not found (current):" "Fix:" {
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }
-*    b. the same file twice: r(198)
+* ERR-01b. the same file twice: r(198)
 _run "`lf'" dw_compare, current("`d'/ref.dta") reference("`d'/ref") idvars(id)
 assert r(rc) == 198
 foreach t in "[cso_toolkit.dw_compare] current() and reference() are the same file" "Fix:" {
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }
-*    c. an id variable missing on one side: r(198), naming it and the side
+* ERR-01c. an id variable missing on one side: r(198), naming it and the side
 use "`d'/cur.dta", clear
 rename id code
 quietly save "`d'/cur_noid.dta"
@@ -162,7 +162,7 @@ _run "`lf'" dw_compare, current("`d'/ref.dta") reference("`d'/cur_noid.dta") idv
 assert r(rc) == 198
 _log_has "`lf'" "[cso_toolkit.dw_compare] idvars() [id] not found in reference"
 assert "`r(found)'" == "1"
-*    d. a valuevars() column missing from either side: r(198)
+* ERR-01d. a valuevars() column missing from either side: r(198)
 _run "`lf'" dw_compare, current("`d'/cur.dta") reference("`d'/ref_extra.dta") idvars(id) valuevars(v only_ref)
 assert r(rc) == 198
 foreach t in "[cso_toolkit.dw_compare] valuevars() [only_ref] not found in current" "Fix:" {
@@ -173,7 +173,7 @@ _run "`lf'" dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(i
 assert r(rc) == 198
 _log_has "`lf'" "[cso_toolkit.dw_compare] valuevars() [v nope] not found in reference"
 assert "`r(found)'" == "1"
-*    e. ids that are not unique: isid's r(459)
+* ERR-01e. ids that are not unique: isid's r(459)
 use "`d'/cur.dta", clear
 replace id = 1 if id == 2
 quietly save "`d'/cur_dup.dta"
@@ -184,7 +184,7 @@ foreach t in "[cso_toolkit.dw_compare] idvars [id] do not uniquely identify curr
     assert "`r(found)'" == "1"
 }
 
-*    f. no value column: r(198)
+* ERR-01f. no value column: r(198)
 use "`d'/ref.dta", clear
 keep id
 quietly save "`d'/ref_idonly.dta"
@@ -196,11 +196,11 @@ foreach t in "[cso_toolkit.dw_compare] No value columns to compare" "Fix:" {
     assert "`r(found)'" == "1"
 }
 
-* 9. an empty side is compared, with a warning, as in R and Python (step 4,
+* EDGE-02. an empty side is compared, with a warning, as in R and Python (step 4,
 *    decision 6, docs/qa-audit-2026-12-05/decisions.md): an empty reference
 *    is a first deposit (every current row added), an empty current reports
 *    every reference row removed. A missing current file still stops with
-*    601 (8a); a missing reference file is a first deposit (check 13).
+*    601 (ERR-01a); a missing reference file is a first deposit (check EDGE-05).
 use "`d'/ref.dta", clear
 quietly drop if 1
 quietly save "`d'/ref_empty.dta"
@@ -246,7 +246,7 @@ foreach t in "[cso_toolkit.dw_compare] Warning: reference is empty" "[cso_toolki
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }
-* 10. changed rows beside changed cells; strings folded as in R and Python:
+* DET-05. changed rows beside changed cells; strings folded as in R and Python:
 *     trimmed, and "", "NA", "N/A", "NULL" and "." read as one value
 *     (step 4, decision 7). On the common ids: s "" vs "NA" (id 1), "NULL"
 *     vs " N/A " (id 2) and "a" vs " a" (id 5) are the same; s "x" vs "."
@@ -299,7 +299,7 @@ quietly save "`d'/fcur2.dta"
 quietly dw_compare, current("`d'/fcur2.dta") reference("`d'/fref.dta") idvars(id) valuevars(s)
 assert r(n_changed) == 2
 
-* 11. one missing id on each side is accepted, and the two rows are matched,
+* EDGE-03. one missing id on each side is accepted, and the two rows are matched,
 *     as in R and Python; two rows with the same missing id are duplicates
 *     (#512: -isid- refused one)
 clear
@@ -325,7 +325,7 @@ foreach side in current reference {
     assert "`r(found)'" == "1"
 }
 
-* 12. strings are trimmed of every Unicode space, and only "", "NA", "N/A",
+* EDGE-04. strings are trimmed of every Unicode space, and only "", "NA", "N/A",
 *     "NULL" and "." are one value: "nan", "None" and "na" are text (#320)
 local nb = uchar(160)
 local ideo = uchar(12288)
@@ -352,7 +352,7 @@ quietly save "`d'/ucur.dta"
 quietly dw_compare, current("`d'/ucur.dta") reference("`d'/uref.dta") idvars(id) valuevars(s)
 assert r(n_changed) == 3 & r(n_changed_rows) == 3
 
-* 13. only a missing reference file is a first deposit (#320): it is
+* EDGE-05. only a missing reference file is a first deposit (#320): it is
 *     compared as an empty reference, with a warning that names the path,
 *     and every current row is added. A reference that exists but cannot be
 *     read stops with the envelope: a folder (603), a zero-byte or damaged
@@ -373,6 +373,7 @@ foreach t in "[cso_toolkit.dw_compare] Warning: reference is empty (no file:" "f
 *     the name without .dta, as the other refusals take it
 quietly dw_compare, current("`d'/cur.dta") reference("`d'/no_ref") idvars(id)
 assert r(n_added) == 5 & r(n_ref) == 0
+* ERR-02. a reference or a current file that exists but cannot be read stops: a folder (603), a zero-byte or damaged .dta (610)
 capture mkdir "`d'/ref_folder.dta"
 tempname fh
 file open `fh' using "`d'/ref_zero.dta", write binary replace

@@ -19,7 +19,7 @@ run "`repo'/stata/tests/_helpers.do"
 tempfile base
 local lf = subinstr("`base'_api.log", "\", "/", .)
 
-* 1. reviewer mode: stops, with the envelope, Why and Fix, and the context
+* ERR-01. reviewer mode: stops, with the envelope, Why and Fix, and the context
 global dw_mode "reviewer"
 _run "`lf'" dw_require_no_api, context("ed/06_pull_uis")
 assert r(rc) == 459
@@ -30,7 +30,7 @@ assert "`r(found)'" == "1"
 _log_has "`lf'" "Fix: switch the call to dw_use() against the frozen cache"
 assert "`r(found)'" == "1"
 
-* 1b. without context(), no context clause
+* ERR-01b. without context(), no context clause
 _run "`lf'" dw_require_no_api
 assert r(rc) == 459
 _log_has "`lf'" "Reviewer mode forbids live API calls."
@@ -38,7 +38,7 @@ assert "`r(found)'" == "1"
 _log_has "`lf'" "(context:"
 assert "`r(found)'" == "0"
 
-* 2. producer mode: passes silently and says so in r()
+* DET-01. producer mode: passes silently and says so in r()
 global dw_mode "producer"
 _run "`lf'" dw_require_no_api, context("ed/06_pull_uis")
 assert r(rc) == 0
@@ -48,7 +48,7 @@ dw_require_no_api, context("ed/06_pull_uis")
 assert "`r(dw_mode)'" == "producer"
 assert "`r(context)'" == "ed/06_pull_uis"
 
-* 3. no mode set: passes too
+* DET-02. no mode set: passes too
 global dw_mode ""
 dw_require_no_api
 assert "`r(dw_mode)'" == ""

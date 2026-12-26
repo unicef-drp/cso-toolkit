@@ -53,7 +53,7 @@ global teamsRawData "`d'/sandbox"
 global teamsRawDataCanonical "`d'/canon"
 
 *------------------------------------------------------------------
-* 1. dw_api_fetch: the cache tiers and the reviewer refusal
+* DET-01. dw_api_fetch: the cache tiers and the reviewer refusal
 *------------------------------------------------------------------
 mata: _t_put("`d'/canon/_apis/wb/pop.csv", "REF_AREA,value`nl'AAA,1`nl'BBB,2`nl'")
 global dw_mode "reviewer"
@@ -67,6 +67,7 @@ assert r(N) == 2 & `"`r(path)'"' == "`d'/canon/_apis/wb/pop.csv"
 global dw_mode "producer"
 dw_api_fetch wb, cachekey(pop)
 assert r(N) == 1 & value[1] == 9 & `"`r(path)'"' == "`d'/sandbox/_apis/wb/pop.csv"
+* ERR-01. dw_api_fetch: a reviewer's cache miss or refresh, dw_apis_allowed FALSE, no api and no teamsRawData stop
 global dw_mode "reviewer"
 _run "`lf'" dw_api_fetch wb, cachekey(absent)
 assert r(rc) == 459
@@ -95,7 +96,7 @@ assert r(found) == "1"
 global teamsRawData "`d'/sandbox"
 
 *------------------------------------------------------------------
-* 2. dw_api_fetch: a producer fetch, its sidecar, refresh
+* DET-02. dw_api_fetch: a producer fetch, its sidecar, refresh
 *------------------------------------------------------------------
 mata: _t_put("`d'/src/rates.csv", "REF_AREA,rate`nl'AAA,0.5`nl'BBB,0.25`nl'")
 dw_api_fetch csv, cachekey(rates) url("`d'/src/rates.csv")
@@ -118,6 +119,7 @@ assert "`r(v1)'" == "true"
 clear
 dw_use, filename(rates.csv) path("`d'/sandbox/_apis/csv")
 assert _N == 1 & rate[1] == 0.75
+* ERR-02. dw_api_fetch: an api left to R and Python, an unknown api and missing arguments stop with 198
 * The apis Stata leaves to R and Python; an unknown api; missing arguments.
 _run "`lf'" dw_api_fetch sdmx, cachekey(flow1)
 assert r(rc) == 198
@@ -136,7 +138,7 @@ assert r(rc) == 198
 global dw_mode ""
 
 *------------------------------------------------------------------
-* 3. dw_publish: r() and the payload's JSON
+* DET-03. dw_publish: r() and the payload's JSON
 *------------------------------------------------------------------
 mata: _t_put("`d'/src/out.csv", "a,b`nl'1,2`nl'")
 dw_publish "`d'/src/out.csv", indicator(U5MR) vintage(2025) sector(hva)
@@ -149,13 +151,14 @@ assert `"`r(v1)'"' == "`d'/src/out.csv" & "`r(v2)'" == "8"
 local tk "`r(v3)'"
 dw_toolkit_version
 assert "`tk'" == "`r(version)'"
+* ERR-03. dw_publish: live stops with 498, not yet implemented
 _run "`lf'" dw_publish "`d'/src/out.csv", indicator(U5MR) vintage(2025) sector(hva) live
 assert r(rc) == 498
 _log_has "`lf'" "[cso_toolkit.dw_publish] Live submission not yet implemented"
 assert r(found) == "1"
 
 *------------------------------------------------------------------
-* 4. The URL freeze in dw_use
+* ERR-04. The URL freeze in dw_use
 *------------------------------------------------------------------
 local u "https://raw.githubusercontent.com/unicef-drp/repo/main/t.csv"
 * An empty allowlist reads no URL.
@@ -163,6 +166,7 @@ _run "`lf'" dw_use, filename("`u'")
 assert r(rc) == 459
 _log_has "`lf'" "[cso_toolkit.dw_use] URL not in the dw_url_allowlist global"
 assert r(found) == "1"
+* DET-04. the default allowlist is set, and a frozen copy of an allowed URL is read in either mode
 dw_default_unicef_allowlist, set
 assert r(n) == 2 & `"$dw_url_allowlist"' == `"`r(patterns)'"'
 * A frozen copy under $githubFolder/_frozen, read in either mode.
@@ -175,6 +179,7 @@ global dw_mode "reviewer"
 clear
 dw_use, filename("`u'")
 assert _N == 2
+* ERR-05. a reviewer's missing frozen copy and a URL outside the allowlist stop with 459
 * $dw_frozen_root wins over $githubFolder: no copy there, and a reviewer
 * never fetches.
 global dw_frozen_root "`d'/elsewhere"
@@ -192,6 +197,7 @@ foreach bad in "https://github.com/other-org/repo/raw/main/t.csv" "http://github
 _dw_url_allowed "https://github.com/unicef-drp/repo"
 assert r(allowed) == 1 & `"`r(pattern)'"' == "^https://github\.com/unicef-drp/"
 
+* ERR-06. the region release file is refused by dw_use in every form and in either mode (#552)
 * The region release file is read with dw_groupings, not dw_use (#552):
 * refused in either mode, even with a frozen copy at the path dw_groupings
 * reads, and the fix names the commit.

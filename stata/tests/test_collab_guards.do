@@ -104,7 +104,7 @@ local root "`base'_collab"
 local root = subinstr("`root'", "\", "/", .)
 capture mkdir "`root'"
 
-* 1. No cso_project.yml: single-producer; the sidecar has sha256 and an ISO time.
+* META-01. No cso_project.yml: single-producer; the sidecar has sha256 and an ISO time.
 local d "`root'/single"
 _proj "`d'" ""
 cd "`d'"
@@ -119,7 +119,7 @@ assert "`r(keys)'" == "datasignature dw_mode format idvars isid metadata path sc
 python: import json, sfi; t = json.load(open(sfi.Macro.getLocal("d") + "/x.dta.provenance.json", encoding="utf-8"))["written_at"]; sfi.Macro.setLocal("t", t)
 assert ustrregexm("`t'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
 
-* 2. Out-of-band change: stops, file untouched; takeover writes and records it.
+* ERR-01. Out-of-band change: stops, file untouched; takeover writes and records it.
 local d "`root'/oob"
 _proj "`d'" "multi-producer"
 cd "`d'"
@@ -162,7 +162,7 @@ assert "`r(to_user)'" == "`r(user)'" & "`r(to_user)'" != "absent"
 assert "`r(to_at)'" == "`r(written_at)'"
 assert "`r(prev_sha)'" == "`oob_sha'"
 
-* 2b. The guards apply in producer mode set explicitly, not only with no mode.
+* ERR-01b. The guards apply in producer mode set explicitly, not only with no mode.
 global dw_mode "producer"
 _data 5
 quietly save "`d'/x.dta", replace                   // changed without dw_save again
@@ -173,7 +173,7 @@ _log_has "`root'/prod.log" "Why (out-of-band change)"
 assert "`r(found)'" == "1"
 global dw_mode ""
 
-* 3. Concurrent write: someone else wrote it after this session started.
+* ERR-02. Concurrent write: someone else wrote it after this session started.
 local d "`root'/conc"
 _proj "`d'" "multi-producer"
 cd "`d'"
@@ -194,7 +194,7 @@ dw_save, filename(x) path("`d'") idvars(id) overwrite takeover
 _sidecar "`d'/x.dta"
 assert "`r(overrode)'" == "concurrent"
 
-* 4. A follow-on write (karen wrote before this session started): a note only.
+* DET-01. A follow-on write (karen wrote before this session started): a note only.
 global dw_session_start "2999-01-01T00:00:00+0000"
 _set_sidecar_user "`d'/x.dta" "karen" "2026-11-20T10:00:00+0000"
 _data 4
@@ -210,7 +210,7 @@ assert "`r(previous_user)'" == "karen"               // and its lineage names ka
 assert "`r(user)'" != "karen"
 assert "`r(overrode)'" == ""                         // not a takeover
 
-* 5. Arrived through git: committed and unmodified, so not concurrent (#178).
+* INT-01. Arrived through git: committed and unmodified, so not concurrent (#178).
 local d "`root'/git"
 _proj "`d'" "multi-producer"
 capture rmdir "`d'/.git"
@@ -232,7 +232,7 @@ assert r(rc) == 459
 _log_has "`root'/git.log" "Why (concurrent write): karen wrote it at 2026-11-20T11:00:00+0000"
 assert "`r(found)'" == "1"
 
-* 5b. A relative path(): the hasher and git get it made absolute, so git
+* INT-01b. A relative path(): the hasher and git get it made absolute, so git
 *     answers for the right folder even when the shell starts elsewhere
 *     (cmd.exe cannot start in a UNC working folder and starts in
 *     C:\Windows). $DW_TEST_SHELLCWD starts the shell in another folder.
@@ -250,7 +250,7 @@ assert "`r(sha_ok)'" == "1"
 python: import json, sfi; d = json.load(open(sfi.Macro.getLocal("d") + "/x.dta.provenance.json", encoding="utf-8")); sfi.Macro.setLocal("gb", str(d.get("git_branch") or ""))
 assert "`gb'" != ""                                  // git ran in the repository
 
-* 6. Reviewer mode skips the guards.
+* DET-02. Reviewer mode skips the guards.
 local d "`root'/rev"
 _proj "`d'" "multi-producer"
 cd "`d'"
@@ -277,7 +277,7 @@ assert "`r(sha_ok)'" == "1"
 assert "`r(overrode)'" == ""
 assert "`r(collaboration)'" == "multi-producer"
 
-* 6b. Reviewer mode writes even when the existing file cannot be hashed: no
+* DET-02b. Reviewer mode writes even when the existing file cannot be hashed: no
 *     guard runs, so there is nothing to refuse (as Python's
 *     preflight(reviewer=True)). A producer cannot guard that write and stops.
 *     $DW_TEST_FAILHASH makes -_dw_sha256- fail on the file.
@@ -300,7 +300,7 @@ use "`d'/x.dta", clear
 assert _N == 6                                       // untouched
 global DW_TEST_FAILHASH ""
 
-* 7. An invalid collaboration value stops.
+* ERR-03. An invalid collaboration value stops.
 local d "`root'/bad"
 _proj "`d'" "two-producer"
 cd "`d'"
@@ -311,7 +311,7 @@ assert "`r(found)'" == "1"
 _log_has "`root'/bad.log" "Fix: correct the value"
 assert "`r(found)'" == "1"
 
-* 7b. The shipped template reads: its comments hold backticks and quotes,
+* EDGE-01. The shipped template reads: its comments hold backticks and quotes,
 * which once stopped dw_collaboration (and so every dw_save) with r(198).
 local d "`root'/tpl"
 _proj "`d'" ""
@@ -322,7 +322,7 @@ assert r(rc) == 0
 dw_collaboration, refresh
 assert "`r(model)'" == "single-producer"
 
-* 8. Without -shell- a multi-producer write cannot be guarded: it stops,
+* ERR-04. Without -shell- a multi-producer write cannot be guarded: it stops,
 *    file untouched, unless -takeover-, recorded as unguarded.
 *    $DW_TEST_NOSHELL makes -_dw_shell- behave as if -shell- were disabled.
 local d "`root'/nopy"
@@ -356,7 +356,7 @@ assert "`r(prev_sha)'" == "null"                     // nothing hashed without s
 use "`d'/x.dta", clear
 assert _N == 3
 
-* 8b. Without a UTC clock a multi-producer write cannot be guarded either:
+* ERR-04b. Without a UTC clock a multi-producer write cannot be guarded either:
 *     the concurrent guard compares UTC times. It stops, file untouched,
 *     naming the clock, unless -takeover-, recorded as unguarded.
 *     $DW_TEST_NOCLOCK makes -_dw_utc- fail.
@@ -392,7 +392,7 @@ assert "`r(overrode)'" == "unguarded"
 use "`d'/x.dta", clear
 assert _N == 3
 
-* 8c. The hasher (decision 16). Before the save: when the OS hasher does
+* ERR-04c. The hasher (decision 16). Before the save: when the OS hasher does
 *     not run, Mata hashes only files up to 1 MB, a size not known before
 *     saving, so the write stops, nothing written, unless -takeover-. After
 *     the save: a new file that cannot be hashed keeps its data and a

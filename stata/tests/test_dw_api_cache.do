@@ -45,7 +45,7 @@ local nl = char(10)
 global teamsRawDataCanonical "`d'"
 
 *------------------------------------------------------------------
-* 1. dw_api_cached: stored results, a .dta cache, the argument count
+* DET-01. dw_api_cached: stored results, a .dta cache, the argument count
 *------------------------------------------------------------------
 mata: _t_put("`d'/_apis/wb/pop.csv", "REF_AREA,value`nl'AAA,1`nl'BBB,2`nl'CCC,3`nl'")
 dw_api_cached wb pop
@@ -60,6 +60,7 @@ save "`d'/_apis/wb/frac.dta"
 clear
 dw_api_cached wb frac, ext(dta)
 assert r(N) == 2 & v[2] == 0.5 & REF_AREA[1] == "XXX"
+* ERR-01. dw_api_cached: a missing or an extra argument stops with 198
 _run "`lf'" dw_api_cached wb
 assert r(rc) == 198
 _log_has "`lf'" "[cso_toolkit.dw_api_cached] Pass the api and the cache key"
@@ -68,7 +69,7 @@ _run "`lf'" dw_api_cached wb pop extra
 assert r(rc) == 198
 
 *------------------------------------------------------------------
-* 2. dw_api_inventory: types, mtime, a sidecar that does not parse
+* DISC-01. dw_api_inventory: types, mtime, a sidecar that does not parse
 *------------------------------------------------------------------
 mata: _t_put("`d'/_apis/odd/bad.csv", "a`nl'1`nl'")
 mata: _t_put("`d'/_apis/odd/bad.csv.provenance.json", "{not json`nl'")
@@ -92,7 +93,7 @@ quietly count if api == "wb" & cache_key == "frac" & ext == "dta"
 assert r(N) == 1
 
 *------------------------------------------------------------------
-* 3. dw_pop: other column names, its own cache key, numeric columns
+* DATA-01. dw_pop: other column names, its own cache key, numeric columns
 *------------------------------------------------------------------
 * SDMX-like names and iso2c: TIME_PERIOD and OBS_VALUE are found.
 mata: _t_put("`d'/_apis/wb/sdmx_pop.csv", "iso2c,TIME_PERIOD,OBS_VALUE`nl'AA,2019,5`nl'AA,2021,7`nl'BB,2020,9`nl'")
@@ -105,6 +106,7 @@ dw_pop, cachekey(kids) indicator(SP.POP.0014.TO) year(2020)
 assert _N == 1 & OBS_VALUE[1] == 11
 quietly ds
 assert "`r(varlist)'" == "REF_AREA TIME_PERIOD OBS_VALUE"
+* ERR-02. dw_pop: a cache without a value column stops with 459, no cache with 601
 * A cache it cannot read: no value column; no cache at all.
 mata: _t_put("`d'/_apis/wb/shape.csv", "iso3c,date,other`nl'AAA,2020,1`nl'")
 _run "`lf'" dw_pop, cachekey(shape)

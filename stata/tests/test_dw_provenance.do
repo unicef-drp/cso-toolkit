@@ -34,13 +34,14 @@ gen str1 k = cond(_n == 1, "x", "y")
 gen double v = _n
 
 *------------------------------------------------------------------
-* 1. dw_save inputs(): the record R and Python write; pairs only
+* META-01. dw_save inputs(): the record R and Python write; pairs only
 *------------------------------------------------------------------
 quietly dw_save, filename(out.csv) path("`d'") idvars(k) overwrite inputs(a.csv aaa "b b.csv" bbb)
 quietly _dw_json using "`d'/out.csv.provenance.json", keys(metadata.inputs metadata.inputs[1].file metadata.inputs[1].sha256 metadata.inputs[2].file metadata.inputs[2].sha256)
 assert "`r(t1)'" == "array" & "`r(v1)'" == "2"
 assert "`r(v2)'" == "a.csv" & "`r(v3)'" == "aaa"
 assert "`r(v4)'" == "b b.csv" & "`r(v5)'" == "bbb"
+* ERR-01. dw_save inputs(): an odd number of tokens stops with 198 and writes nothing
 * An odd number of tokens: refused before anything is written.
 _run "`lf'" dw_save, filename(odd.csv) path("`d'") idvars(k) inputs(a.csv aaa b.csv)
 assert r(rc) == 198
@@ -50,7 +51,7 @@ capture confirm file "`d'/odd.csv"
 assert _rc != 0
 
 *------------------------------------------------------------------
-* 2. dw_provenance_read
+* META-02. dw_provenance_read
 *------------------------------------------------------------------
 dw_provenance_read "`d'/out.csv"
 assert r(found) == 1
@@ -78,6 +79,7 @@ confirm file "`d'/keep.provenance.json"
 capture dw_provenance_read "`d'/out.csv", saving("`d'/keep")
 assert _rc == 602
 quietly dw_provenance_read "`d'/out.csv", saving("`d'/keep.provenance.json") replace
+* ERR-02. dw_provenance_read: a sidecar that is not valid JSON stops with 610
 * Not valid JSON: error 610 with the envelope.
 tempname fh
 file open `fh' using "`d'/bad.csv.provenance.json", write text replace
@@ -89,7 +91,7 @@ _log_has "`lf'" "[cso_toolkit.dw_provenance_read] The provenance sidecar is not 
 assert r(found) == "1"
 
 *------------------------------------------------------------------
-* 3. dw_provenance_diff
+* META-03. dw_provenance_diff
 *------------------------------------------------------------------
 * No previous(): a first run; the flags are missing.
 dw_provenance_diff, current("`d'/out.csv")
@@ -156,6 +158,7 @@ dw_provenance_diff, current("`d'/k2.csv") previous("`d'/k1.csv") inputskey(sourc
 assert "`r(status)'" == "reproduced"
 dw_provenance_diff, current("`d'/k2.csv") previous("`d'/k1.csv")
 assert "`r(status)'" == "no_input_record"
+* ERR-03. dw_provenance_diff: a current output without a sidecar stops with 601
 * The current run without a sidecar: error 601 with the envelope.
 _run "`lf'" dw_provenance_diff, current("`d'/absent.csv") previous("`d'/keep")
 assert r(rc) == 601
@@ -163,7 +166,7 @@ _log_has "`lf'" "[cso_toolkit.dw_provenance_diff] The current output has no prov
 assert r(found) == "1"
 
 *------------------------------------------------------------------
-* 4. dw_compare, diagnose and dw_profile_diff
+* META-04. dw_compare, diagnose and dw_profile_diff
 *------------------------------------------------------------------
 * Reference ids 1-6; current: ids 1-4 changed (v by 10%, 10%, 20%, 50%;
 * s on id 1), id 6 removed, ids 7 and 8 added. g groups the ids: A, A, B,

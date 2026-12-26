@@ -29,7 +29,7 @@ foreach g in dw_mode dw_verbose dw_debug teamsWrkData teamsRawData dwMetaData //
 }
 local win = "`c(os)'" == "Windows"
 
-* 1. dw_verbosity: on and off together stop; the globals; quiet saves
+* DET-01. dw_verbosity: on and off together stop; the globals; quiet saves
 capture dw_verbosity, verbose noverbose
 assert _rc == 198
 dw_verbosity
@@ -48,20 +48,20 @@ _run "`d'/loud.log" dw_save, filename(quiet) path("`d'") idvars(id) nosidecar ov
 _log_has "`d'/loud.log" "dw_save: wrote"
 assert "`r(found)'" == "1"
 
-* 2. dw_toolkit_version equals the .pkg's version
+* ENV-01. dw_toolkit_version equals the .pkg's version
 dw_toolkit_version
 local v "`r(version)'"
 local t = fileread("`repo'/stata/cso_toolkit.pkg")
 assert strpos(`"`t'"', "d Version: `v'") > 0
 
-* 3. dw_root: default kind wrk; an unknown kind stops
+* DET-02. dw_root: default kind wrk; an unknown kind stops
 global teamsWrkData "`d'/wrk"
 dw_root
 assert "`r(root)'" == "`d'/wrk" & "`r(kind)'" == "wrk"
 capture dw_root tmp
 assert _rc == 198
 
-* 4. dw_resolve_path: name() wins over path(); backslashes are kept
+* DET-03. dw_resolve_path: name() wins over path(); backslashes are kept
 dw_resolve_path, name(x.csv) path(other/y.csv) sector(ed)
 assert "`r(path)'" == "`d'/wrk/ed/x.csv"
 dw_resolve_path, path(ed\x.csv)
@@ -70,7 +70,7 @@ global teamsWrkData ""
 capture dw_resolve_path, path(x.csv)
 assert _rc == 198
 
-* 5. dw_is_canonical: a root with a trailing slash, a relative path, case
+* EDGE-01. dw_is_canonical: a root with a trailing slash, a relative path, case
 global teamsWrkDataCanonical "`d'/can/wrk/"
 dw_is_canonical "`d'/can/wrk/ed/x.csv"
 assert r(canonical) == 1 & "`r(where)'" == "canonical (Teams) deposit"
@@ -95,7 +95,7 @@ global dwZDrive ""
 capture dw_is_canonical
 assert _rc == 198
 
-* 6. dw_isid: one missing key passes; the order is kept; abbreviations
+* DATA-01. dw_isid: one missing key passes; the order is kept; abbreviations
 clear
 quietly set obs 3
 quietly gen key = cond(_n == 1, ., 4 - _n)
@@ -109,7 +109,7 @@ quietly replace key = 1
 capture dw_isid key
 assert _rc == 459
 
-* 7. dw_merge: m:m pairs every match in the left order; a CSV using; a
+* TRANS-01. dw_merge: m:m pairs every match in the left order; a CSV using; a
 *    shared variable keeps the left value; no _merge; a type clash stops
 clear
 quietly set obs 3
@@ -153,7 +153,7 @@ quietly gen k = 1
 capture dw_merge m:1 k using "`d'/right.dta"
 assert _rc != 0
 
-* 8. dw_verify_z: Z: not available, a path that is the root itself
+* EDGE-02. dw_verify_z: Z: not available, a path that is the root itself
 foreach s in teams z {
     capture mkdir "`d'/`s'"
 }
@@ -172,7 +172,7 @@ foreach g in teamsFolderCanonical dwZDrive dw_z_available {
     global `g' ""
 }
 
-* 9. dw_save overwrite: both options stop; nooverwrite and the producer
+* ERR-01. dw_save overwrite: both options stop; nooverwrite and the producer
 *    default refuse, writing nothing; a reviewer's sandbox file is replaced
 clear
 quietly set obs 1
@@ -200,7 +200,7 @@ assert id == 3
 global dw_mode ""
 global teamsWrkData ""
 
-* 10. dw_save text output: quoting, missing values, a date, a float, TSV
+* DET-04. dw_save text output: quoting, missing values, a date, a float, TSV
 clear
 quietly set obs 3
 quietly gen str20 s = ""
@@ -222,7 +222,7 @@ dw_save, filename(t.tsv) path("`d'") idvars(id) nosidecar
 local t = fileread("`d'/t.tsv")
 assert strpos(`"`t'"', "s" + char(9) + "id" + char(9) + "x") == 1
 
-* 11. dw_save .csv.gz and .tsv.gz read back with dw_use; dw_use's case()
+* DET-05. dw_save .csv.gz and .tsv.gz read back with dw_use; dw_use's case()
 if c(stata_version) >= 17 {
     clear
     quietly set obs 2
@@ -247,7 +247,7 @@ confirm variable mixedcase
 capture dw_use, filename(case.csv) path("`d'") case(title)
 assert _rc == 198
 
-* 12. A CSV or TSV cell that is exactly NA is missing, as in R and Python
+* DATA-02. A CSV or TSV cell that is exactly NA is missing, as in R and Python
 * (#410): a numeric column with an NA stays numeric; NA in a text column
 * is missing; a cell that only contains NA is kept.
 foreach ext in csv tsv {
@@ -266,7 +266,7 @@ foreach ext in csv tsv {
     assert txt[2] == "" & txt[3] == "NAN" & txt[1] == "a"
 }
 
-* 13. A CSV cell of whitespace only is missing, quoted or not, as in R and
+* EDGE-03. A CSV cell of whitespace only is missing, quoted or not, as in R and
 * Python (#320): spaces, a tab, a no-break space, an ideographic space. A
 * numeric column with such a cell stays numeric; a cell with text and
 * spaces is kept.
