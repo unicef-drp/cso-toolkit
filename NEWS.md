@@ -89,21 +89,47 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   rule. Stata's `report()` file used to be a shorter summary with the two
   paths; with `diagnose`, the profile is now written beside the report,
   as `<report>_profile.txt`, and no longer inside it.
-- **`dw_run()` can keep one log per run, by sector** (R). When the
-  project profile sets `dw_run_log_dir` to a folder, a run no longer
-  replaces the log of the run before it: it writes
-  `<dw_run_log_dir>/<sector>/dw_run_<sector>_<date>_<time>.txt`, named for
-  the time the run began, or `<dw_run_log_dir>/_all/dw_run_all_<date>_<time>.txt`
-  when it runs more than one sector. A relative folder is taken from the
-  repository root. `log_file` still names another file, and `FALSE` still
-  writes none. A setting that is not one folder name stops the call before
-  anything runs. Without the setting nothing changes: the log is
-  `logs/dw_run_<branch>_<user>.txt`. The detailed reports of a run's
-  comparisons are kept with its log, in
-  `<dw_run_log_dir>/<sector>/compare/dw_run_<sector>_<date>_<time>/`, a
-  folder named as the log is, so no run replaces the reports of another.
-  With `log_file`, or without the setting, they are in the folder
-  `compare` beside the log as before, where each run replaces them.
+- **`dw_run()` keeps the records of every run in a folder of its own**
+  (R). When the project profile sets `dw_records_dir` to a folder (a
+  relative one is taken from the repository root), a run no longer
+  replaces the log of the run before it. It writes into
+  `<dw_records_dir>/<sector>/runs/<run>/`, or `<dw_records_dir>/_all/runs/<run>/`
+  when it runs more than one sector, where `<run>` is the time the run
+  began (UTC), the mode and the user, as in
+  `20261226T152937Z_reviewer_alice`. The folder holds `log.txt`, the
+  detailed reports of the run's comparisons in `compare/`, the sector's
+  `manifest.yml` and `review.yml` as the run left them, and `run.json`:
+  who ran what, on which commit, with which verdict, and every file of
+  the folder with its SHA-256. `log_file` still names another file, and
+  `FALSE` still writes none; neither makes a folder. A setting that is
+  not one folder name stops the call before anything runs. Without the
+  setting nothing changes.
+- **The records of a run are copied to the shared stores** (R). The
+  folder of a finished run is copied to the same path under
+  `teamsFolderCanonical`, and under `dwZDrive` when `dw_z_available` is
+  `TRUE`. The copy only adds: a folder that a store has is never
+  replaced, and a store that could not be reached gets the folders it
+  lacks from the next run that reaches it. A producer's run also copies
+  the sector's `manifest.yml`. A reviewer's run changes nothing that is
+  in a store. `dw_records_mirror <- FALSE` in the profile keeps the
+  records in the repository only.
+- **In reviewer mode `dw_save()` checks the file it wrote against the
+  deposit** (R, Python; new argument `review`, default on). The file in
+  the sandbox is compared with the deposited file of the same place: by
+  SHA-256, taken from the deposit's provenance record when there is one,
+  and by rows (`dw_compare()` on the key columns) when the bytes differ
+  and both files are at most 200 MiB. One line says the result: `same`,
+  `same rows`, `differs`, `not deposited` or `not checked`. With
+  `dw_records_dir` set, the result is also written into
+  `<dw_records_dir>/<folder>/review.yml`, one file per folder of the
+  working data and one entry per file, with the name of the producer
+  (from the deposit's record) and of the reviewer (the user of the
+  session), the two checksums and row counts, the deposited files that
+  were not rerun, and a verdict: `reproduces`, `differs` or `incomplete`.
+  The file holds no date and no path, so a rerun with the same result
+  leaves it as it was, and R and Python write the same bytes. The check
+  never stops a save. `review = FALSE` leaves it out. Stata's `dw_save`
+  does not make the check yet.
 - **`dw_run()` writes the detailed report of a comparison** (R).
   `report: true` in a `compare:` entry of the run plan, or in a
   per-indicator entry with a `reference`, writes
