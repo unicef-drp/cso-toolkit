@@ -25,12 +25,13 @@
 # committed content and commits it: each check's result, the commit, branch,
 # R and toolkit versions, user, UTC time and the hash of this script. The
 # content hash is git's tree ID of the repository with .checks/ left out
-# (git ls-tree HEAD | grep -v .checks | git mktree), so a record certifies
-# content, not a commit ID: the commit that adds it keeps the same hash. The
-# pre-push hook refuses a tip without a passing record, and the workflow
-# check-record.yml verifies it on pull requests without running R. --record
-# refuses --only and --skip: a record never certifies a partial run. A
-# record can be written by hand; it prevents forgotten checks, not forgery.
+# (git ls-tree HEAD | grep -v -P '\t\.checks$' | git mktree), so a record
+# certifies content, not a commit ID: the commit that adds it keeps the same
+# hash. The pre-push hook refuses a tip without a passing record, and the
+# workflow check-record.yml verifies it on pull requests without running R.
+# --record refuses --only and --skip: a record never certifies a partial
+# run. A record can be written by hand; it prevents forgotten checks, not
+# forgery.
 #
 # Needs: R, git on the PATH, and the packages testthat (tests), jsonlite
 # (sidecars; testthat installs it), yaml (vintage). gitleaks is used when

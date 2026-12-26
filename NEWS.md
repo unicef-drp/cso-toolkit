@@ -232,6 +232,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   argument" whenever an excluded folder held nothing lintr would read,
   as `TOOLKIT_DIR` does before any helper is vendored (lintr 3.4.0): it
   now leaves such folders out of the exclusions.
+- **The content-hash command is shown exactly** (templates; #571).
+  `.checks/README.md` and a comment in `tools/check.R` showed
+  `git ls-tree HEAD | grep -v .checks | git mktree`, which drops every
+  entry whose name contains "checks" anywhere, `.` matching any
+  character. They now show the command the check-record workflow runs,
+  `grep -v -P '\t\.checks$'`, and the tab form the pre-push hook uses
+  for grep without `-P` (macOS). The chapter "Checks and CI" printed
+  the command without `-P`, where grep does not read `\t` as a tab; it
+  is corrected too.
 
 ## v0.19.4 (2026-12-25)
 
