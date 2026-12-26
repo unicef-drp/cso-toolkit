@@ -230,6 +230,40 @@ def test_workflows(tmp_path):
     assert sum(p.startswith(".github/workflows/") for p in res2["path"]) == 4  # 3 opt-in + check-record
 
 
+
+def test_lintr_job_runs_the_local_lint_check(tmp_path):
+    """#571; mirror of the test in test-create_project.R."""
+    root = tmp_path / "proj"
+    m.create_research_project(root, "single-producer", workflows=True)
+    wf = root / ".github" / "workflows" / "ci-r-tests.yml"
+    steps = yaml.safe_load(wf.read_text(encoding="utf-8"))["jobs"]["lintr"]["steps"]
+    run = next(s["run"] for s in steps if s.get("name") == "lintr")
+    assert run.strip() == "Rscript --no-init-file tools/check.R --only lint"
+    assert "lint_dir" not in wf.read_text(encoding="utf-8")
+    if not _rscript():
+        pytest.skip("R not available")
+    # Unvendored, TOOLKIT_DIR holds only its README: the check once stopped there.
+    git(root, "init", "-q")
+    res = subprocess.run([_rscript(), "--no-init-file", "tools/check.R", "--only", "lint"],
+                         cwd=root, capture_output=True, text=True)
+    out = res.stdout + res.stderr
+    if re.search(r"^\[SKIP\] lint", out, re.M):
+        pytest.skip("lintr not installed")
+    assert res.returncode == 0, out
+    assert re.search(r"^\[(PASS|WARN)\] lint", out, re.M), out
+
+
+def test_every_action_in_the_workflow_templates_is_pinned_to_a_commit(tmp_path):
+    """#571; mirror of the test in test-create_project.R."""
+    root = tmp_path / "proj"
+    m.create_research_project(root, "single-producer", workflows=True)
+    files = sorted((root / ".github" / "workflows").glob("*.yml"))
+    assert len(files) == 5
+    uses = [ln for f in files for ln in f.read_text(encoding="utf-8").splitlines() if "uses:" in ln]
+    assert uses
+    pin = re.compile(r"uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40} # v?[0-9]+\.[0-9]+\.[0-9]+$")
+    assert [u for u in uses if not pin.search(u)] == []
+
 def _manifest(root: Path) -> dict:
     return yaml.safe_load((root / "00_functions" / ".toolkit_manifest.yml").read_text(encoding="utf-8"))
 
@@ -402,6 +436,48 @@ def test_r_python_parity(tmp_path):
         for rel in on_disk(py_root):
             assert (py_root / rel).read_bytes() == (r_root / rel).read_bytes(), rel
 
+
+
+@pytest.mark.skipif(not _rscript(), reason="R not available")
+def test_contract_audit_names_python_and_stata_files_it_does_not_read(tmp_path):
+    """#571; mirror of the test of the same name in test-create_project.R."""
+    root = tmp_path / "proj"
+    m.create_research_project(root, "single-producer")
+    git(root, "init", "-q")
+    td = root / "00_functions"
+    (td / "dw_io.R").write_text("# dw_io stand-in\n", encoding="utf-8")
+    # A stand-in auditor that finds a violation only when told to.
+    (td / "test_scripts.R").write_text(
+        "dw_test_scripts <- function(path, ...) {\n"
+        "  if (nzchar(Sys.getenv('STANDIN_HIT'))) return(data.frame(file = file.path(path, 'a.R'), line = 1L, rule = 'io-read-csv'))\n"
+        "  data.frame(file = character(), line = integer(), rule = character())\n"
+        "}\n", encoding="utf-8")
+    (root / "R" / "sub").mkdir(parents=True, exist_ok=True)
+    (root / "R" / "clean.R").write_text("x <- 1\n", encoding="utf-8")
+
+    def audit(**env):
+        res = subprocess.run([_rscript(), "--no-init-file", "tools/check.R", "--only", "contract-audit"],
+                             cwd=root, env={**os.environ, **env}, capture_output=True, text=True)
+        return res, res.stdout + res.stderr
+
+    res, out = audit()
+    assert res.returncode == 0, out
+    assert re.search(r"^\[PASS\] contract-audit", out, re.M)
+    (root / "R" / "clean.py").write_text("import pandas\n", encoding="utf-8")
+    (root / "R" / "sub" / "run.DO").write_text("use x\n", encoding="utf-8")
+    (td / "helper.ado").write_text("program x\n", encoding="utf-8")   # the vendored folder: not named
+    res, out = audit()
+    assert res.returncode == 0, out
+    assert re.search(r"^\[WARN\] contract-audit", out, re.M)
+    assert "2 Python or Stata file(s) not audited" in out
+    assert "R/clean.py" in out and "R/sub/run.DO" in out
+    assert "helper.ado" not in out
+    assert "cso_toolkit.dw_test_scripts(" in out
+    # A violation in blocking mode still fails, and still names the unread files.
+    res, out = audit(STANDIN_HIT="1", AUDIT_MODE="blocking")
+    assert res.returncode == 1, out
+    assert re.search(r"^\[FAIL\] contract-audit", out, re.M)
+    assert "2 Python or Stata file(s) not audited" in out
 
 def test_agent_files(tmp_path):
     """#173: AGENTS.md (embargo in official statistics), CLAUDE.md, decisions.md, settings."""

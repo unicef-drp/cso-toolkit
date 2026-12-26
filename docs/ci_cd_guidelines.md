@@ -60,8 +60,10 @@ material.
    `permissions: contents: read` and widens a single job only when it must
    write; actions are pinned to a major version tag at least
    (`actions/checkout@v4`), third-party actions and binaries to an exact
-   release or commit SHA. *Why:* a compromised or changed dependency should
-   not be able to write to the repo or alter results unnoticed.
+   release or commit SHA. The consumer templates in `templates/workflows/`
+   pin every action to a commit SHA, with its release in a comment (#571).
+   *Why:* a compromised or changed dependency should not be able to write to
+   the repo or alter results unnoticed.
 7. **No secrets in logs.** Prefer checks that need no secret at all; when one
    is needed, pass it through `secrets.*` (masked) and never echo it; scanners
    run with `--redact`. *Why:* Actions logs are readable by everyone with

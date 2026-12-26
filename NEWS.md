@@ -174,6 +174,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   email address. Version numbers and dates are unchanged. The
   maintainer's address in the R, Python and citation metadata is
   corrected.
+- **The workflow templates pin every action to a commit SHA**
+  (templates; #571, decided 26 December 2026). Each `uses:` in
+  `templates/workflows/` named a major tag (`actions/checkout@v4`,
+  `r-lib/actions/setup-r@v2`, and so on), which its owner can move to
+  other code. Each now names the commit that tag pointed to on
+  26 December 2026, with the release in a comment, for example
+  `actions/checkout@11d5960… # v4.4.0`; the commented jobs are pinned
+  too. What the jobs run is unchanged; updates come only as deliberate
+  edits. The toolkit's own workflows in `.github/workflows/` are not
+  covered by this decision and keep their tags.
 
 ### Removed
 
@@ -211,6 +221,39 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   hasher worked, still passes on `datasignature`, as before.
   Repositories scaffolded earlier keep the old check until
   `tools/check.R` is copied again.
+- **`contract-audit` names the Python and Stata files it does not
+  read** (templates; #571). The check runs R's `dw_test_scripts()`,
+  which reads `.R` files only, and printed PASS over a folder of `.py`,
+  `.do` or `.ado` files it had never read. The scaffolders write the
+  same `tools/check.R` whichever language runs them, so a Python or
+  Stata repository passed the audit unread. Those files are now listed
+  in a WARN, with the commands that audit them by hand
+  (`cso_toolkit.dw_test_scripts()`, Stata's `dw_test_scripts`); the
+  vendored folder is skipped as before. A WARN does not fail the run,
+  so a repository that passed still passes. Running the Python and
+  Stata auditors from the check is #569.
+- **The lintr job runs the local `lint` check, which now runs in an
+  unvendored repository** (templates; #571). The job in
+  `ci-r-tests.yml` called `lintr::lint_dir()` with its own exclusions
+  (`00_functions` written out, not `TOOLKIT_DIR`) and failed on any
+  lint, where `sh tools/check --only lint` only warns. It now runs
+  `Rscript --no-init-file tools/check.R --only lint`, so CI and the
+  local run cannot differ. The check itself stopped with "invalid 'file'
+  argument" whenever an excluded folder held nothing lintr would read,
+  as `TOOLKIT_DIR` does before any helper is vendored (lintr 3.4.0): it
+  now leaves such folders out of the exclusions.
+- **The content-hash command is shown exactly** (templates; #571).
+  `.checks/README.md` and a comment in `tools/check.R` showed
+  `git ls-tree HEAD | grep -v .checks | git mktree`, which drops every
+  entry whose name contains "checks" anywhere, `.` matching any
+  character. They now show the command the check-record workflow runs,
+  `grep -v -P '\t\.checks$'`, and the tab form the pre-push hook uses
+  for grep without `-P` (macOS). The chapter "Checks and CI" printed
+  the command without `-P`, where grep does not read `\t` as a tab; it
+  is corrected too.
+- **R's help names the chapter "Checks and CI"** (R; #571). The
+  `workflows` argument of `create_research_project()` and
+  `create_official_stats_project()` named it by its old title.
 
 ## v0.19.4 (2026-12-25)
 
