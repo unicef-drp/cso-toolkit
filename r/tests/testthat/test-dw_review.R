@@ -122,6 +122,30 @@ test_that("other bytes, same rows: same rows; other rows: differs, with the coun
 	save_as_reviewer(p, DF[c(2, 3, 1), ], "gn/a.csv")
 	expect_identical(review_of(p, "gn")$files[["a.csv"]]$status, "same rows")
 
+	# the same rows with a column more, or a column less: differs, never "same rows"
+	more <- cbind(DF[c(3, 1, 2), ], NOTE = c("z", "x", "y"))
+	msgs <- testthat::capture_messages(dw_save(more, file.path(p$sandbox, "gn", "a.csv"), isid = KEYS))
+	expect_match(msgs, "review: gn/a.csv DIFFERS from the deposit: 0 rows added, 0 removed, 0 changed; 1 columns added, 0 removed (deposited by alice)",
+	             fixed = TRUE, all = FALSE)
+	e <- review_of(p, "gn")$files[["a.csv"]]
+	expect_identical(e$status, "differs")
+	expect_identical(unlist(e$rows), c(added = 0L, removed = 0L, changed = 0L))
+	expect_identical(unlist(e$columns), c(added = 1L, removed = 0L))
+	expect_identical(review_of(p, "gn")$verdict, "differs")
+	save_as_reviewer(p, DF[c(3, 1, 2), c("REF_AREA", "TIME_PERIOD")], "gn/a.csv", isid = KEYS)
+	e <- review_of(p, "gn")$files[["a.csv"]]
+	expect_identical(e$status, "differs")
+	expect_identical(unlist(e$columns), c(added = 0L, removed = 1L))
+	# the entry of another file is read back with its columns, and kept
+	deposit(p, DF, "gn/b.csv")
+	save_as_reviewer(p, DF, "gn/b.csv", isid = KEYS)
+	expect_identical(unlist(review_of(p, "gn")$files[["a.csv"]]$columns), c(added = 0L, removed = 1L))
+	# and the same columns again: no `columns`
+	save_as_reviewer(p, DF[c(3, 1, 2), ], "gn/a.csv", isid = KEYS)
+	e <- review_of(p, "gn")$files[["a.csv"]]
+	expect_identical(e$status, "same rows")
+	expect_null(e$columns)
+
 	# too large to compare: differs, and the rows are not counted
 	withr::local_options(dw.review_compare_max = 1)
 	msgs <- testthat::capture_messages(dw_save(DF[c(3, 1, 2), ], file.path(p$sandbox, "gn", "a.csv"), isid = KEYS))

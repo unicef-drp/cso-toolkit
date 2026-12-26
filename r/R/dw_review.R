@@ -5,8 +5,10 @@
 # then checks the file it wrote against the deposited file of the same place:
 #
 #   same            the two files have the same bytes;
-#   same rows       the bytes differ, the rows do not (compared by key);
-#   differs         the bytes differ, and the rows differ or were not compared;
+#   same rows       the bytes differ, the rows and the columns do not (the
+#                   rows compared by key);
+#   differs         the bytes differ, and the rows or the columns differ, or
+#                   the rows were not compared;
 #   not deposited   the deposit has no such file;
 #   not checked     the deposit has the file but no provenance record, and
 #                   the file is too large to hash here.
@@ -26,7 +28,8 @@
 # producer (from the deposit's record) and the reviewer (the user of the
 # session) of each file.
 #
-# R and Python (dw_review.py) for now; Stata's dw_save does not make the check yet.
+# The same check and the same file in Python (dw_review.py) and Stata
+# (_dw_review.ado); parity case review_file.
 # ============================================================================
 
 .dw_review_statuses <- c("same", "same rows", "differs", "not deposited", "not checked")
@@ -82,8 +85,9 @@
 #' @return `NULL` when there is nothing to check against (no canonical root
 #'   for this path, or no `digest` package); else the record: `folder`,
 #'   `key`, `root`, `status`, `producer`, `reviewer`, `deposited` and
-#'   `reviewed` (each `sha256` and `rows`), and `rows` (`added`, `removed`,
-#'   `changed`) when the rows were compared.
+#'   `reviewed` (each `sha256` and `rows`), `rows` (`added`, `removed`,
+#'   `changed`) when the rows were compared, and `columns` (`added`,
+#'   `removed`) when the two files do not have the same columns.
 #' @keywords internal
 #' @noRd
 .dw_review_check <- function(path, rows = NA_real_, isid = NULL, d = FALSE) {
@@ -103,7 +107,7 @@
 	rec <- list(folder = target$folder, key = target$key, root = target$root, canon_folder = target$canon_folder,
 	            status = "not deposited", producer = NA_character_, reviewer = .dw_review_str(.dw_current_user()),
 	            deposited = list(sha256 = NA_character_, rows = NA_real_),
-	            reviewed = list(sha256 = tolower(cur_sha), rows = .dw_review_int(rows)), rows = NULL)
+	            reviewed = list(sha256 = tolower(cur_sha), rows = .dw_review_int(rows)), rows = NULL, columns = NULL)
 	dep <- side(ref)
 	if (!file.exists(ref) && is.null(dep)) return(rec)
 
@@ -134,12 +138,17 @@
 			# reviewer mode dw_use() reads a sandbox path from the deposit.
 			cur <- data.table::fread(path, showProgress = FALSE)
 			old <- dw_use(ref, verify_z = FALSE, verbose = FALSE, debug = FALSE)
-			dw_compare(cur, old, by = keys, label = basename(path), verbose = FALSE, debug = FALSE)$summary
+			# dw_compare() compares the columns the two have in common: a column
+			# that only one of them has is counted here.
+			c(as.list(dw_compare(cur, old, by = keys, label = basename(path), verbose = FALSE, debug = FALSE)$summary),
+			  list(cols_added = length(setdiff(names(cur), names(old))), cols_removed = length(setdiff(names(old), names(cur)))))
 		})), error = function(e) NULL)
 		if (!is.null(s)) {
 			rec$rows <- list(added = as.numeric(s$added), removed = as.numeric(s$removed),
 			                 changed = as.numeric(s$changed))
-			if (!rec$rows$added && !rec$rows$removed && !rec$rows$changed) rec$status <- "same rows"
+			if (s$cols_added || s$cols_removed) {
+				rec$columns <- list(added = as.numeric(s$cols_added), removed = as.numeric(s$cols_removed))
+			} else if (!rec$rows$added && !rec$rows$removed && !rec$rows$changed) rec$status <- "same rows"
 		}
 	}
 	rec
@@ -157,9 +166,12 @@
 		"differs" = if (is.null(rec$rows)) {
 			sprintf("review: %s DIFFERS from the deposit; the rows were not compared%s", file, who)
 		} else {
-			sprintf("review: %s DIFFERS from the deposit: %s rows added, %s removed, %s changed%s", file,
+			sprintf("review: %s DIFFERS from the deposit: %s rows added, %s removed, %s changed%s%s", file,
 			        format(rec$rows$added, scientific = FALSE), format(rec$rows$removed, scientific = FALSE),
-			        format(rec$rows$changed, scientific = FALSE), who)
+			        format(rec$rows$changed, scientific = FALSE),
+			        if (is.null(rec$columns)) "" else sprintf("; %s columns added, %s removed",
+			                                                  format(rec$columns$added, scientific = FALSE),
+			                                                  format(rec$columns$removed, scientific = FALSE)), who)
 		},
 		"not deposited" = sprintf("review: %s is not in the deposit, so there is nothing to compare it with", file),
 		sprintf("review: %s was NOT CHECKED: the deposit has no provenance record of it and the file is too large to hash (options(dw.review_hash_max = Inf) hashes it)", file))
@@ -224,7 +236,8 @@
 #' quotes, LF line ends.
 #' @param folder The folder of the working data the file is about.
 #' @param files Named list of entries, each `status`, `producer`,
-#'   `reviewer`, `deposited`, `reviewed` and, when compared, `rows`.
+#'   `reviewer`, `deposited`, `reviewed`, when compared `rows`, and, when
+#'   the columns differ, `columns`.
 #' @param not_rerun Character. Deposited files with a provenance record
 #'   that have no entry.
 #' @keywords internal
@@ -247,7 +260,9 @@
 			sprintf("    deposited: {sha256: %s, rows: %s}", .dw_review_q(f$deposited$sha256), .dw_review_n(f$deposited$rows)),
 			sprintf("    reviewed: {sha256: %s, rows: %s}", .dw_review_q(f$reviewed$sha256), .dw_review_n(f$reviewed$rows)),
 			if (!is.null(f$rows)) sprintf("    rows: {added: %s, removed: %s, changed: %s}",
-			                              .dw_review_n(f$rows$added), .dw_review_n(f$rows$removed), .dw_review_n(f$rows$changed)))
+			                              .dw_review_n(f$rows$added), .dw_review_n(f$rows$removed), .dw_review_n(f$rows$changed)),
+			if (!is.null(f$columns)) sprintf("    columns: {added: %s, removed: %s}",
+			                                 .dw_review_n(f$columns$added), .dw_review_n(f$columns$removed)))
 	}
 	c(out, if (length(not_rerun)) c("not_rerun:", sprintf("  - %s", vapply(not_rerun, .dw_review_q, ""))) else "not_rerun: []")
 }
@@ -267,10 +282,13 @@
 		rows <- if (is.list(f$rows)) list(added = .dw_review_int(f$rows$added), removed = .dw_review_int(f$rows$removed),
 		                                  changed = .dw_review_int(f$rows$changed)) else NULL
 		if (!is.null(rows) && anyNA(unlist(rows))) rows <- NULL
+		columns <- if (is.list(f$columns)) list(added = .dw_review_int(f$columns$added),
+		                                        removed = .dw_review_int(f$columns$removed)) else NULL
+		if (!is.null(columns) && anyNA(unlist(columns))) columns <- NULL
 		list(status = f$status, producer = .dw_review_str(f$producer), reviewer = .dw_review_str(f$reviewer),
 		     deposited = list(sha256 = .dw_review_str(f$deposited$sha256), rows = .dw_review_int(f$deposited$rows)),
 		     reviewed = list(sha256 = .dw_review_str(f$reviewed$sha256), rows = .dw_review_int(f$reviewed$rows)),
-		     rows = rows)
+		     rows = rows, columns = columns)
 	})
 	files[!vapply(files, is.null, logical(1))]
 }
@@ -291,7 +309,7 @@
 	if (!identical(rec$root, "wrk")) return(invisible(NULL))
 	file <- file.path(dir, rec$folder, "review.yml")
 	files <- .dw_review_read(file)
-	files[[rec$key]] <- rec[c("status", "producer", "reviewer", "deposited", "reviewed", "rows")]
+	files[[rec$key]] <- rec[c("status", "producer", "reviewer", "deposited", "reviewed", "rows", "columns")]
 	deposited <- character(0)
 	if (dir.exists(rec$canon_folder)) {
 		# Under its own folder; for a file at the root, the root's own files only.

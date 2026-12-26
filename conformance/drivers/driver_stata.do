@@ -1041,6 +1041,88 @@ program define case_save_line_endings
     _cert_json, id(`id') body(`"{"small_csv_sha256": "`sha'", "csv_cr_bytes": `cr_csv', "tsv_cr_bytes": `cr_tsv', "gz_cr_bytes": `cr_gz', "gz_mtime": `mtime', `r(s)'}"')
 end
 
+* A reviewer's dw_save: the check against the deposit and the review file.
+* The deposit's files are written as bytes and their records by hand.
+program define _cert_review_x
+    clear
+    quietly set obs 3
+    gen str3 REF_AREA = word("AAA BBB CCC", _n)
+    gen int TIME_PERIOD = 2020
+    gen double OBS_VALUE = _n + 0.5
+end
+
+program define _cert_review_rec
+    args f rows
+    quietly _dw_sha256 using "`f'"
+    local j `"{"sha256": "`r(sha256)'", "user": "alice", "isid": ["REF_AREA", "TIME_PERIOD"], "schema": {"rows": `rows'}}"'
+    mata: _cert_put(st_local("f") + ".provenance.json", st_local("j") + char(10))
+end
+
+program define case_review_file
+    local id review_file
+    local d "$CERT_WORK/`id'"
+    foreach f in "" /deposit /deposit/gn /deposit/gn/sub /sandbox /sandbox/gn /records {
+        capture mkdir "`d'`f'"
+    }
+    local dep "`d'/deposit/gn"
+    local sb "`d'/sandbox/gn"
+    local file "`d'/records/gn/review.yml"
+    capture erase "`file'"
+    global dw_mode "reviewer"
+    global teamsWrkData "`d'/sandbox"
+    global teamsWrkDataCanonical "`d'/deposit"
+    global dw_records_dir "`d'/records"
+    local keys "REF_AREA TIME_PERIOD"
+    local head "REF_AREA,TIME_PERIOD,OBS_VALUE"
+    * The reviewer's own bytes, deposited: with a record, and without one.
+    _cert_review_x
+    quietly dw_save, filename(same.csv) path("`sb'") idvars(`keys') noreview
+    copy "`sb'/same.csv" "`dep'/same.csv", replace
+    copy "`sb'/same.csv" "`dep'/norecord.csv", replace
+    _cert_review_rec "`dep'/same.csv" 3
+    mata: _cert_put("`dep'/rows.csv", "`head'" + char(10) + "CCC,2020,3.5" + char(10) + "AAA,2020,1.5" + char(10) + "BBB,2020,2.5" + char(10))
+    _cert_review_rec "`dep'/rows.csv" 3
+    mata: _cert_put("`dep'/diff.csv", "`head'" + char(10) + "AAA,2020,1.5" + char(10) + "BBB,2020,9" + char(10) + "DDD,2020,4.5" + char(10))
+    _cert_review_rec "`dep'/diff.csv" 3
+    mata: _cert_put("`dep'/cols.csv", "`head',NOTE" + char(10) + "AAA,2020,1.5,x" + char(10) + "BBB,2020,2.5,y" + char(10) + "CCC,2020,3.5,z" + char(10))
+    _cert_review_rec "`dep'/cols.csv" 3
+    mata: _cert_put("`dep'/sub/later.csv", "`head'" + char(10) + "AAA,2020,1.5" + char(10))
+    _cert_review_rec "`dep'/sub/later.csv" 1
+    foreach f in same norecord rows diff cols new {
+        _cert_review_x
+        quietly dw_save, filename(`f'.csv) path("`sb'") idvars(`keys')
+    }
+    mata: _cert_review_first = _cert_bytes("`file'")
+    _cert_review_x
+    quietly dw_save, filename(same.csv) path("`sb'") idvars(`keys')
+    local me : env USERNAME
+    foreach v in LOGNAME USER LNAME {
+        if `"`me'"' == "" local me : env `v'
+    }
+    if `"`me'"' == "" local me `"`c(username)'"'
+    mata: _cert_review_out("`file'", _cert_review_first, st_local("me"), "$CERT_OUT/`id'.json")
+    _cert_unset dw_mode teamsWrkData teamsWrkDataCanonical dw_records_dir
+end
+mata:
+void _cert_review_out(string scalar file, string scalar first, string scalar me, string scalar out)
+{
+    string colvector L
+    string scalar s, t, bs, dq
+    real scalar i
+    bs = char(92)
+    dq = char(34)
+    L = cat(file)
+    s = ""
+    for (i = 1; i <= rows(L); i++) {
+        t = ustrregexra(L[i], dq + "[0-9a-f]{64}" + dq, dq + "<sha>" + dq)
+        t = subinstr(t, "reviewer: " + dq + me + dq, "reviewer: " + dq + "<user>" + dq)
+        t = subinstr(subinstr(t, bs, bs + bs), dq, bs + dq)
+        s = s + (i > 1 ? ", " : "") + dq + t + dq
+    }
+    _cert_put(out, "{" + dq + "lines" + dq + ": [" + s + "], " + dq + "lf_only" + dq + ": " + (strpos(first, char(13)) ? "false" : "true") + ", " + dq + "unchanged_by_rerun" + dq + ": " + (_cert_bytes(file) == first ? "true" : "false") + "}" + char(10))
+}
+end
+
 program define case_verify_z_mirror
     local id verify_z_mirror
     local w "$CERT_WORK/`id'"

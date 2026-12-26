@@ -1128,9 +1128,10 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' @section The reviewer's check:
 #' In reviewer mode `dw_save()` writes to the sandbox and then checks the
 #' file against the deposited file of the same place. The result is one of:
-#' `same` (the same bytes), `same rows` (the bytes differ, the rows do
-#' not), `differs`, `not deposited` (the deposit has no such file) and
-#' `not checked`.
+#' `same` (the same bytes), `same rows` (the bytes differ, the rows and
+#' the columns do not), `differs`, `not deposited` (the deposit has no such
+#' file) and `not checked`. A file with a column more or a column less
+#' than the deposited one differs, whatever its rows.
 #'
 #' The deposited file is not read when it has a provenance record, which
 #' holds its SHA-256, its rows, its key columns and the user who deposited
@@ -1146,8 +1147,8 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' `<dw_records_dir>/<folder>/review.yml`, one file per folder of the working data
 #' and one entry per file: its status, the producer (from the deposit's
 #' record), the reviewer (the user of the session), the two checksums and
-#' row counts, and the rows added, removed and changed when they were
-#' compared. Deposited files of the folder that have a provenance record
+#' row counts, the rows added, removed and changed when they were
+#' compared, and the columns added and removed when the columns differ. Deposited files of the folder that have a provenance record
 #' and were not written are listed under `not_rerun`. The file's `verdict`
 #' is `differs` when a file differs; else `incomplete` when a file is not
 #' deposited, not checked or not rerun; else `reproduces`. It holds no date

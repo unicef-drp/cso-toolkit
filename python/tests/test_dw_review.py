@@ -148,6 +148,30 @@ def test_same_rows_and_differs_with_the_counts(p, capsys):
     p.save(DF.iloc[[1, 2, 0]], "gn/a.csv")
     assert p.of("gn")["files"]["a.csv"]["status"] == "same rows"
 
+    # the same rows with a column more, or a column less: differs, never "same rows"
+    capsys.readouterr()
+    p.save(DF.iloc[[2, 0, 1]].assign(NOTE=["z", "x", "y"]), "gn/a.csv", isid=KEYS)
+    assert ("review: gn/a.csv DIFFERS from the deposit: 0 rows added, 0 removed, 0 changed; "
+            "1 columns added, 0 removed (deposited by alice)") in capsys.readouterr().out
+    e = p.of("gn")["files"]["a.csv"]
+    assert e["status"] == "differs"
+    assert e["rows"] == {"added": 0, "removed": 0, "changed": 0}
+    assert e["columns"] == {"added": 1, "removed": 0}
+    assert p.of("gn")["verdict"] == "differs"
+    p.save(DF.iloc[[2, 0, 1]][["REF_AREA", "TIME_PERIOD"]], "gn/a.csv", isid=KEYS)
+    e = p.of("gn")["files"]["a.csv"]
+    assert e["status"] == "differs"
+    assert e["columns"] == {"added": 0, "removed": 1}
+    # the entry of another file is read back with its columns, and kept
+    p.deposit(DF, "gn/b.csv")
+    p.save(DF, "gn/b.csv", isid=KEYS)
+    assert p.of("gn")["files"]["a.csv"]["columns"] == {"added": 0, "removed": 1}
+    # and the same columns again: no `columns`
+    p.save(DF.iloc[[2, 0, 1]], "gn/a.csv", isid=KEYS)
+    e = p.of("gn")["files"]["a.csv"]
+    assert e["status"] == "same rows"
+    assert "columns" not in e
+
     # too large to compare: differs, and the rows are not counted
     _state.configure(dw_review_compare_max=1)
     capsys.readouterr()

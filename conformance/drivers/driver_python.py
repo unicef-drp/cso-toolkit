@@ -630,9 +630,11 @@ def review_file(cid: str) -> None:
         record("rows.csv")
         put("diff.csv", [head, "AAA,2020,1.5", "BBB,2020,9", "DDD,2020,4.5"])
         record("diff.csv")
+        put("cols.csv", [head + ",NOTE", "AAA,2020,1.5,x", "BBB,2020,2.5,y", "CCC,2020,3.5,z"])
+        record("cols.csv")
         put("sub/later.csv", [head, "AAA,2020,1.5"])
         record("sub/later.csv", 1)
-        for f in ("same.csv", "norecord.csv", "rows.csv", "diff.csv", "new.csv"):
+        for f in ("same.csv", "norecord.csv", "rows.csv", "diff.csv", "cols.csv", "new.csv"):
             save(f)
         file = rec / "gn" / "review.yml"
         first = file.read_bytes()

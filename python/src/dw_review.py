@@ -7,9 +7,11 @@ the same place:
 ``same``
     the two files have the same bytes;
 ``same rows``
-    the bytes differ, the rows do not (compared by key);
+    the bytes differ, the rows and the columns do not (the rows compared by
+    key);
 ``differs``
-    the bytes differ, and the rows differ or were not compared;
+    the bytes differ, and the rows or the columns differ, or the rows were
+    not compared;
 ``not deposited``
     the deposit has no such file;
 ``not checked``
@@ -143,7 +145,7 @@ def _check(path: Any, rows: Optional[int] = None,
         "canon_folder": target["canon_folder"], "status": "not deposited",
         "producer": None, "reviewer": _str(_current_user()),
         "deposited": {"sha256": None, "rows": None},
-        "reviewed": {"sha256": cur_sha.lower(), "rows": _int(rows)}, "rows": None,
+        "reviewed": {"sha256": cur_sha.lower(), "rows": _int(rows)}, "rows": None, "columns": None,
     }
     dep = _side(ref)
     ref_there = os.path.isfile(ref)
@@ -191,11 +193,17 @@ def _check(path: Any, rows: Optional[int] = None,
                 old = dw_use(ref, verify_z=False)
                 s = dw_compare(cur, old, by=keys, label=os.path.basename(path))["summary"]
             got = {k: int(s[k].iloc[0]) for k in ("added", "removed", "changed")}
+            # dw_compare() compares the columns the two have in common: a
+            # column that only one of them has is counted here.
+            cols = {"added": len([c for c in cur.columns if c not in set(old.columns)]),
+                    "removed": len([c for c in old.columns if c not in set(cur.columns)])}
         except Exception:  # noqa: BLE001 - a comparison that fails leaves "differs"
             got = None
         if got is not None:
             rec["rows"] = got
-            if not (got["added"] or got["removed"] or got["changed"]):
+            if cols["added"] or cols["removed"]:
+                rec["columns"] = cols
+            elif not (got["added"] or got["removed"] or got["changed"]):
                 rec["status"] = "same rows"
     return rec
 
@@ -213,8 +221,10 @@ def _line(rec: Dict[str, Any]) -> str:
         if rec["rows"] is None:
             return f"review: {file} DIFFERS from the deposit; the rows were not compared{who}"
         r = rec["rows"]
+        c = rec.get("columns")
+        cols = f"; {c['added']} columns added, {c['removed']} removed" if c else ""
         return (f"review: {file} DIFFERS from the deposit: {r['added']} rows added, "
-                f"{r['removed']} removed, {r['changed']} changed{who}")
+                f"{r['removed']} removed, {r['changed']} changed{cols}{who}")
     if status == "not deposited":
         return f"review: {file} is not in the deposit, so there is nothing to compare it with"
     return (f"review: {file} was NOT CHECKED: the deposit has no provenance record of it and the "
@@ -304,6 +314,9 @@ def _lines(folder: str, files: Dict[str, Dict[str, Any]], not_rerun: Sequence[st
             r = f["rows"]
             out.append(f"    rows: {{added: {_n(r['added'])}, removed: {_n(r['removed'])}, "
                        f"changed: {_n(r['changed'])}}}")
+        if f.get("columns") is not None:
+            c = f["columns"]
+            out.append(f"    columns: {{added: {_n(c['added'])}, removed: {_n(c['removed'])}}}")
     if not_rerun:
         return out + ["not_rerun:"] + [f"  - {_q(k)}" for k in not_rerun]
     return out + ["not_rerun: []"]
@@ -340,9 +353,14 @@ def _read(file: str) -> Dict[str, Dict[str, Any]]:
             rows = {k: _int(f["rows"].get(k)) for k in ("added", "removed", "changed")}
             if any(v is None for v in rows.values()):
                 rows = None
+        columns = None
+        if isinstance(f.get("columns"), dict):
+            columns = {k: _int(f["columns"].get(k)) for k in ("added", "removed")}
+            if any(v is None for v in columns.values()):
+                columns = None
         out[str(key)] = {"status": f["status"], "producer": _str(f.get("producer")),
                          "reviewer": _str(f.get("reviewer")), "deposited": pair("deposited"),
-                         "reviewed": pair("reviewed"), "rows": rows}
+                         "reviewed": pair("reviewed"), "rows": rows, "columns": columns}
     return out
 
 
@@ -381,7 +399,8 @@ def _write(dir_: str, rec: Dict[str, Any]) -> Optional[str]:
         return None
     file = f"{str(dir_).rstrip('/')}/{rec['folder']}/review.yml"
     files = _read(file)
-    files[rec["key"]] = {k: rec[k] for k in ("status", "producer", "reviewer", "deposited", "reviewed", "rows")}
+    files[rec["key"]] = {k: rec[k] for k in ("status", "producer", "reviewer", "deposited", "reviewed", "rows",
+                                             "columns")}
     # Under its own folder; for a file at the root, the root's own files only.
     deposited = _deposited(rec["canon_folder"], recursive=rec["folder"] != "_root")
     lines = _lines(rec["folder"], files, [d for d in deposited if d not in files])
