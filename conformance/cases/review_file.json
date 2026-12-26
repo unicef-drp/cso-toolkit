@@ -1,0 +1,66 @@
+{
+  "id": "review_file",
+  "title": "A reviewer's dw_save checks each file against the deposit and keeps one review file, the same bytes in each language",
+  "surface": [
+    "dw_save"
+  ],
+  "surface_detail": "dw_save's reviewer check (the review argument) and the review file <dw_records_dir>/<folder>/review.yml: same, same rows, differs, not deposited, a deposited file without a record, and a deposited file that was not rerun",
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "lines": [
+      "# Review of gn: does a reviewer's run give the deposited files?",
+      "# Written by dw_save() in reviewer mode, one entry per file it wrote. Do not edit.",
+      "verdict: differs",
+      "files:",
+      "  \"diff.csv\":",
+      "    status: differs",
+      "    producer: \"alice\"",
+      "    reviewer: \"<user>\"",
+      "    deposited: {sha256: \"<sha>\", rows: 3}",
+      "    reviewed: {sha256: \"<sha>\", rows: 3}",
+      "    rows: {added: 1, removed: 1, changed: 1}",
+      "  \"new.csv\":",
+      "    status: not deposited",
+      "    producer: null",
+      "    reviewer: \"<user>\"",
+      "    deposited: {sha256: null, rows: null}",
+      "    reviewed: {sha256: \"<sha>\", rows: 3}",
+      "  \"norecord.csv\":",
+      "    status: same",
+      "    producer: null",
+      "    reviewer: \"<user>\"",
+      "    deposited: {sha256: \"<sha>\", rows: null}",
+      "    reviewed: {sha256: \"<sha>\", rows: 3}",
+      "  \"rows.csv\":",
+      "    status: same rows",
+      "    producer: \"alice\"",
+      "    reviewer: \"<user>\"",
+      "    deposited: {sha256: \"<sha>\", rows: 3}",
+      "    reviewed: {sha256: \"<sha>\", rows: 3}",
+      "    rows: {added: 0, removed: 0, changed: 0}",
+      "  \"same.csv\":",
+      "    status: same",
+      "    producer: \"alice\"",
+      "    reviewer: \"<user>\"",
+      "    deposited: {sha256: \"<sha>\", rows: 3}",
+      "    reviewed: {sha256: \"<sha>\", rows: 3}",
+      "not_rerun:",
+      "  - \"sub/later.csv\""
+    ],
+    "lf_only": true,
+    "unchanged_by_rerun": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "notes": "The checksums are replaced by <sha> and the session's user by <user>, so the lines are the same on every machine. The deposit's files are written as bytes and their records by hand, so the statuses do not rest on a language's CSV writer, except same.csv and norecord.csv, which are the reviewer's own bytes.",
+  "gaps": {
+    "stata": {
+      "issue": "#462",
+      "reason": "The reviewer's check of dw_save is built in R and Python first, with the run records; Stata's dw_save follows."
+    }
+  },
+  "divergences": {}
+}
