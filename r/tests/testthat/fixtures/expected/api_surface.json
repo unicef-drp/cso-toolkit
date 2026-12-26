@@ -969,7 +969,7 @@
     "dw_apply_time_window": "syntax , startyear(real) endyear(real) [countrycol(string) timecol(string) by(string) exemptions(string asis) exclusions(string asis)]",
     "dw_check_deposit": "syntax anything(name=paths id=\"paths\") , LOCALroot(string) RELdir(string) [ TEAMSroot(string) Zroot(string) NOSTOP FRAME(name) ]",
     "dw_collaboration": "syntax , [ ROOT(string) REFRESH ]",
-    "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) DIAGnose NUMericvars(string) TOP(integer 5) ]",
+    "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) DIAGnose NUMericvars(string) TOP(integer 5) UNITvar(string) BASEunits(string) GROUPvar(string) LEVELnames(string) MAXLines(integer 1000) ]",
     "dw_create_sector_script": "syntax [anything(name=args)] [, BASEdir(string) PROFILEName(string) PROFILEFile(string) INPUTsubpath(string) OUTPUTsubpath(string) OVERwrite]",
     "dw_default_unicef_allowlist": "syntax [, SET ]",
     "dw_fetch_inputs": "syntax , LOCALroot(string) RELdir(string) [ PATtern(string asis) NOCOPY NOGITKEEP TEAMSroot(string) Zroot(string) FRAME(name) ]",

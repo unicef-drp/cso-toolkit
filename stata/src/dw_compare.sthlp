@@ -19,7 +19,8 @@
 {p 8 17 2}
 {cmd:dw_compare} {cmd:,} {cmdab:cur:rent(}{it:string}{cmd:)} {cmdab:ref:erence(}{it:string}{cmd:)} {cmdab:id:vars(}{it:string}{cmd:)}
 {break}    [ {cmdab:val:uevars(}{it:string}{cmd:)} {cmd:tol(}{it:#}{cmd:)} {cmdab:rep:ort(}{it:string}{cmd:)} {cmdab:lab:el(}{it:string}{cmd:)}
-{break}      {cmdab:diag:nose} {cmdab:num:ericvars(}{it:varlist}{cmd:)} {cmd:top(}{it:#}{cmd:)} ]
+{break}      {cmdab:diag:nose} {cmdab:num:ericvars(}{it:varlist}{cmd:)} {cmd:top(}{it:#}{cmd:)}
+{break}      {cmdab:unit:var(}{it:varname}{cmd:)} {cmdab:base:units(}{it:string}{cmd:)} {cmdab:group:var(}{it:varname}{cmd:)} {cmdab:level:names(}{it:string}{cmd:)} {cmdab:maxl:ines(}{it:#}{cmd:)} ]
 
 {marker description}{...}
 {title:Description}
@@ -44,8 +45,20 @@ The summary reports five counts:{p_end}
   - {bf:changed cells}: total cell-level drift across the common rows ({bf:r(n_changed)}).{p_end}
 
 {pstd}
-For a richer Markdown report (per-row diff tables, wiggle room, varlist
-length controls), use the upstream
+{cmd:report()} writes the detailed report, a Markdown file with the same
+text, byte for byte, as R's and Python's {bf:dw_compare(report = TRUE)}:
+the counts; the columns that differ; the changes of each numeric column
+by size, relative to the reference value; and, with {cmd:unitvar()}, every
+unit that has a changed, added or removed row, with its number of rows and
+its median and largest change. {cmd:baseunits()} splits the units in two
+levels (countries and the aggregates made from them, for example), so that
+a reader sees at once whether the underlying numbers moved or only the
+aggregates. The file holds no date, path or user name: two runs on the
+same data write the same file.{p_end}
+
+{pstd}
+For per-row diff tables, wiggle room and varlist
+length controls, use the upstream
 {browse "https://github.com/worldbank/EduAnalyticsToolkit":comparefiles}
 command directly. {cmd:dw_compare} is sized for the cso-toolkit IO
 contract (publication-gate sized), not for full editorial diffs.{p_end}
@@ -80,8 +93,40 @@ the others, as {help dw_use:dw_use} reads a cell of them as blank), with
 (#320).{p_end}
 
 {phang}
-{cmdab:report(}{it:string}{cmd:)} — optional path for a Markdown summary
-file (row counts, changed rows and cells, per-column n_diff).{p_end}
+{cmdab:report(}{it:string}{cmd:)} — optional path for the detailed
+report, a Markdown file: the counts of rows (in the reference, in the
+current data, same, changed, added, removed), the columns that differ
+with their changed rows, and the changes of each numeric column by size
+(under 0.01%, 0.01% to 0.1%, 0.1% to 1%, 1% to 10%, 10% and over, not
+measured where the reference is 0 or missing). With {cmd:diagnose}, the
+profile is written beside it, as {it:report}{bf:_profile.txt}.{p_end}
+
+{phang}
+{cmdab:unitvar(}{it:varname}{cmd:)} — with {cmd:report()}, the id variable
+that names the unit of a row ({bf:REF_AREA}, for example). The report then
+lists every unit with a row that differs: its status (changed, added,
+removed), its rows, and the median and largest change of the first numeric
+column, relative to the reference value.{p_end}
+
+{phang}
+{cmdab:baseunits(}{it:string}{cmd:)} — with {cmd:unitvar()}, the codes of
+the base units (the countries). The units listed are the first level, all
+others the second (the aggregates), and the report gives the counts and
+the units that differ for each level.{p_end}
+
+{phang}
+{cmdab:groupvar(}{it:varname}{cmd:)} — with {cmd:unitvar()}, a second id
+variable ({bf:INDICATOR}, for example): the report adds a table of the
+units that differ by this variable.{p_end}
+
+{phang}
+{cmdab:levelnames(}{it:string}{cmd:)} — the names of the two levels
+(default {bf:units aggregates}), as in {cmd:levelnames(countries aggregates)}.
+Without {cmd:baseunits()} only the first is used.{p_end}
+
+{phang}
+{cmdab:maxlines(}{it:#}{cmd:)} — the most lines a table of units shows
+(default 1000); a table that is cut says so.{p_end}
 
 {phang}
 {cmdab:label(}{it:string}{cmd:)} — label printed in the summary header
@@ -95,8 +140,8 @@ over the rows where each changed (absolute and relative quantiles 0.5,
 0.9, 0.99 and the maximum, by linear interpolation; relative to the
 reference value, missing where it is 0); and, for each id variable, the
 values most common among the changed, added and removed rows. The profile
-is printed with the summary, added to {cmd:report()} and returned in
-{cmd:r(diag_*)}. {help dw_profile_diff:dw_profile_diff} runs it.{p_end}
+is printed with the summary, written beside the {cmd:report()} file and
+returned in {cmd:r(diag_*)}. {help dw_profile_diff:dw_profile_diff} runs it.{p_end}
 
 {phang}
 {cmdab:numericvars(}{it:varlist}{cmd:)} — with {cmd:diagnose}, the value
@@ -120,6 +165,18 @@ Compare a fresh production run against the canonical deposit:{p_end}
 {break}{cmd:    valuevars(OBS_VALUE DATA_SOURCE) tol(1e-5) ///}
 {break}{cmd:    label("ws prod vs canonical") ///}
 {break}{cmd:    report("$tempdir/ws_compare.md")}
+{p_end}
+
+{phang}
+The same, with the countries apart from the aggregates, by indicator
+({bf:$countries} holds the country codes):{p_end}
+{phang2}
+{cmd:. dw_compare, current("$wrkdir/dw_ws.dta") ///}
+{break}{cmd:    reference("$teamsWrkDataCanonical/ws/dw_ws.dta") ///}
+{break}{cmd:    idvars(REF_AREA INDICATOR TIME_PERIOD) tol(1e-5) ///}
+{break}{cmd:    report("$tempdir/ws_compare.md") unitvar(REF_AREA) ///}
+{break}{cmd:    baseunits($countries) groupvar(INDICATOR) ///}
+{break}{cmd:    levelnames(countries aggregates)}
 {p_end}
 
 {pstd}

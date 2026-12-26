@@ -107,17 +107,18 @@ assert "`r(col_only_ref)'" == "only_ref" & "`r(col_only_cur)'" == "only_cur"
 _log_has "`lf'" "columns only in reference : only_ref"
 assert "`r(found)'" == "1"
 
-* 6. report(): the Markdown summary, with the label
+* 6. report(): the detailed report, with the label
+*    (test_dw_compare_report.do checks the report itself)
 _run "`lf'" dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id) ///
     report("`d'/cmp.md") label(wave2)
 assert r(rc) == 0
-* The paths are in code spans; the report's backticks read as BT here, as a
+* The names are in code spans; the report's backticks read as BT here, as a
 * backtick in a Stata string would start a macro.
 python: import sfi; t = open(sfi.Macro.getLocal("d") + "/cmp.md", encoding="utf-8").read().replace(chr(96), "BT").splitlines(); sfi.Macro.setLocal("md", "|".join(t))
-foreach line in "# dw_compare report — wave2" "- Reference: BT`d'/ref.dtaBT" "- Current  : BT`d'/cur.dtaBT" ///
-    "- ID vars  : BTidBT" "| current   | 5 |" "| added (in current only)   | 2 |" "| removed (in reference only) | 1 |" ///
-    "| common (id present in both) | 3 |" "| changed cells across common rows | 2 |" ///
-    "| v | 1 |" "| s | 1 |" "| w | 0 |" {
+foreach line in "# Comparison report: wave2" "- Key: BTidBT" "| In the reference | 4 |" ///
+    "| In the current data | 5 |" "| Added (only in the current data) | 2 |" ///
+    "| Removed (only in the reference) | 1 |" "| Same on both sides | 1 |" "| Changed | 2 |" ///
+    "| BTsBT | 1 |" "| BTvBT | 1 |" {
     assert strpos(`"|`md'|"', `"|`line'|"') > 0
 }
 
@@ -286,7 +287,7 @@ foreach t in "changed rows (across common rows) : 2" "changed cells (across comm
     assert "`r(found)'" == "1"
 }
 python: import sfi; t = open(sfi.Macro.getLocal("d") + "/fcmp.md", encoding="utf-8").read().replace(chr(96), "BT").splitlines(); sfi.Macro.setLocal("md", "|".join(t))
-foreach line in "| changed rows across common rows | 2 |" "| changed cells across common rows | 3 |" {
+foreach line in "| Changed | 2 |" "| BTsBT | 1 |" "| BTtBT | 1 |" "| BTvBT | 1 |" {
     assert strpos(`"|`md'|"', `"|`line'|"') > 0
 }
 *     s alone: only id 3; a value that merely contains "." is not folded
