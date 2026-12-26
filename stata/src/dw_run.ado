@@ -323,7 +323,7 @@ program define _dw_run_main, rclass
                 local rd ""
                 if `R`i'_report' local rd `"`reportdir'"'
                 capture noisily _dw_run_compare, current(`"`cur'"') output(`"`R`i'_output'"') ///
-                    reference(`"`R`i'_ref'"') by(`R`i'_by') valuecols(`R`i'_vcols' `R`i'_ncols') ///
+                    reference(`"`R`i'_ref'"') by(`R`i'_by') valuecols(`R`i'_vcols') numcols(`R`i'_ncols') ///
                     tol(`R`i'_tol') label(`"`R`i'_label'"') indicators(`cmp_inds') icol(`R`i'_icol') ///
                     reportdir(`"`rd'"') unit(`R`i'_unit') base(`R`i'_base') basepat(`"`R`i'_basepat'"') ///
                     group(`R`i'_group') levels(`R`i'_levels') maxlines(`R`i'_maxlines') verbose(`v')
@@ -466,7 +466,7 @@ cap program drop _dw_run_compare
 program define _dw_run_compare, rclass
     version 16
     syntax , CURrent(string) OUTput(string) REFerence(string) BY(string) ///
-        [ VALuecols(string) TOL(string) LABel(string) INDicators(string) ICol(string) ///
+        [ VALuecols(string) NUMcols(string) TOL(string) LABel(string) INDicators(string) ICol(string) ///
           REPortdir(string) UNIT(string) BASE(string) BASEPat(string) GROUP(string) ///
           LEVels(string) MAXLines(string) Verbose(integer 1) ]
 
@@ -581,7 +581,11 @@ program define _dw_run_compare, rclass
     }
 
     local opts `"current(`"`cur_dta'"') reference(`"`ref_dta'"') idvars(`by') tol(`tol') label(`"`label'"') diagnose"'
+    * value_cols are the columns compared (none given: every column the two
+    * files share, as in R); numeric_value_cols are those whose drift the
+    * profile measures. They do not narrow the comparison.
     if `"`valuecols'"' != "" local opts `"`opts' valuevars(`valuecols')"'
+    if `"`numcols'"' != "" local opts `"`opts' numericvars(`numcols')"'
     local report_file ""
     if `"`reportdir'"' != "" {
         mata: st_local("sub", _dwrun_dirname(st_local("output")))
@@ -627,7 +631,7 @@ program define _dw_run_compare, rclass
     if `verbose' {
         mata: _dwrun_say("[cso_toolkit.dw_run] Compared " + st_local("label") + " against: " + st_local("ref"), 0, 1)
         if "`scope_txt'" != "" mata: _dwrun_say("  " + st_local("scope_txt"), 0, 1)
-        local m `"  dw_compare code: dw_compare, current("`current'") reference("`ref'") idvars(`by')`=cond(`"`valuecols'"' != "", " valuevars(`valuecols')", "")' tol(`tol')`=cond(`filt', " -- on the rows of `indicators' (`icol')", "")'"'
+        local m `"  dw_compare code: dw_compare, current("`current'") reference("`ref'") idvars(`by')`=cond(`"`valuecols'"' != "", " valuevars(`valuecols')", "")'`=cond(`"`numcols'"' != "", " numericvars(`numcols')", "")' tol(`tol')`=cond(`filt', " -- on the rows of `indicators' (`icol')", "")'"'
         mata: _dwrun_say(st_local("m"), 0, 1)
         local m "  result: added=`n_added' removed=`n_removed' changed=`n_changed_rows' (reference=`n_ref' rows, current=`n_cur' rows)"
         mata: _dwrun_say(st_local("m"), 0, 1)
@@ -743,13 +747,52 @@ string scalar _dwrun_slash(string scalar p)
     return(s)
 }
 
-// A path for comparison: slashes, no /./, lower case on Windows.
+// A path without its . and .. parts, and without doubled slashes: a/b/../c
+// is a/c. The path is not looked up, so a link is not followed.
+string scalar _dwrun_dots(string scalar p)
+{
+    string scalar s, head, t
+    string rowvector out
+    real scalar i
+    s = _dwrun_slash(p)
+    head = ""
+    if (ustrregexm(s, "^[A-Za-z]:/")) {
+        head = substr(s, 1, 3)
+        s = substr(s, 4, .)
+    }
+    else if (substr(s, 1, 2) == "//") {
+        head = "//"
+        s = substr(s, 3, .)
+    }
+    else if (substr(s, 1, 1) == "/") {
+        head = "/"
+        s = substr(s, 2, .)
+    }
+    out = J(1, 0, "")
+    while (1) {
+        i = strpos(s, "/")
+        t = (i ? substr(s, 1, i - 1) : s)
+        if (t == "..") {
+            if (cols(out) > 0) {
+                if (out[cols(out)] != "..") out = (cols(out) > 1 ? out[|1 \ cols(out) - 1|] : J(1, 0, ""))
+                else out = out, t
+            }
+            else if (head == "") out = out, t
+        }
+        else if (t != "." & t != "") out = out, t
+        if (!i) break
+        s = substr(s, i + 1, .)
+    }
+    s = head
+    for (i = 1; i <= cols(out); i++) s = s + (i > 1 ? "/" : "") + out[i]
+    return(s == "" ? "." : s)
+}
+
+// A path for comparison: slashes, no . or .. parts, lower case on Windows.
 string scalar _dwrun_norm(string scalar p)
 {
     string scalar s
-    s = _dwrun_slash(p)
-    while (strpos(s, "/./")) s = subinstr(s, "/./", "/")
-    while (strpos(substr(s, 3, .), "//")) s = substr(s, 1, 2) + subinstr(substr(s, 3, .), "//", "/")
+    s = _dwrun_dots(p)
     if (st_global("c(os)") == "Windows") s = strlower(s)
     return(s)
 }
@@ -792,9 +835,12 @@ real scalar _dwrun_mkdirs(string scalar path)
     return(direxists(p))
 }
 
+// An empty file at that path. Mode "w" opens only a file that is not there
+// yet, so a log of an earlier run is removed first.
 void _dwrun_truncate(string scalar file)
 {
     real scalar fh
+    if (fileexists(file)) (void) _unlink(file)
     fh = _fopen(file, "w")
     if (fh >= 0) fclose(fh)
 }
@@ -920,60 +966,116 @@ real scalar _dwrun_has(struct dwrun_y scalar y, real scalar i, string scalar k)
     return(y.type[j] != "null")
 }
 
-// A line without its comment.
+// Text without its blanks (spaces and tabs) at the right, or at both ends.
+string scalar _dwrun_y_rtrim(string scalar s)
+{
+    real scalar n
+    string scalar c
+    n = strlen(s)
+    while (n > 0) {
+        c = substr(s, n, 1)
+        if (c != " " & c != char(9)) break
+        n--
+    }
+    return(substr(s, 1, n))
+}
+
+string scalar _dwrun_y_trim(string scalar s)
+{
+    string scalar t, c
+    t = _dwrun_y_rtrim(s)
+    while (t != "") {
+        c = substr(t, 1, 1)
+        if (c != " " & c != char(9)) break
+        t = substr(t, 2, .)
+    }
+    return(t)
+}
+
+// A line without its comment. A quote opens only where a value can start:
+// at the start of the line, after the dash of a list item, after "key: ",
+// and inside a flow list or map after [ { , or a colon. Anywhere else a
+// quote is a character of a plain value (rock 'n roll # a comment).
 string scalar _dwrun_y_clean(string scalar s)
 {
-    real scalar i, n
-    string scalar c, q, prev
+    real scalar i, n, depth, gap, lead, start
+    string scalar c, q, prev, last
     q = ""
     prev = " "
+    last = ""
+    depth = 0
+    gap = 1
+    lead = 1
     n = strlen(s)
     for (i = 1; i <= n; i++) {
         c = substr(s, i, 1)
         if (q == "") {
-            if (c == "#" & (prev == " " | prev == char(9))) return(strrtrim(substr(s, 1, i - 1)))
-            if ((c == char(34) | c == "'") & (prev == " " | prev == "[" | prev == "{" | prev == ",")) q = c
+            if (c == "#" & (prev == " " | prev == char(9))) return(_dwrun_y_rtrim(substr(s, 1, i - 1)))
+            if (c == " " | c == char(9)) gap = 1
+            else {
+                start = (last == "") | (gap & (last == ":" | (lead & last == "-"))) | (depth > 0 & (last == "[" | last == "{" | last == "," | last == ":"))
+                if ((c == char(34) | c == "'") & start) q = c
+                else if ((c == "[" | c == "{") & (start | depth > 0)) depth++
+                else if ((c == "]" | c == "}") & depth > 0) depth--
+                if (!(c == "-" & lead & (last == "" | gap))) lead = 0
+                last = c
+                gap = 0
+            }
         }
         else if (q == char(34) & c == char(92)) {
             i++
             c = "x"
         }
-        else if (c == q) q = ""
+        else if (c == q) {
+            if (q == "'" & substr(s, i + 1, 1) == "'") i++
+            else {
+                q = ""
+                last = c
+                gap = 0
+                lead = 0
+            }
+        }
         prev = c
     }
-    return(strrtrim(s))
+    return(_dwrun_y_rtrim(s))
 }
 
 // How many flow brackets are still open at the end of the text.
 real scalar _dwrun_y_open(string scalar s)
 {
     real scalar i, n, depth
-    string scalar c, q, prev
+    string scalar c, q, last
     q = ""
-    prev = " "
+    last = ""
     depth = 0
     n = strlen(s)
     for (i = 1; i <= n; i++) {
         c = substr(s, i, 1)
         if (q == "") {
-            if (c == "[" | c == "{") depth++
+            if (c == " " | c == char(9)) continue
+            if ((c == char(34) | c == "'") & (last == "" | last == "[" | last == "{" | last == "," | last == ":")) q = c
+            else if (c == "[" | c == "{") depth++
             else if (c == "]" | c == "}") depth--
-            else if ((c == char(34) | c == "'") & (prev == " " | prev == "[" | prev == "{" | prev == "," | prev == ":")) q = c
+            last = c
         }
-        else if (q == char(34) & c == char(92)) {
-            i++
-            c = "x"
+        else if (q == char(34) & c == char(92)) i++
+        else if (c == q) {
+            if (q == "'" & substr(s, i + 1, 1) == "'") i++
+            else {
+                q = ""
+                last = c
+            }
         }
-        else if (c == q) q = ""
-        prev = c
     }
     return(depth)
 }
 
 // A quoted scalar that starts at i; i is left after its closing quote.
+// ok is 1 when it was read, 0 when the quote is not closed and -1 when
+// double quotes hold an escape that is not read here.
 string scalar _dwrun_y_quoted(string scalar t, real scalar i, real scalar ok)
 {
-    string scalar q, c, out
+    string scalar q, c, out, h
     real scalar n
     q = substr(t, i, 1)
     n = strlen(t)
@@ -999,7 +1101,21 @@ string scalar _dwrun_y_quoted(string scalar t, real scalar i, real scalar ok)
                 c = substr(t, i + 1, 1)
                 if (c == "n") out = out + char(10)
                 else if (c == "t") out = out + char(9)
-                else out = out + c
+                else if (c == "r") out = out + char(13)
+                else if (c == char(92) | c == char(34) | c == "/" | c == " ") out = out + c
+                else if (c == "x" | c == "u") {
+                    h = strlower(substr(t, i + 2, (c == "x" ? 2 : 4)))
+                    if (!ustrregexm(h, (c == "x" ? "^[0-9a-f]{2}$" : "^[0-9a-f]{4}$"))) {
+                        ok = -1
+                        return(out)
+                    }
+                    out = out + uchar(frombase(16, h))
+                    i = i + strlen(h)
+                }
+                else {
+                    ok = -1
+                    return(out)
+                }
                 i = i + 2
                 continue
             }
@@ -1013,6 +1129,13 @@ string scalar _dwrun_y_quoted(string scalar t, real scalar i, real scalar ok)
         i++
     }
     return(out)
+}
+
+// What to say of a quoted value that was not read.
+string scalar _dwrun_y_qerr(real scalar line, real scalar ok)
+{
+    if (ok == -1) return(sprintf("line %g: an escape in double quotes that the Stata dw_run does not read; write a path with backslashes in single quotes", line))
+    return(sprintf("line %g: a quote is not closed", line))
 }
 
 real scalar _dwrun_y_isdash(string scalar t)
@@ -1031,18 +1154,18 @@ real scalar _dwrun_y_key(string scalar t, string scalar k, string scalar rest)
     if (c == char(34) | c == "'") {
         i = 1
         k = _dwrun_y_quoted(t, i, ok)
-        if (!ok) return(0)
+        if (ok != 1) return(0)
         while (substr(t, i, 1) == " ") i++
         if (substr(t, i, 1) != ":") return(0)
-        if (i < n & substr(t, i + 1, 1) != " ") return(0)
-        rest = strtrim(substr(t, i + 1, .))
+        if (i < n & substr(t, i + 1, 1) != " " & substr(t, i + 1, 1) != char(9)) return(0)
+        rest = _dwrun_y_trim(substr(t, i + 1, .))
         return(1)
     }
     for (i = 1; i <= n; i++) {
         if (substr(t, i, 1) == ":") {
-            if (i == n | substr(t, i + 1, 1) == " ") {
-                k = strtrim(substr(t, 1, i - 1))
-                rest = strtrim(substr(t, i + 1, .))
+            if (i == n | substr(t, i + 1, 1) == " " | substr(t, i + 1, 1) == char(9)) {
+                k = _dwrun_y_trim(substr(t, 1, i - 1))
+                rest = _dwrun_y_trim(substr(t, i + 1, .))
                 return(k != "")
             }
         }
@@ -1053,7 +1176,11 @@ real scalar _dwrun_y_key(string scalar t, string scalar k, string scalar rest)
 void _dwrun_y_plain(struct dwrun_y scalar y, string scalar text, real scalar parent, string scalar key, real scalar line)
 {
     string scalar t
-    t = strtrim(text)
+    t = _dwrun_y_trim(text)
+    if (strpos(t, ": ") | strpos(t, ":" + char(9)) | (strlen(t) > 1 & substr(t, strlen(t), 1) == ":")) {
+        y.err = sprintf("line %g: a colon ends a value, or is followed by a space inside it; put the value in quotes", line)
+        return
+    }
     if (t == "" | t == "~" | t == "null" | t == "Null" | t == "NULL") (void) _dwrun_y_add(y, "null", "", key, parent, line)
     else (void) _dwrun_y_add(y, "str", t, key, parent, line)
 }
@@ -1113,8 +1240,8 @@ void _dwrun_y_flow(struct dwrun_y scalar y, string scalar t, real scalar i, real
             }
             if (c == char(34) | c == "'") {
                 k = _dwrun_y_quoted(t, i, ok)
-                if (!ok) {
-                    y.err = sprintf("line %g: a quote is not closed", line)
+                if (ok != 1) {
+                    y.err = _dwrun_y_qerr(line, ok)
                     return
                 }
             }
@@ -1122,10 +1249,14 @@ void _dwrun_y_flow(struct dwrun_y scalar y, string scalar t, real scalar i, real
                 j = i
                 while (j <= n) {
                     c = substr(t, j, 1)
-                    if (c == ":" | c == "," | c == "}") break
+                    if (c == "," | c == "}") break
+                    if (c == ":") {
+                        c = substr(t, j + 1, 1)
+                        if (c == " " | c == char(9) | c == "," | c == "}" | c == "") break
+                    }
                     j++
                 }
-                k = strtrim(substr(t, i, j - i))
+                k = _dwrun_y_trim(substr(t, i, j - i))
                 i = j
             }
             if (k == "") {
@@ -1156,8 +1287,8 @@ void _dwrun_y_flow(struct dwrun_y scalar y, string scalar t, real scalar i, real
     }
     if (c == char(34) | c == "'") {
         s = _dwrun_y_quoted(t, i, ok)
-        if (!ok) {
-            y.err = sprintf("line %g: a quote is not closed", line)
+        if (ok != 1) {
+            y.err = _dwrun_y_qerr(line, ok)
             return
         }
         (void) _dwrun_y_add(y, "str", s, key, parent, line)
@@ -1171,6 +1302,11 @@ void _dwrun_y_flow(struct dwrun_y scalar y, string scalar t, real scalar i, real
     }
     s = substr(t, i, j - i)
     i = j
+    c = substr(_dwrun_y_trim(s), 1, 1)
+    if (c == "&" | c == "*" | c == "!") {
+        y.err = sprintf("line %g: anchors, aliases and tags (&, *, !) are not read by the Stata dw_run", line)
+        return
+    }
     _dwrun_y_plain(y, s, parent, key, line)
 }
 
@@ -1207,8 +1343,12 @@ void _dwrun_y_value(struct dwrun_y scalar y, struct dwrun_p scalar p, string sca
     if (c == char(34) | c == "'") {
         i = 1
         s = _dwrun_y_quoted(text, i, ok)
-        if (!ok | strtrim(substr(text, i, .)) != "") {
-            y.err = sprintf("line %g: a quote is not closed, or text follows it", line)
+        if (ok != 1) {
+            y.err = _dwrun_y_qerr(line, ok)
+            return
+        }
+        if (_dwrun_y_trim(substr(text, i, .)) != "") {
+            y.err = sprintf("line %g: text follows a quoted value", line)
             return
         }
         (void) _dwrun_y_add(y, "str", s, key, parent, line)
@@ -1378,11 +1518,13 @@ string colvector _dwrun_strs(struct dwrun_plan scalar p, struct dwrun_y scalar y
 {
     real scalar c, i, ok
     real colvector kk
+    string colvector v
     c = _dwrun_get(y, e, k)
     if (c == 0) return(J(0, 1, ""))
     if (y.type[c] == "null") return(J(0, 1, ""))
+    v = J(0, 1, "")
     if (y.type[c] == "str") {
-        if (y.val[c] != "") return(y.val[c])
+        if (y.val[c] != "") v = y.val[c]
     }
     else if (y.type[c] == "seq") {
         kk = _dwrun_kids(y, c)
@@ -1391,10 +1533,18 @@ string colvector _dwrun_strs(struct dwrun_plan scalar p, struct dwrun_y scalar y
             if (y.type[kk[i]] != "str") ok = 0
             else if (y.val[kk[i]] == "") ok = 0
         }
-        if (ok) return(y.val[kk])
+        if (ok) v = y.val[kk]
     }
-    _dwrun_err(p, where, sprintf("`%s` must be a list of names", k))
-    return(J(0, 1, ""))
+    if (rows(v) == 0) {
+        _dwrun_err(p, where, sprintf("`%s` must be a list of names", k))
+        return(v)
+    }
+    // A Stata list is split on blanks, so a name with a blank would be
+    // read as two names: refused, not misread.
+    for (i = 1; i <= rows(v); i++) {
+        if (strpos(v[i], " ") | strpos(v[i], char(9))) _dwrun_err(p, where, sprintf("`%s`: the name `%s` has a space, which the Stata dw_run does not read (a Stata list is split on spaces)", k, v[i]))
+    }
+    return(v)
 }
 
 // What is wrong with the settings of a report, as dw_compare would say it.
@@ -1596,6 +1746,7 @@ void _dwrun_node(struct dwrun_plan scalar p, struct dwrun_y scalar y, real scala
                 }
                 code = _dwrun_str1(p, y, e, "code", where, 1)
                 if (code != "") where = sprintf("%s: indicator %s", id, code)
+                if (strpos(code, " ") | strpos(code, char(9))) _dwrun_err(p, where, "`code` has a space, which the Stata dw_run does not read (a Stata list is split on spaces)")
                 keys = y.key[_dwrun_kids(y, e)]
                 extra = J(0, 1, "")
                 set = J(0, 1, "")
@@ -2231,7 +2382,7 @@ void _dwrun_prep1()
     path = (_dwrun_isabs(plan) ? _dwrun_slash(plan) : root + "/" + _dwrun_slash(plan))
     if (!fileexists(path)) _dwrun_stop(sprintf("The run plan is not there: %s", path), "from " + from, "dw_run runs what the plan lists, and nothing without one.", "pass plan(), set the global dw_run_plan in the project profile, or start one from the toolkit's templates/metadata/run_plan.yml.", 601)
     rec = _dwrun_g("dw_records_dir")
-    if (rec != "") rec = (_dwrun_isabs(rec) ? _dwrun_slash(rec) : root + "/" + _dwrun_slash(rec))
+    if (rec != "") rec = _dwrun_dots(_dwrun_isabs(rec) ? _dwrun_slash(rec) : root + "/" + _dwrun_slash(rec))
     st_local("root", root)
     st_local("planfile", path)
     st_local("recdir", rec)
@@ -2783,6 +2934,9 @@ void _dwrun_rmtree(string scalar d)
 real scalar _dwrun_rename(string scalar from, string scalar to)
 {
     string scalar cmd
+    // A folder of that name is there (another run copied it meanwhile): the
+    // shell's move would put this one inside it. Nothing is moved.
+    if (direxists(to) | fileexists(to)) return(0)
     if (st_global("c(os)") == "Windows") cmd = "move " + char(34) + subinstr(from, "/", char(92)) + char(34) + " " + char(34) + subinstr(to, "/", char(92)) + char(34)
     else cmd = "mv " + char(34) + from + char(34) + " " + char(34) + to + char(34)
     (void) _stata("quietly _dw_shell, cmd(" + cmd + ")", 1)
@@ -2966,7 +3120,7 @@ void _dwrun_mirror(string scalar rec, string scalar rdir, real scalar producer, 
     rn = _dwrun_norm(root)
     dn = _dwrun_norm(rec)
     if (substr(dn, 1, strlen(rn) + 1) != rn + "/") return
-    rel = substr(_dwrun_slash(rec), strlen(_dwrun_slash(root)) + 2, .)
+    rel = substr(_dwrun_dots(rec), strlen(_dwrun_dots(root)) + 2, .)
     names = roots = J(0, 1, "")
     if (_dwrun_g("teamsFolderCanonical") != "") {
         names = names \ "teams"

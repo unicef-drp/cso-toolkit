@@ -269,6 +269,16 @@ program define _mk
     else quietly save "$teamsWrkData/`out'.dta", replace
 end
 
+* _mknote <name> <output>: as _mk for the code GN_A, with a text column,
+* NOTE, that holds $T_NOTE.
+program define _mknote
+    args name out
+    _mk `name' `out' GN_A 1
+    use "$teamsWrkData/`out'.dta", clear
+    gen str5 NOTE = "$T_NOTE"
+    quietly save "$teamsWrkData/`out'.dta", replace
+end
+
 * _ran: r(names), the names of the steps in $TRAIL, in the order they ran.
 program define _ran, rclass
     local names ""
@@ -596,6 +606,28 @@ assert r(n_steps) == 1 & "`r(plan)'" == "$P/meta/plan_gn.yml"
 dw_run, action(plan) plan("$P/run_plan.yml")
 assert r(n_steps) == 13 & "`r(plan)'" == "$P/run_plan.yml"
 
+* DET-12. Does numeric_value_cols leave every shared column compared, as in R, with value_cols alone naming the columns compared?
+_settings
+_put "$P/code/gn/txt.do" "_mknote gn/txt gn/dw_txt"
+global teamsWrkData "$W/dep"
+global T_NOTE "old"
+_mknote dep gn/dw_txt
+_settings
+_put "$P/p_num.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/txt.do]" "    compare:" ///
+    "      - {output: gn/dw_txt.dta, reference: canonical, by: [INDICATOR, REF_AREA], numeric_value_cols: [OBS_VALUE]}"
+_put "$P/p_val.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/txt.do]" "    compare:" ///
+    "      - {output: gn/dw_txt.dta, reference: canonical, by: [INDICATOR, REF_AREA], value_cols: [OBS_VALUE], numeric_value_cols: [OBS_VALUE]}"
+dw_run, plan(p_num.yml) nolog
+assert "`r(verdict)'" == "clean"
+* The text column changes, the number does not: the run differs, unless the
+* plan says that the number is the only column to compare.
+global T_NOTE "new"
+dw_run, plan(p_num.yml) nolog
+assert "`r(verdict)'" == "differs" & r(n_differing) == 1
+dw_run, plan(p_val.yml) nolog
+assert "`r(verdict)'" == "clean" & r(n_differing) == 0
+global T_NOTE ""
+
 *========================================================================
 * ERR
 *========================================================================
@@ -758,6 +790,26 @@ _settings
 * ERR-09. Is action(load) refused when the plan lists no output for the selection?
 _put "$P/p_noout.yml" "code_root: code" "sectors:" "  cpd:" "    steps: [cpd/setup.do]"
 _refused 198 "The selection has no output in the plan to read" dw_run, plan(p_noout.yml) action(load)
+
+* ERR-10a. Is YAML that the reader does not take refused with its line, and never read as something else: an alias, an escape it does not know, a colon inside a plain value?
+_settings
+_put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [*keys]}"
+_refused 198 "line 6: anchors, aliases and tags" dw_run, plan(p_bad.yml)
+_put "$P/p_bad.yml" `"code_root: "C:\data""' "sectors:" "  gn:" "    steps: [gn/01.do]"
+_refused 198 "line 1: an escape in double quotes" dw_run, plan(p_bad.yml)
+_put "$P/p_bad.yml" "code_root: code: more" "sectors:" "  gn:" "    steps: [gn/01.do]"
+_refused 198 "line 1: a colon ends a value" dw_run, plan(p_bad.yml)
+assert "$TRAIL" == ""
+
+* ERR-10b. Is a name with a space refused, since a Stata list would read it as two names?
+_put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    `"      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, "REF AREA"]}"'
+_refused 198 "has a space, which the Stata dw_run does not read" dw_run, plan(p_bad.yml)
+_put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: INDICATOR REF_AREA}"
+_refused 198 "has a space, which the Stata dw_run does not read" dw_run, plan(p_bad.yml)
+assert "$TRAIL" == ""
 
 *========================================================================
 * EDGE
@@ -948,6 +1000,30 @@ _said "strict has no effect in Stata, which does not read the indicator register
 dw_run, sector(gn) action(plan) strict
 assert r(n_steps) == 2
 
+* EDGE-11. Does a run start its log empty, when the file is there from an earlier run?
+_settings
+dw_run, sector(gn) log_file(logs/twice.txt)
+dw_run, sector(gn) log_file(logs/twice.txt)
+mata: st_local("nstart", strofreal(sum(strpos(cat("$P/logs/twice.txt"), "Starting dw_run") :> 0)))
+assert `nstart' == 1
+
+* EDGE-12. Are a tab at the end of a value or after a colon, a quote inside a plain value before a comment, and an escape in double quotes read as R reads them?
+_settings
+_put "$P/p_forms.yml" ///
+    "code_root: code`=char(9)'" ///
+    "sectors:" ///
+    "  gn:" ///
+    `"    steps: ["\u0067n/01.do"]"' ///
+    "    compare:" ///
+    "      - output: gn/dw_gn.dta" ///
+    "        reference: canonical`=char(9)'" ///
+    "        by:`=char(9)'[INDICATOR, REF_AREA]" ///
+    "        label: gn 's # the label ends before this"
+_said "Compared gn 's against" dw_run, plan(p_forms.yml) nolog
+dw_run, plan(p_forms.yml) nolog
+assert "`r(verdict)'" == "clean" & r(n_comparisons) == 1 & r(n_differing) == 0 & r(n_problems) == 0
+assert "`r(step1)'" == "gn/01.do" & "`r(step1_status)'" == "ok"
+
 *========================================================================
 * META
 *========================================================================
@@ -1020,8 +1096,8 @@ _has "`rd'/records/CPD/manifest.yml" "files: {}"
 _has "`rd'/records/CPD/review.yml" "reviews: {}"
 _has "`rd'/run.json" `""file": "records/CPD/manifest.yml""'
 _has "`rd'/run.json" `""CPD","'
-capture confirm file "`rd'/records/cpd/manifest.yml"
-assert _rc != 0 | c(os) == "Windows"
+local kept : dir "`rd'/records" dirs "*", respectcase
+assert `: word count `kept'' == 1 & `kept' == "CPD"
 
 * META-05a. Is a run's folder copied to the shared stores, and is a store brought up to date with the runs it lacks?
 _settings
@@ -1123,6 +1199,16 @@ dw_run, plan(p_rep.yml) log_file(logs/rep2.txt)
 assert "`r(verdict)'" == "differs"
 _has "$P/logs/compare/gn/dw_gn.dta_compare.md" "countries"
 _has "$P/logs/compare/gn/dw_gn.dta_compare.md" "groups"
+
+* META-08. Is a records folder that .. takes out of the repository kept local, with nothing written beside the shared store?
+_settings
+global dw_records_dir "../records_up"
+global teamsFolderCanonical "$W/teams/deep"
+dw_run, sector(gn)
+assert strpos("`r(run_dir)'", "$W/records_up/gn/runs/") == 1
+confirm file "`r(run_dir)'/run.json"
+mata: st_local("beside", strofreal(direxists("$W/teams/records_up") | direxists("$W/teams/deep")))
+assert `beside' == 0
 
 *========================================================================
 * DOC
@@ -1256,25 +1342,39 @@ assert r(n_ok) == 2
 assert subinstr("$T_WHERE", "\", "/", .) == "$P"
 assert c(pwd) == "`pwd0'"
 
-* INT-03. Does a run go on, and keep its log, when a step clears everything and closes every log?
+* INT-03. Does a run go on, compare its output and keep its log and its record, when a step clears everything and closes every log?
 * (clear all drops the programs of this suite too, so this is its last check)
 _settings
+global dw_records_dir "work/records"
+clear
+quietly set obs 1
+gen str3 REF_AREA = "AAA"
+gen double OBS_VALUE = 1
+quietly save "$W/dep/gn/wiped.dta", replace
+clear
 _put "$P/code/gn/wipe.do" "clear all" "capture log close _all" "global T_WIPED 1"
-_put "$P/code/gn/after.do" "global T_AFTER 1"
-_put "$P/p_wipe.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/wipe.do, gn/after.do]"
+_put "$P/code/gn/after.do" "clear" "quietly set obs 1" `"gen str3 REF_AREA = "AAA""' "gen double OBS_VALUE = 1" ///
+    `"quietly save "$W/sb/gn/wiped.dta", replace"' "global T_AFTER 1"
+_put "$P/p_wipe.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/wipe.do, gn/after.do]" "    compare:" ///
+    "      - {output: gn/wiped.dta, reference: canonical, by: [REF_AREA]}"
 global T_WIPED ""
 global T_AFTER ""
-dw_run, plan(p_wipe.yml) log_file(logs/wipe.txt)
+dw_run, plan(p_wipe.yml)
 assert "$T_WIPED" == "1" & "$T_AFTER" == "1"
-assert r(n_ok) == 2 & r(n_error) == 0 & "`r(verdict)'" == "unverified"
+assert "`r(step1_status)'" == "ok" & "`r(step2_status)'" == "ok" & r(n_error) == 0
+assert "`r(verdict)'" == "clean" & r(n_comparisons) == 1 & r(n_differing) == 0
+local rdw "`r(run_dir)'"
 assert "$DW_RUN_ACTIVE" == ""
 assert c(pwd) == "`pwd0'"
-foreach t in "Completed gn/wipe.do" "Completed gn/after.do" "Run summary:" {
-    mata: st_local("ok", strofreal(sum(strpos(cat("$P/logs/wipe.txt"), "`t'") :> 0) > 0))
+confirm file "`rdw'/run.json"
+foreach t in "Completed gn/wipe.do" "Completed gn/after.do" "Compared wiped.dta against" "Run summary:" {
+    mata: st_local("ok", strofreal(sum(strpos(cat("`rdw'/log.txt"), "`t'") :> 0) > 0))
     assert `ok'
 }
+mata: st_local("ok", strofreal(sum(strpos(cat("`rdw'/run.json"), char(34) + "verdict" + char(34) + ": " + char(34) + "clean" + char(34)) :> 0) > 0))
+assert `ok'
 
-foreach g in TRAIL SCOPES T_FAIL T_DIFF T_NOOUT T_WHERE T_WIPED T_AFTER W P REPO USERNAME dw_records_dir dw_records_mirror ///
+foreach g in TRAIL SCOPES T_FAIL T_DIFF T_NOOUT T_NOTE T_WHERE T_WIPED T_AFTER W P REPO USERNAME dw_records_dir dw_records_mirror ///
     teamsFolderCanonical dwZDrive dw_z_available repoBranch repoCommit dw_run_plan projectFolder teamsWrkData ///
     teamsWrkDataCanonical dw_mode dw_verbose {
     global `g' ""
