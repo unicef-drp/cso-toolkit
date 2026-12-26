@@ -241,6 +241,9 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   for grep without `-P` (macOS). The chapter "Checks and CI" printed
   the command without `-P`, where grep does not read `\t` as a tab; it
   is corrected too.
+- **R's help names the chapter "Checks and CI"** (R; #571). The
+  `workflows` argument of `create_research_project()` and
+  `create_official_stats_project()` named it by its old title.
 
 ## v0.19.4 (2026-12-25)
 
