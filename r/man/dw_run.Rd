@@ -239,11 +239,15 @@ comparisons), and, written when the run ends, \code{run.json}: the run's
 name, when it began and ended (UTC), the call, the nodes, the mode, the
 user, the branch and commit, the toolkit version, the verdict
 (\code{STOPPED} for a run an error ended), the steps with their status and
-time, and every other file of the folder with its SHA-256. The sector's
-current \code{manifest.yml} and \code{review.yml}, when
-\verb{<dw_records_dir>/<sector>/} has them, are copied into the folder as
-the run left them (\code{review.yml} is the file a reviewer's \code{\link[=dw_save]{dw_save()}}
-keeps).
+time, and every other file of the folder with its SHA-256. The run's
+folder also gets \verb{records/<folder>/manifest.yml} and
+\verb{records/<folder>/review.yml}, copies of the files
+\verb{<dw_records_dir>/<folder>/} has when the run ends (\code{review.yml} is the
+file a reviewer's \code{\link[=dw_save]{dw_save()}} keeps). \verb{<folder>} is each folder of the
+working data the run writes to: the sector's own, and the first folder
+of every output the plan lists for the nodes that ran, since a sector
+may write into a folder of another name. \code{run.json} lists them as
+\code{folders}.
 
 The folder is then copied to the shared stores: the same path as under
 the repository root, under \code{teamsFolderCanonical}, and under \code{dwZDrive}
@@ -251,8 +255,8 @@ when \code{dw_z_available} is \code{TRUE}. The copy only adds. A store that
 already has a run's folder keeps it as it is, and a store that lacks
 the folders of earlier finished runs of the sector gets them too, so a
 store that could not be reached is brought up to date by the next run
-that reaches it. A producer's run also copies the sector's
-\code{manifest.yml}; a reviewer's run changes nothing that is in a store. A
+that reaches it. A producer's run also copies the \code{manifest.yml} of
+each of its folders; a reviewer's run changes nothing that is in a store. A
 copy that fails is said and stops nothing. \code{dw_records_mirror <- FALSE}
 in the profile keeps the records in the repository only, and a records
 folder outside the repository is not copied.

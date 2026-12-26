@@ -281,6 +281,25 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	f
 }
 
+#' The folders of the working data a run's nodes write to
+#'
+#' Records are kept by folder of the working data (`manifest.yml`,
+#' `review.yml`), and a sector may write into a folder of another name.
+#' So: each node's sector, and the first folder of every output the plan
+#' lists for the nodes (per indicator and `compare:`). An output at the
+#' root of the working data counts as `_root`, as in a review file.
+#' @param nodes The plan's nodes that the run selected.
+#' @return Character, in byte order.
+#' @keywords internal
+#' @noRd
+.dw_run_data_folders <- function(nodes) {
+	outs <- unlist(lapply(nodes, function(n) c(vapply(n$indicators, `[[`, "", "output"),
+	                                           vapply(n$compare, `[[`, "", "output"))), use.names = FALSE)
+	outs <- sub("^\\./", "", gsub("\\\\", "/", as.character(outs)))
+	first <- ifelse(grepl("/", outs, fixed = TRUE), sub("/.*$", "", outs), "_root")
+	sort(unique(c(vapply(nodes, function(n) n$sector, ""), first)), method = "radix")
+}
+
 #' The files of a run's folder, each with its SHA-256
 #' @keywords internal
 #' @noRd
@@ -292,23 +311,29 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 
 #' Close a run's folder: the current records, `run.json`, and the copies
 #'
-#' Called once the log is closed. Copies the sector's `manifest.yml` and
-#' `review.yml` as they are now into the folder, writes `run.json` (who,
-#' when, the commit, the verdict, the steps, and the folder's files with
-#' their SHA-256), and then copies the folder to the shared stores (see
-#' [.dw_run_records_mirror()]). Never stops: the run is over, and a record
-#' that fails is a warning.
+#' Called once the log is closed. Copies the `manifest.yml` and
+#' `review.yml` of each folder of the working data the run writes to, as
+#' they are now, into `records/<folder>/` in the run's folder, writes
+#' `run.json` (who, when, the commit, the verdict, the steps, and the
+#' folder's files with their SHA-256), and then copies the folder to the
+#' shared stores (see [.dw_run_records_mirror()]). Never stops: the run is
+#' over, and a record that fails is a warning.
 #' @param rec What the run knows: `records_dir`, `dir`, `started`, `call`,
-#'   `nodes`, `mode`, `user`, `branch`, `commit`, and, for a run that
-#'   finished, `verdict`, `node_verdicts` and `steps`.
+#'   `nodes`, `folders` (see [.dw_run_data_folders()]), `mode`, `user`,
+#'   `branch`, `commit`, and, for a run that finished, `verdict`,
+#'   `node_verdicts` and `steps`.
 #' @keywords internal
 #' @noRd
 .dw_run_records_finish <- function(rec, v = TRUE) {
 	tryCatch({
 		dir <- rec$dir
-		sector_dir <- dirname(dirname(dir))
-		for (f in c("manifest.yml", "review.yml")) {
-			if (file.exists(file.path(sector_dir, f))) file.copy(file.path(sector_dir, f), file.path(dir, f), overwrite = TRUE)
+		for (folder in rec$folders) {
+			for (f in c("manifest.yml", "review.yml")) {
+				from <- file.path(rec$records_dir, folder, f)
+				if (!file.exists(from)) next
+				dir.create(file.path(dir, "records", folder), recursive = TRUE, showWarnings = FALSE)
+				file.copy(from, file.path(dir, "records", folder, f), overwrite = TRUE)
+			}
 		}
 		utc <- function(t) format(t, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
 		rows <- function(df, cols) {
@@ -316,7 +341,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 			lapply(seq_len(nrow(df)), function(i) as.list(df[i, intersect(cols, names(df)), drop = FALSE]))
 		}
 		out <- list(format = "dw_run.record/1", run = basename(dir), started = utc(rec$started), finished = utc(Sys.time()),
-		            call = rec$call, nodes = as.list(rec$nodes), mode = rec$mode, user = rec$user,
+		            call = rec$call, nodes = as.list(rec$nodes), folders = as.list(rec$folders),
+		            mode = rec$mode, user = rec$user,
 		            branch = rec$branch, commit = rec$commit, toolkit = dw_toolkit_version(),
 		            verdict = if (is.null(rec$verdict)) "STOPPED" else rec$verdict,
 		            node_verdicts = rows(rec$node_verdicts, names(rec$node_verdicts)),
@@ -328,7 +354,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		           con, sep = "\n", useBytes = TRUE)
 		close(con)
 		.dw_msg("dw_run", "Run record: ", dir, v = v)
-		.dw_run_records_mirror(rec$records_dir, dir, producer = identical(rec$mode, "producer"), v = v)
+		.dw_run_records_mirror(rec$records_dir, dir, producer = identical(rec$mode, "producer"), v = v,
+		                       folders = rec$folders)
 	}, error = function(e) {
 		warning(sprintf("[cso_toolkit.dw_run] The record of this run could not be completed: %s\n The run itself is not affected; its folder is %s.",
 		                conditionMessage(e), rec$dir), call. = FALSE)
@@ -366,13 +393,14 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' it, and never into one that does, so nothing there is replaced. Every
 #' finished run of the same sector that a store lacks is copied, not only
 #' this one, so a store that could not be reached is brought up to date by
-#' the next run that reaches it. A producer's run also copies the sector's
-#' `manifest.yml`, which describes the deposit it wrote; a reviewer's run
+#' the next run that reaches it. A producer's run also copies the
+#' `manifest.yml` of each folder of the working data it writes to
+#' (`folders`), which describes the deposit it wrote; a reviewer's run
 #' changes nothing that is there. A copy that fails is said and does not
 #' stop anything.
 #' @keywords internal
 #' @noRd
-.dw_run_records_mirror <- function(records_dir, dir, producer, v = TRUE) {
+.dw_run_records_mirror <- function(records_dir, dir, producer, v = TRUE, folders = character(0)) {
 	root <- .dw_run_ctx$root
 	if (is.null(root)) root <- .dw_run_root()
 	mirrors <- .dw_run_records_mirrors(records_dir, root)
@@ -398,9 +426,13 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 				if (!file.rename(tmp, file.path(dest, r))) stop("could not name the copy of ", r)
 				n <- n + 1L
 			}
-			if (producer && file.exists(file.path(records_dir, sector, "manifest.yml"))) {
-				file.copy(file.path(records_dir, sector, "manifest.yml"), file.path(mirrors[[m]], sector, "manifest.yml"),
-				          overwrite = TRUE)
+			if (producer) for (folder in folders) {
+				from <- file.path(records_dir, folder, "manifest.yml")
+				if (!file.exists(from)) next
+				dir.create(file.path(mirrors[[m]], folder), recursive = TRUE, showWarnings = FALSE)
+				if (!file.copy(from, file.path(mirrors[[m]], folder, "manifest.yml"), overwrite = TRUE)) {
+					stop("could not copy the manifest of ", folder)
+				}
 			}
 			n
 		}, error = function(e) e)
@@ -1810,7 +1842,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 					if (is.na(mode)) mode <- "local"
 					run_dir <- .dw_run_folder(log_dir, names(sel$nodes), mode, if (nzchar(user)) user else "unknown")
 					ctx$run_record <- list(records_dir = log_dir, dir = run_dir, started = Sys.time(), call = call_txt,
-					                       nodes = names(sel$nodes), mode = mode, user = user, branch = br, commit = cm)
+					                       nodes = names(sel$nodes), folders = .dw_run_data_folders(p$nodes[names(sel$nodes)]),
+					                       mode = mode, user = user, branch = br, commit = cm)
 				}
 				log_file <- if (dated) file.path(run_dir, "log.txt")
 					else file.path(root, "logs", sprintf("dw_run_%s_%s.txt",
@@ -2087,11 +2120,15 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' name, when it began and ended (UTC), the call, the nodes, the mode, the
 #' user, the branch and commit, the toolkit version, the verdict
 #' (`STOPPED` for a run an error ended), the steps with their status and
-#' time, and every other file of the folder with its SHA-256. The sector's
-#' current `manifest.yml` and `review.yml`, when
-#' `<dw_records_dir>/<sector>/` has them, are copied into the folder as
-#' the run left them (`review.yml` is the file a reviewer's [dw_save()]
-#' keeps).
+#' time, and every other file of the folder with its SHA-256. The run's
+#' folder also gets `records/<folder>/manifest.yml` and
+#' `records/<folder>/review.yml`, copies of the files
+#' `<dw_records_dir>/<folder>/` has when the run ends (`review.yml` is the
+#' file a reviewer's [dw_save()] keeps). `<folder>` is each folder of the
+#' working data the run writes to: the sector's own, and the first folder
+#' of every output the plan lists for the nodes that ran, since a sector
+#' may write into a folder of another name. `run.json` lists them as
+#' `folders`.
 #'
 #' The folder is then copied to the shared stores: the same path as under
 #' the repository root, under `teamsFolderCanonical`, and under `dwZDrive`
@@ -2099,8 +2136,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' already has a run's folder keeps it as it is, and a store that lacks
 #' the folders of earlier finished runs of the sector gets them too, so a
 #' store that could not be reached is brought up to date by the next run
-#' that reaches it. A producer's run also copies the sector's
-#' `manifest.yml`; a reviewer's run changes nothing that is in a store. A
+#' that reaches it. A producer's run also copies the `manifest.yml` of
+#' each of its folders; a reviewer's run changes nothing that is in a store. A
 #' copy that fails is said and stops nothing. `dw_records_mirror <- FALSE`
 #' in the profile keeps the records in the repository only, and a records
 #' folder outside the repository is not copied.

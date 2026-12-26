@@ -605,7 +605,7 @@ test_that("the profile's dw_records_dir gives every run a folder of its own, by 
 	expect_match(res$log_file, "/logs/dw_run_[^/]+[.]txt$")
 })
 
-test_that("a run's folder is closed with run.json and the sector's current records", {
+test_that("a run's folder is closed with run.json and the current records of its folders", {
 	skip_if_not_installed("jsonlite")
 	root <- local_project()
 	assign("dw_records_dir", "work/records", envir = globalenv())
@@ -618,23 +618,25 @@ test_that("a run's folder is closed with run.json and the sector's current recor
 	res <- run(sector = "gn", log_file = NULL)
 	dir <- dirname(res$value$log_file)
 	expect_match(res$messages, "Run record: ", all = FALSE, fixed = TRUE)
-	expect_setequal(list.files(dir), c("log.txt", "manifest.yml", "review.yml", "run.json"))
-	expect_identical(readLines(file.path(dir, "review.yml")), "verdict: reproduces")
+	kept <- c("records/gn/manifest.yml", "records/gn/review.yml")
+	expect_setequal(list.files(dir, recursive = TRUE), c("log.txt", kept, "run.json"))
+	expect_identical(readLines(file.path(dir, "records", "gn", "review.yml")), "verdict: reproduces")
 	j <- jsonlite::read_json(file.path(dir, "run.json"))
 	expect_identical(j$format, "dw_run.record/1")
 	expect_identical(j$run, basename(dir))
 	expect_identical(c(j$mode, j$user, j$branch, j$commit), c("reviewer", "tester", "feat/x", "abc1234"))
 	expect_identical(unlist(j$nodes), "gn")
+	expect_identical(unlist(j$folders), "gn")
 	expect_identical(j$verdict, res$value$verdict)
 	expect_identical(j$toolkit, dw_toolkit_version())
 	expect_match(c(j$started, j$finished), "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
 	expect_identical(vapply(j$steps, `[[`, "", "step"), res$value$steps$step)
 	expect_identical(vapply(j$steps, `[[`, "", "status"), res$value$steps$status)
 	# every file of the folder but run.json itself, each with the SHA-256 it has now: the log was closed first
-	expect_identical(vapply(j$files, `[[`, "", "file"), c("log.txt", "manifest.yml", "review.yml"))
+	expect_identical(vapply(j$files, `[[`, "", "file"), c("log.txt", kept))
 	skip_if_not_installed("digest")
 	expect_identical(vapply(j$files, `[[`, "", "sha256"),
-	                 vapply(c("log.txt", "manifest.yml", "review.yml"),
+	                 vapply(c("log.txt", kept),
 	                        function(f) digest::digest(file = file.path(dir, f), algo = "sha256"), "", USE.NAMES = FALSE))
 
 	# a run that stops is recorded as stopped
@@ -650,6 +652,41 @@ test_that("a run's folder is closed with run.json and the sector's current recor
 	run(sector = "gn", log_file = FALSE)
 	expect_length(list.files(file.path(sector_dir, "runs")), n)
 	expect_false(file.exists(file.path(root, "out", "run.json")))
+})
+
+test_that("a run keeps the records of every folder of the working data it writes to", {
+	skip_if_not_installed("jsonlite")
+	root <- local_project()
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	# the sector cpd writes its working data into the folder CPD
+	p <- .dw_run_read_plan(file.path(root, "run_plan.yml"), root)
+	expect_identical(.dw_run_data_folders(p$nodes["gn"]), "gn")
+	expect_identical(.dw_run_data_folders(p$nodes[c("cpd", "cpd/cm", "cpd/pt")]), c("CPD", "cpd"))
+	expect_identical(.dw_run_data_folders(list(list(sector = "x", indicators = list(list(output = "top.csv")), compare = list()))),
+	                 c("_root", "x"))
+	data_dir <- file.path(root, "work", "records", "CPD")
+	dir.create(data_dir, recursive = TRUE)
+	writeLines("verdict: differs", file.path(data_dir, "review.yml"))
+	writeLines("files: {}", file.path(data_dir, "manifest.yml"))
+
+	res <- run(sector = "cpd", log_file = NULL)
+	dir <- dirname(res$value$log_file)
+	expect_match(dir, "/work/records/cpd/runs/[^/]+$")
+	expect_identical(readLines(file.path(dir, "records", "CPD", "review.yml")), "verdict: differs")
+	expect_identical(readLines(file.path(dir, "records", "CPD", "manifest.yml")), "files: {}")
+	j <- jsonlite::read_json(file.path(dir, "run.json"))
+	expect_identical(unlist(j$folders), c("CPD", "cpd"))
+	expect_true(all(c("records/CPD/manifest.yml", "records/CPD/review.yml") %in% vapply(j$files, `[[`, "", "file")))
+
+	# a producer's run copies the manifest of that folder to the shared store, not the review file
+	teams <- file.path(root, "shared_teams")
+	dir.create(teams)
+	assign("teamsFolderCanonical", teams, envir = globalenv())
+	assign("dw_mode", "producer", envir = globalenv())
+	assign("teamsWrkData", get("teamsWrkDataCanonical", envir = globalenv()), envir = globalenv())
+	run(sector = "cpd", log_file = NULL)
+	expect_identical(readLines(file.path(teams, "work", "records", "CPD", "manifest.yml")), "files: {}")
+	expect_false("review.yml" %in% list.files(file.path(teams, "work", "records", "CPD")))
 })
 
 test_that("finished runs are copied to the shared stores, and nothing there is replaced", {
