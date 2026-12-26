@@ -117,8 +117,8 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 27330,
-      "sha256": "5f2da7cee18491b3bdc0646df97c7752afbd092354b43d4c414ccdae6888980c",
+      "bytes": 27377,
+      "sha256": "74d8042d844231f0cb2414ddc8ffc52cbd1f764eb448c345c7c742a34bfb5bce",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/deposit_fetch_inputs.csv": {
@@ -135,6 +135,11 @@
       "bytes": 285,
       "sha256": "540e117693a45d198b2bbd8769c159a092b72f5d7e3414d70892897772583fa8",
       "about": "Golden output of the parity case pop_from_cache: population by country and year for four calls."
+    },
+    "expected/time_window_by.csv": {
+      "bytes": 107,
+      "sha256": "6766a0e042059cedaa3519ebaa453b8e424b364e63c21e0ce42c7a2157e03e04",
+      "about": "Golden output of the parity case time_window_by: the latest year of each country, indicator and sex in 2015-2023. BBB's Y (2012) and CCC (latest year 2024, outside the window) drop out."
     },
     "expected/time_window_latest.csv": {
       "bytes": 76,
@@ -257,8 +262,8 @@
       "about": "Strata with missing values: dw_nestweight() moves each stratum's weight onto its observed rows."
     },
     "options/aggregation.json": {
-      "bytes": 19999,
-      "sha256": "84352b46fdd832c1a1eb8e4bc334d5cfe06c784e809fc75cbe22bc76d97c423f",
+      "bytes": 22290,
+      "sha256": "8268551105d68848990c6f7fdf8df09b4dd40405bb14cfcac4695b08166ca970",
       "about": "Options table for the aggregation family (aggregate_data_v2, aggregate_data, apply_time_window, generate_agg_footnote, dw_nestweight): one row per argument setting with its hand-worked result or refusal, run by test-options.R and test_options.py."
     },
     "options_aggregate_input.csv": {
@@ -296,6 +301,11 @@
       "sha256": "cf4e767a73bdbad04a509d02bc0bce243b8bc691a8fab1a71dac7e4eb4dedb41",
       "about": "The same CSV with LF line endings: a different hash from the CRLF one."
     },
+    "time_window_by_input.csv": {
+      "bytes": 219,
+      "sha256": "7921c3acd1e9335be6cf5d7d8193e54f0347e89a41b75e12827e1b27df36c8a7",
+      "about": "Several series per country: indicators X and Y, each with its own latest year, and BBB's X by sex, with a female and a male row in 2017 and in 2022. A 2015-2023 window by INDICATOR and SEX keeps four rows; without SEX, BBB's 2022 rows tie, and without by the indicators mix."
+    },
     "time_window_input.csv": {
       "bytes": 142,
       "sha256": "510fc4099a9aa37f7ce28181eac7fb40f4e1a19deffc68255d898bb6927fb68c",
@@ -307,9 +317,9 @@
       "about": "Use cases (examples/): a made-up groupings release in the country_region layout, six countries AAA-FFF in two regions of a made-up MY_REGIONS grouping (NORTH: AAA, BBB, CCC; SOUTH: DDD, EEE, FFF)."
     },
     "use_cases/national.csv": {
-      "bytes": 225,
-      "sha256": "40f0550adb0d14624562a2f2c56874cc52f7c2ee355ee876c1b82368f124217b",
-      "about": "Use cases (examples/): made-up national values of indicator XX_EXAMPLE for AAA-FFF, one or two years each between 2014 and 2023. A 2018-2023 window keeps AAA, BBB, DDD and EEE; CCC (2014) is kept only as an exemption and FFF (2015) drops out."
+      "bytes": 285,
+      "sha256": "073a0e46e92caa065e3f2ea17110f2205cf9dd8e1fb735e1bf79cf0fe0ac10de",
+      "about": "Use cases (examples/): made-up national values of two indicators for AAA-FFF between 2014 and 2023. XX_EXAMPLE has one or two years per country: a 2018-2023 window keeps AAA, BBB, DDD and EEE; CCC (2014) is kept only as an exemption and FFF (2015) drops out. XX_OTHER has a later year than XX_EXAMPLE for AAA, CCC and FFF, so a window that ignored the indicator would keep the wrong rows."
     },
     "use_cases/population.csv": {
       "bytes": 160,

@@ -189,6 +189,7 @@ forvalues i = 1/200 {
         if "`a_exclusions'" != ""  local o "`o' exclusions(`a_exclusions')"
         if "`t_country_col'" != "" local o "`o' countrycol(`a_country_col')"
         if "`t_time_col'" != ""    local o "`o' timecol(`a_time_col')"
+        if "`a_by'" != ""          local o "`o' by(`a_by')"
         local cmd "`fn', `o'"
     }
     else if "`fn'" == "dw_generate_agg_footnote" {
@@ -367,6 +368,59 @@ dw_apply_time_window, startyear(2016) endyear(2020) exemptions(ZZZ)
 assert _N == 1
 capture noisily dw_apply_time_window, startyear(2016) endyear(2020) countrycol(iso)
 assert _rc == 111
+
+* dw_apply_time_window by(): the latest year of each series, and one warning
+* that names each signal in r(warnings) (#456). Indicators X and Y, each
+* with its own latest year, and BBB's X by sex in 2017 and 2022.
+clear
+quietly set obs 11
+gen str3 REF_AREA = word("AAA AAA AAA AAA BBB BBB BBB BBB BBB CCC CCC", _n)
+gen str1 INDICATOR = word("X X Y Y X X X X Y X X", _n)
+gen str2 SEX = word("_T _T _T _T F M F M _T _T _T", _n)
+gen TIME_PERIOD = real(word("2018 2021 2019 2020 2017 2017 2022 2022 2012 2024 2016", _n))
+gen OBS_VALUE = _n
+tempfile series
+quietly save `series'
+dw_apply_time_window, startyear(2015) endyear(2023) by(INDICATOR SEX)
+assert _N == 4 & "`r(warnings)'" == ""
+assert OBS_VALUE[1] == 2 & OBS_VALUE[2] == 4 & OBS_VALUE[3] == 7 & OBS_VALUE[4] == 8
+use `series', clear
+dw_apply_time_window, startyear(2015) endyear(2023) by(INDICATOR)
+assert _N == 3 & "`r(warnings)'" == "ties"
+use `series', clear
+dw_apply_time_window, startyear(2015) endyear(2023)
+assert _N == 2 & "`r(warnings)'" == "indicators ties"
+* exemptions and exclusions still apply by country; the country in by() is ignored
+use `series', clear
+dw_apply_time_window, startyear(2015) endyear(2023) by(REF_AREA INDICATOR SEX) exemptions(CCC) exclusions(AAA)
+assert _N == 3 & "`r(warnings)'" == "" & OBS_VALUE[3] == 10
+* a numeric by() variable with a missing value: a group of its own
+clear
+quietly set obs 3
+gen str3 REF_AREA = "AAA"
+gen sex = cond(_n == 2, 1, .)
+gen TIME_PERIOD = real(word("2019 2020 2018", _n))
+gen OBS_VALUE = _n
+dw_apply_time_window, startyear(2015) endyear(2023) by(sex)
+assert _N == 2 & OBS_VALUE[1] == 1 & OBS_VALUE[2] == 2 & "`r(warnings)'" == ""
+* a tie in a dropped group gives no warning; an exempt one does
+clear
+quietly set obs 3
+gen str3 REF_AREA = word("AAA ZZZ ZZZ", _n)
+gen TIME_PERIOD = real(word("2019 2010 2010", _n))
+tempfile tied
+quietly save `tied'
+dw_apply_time_window, startyear(2015) endyear(2023)
+assert _N == 1 & "`r(warnings)'" == ""
+use `tied', clear
+dw_apply_time_window, startyear(2015) endyear(2023) exemptions(ZZZ)
+assert _N == 2 & "`r(warnings)'" == "ties"
+* by() refuses a variable that is not there, and the year
+use `series', clear
+capture noisily dw_apply_time_window, startyear(2015) endyear(2023) by(NOPE)
+assert _rc == 111
+capture noisily dw_apply_time_window, startyear(2015) endyear(2023) by(INDICATOR TIME_PERIOD)
+assert _rc == 198
 
 * dw_nestweight: a numeric stratum; a text value; an existing new weight is replaced
 clear

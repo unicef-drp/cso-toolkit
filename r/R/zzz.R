@@ -74,6 +74,9 @@ utils::globalVariables(c(
 
 	# aggregate_data_v2.R — dotted names mark mutate-created columns
 	".coverage_actual",
+	".dw_n_ind",
+	".dw_n_top",
+	".dw_t",
 	".eligible",
 	".in_window",
 	".is_exempt",

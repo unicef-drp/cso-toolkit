@@ -61,7 +61,9 @@
 | `sector_scripts` | json | dw_create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit's input and output folders, a header naming the sector, code that parses, and the envelope when the script exists | checked | checked | checked |
 | `stage_canonical_target` | json | dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226) | checked | checked | checked |
 | `stage_lifecycle` | json | dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement | checked | checked | checked |
+| `time_window_by` | values | dw_apply_time_window with by keeps the latest year of each country and by group: two indicators with different latest years, and a sex breakdown with tied years | checked | checked | checked |
 | `time_window_latest` | values | dw_apply_time_window keeps each country's latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones | checked | checked | checked |
+| `time_window_warnings` | json | dw_apply_time_window warns when keeping one row per group is likely to drop another series: a group with more than one INDICATOR, or a kept group with more than one row in its latest year | checked | checked | checked |
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | checked |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | checked |
 | `use_blank_text_cell` | json | dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing | checked | checked | checked |
@@ -75,7 +77,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-72 cases: 204 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
+74 cases: 210 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

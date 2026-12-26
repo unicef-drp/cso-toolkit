@@ -284,6 +284,7 @@
       "fn": "dw_apply_time_window",
       "data": "time_window_input.csv",
       "args": {"start_year": 2016, "end_year": 2020},
+      "warning": "more than one row in their latest year",
       "expect": {
         "columns": ["REF_AREA", "TIME_PERIOD", "OBS_VALUE"],
         "keys": ["REF_AREA"],
@@ -295,6 +296,7 @@
       "fn": "dw_apply_time_window",
       "data": "time_window_input.csv",
       "args": {"start_year": 2016, "end_year": 2020, "exemptions": ["BBB", "EEE"]},
+      "warning": "more than one row in their latest year",
       "expect": {
         "columns": ["REF_AREA", "TIME_PERIOD", "OBS_VALUE"],
         "keys": ["REF_AREA"],
@@ -306,6 +308,7 @@
       "fn": "dw_apply_time_window",
       "data": "time_window_input.csv",
       "args": {"start_year": 2016, "end_year": 2020, "exemptions": "BBB"},
+      "warning": "more than one row in their latest year",
       "expect": {"columns": ["REF_AREA", "TIME_PERIOD", "OBS_VALUE"], "keys": ["REF_AREA"], "rows": [["AAA", 2019, 2], ["BBB", 2014, 3], ["DDD", 2018, 5], ["FFF", 2020, 8], ["GGG", 2016, 10]]}
     },
     {
@@ -313,6 +316,7 @@
       "fn": "dw_apply_time_window",
       "data": "time_window_input.csv",
       "args": {"start_year": 2016, "end_year": 2020, "exclusions": ["AAA", "GGG"]},
+      "warning": "more than one row in their latest year",
       "expect": {
         "columns": ["REF_AREA", "TIME_PERIOD", "OBS_VALUE"],
         "keys": ["REF_AREA"],
@@ -325,11 +329,61 @@
       "data": "time_window_input.csv",
       "rename": {"REF_AREA": "iso3", "TIME_PERIOD": "year"},
       "args": {"country_col": "iso3", "time_col": "year", "start_year": 2019, "end_year": 2021},
+      "warning": "more than one row in their latest year",
       "expect": {
         "columns": ["iso3", "year", "OBS_VALUE"],
         "keys": ["iso3"],
         "rows": [["AAA", 2019, 2], ["EEE", 2021, 6], ["FFF", 2020, 8]]
       }
+    },
+    {
+      "id": "window_by_indicator_and_sex",
+      "fn": "dw_apply_time_window",
+      "data": "time_window_by_input.csv",
+      "args": {"start_year": 2015, "end_year": 2023, "by": ["INDICATOR", "SEX"]},
+      "expect": {
+        "columns": ["REF_AREA", "INDICATOR", "SEX", "TIME_PERIOD", "OBS_VALUE"],
+        "keys": ["REF_AREA", "INDICATOR", "SEX"],
+        "rows": [["AAA", "X", "_T", 2021, 2], ["AAA", "Y", "_T", 2020, 4], ["BBB", "X", "F", 2022, 7], ["BBB", "X", "M", 2022, 8]]
+      }
+    },
+    {
+      "id": "window_by_as_string_warns_on_tied_rows",
+      "fn": "dw_apply_time_window",
+      "data": "time_window_by_input.csv",
+      "args": {"start_year": 2015, "end_year": 2023, "by": "INDICATOR"},
+      "warning": "more than one row in their latest year",
+      "expect": {
+        "columns": ["REF_AREA", "INDICATOR", "SEX", "TIME_PERIOD", "OBS_VALUE"],
+        "keys": ["REF_AREA", "INDICATOR"],
+        "rows": [["AAA", "X", "_T", 2021, 2], ["AAA", "Y", "_T", 2020, 4], ["BBB", "X", "F", 2022, 7]]
+      }
+    },
+    {
+      "id": "window_without_by_warns_on_several_indicators",
+      "fn": "dw_apply_time_window",
+      "data": "time_window_by_input.csv",
+      "args": {"start_year": 2015, "end_year": 2023},
+      "warning": "more than one INDICATOR",
+      "expect": {
+        "columns": ["REF_AREA", "INDICATOR", "SEX", "TIME_PERIOD", "OBS_VALUE"],
+        "keys": ["REF_AREA"],
+        "rows": [["AAA", "X", "_T", 2021, 2], ["BBB", "X", "F", 2022, 7]]
+      }
+    },
+    {
+      "id": "window_by_missing_column",
+      "fn": "dw_apply_time_window",
+      "data": "time_window_by_input.csv",
+      "args": {"start_year": 2015, "end_year": 2023, "by": ["NOPE"]},
+      "error": "not found in data"
+    },
+    {
+      "id": "window_by_time_column_refused",
+      "fn": "dw_apply_time_window",
+      "data": "time_window_by_input.csv",
+      "args": {"start_year": 2015, "end_year": 2023, "by": ["INDICATOR", "TIME_PERIOD"]},
+      "error": "cannot also be groups"
     },
 
     {

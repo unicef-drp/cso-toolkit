@@ -38,7 +38,7 @@
 | `dw_publish` | `publish_dry_run` | `publish_dry_run` | `publish_dry_run` |
 | `dw_aggregate_data` | `aggregate_v1` | `aggregate_v1` | `aggregate_v1` |
 | `dw_aggregate_data_v2` | `aggregate_total`, `aggregate_weighted_mean` | `aggregate_total`, `aggregate_weighted_mean` | `aggregate_total`, `aggregate_weighted_mean` |
-| `dw_apply_time_window` | `time_window_latest` | `time_window_latest` | `time_window_latest` |
+| `dw_apply_time_window` | `time_window_by`, `time_window_latest`, `time_window_warnings` | `time_window_by`, `time_window_latest`, `time_window_warnings` | `time_window_by`, `time_window_latest`, `time_window_warnings` |
 | `dw_generate_agg_footnote` | `agg_footnote` | `agg_footnote` | `agg_footnote` |
 | `dw_nestweight` | `nestweight_redistribute` | `nestweight_redistribute` | `nestweight_redistribute` |
 | `dw_pop` | `pop_from_cache` | `pop_from_cache` | `pop_from_cache` |

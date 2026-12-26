@@ -64,9 +64,28 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   that held such cells as text holds missing values instead, and a
   number column that `dw_use()` read as text because of one is now a
   number column. Code that tested for `" "` should test for missing.
+- **`dw_apply_time_window()` warns when one row per country may drop
+  another series** (R, Python, Stata; #456). A table that holds more
+  than one `INDICATOR` for a country, or a kept country with more than
+  one row in its latest year, now gives a warning; the result is as
+  before. Pass the columns that tell the series apart in `by` (below).
 
 ### Added
 
+- **`dw_apply_time_window()` keeps the latest row of each series with
+  `by`** (R, Python, Stata; #456). With `by = c("INDICATOR", "SEX")`
+  (Python `by=["INDICATOR", "SEX"]`, Stata `by(INDICATOR SEX)`), the
+  latest year is chosen within each country and each combination of the
+  `by` columns, so a table with several indicators or breakdowns keeps
+  one row per series. Exemptions and exclusions still apply by country.
+  Without `by`, such a table kept each country's single latest row,
+  whatever series it belonged to, and nothing said so; the warning above
+  now names what is likely to be lost, with an example group. `by`
+  cannot name the time column, and a column that is not in the data
+  stops with a message in all three languages. Stata returns the
+  warning's signals in `r(warnings)`. Use case B's national table now
+  holds two indicators and windows them with `by`. Parity cases
+  `time_window_by` and `time_window_warnings`.
 - **An update lists the calls to the names its release removes** (R,
   Python; #363). Before anything is vendored, `cso_toolkit_update()`
   reads the repository's R and Python code (`.R` and `.py` files and the
@@ -84,6 +103,9 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Changed
 
+- **Python's `dw_apply_time_window()` keeps a row whose country is
+  missing** (#456). Missing values form a group of their own, as in R
+  and Stata; Python dropped them.
 - **One rule for a cell of whitespace only** (R, Python, Stata; #320,
   decision D9). `dw_use()` reads a `.csv`, `.tsv` or `.txt` cell of
   whitespace only as missing, quoted or not, in every column: spaces, a

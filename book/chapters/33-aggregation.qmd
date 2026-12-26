@@ -48,11 +48,11 @@ dw_apply_time_window, countrycol(REF_AREA) timecol(TIME_PERIOD) ///
 ```
 :::
 
-Two lists tune the selection. Countries in `exemptions` keep their latest observation *even when it predates the window*, the usual treatment for fragile states whose most recent survey is old but still the best available. Countries in `exclusions` are dropped before ranking and never reach the aggregate. The result has one row per surviving country; a country that meets neither the window nor an exemption disappears. The helper's working columns are removed from the output. A column of yours with one of their names (`.year_rank`, `.in_window`, `.is_exempt` or `.eligible` in R; `_year_int` or `_year_rank` in Python) is overwritten and removed with them, so rename it first.
+Two lists tune the selection. Countries in `exemptions` keep their latest observation *even when it predates the window*, the usual treatment for fragile states whose most recent survey is old but still the best available. Countries in `exclusions` are dropped before ranking and never reach the aggregate. The result has one row per surviving country; a country that meets neither the window nor an exemption disappears. The helper's working columns are removed from the output. A column of yours with one of their names (`.year_rank`, `.in_window`, `.is_exempt`, `.eligible`, `.dw_t`, `.dw_n_top` or `.dw_n_ind` in R; `_year_int` or `_year_rank` in Python) is overwritten and removed with them, so rename it first.
 
 ::: {.callout-warning}
-## One row per country, not one per indicator
-The selection works by country only. A country keeps one row in total, however many indicators or breakdowns (sex, residence, wealth quintile) the table holds. With two indicators, only the one with the later year survives, and nothing warns. When a country has several rows in its latest year, the first in data order is kept. Window one indicator and one breakdown at a time, as [Putting it together](#agg-together) does, until the function takes a `by` argument ([#456](https://github.com/unicef-drp/cso-toolkit/issues/456)).
+## One row per country, unless `by` names the series
+Without `by`, the selection works by country only. A country keeps one row in total, however many indicators or breakdowns (sex, residence, wealth quintile) the table holds, and when it has several rows in its latest year the first in data order is kept. Pass the columns that tell the series apart in `by`, for example `by = c("INDICATOR", "SEX")` (Python `by=["INDICATOR", "SEX"]`, Stata `by(INDICATOR SEX)`), and each series keeps its own latest row; exemptions and exclusions still apply by country. The function warns when one row per group is likely to drop another series: a group with more than one `INDICATOR`, or a kept group with more than one row in its latest year ([#456](https://github.com/unicef-drp/cso-toolkit/issues/456)).
 :::
 
 `start_year` and `end_year` have no defaults in any language, and in Python every argument after `data` is keyword-only, so pass them by name. In Stata they are the required options `startyear()` and `endyear()`, the code lists are separated by spaces, and the command keeps the chosen rows of the data in memory in their original order. `country_col` and `time_col` default to `"REF_AREA"` and `"TIME_PERIOD"`.
@@ -426,17 +426,16 @@ note <- dw_generate_agg_footnote(
 
 Pass `by = "INDICATOR"` here. After `dw_apply_time_window()` each country's row can come from a different year, so grouping on `TIME_PERIOD` as well (the default) would split each region by year; the regional rows come back with `TIME_PERIOD` missing. The population merge still uses each country's own year.
 
-For several indicators, window each one on its own and stack the results, because `dw_apply_time_window()` keeps one row per country in total ([#456](https://github.com/unicef-drp/cso-toolkit/issues/456)). A breakdown such as sex needs the same treatment.
+For several indicators, name them in `by`, so that each keeps its own latest year; add a breakdown such as sex to `by` the same way ([#456](https://github.com/unicef-drp/cso-toolkit/issues/456)).
 
 ```r
-latest <- dplyr::bind_rows(lapply(split(national, national$INDICATOR), function(d)
-  dw_apply_time_window(d, start_year = 2015, end_year = 2023,
-                       exemptions = c("SOM", "YEM"))))
+latest <- dw_apply_time_window(national, start_year = 2015, end_year = 2023,
+                            exemptions = c("SOM", "YEM"), by = "INDICATOR")
 ```
 
-In Python the same step is `pd.concat([dw_apply_time_window(d, start_year=2015, end_year=2023, exemptions=["SOM", "YEM"]) for _, d in national.groupby("INDICATOR")])`.
+In Python the same step is `dw_apply_time_window(national, start_year=2015, end_year=2023, exemptions=["SOM", "YEM"], by="INDICATOR")`, and in Stata `dw_apply_time_window, startyear(2015) endyear(2023) exemptions(SOM YEM) by(INDICATOR)`.
 
-Python runs the same chain: `dw_apply_time_window(...)`, then `dw_aggregate_groupings(latest, value="OBS_VALUE", by="INDICATOR")`, then `dw_generate_agg_footnote(...)` with the coverage figures of the group's row. So does Stata, on the data of one indicator at a time: `dw_apply_time_window, ...`, then `dw_aggregate_groupings, value(OBS_VALUE) by(INDICATOR)`, then `dw_generate_agg_footnote, ...` with the coverage figures of the group's row.
+Python runs the same chain: `dw_apply_time_window(...)`, then `dw_aggregate_groupings(latest, value="OBS_VALUE", by="INDICATOR")`, then `dw_generate_agg_footnote(...)` with the coverage figures of the group's row. So does Stata: `dw_apply_time_window, ... by(INDICATOR)`, then `dw_aggregate_groupings, value(OBS_VALUE) by(INDICATOR)`, then `dw_generate_agg_footnote, ...` with the coverage figures of the group's row.
 
 ## One level down: survey weights with `dw_nestweight`
 

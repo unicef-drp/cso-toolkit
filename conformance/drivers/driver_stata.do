@@ -1057,6 +1057,31 @@ program define case_time_window_latest
     _cert_export time_window_latest
 end
 
+program define case_time_window_by
+    _cert_fixture time_window_by_input.csv
+    dw_apply_time_window, startyear(2015) endyear(2023) by(INDICATOR SEX)
+    _cert_export time_window_by
+end
+
+program define case_time_window_warnings
+    local rows ""
+    local warns ""
+    foreach b in no_by by_indicator by_indicator_sex {
+        _cert_fixture time_window_by_input.csv
+        local o ""
+        if "`b'" == "by_indicator"     local o "by(INDICATOR)"
+        if "`b'" == "by_indicator_sex" local o "by(INDICATOR SEX)"
+        dw_apply_time_window, startyear(2015) endyear(2023) `o'
+        local w ""
+        foreach s in `r(warnings)' {
+            local w = cond(`"`w'"' == "", `""`s'""', `"`w', "`s'""')
+        }
+        local rows = cond(`"`rows'"' == "", `""`b'": `r(N)'"', `"`rows', "`b'": `r(N)'"')
+        local warns = cond(`"`warns'"' == "", `""`b'": [`w']"', `"`warns', "`b'": [`w']"')
+    }
+    _cert_json, id(time_window_warnings) body(`"{"rows": {`rows'}, "warnings": {`warns'}}"')
+end
+
 program define case_agg_footnote
     local t ""
     foreach call in ///
