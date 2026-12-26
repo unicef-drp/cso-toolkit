@@ -44,11 +44,15 @@ names(pop)[names(pop) == "OBS_VALUE"] <- "population"
 regions <- dw_groupings("MY_REGIONS")
 regions <- data.frame(REF_AREA = regions$REF_AREA, region = regions$GROUP)
 
-# 3. The latest value per country in 2018-2023; CCC's older value is kept
-#    on purpose (an exemption) and FFF has none in the window
+# 3. The latest value per country and indicator in 2018-2023. The table
+#    holds two indicators, so `by = "INDICATOR"` gives each its own latest
+#    year; without it, a country would keep only its latest row of either.
+#    CCC's older value is kept on purpose (an exemption). The rest of the
+#    example uses XX_EXAMPLE, which FFF has none of in the window.
 national <- read.csv(file.path(fixtures, "national.csv"))
 latest <- dw_apply_time_window(national, start_year = 2018, end_year = 2023,
-                            exemptions = "CCC")
+                            exemptions = "CCC", by = "INDICATOR")
+latest <- latest[latest$INDICATOR == "XX_EXAMPLE", ]
 latest$TIME_PERIOD <- 2023L  # reported as the window's last year
 
 # 4. Weights and regions, one row each per country

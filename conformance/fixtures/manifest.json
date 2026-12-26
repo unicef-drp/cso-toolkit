@@ -317,9 +317,9 @@
       "about": "Use cases (examples/): a made-up groupings release in the country_region layout, six countries AAA-FFF in two regions of a made-up MY_REGIONS grouping (NORTH: AAA, BBB, CCC; SOUTH: DDD, EEE, FFF)."
     },
     "use_cases/national.csv": {
-      "bytes": 225,
-      "sha256": "40f0550adb0d14624562a2f2c56874cc52f7c2ee355ee876c1b82368f124217b",
-      "about": "Use cases (examples/): made-up national values of indicator XX_EXAMPLE for AAA-FFF, one or two years each between 2014 and 2023. A 2018-2023 window keeps AAA, BBB, DDD and EEE; CCC (2014) is kept only as an exemption and FFF (2015) drops out."
+      "bytes": 285,
+      "sha256": "073a0e46e92caa065e3f2ea17110f2205cf9dd8e1fb735e1bf79cf0fe0ac10de",
+      "about": "Use cases (examples/): made-up national values of two indicators for AAA-FFF between 2014 and 2023. XX_EXAMPLE has one or two years per country: a 2018-2023 window keeps AAA, BBB, DDD and EEE; CCC (2014) is kept only as an exemption and FFF (2015) drops out. XX_OTHER has a later year than XX_EXAMPLE for AAA, CCC and FFF, so a window that ignored the indicator would keep the wrong rows."
     },
     "use_cases/population.csv": {
       "bytes": 160,
