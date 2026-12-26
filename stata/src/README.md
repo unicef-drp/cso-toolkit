@@ -225,6 +225,34 @@ toolkit's `templates/` folder, read from a clone (the one whose
   command. R's older `create_sector_script()` name has no Stata copy:
   Stata never had it.
 
+### Running the pipeline from the run plan (Unreleased)
+
+The Stata siblings of R's `dw_run()`, `dw_run_indicators()` and
+`dw_run_scope()`: the same run plan (`run_plan.yml`), selection, order of
+steps, verdicts, log lines, run folder and `run.json`. A step is a
+do-file. Each help file's "Differences from R" says what Stata does not
+do: it does not read the indicator register, has no `quit_on_failure`,
+no `dw_log_output` or `dw_log_compare`, and refuses a `dw_run` inside a
+step.
+
+- [`dw_run.ado`](dw_run.ado) — run every sector, one sector, one domain or
+  some indicators (`sector()`, `domain()`, `indicator()`), list the steps
+  without running them (`action(plan)`), or read the deposited outputs
+  (`action(load)`). It compares the outputs the plan lists with
+  `dw_compare` and returns the verdict (`clean`, `differs`, `unverified`,
+  `errors`) and every step and node in `r()`. With `$dw_records_dir` set,
+  each run keeps a folder with its log, its reports, the records of the
+  data folders it writes to and `run.json`, copied add-only to the shared
+  stores. The plan's YAML is read by the command's own Mata reader (no
+  other package). Companion help: [`dw_run.sthlp`](dw_run.sthlp).
+- [`dw_run_indicators.ado`](dw_run_indicators.ado) — inside a step, the
+  codes the run asks for, in `r(indicators)`; empty for every code.
+  Companion help: [`dw_run_indicators.sthlp`](dw_run_indicators.sthlp).
+- [`dw_run_scope.ado`](dw_run_scope.ado) — inside a step, the run's
+  sector, domains and codes; outside a run, `DW_SCOPE_DOMAINS` and
+  `DW_SCOPE_INDICATORS`. Companion help:
+  [`dw_run_scope.sthlp`](dw_run_scope.sthlp).
+
 ### Aggregation and groupings (v0.16.0)
 
 The Stata siblings of R's and Python's aggregation helpers, checked by the

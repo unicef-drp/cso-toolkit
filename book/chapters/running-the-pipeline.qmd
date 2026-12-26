@@ -88,7 +88,7 @@ A node may also say `selects: indicators`. Its steps then read `dw_run_indicator
 
 - the project profile is not loaded (`projectFolder` is not set);
 - the checkout moved since the project profile was sourced: its `repoBranch` and `repoCommit` against the checkout now. A project profile that sets neither, such as the one the toolkit's scaffolder writes, gets a note in the log, and the check is skipped;
-- a step or script is missing, or is not an `.R` file (a Stata do-file is refused for now);
+- a step or script is missing, or is not an `.R` file (R's `dw_run()` refuses a Stata do-file; Stata's `dw_run` runs do-files: [`dw_run` in Stata](#dw-run-in-stata));
 - two sectors, or two domains of one sector, share a name (`wt` may be both a sector and a domain of cpd);
 - a code is listed in more than one node;
 - a `needs` code is not an earlier indicator of the same node;
@@ -327,3 +327,28 @@ A sector moves over without a rewrite, one step at a time, and its outputs stay 
 7. **The project conductor.** Last, once the sectors' nodes are in the plan, the project conductor's `run_r()` lines give way to `dw_run()`, and `make run-sector` to `dw_run(sector, domain, indicator)`, taking `SECTOR`, `DOMAINS` and `INDICATORS`.
 
 A sector whose plan has no `domains:` and no `selects:` runs whole or by sector, and every other selection stops with a clear message, so sectors move at their own pace.
+
+## `dw_run` in Stata {#dw-run-in-stata}
+
+Stata has its own `dw_run`, written in Stata and Mata, for a repository whose steps are do-files. It reads the same `run_plan.yml`, takes the same selections, runs the steps in the same order and gives the same verdicts; the log has the same lines, and with `$dw_records_dir` set a run keeps the same run folder and `run.json`. The settings come from the project profile's globals (`$projectFolder`, `$teamsWrkData`, `$teamsWrkDataCanonical`, `$dw_mode` and the others `help dw_run` lists).
+
+```stata
+dw_run, action(plan)                      // list the steps, run nothing
+dw_run, sector(gn)                        // one sector
+dw_run, sector(cpd) domain(cm)            // one domain
+dw_run, indicator(B)                      // a per-indicator script, with the scripts it needs
+dw_run, sector(gn) indicator(GN_A)        // one code of a node whose steps select
+dw_run, sector(gn) action(load)           // read the deposited output, run nothing
+display "`r(verdict)'"
+```
+
+Inside a step, `dw_run_indicators` returns the codes asked for in `r(indicators)` (empty for every code), and `dw_run_scope` the sector, the domains and the codes in `r(sector)`, `r(domain)` and `r(indicator)`.
+
+What differs from R, also under "Differences from R" in `help dw_run`:
+
+- **A step is a do-file.** An R script in a selected node stops the call before anything runs, and R's `dw_run()` refuses a plan that lists a do-file, so one plan serves one language.
+- **The indicator register is not read.** A code that a node's shared steps make needs `sector()` (and `domain()`), since Stata cannot find its node from the register; the register's findings are not in the run summary, and `strict` has no effect.
+- **No `quit_on_failure`.** A batch Stata ends with exit code 0 whatever happened, so the caller reads `r(verdict)` or the run's `run.json`. With `on_error(stop)` the command ends with the failed step's return code.
+- **No `dw_log_output()` and no `dw_log_compare()`.** A node's outputs are those its plan entries list (the `output` of each indicator that ran and of each `compare` entry), and its comparisons are the plan's. A node that makes an output the plan does not list has nothing to verify it by, so list it under `compare`.
+- **A `dw_run` inside a step is refused**, with return code 198, which fails the step.
+- **The log survives a step that closes logs.** A run's log is written line by line, so a step that runs `log close _all` or `clear all` loses none of it. What the step itself prints stays in Stata's own log; when a step fails, its last lines are copied into the run's log.

@@ -122,17 +122,17 @@
     },
     "dw_run": {
       "python": "Planned (#462): after the DW-Production pilot",
-      "stata": "Planned (#462): after Python",
+      "stata": "Yes: steps are do-files; it does not read the indicator register, and a step cannot log an output or a comparison of its own (`help dw_run`, Differences from R)",
       "chapter": "running-the-pipeline"
     },
     "dw_run_indicators": {
       "python": "Planned (#462): after the DW-Production pilot",
-      "stata": "Planned (#462): after Python",
+      "stata": "Yes: the codes in `r(indicators)`, empty for every code",
       "chapter": "running-the-pipeline"
     },
     "dw_run_scope": {
       "python": "Planned (#462): after the DW-Production pilot",
-      "stata": "Planned (#462): after Python",
+      "stata": "Yes: in `r(sector)`, `r(domain)` and `r(indicator)`",
       "chapter": "running-the-pipeline"
     },
     "dw_indicator_register": {

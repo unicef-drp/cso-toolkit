@@ -13,7 +13,7 @@ Python), and has no Parquet or RDS formats.
 
 - **First Stata release** — `v0.2.0` (2026-05-24).
 - **Current release** — `v0.19.4`.
-- **Public commands** — the 50 `.ado` files in [`src/`](src/) whose
+- **Public commands** — the 53 `.ado` files in [`src/`](src/) whose
   names do not start with `_`, each with a `.sthlp` help file.
   [`src/README.md`](src/README.md) describes each one.
   - Reading, writing and comparing: `dw_use`, `dw_save`, `dw_compare`,
@@ -42,6 +42,8 @@ Python), and has no Parquet or RDS formats.
   - Starting a repository and sector scripts:
     `create_research_project`, `create_official_stats_project`,
     `dw_create_sector_script`, `create_dw_sector_script`.
+  - Running the pipeline from the run plan: `dw_run`,
+    `dw_run_indicators`, `dw_run_scope`.
 - **Internal helpers** — the 18 `_dw_*.ado` and `_cso_*.ado` files, with
   no help files. They compute the hash, the UTC time and the git checks,
   read JSON sidecars, compare paths, write CSV, list files, freeze URLs,
@@ -118,7 +120,7 @@ stata/
 │   └── field_check.do
 ├── src/
 │   ├── README.md               # per-command catalogue + lineage table
-│   ├── <command>.ado           # the 50 public commands
+│   ├── <command>.ado           # the 53 public commands
 │   ├── <command>.sthlp         # one help file for each
 │   └── _dw_*.ado, _cso_*.ado   # the 18 internal helpers (no help files)
 └── tests/

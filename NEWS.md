@@ -72,6 +72,30 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **`dw_run` in Stata** (Stata; #462). Stata has its own `dw_run`,
+  `dw_run_indicators` and `dw_run_scope`, written in Stata and Mata, with
+  no other package. `dw_run` reads the run plan R reads (`run_plan.yml`),
+  takes the same selections (`sector()`, `domain()`, `indicator()`),
+  runs the steps in the same order, compares the outputs the plan lists
+  with `dw_compare`, and ends with the same verdict per node and for the
+  run (`clean`, `differs`, `unverified`, `errors`), returned in
+  `r(verdict)` with every step and node. `action(plan)` lists the steps
+  and runs nothing; `action(load)` reads the deposited outputs with
+  `dw_use`. The log has R's lines, and with `$dw_records_dir` set each
+  run keeps R's run folder (`log.txt`, `compare/`, `records/`,
+  `run.json` with the same keys, order and formats), copied add-only to
+  the shared stores. A plan's problems and a selection it cannot serve
+  stop the call before a step runs, in the `[cso_toolkit.dw_run]`
+  envelope. What differs from R is under "Differences from R" in
+  `help dw_run`: a step is a do-file (an R script of a selected node is
+  refused, and R refuses a plan that lists a do-file, so a plan serves
+  one language); the indicator register is not read, so a code that a
+  node's shared steps make needs `sector()`, and `strict` has no effect;
+  there is no `quit_on_failure` (a batch Stata exits 0: read
+  `r(verdict)`), no `dw_log_output` and no `dw_log_compare` (a node's
+  outputs are those its plan entries list); and a `dw_run` inside a step
+  is refused. The parity case `run_plan_levels` now runs in R and Stata.
+  Tests: `stata/tests/test_dw_run.do`.
 - **The Stata suites have one entry point and a history** (Stata). From
   the repository root, `do stata/qa/run_tests.do` runs every
   `stata/tests/test_*.do`, each in a batch Stata of its own, and ends

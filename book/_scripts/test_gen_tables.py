@@ -137,9 +137,9 @@ def test_a_surface_keyed_by_language_checks_each_language():
                         "stata": ["dw_require_no_api"]})
     assert gt.surface_errors([ok]) == []
     bad = copy.deepcopy(ok)
-    # dw_run is in R only, not a Stata command.
-    bad["surface"]["stata"] = ["dw_run"]
-    assert any("`dw_run`, which Stata does not export" in e for e in gt.surface_errors([bad]))
+    # dw_indicator_register is in R only, not a Stata command.
+    bad["surface"]["stata"] = ["dw_indicator_register"]
+    assert any("`dw_indicator_register`, which Stata does not export" in e for e in gt.surface_errors([bad]))
     missing = copy.deepcopy(ok)
     del missing["surface"]["python"]
     assert any("names no function for Python" in e for e in gt.surface_errors([missing]))
