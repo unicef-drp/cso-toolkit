@@ -109,6 +109,41 @@ real scalar _tst_inlog(string scalar f, string scalar text)
     while (strpos(x, "  ")) x = subinstr(x, "  ", " ")
     return(strpos(t, strtrim(x)) > 0)
 }
+// The toolkit's plan template, with do-files for its R scripts: the plan is
+// written to <root>/run_plan.yml and each script it lists is made, empty,
+// under <root>/code.
+void _tst_template(string scalar from, string scalar root)
+{
+    string colvector L
+    string rowvector parts
+    string scalar s, f, d
+    real scalar i, j, fh
+    L = cat(from)
+    for (i = 1; i <= rows(L); i++) L[i] = ustrregexra(L[i], "\.R\b", ".do")
+    fh = fopen(root + "/run_plan.yml", "w")
+    for (i = 1; i <= rows(L); i++) fput(fh, L[i])
+    fclose(fh)
+    for (i = 1; i <= rows(L); i++) {
+        s = L[i]
+        if (strpos(s, "#")) s = substr(s, 1, strpos(s, "#") - 1)
+        while (ustrregexm(s, "([A-Za-z0-9_./-]+\.do)\b")) {
+            f = ustrregexs(1)
+            s = subinstr(s, f, "", 1)
+            parts = tokens(f, "/")
+            d = root + "/code"
+            for (j = 1; j < cols(parts); j++) {
+                if (parts[j] == "/") continue
+                d = d + "/" + parts[j]
+                if (!direxists(d)) mkdir(d)
+            }
+            if (!fileexists(root + "/code/" + f)) {
+                fh = fopen(root + "/code/" + f, "w")
+                fput(fh, "// a step of the template: it does nothing")
+                fclose(fh)
+            }
+        }
+    }
+}
 string scalar _tst_lastdir(string scalar d)
 {
     string colvector x
@@ -232,6 +267,15 @@ program define _mk
     if "$T_NOOUT" == "`name'" exit
     if "`fmt'" == "csv" quietly export delimited using "$teamsWrkData/`out'.csv", replace
     else quietly save "$teamsWrkData/`out'.dta", replace
+end
+
+* _ran: r(names), the names of the steps in $TRAIL, in the order they ran.
+program define _ran, rclass
+    local names ""
+    foreach t of global TRAIL {
+        local names "`names' `=substr("`t'", 1, strpos("`t'", ":") - 1)'"
+    }
+    return local names "`=strtrim("`names'")'"
 end
 
 * _settings: the project profile's globals, as a reviewer's session.
@@ -411,6 +455,13 @@ dw_run, indicator(C) nolog
 assert strtrim("$TRAIL") == "cpd/setup:C cm/setup:C cm/C:C"
 assert "`r(verdict)'" == "clean" & r(n_comparisons) == 1 & r(n_outputs) == 1
 
+* DET-04f. In producer mode, does an indicator with its own script still run?
+_settings
+global dw_mode "producer"
+dw_run, indicator(A) nolog
+assert strtrim("$TRAIL") == "cpd/setup:A cm/setup:A cm/A:A"
+assert r(n_ok) == 3 & r(n_error) == 0
+
 * DET-05a. Is a run whose output differs from the deposit given the verdict differs?
 _settings
 global T_DIFF "pt/run"
@@ -504,6 +555,46 @@ dw_run, indicator(B) action(plan)
 assert r(n_steps) == 4 & r(n_notes) == 1
 assert strpos("`r(note1)'", "cpd/cm: its finish was not run (a run of some indicators)") == 1
 assert strpos("`r(note1)'", "not compared on this run: CPD/PT_CM.dta.") > 0
+
+* DET-10. With several values, does each node's setup run once, each needed script once, and all in the plan's order?
+_settings
+dw_run, indicator(C B) nolog
+_ran
+assert "`r(names)'" == "cpd/setup cm/setup cm/A cm/B cm/C"
+global TRAIL ""
+dw_run, indicator(B A) nolog
+_ran
+assert "`r(names)'" == "cpd/setup cm/setup cm/A cm/B"
+global TRAIL ""
+dw_run, sector(cpd gn) nolog
+_ran
+assert "`r(names)'" == "gn/01 cpd/setup cm/setup cm/A cm/B cm/C cm/finish pt/run cpd/finish"
+global TRAIL ""
+dw_run, sector(cpd) domain(pt cm) nolog
+_ran
+assert "`r(names)'" == "cpd/setup cm/setup cm/A cm/B cm/C cm/finish pt/run"
+global TRAIL ""
+dw_run, sector(gn) indicator(GN_B GN_A) nolog
+assert inlist(strtrim("$TRAIL"), "gn/01:GN_A+GN_B", "gn/01:GN_B+GN_A")
+use "$W/sb/gn/dw_gn.dta", clear
+assert _N == 4
+* a code with a script of its own and a code that shared steps make, in one call
+global TRAIL ""
+dw_run, sector(gn cpd) indicator(A GN_B) nolog
+_ran
+assert "`r(names)'" == "gn/01 cpd/setup cm/setup cm/A"
+
+* DET-11. Is the plan's file the plan() option, else the profile's dw_run_plan, else run_plan.yml?
+_settings
+capture mkdir "$P/meta"
+_put "$P/meta/plan_gn.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]"
+dw_run, action(plan)
+assert r(n_steps) == 13 & "`r(plan)'" == "$P/run_plan.yml"
+global dw_run_plan "meta/plan_gn.yml"
+dw_run, action(plan)
+assert r(n_steps) == 1 & "`r(plan)'" == "$P/meta/plan_gn.yml"
+dw_run, action(plan) plan("$P/run_plan.yml")
+assert r(n_steps) == 13 & "`r(plan)'" == "$P/run_plan.yml"
 
 *========================================================================
 * ERR
@@ -699,6 +790,10 @@ dw_run, sector(gn) indicator(GN_A) nolog
 assert "$DW_RUN_ACTIVE" == "" & "$DW_RUN_INDICATORS" == ""
 dw_run_scope
 assert "`r(sector)'" == "" & "`r(indicator)'" == ""
+* a call that is refused before any step leaves nothing either
+capture dw_run, sector(gn) domain(cm)
+assert _rc == 198
+assert "$DW_RUN_ACTIVE" == "" & "$DW_RUN_NODE" == "" & "$DW_RUN_INDICATORS" == ""
 
 * EDGE-03. Does the plan read the same written with block lists, quoted values, comments, flow maps on two lines and Windows line ends?
 _settings
@@ -831,6 +926,27 @@ global teamsWrkDataCanonical "$W/sb"
 dw_run, sector(gn) nolog
 assert "`r(verdict)'" == "unverified" & r(n_problems) == 1 & r(n_comparisons) == 0
 _settings
+
+* EDGE-09. Does debug show the selection and the codes a step is given, and dw_verbose 0 keep dw_run_scope quiet?
+_settings
+_said "[cso_toolkit.dw_run:debug] selection: indicator | nodes: gn (codes)" dw_run, sector(gn) indicator(GN_A) action(plan) debug
+_in_log "[cso_toolkit.dw_run:debug] root=$P | plan=$P/run_plan.yml | action=plan"
+_put "$P/code/gn/dbg.do" "dw_run_indicators, debug"
+_put "$P/p_dbg.yml" "code_root: code" "sectors:" "  gn:" "    selects: indicators" "    steps: [gn/dbg.do]"
+_said "[cso_toolkit.dw_run_indicators:debug] node gn: GN_A" dw_run, plan(p_dbg.yml) sector(gn) indicator(GN_A) nolog
+_said "[cso_toolkit.dw_run_indicators:debug] not in a dw_run step: every code" dw_run_indicators, debug
+global dw_verbose 0
+global DW_SCOPE_DOMAINS "quiet1"
+_run "$W/t.log" dw_run_scope
+_not_in_log "Outside a dw_run call"
+global DW_SCOPE_DOMAINS "quiet2"
+_said "[cso_toolkit.dw_run_scope:debug] from DW_SCOPE_DOMAINS and DW_SCOPE_INDICATORS" dw_run_scope, debug
+_settings
+
+* EDGE-10. Is strict accepted, with a note that it has no effect in Stata?
+_said "strict has no effect in Stata, which does not read the indicator register" dw_run, sector(gn) action(plan) strict
+dw_run, sector(gn) action(plan) strict
+assert r(n_steps) == 2
 
 *========================================================================
 * META
@@ -998,6 +1114,16 @@ global T_DIFF "cm/finish"
 dw_run, sector(cpd) domain(cm) log_file(logs/rep.txt)
 confirm file "$P/logs/compare/CPD/PT_CM.dta_compare.md"
 
+* META-07. Do the report's settings reach the report: the units split by base_units_pattern, under the plan's level names?
+_settings
+_put "$P/p_rep.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, REF_AREA], report: true, unit_col: REF_AREA, base_units_pattern: '^A', level_names: [countries, groups], max_lines: 5}"
+global T_DIFF "gn/01"
+dw_run, plan(p_rep.yml) log_file(logs/rep2.txt)
+assert "`r(verdict)'" == "differs"
+_has "$P/logs/compare/gn/dw_gn.dta_compare.md" "countries"
+_has "$P/logs/compare/gn/dw_gn.dta_compare.md" "groups"
+
 *========================================================================
 * DOC
 *========================================================================
@@ -1073,6 +1199,34 @@ assert "`r(indicator)'" == "A B"
 * the values are said once, not at every call
 _run "$W/t.log" dw_run_scope
 _not_in_log "Outside a dw_run call"
+* dw_run itself never reads them
+global DW_SCOPE_DOMAINS "pt"
+dw_run, sector(cpd) action(plan)
+assert r(n_steps) == 11
+_settings
+
+* XPLAT-04. Is the toolkit's plan template read as R reads it: the same steps, in the same order, once its R scripts are do-files?
+_settings
+capture mkdir "$W/tmpl"
+capture mkdir "$W/tmpl/code"
+mata: _tst_template("$REPO/templates/metadata/run_plan.yml", "$W/tmpl")
+global projectFolder "$W/tmpl"
+dw_run, action(plan)
+assert r(n_steps) == 11
+local kinds ""
+local nodes ""
+forvalues i = 1/11 {
+    local kinds "`kinds' `r(step`i'_kind)'"
+    local nodes "`nodes' `r(step`i'_node)'"
+}
+assert strtrim("`kinds'") == "steps steps compare setup setup indicator indicator indicator finish compare steps"
+local nodes : list uniq nodes
+assert "`nodes'" == "gn cpd cpd/cm cpd/pt"
+* gn says selects: indicators, so one of its codes can be planned alone
+dw_run, sector(gn) indicator(XX_CODE) action(plan)
+assert r(n_steps) == 3 & "`r(step1_kind)' `r(step2_kind)' `r(step3_kind)'" == "steps steps compare"
+assert "`r(step1_indicators)'" == "XX_CODE" & "`r(step2_indicators)'" == "XX_CODE" & "`r(step3_indicators)'" == "XX_CODE"
+assert "$TRAIL" == ""
 _settings
 
 *========================================================================
@@ -1084,6 +1238,7 @@ _settings
 dw_run, sector(gn) log_file(logs/git.txt)
 mata: st_local("ok", strofreal(sum(ustrregexm(cat("$P/logs/git.txt"), "Branch: trunk \| Commit: [0-9a-f]{7} \| User: tester")) == 1))
 assert `ok'
+_has "$P/logs/git.txt" "the project profile sets neither repoBranch nor repoCommit, so the check that the checkout has not moved was skipped."
 global dw_records_dir "work/records"
 dw_run, sector(gn)
 _has "`r(run_dir)'/run.json" `""branch": "trunk""'
