@@ -55,6 +55,10 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          # EXEMPT_PATHS holds patterns, not paths: without set -f, bash would
+          # expand docs/handbook/* against the checked-out files first, and a
+          # changed file in a subfolder would then match nothing (#571).
+          set -f
           files=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --paginate --jq '.[].filename')
           all=true
           while IFS= read -r f; do
