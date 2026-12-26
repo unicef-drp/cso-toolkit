@@ -942,6 +942,7 @@ def dw_save(
     vintage: Optional[str] = None,
     allow_canonical_write: bool = False,
     takeover: bool = False,
+    review: bool = True,
     **kwargs: Any,
 ) -> str:
     """Save an object to disk, dispatching on the file extension.
@@ -1037,6 +1038,15 @@ def dw_save(
         this session started.  Recorded in the new sidecar (``takeover``:
         user, time, guards overridden).  Ignored in single-producer
         projects.
+    review
+        Reviewer mode only.  ``True`` (default) checks the file just
+        written against the deposited file of the same place, says the
+        result in one line (``same``, ``same rows``, ``differs``,
+        ``not deposited`` or ``not checked``), and, when the session sets
+        ``dw_records_dir``, writes it into that folder's review file with
+        the names of the producer and the reviewer.  The check never
+        stops a save.  ``False`` leaves it out.  See
+        :mod:`cso_toolkit.dw_review`.
     **kwargs
         Format-specific arguments passed through to the underlying writer.
 
@@ -1273,6 +1283,14 @@ def dw_save(
         _write_provenance(path, x, fmt=fmt_dispatch,
                           vintage=vintage, metadata=metadata, isid=isid,
                           lineage=lineage)
+
+    # --- The reviewer's check against the deposit (dw_review.py) ---
+    # A sandbox write only: with allow_canonical_write the file written is
+    # the deposit itself.  Never stops the save.
+    if is_reviewer and not is_canon and review:
+        from . import dw_review
+
+        dw_review._after_save(path, x, isid)
 
     # --- v0.4.0 redundant mirror fan-out ---
     # Only producer-mode writes (and DBM-bootstrap canonical writes) fan

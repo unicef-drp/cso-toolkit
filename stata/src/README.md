@@ -90,6 +90,10 @@ the same behaviour, checked by the parity certificate:
 - Internal: [`_dw_normpath.ado`](_dw_normpath.ado) (a path in one form,
   for comparing) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
   CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).
+  [`_dw_review.ado`](_dw_review.ado) is `dw_save`'s check of a reviewer's
+  file against the deposit, with the review file
+  `<dw_records_dir>/<folder>/review.yml` (R's `dw_review.R`, Python's
+  `dw_review.py`).
 
 ### Inputs in the deposit, and reviewer staging (Unreleased)
 

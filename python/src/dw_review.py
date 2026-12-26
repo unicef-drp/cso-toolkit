@@ -1,0 +1,442 @@
+"""What a reviewer's ``dw_save()`` says about the deposit.
+
+In reviewer mode :func:`cso_toolkit.dw_save` writes to the sandbox, never to
+the deposit.  It then checks the file it wrote against the deposited file of
+the same place:
+
+``same``
+    the two files have the same bytes;
+``same rows``
+    the bytes differ, the rows and the columns do not (the rows compared by
+    key);
+``differs``
+    the bytes differ, and the rows or the columns differ, or the rows were
+    not compared;
+``not deposited``
+    the deposit has no such file;
+``not checked``
+    the deposit has the file but no provenance record, and the file is too
+    large to hash here.
+
+The deposited file is not read when it has a provenance record
+(``<file>.provenance.json``, which ``dw_save()`` writes beside every file it
+deposits): the record holds its SHA-256, its rows, its key columns and the
+user who deposited it.
+
+When the session sets ``dw_records_dir`` (``_state.configure``), each check is
+also written into a review file, ``<dw_records_dir>/<folder>/review.yml``,
+one per folder of the working data, one entry per file.  The file holds no date and
+no path, so a rerun with the same result leaves it byte for byte as it was.
+It names the producer (from the deposit's record) and the reviewer (the user
+of the session) of each file.
+
+The same as R's ``dw_review.R``: the same statuses, lines and file bytes.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import re
+import warnings
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence
+
+from . import _state
+from .dw_project import _current_user, _sha256_file
+
+__all__: List[str] = []
+
+_STATUSES = ("same", "same rows", "differs", "not deposited", "not checked")
+_SIDE = ".provenance.json"
+
+#: The defaults of ``dw_review_hash_max`` (1 GiB) and
+#: ``dw_review_compare_max`` (200 MiB), as R's options of the same names.
+_HASH_MAX = 2 ** 30
+_COMPARE_MAX = 200 * 1024 ** 2
+
+
+def _target(path: Any) -> Optional[Dict[str, str]]:
+    """Where a sandbox file's deposited counterpart is.
+
+    ``None`` when ``path`` is not under a sandbox root that has a canonical
+    root of its own; else ``ref`` (the deposited path), ``root`` (``"wrk"``
+    or ``"raw"``), ``canon_folder``, ``folder`` (the first folder under the
+    root, or ``"_root"``) and ``key`` (the path under that folder).
+    """
+    from .dw_io import _normalize
+
+    pn = _normalize(path)
+    roots = (("wrk", _state._get("teamsWrkData"), _state._get("teamsWrkDataCanonical")),
+             ("raw", _state._get("teamsRawData"), _state._get("teamsRawDataCanonical")))
+    for root, local, canon in roots:
+        if not (local and canon):
+            continue
+        ln = _normalize(local).rstrip("/")
+        cn = _normalize(canon).rstrip("/")
+        if ln == cn or not pn.startswith(ln + "/"):
+            continue
+        rel = pn[len(ln):].lstrip("/")
+        parts = rel.split("/")
+        one = len(parts) == 1
+        return {"ref": f"{cn}/{rel}", "root": root,
+                "canon_folder": cn if one else f"{cn}/{parts[0]}",
+                "folder": "_root" if one else parts[0],
+                "key": rel if one else "/".join(parts[1:])}
+    return None
+
+
+def _str(x: Any) -> Optional[str]:
+    """A record's field as one non-empty string, or ``None``."""
+    return x if isinstance(x, str) and x != "" else None
+
+
+def _int(x: Any) -> Optional[int]:
+    """A row count as one whole number, or ``None``."""
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        return None
+    if x != x or x < 0 or x != int(x):
+        return None
+    return int(x)
+
+
+def _side(path: str) -> Optional[Dict[str, Any]]:
+    """The provenance record beside a file, or ``None``."""
+    f = f"{path}{_SIDE}"
+    if not os.path.isfile(f):
+        return None
+    try:
+        with open(f, encoding="utf-8") as fh:
+            rec = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    return rec if isinstance(rec, dict) else None
+
+
+def _keys_of(x: Any) -> List[str]:
+    if isinstance(x, str):
+        return [x] if x else []
+    if isinstance(x, (list, tuple)):
+        return [str(k) for k in x if k is not None]
+    return []
+
+
+def _check(path: Any, rows: Optional[int] = None,
+           isid: Optional[Sequence[str]] = None) -> Optional[Dict[str, Any]]:
+    """Check the file a reviewer's ``dw_save()`` wrote against the deposit.
+
+    ``None`` when there is nothing to check against (no canonical root for
+    this path); else the record: ``folder``, ``key``, ``root``, ``status``,
+    ``producer``, ``reviewer``, ``deposited`` and ``reviewed`` (each
+    ``sha256`` and ``rows``), and ``rows`` (``added``, ``removed``,
+    ``changed``) when the rows were compared.
+    """
+    target = _target(path)
+    if target is None:
+        return None
+    path = str(path)
+    ref = target["ref"]
+    own = _side(path) or {}
+    cur_sha = _str(own.get("sha256")) or _sha256_file(path)
+    rec: Dict[str, Any] = {
+        "folder": target["folder"], "key": target["key"], "root": target["root"],
+        "canon_folder": target["canon_folder"], "status": "not deposited",
+        "producer": None, "reviewer": _str(_current_user()),
+        "deposited": {"sha256": None, "rows": None},
+        "reviewed": {"sha256": cur_sha.lower(), "rows": _int(rows)}, "rows": None, "columns": None,
+    }
+    dep = _side(ref)
+    ref_there = os.path.isfile(ref)
+    if not ref_there and dep is None:
+        return rec
+    dep = dep or {}
+
+    rec["producer"] = _str(dep.get("user"))
+    schema = dep.get("schema")
+    rec["deposited"]["rows"] = _int(schema.get("rows")) if isinstance(schema, dict) else None
+    ref_sha = _str(dep.get("sha256"))
+    hash_max = _state._get("dw_review_hash_max", _HASH_MAX)
+    if ref_sha is None and ref_there and os.path.getsize(ref) <= hash_max:
+        # No record of the deposited file: its bytes are read to hash them.
+        try:
+            ref_sha = _sha256_file(ref)
+        except OSError:
+            ref_sha = None
+    if ref_sha is None:
+        rec["status"] = "not checked"
+        return rec
+    rec["deposited"]["sha256"] = ref_sha.lower()
+    if rec["deposited"]["sha256"] == rec["reviewed"]["sha256"]:
+        rec["status"] = "same"
+        return rec
+
+    # The bytes differ.  The rows may still be the same (another order of
+    # rows, another way of writing a number): compare them by key when that
+    # is cheap.
+    rec["status"] = "differs"
+    keys = _keys_of(isid) or _keys_of(dep.get("isid"))
+    ext = Path(path).suffix.lower().lstrip(".")
+    compare_max = _state._get("dw_review_compare_max", _COMPARE_MAX)
+    small = ref_there and max(os.path.getsize(path), os.path.getsize(ref)) <= compare_max
+    if keys and small and ext in ("csv", "tsv", "txt"):
+        from .dw_io import _read_csv, dw_compare, dw_use
+
+        try:
+            with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+                warnings.simplefilter("ignore")
+                # The file just written is read where it is, not through
+                # dw_use(): in reviewer mode dw_use() reads a sandbox path
+                # from the deposit.
+                cur = _read_csv(path, sep="," if ext == "csv" else "\t")
+                old = dw_use(ref, verify_z=False)
+                s = dw_compare(cur, old, by=keys, label=os.path.basename(path))["summary"]
+            got = {k: int(s[k].iloc[0]) for k in ("added", "removed", "changed")}
+            # dw_compare() compares the columns the two have in common: a
+            # column that only one of them has is counted here.
+            cols = {"added": len([c for c in cur.columns if c not in set(old.columns)]),
+                    "removed": len([c for c in old.columns if c not in set(cur.columns)])}
+        except Exception:  # noqa: BLE001 - a comparison that fails leaves "differs"
+            got = None
+        if got is not None:
+            rec["rows"] = got
+            if cols["added"] or cols["removed"]:
+                rec["columns"] = cols
+            elif not (got["added"] or got["removed"] or got["changed"]):
+                rec["status"] = "same rows"
+    return rec
+
+
+def _line(rec: Dict[str, Any]) -> str:
+    """The one line ``dw_save()`` says about a check."""
+    who = f" (deposited by {rec['producer']})" if rec["producer"] else ""
+    file = rec["key"] if rec["folder"] == "_root" else f"{rec['folder']}/{rec['key']}"
+    status = rec["status"]
+    if status == "same":
+        return f"review: {file} is the same as the deposit, byte for byte{who}"
+    if status == "same rows":
+        return f"review: {file} has the same rows as the deposit; the bytes differ{who}"
+    if status == "differs":
+        if rec["rows"] is None:
+            return f"review: {file} DIFFERS from the deposit; the rows were not compared{who}"
+        r = rec["rows"]
+        c = rec.get("columns")
+        cols = f"; {c['added']} columns added, {c['removed']} removed" if c else ""
+        return (f"review: {file} DIFFERS from the deposit: {r['added']} rows added, "
+                f"{r['removed']} removed, {r['changed']} changed{cols}{who}")
+    if status == "not deposited":
+        return f"review: {file} is not in the deposit, so there is nothing to compare it with"
+    return (f"review: {file} was NOT CHECKED: the deposit has no provenance record of it and the "
+            "file is too large to hash (_state.dw_review_hash_max = float('inf') hashes it)")
+
+
+def _dir() -> Optional[str]:
+    """The folder for records: the session's ``dw_records_dir``.
+
+    ``None`` when it is not set.  A value that is not one folder name, or a
+    relative one without ``rootFolder``, warns and gives ``None``: the file
+    was written already, and a setting must not undo a save.
+    """
+    x = _state._get("dw_records_dir")
+    if x is None:
+        return None
+    if isinstance(x, os.PathLike):
+        x = os.fspath(x)
+    if not isinstance(x, str) or not x.strip():
+        warnings.warn(
+            "[cso_toolkit.dw_save] `dw_records_dir` must be one folder name; no review file was written.\n"
+            "  Fix: set it to one path, such as _state.configure(dw_records_dir=\"records\"), or to None.",
+            stacklevel=4)
+        return None
+    x = x.strip()
+    if re.match(r"^([A-Za-z]:|/|\\|~)", x):
+        return x
+    root = _state._get("rootFolder")
+    if not isinstance(root, (str, os.PathLike)) or not str(root):
+        warnings.warn(
+            "[cso_toolkit.dw_save] `dw_records_dir` is a relative folder and `rootFolder` is not set; "
+            "no review file was written.\n"
+            "  Fix: set rootFolder with _state.configure(), or give `dw_records_dir` as a full path.",
+            stacklevel=4)
+        return None
+    return f"{str(root).rstrip('/')}/{x}"
+
+
+def _q(x: Optional[str]) -> str:
+    """A string as a double-quoted YAML scalar, or ``null``."""
+    if x is None:
+        return "null"
+    return '"' + x.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _n(x: Optional[int]) -> str:
+    """A whole number as YAML, or ``null``."""
+    return "null" if x is None else str(int(x))
+
+
+def _verdict(statuses: Sequence[str], n_not_rerun: int) -> str:
+    """The verdict of a review file's entries.
+
+    ``differs`` when a file differs; else ``incomplete`` when a file could
+    not be confirmed (not deposited, not checked) or a deposited file was
+    not rerun; else ``reproduces``.
+    """
+    if "differs" in statuses:
+        return "differs"
+    if not statuses or n_not_rerun > 0 or any(s in ("not deposited", "not checked") for s in statuses):
+        return "incomplete"
+    return "reproduces"
+
+
+def _lines(folder: str, files: Dict[str, Dict[str, Any]], not_rerun: Sequence[str]) -> List[str]:
+    """The lines of a review file.
+
+    Written by hand, not by a YAML library, so that the file is the same
+    bytes whatever wrote it: keys in byte order, every string in double
+    quotes, LF line ends.
+    """
+    keys = sorted(files, key=lambda k: k.encode("utf-8"))
+    not_rerun = sorted(not_rerun, key=lambda k: k.encode("utf-8"))
+    out = [f"# Review of {folder}: does a reviewer's run give the deposited files?",
+           "# Written by dw_save() in reviewer mode, one entry per file it wrote. Do not edit.",
+           f"verdict: {_verdict([files[k]['status'] for k in keys], len(not_rerun))}",
+           "files:" if keys else "files: {}"]
+    for k in keys:
+        f = files[k]
+        out += [f"  {_q(k)}:",
+                f"    status: {f['status']}",
+                f"    producer: {_q(f['producer'])}",
+                f"    reviewer: {_q(f['reviewer'])}",
+                f"    deposited: {{sha256: {_q(f['deposited']['sha256'])}, rows: {_n(f['deposited']['rows'])}}}",
+                f"    reviewed: {{sha256: {_q(f['reviewed']['sha256'])}, rows: {_n(f['reviewed']['rows'])}}}"]
+        if f.get("rows") is not None:
+            r = f["rows"]
+            out.append(f"    rows: {{added: {_n(r['added'])}, removed: {_n(r['removed'])}, "
+                       f"changed: {_n(r['changed'])}}}")
+        if f.get("columns") is not None:
+            c = f["columns"]
+            out.append(f"    columns: {{added: {_n(c['added'])}, removed: {_n(c['removed'])}}}")
+    if not_rerun:
+        return out + ["not_rerun:"] + [f"  - {_q(k)}" for k in not_rerun]
+    return out + ["not_rerun: []"]
+
+
+def _read(file: str) -> Dict[str, Dict[str, Any]]:
+    """The entries of a review file that is there, as :func:`_lines` takes them.
+
+    An entry that does not have the fields of this file's format is dropped:
+    the file is rewritten from what can be read.
+    """
+    if not os.path.isfile(file):
+        return {}
+    try:
+        import yaml
+
+        with open(file, encoding="utf-8") as fh:
+            y = yaml.safe_load(fh)
+    except Exception:  # noqa: BLE001 - an unreadable file is rewritten
+        return {}
+    if not isinstance(y, dict) or not isinstance(y.get("files"), dict):
+        return {}
+    out: Dict[str, Dict[str, Any]] = {}
+    for key, f in y["files"].items():
+        if not isinstance(f, dict) or f.get("status") not in _STATUSES:
+            continue
+
+        def pair(name: str) -> Dict[str, Any]:
+            p = f.get(name) if isinstance(f.get(name), dict) else {}
+            return {"sha256": _str(p.get("sha256")), "rows": _int(p.get("rows"))}
+
+        rows = None
+        if isinstance(f.get("rows"), dict):
+            rows = {k: _int(f["rows"].get(k)) for k in ("added", "removed", "changed")}
+            if any(v is None for v in rows.values()):
+                rows = None
+        columns = None
+        if isinstance(f.get("columns"), dict):
+            columns = {k: _int(f["columns"].get(k)) for k in ("added", "removed")}
+            if any(v is None for v in columns.values()):
+                columns = None
+        out[str(key)] = {"status": f["status"], "producer": _str(f.get("producer")),
+                         "reviewer": _str(f.get("reviewer")), "deposited": pair("deposited"),
+                         "reviewed": pair("reviewed"), "rows": rows, "columns": columns}
+    return out
+
+
+def _deposited(canon_folder: str, recursive: bool) -> List[str]:
+    """The files of a deposit folder that have a provenance record.
+
+    Paths under the folder, with ``/``.  Names that start with a dot are
+    left out, folders too, as R's ``list.files()`` leaves them out.
+    """
+    found: List[str] = []
+    if not os.path.isdir(canon_folder):
+        return found
+    for base, dirs, names in os.walk(canon_folder):
+        dirs[:] = [] if not recursive else sorted(d for d in dirs if not d.startswith("."))
+        rel = os.path.relpath(base, canon_folder).replace("\\", "/")
+        for name in names:
+            if name.startswith(".") or not name.endswith(_SIDE):
+                continue
+            stem = name[: -len(_SIDE)]
+            found.append(stem if rel == "." else f"{rel}/{stem}")
+    return found
+
+
+def _write(dir_: str, rec: Dict[str, Any]) -> Optional[str]:
+    """Put a check into its folder's review file.
+
+    The entry of the file replaces the one that was there; the other entries
+    stay.  The deposited files of the folder that have a provenance record
+    and no entry are listed as not rerun, so a run of some of a folder's
+    files cannot read as a review of all of them.
+
+    Returns the review file's path; ``None`` when the record is not of the
+    working data, which is all the review files cover.
+    """
+    if rec["root"] != "wrk":
+        return None
+    file = f"{str(dir_).rstrip('/')}/{rec['folder']}/review.yml"
+    files = _read(file)
+    files[rec["key"]] = {k: rec[k] for k in ("status", "producer", "reviewer", "deposited", "reviewed", "rows",
+                                             "columns")}
+    # Under its own folder; for a file at the root, the root's own files only.
+    deposited = _deposited(rec["canon_folder"], recursive=rec["folder"] != "_root")
+    lines = _lines(rec["folder"], files, [d for d in deposited if d not in files])
+    new = ("\n".join(lines) + "\n").encode("utf-8")
+    try:
+        with open(file, "rb") as fh:
+            old: Optional[bytes] = fh.read()
+    except OSError:
+        old = None
+    if old != new:
+        os.makedirs(os.path.dirname(file), exist_ok=True)
+        with open(file, "wb") as fh:
+            fh.write(new)
+    return file
+
+
+def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]]) -> Optional[Dict[str, Any]]:
+    """The reviewer's check of ``dw_save()``, with its line and its review file.
+
+    Never stops: the file is written by the time this runs, and a check that
+    fails is a warning, not a save undone.
+    """
+    try:
+        rows = len(x) if hasattr(x, "columns") and hasattr(x, "__len__") else None
+        rec = _check(path, rows=rows, isid=isid)
+        if rec is not None:
+            # What reproduces is said like the rest of the session's
+            # progress; what does not is said always.
+            if rec["status"] not in ("same", "same rows", "not deposited") or _state._vd()[0]:
+                print(f"[cso_toolkit.dw_save] {_line(rec)}")
+            dir_ = _dir()
+            if dir_ is not None:
+                _write(dir_, rec)
+        return rec
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        warnings.warn(
+            f"[cso_toolkit.dw_save] The review check of {os.path.basename(str(path))} failed: {exc}\n"
+            "  The file itself was written.", stacklevel=3)
+        return None

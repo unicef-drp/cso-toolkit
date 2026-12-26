@@ -220,7 +220,40 @@ Each step prints `▶️ Running <step>`, then `✅ Completed <step> | Duration`
 [2026-12-18 10:09:41] 📄 Log saved to: <repo>/logs/dw_run_dev_<user>.txt
 ```
 
-The run log is `logs/dw_run_<branch>_<user>.txt` under the repository root, a different name from the project conductor's `dw_run_log_<branch>_<user>.txt`, so both can run on one commit. `log_file` names another file, or `FALSE` writes none. While a run is on, it binds its own `log_message()` in the global environment, so existing scripts that call it write into the run log. At the end it puts back what was there before. That matters in RStudio: after the project conductor has ended, its `log_message()` is still in the session and writes to a log it has closed, and R gives that log's connection number to the next file opened, so its lines would land in another file. With `verbose = FALSE` the console shows only errors and the verdict; the log gets every line.
+The run log is `logs/dw_run_<branch>_<user>.txt` under the repository root, a different name from the project conductor's `dw_run_log_<branch>_<user>.txt`, so both can run on one commit. `log_file` names another file, or `FALSE` writes none.
+
+Each run replaces that file. To keep the records of every run, set `dw_records_dir` in the project profile to a folder; a relative path is taken from the repository root:
+
+```r
+dw_records_dir <- "records"
+```
+
+Each run then has a folder of its own, named for the time it began (UTC), the mode and the user:
+
+```
+records/
+  <folder>/                              a folder of the working data
+    manifest.yml                         what the deposit holds (the project writes it)
+    review.yml                           does a reviewer's run give the deposited files?
+  <sector>/
+    runs/
+      20261226T152937Z_reviewer_alice/
+        run.json                         who, when, which commit, the verdict, the files
+        log.txt
+        compare/                         the reports of the run's comparisons
+        records/<folder>/                manifest.yml and review.yml as the run left them
+  _all/runs/<run>/                       a run of more than one sector
+```
+
+The two kinds of folder are usually one: a sector writes its working data into the folder of its own name, so `records/gn/` holds both `review.yml` and `runs/`. They differ when a sector writes into a folder of another name. A run keeps the records of every folder it writes to: the sector's own, and the first folder of each output the plan lists for the nodes that ran. `run.json` names them in `folders`.
+
+A run of one domain writes to its sector's folder. `run.json` is written when the run ends, also when an error ended it (its verdict is then `STOPPED`); it lists every other file of the folder with its SHA-256, so a copy of the folder can be checked. `review.yml` is the file a reviewer's `dw_save()` keeps (see [the reviewer's check](31-io.qmd#the-reviewers-check)). With `log_file`, or without the setting, there is no folder for the run.
+
+The folder of a finished run is then copied to the shared stores, to the same path as under the repository root: under `teamsFolderCanonical`, and under `dwZDrive` when `dw_z_available` is `TRUE`. The copy only adds. A store keeps a run's folder as it first received it, and a store that could not be reached gets the folders it lacks from the next run that reaches it. A producer's run also copies the `manifest.yml` of each folder it writes to, which describes the deposit it wrote. A reviewer's run changes nothing that is in a store. A copy that fails is said and stops nothing. Set `dw_records_mirror <- FALSE` in the profile to keep the records in the repository only.
+
+A run with many differences writes large files of the rows that differ, so clear old run folders from time to time. A log holds the user's name and local paths, so keep the `runs` folders out of version control; `manifest.yml` and `review.yml` hold neither and can be committed.
+
+While a run is on, it binds its own `log_message()` in the global environment, so existing scripts that call it write into the run log. At the end it puts back what was there before. That matters in RStudio: after the project conductor has ended, its `log_message()` is still in the session and writes to a log it has closed, and R gives that log's connection number to the next file opened, so its lines would land in another file. With `verbose = FALSE` the console shows only errors and the verdict; the log gets every line.
 
 ### What a run records, and how it ends {#what-a-run-records-and-how-it-ends}
 

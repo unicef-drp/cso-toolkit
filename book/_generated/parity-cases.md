@@ -49,6 +49,7 @@
 | `regions_append` | json | dw_aggregate_groupings appends one row per group of the frozen release file, weighted by a column or by the cached World Bank population, warns with the envelope about countries in no group, and refuses bad input with the envelope | checked | checked | checked |
 | `regions_not_a_frame` | json | dw_aggregate_groupings refuses a data argument that is not a data frame, with the envelope | checked | checked | gap |
 | `removed_names_scan` | json | cso_toolkit_update() and cso_toolkit_check() list a consumer's calls to the names a release removes, and leave out the names it defines itself | checked | checked | gap |
+| `review_file` | json | A reviewer's dw_save checks each file against the deposit and keeps one review file, the same bytes in each language | checked | checked | checked |
 | `review_profile_checks` | json | dw_profile_review runs the same checks with the same verdicts on the language's generated profile and on a bare one (strict and with require_dw_mode = FALSE), and stops on a missing file | checked | checked | checked |
 | `reviewer_guard_refuses` | json | dw_require_no_api stops a reviewer session and lets a producer session go on | checked | checked | checked |
 | `reviewer_refuses_api` | json | Reviewer mode refuses a live API call with the envelope | checked | checked | checked |
@@ -78,7 +79,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-75 cases: 213 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
+76 cases: 216 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

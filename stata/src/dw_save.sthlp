@@ -1,10 +1,11 @@
 {smcl}
-{* *! version 1.9 13DEC2026}{...}
+{* *! version 1.11 26DEC2026}{...}
 {viewerjumpto "Syntax" "dw_save##syntax"}{...}
 {viewerjumpto "Description" "dw_save##description"}{...}
 {viewerjumpto "Options" "dw_save##options"}{...}
 {viewerjumpto "Mode contract" "dw_save##mode"}{...}
 {viewerjumpto "Overwrite" "dw_save##overwrite"}{...}
+{viewerjumpto "The reviewer's check" "dw_save##review"}{...}
 {viewerjumpto "Provenance sidecar" "dw_save##sidecar"}{...}
 {viewerjumpto "Examples" "dw_save##examples"}{...}
 {viewerjumpto "Returns" "dw_save##returns"}{...}
@@ -22,7 +23,7 @@
 {cmd:dw_save} {cmd:,} {cmdab:file:name(}{it:string}{cmd:)} {cmdab:p:ath(}{it:string}{cmd:)} {cmdab:id:vars(}{it:string}{cmd:)}
 {break}    [ {cmdab:meta:data(}{it:string asis}{cmd:)} {cmdab:inp:uts(}{it:file sha256} [{it:file sha256} ...]{cmd:)} {cmdab:ti:tle(}{it:string asis}{cmd:)} {cmdab:pro:ducer(}{it:string asis}{cmd:)}
 {break}      {cmdab:so:urces(}{it:string asis}{cmd:)} {cmdab:con:tact(}{it:string}{cmd:)} {cmdab:vi:ntage(}{it:string}{cmd:)}
-{break}      {cmdab:over:write}|{cmd:nooverwrite} {cmd:allow_canonical_write} {cmd:nocompress} {cmd:nosidecar} {cmdab:take:over} ]
+{break}      {cmdab:over:write}|{cmd:nooverwrite} {cmd:allow_canonical_write} {cmd:nocompress} {cmd:nosidecar} {cmdab:take:over} {cmd:noreview} ]
 
 {marker description}{...}
 {title:Description}
@@ -148,6 +149,11 @@ it did not arrive through git). Without it, {cmd:dw_save} stops with error
 459. The takeover is recorded in the new sidecar. Reviewer sessions skip
 the guards.{p_end}
 
+{phang}
+{cmd:noreview} — reviewer mode only: skip the check of the file against
+the deposit (see {help dw_save##review:The reviewer's check}). Ignored in
+any other mode, where there is no check.{p_end}
+
 {marker overwrite}{...}
 {title:Overwrite}
 
@@ -225,6 +231,52 @@ Reviewer-mode bootstrap (rare):{p_end}
 {break}{cmd:    idvars(key) allow_canonical_write}
 {p_end}
 
+{marker review}{...}
+{title:The reviewer's check}
+
+{pstd}
+In reviewer mode {cmd:dw_save} writes to the sandbox and then checks the
+file it wrote against the deposited file of the same place (the same path
+under {bf:$teamsWrkDataCanonical}, or {bf:$teamsRawDataCanonical}), as R
+and Python's {bf:dw_save()} do. One line says the result:{p_end}
+
+{phang2}{bf:same} — the two files have the same bytes;{p_end}
+{phang2}{bf:same rows} — the bytes differ, the rows and the columns do not (the rows compared by {cmd:idvars()} with {help dw_compare});{p_end}
+{phang2}{bf:differs} — the bytes differ, and the rows or the columns differ, or the rows were not compared;{p_end}
+{phang2}{bf:not deposited} — the deposit has no such file;{p_end}
+{phang2}{bf:not checked} — the deposit has the file but no provenance record, and the file could not be hashed here.{p_end}
+
+{pstd}
+The deposited file's SHA-256, rows and user come from its provenance
+record ({it:file}.provenance.json), so the file itself is not read. A
+deposited file without a record is hashed when it is at most
+{bf:$dw_review_hash_max} bytes (1 GiB unless set). When the bytes differ,
+the rows of a .dta, .csv or .tsv are compared when both files are at most
+{bf:$dw_review_compare_max} bytes (200 MiB unless set). A .dta holds the
+time it was written, so two saves of the same data never have the same
+bytes: its verdict rests on the rows. What reproduces is said like the
+rest of {cmd:dw_save} (not with {bf:$dw_verbose} 0); what does not is said
+always.{p_end}
+
+{pstd}
+When the profile sets {bf:$dw_records_dir} (a full path, or a folder under
+{bf:$projectFolder}), each check of the working data is also written into
+{it:dw_records_dir}/{it:folder}/review.yml, one file per folder of the
+working data and one entry per file: the status, the producer (the user in
+the deposit's record), the reviewer (the user of the session), the two
+checksums and row counts, when the rows were compared how many were
+added, removed and changed, and, when the columns differ, how many
+columns were added and removed. The file also lists the deposited files of the
+folder that were not rerun, and gives a verdict: {bf:reproduces},
+{bf:differs} or {bf:incomplete}. It holds no date and no path, and R,
+Python and Stata write the same bytes, so a rerun with the same result
+leaves it as it was and it can be committed.{p_end}
+
+{pstd}
+The check never stops a save: the file is written first, and a check that
+fails is a warning. It does not run in producer mode, where the file
+written is the deposit.{p_end}
+
 {marker returns}{...}
 {title:Returns}
 
@@ -235,7 +287,9 @@ Reviewer-mode bootstrap (rare):{p_end}
 {cmd:r(sidecar)} — path of the .provenance.json sidecar{break}
 {cmd:r(n_rows)} — row count at write time{break}
 {cmd:r(n_cols)} — column count at write time{break}
-{cmd:r(datasignature)} — content hash from {bf:datasignature}{p_end}
+{cmd:r(datasignature)} — content hash from {bf:datasignature}{break}
+{cmd:r(review)} — the reviewer's check: same, same rows, differs, not deposited or not checked; empty when there was no check{break}
+{cmd:r(review_file)} — the review file the check was written into, when one was{p_end}
 
 {marker author}{...}
 {title:Author}

@@ -136,6 +136,47 @@ A legacy `mirror_to_z` argument is still accepted by R and Python but ignored wi
 
 In a project set to `collaboration: multi-producer`, `dw_save` also refuses to replace an output that was changed outside `dw_save` or written by another user after your session started, unless you pass `takeover`. [Roles and the mode contract](21-roles-and-modes.qmd) describes the collaboration model and these guards.
 
+### The reviewer's check {#the-reviewers-check}
+
+A reviewer's `dw_save` writes to the sandbox. It then checks the file it wrote against the deposited file of the same place, and says the result in one line:
+
+| Status | Meaning |
+|---|---|
+| `same` | The two files have the same bytes. |
+| `same rows` | The bytes differ, the rows and the columns do not: another order of rows, or another way of writing a number. |
+| `differs` | The bytes differ, and the rows or the columns differ, or the rows were not compared. A file with a column more or a column less than the deposited one differs, whatever its rows: the entry then has a line `columns: {added: , removed: }` after `rows:`. |
+| `not deposited` | The deposit has no such file. |
+| `not checked` | The deposit has the file but no provenance record of it, and the file is too large to hash. |
+
+The deposited file is not read when it has a provenance sidecar: the sidecar holds its SHA-256, its rows, its key columns and the user who deposited it. Without one, a deposited file of up to 1 GiB is hashed. When the bytes differ, the rows are compared by key with `dw_compare` (the `isid` columns of the call, else those of the deposit's sidecar), for `.csv`, `.tsv` and `.txt` files of up to 200 MiB. A line that says the file reproduces follows the session's verbosity; `differs` and `not checked` are always said.
+
+```
+[cso_toolkit.dw_save] review: gn/dw_gn.csv is the same as the deposit, byte for byte (deposited by alice)
+[cso_toolkit.dw_save] review: gn/dw_gn.csv DIFFERS from the deposit: 1 rows added, 1 removed, 1 changed (deposited by alice)
+```
+
+When the project sets `dw_records_dir` (a profile global in R, `_state.configure(dw_records_dir=...)` in Python), each result is also kept in a review file, `<dw_records_dir>/<folder>/review.yml`: one file per folder of the working data, one entry per file.
+
+```yaml
+# Review of gn: does a reviewer's run give the deposited files?
+# Written by dw_save() in reviewer mode, one entry per file it wrote. Do not edit.
+verdict: reproduces
+files:
+  "dw_gn.csv":
+    status: same
+    producer: "alice"
+    reviewer: "bob"
+    deposited: {sha256: "<64 hex digits>", rows: 3}
+    reviewed: {sha256: "<64 hex digits>", rows: 3}
+not_rerun: []
+```
+
+`producer` is the user in the deposit's sidecar, and `reviewer` the user of the session. `not_rerun` lists the deposited files of the folder that have a sidecar and no entry, so a run of some of a folder's files cannot read as a review of all of them. The `verdict` is `differs` when a file differs; else `incomplete` when a file is not deposited, not checked or not rerun; else `reproduces`. The file holds no date and no path, and R, Python and Stata write the same bytes, so a rerun with the same result leaves it unchanged and it can be committed. An entry stays until its file is written again.
+
+The check never stops a save: the file is written first, and a check that fails is a warning. `review = FALSE` leaves it out (Stata: the option `noreview`). It does not run in producer mode, where the file written is the deposit.
+
+Stata makes the same check and writes the same file (`_dw_review.ado`, called by `dw_save`). Its settings are the globals `$dw_records_dir`, `$dw_review_hash_max` and `$dw_review_compare_max`, and `r(review)` returns the status. One thing differs: Stata also compares the rows of a `.dta`, because a `.dta` holds the time it was written and two saves of the same data never have the same bytes. R and Python compare the rows of `.csv`, `.tsv` and `.txt` files only.
+
 ### The overwrite gate
 
 `dw_save` will not silently replace an existing deposit:

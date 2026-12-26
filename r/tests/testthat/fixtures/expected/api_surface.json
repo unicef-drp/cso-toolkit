@@ -482,6 +482,7 @@
       "vintage = NULL",
       "allow_canonical_write = FALSE",
       "takeover = FALSE",
+      "review = TRUE",
       "verbose = NULL",
       "debug = NULL",
       "..."
@@ -911,6 +912,7 @@
       "vintage=None",
       "allow_canonical_write=False",
       "takeover=False",
+      "review=True",
       "**kwargs"
     ],
     "dw_set_collaboration": [
@@ -1001,7 +1003,7 @@
     "dw_require_no_api": "syntax , [ CONtext(string) ]",
     "dw_resolve_path": "syntax , [KINd(string) Path(string) Name(string) SECtor(string) VIntage(string)]",
     "dw_root": "syntax [anything(name=kind)]",
-    "dw_save": "syntax , [noOVERwrite *] | syntax , FILEname(string) Path(string) IDvars(string) [ METAdata(string asis) INPuts(string asis) TItle(string asis) PROducer(string asis) SOurces(string asis) CONtact(string) VIntage(string) allow_canonical_write NOCompress NOSidecar TAKEover OVERwrite ]",
+    "dw_save": "syntax , [noOVERwrite *] | syntax , FILEname(string) Path(string) IDvars(string) [ METAdata(string asis) INPuts(string asis) TItle(string asis) PROducer(string asis) SOurces(string asis) CONtact(string) VIntage(string) allow_canonical_write NOCompress NOSidecar TAKEover OVERwrite noREView ]",
     "dw_set_collaboration": "syntax anything(name=model id=\"model\") [, ROOT(string) MEMbers(string) NOBASEline ]",
     "dw_stage": "syntax anything(name=path id=\"path\") [, OVERwrite]",
     "dw_test_scripts": "syntax anything(name=path id=\"path\") [, PATtern(string) noRECursive IGNOREFiles(string asis) IGNOREDirs(string asis) CUSTOMrules(string asis) ERRORonviolation CLEAR]",

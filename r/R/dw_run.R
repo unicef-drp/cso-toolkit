@@ -233,6 +233,219 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	normalizePath(root, winslash = "/")
 }
 
+#' The project's folder for run records: the profile's `dw_records_dir`
+#'
+#' `NULL` when the profile does not set it. A value that is not one folder
+#' name stops the call, so a mistyped setting cannot send the records to the
+#' default place unnoticed. A relative path is taken from the root.
+#' @keywords internal
+#' @noRd
+.dw_run_records_dir <- function(root) {
+	# Not .try_get(): it cannot tell a setting that is missing from one that is NA.
+	if (!exists("dw_records_dir", envir = .GlobalEnv)) return(NULL)
+	x <- get("dw_records_dir", envir = .GlobalEnv)
+	if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(trimws(x))) {
+		.dw_run_stop("`dw_records_dir` in the project profile must be one folder name; nothing was run.",
+		             why = "it names the folder that keeps the records of the runs, one sub-folder per sector.",
+		             fix = "set it to one path, such as dw_records_dir <- \"records\", or remove it to use logs/ in the repository root.")
+	}
+	x <- trimws(x)
+	if (.dw_run_is_abs(x)) x else file.path(root, x)
+}
+
+#' The folder of a run under the project's records folder
+#'
+#' `<records>/<sector>/runs/<run>` for a run of one sector,
+#' `<records>/_all/runs/<run>` for a run of more than one. `<run>` is the
+#' time the run began (UTC), the mode and the user:
+#' `20261226T152937Z_reviewer_alice`. A name that exists already (two runs
+#' begun in the same second) gets `_2`, `_3`, ..., so no run writes into
+#' the folder of another.
+#' @param nodes The names of the selected nodes (`sector` or
+#'   `sector/domain`).
+#' @param mode,user The session's mode (`"local"` when it has none) and user.
+#' @param now The time the run began.
+#' @keywords internal
+#' @noRd
+.dw_run_folder <- function(records_dir, nodes, mode, user, now = Sys.time()) {
+	sectors <- unique(sub("/.*$", "", nodes))
+	folder <- if (length(sectors) == 1L) .dw_run_safe_name(sectors) else "_all"
+	stem <- sprintf("%s_%s_%s", format(now, "%Y%m%dT%H%M%SZ", tz = "UTC"),
+	                .dw_run_safe_name(mode), .dw_run_safe_name(user))
+	f <- file.path(records_dir, folder, "runs", stem)
+	k <- 1L
+	while (file.exists(f)) {
+		k <- k + 1L
+		f <- file.path(records_dir, folder, "runs", sprintf("%s_%d", stem, k))
+	}
+	f
+}
+
+#' The folders of the working data a run's nodes write to
+#'
+#' Records are kept by folder of the working data (`manifest.yml`,
+#' `review.yml`), and a sector may write into a folder of another name.
+#' So: each node's sector, and the first folder of every output the plan
+#' lists for the nodes (per indicator and `compare:`). An output at the
+#' root of the working data counts as `_root`, as in a review file.
+#' @param nodes The plan's nodes that the run selected.
+#' @return Character, in byte order.
+#' @keywords internal
+#' @noRd
+.dw_run_data_folders <- function(nodes) {
+	outs <- unlist(lapply(nodes, function(n) c(vapply(n$indicators, `[[`, "", "output"),
+	                                           vapply(n$compare, `[[`, "", "output"))), use.names = FALSE)
+	outs <- sub("^\\./", "", gsub("\\\\", "/", as.character(outs)))
+	first <- ifelse(grepl("/", outs, fixed = TRUE), sub("/.*$", "", outs), "_root")
+	sort(unique(c(vapply(nodes, function(n) n$sector, ""), first)), method = "radix")
+}
+
+#' The files of a run's folder, each with its SHA-256
+#' @keywords internal
+#' @noRd
+.dw_run_folder_files <- function(dir) {
+	f <- setdiff(sort(list.files(dir, recursive = TRUE, all.files = TRUE, no.. = TRUE), method = "radix"), "run.json")
+	lapply(f, function(p) list(file = p, sha256 = tryCatch(tolower(.dw_sha256_file(file.path(dir, p))),
+	                                                         error = function(e) NA_character_)))
+}
+
+#' Close a run's folder: the current records, `run.json`, and the copies
+#'
+#' Called once the log is closed. Copies the `manifest.yml` and
+#' `review.yml` of each folder of the working data the run writes to, as
+#' they are now, into `records/<folder>/` in the run's folder, writes
+#' `run.json` (who, when, the commit, the verdict, the steps, and the
+#' folder's files with their SHA-256), and then copies the folder to the
+#' shared stores (see [.dw_run_records_mirror()]). Never stops: the run is
+#' over, and a record that fails is a warning.
+#' @param rec What the run knows: `records_dir`, `dir`, `started`, `call`,
+#'   `nodes`, `folders` (see [.dw_run_data_folders()]), `mode`, `user`,
+#'   `branch`, `commit`, and, for a run that finished, `verdict`,
+#'   `node_verdicts` and `steps`.
+#' @keywords internal
+#' @noRd
+.dw_run_records_finish <- function(rec, v = TRUE) {
+	tryCatch({
+		dir <- rec$dir
+		for (folder in rec$folders) {
+			for (f in c("manifest.yml", "review.yml")) {
+				from <- file.path(rec$records_dir, folder, f)
+				if (!file.exists(from)) next
+				dir.create(file.path(dir, "records", folder), recursive = TRUE, showWarnings = FALSE)
+				file.copy(from, file.path(dir, "records", folder, f), overwrite = TRUE)
+			}
+		}
+		utc <- function(t) format(t, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+		rows <- function(df, cols) {
+			if (!is.data.frame(df) || !nrow(df)) return(list())
+			lapply(seq_len(nrow(df)), function(i) as.list(df[i, intersect(cols, names(df)), drop = FALSE]))
+		}
+		out <- list(format = "dw_run.record/1", run = basename(dir), started = utc(rec$started), finished = utc(Sys.time()),
+		            call = rec$call, nodes = as.list(rec$nodes), folders = as.list(rec$folders),
+		            mode = rec$mode, user = rec$user,
+		            branch = rec$branch, commit = rec$commit, toolkit = dw_toolkit_version(),
+		            verdict = if (is.null(rec$verdict)) "STOPPED" else rec$verdict,
+		            node_verdicts = rows(rec$node_verdicts, names(rec$node_verdicts)),
+		            steps = rows(rec$steps, c("order", "node", "kind", "step", "status", "duration_s")),
+		            files = .dw_run_folder_files(dir))
+		.require("jsonlite")
+		con <- file(file.path(dir, "run.json"), open = "wb")
+		writeLines(enc2utf8(jsonlite::toJSON(out, auto_unbox = TRUE, null = "null", na = "null", pretty = TRUE, digits = NA)),
+		           con, sep = "\n", useBytes = TRUE)
+		close(con)
+		.dw_msg("dw_run", "Run record: ", dir, v = v)
+		.dw_run_records_mirror(rec$records_dir, dir, producer = identical(rec$mode, "producer"), v = v,
+		                       folders = rec$folders)
+	}, error = function(e) {
+		warning(sprintf("[cso_toolkit.dw_run] The record of this run could not be completed: %s\n The run itself is not affected; its folder is %s.",
+		                conditionMessage(e), rec$dir), call. = FALSE)
+	})
+	invisible(NULL)
+}
+
+#' Where the records folder is in the shared stores
+#'
+#' The records folder under the repository root has the same place under
+#' each shared root the profile gives: `teamsFolderCanonical`, and `dwZDrive`
+#' when `dw_z_available` is `TRUE`. None when the profile sets
+#' `dw_records_mirror <- FALSE`, when the records folder is not under the
+#' root, or when a shared root is the root itself.
+#' @return Named character vector (`teams`, `z`) of folders; may be empty.
+#' @keywords internal
+#' @noRd
+.dw_run_records_mirrors <- function(records_dir, root) {
+	if (isFALSE(.try_get("dw_records_mirror"))) return(character(0))
+	rn <- sub("/+$", "", .normalize_for_comparison(root))
+	dn <- .normalize_for_comparison(records_dir)
+	if (is.na(rn) || is.na(dn) || !startsWith(dn, paste0(rn, "/"))) return(character(0))
+	rel <- substring(dn, nchar(rn) + 2L)
+	roots <- c(teams = .dw_run_global_str("teamsFolderCanonical"),
+	           z = if (isTRUE(.try_get("dw_z_available"))) .dw_run_global_str("dwZDrive") else NA_character_)
+	roots <- roots[!is.na(roots)]
+	roots <- roots[vapply(roots, function(r) !identical(sub("/+$", "", .normalize_for_comparison(r)), rn), logical(1))]
+	if (!length(roots)) return(character(0))
+	stats::setNames(file.path(roots, rel), names(roots))
+}
+
+#' Copy the folders of finished runs to the shared stores
+#'
+#' Add-only: a run's folder is copied to a shared store that does not have
+#' it, and never into one that does, so nothing there is replaced. Every
+#' finished run of the same sector that a store lacks is copied, not only
+#' this one, so a store that could not be reached is brought up to date by
+#' the next run that reaches it. A producer's run also copies the
+#' `manifest.yml` of each folder of the working data it writes to
+#' (`folders`), which describes the deposit it wrote; a reviewer's run
+#' changes nothing that is there. A copy that fails is said and does not
+#' stop anything.
+#' @keywords internal
+#' @noRd
+.dw_run_records_mirror <- function(records_dir, dir, producer, v = TRUE, folders = character(0)) {
+	root <- .dw_run_ctx$root
+	if (is.null(root)) root <- .dw_run_root()
+	mirrors <- .dw_run_records_mirrors(records_dir, root)
+	sector <- basename(dirname(dirname(dir)))
+	local_runs <- file.path(records_dir, sector, "runs")
+	done <- Filter(function(r) file.exists(file.path(local_runs, r, "run.json")), list.files(local_runs))
+	for (m in names(mirrors)) {
+		dest <- file.path(mirrors[[m]], sector, "runs")
+		res <- tryCatch({
+			if (!dir.exists(dest) && !dir.create(dest, recursive = TRUE, showWarnings = FALSE)) stop("the folder could not be made")
+			n <- 0L
+			for (r in setdiff(done, list.files(dest))) {
+				# Under another name first, so a copy that stops half way is not
+				# taken for a run's folder.
+				tmp <- file.path(dest, paste0(".", r, ".copying"))
+				unlink(tmp, recursive = TRUE)
+				dir.create(tmp)
+				files <- list.files(file.path(local_runs, r), recursive = TRUE, all.files = TRUE, no.. = TRUE)
+				for (f in files) {
+					dir.create(dirname(file.path(tmp, f)), recursive = TRUE, showWarnings = FALSE)
+					if (!file.copy(file.path(local_runs, r, f), file.path(tmp, f))) stop("could not copy ", f)
+				}
+				if (!file.rename(tmp, file.path(dest, r))) stop("could not name the copy of ", r)
+				n <- n + 1L
+			}
+			if (producer) for (folder in folders) {
+				from <- file.path(records_dir, folder, "manifest.yml")
+				if (!file.exists(from)) next
+				dir.create(file.path(mirrors[[m]], folder), recursive = TRUE, showWarnings = FALSE)
+				if (!file.copy(from, file.path(mirrors[[m]], folder, "manifest.yml"), overwrite = TRUE)) {
+					stop("could not copy the manifest of ", folder)
+				}
+			}
+			n
+		}, error = function(e) e)
+		if (inherits(res, "error")) {
+			.dw_msg("dw_run", "Run record NOT copied to ", m, " (", dest, "): ", conditionMessage(res),
+			        ". The next run that reaches it copies it.", v = TRUE)
+		} else if (res > 0L) {
+			.dw_msg("dw_run", "Run record copied to ", m, ": ", dest, if (res > 1L) sprintf(" (%d runs)", res) else "", v = v)
+		}
+	}
+	invisible(NULL)
+}
+
 #' The plan file: the argument, else the profile's `dw_run_plan`, else
 #' `<projectFolder>/run_plan.yml`; a relative path is taken from the root
 #' @keywords internal
@@ -1152,10 +1365,12 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	}
 	if (isTRUE(cmp$report)) {
 		# Beside the run log, in the folders of the working data: two outputs
-		# of one name, in two folders, keep their own reports.
-		logs <- if (!is.null(ctx$log_file)) dirname(ctx$log_file) else file.path(ctx$root, "logs")
+		# of one name, in two folders, keep their own reports. A dated log
+		# has a folder of its own for them, so the next run leaves them.
+		base <- if (!is.null(ctx$report_dir)) ctx$report_dir
+			else file.path(if (!is.null(ctx$log_file)) dirname(ctx$log_file) else file.path(ctx$root, "logs"), "compare")
 		sub <- dirname(output)
-		args$report_to <- if (identical(sub, ".")) file.path(logs, "compare") else file.path(logs, "compare", sub)
+		args$report_to <- if (identical(sub, ".")) base else file.path(base, sub)
 		for (k in .dw_run_rep_keys) if (!is.null(cmp[[k]])) args[[k]] <- cmp[[k]]
 	}
 	do.call(dw_log_compare, args)
@@ -1540,6 +1755,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		else rm(list = "log_message", envir = genv)
 	}
 	if (!is.null(ctx$log_con)) try(close(ctx$log_con), silent = TRUE)
+	# The run's folder is closed once its log is: run.json, then the copies.
+	if (!is.null(ctx$run_record)) .dw_run_records_finish(ctx$run_record, v = !isTRUE(ctx$quiet))
 	if (!is.null(ctx$old_wd)) try(setwd(ctx$old_wd), silent = TRUE)
 	.dw_run_state_clear()
 	seen <- ctx$scope_seen
@@ -1552,7 +1769,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' @keywords internal
 #' @noRd
 .dw_run_export <- function(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d,
-                           rx = NULL) {
+                           rx = NULL, log_dir = NULL) {
 	ctx <- .dw_run_ctx
 	ic <- .dw_run_icons
 	nested <- isTRUE(ctx$depth > 0)
@@ -1604,6 +1821,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		ctx$quiet <- !v
 		ctx$wrk <- wrk
 		ctx$root <- root
+		ctx$report_dir <- NULL
 		on.exit(.dw_run_cleanup(), add = TRUE)
 		.dw_run_state_activate()
 		ctx$old_wd <- setwd(root)
@@ -1617,16 +1835,28 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		user <- .dw_run_global_str("USERNAME")
 		if (is.na(user)) user <- .dw_current_user()
 		if (!isFALSE(log_file)) {
+			dated <- is.null(log_file) && !is.null(log_dir)
 			if (is.null(log_file)) {
-				log_file <- file.path(root, "logs", sprintf("dw_run_%s_%s.txt",
-				                                            .dw_run_safe_name(if (is.na(br)) "nobranch" else br),
-				                                            .dw_run_safe_name(user)))
+				if (dated) {
+					mode <- .dw_run_global_str("dw_mode")
+					if (is.na(mode)) mode <- "local"
+					run_dir <- .dw_run_folder(log_dir, names(sel$nodes), mode, if (nzchar(user)) user else "unknown")
+					ctx$run_record <- list(records_dir = log_dir, dir = run_dir, started = Sys.time(), call = call_txt,
+					                       nodes = names(sel$nodes), folders = .dw_run_data_folders(p$nodes[names(sel$nodes)]),
+					                       mode = mode, user = user, branch = br, commit = cm)
+				}
+				log_file <- if (dated) file.path(run_dir, "log.txt")
+					else file.path(root, "logs", sprintf("dw_run_%s_%s.txt",
+					                                     .dw_run_safe_name(if (is.na(br)) "nobranch" else br),
+					                                     .dw_run_safe_name(user)))
 			} else if (!.dw_run_is_abs(log_file)) {
 				log_file <- file.path(root, log_file)
 			}
 			dir.create(dirname(log_file), recursive = TRUE, showWarnings = FALSE)
 			ctx$log_con <- file(log_file, open = "wt", encoding = "UTF-8")
 			ctx$log_file <- log_file
+			# A run with a folder of its own keeps its reports there: compare/.
+			if (dated) ctx$report_dir <- file.path(dirname(log_file), "compare")
 		}
 		# The run's own log_message(), whatever is there: a project conductor's,
 		# left from a run that has ended, writes to a closed log, and R gives
@@ -1734,6 +1964,11 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	            warnings = warns,
 	            verdict = vv$verdict, rows = rows, notes = b$notes,
 	            log_file = if (is.null(ctx$log_file)) NULL else ctx$log_file)
+	if (!is.null(ctx$run_record)) {
+		ctx$run_record$verdict <- vv$verdict
+		ctx$run_record$node_verdicts <- vv$nodes
+		ctx$run_record$steps <- res$steps
+	}
 	ctx$finished <- TRUE
 	.dw_run_cleanup()
 	if (.dw_run_should_quit(vv$verdict, quit_on_failure, nested = FALSE)) .dw_run_quit(1L)
@@ -1789,7 +2024,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   in the folder `compare` beside the run log, under the output's own
 #'   folder, with the rows that differ in CSV files beside it; `unit_col`,
 #'   `base_units` or `base_units_pattern`, `group_col`, `level_names` and
-#'   `max_lines` are its settings, as in [dw_log_compare()].
+#'   `max_lines` are its settings, as in [dw_log_compare()]. Each run
+#'   replaces those files, unless the profile's `dw_records_dir` gives each
+#'   run a folder of its own (see `log_file`): the reports of a run are
+#'   then kept in that folder, in `compare/`.
 #'
 #' Steps and scripts are relative to `code_root`; outputs to the
 #' working-data root ([dw_root()] `"wrk"`). `reference: canonical` is the
@@ -1875,6 +2113,35 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' warnings by kind in its result (`warnings`) and on the line after its
 #' run summary; they do not change the verdict.
 #'
+#' @section The records of a run:
+#' With `dw_records_dir` set in the project profile, the folder of a run
+#' holds `log.txt` (the run log), `compare/` (the reports of its
+#' comparisons), and, written when the run ends, `run.json`: the run's
+#' name, when it began and ended (UTC), the call, the nodes, the mode, the
+#' user, the branch and commit, the toolkit version, the verdict
+#' (`STOPPED` for a run an error ended), the steps with their status and
+#' time, and every other file of the folder with its SHA-256. The run's
+#' folder also gets `records/<folder>/manifest.yml` and
+#' `records/<folder>/review.yml`, copies of the files
+#' `<dw_records_dir>/<folder>/` has when the run ends (`review.yml` is the
+#' file a reviewer's [dw_save()] keeps). `<folder>` is each folder of the
+#' working data the run writes to: the sector's own, and the first folder
+#' of every output the plan lists for the nodes that ran, since a sector
+#' may write into a folder of another name. `run.json` lists them as
+#' `folders`.
+#'
+#' The folder is then copied to the shared stores: the same path as under
+#' the repository root, under `teamsFolderCanonical`, and under `dwZDrive`
+#' when `dw_z_available` is `TRUE`. The copy only adds. A store that
+#' already has a run's folder keeps it as it is, and a store that lacks
+#' the folders of earlier finished runs of the sector gets them too, so a
+#' store that could not be reached is brought up to date by the next run
+#' that reaches it. A producer's run also copies the `manifest.yml` of
+#' each of its folders; a reviewer's run changes nothing that is in a store. A
+#' copy that fails is said and stops nothing. `dw_records_mirror <- FALSE`
+#' in the profile keeps the records in the repository only, and a records
+#' folder outside the repository is not copied.
+#'
 #' @section The console, the log and the verdict:
 #' Each step prints `[time] ` and `Running <step>`, then
 #' `Completed <step> | Duration` or `Error in <step> | Message`, marked with
@@ -1934,8 +2201,16 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   stops an `export` or a `plan` before anything runs.
 #' @param log_file `NULL` (the default) writes the run log to
 #'   `logs/dw_run_<branch>_<user>.txt` under the repository root, a
-#'   different name from the project conductor's `dw_run_log_...`; a path
-#'   names the log; `FALSE` writes none.
+#'   different name from the project conductor's `dw_run_log_...`, and each
+#'   run replaces the one before it. When the project profile sets
+#'   `dw_records_dir` (a folder; a relative path is taken from the
+#'   repository root), `NULL` gives each run a folder of its own instead:
+#'   `<dw_records_dir>/<sector>/runs/<run>/` for a run of one sector and
+#'   `<dw_records_dir>/_all/runs/<run>/` for a run of more than one, where
+#'   `<run>` is the time the run began (UTC), the mode and the user, as in
+#'   `20261226T152937Z_reviewer_alice`. See the section "The records of a
+#'   run". A path names the log, and `FALSE` writes none; neither makes a
+#'   folder for the run.
 #' @param quit_on_failure Logical. Default `!interactive()`. When `TRUE`, an
 #'   `export` whose verdict is not clean ends R with exit status 1, so a
 #'   scheduled task or CI can tell; only when R is not interactive, never
@@ -2041,6 +2316,7 @@ dw_run <- function(sector = NULL, domain = NULL, indicator = NULL,
 	root <- .dw_run_root()
 	nested <- isTRUE(.dw_run_ctx$depth > 0)
 	plan_file <- .dw_run_plan_file(plan, root)
+	log_dir <- .dw_run_records_dir(root)
 	.dw_dbg("dw_run", "root=", root, " | plan=", plan_file, " | action=", action, " | nested=", nested, d = d)
 	checkout <- if (action == "load" || nested) list(status = "skipped", branch = NA_character_, note = NULL)
 		else .dw_run_checkout(root)
@@ -2055,7 +2331,8 @@ dw_run <- function(sector = NULL, domain = NULL, indicator = NULL,
 	if (action == "load") return(.dw_run_load(p, sel, v, d))
 	b <- .dw_run_build(p, sel)
 	if (action == "plan") return(.dw_run_show_plan(b, call_txt, p, checkout, v))
-	.dw_run_export(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d, rx)
+	.dw_run_export(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d, rx,
+	               log_dir = log_dir)
 }
 
 #' The indicator codes a run asks a step for

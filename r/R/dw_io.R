@@ -1113,11 +1113,47 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' or written by another user after this session started. The takeover is
 #' recorded in the new sidecar (`takeover`: user, time, guards overridden).
 #' Default `FALSE`. Ignored in single-producer projects.
+#' @param review Logical. Reviewer mode only. `TRUE` (the default) checks
+#' the file just written against the deposited file of the same place,
+#' says the result in one line and, when the project profile sets
+#' `dw_records_dir`, writes it into that folder's review file (see the
+#' section "The reviewer's check"). `FALSE` skips the check. Ignored in
+#' producer mode, where the file written is the deposit.
 #' @param ... Format-specific arguments passed through to the underlying
 #' writer (`fwrite`, `write_xlsx`, `saveRDS`, ...). The legacy
 #' `mirror_to_z` keyword (v0.3.0) is silently dropped with a
 #' deprecation warning -- Z: mirror is now automatic and paired with
 #' the Teams mirror.
+#'
+#' @section The reviewer's check:
+#' In reviewer mode `dw_save()` writes to the sandbox and then checks the
+#' file against the deposited file of the same place. The result is one of:
+#' `same` (the same bytes), `same rows` (the bytes differ, the rows and
+#' the columns do not), `differs`, `not deposited` (the deposit has no such
+#' file) and `not checked`. A file with a column more or a column less
+#' than the deposited one differs, whatever its rows.
+#'
+#' The deposited file is not read when it has a provenance record, which
+#' holds its SHA-256, its rows, its key columns and the user who deposited
+#' it. Without a record the file is hashed, up to
+#' `getOption("dw.review_hash_max", 2^30)` bytes; a larger one is `not
+#' checked`. When the bytes differ, the rows of a CSV, TSV or TXT file are
+#' compared by key (`isid`, or the key columns of the deposit's record)
+#' with [dw_compare()], when both files are at most
+#' `getOption("dw.review_compare_max", 200 * 1024^2)` bytes.
+#'
+#' When the project profile sets `dw_records_dir` (a folder; a relative path
+#' is taken from `projectFolder`), the result is also written into
+#' `<dw_records_dir>/<folder>/review.yml`, one file per folder of the working data
+#' and one entry per file: its status, the producer (from the deposit's
+#' record), the reviewer (the user of the session), the two checksums and
+#' row counts, the rows added, removed and changed when they were
+#' compared, and the columns added and removed when the columns differ. Deposited files of the folder that have a provenance record
+#' and were not written are listed under `not_rerun`. The file's `verdict`
+#' is `differs` when a file differs; else `incomplete` when a file is not
+#' deposited, not checked or not rerun; else `reproduces`. It holds no date
+#' and no path, so a rerun with the same result leaves it as it was. The
+#' check never stops a save: if it fails, a warning says so.
 #'
 #' @return Invisibly, the resolved output `path`.
 #'
@@ -1167,6 +1203,7 @@ dw_save <- function(x,
  vintage = NULL,
  allow_canonical_write = FALSE,
  takeover = FALSE,
+ review = TRUE,
  verbose = NULL,
  debug = NULL,
  ...) {
@@ -1413,6 +1450,20 @@ dw_save <- function(x,
 		.write_provenance(path, x, fmt = fmt_for_dispatch,
 		 vintage = vintage, metadata = metadata, isid = isid,
 		 lineage = lineage)
+	}
+
+	# === The reviewer's check against the deposit (dw_review.R) ===
+	# A sandbox write only: with allow_canonical_write the file written is
+	# the deposit itself. Never stops the save.
+	if (is_reviewer && !is_canon && isTRUE(review)) {
+		if (exists(".dw_review_after_save", mode = "function")) {
+			.dw_review_after_save(path, x, isid, v, d)
+		} else if (!isTRUE(getOption("dw.review_missing_said"))) {
+			# A project that vendors dw_io.R without dw_review.R: say so once.
+			options(dw.review_missing_said = TRUE)
+			.dw_msg("dw_save", "the reviewer's check against the deposit is skipped: dw_review.R is not sourced. ",
+			        "Vendor it beside dw_io.R, or pass review = FALSE.", v = TRUE)
+		}
 	}
 
 	# === Producer-mode redundant mirror writes (v0.4.0) ===

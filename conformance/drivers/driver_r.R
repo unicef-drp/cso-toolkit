@@ -1866,6 +1866,50 @@ cases <- list(
 		              folder_error = errs(d)), id)
 	},
 
+	review_file = function(id) {
+		plain()
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dep <- file.path(d, "deposit"); sb <- file.path(d, "sandbox"); rec <- file.path(d, "records")
+		for (r in c(file.path(dep, "gn", "sub"), sb)) dir.create(r, recursive = TRUE, showWarnings = FALSE)
+		set_state(dw_mode = "reviewer", teamsWrkData = sb, teamsWrkDataCanonical = dep, dw_records_dir = rec)
+		on.exit({
+			set_state(teamsWrkData = NULL, teamsWrkDataCanonical = NULL, dw_records_dir = NULL)
+			plain()
+		})
+		keys <- c("REF_AREA", "TIME_PERIOD")
+		x <- data.frame(REF_AREA = c("AAA", "BBB", "CCC"), TIME_PERIOD = 2020L, OBS_VALUE = c(1.5, 2.5, 3.5))
+		sha <- function(f) digest::digest(file = f, algo = "sha256")
+		in_dep <- function(rel) file.path(dep, "gn", rel)
+		put <- function(rel, lines) {
+			con <- file(in_dep(rel), "wb")
+			writeLines(lines, con, sep = "\n")
+			close(con)
+		}
+		# The deposit's record of a file, as a producer's dw_save() leaves it.
+		record <- function(rel, rows = 3L) writeLines(jsonlite::toJSON(
+			list(sha256 = sha(in_dep(rel)), user = "alice", isid = keys, schema = list(rows = rows)),
+			auto_unbox = TRUE), paste0(in_dep(rel), ".provenance.json"))
+		save <- function(rel, ...) suppressMessages(dw_save(x, file.path(sb, "gn", rel), isid = keys, ...))
+		head <- "REF_AREA,TIME_PERIOD,OBS_VALUE"
+		# The reviewer's own bytes, deposited: with a record, and without one.
+		save("same.csv", review = FALSE)
+		for (f in c("same.csv", "norecord.csv")) file.copy(file.path(sb, "gn", "same.csv"), in_dep(f))
+		record("same.csv")
+		put("rows.csv", c(head, "CCC,2020,3.5", "AAA,2020,1.5", "BBB,2020,2.5")); record("rows.csv")
+		put("diff.csv", c(head, "AAA,2020,1.5", "BBB,2020,9", "DDD,2020,4.5")); record("diff.csv")
+		put("cols.csv", c(paste0(head, ",NOTE"), "AAA,2020,1.5,x", "BBB,2020,2.5,y", "CCC,2020,3.5,z")); record("cols.csv")
+		put("sub/later.csv", c(head, "AAA,2020,1.5")); record("sub/later.csv", 1L)
+		for (f in c("same.csv", "norecord.csv", "rows.csv", "diff.csv", "cols.csv", "new.csv")) save(f)
+		file <- file.path(rec, "gn", "review.yml")
+		first <- readBin(file, "raw", n = 1e6)
+		save("same.csv")
+		lines <- gsub("\"[0-9a-f]{64}\"", "\"<sha>\"", readLines(file, encoding = "UTF-8"))
+		lines <- sub(sprintf("reviewer: \"%s\"", .dw_current_user()), "reviewer: \"<user>\"", lines, fixed = TRUE)
+		out_json(list(lines = lines, lf_only = !any(first == as.raw(13L)),
+		              unchanged_by_rerun = identical(readBin(file, "raw", n = 1e6), first)), id)
+	},
+
 	save_line_endings = function(id) {
 		plain()
 		d <- file.path(work, id)

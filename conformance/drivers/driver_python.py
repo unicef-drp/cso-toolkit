@@ -586,6 +586,69 @@ def stage_canonical_target(cid: str) -> None:
         plain()
 
 
+def review_file(cid: str) -> None:
+    import contextlib
+    import io
+    import re
+    from cso_toolkit.dw_project import _current_user
+    plain()
+    d = work / cid
+    shutil.rmtree(d, ignore_errors=True)
+    dep, sb, rec = d / "deposit", d / "sandbox", d / "records"
+    for r in (dep / "gn" / "sub", sb):
+        r.mkdir(parents=True, exist_ok=True)
+    state.configure(dw_mode="reviewer", teamsWrkData=str(sb), teamsWrkDataCanonical=str(dep),
+                    dw_records_dir=str(rec))
+    try:
+        keys = ["REF_AREA", "TIME_PERIOD"]
+        x = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "CCC"], "TIME_PERIOD": [2020, 2020, 2020],
+                          "OBS_VALUE": [1.5, 2.5, 3.5]})
+
+        def sha(p: Path) -> str:
+            return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+        def put(rel: str, lines: list) -> None:
+            (dep / "gn" / rel).write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+
+        def record(rel: str, rows: int = 3) -> None:
+            """The deposit's record of a file, as a producer's dw_save() leaves it."""
+            f = dep / "gn" / rel
+            Path(f"{f}.provenance.json").write_text(json.dumps(
+                {"sha256": sha(f), "user": "alice", "isid": keys, "schema": {"rows": rows}}), encoding="utf-8")
+
+        def save(rel: str, **kwargs) -> None:
+            with contextlib.redirect_stdout(io.StringIO()):
+                m.dw_save(x, str(sb / "gn" / rel), isid=keys, **kwargs)
+
+        head = "REF_AREA,TIME_PERIOD,OBS_VALUE"
+        # The reviewer's own bytes, deposited: with a record, and without one.
+        save("same.csv", review=False)
+        for f in ("same.csv", "norecord.csv"):
+            shutil.copyfile(sb / "gn" / "same.csv", dep / "gn" / f)
+        record("same.csv")
+        put("rows.csv", [head, "CCC,2020,3.5", "AAA,2020,1.5", "BBB,2020,2.5"])
+        record("rows.csv")
+        put("diff.csv", [head, "AAA,2020,1.5", "BBB,2020,9", "DDD,2020,4.5"])
+        record("diff.csv")
+        put("cols.csv", [head + ",NOTE", "AAA,2020,1.5,x", "BBB,2020,2.5,y", "CCC,2020,3.5,z"])
+        record("cols.csv")
+        put("sub/later.csv", [head, "AAA,2020,1.5"])
+        record("sub/later.csv", 1)
+        for f in ("same.csv", "norecord.csv", "rows.csv", "diff.csv", "cols.csv", "new.csv"):
+            save(f)
+        file = rec / "gn" / "review.yml"
+        first = file.read_bytes()
+        save("same.csv")
+        lines = [re.sub(r'"[0-9a-f]{64}"', '"<sha>"', ln) for ln in first.decode("utf-8").splitlines()]
+        me = f'reviewer: "{_current_user()}"'
+        lines = [ln.replace(me, 'reviewer: "<user>"') for ln in lines]
+        out_json({"lines": lines, "lf_only": b"\r" not in first,
+                  "unchanged_by_rerun": file.read_bytes() == first}, cid)
+    finally:
+        state.configure(teamsWrkData=None, teamsWrkDataCanonical=None, dw_records_dir=None)
+        plain()
+
+
 def file_sha256(cid: str) -> None:
     from cso_toolkit.dw_project import _sha256_file
     d = Path(fx("sha256"))
@@ -2246,6 +2309,7 @@ CASES = {
     "use_whitespace_cell": use_whitespace_cell,
     "compare_fold_spaces": compare_fold_spaces,
     "compare_ref_unreadable": compare_ref_unreadable,
+    "review_file": review_file,
 }
 
 for cid in case_ids:
