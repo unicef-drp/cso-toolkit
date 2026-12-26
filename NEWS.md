@@ -99,8 +99,11 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   writes none. A setting that is not one folder name stops the call before
   anything runs. Without the setting nothing changes: the log is
   `logs/dw_run_<branch>_<user>.txt`. The detailed reports of a run's
-  comparisons stay in the folder `compare` beside its log, so they are in
-  the sector's folder too; each run replaces them.
+  comparisons are kept with its log, in
+  `<dw_run_log_dir>/<sector>/compare/dw_run_<sector>_<date>_<time>/`, a
+  folder named as the log is, so no run replaces the reports of another.
+  With `log_file`, or without the setting, they are in the folder
+  `compare` beside the log as before, where each run replaces them.
 - **`dw_run()` writes the detailed report of a comparison** (R).
   `report: true` in a `compare:` entry of the run plan, or in a
   per-indicator entry with a `reference`, writes
