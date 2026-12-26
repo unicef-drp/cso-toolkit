@@ -221,10 +221,12 @@ assert `"`r(diag_line1)'"' == "diff columns: v(4) s(1) t(1)"
 assert `"`r(diag_line2)'"' == "v |abs| q50/q90/q99/max: 1.5 / 4.1 / 4.91 / 5 | rel: 0.15 / 0.41 / 0.491 / 0.5"
 assert `"`r(diag_line4)'"' == "changed by id (4 distinct): 1(25%) 2(25%) 3(25%) 4(25%)"
 assert `"`r(diag_line6)'"' == "added rows by key -- id: 7(1),8(1) | g: D(2)"
-* The report has the profile (read in Mata: its lines hold backticks).
-mata: st_local("inprof", strofreal(any(cat(st_local("d") + "/diag.md") :== "## Profile")))
+* The profile is written beside the report, as <report>_profile.txt.
+mata: st_local("inprof", strofreal(cat(st_local("d") + "/diag_profile.txt")[1] == "diff columns: v(4) s(1) t(1)"))
 assert `inprof' == 1
-mata: st_local("inprof", strofreal(any(cat(st_local("d") + "/diag.md") :== "changed by g (2 distinct): A(50%) B(50%)")))
+mata: st_local("inprof", strofreal(any(cat(st_local("d") + "/diag_profile.txt") :== "changed by g (2 distinct): A(50%) B(50%)")))
+assert `inprof' == 1
+mata: st_local("inprof", strofreal(any(cat(st_local("d") + "/diag.md") :== "## Columns that differ")))
 assert `inprof' == 1
 * top(1): one value per key; top(0) is refused.
 quietly dw_compare, current("`d'/dcur.dta") reference("`d'/dref.dta") idvars(id g) diagnose top(1)

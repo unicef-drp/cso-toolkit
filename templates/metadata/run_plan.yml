@@ -63,7 +63,11 @@ sectors:
 #   indicators  per-indicator scripts {code, script, output}, optional needs and compare settings
 #   finish      the assembly; after a full run only, and only if no domain of the node failed
 #   compare     outputs dw_run() logs and compares itself: {output, reference, by}, optional
-#               numeric_value_cols, value_cols, tol, label, indicator_col
+#               numeric_value_cols, value_cols, tol, label, indicator_col;
+#               report: true writes a detailed report of what differs beside the
+#               run log (logs/compare/), with unit_col (the key column of the
+#               unit, as REF_AREA), base_units or base_units_pattern (which units
+#               are the countries, as "^[A-Z]{3}$"), group_col, level_names, max_lines
 # A sector runs its setup, steps and indicators, then each domain in order,
 # then its finish and its compare. Steps run with source() in the global
 # environment, from the repository root. Only .R steps run for now.

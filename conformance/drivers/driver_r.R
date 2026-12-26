@@ -1406,6 +1406,23 @@ cases <- list(
 		              removed = I(p$removed$value[p$removed$key == "REF_AREA"])), id)
 	},
 
+	compare_report = function(id) {
+		plain()
+		ref <- as.data.frame(dw_use(fx("compare_report_reference.csv")))
+		cur <- as.data.frame(dw_use(fx("compare_report_current.csv")))
+		d <- file.path(work, id)
+		r <- dw_compare(cur, ref, by = c("REF_AREA", "INDICATOR", "TIME_PERIOD"), numeric_value_cols = "OBS_VALUE",
+		                label = id, report = TRUE, write_report_to = d, unit_col = "REF_AREA",
+		                base_units = c("AAA", "BBB", "CCC", "DDD"), group_col = "INDICATOR",
+		                level_names = c("countries", "aggregates"), verbose = FALSE)$report
+		bytes <- function(f) readBin(f, "raw", file.size(f))
+		got <- bytes(file.path(d, paste0(id, "_compare.md")))
+		n <- stats::setNames(r$counts$n, r$counts$rows)
+		out_json(list(identical = identical(got, bytes(fx("expected/compare_report.md"))), bytes = length(got),
+		              lines = length(r$text), changed = n[["changed"]], added = n[["added"]],
+		              removed = n[["removed"]]), id)
+	},
+
 	compare_bad_keys = function(id) {
 		plain()
 		cur <- as.data.frame(dw_use(fx("compare_current.csv")))

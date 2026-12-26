@@ -293,6 +293,22 @@ def compare_diagnose(cid: str) -> None:
               "keys": vals(p["keys"]), "added": vals(p["added"]), "removed": vals(p["removed"])}, cid)
 
 
+def compare_report(cid: str) -> None:
+    plain()
+    ref = m.dw_use(fx("compare_report_reference.csv"))
+    cur = m.dw_use(fx("compare_report_current.csv"))
+    d = work / cid
+    r = m.dw_compare(cur, ref, by=["REF_AREA", "INDICATOR", "TIME_PERIOD"], numeric_value_cols=["OBS_VALUE"],
+                     label=cid, report=True, write_report_to=d, unit_col="REF_AREA",
+                     base_units=["AAA", "BBB", "CCC", "DDD"], group_col="INDICATOR",
+                     level_names=("countries", "aggregates"))["report"]
+    got = (d / f"{cid}_compare.md").read_bytes()
+    n = dict(zip(r["counts"]["rows"], r["counts"]["n"]))
+    out_json({"identical": got == Path(fx("expected/compare_report.md")).read_bytes(), "bytes": len(got),
+              "lines": len(got.decode("utf-8").splitlines()),
+              "changed": int(n["changed"]), "added": int(n["added"]), "removed": int(n["removed"])}, cid)
+
+
 def compare_bad_keys(cid: str) -> None:
     plain()
     cur = m.dw_use(fx("compare_current.csv"))
@@ -2215,6 +2231,7 @@ CASES = {
     "version_compare": version_compare,
     "config_user_block": config_user_block,
     "compare_diagnose": compare_diagnose,
+    "compare_report": compare_report,
     "compare_bad_keys": compare_bad_keys,
     "compare_missing_key": compare_missing_key,
     "compare_same_file": compare_same_file,

@@ -52,6 +52,7 @@ import gzip
 import io
 import json
 import logging
+import math
 import os
 import re
 import shutil
@@ -2213,6 +2214,12 @@ def dw_compare(
     label: str = "compare",
     write_report_to: Optional[Union[str, Path]] = None,
     diagnose: bool = False,
+    report: bool = False,
+    unit_col: Optional[str] = None,
+    base_units: Optional[Sequence[str]] = None,
+    group_col: Optional[str] = None,
+    level_names: Sequence[str] = ("units", "aggregates"),
+    max_lines: int = 1000,
 ) -> dict:
     """Compare a current dataset against a reference.
 
@@ -2260,12 +2267,57 @@ def dw_compare(
         columns differ, how far the numeric values moved, and which key
         values the changed, added and removed rows concentrate on; and
         prints it. Default ``False``.
+    report
+        ``True`` adds ``"report"``, the detailed report: the counts, the
+        columns that differ, the changes of each numeric column by size
+        and, with ``unit_col``, every unit that differs. With
+        ``write_report_to`` it is also written as ``<label>_compare.md``,
+        and its lines by unit as ``<label>_by_unit.csv``. R and Stata write
+        the same Markdown file, byte for byte. Default ``False``.
+    unit_col
+        With ``report``, the key column that names the unit of a row, such
+        as the area. The report then lists each unit with a changed, added
+        or removed row: how many rows, and the median and the largest
+        relative change of the first column of ``numeric_value_cols``.
+    base_units
+        With ``unit_col``, the codes of the base units, such as the
+        countries; every other code is an aggregate. The report then has a
+        section for each of the two levels. ``None`` (default) puts every
+        unit in one level.
+    group_col
+        With ``unit_col``, a second key column to break each unit down by,
+        such as the indicator.
+    level_names
+        Two names: the level of the units in ``base_units`` (of every unit,
+        without ``base_units``) and the level of the others. Default
+        ``("units", "aggregates")``.
+    max_lines
+        The most lines a table by unit shows in the report;
+        ``report["cells"]`` and the CSV file keep every line. Default 1000.
 
     Returns
     -------
     dict
         Keys ``"summary"``, ``"added"``, ``"removed"``, ``"changed"``; with
-        ``diagnose=True`` also ``"profile"``.
+        ``diagnose=True`` also ``"profile"``; with ``report=True`` also
+        ``"report"``, a dict of the frames ``"counts"`` (``rows``, ``n``),
+        ``"columns"`` (``column``, ``n_changed``), ``"bands"`` (``column``,
+        ``band``, ``n``), ``"levels"``, ``"units"`` and ``"cells"`` (``None``
+        without ``unit_col``; ``cells`` has ``level``, ``unit``, ``status``,
+        ``group``, ``rows``, ``median_rel``, ``max_rel``), and ``"text"``,
+        the lines of the Markdown report.
+
+    Notes
+    -----
+    In the report, a relative change is
+    ``abs(current - reference) / abs(reference)``; it is not measured where
+    the reference is 0 or either value is not a number. Each size band
+    holds its lower limit. A percentage is rounded half up: two decimals
+    below 10%, one below 100%, none above, and ``<0.01%`` for a change that
+    would print as 0.00%. Units, statuses (changed, added, removed) and
+    groups are listed in that order, the codes by their code points. The
+    report holds no date, path or user name, so the same data give the
+    same file.
 
     Raises
     ------
@@ -2423,6 +2475,16 @@ def dw_compare(
         value_cols = [c for c in value_cols if c in common]
     numeric_value_cols = [c for c in (numeric_value_cols or []) if c in value_cols]
 
+    # The report's settings, checked before the comparison is made.
+    if isinstance(level_names, str):
+        level_names = [level_names]
+    level_names = list(level_names) if level_names is not None else []
+    if base_units is not None and not isinstance(base_units, str):
+        base_units = list(base_units)
+    rp = _dw_compare_report_problem(bool(report), by, unit_col, base_units, group_col, level_names, max_lines)
+    if rp is not None:
+        raise ValueError(f"[cso_toolkit.dw_compare] {rp['what']}\n  Why: {rp['why']}\n  Fix: {rp['fix']}")
+
     # Normalise common columns
     cur = current.copy()
     ref = reference.copy()
@@ -2491,7 +2553,300 @@ def dw_compare(
         if write_report_to is not None:
             (Path(write_report_to) / f"{label}_profile.txt").write_text(
                 "\n".join(result["profile"]["text"]) + "\n", encoding="utf-8")
+    if report:
+        result["report"] = _dw_compare_report(
+            cur, ref, added, removed, joined, by, list(value_cols), numeric_value_cols, tol, label,
+            unit_col, base_units, group_col, level_names, int(max_lines))
+        if write_report_to is not None:
+            # The same bytes on every system: UTF-8, line feeds.
+            (Path(write_report_to) / f"{label}_compare.md").write_bytes(
+                ("\n".join(result["report"]["text"]) + "\n").encode("utf-8"))
+            cells = result["report"]["cells"]
+            if cells is not None and len(cells):
+                cells.to_csv(Path(write_report_to) / f"{label}_by_unit.csv", index=False)
     return result
+
+
+def _dw_compare_report_problem(report: bool, by: Sequence[str], unit_col: Any, base_units: Any,
+                               group_col: Any, level_names: Sequence[Any],
+                               max_lines: Any) -> Optional[dict]:
+    """What is wrong with the settings of dw_compare()'s report, or ``None``."""
+    def one(x: Any) -> bool:
+        return isinstance(x, str) and x != ""
+
+    if not report:
+        if unit_col is None and base_units is None and group_col is None:
+            return None
+        return {"what": "`unit_col`, `base_units` and `group_col` describe the report, and `report` is not `True`.",
+                "why": "without the report they would be ignored without a message.",
+                "fix": "add `report=True`, or leave them out."}
+    if unit_col is None:
+        if base_units is None and group_col is None:
+            return None
+        return {"what": "`base_units` and `group_col` need `unit_col`.",
+                "why": "they split and break down the units, and no column names the unit.",
+                "fix": 'name the column in `unit_col`, as `unit_col="REF_AREA"`.'}
+    for nm, x in (("unit_col", unit_col), ("group_col", group_col)):
+        if x is None:
+            continue
+        if not one(x) or x not in by:
+            return {"what": f"`{nm}` must be one of the `by` columns ({', '.join(by)}).",
+                    "why": "a row is counted under the unit its key names; a column that is not in the key "
+                           "can differ between the two sides.",
+                    "fix": f"pass one key column in `{nm}`."}
+    if group_col is not None and group_col == unit_col:
+        return {"what": "`group_col` is the same column as `unit_col`.",
+                "why": "the breakdown would repeat the unit.",
+                "fix": "pass another key column in `group_col`, or leave it out."}
+    if base_units is not None and (isinstance(base_units, str)
+                                   or not all(isinstance(u, str) for u in base_units)):
+        return {"what": "`base_units` must be a list of codes, each a string.",
+                "why": "the codes are matched with the values of `unit_col`, which are compared as text.",
+                "fix": 'pass the codes as text, as `base_units=["AAA", "BBB"]`.'}
+    if (len(level_names) != 2 or not all(one(x) for x in level_names)
+            or level_names[0] == level_names[1]):
+        return {"what": "`level_names` must be two different names.",
+                "why": "the first names the units in `base_units` (or every unit, without it), the second the others.",
+                "fix": 'pass, for example, `level_names=("countries", "aggregates")`.'}
+    if isinstance(max_lines, bool) or not isinstance(max_lines, (int, float)) or max_lines != max_lines \
+            or max_lines < 1:
+        return {"what": "`max_lines` must be 1 or more.",
+                "why": "it is the number of lines a table of the report shows.",
+                "fix": "pass `max_lines=1000`, the default, or another positive number."}
+    return None
+
+
+def _dw_compare_report(current: pd.DataFrame, reference: pd.DataFrame, added: pd.DataFrame,
+                       removed: pd.DataFrame, joined: pd.DataFrame, by: Sequence[str],
+                       value_cols: Sequence[str], numeric_value_cols: Sequence[str], tol: float,
+                       label: str, unit_col: Optional[str], base_units: Optional[Sequence[str]],
+                       group_col: Optional[str], level_names: Sequence[str], max_lines: int) -> dict:
+    """The detailed report of a dw_compare() comparison.
+
+    Builds what ``dw_compare(report=True)`` returns as ``"report"``. R and
+    Stata write the same lines, so every number is formatted by a rule all
+    three can follow.
+    """
+    nan = float("nan")
+
+    def big(x: Any) -> str:
+        return f"{int(x):,}"
+
+    def pct(z: float, status: str) -> str:
+        # A change that was not measured reads "n/a" for a changed row, and
+        # is left empty for an added or removed one, which has no change.
+        if z != z:
+            return "n/a" if status == "changed" else ""
+        # Rounded half up by hand, so that R, Python and Stata print one
+        # text for a value that lies halfway.
+        p = z * 100
+        if p < 0.005:
+            return "<0.01%"
+        if p < 10:
+            return f"{math.floor(p * 100 + 0.5) / 100:.2f}%"
+        if p < 100:
+            return f"{math.floor(p * 10 + 0.5) / 10:.1f}%"
+        return f"{int(math.floor(p + 0.5)):,}%"
+
+    def esc(x: Any) -> str:
+        return re.sub(r"[\r\n]+", " ", str(x)).replace("|", "\\|")
+
+    def code(x: Any) -> str:
+        return "`" + esc(x) + "`"
+
+    def cap1(t: str) -> str:
+        return t[:1].upper() + t[1:]
+
+    def flag(vc: str) -> pd.Series:
+        return joined[f"changed_{vc}"].astype(bool)
+
+    def rel_of(vc: str, sel: pd.Series) -> pd.Series:
+        rv = pd.to_numeric(joined.loc[sel, f"{vc}_reference"], errors="coerce").astype(float)
+        cv = pd.to_numeric(joined.loc[sel, f"{vc}_current"], errors="coerce").astype(float)
+        ok = rv.notna() & cv.notna() & (rv.abs() != math.inf) & (cv.abs() != math.inf) & (rv.abs() > 1e-9)
+        return ((cv - rv).abs() / rv.abs()).where(ok)
+
+    def med(x: pd.Series) -> float:
+        # The middle value, or the mean of the two middle ones.
+        v = sorted(float(z) for z in x if z == z)
+        n = len(v)
+        if not n:
+            return nan
+        return v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+
+    def top(x: pd.Series) -> float:
+        v = [float(z) for z in x if z == z]
+        return max(v) if v else nan
+
+    any_changed = pd.Series(False, index=joined.index)
+    for vc in value_cols:
+        any_changed = any_changed | flag(vc)
+    n_changed = int(any_changed.sum())
+    counts = pd.DataFrame({
+        "rows": ["reference", "current", "same", "changed", "added", "removed"],
+        "n": [len(reference), len(current), len(joined) - n_changed, n_changed, len(added), len(removed)]})
+
+    tally = [(vc, int(flag(vc).sum())) for vc in value_cols]
+    tally = sorted([t for t in tally if t[1] > 0], key=lambda t: (-t[1], t[0]))
+    columns = pd.DataFrame({"column": [t[0] for t in tally], "n_changed": [t[1] for t in tally]})
+
+    band_names = ["Under 0.01%", "0.01% to 0.1%", "0.1% to 1%", "1% to 10%", "10% and over",
+                  "Not measured (the reference is 0 or not a number)"]
+    band_rows = []
+    for vc in [c for c in numeric_value_cols if c in set(columns["column"])]:
+        rel = rel_of(vc, flag(vc))
+        # Each band holds its lower limit and not its upper one.
+        n = [int((rel < 1e-4).sum()), int(((rel >= 1e-4) & (rel < 1e-3)).sum()),
+             int(((rel >= 1e-3) & (rel < 1e-2)).sum()), int(((rel >= 1e-2) & (rel < 1e-1)).sum()),
+             int((rel >= 1e-1).sum()), int(rel.isna().sum())]
+        band_rows += [(vc, b, k) for b, k in zip(band_names, n)]
+    bands = pd.DataFrame(band_rows, columns=["column", "band", "n"])
+
+    tol_txt = ("%.12f" % tol).rstrip("0").rstrip(".")
+    text = [f"# Comparison report: {esc(label)}", "",
+            "- Key: " + ", ".join(code(k) for k in by),
+            f"- Columns compared: {big(len(value_cols))}",
+            f"- Columns compared as numbers, with a tolerance of {tol_txt}: "
+            + (", ".join(code(c) for c in numeric_value_cols) if numeric_value_cols else "none")]
+    if unit_col is not None:
+        text.append(f"- Unit column: {code(unit_col)}")
+        if group_col is not None:
+            text.append(f"- Breakdown column: {code(group_col)}")
+    count_names = ["In the reference", "In the current data", "Same on both sides", "Changed",
+                   "Added (only in the current data)", "Removed (only in the reference)"]
+    text += ["", "## Counts", "", "| Rows | Count |", "|---|---:|"]
+    text += [f"| {nm} | {big(k)} |" for nm, k in zip(count_names, counts["n"])]
+    text += ["", "## Columns that differ", ""]
+    if len(columns):
+        text += ["| Column | Changed rows |", "|---|---:|"]
+        text += [f"| {code(c)} | {big(k)} |" for c, k in zip(columns["column"], columns["n_changed"])]
+    else:
+        text.append("No column differs.")
+    for vc in list(dict.fromkeys(bands["column"])):
+        b = bands[bands["column"] == vc]
+        text += ["", f"## Size of the changes in {code(vc)}", "", "Relative to the reference value.", "",
+                 "| Change | Rows |", "|---|---:|"]
+        text += [f"| {nm} | {big(k)} |" for nm, k in zip(b["band"], b["n"])]
+
+    levels_tbl = units = cells = None
+    if unit_col is not None:
+        measured = next((c for c in numeric_value_cols if c in value_cols), None)
+        rel = pd.Series(nan, index=joined.index, dtype=float)
+        if measured is not None:
+            sel = flag(measured)
+            rel.loc[sel] = rel_of(measured, sel)
+
+        def grp(df: pd.DataFrame) -> list:
+            return [""] * len(df) if group_col is None else df[group_col].astype(str).tolist()
+
+        ch = joined[any_changed]
+        rows = pd.DataFrame({
+            "unit": ch[unit_col].astype(str).tolist() + added[unit_col].astype(str).tolist()
+                    + removed[unit_col].astype(str).tolist(),
+            "group": grp(ch) + grp(added) + grp(removed),
+            "status": ["changed"] * len(ch) + ["added"] * len(added) + ["removed"] * len(removed),
+            "rel": rel[any_changed].tolist() + [nan] * (len(added) + len(removed))})
+        status_order = {"changed": 0, "added": 1, "removed": 2}
+
+        def summarise(keys: list) -> pd.DataFrame:
+            out = []
+            for k, part in rows.groupby(keys, sort=False):
+                k = k if isinstance(k, tuple) else (k,)
+                out.append(tuple(k) + (len(part), med(part["rel"]), top(part["rel"])))
+            return pd.DataFrame(out, columns=keys + ["rows", "median_rel", "max_rel"])
+
+        cells = summarise(["unit", "status", "group"])
+        by_unit = summarise(["unit", "status"])
+        ref_units = reference[unit_col].astype(str).value_counts()
+        cur_units = current[unit_col].astype(str).value_counts()
+        all_units = sorted(set(ref_units.index) | set(cur_units.index))
+
+        def n_status(st: str) -> list:
+            tb = rows.loc[rows["status"] == st, "unit"].value_counts()
+            return [int(tb.get(u, 0)) for u in all_units]
+
+        base = set(base_units) if base_units is not None else None
+        units = pd.DataFrame({
+            "unit": all_units,
+            "level": [level_names[0] if base is None or u in base else level_names[1] for u in all_units],
+            "reference_rows": [int(ref_units.get(u, 0)) for u in all_units],
+            "current_rows": [int(cur_units.get(u, 0)) for u in all_units],
+            "changed": n_status("changed"), "added": n_status("added"), "removed": n_status("removed")})
+        units["same"] = units["reference_rows"] - units["removed"] - units["changed"]
+        level_of = dict(zip(units["unit"], units["level"]))
+        lv = [level_names[0]] if base is None else list(level_names)
+        levels_tbl = pd.DataFrame([{
+            "level": lev,
+            "units_reference": int((u["reference_rows"] > 0).sum()),
+            "units_current": int((u["current_rows"] > 0).sum()),
+            "same": int(u["same"].sum()), "changed": int(u["changed"].sum()),
+            "added": int(u["added"].sum()), "removed": int(u["removed"].sum())}
+            for lev in lv for u in [units[units["level"] == lev]]])
+        if len(lv) > 1:
+            text += ["", "## Levels", "",
+                     "| Level | Units in the reference | Units in the current data | Same | Changed | Added | Removed |",
+                     "|---|---:|---:|---:|---:|---:|---:|"]
+            text += [f"| {esc(r.level)} | {big(r.units_reference)} | {big(r.units_current)} | {big(r.same)} | "
+                     f"{big(r.changed)} | {big(r.added)} | {big(r.removed)} |" for r in levels_tbl.itertuples()]
+
+        def name_list(x: list) -> str:
+            if len(x) > 50:
+                return ", ".join(esc(u) for u in x[:50]) + f", and {big(len(x) - 50)} more"
+            return ", ".join(esc(u) for u in x)
+
+        def table_of(tb: pd.DataFrame, with_group: bool) -> list:
+            if not len(tb):
+                return []
+            recs = sorted(tb.to_dict("records"),
+                          key=lambda r: (r["unit"], status_order[r["status"]], r["group"] if with_group else ""))
+            shown = recs[:max_lines]
+            if with_group:
+                out = [f"| {esc(unit_col)} | Status | {esc(group_col)} | Rows | Median change | Largest change |",
+                       "|---|---|---|---:|---:|---:|"]
+                out += [f"| {esc(r['unit'])} | {r['status']} | {esc(r['group'])} | {big(r['rows'])} | "
+                        f"{pct(r['median_rel'], r['status'])} | {pct(r['max_rel'], r['status'])} |" for r in shown]
+            else:
+                out = [f"| {esc(unit_col)} | Status | Rows | Median change | Largest change |",
+                       "|---|---|---:|---:|---:|"]
+                out += [f"| {esc(r['unit'])} | {r['status']} | {big(r['rows'])} | "
+                        f"{pct(r['median_rel'], r['status'])} | {pct(r['max_rel'], r['status'])} |" for r in shown]
+            if len(recs) > max_lines:
+                out += ["", f"The first {big(max_lines)} of {big(len(recs))} lines."]
+            return out
+
+        def of_level(tb: pd.DataFrame, lev: str) -> pd.DataFrame:
+            return tb[[level_of[u] == lev for u in tb["unit"]]] if len(tb) else tb
+
+        for lev in lv:
+            u = units[units["level"] == lev]
+            differs = u.loc[(u["changed"] + u["added"] + u["removed"]) > 0, "unit"].tolist()
+            text += ["", f"## {cap1(lev)} that differ", ""]
+            if not differs:
+                text.append(f"No row of the {esc(lev)} differs ({big(len(u))} units).")
+                continue
+            text.append(f"Units with a row that differs: {big(len(differs))} of {big(len(u))}.")
+            only_cur = u.loc[u["reference_rows"] == 0, "unit"].tolist()
+            only_ref = u.loc[u["current_rows"] == 0, "unit"].tolist()
+            if only_cur:
+                text += ["", f"Only in the current data ({big(len(only_cur))}): {name_list(only_cur)}."]
+            if only_ref:
+                text += ["", f"Only in the reference ({big(len(only_ref))}): {name_list(only_ref)}."]
+            if measured is not None:
+                text += ["", f"The changes are those of {code(measured)}, relative to the reference value."]
+            text += [""] + table_of(of_level(by_unit, lev), False)
+            if group_col is not None:
+                text += ["", f"### {cap1(lev)} that differ, by {code(group_col)}", ""]
+                text += table_of(of_level(cells, lev), True)
+        if len(cells):
+            cells["level"] = [level_of[u] for u in cells["unit"]]
+            cells["_s"] = cells["status"].map(status_order)
+            cells = (cells.sort_values(["unit", "_s", "group"], kind="stable")
+                     [["level", "unit", "status", "group", "rows", "median_rel", "max_rel"]]
+                     .reset_index(drop=True))
+        else:
+            cells = pd.DataFrame(columns=["level", "unit", "status", "group", "rows", "median_rel", "max_rel"])
+    return {"counts": counts, "columns": columns, "bands": bands, "levels": levels_tbl, "units": units,
+            "cells": cells, "text": text}
 
 
 def _same_file(a: Optional[str], b: Optional[str]) -> bool:

@@ -19,6 +19,7 @@
 | `compare_fold_strings` | json | dw_compare folds the missing-equivalent strings and counts a row with two changed cells once | checked | checked | checked |
 | `compare_missing_key` | json | dw_compare accepts one missing key on each side and matches the two, and refuses two rows with the same missing key on either side | checked | checked | checked |
 | `compare_ref_unreadable` | json | dw_compare treats only a missing reference file as a first deposit; one that exists but cannot be read is refused with the envelope | checked | checked | checked |
+| `compare_report` | json | dw_compare's detailed report is the same file, byte for byte | checked | checked | checked |
 | `compare_same_file` | json | dw_compare refuses to compare a file with itself | checked | checked | checked |
 | `config_user_block` | json | dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default | checked | checked | checked |
 | `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | checked |
@@ -77,7 +78,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-74 cases: 210 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
+75 cases: 213 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

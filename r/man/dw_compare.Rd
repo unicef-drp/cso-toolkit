@@ -14,6 +14,12 @@ dw_compare(
   label = "compare",
   write_report_to = NULL,
   diagnose = FALSE,
+  report = FALSE,
+  unit_col = NULL,
+  base_units = NULL,
+  group_col = NULL,
+  level_names = c("units", "aggregates"),
+  max_lines = 1000L,
   verbose = NULL,
   debug = NULL
 )
@@ -57,6 +63,34 @@ which columns differ, how far the numeric values moved, and which key
 values the changed, added and removed rows concentrate on; and prints
 it. Default `FALSE`.}
 
+\item{report}{Logical. `TRUE` adds `report`, the detailed report: the
+counts, the columns that differ, the changes of each numeric column by
+size and, with `unit_col`, every unit that differs. With
+`write_report_to` it is also written as `<label>_compare.md`, and its
+lines by unit as `<label>_by_unit.csv`. Python and Stata write the same
+Markdown file, byte for byte. Default `FALSE`.}
+
+\item{unit_col}{Character or `NULL`. With `report`, the key column that
+names the unit of a row, such as the area. The report then lists each
+unit with a changed, added or removed row: how many rows, and the
+median and the largest relative change of the first column of
+`numeric_value_cols`.}
+
+\item{base_units}{Character vector or `NULL`. With `unit_col`, the codes
+of the base units, such as the countries; every other code is an
+aggregate. The report then has a section for each of the two levels.
+`NULL` (default) puts every unit in one level.}
+
+\item{group_col}{Character or `NULL`. With `unit_col`, a second key
+column to break each unit down by, such as the indicator.}
+
+\item{level_names}{Character, two names: the level of the units in
+`base_units` (of every unit, without `base_units`) and the level of the
+others. Default `c("units", "aggregates")`.}
+
+\item{max_lines}{Number. The most lines a table by unit shows in the
+report; `report$cells` and the CSV file keep every line. Default 1000.}
+
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
@@ -67,7 +101,12 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 }
 \value{
 A list with `summary` (one-row tibble) and `added`, `removed`,
-`changed` data frames; with `diagnose = TRUE` also `profile`.
+`changed` data frames; with `diagnose = TRUE` also `profile`; with
+`report = TRUE` also `report`, a list of `counts` (`rows`, `n`),
+`columns` (`column`, `n_changed`), `bands` (`column`, `band`, `n`),
+`levels`, `units` and `cells` (`NULL` without `unit_col`; `cells` has
+`level`, `unit`, `status`, `group`, `rows`, `median_rel`, `max_rel`), and
+`text`, the lines of the Markdown report.
 }
 \description{
 Three-way comparison of two data frames keyed on `by`, returning the
@@ -78,6 +117,18 @@ is read as text and trimmed of every Unicode space (case is kept), and
 the empty equivalents (`""`, `"NA"`, `"N/A"`, `"NULL"`, `"."`) are
 folded together.
 }
+\section{The report}{
+
+A relative change is `abs(current - reference) / abs(reference)`; it is
+not measured where the reference is 0 or either value is not a number.
+Each size band holds its lower limit. A percentage is rounded half up:
+two decimals below 10\%, one below 100\%, none above, and `<0.01\%` for a
+change that would print as 0.00\%. Units, statuses (changed, added,
+removed) and groups are listed in that order, the codes by their bytes.
+The report holds no date, path or user name, so the same data give the
+same file.
+}
+
 \section{Errors}{
 
 When `current` and `reference` are both paths that resolve to the same

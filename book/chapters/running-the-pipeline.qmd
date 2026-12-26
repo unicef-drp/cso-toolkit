@@ -62,11 +62,23 @@ A node is a sector, or a domain of one. Its parts run in this order:
 | `steps` | The node's own work: multi-indicator scripts, or an existing sector conductor as one step | When the node runs |
 | `indicators` | One entry per per-indicator script, `{code, script, output}`; `needs` names codes of the same node that must run first, listed earlier | When the node runs, in list order; alone, for a run of some indicators |
 | `finish` | The assembly of the node's file from its parts | After a full run of the node, and only if no domain of it failed |
-| `compare` | The outputs `dw_run()` logs and compares itself, each `{output, reference, by}`, optionally with `numeric_value_cols`, `value_cols`, `tol`, `label` and `indicator_col` | After the node's steps and finish |
+| `compare` | The outputs `dw_run()` logs and compares itself, each `{output, reference, by}`, optionally with `numeric_value_cols`, `value_cols`, `tol`, `label` and `indicator_col`; `report: true` also writes the detailed report of the comparison (below) | After the node's steps and finish |
 
 A sector runs its `setup`, `steps` and `indicators`, then each domain in order, then its `finish` and its `compare`. Outputs are relative to the working-data root, `dw_root("wrk")`, which the project profile sets for the session's mode: the sandbox for a reviewer, the canonical deposit for a producer. `reference: canonical` is the same output in the canonical deposit (`teamsWrkDataCanonical`); another relative path is taken from that root, and an absolute path is used as it is. An indicator entry may also carry `reference`, `by` and the other settings of a `compare` entry, and its output is then compared too.
 
 `dw_run()` logs every per-indicator `output` and every output of a `compare` block itself, with `dw_log_output()`, and compares it with `dw_log_compare()` when the plan gives a reference (see [What a run records, and how it ends](#what-a-run-records-and-how-it-ends)). A node gets a way to be verified without a line of code.
+
+**A report of what differs.** A comparison that differs gives three counts: rows added, removed and changed. To see which units they are, add `report: true` to the entry, with the key column that names the unit:
+
+```yaml
+    compare:
+      - {output: gn/dw_gn.csv, reference: canonical, by: [REF_AREA, INDICATOR, TIME_PERIOD],
+         numeric_value_cols: [OBS_VALUE],
+         report: true, unit_col: REF_AREA, base_units_pattern: "^[A-Z]{3}$",
+         group_col: INDICATOR, level_names: [countries, aggregates]}
+```
+
+`dw_run()` then writes the detailed report of `dw_compare()` (chapter "The IO contract") as `<label>_compare.md`, with the rows that differ in CSV files beside it. The files go into the folder `compare` beside the run log, under the output's own folder: `logs/compare/gn/dw_gn.csv_compare.md` here. The run log and the run's record name the file. `base_units` lists the codes of the base units, such as the countries; `base_units_pattern` gives a regular expression in its place, and the units whose code it matches are the base units. The report says, for each level, how many units and rows are the same, changed, added and removed, so a reader sees at once whether the countries' own numbers moved or only the aggregates. It is written on every run, also when nothing differs, so the folder never holds the report of an earlier run. The folder of the run log is not for committing: keep it out of the repository's tracked files.
 
 A node may also say `selects: indicators`. Its steps then read `dw_run_indicators()` and keep only the codes asked for, so the codes those steps make can be selected one or several at a time. A node that does not say so can still be run whole, by sector or by domain.
 

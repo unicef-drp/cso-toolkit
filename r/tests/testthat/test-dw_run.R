@@ -625,6 +625,62 @@ test_that("the verdict: clean, differs, and unverified when a node logged nothin
 	expect_match(res$messages, "1 output\\(s\\) DIFFER from the canonical reference", all = FALSE)
 })
 
+test_that("report: true writes the detailed report beside the run log, under the output's folder", {
+	with_report <- function(extra) sub("numeric_value_cols: [OBS_VALUE]}", paste0("numeric_value_cols: [OBS_VALUE], ", extra, "}"), .PLAN, fixed = TRUE)
+	plan <- with_report("report: true, unit_col: REF_AREA, base_units: [AAA], group_col: INDICATOR, level_names: [countries, aggregates]")
+	root <- local_project(plan)
+	md <- file.path(root, "logs", "compare", "gn", "dw_gn.csv_compare.md")
+	# the plan says so, and writes nothing
+	p <- run(sector = "gn", action = "plan")
+	expect_match(p$messages, "gn/dw_gn.csv against canonical, with a report", all = FALSE, fixed = TRUE)
+	expect_false(file.exists(md))
+
+	# the deposit moved in one row of BBB, which is not a base unit
+	utils::write.csv(transform(.rows(c("GN_A", "GN_B")), OBS_VALUE = OBS_VALUE + c(0, 1, 0, 0)),
+	                 file.path(root, "deposit", "gn", "dw_gn.csv"), row.names = FALSE)
+	res <- run(sector = "gn")                              # no run log: the default logs folder
+	expect_equal(res$value$verdict, "differs")
+	expect_true(file.exists(md))
+	txt <- readLines(md)
+	expect_true("# Comparison report: dw_gn.csv" %in% txt)
+	expect_true("| countries | 1 | 1 | 2 | 0 | 0 | 0 |" %in% txt)
+	expect_true("| aggregates | 1 | 1 | 1 | 1 | 0 | 0 |" %in% txt)
+	expect_true("| BBB | changed | GN_A | 1 | 33.3% | 33.3% |" %in% txt)
+	expect_true(file.exists(file.path(dirname(md), "dw_gn.csv_changed_rows.csv")))
+	rec <- res$value$records[["gn"]]$comparisons[[1]]
+	expect_equal(normalizePath(rec$report, winslash = "/"), normalizePath(md, winslash = "/"))
+	expect_match(res$messages, "report: ", all = FALSE, fixed = TRUE)
+
+	# with a run log of one's own, the reports go beside it
+	res <- run(sector = "gn", log_file = "out/run.txt")
+	expect_true(file.exists(file.path(root, "out", "compare", "gn", "dw_gn.csv_compare.md")))
+
+	# a pattern in place of the codes
+	writeLines(with_report("report: true, unit_col: REF_AREA, base_units_pattern: \"^A\""), file.path(root, "run_plan.yml"))
+	unlink(file.path(root, "logs"), recursive = TRUE)
+	run(sector = "gn")
+	expect_true("| units | 1 | 1 | 2 | 0 | 0 | 0 |" %in% readLines(md))
+
+	# the plan rules: the settings are checked before anything runs
+	bad <- function(extra, pattern) {
+		writeLines(with_report(extra), file.path(root, "run_plan.yml"))
+		reset_trail()
+		e <- expect_error(.capture(dw_run(sector = "gn", on_error = "continue", quit_on_failure = FALSE, log_file = FALSE)),
+		                  pattern, fixed = TRUE)
+		expect_envelope(e, "dw_run")
+		expect_length(trail(), 0L)
+	}
+	bad("unit_col: REF_AREA", "gn: compare[1]: has settings of the report (unit_col) but no `report: true`")
+	bad("report: yes please", "gn: compare[1]: `report` must be true or false")
+	bad("report: true, unit_col: OBS_VALUE", "gn: compare[1]: the report: `unit_col` must be one of the `by` columns")
+	bad("report: true, base_units: [AAA]", "gn: compare[1]: the report: `base_units` and `group_col` need `unit_col`")
+	bad("report: true, unit_col: REF_AREA, base_units: [AAA], base_units_pattern: \"^A\"", "were both given")
+	bad("report: true, unit_col: REF_AREA, base_units_pattern: \"(\"", "`base_units_pattern` must be one regular expression")
+	bad("report: true, unit_col: REF_AREA, level_names: [a, a]", "`level_names` must be two different names")
+	bad("report: true, unit_col: REF_AREA, max_lines: 0", "gn: compare[1]: `max_lines` must be one whole number, 1 or more")
+	bad("report: true, columns: [x]", "gn: compare[1]: unknown key \"columns\"")
+})
+
 test_that("an output that a node logged and did not compare makes it unverified, never clean", {
 	root <- local_project()
 	# gn/02.R also writes extra.csv and logs it, without comparing it

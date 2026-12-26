@@ -2988,9 +2988,46 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #'   which columns differ, how far the numeric values moved, and which key
 #'   values the changed, added and removed rows concentrate on; and prints
 #'   it. Default `FALSE`.
+#' @param report Logical. `TRUE` adds `report`, the detailed report: the
+#'   counts, the columns that differ, the changes of each numeric column by
+#'   size and, with `unit_col`, every unit that differs. With
+#'   `write_report_to` it is also written as `<label>_compare.md`, and its
+#'   lines by unit as `<label>_by_unit.csv`. Python and Stata write the same
+#'   Markdown file, byte for byte. Default `FALSE`.
+#' @param unit_col Character or `NULL`. With `report`, the key column that
+#'   names the unit of a row, such as the area. The report then lists each
+#'   unit with a changed, added or removed row: how many rows, and the
+#'   median and the largest relative change of the first column of
+#'   `numeric_value_cols`.
+#' @param base_units Character vector or `NULL`. With `unit_col`, the codes
+#'   of the base units, such as the countries; every other code is an
+#'   aggregate. The report then has a section for each of the two levels.
+#'   `NULL` (default) puts every unit in one level.
+#' @param group_col Character or `NULL`. With `unit_col`, a second key
+#'   column to break each unit down by, such as the indicator.
+#' @param level_names Character, two names: the level of the units in
+#'   `base_units` (of every unit, without `base_units`) and the level of the
+#'   others. Default `c("units", "aggregates")`.
+#' @param max_lines Number. The most lines a table by unit shows in the
+#'   report; `report$cells` and the CSV file keep every line. Default 1000.
 #'
 #' @return A list with `summary` (one-row tibble) and `added`, `removed`,
-#' `changed` data frames; with `diagnose = TRUE` also `profile`.
+#' `changed` data frames; with `diagnose = TRUE` also `profile`; with
+#' `report = TRUE` also `report`, a list of `counts` (`rows`, `n`),
+#' `columns` (`column`, `n_changed`), `bands` (`column`, `band`, `n`),
+#' `levels`, `units` and `cells` (`NULL` without `unit_col`; `cells` has
+#' `level`, `unit`, `status`, `group`, `rows`, `median_rel`, `max_rel`), and
+#' `text`, the lines of the Markdown report.
+#'
+#' @section The report:
+#' A relative change is `abs(current - reference) / abs(reference)`; it is
+#' not measured where the reference is 0 or either value is not a number.
+#' Each size band holds its lower limit. A percentage is rounded half up:
+#' two decimals below 10%, one below 100%, none above, and `<0.01%` for a
+#' change that would print as 0.00%. Units, statuses (changed, added,
+#' removed) and groups are listed in that order, the codes by their bytes.
+#' The report holds no date, path or user name, so the same data give the
+#' same file.
 #'
 #' @section Errors:
 #' When `current` and `reference` are both paths that resolve to the same
@@ -3044,6 +3081,12 @@ dw_compare <- function(current, reference,
  label = "compare",
  write_report_to = NULL,
  diagnose = FALSE,
+ report = FALSE,
+ unit_col = NULL,
+ base_units = NULL,
+ group_col = NULL,
+ level_names = c("units", "aggregates"),
+ max_lines = 1000L,
  verbose = NULL,
  debug = NULL) {
 
@@ -3147,6 +3190,11 @@ dw_compare <- function(current, reference,
 	}
 	value_cols <- if (is.null(value_cols)) setdiff(common, by) else value_cols[value_cols %in% common]
 	numeric_value_cols <- intersect(numeric_value_cols, value_cols)
+	# The report's settings, checked before the comparison is made.
+	rp <- .dw_compare_report_problem(isTRUE(report), by, unit_col, base_units, group_col, level_names, max_lines)
+	if (!is.null(rp)) {
+		stop(sprintf("[cso_toolkit.dw_compare] %s\n Why: %s\n Fix: %s", rp$what, rp$why, rp$fix), call. = FALSE)
+	}
 	.dw_msg("dw_compare", sprintf(
 	 "%s: current=%d rows vs reference=%d rows | keys [%s] | value cols [%s]",
 	 label, nrow(current), nrow(reference),
@@ -3221,6 +3269,20 @@ dw_compare <- function(current, reference,
 		}
 		if (!is.null(write_report_to)) {
 			writeLines(out$profile$text, file.path(write_report_to, paste0(label, "_profile.txt")))
+		}
+	}
+	if (isTRUE(report)) {
+		out$report <- .dw_compare_report(current, reference, added, removed, joined, by, value_cols,
+		                                 numeric_value_cols, tol, label, unit_col, base_units, group_col,
+		                                 level_names, max_lines)
+		if (!is.null(write_report_to)) {
+			# The same bytes on every system: UTF-8, line feeds.
+			con <- file(file.path(write_report_to, paste0(label, "_compare.md")), open = "wb")
+			writeLines(enc2utf8(out$report$text), con, sep = "\n", useBytes = TRUE)
+			close(con)
+			if (is.data.frame(out$report$cells) && nrow(out$report$cells)) {
+				data.table::fwrite(out$report$cells, file.path(write_report_to, paste0(label, "_by_unit.csv")))
+			}
 		}
 	}
 	if (!is.null(write_report_to)) {
@@ -3358,6 +3420,263 @@ dw_profile_diff <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 	removed <- side("removed")
 	list(columns = columns, magnitude = magnitude, keys = keys,
 	     added = added, removed = removed, text = text)
+}
+
+#' What is wrong with the settings of dw_compare()'s report, or `NULL`
+#' @keywords internal
+#' @noRd
+.dw_compare_report_problem <- function(report, by, unit_col, base_units, group_col, level_names, max_lines) {
+	one <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+	if (!report) {
+		if (is.null(unit_col) && is.null(base_units) && is.null(group_col)) return(NULL)
+		return(list(what = "`unit_col`, `base_units` and `group_col` describe the report, and `report` is not `TRUE`.",
+		            why = "without the report they would be ignored without a message.",
+		            fix = "add `report = TRUE`, or leave them out."))
+	}
+	if (is.null(unit_col)) {
+		if (is.null(base_units) && is.null(group_col)) return(NULL)
+		return(list(what = "`base_units` and `group_col` need `unit_col`.",
+		            why = "they split and break down the units, and no column names the unit.",
+		            fix = "name the column in `unit_col`, as `unit_col = \"REF_AREA\"`."))
+	}
+	for (nm in c("unit_col", "group_col")) {
+		x <- if (nm == "unit_col") unit_col else group_col
+		if (is.null(x)) next
+		if (!one(x) || !(x %in% by)) {
+			return(list(what = sprintf("`%s` must be one of the `by` columns (%s).", nm, paste(by, collapse = ", ")),
+			            why = "a row is counted under the unit its key names; a column that is not in the key can differ between the two sides.",
+			            fix = sprintf("pass one key column in `%s`.", nm)))
+		}
+	}
+	if (!is.null(group_col) && identical(group_col, unit_col)) {
+		return(list(what = "`group_col` is the same column as `unit_col`.",
+		            why = "the breakdown would repeat the unit.",
+		            fix = "pass another key column in `group_col`, or leave it out."))
+	}
+	if (!is.null(base_units) && !is.character(base_units)) {
+		return(list(what = "`base_units` must be a character vector of codes.",
+		            why = "the codes are matched with the values of `unit_col`, which are compared as text.",
+		            fix = "pass the codes as text, as `base_units = c(\"AAA\", \"BBB\")`."))
+	}
+	if (!is.character(level_names) || length(level_names) != 2L || anyNA(level_names) ||
+	    any(!nzchar(level_names)) || level_names[1] == level_names[2]) {
+		return(list(what = "`level_names` must be two different names.",
+		            why = "the first names the units in `base_units` (or every unit, without it), the second the others.",
+		            fix = "pass, for example, `level_names = c(\"countries\", \"aggregates\")`."))
+	}
+	if (!is.numeric(max_lines) || length(max_lines) != 1L || is.na(max_lines) || max_lines < 1) {
+		return(list(what = "`max_lines` must be 1 or more.",
+		            why = "it is the number of lines a table of the report shows.",
+		            fix = "pass `max_lines = 1000`, the default, or another positive number."))
+	}
+	NULL
+}
+
+#' The detailed report of a dw_compare() comparison
+#'
+#' Builds what `dw_compare(report = TRUE)` returns as `report`: the counts,
+#' the columns that differ, the changes by size and, with `unit_col`, every
+#' unit that differs, by level. The same lines are written by Python and
+#' Stata, so every number is formatted by a rule all three can follow.
+#' @keywords internal
+#' @noRd
+.dw_compare_report <- function(current, reference, added, removed, joined, by, value_cols,
+                               numeric_value_cols, tol, label, unit_col, base_units, group_col,
+                               level_names, max_lines) {
+	big <- function(x) formatC(as.numeric(x), format = "f", digits = 0, big.mark = ",")
+	# A change that was not measured reads "n/a" for a changed row, and is
+	# left empty for an added or removed one, which has no change.
+	pct <- function(r, status) {
+		vapply(seq_along(r), function(i) {
+			z <- r[i]
+			if (is.na(z)) return(if (status[i] == "changed") "n/a" else "")
+			# Rounded half up by hand, so that R, Python and Stata print one
+			# text for a value that lies halfway.
+			p <- z * 100
+			if (p < 0.005) return("<0.01%")
+			if (p < 10) return(sprintf("%.2f%%", floor(p * 100 + 0.5) / 100))
+			if (p < 100) return(sprintf("%.1f%%", floor(p * 10 + 0.5) / 10))
+			paste0(formatC(floor(p + 0.5), format = "f", digits = 0, big.mark = ","), "%")
+		}, character(1))
+	}
+	esc <- function(x) gsub("|", "\\|", gsub("[\r\n]+", " ", as.character(x)), fixed = TRUE)
+	code <- function(x) paste0("`", esc(x), "`")
+	ord <- function(...) order(..., method = "radix")
+	cap1 <- function(s) paste0(toupper(substr(s, 1, 1)), substr(s, 2, nchar(s)))
+	flag <- function(vc) joined[[paste0("changed_", vc)]] %in% TRUE
+	rel_of <- function(vc, sel) {
+		rv <- suppressWarnings(as.numeric(joined[[paste0(vc, "_reference")]][sel]))
+		cv <- suppressWarnings(as.numeric(joined[[paste0(vc, "_current")]][sel]))
+		ifelse(is.finite(rv) & is.finite(cv) & abs(rv) > 1e-9, abs(cv - rv) / abs(rv), NA_real_)
+	}
+	# The middle value, or the mean of the two middle ones, written out so
+	# that the three languages add and halve in the same order.
+	med <- function(x) {
+		x <- sort(x[!is.na(x)]); n <- length(x)
+		if (!n) return(NA_real_)
+		if (n %% 2) x[(n + 1) / 2] else (x[n / 2] + x[n / 2 + 1]) / 2
+	}
+	top <- function(x) { x <- x[!is.na(x)]; if (length(x)) max(x) else NA_real_ }
+
+	any_changed <- rep(FALSE, nrow(joined))
+	for (vc in value_cols) any_changed <- any_changed | flag(vc)
+	counts <- data.frame(
+		rows = c("reference", "current", "same", "changed", "added", "removed"),
+		n = c(nrow(reference), nrow(current), nrow(joined) - sum(any_changed), sum(any_changed),
+		      nrow(added), nrow(removed)),
+		stringsAsFactors = FALSE)
+
+	tally <- vapply(value_cols, function(vc) sum(flag(vc)), numeric(1))
+	columns <- data.frame(column = value_cols, n_changed = as.numeric(tally), stringsAsFactors = FALSE)
+	columns <- columns[columns$n_changed > 0, , drop = FALSE]
+	columns <- columns[ord(-columns$n_changed, columns$column), , drop = FALSE]
+	rownames(columns) <- NULL
+
+	band_names <- c("Under 0.01%", "0.01% to 0.1%", "0.1% to 1%", "1% to 10%", "10% and over",
+	                "Not measured (the reference is 0 or not a number)")
+	bands <- data.frame(column = character(0), band = character(0), n = numeric(0), stringsAsFactors = FALSE)
+	for (vc in intersect(numeric_value_cols, columns$column)) {
+		rel <- rel_of(vc, flag(vc))
+		# Each band holds its lower limit and not its upper one.
+		n <- c(sum(rel < 1e-4, na.rm = TRUE), sum(rel >= 1e-4 & rel < 1e-3, na.rm = TRUE),
+		       sum(rel >= 1e-3 & rel < 1e-2, na.rm = TRUE), sum(rel >= 1e-2 & rel < 1e-1, na.rm = TRUE),
+		       sum(rel >= 1e-1, na.rm = TRUE), sum(is.na(rel)))
+		bands <- rbind(bands, data.frame(column = vc, band = band_names, n = as.numeric(n), stringsAsFactors = FALSE))
+	}
+
+	tol_txt <- sub("\\.$", "", sub("0+$", "", sprintf("%.12f", tol)))
+	text <- c(sprintf("# Comparison report: %s", esc(label)), "",
+	          sprintf("- Key: %s", paste(code(by), collapse = ", ")),
+	          sprintf("- Columns compared: %s", big(length(value_cols))),
+	          sprintf("- Columns compared as numbers, with a tolerance of %s: %s", tol_txt,
+	                  if (length(numeric_value_cols)) paste(code(numeric_value_cols), collapse = ", ") else "none"))
+	if (!is.null(unit_col)) {
+		text <- c(text, sprintf("- Unit column: %s", code(unit_col)))
+		if (!is.null(group_col)) text <- c(text, sprintf("- Breakdown column: %s", code(group_col)))
+	}
+	count_names <- c("In the reference", "In the current data", "Same on both sides", "Changed",
+	                 "Added (only in the current data)", "Removed (only in the reference)")
+	text <- c(text, "", "## Counts", "", "| Rows | Count |", "|---|---:|",
+	          sprintf("| %s | %s |", count_names, big(counts$n)),
+	          "", "## Columns that differ", "")
+	text <- c(text, if (nrow(columns)) c("| Column | Changed rows |", "|---|---:|",
+	                                     sprintf("| %s | %s |", code(columns$column), big(columns$n_changed)))
+	                else "No column differs.")
+	for (vc in unique(bands$column)) {
+		b <- bands[bands$column == vc, , drop = FALSE]
+		text <- c(text, "", sprintf("## Size of the changes in %s", code(vc)), "",
+		          "Relative to the reference value.", "",
+		          "| Change | Rows |", "|---|---:|", sprintf("| %s | %s |", b$band, big(b$n)))
+	}
+
+	levels_tbl <- units <- cells <- NULL
+	if (!is.null(unit_col)) {
+		measured <- intersect(numeric_value_cols, value_cols)
+		measured <- if (length(measured)) measured[1] else NULL
+		rel <- rep(NA_real_, nrow(joined))
+		if (!is.null(measured)) { sel <- flag(measured); rel[sel] <- rel_of(measured, sel) }
+		grp <- function(df) if (is.null(group_col)) rep("", nrow(df)) else as.character(df[[group_col]])
+		rows <- rbind(
+			data.frame(unit = as.character(joined[[unit_col]])[any_changed], group = grp(joined)[any_changed],
+			           status = rep("changed", sum(any_changed)), rel = rel[any_changed], stringsAsFactors = FALSE),
+			data.frame(unit = as.character(added[[unit_col]]), group = grp(added),
+			           status = rep("added", nrow(added)), rel = rep(NA_real_, nrow(added)), stringsAsFactors = FALSE),
+			data.frame(unit = as.character(removed[[unit_col]]), group = grp(removed),
+			           status = rep("removed", nrow(removed)), rel = rep(NA_real_, nrow(removed)), stringsAsFactors = FALSE))
+		status_order <- c("changed", "added", "removed")
+		summarise <- function(keys) {
+			if (!nrow(rows)) return(data.frame())
+			parts <- split(rows, rows[keys], drop = TRUE, sep = "\r")
+			out <- do.call(rbind, lapply(parts, function(p) {
+				data.frame(p[1, keys, drop = FALSE], rows = nrow(p), median_rel = med(p$rel), max_rel = top(p$rel),
+				           stringsAsFactors = FALSE)
+			}))
+			rownames(out) <- NULL
+			out
+		}
+		cells <- summarise(c("unit", "status", "group"))
+		by_unit <- summarise(c("unit", "status"))
+		ref_units <- table(as.character(reference[[unit_col]]))
+		cur_units <- table(as.character(current[[unit_col]]))
+		all_units <- sort(unique(c(names(ref_units), names(cur_units))), method = "radix")
+		n_of <- function(tb, u) { x <- as.numeric(tb[u]); x[is.na(x)] <- 0; x }
+		n_status <- function(s) {
+			tb <- table(rows$unit[rows$status == s])
+			n_of(tb, all_units)
+		}
+		units <- data.frame(unit = all_units,
+		                    level = if (is.null(base_units)) level_names[1]
+		                            else ifelse(all_units %in% base_units, level_names[1], level_names[2]),
+		                    reference_rows = n_of(ref_units, all_units), current_rows = n_of(cur_units, all_units),
+		                    changed = n_status("changed"), added = n_status("added"), removed = n_status("removed"),
+		                    stringsAsFactors = FALSE)
+		units$same <- units$reference_rows - units$removed - units$changed
+		level_of <- stats::setNames(units$level, units$unit)
+		lv <- if (is.null(base_units)) level_names[1] else level_names
+		levels_tbl <- do.call(rbind, lapply(lv, function(l) {
+			u <- units[units$level == l, , drop = FALSE]
+			data.frame(level = l, units_reference = sum(u$reference_rows > 0), units_current = sum(u$current_rows > 0),
+			           same = sum(u$same), changed = sum(u$changed), added = sum(u$added), removed = sum(u$removed),
+			           stringsAsFactors = FALSE)
+		}))
+		if (length(lv) > 1) {
+			text <- c(text, "", "## Levels", "",
+			          "| Level | Units in the reference | Units in the current data | Same | Changed | Added | Removed |",
+			          "|---|---:|---:|---:|---:|---:|---:|",
+			          sprintf("| %s | %s | %s | %s | %s | %s | %s |", esc(levels_tbl$level), big(levels_tbl$units_reference),
+			                  big(levels_tbl$units_current), big(levels_tbl$same), big(levels_tbl$changed),
+			                  big(levels_tbl$added), big(levels_tbl$removed)))
+		}
+		name_list <- function(x) {
+			if (length(x) > 50) paste0(paste(esc(x[1:50]), collapse = ", "), sprintf(", and %s more", big(length(x) - 50)))
+			else paste(esc(x), collapse = ", ")
+		}
+		table_of <- function(tb, with_group) {
+			if (!nrow(tb)) return(character(0))
+			tb <- tb[ord(tb$unit, match(tb$status, status_order), if (with_group) tb$group else rep("", nrow(tb))), , drop = FALSE]
+			shown <- utils::head(tb, max_lines)
+			head_line <- if (with_group) sprintf("| %s | Status | %s | Rows | Median change | Largest change |", esc(unit_col), esc(group_col))
+			             else sprintf("| %s | Status | Rows | Median change | Largest change |", esc(unit_col))
+			rule <- if (with_group) "|---|---|---|---:|---:|---:|" else "|---|---|---:|---:|---:|"
+			body <- if (with_group) sprintf("| %s | %s | %s | %s | %s | %s |", esc(shown$unit), shown$status, esc(shown$group),
+			                                big(shown$rows), pct(shown$median_rel, shown$status), pct(shown$max_rel, shown$status))
+			        else sprintf("| %s | %s | %s | %s | %s |", esc(shown$unit), shown$status, big(shown$rows),
+			                     pct(shown$median_rel, shown$status), pct(shown$max_rel, shown$status))
+			c(head_line, rule, body,
+			  if (nrow(tb) > max_lines) c("", sprintf("The first %s of %s lines.", big(max_lines), big(nrow(tb)))))
+		}
+		for (l in lv) {
+			u <- units[units$level == l, , drop = FALSE]
+			differs <- u$unit[u$changed + u$added + u$removed > 0]
+			text <- c(text, "", sprintf("## %s that differ", cap1(l)), "")
+			if (!length(differs)) {
+				text <- c(text, sprintf("No row of the %s differs (%s units).", esc(l), big(nrow(u))))
+				next
+			}
+			text <- c(text, sprintf("Units with a row that differs: %s of %s.", big(length(differs)), big(nrow(u))))
+			only_cur <- u$unit[u$reference_rows == 0]; only_ref <- u$unit[u$current_rows == 0]
+			if (length(only_cur)) text <- c(text, "", sprintf("Only in the current data (%s): %s.", big(length(only_cur)), name_list(only_cur)))
+			if (length(only_ref)) text <- c(text, "", sprintf("Only in the reference (%s): %s.", big(length(only_ref)), name_list(only_ref)))
+			if (!is.null(measured)) text <- c(text, "", sprintf("The changes are those of %s, relative to the reference value.", code(measured)))
+			text <- c(text, "", table_of(by_unit[level_of[by_unit$unit] == l, , drop = FALSE], FALSE))
+			if (!is.null(group_col)) {
+				text <- c(text, "", sprintf("### %s that differ, by %s", cap1(l), code(group_col)), "",
+				          table_of(cells[level_of[cells$unit] == l, , drop = FALSE], TRUE))
+			}
+		}
+		if (nrow(cells)) {
+			cells$level <- unname(level_of[cells$unit])
+			cells <- cells[ord(cells$unit, match(cells$status, status_order), cells$group),
+			               c("level", "unit", "status", "group", "rows", "median_rel", "max_rel"), drop = FALSE]
+			rownames(cells) <- NULL
+		} else {
+			cells <- data.frame(level = character(0), unit = character(0), status = character(0),
+			                    group = character(0), rows = numeric(0), median_rel = numeric(0),
+			                    max_rel = numeric(0), stringsAsFactors = FALSE)
+		}
+	}
+	list(counts = counts, columns = columns, bands = bands, levels = levels_tbl, units = units,
+	     cells = cells, text = text)
 }
 
 # ============================================================================

@@ -1,4 +1,11 @@
-*! version 1.8 25DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.9 26DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! v1.9: report() writes the detailed report R's and Python's
+*!       dw_compare(report = TRUE) write, byte for byte: the counts, the
+*!       columns that differ, the changes of each numeric column by size
+*!       and, with unitvar(), every unit that differs, by level
+*!       (baseunits(), levelnames()) and by groupvar(). The file no longer
+*!       holds the two paths or the profile of -diagnose-, which is still
+*!       printed and returned.
 *! v1.8: a missing reference file is a first deposit, compared with a
 *!       warning as R and Python compare it (it stopped with 601). A
 *!       reference that exists but cannot be read (a folder, a zero-byte or
@@ -57,10 +64,57 @@ program define   dw_compare, rclass
 
     syntax , CURrent(string) REFerence(string) IDvars(string) ///
         [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) ///
-          DIAGnose NUMericvars(string) TOP(integer 5) ]
+          DIAGnose NUMericvars(string) TOP(integer 5) ///
+          UNITvar(string) BASEunits(string) GROUPvar(string) ///
+          LEVELnames(string) MAXLines(integer 1000) ]
     if `top' < 1 {
         noi di as error "{phang}[cso_toolkit.dw_compare] top() must be 1 or more; it was `top'.{p_end}"
         noi di as error "{phang}  Fix: pass top(5), the default, or another positive number.{p_end}"
+        error 198
+    }
+
+    * The settings of the report, as R and Python check them.
+    if "`report'" == "" & `"`unitvar'`baseunits'`groupvar'"' != "" {
+        noi di as error "{phang}[cso_toolkit.dw_compare] unitvar(), baseunits() and groupvar() describe the report, and report() was not given.{p_end}"
+        noi di as error "{phang}  Why: without the report they would be ignored without a message.{p_end}"
+        noi di as error "{phang}  Fix: add report(), or leave them out.{p_end}"
+        error 198
+    }
+    if "`unitvar'" == "" & `"`baseunits'`groupvar'"' != "" {
+        noi di as error "{phang}[cso_toolkit.dw_compare] baseunits() and groupvar() need unitvar().{p_end}"
+        noi di as error "{phang}  Why: they split and break down the units, and no variable names the unit.{p_end}"
+        noi di as error "{phang}  Fix: name the variable in unitvar(), as unitvar(REF_AREA).{p_end}"
+        error 198
+    }
+    if "`groupvar'" != "" & "`groupvar'" == "`unitvar'" {
+        noi di as error "{phang}[cso_toolkit.dw_compare] groupvar() is the same variable as unitvar().{p_end}"
+        noi di as error "{phang}  Why: the breakdown would repeat the unit.{p_end}"
+        noi di as error "{phang}  Fix: pass another id variable in groupvar(), or leave it out.{p_end}"
+        error 198
+    }
+    if `"`report'"' != "" {
+        mata: st_local("report_dir_ok", strofreal(_dwcmp_dir_ok(st_local("report"))))
+        if !`report_dir_ok' {
+            noi di as error `"{phang}[cso_toolkit.dw_compare] The folder of report() does not exist: `report'{p_end}"'
+            noi di as error "{phang}  Why: the report is written at the end, after the two files are read and compared.{p_end}"
+            noi di as error "{phang}  Fix: create the folder first (dw_mkdir), or give another path in report().{p_end}"
+            error 601
+        }
+    }
+    if `"`levelnames'"' == "" local levelnames "units aggregates"
+    local nlev : word count `levelnames'
+    local lev1 : word 1 of `levelnames'
+    local lev2 : word 2 of `levelnames'
+    if `nlev' != 2 | `"`lev1'"' == `"`lev2'"' {
+        noi di as error "{phang}[cso_toolkit.dw_compare] levelnames() must be two different names.{p_end}"
+        noi di as error "{phang}  Why: the first names the units in baseunits() (or every unit, without it), the second the others.{p_end}"
+        noi di as error "{phang}  Fix: pass, for example, levelnames(countries aggregates).{p_end}"
+        error 198
+    }
+    if `maxlines' < 1 {
+        noi di as error "{phang}[cso_toolkit.dw_compare] maxlines() must be 1 or more; it was `maxlines'.{p_end}"
+        noi di as error "{phang}  Why: it is the number of lines a table of the report shows.{p_end}"
+        noi di as error "{phang}  Fix: pass maxlines(1000), the default, or another positive number.{p_end}"
         error 198
     }
 
@@ -156,6 +210,18 @@ program define   dw_compare, rclass
         noi di as error "{phang}  Fix: pass id variables that are in both files.{p_end}"
         restore
         error 198
+    }
+    * The unit and the breakdown of the report are id variables.
+    foreach o in unitvar groupvar {
+        if "``o''" == "" continue
+        local isin : list `o' in idvars
+        if !`isin' {
+            noi di as error "{phang}[cso_toolkit.dw_compare] `o'() must be one of the idvars() (`idvars'); it was ``o''.{p_end}"
+            noi di as error "{phang}  Why: a row is counted under the unit its key names; a variable that is not in the key can differ between the two sides.{p_end}"
+            noi di as error "{phang}  Fix: pass one id variable in `o'(), by its full name.{p_end}"
+            restore
+            error 198
+        }
     }
     * dw_isid's rule, as R and Python's dw_compare: one missing key is
     * accepted, two with the same missing key are duplicates (#512). Under
@@ -281,8 +347,9 @@ program define   dw_compare, rclass
         quietly count if `cell_diff'
         local n_diff = r(N)
         quietly replace `row_changed' = 1 if `cell_diff'
-        if "`diagnose'" != "" {
-            * -diagnose- keeps each column's flag for the profile below.
+        if "`diagnose'" != "" | "`report'" != "" {
+            * -diagnose- and report() keep each column's flag for the
+            * profile and the report below.
             tempvar cd`j'
             rename `cell_diff' `cd`j''
             local cdvars `cdvars' `cd`j''
@@ -363,48 +430,26 @@ program define   dw_compare, rclass
     noi di as txt "{hline 60}"
 
     *----------------------------------------------------------
-    * 6. Optional Markdown report
+    * 6. Optional Markdown report (the detailed report)
     *----------------------------------------------------------
     if "`report'" != "" {
-        tempname mh
-        file open `mh' using "`report'", write text replace
-        file write `mh' "# dw_compare report — `label'" _n _n
-        * Paths and idvars in Markdown code spans (char 96 is the backtick).
-        file write `mh' "- Reference: " _char(96) "`reference_path'" _char(96) _n
-        file write `mh' "- Current  : " _char(96) "`current_path'" _char(96) _n
-        file write `mh' "- ID vars  : " _char(96) "`idvars'" _char(96) _n
-        file write `mh' "- Tolerance: `tol' (numeric)" _n _n
-        file write `mh' "## Row counts" _n _n
-        file write `mh' "| segment | rows |" _n
-        file write `mh' "|---|---:|" _n
-        file write `mh' "| reference | `n_ref' |" _n
-        file write `mh' "| current   | `n_cur' |" _n
-        file write `mh' "| added (in current only)   | `n_added' |" _n
-        file write `mh' "| removed (in reference only) | `n_removed' |" _n
-        file write `mh' "| common (id present in both) | `n_common' |" _n
-        file write `mh' "| changed rows across common rows | `n_changed_rows' |" _n
-        file write `mh' "| changed cells across common rows | `n_changed_total' |" _n _n
-        file write `mh' "## Per-column status" _n _n
-        file write `mh' "| column | n_diff |" _n
-        file write `mh' "|---|---:|" _n
-        foreach v of local valuevars {
-            * Reuse the n_diff computed in step 4 — single source of truth
-            * for the per-column comparison rule.
-            file write `mh' "| `v' | `_dwcmp_`v'' |" _n
-        }
-        if "`diagnose'" != "" {
-            file write `mh' _n "## Profile" _n _n
-            if `diag_nlines' == 0 file write `mh' "No difference." _n
-            else {
-                file write `mh' _char(96) _char(96) _char(96) _n
-                forvalues k = 1/`diag_nlines' {
-                    file write `mh' `"`diag_line`k''"' _n
-                }
-                file write `mh' _char(96) _char(96) _char(96) _n
-            }
-        }
-        file close `mh'
+        * The same file as R's and Python's dw_compare(report = TRUE).
+        mata: _dwcmp_report(st_local("report"), st_local("label"), "`idvars'", ///
+            "`valuevars'", "`cdvars'", `tol', "`row_changed'", "`unitvar'", ///
+            st_local("baseunits"), "`groupvar'", st_local("levelnames"), `maxlines')
         noi di as txt "  report written -> `report'"
+        if "`diagnose'" != "" {
+            * The profile goes beside the report, as R and Python write
+            * <label>_profile.txt beside theirs.
+            local profile_path = ustrregexrf(`"`report'"', "\.[A-Za-z0-9]+$", "") + "_profile.txt"
+            tempname ph
+            file open `ph' using `"`profile_path'"', write text replace
+            forvalues k = 1/`diag_nlines' {
+                file write `ph' `"`diag_line`k''"' _n
+            }
+            file close `ph'
+            noi di as txt "  profile written -> `profile_path'"
+        }
     }
 
     *----------------------------------------------------------
@@ -641,6 +686,338 @@ void _dwcmp_profile(string scalar valuevars, string scalar cdvars,
 
     st_local("diag_nlines", strofreal(rows(lines)))
     for (i = 1; i <= rows(lines); i++) st_local("diag_line" + strofreal(i), lines[i])
+}
+
+end
+
+capture mata: mata drop _dwcmp_report()
+capture mata: mata drop _dwcmp_dir_ok()
+capture mata: mata drop _dwcmp_big()
+capture mata: mata drop _dwcmp_pct()
+capture mata: mata drop _dwcmp_med()
+capture mata: mata drop _dwcmp_esc()
+capture mata: mata drop _dwcmp_starts()
+capture mata: mata drop _dwcmp_table()
+
+mata:
+
+/* Whether the folder of a file path exists (no folder: the current one). */
+real scalar _dwcmp_dir_ok(string scalar path)
+{
+    string scalar d, f
+    pathsplit(path, d, f)
+    return(d == "" | direxists(d))
+}
+
+/* A count with a comma between the thousands, as R and Python write it. */
+string scalar _dwcmp_big(real scalar x)
+{
+    string scalar s, out
+    real scalar n
+    s = strtrim(strofreal(floor(x + 0.5), "%21.0f"))
+    out = ""
+    while ((n = strlen(s)) > 3) {
+        out = "," + substr(s, n - 2, 3) + out
+        s = substr(s, 1, n - 3)
+    }
+    return(s + out)
+}
+
+/* A relative change as a percentage, rounded half up by hand so that the
+   three languages print one text for a value that lies halfway. A change
+   that was not measured reads "n/a" for a changed row and is left empty
+   for an added or removed one. */
+string scalar _dwcmp_pct(real scalar z, string scalar status)
+{
+    real scalar p
+    if (z >= .) return(status == "changed" ? "n/a" : "")
+    p = z * 100
+    if (p < 0.005) return("<0.01%")
+    if (p < 10) return(strtrim(strofreal(floor(p * 100 + 0.5) / 100, "%21.2f")) + "%")
+    if (p < 100) return(strtrim(strofreal(floor(p * 10 + 0.5) / 10, "%21.1f")) + "%")
+    return(_dwcmp_big(floor(p + 0.5)) + "%")
+}
+
+/* The middle value, or the mean of the two middle ones. */
+real scalar _dwcmp_med(real colvector x)
+{
+    real colvector y
+    real scalar n
+    y = select(x, x :< .)
+    n = rows(y)
+    if (n == 0) return(.)
+    y = sort(y, 1)
+    return(mod(n, 2) ? y[(n + 1) / 2] : (y[n / 2] + y[n / 2 + 1]) / 2)
+}
+
+/* Text that cannot break a Markdown table. */
+string scalar _dwcmp_esc(string scalar s)
+{
+    return(subinstr(ustrregexra(s, "[\r\n]+", " "), "|", "\|"))
+}
+
+/* The first row of each run of equal keys in a sorted column. */
+real colvector _dwcmp_starts(string colvector key)
+{
+    real colvector brk
+    real scalar n
+    n = rows(key)
+    if (n == 0) return(J(0, 1, .))
+    brk = J(n, 1, 1)
+    if (n > 1) brk[|2 \ n|] = key[|2 \ n|] :!= key[|1 \ n - 1|]
+    return(selectindex(brk))
+}
+
+/* One table of the units that differ: K holds unit, status code and group,
+   sorted; rel the measured change of each row. */
+string colvector _dwcmp_table(string matrix K, real colvector rel, real scalar withgroup,
+    string scalar unitname, string scalar groupname, real scalar maxlines)
+{
+    string colvector key, out
+    real colvector st
+    real scalar i, a, b, n, shown
+    string scalar status
+    string rowvector names
+
+    names = ("changed", "added", "removed")
+    if (rows(K) == 0) return(J(0, 1, ""))
+    key = K[., 1] :+ char(1) :+ K[., 2] :+ (withgroup ? char(1) :+ K[., 3] : J(rows(K), 1, ""))
+    st = _dwcmp_starts(key)
+    n = rows(st)
+    shown = min((n, maxlines))
+    if (withgroup) {
+        out = "| " + _dwcmp_esc(unitname) + " | Status | " + _dwcmp_esc(groupname) + " | Rows | Median change | Largest change |" \ "|---|---|---|---:|---:|---:|"
+    }
+    else {
+        out = "| " + _dwcmp_esc(unitname) + " | Status | Rows | Median change | Largest change |" \ "|---|---|---:|---:|---:|"
+    }
+    out = out \ J(shown, 1, "")
+    for (i = 1; i <= shown; i++) {
+        a = st[i]
+        b = (i < n ? st[i + 1] - 1 : rows(K))
+        status = names[strtoreal(K[a, 2])]
+        out[2 + i] = "| " + _dwcmp_esc(K[a, 1]) + " | " + status + " | " +
+            (withgroup ? _dwcmp_esc(K[a, 3]) + " | " : "") + _dwcmp_big(b - a + 1) + " | " +
+            _dwcmp_pct(_dwcmp_med(rel[|a \ b|]), status) + " | " +
+            _dwcmp_pct(max(select(rel[|a \ b|], rel[|a \ b|] :< .)), status) + " |"
+    }
+    if (n > maxlines) out = out \ "" \ "The first " + _dwcmp_big(maxlines) + " of " + _dwcmp_big(n) + " lines."
+    return(out)
+}
+
+/* The detailed report: the lines R's and Python's dw_compare(report = TRUE)
+   write, byte for byte, from the merged data in memory. */
+void _dwcmp_report(string scalar path, string scalar label, string scalar idvars,
+    string scalar valuevars, string scalar cdvars, real scalar tol, string scalar rowchg,
+    string scalar unitvar, string scalar baseunits, string scalar groupvar,
+    string scalar levelnames, real scalar maxlines)
+{
+    string rowvector vv, cd, ids, lv, base, bandnames, countnames, numv
+    string colvector L, unit, grp, allu, ulev, names, key, t, onlycur, onlyref, differs
+    string matrix K, Kl
+    string scalar toltxt, bq, measured, l, cap
+    real colvector m, chg, f, rel, rv, cv, o, sel, c, st, code, relk, ix, nref, ncur, nchg, nadd, nrem, pick
+    real rowvector cnt, keep
+    real scalar n_ref, n_cur, n_chg, n_add, n_rem, i, j, k, a, b, fh, nu
+    transmorphic A
+
+    bq = char(96)
+    vv = tokens(valuevars)
+    cd = tokens(cdvars)
+    ids = tokens(idvars)
+    m = st_data(., "_merge")
+    chg = st_data(., rowchg)
+    n_add = sum(m :== 1)
+    n_rem = sum(m :== 2)
+    n_chg = sum(chg)
+    n_ref = sum(m :>= 2)
+    n_cur = sum(m :!= 2)
+
+    cnt = J(1, cols(vv), 0)
+    numv = J(1, 0, "")
+    for (j = 1; j <= cols(vv); j++) {
+        cnt[j] = sum(st_data(., cd[j]))
+        if (st_isnumvar(vv[j])) numv = numv, vv[j]
+    }
+
+    toltxt = strtrim(strofreal(tol, "%21.12f"))
+    while (substr(toltxt, strlen(toltxt), 1) == "0") toltxt = substr(toltxt, 1, strlen(toltxt) - 1)
+    if (substr(toltxt, strlen(toltxt), 1) == ".") toltxt = substr(toltxt, 1, strlen(toltxt) - 1)
+
+    L = "# Comparison report: " + _dwcmp_esc(label) \ "" \
+        "- Key: " + invtokens((bq :+ ids :+ bq), ", ") \
+        "- Columns compared: " + _dwcmp_big(cols(vv)) \
+        "- Columns compared as numbers, with a tolerance of " + toltxt + ": " +
+            (cols(numv) ? invtokens((bq :+ numv :+ bq), ", ") : "none")
+    if (unitvar != "") {
+        L = L \ "- Unit column: " + bq + _dwcmp_esc(unitvar) + bq
+        if (groupvar != "") L = L \ "- Breakdown column: " + bq + _dwcmp_esc(groupvar) + bq
+    }
+    countnames = ("In the reference", "In the current data", "Same on both sides", "Changed",
+        "Added (only in the current data)", "Removed (only in the reference)")
+    c = (n_ref \ n_cur \ sum(m :== 3) - n_chg \ n_chg \ n_add \ n_rem)
+    L = L \ "" \ "## Counts" \ "" \ "| Rows | Count |" \ "|---|---:|"
+    for (i = 1; i <= 6; i++) L = L \ "| " + countnames[i] + " | " + _dwcmp_big(c[i]) + " |"
+    L = L \ "" \ "## Columns that differ" \ ""
+    keep = selectindex(cnt :> 0)
+    if (cols(keep)) {
+        names = vv[keep]'
+        c = cnt[keep]'
+        /* Most rows first; the same count, by name. */
+        o = order((strofreal(1e15 :- c, "%020.0f"), names), (1, 2))
+        L = L \ "| Column | Changed rows |" \ "|---|---:|"
+        for (i = 1; i <= rows(o); i++) {
+            L = L \ "| " + bq + _dwcmp_esc(names[o[i]]) + bq + " | " + _dwcmp_big(c[o[i]]) + " |"
+        }
+    }
+    else L = L \ "No column differs."
+
+    bandnames = ("Under 0.01%", "0.01% to 0.1%", "0.1% to 1%", "1% to 10%", "10% and over",
+        "Not measured (the reference is 0 or not a number)")
+    measured = ""
+    rel = J(rows(m), 1, .)
+    for (j = 1; j <= cols(vv); j++) {
+        if (!st_isnumvar(vv[j])) continue
+        f = st_data(., cd[j])
+        rv = st_data(., vv[j] + "_ref")
+        cv = st_data(., vv[j])
+        /* Not measured where the reference is 0 or a value is missing. */
+        relk = abs(cv - rv) :/ abs(rv)
+        pick = selectindex(!(abs(rv) :> 1e-9) :| rv :>= . :| cv :>= . :| !f)
+        if (rows(pick)) relk[pick] = J(rows(pick), 1, .)
+        if (measured == "") {
+            measured = vv[j]
+            rel = relk
+        }
+        if (cnt[j] == 0) continue
+        relk = select(relk, f)
+        /* Each band holds its lower limit and not its upper one. */
+        c = (sum(relk :< 1e-4) \ sum(relk :>= 1e-4 :& relk :< 1e-3) \
+             sum(relk :>= 1e-3 :& relk :< 1e-2) \ sum(relk :>= 1e-2 :& relk :< 1e-1) \
+             sum(relk :>= 1e-1 :& relk :< .) \ sum(relk :>= .))
+        L = L \ "" \ "## Size of the changes in " + bq + _dwcmp_esc(vv[j]) + bq \ "" \
+            "Relative to the reference value." \ "" \ "| Change | Rows |" \ "|---|---:|"
+        for (i = 1; i <= 6; i++) L = L \ "| " + bandnames[i] + " | " + _dwcmp_big(c[i]) + " |"
+    }
+
+    if (unitvar != "") {
+        unit = (st_isstrvar(unitvar) ? st_sdata(., unitvar) : strtrim(strofreal(st_data(., unitvar), "%21.0g")))
+        if (groupvar == "") grp = J(rows(m), 1, "")
+        else grp = (st_isstrvar(groupvar) ? st_sdata(., groupvar) : strtrim(strofreal(st_data(., groupvar), "%21.0g")))
+
+        /* Every unit, with its rows on each side and by status. */
+        o = order(unit, 1)
+        key = unit[o]
+        st = _dwcmp_starts(key)
+        nu = rows(st)
+        allu = key[st]
+        nref = J(nu, 1, 0)
+        ncur = J(nu, 1, 0)
+        nchg = J(nu, 1, 0)
+        nadd = J(nu, 1, 0)
+        nrem = J(nu, 1, 0)
+        for (i = 1; i <= nu; i++) {
+            a = st[i]
+            b = (i < nu ? st[i + 1] - 1 : rows(key))
+            ix = o[|a \ b|]
+            nref[i] = sum(m[ix] :>= 2)
+            ncur[i] = sum(m[ix] :!= 2)
+            nchg[i] = sum(chg[ix])
+            nadd[i] = sum(m[ix] :== 1)
+            nrem[i] = sum(m[ix] :== 2)
+        }
+        lv = tokens(levelnames)
+        base = tokens(baseunits)
+        ulev = J(nu, 1, lv[1])
+        if (cols(base)) {
+            A = asarray_create()
+            for (i = 1; i <= cols(base); i++) asarray(A, base[i], 1)
+            for (i = 1; i <= nu; i++) if (!asarray_contains(A, allu[i])) ulev[i] = lv[2]
+        }
+        else lv = lv[1]
+
+        if (cols(lv) > 1) {
+            L = L \ "" \ "## Levels" \ "" \
+                "| Level | Units in the reference | Units in the current data | Same | Changed | Added | Removed |" \
+                "|---|---:|---:|---:|---:|---:|---:|"
+            for (k = 1; k <= cols(lv); k++) {
+                ix = selectindex(ulev :== lv[k])
+                if (rows(ix) == 0) {
+                    L = L \ "| " + _dwcmp_esc(lv[k]) + " | 0 | 0 | 0 | 0 | 0 | 0 |"
+                    continue
+                }
+                L = L \ "| " + _dwcmp_esc(lv[k]) + " | " + _dwcmp_big(sum(nref[ix] :> 0)) + " | " +
+                    _dwcmp_big(sum(ncur[ix] :> 0)) + " | " +
+                    _dwcmp_big(sum(nref[ix]) - sum(nrem[ix]) - sum(nchg[ix])) + " | " +
+                    _dwcmp_big(sum(nchg[ix])) + " | " + _dwcmp_big(sum(nadd[ix])) + " | " +
+                    _dwcmp_big(sum(nrem[ix])) + " |"
+            }
+        }
+
+        /* The rows that differ: unit, status code (1 changed, 2 added,
+           3 removed) and group, sorted. */
+        code = J(rows(m), 1, 0)
+        sel = selectindex(chg)
+        if (rows(sel)) code[sel] = J(rows(sel), 1, 1)
+        sel = selectindex(m :== 1)
+        if (rows(sel)) code[sel] = J(rows(sel), 1, 2)
+        sel = selectindex(m :== 2)
+        if (rows(sel)) code[sel] = J(rows(sel), 1, 3)
+        sel = selectindex(code :> 0)
+        K = J(0, 3, "")
+        relk = J(0, 1, .)
+        if (rows(sel)) {
+            K = (unit[sel], strofreal(code[sel]), grp[sel])
+            relk = rel[sel]
+            o = order(K, (1, 2, 3))
+            K = K[o, .]
+            relk = relk[o]
+        }
+        A = asarray_create()
+        for (i = 1; i <= nu; i++) asarray(A, allu[i], ulev[i])
+
+        for (k = 1; k <= cols(lv); k++) {
+            l = lv[k]
+            cap = ustrupper(usubstr(l, 1, 1)) + usubstr(l, 2, .)
+            ix = selectindex(ulev :== l)
+            L = L \ "" \ "## " + cap + " that differ" \ ""
+            differs = J(0, 1, "")
+            if (rows(ix)) differs = select(allu[ix], (nchg[ix] + nadd[ix] + nrem[ix]) :> 0)
+            if (rows(differs) == 0) {
+                L = L \ "No row of the " + _dwcmp_esc(l) + " differs (" + _dwcmp_big(rows(ix)) + " units)."
+                continue
+            }
+            L = L \ "Units with a row that differs: " + _dwcmp_big(rows(differs)) + " of " + _dwcmp_big(rows(ix)) + "."
+            onlycur = select(allu[ix], nref[ix] :== 0)
+            onlyref = select(allu[ix], ncur[ix] :== 0)
+            for (j = 1; j <= 2; j++) {
+                t = (j == 1 ? onlycur : onlyref)
+                if (rows(t) == 0) continue
+                for (i = 1; i <= rows(t); i++) t[i] = _dwcmp_esc(t[i])
+                L = L \ "" \ (j == 1 ? "Only in the current data (" : "Only in the reference (") +
+                    _dwcmp_big(rows(t)) + "): " +
+                    (rows(t) > 50 ? invtokens(t[|1 \ 50|]', ", ") + ", and " + _dwcmp_big(rows(t) - 50) + " more"
+                                  : invtokens(t', ", ")) + "."
+            }
+            if (measured != "") {
+                L = L \ "" \ "The changes are those of " + bq + _dwcmp_esc(measured) + bq + ", relative to the reference value."
+            }
+            pick = J(rows(K), 1, 0)
+            for (i = 1; i <= rows(K); i++) pick[i] = (asarray(A, K[i, 1]) == l)
+            Kl = select(K, pick)
+            L = L \ "" \ _dwcmp_table(Kl, select(relk, pick), 0, unitvar, groupvar, maxlines)
+            if (groupvar != "") {
+                L = L \ "" \ "### " + cap + " that differ, by " + bq + _dwcmp_esc(groupvar) + bq \ "" \
+                    _dwcmp_table(Kl, select(relk, pick), 1, unitvar, groupvar, maxlines)
+            }
+        }
+    }
+
+    /* The same bytes on every system: UTF-8 and line feeds. */
+    if (fileexists(path)) unlink(path)
+    fh = fopen(path, "w")
+    for (i = 1; i <= rows(L); i++) fwrite(fh, L[i] + char(10))
+    fclose(fh)
 }
 
 end
