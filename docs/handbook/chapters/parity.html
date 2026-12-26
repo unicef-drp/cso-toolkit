@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -1155,9 +1155,25 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 </tr>
 <tr class="even">
+<td><code>time_window_by</code></td>
+<td>values</td>
+<td>dw_apply_time_window with by keeps the latest year of each country and by group: two indicators with different latest years, and a sex breakdown with tied years</td>
+<td>checked</td>
+<td>checked</td>
+<td>checked</td>
+</tr>
+<tr class="odd">
 <td><code>time_window_latest</code></td>
 <td>values</td>
 <td>dw_apply_time_window keeps each country’s latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones</td>
+<td>checked</td>
+<td>checked</td>
+<td>checked</td>
+</tr>
+<tr class="even">
+<td><code>time_window_warnings</code></td>
+<td>json</td>
+<td>dw_apply_time_window warns when keeping one row per group is likely to drop another series: a group with more than one INDICATOR, or a kept group with more than one row in its latest year</td>
 <td>checked</td>
 <td>checked</td>
 <td>checked</td>
@@ -1260,7 +1276,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>72 cases: 204 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.</p>
+<p>74 cases: 210 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
 <li><code>compare_float_text</code>, Stata: The case builds data frames of two column types in memory; Stata’s dw_compare reads the reference from a file and sets the types itself. (#399)</li>
@@ -1514,9 +1530,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 <tr class="odd">
 <td><code>dw_apply_time_window</code></td>
-<td><code>time_window_latest</code></td>
-<td><code>time_window_latest</code></td>
-<td><code>time_window_latest</code></td>
+<td><code>time_window_by</code>, <code>time_window_latest</code>, <code>time_window_warnings</code></td>
+<td><code>time_window_by</code>, <code>time_window_latest</code>, <code>time_window_warnings</code></td>
+<td><code>time_window_by</code>, <code>time_window_latest</code>, <code>time_window_warnings</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_generate_agg_footnote</code></td>
