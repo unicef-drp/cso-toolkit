@@ -92,6 +92,15 @@ program define   dw_compare, rclass
         noi di as error "{phang}  Fix: pass another id variable in groupvar(), or leave it out.{p_end}"
         error 198
     }
+    if `"`report'"' != "" {
+        mata: st_local("report_dir_ok", strofreal(_dwcmp_dir_ok(st_local("report"))))
+        if !`report_dir_ok' {
+            noi di as error `"{phang}[cso_toolkit.dw_compare] The folder of report() does not exist: `report'{p_end}"'
+            noi di as error "{phang}  Why: the report is written at the end, after the two files are read and compared.{p_end}"
+            noi di as error "{phang}  Fix: create the folder first (dw_mkdir), or give another path in report().{p_end}"
+            error 601
+        }
+    }
     if `"`levelnames'"' == "" local levelnames "units aggregates"
     local nlev : word count `levelnames'
     local lev1 : word 1 of `levelnames'
@@ -682,6 +691,7 @@ void _dwcmp_profile(string scalar valuevars, string scalar cdvars,
 end
 
 capture mata: mata drop _dwcmp_report()
+capture mata: mata drop _dwcmp_dir_ok()
 capture mata: mata drop _dwcmp_big()
 capture mata: mata drop _dwcmp_pct()
 capture mata: mata drop _dwcmp_med()
@@ -690,6 +700,14 @@ capture mata: mata drop _dwcmp_starts()
 capture mata: mata drop _dwcmp_table()
 
 mata:
+
+/* Whether the folder of a file path exists (no folder: the current one). */
+real scalar _dwcmp_dir_ok(string scalar path)
+{
+    string scalar d, f
+    pathsplit(path, d, f)
+    return(d == "" | direxists(d))
+}
 
 /* A count with a comma between the thousands, as R and Python write it. */
 string scalar _dwcmp_big(real scalar x)

@@ -98,7 +98,8 @@ report, a Markdown file: the counts of rows (in the reference, in the
 current data, same, changed, added, removed), the columns that differ
 with their changed rows, and the changes of each numeric column by size
 (under 0.01%, 0.01% to 0.1%, 0.1% to 1%, 1% to 10%, 10% and over, not
-measured where the reference is 0 or missing). With {cmd:diagnose}, the
+measured where the reference is 0 or missing). Its folder must exist
+({help dw_mkdir:dw_mkdir} creates one). With {cmd:diagnose}, the
 profile is written beside it, as {it:report}{bf:_profile.txt}.{p_end}
 
 {phang}

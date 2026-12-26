@@ -189,6 +189,11 @@ _log_has "`lf'" "describe the report, and report() was not given."
 assert "`r(found)'" == "1"
 capture confirm file "`d'/bad.md"
 assert _rc == 601
+*    g. a folder that does not exist: refused before the files are read
+_run "`lf'" dw_compare, `both' report("`d'/no_such_folder/x.md")
+assert r(rc) == 601
+_log_has "`lf'" "[cso_toolkit.dw_compare] The folder of report() does not exist"
+assert "`r(found)'" == "1"
 
 * 10. the data in memory is kept, after a report and after a refusal
 clear
