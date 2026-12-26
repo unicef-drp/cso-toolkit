@@ -338,6 +338,13 @@ The name of the run folder and the times in {bf:run.json} are UTC; when
 the machine gives no UTC clock, they are local.{p_end}
 
 {phang}
+{bf:The project profile's hooks are not called.} R calls the profile's
+{bf:dw_run_summary()} after a run of one sector, and copies the run's
+records into the profile's record globals ({bf:dw_created_files},
+{bf:dw_compare_log}, {bf:dw_repro_problems}) when they exist. Stata does
+neither: the run's records are {cmd:r()}, the log and {bf:run.json}.{p_end}
+
+{phang}
 {bf:The results} come back in {cmd:r()}, numbered, in place of R's list.{p_end}
 
 {marker examples}{...}
