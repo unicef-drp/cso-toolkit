@@ -169,9 +169,15 @@ indicators in the order of the list, finish, the comparisons.{p_end}
 
 {pstd}
 The reader takes the YAML a plan is written in: maps and lists in block
-or flow form, quoted and plain values, comments. It does not read block
-scalars ({bf:|} and {bf:>}), anchors, aliases or tags, and says so with
-the line.{p_end}
+or flow form, quoted and plain values, comments. What it does not read it
+refuses, with the line, and never reads as something else: block scalars
+({bf:|} and {bf:>}); anchors, aliases and tags; in double quotes, an
+escape other than {bf:\\ \" \/ \n \t \r \xHH \uHHHH} (write a path
+with backslashes in single quotes); a plain value with a colon at its end
+or a colon and a space inside it. A name with a space in a list of names
+({bf:by}, {bf:value_cols}, {bf:numeric_value_cols}, {bf:base_units},
+{bf:level_names}, {bf:needs}) or in a {bf:code} is refused too, since a
+Stata list is split on spaces; R reads such a name.{p_end}
 
 {marker settings}{...}
 {title:Settings}
@@ -309,8 +315,9 @@ command ends with the failed step's return code.{p_end}
 {bf:There is no dw_log_output and no dw_log_compare.} In R a step can log
 an output or a comparison of its own, and mark an output as not compared
 on purpose. In Stata the outputs of a node are those the plan lists, and
-the comparisons are the plan's. The count of outputs "not compared" in the
-run summary is therefore always 0. An output the plan lists is always
+the comparisons are the plan's. No output is "not compared, on purpose";
+an output the plan lists with no reference is counted as not compared, as
+in R. An output the plan lists is always
 written in the log (R writes the line when verbose), with the rows and
 columns of a {bf:.dta} file only.{p_end}
 
@@ -320,17 +327,27 @@ selection and log at a time; R's can nest. The call inside the step ends
 with return code 198, which fails the step.{p_end}
 
 {phang}
-{bf:The check that the checkout has not moved} is made only when
-{cmd:$repoBranch} or {cmd:$repoCommit} is set; a note says when it was
-skipped.{p_end}
-
-{phang}
 {bf:Comparisons are made by} {help dw_compare:dw_compare}. An output that
 is not a {bf:.dta} file is read with {help dw_use:dw_use} and its columns
-of digits are made numeric before it is compared. {bf:value_cols} and
-{bf:numeric_value_cols} both give the columns to compare. The detailed
-report is the Markdown file, with the profile of the differences beside
-it.{p_end}
+of digits are made numeric before it is compared. As in R,
+{bf:value_cols} gives the columns to compare (none given: every column the
+two files share) and {bf:numeric_value_cols} does not narrow them: it
+names the columns whose drift the profile measures. The tolerance differs:
+Stata applies {bf:tol} to every numeric column it compares, and R only to
+the columns in {bf:numeric_value_cols}, comparing the others as text. The
+detailed report is the Markdown file, with the profile of the differences
+beside it.{p_end}
+
+{phang}
+{bf:A run of some indicators returns no rows.} R's result holds the fresh
+rows of the codes that ran ({bf:rows}); Stata's {cmd:r()} does not. Read
+them with {cmd:action(load)}, or from the outputs.{p_end}
+
+{phang}
+{bf:There is no log_message() for the steps.} R binds a
+{bf:log_message()} that writes a step's lines in the run's log. In Stata
+what a step prints stays in Stata's own log; the run's log holds the
+lines of {cmd:dw_run}, and the last lines of a step that failed.{p_end}
 
 {phang}
 {bf:The log} names the call in Stata's syntax and the version of Stata.
