@@ -579,6 +579,73 @@ create_dw_sector_script "WASH" ws, projectroot("$tempdir/dw")
 display "`r(path)'"
 assert "`r(path)'" == "$tempdir/dw/01_dw_prep/012_codes/ws/00_run_ws.do"
 
+* DOC-36. dw_run, dw_run_indicators and dw_run_scope: the steps of a plan are listed, run, compared and read back
+* A project of its own in $tempdir: a plan of one sector, gn, whose one step
+* makes two codes and keeps to those dw_run_indicators asks for. The deposit
+* is made first, by the step run by hand, as a producer's run would leave it.
+local keep_mode "$dw_mode"
+local keep_wrk "$teamsWrkData"
+local pj "$tempdir/dwrun"
+foreach f in "" /code /code/gn /wrk /wrk/gn /dep /dep/gn {
+    capture mkdir "`pj'`f'"
+}
+tempname fh
+file open `fh' using "`pj'/run_plan.yml", write text replace
+file write `fh' "code_root: code" _n "sectors:" _n "  gn:" _n "    selects: indicators" _n "    steps: [gn/01_make.do]" _n
+file write `fh' "    compare:" _n "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, REF_AREA]}" _n
+file close `fh'
+file open `fh' using "`pj'/code/gn/01_make.do", write text replace
+file write `fh' "clear" _n "quietly set obs 4" _n
+file write `fh' `"gen str5 INDICATOR = cond(_n <= 2, "GN_A", "GN_B")"' _n
+file write `fh' `"gen str3 REF_AREA = cond(mod(_n, 2) == 1, "AAA", "BBB")"' _n
+file write `fh' "gen double OBS_VALUE = _n" _n
+file write `fh' "dw_run_indicators" _n
+file write `fh' `"if r(n) > 0 keep if strpos(" " + r(indicators) + " ", " " + INDICATOR + " ")"' _n
+file write `fh' `"save "\$teamsWrkData/gn/dw_gn.dta", replace"' _n
+file close `fh'
+global projectFolder "`pj'"
+global teamsWrkData "`pj'/dep"
+global teamsWrkDataCanonical "`pj'/dep"
+quietly do "`pj'/code/gn/01_make.do"
+global teamsWrkData "`pj'/wrk"
+global dw_mode "reviewer"
+global USERNAME "tester"
+
+dw_run, action(plan)
+assert r(n_steps) == 2 & "`r(step1)'" == "gn/01_make.do"
+dw_run, sector(gn)
+display "`r(verdict)': `r(n_ok)' of `r(n_steps)' steps, `r(n_differing)' comparisons differ"
+assert "`r(verdict)'" == "clean" & r(n_ok) == 2 & r(n_differing) == 0
+confirm file "`r(log_file)'"
+dw_run, sector(gn) indicator(GN_A) on_error(continue)
+assert "`r(verdict)'" == "clean" & "`r(step1_indicators)'" == "GN_A"
+dw_run, sector(gn) action(load)
+assert _N == 4 & r(n_files) == 1
+
+* dw_run_indicators: outside a run, all codes (none named)
+dw_run_indicators
+display r(n) " code(s): `r(indicators)'"
+if r(n) > 0 keep if strpos(" " + r(indicators) + " ", " " + INDICATOR + " ")
+assert r(n) == 0 & "`r(indicators)'" == "" & _N == 4
+
+* dw_run_scope: outside a run, from DW_SCOPE_DOMAINS
+global DW_SCOPE_DOMAINS ""
+dw_run_scope
+display "sector: `r(sector)' | domains: `r(domain)' | codes: `r(indicator)'"
+local domains `"`r(domain)'"'
+if "`domains'" == "" | strpos(" `domains' ", " cm ") display "the cm part runs"
+assert "`domains'" == "" & r(inside) == 0
+global DW_SCOPE_DOMAINS "cm"
+dw_run_scope
+assert "`r(domain)'" == "cm"
+global DW_SCOPE_DOMAINS ""
+capture macro drop DW_SCOPE_SEEN_*
+global projectFolder ""
+global USERNAME ""
+global dw_mode "`keep_mode'"
+global teamsWrkData "`keep_wrk'"
+global teamsWrkDataCanonical "`d'/wrk_canonical"
+
 display as result "PASS: the help-file examples run."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
