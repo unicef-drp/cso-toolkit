@@ -400,6 +400,41 @@ program define case_compare_diagnose
     _cert_json, id(`id') body(`"{"columns": `cols', "n_changed": [`ncols'], "rel_q50": `rel', "keys": `keys', "added": `add', "removed": `rem'}"')
 end
 
+* The detailed report of dw_compare, written to a file: whether its bytes
+* are those of expected/compare_report.md, and its size.
+capture mata: mata drop _cert_wholefile()
+mata:
+string scalar _cert_wholefile(string scalar path)
+{
+    real scalar fh
+    string scalar s
+    string matrix b
+    fh = fopen(path, "r")
+    s = ""
+    while ((b = fread(fh, 65536)) != J(0, 0, "")) s = s + b
+    fclose(fh)
+    return(s)
+}
+end
+program define case_compare_report
+    local id compare_report
+    foreach side in reference current {
+        import delimited using "$CERT_FIX/compare_report_`side'.csv", clear varnames(1) case(preserve) asdouble
+        quietly save "$CERT_WORK/cmpr_`side'.dta", replace
+    }
+    local md "$CERT_WORK/`id'_compare.md"
+    dw_compare, current("$CERT_WORK/cmpr_current.dta") reference("$CERT_WORK/cmpr_reference.dta") ///
+        idvars(REF_AREA INDICATOR TIME_PERIOD) tol(1e-5) label(`id') report("`md'") ///
+        unitvar(REF_AREA) baseunits(AAA BBB CCC DDD) groupvar(INDICATOR) levelnames(countries aggregates)
+    local chg = r(n_changed_rows)
+    local add = r(n_added)
+    local rem = r(n_removed)
+    mata: st_local("same", _cert_wholefile(st_local("md")) == _cert_wholefile("$CERT_FIX/expected/compare_report.md") ? "true" : "false")
+    mata: st_local("bytes", strofreal(strlen(_cert_wholefile(st_local("md")))))
+    mata: st_local("lines", strofreal(rows(cat(st_local("md")))))
+    _cert_json, id(`id') body(`"{"identical": `same', "bytes": `bytes', "lines": `lines', "changed": `chg', "added": `add', "removed": `rem'}"')
+end
+
 * Five runs of one output with dw_save: first run, reproduced, output
 * changed, inputs changed (a.csv changed, b.csv removed, c.csv added), and
 * no input record. The previous sidecar is kept with dw_provenance_read,
