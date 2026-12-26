@@ -1,0 +1,36 @@
+{
+  "id": "time_window_warnings",
+  "title": "dw_apply_time_window warns when keeping one row per group is likely to drop another series: a group with more than one INDICATOR, or a kept group with more than one row in its latest year",
+  "surface": [
+    "dw_apply_time_window"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "time_window_by_input.csv"
+  ],
+  "expect": {
+    "rows": {
+      "no_by": 2,
+      "by_indicator": 3,
+      "by_indicator_sex": 4
+    },
+    "warnings": {
+      "no_by": [
+        "indicators",
+        "ties"
+      ],
+      "by_indicator": [
+        "ties"
+      ],
+      "by_indicator_sex": []
+    }
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "gaps": {},
+  "notes": "Window 2015-2023 (#456). Without by, AAA and BBB each hold two indicators, and BBB's kept year, 2022, has two rows (F and M). With by INDICATOR only BBB's tie remains; with by INDICATOR and SEX nothing is dropped that another series needs, and there is no warning.",
+  "divergences": {}
+}

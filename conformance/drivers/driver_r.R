@@ -1997,6 +1997,37 @@ cases <- list(
 		                          exemptions = "CCC", exclusions = "DDD"), id)
 	},
 
+	time_window_by = function(id) {
+		plain()
+		x <- as.data.frame(dw_use(fx("time_window_by_input.csv")))
+		out_csv(dw_apply_time_window(x, start_year = 2015, end_year = 2023,
+		                          by = c("INDICATOR", "SEX")), id)
+	},
+
+	time_window_warnings = function(id) {
+		plain()
+		x <- as.data.frame(dw_use(fx("time_window_by_input.csv")))
+		run <- function(by) {
+			w <- character(0)
+			r <- withCallingHandlers(
+				dw_apply_time_window(x, start_year = 2015, end_year = 2023, by = by),
+				warning = function(c) {
+					m <- conditionMessage(c)
+					if (grepl("more than one INDICATOR", m, fixed = TRUE)) w <<- c(w, "indicators")
+					if (grepl("more than one row in their latest year", m, fixed = TRUE)) w <<- c(w, "ties")
+					invokeRestart("muffleWarning")
+				})
+			list(rows = nrow(r), warnings = I(w))
+		}
+		a <- run(NULL)
+		b <- run("INDICATOR")
+		s <- run(c("INDICATOR", "SEX"))
+		out_json(list(
+			rows = list(no_by = a$rows, by_indicator = b$rows, by_indicator_sex = s$rows),
+			warnings = list(no_by = a$warnings, by_indicator = b$warnings, by_indicator_sex = s$warnings)
+		), id)
+	},
+
 	agg_footnote = function(id) {
 		out_json(list(text = I(c(
 			dw_generate_agg_footnote(12, 20, 0.625),

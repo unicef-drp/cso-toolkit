@@ -16,6 +16,7 @@ Python port of ``r/R/aggregate_data.R`` and ``r/R/aggregate_data_v2.R``.
 
 from __future__ import annotations
 
+import warnings
 from typing import Iterable, Optional, Sequence
 
 import numpy as np
@@ -526,6 +527,7 @@ def dw_apply_time_window(
     end_year: int,
     exemptions: Optional[Sequence[str]] = None,
     exclusions: Optional[Sequence[str]] = None,
+    by: Optional[Sequence[str]] = None,
 ) -> pd.DataFrame:
     """Filter data to the latest observation within a time window.
 
@@ -534,6 +536,18 @@ def dw_apply_time_window(
     ``[start_year, end_year]``.  Countries in ``exemptions`` keep their
     latest value regardless of the window; countries in ``exclusions``
     are dropped before ranking.
+
+    With ``by``, the latest row is chosen within each country and each
+    combination of the ``by`` columns, so a table that holds several series
+    per country (indicators, or breakdowns such as sex) keeps one row per
+    series.  Exemptions and exclusions still apply by country.
+
+    One row is kept per group, so the function warns when that is likely to
+    drop rows of another series: when a group holds more than one value of
+    an ``INDICATOR`` column that is not in ``by``, or when a kept group has
+    more than one row in its latest year (the first, in data order, is
+    kept).  The fix is to name the columns that tell the series apart in
+    ``by``.
 
     Parameters
     ----------
@@ -548,10 +562,15 @@ def dw_apply_time_window(
         window.
     exclusions
         Countries dropped before ranking.
+    by
+        Columns that, with ``country_col``, identify a series, for example
+        ``["INDICATOR", "SEX"]``.  None (default) keeps one row per
+        country.  ``by`` cannot name ``time_col``.
 
     Returns
     -------
     pd.DataFrame
+        One row per country, or per country and ``by`` group.
 
     Examples
     --------
@@ -574,12 +593,41 @@ def dw_apply_time_window(
     REF_AREA  TIME_PERIOD  OBS_VALUE
          AAA         2021        2.0
          BBB         2012        3.0
+
+    Two indicators: the latest year of each, not of the country.
+
+    >>> two = pd.DataFrame({"REF_AREA": ["AAA"] * 4,
+    ...                     "INDICATOR": ["X", "X", "Y", "Y"],
+    ...                     "TIME_PERIOD": [2018, 2021, 2019, 2020],
+    ...                     "OBS_VALUE": [1.0, 2.0, 3.0, 4.0]})
+    >>> print(dw_apply_time_window(two, start_year=2015, end_year=2023,
+    ...                         by="INDICATOR").to_string(index=False))
+    REF_AREA INDICATOR  TIME_PERIOD  OBS_VALUE
+         AAA         X         2021        2.0
+         AAA         Y         2020        4.0
     """
     exemptions = _as_list(exemptions)
     exclusions = _as_list(exclusions)
+    by = [b for b in dict.fromkeys(_as_list(by) or []) if b != country_col]
+    for arg, cols in (("country_col", [country_col]), ("time_col", [time_col]), ("by", by)):
+        missing = [c for c in cols if c not in data.columns]
+        if missing:
+            raise KeyError(
+                "[cso_toolkit.dw_apply_time_window] Column(s) "
+                f"{', '.join(repr(c) for c in missing)} (passed as `{arg}`) not found in data.\n"
+                f"  Data columns: {' '.join(map(str, data.columns))}\n"
+                f"  Fix: check the spelling and case of the column, or pass its name in `{arg}`."
+            )
+    if time_col in by:
+        raise ValueError(
+            f"[cso_toolkit.dw_apply_time_window] `by` names the time column {time_col!r}: the "
+            "latest row is chosen across years, so the years cannot also be groups.\n"
+            f"  Fix: leave {time_col!r} out of `by`."
+        )
+    keys = [country_col] + by
     df = data.copy()
     if exclusions:
-        df = df[~df[country_col].isin(exclusions)]
+        df = df[~df[country_col].isin(exclusions)].copy()
     if df.empty:
         return df
 
@@ -590,17 +638,66 @@ def dw_apply_time_window(
     year_num = pd.to_numeric(df[time_col], errors="coerce").astype("float")
     df["_year_int"] = np.floor(year_num)
 
-    # Rank (1 = latest) per country, ties broken stably
-    df["_year_rank"] = (
-        year_num.groupby(df[country_col])
-                .rank(method="first", ascending=False, na_option="bottom")
-    )
+    # One id per group (country and `by`), numbered in data order.  A missing
+    # key is a group of its own, as in R's group_by() and Stata's bysort.
+    key_frame = df[keys].astype(object)
+    key_frame = key_frame.where(key_frame.notna(), _MISSING_KEY)
+    gid = key_frame.groupby(keys, sort=False).ngroup().to_numpy()
+
+    # Rank (1 = latest) per group, ties broken stably
+    df["_year_rank"] = year_num.groupby(gid).rank(method="first", ascending=False,
+                                                  na_option="bottom")
 
     in_window = (df["_year_int"] >= start_year) & (df["_year_int"] <= end_year)
     is_exempt = df[country_col].isin(exemptions or [])
     eligible = (df["_year_rank"] == 1) & (in_window | is_exempt)
 
+    # The rows that share the kept row's year (a missing year matches a
+    # missing year): more than one, and data order picked the kept row.
+    top = year_num.where(df["_year_rank"] == 1).groupby(gid).transform("max")
+    same = (year_num == top) | (year_num.isna() & top.isna())
+    tie = (eligible & (same.groupby(gid).transform("sum") > 1)).to_numpy()
+    # The INDICATOR column, when there is one and `by` does not hold it: a
+    # group with more than one of its values loses all but one series.
+    if "INDICATOR" in df.columns and "INDICATOR" not in keys:
+        several = (df["INDICATOR"].groupby(gid).transform("nunique") > 1).to_numpy()
+    else:
+        several = np.zeros(len(df), dtype=bool)
+
+    if several.any() or tie.any():
+        def example(i):
+            return "/".join(_key_text(df[k].iloc[i]) for k in keys)
+
+        parts = []
+        if several.any():
+            parts.append(f"{len(set(gid[several]))} group(s) hold more than one INDICATOR "
+                         f"(for example {example(int(np.argmax(several)))})")
+        if tie.any():
+            parts.append(f"{int(tie.sum())} kept group(s) have more than one row in their latest "
+                         "year, and only the first in data order was kept "
+                         f"(for example {example(int(np.argmax(tie)))})")
+        per = keys[0] if len(keys) == 1 else "combination of " + ", ".join(keys)
+        warnings.warn(
+            f"[cso_toolkit.dw_apply_time_window] Only one row is kept per {per}, so rows of "
+            f"other series may have been dropped: {'; '.join(parts)}.\n"
+            "  Fix: name the columns that tell the series apart in `by`, for example "
+            'by="INDICATOR" or by=["INDICATOR", "SEX"].',
+            stacklevel=2,
+        )
+
     # Drop only the two helper columns: a user column whose name starts with
     # "_" was dropped too (R dropped "." names the same way).
     out = df[eligible].drop(columns=["_year_int", "_year_rank"])
     return out.reset_index(drop=True)
+
+
+# Stands in for a missing key when the groups are numbered, so that missing
+# values form one group, as in R and Stata.
+_MISSING_KEY = "\x00cso_toolkit.missing"
+
+
+def _key_text(v) -> str:
+    """A key value as R prints it in a message: NA for missing, 4 for 4.0."""
+    if v is None or (not isinstance(v, str) and pd.isna(v)):
+        return "NA"
+    return _count_text(v)

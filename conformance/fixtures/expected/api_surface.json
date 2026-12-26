@@ -164,6 +164,7 @@
       "end_year",
       "exemptions = NULL",
       "exclusions = NULL",
+      "by = NULL",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -681,7 +682,8 @@
       "start_year",
       "end_year",
       "exemptions=None",
-      "exclusions=None"
+      "exclusions=None",
+      "by=None"
     ],
     "dw_check_deposit": [
       "paths",
@@ -952,7 +954,7 @@
     "dw_api_cached": "syntax anything(name=args id=\"api and cache_key\") [, EXT(string) ]",
     "dw_api_fetch": "syntax anything(name=api id=\"api\") , CACHEkey(string) [ EXT(string) REFRESH URL(string) OWNERrepo(string) REF(string) PATH(string) IDvars(string) METAdata(string asis) TAKEover ]",
     "dw_api_inventory": "syntax [anything(name=only id=\"api\")]",
-    "dw_apply_time_window": "syntax , startyear(real) endyear(real) [countrycol(string) timecol(string) exemptions(string asis) exclusions(string asis)]",
+    "dw_apply_time_window": "syntax , startyear(real) endyear(real) [countrycol(string) timecol(string) by(string) exemptions(string asis) exclusions(string asis)]",
     "dw_check_deposit": "syntax anything(name=paths id=\"paths\") , LOCALroot(string) RELdir(string) [ TEAMSroot(string) Zroot(string) NOSTOP FRAME(name) ]",
     "dw_collaboration": "syntax , [ ROOT(string) REFRESH ]",
     "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) DIAGnose NUMericvars(string) TOP(integer 5) ]",

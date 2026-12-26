@@ -728,6 +728,34 @@ def time_window_latest(cid: str) -> None:
                                 exclusions=["DDD"]), cid)
 
 
+def time_window_by(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("time_window_by_input.csv"))
+    out_csv(m.dw_apply_time_window(x, start_year=2015, end_year=2023, by=["INDICATOR", "SEX"]), cid)
+
+
+def time_window_warnings(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("time_window_by_input.csv"))
+
+    def run(by):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            r = m.dw_apply_time_window(x, start_year=2015, end_year=2023, by=by)
+        msgs = [str(w.message) for w in caught]
+        found = []
+        if any("more than one INDICATOR" in t for t in msgs):
+            found.append("indicators")
+        if any("more than one row in their latest year" in t for t in msgs):
+            found.append("ties")
+        return len(r), found
+
+    runs = {"no_by": run(None), "by_indicator": run("INDICATOR"),
+            "by_indicator_sex": run(["INDICATOR", "SEX"])}
+    out_json({"rows": {k: v[0] for k, v in runs.items()},
+              "warnings": {k: v[1] for k, v in runs.items()}}, cid)
+
+
 def agg_footnote(cid: str) -> None:
     f = m.dw_generate_agg_footnote
     out_json({"text": [
@@ -2153,6 +2181,8 @@ CASES = {
     "merge_cardinality": merge_cardinality,
     "aggregate_v1": aggregate_v1,
     "time_window_latest": time_window_latest,
+    "time_window_by": time_window_by,
+    "time_window_warnings": time_window_warnings,
     "agg_footnote": agg_footnote,
     "nestweight_redistribute": nestweight_redistribute,
     "toolkit_version_stamp": toolkit_version_stamp,

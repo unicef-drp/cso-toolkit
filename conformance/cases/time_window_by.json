@@ -1,0 +1,34 @@
+{
+  "id": "time_window_by",
+  "title": "dw_apply_time_window with by keeps the latest year of each country and by group: two indicators with different latest years, and a sex breakdown with tied years",
+  "surface": [
+    "dw_apply_time_window"
+  ],
+  "kind": "values",
+  "fixtures": [
+    "time_window_by_input.csv"
+  ],
+  "keys": [
+    "REF_AREA",
+    "INDICATOR",
+    "SEX"
+  ],
+  "columns": [
+    "REF_AREA",
+    "INDICATOR",
+    "SEX",
+    "TIME_PERIOD",
+    "OBS_VALUE"
+  ],
+  "tolerance": 1e-09,
+  "rows": 4,
+  "reference": "expected",
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "gaps": {},
+  "notes": "Window 2015-2023, by INDICATOR and SEX (#456). Kept: AAA X 2021, AAA Y 2020, BBB X F 2022 and BBB X M 2022. BBB's Y (2012) is outside the window; CCC's latest year, 2024, is outside it although 2016 is inside.",
+  "divergences": {}
+}
