@@ -8,6 +8,8 @@
 *   unvendored CHECKS comment, OUTPUT_DIRS, DATA_DIRS, AUDIT_PATHS,
 *   AUDIT_MODE; the deposit block in the profile; the embargo section of
 *   AGENTS.md); no placeholder left; the files copied byte for byte;
+*   check-record.yml's exempt step and tools/check.R's Stata sidecar rule
+*   (#571);
 *   vendorfiles() (the three files tools/check.R needs added, a missing file
 *   refused before anything is written); a default helper absent at an
 *   older tag skipped and named; git (develop first, core.hooksPath, the
@@ -172,10 +174,24 @@ capture confirm file "`os'/.github/workflows/check-record.yml"
 assert _rc == 0
 capture confirm file "`os'/.github/workflows/ci-hygiene.yml"
 assert _rc != 0
+* #571, as the R and Python tests run them: check-record.yml is copied
+* unchanged, and its exempt step turns globbing off before it reads
+* EXEMPT_PATHS; the sidecars check of tools/check.R reads a Stata sidecar's
+* sha256 when the key is there. (char(36) is $, which Stata would expand.)
+mata: st_local("wf", _t_get("`os'/.github/workflows/check-record.yml"))
+mata: st_local("ok", strofreal(st_local("wf") == _t_get("`tpl'/workflows/check-record.yml")))
+assert `ok'
+mata: st_local("ok", strofreal(strpos(st_local("wf"), "          set -f") > 0 & strpos(st_local("wf"), "          set -f") < strpos(st_local("wf"), "for pat in " + char(36) + "EXEMPT_PATHS")))
+assert `ok'
+local stata_sidecar `""datasignature"); hash_key <- "sha256""'
+mata: st_local("ok", strofreal(strpos(_t_get("`os'/tools/check.R"), st_local("stata_sidecar")) > 0))
+assert `ok'
 * The research kind: advisory audit, its own source folders, the title.
 local rs "`d'/paper"
 create_research_project "`rs'", collaboration(multi-producer)
 mata: st_local("ok", strofreal(strpos(_t_get("`rs'/tools/check.R"), `"  AUDIT_MODE  = "advisory","') > 0 & strpos(_t_get("`rs'/tests/testthat.R"), `"SOURCE_DIRS <- c("R/functions")"') > 0 & strpos(_t_get("`rs'/README.md"), "paper") > 0 & strpos(_t_get("`rs'/cso_project.yml"), "collaboration: multi-producer`nl'") > 0))
+assert `ok'
+mata: st_local("ok", strofreal(strpos(_t_get("`rs'/tools/check.R"), st_local("stata_sidecar")) > 0))
 assert `ok'
 * Stata reads the project file it writes: the template's comments hold
 * backticks, which once stopped dw_collaboration (and so dw_save) with r(198).

@@ -145,3 +145,70 @@ test_that("without git's user.name, the record's user follows the toolkit's orde
 	expect_identical(recorded_user(c(USERNAME = "", LOGNAME = "", USER = "", LNAME = "")),
 	                 Sys.info()[["user"]])
 })
+
+test_that("the sidecars check reads a Stata sidecar's sha256 when it is there (#571)", {
+	skip_if_not_installed("jsonlite")
+	r <- record_repo()
+	sidecar <- file.path(r$root, "data", "out.dta.provenance.json")
+	stata <- function(...) {
+		p <- c(list(format = "dw_save.provenance/1", path = "data/out.dta",
+		            written_at = "2026-12-26T10:00:00Z", user = "tester", dw_mode = "producer"),
+		       list(...))
+		jsonlite::write_json(p, sidecar, auto_unbox = TRUE, pretty = TRUE)
+		r$g("add", "-A")
+		run_check(r$root, checks = "sidecars")
+	}
+	sig <- "9:9(12345):1234567890:0987654321"
+	both <- stata(datasignature = sig, sha256 = strrep("ab", 32))
+	expect_true("data/out.dta.provenance.json" %in% r$g("ls-files"))   # the .gitignore keeps it
+	expect_identical(both$status, 0L, info = paste(both$out, collapse = "\n"))
+	# No hasher worked: Stata leaves the sha256 key out and datasignature stands alone.
+	alone <- stata(datasignature = sig)
+	expect_identical(alone$status, 0L, info = paste(alone$out, collapse = "\n"))
+	bad <- stata(datasignature = sig, sha256 = "4b7e0c9d2a")
+	expect_identical(bad$status, 1L)
+	expect_true(any(grepl("sha256 is not a 64-character hex digest", bad$out, fixed = TRUE)))
+	nosig <- stata(sha256 = strrep("ab", 32))
+	expect_identical(nosig$status, 1L)
+	expect_true(any(grepl("missing key(s): datasignature", nosig$out, fixed = TRUE)))
+})
+
+test_that("check-record exempts a nested path under EXEMPT_PATHS when the folder is checked out (#571)", {
+	# The step runs the scaffolded workflow's own script, with gh stubbed. Its
+	# patterns must not be expanded against the files in the working directory.
+	bash <- if (.Platform$OS.type == "windows") {
+		sh <- Sys.which("sh")   # bash.exe on PATH can be the WSL launcher
+		if (nzchar(sh)) file.path(dirname(sh), "bash.exe") else ""
+	} else Sys.which("bash")
+	skip_if(!nzchar(bash) || !file.exists(bash), "bash not available")
+	root <- file.path(withr::local_tempdir(), "proj")
+	create_research_project(root, collaboration = "single-producer", git = FALSE, verbose = FALSE)
+	wf <- yaml::read_yaml(file.path(root, ".github", "workflows", "check-record.yml"))
+	steps <- wf$jobs[["check-record"]]$steps
+	run <- Filter(function(s) identical(s$id, "exempt"), steps)[[1]]$run
+	expect_true(is.character(run) && nzchar(run))
+	co <- withr::local_tempdir()                      # the checked-out commit
+	dir.create(file.path(co, "docs", "handbook", "chapters"), recursive = TRUE)
+	writeLines("x", file.path(co, "docs", "handbook", "index.html"))
+	slash <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
+	script <- tempfile(fileext = ".sh")
+	con <- file(script, "wb")
+	writeLines(c('gh() { cat "$GH_STUB"; }', run), con, sep = "\n")
+	close(con)
+	exempt <- function(changed, patterns = "docs/handbook/*") {
+		stub <- tempfile(); out <- tempfile()
+		con <- file(stub, "wb"); writeLines(changed, con, sep = "\n"); close(con)
+		file.create(out)
+		env <- c(EXEMPT_PATHS = patterns, GH_STUB = slash(stub), GITHUB_OUTPUT = slash(out),
+		         PR = "1", GITHUB_REPOSITORY = "owner/repo")
+		res <- withr::with_dir(co, withr::with_envvar(env, suppressWarnings(
+			system2(bash, shQuote(slash(script)), stdout = TRUE, stderr = TRUE))))
+		list(status = attr(res, "status") %||% 0L, out = res, output = readLines(out))
+	}
+	nested <- exempt(c("docs/handbook/index.html", "docs/handbook/chapters/new.html"))
+	expect_identical(nested$status, 0L, info = paste(nested$out, collapse = "\n"))
+	expect_identical(nested$output, "exempt=true")
+	mixed <- exempt(c("docs/handbook/chapters/new.html", "R/clean.R"))
+	expect_identical(mixed$output, "exempt=false")
+	expect_true(any(grepl("needs a record: R/clean.R", mixed$out, fixed = TRUE)))
+})

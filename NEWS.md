@@ -235,6 +235,32 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   parity case `regions_old_name`, which checked that `dw_regions()`
   returned the rows of `dw_aggregate_groupings()`, is retired.
 
+### Fixed
+
+- **`EXEMPT_PATHS` in the `check-record` workflow matches files in
+  subfolders** (templates; #571). The workflow read its patterns
+  unquoted with globbing on, so bash first expanded each one against
+  the checked-out files. With `docs/handbook/` in the commit,
+  `docs/handbook/*` became the names of the files and folders inside
+  it, and a changed file one folder further down,
+  `docs/handbook/chapters/new.html`, matched none of them: a bot pull
+  request that touched it needed a record, and could not merge where
+  `check-record` is required. The step now turns globbing off before
+  it reads the patterns, so `*` matches across `/`, as the workflow's
+  header says. Repositories scaffolded earlier keep the old step:
+  copy `.github/workflows/check-record.yml` again, or add `set -f`
+  after `set -euo pipefail` in the step "Exempt a pull request that
+  only touches EXEMPT_PATHS".
+- **The `sidecars` check reads a Stata sidecar's `sha256`**
+  (templates; #571). `tools/check.R` required `datasignature` in a
+  Stata sidecar (`format` `dw_save.provenance/1`) and never looked at
+  its `sha256`, which Stata writes beside it as R and Python do. It
+  now checks that `sha256` is a 64-character hex digest whenever the
+  key is there. A sidecar without `sha256`, which Stata writes when no
+  hasher worked, still passes on `datasignature`, as before.
+  Repositories scaffolded earlier keep the old check until
+  `tools/check.R` is copied again.
+
 ## v0.19.4 (2026-12-25)
 
 A patch for `dw_use()`. It refuses the URL of the region release file,
