@@ -66,7 +66,7 @@ program define dw_run_scope, rclass
             di as text `"{p 0 4 2}[cso_toolkit.dw_run_scope] Outside a dw_run call, the scope comes from DW_SCOPE_DOMAINS and DW_SCOPE_INDICATORS (the global, else the environment variable): DW_SCOPE_DOMAINS = `sd', DW_SCOPE_INDICATORS = `si'. A value set and forgotten scopes every later run of a sector conductor; dw_run itself never reads them.{p_end}"'
         }
     }
-    if `d' di as text "[cso_toolkit.dw_run_scope] from DW_SCOPE_DOMAINS and DW_SCOPE_INDICATORS"
+    if `d' di as text "[cso_toolkit.dw_run_scope:debug] from DW_SCOPE_DOMAINS and DW_SCOPE_INDICATORS"
     return scalar inside = 0
     return local indicator `"`x_INDICATORS'"'
     return local domain `"`x_DOMAINS'"'

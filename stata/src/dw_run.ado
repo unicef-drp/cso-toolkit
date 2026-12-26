@@ -68,6 +68,7 @@ program define _dw_run_main, rclass
 
     * 1. The arguments, the root and the plan file.
     mata: _dwrun_prep1()
+    if `d' di as text `"[cso_toolkit.dw_run:debug] root=`root' | plan=`planfile' | action=`action'"'
 
     * 2. What git says about the root, for the check that the checkout has
     *    not moved and for the header of the log.
@@ -2250,20 +2251,30 @@ void _dwrun_prep2()
     string colvector sector, domain, indicator, smode, sscripts, sshared, schosen, bad, lines, shared, at, folders, outs, r_out, r_codes, r_col, empty, loads, calls, sel
     real colvector r_whole
     string scalar action, root, type, note, calltxt, wrk, ext, s, col
-    real scalar i, j, n, w, c, k, v, many
+    string colvector dtxt
+    real scalar i, j, n, w, c, k, v, many, dbg
     action = st_local("action")
     root = st_local("root")
     v = strtoreal(st_local("v"))
+    dbg = strtoreal(st_local("d"))
     sector = _dwrun_uniq(_dwrun_words(st_local("sector")))
     domain = _dwrun_uniq(_dwrun_words(st_local("domain")))
     indicator = _dwrun_uniq(_dwrun_words(st_local("indicator")))
     note = ""
     if (action != "load") note = _dwrun_checkout()
+    if (dbg) printf("{txt}%s\n", _dwrun_esc("[cso_toolkit.dw_run:debug] checkout: " + ((action == "load" | note != "") ? "skipped" : "same")))
     p = _dwrun_read_plan(st_local("planfile"), root)
     if (rows(p.id)) _dwrun_check_files(p)
     if (rows(p.errs)) _dwrun_stop(sprintf("The run plan has %g problem%s, so nothing was run: %s", rows(p.errs), (rows(p.errs) > 1 ? "s" : ""), p.file), "- " :+ p.errs, "a plan error found halfway would stop the run after some steps had written their outputs.", "correct the plan, then call dw_run again; dw_run, action(plan) checks it and runs nothing.", 198)
     calltxt = _dwrun_calltxt(sector, domain, indicator, action)
     _dwrun_select(p, sector, domain, indicator, action, smode, sscripts, sshared, schosen, type)
+    if (dbg) {
+        dtxt = J(0, 1, "")
+        for (i = 1; i <= rows(p.id); i++) {
+            if (smode[i] != "") dtxt = dtxt \ (p.id[i] + " (" + smode[i] + ")")
+        }
+        printf("{txt}%s\n", _dwrun_esc("[cso_toolkit.dw_run:debug] selection: " + type + " | nodes: " + _dwrun_join(dtxt, ", ")))
+    }
     st_local("calltxt", calltxt)
     st_local("seltype", type)
     st_local("checknote", note)

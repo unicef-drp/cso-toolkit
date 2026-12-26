@@ -28,14 +28,14 @@ program define dw_run_indicators, rclass
 
     local d = ("$dw_debug" == "1") | ("`debug'" != "")
     if "$DW_RUN_ACTIVE" != "1" | `"$DW_RUN_NODE"' == "" {
-        if `d' di as text "[cso_toolkit.dw_run_indicators] not in a dw_run step: every code"
+        if `d' di as text "[cso_toolkit.dw_run_indicators:debug] not in a dw_run step: every code"
         return scalar n = 0
         return local indicators ""
         exit
     }
     local codes `"$DW_RUN_INDICATORS"'
     local codes : list retokenize codes
-    if `d' di as text `"[cso_toolkit.dw_run_indicators] node $DW_RUN_NODE: `=cond(`"`codes'"' == "", "every code", `"`codes'"')'"'
+    if `d' di as text `"[cso_toolkit.dw_run_indicators:debug] node $DW_RUN_NODE: `=cond(`"`codes'"' == "", "every code", `"`codes'"')'"'
     return scalar n = `: word count `codes''
     return local indicators `"`codes'"'
 end
