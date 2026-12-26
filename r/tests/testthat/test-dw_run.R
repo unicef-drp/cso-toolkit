@@ -17,7 +17,7 @@
 # stands a mock in for .dw_run_quit().
 
 # The globals a run reads or makes, put back as they were after each test.
-.RUN_GLOBALS <- c("projectFolder", "repoBranch", "repoCommit", "USERNAME", "dw_run_plan",
+.RUN_GLOBALS <- c("projectFolder", "repoBranch", "repoCommit", "USERNAME", "dw_run_plan", "dw_run_log_dir",
                   "teamsWrkData", "teamsWrkDataCanonical", "dw_mode", "log_message",
                   "dw_test_trail", "dw_test_shared", "dw_test_nested", "dw_test_summary",
                   "dw_run_summary", "dw_created_files", "dw_compare_log", "dw_repro_problems",
@@ -546,6 +546,78 @@ test_that("the plan rules stop the run before anything runs", {
 	expect_error(.capture(dw_run(quit_on_failure = FALSE)), "`projectFolder` is not set")
 })
 
+test_that("the profile's dw_run_log_dir keeps one dated log per run, by sector", {
+	root <- local_project()
+	assign("dw_run_log_dir", "work/_logs", envir = globalenv())
+	dated <- "_[0-9]{8}_[0-9]{6}(_[0-9]+)?[.]txt$"
+	in_dir <- function(folder) list.files(file.path(root, "work", "_logs", folder))
+
+	# one sector: its own folder, and its name in the file's
+	res <- run(sector = "gn", log_file = NULL)$value
+	expect_match(res$log_file, paste0("/work/_logs/gn/dw_run_gn", dated))
+	expect_true(file.exists(res$log_file))
+	expect_match(readLines(res$log_file, encoding = "UTF-8"), "=== Sector gn ===", all = FALSE)
+	expect_false(dir.exists(file.path(root, "logs")))
+
+	# a second run keeps the first one's log, also when both began in the same second
+	res2 <- run(sector = "gn", log_file = NULL)$value
+	expect_false(identical(res2$log_file, res$log_file))
+	expect_length(in_dir("gn"), 2L)
+	now <- as.POSIXct("2026-01-02 03:04:05", tz = "UTC")
+	first <- .dw_run_log_dated(file.path(root, "work", "_logs"), "gn", now)
+	expect_identical(basename(first), "dw_run_gn_20260102_030405.txt")
+	dir.create(dirname(first), recursive = TRUE, showWarnings = FALSE)
+	writeLines("x", first)
+	expect_identical(basename(.dw_run_log_dated(file.path(root, "work", "_logs"), "gn", now)),
+	                 "dw_run_gn_20260102_030405_2.txt")
+	writeLines("x", file.path(dirname(first), "dw_run_gn_20260102_030405_2.txt"))
+	expect_identical(basename(.dw_run_log_dated(file.path(root, "work", "_logs"), "gn", now)),
+	                 "dw_run_gn_20260102_030405_3.txt")
+
+	# a domain alone is still its sector's; more than one sector goes to _all
+	res <- run(sector = "cpd", domain = "cm", log_file = NULL)$value
+	expect_match(res$log_file, paste0("/work/_logs/cpd/dw_run_cpd", dated))
+	res <- run(log_file = NULL)$value
+	expect_match(res$log_file, paste0("/work/_logs/_all/dw_run_all", dated))
+	expect_identical(.dw_run_log_dated("L", c("gn", "cpd", "cpd/cm"), now), "L/_all/dw_run_all_20260102_030405.txt")
+	expect_identical(.dw_run_log_dated("L", c("cpd", "cpd/cm"), now), "L/cpd/dw_run_cpd_20260102_030405.txt")
+
+	# the argument still wins, and FALSE still writes none
+	res <- run(sector = "gn", log_file = "elsewhere/mine.txt")$value
+	expect_equal(normalizePath(res$log_file, winslash = "/"),
+	             normalizePath(file.path(root, "elsewhere", "mine.txt"), winslash = "/"))
+	n <- length(in_dir("gn"))
+	expect_null(run(sector = "gn", log_file = FALSE)$value$log_file)
+	expect_length(in_dir("gn"), n)
+
+	# an absolute folder is used as it is
+	abs <- file.path(normalizePath(tempdir(), winslash = "/"), paste0("dwlogs_", as.integer(Sys.time())))
+	on.exit(unlink(abs, recursive = TRUE), add = TRUE)
+	assign("dw_run_log_dir", abs, envir = globalenv())
+	res <- run(sector = "gn", log_file = NULL)$value
+	expect_match(res$log_file, paste0("^", abs, "/gn/dw_run_gn", dated))
+
+	# without the setting, the log is where it always was
+	rm("dw_run_log_dir", envir = globalenv())
+	res <- run(sector = "gn", log_file = NULL)$value
+	expect_match(res$log_file, "/logs/dw_run_[^/]+[.]txt$")
+	expect_false(grepl("_[0-9]{8}_[0-9]{6}", basename(res$log_file)))
+})
+
+test_that("a dw_run_log_dir that is not one folder name stops before anything runs", {
+	root <- local_project()
+	for (bad in list(c("a", "b"), "", "  ", NA_character_, 3, TRUE, character(0))) {
+		assign("dw_run_log_dir", bad, envir = globalenv())
+		reset_trail()
+		for (action in c("export", "plan")) {
+			expect_error(.capture(dw_run(sector = "gn", action = action, quit_on_failure = FALSE)),
+			             "`dw_run_log_dir` in the project profile must be one folder name; nothing was run")
+		}
+		expect_length(trail(), 0L)
+	}
+	expect_false(dir.exists(file.path(root, "logs")))
+})
+
 test_that("the plan file: the argument, else the profile's dw_run_plan, else run_plan.yml", {
 	root <- local_project()
 	dir.create(file.path(root, "meta"))
@@ -654,6 +726,30 @@ test_that("report: true writes the detailed report beside the run log, under the
 	# with a run log of one's own, the reports go beside it
 	res <- run(sector = "gn", log_file = "out/run.txt")
 	expect_true(file.exists(file.path(root, "out", "compare", "gn", "dw_gn.csv_compare.md")))
+
+	# a log that is kept (the profile's dw_run_log_dir) keeps its run's reports: compare/<the log's name>/
+	assign("dw_run_log_dir", "work/_logs", envir = globalenv())
+	kept <- function(res) file.path(dirname(res$value$log_file), "compare", sub("[.]txt$", "", basename(res$value$log_file)),
+	                                "gn", "dw_gn.csv_compare.md")
+	res1 <- run(sector = "gn", log_file = NULL)
+	res2 <- run(sector = "gn", log_file = NULL)
+	expect_match(kept(res1), "/work/_logs/gn/compare/dw_run_gn_[0-9]{8}_[0-9]{6}(_[0-9]+)?/gn/dw_gn.csv_compare.md$")
+	expect_true(file.exists(kept(res1)))
+	expect_true(file.exists(kept(res2)))
+	expect_false(identical(kept(res1), kept(res2)))
+	expect_true(file.exists(file.path(dirname(kept(res2)), "dw_gn.csv_changed_rows.csv")))
+	expect_equal(normalizePath(res2$value$records[["gn"]]$comparisons[[1]]$report, winslash = "/"),
+	             normalizePath(kept(res2), winslash = "/"))
+	expect_length(list.files(file.path(root, "work", "_logs", "gn", "compare")), 2L)
+	# with the setting, a log of one's own still has its reports beside it, and no log the default folder
+	unlink(file.path(root, "out"), recursive = TRUE)
+	unlink(file.path(root, "logs"), recursive = TRUE)
+	run(sector = "gn", log_file = "out/run.txt")
+	expect_true(file.exists(file.path(root, "out", "compare", "gn", "dw_gn.csv_compare.md")))
+	run(sector = "gn")
+	expect_true(file.exists(md))
+	expect_length(list.files(file.path(root, "work", "_logs", "gn", "compare")), 2L)
+	rm("dw_run_log_dir", envir = globalenv())
 
 	# a pattern in place of the codes
 	writeLines(with_report("report: true, unit_col: REF_AREA, base_units_pattern: \"^A\""), file.path(root, "run_plan.yml"))

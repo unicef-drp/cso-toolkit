@@ -233,6 +233,51 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	normalizePath(root, winslash = "/")
 }
 
+#' The project's folder for run logs: the profile's `dw_run_log_dir`
+#'
+#' `NULL` when the profile does not set it. A value that is not one folder
+#' name stops the call, so a mistyped setting cannot send the logs to the
+#' default place unnoticed. A relative path is taken from the root.
+#' @keywords internal
+#' @noRd
+.dw_run_log_dir <- function(root) {
+	# Not .try_get(): it cannot tell a setting that is missing from one that is NA.
+	if (!exists("dw_run_log_dir", envir = .GlobalEnv)) return(NULL)
+	x <- get("dw_run_log_dir", envir = .GlobalEnv)
+	if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(trimws(x))) {
+		.dw_run_stop("`dw_run_log_dir` in the project profile must be one folder name; nothing was run.",
+		             why = "it names the folder that keeps the run logs, one sub-folder per sector.",
+		             fix = "set it to one path, such as dw_run_log_dir <- \"logs/runs\", or remove it to use logs/ in the repository root.")
+	}
+	x <- trimws(x)
+	if (.dw_run_is_abs(x)) x else file.path(root, x)
+}
+
+#' The dated log of a run under the project's log folder
+#'
+#' `<log_dir>/<sector>/dw_run_<sector>_<date>_<time>.txt` for a run of one
+#' sector, `<log_dir>/_all/dw_run_all_<date>_<time>.txt` for a run of more
+#' than one. A name that exists already (two runs begun in the same second)
+#' gets `_2`, `_3`, ..., so no run replaces the log of another.
+#' @param nodes The names of the selected nodes (`sector` or
+#'   `sector/domain`).
+#' @param now The time the run began.
+#' @keywords internal
+#' @noRd
+.dw_run_log_dated <- function(log_dir, nodes, now = Sys.time()) {
+	sectors <- unique(sub("/.*$", "", nodes))
+	one <- length(sectors) == 1L
+	folder <- if (one) .dw_run_safe_name(sectors) else "_all"
+	stem <- sprintf("dw_run_%s_%s", if (one) folder else "all", format(now, "%Y%m%d_%H%M%S"))
+	f <- file.path(log_dir, folder, paste0(stem, ".txt"))
+	k <- 1L
+	while (file.exists(f)) {
+		k <- k + 1L
+		f <- file.path(log_dir, folder, sprintf("%s_%d.txt", stem, k))
+	}
+	f
+}
+
 #' The plan file: the argument, else the profile's `dw_run_plan`, else
 #' `<projectFolder>/run_plan.yml`; a relative path is taken from the root
 #' @keywords internal
@@ -1152,10 +1197,12 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	}
 	if (isTRUE(cmp$report)) {
 		# Beside the run log, in the folders of the working data: two outputs
-		# of one name, in two folders, keep their own reports.
-		logs <- if (!is.null(ctx$log_file)) dirname(ctx$log_file) else file.path(ctx$root, "logs")
+		# of one name, in two folders, keep their own reports. A dated log
+		# has a folder of its own for them, so the next run leaves them.
+		base <- if (!is.null(ctx$report_dir)) ctx$report_dir
+			else file.path(if (!is.null(ctx$log_file)) dirname(ctx$log_file) else file.path(ctx$root, "logs"), "compare")
 		sub <- dirname(output)
-		args$report_to <- if (identical(sub, ".")) file.path(logs, "compare") else file.path(logs, "compare", sub)
+		args$report_to <- if (identical(sub, ".")) base else file.path(base, sub)
 		for (k in .dw_run_rep_keys) if (!is.null(cmp[[k]])) args[[k]] <- cmp[[k]]
 	}
 	do.call(dw_log_compare, args)
@@ -1552,7 +1599,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' @keywords internal
 #' @noRd
 .dw_run_export <- function(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d,
-                           rx = NULL) {
+                           rx = NULL, log_dir = NULL) {
 	ctx <- .dw_run_ctx
 	ic <- .dw_run_icons
 	nested <- isTRUE(ctx$depth > 0)
@@ -1604,6 +1651,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		ctx$quiet <- !v
 		ctx$wrk <- wrk
 		ctx$root <- root
+		ctx$report_dir <- NULL
 		on.exit(.dw_run_cleanup(), add = TRUE)
 		.dw_run_state_activate()
 		ctx$old_wd <- setwd(root)
@@ -1617,16 +1665,22 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		user <- .dw_run_global_str("USERNAME")
 		if (is.na(user)) user <- .dw_current_user()
 		if (!isFALSE(log_file)) {
+			dated <- is.null(log_file) && !is.null(log_dir)
 			if (is.null(log_file)) {
-				log_file <- file.path(root, "logs", sprintf("dw_run_%s_%s.txt",
-				                                            .dw_run_safe_name(if (is.na(br)) "nobranch" else br),
-				                                            .dw_run_safe_name(user)))
+				log_file <- if (dated) .dw_run_log_dated(log_dir, names(sel$nodes))
+					else file.path(root, "logs", sprintf("dw_run_%s_%s.txt",
+					                                     .dw_run_safe_name(if (is.na(br)) "nobranch" else br),
+					                                     .dw_run_safe_name(user)))
 			} else if (!.dw_run_is_abs(log_file)) {
 				log_file <- file.path(root, log_file)
 			}
 			dir.create(dirname(log_file), recursive = TRUE, showWarnings = FALSE)
 			ctx$log_con <- file(log_file, open = "wt", encoding = "UTF-8")
 			ctx$log_file <- log_file
+			# A log that is kept keeps its run's reports: compare/<the log's name>/.
+			if (dated) {
+				ctx$report_dir <- file.path(dirname(log_file), "compare", sub("[.]txt$", "", basename(log_file)))
+			}
 		}
 		# The run's own log_message(), whatever is there: a project conductor's,
 		# left from a run that has ended, writes to a closed log, and R gives
@@ -1789,7 +1843,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   in the folder `compare` beside the run log, under the output's own
 #'   folder, with the rows that differ in CSV files beside it; `unit_col`,
 #'   `base_units` or `base_units_pattern`, `group_col`, `level_names` and
-#'   `max_lines` are its settings, as in [dw_log_compare()].
+#'   `max_lines` are its settings, as in [dw_log_compare()]. Each run
+#'   replaces those files, unless the profile's `dw_run_log_dir` keeps the
+#'   logs (see `log_file`): the reports of a run are then kept too, in
+#'   `compare/<the name of its log>/`.
 #'
 #' Steps and scripts are relative to `code_root`; outputs to the
 #' working-data root ([dw_root()] `"wrk"`). `reference: canonical` is the
@@ -1934,8 +1991,16 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   stops an `export` or a `plan` before anything runs.
 #' @param log_file `NULL` (the default) writes the run log to
 #'   `logs/dw_run_<branch>_<user>.txt` under the repository root, a
-#'   different name from the project conductor's `dw_run_log_...`; a path
-#'   names the log; `FALSE` writes none.
+#'   different name from the project conductor's `dw_run_log_...`, and each
+#'   run replaces the one before it. When the project profile sets
+#'   `dw_run_log_dir` (a folder; a relative path is taken from the
+#'   repository root), `NULL` keeps one log per run instead, named for the
+#'   time the run began: `<dw_run_log_dir>/<sector>/dw_run_<sector>_<date>_<time>.txt`
+#'   for a run of one sector, and
+#'   `<dw_run_log_dir>/_all/dw_run_all_<date>_<time>.txt` for a run of more
+#'   than one. The reports of that run's comparisons are kept with it, in
+#'   the folder `compare/dw_run_<sector>_<date>_<time>/` beside the log. A
+#'   path names the log; `FALSE` writes none.
 #' @param quit_on_failure Logical. Default `!interactive()`. When `TRUE`, an
 #'   `export` whose verdict is not clean ends R with exit status 1, so a
 #'   scheduled task or CI can tell; only when R is not interactive, never
@@ -2041,6 +2106,7 @@ dw_run <- function(sector = NULL, domain = NULL, indicator = NULL,
 	root <- .dw_run_root()
 	nested <- isTRUE(.dw_run_ctx$depth > 0)
 	plan_file <- .dw_run_plan_file(plan, root)
+	log_dir <- .dw_run_log_dir(root)
 	.dw_dbg("dw_run", "root=", root, " | plan=", plan_file, " | action=", action, " | nested=", nested, d = d)
 	checkout <- if (action == "load" || nested) list(status = "skipped", branch = NA_character_, note = NULL)
 		else .dw_run_checkout(root)
@@ -2055,7 +2121,8 @@ dw_run <- function(sector = NULL, domain = NULL, indicator = NULL,
 	if (action == "load") return(.dw_run_load(p, sel, v, d))
 	b <- .dw_run_build(p, sel)
 	if (action == "plan") return(.dw_run_show_plan(b, call_txt, p, checkout, v))
-	.dw_run_export(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d, rx)
+	.dw_run_export(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d, rx,
+	               log_dir = log_dir)
 }
 
 #' The indicator codes a run asks a step for

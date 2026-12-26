@@ -220,7 +220,17 @@ Each step prints `▶️ Running <step>`, then `✅ Completed <step> | Duration`
 [2026-12-18 10:09:41] 📄 Log saved to: <repo>/logs/dw_run_dev_<user>.txt
 ```
 
-The run log is `logs/dw_run_<branch>_<user>.txt` under the repository root, a different name from the project conductor's `dw_run_log_<branch>_<user>.txt`, so both can run on one commit. `log_file` names another file, or `FALSE` writes none. While a run is on, it binds its own `log_message()` in the global environment, so existing scripts that call it write into the run log. At the end it puts back what was there before. That matters in RStudio: after the project conductor has ended, its `log_message()` is still in the session and writes to a log it has closed, and R gives that log's connection number to the next file opened, so its lines would land in another file. With `verbose = FALSE` the console shows only errors and the verdict; the log gets every line.
+The run log is `logs/dw_run_<branch>_<user>.txt` under the repository root, a different name from the project conductor's `dw_run_log_<branch>_<user>.txt`, so both can run on one commit. `log_file` names another file, or `FALSE` writes none.
+
+Each run replaces that file. To keep the log of every run, set `dw_run_log_dir` in the project profile to a folder; a relative path is taken from the repository root:
+
+```r
+dw_run_log_dir <- "logs/runs"
+```
+
+A run of one sector then writes `logs/runs/<sector>/dw_run_<sector>_<date>_<time>.txt`, named for the time the run began, and a run of more than one sector writes `logs/runs/_all/dw_run_all_<date>_<time>.txt`. A run of one domain writes to its sector's folder. The reports of a run's comparisons (below) are kept with its log, in a folder named as the log is: `logs/runs/<sector>/compare/dw_run_<sector>_<date>_<time>/`. A run with many differences writes large files of the rows that differ, so clear old folders from time to time. A log holds the user's name and local paths, so keep the folder out of version control.
+
+While a run is on, it binds its own `log_message()` in the global environment, so existing scripts that call it write into the run log. At the end it puts back what was there before. That matters in RStudio: after the project conductor has ended, its `log_message()` is still in the session and writes to a log it has closed, and R gives that log's connection number to the next file opened, so its lines would land in another file. With `verbose = FALSE` the console shows only errors and the verdict; the log gets every line.
 
 ### What a run records, and how it ends {#what-a-run-records-and-how-it-ends}
 
