@@ -50,14 +50,14 @@ stops an \code{export} or a \code{plan} before anything runs.}
 \verb{logs/dw_run_<branch>_<user>.txt} under the repository root, a
 different name from the project conductor's \code{dw_run_log_...}, and each
 run replaces the one before it. When the project profile sets
-\code{dw_run_log_dir} (a folder; a relative path is taken from the
-repository root), \code{NULL} keeps one log per run instead, named for the
-time the run began: \verb{<dw_run_log_dir>/<sector>/dw_run_<sector>_<date>_<time>.txt}
-for a run of one sector, and
-\verb{<dw_run_log_dir>/_all/dw_run_all_<date>_<time>.txt} for a run of more
-than one. The reports of that run's comparisons are kept with it, in
-the folder \verb{compare/dw_run_<sector>_<date>_<time>/} beside the log. A
-path names the log; \code{FALSE} writes none.}
+\code{dw_records_dir} (a folder; a relative path is taken from the
+repository root), \code{NULL} gives each run a folder of its own instead:
+\verb{<dw_records_dir>/<sector>/runs/<run>/} for a run of one sector and
+\verb{<dw_records_dir>/_all/runs/<run>/} for a run of more than one, where
+\verb{<run>} is the time the run began (UTC), the mode and the user, as in
+\code{20261226T152937Z_reviewer_alice}. See the section "The records of a
+run". A path names the log, and \code{FALSE} writes none; neither makes a
+folder for the run.}
 
 \item{quit_on_failure}{Logical. Default \code{!interactive()}. When \code{TRUE}, an
 \code{export} whose verdict is not clean ends R with exit status 1, so a
@@ -133,9 +133,9 @@ in the folder \code{compare} beside the run log, under the output's own
 folder, with the rows that differ in CSV files beside it; \code{unit_col},
 \code{base_units} or \code{base_units_pattern}, \code{group_col}, \code{level_names} and
 \code{max_lines} are its settings, as in \code{\link[=dw_log_compare]{dw_log_compare()}}. Each run
-replaces those files, unless the profile's \code{dw_run_log_dir} keeps the
-logs (see \code{log_file}): the reports of a run are then kept too, in
-\verb{compare/<the name of its log>/}.
+replaces those files, unless the profile's \code{dw_records_dir} gives each
+run a folder of its own (see \code{log_file}): the reports of a run are
+then kept in that folder, in \verb{compare/}.
 }
 
 Steps and scripts are relative to \code{code_root}; outputs to the
@@ -229,6 +229,33 @@ run stops with the calls that work, as for a node named.
 a step, read the register without raising them. An \code{export} counts the
 warnings by kind in its result (\code{warnings}) and on the line after its
 run summary; they do not change the verdict.
+}
+
+\section{The records of a run}{
+
+With \code{dw_records_dir} set in the project profile, the folder of a run
+holds \code{log.txt} (the run log), \verb{compare/} (the reports of its
+comparisons), and, written when the run ends, \code{run.json}: the run's
+name, when it began and ended (UTC), the call, the nodes, the mode, the
+user, the branch and commit, the toolkit version, the verdict
+(\code{STOPPED} for a run an error ended), the steps with their status and
+time, and every other file of the folder with its SHA-256. The sector's
+current \code{manifest.yml} and \code{review.yml}, when
+\verb{<dw_records_dir>/<sector>/} has them, are copied into the folder as
+the run left them (\code{review.yml} is the file a reviewer's \code{\link[=dw_save]{dw_save()}}
+keeps).
+
+The folder is then copied to the shared stores: the same path as under
+the repository root, under \code{teamsFolderCanonical}, and under \code{dwZDrive}
+when \code{dw_z_available} is \code{TRUE}. The copy only adds. A store that
+already has a run's folder keeps it as it is, and a store that lacks
+the folders of earlier finished runs of the sector gets them too, so a
+store that could not be reached is brought up to date by the next run
+that reaches it. A producer's run also copies the sector's
+\code{manifest.yml}; a reviewer's run changes nothing that is in a store. A
+copy that fails is said and stops nothing. \code{dw_records_mirror <- FALSE}
+in the profile keeps the records in the repository only, and a records
+folder outside the repository is not copied.
 }
 
 \section{The console, the log and the verdict}{
