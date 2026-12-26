@@ -38,3 +38,43 @@ Asserts:   1005
 Result:    GATE GREEN
 Logs:      stata/qa/logs/test_<suite>.log
 ==============================================================================
+
+==============================================================================
+Test Run:  26 Dec 2026
+Started:   21:16:28
+Ended:     21:21:55
+Duration:  5m 27s
+Branch:    feat/stata-qa-protocol
+Commit:    46f33baca62a1bb82cf5c127abd1cc757fdec0da
+Dirty:     no
+Version:   0.19.4
+Stata:     17 MP (Windows)
+Suites:    24 run, 24 green, 0 red
+Asserts:   1005
+  - collab_guards              passed      87 asserts      39s
+  - config_user_block          passed      20 asserts      4s
+  - cso_toolkit_vendoring      passed      43 asserts      71s
+  - dw_api_cache               passed      22 asserts      5s
+  - dw_api_fetch_publish       passed      54 asserts      5s
+  - dw_compare                 passed      70 asserts      3s
+  - dw_compare_report          passed      33 asserts      4s
+  - dw_deposit                 passed      37 asserts      23s
+  - dw_map_drive               passed      7 asserts       3s
+  - dw_provenance              passed      75 asserts      6s
+  - dw_require_no_api          passed      13 asserts      2s
+  - dw_review                  passed      40 asserts      23s
+  - dw_review_reports          passed      49 asserts      3s
+  - dw_save_contract           passed      25 asserts      7s
+  - dw_set_collaboration       passed      28 asserts      3s
+  - dw_use_guards              passed      41 asserts      2s
+  - examples                   passed      69 asserts      41s
+  - indent_guard               passed      4 asserts       2s
+  - native_helpers             passed      126 asserts     34s
+  - project_scaffold           passed      55 asserts      20s
+  - reviewer_guard             passed      2 asserts       2s
+  - stata_aggregation          passed      48 asserts      11s
+  - stata_core                 passed      53 asserts      6s
+  - use_cases                  passed      4 asserts       8s
+Result:    GATE GREEN
+Logs:      stata/qa/logs/test_<suite>.log
+==============================================================================
