@@ -23,7 +23,8 @@ d dw_create_sector_script, create_dw_sector_script).
 d Write and audit a profile do-file (dw_profile_create, dw_profile_review),
 d report on CSV files (dw_generate_markdown_report,
 d dw_process_all_csv_files) and audit do-files for raw IO and network
-d commands (dw_test_scripts).
+d commands (dw_test_scripts). Run any part of a pipeline from its run plan,
+d with a verdict (dw_run, dw_run_indicators, dw_run_scope).
 d
 d Version: 0.19.4
 d Distribution-Date: 20261225
@@ -135,6 +136,12 @@ f src/dw_resolve_path.ado
 f src/dw_resolve_path.sthlp
 f src/dw_root.ado
 f src/dw_root.sthlp
+f src/dw_run.ado
+f src/dw_run.sthlp
+f src/dw_run_indicators.ado
+f src/dw_run_indicators.sthlp
+f src/dw_run_scope.ado
+f src/dw_run_scope.sthlp
 f src/dw_save.ado
 f src/dw_save.sthlp
 f src/dw_set_collaboration.ado
