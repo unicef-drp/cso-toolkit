@@ -139,6 +139,23 @@ python -m coverage json -o coverage.json && python tools/coverage_gate.py covera
 
 R needs covr, and Python needs coverage.py. Tests that skip on your machine are not counted, so a local share can differ a little from CI's.
 
+## Running the Stata suites
+
+GitHub's runners have no Stata licence, so the Stata suites run on a computer with Stata. One do-file runs them all, from the repository root:
+
+```stata
+do stata/qa/run_tests.do              // every suite; appends stata/qa/test_history.txt
+do stata/qa/run_tests.do dw_compare   // one suite; the history is not touched
+do stata/qa/run_tests.do LIST         // the suites and what each asks
+```
+
+- Each suite runs in a batch Stata of its own, so what one suite leaves behind cannot reach the next.
+- The verdict comes from a result file that a wrapper writes after the suite, never from the log: a log echoes every line it reads, so "PASS" reaches it from a comment.
+- A suite passes only with return code 0 and its last line, `global cert_suite_done 1`, reached. A suite that left no result file failed.
+- A full run appends one stanza to `stata/qa/test_history.txt`: the date, the branch and commit, the toolkit's version, Stata's, and a line per suite. Red runs are recorded too, and the file is never edited.
+
+These are the rules `sh tools/certify` follows when it runs the same suites for the parity certificate (@sec-parity), which stays the gate of a release. The folder `stata/qa/` holds the guide (`TESTING_GUIDE.md`) and the protocol for a change and for a release (`test_protocol.md`).
+
 ## Rules for a new test
 
 - Name it after what it checks, as a sentence: "a reviewer session cannot write to Z:".
