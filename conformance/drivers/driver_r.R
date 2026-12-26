@@ -1689,7 +1689,7 @@ cases <- list(
 		scope <- suppressMessages(dw_run_scope())
 		out_json(list(
 			whole = whole, domain = domain, indicator_own_script = one, indicator_shared_steps = shared,
-			plan_kinds = I(plan$kind), plan_steps = I(plan$step),
+			plan_kinds = I(plan$kind), plan_steps = I(tools::file_path_sans_ext(plan$step)),
 			load_rows = nrow(load), load_codes = I(unique(load$INDICATOR)),
 			unrunnable_refused = !is.null(e), unrunnable_envelope = !is.null(e) && is_envelope(e),
 			scope_outside = list(sector_null = is.null(scope$sector), domain = I(scope$domain),

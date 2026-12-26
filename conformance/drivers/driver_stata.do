@@ -3413,6 +3413,163 @@ program define case_project_scaffold_guards
     _cert_json, id(`id') body(`"{"no_model_refused": `nm_r', "no_model_envelope": `nm_e', "bad_model_refused": `bm_r', "bad_model_envelope": `bm_e', "refusals_wrote_nothing": `none', "first_all_written": `allw', "second_all_unchanged": `allu', "same_files_both_runs": `samef', "conflict_refused": `cf_r', "conflict_envelope": `cf_e', "conflict_stopped_before_writing": `stopped', "overwrite_readme": `readme', "overwrite_contributing": `contrib', "overwrite_others_unchanged": `others', "vendor_not_a_clone_refused": `nc_r', "vendor_not_a_clone_envelope": `nc_e', "vendor_no_tag_refused": `nt_r', "vendor_no_tag_envelope": `nt_e', "vendor_refusals_wrote_nothing": `vnone'}"')
 end
 
+* ---- dw_run: the run plan at each level (#462) ---------------------------
+
+* What a step of the run_plan_levels case does. A step's do-file is one or
+* two lines that call these, so each run can say what its steps were given.
+*   _cert_rp_mark <name>     add "<name>:<the codes the step was given,
+*                            joined by +>" to $cert_trail
+*   _cert_rp_file <file> "<codes>"   write the file, two rows a code, kept
+*                            to the codes dw_run_indicators asks for
+*   _cert_rp_rows <name> <output> "<codes>"   mark, then write the output
+*                            under $teamsWrkData
+*   _cert_rp_scope           keep dw_run_scope's domains in $cert_scope
+*   _cert_rp_finish          mark, then assemble PT_CM from A and B
+program define _cert_rp_mark
+    args name
+    quietly dw_run_indicators
+    global cert_trail "$cert_trail `name':`=subinstr("`r(indicators)'", " ", "+", .)'"
+end
+
+program define _cert_rp_file
+    args file codes
+    quietly dw_run_indicators
+    local asked `"`r(indicators)'"'
+    clear
+    local n : word count `codes'
+    quietly set obs `=2 * `n''
+    gen str12 INDICATOR = word("`codes'", ceil(_n / 2))
+    gen str3 REF_AREA = cond(mod(_n, 2) == 1, "AAA", "BBB")
+    gen double OBS_VALUE = 1
+    if `"`asked'"' != "" quietly keep if strpos(" `asked' ", " " + INDICATOR + " ")
+    _cert_mkdirs "`=substr("`file'", 1, strrpos("`file'", "/") - 1)'"
+    quietly export delimited using "`file'", replace
+end
+
+program define _cert_rp_rows
+    args name out codes
+    _cert_rp_mark `name'
+    _cert_rp_file "$teamsWrkData/`out'" "`codes'"
+end
+
+program define _cert_rp_scope
+    quietly dw_run_scope
+    global cert_scope "`r(domain)'"
+end
+
+program define _cert_rp_finish
+    _cert_rp_mark cm/finish
+    tempfile a
+    import delimited using "$teamsWrkData/CPD/cm/A.csv", clear varnames(1) case(preserve) stringcols(1 2)
+    quietly save `a'
+    import delimited using "$teamsWrkData/CPD/cm/B.csv", clear varnames(1) case(preserve) stringcols(1 2)
+    quietly append using `a'
+    sort INDICATOR REF_AREA
+    quietly export delimited using "$teamsWrkData/CPD/PT_CM.csv", replace
+end
+
+* The repository of R's case, with do-files for steps: gn, whose one shared
+* step makes GN_A and GN_B and says `selects: indicators`; cpd, with a setup
+* and a domain cm with a setup, two per-indicator scripts (B needs A), a
+* finish and a compare block; and a deposit that a full run reproduces.
+* R sets DW_SCOPE_DOMAINS and DW_SCOPE_INDICATORS in the environment; Stata
+* cannot set its own, so they are set as globals of the same names, which
+* dw_run_scope reads first.
+program define case_run_plan_levels
+    local id run_plan_levels
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree(st_local("d"))
+    foreach f in "" /code /code/gn /code/cpd /code/cpd/cm /deposit /sandbox {
+        capture mkdir "`d'`f'"
+    }
+    mata: _cert_put(st_local("d") + "/code/gn/01.do", `"_cert_rp_rows gn/01 gn/dw_gn.csv "GN_A GN_B""' + char(10))
+    mata: _cert_put(st_local("d") + "/code/cpd/setup.do", "_cert_rp_mark cpd/setup" + char(10))
+    mata: _cert_put(st_local("d") + "/code/cpd/cm/setup.do", "_cert_rp_mark cm/setup" + char(10) + "_cert_rp_scope" + char(10))
+    mata: _cert_put(st_local("d") + "/code/cpd/cm/A.do", "_cert_rp_rows cm/A CPD/cm/A.csv A" + char(10))
+    mata: _cert_put(st_local("d") + "/code/cpd/cm/B.do", "_cert_rp_rows cm/B CPD/cm/B.csv B" + char(10))
+    mata: _cert_put(st_local("d") + "/code/cpd/cm/finish.do", "_cert_rp_finish" + char(10))
+    tempname fh
+    file open `fh' using "`d'/run_plan.yml", write text replace
+    foreach l in "code_root: code" "sectors:" "  gn:" "    selects: indicators" "    steps: [gn/01.do]" "    compare:" ///
+        "      - {output: gn/dw_gn.csv, reference: canonical, by: [INDICATOR, REF_AREA]}" ///
+        "  cpd:" "    setup: [cpd/setup.do]" "    domains:" "      cm:" "        setup: [cpd/cm/setup.do]" ///
+        "        indicators:" ///
+        "          - {code: A, script: cpd/cm/A.do, output: CPD/cm/A.csv}" ///
+        "          - {code: B, script: cpd/cm/B.do, output: CPD/cm/B.csv, needs: [A]}" ///
+        "        finish: [cpd/cm/finish.do]" "        compare:" ///
+        "          - {output: CPD/PT_CM.csv, reference: canonical, by: [INDICATOR, REF_AREA]}" {
+        file write `fh' `"`l'"' _n
+    }
+    file close `fh'
+    foreach g in projectFolder teamsWrkData teamsWrkDataCanonical dw_mode dw_records_dir dw_run_plan repoBranch repoCommit ///
+        DW_SCOPE_DOMAINS DW_SCOPE_INDICATORS {
+        local keep_`g' `"${`g'}"'
+        global `g' ""
+    }
+    * The deposit a full run reproduces.
+    _cert_rp_file "`d'/deposit/gn/dw_gn.csv" "GN_A GN_B"
+    _cert_rp_file "`d'/deposit/CPD/PT_CM.csv" "A B"
+    global projectFolder "`d'"
+    global teamsWrkData "`d'/sandbox"
+    global teamsWrkDataCanonical "`d'/deposit"
+    global dw_mode "reviewer"
+    foreach run in whole domain one shared {
+        local sel ""
+        if "`run'" == "domain" local sel "sector(cpd) domain(cm)"
+        if "`run'" == "one" local sel "indicator(B)"
+        if "`run'" == "shared" local sel "sector(gn) indicator(GN_A)"
+        global cert_trail ""
+        global cert_scope ""
+        quietly dw_run, `sel' on_error(continue) nolog
+        local v "`r(verdict)'"
+        _cert_jlist $cert_trail
+        local `run' `"{"steps": `r(s)', "verdict": "`v'""'
+        if "`run'" == "domain" local `run' `"``run'', "scope_domain": "$cert_scope""'
+        local `run' `"``run''}"'
+    }
+    * The plan of a run of B: the kind of each step, and its script without
+    * the extension (.do here, .R in R).
+    quietly dw_run, indicator(B) action(plan)
+    local n = r(n_steps)
+    local kinds ""
+    local steps ""
+    forvalues i = 1/`n' {
+        local kinds "`kinds' `r(step`i'_kind)'"
+        local steps "`steps' `=regexr("`r(step`i')'", "\.do$", "")'"
+    }
+    _cert_jlist `kinds'
+    local kinds `"`r(s)'"'
+    _cert_jlist `steps'
+    local steps `"`r(s)'"'
+    quietly dw_run, sector(gn) indicator(GN_B) action(load)
+    local load_rows = _N
+    quietly levelsof INDICATOR, local(codes) clean
+    _cert_jlist `codes'
+    local codes `"`r(s)'"'
+    * GN_A without its sector is not a per-indicator script.
+    global cert_trail ""
+    _cert_try, id(`id') cmd(dw_run, indicator(GN_A) on_error(continue) nolog)
+    local refused = cond(r(rc) != 0 & "$cert_trail" == "", "true", "false")
+    local envelope = cond(r(rc) != 0 & r(envelope), "true", "false")
+    global DW_SCOPE_DOMAINS "cm, pt"
+    global DW_SCOPE_INDICATORS ""
+    quietly dw_run_scope
+    local sector_null = cond("`r(sector)'" == "", "true", "false")
+    local ind_null = cond("`r(indicator)'" == "", "true", "false")
+    _cert_jlist `r(domain)'
+    local dom `"`r(s)'"'
+    quietly dw_run_indicators
+    local out_null = cond("`r(indicators)'" == "" & r(n) == 0, "true", "false")
+    foreach g in projectFolder teamsWrkData teamsWrkDataCanonical dw_mode dw_records_dir dw_run_plan repoBranch repoCommit ///
+        DW_SCOPE_DOMAINS DW_SCOPE_INDICATORS {
+        global `g' `"`keep_`g''"'
+    }
+    _cert_unset cert_trail cert_scope
+    capture macro drop DW_SCOPE_SEEN_*
+    _cert_json, id(`id') body(`"{"whole": `whole', "domain": `domain', "indicator_own_script": `one', "indicator_shared_steps": `shared', "plan_kinds": `kinds', "plan_steps": `steps', "load_rows": `load_rows', "load_codes": `codes', "unrunnable_refused": `refused', "unrunnable_envelope": `envelope', "scope_outside": {"sector_null": `sector_null', "domain": `dom', "indicator_null": `ind_null'}, "indicators_outside_null": `out_null'}"')
+end
+
 * ---- run -----------------------------------------------------------
 
 foreach id of global CERT_CASES {

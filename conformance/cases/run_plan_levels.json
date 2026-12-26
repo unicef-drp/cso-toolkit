@@ -27,7 +27,7 @@
       "verdict": "clean"
     },
     "plan_kinds": ["setup", "setup", "indicator", "indicator"],
-    "plan_steps": ["cpd/setup.R", "cpd/cm/setup.R", "cpd/cm/A.R", "cpd/cm/B.R"],
+    "plan_steps": ["cpd/setup", "cpd/cm/setup", "cpd/cm/A", "cpd/cm/B"],
     "load_rows": 2,
     "load_codes": ["GN_B"],
     "unrunnable_refused": true,
@@ -40,18 +40,15 @@
     "indicators_outside_null": true
   },
   "languages": [
-    "r"
+    "r",
+    "stata"
   ],
   "gaps": {
     "python": {
       "issue": "#462",
       "reason": "dw_run() is built in R first, for the DW-Production pilot; Python follows after the pilot."
-    },
-    "stata": {
-      "issue": "#462",
-      "reason": "dw_run() is built in R first, for the DW-Production pilot; Stata follows after Python."
     }
   },
-  "notes": "A repository in the work folder: gn, whose one shared step makes GN_A and GN_B and says `selects: indicators`; cpd, with a setup and a domain cm with a setup, two per-indicator scripts (B needs A), a finish and a compare block; a deposit that a full run reproduces. Each step records its name and the codes dw_run_indicators() gives it. A run of B runs A first and no finish, and compares nothing, so it is unverified. A run of GN_A gives the shared step that code and compares that code only. GN_A without its sector is not a per-indicator script, so the run is refused before anything runs. Outside a run, dw_run_scope() reads DW_SCOPE_DOMAINS = \"cm, pt\" and an empty DW_SCOPE_INDICATORS.",
+  "notes": "A repository in the work folder: gn, whose one shared step makes GN_A and GN_B and says `selects: indicators`; cpd, with a setup and a domain cm with a setup, two per-indicator scripts (B needs A), a finish and a compare block; a deposit that a full run reproduces. Each step records its name and the codes dw_run_indicators() gives it. A run of B runs A first and no finish, and compares nothing, so it is unverified. A run of GN_A gives the shared step that code and compares that code only. GN_A without its sector is not a per-indicator script, so the run is refused before anything runs. Outside a run, dw_run_scope() reads DW_SCOPE_DOMAINS = \"cm, pt\" and an empty DW_SCOPE_INDICATORS. The steps are R scripts in R and do-files in Stata, so plan_steps is each step's path without its extension. Stata cannot set its own environment, so its driver sets the two DW_SCOPE_* as Stata globals of the same names, which Stata's dw_run_scope reads before the environment; nulls are an empty r() there.",
   "divergences": {}
 }
