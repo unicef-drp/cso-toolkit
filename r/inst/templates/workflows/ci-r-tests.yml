@@ -2,6 +2,8 @@
 # ci-r-tests.yml -- Tier 1 R tests (testthat) + advisory lintr
 # ---------------------------------------------------------------------------
 # Template from unicef-drp/cso-toolkit: templates/workflows/ci-r-tests.yml
+# Actions are pinned to a commit SHA, with its release in a comment, so a
+# moved tag cannot change what a job runs; update them by hand.
 # Guidance: docs/ci_cd_guidelines.md. Test skeleton: templates/testthat/.
 # Copy to .github/workflows/.
 #
@@ -49,20 +51,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         with:
           r-version: 'release'
           use-public-rspm: true
 
       # With an renv.lock, restore exactly the locked library (cached).
-      - uses: r-lib/actions/setup-renv@v2
+      - uses: r-lib/actions/setup-renv@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         if: hashFiles('renv.lock') != ''
 
       # Without one, install what the tests and the code under test need.
       # Add your project's packages to the list.
-      - uses: r-lib/actions/setup-r-dependencies@v2
+      - uses: r-lib/actions/setup-r-dependencies@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         if: hashFiles('renv.lock') == ''
         with:
           packages: |
@@ -83,14 +85,14 @@ jobs:
     timeout-minutes: 10
     continue-on-error: true   # advisory: reported, never blocks a merge
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         with:
           r-version: 'release'
           use-public-rspm: true
 
-      - uses: r-lib/actions/setup-r-dependencies@v2
+      - uses: r-lib/actions/setup-r-dependencies@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         with:
           packages: any::lintr
 
@@ -112,18 +114,18 @@ jobs:
   #   env:
   #     GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
   #   steps:
-  #     - uses: actions/checkout@v4
-  #     - uses: r-lib/actions/setup-pandoc@v2
-  #     - uses: r-lib/actions/setup-r@v2
+  #     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+  #     - uses: r-lib/actions/setup-pandoc@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+  #     - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
   #       with:
   #         r-version: 'release'
   #         use-public-rspm: true
-  #     - uses: r-lib/actions/setup-r-dependencies@v2
+  #     - uses: r-lib/actions/setup-r-dependencies@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
   #       with:
   #         working-directory: .
   #         extra-packages: any::rcmdcheck
   #         needs: check
-  #     - uses: r-lib/actions/check-r-package@v2
+  #     - uses: r-lib/actions/check-r-package@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
   #       with:
   #         working-directory: .
   #         args: 'c("--no-manual", "--no-build-vignettes")'

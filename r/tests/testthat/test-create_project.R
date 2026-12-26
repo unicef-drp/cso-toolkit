@@ -434,6 +434,17 @@ test_that("the lintr job runs the local lint check, which runs unvendored (#571)
 	expect_true(any(grepl("^\\[(PASS|WARN)\\] lint", out)), info = paste(out, collapse = "\n"))
 })
 
+test_that("every action in the workflow templates is pinned to a commit SHA (#571)", {
+	root <- new_root()
+	create_research_project(root, collaboration = "single-producer", workflows = TRUE, verbose = FALSE)
+	files <- list.files(file.path(root, ".github", "workflows"), pattern = "\\.yml$", full.names = TRUE)
+	expect_length(files, 5)
+	uses <- unlist(lapply(files, function(f) grep("uses:", readLines(f), value = TRUE, fixed = TRUE)))
+	expect_gt(length(uses), 0)
+	pinned <- grepl("uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40} # v?[0-9]+\\.[0-9]+\\.[0-9]+$", uses)
+	expect_true(all(pinned), info = paste(uses[!pinned], collapse = "\n"))
+})
+
 test_that("vendor = TRUE copies the helpers of the latest tag and records it", {
 	k <- .CSO_PROJECT_KINDS$research$vendor
 	clone <- fake_clone(k)

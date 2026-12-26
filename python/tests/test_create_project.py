@@ -252,6 +252,18 @@ def test_lintr_job_runs_the_local_lint_check(tmp_path):
     assert res.returncode == 0, out
     assert re.search(r"^\[(PASS|WARN)\] lint", out, re.M), out
 
+
+def test_every_action_in_the_workflow_templates_is_pinned_to_a_commit(tmp_path):
+    """#571; mirror of the test in test-create_project.R."""
+    root = tmp_path / "proj"
+    m.create_research_project(root, "single-producer", workflows=True)
+    files = sorted((root / ".github" / "workflows").glob("*.yml"))
+    assert len(files) == 5
+    uses = [ln for f in files for ln in f.read_text(encoding="utf-8").splitlines() if "uses:" in ln]
+    assert uses
+    pin = re.compile(r"uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40} # v?[0-9]+\.[0-9]+\.[0-9]+$")
+    assert [u for u in uses if not pin.search(u)] == []
+
 def _manifest(root: Path) -> dict:
     return yaml.safe_load((root / "00_functions" / ".toolkit_manifest.yml").read_text(encoding="utf-8"))
 

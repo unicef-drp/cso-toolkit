@@ -174,6 +174,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   email address. Version numbers and dates are unchanged. The
   maintainer's address in the R, Python and citation metadata is
   corrected.
+- **The workflow templates pin every action to a commit SHA**
+  (templates; #571, decided 26 December 2026). Each `uses:` in
+  `templates/workflows/` named a major tag (`actions/checkout@v4`,
+  `r-lib/actions/setup-r@v2`, and so on), which its owner can move to
+  other code. Each now names the commit that tag pointed to on
+  26 December 2026, with the release in a comment, for example
+  `actions/checkout@11d5960… # v4.4.0`; the commented jobs are pinned
+  too. What the jobs run is unchanged; updates come only as deliberate
+  edits. The toolkit's own workflows in `.github/workflows/` are not
+  covered by this decision and keep their tags.
 
 ### Removed
 
