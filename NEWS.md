@@ -97,10 +97,12 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   when it runs more than one sector, where `<run>` is the time the run
   began (UTC), the mode and the user, as in
   `20261226T152937Z_reviewer_alice`. The folder holds `log.txt`, the
-  detailed reports of the run's comparisons in `compare/`, the sector's
-  `manifest.yml` and `review.yml` as the run left them, and `run.json`:
-  who ran what, on which commit, with which verdict, and every file of
-  the folder with its SHA-256. `log_file` still names another file, and
+  detailed reports of the run's comparisons in `compare/`, the
+  `manifest.yml` and `review.yml` of each folder of the working data the
+  run writes to, as the run left them, in `records/<folder>/`, and
+  `run.json`: who ran what, on which commit, with which verdict, and
+  every file of the folder with its SHA-256. A sector that writes into a
+  folder of another name keeps that folder's records too. `log_file` still names another file, and
   `FALSE` still writes none; neither makes a folder. A setting that is
   not one folder name stops the call before anything runs. Without the
   setting nothing changes.
@@ -110,16 +112,19 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `TRUE`. The copy only adds: a folder that a store has is never
   replaced, and a store that could not be reached gets the folders it
   lacks from the next run that reaches it. A producer's run also copies
-  the sector's `manifest.yml`. A reviewer's run changes nothing that is
+  the `manifest.yml` of each folder it writes to. A reviewer's run changes nothing that is
   in a store. `dw_records_mirror <- FALSE` in the profile keeps the
   records in the repository only.
 - **In reviewer mode `dw_save()` checks the file it wrote against the
-  deposit** (R, Python; new argument `review`, default on). The file in
+  deposit** (R, Python, Stata; new argument `review`, default on; in Stata
+  the option `noreview` turns it off). The file in
   the sandbox is compared with the deposited file of the same place: by
   SHA-256, taken from the deposit's provenance record when there is one,
   and by rows (`dw_compare()` on the key columns) when the bytes differ
   and both files are at most 200 MiB. One line says the result: `same`,
-  `same rows`, `differs`, `not deposited` or `not checked`. With
+  `same rows`, `differs`, `not deposited` or `not checked`. A file with a
+  column more or a column less than the deposited one differs, whatever
+  its rows. With
   `dw_records_dir` set, the result is also written into
   `<dw_records_dir>/<folder>/review.yml`, one file per folder of the
   working data and one entry per file, with the name of the producer
@@ -127,9 +132,12 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   session), the two checksums and row counts, the deposited files that
   were not rerun, and a verdict: `reproduces`, `differs` or `incomplete`.
   The file holds no date and no path, so a rerun with the same result
-  leaves it as it was, and R and Python write the same bytes. The check
-  never stops a save. `review = FALSE` leaves it out. Stata's `dw_save`
-  does not make the check yet.
+  leaves it as it was, and R, Python and Stata write the same bytes (parity
+  case `review_file`). The check never stops a save. `review = FALSE`
+  leaves it out. Stata reads its settings from `$dw_records_dir`,
+  `$dw_review_hash_max` and `$dw_review_compare_max`, returns the status
+  in `r(review)`, and also compares the rows of a `.dta`, whose bytes
+  hold the time it was written.
 - **`dw_run()` writes the detailed report of a comparison** (R).
   `report: true` in a `compare:` entry of the run plan, or in a
   per-indicator entry with a `reference`, writes
