@@ -9,7 +9,8 @@ From the repository root:
 ```stata
 do stata/qa/run_tests.do              // every suite; appends test_history.txt
 do stata/qa/run_tests.do dw_review    // one suite; the history is not touched
-do stata/qa/run_tests.do LIST         // the suites and what each asks
+do stata/qa/run_tests.do ERR          // the suites that hold checks of one family
+do stata/qa/run_tests.do LIST         // the suites, what each asks, its checks
 ```
 
 In batch:
@@ -28,7 +29,7 @@ is red. A full run takes about five minutes.
 |---|---|
 | `run_tests.do` | The runner. It runs every `stata/tests/test_*.do`, each in a batch Stata of its own. |
 | `test_history.txt` | The record: one stanza per full run, appended and never rewritten. Committed. |
-| `TESTING_GUIDE.md` | How the runner decides, the rules that keep the record honest, how to add a suite. |
+| `TESTING_GUIDE.md` | The families of checks and how a check is named, how the runner decides, the rules that keep the record honest, how to add a suite. |
 | `test_protocol.md` | What to run and check before a change is merged and before a release. |
 | `logs/` | One log and one result file per suite, from the last run. Not committed. |
 
