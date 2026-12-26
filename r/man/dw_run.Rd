@@ -119,7 +119,12 @@ of it failed;
 \item \code{compare}: the outputs \code{dw_run()} logs and compares itself after the
 node has run, each \verb{\{output: , reference: , by: \}}, optionally with
 \code{numeric_value_cols}, \code{value_cols}, \code{tol}, \code{label} and
-\code{indicator_col}.
+\code{indicator_col}. \code{report: true} also writes the detailed report of the
+comparison (\code{\link[=dw_compare]{dw_compare()}}'s \code{report = TRUE}) as \verb{<label>_compare.md},
+in the folder \code{compare} beside the run log, under the output's own
+folder, with the rows that differ in CSV files beside it; \code{unit_col},
+\code{base_units} or \code{base_units_pattern}, \code{group_col}, \code{level_names} and
+\code{max_lines} are its settings, as in \code{\link[=dw_log_compare]{dw_log_compare()}}.
 }
 
 Steps and scripts are relative to \code{code_root}; outputs to the

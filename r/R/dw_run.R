@@ -64,10 +64,11 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 
 # What a plan's parts may hold.
 .dw_run_node_keys <- c("setup", "steps", "indicators", "finish", "compare", "selects")
+.dw_run_rep_keys <- c("unit_col", "base_units", "base_units_pattern", "group_col", "level_names", "max_lines")
 .dw_run_ind_keys <- c("code", "script", "output", "needs", "reference", "by",
-                      "numeric_value_cols", "value_cols", "tol", "indicator_col")
+                      "numeric_value_cols", "value_cols", "tol", "indicator_col", "report", .dw_run_rep_keys)
 .dw_run_cmp_keys <- c("output", "reference", "by", "numeric_value_cols", "value_cols", "tol",
-                      "label", "indicator_col")
+                      "label", "indicator_col", "report", .dw_run_rep_keys)
 
 #' Stop, or warn, in the toolkit's envelope
 #'
@@ -473,10 +474,40 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 			tol <- suppressWarnings(as.numeric(tol))
 			if (length(tol) != 1L || is.na(tol) || tol < 0) { err(where, "`tol` must be one number, 0 or more"); tol <- NULL }
 		}
-		list(output = out, reference = ref, by = by,
-		     numeric_value_cols = strs(e, "numeric_value_cols", where), value_cols = strs(e, "value_cols", where),
-		     tol = tol, label = if (need_output) str1(e, "label", where) else NULL,
-		     indicator_col = str1(e, "indicator_col", where))
+		# The detailed report of the comparison: `report: true`, and its settings.
+		# (the plan's values are read as text, so `true` arrives as "true")
+		report <- e$report
+		if (!is.null(report)) {
+			txt <- if (length(report) == 1L && (is.character(report) || is.logical(report))) tolower(as.character(report)) else NA
+			if (!(txt %in% c("true", "false"))) err(where, "`report` must be true or false")
+			report <- identical(txt, "true")
+		}
+		report <- isTRUE(report)
+		given <- intersect(names(e), .dw_run_rep_keys)
+		rs <- list(unit_col = str1(e, "unit_col", where), base_units = strs(e, "base_units", where),
+		           base_units_pattern = str1(e, "base_units_pattern", where), group_col = str1(e, "group_col", where),
+		           level_names = strs(e, "level_names", where), max_lines = e$max_lines)
+		if (!is.null(rs$max_lines)) {
+			ml <- suppressWarnings(as.numeric(rs$max_lines))
+			if (length(ml) != 1L || is.na(ml) || ml < 1 || ml != floor(ml)) {
+				err(where, "`max_lines` must be one whole number, 1 or more")
+				ml <- NULL
+			}
+			rs$max_lines <- ml
+		}
+		if (!report && length(given)) {
+			err(where, sprintf("has settings of the report (%s) but no `report: true`", paste(given, collapse = ", ")))
+		} else if (report && !is.null(ref)) {
+			rp <- .dw_log_report_problem("x", by, rs$unit_col, rs$base_units, rs$base_units_pattern, rs$group_col,
+			                             if (is.null(rs$level_names)) c("units", "aggregates") else rs$level_names,
+			                             if (is.null(rs$max_lines)) 1000 else rs$max_lines)
+			if (!is.null(rp)) err(where, paste0("the report: ", rp$what))
+		}
+		c(list(output = out, reference = ref, by = by,
+		       numeric_value_cols = strs(e, "numeric_value_cols", where), value_cols = strs(e, "value_cols", where),
+		       tol = tol, label = if (need_output) str1(e, "label", where) else NULL,
+		       indicator_col = str1(e, "indicator_col", where), report = report),
+		  if (report) rs[!vapply(rs, is.null, logical(1))])
 	}
 	inds <- x$indicators
 	if (!is.null(inds)) {
@@ -494,7 +525,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 				script <- str1(e, "script", where, required = TRUE)
 				output <- str1(e, "output", where, required = TRUE)
 				cmp <- cmp_of(e, where, need_output = FALSE)
-				set <- intersect(names(e), c("by", "numeric_value_cols", "value_cols", "tol", "indicator_col"))
+				set <- intersect(names(e), c("by", "numeric_value_cols", "value_cols", "tol", "indicator_col",
+				                             "report", .dw_run_rep_keys))
 				if (is.null(e$reference) && length(set)) {
 					err(where, sprintf("has comparison settings (%s) but no `reference`", paste(set, collapse = ", ")))
 				}
@@ -988,9 +1020,12 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' @noRd
 .dw_run_row_txt <- function(r) {
 	switch(r$kind,
-		indicator = paste0(r$step, " -> ", r$output, if (!is.null(r$cmp)) sprintf(" (compared with %s)", r$cmp$reference) else ""),
+		indicator = paste0(r$step, " -> ", r$output,
+		                   if (!is.null(r$cmp)) sprintf(" (compared with %s%s)", r$cmp$reference,
+		                                                if (isTRUE(r$cmp$report)) ", with a report" else "") else ""),
 		compare = paste0(r$output, " against ", r$cmp$reference,
-		                 if (length(r$indicators)) sprintf(" (only %s)", paste(r$indicators, collapse = ", ")) else ""),
+		                 if (length(r$indicators)) sprintf(" (only %s)", paste(r$indicators, collapse = ", ")) else "",
+		                 if (isTRUE(r$cmp$report)) ", with a report" else ""),
 		paste0(r$step, if (r$kind %in% c("setup", "steps") && length(r$indicators))
 			sprintf("  [dw_run_indicators(): %s]", paste(r$indicators, collapse = ", ")) else ""))
 }
@@ -1114,6 +1149,14 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	if (length(indicators)) {
 		args$indicators <- indicators
 		if (!is.null(cmp$indicator_col)) args$indicator_col <- cmp$indicator_col
+	}
+	if (isTRUE(cmp$report)) {
+		# Beside the run log, in the folders of the working data: two outputs
+		# of one name, in two folders, keep their own reports.
+		logs <- if (!is.null(ctx$log_file)) dirname(ctx$log_file) else file.path(ctx$root, "logs")
+		sub <- dirname(output)
+		args$report_to <- if (identical(sub, ".")) file.path(logs, "compare") else file.path(logs, "compare", sub)
+		for (k in .dw_run_rep_keys) if (!is.null(cmp[[k]])) args[[k]] <- cmp[[k]]
 	}
 	do.call(dw_log_compare, args)
 	invisible(NULL)
@@ -1560,6 +1603,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		ctx$finished <- FALSE
 		ctx$quiet <- !v
 		ctx$wrk <- wrk
+		ctx$root <- root
 		on.exit(.dw_run_cleanup(), add = TRUE)
 		.dw_run_state_activate()
 		ctx$old_wd <- setwd(root)
@@ -1740,7 +1784,12 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' * `compare`: the outputs `dw_run()` logs and compares itself after the
 #'   node has run, each `{output: , reference: , by: }`, optionally with
 #'   `numeric_value_cols`, `value_cols`, `tol`, `label` and
-#'   `indicator_col`.
+#'   `indicator_col`. `report: true` also writes the detailed report of the
+#'   comparison ([dw_compare()]'s `report = TRUE`) as `<label>_compare.md`,
+#'   in the folder `compare` beside the run log, under the output's own
+#'   folder, with the rows that differ in CSV files beside it; `unit_col`,
+#'   `base_units` or `base_units_pattern`, `group_col`, `level_names` and
+#'   `max_lines` are its settings, as in [dw_log_compare()].
 #'
 #' Steps and scripts are relative to `code_root`; outputs to the
 #' working-data root ([dw_root()] `"wrk"`). `reference: canonical` is the

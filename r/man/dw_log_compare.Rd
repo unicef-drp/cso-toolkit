@@ -14,6 +14,13 @@ dw_log_compare(
   label = NULL,
   indicators = NULL,
   indicator_col = "INDICATOR",
+  report_to = NULL,
+  unit_col = NULL,
+  base_units = NULL,
+  base_units_pattern = NULL,
+  group_col = NULL,
+  level_names = c("units", "aggregates"),
+  max_lines = 1000L,
   verbose = NULL,
   debug = NULL
 )
@@ -46,6 +53,27 @@ compares every row. Codes are matched exactly, as text.}
 
 \item{indicator_col}{Character. The column that holds the indicator codes
 in both files. Default \code{"INDICATOR"}. Used only with \code{indicators}.}
+
+\item{report_to}{Character or \code{NULL}. A folder for the detailed report of
+the comparison (\code{\link[=dw_compare]{dw_compare()}}'s \code{report = TRUE}): \verb{<label>_compare.md},
+with the rows that differ in CSV files beside it. It is written whether
+or not the files differ, so the folder never holds the report of an
+earlier run. \code{NULL}, the default, writes nothing.}
+
+\item{unit_col, group_col, level_names, max_lines}{With \code{report_to}, passed
+to \code{\link[=dw_compare]{dw_compare()}}: the key column that names the unit of a row (such as
+the area), a second key column to break the units down by (such as the
+indicator), the names of the two levels of units, and the most lines a
+table of the report shows.}
+
+\item{base_units}{Character or \code{NULL}. With \code{unit_col}, the codes of the
+base units (the countries); the other units are the second level (the
+aggregates).}
+
+\item{base_units_pattern}{Character or \code{NULL}. A regular expression in
+place of \code{base_units}: the units whose code it matches, in either file,
+are the base units. \code{"^[A-Z]{3}$"} takes every code of three capital
+letters. Give one of the two, not both.}
 
 \item{verbose}{Logical or \code{NULL}. Show high-level progress and result
 messages. \code{NULL} (default) inherits \code{getOption("dw.verbose", TRUE)};
@@ -114,7 +142,8 @@ reference), and \code{call} reads only their rows. A comparison that could
 not be made is recorded as a problem: \code{kind} is
 \code{"compare_skipped"} (with \code{label} and \code{detail}, the reference) or
 \code{"compare_failed"} (with \code{label}, \code{reference} and \code{detail}, what went
-wrong).
+wrong). With \code{report_to}, a comparison also has \code{report}, the path of the
+report.
 
 Each record is appended to a global of the same purpose in the global
 environment, when the project profile has created it: a comparison to

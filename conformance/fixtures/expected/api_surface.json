@@ -301,6 +301,13 @@
       "label = NULL",
       "indicators = NULL",
       "indicator_col = \"INDICATOR\"",
+      "report_to = NULL",
+      "unit_col = NULL",
+      "base_units = NULL",
+      "base_units_pattern = NULL",
+      "group_col = NULL",
+      "level_names = c(\"units\", \"aggregates\")",
+      "max_lines = 1000L",
       "verbose = NULL",
       "debug = NULL"
     ],
