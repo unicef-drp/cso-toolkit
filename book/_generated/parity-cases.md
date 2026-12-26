@@ -54,7 +54,7 @@
 | `reviewer_guard_refuses` | json | dw_require_no_api stops a reviewer session and lets a producer session go on | checked | checked | checked |
 | `reviewer_refuses_api` | json | Reviewer mode refuses a live API call with the envelope | checked | checked | checked |
 | `root_resolve_paths` | json | dw_root returns each kind's root (null when unset); dw_resolve_path builds the same path from a name, sector and vintage or from a subpath, and stops on an unset root, a missing name and path, or an unknown kind | checked | checked | checked |
-| `run_plan_levels` | json | dw_run runs what the run plan lists at each level (whole, domain, an indicator with its own script, an indicator made by shared steps), in order, gives each step its codes, plans and loads without running, and refuses a selection the plan cannot run; dw_run_scope outside a run reads DW_SCOPE_* | checked | gap | gap |
+| `run_plan_levels` | json | dw_run runs what the run plan lists at each level (whole, domain, an indicator with its own script, an indicator made by shared steps), in order, gives each step its codes, plans and loads without running, and refuses a selection the plan cannot run; dw_run_scope outside a run reads DW_SCOPE_* | checked | gap | checked |
 | `save_isid_duplicate` | json | dw_save refuses data whose isid keys are not unique, writes nothing, and says so in the envelope | checked | checked | checked |
 | `save_isid_missing_key` | json | dw_save writes data with one missing key, and refuses two rows with the same missing key, writing nothing | checked | checked | checked |
 | `save_line_endings` | json | dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes | checked | checked | checked |
@@ -79,7 +79,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-76 cases: 216 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
+76 cases: 217 language checks, 11 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
@@ -94,4 +94,3 @@ Gaps:
 - `regions_not_a_frame`, Stata: Stata works on the data in memory, which is always a dataset, so there is no argument that could be something else. (coverage matrix)
 - `removed_names_scan`, Stata: The scan reads R and Python code: the removed names were R and Python functions, and Stata never had them. (#363)
 - `run_plan_levels`, Python: dw_run() is built in R first, for the DW-Production pilot; Python follows after the pilot. (#462)
-- `run_plan_levels`, Stata: dw_run() is built in R first, for the DW-Production pilot; Stata follows after Python. (#462)

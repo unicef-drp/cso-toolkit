@@ -8,9 +8,9 @@
 | `dw_profile_diff` / `dw_compare(diagnose = TRUE)` | Yes | Yes | Yes: `dw_compare, diagnose` (or `dw_profile_diff` on the same files) returns the profile in `r(diag_*)`; Stata's `dw_compare` returns no frames |
 | `dw_log_output` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
 | `dw_log_compare` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
-| `dw_run` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
-| `dw_run_indicators` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
-| `dw_run_scope` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
+| `dw_run` | Yes | Planned (#462): after the DW-Production pilot | Yes: steps are do-files; it does not read the indicator register, and a step cannot log an output or a comparison of its own (`help dw_run`, Differences from R) |
+| `dw_run_indicators` | Yes | Planned (#462): after the DW-Production pilot | Yes: the codes in `r(indicators)`, empty for every code |
+| `dw_run_scope` | Yes | Planned (#462): after the DW-Production pilot | Yes: in `r(sector)`, `r(domain)` and `r(indicator)` |
 | `dw_indicator_register` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
 | `dw_indicator_register_seed` | Yes | Planned (#462): with the register's Python port | Planned (#462): with the register's Stata port |
 | `dw_merge` | Yes | Yes | Yes |
