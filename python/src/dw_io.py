@@ -1043,7 +1043,7 @@ def dw_save(
         written against the deposited file of the same place, says the
         result in one line (``same``, ``same rows``, ``differs``,
         ``not deposited`` or ``not checked``), and, when the session sets
-        ``dw_review_dir``, writes it into that folder's review file with
+        ``dw_records_dir``, writes it into that folder's review file with
         the names of the producer and the reviewer.  The check never
         stops a save.  ``False`` leaves it out.  See
         :mod:`cso_toolkit.dw_review`.

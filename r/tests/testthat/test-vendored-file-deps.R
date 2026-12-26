@@ -84,7 +84,7 @@
       }
       r <- .dw_review_check(file.path(W, "box", "tst", "a.csv"))
       .dw_review_write(file.path(W, "review"), r)
-      stopifnot(identical(r$status, "same"), file.exists(file.path(W, "review", "tst.yml")))
+      stopifnot(identical(r$status, "same"), file.exists(file.path(W, "review", "tst", "review.yml")))
     }, finally = assign("teamsWrkData", old, envir = globalenv()))
   }),
   "generate_markdown_report.R" = quote(dw_generate_markdown_report(

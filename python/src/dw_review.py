@@ -21,9 +21,9 @@ The deposited file is not read when it has a provenance record
 deposits): the record holds its SHA-256, its rows, its key columns and the
 user who deposited it.
 
-When the session sets ``dw_review_dir`` (``_state.configure``), each check is
-also written into a review file, ``<dw_review_dir>/<folder>.yml``, one per
-folder of the working data, one entry per file.  The file holds no date and
+When the session sets ``dw_records_dir`` (``_state.configure``), each check is
+also written into a review file, ``<dw_records_dir>/<folder>/review.yml``,
+one per folder of the working data, one entry per file.  The file holds no date and
 no path, so a rerun with the same result leaves it byte for byte as it was.
 It names the producer (from the deposit's record) and the reviewer (the user
 of the session) of each file.
@@ -222,21 +222,21 @@ def _line(rec: Dict[str, Any]) -> str:
 
 
 def _dir() -> Optional[str]:
-    """The folder for review files: the session's ``dw_review_dir``.
+    """The folder for records: the session's ``dw_records_dir``.
 
     ``None`` when it is not set.  A value that is not one folder name, or a
     relative one without ``rootFolder``, warns and gives ``None``: the file
     was written already, and a setting must not undo a save.
     """
-    x = _state._get("dw_review_dir")
+    x = _state._get("dw_records_dir")
     if x is None:
         return None
     if isinstance(x, os.PathLike):
         x = os.fspath(x)
     if not isinstance(x, str) or not x.strip():
         warnings.warn(
-            "[cso_toolkit.dw_save] `dw_review_dir` must be one folder name; no review file was written.\n"
-            "  Fix: set it to one path, such as _state.configure(dw_review_dir=\"review\"), or to None.",
+            "[cso_toolkit.dw_save] `dw_records_dir` must be one folder name; no review file was written.\n"
+            "  Fix: set it to one path, such as _state.configure(dw_records_dir=\"records\"), or to None.",
             stacklevel=4)
         return None
     x = x.strip()
@@ -245,9 +245,9 @@ def _dir() -> Optional[str]:
     root = _state._get("rootFolder")
     if not isinstance(root, (str, os.PathLike)) or not str(root):
         warnings.warn(
-            "[cso_toolkit.dw_save] `dw_review_dir` is a relative folder and `rootFolder` is not set; "
+            "[cso_toolkit.dw_save] `dw_records_dir` is a relative folder and `rootFolder` is not set; "
             "no review file was written.\n"
-            "  Fix: set rootFolder with _state.configure(), or give `dw_review_dir` as a full path.",
+            "  Fix: set rootFolder with _state.configure(), or give `dw_records_dir` as a full path.",
             stacklevel=4)
         return None
     return f"{str(root).rstrip('/')}/{x}"
@@ -379,7 +379,7 @@ def _write(dir_: str, rec: Dict[str, Any]) -> Optional[str]:
     """
     if rec["root"] != "wrk":
         return None
-    file = f"{str(dir_).rstrip('/')}/{rec['folder']}.yml"
+    file = f"{str(dir_).rstrip('/')}/{rec['folder']}/review.yml"
     files = _read(file)
     files[rec["key"]] = {k: rec[k] for k in ("status", "producer", "reviewer", "deposited", "reviewed", "rows")}
     # Under its own folder; for a file at the root, the root's own files only.
@@ -392,7 +392,7 @@ def _write(dir_: str, rec: Dict[str, Any]) -> Optional[str]:
     except OSError:
         old = None
     if old != new:
-        os.makedirs(dir_, exist_ok=True)
+        os.makedirs(os.path.dirname(file), exist_ok=True)
         with open(file, "wb") as fh:
             fh.write(new)
     return file

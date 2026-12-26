@@ -16,9 +16,12 @@
 # deposits): the record holds its SHA-256, its rows, its key columns and the
 # user who deposited it.
 #
-# When the project profile sets `dw_review_dir`, each check is also written
-# into a review file, <dw_review_dir>/<folder>.yml, one per folder of the
-# working data, one entry per file. The file holds no date and no path, so a
+# When the project profile sets `dw_records_dir`, each check is also written
+# into a review file, <dw_records_dir>/<folder>/review.yml, one per folder of
+# the working data, one entry per file. It is beside the folder's other
+# records: dw_run() keeps each run's log and reports in
+# <dw_records_dir>/<folder>/runs/, with a copy of this file as the run left
+# it. The file holds no date and no path, so a
 # rerun with the same result leaves it byte for byte as it was. It names the
 # producer (from the deposit's record) and the reviewer (the user of the
 # session) of each file.
@@ -162,25 +165,25 @@
 		sprintf("review: %s was NOT CHECKED: the deposit has no provenance record of it and the file is too large to hash (options(dw.review_hash_max = Inf) hashes it)", file))
 }
 
-#' The project's folder for review files: the profile's `dw_review_dir`
+#' The project's folder for records: the profile's `dw_records_dir`
 #'
 #' `NULL` when the profile does not set it. A value that is not one folder
 #' name, or a relative one without `projectFolder`, warns and gives `NULL`:
 #' the file was written already, and a setting must not undo a save.
 #' @keywords internal
 #' @noRd
-.dw_review_dir <- function() {
-	if (!exists("dw_review_dir", envir = .GlobalEnv)) return(NULL)
-	x <- get("dw_review_dir", envir = .GlobalEnv)
+.dw_records_dir <- function() {
+	if (!exists("dw_records_dir", envir = .GlobalEnv)) return(NULL)
+	x <- get("dw_records_dir", envir = .GlobalEnv)
 	if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(trimws(x))) {
-		warning("[cso_toolkit.dw_save] `dw_review_dir` in the project profile must be one folder name; no review file was written.\n Fix: set it to one path, such as dw_review_dir <- \"review\", or remove it.", call. = FALSE)
+		warning("[cso_toolkit.dw_save] `dw_records_dir` in the project profile must be one folder name; no review file was written.\n Fix: set it to one path, such as dw_records_dir <- \"records\", or remove it.", call. = FALSE)
 		return(NULL)
 	}
 	x <- trimws(x)
 	if (grepl("^([A-Za-z]:|/|\\\\|~)", x)) return(x)
 	root <- .try_get("projectFolder")
 	if (!is.character(root) || length(root) != 1L || is.na(root) || !nzchar(root)) {
-		warning("[cso_toolkit.dw_save] `dw_review_dir` is a relative folder and `projectFolder` is not set; no review file was written.\n Fix: source the project profile, or give `dw_review_dir` as a full path.", call. = FALSE)
+		warning("[cso_toolkit.dw_save] `dw_records_dir` is a relative folder and `projectFolder` is not set; no review file was written.\n Fix: source the project profile, or give `dw_records_dir` as a full path.", call. = FALSE)
 		return(NULL)
 	}
 	file.path(root, x)
@@ -286,7 +289,7 @@
 #' @noRd
 .dw_review_write <- function(dir, rec) {
 	if (!identical(rec$root, "wrk")) return(invisible(NULL))
-	file <- file.path(dir, paste0(rec$folder, ".yml"))
+	file <- file.path(dir, rec$folder, "review.yml")
 	files <- .dw_review_read(file)
 	files[[rec$key]] <- rec[c("status", "producer", "reviewer", "deposited", "reviewed", "rows")]
 	deposited <- character(0)
@@ -299,7 +302,7 @@
 	lines <- .dw_review_lines(rec$folder, files, setdiff(deposited, names(files)))
 	old <- if (file.exists(file)) tryCatch(readLines(file, encoding = "UTF-8", warn = FALSE), error = function(e) NULL) else NULL
 	if (!identical(old, lines)) {
-		dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+		dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
 		con <- file(file, open = "wb")
 		on.exit(close(con), add = TRUE)
 		writeLines(enc2utf8(lines), con, sep = "\n", useBytes = TRUE)
@@ -322,7 +325,7 @@
 			if (rec$status %in% c("same", "same rows", "not deposited")) .dw_msg("dw_save", line, v = v)
 			else if (exists(".dw_log_lines", mode = "function")) .dw_log_lines("dw_save", line)
 			else .dw_msg("dw_save", line, v = TRUE)
-			dir <- .dw_review_dir()
+			dir <- .dw_records_dir()
 			if (!is.null(dir)) .dw_review_write(dir, rec)
 		}
 		invisible(rec)

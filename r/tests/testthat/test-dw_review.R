@@ -18,14 +18,14 @@ local_review_project <- function(review_dir = "review", env = parent.frame()) {
 	local_state(dw_mode = "reviewer", teamsWrkData = sandbox, teamsWrkDataCanonical = canon, .frame = env)
 	withr::local_options(dw.verbose = FALSE, dw.debug = FALSE, .local_envir = env)
 	withr::local_envvar(USERNAME = "bob", .local_envir = env)
-	had <- vapply(c("projectFolder", "dw_review_dir"), exists, logical(1), envir = globalenv(), inherits = FALSE)
+	had <- vapply(c("projectFolder", "dw_records_dir"), exists, logical(1), envir = globalenv(), inherits = FALSE)
 	old <- mget(names(had)[had], envir = globalenv())
 	withr::defer({
 		rm(list = intersect(names(had), ls(globalenv(), all.names = TRUE)), envir = globalenv())
 		for (n in names(old)) assign(n, old[[n]], envir = globalenv())
 	}, envir = env)
 	assign("projectFolder", root, envir = globalenv())
-	if (!is.null(review_dir)) assign("dw_review_dir", review_dir, envir = globalenv())
+	if (!is.null(review_dir)) assign("dw_records_dir", review_dir, envir = globalenv())
 	list(root = root, sandbox = sandbox, canon = canon, review = file.path(root, "review"))
 }
 
@@ -46,7 +46,7 @@ deposit <- function(p, x, rel, isid = KEYS, user = "alice") {
 	invisible(dest)
 }
 save_as_reviewer <- function(p, x, rel, ...) suppressMessages(dw_save(x, file.path(p$sandbox, rel), ...))
-review_of <- function(p, folder) yaml::read_yaml(file.path(p$review, paste0(folder, ".yml")))
+review_of <- function(p, folder) yaml::read_yaml(file.path(p$review, folder, "review.yml"))
 sha <- function(f) digest::digest(file = f, algo = "sha256")
 
 test_that("the same file as the deposit: same, with the producer and the reviewer", {
@@ -68,7 +68,7 @@ test_that("the same file as the deposit: same, with the producer and the reviewe
 
 	# the file, line by line: no date, no path
 	sh <- e$deposited$sha256
-	expect_identical(readLines(file.path(p$review, "gn.yml")), c(
+	expect_identical(readLines(file.path(p$review, "gn", "review.yml")), c(
 		"# Review of gn: does a reviewer's run give the deposited files?",
 		"# Written by dw_save() in reviewer mode, one entry per file it wrote. Do not edit.",
 		"verdict: reproduces",
@@ -81,15 +81,15 @@ test_that("the same file as the deposit: same, with the producer and the reviewe
 		sprintf("    reviewed: {sha256: \"%s\", rows: 3}", sh),
 		"not_rerun: []"))
 	# LF line ends, whatever the system
-	bytes <- readBin(file.path(p$review, "gn.yml"), "raw", n = 1e5)
+	bytes <- readBin(file.path(p$review, "gn", "review.yml"), "raw", n = 1e5)
 	expect_false(any(bytes == as.raw(13L)))
 
 	# a rerun with the same result leaves the file as it was
 	before <- bytes
-	Sys.setFileTime(file.path(p$review, "gn.yml"), as.POSIXct("2020-01-01 00:00:00", tz = "UTC"))
+	Sys.setFileTime(file.path(p$review, "gn", "review.yml"), as.POSIXct("2020-01-01 00:00:00", tz = "UTC"))
 	save_as_reviewer(p, DF, "gn/a.csv", isid = KEYS)
-	expect_identical(readBin(file.path(p$review, "gn.yml"), "raw", n = 1e5), before)
-	expect_lt(as.numeric(file.mtime(file.path(p$review, "gn.yml"))), as.numeric(as.POSIXct("2021-01-01", tz = "UTC")))
+	expect_identical(readBin(file.path(p$review, "gn", "review.yml"), "raw", n = 1e5), before)
+	expect_lt(as.numeric(file.mtime(file.path(p$review, "gn", "review.yml"))), as.numeric(as.POSIXct("2021-01-01", tz = "UTC")))
 })
 
 test_that("other bytes, same rows: same rows; other rows: differs, with the counts", {
@@ -142,7 +142,7 @@ test_that("a file that is not in the deposit, and deposited files that were not 
 	y <- review_of(p, "gn")
 	expect_identical(y$verdict, "incomplete")
 	expect_identical(y$not_rerun, "sub/b.csv")
-	expect_false(file.exists(file.path(p$review, "other.yml")))
+	expect_false(file.exists(file.path(p$review, "other", "review.yml")))
 
 	# a new file, never deposited
 	save_as_reviewer(p, DF, "gn/new.csv", isid = KEYS)
@@ -219,8 +219,8 @@ test_that("when there is no check, and no review file", {
 	save_as_reviewer(p, DF, "gn/a.csv", isid = KEYS, review = FALSE)
 	expect_false(dir.exists(p$review))
 
-	# the profile sets no dw_review_dir: the check is made and said, no file is written
-	rm("dw_review_dir", envir = globalenv())
+	# the profile sets no dw_records_dir: the check is made and said, no file is written
+	rm("dw_records_dir", envir = globalenv())
 	withr::local_options(dw.verbose = TRUE)
 	msgs <- testthat::capture_messages(dw_save(DF, file.path(p$sandbox, "gn", "a.csv"), isid = KEYS))
 	expect_match(msgs, "review: gn/a.csv is the same as the deposit", fixed = TRUE, all = FALSE)
@@ -230,7 +230,7 @@ test_that("when there is no check, and no review file", {
 	raw <- file.path(p$root, "rawsandbox"); rawc <- file.path(p$root, "rawdeposit")
 	dir.create(raw); dir.create(rawc)
 	local_state(teamsRawData = raw, teamsRawDataCanonical = rawc)
-	assign("dw_review_dir", "review", envir = globalenv())
+	assign("dw_records_dir", "review", envir = globalenv())
 	msgs <- testthat::capture_messages(dw_save(DF, file.path(raw, "src", "r.csv"), isid = KEYS))
 	expect_match(msgs, "review: src/r.csv is not in the deposit", fixed = TRUE, all = FALSE)
 	expect_false(dir.exists(p$review))
@@ -250,28 +250,28 @@ test_that("a setting that is wrong, or a check that fails, never undoes the save
 	p <- local_review_project()
 	deposit(p, DF, "gn/a.csv")
 	for (bad in list(c("a", "b"), "", NA_character_, 3)) {
-		assign("dw_review_dir", bad, envir = globalenv())
+		assign("dw_records_dir", bad, envir = globalenv())
 		unlink(file.path(p$sandbox, "gn"), recursive = TRUE)
 		expect_warning(save_as_reviewer(p, DF, "gn/a.csv", isid = KEYS),
-		               "`dw_review_dir` in the project profile must be one folder name; no review file was written")
+		               "`dw_records_dir` in the project profile must be one folder name; no review file was written")
 		expect_true(file.exists(file.path(p$sandbox, "gn", "a.csv")))
 	}
 	# a relative folder without projectFolder
-	assign("dw_review_dir", "review", envir = globalenv())
+	assign("dw_records_dir", "review", envir = globalenv())
 	rm("projectFolder", envir = globalenv())
 	expect_warning(save_as_reviewer(p, DF, "gn/a.csv", isid = KEYS), "`projectFolder` is not set; no review file was written")
 	expect_false(dir.exists(p$review))
 
 	# an absolute folder is used as it is
 	abs <- file.path(p$root, "elsewhere", "reviews")
-	assign("dw_review_dir", abs, envir = globalenv())
+	assign("dw_records_dir", abs, envir = globalenv())
 	save_as_reviewer(p, DF, "gn/a.csv", isid = KEYS)
-	expect_true(file.exists(file.path(abs, "gn.yml")))
+	expect_true(file.exists(file.path(abs, "gn", "review.yml")))
 
 	# a review file that cannot be read is rewritten from this check
-	writeLines(c("files:", "  - not", "  - a map"), file.path(abs, "gn.yml"))
+	writeLines(c("files:", "  - not", "  - a map"), file.path(abs, "gn", "review.yml"))
 	save_as_reviewer(p, DF, "gn/a.csv", isid = KEYS)
-	expect_identical(yaml::read_yaml(file.path(abs, "gn.yml"))$files[["a.csv"]]$status, "same")
+	expect_identical(yaml::read_yaml(file.path(abs, "gn", "review.yml"))$files[["a.csv"]]$status, "same")
 
 	# the check itself fails: a warning, and the file is there
 	testthat::local_mocked_bindings(.dw_review_check = function(...) stop("boom"))

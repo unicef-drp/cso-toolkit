@@ -104,7 +104,7 @@ Default `FALSE`. Ignored in single-producer projects.}
 \item{review}{Logical. Reviewer mode only. `TRUE` (the default) checks
 the file just written against the deposited file of the same place,
 says the result in one line and, when the project profile sets
-`dw_review_dir`, writes it into that folder's review file (see the
+`dw_records_dir`, writes it into that folder's review file (see the
 section "The reviewer's check"). `FALSE` skips the check. Ignored in
 producer mode, where the file written is the deposit.}
 
@@ -139,9 +139,9 @@ compared by key (`isid`, or the key columns of the deposit's record)
 with [dw_compare()], when both files are at most
 `getOption("dw.review_compare_max", 200 * 1024^2)` bytes.
 
-When the project profile sets `dw_review_dir` (a folder; a relative path
+When the project profile sets `dw_records_dir` (a folder; a relative path
 is taken from `projectFolder`), the result is also written into
-`<dw_review_dir>/<folder>.yml`, one file per folder of the working data
+`<dw_records_dir>/<folder>/review.yml`, one file per folder of the working data
 and one entry per file: its status, the producer (from the deposit's
 record), the reviewer (the user of the session), the two checksums and
 row counts, and the rows added, removed and changed when they were

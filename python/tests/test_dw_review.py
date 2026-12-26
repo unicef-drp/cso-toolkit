@@ -63,7 +63,7 @@ class Project:
         return m.dw_save(x, str(self.sandbox / rel), **kwargs)
 
     def of(self, folder: str, dir_: Path = None) -> dict:
-        return yaml.safe_load(((dir_ or self.review) / f"{folder}.yml").read_text(encoding="utf-8"))
+        return yaml.safe_load(((dir_ or self.review) / folder / "review.yml").read_text(encoding="utf-8"))
 
 
 @pytest.fixture
@@ -72,7 +72,7 @@ def p(tmp_path, monkeypatch):
     monkeypatch.setenv("USERNAME", "bob")
     _state.configure(dw_mode="reviewer", teamsWrkData=str(project.sandbox),
                      teamsWrkDataCanonical=str(project.canon), rootFolder=str(tmp_path),
-                     dw_review_dir="review", dw_verbose=False, dw_debug=False)
+                     dw_records_dir="review", dw_verbose=False, dw_debug=False)
     return project
 
 
@@ -98,7 +98,7 @@ def test_same_file_names_the_producer_and_the_reviewer(p):
 
     # the file, byte for byte: no date, no path, LF line ends
     sh = e["deposited"]["sha256"]
-    file = p.review / "gn.yml"
+    file = p.review / "gn" / "review.yml"
     before = file.read_bytes()
     assert before == "\n".join([
         "# Review of gn: does a reviewer's run give the deposited files?",
@@ -168,7 +168,7 @@ def test_not_deposited_and_deposited_files_that_were_not_rerun(p):
     y = p.of("gn")
     assert y["verdict"] == "incomplete"
     assert y["not_rerun"] == ["sub/b.csv"]
-    assert not (p.review / "other.yml").exists()
+    assert not (p.review / "other" / "review.yml").exists()
 
     # a new file, never deposited
     p.save(DF, "gn/new.csv", isid=KEYS)
@@ -246,8 +246,8 @@ def test_when_there_is_no_check_and_no_review_file(p, capsys):
     p.save(DF, "gn/a.csv", isid=KEYS, review=False)
     assert not p.review.exists()
 
-    # the session sets no dw_review_dir: the check is made and said, no file is written
-    _state.configure(dw_review_dir=None, dw_verbose=True)
+    # the session sets no dw_records_dir: the check is made and said, no file is written
+    _state.configure(dw_records_dir=None, dw_verbose=True)
     capsys.readouterr()
     p.save(DF, "gn/a.csv", isid=KEYS)
     assert "review: gn/a.csv is the same as the deposit" in capsys.readouterr().out
@@ -257,7 +257,7 @@ def test_when_there_is_no_check_and_no_review_file(p, capsys):
     raw, rawc = p.root / "rawsandbox", p.root / "rawdeposit"
     raw.mkdir()
     rawc.mkdir()
-    _state.configure(teamsRawData=str(raw), teamsRawDataCanonical=str(rawc), dw_review_dir="review")
+    _state.configure(teamsRawData=str(raw), teamsRawDataCanonical=str(rawc), dw_records_dir="review")
     m.dw_save(DF, str(raw / "src" / "r.csv"), isid=KEYS)
     assert "review: src/r.csv is not in the deposit" in capsys.readouterr().out
     assert not p.review.exists()
@@ -276,28 +276,28 @@ def test_when_there_is_no_check_and_no_review_file(p, capsys):
 def test_a_wrong_setting_or_a_failing_check_never_undoes_the_save(p, monkeypatch):
     p.deposit(DF, "gn/a.csv")
     for bad in (["a", "b"], "", "  ", 3):
-        _state.configure(dw_review_dir=bad)
+        _state.configure(dw_records_dir=bad)
         shutil.rmtree(p.sandbox / "gn", ignore_errors=True)
-        with pytest.warns(UserWarning, match="`dw_review_dir` must be one folder name; no review file was written"):
+        with pytest.warns(UserWarning, match="`dw_records_dir` must be one folder name; no review file was written"):
             p.save(DF, "gn/a.csv", isid=KEYS)
         assert (p.sandbox / "gn" / "a.csv").exists()
 
     # a relative folder without rootFolder
-    _state.configure(dw_review_dir="review", rootFolder=None)
+    _state.configure(dw_records_dir="review", rootFolder=None)
     with pytest.warns(UserWarning, match="`rootFolder` is not set; no review file was written"):
         p.save(DF, "gn/a.csv", isid=KEYS)
     assert not p.review.exists()
 
     # an absolute folder is used as it is
     abs_ = p.root / "elsewhere" / "reviews"
-    _state.configure(dw_review_dir=str(abs_))
+    _state.configure(dw_records_dir=str(abs_))
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         p.save(DF, "gn/a.csv", isid=KEYS)
-    assert (abs_ / "gn.yml").exists()
+    assert (abs_ / "gn" / "review.yml").exists()
 
     # a review file that cannot be read is rewritten from this check
-    (abs_ / "gn.yml").write_text("files:\n  - not\n  - a map\n", encoding="utf-8")
+    (abs_ / "gn" / "review.yml").write_text("files:\n  - not\n  - a map\n", encoding="utf-8")
     p.save(DF, "gn/a.csv", isid=KEYS)
     assert p.of("gn", abs_)["files"]["a.csv"]["status"] == "same"
 

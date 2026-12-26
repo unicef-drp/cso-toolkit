@@ -151,10 +151,11 @@ dw_debug: Optional[bool] = None
 #: default release.  Mirrors R's ``dw.grouping_ref`` option.
 dw_grouping_ref: Optional[str] = None
 
-#: Folder for the review files a reviewer's ``dw_save()`` keeps, one per
-#: folder of the working data; ``None`` means none is written.  A relative
-#: folder is under ``rootFolder``.  Mirrors R's ``dw_review_dir``.
-dw_review_dir: Optional[str] = None
+#: Folder for the project's records.  A reviewer's ``dw_save()`` keeps a
+#: review file there, ``<folder>/review.yml``, one per folder of the working
+#: data; ``None`` means none is written.  A relative folder is under
+#: ``rootFolder``.  Mirrors R's ``dw_records_dir``.
+dw_records_dir: Optional[str] = None
 
 #: Largest deposited file, in bytes, that the reviewer's check hashes when
 #: the deposit has no provenance record of it; ``None`` means 1 GiB.
@@ -182,7 +183,7 @@ _PUBLIC_KEYS = (
     "rootFolder", "dw_collaboration_model", "dw_project_file",
     "dw_session_start",
     "dw_verbose", "dw_debug", "dw_grouping_ref",
-    "dw_review_dir", "dw_review_hash_max", "dw_review_compare_max",
+    "dw_records_dir", "dw_review_hash_max", "dw_review_compare_max",
 )
 
 
@@ -258,8 +259,9 @@ def configure(**kwargs: Any) -> None:
                                                       ``dw_groupings()``
                                                       reads (``None``: the
                                                       default release).
-    ``dw_review_dir``            ``str``              Folder for the review
-                                                      files of a reviewer's
+    ``dw_records_dir``           ``str``              Folder for records:
+                                                      the review files of a
+                                                      reviewer's
                                                       ``dw_save()``
                                                       (``None``: none).
     ``dw_review_hash_max``       ``float``            Largest deposited
