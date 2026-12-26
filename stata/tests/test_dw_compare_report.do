@@ -5,16 +5,16 @@
 * python/tests/test_dw_compare_report.py. The expected text is a shared
 * fixture (conformance/fixtures/expected/compare_report.md), so the three
 * languages are held to the same bytes.
-*  1. the report is the expected text, byte for byte
-*  2. the counts returned add up to those of the report
-*  3. without unitvar(): the counts, the columns and the sizes only
-*  4. without baseunits(): every unit in one level
-*  5. no difference: a report that says so
-*  6. maxlines() cuts a table and says so
-*  7. a unit with a bar cannot break a table
-*  8. with -diagnose-, the profile goes beside the report
-*  9. settings that cannot work are refused, with the fix
-* 10. the data in memory is kept
+*  REGR-01: the report is the expected text, byte for byte
+*  DET-01: the counts returned add up to those of the report
+*  META-01: without unitvar(): the counts, the columns and the sizes only
+*  META-02: without baseunits(): every unit in one level
+*  META-03: no difference: a report that says so
+*  META-04: maxlines() cuts a table and says so
+*  EDGE-01: a unit with a bar cannot break a table
+*  META-05: with -diagnose-, the profile goes beside the report
+*  ERR-01: settings that cannot work are refused, with the fix
+*  DET-02: the data in memory is kept
 *
 * A local gate (no Stata runner in CI, #133). From the repository root:
 *     do stata/tests/test_dw_compare_report.do
@@ -73,9 +73,9 @@ end
 local full unitvar(REF_AREA) baseunits(AAA BBB CCC DDD) groupvar(INDICATOR) levelnames(countries aggregates)
 local both current("`d'/current.dta") reference("`d'/reference.dta") idvars(REF_AREA INDICATOR TIME_PERIOD)
 
-* 1. the report is the expected text, byte for byte
+* REGR-01. the report is the expected text, byte for byte
 dw_compare, `both' tol(1e-5) label(compare_report) report("`d'/full.md") `full'
-* 2. the counts returned are those of the report
+* DET-01. the counts returned are those of the report
 assert r(n_ref) == 16 & r(n_cur) == 17 & r(n_added) == 5 & r(n_removed) == 4
 assert r(n_changed_rows) == 7 & r(n_common) - r(n_changed_rows) == 5
 mata: st_local("same", strofreal(_bytes(st_local("d") + "/full.md") == _bytes(st_local("expected"))))
@@ -91,7 +91,7 @@ _has_line `"`md'"' "| REG_ONE | changed | 3 | 4.00% | 10.0% |"
 _has_line `"`md'"' "| 10% and over | 2 |"
 _has_line `"`md'"' "| Not measured (the reference is 0 or not a number) | 1 |"
 
-* 3. without unitvar(): the counts, the columns and the sizes only
+* META-01. without unitvar(): the counts, the columns and the sizes only
 dw_compare, `both' tol(1e-5) label(compare_report) report("`d'/plain.md")
 _report_lines "`d'/plain.md"
 local md `"`r(md)'"'
@@ -101,7 +101,7 @@ _has_line `"`md'"' "## Columns that differ"
 assert strpos(`"`md'"', "## Units that differ") == 0
 assert strpos(`"`md'"', "Unit column") == 0 & strpos(`"`md'"', "## Levels") == 0
 
-* 4. without baseunits(): every unit in one level
+* META-02. without baseunits(): every unit in one level
 dw_compare, `both' tol(1e-5) report("`d'/units.md") unitvar(REF_AREA)
 _report_lines "`d'/units.md"
 local md `"`r(md)'"'
@@ -109,7 +109,7 @@ _has_line `"`md'"' "## Units that differ"
 _has_line `"`md'"' "Units with a row that differs: 8 of 8."
 assert strpos(`"`md'"', "## Levels") == 0 & strpos(`"`md'"', "### ") == 0
 
-* 5. no difference: a report that says so
+* META-03. no difference: a report that says so
 quietly copy "`d'/reference.dta" "`d'/reference_copy.dta"
 dw_compare, current("`d'/reference_copy.dta") reference("`d'/reference.dta") ///
     idvars(REF_AREA INDICATOR TIME_PERIOD) report("`d'/none.md") unitvar(REF_AREA)
@@ -121,7 +121,7 @@ _has_line `"`md'"' "No row of the units differs (6 units)."
 _has_line `"`md'"' "- Columns compared as numbers, with a tolerance of 0.00000001: BTOBS_VALUEBT"
 assert strpos(`"`md'"', "## Size of the changes") == 0
 
-* 6. maxlines() cuts a table and says so
+* META-04. maxlines() cuts a table and says so
 dw_compare, `both' tol(1e-5) report("`d'/cut.md") `full' maxlines(2)
 _report_lines "`d'/cut.md"
 local md `"`r(md)'"'
@@ -129,7 +129,7 @@ _has_line `"`md'"' "The first 2 of 6 lines."
 _has_line `"`md'"' "The first 2 of 7 lines."
 assert strpos(`"`md'"', "| REG_TWO | changed | 2 |") == 0
 
-* 7. a unit with a bar cannot break a table
+* EDGE-01. a unit with a bar cannot break a table
 clear
 input str3 K double V
 "a|b" 1
@@ -145,7 +145,7 @@ assert "`found'" == "1"
 mata: st_local("found", strofreal(any(cat(st_local("d") + "/bar.md") :== "| c d | changed | 1 | 50.0% | 50.0% |")))
 assert "`found'" == "1"
 
-* 8. with -diagnose-, the profile goes beside the report, which stays the same
+* META-05. with -diagnose-, the profile goes beside the report, which stays the same
 dw_compare, `both' tol(1e-5) label(compare_report) report("`d'/diag.md") `full' diagnose
 local nl = r(diag_nlines)
 mata: st_local("same", strofreal(_bytes(st_local("d") + "/diag.md") == _bytes(st_local("expected"))))
@@ -154,48 +154,48 @@ confirm file "`d'/diag_profile.txt"
 mata: st_local("n", strofreal(rows(cat(st_local("d") + "/diag_profile.txt"))))
 assert `n' == `nl' & `n' > 0
 
-* 9. settings that cannot work are refused, with the fix
-*    a. the unit is not an id variable
+* ERR-01. settings that cannot work are refused, with the fix
+* ERR-01a. the unit is not an id variable
 _run "`lf'" dw_compare, `both' report("`d'/bad.md") unitvar(OBS_VALUE)
 assert r(rc) == 198
 _log_has "`lf'" "[cso_toolkit.dw_compare] unitvar() must be one of the idvars()"
 assert "`r(found)'" == "1"
-*    b. base units without a unit variable
+* ERR-01b. base units without a unit variable
 _run "`lf'" dw_compare, `both' report("`d'/bad.md") baseunits(AAA)
 assert r(rc) == 198
 _log_has "`lf'" "[cso_toolkit.dw_compare] baseunits() and groupvar() need unitvar()."
 assert "`r(found)'" == "1"
-*    c. the breakdown is the unit
+* ERR-01c. the breakdown is the unit
 _run "`lf'" dw_compare, `both' report("`d'/bad.md") unitvar(REF_AREA) groupvar(REF_AREA)
 assert r(rc) == 198
 _log_has "`lf'" "[cso_toolkit.dw_compare] groupvar() is the same variable as unitvar()."
 assert "`r(found)'" == "1"
-*    d. two level names that are the same, and one alone
+* ERR-01d. two level names that are the same, and one alone
 _run "`lf'" dw_compare, `both' report("`d'/bad.md") unitvar(REF_AREA) levelnames(a a)
 assert r(rc) == 198
 _log_has "`lf'" "[cso_toolkit.dw_compare] levelnames() must be two different names."
 assert "`r(found)'" == "1"
 capture dw_compare, `both' report("`d'/bad.md") unitvar(REF_AREA) levelnames(a)
 assert _rc == 198
-*    e. no line to show
+* ERR-01e. no line to show
 _run "`lf'" dw_compare, `both' report("`d'/bad.md") unitvar(REF_AREA) maxlines(0)
 assert r(rc) == 198
 _log_has "`lf'" "[cso_toolkit.dw_compare] maxlines() must be 1 or more; it was 0."
 assert "`r(found)'" == "1"
-*    f. settings of the report without the report
+* ERR-01f. settings of the report without the report
 _run "`lf'" dw_compare, `both' unitvar(REF_AREA)
 assert r(rc) == 198
 _log_has "`lf'" "describe the report, and report() was not given."
 assert "`r(found)'" == "1"
 capture confirm file "`d'/bad.md"
 assert _rc == 601
-*    g. a folder that does not exist: refused before the files are read
+* ERR-01g. a folder that does not exist: refused before the files are read
 _run "`lf'" dw_compare, `both' report("`d'/no_such_folder/x.md")
 assert r(rc) == 601
 _log_has "`lf'" "[cso_toolkit.dw_compare] The folder of report() does not exist"
 assert "`r(found)'" == "1"
 
-* 10. the data in memory is kept, after a report and after a refusal
+* DET-02. the data in memory is kept, after a report and after a refusal
 clear
 quietly set obs 2
 gen keepme = _n

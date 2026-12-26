@@ -1,0 +1,122 @@
+
+==============================================================================
+Test Run:  26 Dec 2026
+Started:   21:10:48
+Ended:     21:15:47
+Duration:  4m 59s
+Branch:    feat/stata-qa-protocol
+Commit:    ef1409707ef0f0e6d71f5735c64934d03e3ac0c2
+Dirty:     no
+Version:   0.19.4
+Stata:     17 MP (Windows)
+Suites:    24 run, 24 green, 0 red
+Asserts:   1005
+  - collab_guards passed 87 asserts 34s
+  - config_user_block passed 20 asserts 4s
+  - cso_toolkit_vendoring passed 43 asserts 40s
+  - dw_api_cache passed 22 asserts 4s
+  - dw_api_fetch_publish passed 54 asserts 5s
+  - dw_compare passed 70 asserts 3s
+  - dw_compare_report passed 33 asserts 3s
+  - dw_deposit passed 37 asserts 24s
+  - dw_map_drive passed 7 asserts 2s
+  - dw_provenance passed 75 asserts 6s
+  - dw_require_no_api passed 13 asserts 2s
+  - dw_review passed 40 asserts 25s
+  - dw_review_reports passed 49 asserts 4s
+  - dw_save_contract passed 25 asserts 6s
+  - dw_set_collaboration passed 28 asserts 2s
+  - dw_use_guards passed 41 asserts 2s
+  - examples passed 69 asserts 48s
+  - indent_guard passed 4 asserts 2s
+  - native_helpers passed 126 asserts 34s
+  - project_scaffold passed 55 asserts 22s
+  - reviewer_guard passed 2 asserts 3s
+  - stata_aggregation passed 48 asserts 8s
+  - stata_core passed 53 asserts 7s
+  - use_cases passed 4 asserts 9s
+Result:    GATE GREEN
+Logs:      stata/qa/logs/test_<suite>.log
+==============================================================================
+
+==============================================================================
+Test Run:  26 Dec 2026
+Started:   21:16:28
+Ended:     21:21:55
+Duration:  5m 27s
+Branch:    feat/stata-qa-protocol
+Commit:    46f33baca62a1bb82cf5c127abd1cc757fdec0da
+Dirty:     no
+Version:   0.19.4
+Stata:     17 MP (Windows)
+Suites:    24 run, 24 green, 0 red
+Asserts:   1005
+  - collab_guards              passed      87 asserts      39s
+  - config_user_block          passed      20 asserts      4s
+  - cso_toolkit_vendoring      passed      43 asserts      71s
+  - dw_api_cache               passed      22 asserts      5s
+  - dw_api_fetch_publish       passed      54 asserts      5s
+  - dw_compare                 passed      70 asserts      3s
+  - dw_compare_report          passed      33 asserts      4s
+  - dw_deposit                 passed      37 asserts      23s
+  - dw_map_drive               passed      7 asserts       3s
+  - dw_provenance              passed      75 asserts      6s
+  - dw_require_no_api          passed      13 asserts      2s
+  - dw_review                  passed      40 asserts      23s
+  - dw_review_reports          passed      49 asserts      3s
+  - dw_save_contract           passed      25 asserts      7s
+  - dw_set_collaboration       passed      28 asserts      3s
+  - dw_use_guards              passed      41 asserts      2s
+  - examples                   passed      69 asserts      41s
+  - indent_guard               passed      4 asserts       2s
+  - native_helpers             passed      126 asserts     34s
+  - project_scaffold           passed      55 asserts      20s
+  - reviewer_guard             passed      2 asserts       2s
+  - stata_aggregation          passed      48 asserts      11s
+  - stata_core                 passed      53 asserts      6s
+  - use_cases                  passed      4 asserts       8s
+Result:    GATE GREEN
+Logs:      stata/qa/logs/test_<suite>.log
+==============================================================================
+
+==============================================================================
+Test Run:  26 Dec 2026
+Started:   21:49:38
+Ended:     21:53:42
+Duration:  4m 4s
+Branch:    feat/stata-qa-protocol
+Commit:    a8a43e9aac568df14a1890d410688d29a9e18255
+Dirty:     no
+Version:   0.19.4
+Stata:     17 MP (Windows)
+Suites:    24 run, 24 green, 0 red
+Checks:    245 of 245
+Families:  ENV 4, SMOKE 1, DET 61, REGR 1, ERR 69, EDGE 19, DATA 6, TRANS 6, META 23, DISC 2, SYNC 9, INT 5, DOC 38, XPLAT 1
+Asserts:   1005
+  - collab_guards              passed      14 checks   87 asserts    27s
+  - config_user_block          passed      9 checks    20 asserts    4s
+  - cso_toolkit_vendoring      passed      10 checks   43 asserts    35s
+  - dw_api_cache               passed      5 checks    22 asserts    4s
+  - dw_api_fetch_publish       passed      10 checks   54 asserts    5s
+  - dw_compare                 passed      20 checks   70 asserts    3s
+  - dw_compare_report          passed      17 checks   33 asserts    3s
+  - dw_deposit                 passed      8 checks    37 asserts    21s
+  - dw_map_drive               passed      3 checks    7 asserts     2s
+  - dw_provenance              passed      7 checks    75 asserts    5s
+  - dw_require_no_api          passed      4 checks    13 asserts    1s
+  - dw_review                  passed      9 checks    40 asserts    21s
+  - dw_review_reports          passed      8 checks    49 asserts    2s
+  - dw_save_contract           passed      10 checks   25 asserts    5s
+  - dw_set_collaboration       passed      5 checks    28 asserts    1s
+  - dw_use_guards              passed      15 checks   41 asserts    1s
+  - examples                   passed      37 checks   69 asserts    31s
+  - indent_guard               passed      1 checks    4 asserts     1s
+  - native_helpers             passed      6 checks    126 asserts   29s
+  - project_scaffold           passed      12 checks   55 asserts    16s
+  - reviewer_guard             passed      9 checks    2 asserts     2s
+  - stata_aggregation          passed      12 checks   48 asserts    9s
+  - stata_core                 passed      13 checks   53 asserts    5s
+  - use_cases                  passed      1 checks    4 asserts     8s
+Result:    GATE GREEN
+Logs:      stata/qa/logs/test_<suite>.log
+==============================================================================

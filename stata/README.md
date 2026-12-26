@@ -237,11 +237,23 @@ and `dw_load_config.ado` are cso-toolkit-native (no upstream port). The
 
 ## Testing
 
-The suites are the 22 [`tests/test_*.do`](tests/) files, one per area,
+The suites are the [`tests/test_*.do`](tests/) files, one per area,
 from the `dw_save` contract and its guards to aggregation, vendoring,
 scaffolding and the worked examples. A suite stops at its first failed
 `assert`. Each ends with the line `global cert_suite_done 1`, which
 shows that it ran to the end.
+
+To run them all from Stata, from the repository root:
+
+```stata
+do stata/qa/run_tests.do          // every suite; appends qa/test_history.txt
+do stata/qa/run_tests.do LIST     // the suites and what each asks
+```
+
+Each suite runs in a batch Stata of its own, and a full run adds one
+stanza to [`qa/test_history.txt`](qa/test_history.txt). The protocol for
+a change and for a release is in [`qa/`](qa/): `README.md`,
+`TESTING_GUIDE.md` and `test_protocol.md`.
 
 GitHub's runners have no Stata licence, so the suites do not run in CI.
 `sh tools/certify`, on a computer with Stata, runs every suite in its
@@ -252,7 +264,8 @@ See [How the three languages stay in step](../book/chapters/parity.qmd).
 To run one suite by hand, from the repository root:
 
 ```stata
-do stata/tests/test_dw_compare.do
+do stata/qa/run_tests.do dw_compare     // in a Stata of its own, with a verdict
+do stata/tests/test_dw_compare.do       // in this session, line by line
 ```
 
 [`field_check/`](field_check/) is not a suite. It holds one do-file that

@@ -20,6 +20,7 @@ local stamp = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%1
 local d = regexr("`d'", "/$", "") + "/cso_use_cases_`stamp'"
 mkdir "`d'"
 
+* DOC-01. each use case in examples/ that has a stata.do runs, and every step it reports has the value of expected.csv
 local cases : dir "`repo'/examples" dirs "*"
 local ran 0
 foreach case of local cases {

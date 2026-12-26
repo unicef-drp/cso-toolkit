@@ -29,7 +29,7 @@ local d = regexr("`d'", "/$", "") + "/cso_save_contract_`stamp'"
 capture mkdir "`d'"
 local lf "`d'/run.log"
 
-* 1. duplicated ids: r(459), the envelope, no file and no sidecar
+* ERR-01. duplicated ids: r(459), the envelope, no file and no sidecar
 clear
 quietly set obs 3
 gen id = cond(_n == 3, 2, _n)
@@ -49,7 +49,7 @@ assert _rc == 601
 capture confirm file "`d'/dupids.dta.provenance.json"
 assert _rc == 601
 
-* 2. two observations with the same missing id are duplicates: the same
+* ERR-02. two observations with the same missing id are duplicates: the same
 replace id = . in 2/3
 _run "`lf'" dw_save, filename(dupids) path("`d'") idvars(id) overwrite
 assert r(rc) == 459
@@ -58,7 +58,7 @@ assert _rc == 601
 capture confirm file "`d'/dupids.dta.provenance.json"
 assert _rc == 601
 
-* 2a. one missing id is accepted, as R and Python accept it, without
+* EDGE-01. one missing id is accepted, as R and Python accept it, without
 *     -missok- (#512: -isid- refused it)
 replace id = 2 in 2
 _run "`lf'" dw_save, filename(onemiss) path("`d'") idvars(id) overwrite
@@ -66,14 +66,14 @@ assert r(rc) == 0
 confirm file "`d'/onemiss.dta"
 confirm file "`d'/onemiss.dta.provenance.json"
 
-* 2b. control: unique ids save the file and its sidecar
+* DET-01. control: unique ids save the file and its sidecar
 replace id = 3 in 3
 _run "`lf'" dw_save, filename(dupids) path("`d'") idvars(id) overwrite
 assert r(rc) == 0
 confirm file "`d'/dupids.dta"
 confirm file "`d'/dupids.dta.provenance.json"
 
-* 3. quotes, backslashes, a tab and a newline survive the sidecar's JSON
+* EDGE-02. quotes, backslashes, a tab and a newline survive the sidecar's JSON
 local tab = char(9)
 local nl  = char(10)
 local title   `"say "hi" to C:\data\x`tab'end"'
@@ -85,7 +85,7 @@ assert r(rc) == 0
 python: import json, sfi; L = sfi.Macro.getLocal; m = json.load(open(L("d") + "/escapes.dta.provenance.json", encoding="utf-8"))["metadata"]; sfi.Macro.setLocal("ok", "1" if (m["title"], m["sources"], m["note"]) == (L("title"), L("sources"), L("note")) else "0"); print(repr((m["title"], m["sources"], m["note"])))
 assert "`ok'" == "1"
 
-* 4. the file name: ".dta" is added once, and a three-letter name is kept
+* DET-02. the file name: ".dta" is added once, and a three-letter name is kept
 *    (it was cut to nothing, and filename(gdp) wrote <path>/.dta)
 foreach f in gdp gdp.dta abcd.dta {
     capture erase "`d'/`f'"
@@ -102,7 +102,7 @@ foreach f in gdp gdp.dta abcd.dta {
     assert _rc == 601
 }
 
-* 5. the sidecar's "isid": the id variables as a JSON array of names, as
+* META-01. the sidecar's "isid": the id variables as a JSON array of names, as
 *    R and Python write it; "idvars" and "datasignature" are kept. An
 *    abbreviated idvars() is expanded.
 clear
@@ -118,7 +118,7 @@ foreach spec in "id" "id wave" "i wa" {
     assert "`ok'" == "1"
 }
 
-* 6. idvars() with an -isid- option (missok) writes the file and its
+* DET-03. idvars() with an -isid- option (missok) writes the file and its
 *    sidecar: only the names before the comma are expanded, and that is done
 *    before anything is written (review of #319: -unab- ran after the save,
 *    so the option stopped dw_save with the .dta written and no sidecar).
@@ -131,7 +131,7 @@ confirm file "`d'/isid.dta"
 python: import json, sfi; L = sfi.Macro.getLocal; j = json.load(open(L("d") + "/isid.dta.provenance.json", encoding="utf-8")); sfi.Macro.setLocal("ok", "1" if j.get("isid") == ["id"] else "0"); print(repr(j.get("isid")))
 assert "`ok'" == "1"
 
-* 7. -sort- after the comma still sorts the saved file by the ids (#512)
+* DATA-01. -sort- after the comma still sorts the saved file by the ids (#512)
 clear
 quietly set obs 3
 gen id = 4 - _n
@@ -146,7 +146,7 @@ assert "`by'" == "id"
 assert id[1] == 1 & id[3] == 3
 restore
 
-* 8. any other option after the comma: r(198), the envelope, no file
+* ERR-03. any other option after the comma: r(198), the envelope, no file
 capture erase "`d'/badopt.dta"
 _run "`lf'" dw_save, filename(badopt) path("`d'") idvars(id, bogus) overwrite nosidecar
 assert r(rc) == 198

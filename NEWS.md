@@ -72,6 +72,24 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **The Stata suites have one entry point and a history** (Stata). From
+  the repository root, `do stata/qa/run_tests.do` runs every
+  `stata/tests/test_*.do`, each in a batch Stata of its own, and ends
+  with `GATE GREEN` or `GATE RED`; with a suite's name it runs that one,
+  with a family's code (`ERR`, `DET`, ...) the suites that hold checks
+  of that family, and with `LIST` it prints the suites, what each asks
+  and its checks. Every check of a suite now has a name, `FAMILY-NN`, on
+  a comment line that says what it asks; the families are the typology
+  of the author's other Stata packages (`stata/qa/TESTING_GUIDE.md`). A
+  suite with no name, a name twice or an unknown family stops the run,
+  and a failed suite is reported with the last name it reached. A full
+  run appends one stanza to `stata/qa/test_history.txt`: date, branch,
+  commit, the toolkit's version, Stata's, the checks by family, and a
+  line per suite, for red runs as well as green. The verdict follows the parity certificate's
+  rules (a result file written after the suite, return code 0 and the
+  suite's last line reached), and the certificate stays the gate of a
+  release. `stata/qa/` also holds `TESTING_GUIDE.md` and
+  `test_protocol.md`, the steps for a change and for a release.
 - **`dw_compare()` writes a detailed report of the differences** (R,
   Python, Stata). `report = TRUE` (Python `report=True`) adds `report`
   to the result: the counts, the columns that differ, and the changes of

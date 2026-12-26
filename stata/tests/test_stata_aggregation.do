@@ -92,6 +92,7 @@ end
 * Part 1. The options table
 *---------------------------------------------------------------------------
 
+* XPLAT-01. the options table shared with R and Python: each row gives the result, the refusal or the warning of the table
 local table "`repo'/conformance/fixtures/options/aggregation.json"
 local argnames "value weight by method global_ pop_coverage country_coverage total_population number_affected global_label coverage_threshold validate country_id start_year end_year country_col time_col new_weight total_countries"
 local nrun 0
@@ -342,6 +343,7 @@ assert `nrun' >= 39
 * Part 2. Edge cases the table does not set
 *---------------------------------------------------------------------------
 
+* TRANS-01. dw_generate_agg_footnote: the population coverage is rounded half to even
 * dw_generate_agg_footnote rounds half to even, and only an exact half
 foreach pair in "0.625 62" "0.375 38" "0.025 2" "0.015 2" "0.8 80" "0.874 87" "0.876 88" "0 0" {
     gettoken pc want : pair
@@ -349,6 +351,7 @@ foreach pair in "0.625 62" "0.375 38" "0.025 2" "0.015 2" "0.8 80" "0.874 87" "0
     assert strpos("`r(footnote)'", "(" + strtrim("`want'") + " % population coverage)")
 }
 
+* EDGE-01. dw_apply_time_window: a missing year, a year in text, a fraction of a year and the ends of the window
 * dw_apply_time_window: a missing year ranks last, a year in text, a fraction
 * of a year rounds down; the window is inclusive
 clear
@@ -369,6 +372,7 @@ assert _N == 1
 capture noisily dw_apply_time_window, startyear(2016) endyear(2020) countrycol(iso)
 assert _rc == 111
 
+* TRANS-02. dw_apply_time_window by(): the latest year of each series and the warnings returned (#456)
 * dw_apply_time_window by(): the latest year of each series, and one warning
 * that names each signal in r(warnings) (#456). Indicators X and Y, each
 * with its own latest year, and BBB's X by sex in 2017 and 2022.
@@ -415,6 +419,7 @@ assert _N == 1 & "`r(warnings)'" == ""
 use `tied', clear
 dw_apply_time_window, startyear(2015) endyear(2023) exemptions(ZZZ)
 assert _N == 2 & "`r(warnings)'" == "ties"
+* ERR-01. dw_apply_time_window by(): a variable that is not there stops with 111, the year with 198
 * by() refuses a variable that is not there, and the year
 use `series', clear
 capture noisily dw_apply_time_window, startyear(2015) endyear(2023) by(NOPE)
@@ -422,6 +427,7 @@ assert _rc == 111
 capture noisily dw_apply_time_window, startyear(2015) endyear(2023) by(INDICATOR TIME_PERIOD)
 assert _rc == 198
 
+* TRANS-03. dw_nestweight: a numeric stratum, a text value, an existing new weight replaced, the sort order kept
 * dw_nestweight: a numeric stratum; a text value; an existing new weight is replaced
 clear
 quietly set obs 4
@@ -438,6 +444,7 @@ local first = stratum[1]
 dw_nestweight answer, by(stratum) newweight(w2)
 assert stratum[1] == `first'
 
+* TRANS-04. dw_aggregate_data_v2: a numeric by(), two by() variables, the methods sum and proportion, the data kept after a stopped call
 * dw_aggregate_data_v2: a numeric by() becomes text with the world row, two
 * by() variables, methods sum and proportion by hand, a stopped call leaves
 * the data as they were
@@ -467,6 +474,7 @@ assert _rc == 198
 capture cf _all using `agg'
 assert _rc == 0
 
+* EDGE-02. dw_aggregate_data: no weight at all gives a missing coverage
 * dw_aggregate_data: no weight at all gives a missing coverage, not 0 (v1)
 clear
 quietly set obs 2
@@ -476,6 +484,7 @@ gen weight = .
 dw_aggregate_data, value(value) weight(weight) by(Region_Code) popcoverage
 assert missing(Pop_Covered[1]) & Aggregate[1] == 1.5
 
+* DATA-01. dw_groupings: a country with two UNICEF names warns and takes the first; is_latest is read loosely
 * dw_groupings: a release file whose bytes changed against its record stops;
 * a country with two UNICEF names warns and takes the first in byte order
 local ref = 40 * "e"
@@ -510,6 +519,7 @@ assert "`r(found)'" == "1"
 assert _N == 4
 assert REF_AREA_NAME[1] == "Alpha name" & GROUP_NAME[1] == "Region One"
 assert GROUP[3] == "R2"
+* ERR-02. dw_groupings: changed bytes and a default release with another hash stop with 459; a release not frozen stops with 601
 * the bytes change: refused, and the data stay
 file open `fh' using "`fz'/country_region.csv", write text append
 file write `fh' "True,G,R2,EEE,,," _n
@@ -535,6 +545,7 @@ global dw_mode ""
 global dw_frozen_root ""
 global dw_verbose "0"
 
+* TRANS-05. dw_aggregate_groupings, weight(population): the cached population is the weight, by country and year
 * dw_aggregate_groupings, weight(population): the cached World Bank
 * population from dw_pop, as in R and Python. A release with R1 = AAA BBB
 * and R2 = CCC; the cache is the fixture of the parity case pop_from_cache
@@ -619,6 +630,7 @@ drop TIME_PERIOD
 dw_aggregate_groupings, value(value) by(INDICATOR) ref(`pref')
 quietly levelsof value if REF_AREA == "R1", local(r1l)
 assert abs(`r1l' - 40/3) < 1e-9
+* ERR-03. dw_aggregate_groupings: a weight variable that is not there stops with 111
 * a weight variable that is not there stops with the envelope
 use `pin', clear
 _run "`d'/pop.log" dw_aggregate_groupings, value(value) weight(absent) ref(`pref')

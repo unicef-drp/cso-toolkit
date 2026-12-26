@@ -65,7 +65,7 @@ _mk 99 2 "`d'/wrk/f.dta"
 _mk 42 2 "`d'/can/wrk/f.dta"
 _mk 7  2 "`d'/z/wrk/f.dta"
 
-* 1. an invalid verify_z() stops with the envelope
+* ERR-01. an invalid verify_z() stops with the envelope
 global dw_mode "producer"
 _run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(bogus)
 assert r(rc) == 198
@@ -74,7 +74,7 @@ assert "`r(found)'" == "1"
 _log_has "`lf'" "Fix:"
 assert "`r(found)'" == "1"
 
-* 2. producer: the local copy first, then the canonical one
+* DET-01. producer: the local copy first, then the canonical one
 global dw_mode "producer"
 _run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
 assert r(rc) == 0 & "`r(resolution)'" == "literal"
@@ -85,11 +85,11 @@ _run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
 assert r(rc) == 0 & "`r(resolution)'" == "teams_canonical"
 assert v[1] == 42
 
-* 2b. -fallback_canonical- is the default, and can be given
+* DET-01b. -fallback_canonical- is the default, and can be given
 _run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off) fallback_canonical
 assert r(rc) == 0 & "`r(resolution)'" == "teams_canonical"
 
-* 2c. -nofallback_canonical- turns the fallback off
+* ERR-02. -nofallback_canonical- turns the fallback off
 clear
 _run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off) nofallback_canonical
 assert r(rc) == 601
@@ -97,31 +97,31 @@ assert _N == 0
 _log_has "`lf'" "[cso_toolkit.dw_use] File not found at literal path"
 assert "`r(found)'" == "1"
 
-* 2d. missing everywhere stops with the envelope
+* ERR-03. missing everywhere stops with the envelope
 _run "`lf'" dw_use, filename(none.dta) path("`d'/wrk") verify_z(off)
 assert r(rc) == 601
 _log_has "`lf'" "Fix:"
 assert "`r(found)'" == "1"
 
-* 3. reviewer: Teams canonical before a stale local copy
+* DET-02. reviewer: Teams canonical before a stale local copy
 global dw_mode "reviewer"
 _mk 99 2 "`d'/wrk/f.dta"
 _run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
 assert r(rc) == 0 & "`r(resolution)'" == "teams_canonical"
 assert v[1] == 42
 
-* 3b. a path already under the canonical root is read as it is
+* DET-02b. a path already under the canonical root is read as it is
 _run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk") verify_z(off)
 assert r(rc) == 0 & "`r(resolution)'" == "teams_canonical"
 assert v[1] == 42
 
-* 3c. no Teams copy: the Z: copy
+* DET-02c. no Teams copy: the Z: copy
 erase "`d'/can/wrk/f.dta"
 _run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
 assert r(rc) == 0 & "`r(resolution)'" == "z_mirror"
 assert v[1] == 7
 
-* 3d. neither: the local copy, with a note that provenance is broken
+* DET-02d. neither: the local copy, with a note that provenance is broken
 erase "`d'/z/wrk/f.dta"
 _run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
 assert r(rc) == 0 & "`r(resolution)'" == "local_fallback"
@@ -129,7 +129,7 @@ assert v[1] == 99
 _log_has "`lf'" "falling back to repo-local copy"
 assert "`r(found)'" == "1"
 
-* 3e. -nofallback_canonical- refuses the local copy too
+* ERR-04. -nofallback_canonical- refuses the local copy too
 clear
 _run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off) nofallback_canonical
 assert r(rc) == 601
@@ -137,7 +137,7 @@ assert _N == 0
 _log_has "`lf'" "falling back to repo-local copy"
 assert "`r(found)'" == "0"
 
-* 3f. missing everywhere stops with the envelope
+* ERR-05. missing everywhere stops with the envelope
 erase "`d'/wrk/f.dta"
 _run "`lf'" dw_use, filename(f.dta) path("`d'/wrk") verify_z(off)
 assert r(rc) == 601
@@ -146,7 +146,7 @@ assert "`r(found)'" == "1"
 _log_has "`lf'" "Fix:"
 assert "`r(found)'" == "1"
 
-* 4. cols() reads only the variables named
+* DET-03. cols() reads only the variables named
 _mk 42 2 "`d'/can/wrk/f.dta"
 _run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk") verify_z(off) cols(id)
 assert r(rc) == 0
@@ -154,7 +154,7 @@ confirm variable id
 capture confirm variable v
 assert _rc != 0
 
-* 5. the Z: check on a canonical read: never blocks, reports in r(z_status)
+* DET-04. the Z: check on a canonical read: never blocks, reports in r(z_status)
 copy "`d'/can/wrk/f.dta" "`d'/z/wrk/f.dta", replace
 _run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk")
 assert r(rc) == 0 & "`r(z_status)'" == "match_size"
@@ -169,7 +169,7 @@ assert "`r(found)'" == "1"
 _run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk") verify_z(off)
 assert r(rc) == 0 & "`r(z_status)'" == "skipped"
 
-* 5b. verify_z(sha256) compares the data, not the size
+* DET-04b. verify_z(sha256) compares the data, not the size
 _mk 7 2 "`d'/z/wrk/f.dta"
 _run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk")
 assert r(rc) == 0 & "`r(z_status)'" == "match_size"
@@ -180,7 +180,7 @@ copy "`d'/can/wrk/f.dta" "`d'/z/wrk/f.dta", replace
 _run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk") verify_z(sha256)
 assert r(rc) == 0 & "`r(z_status)'" == "match_sha256"
 
-* 5c. no Z: copy: reported, and the read completes
+* DET-04c. no Z: copy: reported, and the read completes
 erase "`d'/z/wrk/f.dta"
 _run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk")
 assert r(rc) == 0 & "`r(z_status)'" == "z_missing"
