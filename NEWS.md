@@ -222,6 +222,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   vendored folder is skipped as before. A WARN does not fail the run,
   so a repository that passed still passes. Running the Python and
   Stata auditors from the check is #569.
+- **The lintr job runs the local `lint` check, which now runs in an
+  unvendored repository** (templates; #571). The job in
+  `ci-r-tests.yml` called `lintr::lint_dir()` with its own exclusions
+  (`00_functions` written out, not `TOOLKIT_DIR`) and failed on any
+  lint, where `sh tools/check --only lint` only warns. It now runs
+  `Rscript --no-init-file tools/check.R --only lint`, so CI and the
+  local run cannot differ. The check itself stopped with "invalid 'file'
+  argument" whenever an excluded folder held nothing lintr would read,
+  as `TOOLKIT_DIR` does before any helper is vendored (lintr 3.4.0): it
+  now leaves such folders out of the exclusions.
 
 ## v0.19.4 (2026-12-25)
 

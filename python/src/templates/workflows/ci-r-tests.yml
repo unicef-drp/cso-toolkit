@@ -94,13 +94,11 @@ jobs:
         with:
           packages: any::lintr
 
-      # Vendored helpers are linted upstream, not here.
+      # The local check itself: it skips TOOLKIT_DIR (vendored helpers are
+      # linted upstream), renv and the test fixtures, and lints warn
+      # without failing, as `sh tools/check --only lint` does.
       - name: lintr
-        shell: Rscript {0}
-        run: |
-          lints <- lintr::lint_dir(".", exclusions = list("00_functions", "renv", "tests/testthat/fixtures"))
-          print(lints)
-          if (length(lints)) quit(status = 1)
+        run: Rscript --no-init-file tools/check.R --only lint
 
   # --- R package variant ----------------------------------------------------
   # Replace the `testthat` job above with this one when the repo is an R

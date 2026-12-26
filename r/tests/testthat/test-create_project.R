@@ -416,6 +416,24 @@ test_that("workflows = TRUE adds the opt-in workflows, byte for byte", {
 	expect_length(grep("^\\.github/workflows/", res2$path), 4)          # 3 opt-in + check-record
 })
 
+test_that("the lintr job runs the local lint check, which runs unvendored (#571)", {
+	skip_if(!nzchar(Sys.which("git")), "git not installed")
+	root <- new_root()
+	create_research_project(root, collaboration = "single-producer", git = TRUE, workflows = TRUE, verbose = FALSE)
+	wf <- file.path(root, ".github", "workflows", "ci-r-tests.yml")
+	steps <- yaml::read_yaml(wf)$jobs$lintr$steps
+	run <- Filter(function(s) identical(s$name, "lintr"), steps)[[1]]$run
+	expect_identical(trimws(run), "Rscript --no-init-file tools/check.R --only lint")
+	expect_false(any(grepl("lint_dir", readLines(wf), fixed = TRUE)))
+	# Unvendored, TOOLKIT_DIR holds only its README: the check once stopped there.
+	skip_if_not_installed("lintr")
+	rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+	out <- withr::with_dir(root, suppressWarnings(
+		system2(rscript, c("--no-init-file", "tools/check.R", "--only", "lint"), stdout = TRUE, stderr = TRUE)))
+	expect_identical(attr(out, "status") %||% 0L, 0L, info = paste(out, collapse = "\n"))
+	expect_true(any(grepl("^\\[(PASS|WARN)\\] lint", out)), info = paste(out, collapse = "\n"))
+})
+
 test_that("vendor = TRUE copies the helpers of the latest tag and records it", {
 	k <- .CSO_PROJECT_KINDS$research$vendor
 	clone <- fake_clone(k)

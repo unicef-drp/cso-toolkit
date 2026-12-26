@@ -230,6 +230,28 @@ def test_workflows(tmp_path):
     assert sum(p.startswith(".github/workflows/") for p in res2["path"]) == 4  # 3 opt-in + check-record
 
 
+
+def test_lintr_job_runs_the_local_lint_check(tmp_path):
+    """#571; mirror of the test in test-create_project.R."""
+    root = tmp_path / "proj"
+    m.create_research_project(root, "single-producer", workflows=True)
+    wf = root / ".github" / "workflows" / "ci-r-tests.yml"
+    steps = yaml.safe_load(wf.read_text(encoding="utf-8"))["jobs"]["lintr"]["steps"]
+    run = next(s["run"] for s in steps if s.get("name") == "lintr")
+    assert run.strip() == "Rscript --no-init-file tools/check.R --only lint"
+    assert "lint_dir" not in wf.read_text(encoding="utf-8")
+    if not _rscript():
+        pytest.skip("R not available")
+    # Unvendored, TOOLKIT_DIR holds only its README: the check once stopped there.
+    git(root, "init", "-q")
+    res = subprocess.run([_rscript(), "--no-init-file", "tools/check.R", "--only", "lint"],
+                         cwd=root, capture_output=True, text=True)
+    out = res.stdout + res.stderr
+    if re.search(r"^\[SKIP\] lint", out, re.M):
+        pytest.skip("lintr not installed")
+    assert res.returncode == 0, out
+    assert re.search(r"^\[(PASS|WARN)\] lint", out, re.M), out
+
 def _manifest(root: Path) -> dict:
     return yaml.safe_load((root / "00_functions" / ".toolkit_manifest.yml").read_text(encoding="utf-8"))
 

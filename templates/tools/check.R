@@ -466,7 +466,13 @@ check[["lint"]] <- function(name) {
   if (!requireNamespace("lintr", quietly = TRUE)) {
     return(report("SKIP", name, "lintr is not installed (advisory check)"))
   }
-  lints <- lintr::lint_dir(".", exclusions = list(cfg("TOOLKIT_DIR"), "renv", "tests/testthat/fixtures"))
+  ex <- c(cfg("TOOLKIT_DIR"), "renv", "tests/testthat/fixtures")
+  # lintr stops ("invalid 'file' argument") on an excluded folder with
+  # nothing to lint in it, such as an unvendored TOOLKIT_DIR that holds only
+  # its README: leave such folders out, as there is nothing to exclude.
+  ex <- ex[vapply(ex, function(d) length(list.files(d, pattern = "\\.(r|rmd|qmd|rnw|rhtml|rrst|rtex|rtxt)$",
+                                                    recursive = TRUE, ignore.case = TRUE)) > 0, logical(1))]
+  lints <- lintr::lint_dir(".", exclusions = as.list(ex))
   if (length(lints)) {
     report("WARN", name, c(sprintf("%d lint(s); advisory, does not fail the run", length(lints)),
                            utils::head(format(lints), 10)))

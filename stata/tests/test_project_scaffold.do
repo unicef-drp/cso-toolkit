@@ -202,6 +202,11 @@ dw_collaboration, root("`rs'") refresh
 assert "`r(model)'" == "multi-producer"
 dw_collaboration, root("`os'") refresh
 assert "`r(model)'" == "single-producer"
+* With workflows (#571): the lintr job runs the local lint check.
+local wfp "`d'/paper_wf"
+create_research_project "`wfp'", collaboration(single-producer) workflows
+mata: st_local("ok", strofreal(strpos(_t_get("`wfp'/.github/workflows/ci-r-tests.yml"), "run: Rscript --no-init-file tools/check.R --only lint") > 0 & !strpos(_t_get("`wfp'/.github/workflows/ci-r-tests.yml"), "lint_dir")))
+assert `ok'
 
 *------------------------------------------------------------------
 * vendorfiles(): the files named plus the three tools/check.R needs.
