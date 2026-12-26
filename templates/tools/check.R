@@ -302,7 +302,9 @@ check[["sidecars"]] <- function(name) {
     if (!is.null(p$url) && !is.null(p$fetched_at)) {            # dw_api / frozen-URL sidecar
       need <- c("url", "fetched_at", "dw_mode", "sha256"); hash_key <- "sha256"
     } else if (identical(p$format, "dw_save.provenance/1")) {   # Stata dw_save sidecar
-      need <- c("path", "format", "written_at", "dw_mode", "datasignature"); hash_key <- NULL
+      # datasignature is always written; sha256 too, unless no hasher worked,
+      # and then the key is left out (Appendix B). Check it when present (#571).
+      need <- c("path", "format", "written_at", "dw_mode", "datasignature"); hash_key <- "sha256"
     } else {                                                    # R / Python dw_save sidecar
       need <- c("path", "format", "written_at", "dw_mode", "sha256"); hash_key <- "sha256"
     }

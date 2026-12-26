@@ -202,6 +202,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   copy `.github/workflows/check-record.yml` again, or add `set -f`
   after `set -euo pipefail` in the step "Exempt a pull request that
   only touches EXEMPT_PATHS".
+- **The `sidecars` check reads a Stata sidecar's `sha256`**
+  (templates; #571). `tools/check.R` required `datasignature` in a
+  Stata sidecar (`format` `dw_save.provenance/1`) and never looked at
+  its `sha256`, which Stata writes beside it as R and Python do. It
+  now checks that `sha256` is a 64-character hex digest whenever the
+  key is there. A sidecar without `sha256`, which Stata writes when no
+  hasher worked, still passes on `datasignature`, as before.
+  Repositories scaffolded earlier keep the old check until
+  `tools/check.R` is copied again.
 
 ## v0.19.4 (2026-12-25)
 

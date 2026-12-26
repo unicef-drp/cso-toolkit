@@ -146,6 +146,33 @@ test_that("without git's user.name, the record's user follows the toolkit's orde
 	                 Sys.info()[["user"]])
 })
 
+test_that("the sidecars check reads a Stata sidecar's sha256 when it is there (#571)", {
+	skip_if_not_installed("jsonlite")
+	r <- record_repo()
+	sidecar <- file.path(r$root, "data", "out.dta.provenance.json")
+	stata <- function(...) {
+		p <- c(list(format = "dw_save.provenance/1", path = "data/out.dta",
+		            written_at = "2026-12-26T10:00:00Z", user = "tester", dw_mode = "producer"),
+		       list(...))
+		jsonlite::write_json(p, sidecar, auto_unbox = TRUE, pretty = TRUE)
+		r$g("add", "-A")
+		run_check(r$root, checks = "sidecars")
+	}
+	sig <- "9:9(12345):1234567890:0987654321"
+	both <- stata(datasignature = sig, sha256 = strrep("ab", 32))
+	expect_true("data/out.dta.provenance.json" %in% r$g("ls-files"))   # the .gitignore keeps it
+	expect_identical(both$status, 0L, info = paste(both$out, collapse = "\n"))
+	# No hasher worked: Stata leaves the sha256 key out and datasignature stands alone.
+	alone <- stata(datasignature = sig)
+	expect_identical(alone$status, 0L, info = paste(alone$out, collapse = "\n"))
+	bad <- stata(datasignature = sig, sha256 = "4b7e0c9d2a")
+	expect_identical(bad$status, 1L)
+	expect_true(any(grepl("sha256 is not a 64-character hex digest", bad$out, fixed = TRUE)))
+	nosig <- stata(sha256 = strrep("ab", 32))
+	expect_identical(nosig$status, 1L)
+	expect_true(any(grepl("missing key(s): datasignature", nosig$out, fixed = TRUE)))
+})
+
 test_that("check-record exempts a nested path under EXEMPT_PATHS when the folder is checked out (#571)", {
 	# The step runs the scaffolded workflow's own script, with gh stubbed. Its
 	# patterns must not be expanded against the files in the working directory.
