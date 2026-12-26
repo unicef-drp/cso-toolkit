@@ -55,7 +55,9 @@ repository root), \code{NULL} keeps one log per run instead, named for the
 time the run began: \verb{<dw_run_log_dir>/<sector>/dw_run_<sector>_<date>_<time>.txt}
 for a run of one sector, and
 \verb{<dw_run_log_dir>/_all/dw_run_all_<date>_<time>.txt} for a run of more
-than one. A path names the log; \code{FALSE} writes none.}
+than one. The reports of that run's comparisons are kept with it, in
+the folder \verb{compare/dw_run_<sector>_<date>_<time>/} beside the log. A
+path names the log; \code{FALSE} writes none.}
 
 \item{quit_on_failure}{Logical. Default \code{!interactive()}. When \code{TRUE}, an
 \code{export} whose verdict is not clean ends R with exit status 1, so a
@@ -130,7 +132,10 @@ comparison (\code{\link[=dw_compare]{dw_compare()}}'s \code{report = TRUE}) as \
 in the folder \code{compare} beside the run log, under the output's own
 folder, with the rows that differ in CSV files beside it; \code{unit_col},
 \code{base_units} or \code{base_units_pattern}, \code{group_col}, \code{level_names} and
-\code{max_lines} are its settings, as in \code{\link[=dw_log_compare]{dw_log_compare()}}.
+\code{max_lines} are its settings, as in \code{\link[=dw_log_compare]{dw_log_compare()}}. Each run
+replaces those files, unless the profile's \code{dw_run_log_dir} keeps the
+logs (see \code{log_file}): the reports of a run are then kept too, in
+\verb{compare/<the name of its log>/}.
 }
 
 Steps and scripts are relative to \code{code_root}; outputs to the

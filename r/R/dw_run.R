@@ -1197,10 +1197,12 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	}
 	if (isTRUE(cmp$report)) {
 		# Beside the run log, in the folders of the working data: two outputs
-		# of one name, in two folders, keep their own reports.
-		logs <- if (!is.null(ctx$log_file)) dirname(ctx$log_file) else file.path(ctx$root, "logs")
+		# of one name, in two folders, keep their own reports. A dated log
+		# has a folder of its own for them, so the next run leaves them.
+		base <- if (!is.null(ctx$report_dir)) ctx$report_dir
+			else file.path(if (!is.null(ctx$log_file)) dirname(ctx$log_file) else file.path(ctx$root, "logs"), "compare")
 		sub <- dirname(output)
-		args$report_to <- if (identical(sub, ".")) file.path(logs, "compare") else file.path(logs, "compare", sub)
+		args$report_to <- if (identical(sub, ".")) base else file.path(base, sub)
 		for (k in .dw_run_rep_keys) if (!is.null(cmp[[k]])) args[[k]] <- cmp[[k]]
 	}
 	do.call(dw_log_compare, args)
@@ -1649,6 +1651,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		ctx$quiet <- !v
 		ctx$wrk <- wrk
 		ctx$root <- root
+		ctx$report_dir <- NULL
 		on.exit(.dw_run_cleanup(), add = TRUE)
 		.dw_run_state_activate()
 		ctx$old_wd <- setwd(root)
@@ -1662,8 +1665,9 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		user <- .dw_run_global_str("USERNAME")
 		if (is.na(user)) user <- .dw_current_user()
 		if (!isFALSE(log_file)) {
+			dated <- is.null(log_file) && !is.null(log_dir)
 			if (is.null(log_file)) {
-				log_file <- if (!is.null(log_dir)) .dw_run_log_dated(log_dir, names(sel$nodes))
+				log_file <- if (dated) .dw_run_log_dated(log_dir, names(sel$nodes))
 					else file.path(root, "logs", sprintf("dw_run_%s_%s.txt",
 					                                     .dw_run_safe_name(if (is.na(br)) "nobranch" else br),
 					                                     .dw_run_safe_name(user)))
@@ -1673,6 +1677,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 			dir.create(dirname(log_file), recursive = TRUE, showWarnings = FALSE)
 			ctx$log_con <- file(log_file, open = "wt", encoding = "UTF-8")
 			ctx$log_file <- log_file
+			# A log that is kept keeps its run's reports: compare/<the log's name>/.
+			if (dated) {
+				ctx$report_dir <- file.path(dirname(log_file), "compare", sub("[.]txt$", "", basename(log_file)))
+			}
 		}
 		# The run's own log_message(), whatever is there: a project conductor's,
 		# left from a run that has ended, writes to a closed log, and R gives
@@ -1835,7 +1843,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   in the folder `compare` beside the run log, under the output's own
 #'   folder, with the rows that differ in CSV files beside it; `unit_col`,
 #'   `base_units` or `base_units_pattern`, `group_col`, `level_names` and
-#'   `max_lines` are its settings, as in [dw_log_compare()].
+#'   `max_lines` are its settings, as in [dw_log_compare()]. Each run
+#'   replaces those files, unless the profile's `dw_run_log_dir` keeps the
+#'   logs (see `log_file`): the reports of a run are then kept too, in
+#'   `compare/<the name of its log>/`.
 #'
 #' Steps and scripts are relative to `code_root`; outputs to the
 #' working-data root ([dw_root()] `"wrk"`). `reference: canonical` is the
@@ -1987,7 +1998,9 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   time the run began: `<dw_run_log_dir>/<sector>/dw_run_<sector>_<date>_<time>.txt`
 #'   for a run of one sector, and
 #'   `<dw_run_log_dir>/_all/dw_run_all_<date>_<time>.txt` for a run of more
-#'   than one. A path names the log; `FALSE` writes none.
+#'   than one. The reports of that run's comparisons are kept with it, in
+#'   the folder `compare/dw_run_<sector>_<date>_<time>/` beside the log. A
+#'   path names the log; `FALSE` writes none.
 #' @param quit_on_failure Logical. Default `!interactive()`. When `TRUE`, an
 #'   `export` whose verdict is not clean ends R with exit status 1, so a
 #'   scheduled task or CI can tell; only when R is not interactive, never

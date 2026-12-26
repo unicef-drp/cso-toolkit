@@ -727,6 +727,30 @@ test_that("report: true writes the detailed report beside the run log, under the
 	res <- run(sector = "gn", log_file = "out/run.txt")
 	expect_true(file.exists(file.path(root, "out", "compare", "gn", "dw_gn.csv_compare.md")))
 
+	# a log that is kept (the profile's dw_run_log_dir) keeps its run's reports: compare/<the log's name>/
+	assign("dw_run_log_dir", "work/_logs", envir = globalenv())
+	kept <- function(res) file.path(dirname(res$value$log_file), "compare", sub("[.]txt$", "", basename(res$value$log_file)),
+	                                "gn", "dw_gn.csv_compare.md")
+	res1 <- run(sector = "gn", log_file = NULL)
+	res2 <- run(sector = "gn", log_file = NULL)
+	expect_match(kept(res1), "/work/_logs/gn/compare/dw_run_gn_[0-9]{8}_[0-9]{6}(_[0-9]+)?/gn/dw_gn.csv_compare.md$")
+	expect_true(file.exists(kept(res1)))
+	expect_true(file.exists(kept(res2)))
+	expect_false(identical(kept(res1), kept(res2)))
+	expect_true(file.exists(file.path(dirname(kept(res2)), "dw_gn.csv_changed_rows.csv")))
+	expect_equal(normalizePath(res2$value$records[["gn"]]$comparisons[[1]]$report, winslash = "/"),
+	             normalizePath(kept(res2), winslash = "/"))
+	expect_length(list.files(file.path(root, "work", "_logs", "gn", "compare")), 2L)
+	# with the setting, a log of one's own still has its reports beside it, and no log the default folder
+	unlink(file.path(root, "out"), recursive = TRUE)
+	unlink(file.path(root, "logs"), recursive = TRUE)
+	run(sector = "gn", log_file = "out/run.txt")
+	expect_true(file.exists(file.path(root, "out", "compare", "gn", "dw_gn.csv_compare.md")))
+	run(sector = "gn")
+	expect_true(file.exists(md))
+	expect_length(list.files(file.path(root, "work", "_logs", "gn", "compare")), 2L)
+	rm("dw_run_log_dir", envir = globalenv())
+
 	# a pattern in place of the codes
 	writeLines(with_report("report: true, unit_col: REF_AREA, base_units_pattern: \"^A\""), file.path(root, "run_plan.yml"))
 	unlink(file.path(root, "logs"), recursive = TRUE)
