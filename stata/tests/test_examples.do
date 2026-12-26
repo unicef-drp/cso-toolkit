@@ -33,7 +33,7 @@ global teamsWrkDataCanonical "`d'/wrk_canonical"
 global wrkdir "`d'/wrk/ws"
 global tempdir "`d'/tmp"
 
-* 0. Every help file has an Examples section that shows at least one call.
+* DOC-01. Every help file has an Examples section that shows at least one call.
 local helps : dir "`repo'/stata/src" files "*.sthlp"
 foreach h of local helps {
     local t = fileread("`repo'/stata/src/`h'")
@@ -43,10 +43,12 @@ foreach h of local helps {
     }
 }
 
+* DOC-02. dw_collaboration: a folder without cso_project.yml is single-producer
 * dw_collaboration
 dw_collaboration, root("`d'")
 assert "`r(model)'" == "single-producer"
 
+* DOC-03. dw_mkdir: the nested folders are made
 * dw_mkdir
 dw_mkdir, parent("$teamsRawData") newfolders("ws/output/final")
 return list
@@ -54,6 +56,7 @@ local created `"`r(folder)'"'
 mata: st_local("ok", strofreal(direxists("`d'/raw/ws/output/final")))
 assert `ok' == 1
 
+* DOC-04. dw_save in producer mode: the file and its sidecar are written
 * dw_save: producer-mode save with full metadata
 clear
 quietly set obs 2
@@ -72,6 +75,7 @@ dw_save, filename(dw_ws_water) path("$teamsWrkData/ws") idvars(REF_AREA INDICATO
 confirm file "$teamsWrkData/ws/dw_ws_water.dta"
 confirm file "$teamsWrkData/ws/dw_ws_water.dta.provenance.json"
 
+* DOC-05. dw_save in reviewer mode: allow_canonical_write writes into a canonical root
 * dw_save: reviewer-mode bootstrap into a canonical root
 clear
 quietly set obs 1
@@ -84,6 +88,7 @@ dw_save, filename(seed) path("$teamsRawDataCanonical/_apis/bootstrap") ///
 confirm file "$teamsRawDataCanonical/_apis/bootstrap/seed.dta"
 global dw_mode "producer"
 
+* DOC-06. dw_use: the file is read, and cols() reads the named variables only
 * dw_use
 clear
 quietly set obs 2
@@ -102,6 +107,7 @@ confirm variable REF_AREA INDICATOR OBS_VALUE
 capture confirm variable TIME_PERIOD
 assert _rc != 0
 
+* DOC-07. dw_compare: one changed row is counted and the report is written
 * dw_compare: a fresh run against the canonical deposit
 capture mkdir "$teamsWrkDataCanonical/ws"
 copy "$teamsWrkData/ws/dw_ws_water.dta" "$teamsWrkDataCanonical/ws/dw_ws.dta", replace
@@ -117,6 +123,7 @@ dw_compare, current("$wrkdir/dw_ws.dta") ///
 assert r(n_changed_rows) == 1 & r(n_changed) == 1
 confirm file "$tempdir/ws_compare.md"
 
+* DOC-08. dw_load_config: filepath() reads the mode from a test config
 * dw_load_config: the test-fixture form
 tempname fh
 file open `fh' using "`d'/tmp/dw_test_config.yml", write text replace
@@ -125,6 +132,7 @@ file close `fh'
 dw_load_config , filepath("`d'/tmp/dw_test_config.yml")
 assert "$dw_mode" == "producer"
 
+* DOC-09. dw_map_drive: the dryrun returns its status (Windows only)
 * dw_map_drive: a dryrun of the explicit form (the other calls map a drive)
 if "`c(os)'" == "Windows" {
     * explicit letter and share, so no user config is read
@@ -132,6 +140,7 @@ if "`c(os)'" == "Windows" {
     assert "`r(status)'" == "dryrun"
 }
 
+* DOC-10. dw_require_no_api: a producer session passes
 * dw_require_no_api: passes in a producer session
 global dw_mode "producer"
 dw_require_no_api , context("ed/06_pull_uis")
@@ -143,18 +152,21 @@ if _rc != 0 {
     // ... live API call goes here ...
 }
 
+* DOC-10b. dw_require_no_api: a reviewer session stops with 459
 * ... and stops a reviewer session with r(459)
 global dw_mode "reviewer"
 capture dw_require_no_api , context("ed/06_pull_uis")
 assert _rc == 459
 global dw_mode "producer"
 
+* DOC-11. dw_save to CSV: overwrite replaces the file of an earlier run
 * dw_save: the same data as CSV, replacing an earlier run's file
 use "$teamsWrkData/ws/dw_ws_water.dta", clear
 dw_save, filename(dw_ws_water.csv) path("$teamsWrkData/ws") idvars(REF_AREA INDICATOR TIME_PERIOD) overwrite
 dw_save, filename(dw_ws_water.csv) path("$teamsWrkData/ws") idvars(REF_AREA INDICATOR TIME_PERIOD) overwrite
 assert "`r(format)'" == "csv"
 
+* DOC-12. dw_verbosity: each switch sets r(verbose) and r(debug)
 * dw_verbosity
 dw_verbosity, noverbose
 assert r(verbose) == 0
@@ -163,11 +175,13 @@ assert r(verbose) == 1 & r(debug) == 1
 dw_verbosity, verbose nodebug
 assert r(verbose) == 1 & r(debug) == 0
 
+* DOC-13. dw_toolkit_version: a version is returned
 * dw_toolkit_version
 dw_toolkit_version
 display "made with cso-toolkit `r(version)'"
 assert "`r(version)'" != ""
 
+* DOC-14. dw_root: the wrk and raw roots are returned
 * dw_root
 dw_root wrk
 display "`r(root)'"
@@ -175,6 +189,7 @@ assert "`r(root)'" == "$teamsWrkData"
 dw_root raw
 assert "`r(root)'" == "$teamsRawData"
 
+* DOC-15. dw_resolve_path: name(), sector(), vintage() and kind() give the path
 * dw_resolve_path
 dw_resolve_path, name(dw_ed_edu.csv) sector(ed) kind(wrk)
 assert "`r(path)'" == "$teamsWrkData/ed/dw_ed_edu.csv"
@@ -183,6 +198,7 @@ assert "`r(path)'" == "$teamsRawData/ed/2026-05/uis.csv"
 dw_resolve_path, path(ed/dw_ed_edu.csv)
 display "`r(path)'"
 
+* DOC-16. dw_is_canonical: a path in the deposit is canonical, one in the temporary folder is not
 * dw_is_canonical
 dw_is_canonical "$teamsWrkDataCanonical/ed/dw_ed_edu.csv"
 if r(canonical) == 1 display "in the deposit"
@@ -190,6 +206,7 @@ assert r(canonical) == 1
 dw_is_canonical "`c(tmpdir)'/x.csv"
 assert r(canonical) == 0
 
+* DOC-17. dw_isid: a unique key passes; a key variable that is absent stops with 111
 * dw_isid
 clear
 set obs 2
@@ -198,6 +215,7 @@ dw_isid REF_AREA
 capture dw_isid REF_AREA TIME_PERIOD, where("ed/dw_ed_edu.csv")
 assert _rc == 111
 
+* DOC-18. dw_merge: m:1 brings the region onto each row
 * dw_merge
 clear
 set obs 2
@@ -210,6 +228,7 @@ gen OBS_VALUE = _n
 dw_merge m:1 REF_AREA using "`c(tmpdir)'/regions.dta"
 assert _N == 2 & region[1] == "North" & region[2] == "North"
 
+* DOC-19. dw_verify_z: the Z: copy matches by size and by sha256
 * dw_verify_z: a Teams file and its Z: copy, made here
 global teamsFolderCanonical "`d'/teams"
 global dwZDrive "`d'/z"
@@ -228,6 +247,7 @@ global teamsFolderCanonical ""
 global dwZDrive ""
 global dw_z_available ""
 
+* DOC-20. dw_apply_time_window: the latest year in the window, with an exemption and an exclusion
 * dw_apply_time_window
 clear
 set obs 4
@@ -238,6 +258,7 @@ dw_apply_time_window, startyear(2018) endyear(2023) exemptions(BBB) exclusions(C
 list
 assert _N == 2 & REF_AREA[1] == "AAA" & TIME_PERIOD[1] == 2021 & REF_AREA[2] == "BBB"
 
+* DOC-21. dw_generate_agg_footnote: the two footnotes of the help file
 * dw_generate_agg_footnote
 dw_generate_agg_footnote, countrycoverage(42) totalcountries(54) popcoverage(0.87) startyear(2018) endyear(2023)
 display r(footnote)
@@ -245,6 +266,7 @@ assert "`r(footnote)'" == "Based on latest estimates from 2018 to 2023. 42/54 co
 dw_generate_agg_footnote, countrycoverage(42) totalcountries(54) popcoverage(0.87) exemptions(AAA) exclusions(BBB CCC)
 assert "`r(footnote)'" == "42/54 countries (87 % population coverage). Exemptions: AAA. Exclusions: BBB, CCC"
 
+* DOC-22. dw_nestweight: the adjusted weights by stratum
 * dw_nestweight
 clear
 set obs 5
@@ -255,6 +277,7 @@ dw_nestweight stunting, by(stratum) weight(w) newweight(w_adj)
 list
 assert abs(w_adj[1] - 8/3) < 1e-12 & w_adj[2] == 0 & abs(w_adj[3] - 4/3) < 1e-12 & w_adj[4] == 1 & w_adj[5] == 3
 
+* DOC-23. dw_aggregate_data: the weighted means by region and the World row
 * dw_aggregate_data
 clear
 set obs 4
@@ -265,6 +288,7 @@ dw_aggregate_data, value(value) weight(weight) by(Region_Code) method(weighted_m
 list
 assert _N == 3 & Aggregate[1] == 17.5 & Aggregate[2] == 7 & Region_Code[3] == "World"
 
+* DOC-24. dw_aggregate_data_v2: the aggregates, the coverage counts and the WORLD row
 * dw_aggregate_data_v2
 clear
 set obs 5
@@ -276,6 +300,7 @@ dw_aggregate_data_v2, value(value) weight(weight) by(Region_Code) coveragethresh
 list
 assert _N == 3 & Aggregate[1] == 17.5 & Country_Coverage[1] == 2 & Total_Countries[1] == 3 & Region_Code[3] == "WORLD"
 
+* DOC-25. dw_groupings and dw_aggregate_groupings: the groups of a frozen release and the aggregates by group
 * dw_groupings and dw_aggregate_groupings: a synthetic release, frozen
 * where dw_groupings reads it, with its provenance record
 local ref = 40 * "a"
@@ -313,6 +338,7 @@ gen w = real(word("1 3 2", _n))
 dw_aggregate_groupings, value(value) weight(w) groupings(WB_INCOME)
 list
 assert _N == 5 & REF_AREA[4] == "WB_HI" & value[4] == 17.5 & REF_AREA[5] == "WB_LI" & value[5] == 30
+* DOC-25b. dw_groupings: ref() and the dw_grouping_ref global read the release pinned in the help file
 * The help's pinned release: the synthetic file frozen again at that commit.
 * Stata records the SHA-256 of its default release only, so a file of
 * another commit is checked against its provenance record.
@@ -329,6 +355,7 @@ assert _N == 3 & "`r(ref)'" == "`nov'"
 global dw_frozen_root ""
 global dw_grouping_ref ""
 
+* DOC-26. dw_provenance_read and dw_provenance_diff: the inputs are read back and a changed input is named
 * dw_provenance_read and dw_provenance_diff: an output saved with its inputs
 clear
 quietly set obs 2
@@ -348,6 +375,7 @@ dw_provenance_diff, previous("`c(tmpdir)'/previous") current("`out'")
 if "`r(status)'" == "inputs_changed" display "changed: `r(inputs_changed)'"
 assert "`r(status)'" == "inputs_changed" & "`r(inputs_changed)'" == "a.csv"
 
+* DOC-27. dw_profile_diff: the profile of two files names the column that differs
 * dw_profile_diff: two files in the working folder
 local here "`c(pwd)'"
 quietly cd "`d'/tmp"
@@ -364,6 +392,7 @@ matrix list r(diag_magnitude)
 assert "`r(diag_columns)'" == "OBS_VALUE"
 quietly cd "`here'"
 
+* DOC-28. dw_check_deposit and dw_fetch_inputs: the local input matches the deposit; the inputs are fetched and recorded
 * dw_check_deposit, dw_fetch_inputs: a deposit on Teams, made here
 global repo "`d'/repo"
 global teamsFolderCanonical "`d'/teams"
@@ -387,6 +416,7 @@ frame drop inputs
 global repo ""
 global teamsFolderCanonical ""
 
+* DOC-29. dw_stage: outside reviewer mode the path given is returned
 * dw_stage: outside reviewer mode it returns the path it is given
 _dw_files mkdir "$teamsRawDataCanonical/nt"
 clear
@@ -398,6 +428,7 @@ dw_stage "$teamsRawDataCanonical/nt/regions.csv"
 import delimited using "`r(path)'", clear
 assert _N == 1 & id == "AAA"
 
+* DOC-30. dw_set_collaboration: the project file is written
 * dw_set_collaboration: a project folder of its own
 global rootFolder "`d'/proj"
 _dw_files mkdir "$rootFolder"
@@ -409,6 +440,7 @@ global rootFolder ""
 global dw_collaboration_model ""
 global dw_project_file ""
 
+* DOC-31. dw_api_cached, dw_api_inventory and dw_pop: the cache is read, listed and filtered
 * dw_api_cached, dw_api_inventory, dw_pop: a cache written here, as a
 * producer's dw_api_fetch would
 _dw_files mkdir "$teamsRawDataCanonical/_apis/wb"
@@ -440,6 +472,7 @@ assert _N == 4
 dw_pop, countries(AFG BGD) year(2020)
 assert _N == 2 & OBS_VALUE[2] == 6000
 
+* DOC-32. dw_api_fetch, dw_publish and dw_default_unicef_allowlist: a cache hit, a fetch, a dry run and an added pattern
 * dw_api_fetch, dw_publish, dw_default_unicef_allowlist
 dw_api_fetch wb, cachekey(wb_population_sp_pop_totl)
 assert "`r(status)'" == "cache" & r(N) == 8
@@ -461,6 +494,7 @@ _dw_url_allowed "https://raw.githubusercontent.com/my-org/x/main/a.csv"
 assert r(allowed) == 1
 global dw_url_allowlist ""
 
+* DOC-33. cso_toolkit_check, _diff, _pull, _sync and _update: each runs against a local clone
 * cso_toolkit_check, _diff, _pull, _sync, _update: a synthetic clone of the
 * toolkit at $tempdir/cso-toolkit (tags v0.1.0 and v0.2.0) and a consumer
 * repository at $wrkdir with 00_functions/ at v0.1.0. No network: every call
@@ -523,6 +557,7 @@ cso_toolkit_pull v0.2.0, noconfirm toolkitsource("$tempdir/cso-toolkit")
 assert "`r(action1)'" == "updated"
 global dwFunct ""
 
+* DOC-34. dw_profile_create, dw_profile_review, the Markdown report and dw_test_scripts: each example runs
 * dw_profile_create, dw_profile_review, dw_generate_markdown_report,
 * dw_process_all_csv_files, dw_test_scripts
 global dw_mode "producer"
@@ -556,6 +591,7 @@ assert _N == 1 & line == 1
 capture noisily dw_test_scripts "$tempdir/review/scripts", erroronviolation
 assert _rc == 459
 
+* DOC-35. create_research_project, create_official_stats_project and the sector scripts: the files are written
 * create_research_project, create_official_stats_project,
 * dw_create_sector_script, create_dw_sector_script: offline, in $tempdir. The
 * templates come from this clone. Not run: the vendor ... git examples, which

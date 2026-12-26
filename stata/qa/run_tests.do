@@ -6,7 +6,8 @@
 *
 *   do stata/qa/run_tests.do              run every suite, append test_history.txt
 *   do stata/qa/run_tests.do dw_review    run one suite (the history is not touched)
-*   do stata/qa/run_tests.do LIST         print the suites and what each asks
+*   do stata/qa/run_tests.do ERR          run the suites that hold checks of one family
+*   do stata/qa/run_tests.do LIST         print the suites, what each asks, its checks
 *
 * In batch, on Windows:   "<StataMP-64.exe>" /e do stata/qa/run_tests.do
 *           elsewhere:    stata-mp -b do stata/qa/run_tests.do
@@ -31,6 +32,17 @@
 *      result file means Stata stopped before the wrapper's last lines: red.
 *   4. The result and the log of the run before are erased before a suite
 *      starts, so an old file is never read as this run's.
+*
+* THE CHECKS AND THEIR FAMILIES
+*
+* A suite marks each check with a comment line, "* FAMILY-NN. what it asks":
+* DET-01, ERR-03a. The family says what kind of question the check asks (the
+* list is below; stata/qa/TESTING_GUIDE.md says what each means). Numbers run
+* from 01 for each family inside a suite, so a check's full name is
+* <suite>/<FAMILY-NN>. Before anything runs, every suite is read: one with no
+* identifier, with the same identifier twice, or with a family that is not in
+* the list stops the run. When a suite fails, the last identifier its log
+* reached is reported with it.
 *
 * WHAT IT RECORDS
 *
@@ -70,6 +82,8 @@ local tests "`repo'/stata/tests"
 capture mata: mata drop csoqa_about()
 capture mata: mata drop csoqa_asserts()
 capture mata: mata drop csoqa_result()
+capture mata: mata drop csoqa_ids()
+capture mata: mata drop csoqa_lastid()
 capture mata: mata drop csoqa_line1()
 mata:
 // what a suite asks: its first line after " -- ", and the "*! " lines that
@@ -105,6 +119,75 @@ void csoqa_asserts(string scalar path)
         if (regexm(s, "(^| )assert ")) n = n + 1
     }
     st_local("s_asserts", strofreal(n))
+}
+// the identifiers of a suite: comment lines "* FAMILY-NN. text", outside
+// Mata and Python blocks (there a line that starts with * is not a comment)
+void csoqa_ids(string scalar path, string scalar fams)
+{
+    string colvector L
+    string rowvector F, seen
+    real rowvector   cnt
+    string scalar    s, id, fam, dup, bad, txt
+    real scalar      i, j, n, inblock, hit
+
+    F = tokens(fams)
+    cnt = J(1, cols(F), 0)
+    seen = J(1, 0, "")
+    dup = "" ; bad = "" ; n = 0 ; inblock = 0
+    L = cat(path)
+    for (i = 1; i <= rows(L); i++) {
+        s = strtrim(subinstr(L[i], char(9), " "))
+        if (inblock) {
+            if (s == "end") inblock = 0
+            continue
+        }
+        if (ustrregexm(s, "^(mata|python) *:? *$")) {
+            inblock = 1
+            continue
+        }
+        if (!ustrregexm(s, "^\* ([A-Z][A-Z0-9]*-[0-9][0-9]+[a-z]?)\. ")) continue
+        id = ustrregexs(1)
+        n = n + 1
+        if (cols(seen)) {
+            if (anyof(seen, id)) dup = dup + " " + id
+        }
+        seen = seen, id
+        fam = substr(id, 1, strpos(id, "-") - 1)
+        hit = 0
+        for (j = 1; j <= cols(F); j++) {
+            if (F[j] == fam) {
+                cnt[j] = cnt[j] + 1
+                hit = 1
+            }
+        }
+        if (!hit) bad = bad + " " + id
+    }
+    txt = ""
+    for (j = 1; j <= cols(F); j++) {
+        if (cnt[j]) txt = txt + (txt == "" ? "" : ", ") + F[j] + " " + strofreal(cnt[j])
+    }
+    st_local("s_nid", strofreal(n))
+    st_local("s_fams", txt)
+    st_local("s_fcnt", invtokens(strofreal(cnt)))
+    st_local("s_dup", strtrim(dup))
+    st_local("s_bad", strtrim(bad))
+}
+// the last identifier a suite's log reached: where a failed suite stopped
+void csoqa_lastid(string scalar path)
+{
+    string colvector L
+    string scalar    s, last
+    real scalar      i
+
+    last = ""
+    if (fileexists(path)) {
+        L = cat(path)
+        for (i = 1; i <= rows(L); i++) {
+            s = strtrim(L[i])
+            if (ustrregexm(s, "^(?:\. |[0-9]+\. )?\* ([A-Z][A-Z0-9]*-[0-9][0-9]+[a-z]?)\. ")) last = ustrregexs(1)
+        }
+    }
+    st_local("s_last", last)
 }
 // the wrapper's result file: "rc <n> done <1 or nothing>"
 void csoqa_result(string scalar path)
@@ -146,6 +229,50 @@ if `n_all' == 0 {
     exit 601
 }
 
+*-- the families, and every suite's identifiers --------------------------------
+* The typology of the author's Stata packages (StataQA's core families). The
+* toolkit's suites use most of them; EXT and PERF have no check yet.
+local FAMS "ENV SMOKE DET REGR ERR EDGE EXT PERF DATA TRANS META DISC SYNC INT DOC XPLAT"
+local n_fam : word count `FAMS'
+forvalues j = 1/`n_fam' {
+    local tot`j' = 0
+}
+local n_ids_all = 0
+local id_errs = 0
+foreach f of local files {
+    mata: csoqa_ids("`tests'/`f'", "`FAMS'")
+    if `s_nid' == 0 {
+        display as error "stata/tests/`f': no check has an identifier (a comment line: * FAMILY-NN. what it asks)"
+        local id_errs = `id_errs' + 1
+    }
+    if "`s_dup'" != "" {
+        display as error "stata/tests/`f': an identifier is used twice: `s_dup'"
+        local id_errs = `id_errs' + 1
+    }
+    if "`s_bad'" != "" {
+        display as error "stata/tests/`f': a family that is not in the list: `s_bad'"
+        local id_errs = `id_errs' + 1
+    }
+    local n_ids_all = `n_ids_all' + `s_nid'
+    forvalues j = 1/`n_fam' {
+        local c : word `j' of `s_fcnt'
+        local tot`j' = `tot`j'' + `c'
+    }
+}
+if `id_errs' > 0 {
+    display as error "run_tests.do: `id_errs' problem(s) with the identifiers of the checks; nothing ran."
+    display as error "the families: `FAMS'"
+    exit 198
+}
+local fam_totals ""
+forvalues j = 1/`n_fam' {
+    local fj : word `j' of `FAMS'
+    if `tot`j'' > 0 {
+        if "`fam_totals'" != "" local fam_totals "`fam_totals', "
+        local fam_totals "`fam_totals'`fj' `tot`j''"
+    }
+}
+
 *-- mode -----------------------------------------------------------------------
 * Anything that is not LIST is a suite's name, with or without test_ and .do.
 * A name that matches nothing stops the run; it never means "run them all".
@@ -165,26 +292,41 @@ if "`target'" == "LIST" {
         local nm = substr("`f'", 6, strlen("`f'") - 8)
         mata: csoqa_about("`tests'/`f'")
         mata: csoqa_asserts("`tests'/`f'")
+        mata: csoqa_ids("`tests'/`f'", "`FAMS'")
         display as result "  `nm'"
         display as text `"      `about'"'
+        display as text "      `s_nid' checks: `s_fams'"
         display as text "      stata/tests/`f', `s_asserts' assert statements"
     }
     display as text ""
+    display as text "  `n_all' suites, `n_ids_all' checks: `fam_totals'"
+    display as text ""
     display as text "  do stata/qa/run_tests.do <name>   run one suite"
+    display as text "  do stata/qa/run_tests.do <FAMILY> run the suites that hold checks of that family"
     display as text "  do stata/qa/run_tests.do          run all, and append stata/qa/test_history.txt"
     display as text "{hline 78}"
     exit 0
 }
 
+local famtarget ""
 if "`target'" != "" {
     local hit 0
     foreach f of local files {
         if "`f'" == "test_`target'.do" local hit 1
     }
     if !`hit' {
-        display as error "run_tests.do: no suite named `target' (stata/tests/test_`target'.do)"
-        display as error "to see the suites: do stata/qa/run_tests.do LIST"
-        exit 198
+        * not a suite: a family, when it is one and a suite holds a check of it
+        local up = upper("`target'")
+        local isfam : list up in FAMS
+        if `isfam' {
+            local j : list posof "`up'" in FAMS
+            if `tot`j'' > 0 local famtarget "`up'"
+        }
+        if "`famtarget'" == "" {
+            display as error "run_tests.do: no suite named `target' (stata/tests/test_`target'.do), and no check of a family of that name"
+            display as error "to see the suites and the families: do stata/qa/run_tests.do LIST"
+            exit 198
+        }
     }
 }
 
@@ -266,7 +408,8 @@ display as text "  commit     : `commit'   changes in tracked files: `dirty'"
 display as text "  Stata      : `c(stata_version)' `c(edition_real)' (`c(os)')"
 display as text `"  runs with  : `exe'"'
 display as text "  started    : `start_date' `start_time'"
-if "`target'" != "" display as text "  suite      : `target'"
+if "`famtarget'" != ""    display as text "  family     : `famtarget' (the suites that hold a check of it)"
+else if "`target'" != ""  display as text "  suite      : `target'"
 display as text "{hline 78}"
 
 *===============================================================================
@@ -276,13 +419,20 @@ local n_suite = 0
 local n_green = 0
 local n_red   = 0
 local asserts = 0
+local checks  = 0
 local failed  ""
 local summary ""
 
 foreach f of local files {
     local stem = substr("`f'", 1, strlen("`f'") - 3)
     local nm   = substr("`stem'", 6, .)
-    if "`target'" != "" & "`target'" != "`nm'" continue
+    mata: csoqa_ids("`tests'/`f'", "`FAMS'")
+    if "`famtarget'" != "" {
+        local j : list posof "`famtarget'" in FAMS
+        local c : word `j' of `s_fcnt'
+        if `c' == 0 continue
+    }
+    else if "`target'" != "" & "`target'" != "`nm'" continue
 
     local n_suite = `n_suite' + 1
     local wrap   "`logs'/`stem'.do"
@@ -329,31 +479,37 @@ foreach f of local files {
     mata: csoqa_result("`result'")
     mata: csoqa_asserts("`tests'/`f'")
 
+    * Where a suite that did not pass stopped: the last identifier in its log.
+    mata: csoqa_lastid("`slog'")
+    local at ""
+    if "`s_last'" != "" local at " at `s_last'"
+
     if !`s_has' {
         local st "no-result"
         local n_red = `n_red' + 1
-        local failed "`failed' `nm'(no-result)"
-        display as error "  NO RESULT -- Stata stopped before the suite's wrapper finished. This is not a pass."
+        local failed "`failed' `nm'(no-result`at')"
+        display as error "  NO RESULT -- Stata stopped before the suite's wrapper finished`at'. This is not a pass."
     }
     else if "`s_rc'" != "0" {
         local st "failed"
         local n_red = `n_red' + 1
-        local failed "`failed' `nm'(rc`s_rc')"
-        display as error "  FAILED -- return code `s_rc'. See stata/qa/logs/`stem'.log"
+        local failed "`failed' `nm'(rc`s_rc'`at')"
+        display as error "  FAILED -- return code `s_rc'`at'. See stata/qa/logs/`stem'.log"
     }
     else if !`s_done' {
         local st "incomplete"
         local n_red = `n_red' + 1
-        local failed "`failed' `nm'(incomplete)"
-        display as error "  NOT COMPLETED -- return code 0, but the suite's last line did not run. This is not a pass."
+        local failed "`failed' `nm'(incomplete`at')"
+        display as error "  NOT COMPLETED -- return code 0, but the suite's last line did not run`at'. This is not a pass."
     }
     else {
         local st "passed"
         local n_green = `n_green' + 1
         local asserts = `asserts' + `s_asserts'
-        display as result "  PASSED -- `s_asserts' assert statements, `secs's"
+        local checks  = `checks' + `s_nid'
+        display as result "  PASSED -- `s_nid' checks (`s_fams'), `s_asserts' assert statements, `secs's"
     }
-    local summary `"`summary' "`nm'|`st'|`s_asserts'|`secs'""'
+    local summary `"`summary' "`nm'|`st'|`s_asserts'|`secs'|`s_nid'""'
 }
 
 *===============================================================================
@@ -372,10 +528,11 @@ display as text "SUMMARY"
 display as text "{hline 78}"
 foreach s of local summary {
     tokenize `"`s'"', parse("|")
-    display as text "  `1'" _col(32) "`3'" _col(46) "`5' asserts" _col(62) "`7's"
+    display as text "  `1'" _col(32) "`3'" _col(46) "`9' checks" _col(60) "`5' asserts" _col(76) "`7's"
 }
 display as text ""
 display as text "  suites   : `n_suite' run, `n_green' green, `n_red' red"
+display as text "  checks   : `checks' in the suites that passed, of `n_ids_all' in all suites"
 display as text "  asserts  : `asserts' in the suites that passed (statements in the source)"
 display as text "  duration : `dur_str'"
 display as text ""
@@ -404,10 +561,12 @@ if "`target'" == "" {
         file write `hh' "Version:   `tkver'" _n
         file write `hh' "Stata:     `c(stata_version)' `c(edition_real)' (`c(os)')" _n
         file write `hh' "Suites:    `n_suite' run, `n_green' green, `n_red' red" _n
+        file write `hh' "Checks:    `checks' of `n_ids_all'" _n
+        file write `hh' "Families:  `fam_totals'" _n
         file write `hh' "Asserts:   `asserts'" _n
         foreach s of local summary {
             tokenize `"`s'"', parse("|")
-            file write `hh' "  - `1'" _col(32) "`3'" _col(44) (string(`5', "%5.0f")) " asserts" _col(60) (string(`7', "%5.0f")) "s" _n
+            file write `hh' "  - `1'" _col(32) "`3'" _col(44) (string(`9', "%5.0f")) " checks" _col(56) (string(`5', "%5.0f")) " asserts" _col(70) (string(`7', "%5.0f")) "s" _n
         }
         file write `hh' "Result:    `verdict'" _n
         if "`verdict'" != "GATE GREEN" file write `hh' "Failed:   `failed'" _n
@@ -418,6 +577,6 @@ if "`target'" == "" {
     }
     else display as error "run_tests.do: could not append stata/qa/test_history.txt (rc `=_rc')"
 }
-else display as text "(a run of one suite: the history is not appended)"
+else display as text "(a run of part of the suites: the history is not appended)"
 
 if "`verdict'" != "GATE GREEN" exit 9

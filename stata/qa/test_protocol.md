@@ -26,7 +26,8 @@ and must keep doing it. Three things show that:
 ## A change to a Stata command
 
 1. Write or change the test first, in the suite of that area
-   (`stata/tests/test_<area>.do`).
+   (`stata/tests/test_<area>.do`). A new check gets a name, `FAMILY-NN`, by
+   the kind of question it asks ([TESTING_GUIDE.md](TESTING_GUIDE.md)).
 2. For a fixed bug, see the new check fail on the code before the fix.
 3. Run the suite: `do stata/qa/run_tests.do <area>`.
 4. Run every suite: `do stata/qa/run_tests.do`. The result must be
@@ -39,7 +40,8 @@ and must keep doing it. Three things show that:
 
 ## Checklist for a pull request
 
-- [ ] The suite of the area has a check for the change.
+- [ ] The suite of the area has a check for the change, named `FAMILY-NN`.
+- [ ] No name of a check was reused or changed; a removed check is in the table of retired names.
 - [ ] `do stata/qa/run_tests.do` ends with `GATE GREEN`, and the stanza is committed.
 - [ ] The stanza says `Dirty: no`.
 - [ ] The help file (`.sthlp`) says what the command now does, and its examples run (`test_examples`).

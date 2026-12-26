@@ -107,7 +107,7 @@ foreach v in LOGNAME USER LNAME {
 if `"`me'"' == "" local me `"`c(username)'"'
 
 *---------------------------------------------------------------------
-* 1. The same file as the deposit: same, with the producer and the reviewer
+* META-01. The same file as the deposit: same, with the producer and the reviewer
 *---------------------------------------------------------------------
 _x
 dw_save, filename(same.csv) path("$W/sb/gn") idvars(REF_AREA TIME_PERIOD) noreview
@@ -135,7 +135,7 @@ assert _N == 3 & OBS_VALUE[2] == 2.5
 di as result "PASS 1: same, with the producer and the reviewer"
 
 *---------------------------------------------------------------------
-* 2. Other bytes, same rows: same rows; other rows: differs, with the counts
+* META-02. Other bytes, same rows: same rows; other rows: differs, with the counts
 *---------------------------------------------------------------------
 _put "$W/dep/gn/rows.csv" "`head'" "CCC,2020,3.5" "AAA,2020,1.5" "BBB,2020,2.5"
 _record "$W/dep/gn/rows.csv" 3
@@ -198,7 +198,7 @@ assert `nc' == 0
 di as result "PASS 2: same rows, and differs with the counts and the columns"
 
 *---------------------------------------------------------------------
-* 3. A file that is not in the deposit, and deposited files that were not rerun
+* META-03. A file that is not in the deposit, and deposited files that were not rerun
 *---------------------------------------------------------------------
 _put "$W/dep/gn/sub/later.csv" "`head'" "AAA,2020,1.5"
 _record "$W/dep/gn/sub/later.csv" 1
@@ -220,7 +220,7 @@ _has "`rv'" "not_rerun: []"
 di as result "PASS 3: not deposited, and not rerun"
 
 *---------------------------------------------------------------------
-* 4. A deposited file without a provenance record is hashed, up to a size
+* META-04. A deposited file without a provenance record is hashed, up to a size
 *---------------------------------------------------------------------
 _copy "$W/sb/gn/same.csv" "$W/dep/gn/norecord.csv"
 _x
@@ -241,7 +241,7 @@ assert "`r(review)'" == "same"
 di as result "PASS 4: a deposited file without a record"
 
 *---------------------------------------------------------------------
-* 5. A rerun with the same result leaves the review file byte for byte;
+* META-05. A rerun with the same result leaves the review file byte for byte;
 *    the file has LF line ends only
 *---------------------------------------------------------------------
 quietly _dw_sha256 using "`rv'"
@@ -255,7 +255,7 @@ assert `cr' == 0
 di as result "PASS 5: unchanged by a rerun, LF only"
 
 *---------------------------------------------------------------------
-* 6. A .dta holds the time it was written: its rows are compared
+* META-06. A .dta holds the time it was written: its rows are compared
 *---------------------------------------------------------------------
 _x
 dw_save, filename(d.dta) path("$W/sb/gn") idvars(REF_AREA TIME_PERIOD) noreview
@@ -275,7 +275,7 @@ assert OBS_VALUE[2] == 7
 di as result "PASS 6: a .dta is compared by its rows"
 
 *---------------------------------------------------------------------
-* 7. When there is no check, and no review file
+* DET-01. When there is no check, and no review file
 *---------------------------------------------------------------------
 * Not a reviewer: no check.
 global dw_mode ""
@@ -317,7 +317,7 @@ _has "$W/rec/_root/review.yml" `"  "top.csv":"'
 di as result "PASS 7: when there is no check, and no review file"
 
 *---------------------------------------------------------------------
-* 8. A setting that is wrong never undoes the save
+* EDGE-01. A setting that is wrong never undoes the save
 *---------------------------------------------------------------------
 global dw_records_dir "records"
 global projectFolder ""
@@ -338,7 +338,7 @@ global dw_records_dir "$W/rec"
 di as result "PASS 8: a wrong setting does not undo the save"
 
 *---------------------------------------------------------------------
-* 9. An entry another language wrote is kept; one that cannot be read is dropped
+* META-07. An entry another language wrote is kept; one that cannot be read is dropped
 *---------------------------------------------------------------------
 capture mkdir "$W/rec/xx"
 capture mkdir "$W/sb/xx"

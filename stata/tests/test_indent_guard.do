@@ -15,6 +15,7 @@ clear all
 
 run "stata/src/dw_load_config.ado"
 
+* EDGE-01. a datalib: block in the shared config: its indented keys are skipped, even one named as a toolkit key, and a top-level key after it parses
 * Build a shared-style config: toolkit flat keys at column 0, and a
 * `datalib:` block whose indented children include a COLLIDING key name.
 tempfile cfg

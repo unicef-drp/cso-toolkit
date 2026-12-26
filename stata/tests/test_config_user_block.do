@@ -34,7 +34,7 @@ end
 
 tempfile cfg
 
-* 1. The user block wins; top-level keys fill the gaps; other blocks are ignored.
+* DET-01. The user block wins; top-level keys fill the gaps; other blocks are ignored.
 _write_cfg "`cfg'" ///
     `"someone_else:"' `"  dw_mode: "producer""' `"  sandboxRoot: "C:/not/mine""' ///
     `"tester:"' `"  dw_mode: "reviewer""' `"  teamsWrkData: "C:/mine/wrk""' ///
@@ -51,7 +51,7 @@ assert "$dwZDrive" == "Z:/"                    // a top-level key fills the gap
 assert "$root" == ""                           // datalib's keys never leak
 assert "`r(user)'" == "tester" & "`r(project)'" == "proj-x"
 
-* 2. dw_mode_by_project for this project beats dw_mode; other projects do not.
+* DET-02. dw_mode_by_project for this project beats dw_mode; other projects do not.
 _write_cfg "`cfg'" ///
     `"tester:"' `"  dw_mode: "reviewer""' `"  dw_mode_by_project:"' ///
     `"    proj-x: "producer""' `"    other-repo: "reviewer""'
@@ -63,38 +63,38 @@ _reset
 dw_load_config, filepath("`cfg'") user(tester) project(another)
 assert "$dw_mode" == "reviewer"
 
-* 3. The flat layout (top-level keys only) still works.
+* DET-03. The flat layout (top-level keys only) still works.
 _write_cfg "`cfg'" `"dw_mode: producer"' `"teamsWrkData: "C:/flat/wrk""'
 _reset
 dw_load_config, filepath("`cfg'") user(tester) project(proj-x)
 assert "$dw_mode" == "producer" & "$teamsWrkData" == "C:/flat/wrk"
 assert "`r(dw_mode_source)'" == "dw_mode (top level)"
 
-* 4. A top-level dw_mode_by_project map applies when the user block has none.
+* DET-04. A top-level dw_mode_by_project map applies when the user block has none.
 _write_cfg "`cfg'" ///
     `"dw_mode_by_project:"' `"  proj-x: "producer""' `"tester:"' `"  dw_mode: "reviewer""'
 _reset
 dw_load_config, filepath("`cfg'") user(tester) project(proj-x)
 assert "$dw_mode" == "producer"
 
-* 5. No dw_mode for this user: stop (another user's block is not adopted).
+* ERR-01. No dw_mode for this user: stop (another user's block is not adopted).
 _write_cfg "`cfg'" `"someone_else:"' `"  dw_mode: "producer""'
 _reset
 capture noisily dw_load_config, filepath("`cfg'") user(tester) project(proj-x)
 assert _rc == 459
 assert "$dw_mode" == ""
 
-* 6. An invalid value stops too.
+* ERR-02. An invalid value stops too.
 _write_cfg "`cfg'" `"tester:"' `"  dw_mode: "author""'
 capture noisily dw_load_config, filepath("`cfg'") user(tester) project(proj-x)
 assert _rc == 459
 
-* 7. dw_mode_by_project given a single value stops (it must be a map).
+* ERR-03. dw_mode_by_project given a single value stops (it must be a map).
 _write_cfg "`cfg'" `"tester:"' `"  dw_mode_by_project: "producer""'
 capture noisily dw_load_config, filepath("`cfg'") user(tester) project(proj-x)
 assert _rc == 459
 
-* 8. The default project is the name of the folder that holds .git, found
+* DET-05. The default project is the name of the folder that holds .git, found
 *    upward from the working folder, and its dw_mode_by_project entry wins.
 local here = c(pwd)
 local stamp = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%15.0f")
@@ -113,7 +113,7 @@ assert "`r(project)'" == "proj-zz"
 assert "$dw_mode" == "producer"
 quietly cd "`here'"
 
-* 9. Without user(), the user is USERNAME, then LOGNAME, USER, LNAME, then
+* INT-01. Without user(), the user is USERNAME, then LOGNAME, USER, LNAME, then
 *    c(username): the sidecars' order (step 4, decision 3,
 *    docs/qa-audit-2026-12-05/decisions.md). Stata reads its environment
 *    once, at launch, so child_stata_user.py runs dw_load_config in a child
