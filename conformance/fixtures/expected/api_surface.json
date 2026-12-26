@@ -194,6 +194,12 @@
       "label = \"compare\"",
       "write_report_to = NULL",
       "diagnose = FALSE",
+      "report = FALSE",
+      "unit_col = NULL",
+      "base_units = NULL",
+      "group_col = NULL",
+      "level_names = c(\"units\", \"aggregates\")",
+      "max_lines = 1000L",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -708,7 +714,13 @@
       "tol=1e-05",
       "label='compare'",
       "write_report_to=None",
-      "diagnose=False"
+      "diagnose=False",
+      "report=False",
+      "unit_col=None",
+      "base_units=None",
+      "group_col=None",
+      "level_names=('units', 'aggregates')",
+      "max_lines=1000"
     ],
     "dw_create_sector_script": [
       "sector_name",

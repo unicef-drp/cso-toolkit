@@ -41,6 +41,16 @@
       "sha256": "7ceb996e545ac5ac86952927de4ab4613b414593a2360cf498bf3be123dbdb69",
       "about": "The reference side of a comparison, and the file compared with itself."
     },
+    "compare_report_current.csv": {
+      "bytes": 410,
+      "sha256": "aae5952bddbace54d60435e9449ce6f8cda54e57a6e69e6498e3424ea18656b2",
+      "about": "The current side for the detailed comparison report: countries and aggregates, with changed, added and removed rows, a change below 0.01%, one of exactly 10%, one over 1,000%, a reference of 0 and a change in a text column only."
+    },
+    "compare_report_reference.csv": {
+      "bytes": 382,
+      "sha256": "3fe6c1bc33d74e0a1345d6ba7890a55b934b01d8d574380b947c5ac3426d2dff",
+      "about": "The reference side for the detailed comparison report (see compare_report_current.csv)."
+    },
     "config/flat.yml": {
       "bytes": 20,
       "sha256": "13c48eca7a2fc703ea07400db5feabf9177eaf863c970801e61e9bdd6dfd22df",
@@ -117,9 +127,14 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 27377,
-      "sha256": "74d8042d844231f0cb2414ddc8ffc52cbd1f764eb448c345c7c742a34bfb5bce",
+      "bytes": 27721,
+      "sha256": "eee4bc9796d476eefd533a18871d9ab9f90ac28170f90f124ba2a32081f82226",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
+    },
+    "expected/compare_report.md": {
+      "bytes": 2673,
+      "sha256": "5995445ae385a52f2ba0a73de8673d3748a9a0868821251db7196956a1157a49",
+      "about": "The report dw_compare writes for compare_report_current.csv against compare_report_reference.csv, by unit and level: R, Python and Stata must write these bytes."
     },
     "expected/deposit_fetch_inputs.csv": {
       "bytes": 268,
