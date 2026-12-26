@@ -48,8 +48,14 @@ stops an \code{export} or a \code{plan} before anything runs.}
 
 \item{log_file}{\code{NULL} (the default) writes the run log to
 \verb{logs/dw_run_<branch>_<user>.txt} under the repository root, a
-different name from the project conductor's \code{dw_run_log_...}; a path
-names the log; \code{FALSE} writes none.}
+different name from the project conductor's \code{dw_run_log_...}, and each
+run replaces the one before it. When the project profile sets
+\code{dw_run_log_dir} (a folder; a relative path is taken from the
+repository root), \code{NULL} keeps one log per run instead, named for the
+time the run began: \verb{<dw_run_log_dir>/<sector>/dw_run_<sector>_<date>_<time>.txt}
+for a run of one sector, and
+\verb{<dw_run_log_dir>/_all/dw_run_all_<date>_<time>.txt} for a run of more
+than one. A path names the log; \code{FALSE} writes none.}
 
 \item{quit_on_failure}{Logical. Default \code{!interactive()}. When \code{TRUE}, an
 \code{export} whose verdict is not clean ends R with exit status 1, so a

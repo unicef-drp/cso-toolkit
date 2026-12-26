@@ -233,6 +233,51 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	normalizePath(root, winslash = "/")
 }
 
+#' The project's folder for run logs: the profile's `dw_run_log_dir`
+#'
+#' `NULL` when the profile does not set it. A value that is not one folder
+#' name stops the call, so a mistyped setting cannot send the logs to the
+#' default place unnoticed. A relative path is taken from the root.
+#' @keywords internal
+#' @noRd
+.dw_run_log_dir <- function(root) {
+	# Not .try_get(): it cannot tell a setting that is missing from one that is NA.
+	if (!exists("dw_run_log_dir", envir = .GlobalEnv)) return(NULL)
+	x <- get("dw_run_log_dir", envir = .GlobalEnv)
+	if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(trimws(x))) {
+		.dw_run_stop("`dw_run_log_dir` in the project profile must be one folder name; nothing was run.",
+		             why = "it names the folder that keeps the run logs, one sub-folder per sector.",
+		             fix = "set it to one path, such as dw_run_log_dir <- \"logs/runs\", or remove it to use logs/ in the repository root.")
+	}
+	x <- trimws(x)
+	if (.dw_run_is_abs(x)) x else file.path(root, x)
+}
+
+#' The dated log of a run under the project's log folder
+#'
+#' `<log_dir>/<sector>/dw_run_<sector>_<date>_<time>.txt` for a run of one
+#' sector, `<log_dir>/_all/dw_run_all_<date>_<time>.txt` for a run of more
+#' than one. A name that exists already (two runs begun in the same second)
+#' gets `_2`, `_3`, ..., so no run replaces the log of another.
+#' @param nodes The names of the selected nodes (`sector` or
+#'   `sector/domain`).
+#' @param now The time the run began.
+#' @keywords internal
+#' @noRd
+.dw_run_log_dated <- function(log_dir, nodes, now = Sys.time()) {
+	sectors <- unique(sub("/.*$", "", nodes))
+	one <- length(sectors) == 1L
+	folder <- if (one) .dw_run_safe_name(sectors) else "_all"
+	stem <- sprintf("dw_run_%s_%s", if (one) folder else "all", format(now, "%Y%m%d_%H%M%S"))
+	f <- file.path(log_dir, folder, paste0(stem, ".txt"))
+	k <- 1L
+	while (file.exists(f)) {
+		k <- k + 1L
+		f <- file.path(log_dir, folder, sprintf("%s_%d.txt", stem, k))
+	}
+	f
+}
+
 #' The plan file: the argument, else the profile's `dw_run_plan`, else
 #' `<projectFolder>/run_plan.yml`; a relative path is taken from the root
 #' @keywords internal
@@ -1552,7 +1597,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' @keywords internal
 #' @noRd
 .dw_run_export <- function(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d,
-                           rx = NULL) {
+                           rx = NULL, log_dir = NULL) {
 	ctx <- .dw_run_ctx
 	ic <- .dw_run_icons
 	nested <- isTRUE(ctx$depth > 0)
@@ -1618,9 +1663,10 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		if (is.na(user)) user <- .dw_current_user()
 		if (!isFALSE(log_file)) {
 			if (is.null(log_file)) {
-				log_file <- file.path(root, "logs", sprintf("dw_run_%s_%s.txt",
-				                                            .dw_run_safe_name(if (is.na(br)) "nobranch" else br),
-				                                            .dw_run_safe_name(user)))
+				log_file <- if (!is.null(log_dir)) .dw_run_log_dated(log_dir, names(sel$nodes))
+					else file.path(root, "logs", sprintf("dw_run_%s_%s.txt",
+					                                     .dw_run_safe_name(if (is.na(br)) "nobranch" else br),
+					                                     .dw_run_safe_name(user)))
 			} else if (!.dw_run_is_abs(log_file)) {
 				log_file <- file.path(root, log_file)
 			}
@@ -1934,8 +1980,14 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   stops an `export` or a `plan` before anything runs.
 #' @param log_file `NULL` (the default) writes the run log to
 #'   `logs/dw_run_<branch>_<user>.txt` under the repository root, a
-#'   different name from the project conductor's `dw_run_log_...`; a path
-#'   names the log; `FALSE` writes none.
+#'   different name from the project conductor's `dw_run_log_...`, and each
+#'   run replaces the one before it. When the project profile sets
+#'   `dw_run_log_dir` (a folder; a relative path is taken from the
+#'   repository root), `NULL` keeps one log per run instead, named for the
+#'   time the run began: `<dw_run_log_dir>/<sector>/dw_run_<sector>_<date>_<time>.txt`
+#'   for a run of one sector, and
+#'   `<dw_run_log_dir>/_all/dw_run_all_<date>_<time>.txt` for a run of more
+#'   than one. A path names the log; `FALSE` writes none.
 #' @param quit_on_failure Logical. Default `!interactive()`. When `TRUE`, an
 #'   `export` whose verdict is not clean ends R with exit status 1, so a
 #'   scheduled task or CI can tell; only when R is not interactive, never
@@ -2041,6 +2093,7 @@ dw_run <- function(sector = NULL, domain = NULL, indicator = NULL,
 	root <- .dw_run_root()
 	nested <- isTRUE(.dw_run_ctx$depth > 0)
 	plan_file <- .dw_run_plan_file(plan, root)
+	log_dir <- .dw_run_log_dir(root)
 	.dw_dbg("dw_run", "root=", root, " | plan=", plan_file, " | action=", action, " | nested=", nested, d = d)
 	checkout <- if (action == "load" || nested) list(status = "skipped", branch = NA_character_, note = NULL)
 		else .dw_run_checkout(root)
@@ -2055,7 +2108,8 @@ dw_run <- function(sector = NULL, domain = NULL, indicator = NULL,
 	if (action == "load") return(.dw_run_load(p, sel, v, d))
 	b <- .dw_run_build(p, sel)
 	if (action == "plan") return(.dw_run_show_plan(b, call_txt, p, checkout, v))
-	.dw_run_export(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d, rx)
+	.dw_run_export(p, sel, b, call_txt, root, checkout, on_error, log_file, quit_on_failure, v, d, rx,
+	               log_dir = log_dir)
 }
 
 #' The indicator codes a run asks a step for
