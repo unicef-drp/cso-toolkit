@@ -407,7 +407,7 @@ if "`target'" == "" {
         file write `hh' "Asserts:   `asserts'" _n
         foreach s of local summary {
             tokenize `"`s'"', parse("|")
-            file write `hh' "  - " %-26s "`1'" " " %-11s "`3'" " " %4s "`5'" " asserts " %5s "`7'" "s" _n
+            file write `hh' "  - `1'" _col(32) "`3'" _col(44) (string(`5', "%5.0f")) " asserts" _col(60) (string(`7', "%5.0f")) "s" _n
         }
         file write `hh' "Result:    `verdict'" _n
         if "`verdict'" != "GATE GREEN" file write `hh' "Failed:   `failed'" _n

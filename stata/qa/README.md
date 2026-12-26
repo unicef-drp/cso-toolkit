@@ -20,7 +20,7 @@ stata-mp -b do stata/qa/run_tests.do                                       (else
 ```
 
 The run ends with `GATE GREEN` or `GATE RED`, and with return code 9 when it
-is red. A full run takes about ten minutes.
+is red. A full run takes about five minutes.
 
 ## What is here
 

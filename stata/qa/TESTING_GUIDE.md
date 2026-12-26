@@ -92,17 +92,18 @@ A full run appends one stanza to `test_history.txt`:
 ```
 ==============================================================================
 Test Run:  26 Dec 2026
-Started:   20:41:07
-Ended:     20:50:32
-Duration:  9m 25s
+Started:   21:10:48
+Ended:     21:15:47
+Duration:  4m 59s
 Branch:    feat/stata-qa-protocol
-Commit:    <the commit that was checked out>
+Commit:    ef1409707ef0f0e6d71f5735c64934d03e3ac0c2
 Dirty:     no
 Version:   0.19.4
 Stata:     17 MP (Windows)
 Suites:    24 run, 24 green, 0 red
-Asserts:   1234
-  - collab_guards              passed        12 asserts     9s
+Asserts:   1005
+  - collab_guards              passed         87 asserts      34s
+  - config_user_block          passed         20 asserts       4s
   ...
 Result:    GATE GREEN
 Logs:      stata/qa/logs/test_<suite>.log
