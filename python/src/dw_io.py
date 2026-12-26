@@ -2824,7 +2824,7 @@ def _dw_compare_report(current: pd.DataFrame, reference: pd.DataFrame, added: pd
             if not differs:
                 text.append(f"No row of the {esc(lev)} differs ({big(len(u))} units).")
                 continue
-            text.append(f"{big(len(differs))} of {big(len(u))} units have a row that differs.")
+            text.append(f"Units with a row that differs: {big(len(differs))} of {big(len(u))}.")
             only_cur = u.loc[u["reference_rows"] == 0, "unit"].tolist()
             only_ref = u.loc[u["current_rows"] == 0, "unit"].tolist()
             if only_cur:

@@ -46,7 +46,7 @@ Relative to the reference value.
 
 ## Countries that differ
 
-4 of 4 units have a row that differs.
+Units with a row that differs: 4 of 4.
 
 Only in the current data (1): CCC.
 
@@ -70,7 +70,7 @@ The changes are those of `OBS_VALUE`, relative to the reference value.
 
 ## Aggregates that differ
 
-4 of 4 units have a row that differs.
+Units with a row that differs: 4 of 4.
 
 Only in the current data (1): REG_NEW.
 

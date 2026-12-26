@@ -132,8 +132,8 @@
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/compare_report.md": {
-      "bytes": 2673,
-      "sha256": "5995445ae385a52f2ba0a73de8673d3748a9a0868821251db7196956a1157a49",
+      "bytes": 2675,
+      "sha256": "173692431a412cb768095470b1bf5413a71735bccb1d383f29f3ad5a18e8cfff",
       "about": "The report dw_compare writes for compare_report_current.csv against compare_report_reference.csv, by unit and level: R, Python and Stata must write these bytes."
     },
     "expected/deposit_fetch_inputs.csv": {

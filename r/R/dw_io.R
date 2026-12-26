@@ -3653,7 +3653,7 @@ dw_profile_diff <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 				text <- c(text, sprintf("No row of the %s differs (%s units).", esc(l), big(nrow(u))))
 				next
 			}
-			text <- c(text, sprintf("%s of %s units have a row that differs.", big(length(differs)), big(nrow(u))))
+			text <- c(text, sprintf("Units with a row that differs: %s of %s.", big(length(differs)), big(nrow(u))))
 			only_cur <- u$unit[u$reference_rows == 0]; only_ref <- u$unit[u$current_rows == 0]
 			if (length(only_cur)) text <- c(text, "", sprintf("Only in the current data (%s): %s.", big(length(only_cur)), name_list(only_cur)))
 			if (length(only_ref)) text <- c(text, "", sprintf("Only in the reference (%s): %s.", big(length(only_ref)), name_list(only_ref)))
