@@ -127,8 +127,8 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 28032,
-      "sha256": "6fd9fcc0e66ba7ec4a03af635671300990e5690b3739fbb1331c823fc8c473fd",
+      "bytes": 28351,
+      "sha256": "d2f214738ba1f49a4b38bb3d4bb149965c1c870cbcb547afd91831e1879b8435",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/compare_report.md": {

@@ -108,7 +108,7 @@ st_local("sha2", _t_git("`up'", "rev-list -n 1 v0.2.0"))
 end
 
 *------------------------------------------------------------------
-* 1. Versions: _cso_version_behind
+* DET-01. Versions: _cso_version_behind
 *------------------------------------------------------------------
 _cso_version_behind v0.1.0 v0.2.0
 assert r(behind) == 1
@@ -120,7 +120,7 @@ _cso_version_behind main v0.2.0
 assert r(behind) == .
 
 *------------------------------------------------------------------
-* 2. No manifest: check and diff return nothing, pull stops with 601
+* EDGE-01. No manifest: check and diff return nothing, pull stops with 601
 *------------------------------------------------------------------
 global dwFunct "`d'/empty"
 global dw_apis_allowed "true"
@@ -134,7 +134,7 @@ _log_has "`lf'" "[cso_toolkit.cso_toolkit_pull] No manifest; cannot refresh."
 assert r(found) == "1"
 
 *------------------------------------------------------------------
-* 3. A manifest with comments, a flow list, pulled_at and CRLF endings
+* SYNC-01. A manifest with comments, a flow list, pulled_at and CRLF endings
 *------------------------------------------------------------------
 local c1 "`d'/c1/00_functions"
 mata:
@@ -169,6 +169,7 @@ assert `ok'
 mata: st_local("ok", strofreal(_t_get("`c1'/.toolkit_manifest.yml") == "# Vendoring manifest`cr'`nl'source: " + _t_q("unicef-drp/cso-toolkit") + "`cr'`nl'pulled_version: " + _t_q("v0.2.0") + "   # the pin`cr'`nl'pulled_commit: " + _t_q("`sha2'") + "`cr'`nl'pulled_at: " + _t_q("`today'") + "`cr'`nl'pulled_by: " + _t_q(st_local("user")) + "`cr'`nl'vendored: [a.R, b.R]   # flow list`cr'`nl'"))
 assert `ok'
 
+* SYNC-02. the same tag pulled again writes nothing; a tag moved upstream warns and leaves the files
 * Pulling the same tag again writes nothing; once the tag has moved upstream,
 * it warns that the tag no longer points at pulled_commit.
 mata: (void) _t_git("`d'/c1", "add -A"); (void) _t_git("`d'/c1", "commit --quiet -m pull")
@@ -190,7 +191,7 @@ mata:
 end
 
 *------------------------------------------------------------------
-* 4. A files: block: the hashes follow the files, and a missing line takes
+* SYNC-03. A files: block: the hashes follow the files, and a missing line takes
 *    the indent and key padding of the first
 *------------------------------------------------------------------
 local c2 "`d'/c2/00_functions"
@@ -213,7 +214,7 @@ assert strpos(`"`m'"', `"`nl'files:`nl'    a.R  :  "`ha'"   # hash`nl'    b.R  :
 assert strpos(`"`m'"', `"pulled_date: "`today'""') > 0 & strpos(`"`m'"', "pulled_at") == 0
 
 *------------------------------------------------------------------
-* 5. Release notes: sync prints the sections after the pin, and a line
+* SYNC-04. Release notes: sync prints the sections after the pin, and a line
 *    saying BREAKING is flagged
 *------------------------------------------------------------------
 local c3 "`d'/c3/00_functions"
@@ -242,6 +243,7 @@ assert `"`first'"' == "   ## v0.2.0 (2026-02-01)"
 mata: st_local("ok", strofreal(_t_get("`c3'/a.R") == "# a at v0.1.0`nl'"))
 assert `ok'
 
+* ERR-01. a README.md that cannot be mapped (R and Python files listed) stops diff with 198
 * With R and Python files listed, README.md cannot be mapped: 198.
 mata: _t_put("`c3'/.toolkit_manifest.yml", "source: " + _t_q("unicef-drp/cso-toolkit") + "`nl'pulled_version: " + _t_q("v0.1.0") + "`nl'vendored:`nl'  - a.R`nl'  - p.py`nl'  - README.md`nl'")
 _run "`lf'" cso_toolkit_diff v0.2.0, `s'
@@ -250,7 +252,7 @@ _log_has "`lf'" "[cso_toolkit.cso_toolkit_diff] Cannot tell which README.md the 
 assert r(found) == "1"
 
 *------------------------------------------------------------------
-* 6. check: the noquiet box when the pin is behind its target (reviewer
+* SYNC-05. check: the noquiet box when the pin is behind its target (reviewer
 *    mode, so nothing polls the network)
 *------------------------------------------------------------------
 mata: _t_put("`c3'/.toolkit_manifest.yml", "source: " + _t_q("unicef-drp/cso-toolkit") + "`nl'pulled_version: " + _t_q("v0.1.0") + "`nl'vendored:`nl'  - a.R`nl'")
@@ -264,12 +266,13 @@ assert r(found) == "1"
 cso_toolkit_check v0.2.0
 assert r(nwarnings) == 1
 assert strpos(`"`r(warning1)'"', "[cso_toolkit.cso_toolkit_check] The vendored cso-toolkit (v0.1.0) is behind its target version v0.2.0") == 1
+* ERR-02. pull in reviewer mode stops with 459
 * Reviewer mode never writes: pull stops with 459.
 _run "`lf'" cso_toolkit_pull v0.2.0, noconfirm `s'
 assert r(rc) == 459
 
 *------------------------------------------------------------------
-* 7. update, dry run: what would change, and nothing written
+* SYNC-06. update, dry run: what would change, and nothing written
 *------------------------------------------------------------------
 global dw_apis_allowed "true"
 local c3r "`d'/c3"

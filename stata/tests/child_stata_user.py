@@ -1,6 +1,6 @@
 """Run dw_load_config in a child Stata with a changed environment.
 
-Used by test_config_user_block.do, check 9. Stata reads its environment
+Used by test_config_user_block.do, INT-01. Stata reads its environment
 once, at launch, so the user-lookup order can only be checked in a fresh
 Stata. Called through Stata's Python (Stata 16+):
 

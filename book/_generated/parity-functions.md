@@ -2,15 +2,15 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `dw_save` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default` |
+| `dw_save` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default` |
 | `dw_use` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell`, `use_region_release_url`, `use_whitespace_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell`, `use_region_release_url`, `use_whitespace_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell`, `use_region_release_url`, `use_whitespace_cell` |
 | `dw_compare` | `compare_bad_keys`, `compare_counts`, `compare_diagnose`, `compare_float_text`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file` | `compare_bad_keys`, `compare_counts`, `compare_diagnose`, `compare_float_text`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file` | `compare_bad_keys`, `compare_counts`, `compare_diagnose`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file`; gap: `compare_float_text` |
 | `dw_profile_diff` | `compare_diagnose` | `compare_diagnose` | `compare_diagnose` |
 | `dw_log_output` | `log_records` | — | — |
 | `dw_log_compare` | `log_records` | — | — |
-| `dw_run` | `run_plan_levels` | — | — |
-| `dw_run_indicators` | `run_plan_levels` | — | — |
-| `dw_run_scope` | `run_plan_levels` | — | — |
+| `dw_run` | `run_plan_levels` | — | `run_plan_levels` |
+| `dw_run_indicators` | `run_plan_levels` | — | `run_plan_levels` |
+| `dw_run_scope` | `run_plan_levels` | — | `run_plan_levels` |
 | `dw_indicator_register` | `indicator_register` | — | — |
 | `dw_indicator_register_seed` | `indicator_register_seed` | — | — |
 | `dw_merge` | `merge_cardinality` | `merge_cardinality` | `merge_cardinality` |
@@ -60,8 +60,8 @@
 | `dw_test_scripts` | `script_rules` | `script_rules` | `script_rules` |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 56 of 56; Python 49 of 49; Stata 50 of 50. A dash means the language does not have the function. A cell with neither a case nor a gap would read **none**; the table is not built while one remains.
+Functions with at least one case: R 56 of 56; Python 49 of 49; Stata 53 of 53. A dash means the language does not have the function. A cell with neither a case nor a gap would read **none**; the table is not built while one remains.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 
-Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_cso_toolkit_vendoring`, `test_dw_api_cache`, `test_dw_api_fetch_publish`, `test_dw_compare`, `test_dw_compare_report`, `test_dw_deposit`, `test_dw_map_drive`, `test_dw_provenance`, `test_dw_require_no_api`, `test_dw_review_reports`, `test_dw_save_contract`, `test_dw_set_collaboration`, `test_dw_use_guards`, `test_examples`, `test_indent_guard`, `test_native_helpers`, `test_project_scaffold`, `test_reviewer_guard`, `test_stata_aggregation`, `test_stata_core`, `test_use_cases`), and each language's unit tests.
+Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_cso_toolkit_vendoring`, `test_dw_api_cache`, `test_dw_api_fetch_publish`, `test_dw_compare`, `test_dw_compare_report`, `test_dw_deposit`, `test_dw_map_drive`, `test_dw_provenance`, `test_dw_require_no_api`, `test_dw_review`, `test_dw_review_reports`, `test_dw_run`, `test_dw_save_contract`, `test_dw_set_collaboration`, `test_dw_use_guards`, `test_examples`, `test_indent_guard`, `test_native_helpers`, `test_project_scaffold`, `test_reviewer_guard`, `test_stata_aggregation`, `test_stata_core`, `test_use_cases`), and each language's unit tests.

@@ -881,7 +881,7 @@ def _write_provenance(
     vintage: Optional[str], metadata: Optional[Mapping[str, Any]],
     isid: Optional[Sequence[str]],
     lineage: Optional[Mapping[str, Any]] = None,
-) -> None:
+) -> Optional[str]:
     """Emit a ``.provenance.json`` sidecar alongside a saved file.
 
     ``lineage`` carries the multi-producer fields from
@@ -892,6 +892,7 @@ def _write_provenance(
     if isinstance(x, pd.DataFrame):
         schema = {"rows": int(len(x)), "cols": int(len(x.columns)),
                   "columns": list(x.columns)}
+    sha = _sha256_file(path)
     prov = {
         "path": path,
         "format": fmt,
@@ -899,7 +900,7 @@ def _write_provenance(
         "user": _current_user(),
         "dw_mode": _state._get("dw_mode"),
         "vintage": vintage,
-        "sha256": _sha256_file(path),
+        "sha256": sha,
         "isid": list(isid) if isid else None,
         "schema": schema,
     }
@@ -925,6 +926,8 @@ def _write_provenance(
             "(atomic types, lists of atomics, or dicts thereof).",
             stacklevel=2,
         )
+    # The hash, for the reviewer's check (dw_review.py).
+    return sha
 
 
 def dw_save(
@@ -942,6 +945,7 @@ def dw_save(
     vintage: Optional[str] = None,
     allow_canonical_write: bool = False,
     takeover: bool = False,
+    review: bool = True,
     **kwargs: Any,
 ) -> str:
     """Save an object to disk, dispatching on the file extension.
@@ -1037,6 +1041,15 @@ def dw_save(
         this session started.  Recorded in the new sidecar (``takeover``:
         user, time, guards overridden).  Ignored in single-producer
         projects.
+    review
+        Reviewer mode only.  ``True`` (default) checks the file just
+        written against the deposited file of the same place, says the
+        result in one line (``same``, ``same rows``, ``differs``,
+        ``not deposited`` or ``not checked``), and, when the session sets
+        ``dw_records_dir``, writes it into that folder's review file with
+        the names of the producer and the reviewer.  The check never
+        stops a save.  ``False`` leaves it out.  See
+        :mod:`cso_toolkit.dw_review`.
     **kwargs
         Format-specific arguments passed through to the underlying writer.
 
@@ -1269,10 +1282,19 @@ def dw_save(
             "process (Excel locks .xlsx files), then retry."
         ) from exc
 
+    psha = None
     if provenance and fmt_dispatch not in ("",):
-        _write_provenance(path, x, fmt=fmt_dispatch,
+        psha = _write_provenance(path, x, fmt=fmt_dispatch,
                           vintage=vintage, metadata=metadata, isid=isid,
                           lineage=lineage)
+
+    # --- The reviewer's check against the deposit (dw_review.py) ---
+    # A sandbox write only: with allow_canonical_write the file written is
+    # the deposit itself.  Never stops the save.
+    if is_reviewer and not is_canon and review:
+        from . import dw_review
+
+        dw_review._after_save(path, x, isid, sha=psha)
 
     # --- v0.4.0 redundant mirror fan-out ---
     # Only producer-mode writes (and DBM-bootstrap canonical writes) fan

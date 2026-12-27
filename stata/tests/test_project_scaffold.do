@@ -139,6 +139,7 @@ end
 *------------------------------------------------------------------
 * Official statistics without vendoring: the edits and the copies.
 *------------------------------------------------------------------
+* DET-01. official statistics without vendoring: the edits made, no placeholder left, the templates copied byte for byte
 local os "`d'/dw-nutrition"
 create_official_stats_project "`os'", collaboration(single-producer) title("Nutrition indicators pipeline")
 assert r(nwritten) == r(n) & r(noverwritten) == 0 & r(nunchanged) == 0
@@ -175,6 +176,7 @@ capture confirm file "`os'/.github/workflows/check-record.yml"
 assert _rc == 0
 capture confirm file "`os'/.github/workflows/ci-hygiene.yml"
 assert _rc != 0
+* DET-02. check-record.yml is copied unchanged with its exempt step, and tools/check.R reads a Stata sidecar (#571)
 * #571, as the R and Python tests run them: check-record.yml is copied
 * unchanged, and its exempt step turns globbing off before it reads
 * EXEMPT_PATHS; the sidecars check of tools/check.R reads a Stata sidecar's
@@ -187,9 +189,10 @@ assert `ok'
 local stata_sidecar `""datasignature"); hash_key <- "sha256""'
 mata: st_local("ok", strofreal(strpos(_t_get("`os'/tools/check.R"), st_local("stata_sidecar")) > 0))
 assert `ok'
-* contract-audit names the .py, .do and .ado files it does not read (#571).
+* DET-03. contract-audit names the .py, .do and .ado files it does not read (#571)
 mata: st_local("ok", strofreal(strpos(_t_get("`os'/tools/check.R"), "Python or Stata file(s) not audited: this audit reads .R files only") > 0))
 assert `ok'
+* DET-04. create_research_project: an advisory audit, its own source folders, the title and the model
 * The research kind: advisory audit, its own source folders, the title.
 local rs "`d'/paper"
 create_research_project "`rs'", collaboration(multi-producer)
@@ -197,19 +200,20 @@ mata: st_local("ok", strofreal(strpos(_t_get("`rs'/tools/check.R"), `"  AUDIT_MO
 assert `ok'
 mata: st_local("ok", strofreal(strpos(_t_get("`rs'/tools/check.R"), st_local("stata_sidecar")) > 0))
 assert `ok'
+* EDGE-01. dw_collaboration reads the project file the scaffold writes, backticks in its comments included
 * Stata reads the project file it writes: the template's comments hold
 * backticks, which once stopped dw_collaboration (and so dw_save) with r(198).
 dw_collaboration, root("`rs'") refresh
 assert "`r(model)'" == "multi-producer"
 dw_collaboration, root("`os'") refresh
 assert "`r(model)'" == "single-producer"
-* With workflows (#571): the lintr job runs the local lint check.
+* DET-05. with workflows: the lintr job runs the local lint check (#571)
 local wfp "`d'/paper_wf"
 create_research_project "`wfp'", collaboration(single-producer) workflows
 mata: st_local("ok", strofreal(strpos(_t_get("`wfp'/.github/workflows/ci-r-tests.yml"), "run: Rscript --no-init-file tools/check.R --only lint") > 0 & !strpos(_t_get("`wfp'/.github/workflows/ci-r-tests.yml"), "lint_dir")))
 assert `ok'
-* Every action is pinned to a commit SHA with its release in a comment
-* (#571): the number of uses: lines that are not, -1 when there are none.
+* DET-06. every action in the workflows is pinned to a commit SHA, with its release in a comment (#571)
+* _t_unpinned(): the number of uses: lines that are not, -1 when there are none.
 mata:
 real scalar _t_unpinned(string scalar d)
 {
@@ -241,6 +245,7 @@ assert `bad' == 0
 *------------------------------------------------------------------
 * vendorfiles(): the files named plus the three tools/check.R needs.
 *------------------------------------------------------------------
+* SYNC-01. vendorfiles(): the files named are vendored with the three tools/check.R needs, at the tag asked for
 local vf "`d'/vf"
 create_research_project "`vf'", collaboration(single-producer) vendorfiles(dw_api.R zzz.R) toolkitsource("`tk'") toolkitversion(0.2.0)
 assert "`r(pulled_version)'" == "v0.2.0" & "`r(pulled_commit)'" == "`sha2'" & r(nvendored) == 5
@@ -251,6 +256,7 @@ mata: st_local("ok", strofreal(_t_get("`vf'/00_functions/zzz.R") == "# zzz.R at 
 assert `ok'
 mata: st_local("ok", strofreal(strpos(_t_get("`vf'/tools/check.R"), "contract-audit vintage tests") > 0))
 assert `ok'
+* ERR-01. vendorfiles() naming a file the tag does not have stops with 601 and writes nothing
 * A file named that the tag does not have: refused, nothing written.
 _run "`lf'" create_research_project "`d'/vf2", collaboration(single-producer) vendorfiles(nope.R) toolkitsource("`tk'")
 assert r(rc) == 601
@@ -258,6 +264,7 @@ _log_has "`lf'" "[cso_toolkit.create_research_project] Not in r/R/ at v0.2.0"
 assert r(found) == "1"
 mata: st_local("ok", strofreal(!direxists("`d'/vf2")))
 assert `ok'
+* SYNC-02. the default set at an older tag: the helpers the tag lacks are skipped and named
 * The default set at an older tag: the helpers it lacks are skipped and named.
 global dw_verbose "1"
 _run "`lf'" create_official_stats_project "`d'/old", collaboration(single-producer) vendor toolkitsource("`tk'") toolkitversion(v0.1.0)
@@ -269,6 +276,7 @@ assert r(found) == "1"
 mata: st_local("m", _t_get("`d'/old/00_functions/.toolkit_manifest.yml"))
 mata: st_local("ok", strofreal(strpos(st_local("m"), `"pulled_commit: ""' + st_local("sha1") + `"""') > 0 & strpos(st_local("m"), "vendored:`nl'  - dw_io.R`nl'  - cso_toolkit_sync.R`nl'  - test_scripts.R`nl'`nl'") > 0))
 assert `ok'
+* SYNC-03. no tag given: the latest release of the clone is vendored
 * No tag given: the clone's latest release.
 create_research_project "`d'/latest", collaboration(single-producer) vendor toolkitsource("`tk'")
 assert "`r(pulled_version)'" == "v0.2.0" & r(nvendored) == 8
@@ -276,6 +284,7 @@ assert "`r(pulled_version)'" == "v0.2.0" & r(nvendored) == 8
 *------------------------------------------------------------------
 * git: develop first, the hook path, the hook and the wrapper executable.
 *------------------------------------------------------------------
+* INT-01. git: the repository starts on develop, core.hooksPath is set, and the hook and the wrapper are staged executable
 create_research_project "`d'/withgit", collaboration(single-producer) git
 mata: st_local("head", _t_git("`d'/withgit", "symbolic-ref HEAD"))
 assert "`head'" == "refs/heads/develop"
@@ -289,6 +298,7 @@ assert `ok'
 *------------------------------------------------------------------
 * Refusals before writing.
 *------------------------------------------------------------------
+* ERR-02. refused before anything is written: a path that is a file, a folder where a file belongs, a bad member handle, no path
 mata: _t_put("`d'/afile", "x")
 _run "`lf'" create_research_project "`d'/afile", collaboration(single-producer)
 assert r(rc) == 602
@@ -314,6 +324,7 @@ assert r(found) == "1"
 * The sector do-file: the profile check, the error handler, a custom
 * profile global, the refusals.
 *------------------------------------------------------------------
+* DET-07. the sector do-file: it stops when the profile is not loaded, catches an error in its block, and reads a custom profile global
 create_dw_sector_script "Water and Sanitation" ws, projectroot("`d'/dw")
 local ws "`r(path)'"
 assert "`ws'" == "`d'/dw/01_dw_prep/012_codes/ws/00_run_ws.do"
@@ -345,6 +356,7 @@ assert r(rc) == 198
 _log_has "`lf'" `"("myProfile" is not set)"'
 assert r(found) == "1"
 capture program drop log_message
+* ERR-03. dw_create_sector_script: a missing sector code stops with 198, an existing file with 602
 * The sector's name and code are both needed.
 _run "`lf'" dw_create_sector_script "Health", basedir("`d'/gen")
 assert r(rc) == 198

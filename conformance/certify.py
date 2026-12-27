@@ -320,7 +320,7 @@ def lint_suites(repo: Path) -> list:
 def suite_env(stata: str) -> dict:
     """The suites' environment. STATA_EXE: a suite that starts a child Stata
     uses this one; CERT_SUITE: a skip for want of Stata is then a failure
-    (test_config_user_block.do, check 9; #320)."""
+    (test_config_user_block.do, INT-01; #320)."""
     return dict(os.environ, PYTHONUTF8="1", STATA_EXE=stata, CERT_SUITE="1")
 
 

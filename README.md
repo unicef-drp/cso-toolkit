@@ -228,10 +228,10 @@ See the handbook chapter
 
 Every public function, by family, with the languages that have it. R
 and Python have every function except Stata's `dw_load_config`, the
-run-record helpers `dw_log_output` and `dw_log_compare`, the run
-functions `dw_run`, `dw_run_indicators` and `dw_run_scope`, and the
-indicator register's `dw_indicator_register` and
-`dw_indicator_register_seed`, which are in R only for now. Stata
+run functions `dw_run`, `dw_run_indicators` and `dw_run_scope`, which
+are in R and Stata, and the run-record helpers `dw_log_output` and
+`dw_log_compare` and the indicator register's `dw_indicator_register`
+and `dw_indicator_register_seed`, which are in R only for now. Stata
 has the IO contract, the path, session and collaboration helpers, the
 reviewer no-API gate, the aggregation helpers, the API fetchers, the
 vendoring commands, the profile writer and reviewer, the data report,
@@ -282,16 +282,18 @@ References: [R](docs/dw_io_reference.md) · [Python](docs/dw_io_python_reference
 indicators or one indicator, the same way at each level, in RStudio or
 unattended. It logs and compares the outputs the plan names and gives a
 verdict per sector or domain and for the run. It is new: DW-Production
-adopts it after a pilot (#462). The template plan is
+adopts it after a pilot (#462). Stata has its own `dw_run`, which reads
+the same plan and runs do-files; `help dw_run` lists what differs from R.
+The template plan is
 [`templates/metadata/run_plan.yml`](templates/metadata/run_plan.yml); the
 handbook chapter is
 [Running the pipeline with `dw_run()`](book/chapters/running-the-pipeline.qmd).
 
 | Function | What it does | R | Python | Stata |
 |---|---|---|---|---|
-| `dw_run` | Run, read (`action = "load"`) or list (`action = "plan"`) any part of the pipeline from the run plan, with a verdict per node and for the run | ✅ | — | — |
-| `dw_run_indicators` | Inside a step: the indicator codes the run asks for, or `NULL` for every code | ✅ | — | — |
-| `dw_run_scope` | Inside a step: the run's sector, domains and indicators; outside a run, the `DW_SCOPE_*` variables, for sector conductors | ✅ | — | — |
+| `dw_run` | Run, read (`action = "load"`) or list (`action = "plan"`) any part of the pipeline from the run plan, with a verdict per node and for the run. Stata runs do-files, R runs R scripts | ✅ | — | ✅ |
+| `dw_run_indicators` | Inside a step: the indicator codes the run asks for, or `NULL` (Stata: an empty `r(indicators)`) for every code | ✅ | — | ✅ |
+| `dw_run_scope` | Inside a step: the run's sector, domains and indicators; outside a run, the `DW_SCOPE_*` variables, for sector conductors | ✅ | — | ✅ |
 
 ### Paths, session and collaboration
 

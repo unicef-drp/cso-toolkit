@@ -72,6 +72,48 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **`dw_run` in Stata** (Stata; #462). Stata has its own `dw_run`,
+  `dw_run_indicators` and `dw_run_scope`, written in Stata and Mata, with
+  no other package. `dw_run` reads the run plan R reads (`run_plan.yml`),
+  takes the same selections (`sector()`, `domain()`, `indicator()`),
+  runs the steps in the same order, compares the outputs the plan lists
+  with `dw_compare`, and ends with the same verdict per node and for the
+  run (`clean`, `differs`, `unverified`, `errors`), returned in
+  `r(verdict)` with every step and node. `action(plan)` lists the steps
+  and runs nothing; `action(load)` reads the deposited outputs with
+  `dw_use`. The log has R's lines, and with `$dw_records_dir` set each
+  run keeps R's run folder (`log.txt`, `compare/`, `records/`,
+  `run.json` with the same keys, order and formats), copied add-only to
+  the shared stores. A plan's problems and a selection it cannot serve
+  stop the call before a step runs, in the `[cso_toolkit.dw_run]`
+  envelope. What differs from R is under "Differences from R" in
+  `help dw_run`: a step is a do-file (an R script of a selected node is
+  refused, and R refuses a plan that lists a do-file, so a plan serves
+  one language); the indicator register is not read, so a code that a
+  node's shared steps make needs `sector()`, and `strict` has no effect;
+  there is no `quit_on_failure` (a batch Stata exits 0: read
+  `r(verdict)`), no `dw_log_output` and no `dw_log_compare` (a node's
+  outputs are those its plan entries list); and a `dw_run` inside a step
+  is refused. The parity case `run_plan_levels` now runs in R and Stata.
+  Tests: `stata/tests/test_dw_run.do`.
+- **The Stata suites have one entry point and a history** (Stata). From
+  the repository root, `do stata/qa/run_tests.do` runs every
+  `stata/tests/test_*.do`, each in a batch Stata of its own, and ends
+  with `GATE GREEN` or `GATE RED`; with a suite's name it runs that one,
+  with a family's code (`ERR`, `DET`, ...) the suites that hold checks
+  of that family, and with `LIST` it prints the suites, what each asks
+  and its checks. Every check of a suite now has a name, `FAMILY-NN`, on
+  a comment line that says what it asks; the families are the typology
+  of the author's other Stata packages (`stata/qa/TESTING_GUIDE.md`). A
+  suite with no name, a name twice or an unknown family stops the run,
+  and a failed suite is reported with the last name it reached. A full
+  run appends one stanza to `stata/qa/test_history.txt`: date, branch,
+  commit, the toolkit's version, Stata's, the checks by family, and a
+  line per suite, for red runs as well as green. The verdict follows the parity certificate's
+  rules (a result file written after the suite, return code 0 and the
+  suite's last line reached), and the certificate stays the gate of a
+  release. `stata/qa/` also holds `TESTING_GUIDE.md` and
+  `test_protocol.md`, the steps for a change and for a release.
 - **`dw_compare()` writes a detailed report of the differences** (R,
   Python, Stata). `report = TRUE` (Python `report=True`) adds `report`
   to the result: the counts, the columns that differ, and the changes of
@@ -89,6 +131,58 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   rule. Stata's `report()` file used to be a shorter summary with the two
   paths; with `diagnose`, the profile is now written beside the report,
   as `<report>_profile.txt`, and no longer inside it.
+- **`dw_run()` keeps the records of every run in a folder of its own**
+  (R). When the project profile sets `dw_records_dir` to a folder (a
+  relative one is taken from the repository root), a run no longer
+  replaces the log of the run before it. It writes into
+  `<dw_records_dir>/<sector>/runs/<run>/`, or `<dw_records_dir>/_all/runs/<run>/`
+  when it runs more than one sector, where `<run>` is the time the run
+  began (UTC), the mode and the user, as in
+  `20261226T152937Z_reviewer_alice`. The folder holds `log.txt`, the
+  detailed reports of the run's comparisons in `compare/`, the
+  `manifest.yml` and `review.yml` of each folder of the working data the
+  run writes to, as the run left them, in `records/<folder>/`, and
+  `run.json`: who ran what, on which commit, with which verdict, and
+  every file of the folder with its SHA-256. A sector that writes into a
+  folder of another name keeps that folder's records too. `log_file` still names another file, and
+  `FALSE` still writes none; neither makes a folder. A setting that is
+  not one folder name stops the call before anything runs. Without the
+  setting nothing changes.
+- **The records of a producer's run are copied to the shared stores**
+  (R). The folder of a producer's finished run is copied to the same path
+  under `teamsFolderCanonical`, and under `dwZDrive` when
+  `dw_z_available` is `TRUE`. Run folders are only added: a folder that
+  a store has is never replaced, and a store that could not be reached
+  gets the folders it lacks from the next run that reaches it. The run
+  also copies the `manifest.yml` of each folder it writes to, over the
+  store's copy. A reviewer's run copies nothing to the stores, as
+  `dw_save()` writes nothing there in reviewer mode. `dw_records_mirror <- FALSE` in the profile keeps the
+  records in the repository only.
+- **In reviewer mode `dw_save()` checks the file it wrote against the
+  deposit** (R, Python, Stata; new argument `review`, default on; in Stata
+  the option `noreview` turns it off). The file in
+  the sandbox is compared with the deposited file of the same place: by
+  SHA-256, taken from the deposit's provenance record when there is one,
+  and by rows (`dw_compare()` on the key columns) when the bytes differ
+  and both files are at most 200 MiB. One line says the result: `same`,
+  `same rows`, `differs`, `not deposited` or `not checked`. A file with a
+  column more or a column less than the deposited one differs, whatever
+  its rows. With
+  `dw_records_dir` set, the result is also written into
+  `<dw_records_dir>/<folder>/review.yml`, one file per folder of the
+  working data and one entry per file, with the name of the producer
+  (from the deposit's record) and of the reviewer (the user of the
+  session), the two checksums and row counts, the deposited files that
+  were not rerun, and a verdict: `reproduces`, `differs` or `incomplete`.
+  The file holds no date and no path, so a rerun with the same result
+  leaves it as it was (but for a `.dta`, whose checksum changes with the
+  time it holds), and R, Python and Stata write the same bytes (parity
+  case `review_file`). The check never stops a save. `review = FALSE`
+  leaves it out. Stata reads its settings from `$dw_records_dir`,
+  `$dw_review_hash_max` and `$dw_review_compare_max`, and returns the
+  status in `r(review)`. The rows of a `.csv`, `.tsv` or `.dta` are
+  compared in all three languages (and a `.txt`'s in R and Python): a
+  `.dta`'s bytes hold the time it was written.
 - **`dw_run()` writes the detailed report of a comparison** (R).
   `report: true` in a `compare:` entry of the run plan, or in a
   per-indicator entry with a `reference`, writes

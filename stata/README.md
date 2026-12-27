@@ -13,7 +13,7 @@ Python), and has no Parquet or RDS formats.
 
 - **First Stata release** — `v0.2.0` (2026-05-24).
 - **Current release** — `v0.19.4`.
-- **Public commands** — the 50 `.ado` files in [`src/`](src/) whose
+- **Public commands** — the 53 `.ado` files in [`src/`](src/) whose
   names do not start with `_`, each with a `.sthlp` help file.
   [`src/README.md`](src/README.md) describes each one.
   - Reading, writing and comparing: `dw_use`, `dw_save`, `dw_compare`,
@@ -42,6 +42,8 @@ Python), and has no Parquet or RDS formats.
   - Starting a repository and sector scripts:
     `create_research_project`, `create_official_stats_project`,
     `dw_create_sector_script`, `create_dw_sector_script`.
+  - Running the pipeline from the run plan: `dw_run`,
+    `dw_run_indicators`, `dw_run_scope`.
 - **Internal helpers** — the 18 `_dw_*.ado` and `_cso_*.ado` files, with
   no help files. They compute the hash, the UTC time and the git checks,
   read JSON sidecars, compare paths, write CSV, list files, freeze URLs,
@@ -118,7 +120,7 @@ stata/
 │   └── field_check.do
 ├── src/
 │   ├── README.md               # per-command catalogue + lineage table
-│   ├── <command>.ado           # the 50 public commands
+│   ├── <command>.ado           # the 53 public commands
 │   ├── <command>.sthlp         # one help file for each
 │   └── _dw_*.ado, _cso_*.ado   # the 18 internal helpers (no help files)
 └── tests/
@@ -237,11 +239,23 @@ and `dw_load_config.ado` are cso-toolkit-native (no upstream port). The
 
 ## Testing
 
-The suites are the 22 [`tests/test_*.do`](tests/) files, one per area,
+The suites are the [`tests/test_*.do`](tests/) files, one per area,
 from the `dw_save` contract and its guards to aggregation, vendoring,
 scaffolding and the worked examples. A suite stops at its first failed
 `assert`. Each ends with the line `global cert_suite_done 1`, which
 shows that it ran to the end.
+
+To run them all from Stata, from the repository root:
+
+```stata
+do stata/qa/run_tests.do          // every suite; appends qa/test_history.txt
+do stata/qa/run_tests.do LIST     // the suites and what each asks
+```
+
+Each suite runs in a batch Stata of its own, and a full run adds one
+stanza to [`qa/test_history.txt`](qa/test_history.txt). The protocol for
+a change and for a release is in [`qa/`](qa/): `README.md`,
+`TESTING_GUIDE.md` and `test_protocol.md`.
 
 GitHub's runners have no Stata licence, so the suites do not run in CI.
 `sh tools/certify`, on a computer with Stata, runs every suite in its
@@ -252,7 +266,8 @@ See [How the three languages stay in step](../book/chapters/parity.qmd).
 To run one suite by hand, from the repository root:
 
 ```stata
-do stata/tests/test_dw_compare.do
+do stata/qa/run_tests.do dw_compare     // in a Stata of its own, with a verdict
+do stata/tests/test_dw_compare.do       // in this session, line by line
 ```
 
 [`field_check/`](field_check/) is not a suite. It holds one do-file that

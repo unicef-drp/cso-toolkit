@@ -1,4 +1,4 @@
-*! version 1.10 22DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.11 26DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax
@@ -35,6 +35,12 @@
 *!       message lists up to five duplicates and names the file. -missok-
 *!       in idvars() is accepted and changes nothing; -sort- still sorts
 *!       by the keys; any other option stops with r(198) (#512)
+*! v1.11: in reviewer mode the file is checked against the deposited file of
+*!       the same place, as R and Python check it (same, same rows, differs,
+*!       not deposited, not checked), with one line and, when the profile
+*!       sets $dw_records_dir, an entry in <dw_records_dir>/<folder>/review.yml
+*!       that names the producer and the reviewer. -noreview- skips the check.
+*!       Returns r(review) and r(review_file)
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
@@ -49,6 +55,8 @@
 *   6. Write a sibling .provenance.json sidecar with the same shape the
 *      R helpers emit, so reviewer-mode integrity checks work across
 *      both languages.
+*   7. In reviewer mode, check the file against the deposit and keep the
+*      review file (_dw_review), as R and Python do; -noreview- skips it.
 *
 * Overwrite (R and Python's rule, step 4 decision 1): -overwrite- replaces
 * an existing file and -nooverwrite- refuses to. With neither, a reviewer's
@@ -115,7 +123,8 @@ program define   dw_save, rclass
           NOCompress                         ///
           NOSidecar                          ///
           TAKEover                           ///
-          OVERwrite ]
+          OVERwrite                          ///
+          noREView ]
     local ow_yes = ("`overwrite'" == "overwrite")
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
 
@@ -579,6 +588,28 @@ program define   dw_save, rclass
     }
 
     *----------------------------------------------------------
+    * 8b. The reviewer's check against the deposit (_dw_review)
+    *
+    * As R and Python's dw_save: a reviewer's write to the sandbox is
+    * checked against the deposited file of the same place. It never
+    * stops the save: the file is written by now.
+    *----------------------------------------------------------
+    local review_status ""
+    local review_file ""
+    if "$dw_mode" == "reviewer" & !`is_canon' & "`review'" != "noreview" {
+        local shaopt ""
+        if "`nosidecar'" == "" & "`sha'" != "" local shaopt "sha(`sha')"
+        capture noisily _dw_review, path(`"`ospath'"') rows(`n_rows') isid(`isid_vars') user(`"`me'"') fmt(`fmt') `shaopt'
+        if _rc {
+            noi di as txt "{pstd}dw_save: warning: the review check of `filename' failed (error `=_rc'). The file itself was written.{p_end}"
+        }
+        else {
+            local review_status "`r(status)'"
+            local review_file `"`r(file)'"'
+        }
+    }
+
+    *----------------------------------------------------------
     * 9. Returns
     *----------------------------------------------------------
     return local path          `"`fullpath'"'
@@ -588,5 +619,7 @@ program define   dw_save, rclass
     return scalar n_rows       = `n_rows'
     return scalar n_cols       = `n_cols'
     return local datasignature `"`datasig'"'
+    return local review        "`review_status'"
+    return local review_file   `"`review_file'"'
 
 end
