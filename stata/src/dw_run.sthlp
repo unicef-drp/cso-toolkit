@@ -109,8 +109,9 @@ run at the step, with the step's return code. {bf:continue} ends the node
 of the step, skips what depends on it (the domains of a sector whose step
 failed; the finish of a sector one of whose domains failed) and goes on
 with the other nodes; the run then ends with the verdict {bf:errors} and
-return code 0. The default is {bf:continue} in batch mode and {bf:stop} in
-an interactive session.{p_end}
+return code 0. A step that ends with return code 1 (Break, or {cmd:exit 1})
+stops the run whichever is set. The default is {bf:continue} in batch mode
+and {bf:stop} in an interactive session.{p_end}
 
 {phang}
 {opt plan(file)} the plan's file, relative to the repository root or
@@ -299,7 +300,9 @@ parts differ:{p_end}
 stops the call before anything runs, saying that it is an R script and
 that R's {bf:dw_run()} runs it. Steps of nodes outside the selection are
 only checked to exist. (R refuses a plan that lists a do-file, so a plan
-serves one language.){p_end}
+serves one language.) Each do-file runs under the version of this Stata,
+{cmd:c(stata_version)}, as one typed in a new session does; a step that
+needs another version sets it with its own {cmd:version} line.{p_end}
 
 {phang}
 {bf:The indicator register is not read.} R finds the node of a code that

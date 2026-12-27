@@ -1234,6 +1234,26 @@ confirm file "`r(run_dir)'/run.json"
 mata: st_local("beside", strofreal(direxists("$W/teams/records_up") | direxists("$W/teams/deep")))
 assert `beside' == 0
 
+* META-09. Does a report run without unit_col, with no levels when the plan gives no base units, as in R?
+* Review of #579: the output's file name took the place of the plan's base units.
+local rep "$P/logs/compare/gn/dw_gn.dta_compare.md"
+_settings
+_put "$P/p_rep9.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, REF_AREA], report: true}"
+global T_DIFF "gn/01"
+capture erase "`rep'"
+dw_run, plan(p_rep9.yml) log_file(logs/rep9.txt)
+assert "`r(verdict)'" == "differs"
+confirm file "`rep'"
+_settings
+_put "$P/p_rep9.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, REF_AREA], report: true, unit_col: REF_AREA}"
+global T_DIFF "gn/01"
+capture erase "`rep'"
+dw_run, plan(p_rep9.yml) log_file(logs/rep9.txt)
+assert "`r(verdict)'" == "differs"
+_hasnt "`rep'" "## Levels"
+
 *========================================================================
 * DOC
 *========================================================================

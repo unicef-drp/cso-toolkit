@@ -260,7 +260,9 @@ program define _dw_run_main, rclass
             capture log close __dw_run_step
             capture quietly log using `"`steplog'"', text replace name(__dw_run_step)
             local haslog = (_rc == 0)
-            capture noisily do `"`R`i'_file'"'
+            * Under this Stata's version, as a do-file typed in a new session
+            * runs, not under the version dw_run is written for (review of #579).
+            capture noisily version `=c(stata_version)': do `"`R`i'_file'"'
             local rc = _rc
             capture quietly log close __dw_run_step
             local caught = `haslog' & (_rc == 0)
@@ -470,8 +472,10 @@ program define _dw_run_compare, rclass
           REPortdir(string) UNIT(string) BASE(string) BASEPat(string) GROUP(string) ///
           LEVels(string) MAXLines(string) Verbose(integer 1) ]
 
-    mata: st_local("base", _dwrun_basename(st_local("current")))
-    if `"`label'"' == "" local label `"`base'"'
+    * The output's file name, for the messages: not `base', which holds the
+    * plan's base_units for dw_compare (review of #579).
+    mata: st_local("fname", _dwrun_basename(st_local("current")))
+    if `"`label'"' == "" local label `"`fname'"'
     if "`tol'" == "" local tol "1e-05"
     if "`icol'" == "" local icol "INDICATOR"
     return local label `"`label'"'
@@ -482,7 +486,7 @@ program define _dw_run_compare, rclass
     mata: st_local("isabs", strofreal(_dwrun_isabs(st_local("reference"))))
     if `isabs' local ref `"`reference'"'
     else if `"$teamsWrkDataCanonical"' == "" {
-        mata: _dwrun_alert("dw_run", "COMPARE SKIPPED for " + st_local("base") + ": the canonical working-data root is not set", ("output: " + st_local("current") \ "Why: teamsWrkDataCanonical, which the project profile sets, is where the reference is." \ "Fix: run the project profile, or give the reference as an absolute path in the plan."))
+        mata: _dwrun_alert("dw_run", "COMPARE SKIPPED for " + st_local("fname") + ": the canonical working-data root is not set", ("output: " + st_local("current") \ "Why: teamsWrkDataCanonical, which the project profile sets, is where the reference is." \ "Fix: run the project profile, or give the reference as an absolute path in the plan."))
         exit
     }
     else if `"`reference'"' == "canonical" local ref `"$teamsWrkDataCanonical/`output'"'
@@ -490,7 +494,7 @@ program define _dw_run_compare, rclass
 
     mata: st_local("same", strofreal(_dwrun_norm(st_local("current")) == _dwrun_norm(st_local("ref"))))
     if `same' {
-        mata: _dwrun_alert("dw_run", "COMPARE SKIPPED for " + st_local("base") + ": the output is its own reference", ("output: " + st_local("current") \ "Why: the run wrote the reference itself (in producer mode the output is the deposit), so a comparison would find no change whatever the data." \ "Fix: check a rerun in reviewer mode, which writes to the sandbox and compares with the deposit."))
+        mata: _dwrun_alert("dw_run", "COMPARE SKIPPED for " + st_local("fname") + ": the output is its own reference", ("output: " + st_local("current") \ "Why: the run wrote the reference itself (in producer mode the output is the deposit), so a comparison would find no change whatever the data." \ "Fix: check a rerun in reviewer mode, which writes to the sandbox and compares with the deposit."))
         exit
     }
     capture confirm file `"`ref'"'
@@ -3118,11 +3122,11 @@ void _dwrun_mirror(string scalar rec, string scalar rdir, real scalar producer, 
     string colvector names, roots, done, have, runs, files
     real scalar m, i, j, n
     if (_dwrun_false(st_global("dw_records_mirror"))) return
+    if (!producer) return
     root = st_local("root")
     rn = _dwrun_norm(root)
     dn = _dwrun_norm(rec)
     if (substr(dn, 1, strlen(rn) + 1) != rn + "/") return
-    if (!producer) return
     rel = substr(_dwrun_dots(rec), strlen(_dwrun_dots(root)) + 2, .)
     names = roots = J(0, 1, "")
     if (_dwrun_g("teamsFolderCanonical") != "") {
