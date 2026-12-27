@@ -628,6 +628,27 @@ dw_run, plan(p_val.yml) nolog
 assert "`r(verdict)'" == "clean" & r(n_differing) == 0
 global T_NOTE ""
 
+* DET-13. Is a value_cols name that one file lacks left out, as in R, with the rest compared (#581)?
+_settings
+_put "$P/code/gn/extra.do" `"_mk gn/01 gn/dw_gn "GN_A GN_B" 1"' `"use "$W/sb/gn/dw_gn.dta", clear"' ///
+    "gen double EXTRA = 1" `"save "$W/sb/gn/dw_gn.dta", replace"'
+_put "$P/p_vc.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/extra.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, REF_AREA], value_cols: [OBS_VALUE, EXTRA], numeric_value_cols: [OBS_VALUE, EXTRA]}"
+dw_run, plan(p_vc.yml) nolog
+assert "`r(verdict)'" == "clean" & r(n_comparisons) == 1
+global T_DIFF "gn/01"
+dw_run, plan(p_vc.yml) nolog
+assert "`r(verdict)'" == "differs" & r(n_differing) == 1
+global T_DIFF ""
+
+* DET-14. Does action(load) of several files keep the plan's order, as R's bind_rows does (#581)?
+_settings
+dw_run, sector(cpd) domain(cm) nolog
+dw_run, indicator(C A) action(load)
+assert r(n_files) == 2 & "`r(files)'" == "CPD/cm/A.dta, CPD/cm/C.dta"
+assert INDICATOR[1] == "A" & INDICATOR[_N] == "C"
+_settings
+
 *========================================================================
 * ERR
 *========================================================================
@@ -709,6 +730,22 @@ _in_log "The run plan has 4 problems"
 _put "$P/p_ok.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
     "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR], label: dw_gn.v2}"
 dw_run, plan(p_ok.yml) action(plan)
+
+* ERR-01k. Is an empty list of setup, steps or finish refused, as in R (#581)?
+foreach k in setup finish {
+    _put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    `k': []"
+    _refused 198 "must be a list of script paths, relative to code_root" dw_run, plan(p_bad.yml)
+}
+_put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: []" "    finish: [gn/01.do]"
+_refused 198 "must be a list of script paths, relative to code_root" dw_run, plan(p_bad.yml)
+
+* ERR-01l. Is a flow list with an empty item refused, and a value on the line below its key said as such (#581)?
+_put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do, , gn/01.do]"
+_refused 198 "line 4: an empty item in a flow list" dw_run, plan(p_bad.yml)
+_put "$P/p_bad.yml" "code_root:" "  code" "sectors:" "  gn:" "    steps: [gn/01.do]"
+_refused 198 "line 2: the value of code_root is on the line below it" dw_run, plan(p_bad.yml)
+_put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "  just text"
+_refused 198 "expected" dw_run, plan(p_bad.yml)
 
 * ERR-02a. Is a sector the plan does not list refused?
 _refused 198 `""zz" is not a sector of the run plan"' dw_run, sector(zz)
@@ -1039,6 +1076,23 @@ _said "Compared gn 's against" dw_run, plan(p_forms.yml) nolog
 dw_run, plan(p_forms.yml) nolog
 assert "`r(verdict)'" == "clean" & r(n_comparisons) == 1 & r(n_differing) == 0 & r(n_problems) == 0
 assert "`r(step1)'" == "gn/01.do" & "`r(step1_status)'" == "ok"
+
+* EDGE-13. Is a comparison that dw_compare refuses (keys that repeat, no value column left) said, with the node unverified (#581)?
+_settings
+_put "$P/p_dup.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR]}"
+_said "COMPARE FAILED for dw_gn.dta: dw_compare stopped" dw_run, plan(p_dup.yml) nolog
+_settings
+dw_run, plan(p_dup.yml) nolog
+assert "`r(verdict)'" == "unverified" & r(n_comparisons) == 0
+_put "$P/p_none.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, REF_AREA], value_cols: [NOT_THERE]}"
+_settings
+_said "COMPARE FAILED for dw_gn.dta: dw_compare stopped" dw_run, plan(p_none.yml) nolog
+_settings
+dw_run, plan(p_none.yml) nolog
+assert "`r(verdict)'" == "unverified"
+_settings
 
 *========================================================================
 * META
@@ -1475,7 +1529,7 @@ assert subinstr("$T_WHERE", "\", "/", .) == "$P"
 assert c(pwd) == "`pwd0'"
 
 * INT-03. Does a run go on, compare its output and keep its log and its record, when a step clears everything and closes every log?
-* (clear all drops the programs of this suite too, so this is its last check)
+* (clear all drops the programs of this suite too, so only INT-04, which uses none, comes after it)
 _settings
 global dw_records_dir "work/records"
 clear
@@ -1506,7 +1560,20 @@ foreach t in "Completed gn/wipe.do" "Completed gn/after.do" "Compared wiped.dta 
 mata: st_local("ok", strofreal(sum(strpos(cat("`rdw'/run.json"), char(34) + "verdict" + char(34) + ": " + char(34) + "clean" + char(34)) :> 0) > 0))
 assert `ok'
 
-foreach g in TRAIL SCOPES T_FAIL T_DIFF T_NOOUT T_NOTE T_WHERE T_WIPED T_AFTER W P REPO USERNAME dw_records_dir dw_records_mirror ///
+* INT-04. Does each step run under the version of this Stata, c(stata_version), as one typed in a new session (#581)?
+* (After INT-03's clear all: it uses no program of this suite.)
+tempname fh
+file open `fh' using "$P/code/gn/ver.do", write text replace
+file write `fh' "global T_VER = c(version)" _n
+file close `fh'
+file open `fh' using "$P/p_ver.yml", write text replace
+file write `fh' "code_root: code" _n "sectors:" _n "  gn:" _n "    steps: [gn/ver.do]" _n
+file close `fh'
+global T_VER ""
+dw_run, plan(p_ver.yml) nolog
+assert "$T_VER" != "" & $T_VER == c(stata_version)
+
+foreach g in TRAIL SCOPES T_FAIL T_DIFF T_NOOUT T_NOTE T_WHERE T_WIPED T_AFTER T_VER W P REPO USERNAME dw_records_dir dw_records_mirror ///
     teamsFolderCanonical dwZDrive dw_z_available repoBranch repoCommit dw_run_plan projectFolder teamsWrkData ///
     teamsWrkDataCanonical dw_mode dw_verbose DW_TEST_RACE DW_TEST_NOREPLACE DW_TEST_NOCLOCK {
     global `g' ""

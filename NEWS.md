@@ -86,8 +86,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `run.json` with the same keys, order and formats), copied add-only to
   the shared stores. A plan's problems and a selection it cannot serve
   stop the call before a step runs, in the `[cso_toolkit.dw_run]`
-  envelope. Without a UTC clock, `run.json` gives the local time without
-  the `Z` of UTC (#581). What differs from R is under "Differences from R" in
+  envelope. From the review of #579 (#581): `steps: []`, `setup: []` and
+  `finish: []` are refused, as in R; a `value_cols` or
+  `numeric_value_cols` column that one of the two files lacks is left out
+  and the rest compared, as in R, where it made the node unverified;
+  `action(load)` of several files keeps the plan's order; the plan's
+  reader refuses a flow list with an empty item (`[a, , b]`), as R's
+  does, and says when a value is on the line below its key; and without
+  a UTC clock, `run.json` gives the local time without the `Z` of UTC.
+  What differs from R is under "Differences from R" in
   `help dw_run`: a step is a do-file (an R script of a selected node is
   refused, and R refuses a plan that lists a do-file, so a plan serves
   one language); the indicator register is not read, so a code that a

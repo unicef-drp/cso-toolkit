@@ -117,7 +117,7 @@ program define _dw_run_main, rclass
     if "`action'" == "load" {
         local files ""
         local have 0
-        tempfile acc
+        tempfile acc cur
         forvalues j = 1/`LN' {
             quietly dw_use, filename(`"`wrk'/`L`j'_out'"')
             if !`L`j'_whole' {
@@ -135,8 +135,12 @@ program define _dw_run_main, rclass
                     di as text "{p 2 6 2}Fix: check the codes, and that the node makes them.{p_end}"
                 }
             }
+            * The files read before this one first: the plan's order, as R's
+            * bind_rows keeps it (#581).
             if `have' {
-                capture noisily append using `"`acc'"'
+                quietly save `"`cur'"', replace
+                quietly use `"`acc'"', clear
+                capture noisily append using `"`cur'"'
                 if _rc {
                     local rc = _rc
                     di as error `"{p 0 4 2}[cso_toolkit.dw_run] `L`j'_out' cannot be stacked under the files read before it.{p_end}"'
@@ -584,6 +588,20 @@ program define _dw_run_compare, rclass
         exit
     }
 
+    * A value column that one of the two files lacks is left out and the
+    * rest compared, as R's dw_compare does (#581). With none left, the
+    * columns given go to dw_compare, which refuses them (R compares the
+    * keys alone): see Differences from R in the help.
+    if `"`valuecols'`numcols'"' != "" {
+        quietly describe using `"`cur_dta'"', varlist
+        local v_cur `"`r(varlist)'"'
+        quietly describe using `"`ref_dta'"', varlist
+        local v_ref `"`r(varlist)'"'
+        local v_both : list v_cur & v_ref
+        local v_keep : list valuecols & v_both
+        if `"`v_keep'"' != "" local valuecols `"`v_keep'"'
+        local numcols : list numcols & v_both
+    }
     local opts `"current(`"`cur_dta'"') reference(`"`ref_dta'"') idvars(`by') tol(`tol') label(`"`label'"') diagnose"'
     * value_cols are the columns compared (none given: every column the two
     * files share, as in R); numeric_value_cols are those whose drift the
@@ -1234,6 +1252,11 @@ void _dwrun_y_flow(struct dwrun_y scalar y, string scalar t, real scalar i, real
                 i++
                 return
             }
+            // [a, , b]: an empty item, which R's reader refuses (#581).
+            if (substr(t, i, 1) == ",") {
+                y.err = sprintf("line %g: an empty item in a flow list", line)
+                return
+            }
             _dwrun_y_flow(y, t, i, id, "", line)
             if (y.err != "") return
             while (substr(t, i, 1) == " ") i++
@@ -1428,7 +1451,10 @@ void _dwrun_y_block(struct dwrun_y scalar y, struct dwrun_p scalar p, real scala
             return
         }
         if (!_dwrun_y_key(t, k, rest)) {
-            y.err = sprintf("line %g: expected `key: value`", line)
+            // The first line under a key, and not a key: the key's value,
+            // written on the line below it (#581).
+            if (key != "" & rows(_dwrun_kids(y, id)) == 0) y.err = sprintf("line %g: the value of %s is on the line below it; the Stata dw_run reads a value written on the line of its key, as %s: value", line, key, key)
+            else y.err = sprintf("line %g: expected `key: value`", line)
             return
         }
         if (_dwrun_y_dup(y, id, k)) return
@@ -1697,7 +1723,8 @@ void _dwrun_files(struct dwrun_plan scalar p, struct dwrun_y scalar y, real scal
     }
     else if (y.type[c] == "seq") {
         kk = _dwrun_kids(y, c)
-        ok = 1
+        // An empty list is refused, as in R (#581).
+        ok = rows(kk) > 0
         for (i = 1; i <= rows(kk); i++) {
             if (y.type[kk[i]] != "str") ok = 0
             else if (y.val[kk[i]] == "") ok = 0

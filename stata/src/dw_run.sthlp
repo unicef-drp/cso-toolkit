@@ -182,7 +182,9 @@ with backslashes in single quotes); a plain value with a colon at its end
 or a colon and a space inside it. A name with a space in a list of names
 ({bf:by}, {bf:value_cols}, {bf:numeric_value_cols}, {bf:base_units},
 {bf:level_names}, {bf:needs}) or in a {bf:code} is refused too, since a
-Stata list is split on spaces; R reads such a name.{p_end}
+Stata list is split on spaces; R reads such a name. So is a value written
+on the line below its key, which R reads: write it on the key's line. A
+flow list with an empty item ({bf:[a, , b]}) is refused, as in R.{p_end}
 
 {marker settings}{...}
 {title:Settings}
@@ -344,7 +346,10 @@ is not a {bf:.dta} file is read with {help dw_use:dw_use} and its columns
 of digits are made numeric before it is compared. As in R,
 {bf:value_cols} gives the columns to compare (none given: every column the
 two files share) and {bf:numeric_value_cols} does not narrow them: it
-names the columns whose drift the profile measures. The tolerance differs:
+names the columns whose drift the profile measures. A column of either
+list that one of the two files lacks is left out, and the rest compared;
+when no column of {bf:value_cols} is left, R compares the keys alone and
+Stata refuses the comparison, so the node is unverified. The tolerance differs:
 Stata applies {bf:tol} to every numeric column it compares, and R only to
 the columns in {bf:numeric_value_cols}, comparing the others as text. The
 detailed report is the Markdown file, with the profile of the differences
