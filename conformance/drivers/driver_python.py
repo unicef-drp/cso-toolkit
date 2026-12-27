@@ -623,7 +623,7 @@ def review_file(cid: str) -> None:
         head = "REF_AREA,TIME_PERIOD,OBS_VALUE"
         # The reviewer's own bytes, deposited: with a record, and without one.
         save("same.csv", review=False)
-        for f in ("same.csv", "norecord.csv"):
+        for f in ("same.csv", "norecord.csv", "toobig.csv"):
             shutil.copyfile(sb / "gn" / "same.csv", dep / "gn" / f)
         record("same.csv")
         put("rows.csv", [head, "CCC,2020,3.5", "AAA,2020,1.5", "BBB,2020,2.5"])
@@ -636,6 +636,10 @@ def review_file(cid: str) -> None:
         record("sub/later.csv", 1)
         for f in ("same.csv", "norecord.csv", "rows.csv", "diff.csv", "cols.csv", "new.csv"):
             save(f)
+        # A deposited file without a record, too large to hash here: not checked.
+        state.configure(dw_review_hash_max=0)
+        save("toobig.csv")
+        state.configure(dw_review_hash_max=None)
         file = rec / "gn" / "review.yml"
         first = file.read_bytes()
         save("same.csv")

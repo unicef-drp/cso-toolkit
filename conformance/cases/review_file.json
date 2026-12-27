@@ -4,7 +4,7 @@
   "surface": [
     "dw_save"
   ],
-  "surface_detail": "dw_save's reviewer check (the review argument) and the review file <dw_records_dir>/<folder>/review.yml: same, same rows, differs (other rows; the same rows and a column less), not deposited, a deposited file without a record, and a deposited file that was not rerun",
+  "surface_detail": "dw_save's reviewer check (the review argument) and the review file <dw_records_dir>/<folder>/review.yml: same, same rows, differs (other rows; the same rows and a column less), not deposited, a deposited file without a record, one too large to hash here (not checked), and a deposited file that was not rerun",
   "kind": "json",
   "fixtures": [],
   "expect": {
@@ -52,6 +52,12 @@
       "    producer: \"alice\"",
       "    reviewer: \"<user>\"",
       "    deposited: {sha256: \"<sha>\", rows: 3}",
+      "    reviewed: {sha256: \"<sha>\", rows: 3}",
+      "  \"toobig.csv\":",
+      "    status: not checked",
+      "    producer: null",
+      "    reviewer: \"<user>\"",
+      "    deposited: {sha256: null, rows: null}",
       "    reviewed: {sha256: \"<sha>\", rows: 3}",
       "not_rerun:",
       "  - \"sub/later.csv\""
