@@ -2,6 +2,8 @@
 # ci-manuscript.yml -- Tier 2 (optional) manuscript build + page limit
 # ---------------------------------------------------------------------------
 # Template from unicef-drp/cso-toolkit: templates/workflows/ci-manuscript.yml
+# Actions are pinned to a commit SHA, with its release in a comment, so a
+# moved tag cannot change what a job runs; update them by hand.
 # Guidance: docs/ci_cd_guidelines.md. Copy to .github/workflows/.
 #
 # Compiles the LaTeX manuscript from the tables and figures COMMITTED in the
@@ -53,10 +55,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Compile with latexmk
-        uses: xu-cheng/latex-action@v3
+        uses: xu-cheng/latex-action@e2f99d4b3685b0da93f97e1b86ad8fab81105098 # 3.3.0
         with:
           working_directory: ${{ env.PAPER_DIR }}
           root_file: ${{ env.ROOT_FILE }}
@@ -81,7 +83,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: manuscript-pdf
           path: ${{ env.PAPER_DIR }}/*.pdf
@@ -93,12 +95,12 @@ jobs:
   #   runs-on: ubuntu-latest
   #   timeout-minutes: 20
   #   steps:
-  #     - uses: actions/checkout@v4
-  #     - uses: quarto-dev/quarto-actions/setup@v2
+  #     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+  #     - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0
   #       with:
   #         tinytex: true
   #     - run: quarto render paper/manuscript.qmd --to pdf
-  #     - uses: actions/upload-artifact@v4
+  #     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
   #       with:
   #         name: manuscript-pdf
   #         path: paper/*.pdf

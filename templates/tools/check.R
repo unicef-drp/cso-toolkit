@@ -25,12 +25,13 @@
 # committed content and commits it: each check's result, the commit, branch,
 # R and toolkit versions, user, UTC time and the hash of this script. The
 # content hash is git's tree ID of the repository with .checks/ left out
-# (git ls-tree HEAD | grep -v .checks | git mktree), so a record certifies
-# content, not a commit ID: the commit that adds it keeps the same hash. The
-# pre-push hook refuses a tip without a passing record, and the workflow
-# check-record.yml verifies it on pull requests without running R. --record
-# refuses --only and --skip: a record never certifies a partial run. A
-# record can be written by hand; it prevents forgotten checks, not forgery.
+# (git ls-tree HEAD | grep -v -P '\t\.checks$' | git mktree), so a record
+# certifies content, not a commit ID: the commit that adds it keeps the same
+# hash. The pre-push hook refuses a tip without a passing record, and the
+# workflow check-record.yml verifies it on pull requests without running R.
+# --record refuses --only and --skip: a record never certifies a partial
+# run. A record can be written by hand; it prevents forgotten checks, not
+# forgery.
 #
 # Needs: R, git on the PATH, and the packages testthat (tests), jsonlite
 # (sidecars; testthat installs it), yaml (vintage). gitleaks is used when
@@ -367,6 +368,17 @@ check[["contract-audit"]] <- function(name) {
   hits <- do.call(rbind, lapply(paths, function(p) {
     get("dw_test_scripts", globalenv())(p, ignore_dirs = ign, verbose = FALSE)
   }))
+  # The audit reads .R files only. Python and Stata files under AUDIT_PATHS
+  # are named, so that a PASS never stands for code nobody read.
+  other <- unlist(lapply(paths, list.files, pattern = "\\.(py|do|ado)$", recursive = TRUE,
+                         full.names = TRUE, ignore.case = TRUE))
+  other <- other[!vapply(strsplit(other, "/", fixed = TRUE), function(s) any(s %in% ign), logical(1))]
+  unread <- if (length(other)) {
+    c(sprintf("%d Python or Stata file(s) not audited: this audit reads .R files only", length(other)),
+      paste0("  ", utils::head(other, 20)),
+      if (length(other) > 20) sprintf("  ... and %d more", length(other) - 20))
+  }
+  unread_fix <- "audit Python files with cso_toolkit.dw_test_scripts(\"<folder>\") and Stata files with dw_test_scripts \"<folder>\"."
   if (!is.null(hits) && nrow(hits) > 0) {
     cols <- intersect(c("file", "line", "rule"), names(hits))
     detail <- apply(hits[, cols, drop = FALSE], 1, paste, collapse = "  ")
@@ -374,9 +386,14 @@ check[["contract-audit"]] <- function(name) {
       detail <- c(sprintf("%d violation(s); AUDIT_MODE = \"advisory\", so the run does not fail", nrow(hits)),
                   detail)
     }
-    report(if (identical(mode, "advisory")) "WARN" else "FAIL", name, detail,
+    report(if (identical(mode, "advisory")) "WARN" else "FAIL", name, c(detail, unread),
            why = "raw IO and HTTP calls bypass the dw_* wrappers, so they leave no provenance and ignore reviewer mode.",
-           fix = "route the call through the dw_* wrapper the rule names, or mark a documented exception with `# cso-allow: <rule>` (handbook chapter 'Checks and CI').")
+           fix = c("route the call through the dw_* wrapper the rule names, or mark a documented exception with `# cso-allow: <rule>` (handbook chapter 'Checks and CI').",
+                   if (length(other)) unread_fix))
+  } else if (length(other)) {
+    report("WARN", name, c(sprintf("dw_test_scripts(): no violations in the .R files of %s", paste(paths, collapse = ", ")), unread),
+           why = "raw IO and HTTP calls in those files go unchecked: they bypass the dw_* wrappers, leave no provenance and ignore reviewer mode.",
+           fix = unread_fix)
   } else {
     report("PASS", name, sprintf("dw_test_scripts(): no violations in %s", paste(paths, collapse = ", ")))
   }
@@ -450,7 +467,13 @@ check[["lint"]] <- function(name) {
   if (!requireNamespace("lintr", quietly = TRUE)) {
     return(report("SKIP", name, "lintr is not installed (advisory check)"))
   }
-  lints <- lintr::lint_dir(".", exclusions = list(cfg("TOOLKIT_DIR"), "renv", "tests/testthat/fixtures"))
+  ex <- c(cfg("TOOLKIT_DIR"), "renv", "tests/testthat/fixtures")
+  # lintr stops ("invalid 'file' argument") on an excluded folder with
+  # nothing to lint in it, such as an unvendored TOOLKIT_DIR that holds only
+  # its README: leave such folders out, as there is nothing to exclude.
+  ex <- ex[vapply(ex, function(d) length(list.files(d, pattern = "\\.(r|rmd|qmd|rnw|rhtml|rrst|rtex|rtxt)$",
+                                                    recursive = TRUE, ignore.case = TRUE)) > 0, logical(1))]
+  lints <- lintr::lint_dir(".", exclusions = as.list(ex))
   if (length(lints)) {
     report("WARN", name, c(sprintf("%d lint(s); advisory, does not fail the run", length(lints)),
                            utils::head(format(lints), 10)))

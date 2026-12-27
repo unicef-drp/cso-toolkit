@@ -2,6 +2,8 @@
 # ci-contract-audit.yml -- Tier 0 contract audit + toolkit vintage check
 # ---------------------------------------------------------------------------
 # Template from unicef-drp/cso-toolkit: templates/workflows/ci-contract-audit.yml
+# Actions are pinned to a commit SHA, with its release in a comment, so a
+# moved tag cannot change what a job runs; update them by hand.
 # Guidance: docs/ci_cd_guidelines.md; handbook chapters "Checks and CI"
 # (the auditor) and "Vendoring and updates". Copy to .github/workflows/, with
 # templates/tools/check.R copied to tools/check.R.
@@ -47,9 +49,9 @@ jobs:
     env:
       CHECK_NO_RENV: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         with:
           r-version: 'release'
           use-public-rspm: true

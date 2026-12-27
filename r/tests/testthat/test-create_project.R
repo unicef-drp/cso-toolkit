@@ -161,6 +161,47 @@ test_that("AUDIT_MODE: a violation warns in a research project, fails in officia
 	expect_true(any(grepl("AUDIT_MODE is \"strict\"", bad$out, fixed = TRUE)))
 })
 
+test_that("contract-audit names the Python and Stata files it does not read (#571)", {
+	skip_if(!nzchar(Sys.which("git")), "git not installed")
+	rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+	root <- new_root()
+	create_research_project(root, collaboration = "single-producer", git = TRUE, verbose = FALSE)
+	td <- file.path(root, "00_functions")
+	writeLines("# dw_io stand-in", file.path(td, "dw_io.R"))
+	# A stand-in auditor that finds a violation only when told to.
+	writeLines(c("dw_test_scripts <- function(path, ...) {",
+	             "  if (nzchar(Sys.getenv('STANDIN_HIT'))) return(data.frame(file = file.path(path, 'a.R'), line = 1L, rule = 'io-read-csv'))",
+	             "  data.frame(file = character(), line = integer(), rule = character())",
+	             "}"), file.path(td, "test_scripts.R"))
+	dir.create(file.path(root, "R", "sub"), recursive = TRUE, showWarnings = FALSE)
+	writeLines("x <- 1", file.path(root, "R", "clean.R"))
+	audit <- function(env = character()) {
+		out <- withr::with_dir(root, withr::with_envvar(env, suppressWarnings(
+			system2(rscript, c("--no-init-file", "tools/check.R", "--only", "contract-audit"),
+			        stdout = TRUE, stderr = TRUE))))
+		list(status = attr(out, "status") %||% 0L, out = out)
+	}
+	only_r <- audit()
+	expect_identical(only_r$status, 0L, info = paste(only_r$out, collapse = "\n"))
+	expect_true(any(grepl("^\\[PASS\\] contract-audit", only_r$out)))
+	writeLines("import pandas", file.path(root, "R", "clean.py"))
+	writeLines("use x", file.path(root, "R", "sub", "run.DO"))
+	writeLines("program x", file.path(td, "helper.ado"))    # the vendored folder: not named
+	mixed <- audit()
+	expect_identical(mixed$status, 0L, info = paste(mixed$out, collapse = "\n"))
+	expect_true(any(grepl("^\\[WARN\\] contract-audit", mixed$out)))
+	expect_true(any(grepl("2 Python or Stata file(s) not audited", mixed$out, fixed = TRUE)))
+	expect_true(any(grepl("R/clean.py", mixed$out, fixed = TRUE)))
+	expect_true(any(grepl("R/sub/run.DO", mixed$out, fixed = TRUE)))
+	expect_false(any(grepl("helper.ado", mixed$out, fixed = TRUE)))
+	expect_true(any(grepl("cso_toolkit.dw_test_scripts(", mixed$out, fixed = TRUE)))
+	# A violation in blocking mode still fails, and still names the unread files.
+	hit <- audit(c(STANDIN_HIT = "1", AUDIT_MODE = "blocking"))
+	expect_identical(hit$status, 1L)
+	expect_true(any(grepl("^\\[FAIL\\] contract-audit", hit$out)))
+	expect_true(any(grepl("2 Python or Stata file(s) not audited", hit$out, fixed = TRUE)))
+})
+
 test_that("REG-413: a fresh project of each kind has no contract-audit findings", {
 	# The template's tools/check.R and tests read YAML and JSON directly on
 	# purpose (they run without the toolkit), so those lines carry
@@ -373,6 +414,35 @@ test_that("workflows = TRUE adds the opt-in workflows, byte for byte", {
 	                                      workflows = TRUE, verbose = FALSE)
 	expect_false(".github/workflows/ci-manuscript.yml" %in% res2$path)
 	expect_length(grep("^\\.github/workflows/", res2$path), 4)          # 3 opt-in + check-record
+})
+
+test_that("the lintr job runs the local lint check, which runs unvendored (#571)", {
+	skip_if(!nzchar(Sys.which("git")), "git not installed")
+	root <- new_root()
+	create_research_project(root, collaboration = "single-producer", git = TRUE, workflows = TRUE, verbose = FALSE)
+	wf <- file.path(root, ".github", "workflows", "ci-r-tests.yml")
+	steps <- yaml::read_yaml(wf)$jobs$lintr$steps
+	run <- Filter(function(s) identical(s$name, "lintr"), steps)[[1]]$run
+	expect_identical(trimws(run), "Rscript --no-init-file tools/check.R --only lint")
+	expect_false(any(grepl("lint_dir", readLines(wf), fixed = TRUE)))
+	# Unvendored, TOOLKIT_DIR holds only its README: the check once stopped there.
+	skip_if_not_installed("lintr")
+	rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+	out <- withr::with_dir(root, suppressWarnings(
+		system2(rscript, c("--no-init-file", "tools/check.R", "--only", "lint"), stdout = TRUE, stderr = TRUE)))
+	expect_identical(attr(out, "status") %||% 0L, 0L, info = paste(out, collapse = "\n"))
+	expect_true(any(grepl("^\\[(PASS|WARN)\\] lint", out)), info = paste(out, collapse = "\n"))
+})
+
+test_that("every action in the workflow templates is pinned to a commit SHA (#571)", {
+	root <- new_root()
+	create_research_project(root, collaboration = "single-producer", workflows = TRUE, verbose = FALSE)
+	files <- list.files(file.path(root, ".github", "workflows"), pattern = "\\.yml$", full.names = TRUE)
+	expect_length(files, 5)
+	uses <- unlist(lapply(files, function(f) grep("uses:", readLines(f), value = TRUE, fixed = TRUE)))
+	expect_gt(length(uses), 0)
+	pinned <- grepl("uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40} # v?[0-9]+\\.[0-9]+\\.[0-9]+$", uses)
+	expect_true(all(pinned), info = paste(uses[!pinned], collapse = "\n"))
 })
 
 test_that("vendor = TRUE copies the helpers of the latest tag and records it", {

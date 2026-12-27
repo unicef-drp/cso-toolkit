@@ -8,8 +8,9 @@
 *   unvendored CHECKS comment, OUTPUT_DIRS, DATA_DIRS, AUDIT_PATHS,
 *   AUDIT_MODE; the deposit block in the profile; the embargo section of
 *   AGENTS.md); no placeholder left; the files copied byte for byte;
-*   check-record.yml's exempt step and tools/check.R's Stata sidecar rule
-*   (#571);
+*   from #571, check-record.yml's exempt step, tools/check.R's Stata
+*   sidecar rule and contract-audit's list of unread files, the lintr job
+*   running the lint check, and every action pinned to a commit SHA;
 *   vendorfiles() (the three files tools/check.R needs added, a missing file
 *   refused before anything is written); a default helper absent at an
 *   older tag skipped and named; git (develop first, core.hooksPath, the
@@ -188,7 +189,10 @@ assert `ok'
 local stata_sidecar `""datasignature"); hash_key <- "sha256""'
 mata: st_local("ok", strofreal(strpos(_t_get("`os'/tools/check.R"), st_local("stata_sidecar")) > 0))
 assert `ok'
-* DET-03. create_research_project: an advisory audit, its own source folders, the title and the model
+* DET-03. contract-audit names the .py, .do and .ado files it does not read (#571)
+mata: st_local("ok", strofreal(strpos(_t_get("`os'/tools/check.R"), "Python or Stata file(s) not audited: this audit reads .R files only") > 0))
+assert `ok'
+* DET-04. create_research_project: an advisory audit, its own source folders, the title and the model
 * The research kind: advisory audit, its own source folders, the title.
 local rs "`d'/paper"
 create_research_project "`rs'", collaboration(multi-producer)
@@ -203,6 +207,40 @@ dw_collaboration, root("`rs'") refresh
 assert "`r(model)'" == "multi-producer"
 dw_collaboration, root("`os'") refresh
 assert "`r(model)'" == "single-producer"
+* DET-05. with workflows: the lintr job runs the local lint check (#571)
+local wfp "`d'/paper_wf"
+create_research_project "`wfp'", collaboration(single-producer) workflows
+mata: st_local("ok", strofreal(strpos(_t_get("`wfp'/.github/workflows/ci-r-tests.yml"), "run: Rscript --no-init-file tools/check.R --only lint") > 0 & !strpos(_t_get("`wfp'/.github/workflows/ci-r-tests.yml"), "lint_dir")))
+assert `ok'
+* DET-06. every action in the workflows is pinned to a commit SHA, with its release in a comment (#571)
+* _t_unpinned(): the number of uses: lines that are not, -1 when there are none.
+mata:
+real scalar _t_unpinned(string scalar d)
+{
+    string colvector f
+    string rowvector l
+    string scalar re
+    real scalar i, j, bad, seen
+    re = "uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40} # v?[0-9]+[.][0-9]+[.][0-9]+[ \t\r]*" + char(36)
+    f = dir(d, "files", "*.yml")
+    bad = 0
+    seen = 0
+    for (i = 1; i <= rows(f); i++) {
+        l = ustrsplit(_t_get(d + "/" + f[i]), char(10))
+        for (j = 1; j <= cols(l); j++) {
+            if (strpos(l[j], "uses:")) {
+                seen = seen + 1
+                if (!ustrregexm(l[j], re)) bad = bad + 1
+            }
+        }
+    }
+    return(seen > 0 ? bad : -1)
+}
+end
+mata: st_local("nfiles", strofreal(rows(dir("`wfp'/.github/workflows", "files", "*.yml"))))
+assert `nfiles' == 5
+mata: st_local("bad", strofreal(_t_unpinned("`wfp'/.github/workflows")))
+assert `bad' == 0
 
 *------------------------------------------------------------------
 * vendorfiles(): the files named plus the three tools/check.R needs.
@@ -286,7 +324,7 @@ assert r(found) == "1"
 * The sector do-file: the profile check, the error handler, a custom
 * profile global, the refusals.
 *------------------------------------------------------------------
-* DET-04. the sector do-file: it stops when the profile is not loaded, catches an error in its block, and reads a custom profile global
+* DET-07. the sector do-file: it stops when the profile is not loaded, catches an error in its block, and reads a custom profile global
 create_dw_sector_script "Water and Sanitation" ws, projectroot("`d'/dw")
 local ws "`r(path)'"
 assert "`ws'" == "`d'/dw/01_dw_prep/012_codes/ws/00_run_ws.do"
