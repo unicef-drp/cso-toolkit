@@ -1894,13 +1894,17 @@ cases <- list(
 		head <- "REF_AREA,TIME_PERIOD,OBS_VALUE"
 		# The reviewer's own bytes, deposited: with a record, and without one.
 		save("same.csv", review = FALSE)
-		for (f in c("same.csv", "norecord.csv")) file.copy(file.path(sb, "gn", "same.csv"), in_dep(f))
+		for (f in c("same.csv", "norecord.csv", "toobig.csv")) file.copy(file.path(sb, "gn", "same.csv"), in_dep(f))
 		record("same.csv")
 		put("rows.csv", c(head, "CCC,2020,3.5", "AAA,2020,1.5", "BBB,2020,2.5")); record("rows.csv")
 		put("diff.csv", c(head, "AAA,2020,1.5", "BBB,2020,9", "DDD,2020,4.5")); record("diff.csv")
 		put("cols.csv", c(paste0(head, ",NOTE"), "AAA,2020,1.5,x", "BBB,2020,2.5,y", "CCC,2020,3.5,z")); record("cols.csv")
 		put("sub/later.csv", c(head, "AAA,2020,1.5")); record("sub/later.csv", 1L)
 		for (f in c("same.csv", "norecord.csv", "rows.csv", "diff.csv", "cols.csv", "new.csv")) save(f)
+		# A deposited file without a record, too large to hash here: not checked.
+		old <- options(dw.review_hash_max = 0)
+		save("toobig.csv")
+		options(old)
 		file <- file.path(rec, "gn", "review.yml")
 		first <- readBin(file, "raw", n = 1e6)
 		save("same.csv")

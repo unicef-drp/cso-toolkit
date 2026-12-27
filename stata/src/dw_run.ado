@@ -117,7 +117,7 @@ program define _dw_run_main, rclass
     if "`action'" == "load" {
         local files ""
         local have 0
-        tempfile acc
+        tempfile acc cur
         forvalues j = 1/`LN' {
             quietly dw_use, filename(`"`wrk'/`L`j'_out'"')
             if !`L`j'_whole' {
@@ -135,8 +135,12 @@ program define _dw_run_main, rclass
                     di as text "{p 2 6 2}Fix: check the codes, and that the node makes them.{p_end}"
                 }
             }
+            * The files read before this one first: the plan's order, as R's
+            * bind_rows keeps it (#581).
             if `have' {
-                capture noisily append using `"`acc'"'
+                quietly save `"`cur'"', replace
+                quietly use `"`acc'"', clear
+                capture noisily append using `"`cur'"'
                 if _rc {
                     local rc = _rc
                     di as error `"{p 0 4 2}[cso_toolkit.dw_run] `L`j'_out' cannot be stacked under the files read before it.{p_end}"'
@@ -584,6 +588,20 @@ program define _dw_run_compare, rclass
         exit
     }
 
+    * A value column that one of the two files lacks is left out and the
+    * rest compared, as R's dw_compare does (#581). With none left, the
+    * columns given go to dw_compare, which refuses them (R compares the
+    * keys alone): see Differences from R in the help.
+    if `"`valuecols'`numcols'"' != "" {
+        quietly describe using `"`cur_dta'"', varlist
+        local v_cur `"`r(varlist)'"'
+        quietly describe using `"`ref_dta'"', varlist
+        local v_ref `"`r(varlist)'"'
+        local v_both : list v_cur & v_ref
+        local v_keep : list valuecols & v_both
+        if `"`v_keep'"' != "" local valuecols `"`v_keep'"'
+        local numcols : list numcols & v_both
+    }
     local opts `"current(`"`cur_dta'"') reference(`"`ref_dta'"') idvars(`by') tol(`tol') label(`"`label'"') diagnose"'
     * value_cols are the columns compared (none given: every column the two
     * files share, as in R); numeric_value_cols are those whose drift the
@@ -741,6 +759,23 @@ string scalar _dwrun_q(string colvector x)
 real scalar _dwrun_isabs(string scalar p)
 {
     return(ustrregexm(p, "^([A-Za-z]:|/|\\|~)") > 0)
+}
+
+// A path that goes up a folder (a .. segment): an output that does is
+// written outside the working-data root, and its first folder names the
+// records folder and the store's copy of the manifest (#581).
+real scalar _dwrun_goes_up(string scalar p)
+{
+    return(ustrregexm(subinstr(p, char(92), "/"), "(^|/)[.][.](/|$)") > 0)
+}
+
+// One folder's name: not . or .., and without a slash or a backslash. A
+// sector's name names its folder of records, and a label names a report
+// file (#581).
+real scalar _dwrun_one_name(string scalar x)
+{
+    if (x == "" | x == "." | x == "..") return(0)
+    return(!strpos(x, "/") & !strpos(x, char(92)))
 }
 
 string scalar _dwrun_slash(string scalar p)
@@ -1217,6 +1252,11 @@ void _dwrun_y_flow(struct dwrun_y scalar y, string scalar t, real scalar i, real
                 i++
                 return
             }
+            // [a, , b]: an empty item, which R's reader refuses (#581).
+            if (substr(t, i, 1) == ",") {
+                y.err = sprintf("line %g: an empty item in a flow list", line)
+                return
+            }
             _dwrun_y_flow(y, t, i, id, "", line)
             if (y.err != "") return
             while (substr(t, i, 1) == " ") i++
@@ -1411,7 +1451,10 @@ void _dwrun_y_block(struct dwrun_y scalar y, struct dwrun_p scalar p, real scala
             return
         }
         if (!_dwrun_y_key(t, k, rest)) {
-            y.err = sprintf("line %g: expected `key: value`", line)
+            // The first line under a key, and not a key: the key's value,
+            // written on the line below it (#581).
+            if (key != "" & rows(_dwrun_kids(y, id)) == 0) y.err = sprintf("line %g: the value of %s is on the line below it; the Stata dw_run reads a value written on the line of its key, as %s: value", line, key, key)
+            else y.err = sprintf("line %g: expected `key: value`", line)
             return
         }
         if (_dwrun_y_dup(y, id, k)) return
@@ -1680,7 +1723,8 @@ void _dwrun_files(struct dwrun_plan scalar p, struct dwrun_y scalar y, real scal
     }
     else if (y.type[c] == "seq") {
         kk = _dwrun_kids(y, c)
-        ok = 1
+        // An empty list is refused, as in R (#581).
+        ok = rows(kk) > 0
         for (i = 1; i <= rows(kk); i++) {
             if (y.type[kk[i]] != "str") ok = 0
             else if (y.val[kk[i]] == "") ok = 0
@@ -1892,6 +1936,7 @@ struct dwrun_plan scalar _dwrun_read_plan(string scalar file, string scalar root
     for (i = 1; i <= rows(secs); i++) {
         x = secs[i]
         name = y.key[x]
+        if (!_dwrun_one_name(name)) _dwrun_err(p, name, "a sector's name must be a folder name, not . or .., and without a slash or a backslash: it names the sector's folder of records")
         p.sectors = p.sectors \ name
         _dwrun_node(p, y, x, name, "")
         ismap = (y.type[x] == "map")
@@ -1964,10 +2009,13 @@ void _dwrun_check_node_files(struct dwrun_plan scalar p, string scalar id)
         if (p.i_node[i] != id) continue
         _dwrun_check_one(p, id + ": indicator " + p.i_code[i], p.i_script[i])
         if (_dwrun_isabs(p.i_output[i])) _dwrun_err(p, "", sprintf("%s: indicator %s: output %s: must be relative to the working-data root, dw_root wrk", id, p.i_code[i], p.i_output[i]))
+        else if (_dwrun_goes_up(p.i_output[i])) _dwrun_err(p, "", sprintf("%s: indicator %s: output %s: must stay inside the working-data root: no `..`", id, p.i_code[i], p.i_output[i]))
     }
     for (i = 1; i <= rows(p.c_node); i++) {
         if (p.c_node[i] != id) continue
         if (_dwrun_isabs(p.c_output[i])) _dwrun_err(p, "", sprintf("%s: compare: output %s: must be relative to the working-data root, dw_root wrk", id, p.c_output[i]))
+        else if (_dwrun_goes_up(p.c_output[i])) _dwrun_err(p, "", sprintf("%s: compare: output %s: must stay inside the working-data root: no `..`", id, p.c_output[i]))
+        if (p.c_label[i] != "" & !_dwrun_one_name(p.c_label[i])) _dwrun_err(p, "", sprintf("%s: compare: label %s: must be a name, not a path: it names the report file", id, p.c_label[i]))
     }
 }
 
@@ -2618,8 +2666,9 @@ void _dwrun_folder()
     if (user == "") user = "unknown"
     started = st_local("started")
     if (started == "") {
-        // No UTC clock: the local time.
-        started = strofreal(clock(st_global("c(current_date)") + " " + st_global("c(current_time)"), "DMYhms"), "%tcCCYY-NN-DD!THH:MM:SS") + "+0000"
+        // No UTC clock: the local time, without +0000, so run.json does not
+        // say it is UTC (#581). The folder's name keeps its form.
+        started = strofreal(clock(st_global("c(current_date)") + " " + st_global("c(current_time)"), "DMYhms"), "%tcCCYY-NN-DD!THH:MM:SS")
         st_local("started", started)
     }
     secs = J(0, 1, "")
@@ -3025,8 +3074,8 @@ void _dwrun_records(real scalar finished)
     L = "{"
     L = L \ ("  " + _dwrun_js("format") + ": " + _dwrun_js("dw_run.record/1") + ",")
     L = L \ ("  " + _dwrun_js("run") + ": " + _dwrun_js(_dwrun_basename(dir)) + ",")
-    L = L \ ("  " + _dwrun_js("started") + ": " + _dwrun_js(substr(st_local("started"), 1, 19) + "Z") + ",")
-    L = L \ ("  " + _dwrun_js("finished") + ": " + _dwrun_js(substr(fin, 1, 19) + "Z") + ",")
+    L = L \ ("  " + _dwrun_js("started") + ": " + _dwrun_js(_dwrun_iso(st_local("started"))) + ",")
+    L = L \ ("  " + _dwrun_js("finished") + ": " + _dwrun_js(_dwrun_iso(fin)) + ",")
     L = L \ ("  " + _dwrun_js("call") + ": " + _dwrun_js(st_local("calltxt")) + ",")
     L = L \ _dwrun_jlist("nodes", nodes, 0)
     L = L \ _dwrun_jlist("folders", folders, 0)
@@ -3107,18 +3156,57 @@ void _dwrun_records(real scalar finished)
     _dwrun_mirror(rec, dir, st_local("mode") == "producer", folders, v)
 }
 
+// A time for run.json: UTC (from _dw_utc, ending +0000) ends in Z; the
+// local time of the fallback has no zone, as ISO 8601 writes a local time
+// (#581).
+string scalar _dwrun_iso(string scalar t)
+{
+    return(substr(t, 1, 19) + (substr(t, 20, 5) == "+0000" ? "Z" : ""))
+}
+
+// A finished run: its run.json parses, with the time it finished. One cut
+// short by a crash does not, so that run is not copied to the stores,
+// where it would stay for good (#581).
+real scalar _dwrun_done(string scalar f)
+{
+    if (!fileexists(f)) return(0)
+    if (_stata("quietly _dw_json using " + _dwrun_cq(f) + ", keys(finished)", 1)) return(0)
+    return(st_numscalar("r(ok)") == 1 & st_global("r(t1)") == "string" & st_global("r(v1)") != "")
+}
+
+// Put a file in place of another in one step: the operating system's
+// move, then Java's (Stata 17 and later) where the shell is not allowed,
+// so a reader never finds the file half written (#581). 1 when it moved.
+real scalar _dwrun_replace(string scalar from, string scalar to)
+{
+    string scalar cmd, q
+    if (st_global("DW_TEST_NOREPLACE") != "") return(0)
+    q = char(34)
+    if (st_global("c(os)") == "Windows") cmd = "move /Y " + q + subinstr(from, "/", char(92)) + q + " " + q + subinstr(to, "/", char(92)) + q
+    else cmd = "mv -f " + q + from + q + " " + q + to + q
+    (void) _stata("quietly _dw_shell, cmd(" + cmd + ")", 1)
+    if (!fileexists(from)) return(fileexists(to))
+    if (st_numscalar("c(stata_version)") >= 17) {
+        st_local("__dwrun_from", from)
+        st_local("__dwrun_to", to)
+        (void) _stata("java: java.nio.file.Files.move(java.nio.file.Paths.get(com.stata.sfi.Macro.getLocal(" + q + "__dwrun_from" + q + ")), java.nio.file.Paths.get(com.stata.sfi.Macro.getLocal(" + q + "__dwrun_to" + q + ")), java.nio.file.StandardCopyOption.REPLACE_EXISTING);", 1)
+    }
+    return(!fileexists(from) & fileexists(to))
+}
+
 // Copy the folders of finished runs to the shared stores. Add-only: a
 // run's folder is copied to a store that does not have it, and never into
 // one that does. Every finished producer run of the same sector that a
 // store lacks is copied, so a store that could not be reached is brought up
 // to date by the next run that reaches it. The run also copies the
-// manifest.yml of each folder of the working data it writes to, over the
-// store's copy. A reviewer's run copies nothing: dw_save writes nothing to
+// manifest.yml of each folder of the working data it writes to, in place of
+// the store's copy: under another name first, then moved, so the store
+// never holds half a manifest. A reviewer's run copies nothing: dw_save writes nothing to
 // the stores in reviewer mode (decided in the review of #575). A copy that
 // fails is said and stops nothing.
 void _dwrun_mirror(string scalar rec, string scalar rdir, real scalar producer, string colvector folders, real scalar v)
 {
-    string scalar root, rn, dn, rel, sector, local_runs, dest, tmp, errmsg, from
+    string scalar root, rn, dn, rel, sector, local_runs, dest, tmp, errmsg, from, to
     string colvector names, roots, done, have, runs, files
     real scalar m, i, j, n
     if (_dwrun_false(st_global("dw_records_mirror"))) return
@@ -3143,7 +3231,9 @@ void _dwrun_mirror(string scalar rec, string scalar rdir, real scalar producer, 
     done = J(0, 1, "")
     for (i = 1; i <= rows(runs); i++) {
         // a producer's runs only: never a reviewer's run made on this machine
-        if (fileexists(local_runs + "/" + runs[i] + "/run.json") & regexm(runs[i], "^[0-9]+T[0-9]+Z_producer_")) done = done \ runs[i]
+        if (regexm(runs[i], "^[0-9]+T[0-9]+Z_producer_")) {
+            if (_dwrun_done(local_runs + "/" + runs[i] + "/run.json")) done = done \ runs[i]
+        }
     }
     done = sort(done, 1)
     for (m = 1; m <= rows(roots); m++) {
@@ -3170,8 +3260,17 @@ void _dwrun_mirror(string scalar rec, string scalar rdir, real scalar producer, 
                     }
                 }
                 if (errmsg == "") {
-                    if (!_dwrun_rename(tmp, dest + "/" + done[i])) errmsg = "could not name the copy of " + done[i]
+                    // $DW_TEST_RACE (tests only): another run copies this
+                    // run's folder between the listing and the rename.
+                    if (st_global("DW_TEST_RACE") != "") (void) _dwrun_mkdirs(dest + "/" + done[i])
+                    if (!_dwrun_rename(tmp, dest + "/" + done[i])) {
+                        _dwrun_rmtree(tmp)
+                        // Another run copied it meanwhile: the store has it.
+                        if (direxists(dest + "/" + done[i])) continue
+                        errmsg = "could not name the copy of " + done[i]
+                    }
                 }
+                else _dwrun_rmtree(tmp)
                 if (errmsg != "") break
                 n++
             }
@@ -3180,8 +3279,12 @@ void _dwrun_mirror(string scalar rec, string scalar rdir, real scalar producer, 
                     from = rec + "/" + folders[i] + "/manifest.yml"
                     if (!fileexists(from)) continue
                     (void) _dwrun_mkdirs(roots[m] + "/" + rel + "/" + folders[i])
-                    if (!_dwrun_copy(from, roots[m] + "/" + rel + "/" + folders[i] + "/manifest.yml")) {
-                        errmsg = "could not copy the manifest of " + folders[i]
+                    to = roots[m] + "/" + rel + "/" + folders[i] + "/manifest.yml"
+                    tmp = roots[m] + "/" + rel + "/" + folders[i] + "/." + _dwrun_basename(rdir) + ".manifest.copying"
+                    if (!_dwrun_copy(from, tmp)) errmsg = "could not copy the manifest of " + folders[i]
+                    else if (!_dwrun_replace(tmp, to)) errmsg = "could not copy the manifest of " + folders[i]
+                    if (errmsg != "") {
+                        if (fileexists(tmp)) (void) _unlink(tmp)
                         break
                     }
                 }

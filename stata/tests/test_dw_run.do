@@ -628,6 +628,27 @@ dw_run, plan(p_val.yml) nolog
 assert "`r(verdict)'" == "clean" & r(n_differing) == 0
 global T_NOTE ""
 
+* DET-13. Is a value_cols name that one file lacks left out, as in R, with the rest compared (#581)?
+_settings
+_put "$P/code/gn/extra.do" `"_mk gn/01 gn/dw_gn "GN_A GN_B" 1"' `"use "$W/sb/gn/dw_gn.dta", clear"' ///
+    "gen double EXTRA = 1" `"save "$W/sb/gn/dw_gn.dta", replace"'
+_put "$P/p_vc.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/extra.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, REF_AREA], value_cols: [OBS_VALUE, EXTRA], numeric_value_cols: [OBS_VALUE, EXTRA]}"
+dw_run, plan(p_vc.yml) nolog
+assert "`r(verdict)'" == "clean" & r(n_comparisons) == 1
+global T_DIFF "gn/01"
+dw_run, plan(p_vc.yml) nolog
+assert "`r(verdict)'" == "differs" & r(n_differing) == 1
+global T_DIFF ""
+
+* DET-14. Does action(load) of several files keep the plan's order, as R's bind_rows does (#581)?
+_settings
+dw_run, sector(cpd) domain(cm) nolog
+dw_run, indicator(C A) action(load)
+assert r(n_files) == 2 & "`r(files)'" == "CPD/cm/A.dta, CPD/cm/C.dta"
+assert INDICATOR[1] == "A" & INDICATOR[_N] == "C"
+_settings
+
 *========================================================================
 * ERR
 *========================================================================
@@ -693,6 +714,38 @@ _put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    selects: all" "   
 _refused 198 "can only be" dw_run, plan(p_bad.yml)
 _in_log "has settings of the report (unit_col) but no"
 _in_log "output /abs/dw_gn.dta: must be relative to the working-data root"
+
+* ERR-01j. Is an output, a label or a sector name that leads out of its folder refused (#581)?
+_put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    indicators:" ///
+    "      - {code: GN_A, script: gn/01.do, output: ../gn/dw_gn.dta}" "    compare:" ///
+    "      - {output: gn\..\..\dw_gn.dta, reference: canonical, by: [INDICATOR]}" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR], label: ../gn}" ///
+    "  ..:" "    steps: [gn/01.do]"
+_refused 198 "gn: indicator GN_A: output ../gn/dw_gn.dta: must stay inside the working-data root" dw_run, plan(p_bad.yml)
+_in_log "gn: compare: output gn\..\..\dw_gn.dta: must stay inside the working-data root"
+_in_log "gn: compare: label ../gn: must be a name, not a path"
+_in_log "a sector's name must be a folder name, not . or .."
+_in_log "The run plan has 4 problems"
+* a name with dots in it is a name
+_put "$P/p_ok.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR], label: dw_gn.v2}"
+dw_run, plan(p_ok.yml) action(plan)
+
+* ERR-01k. Is an empty list of setup, steps or finish refused, as in R (#581)?
+foreach k in setup finish {
+    _put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    `k': []"
+    _refused 198 "must be a list of script paths, relative to code_root" dw_run, plan(p_bad.yml)
+}
+_put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: []" "    finish: [gn/01.do]"
+_refused 198 "must be a list of script paths, relative to code_root" dw_run, plan(p_bad.yml)
+
+* ERR-01l. Is a flow list with an empty item refused, and a value on the line below its key said as such (#581)?
+_put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do, , gn/01.do]"
+_refused 198 "line 4: an empty item in a flow list" dw_run, plan(p_bad.yml)
+_put "$P/p_bad.yml" "code_root:" "  code" "sectors:" "  gn:" "    steps: [gn/01.do]"
+_refused 198 "line 2: the value of code_root is on the line below it" dw_run, plan(p_bad.yml)
+_put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "  just text"
+_refused 198 "expected" dw_run, plan(p_bad.yml)
 
 * ERR-02a. Is a sector the plan does not list refused?
 _refused 198 `""zz" is not a sector of the run plan"' dw_run, sector(zz)
@@ -1024,6 +1077,23 @@ dw_run, plan(p_forms.yml) nolog
 assert "`r(verdict)'" == "clean" & r(n_comparisons) == 1 & r(n_differing) == 0 & r(n_problems) == 0
 assert "`r(step1)'" == "gn/01.do" & "`r(step1_status)'" == "ok"
 
+* EDGE-13. Is a comparison that dw_compare refuses (keys that repeat, no value column left) said, with the node unverified (#581)?
+_settings
+_put "$P/p_dup.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR]}"
+_said "COMPARE FAILED for dw_gn.dta: dw_compare stopped" dw_run, plan(p_dup.yml) nolog
+_settings
+dw_run, plan(p_dup.yml) nolog
+assert "`r(verdict)'" == "unverified" & r(n_comparisons) == 0
+_put "$P/p_none.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR, REF_AREA], value_cols: [NOT_THERE]}"
+_settings
+_said "COMPARE FAILED for dw_gn.dta: dw_compare stopped" dw_run, plan(p_none.yml) nolog
+_settings
+dw_run, plan(p_none.yml) nolog
+assert "`r(verdict)'" == "unverified"
+_settings
+
 *========================================================================
 * META
 *========================================================================
@@ -1197,6 +1267,61 @@ confirm file "$W/teams_r/work/records/gn/runs/`np'/run.json"
 capture confirm file "$W/teams_r/work/records/gn/runs/`nr'/run.json"
 assert _rc != 0
 
+* META-05g. Is a producer's run whose run.json a crash cut short left out of the stores (#581)?
+_settings
+global dw_mode "producer"
+global teamsWrkData "$W/dep"
+global dw_records_dir "work/records"
+global teamsFolderCanonical "$W/teams_g"
+capture mkdir "$W/teams_g"
+local cut "$P/work/records/gn/runs/20261201T000000Z_producer_tester"
+capture mkdir "`cut'"
+_put "`cut'/run.json" "{" `"  "format": "dw_run.record/1","'
+dw_run, sector(gn)
+local ng = substr("`r(run_dir)'", strrpos("`r(run_dir)'", "/") + 1, .)
+confirm file "$W/teams_g/work/records/gn/runs/`ng'/run.json"
+mata: st_local("there", strofreal(direxists("$W/teams_g/work/records/gn/runs/20261201T000000Z_producer_tester")))
+assert `there' == 0
+erase "`cut'/run.json"
+rmdir "`cut'"
+
+* META-05h. When another run copies a run's folder between the listing and the rename, is nothing said and nothing left behind (#581)?
+global teamsFolderCanonical "$W/teams_h"
+capture mkdir "$W/teams_h"
+global DW_TEST_RACE "1"
+_run "$W/t.log" dw_run, sector(gn)
+global DW_TEST_RACE ""
+assert r(rc) == 0
+_not_in_log "NOT copied"
+_lastrun gn
+mata: st_local("there", strofreal(direxists("$W/teams_h/work/records/gn/runs/`r(name)'")))
+assert `there' == 1
+mata: st_local("left", strofreal(rows(dir("$W/teams_h/work/records/gn/runs", "dirs", ".*", 0))))
+assert `left' == 0
+
+* META-05i. Does the manifest go in under another name first: when that fails, does the store keep its copy whole, with nothing beside it, and is it said (#581)?
+_put "$P/work/records/gn/manifest.yml" "files: {local: 2}"
+_put "$W/teams_h/work/records/gn/manifest.yml" "files: {shared: 2}"
+global DW_TEST_NOREPLACE "1"
+_said "could not copy the manifest of gn" dw_run, sector(gn)
+global DW_TEST_NOREPLACE ""
+_has "$W/teams_h/work/records/gn/manifest.yml" "files: {shared: 2}"
+mata: st_local("beside", strofreal(rows(dir("$W/teams_h/work/records/gn", "files", ".*", 0))))
+assert `beside' == 0
+* the move itself, and Java's where there is no shell (Stata 17 and later)
+dw_run, sector(gn)
+_has "$W/teams_h/work/records/gn/manifest.yml" "files: {local: 2}"
+if c(stata_version) >= 17 {
+    _put "$P/work/records/gn/manifest.yml" "files: {local: 3}"
+    global DW_TEST_NOSHELL "1"
+    dw_run, sector(gn)
+    global DW_TEST_NOSHELL ""
+    global DW_SHELL_OK ""
+    _has "$W/teams_h/work/records/gn/manifest.yml" "files: {local: 3}"
+}
+mata: st_local("beside", strofreal(rows(dir("$W/teams_h/work/records/gn", "files", ".*", 0))))
+assert `beside' == 0
+
 * META-06. Does report: true write the detailed report in the run's folder, or beside the log?
 _settings
 global dw_records_dir "work/records"
@@ -1253,6 +1378,23 @@ capture erase "`rep'"
 dw_run, plan(p_rep9.yml) log_file(logs/rep9.txt)
 assert "`r(verdict)'" == "differs"
 _hasnt "`rep'" "## Levels"
+
+* META-10. With no UTC clock, do started and finished in run.json give the local time, without Z (#581)?
+_settings
+global dw_records_dir "work/records"
+global DW_TEST_NOCLOCK "1"
+dw_run, sector(gn)
+global DW_TEST_NOCLOCK ""
+local rj "`r(run_dir)'/run.json"
+_dw_json using "`rj'", keys(started finished)
+assert r(ok) == 1
+assert ustrregexm("`r(v1)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$")
+assert ustrregexm("`r(v2)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$")
+* with the clock: UTC, in Z
+dw_run, sector(gn)
+local rj "`r(run_dir)'/run.json"
+_dw_json using "`rj'", keys(started finished)
+assert ustrregexm("`r(v1)'", "Z$") & ustrregexm("`r(v2)'", "Z$")
 
 *========================================================================
 * DOC
@@ -1387,7 +1529,7 @@ assert subinstr("$T_WHERE", "\", "/", .) == "$P"
 assert c(pwd) == "`pwd0'"
 
 * INT-03. Does a run go on, compare its output and keep its log and its record, when a step clears everything and closes every log?
-* (clear all drops the programs of this suite too, so this is its last check)
+* (clear all drops the programs of this suite too, so only INT-04, which uses none, comes after it)
 _settings
 global dw_records_dir "work/records"
 clear
@@ -1418,9 +1560,22 @@ foreach t in "Completed gn/wipe.do" "Completed gn/after.do" "Compared wiped.dta 
 mata: st_local("ok", strofreal(sum(strpos(cat("`rdw'/run.json"), char(34) + "verdict" + char(34) + ": " + char(34) + "clean" + char(34)) :> 0) > 0))
 assert `ok'
 
-foreach g in TRAIL SCOPES T_FAIL T_DIFF T_NOOUT T_NOTE T_WHERE T_WIPED T_AFTER W P REPO USERNAME dw_records_dir dw_records_mirror ///
+* INT-04. Does each step run under the version of this Stata, c(stata_version), as one typed in a new session (#581)?
+* (After INT-03's clear all: it uses no program of this suite.)
+tempname fh
+file open `fh' using "$P/code/gn/ver.do", write text replace
+file write `fh' "global T_VER = c(version)" _n
+file close `fh'
+file open `fh' using "$P/p_ver.yml", write text replace
+file write `fh' "code_root: code" _n "sectors:" _n "  gn:" _n "    steps: [gn/ver.do]" _n
+file close `fh'
+global T_VER ""
+dw_run, plan(p_ver.yml) nolog
+assert "$T_VER" != "" & $T_VER == c(stata_version)
+
+foreach g in TRAIL SCOPES T_FAIL T_DIFF T_NOOUT T_NOTE T_WHERE T_WIPED T_AFTER T_VER W P REPO USERNAME dw_records_dir dw_records_mirror ///
     teamsFolderCanonical dwZDrive dw_z_available repoBranch repoCommit dw_run_plan projectFolder teamsWrkData ///
-    teamsWrkDataCanonical dw_mode dw_verbose {
+    teamsWrkDataCanonical dw_mode dw_verbose DW_TEST_RACE DW_TEST_NOREPLACE DW_TEST_NOCLOCK {
     global `g' ""
 }
 capture macro drop DW_SCOPE_*

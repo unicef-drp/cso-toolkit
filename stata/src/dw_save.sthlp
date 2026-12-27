@@ -244,7 +244,7 @@ and Python's {bf:dw_save()} do. One line says the result:{p_end}
 {phang2}{bf:same rows} — the bytes differ, the rows and the columns do not (the rows compared by {cmd:idvars()} with {help dw_compare});{p_end}
 {phang2}{bf:differs} — the bytes differ, and the rows or the columns differ, or the rows were not compared;{p_end}
 {phang2}{bf:not deposited} — the deposit has no such file;{p_end}
-{phang2}{bf:not checked} — the deposit has the file but no provenance record, and the file could not be hashed here.{p_end}
+{phang2}{bf:not checked} — the file could not be checked here, and the line says why: the deposit's folder is not on this machine (a library that is not synced); the deposited file has no provenance record and is too large to hash, or could not be hashed; its record holds no SHA-256 and the file is not there; or the file just written could not be hashed (no hasher runs). Its entry is written to the review file all the same.{p_end}
 
 {pstd}
 The deposited file's SHA-256, rows and user come from its provenance

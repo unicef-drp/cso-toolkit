@@ -395,3 +395,60 @@ def test_a_records_folder_under_the_home_folder_is_expanded(p, monkeypatch, tmp_
     p.save(DF, "gn/a.csv", isid=KEYS)
     assert (home / "records" / "gn" / "review.yml").is_file()
     assert not (tmp_path / "~").exists()
+
+
+def test_not_checked_says_why(p, capsys, monkeypatch):
+    p.deposit(DF, "gn/a.csv")
+    p.deposit(DF, "gn/later.csv")
+
+    # the deposit's library is not synced on this machine: not checked, said
+    # whatever the verbosity, never "not deposited"
+    _state.configure(teamsWrkDataCanonical=str(p.root / "not-synced"))
+    capsys.readouterr()
+    p.save(DF, "gn/a.csv", isid=KEYS)
+    out = capsys.readouterr().out
+    assert "review: gn/a.csv was NOT CHECKED: the deposit's folder " in out
+    assert " is not on this machine (is that library synced?)" in out
+    y = p.of("gn")
+    assert y["files"]["a.csv"]["status"] == "not checked"
+    assert y["files"]["a.csv"]["deposited"]["sha256"] is None
+    assert y["verdict"] == "incomplete"
+    assert y["not_rerun"] == []                            # no deposit here to list
+    _state.configure(teamsWrkDataCanonical=str(p.canon))
+
+    # a record that holds no SHA-256, and no file to hash
+    (p.canon / "gn" / "b.csv.provenance.json").write_text('{"user": "alice"}', encoding="utf-8")
+    p.save(DF, "gn/b.csv", isid=KEYS)
+    assert ("review: gn/b.csv was NOT CHECKED: the deposit's provenance record of it holds no SHA-256, "
+            "and the file is not there to hash") in capsys.readouterr().out
+    assert p.of("gn")["files"]["b.csv"]["producer"] == "alice"
+
+    # no record, and the deposited file cannot be read to hash it
+    (p.canon / "gn" / "a.csv.provenance.json").unlink()
+    real = dw_review._sha256_file
+
+    def locked(f):
+        if "/deposit/" in str(f).replace("\\", "/").lower():
+            raise OSError("the file is locked")
+        return real(f)
+
+    monkeypatch.setattr(dw_review, "_sha256_file", locked)
+    p.save(DF, "gn/a.csv", isid=KEYS)
+    assert ("review: gn/a.csv was NOT CHECKED: the deposit has no provenance record of it, and the file "
+            "could not be read to hash it") in capsys.readouterr().out
+    assert p.of("gn")["files"]["a.csv"]["status"] == "not checked"
+
+    # too large to hash: the reason is said
+    _state.configure(dw_review_hash_max=1)
+    p.save(DF, "gn/a.csv", isid=KEYS)
+    assert "the file is too large to hash" in capsys.readouterr().out
+
+
+def test_a_review_file_that_cannot_be_written_warns_and_the_save_stands(p):
+    p.deposit(DF, "gn/a.csv")
+    # a folder where the review file goes: it cannot be opened for writing
+    (p.review / "gn" / "review.yml").mkdir(parents=True)
+    with pytest.warns(UserWarning, match="The review check of a.csv failed"):
+        p.save(DF, "gn/a.csv", isid=KEYS)
+    assert (p.sandbox / "gn" / "a.csv").exists()
+    assert (p.review / "gn" / "review.yml").is_dir()

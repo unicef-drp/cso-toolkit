@@ -40,9 +40,13 @@
 * list is below; stata/qa/TESTING_GUIDE.md says what each means). Numbers run
 * from 01 for each family inside a suite, so a check's full name is
 * <suite>/<FAMILY-NN>. Before anything runs, every suite is read: one with no
-* identifier, with the same identifier twice, or with a family that is not in
-* the list stops the run. When a suite fails, the last identifier its log
-* reached is reported with it.
+* identifier, with the same identifier twice, with a family that is not in
+* the list, with the numbers of a family not running from 01 in file order
+* (a gap is a retired name), with a name the guide's table of retired names
+* lists, or whose last line of code is not the one that sets cert_suite_done
+* stops the run. A line that looks like a name but is not one is said, as a
+* warning. When a suite fails, the last identifier its log reached is
+* reported with it.
 *
 * WHAT IT RECORDS
 *
@@ -60,7 +64,8 @@
 *
 *   global cso_qa_stata "<path>"   the Stata to start; otherwise the
 *                                  environment variable STATA_EXE; otherwise
-*                                  the Stata that runs this file.
+*                                  the Stata that runs this file (on macOS,
+*                                  the console Stata in its application).
 *===============================================================================
 
 version 16
@@ -85,6 +90,8 @@ capture mata: mata drop csoqa_result()
 capture mata: mata drop csoqa_ids()
 capture mata: mata drop csoqa_lastid()
 capture mata: mata drop csoqa_line1()
+capture mata: mata drop csoqa_lastcode()
+capture mata: mata drop csoqa_retired()
 mata:
 // what a suite asks: its first line after " -- ", and the "*! " lines that
 // continue it
@@ -122,18 +129,22 @@ void csoqa_asserts(string scalar path)
 }
 // the identifiers of a suite: comment lines "* FAMILY-NN. text", outside
 // Mata and Python blocks (there a line that starts with * is not a comment)
-void csoqa_ids(string scalar path, string scalar fams)
+void csoqa_ids(string scalar path, string scalar fams, string scalar retired)
 {
     string colvector L
-    string rowvector F, seen
-    real rowvector   cnt
-    string scalar    s, id, fam, dup, bad, txt
-    real scalar      i, j, n, inblock, hit
+    string rowvector F, seen, R, lastlet
+    real rowvector   cnt, lastnum
+    string scalar    s, id, fam, dup, bad, txt, ord, ret, mal, let, prev
+    real scalar      i, j, k, n, inblock, hit, num, ok, fj
 
     F = tokens(fams)
     cnt = J(1, cols(F), 0)
     seen = J(1, 0, "")
-    dup = "" ; bad = "" ; n = 0 ; inblock = 0
+    // the retired names of this suite, as FAMILY-NN[a]
+    R = tokens(retired)
+    lastnum = J(1, cols(F), 0)
+    lastlet = J(1, cols(F), "")
+    dup = "" ; bad = "" ; ord = "" ; ret = "" ; mal = "" ; n = 0 ; inblock = 0
     L = cat(path)
     for (i = 1; i <= rows(L); i++) {
         s = strtrim(subinstr(L[i], char(9), " "))
@@ -145,9 +156,16 @@ void csoqa_ids(string scalar path, string scalar fams)
             inblock = 1
             continue
         }
-        if (!ustrregexm(s, "^\* ([A-Z][A-Z0-9]*-[0-9][0-9]+[a-z]?)\. ")) continue
+        if (!ustrregexm(s, "^\* ([A-Z][A-Z0-9]*-[0-9][0-9]+[a-z]?)\. ")) {
+            // a line that looks like a name and is not one: * ERR-3., *ERR-03., * err-03.
+            if (ustrregexm(s, "^\*\s*([A-Za-z][A-Za-z0-9]*-[0-9]+[a-z]?)\.")) mal = mal + " line " + strofreal(i) + " (" + ustrregexs(1) + ")"
+            continue
+        }
         id = ustrregexs(1)
         n = n + 1
+        if (cols(R)) {
+            if (anyof(R, id)) ret = ret + " " + id
+        }
         if (cols(seen)) {
             if (anyof(seen, id)) dup = dup + " " + id
         }
@@ -158,9 +176,27 @@ void csoqa_ids(string scalar path, string scalar fams)
             if (F[j] == fam) {
                 cnt[j] = cnt[j] + 1
                 hit = 1
+                fj = j
             }
         }
         if (!hit) bad = bad + " " + id
+        else {
+            // numbers from 01 in file order: the same number with a later
+            // letter, or the next number; a number skipped is a retired one
+            (void) ustrregexm(id, "-([0-9]+)([a-z]?)$")
+            num = strtoreal(ustrregexs(1))
+            let = ustrregexs(2)
+            ok = (num == lastnum[fj] & lastnum[fj] > 0 & let > lastlet[fj]) | num > lastnum[fj]
+            for (k = lastnum[fj] + 1; ok & k < num; k++) ok = csoqa_isretired(R, fam, k)
+            if (!ok) {
+                prev = (lastnum[fj] ? fam + "-" + (lastnum[fj] < 10 ? "0" : "") + strofreal(lastnum[fj]) + lastlet[fj] : "the start")
+                ord = ord + " " + id + " (after " + prev + ")"
+            }
+            if (num > lastnum[fj] | (num == lastnum[fj] & let > lastlet[fj])) {
+                lastnum[fj] = num
+                lastlet[fj] = let
+            }
+        }
     }
     txt = ""
     for (j = 1; j <= cols(F); j++) {
@@ -171,6 +207,99 @@ void csoqa_ids(string scalar path, string scalar fams)
     st_local("s_fcnt", invtokens(strofreal(cnt)))
     st_local("s_dup", strtrim(dup))
     st_local("s_bad", strtrim(bad))
+    st_local("s_ord", strtrim(ord))
+    st_local("s_ret", strtrim(ret))
+    st_local("s_mal", strtrim(mal))
+}
+// is a number of a family retired: FAMILY-NN with or without a letter
+real scalar csoqa_isretired(string rowvector R, string scalar fam, real scalar k)
+{
+    real scalar i
+    for (i = 1; i <= cols(R); i++) {
+        if (ustrregexm(R[i], "^" + fam + "-0*" + strofreal(k) + "[a-z]?$")) return(1)
+    }
+    return(0)
+}
+// the retired names of a suite, from the table in the testing guide:
+// | <suite> | <FAMILY-NN> | <date> | <why> |
+void csoqa_retired(string scalar guide, string scalar suite)
+{
+    string colvector L
+    string scalar out, t, c1, c2
+    real scalar i, on, q
+
+    out = ""
+    on = 0
+    if (fileexists(guide)) {
+        L = cat(guide)
+        for (i = 1; i <= rows(L); i++) {
+            if (strtrim(L[i]) == "### Retired names") on = 1
+            else if (on & substr(strtrim(L[i]), 1, 2) == "##") on = 0
+            if (!on | substr(strtrim(L[i]), 1, 1) != "|") continue
+            t = substr(strtrim(L[i]), 2, .)
+            q = strpos(t, "|")
+            if (!q) continue
+            c1 = strtrim(substr(t, 1, q - 1))
+            t = substr(t, q + 1, .)
+            q = strpos(t, "|")
+            if (!q) continue
+            c2 = strtrim(substr(t, 1, q - 1))
+            if (c1 == suite & ustrregexm(c2, "^[A-Z][A-Z0-9]*-[0-9]+[a-z]?$")) out = out + " " + c2
+        }
+    }
+    st_local("s_retired", strtrim(out))
+}
+// the last line of code of a suite, as sh tools/certify --lint reads it:
+// /* */ blocks, * and // comment lines (with the lines a /// continues them
+// onto) and trailing // comments left out. s_doneok is 1 when it is the
+// line that sets cert_suite_done.
+void csoqa_lastcode(string scalar path)
+{
+    string colvector L
+    string scalar s, t, buf, last
+    real scalar i, incom, q
+
+    L = cat(path)
+    buf = "" ; last = "" ; incom = 0
+    for (i = 1; i <= rows(L) + 1; i++) {
+        if (i <= rows(L)) {
+            s = L[i]
+            t = ""
+            while (s != "") {
+                if (incom) {
+                    q = strpos(s, "*" + "/")
+                    if (!q) s = ""
+                    else {
+                        s = substr(s, q + 2, .)
+                        incom = 0
+                        t = t + " "
+                    }
+                }
+                else {
+                    q = strpos(s, "/" + "*")
+                    if (!q) {
+                        t = t + s
+                        s = ""
+                    }
+                    else {
+                        t = t + substr(s, 1, q - 1)
+                        s = substr(s, q + 2, .)
+                        incom = 1
+                    }
+                }
+            }
+            if (ustrregexm(" " + t, "\s///\s*$")) {
+                buf = buf + ustrregexra(t, "\s*///\s*$", " ")
+                continue
+            }
+            s = strtrim(buf + t)
+        }
+        else s = strtrim(buf)
+        buf = ""
+        if (s == "" | substr(s, 1, 1) == "*" | substr(s, 1, 2) == "//") continue
+        last = strtrim(ustrregexra(s, "\s+//.*$", ""))
+    }
+    st_local("s_doneok", strofreal(last == "global cert_suite_done 1"))
 }
 // the last identifier a suite's log reached: where a failed suite stopped
 void csoqa_lastid(string scalar path)
@@ -240,7 +369,9 @@ forvalues j = 1/`n_fam' {
 local n_ids_all = 0
 local id_errs = 0
 foreach f of local files {
-    mata: csoqa_ids("`tests'/`f'", "`FAMS'")
+    local nm = substr("`f'", 6, strlen("`f'") - 8)
+    mata: csoqa_retired("`qa'/TESTING_GUIDE.md", "`nm'")
+    mata: csoqa_ids("`tests'/`f'", "`FAMS'", "`s_retired'")
     if `s_nid' == 0 {
         display as error "stata/tests/`f': no check has an identifier (a comment line: * FAMILY-NN. what it asks)"
         local id_errs = `id_errs' + 1
@@ -253,6 +384,22 @@ foreach f of local files {
         display as error "stata/tests/`f': a family that is not in the list: `s_bad'"
         local id_errs = `id_errs' + 1
     }
+    if "`s_ord'" != "" {
+        display as error "stata/tests/`f': the numbers of a family must run from 01 in the order of the file, a skipped number being a retired name: `s_ord'"
+        local id_errs = `id_errs' + 1
+    }
+    if "`s_ret'" != "" {
+        display as error "stata/tests/`f': a retired name is used again (stata/qa/TESTING_GUIDE.md, Retired names): `s_ret'"
+        local id_errs = `id_errs' + 1
+    }
+    if "`s_mal'" != "" {
+        display as text "stata/tests/`f': warning: a line that looks like the name of a check but is not one, so it is not counted (the form is: * FAMILY-NN. what it asks): `s_mal'"
+    }
+    mata: csoqa_lastcode("`tests'/`f'")
+    if "`s_doneok'" != "1" {
+        display as error "stata/tests/`f': the last line of code must be the one that sets cert_suite_done to 1, so the runner can tell a suite that ran to the end from one that left early (sh tools/certify --lint checks the same)"
+        local id_errs = `id_errs' + 1
+    }
     local n_ids_all = `n_ids_all' + `s_nid'
     forvalues j = 1/`n_fam' {
         local c : word `j' of `s_fcnt'
@@ -260,7 +407,7 @@ foreach f of local files {
     }
 }
 if `id_errs' > 0 {
-    display as error "run_tests.do: `id_errs' problem(s) with the identifiers of the checks; nothing ran."
+    display as error "run_tests.do: `id_errs' problem(s) with the names of the checks or the last lines of the suites; nothing ran."
     display as error "the families: `FAMS'"
     exit 198
 }
@@ -292,7 +439,7 @@ if "`target'" == "LIST" {
         local nm = substr("`f'", 6, strlen("`f'") - 8)
         mata: csoqa_about("`tests'/`f'")
         mata: csoqa_asserts("`tests'/`f'")
-        mata: csoqa_ids("`tests'/`f'", "`FAMS'")
+        mata: csoqa_ids("`tests'/`f'", "`FAMS'", "")
         display as result "  `nm'"
         display as text `"      `about'"'
         display as text "      `s_nid' checks: `s_fams'"
@@ -350,6 +497,18 @@ if `"`exe'"' == "" {
         local exe "`c(sysdir_stata)'stata"
         if "`ed'" == "SE" local exe "`c(sysdir_stata)'stata-se"
         if "`ed'" == "MP" local exe "`c(sysdir_stata)'stata-mp"
+        * macOS: the console Stata is inside the application, as
+        * StataMP.app/Contents/MacOS/stata-mp (#581).
+        if "`c(os)'" == "MacOSX" {
+            local lo = lower("`ed'")
+            foreach cand in "Stata`ed'.app/Contents/MacOS/stata-`lo'" "Stata`ed'.app/Contents/MacOS/stata" {
+                capture confirm file "`c(sysdir_stata)'`cand'"
+                if _rc == 0 {
+                    local exe "`c(sysdir_stata)'`cand'"
+                    continue, break
+                }
+            }
+        }
     }
 }
 local exe = subinstr(`"`exe'"', "\", "/", .)
@@ -439,7 +598,7 @@ local summary ""
 foreach f of local files {
     local stem = substr("`f'", 1, strlen("`f'") - 3)
     local nm   = substr("`stem'", 6, .)
-    mata: csoqa_ids("`tests'/`f'", "`FAMS'")
+    mata: csoqa_ids("`tests'/`f'", "`FAMS'", "")
     if "`famtarget'" != "" {
         local j : list posof "`famtarget'" in FAMS
         local c : word `j' of `s_fcnt'
@@ -491,7 +650,8 @@ foreach f of local files {
         capture noisily shell set "CERT_SUITE=1"&& set "PYTHONUTF8=1"&& set "STATA_EXE=`exe'"&& "`exe_w'" /e do "`wrap'"
     }
     else {
-        capture noisily shell CERT_SUITE=1 PYTHONUTF8=1 STATA_EXE="`exe'" "`exe'" -b do "`wrap'"
+        * env sets the variables in any shell, csh as well as sh (#581).
+        capture noisily shell env CERT_SUITE=1 PYTHONUTF8=1 STATA_EXE="`exe'" "`exe'" -b do "`wrap'"
     }
     quietly cd "`repo'"
 

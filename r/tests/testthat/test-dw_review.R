@@ -357,3 +357,55 @@ test_that("a .dta with the same rows: same rows, as in Stata", {
 	expect_identical(y$files[["a.dta"]]$status, "same rows")
 	expect_identical(y$verdict, "reproduces")
 })
+
+test_that("not checked says why: the deposit's folder is not here, no SHA-256 and no file, unreadable, too large", {
+	p <- local_review_project()
+	deposit(p, DF, "gn/a.csv")
+	deposit(p, DF, "gn/later.csv")
+
+	# the deposit's library is not synced on this machine: not checked, said
+	# whatever the verbosity, never "not deposited"
+	local_state(teamsWrkDataCanonical = file.path(p$root, "not-synced"))
+	msgs <- testthat::capture_messages(dw_save(DF, file.path(p$sandbox, "gn", "a.csv"), isid = KEYS))
+	expect_match(msgs, "review: gn/a.csv was NOT CHECKED: the deposit's folder ", fixed = TRUE, all = FALSE)
+	expect_match(msgs, " is not on this machine (is that library synced?)", fixed = TRUE, all = FALSE)
+	y <- review_of(p, "gn")
+	expect_identical(y$files[["a.csv"]]$status, "not checked")
+	expect_null(y$files[["a.csv"]]$deposited$sha256)
+	expect_identical(y$verdict, "incomplete")
+	expect_length(y$not_rerun, 0L)                         # no deposit here to list
+	local_state(teamsWrkDataCanonical = p$canon)
+
+	# a record that holds no SHA-256, and no file to hash
+	writeLines('{"user": "alice"}', file.path(p$canon, "gn", "b.csv.provenance.json"))
+	msgs <- testthat::capture_messages(dw_save(DF, file.path(p$sandbox, "gn", "b.csv"), isid = KEYS))
+	expect_match(msgs, "review: gn/b.csv was NOT CHECKED: the deposit's provenance record of it holds no SHA-256, and the file is not there to hash",
+	             fixed = TRUE, all = FALSE)
+	expect_identical(review_of(p, "gn")$files[["b.csv"]]$producer, "alice")
+
+	# no record, and the deposited file cannot be read to hash it
+	file.remove(file.path(p$canon, "gn", "a.csv.provenance.json"))
+	real <- csotoolkit:::.dw_sha256_file
+	testthat::local_mocked_bindings(.dw_sha256_file = function(f) {
+		if (grepl("/deposit/", tolower(f), fixed = TRUE)) stop("the file is locked") else real(f)
+	})
+	msgs <- testthat::capture_messages(dw_save(DF, file.path(p$sandbox, "gn", "a.csv"), isid = KEYS))
+	expect_match(msgs, "review: gn/a.csv was NOT CHECKED: the deposit has no provenance record of it, and the file could not be read to hash it",
+	             fixed = TRUE, all = FALSE)
+	expect_identical(review_of(p, "gn")$files[["a.csv"]]$status, "not checked")
+
+	# too large to hash: the reason is said
+	withr::local_options(dw.review_hash_max = 1)
+	msgs <- testthat::capture_messages(dw_save(DF, file.path(p$sandbox, "gn", "a.csv"), isid = KEYS))
+	expect_match(msgs, "the file is too large to hash (options(dw.review_hash_max = Inf) hashes it)", fixed = TRUE, all = FALSE)
+})
+
+test_that("a review file that cannot be written is a warning, and the save stands", {
+	p <- local_review_project()
+	deposit(p, DF, "gn/a.csv")
+	# a folder where the review file goes: it cannot be opened for writing
+	dir.create(file.path(p$review, "gn", "review.yml"), recursive = TRUE)
+	expect_warning(save_as_reviewer(p, DF, "gn/a.csv", isid = KEYS), "The review check of a.csv failed")
+	expect_true(file.exists(file.path(p$sandbox, "gn", "a.csv")))
+	expect_true(dir.exists(file.path(p$review, "gn", "review.yml")))
+})

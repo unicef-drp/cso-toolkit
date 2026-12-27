@@ -1130,8 +1130,12 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' file against the deposited file of the same place. The result is one of:
 #' `same` (the same bytes), `same rows` (the bytes differ, the rows and
 #' the columns do not), `differs`, `not deposited` (the deposit has no such
-#' file) and `not checked`. A file with a column more or a column less
-#' than the deposited one differs, whatever its rows.
+#' file) and `not checked`: the deposit's folder is not on this machine
+#' (a library that is not synced), or the deposited file has no provenance
+#' record and is too large to hash or cannot be read, or its record holds
+#' no SHA-256 and the file is not there. The line says which. A file with
+#' a column more or a column less than the deposited one differs, whatever
+#' its rows.
 #'
 #' The deposited file is not read when it has a provenance record, which
 #' holds its SHA-256, its rows, its key columns and the user who deposited

@@ -10,8 +10,11 @@
 #   differs         the bytes differ, and the rows or the columns differ, or
 #                   the rows were not compared;
 #   not deposited   the deposit has no such file;
-#   not checked     the deposit has the file but no provenance record, and
-#                   the file is too large to hash here.
+#   not checked     the file could not be checked here: the deposit's folder
+#                   is not on this machine (a library that is not synced),
+#                   or the deposited file has no provenance record and could
+#                   not be hashed (too large, or unreadable), or its record
+#                   holds no SHA-256 and the file is not there.
 #
 # The deposited file is not read when it has a provenance record
 # (<file>.provenance.json, which dw_save() writes beside every file it
@@ -38,8 +41,9 @@
 #'
 #' @return `NULL` when `path` is not under a sandbox root that has a canonical
 #'   root of its own; else a list: `ref` (the deposited path), `root`
-#'   (`"wrk"` or `"raw"`), `folder` (the first folder under the root, or
-#'   `"_root"`) and `key` (the path under that folder).
+#'   (`"wrk"` or `"raw"`), `canon_root` (the canonical root), `canon_folder`,
+#'   `folder` (the first folder under the root, or `"_root"`) and `key` (the
+#'   path under that folder).
 #' @keywords internal
 #' @noRd
 .dw_review_target <- function(path) {
@@ -55,7 +59,7 @@
 		rel <- sub("^/", "", substring(pn, nchar(ln) + 1L))
 		parts <- strsplit(rel, "/", fixed = TRUE)[[1]]
 		one <- length(parts) == 1L
-		return(list(ref = file.path(cn, rel), root = root,
+		return(list(ref = file.path(cn, rel), root = root, canon_root = cn,
 		            canon_folder = if (one) cn else file.path(cn, parts[1]),
 		            folder = if (one) "_root" else parts[1],
 		            key = if (one) rel else paste(parts[-1], collapse = "/")))
@@ -109,20 +113,33 @@
 	# could not be written).
 	cur_sha <- .dw_review_str(sha)
 	if (is.na(cur_sha)) cur_sha <- .dw_sha256_file(path)
+	# `why` and `canon_root` are for the line dw_save() says; the review file
+	# does not keep them.
 	rec <- list(folder = target$folder, key = target$key, root = target$root, canon_folder = target$canon_folder,
-	            status = "not deposited", producer = NA_character_, reviewer = .dw_review_str(.dw_current_user()),
+	            canon_root = target$canon_root, status = "not deposited", why = NA_character_,
+	            producer = NA_character_, reviewer = .dw_review_str(.dw_current_user()),
 	            deposited = list(sha256 = NA_character_, rows = NA_real_),
 	            reviewed = list(sha256 = tolower(cur_sha), rows = .dw_review_int(rows)), rows = NULL, columns = NULL)
+	# The deposit's own folder is not on this machine (a library that is not
+	# synced): nothing here says whether the file was deposited.
+	if (!dir.exists(target$canon_root)) {
+		rec$status <- "not checked"; rec$why <- "no deposit"
+		return(rec)
+	}
 	dep <- side(ref)
 	if (!file.exists(ref) && is.null(dep)) return(rec)
 
 	rec$producer <- .dw_review_str(dep$user)
 	rec$deposited$rows <- .dw_review_int(dep$schema$rows)
 	ref_sha <- .dw_review_str(dep$sha256)
-	if (is.na(ref_sha) && file.exists(ref) &&
-	    file.size(ref) <= getOption("dw.review_hash_max", 2^30)) {
+	if (is.na(ref_sha) && !file.exists(ref)) {
+		rec$why <- "no file"
+	} else if (is.na(ref_sha) && file.size(ref) > getOption("dw.review_hash_max", 2^30)) {
+		rec$why <- "too large"
+	} else if (is.na(ref_sha)) {
 		# No record of the deposited file: its bytes are read to hash them.
 		ref_sha <- tryCatch(.dw_sha256_file(ref), error = function(e) NA_character_)
+		if (is.na(ref_sha)) rec$why <- "unreadable"
 	}
 	.dw_dbg("dw_save", "review: reference ", ref, " | record ", if (is.null(dep)) "none" else "read", d = d)
 	if (is.na(ref_sha)) { rec$status <- "not checked"; return(rec) }
@@ -184,7 +201,13 @@
 			                                                  format(rec$columns$removed, scientific = FALSE)), who)
 		},
 		"not deposited" = sprintf("review: %s is not in the deposit, so there is nothing to compare it with", file),
-		sprintf("review: %s was NOT CHECKED: the deposit has no provenance record of it and the file is too large to hash (options(dw.review_hash_max = Inf) hashes it)", file))
+		sprintf("review: %s was NOT CHECKED: %s", file, switch(
+			if (is.null(rec$why) || is.na(rec$why)) "too large" else rec$why,
+			"no deposit" = sprintf("the deposit's folder %s is not on this machine (is that library synced?), so nothing says whether the file was deposited",
+			                       rec$canon_root),
+			"no file" = "the deposit's provenance record of it holds no SHA-256, and the file is not there to hash",
+			"unreadable" = "the deposit has no provenance record of it, and the file could not be read to hash it",
+			"the deposit has no provenance record of it and the file is too large to hash (options(dw.review_hash_max = Inf) hashes it)")))
 }
 
 #' The project's folder for records: the profile's `dw_records_dir`

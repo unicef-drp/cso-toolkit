@@ -15,8 +15,10 @@ the same place:
 ``not deposited``
     the deposit has no such file;
 ``not checked``
-    the deposit has the file but no provenance record, and the file is too
-    large to hash here.
+    the file could not be checked here: the deposit's folder is not on this
+    machine (a library that is not synced), or the deposited file has no
+    provenance record and could not be hashed (too large, or unreadable), or
+    its record holds no SHA-256 and the file is not there.
 
 The deposited file is not read when it has a provenance record
 (``<file>.provenance.json``, which ``dw_save()`` writes beside every file it
@@ -63,8 +65,9 @@ def _target(path: Any) -> Optional[Dict[str, str]]:
 
     ``None`` when ``path`` is not under a sandbox root that has a canonical
     root of its own; else ``ref`` (the deposited path), ``root`` (``"wrk"``
-    or ``"raw"``), ``canon_folder``, ``folder`` (the first folder under the
-    root, or ``"_root"``) and ``key`` (the path under that folder).
+    or ``"raw"``), ``canon_root`` (the canonical root), ``canon_folder``,
+    ``folder`` (the first folder under the root, or ``"_root"``) and ``key``
+    (the path under that folder).
     """
     from .dw_io import _normalize
 
@@ -81,7 +84,7 @@ def _target(path: Any) -> Optional[Dict[str, str]]:
         rel = pn[len(ln):].lstrip("/")
         parts = rel.split("/")
         one = len(parts) == 1
-        return {"ref": f"{cn}/{rel}", "root": root,
+        return {"ref": f"{cn}/{rel}", "root": root, "canon_root": cn,
                 "canon_folder": cn if one else f"{cn}/{parts[0]}",
                 "folder": "_root" if one else parts[0],
                 "key": rel if one else "/".join(parts[1:])}
@@ -144,13 +147,21 @@ def _check(path: Any, rows: Optional[int] = None,
     # leaves in place when this one writes none (provenance=False, or a
     # record that could not be written).
     cur_sha = _str(sha) or _sha256_file(path)
+    # "why" and "canon_root" are for the line dw_save() says; the review
+    # file does not keep them.
     rec: Dict[str, Any] = {
         "folder": target["folder"], "key": target["key"], "root": target["root"],
-        "canon_folder": target["canon_folder"], "status": "not deposited",
+        "canon_folder": target["canon_folder"], "canon_root": target["canon_root"],
+        "status": "not deposited", "why": None,
         "producer": None, "reviewer": _str(_current_user()),
         "deposited": {"sha256": None, "rows": None},
         "reviewed": {"sha256": cur_sha.lower(), "rows": _int(rows)}, "rows": None, "columns": None,
     }
+    # The deposit's own folder is not on this machine (a library that is not
+    # synced): nothing here says whether the file was deposited.
+    if not os.path.isdir(target["canon_root"]):
+        rec["status"], rec["why"] = "not checked", "no deposit"
+        return rec
     dep = _side(ref)
     ref_there = os.path.isfile(ref)
     if not ref_there and dep is None:
@@ -162,12 +173,16 @@ def _check(path: Any, rows: Optional[int] = None,
     rec["deposited"]["rows"] = _int(schema.get("rows")) if isinstance(schema, dict) else None
     ref_sha = _str(dep.get("sha256"))
     hash_max = _state._get("dw_review_hash_max", _HASH_MAX)
-    if ref_sha is None and ref_there and os.path.getsize(ref) <= hash_max:
+    if ref_sha is None and not ref_there:
+        rec["why"] = "no file"
+    elif ref_sha is None and os.path.getsize(ref) > hash_max:
+        rec["why"] = "too large"
+    elif ref_sha is None:
         # No record of the deposited file: its bytes are read to hash them.
         try:
             ref_sha = _sha256_file(ref)
         except OSError:
-            ref_sha = None
+            rec["why"] = "unreadable"
     if ref_sha is None:
         rec["status"] = "not checked"
         return rec
@@ -239,8 +254,18 @@ def _line(rec: Dict[str, Any]) -> str:
                 f"{r['removed']} removed, {r['changed']} changed{cols}{who}")
     if status == "not deposited":
         return f"review: {file} is not in the deposit, so there is nothing to compare it with"
-    return (f"review: {file} was NOT CHECKED: the deposit has no provenance record of it and the "
-            "file is too large to hash (_state.dw_review_hash_max = float('inf') hashes it)")
+    why = rec.get("why")
+    if why == "no deposit":
+        reason = (f"the deposit's folder {rec.get('canon_root')} is not on this machine (is that library "
+                  "synced?), so nothing says whether the file was deposited")
+    elif why == "no file":
+        reason = "the deposit's provenance record of it holds no SHA-256, and the file is not there to hash"
+    elif why == "unreadable":
+        reason = "the deposit has no provenance record of it, and the file could not be read to hash it"
+    else:
+        reason = ("the deposit has no provenance record of it and the file is too large to hash "
+                  "(_state.dw_review_hash_max = float('inf') hashes it)")
+    return f"review: {file} was NOT CHECKED: {reason}"
 
 
 def _dir() -> Optional[str]:

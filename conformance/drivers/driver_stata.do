@@ -1079,6 +1079,7 @@ program define case_review_file
     quietly dw_save, filename(same.csv) path("`sb'") idvars(`keys') noreview
     copy "`sb'/same.csv" "`dep'/same.csv", replace
     copy "`sb'/same.csv" "`dep'/norecord.csv", replace
+    copy "`sb'/same.csv" "`dep'/toobig.csv", replace
     _cert_review_rec "`dep'/same.csv" 3
     mata: _cert_put("`dep'/rows.csv", "`head'" + char(10) + "CCC,2020,3.5" + char(10) + "AAA,2020,1.5" + char(10) + "BBB,2020,2.5" + char(10))
     _cert_review_rec "`dep'/rows.csv" 3
@@ -1092,6 +1093,11 @@ program define case_review_file
         _cert_review_x
         quietly dw_save, filename(`f'.csv) path("`sb'") idvars(`keys')
     }
+    * A deposited file without a record, too large to hash here: not checked.
+    global dw_review_hash_max 0
+    _cert_review_x
+    quietly dw_save, filename(toobig.csv) path("`sb'") idvars(`keys')
+    global dw_review_hash_max ""
     mata: _cert_review_first = _cert_bytes("`file'")
     _cert_review_x
     quietly dw_save, filename(same.csv) path("`sb'") idvars(`keys')

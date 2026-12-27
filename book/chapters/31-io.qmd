@@ -146,7 +146,7 @@ A reviewer's `dw_save` writes to the sandbox. It then checks the file it wrote a
 | `same rows` | The bytes differ, the rows and the columns do not: another order of rows, or another way of writing a number. |
 | `differs` | The bytes differ, and the rows or the columns differ, or the rows were not compared. A file with a column more or a column less than the deposited one differs, whatever its rows: the entry then has a line `columns: {added: , removed: }` after `rows:`. |
 | `not deposited` | The deposit has no such file. |
-| `not checked` | The deposit has the file but no provenance record of it, and the file is too large to hash, or could not be read to hash it. |
+| `not checked` | The file could not be checked on this machine, and the line says why: the deposit's folder is not there (a library that is not synced); the deposited file has no provenance record and is too large to hash, or could not be read to hash it; its record holds no SHA-256 and the file is not there; or, in Stata, the file just written could not be hashed. |
 
 The deposited file is not read when it has a provenance sidecar: the sidecar holds its SHA-256, its rows, its key columns and the user who deposited it. Without one, a deposited file of up to 1 GiB is hashed. When the bytes differ, the rows are compared by key with `dw_compare` (the `isid` columns of the call, else those of the deposit's sidecar), for `.csv`, `.tsv`, `.txt` and `.dta` files of up to 200 MiB (Stata: `.csv`, `.tsv` and `.dta`). A `.dta` holds the time it was written, so two saves of the same data never have the same bytes: only its rows can say it reproduces. A line that says the file reproduces follows the session's verbosity; `differs` and `not checked` are always said.
 

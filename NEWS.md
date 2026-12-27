@@ -86,7 +86,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `run.json` with the same keys, order and formats), copied add-only to
   the shared stores. A plan's problems and a selection it cannot serve
   stop the call before a step runs, in the `[cso_toolkit.dw_run]`
-  envelope. What differs from R is under "Differences from R" in
+  envelope. From the review of #579 (#581): `steps: []`, `setup: []` and
+  `finish: []` are refused, as in R; a `value_cols` or
+  `numeric_value_cols` column that one of the two files lacks is left out
+  and the rest compared, as in R, where it made the node unverified;
+  `action(load)` of several files keeps the plan's order; the plan's
+  reader refuses a flow list with an empty item (`[a, , b]`), as R's
+  does, and says when a value is on the line below its key; and without
+  a UTC clock, `run.json` gives the local time without the `Z` of UTC.
+  What differs from R is under "Differences from R" in
   `help dw_run`: a step is a do-file (an R script of a selected node is
   refused, and R refuses a plan that lists a do-file, so a plan serves
   one language); the indicator register is not read, so a code that a
@@ -106,7 +114,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   a comment line that says what it asks; the families are the typology
   of the author's other Stata packages (`stata/qa/TESTING_GUIDE.md`). A
   suite with no name, a name twice or an unknown family stops the run,
-  and a failed suite is reported with the last name it reached. A full
+  and a failed suite is reported with the last name it reached. From the
+  review of #576 (#581), so do the numbers of a family not running from
+  01 in file order (a skipped number must be in the guide's table of
+  retired names), a retired name used again, and a last line of code
+  other than `global cert_suite_done 1`, as `sh tools/certify --lint`
+  checks; a line that looks like a name and is not one is said, as a
+  warning. On macOS the default Stata is the console Stata inside its
+  application, and a suite's variables are set with `env`, so a csh
+  login shell works too. A full
   run appends one stanza to `stata/qa/test_history.txt`: date, branch,
   commit, the toolkit's version, Stata's, the checks by family, and a
   line per suite, for red runs as well as green. The verdict follows the parity certificate's
@@ -158,6 +174,14 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   store's copy. A reviewer's run copies nothing to the stores, as
   `dw_save()` writes nothing there in reviewer mode. `dw_records_mirror <- FALSE` in the profile keeps the
   records in the repository only.
+  From the review of #575 and #579 (#581; R and Stata): the manifest goes
+  in under another name and is then renamed, so a store never holds half
+  of one; a run whose `run.json` a crash cut short is not a finished run
+  and is not copied; a copy of a run's folder that another run made
+  meanwhile leaves no temporary folder behind; and the plan refuses an
+  output that goes up a folder (`..`), a `label` that is a path, and a
+  sector named `.` or `..` or with a slash or a backslash in its name,
+  each of which put records or reports outside their folder.
 - **In reviewer mode `dw_save()` checks the file it wrote against the
   deposit** (R, Python, Stata; new argument `review`, default on; in Stata
   the option `noreview` turns it off). The file in
@@ -167,7 +191,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   and both files are at most 200 MiB. One line says the result: `same`,
   `same rows`, `differs`, `not deposited` or `not checked`. A file with a
   column more or a column less than the deposited one differs, whatever
-  its rows. With
+  its rows. `not checked` says why (#581): the deposit's folder is not on
+  this machine, as when its library is not synced (each file then reads
+  `not checked`, said whatever the verbosity, not `not deposited`); the
+  deposited file has no record and is too large to hash, or cannot be
+  read; its record holds no SHA-256 and the file is not there; or, in
+  Stata, the file just written could not be hashed, which now writes an
+  entry as R and Python do. Stata writes the review file to a temporary
+  file and copies it over, so a review file that cannot be replaced keeps
+  its entries, with a warning. With
   `dw_records_dir` set, the result is also written into
   `<dw_records_dir>/<folder>/review.yml`, one file per folder of the
   working data and one entry per file, with the name of the producer
