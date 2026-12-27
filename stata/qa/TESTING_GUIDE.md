@@ -19,6 +19,12 @@ A suite's name is its file name without `test_` and `.do`. A name that is
 neither a suite nor a family in use stops the run with return code 198; it
 never means "run them all".
 
+Each suite runs in a batch Stata of its own: the one `global cso_qa_stata`
+names, else the one the environment variable `STATA_EXE` names, else the Stata
+that runs the runner (on macOS, the console Stata inside its application, such
+as `StataMP.app/Contents/MacOS/stata-mp`). A path that does not exist stops
+the run with return code 601.
+
 To follow one suite line by line while you write it, run it on its own in a
 new Stata: `do stata/tests/test_dw_review.do`.
 
@@ -97,9 +103,14 @@ Rules for a name:
   blocks (inside them a line that starts with `*` is code).
 
 The runner reads the names before anything runs. A suite with no name, with a
-name used twice, or with a family that is not in the table stops the run with
-return code 198. When a suite fails, the runner reports the last name its log
-reached: `FAILED -- return code 9 at ERR-03`.
+name used twice, with a family that is not in the table, with the numbers of a
+family not running from 01 in the order of the file (a number may be skipped
+only when its name is in the table of retired names below), or with a name
+that table lists, stops the run with return code 198, as does a suite whose
+last line of code is not `global cert_suite_done 1`. A line that looks like a
+name but is not one (`* ERR-3.`, `*ERR-03.`, `* err-03.`) is said as a warning,
+and is not counted. When a suite fails, the runner reports the last name its
+log reached: `FAILED -- return code 9 at ERR-03`.
 
 ### Retired names
 

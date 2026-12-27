@@ -114,7 +114,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   a comment line that says what it asks; the families are the typology
   of the author's other Stata packages (`stata/qa/TESTING_GUIDE.md`). A
   suite with no name, a name twice or an unknown family stops the run,
-  and a failed suite is reported with the last name it reached. A full
+  and a failed suite is reported with the last name it reached. From the
+  review of #576 (#581), so do the numbers of a family not running from
+  01 in file order (a skipped number must be in the guide's table of
+  retired names), a retired name used again, and a last line of code
+  other than `global cert_suite_done 1`, as `sh tools/certify --lint`
+  checks; a line that looks like a name and is not one is said, as a
+  warning. On macOS the default Stata is the console Stata inside its
+  application, and a suite's variables are set with `env`, so a csh
+  login shell works too. A full
   run appends one stanza to `stata/qa/test_history.txt`: date, branch,
   commit, the toolkit's version, Stata's, the checks by family, and a
   line per suite, for red runs as well as green. The verdict follows the parity certificate's
