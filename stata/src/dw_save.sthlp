@@ -270,7 +270,8 @@ columns were added and removed. The file also lists the deposited files of the
 folder that were not rerun, and gives a verdict: {bf:reproduces},
 {bf:differs} or {bf:incomplete}. It holds no date and no path, and R,
 Python and Stata write the same bytes, so a rerun with the same result
-leaves it as it was and it can be committed.{p_end}
+leaves it as it was (but for a {bf:.dta}, whose checksum changes with the
+time it holds), and it can be committed.{p_end}
 
 {pstd}
 The check never stops a save: the file is written first, and a check that

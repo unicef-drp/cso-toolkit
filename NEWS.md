@@ -175,12 +175,14 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   session), the two checksums and row counts, the deposited files that
   were not rerun, and a verdict: `reproduces`, `differs` or `incomplete`.
   The file holds no date and no path, so a rerun with the same result
-  leaves it as it was, and R, Python and Stata write the same bytes (parity
+  leaves it as it was (but for a `.dta`, whose checksum changes with the
+  time it holds), and R, Python and Stata write the same bytes (parity
   case `review_file`). The check never stops a save. `review = FALSE`
   leaves it out. Stata reads its settings from `$dw_records_dir`,
-  `$dw_review_hash_max` and `$dw_review_compare_max`, returns the status
-  in `r(review)`, and also compares the rows of a `.dta`, whose bytes
-  hold the time it was written.
+  `$dw_review_hash_max` and `$dw_review_compare_max`, and returns the
+  status in `r(review)`. The rows of a `.csv`, `.tsv` or `.dta` are
+  compared in all three languages (and a `.txt`'s in R and Python): a
+  `.dta`'s bytes hold the time it was written.
 - **`dw_run()` writes the detailed report of a comparison** (R).
   `report: true` in a `compare:` entry of the run plan, or in a
   per-indicator entry with a `reference`, writes

@@ -150,7 +150,8 @@ compared, and the columns added and removed when the columns differ. Deposited f
 and were not written are listed under `not_rerun`. The file's `verdict`
 is `differs` when a file differs; else `incomplete` when a file is not
 deposited, not checked or not rerun; else `reproduces`. It holds no date
-and no path, so a rerun with the same result leaves it as it was. The
+and no path, so a rerun with the same result leaves it as it was (but
+for a \code{.dta}, whose checksum changes with the time it holds). The
 check never stops a save: if it fails, a warning says so.
 }
 
