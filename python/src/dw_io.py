@@ -1045,7 +1045,9 @@ def dw_save(
         Reviewer mode only.  ``True`` (default) checks the file just
         written against the deposited file of the same place, says the
         result in one line (``same``, ``same rows``, ``differs``,
-        ``not deposited`` or ``not checked``), and, when the session sets
+        ``not deposited`` or ``not checked``, with the reason: the
+        deposit's folder is not on this machine, or the deposited file
+        could not be hashed), and, when the session sets
         ``dw_records_dir``, writes it into that folder's review file with
         the names of the producer and the reviewer.  The check never
         stops a save.  ``False`` leaves it out.  See

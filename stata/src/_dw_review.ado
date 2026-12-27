@@ -17,8 +17,13 @@
 *   differs         the bytes differ, and the rows or the columns differ, or
 *                   the rows were not compared;
 *   not deposited   the deposit has no such file;
-*   not checked     the deposit has the file but no provenance record, and
-*                   the file could not be hashed here (too large, or no hasher).
+*   not checked     the file could not be checked here: the deposit's folder
+*                   is not on this machine (a library that is not synced),
+*                   or the deposited file has no provenance record and could
+*                   not be hashed (too large, or no hasher), or its record
+*                   holds no SHA-256 and the file is not there, or the file
+*                   just written could not be hashed (no hasher runs). The
+*                   entry is written in every case, as R and Python write it.
 *
 * The deposited file is not read when it has a provenance record
 * (<file>.provenance.json, which dw_save writes beside every file it
@@ -101,19 +106,25 @@ program define _dw_review, rclass
     }
     local ref `"`cn'/`rel'"'
     local file = cond("`folder'" == "_root", `"`key'"', `"`folder'/`key'"')
+    * Why a file is not checked, for the line said in step 5; the review
+    * file does not keep it.
+    local why ""
+    * The deposit's own folder is not on this machine (a library that is
+    * not synced): nothing here says whether the file was deposited.
+    mata: st_local("croot", strofreal(direxists(st_local("cn"))))
+    if !`croot' local why "no deposit"
 
     *----------------------------------------------------------
-    * 2. The file just written: its SHA-256 (dw_save's, when it has one)
+    * 2. The file just written: its SHA-256 (dw_save's, when it has one).
+    *    When it cannot be hashed (no hasher runs) the file is not checked,
+    *    and its entry is still written.
     *----------------------------------------------------------
     if "`sha'" == "" {
         capture quietly _dw_sha256 using `"`path'"'
         if !_rc local sha "`r(sha256)'"
     }
-    if "`sha'" == "" {
-        noi di as txt `"{pstd}dw_save: review: `file' could not be hashed here, so it was not checked against the deposit.{p_end}"'
-        exit
-    }
     local sha = lower("`sha'")
+    if "`sha'" == "" & "`why'" == "" local why "own"
 
     *----------------------------------------------------------
     * 3. The deposit's record of the file, and its bytes if there is none
@@ -160,15 +171,19 @@ program define _dw_review, rclass
             }
         }
     }
-    if `ref_there' | `rec_read' {
+    if "`why'" != "" local status "not checked"
+    else if `ref_there' | `rec_read' {
+        if `"`dsha'"' == "" & !`ref_there' local why "no file"
         if `"`dsha'"' == "" & `ref_there' {
             * No record of the deposited file: its bytes are read to hash them.
             local hmax = real("$dw_review_hash_max")
             if `hmax' >= . local hmax = 2^30
             quietly _dw_files size `"`ref'"'
-            if r(size) <= `hmax' {
+            if r(size) > `hmax' local why "too large"
+            else {
                 capture quietly _dw_sha256 using `"`ref'"'
                 if !_rc local dsha "`r(sha256)'"
+                if `"`dsha'"' == "" local why "unhashed"
             }
         }
         if `"`dsha'"' == "" local status "not checked"
@@ -271,7 +286,12 @@ program define _dw_review, rclass
         noi di as txt `"{pstd}dw_save: review: `file' DIFFERS from the deposit; the rows were not compared`who'{p_end}"'
     }
     else {
-        noi di as txt `"{pstd}dw_save: review: `file' was NOT CHECKED: the deposit has no provenance record of it and the file could not be hashed here (it is larger than \$dw_review_hash_max, 1 GiB unless set, or no hasher runs){p_end}"'
+        if "`why'" == "no deposit" local reason `"the deposit's folder `cn' is not on this machine (is that library synced?), so nothing says whether the file was deposited"'
+        else if "`why'" == "own" local reason "it could not be hashed here (no hasher runs), so it was not compared with the deposit"
+        else if "`why'" == "no file" local reason "the deposit's provenance record of it holds no SHA-256, and the file is not there to hash"
+        else if "`why'" == "unhashed" local reason "the deposit has no provenance record of it, and the file could not be hashed here (no hasher runs, or it could not be read)"
+        else local reason "the deposit has no provenance record of it and the file is too large to hash (it is larger than \$dw_review_hash_max, 1 GiB unless set)"
+        noi di as txt `"{pstd}dw_save: review: `file' was NOT CHECKED: `reason'{p_end}"'
     }
 
     *----------------------------------------------------------
@@ -359,11 +379,11 @@ string scalar _dw_review_n(string scalar s)
    rewritten from what can be read. Reads the caller's locals. */
 void _dw_review_write()
 {
-    string scalar file, folder, key, ln, t, k, verdict, suffix
+    string scalar file, folder, key, ln, t, k, verdict, suffix, tmp, q1, q2
     string colvector L, keys, dep, out, nr
     string rowvector e, tok
     transmorphic A
-    real scalar i, j, infiles, fh, differs, unsure
+    real scalar i, j, infiles, fh, differs, unsure, rc
 
     file = st_local("rfile")
     folder = st_local("folder")
@@ -505,10 +525,22 @@ void _dw_review_write()
     if (rows(L) == rows(out)) {
         if (L == out) return
     }
-    if (fileexists(file)) unlink(file)
-    fh = fopen(file, "w")
+    /* Written to a temporary file, then copied over the review file: a
+       review file that cannot be replaced (open elsewhere, read-only)
+       keeps every entry it had, as R and Python leave it when their
+       write fails. */
+    tmp = st_tempfilename()
+    fh = fopen(tmp, "w")
     for (i = 1; i <= rows(out); i++) fwrite(fh, out[i] + char(10))
     fclose(fh)
+    q1 = char(96) + char(34)
+    q2 = char(34) + char(39)
+    rc = _stata("quietly copy " + q1 + tmp + q2 + " " + q1 + file + q2 + ", replace", 1)
+    if (fileexists(tmp)) unlink(tmp)
+    if (rc) {
+        displayas("txt")
+        printf("{pstd}dw_save: warning: the review file %s could not be written (error %g); it was left as it was. The file itself was written.{p_end}\n", file, rc)
+    }
 }
 
 end

@@ -167,7 +167,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   and both files are at most 200 MiB. One line says the result: `same`,
   `same rows`, `differs`, `not deposited` or `not checked`. A file with a
   column more or a column less than the deposited one differs, whatever
-  its rows. With
+  its rows. `not checked` says why (#581): the deposit's folder is not on
+  this machine, as when its library is not synced (each file then reads
+  `not checked`, said whatever the verbosity, not `not deposited`); the
+  deposited file has no record and is too large to hash, or cannot be
+  read; its record holds no SHA-256 and the file is not there; or, in
+  Stata, the file just written could not be hashed, which now writes an
+  entry as R and Python do. Stata writes the review file to a temporary
+  file and copies it over, so a review file that cannot be replaced keeps
+  its entries, with a warning. With
   `dw_records_dir` set, the result is also written into
   `<dw_records_dir>/<folder>/review.yml`, one file per folder of the
   working data and one entry per file, with the name of the producer

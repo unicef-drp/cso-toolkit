@@ -371,8 +371,92 @@ mata: st_local("bad", strofreal(sum(strpos(cat("$W/rec/xx/review.yml"), "bad.csv
 assert `bad' == 0
 di as result "PASS 9: other entries are kept, unreadable ones dropped"
 
+*---------------------------------------------------------------------
+* META-08. Not checked says why, and the entry is written: the deposit's
+*    folder is not on this machine; a record with no SHA-256 and no file;
+*    a deposited file that cannot be hashed; the file just written cannot
+*    be hashed
+*---------------------------------------------------------------------
+capture mkdir "$W/sb/nc"
+capture mkdir "$W/dep/nc"
+local rn "$W/rec/nc/review.yml"
+* The deposit's library is not synced here: not checked, said whatever the
+* verbosity, never "not deposited".
+global teamsWrkDataCanonical "$W/not-synced"
+global dw_verbose 0
+_x
+_run "$W/nc1.log" dw_save, filename(a.csv) path("$W/sb/nc") idvars(REF_AREA TIME_PERIOD)
+assert r(rc) == 0
+global teamsWrkDataCanonical "$W/dep"
+global dw_verbose 1
+_log_has "$W/nc1.log" "review: nc/a.csv was NOT CHECKED: the deposit's folder"
+assert "`r(found)'" == "1"
+_log_has "$W/nc1.log" "is not on this machine (is that library synced?), so nothing says whether the file was deposited"
+assert "`r(found)'" == "1"
+_has "`rn'" `"  "a.csv":"'
+_has "`rn'" "    status: not checked"
+_has "`rn'" "verdict: incomplete"
+* A record that holds no SHA-256, and no file to hash.
+_put "$W/dep/nc/b.csv.provenance.json" `"{"user": "alice"}"'
+_x
+_run "$W/nc2.log" dw_save, filename(b.csv) path("$W/sb/nc") idvars(REF_AREA TIME_PERIOD)
+assert r(rc) == 0
+_log_has "$W/nc2.log" "review: nc/b.csv was NOT CHECKED: the deposit's provenance record of it holds no SHA-256, and the file is not there to hash"
+assert "`r(found)'" == "1"
+_has "`rn'" `"    producer: "alice""'
+* No record, and the deposited file cannot be hashed.
+_x
+dw_save, filename(c.csv) path("$W/sb/nc") idvars(REF_AREA TIME_PERIOD) noreview
+_copy "$W/sb/nc/c.csv" "$W/dep/nc/c.csv"
+global DW_TEST_FAILHASH "dep/nc/c.csv"
+_x
+_run "$W/nc3.log" dw_save, filename(c.csv) path("$W/sb/nc") idvars(REF_AREA TIME_PERIOD)
+assert r(rc) == 0
+global DW_TEST_FAILHASH ""
+_log_has "$W/nc3.log" "review: nc/c.csv was NOT CHECKED: the deposit has no provenance record of it, and the file could not be hashed here"
+assert "`r(found)'" == "1"
+* The file just written cannot be hashed (no hasher runs): not checked, and
+* its entry is written, as R and Python write one.
+global DW_TEST_FAILHASH "sb/nc/d.csv"
+_x
+_run "$W/nc4.log" dw_save, filename(d.csv) path("$W/sb/nc") idvars(REF_AREA TIME_PERIOD)
+assert r(rc) == 0
+global DW_TEST_FAILHASH ""
+_log_has "$W/nc4.log" "review: nc/d.csv was NOT CHECKED: it could not be hashed here (no hasher runs), so it was not compared with the deposit"
+assert "`r(found)'" == "1"
+_has "`rn'" `"  "d.csv":"'
+_has "`rn'" "    reviewed: {sha256: null, rows: 3}"
+di as result "PASS 10: not checked says why, and the entry is written"
+
+*---------------------------------------------------------------------
+* EDGE-02. A review file that cannot be replaced keeps its entries, with a
+*    warning, and the save stands
+*---------------------------------------------------------------------
+quietly _dw_sha256 using "`rn'"
+local before "`r(sha256)'"
+local osrn = cond("`c(os)'" == "Windows", subinstr("`rn'", "/", "\", .), "`rn'")
+local ro = cond("`c(os)'" == "Windows", "attrib +R", "chmod a-w")
+local rw = cond("`c(os)'" == "Windows", "attrib -R", "chmod u+w")
+local c `"`ro' "`osrn'""'
+quietly _dw_shell, cmd(`c')
+_x
+quietly replace OBS_VALUE = 9 in 3
+_run "$W/ro.log" dw_save, filename(e.csv) path("$W/sb/nc") idvars(REF_AREA TIME_PERIOD)
+local rc = r(rc)
+local c `"`rw' "`osrn'""'
+quietly _dw_shell, cmd(`c')
+assert `rc' == 0
+confirm file "$W/sb/nc/e.csv"
+_log_has "$W/ro.log" "warning: the review file"
+assert "`r(found)'" == "1"
+_log_has "$W/ro.log" "could not be written"
+assert "`r(found)'" == "1"
+quietly _dw_sha256 using "`rn'"
+assert "`r(sha256)'" == "`before'"
+di as result "PASS 11: a review file that cannot be replaced keeps its entries"
+
 foreach g in dw_mode teamsWrkData teamsWrkDataCanonical teamsRawData teamsRawDataCanonical ///
-        dw_records_dir dw_verbose dw_review_hash_max projectFolder W {
+        dw_records_dir dw_verbose dw_review_hash_max projectFolder W DW_TEST_FAILHASH {
     global `g' ""
 }
 display as result "PASS: a reviewer's dw_save checks the file against the deposit and keeps the review file."
