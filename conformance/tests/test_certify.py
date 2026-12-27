@@ -162,7 +162,7 @@ def test_a_language_that_did_not_run(tmp_path):
 
 
 def test_the_suites_get_the_stata_that_runs_them(monkeypatch):
-    # #320: test_config_user_block.do's check 9 starts a child Stata. Under
+    # #320: test_config_user_block.do's INT-01 starts a child Stata. Under
     # certify it gets this Stata as STATA_EXE, and CERT_SUITE makes a skip a
     # failure; before, it skipped with a note when STATA_EXE was unset.
     monkeypatch.delenv("STATA_EXE", raising=False)
