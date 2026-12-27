@@ -595,7 +595,7 @@ def review_file(cid: str) -> None:
     d = work / cid
     shutil.rmtree(d, ignore_errors=True)
     dep, sb, rec = d / "deposit", d / "sandbox", d / "records"
-    for r in (dep / "gn" / "sub", sb):
+    for r in (dep / "gn" / "sub", dep / "gn" / "v2", sb):
         r.mkdir(parents=True, exist_ok=True)
     state.configure(dw_mode="reviewer", teamsWrkData=str(sb), teamsWrkDataCanonical=str(dep),
                     dw_records_dir=str(rec))
@@ -632,9 +632,16 @@ def review_file(cid: str) -> None:
         record("diff.csv")
         put("cols.csv", [head + ",NOTE", "AAA,2020,1.5,x", "BBB,2020,2.5,y", "CCC,2020,3.5,z"])
         record("cols.csv")
-        put("sub/later.csv", [head, "AAA,2020,1.5"])
-        record("sub/later.csv", 1)
-        for f in ("same.csv", "norecord.csv", "rows.csv", "diff.csv", "cols.csv", "new.csv"):
+        # Deposited and not rerun: one beside the files rerun, one in the part v2
+        # that the review covers, and one in the part sub that it does not.
+        for f in ("later.csv", "v2/old.csv", "sub/later.csv", "gone.csv"):
+            put(f, [head, "AAA,2020,1.5"])
+            record(f, 1)
+        # A file rerun and then gone from the sandbox (an output renamed): its
+        # entry is dropped, and gone.csv is listed as not rerun.
+        save("gone.csv")
+        (sb / "gn" / "gone.csv").unlink()
+        for f in ("same.csv", "norecord.csv", "rows.csv", "diff.csv", "cols.csv", "new.csv", "v2/new.csv"):
             save(f)
         # A deposited file without a record, too large to hash here: not checked.
         state.configure(dw_review_hash_max=0)

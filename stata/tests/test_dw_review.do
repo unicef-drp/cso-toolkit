@@ -98,6 +98,50 @@ program define _has
     }
 end
 
+* _seq <file> <line> [<line> ...]: the file holds these lines, one after
+* the other; _end <file> <line> [...]: they are the file's last lines.
+program define _seq
+    gettoken f 0 : 0
+    _tst_lines `0'
+    mata: _tst_seq(st_local("f"), strtoreal(st_local("n")), 0)
+end
+program define _end
+    gettoken f 0 : 0
+    _tst_lines `0'
+    mata: _tst_seq(st_local("f"), strtoreal(st_local("n")), 1)
+end
+program define _tst_lines
+    local n 0
+    while `"`0'"' != "" {
+        gettoken ln 0 : 0
+        local ++n
+        c_local l`n' `"`ln'"'
+    }
+    c_local n `n'
+end
+
+mata:
+void _tst_seq(string scalar f, real scalar n, real scalar atend)
+{
+    string colvector L, want
+    real scalar i, ok
+    L = cat(f)
+    want = J(n, 1, "")
+    for (i = 1; i <= n; i++) want[i] = st_local("l" + strofreal(i))
+    ok = 0
+    for (i = (atend ? rows(L) - n + 1 : 1); i >= 1 & i <= rows(L) - n + 1; i++) {
+        if (L[|i \ i + n - 1|] == want) ok = 1
+        if (ok | atend) break
+    }
+    if (!ok) {
+        printf("{err}not found in %s, %s:{txt}\n", f, (atend ? "as its last lines" : "one after the other"))
+        for (i = 1; i <= n; i++) printf("  %s\n", subinstr(subinstr(subinstr(want[i], "{", char(1)), "}", "{c )-}"), char(1), "{c -(}"))
+        stata("type " + char(96) + char(34) + f + char(34) + char(39))
+        _error(9)
+    }
+}
+end
+
 local head "REF_AREA,TIME_PERIOD,OBS_VALUE"
 local rv "$W/rec/gn/review.yml"
 local me : env USERNAME
@@ -202,21 +246,28 @@ di as result "PASS 2: same rows, and differs with the counts and the columns"
 *---------------------------------------------------------------------
 _put "$W/dep/gn/sub/later.csv" "`head'" "AAA,2020,1.5"
 _record "$W/dep/gn/sub/later.csv" 1
+_put "$W/dep/gn/later.csv" "`head'" "AAA,2020,1.5"
+_record "$W/dep/gn/later.csv" 1
 _x
 dw_save, filename(new.csv) path("$W/sb/gn") idvars(REF_AREA TIME_PERIOD)
 assert "`r(review)'" == "not deposited"
 _has "`rv'" `"  "new.csv":"'
 _has "`rv'" "    status: not deposited"
 _has "`rv'" "    deposited: {sha256: null, rows: null}"
-_has "`rv'" "not_rerun:"
-_has "`rv'" `"  - "sub/later.csv""'
-* Once it is rerun it has an entry, with its place under the folder as its key.
-_x
-quietly keep in 1
-dw_save, filename(later.csv) path("$W/sb/gn/sub") idvars(REF_AREA TIME_PERIOD)
-assert inlist("`r(review)'", "same", "same rows")
+* later.csv, beside the files rerun, was not rerun; sub, a part of the
+* folder that no entry is in, is not covered (#580).
+_seq "`rv'" "covers:" `"  - ".""' "not_covered:" `"  - "sub""' "files:"
+_end "`rv'" "not_rerun:" `"  - "later.csv""'
+* Once they are rerun they have entries, with their place under the folder as their key.
+foreach where in "$W/sb/gn/sub" "$W/sb/gn" {
+    _x
+    quietly keep in 1
+    dw_save, filename(later.csv) path("`where'") idvars(REF_AREA TIME_PERIOD)
+    assert inlist("`r(review)'", "same", "same rows")
+}
 _has "`rv'" `"  "sub/later.csv":"'
-_has "`rv'" "not_rerun: []"
+_seq "`rv'" "covers:" `"  - ".""' `"  - "sub""' "not_covered: []" "files:"
+_end "`rv'" "not_rerun: []"
 di as result "PASS 3: not deposited, and not rerun"
 
 *---------------------------------------------------------------------
@@ -359,6 +410,12 @@ _put "$W/rec/xx/review.yml" ///
     `"  "bad.csv":"' ///
     "    status: nonsense" ///
     "not_rerun: []"
+* Its file is in the sandbox: an entry whose file is gone is dropped (#580).
+if "`c(os)'" == "Windows" {
+    capture mkdir "$W/sb/xx/a b"
+    _put "$W/sb/xx/a b/c.csv" "x"
+}
+else _put "$W/sb/xx/a b\c.csv" "x"
 _x
 dw_save, filename(z.csv) path("$W/sb/xx") idvars(REF_AREA TIME_PERIOD)
 _has "$W/rec/xx/review.yml" `"  "a b\\c.csv":"'
@@ -454,6 +511,109 @@ assert "`r(found)'" == "1"
 quietly _dw_sha256 using "`rn'"
 assert "`r(sha256)'" == "`before'"
 di as result "PASS 11: a review file that cannot be replaced keeps its entries"
+
+*---------------------------------------------------------------------
+* META-09. A review of one vintage covers it: the deposit's other
+*    vintages are listed as not covered, and it can reproduce (#580)
+*---------------------------------------------------------------------
+local rt "$W/rec/vt/review.yml"
+foreach f in /dep/vt /dep/vt/2025Q1 /dep/vt/2025Q2 /sb/vt /sb/vt/2025Q1 /sb/vt/2025Q2 {
+    capture mkdir "$W`f'"
+}
+* The reviewer's own bytes, deposited with a record, in two vintages.
+foreach v in 2025Q1 2025Q2 {
+    foreach f in a b {
+        _x
+        quietly dw_save, filename(`f'.csv) path("$W/sb/vt/`v'") idvars(REF_AREA TIME_PERIOD) noreview
+        _copy "$W/sb/vt/`v'/`f'.csv" "$W/dep/vt/`v'/`f'.csv"
+        _record "$W/dep/vt/`v'/`f'.csv" 3
+    }
+}
+* 2025Q2 rerun in part: its b.csv was not rerun; 2025Q1 is not covered.
+_x
+quietly dw_save, filename(a.csv) path("$W/sb/vt/2025Q2") idvars(REF_AREA TIME_PERIOD)
+_seq "`rt'" "verdict: incomplete" "covers:" `"  - "2025Q2""' "not_covered:" `"  - "2025Q1""' "files:"
+_end "`rt'" "not_rerun:" `"  - "2025Q2/b.csv""'
+* 2025Q2 rerun in full: it reproduces, and the file says 2025Q1 was not reviewed.
+_x
+quietly dw_save, filename(b.csv) path("$W/sb/vt/2025Q2") idvars(REF_AREA TIME_PERIOD)
+_seq "`rt'" "verdict: reproduces" "covers:" `"  - "2025Q2""' "not_covered:" `"  - "2025Q1""' "files:"
+_end "`rt'" "not_rerun: []"
+* One file of 2025Q1 rerun: that vintage is covered now, and its other file was not rerun.
+_x
+quietly dw_save, filename(a.csv) path("$W/sb/vt/2025Q1") idvars(REF_AREA TIME_PERIOD)
+_seq "`rt'" "verdict: incomplete" "covers:" `"  - "2025Q1""' `"  - "2025Q2""' "not_covered: []" "files:"
+_end "`rt'" "not_rerun:" `"  - "2025Q1/b.csv""'
+* A file directly in the folder is in a part of its own, ".".
+_x
+quietly dw_save, filename(top.csv) path("$W/sb/vt") idvars(REF_AREA TIME_PERIOD) noreview
+_copy "$W/sb/vt/top.csv" "$W/dep/vt/top.csv"
+_record "$W/dep/vt/top.csv" 3
+_x
+quietly dw_save, filename(b.csv) path("$W/sb/vt/2025Q1") idvars(REF_AREA TIME_PERIOD)
+_seq "`rt'" "verdict: reproduces" "covers:" `"  - "2025Q1""' `"  - "2025Q2""' "not_covered:" `"  - ".""' "files:"
+_x
+quietly dw_save, filename(top.csv) path("$W/sb/vt") idvars(REF_AREA TIME_PERIOD)
+_seq "`rt'" "verdict: reproduces" "covers:" `"  - ".""' `"  - "2025Q1""' `"  - "2025Q2""' "not_covered: []" "files:"
+_end "`rt'" "not_rerun: []"
+di as result "PASS 12: a review of one vintage covers it, and the others are not covered"
+
+*---------------------------------------------------------------------
+* META-10. An entry whose file left the sandbox is dropped, and said;
+*    its deposited file is listed again (#580)
+*---------------------------------------------------------------------
+local rd "$W/rec/dr/review.yml"
+foreach f in /dep/dr /dep/dr/2025Q1 /sb/dr /sb/dr/2025Q1 {
+    capture mkdir "$W`f'"
+}
+foreach f in a.csv old.csv 2025Q1/c.csv {
+    local at = strpos("`f'", "/")
+    local sub = cond(`at', "/" + substr("`f'", 1, `at' - 1), "")
+    _x
+    quietly dw_save, filename(`=substr("`f'", `at' + 1, .)') path("$W/sb/dr`sub'") idvars(REF_AREA TIME_PERIOD) noreview
+    _copy "$W/sb/dr/`f'" "$W/dep/dr/`f'"
+    _record "$W/dep/dr/`f'" 3
+}
+_x
+quietly dw_save, filename(a.csv) path("$W/sb/dr") idvars(REF_AREA TIME_PERIOD)
+_x
+quietly keep in 1/2
+quietly dw_save, filename(old.csv) path("$W/sb/dr") idvars(REF_AREA TIME_PERIOD)
+_x
+quietly dw_save, filename(c.csv) path("$W/sb/dr/2025Q1") idvars(REF_AREA TIME_PERIOD)
+_has "`rd'" "verdict: differs"
+* An output renamed: old.csv and 2025Q1/c.csv leave the sandbox, new.csv is written.
+erase "$W/sb/dr/old.csv"
+erase "$W/sb/dr/2025Q1/c.csv"
+_x
+_run "$W/dr1.log" dw_save, filename(new.csv) path("$W/sb/dr") idvars(REF_AREA TIME_PERIOD)
+assert r(rc) == 0
+_log_has "$W/dr1.log" "review: dr/2025Q1/c.csv is no longer in the sandbox, so its entry in the review file is dropped"
+assert "`r(found)'" == "1"
+_log_has "$W/dr1.log" "review: dr/old.csv is no longer in the sandbox, so its entry in the review file is dropped"
+assert "`r(found)'" == "1"
+* The old differs no longer pins the verdict, and nothing is hidden: the
+* deposited old.csv was not rerun, and 2025Q1 is not covered.
+_seq "`rd'" "verdict: incomplete" "covers:" `"  - ".""' "not_covered:" `"  - "2025Q1""' "files:"
+_end "`rd'" "not_rerun:" `"  - "old.csv""'
+_has "`rd'" `"  "a.csv":"'
+_has "`rd'" `"  "new.csv":"'
+mata: st_local("n", strofreal(sum(strpos(cat("`rd'"), char(34) + "old.csv" + char(34) + ":") :> 0) + sum(strpos(cat("`rd'"), char(34) + "2025Q1/c.csv" + char(34) + ":") :> 0)))
+assert `n' == 0
+* Said like the rest of dw_save: quiet when it is quiet.
+_x
+quietly dw_save, filename(old.csv) path("$W/sb/dr") idvars(REF_AREA TIME_PERIOD)
+erase "$W/sb/dr/old.csv"
+global dw_verbose 0
+_x
+_run "$W/dr2.log" dw_save, filename(a.csv) path("$W/sb/dr") idvars(REF_AREA TIME_PERIOD)
+global dw_verbose 1
+assert r(rc) == 0
+_log_has "$W/dr2.log" "is no longer in the sandbox"
+assert "`r(found)'" == "0"
+mata: st_local("n", strofreal(sum(strpos(cat("`rd'"), char(34) + "old.csv" + char(34) + ":") :> 0)))
+assert `n' == 0
+di as result "PASS 13: an entry whose file left the sandbox is dropped, and said"
 
 foreach g in dw_mode teamsWrkData teamsWrkDataCanonical teamsRawData teamsRawDataCanonical ///
         dw_records_dir dw_verbose dw_review_hash_max projectFolder W DW_TEST_FAILHASH {

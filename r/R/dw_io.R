@@ -1152,10 +1152,16 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' and one entry per file: its status, the producer (from the deposit's
 #' record), the reviewer (the user of the session), the two checksums and
 #' row counts, the rows added, removed and changed when they were
-#' compared, and the columns added and removed when the columns differ. Deposited files of the folder that have a provenance record
-#' and were not written are listed under `not_rerun`. The file's `verdict`
-#' is `differs` when a file differs; else `incomplete` when a file is not
-#' deposited, not checked or not rerun; else `reproduces`. It holds no date
+#' compared, and the columns added and removed when the columns differ. The
+#' file covers the parts of the folder the files written are in (`covers`:
+#' each one's first subfolder, a vintage, or `.` for the folder's own files):
+#' deposited files of those parts that have a provenance record and were not
+#' written are listed under `not_rerun`, and the deposit's other parts under
+#' `not_covered`. An entry stays while its file is in the sandbox; one whose
+#' file is gone (an output renamed or removed) is dropped, and said. The
+#' file's `verdict` is `differs` when a file differs; else `incomplete` when
+#' a file is not deposited, not checked or not rerun; else `reproduces`: a
+#' verdict on the parts covered, with the rest named. It holds no date
 #' and no path, so a rerun with the same result leaves it as it was (but
 #' for a `.dta`, whose checksum changes with the time it holds). The
 #' check never stops a save: if it fails, a warning says so.

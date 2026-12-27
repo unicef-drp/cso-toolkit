@@ -1061,7 +1061,7 @@ end
 program define case_review_file
     local id review_file
     local d "$CERT_WORK/`id'"
-    foreach f in "" /deposit /deposit/gn /deposit/gn/sub /sandbox /sandbox/gn /records {
+    foreach f in "" /deposit /deposit/gn /deposit/gn/sub /deposit/gn/v2 /sandbox /sandbox/gn /sandbox/gn/v2 /records {
         capture mkdir "`d'`f'"
     }
     local dep "`d'/deposit/gn"
@@ -1087,12 +1087,23 @@ program define case_review_file
     _cert_review_rec "`dep'/diff.csv" 3
     mata: _cert_put("`dep'/cols.csv", "`head',NOTE" + char(10) + "AAA,2020,1.5,x" + char(10) + "BBB,2020,2.5,y" + char(10) + "CCC,2020,3.5,z" + char(10))
     _cert_review_rec "`dep'/cols.csv" 3
-    mata: _cert_put("`dep'/sub/later.csv", "`head'" + char(10) + "AAA,2020,1.5" + char(10))
-    _cert_review_rec "`dep'/sub/later.csv" 1
+    * Deposited and not rerun: one beside the files rerun, one in the part v2
+    * that the review covers, and one in the part sub that it does not.
+    foreach f in later.csv v2/old.csv sub/later.csv gone.csv {
+        mata: _cert_put("`dep'/`f'", "`head'" + char(10) + "AAA,2020,1.5" + char(10))
+        _cert_review_rec "`dep'/`f'" 1
+    }
+    * A file rerun and then gone from the sandbox (an output renamed): its
+    * entry is dropped, and gone.csv is listed as not rerun.
+    _cert_review_x
+    quietly dw_save, filename(gone.csv) path("`sb'") idvars(`keys')
+    erase "`sb'/gone.csv"
     foreach f in same norecord rows diff cols new {
         _cert_review_x
         quietly dw_save, filename(`f'.csv) path("`sb'") idvars(`keys')
     }
+    _cert_review_x
+    quietly dw_save, filename(new.csv) path("`sb'/v2") idvars(`keys')
     * A deposited file without a record, too large to hash here: not checked.
     global dw_review_hash_max 0
     _cert_review_x

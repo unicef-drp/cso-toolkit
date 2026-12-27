@@ -72,6 +72,9 @@ test_that("the same file as the deposit: same, with the producer and the reviewe
 		"# Review of gn: does a reviewer's run give the deposited files?",
 		"# Written by dw_save() in reviewer mode, one entry per file it wrote. Do not edit.",
 		"verdict: reproduces",
+		"covers:",
+		"  - \".\"",
+		"not_covered: []",
 		"files:",
 		"  \"a.csv\":",
 		"    status: same",
@@ -158,14 +161,18 @@ test_that("other bytes, same rows: same rows; other rows: differs, with the coun
 test_that("a file that is not in the deposit, and deposited files that were not rerun", {
 	p <- local_review_project()
 	deposit(p, DF, "gn/a.csv")
+	deposit(p, DF, "gn/b.csv")
 	deposit(p, DF, "gn/sub/b.csv")
 	deposit(p, DF, "other/c.csv")
 
-	# only a.csv is rerun: sub/b.csv is deposited and was not; other/ is another folder
+	# only a.csv is rerun: b.csv is deposited beside it and was not; sub/ is a
+	# part of the folder the review does not cover; other/ is another folder
 	save_as_reviewer(p, DF, "gn/a.csv", isid = KEYS)
 	y <- review_of(p, "gn")
 	expect_identical(y$verdict, "incomplete")
-	expect_identical(y$not_rerun, "sub/b.csv")
+	expect_identical(y$covers, ".")
+	expect_identical(y$not_rerun, "b.csv")
+	expect_identical(y$not_covered, "sub")
 	expect_false(file.exists(file.path(p$review, "other", "review.yml")))
 
 	# a new file, never deposited
@@ -180,10 +187,13 @@ test_that("a file that is not in the deposit, and deposited files that were not 
 	expect_identical(e$reviewed$rows, 3L)
 
 	# the rest rerun: still incomplete, because new.csv has nothing to be compared with
+	save_as_reviewer(p, DF, "gn/b.csv", isid = KEYS)
 	save_as_reviewer(p, DF, "gn/sub/b.csv", isid = KEYS)
 	y <- review_of(p, "gn")
 	expect_identical(y$not_rerun, list())
-	expect_identical(names(y$files), c("a.csv", "new.csv", "sub/b.csv"))
+	expect_identical(y$covers, c(".", "sub"))
+	expect_identical(y$not_covered, list())
+	expect_identical(names(y$files), c("a.csv", "b.csv", "new.csv", "sub/b.csv"))
 	expect_identical(y$verdict, "incomplete")
 
 	# once it is deposited, the folder reproduces
@@ -408,4 +418,78 @@ test_that("a review file that cannot be written is a warning, and the save stand
 	expect_warning(save_as_reviewer(p, DF, "gn/a.csv", isid = KEYS), "The review check of a.csv failed")
 	expect_true(file.exists(file.path(p$sandbox, "gn", "a.csv")))
 	expect_true(dir.exists(file.path(p$review, "gn", "review.yml")))
+})
+
+test_that("a review of one vintage covers it: the deposit's other vintages are not covered, and it can reproduce (#580)", {
+	p <- local_review_project()
+	for (v in c("2025Q1", "2025Q2")) for (f in c("a.csv", "b.csv")) deposit(p, DF, file.path("gn", v, f))
+
+	# 2025Q2 rerun in part: its b.csv was not rerun; 2025Q1 is not covered
+	save_as_reviewer(p, DF, "gn/2025Q2/a.csv", isid = KEYS)
+	y <- review_of(p, "gn")
+	expect_identical(y$verdict, "incomplete")
+	expect_identical(y$covers, "2025Q2")
+	expect_identical(y$not_rerun, "2025Q2/b.csv")
+	expect_identical(y$not_covered, "2025Q1")
+
+	# 2025Q2 rerun in full: it reproduces, and the file says 2025Q1 was not reviewed
+	save_as_reviewer(p, DF, "gn/2025Q2/b.csv", isid = KEYS)
+	y <- review_of(p, "gn")
+	expect_identical(y$verdict, "reproduces")
+	expect_identical(y$not_rerun, list())
+	expect_identical(y$not_covered, "2025Q1")
+
+	# one file of 2025Q1 rerun: that vintage is covered now, and its other file was not rerun
+	save_as_reviewer(p, DF, "gn/2025Q1/a.csv", isid = KEYS)
+	y <- review_of(p, "gn")
+	expect_identical(y$verdict, "incomplete")
+	expect_identical(y$covers, c("2025Q1", "2025Q2"))
+	expect_identical(y$not_rerun, "2025Q1/b.csv")
+	expect_identical(y$not_covered, list())
+
+	# a file directly in the folder is in a part of its own, "."
+	deposit(p, DF, "gn/top.csv")
+	save_as_reviewer(p, DF, "gn/2025Q1/b.csv", isid = KEYS)
+	y <- review_of(p, "gn")
+	expect_identical(y$verdict, "reproduces")
+	expect_identical(y$not_covered, ".")
+	save_as_reviewer(p, DF, "gn/top.csv", isid = KEYS)
+	y <- review_of(p, "gn")
+	expect_identical(y$covers, c(".", "2025Q1", "2025Q2"))
+	expect_identical(y$not_covered, list())
+	expect_identical(y$verdict, "reproduces")
+})
+
+test_that("an entry whose file is gone from the sandbox is dropped, and said; its deposited file is listed again (#580)", {
+	p <- local_review_project()
+	deposit(p, DF, "gn/a.csv")
+	deposit(p, DF, "gn/old.csv")
+	deposit(p, DF, "gn/2025Q1/c.csv")
+	save_as_reviewer(p, DF, "gn/a.csv", isid = KEYS)
+	save_as_reviewer(p, DF[1:2, ], "gn/old.csv", isid = KEYS)
+	save_as_reviewer(p, DF, "gn/2025Q1/c.csv", isid = KEYS)
+	expect_identical(review_of(p, "gn")$verdict, "differs")
+
+	# an output renamed: old.csv and 2025Q1/c.csv leave the sandbox, new.csv is written
+	unlink(file.path(p$sandbox, "gn", c("old.csv", "2025Q1/c.csv")))
+	withr::local_options(dw.verbose = TRUE)
+	msgs <- testthat::capture_messages(dw_save(DF, file.path(p$sandbox, "gn", "new.csv"), isid = KEYS))
+	expect_match(msgs, "review: gn/2025Q1/c.csv is no longer in the sandbox, so its entry in the review file is dropped",
+	             fixed = TRUE, all = FALSE)
+	expect_match(msgs, "review: gn/old.csv is no longer in the sandbox, so its entry in the review file is dropped",
+	             fixed = TRUE, all = FALSE)
+	y <- review_of(p, "gn")
+	expect_identical(names(y$files), c("a.csv", "new.csv"))
+	# the old `differs` no longer pins the verdict, and nothing is hidden: the
+	# deposited old.csv was not rerun, and 2025Q1 is not covered
+	expect_identical(y$not_rerun, "old.csv")
+	expect_identical(y$not_covered, "2025Q1")
+	expect_identical(y$verdict, "incomplete")
+
+	# said like the rest of dw_save(): quiet by default
+	save_as_reviewer(p, DF, "gn/old.csv", isid = KEYS)
+	file.remove(file.path(p$sandbox, "gn", "old.csv"))
+	withr::local_options(dw.verbose = FALSE)
+	expect_silent(dw_save(DF, file.path(p$sandbox, "gn", "a.csv"), isid = KEYS))
+	expect_identical(names(review_of(p, "gn")$files), c("a.csv", "new.csv"))
 })

@@ -266,9 +266,14 @@ working data and one entry per file: the status, the producer (the user in
 the deposit's record), the reviewer (the user of the session), the two
 checksums and row counts, when the rows were compared how many were
 added, removed and changed, and, when the columns differ, how many
-columns were added and removed. The file also lists the deposited files of the
-folder that were not rerun, and gives a verdict: {bf:reproduces},
-{bf:differs} or {bf:incomplete}. It holds no date and no path, and R,
+columns were added and removed. The file covers the parts of the folder
+the files written are in ({bf:covers}: each one's first subfolder, a
+vintage, or {bf:.} for the folder's own files). It lists the deposited files
+of those parts that were not rerun ({bf:not_rerun}) and the deposit's other
+parts ({bf:not_covered}), and gives a verdict on the parts covered:
+{bf:reproduces}, {bf:differs} or {bf:incomplete}. An entry stays while its
+file is in the sandbox; one whose file is gone (an output renamed or
+removed) is dropped, and said. It holds no date and no path, and R,
 Python and Stata write the same bytes, so a rerun with the same result
 leaves it as it was (but for a {bf:.dta}, whose checksum changes with the
 time it holds), and it can be committed.{p_end}

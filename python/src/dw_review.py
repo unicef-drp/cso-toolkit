@@ -30,7 +30,11 @@ also written into a review file, ``<dw_records_dir>/<folder>/review.yml``,
 one per folder of the working data, one entry per file.  The file holds no date and
 no path, so a rerun with the same result leaves it byte for byte as it was.
 It names the producer (from the deposit's record) and the reviewer (the user
-of the session) of each file.
+of the session) of each file.  It covers the parts of the folder its entries
+are in (a vintage's subfolder, or ``.`` for the folder's own files): the
+deposited files of those parts that were not rerun are listed
+(``not_rerun``), and the deposit's other parts too (``not_covered``).  An
+entry stays while its file is in the sandbox.
 
 The same as R's ``dw_review.R``: the same statuses, lines and file bytes.
 """
@@ -66,8 +70,9 @@ def _target(path: Any) -> Optional[Dict[str, str]]:
     ``None`` when ``path`` is not under a sandbox root that has a canonical
     root of its own; else ``ref`` (the deposited path), ``root`` (``"wrk"``
     or ``"raw"``), ``canon_root`` (the canonical root), ``canon_folder``,
-    ``folder`` (the first folder under the root, or ``"_root"``) and ``key``
-    (the path under that folder).
+    ``sandbox_folder`` (the same folder in the sandbox), ``folder`` (the
+    first folder under the root, or ``"_root"``) and ``key`` (the path under
+    that folder).
     """
     from .dw_io import _normalize
 
@@ -86,6 +91,7 @@ def _target(path: Any) -> Optional[Dict[str, str]]:
         one = len(parts) == 1
         return {"ref": f"{cn}/{rel}", "root": root, "canon_root": cn,
                 "canon_folder": cn if one else f"{cn}/{parts[0]}",
+                "sandbox_folder": ln if one else f"{ln}/{parts[0]}",
                 "folder": "_root" if one else parts[0],
                 "key": rel if one else "/".join(parts[1:])}
     return None
@@ -147,11 +153,13 @@ def _check(path: Any, rows: Optional[int] = None,
     # leaves in place when this one writes none (provenance=False, or a
     # record that could not be written).
     cur_sha = _str(sha) or _sha256_file(path)
-    # "why" and "canon_root" are for the line dw_save() says; the review
-    # file does not keep them.
+    # "why" and "canon_root" are for the line dw_save() says, and
+    # "sandbox_folder" for the review file's entries; the file keeps none of
+    # them.
     rec: Dict[str, Any] = {
         "folder": target["folder"], "key": target["key"], "root": target["root"],
         "canon_folder": target["canon_folder"], "canon_root": target["canon_root"],
+        "sandbox_folder": target["sandbox_folder"],
         "status": "not deposited", "why": None,
         "producer": None, "reviewer": _str(_current_user()),
         "deposited": {"sha256": None, "rows": None},
@@ -313,12 +321,31 @@ def _n(x: Optional[int]) -> str:
     return "null" if x is None else str(int(x))
 
 
+def _part(key: str) -> str:
+    """The part of a folder a file is in.
+
+    Its first subfolder (a vintage, as ``dw_resolve_path()`` writes one:
+    ``<sector>/<vintage>/<name>``), or ``"."`` for a file directly in the
+    folder.
+    """
+    return key.split("/", 1)[0] if "/" in key else "."
+
+
+def _list(name: str, xs: Sequence[str]) -> List[str]:
+    """A list of a review file: ``name: []``, or one quoted item a line."""
+    if not xs:
+        return [f"{name}: []"]
+    return [f"{name}:"] + [f"  - {_q(x)}" for x in sorted(xs, key=lambda k: k.encode("utf-8"))]
+
+
 def _verdict(statuses: Sequence[str], n_not_rerun: int) -> str:
     """The verdict of a review file's entries.
 
     ``differs`` when a file differs; else ``incomplete`` when a file could
-    not be confirmed (not deposited, not checked) or a deposited file was
-    not rerun; else ``reproduces``.
+    not be confirmed (not deposited, not checked) or a deposited file of a
+    part the review covers was not rerun; else ``reproduces``.  The parts it
+    does not cover are listed apart (``not_covered``), and do not change the
+    verdict.
     """
     if "differs" in statuses:
         return "differs"
@@ -327,18 +354,23 @@ def _verdict(statuses: Sequence[str], n_not_rerun: int) -> str:
     return "reproduces"
 
 
-def _lines(folder: str, files: Dict[str, Dict[str, Any]], not_rerun: Sequence[str]) -> List[str]:
+def _lines(folder: str, files: Dict[str, Dict[str, Any]], not_rerun: Sequence[str],
+           covers: Sequence[str] = (), not_covered: Sequence[str] = ()) -> List[str]:
     """The lines of a review file.
 
     Written by hand, not by a YAML library, so that the file is the same
     bytes whatever wrote it: keys in byte order, every string in double
-    quotes, LF line ends.
+    quotes, LF line ends.  ``not_rerun``: deposited files with a provenance
+    record, in a part the review covers, that have no entry; ``covers``: the
+    parts of the folder the entries are in (:func:`_part`); ``not_covered``:
+    the deposit's other parts.
     """
     keys = sorted(files, key=lambda k: k.encode("utf-8"))
-    not_rerun = sorted(not_rerun, key=lambda k: k.encode("utf-8"))
     out = [f"# Review of {folder}: does a reviewer's run give the deposited files?",
            "# Written by dw_save() in reviewer mode, one entry per file it wrote. Do not edit.",
            f"verdict: {_verdict([files[k]['status'] for k in keys], len(not_rerun))}",
+           *_list("covers", covers),
+           *_list("not_covered", not_covered),
            "files:" if keys else "files: {}"]
     for k in keys:
         f = files[k]
@@ -355,9 +387,7 @@ def _lines(folder: str, files: Dict[str, Dict[str, Any]], not_rerun: Sequence[st
         if f.get("columns") is not None:
             c = f["columns"]
             out.append(f"    columns: {{added: {_n(c['added'])}, removed: {_n(c['removed'])}}}")
-    if not_rerun:
-        return out + ["not_rerun:"] + [f"  - {_q(k)}" for k in not_rerun]
-    return out + ["not_rerun: []"]
+    return out + _list("not_rerun", not_rerun)
 
 
 def _read(file: str) -> Dict[str, Dict[str, Any]]:
@@ -425,10 +455,19 @@ def _deposited(canon_folder: str, recursive: bool) -> List[str]:
 def _write(dir_: str, rec: Dict[str, Any]) -> Optional[str]:
     """Put a check into its folder's review file.
 
-    The entry of the file replaces the one that was there; the other entries
-    stay.  The deposited files of the folder that have a provenance record
-    and no entry are listed as not rerun, so a run of some of a folder's
-    files cannot read as a review of all of them.
+    The entry of the file replaces the one that was there.  Another entry
+    stays while its file is in the sandbox; one whose file is gone (an
+    output renamed or removed) is dropped, and said, since it no longer
+    describes what the run writes.
+
+    The review covers the parts of the folder its entries are in (a
+    vintage's subfolder, or ``.`` for the folder's own files): ``covers``.
+    A deposited file of a covered part that has a provenance record and no
+    entry is listed as not rerun, so a run of some of a part's files cannot
+    read as a review of all of them; the deposit's other parts are listed as
+    ``not_covered``, so a review of one vintage cannot read as a review of
+    the folder.  A dropped entry's deposited file is listed again in one of
+    the two.
 
     Returns the review file's path; ``None`` when the record is not of the
     working data, which is all the review files cover.
@@ -437,11 +476,22 @@ def _write(dir_: str, rec: Dict[str, Any]) -> Optional[str]:
         return None
     file = f"{str(dir_).rstrip('/')}/{rec['folder']}/review.yml"
     files = _read(file)
+    gone = sorted((k for k in files if k != rec["key"] and not os.path.isfile(f"{rec['sandbox_folder']}/{k}")),
+                  key=lambda k: k.encode("utf-8"))
+    for k in gone:
+        del files[k]
+        if _state._vd()[0]:
+            shown = k if rec["folder"] == "_root" else f"{rec['folder']}/{k}"
+            print(f"[cso_toolkit.dw_save] review: {shown} is no longer in the sandbox, "
+                  "so its entry in the review file is dropped")
     files[rec["key"]] = {k: rec[k] for k in ("status", "producer", "reviewer", "deposited", "reviewed", "rows",
                                              "columns")}
     # Under its own folder; for a file at the root, the root's own files only.
     deposited = _deposited(rec["canon_folder"], recursive=rec["folder"] != "_root")
-    lines = _lines(rec["folder"], files, [d for d in deposited if d not in files])
+    covers = sorted({_part(k) for k in files})
+    not_rerun = [d for d in deposited if _part(d) in covers and d not in files]
+    not_covered = sorted({_part(d) for d in deposited if _part(d) not in covers})
+    lines = _lines(rec["folder"], files, not_rerun, covers, not_covered)
     new = ("\n".join(lines) + "\n").encode("utf-8")
     try:
         with open(file, "rb") as fh:
