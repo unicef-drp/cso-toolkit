@@ -773,6 +773,72 @@ test_that("a producer's finished runs are copied to the shared stores, nothing t
 	expect_length(runs_of(teams), n)
 })
 
+test_that("the copies to the stores: a run.json cut short is not a finished run, a copy that another run made meanwhile leaves nothing behind, and the manifest goes in whole (#581)", {
+	skip_if_not_installed("jsonlite")
+	root <- local_project(mode = "producer")
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	teams <- file.path(root, "shared_teams")
+	dir.create(teams)
+	assign("teamsFolderCanonical", teams, envir = globalenv())
+	store_gn <- file.path(teams, "work", "records", "gn")
+	local_runs <- file.path(root, "work", "records", "gn", "runs")
+	dir.create(local_runs, recursive = TRUE)
+	writeLines("files: {}", file.path(root, "work", "records", "gn", "manifest.yml"))
+
+	# a producer's run whose run.json a crash cut short: not finished, not copied
+	cut <- file.path(local_runs, "20261201T000000Z_producer_tester")
+	dir.create(cut)
+	writeLines(c("{", "  \"format\": \"dw_run.record/1\",", "  \"run\": \"20261201T000000Z_producer_tester\","), file.path(cut, "run.json"))
+	expect_false(.dw_run_record_done(file.path(cut, "run.json")))
+	res <- run(sector = "gn", log_file = NULL)
+	id <- basename(dirname(res$value$log_file))
+	expect_true(.dw_run_record_done(file.path(local_runs, id, "run.json")))
+	expect_identical(list.files(file.path(store_gn, "runs"), all.files = TRUE, no.. = TRUE), id)
+
+	# another run copies this run's folder between the listing and the rename:
+	# the store has it, so nothing is said, and the copy under another name goes
+	local_mocked_bindings(.dw_run_rename = function(from, to) {
+		if (grepl("\\.copying$", from) && !grepl("manifest", from)) { dir.create(to); return(FALSE) }
+		file.rename(from, to)
+	})
+	res2 <- run(sector = "gn", log_file = NULL)
+	id2 <- basename(dirname(res2$value$log_file))
+	expect_false(any(grepl("NOT copied", res2$messages, fixed = TRUE)))
+	expect_setequal(list.files(file.path(store_gn, "runs"), all.files = TRUE, no.. = TRUE), c(id, id2))
+
+	# the manifest goes in under another name first: when the rename fails, the
+	# store keeps its copy whole, nothing else is left there, and it is said
+	writeLines("files: {shared: 1}", file.path(store_gn, "manifest.yml"))
+	local_mocked_bindings(.dw_run_rename = function(from, to) {
+		if (grepl("manifest", from)) return(FALSE)
+		file.rename(from, to)
+	})
+	res3 <- run(sector = "gn", log_file = NULL)
+	expect_match(res3$messages, "Run record NOT copied to teams .*could not copy the manifest of gn", all = FALSE)
+	expect_identical(readLines(file.path(store_gn, "manifest.yml")), "files: {shared: 1}")
+	expect_setequal(list.files(store_gn, all.files = TRUE, no.. = TRUE), c("manifest.yml", "runs"))
+})
+
+test_that("a plan's output, label or sector cannot lead out of its folder (#581)", {
+	root <- local_project()
+	bad <- function(plan, pattern) {
+		writeLines(plan, file.path(root, "run_plan.yml"))
+		e <- expect_error(.capture(dw_run(on_error = "continue", quit_on_failure = FALSE, log_file = FALSE)), pattern)
+		expect_match(conditionMessage(e), "The run plan has \\d+ problems?, so nothing was run")
+		expect_length(trail(), 0L)
+	}
+	swap <- function(from, to) sub(from, to, .PLAN, fixed = TRUE)
+	bad(swap("output: CPD/cm/A.csv", "output: ../CPD/cm/A.csv"),
+	    "cpd/cm: indicator A: output ../CPD/cm/A.csv: must stay inside the working-data root: no `..`")
+	bad(swap("output: CPD/PT_CM.csv,", "output: CPD\\..\\..\\PT_CM.csv,"), "must stay inside the working-data root")
+	bad(swap("{output: gn/dw_gn.csv, ", "{output: gn/dw_gn.csv, label: ../gn, "),
+	    "gn: compare: label ../gn: must be a name, not a path")
+	bad(swap("  gn:", "  ..:"), "a sector's name must be a folder name, not \\. or \\.\\.")
+	# a name with dots in it is a name
+	writeLines(swap("{output: gn/dw_gn.csv, ", "{output: gn/dw_gn.csv, label: dw_gn.v2, "), file.path(root, "run_plan.yml"))
+	expect_no_error(.dw_run_plan_load(file.path(root, "run_plan.yml"), root))
+})
+
 test_that("a dw_records_dir that is not one folder name stops before anything runs", {
 	root <- local_project()
 	for (bad in list(c("a", "b"), "", "  ", NA_character_, 3, TRUE, character(0))) {

@@ -163,7 +163,11 @@ also {bf:unit_col}, {bf:base_units}, {bf:base_units_pattern},
 
 {pstd}
 An {bf:output} is relative to the working-data root
-({cmd:$teamsWrkData}). A {bf:reference} is {bf:canonical} (the same path
+({cmd:$teamsWrkData}), and stays inside it: an absolute output, or one that
+goes up a folder ({bf:..}), is refused, as are a {bf:label} that is a path
+(it names the report file) and a sector named {bf:.} or {bf:..} or with a
+slash or a backslash in its name (it names the sector's folder of records).
+A {bf:reference} is {bf:canonical} (the same path
 under {cmd:$teamsWrkDataCanonical}), a path relative to that root, or an
 absolute path. A node's steps run in this order: setup, steps, the
 indicators in the order of the list, finish, the comparisons.{p_end}
@@ -280,8 +284,11 @@ The folder of a producer's run is then copied to the same place under
 {cmd:$teamsFolderCanonical} and, when {cmd:$dw_z_available} is true, under
 {cmd:$dwZDrive}. Run folders are only added: a run folder a store already
 has is never replaced, and earlier finished producer runs a store lacks
-are copied too. The run also copies the {bf:manifest.yml} of each data
-folder it writes to, over the store's copy. A reviewer's run copies
+are copied too. A run is finished when its {bf:run.json} reads, with the
+time it ended: a run whose {bf:run.json} a crash cut short is not copied.
+The run also copies the {bf:manifest.yml} of each data folder it writes
+to, in place of the store's copy: under another name first, then moved,
+so a store never holds half a manifest. A reviewer's run copies
 nothing to the stores, as {cmd:dw_save} writes nothing there in reviewer
 mode. A copy that fails
 is said, and stops nothing: the next run that reaches the store copies it.
@@ -357,7 +364,8 @@ lines of {cmd:dw_run}, and the last lines of a step that failed.{p_end}
 {phang}
 {bf:The log} names the call in Stata's syntax and the version of Stata.
 The name of the run folder and the times in {bf:run.json} are UTC; when
-the machine gives no UTC clock, they are local.{p_end}
+the machine gives no UTC clock, they are local, and {bf:run.json} gives
+them without the Z of UTC.{p_end}
 
 {phang}
 {bf:The project profile's hooks are not called.} R calls the profile's

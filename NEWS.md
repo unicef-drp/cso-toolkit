@@ -86,7 +86,8 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `run.json` with the same keys, order and formats), copied add-only to
   the shared stores. A plan's problems and a selection it cannot serve
   stop the call before a step runs, in the `[cso_toolkit.dw_run]`
-  envelope. What differs from R is under "Differences from R" in
+  envelope. Without a UTC clock, `run.json` gives the local time without
+  the `Z` of UTC (#581). What differs from R is under "Differences from R" in
   `help dw_run`: a step is a do-file (an R script of a selected node is
   refused, and R refuses a plan that lists a do-file, so a plan serves
   one language); the indicator register is not read, so a code that a
@@ -158,6 +159,14 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   store's copy. A reviewer's run copies nothing to the stores, as
   `dw_save()` writes nothing there in reviewer mode. `dw_records_mirror <- FALSE` in the profile keeps the
   records in the repository only.
+  From the review of #575 and #579 (#581; R and Stata): the manifest goes
+  in under another name and is then renamed, so a store never holds half
+  of one; a run whose `run.json` a crash cut short is not a finished run
+  and is not copied; a copy of a run's folder that another run made
+  meanwhile leaves no temporary folder behind; and the plan refuses an
+  output that goes up a folder (`..`), a `label` that is a path, and a
+  sector named `.` or `..` or with a slash or a backslash in its name,
+  each of which put records or reports outside their folder.
 - **In reviewer mode `dw_save()` checks the file it wrote against the
   deposit** (R, Python, Stata; new argument `review`, default on; in Stata
   the option `noreview` turns it off). The file in

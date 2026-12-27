@@ -183,7 +183,9 @@ skipped);
 is missing or is not an \code{.R} file (a \code{.do} file is refused for now),
 two siblings share a name, a code is listed twice, a \code{needs} code is
 not an earlier indicator of the same node, a \code{compare} entry has no
-\code{output}, \code{reference} or \code{by}, or a key is unknown;
+\code{output}, \code{reference} or \code{by}, a key is unknown, an output is absolute
+or goes up a folder (\code{..}), a \code{label} is a path, or a sector's name is
+\code{.} or \code{..} or holds a slash or a backslash;
 \item a selection the plan cannot run: a sector or domain the plan does not
 list; \code{domain} without \code{sector}; a code that is neither a
 per-indicator script nor made by the steps of a node that says
@@ -255,8 +257,11 @@ under \code{dwZDrive} when \code{dw_z_available} is \code{TRUE}. Run folders are
 added. A store that already has a run's folder keeps it as it is, and a
 store that lacks the folders of earlier finished producer runs of the
 sector gets them too, so a store that could not be reached is brought up
-to date by the next run that reaches it. The run also copies the
-\code{manifest.yml} of each of its folders, over the store's copy. A
+to date by the next run that reaches it. A run is finished when its
+\code{run.json} reads, with the time it ended: a run whose \code{run.json} a crash
+cut short is not copied. The run also copies the \code{manifest.yml} of each
+of its folders in place of the store's copy, under another name first
+and then renamed, so a store never holds half a manifest. A
 reviewer's run copies nothing to the stores, as \code{dw_save()} writes
 nothing there in reviewer mode. A copy that fails is said and stops nothing. \code{dw_records_mirror <- FALSE}
 in the profile keeps the records in the repository only, and a records

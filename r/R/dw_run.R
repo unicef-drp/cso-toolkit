@@ -98,6 +98,24 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' @noRd
 .dw_run_is_abs <- function(p) grepl("^([A-Za-z]:|/|\\\\|~)", p)
 
+#' Does a path go up a folder (a `..` segment)?
+#'
+#' An output that does is written outside the working-data root, and its
+#' first folder names the records folder and the store's copy of the
+#' manifest, so the plan refuses it (#581).
+#' @keywords internal
+#' @noRd
+.dw_run_goes_up <- function(p) any(strsplit(gsub("\\\\", "/", p), "/", fixed = TRUE)[[1]] == "..")
+
+#' Is a name one folder name: no slash or backslash, and not `.` or `..`?
+#'
+#' A sector's name names its folder of records, and a label names a report
+#' file (#581).
+#' @keywords internal
+#' @noRd
+.dw_run_one_name <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x) &&
+	!grepl("[/\\\\]", x) && !x %in% c(".", "..")
+
 #' Quote names for a message: `"a"`, `"b"`
 #' @keywords internal
 #' @noRd
@@ -387,6 +405,25 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	stats::setNames(file.path(roots, rel), names(roots))
 }
 
+#' Rename a file or a folder (a seam, so the tests can stand for another
+#' run that copies the same folder meanwhile)
+#' @keywords internal
+#' @noRd
+.dw_run_rename <- function(from, to) file.rename(from, to)
+
+#' Is a run finished: does its `run.json` parse, with the time it finished?
+#'
+#' A `run.json` cut short by a crash does not, so that run is not copied
+#' to the stores, where it would stay for good (#581).
+#' @param f The path of the run's `run.json`.
+#' @keywords internal
+#' @noRd
+.dw_run_record_done <- function(f) {
+	if (!file.exists(f)) return(FALSE)
+	x <- tryCatch(jsonlite::fromJSON(f, simplifyVector = FALSE), error = function(e) NULL)
+	is.list(x) && is.character(x$finished) && length(x$finished) == 1L && nzchar(x$finished)
+}
+
 #' Copy the folders of finished runs to the shared stores
 #'
 #' Add-only: a run's folder is copied to a shared store that does not have
@@ -395,7 +432,9 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' this one, so a store that could not be reached is brought up to date by
 #' the next run that reaches it. A producer's run also copies the
 #' `manifest.yml` of each folder of the working data it writes to
-#' (`folders`), which describes the deposit it wrote, over the store's copy.
+#' (`folders`), which describes the deposit it wrote, in place of the
+#' store's copy: under another name first, then renamed, so the store never
+#' holds half a manifest.
 #' A reviewer's run copies nothing, as `dw_save()` writes nothing to the
 #' stores in reviewer mode. A copy that fails is said and does not
 #' stop anything.
@@ -411,8 +450,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	mirrors <- .dw_run_records_mirrors(records_dir, root)
 	sector <- basename(dirname(dirname(dir)))
 	local_runs <- file.path(records_dir, sector, "runs")
-	done <- Filter(function(r) file.exists(file.path(local_runs, r, "run.json")) &&
-	                 grepl("^[0-9]{8}T[0-9]{6}Z_producer_", r), list.files(local_runs))
+	done <- Filter(function(r) grepl("^[0-9]{8}T[0-9]{6}Z_producer_", r) &&
+	                 .dw_run_record_done(file.path(local_runs, r, "run.json")), list.files(local_runs))
 	for (m in names(mirrors)) {
 		dest <- file.path(mirrors[[m]], sector, "runs")
 		res <- tryCatch({
@@ -427,16 +466,27 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 				files <- list.files(file.path(local_runs, r), recursive = TRUE, all.files = TRUE, no.. = TRUE)
 				for (f in files) {
 					dir.create(dirname(file.path(tmp, f)), recursive = TRUE, showWarnings = FALSE)
-					if (!file.copy(file.path(local_runs, r, f), file.path(tmp, f))) stop("could not copy ", f)
+					if (!file.copy(file.path(local_runs, r, f), file.path(tmp, f))) {
+						unlink(tmp, recursive = TRUE)
+						stop("could not copy ", f)
+					}
 				}
-				if (!file.rename(tmp, file.path(dest, r))) stop("could not name the copy of ", r)
+				if (!.dw_run_rename(tmp, file.path(dest, r))) {
+					unlink(tmp, recursive = TRUE)
+					# Another run copied it meanwhile: the store has it.
+					if (dir.exists(file.path(dest, r))) next
+					stop("could not name the copy of ", r)
+				}
 				n <- n + 1L
 			}
 			if (producer) for (folder in folders) {
 				from <- file.path(records_dir, folder, "manifest.yml")
 				if (!file.exists(from)) next
 				dir.create(file.path(mirrors[[m]], folder), recursive = TRUE, showWarnings = FALSE)
-				if (!file.copy(from, file.path(mirrors[[m]], folder, "manifest.yml"), overwrite = TRUE)) {
+				to <- file.path(mirrors[[m]], folder, "manifest.yml")
+				part <- tempfile(".manifest.", tmpdir = dirname(to), fileext = ".copying")
+				if (!file.copy(from, part) || !.dw_run_rename(part, to)) {
+					unlink(part)
 					stop("could not copy the manifest of ", folder)
 				}
 			}
@@ -590,6 +640,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	nodes <- list()
 	ord <- character(0)                               # plan order: each sector, then its domains
 	for (s in names(secs)) {
+		if (!.dw_run_one_name(s)) err(s, "a sector's name must be a folder name, not . or .., and without a slash or a backslash: it names the sector's folder of records")
 		x <- secs[[s]]
 		n <- .dw_run_read_node(x, s, NULL, err)
 		doms <- if (is.list(x) && !is.null(names(x))) x$domains else NULL
@@ -810,11 +861,17 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	}
 	out_ok <- function(where, o) {
 		if (.dw_run_is_abs(o)) errs <<- c(errs, sprintf("%s: output %s: must be relative to the working-data root, dw_root(\"wrk\")", where, o))
+		else if (.dw_run_goes_up(o)) errs <<- c(errs, sprintf("%s: output %s: must stay inside the working-data root: no `..`", where, o))
 	}
 	for (n in p$nodes) {
 		for (k in c("setup", "steps", "finish")) for (f in n[[k]]) chk(sprintf("%s: %s", n$id, k), f)
 		for (e in n$indicators) { chk(sprintf("%s: indicator %s", n$id, e$code), e$script); out_ok(sprintf("%s: indicator %s", n$id, e$code), e$output) }
-		for (e in n$compare) out_ok(sprintf("%s: compare", n$id), e$output)
+		for (e in n$compare) {
+			out_ok(sprintf("%s: compare", n$id), e$output)
+			if (!is.null(e$label) && !.dw_run_one_name(e$label)) {
+				errs <- c(errs, sprintf("%s: compare: label %s: must be a name, not a path: it names the report file", n$id, e$label))
+			}
+		}
 	}
 	errs
 }
@@ -2075,7 +2132,9 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   is missing or is not an `.R` file (a `.do` file is refused for now),
 #'   two siblings share a name, a code is listed twice, a `needs` code is
 #'   not an earlier indicator of the same node, a `compare` entry has no
-#'   `output`, `reference` or `by`, or a key is unknown;
+#'   `output`, `reference` or `by`, a key is unknown, an output is absolute
+#'   or goes up a folder (`..`), a `label` is a path, or a sector's name is
+#'   `.` or `..` or holds a slash or a backslash;
 #' * a selection the plan cannot run: a sector or domain the plan does not
 #'   list; `domain` without `sector`; a code that is neither a
 #'   per-indicator script nor made by the steps of a node that says
@@ -2142,8 +2201,11 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' added. A store that already has a run's folder keeps it as it is, and a
 #' store that lacks the folders of earlier finished producer runs of the
 #' sector gets them too, so a store that could not be reached is brought up
-#' to date by the next run that reaches it. The run also copies the
-#' `manifest.yml` of each of its folders, over the store's copy. A
+#' to date by the next run that reaches it. A run is finished when its
+#' `run.json` reads, with the time it ended: a run whose `run.json` a crash
+#' cut short is not copied. The run also copies the `manifest.yml` of each
+#' of its folders in place of the store's copy, under another name first
+#' and then renamed, so a store never holds half a manifest. A
 #' reviewer's run copies nothing to the stores, as `dw_save()` writes
 #' nothing there in reviewer mode. A copy that fails is said and stops nothing. `dw_records_mirror <- FALSE`
 #' in the profile keeps the records in the repository only, and a records

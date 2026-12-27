@@ -694,6 +694,22 @@ _refused 198 "can only be" dw_run, plan(p_bad.yml)
 _in_log "has settings of the report (unit_col) but no"
 _in_log "output /abs/dw_gn.dta: must be relative to the working-data root"
 
+* ERR-01j. Is an output, a label or a sector name that leads out of its folder refused (#581)?
+_put "$P/p_bad.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    indicators:" ///
+    "      - {code: GN_A, script: gn/01.do, output: ../gn/dw_gn.dta}" "    compare:" ///
+    "      - {output: gn\..\..\dw_gn.dta, reference: canonical, by: [INDICATOR]}" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR], label: ../gn}" ///
+    "  ..:" "    steps: [gn/01.do]"
+_refused 198 "gn: indicator GN_A: output ../gn/dw_gn.dta: must stay inside the working-data root" dw_run, plan(p_bad.yml)
+_in_log "gn: compare: output gn\..\..\dw_gn.dta: must stay inside the working-data root"
+_in_log "gn: compare: label ../gn: must be a name, not a path"
+_in_log "a sector's name must be a folder name, not . or .."
+_in_log "The run plan has 4 problems"
+* a name with dots in it is a name
+_put "$P/p_ok.yml" "code_root: code" "sectors:" "  gn:" "    steps: [gn/01.do]" "    compare:" ///
+    "      - {output: gn/dw_gn.dta, reference: canonical, by: [INDICATOR], label: dw_gn.v2}"
+dw_run, plan(p_ok.yml) action(plan)
+
 * ERR-02a. Is a sector the plan does not list refused?
 _refused 198 `""zz" is not a sector of the run plan"' dw_run, sector(zz)
 
@@ -1197,6 +1213,61 @@ confirm file "$W/teams_r/work/records/gn/runs/`np'/run.json"
 capture confirm file "$W/teams_r/work/records/gn/runs/`nr'/run.json"
 assert _rc != 0
 
+* META-05g. Is a producer's run whose run.json a crash cut short left out of the stores (#581)?
+_settings
+global dw_mode "producer"
+global teamsWrkData "$W/dep"
+global dw_records_dir "work/records"
+global teamsFolderCanonical "$W/teams_g"
+capture mkdir "$W/teams_g"
+local cut "$P/work/records/gn/runs/20261201T000000Z_producer_tester"
+capture mkdir "`cut'"
+_put "`cut'/run.json" "{" `"  "format": "dw_run.record/1","'
+dw_run, sector(gn)
+local ng = substr("`r(run_dir)'", strrpos("`r(run_dir)'", "/") + 1, .)
+confirm file "$W/teams_g/work/records/gn/runs/`ng'/run.json"
+mata: st_local("there", strofreal(direxists("$W/teams_g/work/records/gn/runs/20261201T000000Z_producer_tester")))
+assert `there' == 0
+erase "`cut'/run.json"
+rmdir "`cut'"
+
+* META-05h. When another run copies a run's folder between the listing and the rename, is nothing said and nothing left behind (#581)?
+global teamsFolderCanonical "$W/teams_h"
+capture mkdir "$W/teams_h"
+global DW_TEST_RACE "1"
+_run "$W/t.log" dw_run, sector(gn)
+global DW_TEST_RACE ""
+assert r(rc) == 0
+_not_in_log "NOT copied"
+_lastrun gn
+mata: st_local("there", strofreal(direxists("$W/teams_h/work/records/gn/runs/`r(name)'")))
+assert `there' == 1
+mata: st_local("left", strofreal(rows(dir("$W/teams_h/work/records/gn/runs", "dirs", ".*", 0))))
+assert `left' == 0
+
+* META-05i. Does the manifest go in under another name first: when that fails, does the store keep its copy whole, with nothing beside it, and is it said (#581)?
+_put "$P/work/records/gn/manifest.yml" "files: {local: 2}"
+_put "$W/teams_h/work/records/gn/manifest.yml" "files: {shared: 2}"
+global DW_TEST_NOREPLACE "1"
+_said "could not copy the manifest of gn" dw_run, sector(gn)
+global DW_TEST_NOREPLACE ""
+_has "$W/teams_h/work/records/gn/manifest.yml" "files: {shared: 2}"
+mata: st_local("beside", strofreal(rows(dir("$W/teams_h/work/records/gn", "files", ".*", 0))))
+assert `beside' == 0
+* the move itself, and Java's where there is no shell (Stata 17 and later)
+dw_run, sector(gn)
+_has "$W/teams_h/work/records/gn/manifest.yml" "files: {local: 2}"
+if c(stata_version) >= 17 {
+    _put "$P/work/records/gn/manifest.yml" "files: {local: 3}"
+    global DW_TEST_NOSHELL "1"
+    dw_run, sector(gn)
+    global DW_TEST_NOSHELL ""
+    global DW_SHELL_OK ""
+    _has "$W/teams_h/work/records/gn/manifest.yml" "files: {local: 3}"
+}
+mata: st_local("beside", strofreal(rows(dir("$W/teams_h/work/records/gn", "files", ".*", 0))))
+assert `beside' == 0
+
 * META-06. Does report: true write the detailed report in the run's folder, or beside the log?
 _settings
 global dw_records_dir "work/records"
@@ -1253,6 +1324,23 @@ capture erase "`rep'"
 dw_run, plan(p_rep9.yml) log_file(logs/rep9.txt)
 assert "`r(verdict)'" == "differs"
 _hasnt "`rep'" "## Levels"
+
+* META-10. With no UTC clock, do started and finished in run.json give the local time, without Z (#581)?
+_settings
+global dw_records_dir "work/records"
+global DW_TEST_NOCLOCK "1"
+dw_run, sector(gn)
+global DW_TEST_NOCLOCK ""
+local rj "`r(run_dir)'/run.json"
+_dw_json using "`rj'", keys(started finished)
+assert r(ok) == 1
+assert ustrregexm("`r(v1)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$")
+assert ustrregexm("`r(v2)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$")
+* with the clock: UTC, in Z
+dw_run, sector(gn)
+local rj "`r(run_dir)'/run.json"
+_dw_json using "`rj'", keys(started finished)
+assert ustrregexm("`r(v1)'", "Z$") & ustrregexm("`r(v2)'", "Z$")
 
 *========================================================================
 * DOC
@@ -1420,7 +1508,7 @@ assert `ok'
 
 foreach g in TRAIL SCOPES T_FAIL T_DIFF T_NOOUT T_NOTE T_WHERE T_WIPED T_AFTER W P REPO USERNAME dw_records_dir dw_records_mirror ///
     teamsFolderCanonical dwZDrive dw_z_available repoBranch repoCommit dw_run_plan projectFolder teamsWrkData ///
-    teamsWrkDataCanonical dw_mode dw_verbose {
+    teamsWrkDataCanonical dw_mode dw_verbose DW_TEST_RACE DW_TEST_NOREPLACE DW_TEST_NOCLOCK {
     global `g' ""
 }
 capture macro drop DW_SCOPE_*
