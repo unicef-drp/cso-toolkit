@@ -148,14 +148,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `FALSE` still writes none; neither makes a folder. A setting that is
   not one folder name stops the call before anything runs. Without the
   setting nothing changes.
-- **The records of a run are copied to the shared stores** (R). The
-  folder of a finished run is copied to the same path under
-  `teamsFolderCanonical`, and under `dwZDrive` when `dw_z_available` is
-  `TRUE`. The copy only adds: a folder that a store has is never
-  replaced, and a store that could not be reached gets the folders it
-  lacks from the next run that reaches it. A producer's run also copies
-  the `manifest.yml` of each folder it writes to. A reviewer's run changes nothing that is
-  in a store. `dw_records_mirror <- FALSE` in the profile keeps the
+- **The records of a producer's run are copied to the shared stores**
+  (R). The folder of a producer's finished run is copied to the same path
+  under `teamsFolderCanonical`, and under `dwZDrive` when
+  `dw_z_available` is `TRUE`. Run folders are only added: a folder that
+  a store has is never replaced, and a store that could not be reached
+  gets the folders it lacks from the next run that reaches it. The run
+  also copies the `manifest.yml` of each folder it writes to, over the
+  store's copy. A reviewer's run copies nothing to the stores, as
+  `dw_save()` writes nothing there in reviewer mode. `dw_records_mirror <- FALSE` in the profile keeps the
   records in the repository only.
 - **In reviewer mode `dw_save()` checks the file it wrote against the
   deposit** (R, Python, Stata; new argument `review`, default on; in Stata

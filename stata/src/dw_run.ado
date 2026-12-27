@@ -3105,10 +3105,12 @@ void _dwrun_records(real scalar finished)
 
 // Copy the folders of finished runs to the shared stores. Add-only: a
 // run's folder is copied to a store that does not have it, and never into
-// one that does. Every finished run of the same sector that a store lacks
-// is copied, so a store that could not be reached is brought up to date by
-// the next run that reaches it. A producer's run also copies the
-// manifest.yml of each folder of the working data it writes to. A copy that
+// one that does. Every finished producer run of the same sector that a
+// store lacks is copied, so a store that could not be reached is brought up
+// to date by the next run that reaches it. The run also copies the
+// manifest.yml of each folder of the working data it writes to, over the
+// store's copy. A reviewer's run copies nothing: dw_save writes nothing to
+// the stores in reviewer mode (decided in the review of #575). A copy that
 // fails is said and stops nothing.
 void _dwrun_mirror(string scalar rec, string scalar rdir, real scalar producer, string colvector folders, real scalar v)
 {
@@ -3120,6 +3122,7 @@ void _dwrun_mirror(string scalar rec, string scalar rdir, real scalar producer, 
     rn = _dwrun_norm(root)
     dn = _dwrun_norm(rec)
     if (substr(dn, 1, strlen(rn) + 1) != rn + "/") return
+    if (!producer) return
     rel = substr(_dwrun_dots(rec), strlen(_dwrun_dots(root)) + 2, .)
     names = roots = J(0, 1, "")
     if (_dwrun_g("teamsFolderCanonical") != "") {
@@ -3134,7 +3137,10 @@ void _dwrun_mirror(string scalar rec, string scalar rdir, real scalar producer, 
     local_runs = rec + "/" + sector + "/runs"
     runs = dir(local_runs, "dirs", "*", 0)
     done = J(0, 1, "")
-    for (i = 1; i <= rows(runs); i++) if (fileexists(local_runs + "/" + runs[i] + "/run.json")) done = done \ runs[i]
+    for (i = 1; i <= rows(runs); i++) {
+        // a producer's runs only: never a reviewer's run made on this machine
+        if (fileexists(local_runs + "/" + runs[i] + "/run.json") & regexm(runs[i], "^[0-9]+T[0-9]+Z_producer_")) done = done \ runs[i]
+    }
     done = sort(done, 1)
     for (m = 1; m <= rows(roots); m++) {
         if (_dwrun_norm(roots[m]) == rn) continue

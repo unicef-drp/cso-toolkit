@@ -1099,12 +1099,14 @@ _has "`rd'/run.json" `""CPD","'
 local kept : dir "`rd'/records" dirs "*", respectcase
 assert `: word count `kept'' == 1 & `kept' == "CPD"
 
-* META-05a. Is a run's folder copied to the shared stores, and is a store brought up to date with the runs it lacks?
+* META-05a. Is a producer's run folder copied to the shared stores, and is a store brought up to date with the runs it lacks?
 _settings
 global dw_records_dir "work/records"
 global teamsFolderCanonical "$W/teams"
 global dwZDrive "$W/z"
 global dw_z_available "0"
+global dw_mode "producer"
+global teamsWrkData "$W/dep"
 capture mkdir "$W/teams"
 capture mkdir "$W/z"
 dw_run, sector(gn)
@@ -1123,22 +1125,19 @@ confirm file "$W/z/work/records/gn/runs/`n1'/run.json"
 confirm file "$W/z/work/records/gn/runs/`n2'/run.json"
 confirm file "$W/teams/work/records/gn/runs/`n2'/run.json"
 
-* META-05b. Is a run's folder that a store already has never replaced, and a reviewer's run kept from changing what is there?
+* META-05b. Is a run's folder that a store already has never replaced?
 _put "$W/teams/work/records/gn/runs/`n1'/log.txt" "kept as it was"
-capture mkdir "$P/work/records/gn"
-_put "$P/work/records/gn/manifest.yml" "files: {local: 1}"
-_put "$W/teams/work/records/gn/manifest.yml" "files: {shared: 1}"
 dw_run, sector(gn)
 local n3 = substr("`r(run_dir)'", strrpos("`r(run_dir)'", "/") + 1, .)
 _has "$W/teams/work/records/gn/runs/`n1'/log.txt" "kept as it was"
-_has "$W/teams/work/records/gn/manifest.yml" "files: {shared: 1}"
 confirm file "$W/teams/work/records/gn/runs/`n3'/run.json"
 mata: st_local("left", strofreal(rows(dir("$W/teams/work/records/gn/runs", "dirs", ".*", 0))))
 assert `left' == 0
 
-* META-05c. Does a producer's run also copy the manifest of each data folder it writes to?
-global dw_mode "producer"
-global teamsWrkData "$W/dep"
+* META-05c. Does a producer's run also copy the manifest of each data folder it writes to, over the store's copy?
+capture mkdir "$P/work/records/gn"
+_put "$P/work/records/gn/manifest.yml" "files: {local: 1}"
+_put "$W/teams/work/records/gn/manifest.yml" "files: {shared: 1}"
 dw_run, sector(gn)
 assert "`r(verdict)'" == "unverified"
 assert regexm("`r(run_dir)'", "Z_producer_tester(_[0-9]+)?$")
@@ -1147,6 +1146,8 @@ _has "$W/z/work/records/gn/manifest.yml" "files: {local: 1}"
 
 * META-05d. Is a copy that fails said, with the run ending as it would have?
 _settings
+global dw_mode "producer"
+global teamsWrkData "$W/dep"
 global dw_records_dir "work/records"
 _put "$W/afile" "a file, not a folder"
 global teamsFolderCanonical "$W/afile/sub"
@@ -1155,8 +1156,10 @@ _in_log "The next run that reaches it copies it."
 _lastrun gn
 confirm file "`r(dir)'/run.json"
 
-* META-05e. Do dw_records_mirror off, and a records folder outside the repository, keep the record local?
+* META-05e. Do dw_records_mirror off, and a records folder outside the repository, keep a producer's record local?
 _settings
+global dw_mode "producer"
+global teamsWrkData "$W/dep"
 global dw_records_dir "work/records"
 global teamsFolderCanonical "$W/teams"
 global dw_records_mirror "0"
@@ -1174,6 +1177,25 @@ capture confirm file "$W/teams/outside_records/gn/runs/nul"
 assert _rc != 0
 mata: st_local("nteams", strofreal(_tst_ndirs("$W/teams")))
 assert `nteams' == 1
+
+* META-05f. Does a reviewer's run copy nothing to the stores, and a producer's run none of a reviewer's runs?
+* Review of #575: dw_save writes nothing to the stores in reviewer mode either.
+_settings
+global dw_records_dir "work/records"
+global teamsFolderCanonical "$W/teams_r"
+capture mkdir "$W/teams_r"
+dw_run, sector(gn)
+local nr = substr("`r(run_dir)'", strrpos("`r(run_dir)'", "/") + 1, .)
+confirm file "`r(run_dir)'/run.json"
+mata: st_local("nstore", strofreal(_tst_ndirs("$W/teams_r")))
+assert `nstore' == 0
+global dw_mode "producer"
+global teamsWrkData "$W/dep"
+dw_run, sector(gn)
+local np = substr("`r(run_dir)'", strrpos("`r(run_dir)'", "/") + 1, .)
+confirm file "$W/teams_r/work/records/gn/runs/`np'/run.json"
+capture confirm file "$W/teams_r/work/records/gn/runs/`nr'/run.json"
+assert _rc != 0
 
 * META-06. Does report: true write the detailed report in the run's folder, or beside the log?
 _settings
@@ -1202,6 +1224,8 @@ _has "$P/logs/compare/gn/dw_gn.dta_compare.md" "groups"
 
 * META-08. Is a records folder that .. takes out of the repository kept local, with nothing written beside the shared store?
 _settings
+global dw_mode "producer"
+global teamsWrkData "$W/dep"
 global dw_records_dir "../records_up"
 global teamsFolderCanonical "$W/teams/deep"
 dw_run, sector(gn)

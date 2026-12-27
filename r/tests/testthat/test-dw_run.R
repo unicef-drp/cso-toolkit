@@ -689,7 +689,7 @@ test_that("a run keeps the records of every folder of the working data it writes
 	expect_false("review.yml" %in% list.files(file.path(teams, "work", "records", "CPD")))
 })
 
-test_that("finished runs are copied to the shared stores, and nothing there is replaced", {
+test_that("a producer's finished runs are copied to the shared stores, nothing there is replaced, and a reviewer's run copies nothing", {
 	skip_if_not_installed("jsonlite")
 	root <- local_project()
 	assign("dw_records_dir", "work/records", envir = globalenv())
@@ -702,9 +702,21 @@ test_that("finished runs are copied to the shared stores, and nothing there is r
 	dir.create(sector_dir, recursive = TRUE)
 	writeLines("files: {}", file.path(sector_dir, "manifest.yml"))
 
-	# a reviewer's run: its folder in both stores, the same files, and nothing else
+	# a reviewer's run copies nothing to the stores (review of #575: dw_save()
+	# writes nothing there in reviewer mode either)
+	res0 <- run(sector = "gn", log_file = NULL)
+	expect_true(file.exists(file.path(dirname(res0$value$log_file), "run.json")))
+	expect_false(any(grepl("copied to", res0$messages, fixed = TRUE)))
+	expect_false(dir.exists(file.path(teams, "work")))
+	expect_false(dir.exists(file.path(z, "work")))
+
+	# a producer's run: its folder in both stores, the same files, and the
+	# manifest of the deposit it wrote; not the reviewer's run before it
+	assign("dw_mode", "producer", envir = globalenv())
+	assign("teamsWrkData", get("teamsWrkDataCanonical", envir = globalenv()), envir = globalenv())
 	res <- run(sector = "gn", log_file = NULL)
 	id <- basename(dirname(res$value$log_file))
+	expect_true(grepl("_producer_tester", id, fixed = TRUE))
 	expect_match(res$messages, "Run record copied to teams: ", all = FALSE, fixed = TRUE)
 	expect_match(res$messages, "Run record copied to z: ", all = FALSE, fixed = TRUE)
 	for (store in c(teams, z)) {
@@ -712,7 +724,8 @@ test_that("finished runs are copied to the shared stores, and nothing there is r
 		there <- file.path(store, "work", "records", "gn", "runs", id)
 		expect_setequal(list.files(there, recursive = TRUE), list.files(dirname(res$value$log_file), recursive = TRUE))
 		expect_identical(readLines(file.path(there, "run.json")), readLines(file.path(dirname(res$value$log_file), "run.json")))
-		expect_identical(list.files(file.path(store, "work", "records", "gn"), all.files = TRUE, no.. = TRUE), "runs")
+		expect_setequal(list.files(file.path(store, "work", "records", "gn"), all.files = TRUE, no.. = TRUE), c("manifest.yml", "runs"))
+		expect_identical(readLines(file.path(store, "work", "records", "gn", "manifest.yml")), "files: {}")
 	}
 
 	# a store that could not be reached is brought up to date by the next run that reaches it
@@ -738,13 +751,10 @@ test_that("finished runs are copied to the shared stores, and nothing there is r
 	expect_true(file.exists(file.path(dirname(res4$value$log_file), "run.json")))
 	assign("teamsFolderCanonical", teams, envir = globalenv())
 
-	# a producer's run also copies the manifest of the deposit it wrote
-	assign("dw_mode", "producer", envir = globalenv())
-	assign("teamsWrkData", get("teamsWrkDataCanonical", envir = globalenv()), envir = globalenv())
+	# the manifest of the deposit is copied over the store's copy
+	writeLines("files: {shared: 1}", file.path(teams, "work", "records", "gn", "manifest.yml"))
 	run(sector = "gn", log_file = NULL)
 	expect_identical(readLines(file.path(teams, "work", "records", "gn", "manifest.yml")), "files: {}")
-	expect_true(any(grepl("_producer_tester", runs_of(teams), fixed = TRUE)))
-	assign("dw_mode", "reviewer", envir = globalenv())
 
 	# the profile's dw_records_mirror <- FALSE: local only
 	assign("dw_records_mirror", FALSE, envir = globalenv())

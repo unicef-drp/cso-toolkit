@@ -249,15 +249,16 @@ of every output the plan lists for the nodes that ran, since a sector
 may write into a folder of another name. \code{run.json} lists them as
 \code{folders}.
 
-The folder is then copied to the shared stores: the same path as under
-the repository root, under \code{teamsFolderCanonical}, and under \code{dwZDrive}
-when \code{dw_z_available} is \code{TRUE}. The copy only adds. A store that
-already has a run's folder keeps it as it is, and a store that lacks
-the folders of earlier finished runs of the sector gets them too, so a
-store that could not be reached is brought up to date by the next run
-that reaches it. A producer's run also copies the \code{manifest.yml} of
-each of its folders; a reviewer's run changes nothing that is in a store. A
-copy that fails is said and stops nothing. \code{dw_records_mirror <- FALSE}
+The folder of a producer's run is then copied to the shared stores: the
+same path as under the repository root, under \code{teamsFolderCanonical}, and
+under \code{dwZDrive} when \code{dw_z_available} is \code{TRUE}. Run folders are only
+added. A store that already has a run's folder keeps it as it is, and a
+store that lacks the folders of earlier finished producer runs of the
+sector gets them too, so a store that could not be reached is brought up
+to date by the next run that reaches it. The run also copies the
+\code{manifest.yml} of each of its folders, over the store's copy. A
+reviewer's run copies nothing to the stores, as \code{dw_save()} writes
+nothing there in reviewer mode. A copy that fails is said and stops nothing. \code{dw_records_mirror <- FALSE}
 in the profile keeps the records in the repository only, and a records
 folder outside the repository is not copied.
 }

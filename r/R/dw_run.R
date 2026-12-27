@@ -391,22 +391,28 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'
 #' Add-only: a run's folder is copied to a shared store that does not have
 #' it, and never into one that does, so nothing there is replaced. Every
-#' finished run of the same sector that a store lacks is copied, not only
+#' finished producer run of the same sector that a store lacks is copied, not only
 #' this one, so a store that could not be reached is brought up to date by
 #' the next run that reaches it. A producer's run also copies the
 #' `manifest.yml` of each folder of the working data it writes to
-#' (`folders`), which describes the deposit it wrote; a reviewer's run
-#' changes nothing that is there. A copy that fails is said and does not
+#' (`folders`), which describes the deposit it wrote, over the store's copy.
+#' A reviewer's run copies nothing, as `dw_save()` writes nothing to the
+#' stores in reviewer mode. A copy that fails is said and does not
 #' stop anything.
 #' @keywords internal
 #' @noRd
 .dw_run_records_mirror <- function(records_dir, dir, producer, v = TRUE, folders = character(0)) {
+	# A reviewer's run copies nothing to the stores, and a producer's run none
+	# of a reviewer's runs: dw_save() keeps a reviewer's writes out of the
+	# stores too (decided in the review of #575).
+	if (!isTRUE(producer)) return(invisible(0L))
 	root <- .dw_run_ctx$root
 	if (is.null(root)) root <- .dw_run_root()
 	mirrors <- .dw_run_records_mirrors(records_dir, root)
 	sector <- basename(dirname(dirname(dir)))
 	local_runs <- file.path(records_dir, sector, "runs")
-	done <- Filter(function(r) file.exists(file.path(local_runs, r, "run.json")), list.files(local_runs))
+	done <- Filter(function(r) file.exists(file.path(local_runs, r, "run.json")) &&
+	                 grepl("^[0-9]{8}T[0-9]{6}Z_producer_", r), list.files(local_runs))
 	for (m in names(mirrors)) {
 		dest <- file.path(mirrors[[m]], sector, "runs")
 		res <- tryCatch({
@@ -2130,15 +2136,16 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' may write into a folder of another name. `run.json` lists them as
 #' `folders`.
 #'
-#' The folder is then copied to the shared stores: the same path as under
-#' the repository root, under `teamsFolderCanonical`, and under `dwZDrive`
-#' when `dw_z_available` is `TRUE`. The copy only adds. A store that
-#' already has a run's folder keeps it as it is, and a store that lacks
-#' the folders of earlier finished runs of the sector gets them too, so a
-#' store that could not be reached is brought up to date by the next run
-#' that reaches it. A producer's run also copies the `manifest.yml` of
-#' each of its folders; a reviewer's run changes nothing that is in a store. A
-#' copy that fails is said and stops nothing. `dw_records_mirror <- FALSE`
+#' The folder of a producer's run is then copied to the shared stores: the
+#' same path as under the repository root, under `teamsFolderCanonical`, and
+#' under `dwZDrive` when `dw_z_available` is `TRUE`. Run folders are only
+#' added. A store that already has a run's folder keeps it as it is, and a
+#' store that lacks the folders of earlier finished producer runs of the
+#' sector gets them too, so a store that could not be reached is brought up
+#' to date by the next run that reaches it. The run also copies the
+#' `manifest.yml` of each of its folders, over the store's copy. A
+#' reviewer's run copies nothing to the stores, as `dw_save()` writes
+#' nothing there in reviewer mode. A copy that fails is said and stops nothing. `dw_records_mirror <- FALSE`
 #' in the profile keeps the records in the repository only, and a records
 #' folder outside the repository is not copied.
 #'

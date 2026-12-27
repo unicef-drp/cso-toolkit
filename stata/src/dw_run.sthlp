@@ -275,12 +275,14 @@ the branch, the commit, the toolkit version, the verdict, each node's
 verdict, each step, and each file of the folder with its SHA-256.{p_end}
 
 {pstd}
-The folder is then copied to the same place under
+The folder of a producer's run is then copied to the same place under
 {cmd:$teamsFolderCanonical} and, when {cmd:$dw_z_available} is true, under
-{cmd:$dwZDrive}. The copy only adds: a run folder a store already has is
-never replaced, earlier finished runs a store lacks are copied too, and a
-reviewer's run changes nothing that is there. A producer's run also copies
-the {bf:manifest.yml} of each data folder it writes to. A copy that fails
+{cmd:$dwZDrive}. Run folders are only added: a run folder a store already
+has is never replaced, and earlier finished producer runs a store lacks
+are copied too. The run also copies the {bf:manifest.yml} of each data
+folder it writes to, over the store's copy. A reviewer's run copies
+nothing to the stores, as {cmd:dw_save} writes nothing there in reviewer
+mode. A copy that fails
 is said, and stops nothing: the next run that reaches the store copies it.
 A records folder outside the repository is not copied.{p_end}
 
