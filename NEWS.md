@@ -225,6 +225,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Changed
 
+- **R's `dw_aggregate_data_v2()` is faster when there are many groups.**
+  It computed every method for every group and then kept one; it now
+  computes only the method asked for, and only the coverage columns
+  asked for, with one base-R call per group. On 3.4 million rows in
+  121,200 groups, `method = "total"` with the country counts took 39.9
+  seconds and now takes 2.4. The results are the same: 5,120 made-up
+  cases (every method, with and without the global row, every
+  combination of coverage columns, missing values, factor and grouped
+  input) return an object identical to the one before, or stop as
+  before. The arguments are unchanged. Python and Stata are not changed.
 - **Python's `dw_apply_time_window()` keeps a row whose country is
   missing** (#456). Missing values form a group of their own, as in R
   and Stata; Python dropped them.
