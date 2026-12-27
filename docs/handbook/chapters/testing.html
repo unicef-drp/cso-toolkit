@@ -449,7 +449,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#the-examples" id="toc-the-examples" class="nav-link" data-scroll-target="#the-examples"><span class="header-section-number">18.8</span> The examples</a></li>
   <li><a href="#the-use-cases" id="toc-the-use-cases" class="nav-link" data-scroll-target="#the-use-cases"><span class="header-section-number">18.9</span> The use cases</a></li>
   <li><a href="#coverage-floors" id="toc-coverage-floors" class="nav-link" data-scroll-target="#coverage-floors"><span class="header-section-number">18.10</span> Coverage floors</a></li>
-  <li><a href="#rules-for-a-new-test" id="toc-rules-for-a-new-test" class="nav-link" data-scroll-target="#rules-for-a-new-test"><span class="header-section-number">18.11</span> Rules for a new test</a></li>
+  <li><a href="#running-the-stata-suites" id="toc-running-the-stata-suites" class="nav-link" data-scroll-target="#running-the-stata-suites"><span class="header-section-number">18.11</span> Running the Stata suites</a></li>
+  <li><a href="#rules-for-a-new-test" id="toc-rules-for-a-new-test" class="nav-link" data-scroll-target="#rules-for-a-new-test"><span class="header-section-number">18.12</span> Rules for a new test</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/testing.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -685,8 +686,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> coverage json <span class="at">-o</span> coverage.json <span class="kw">&amp;&amp;</span> <span class="ex">python</span> tools/coverage_gate.py coverage.json</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>R needs covr, and Python needs coverage.py. Tests that skip on your machine are not counted, so a local share can differ a little from CI’s.</p>
 </section>
-<section id="rules-for-a-new-test" class="level2" data-number="18.11">
-<h2 data-number="18.11" class="anchored" data-anchor-id="rules-for-a-new-test"><span class="header-section-number">18.11</span> Rules for a new test</h2>
+<section id="running-the-stata-suites" class="level2" data-number="18.11">
+<h2 data-number="18.11" class="anchored" data-anchor-id="running-the-stata-suites"><span class="header-section-number">18.11</span> Running the Stata suites</h2>
+<p>GitHub’s runners have no Stata licence, so the Stata suites run on a computer with Stata. One do-file runs them all, from the repository root:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">do</span> stata/qa/run_tests.<span class="kw">do</span>              <span class="co">// every suite; appends stata/qa/test_history.txt</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kw">do</span> stata/qa/run_tests.<span class="kw">do</span> dw_compare   <span class="co">// one suite; the history is not touched</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="kw">do</span> stata/qa/run_tests.<span class="kw">do</span> ERR          <span class="co">// the suites that hold checks of one family</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="kw">do</span> stata/qa/run_tests.<span class="kw">do</span> LIST         <span class="co">// the suites, what each asks, its checks</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Each check of a Stata suite begins with a comment line that names it, <code>FAMILY-NN</code>, and says what it asks: <code>* ERR-01. duplicated ids: r(459), the envelope, no file and no sidecar</code>. The family is the kind of question: <code>DET</code> for a pinned input that gives a pinned result, <code>ERR</code> for a refusal, <code>META</code> for the records about data, <code>XPLAT</code> for agreement with R and Python, and so on; <code>stata/qa/TESTING_GUIDE.md</code> has the table and the rules. Numbers run from 01 for each family inside a suite, a name is never reused, and a check written for a fixed bug has the tag <code>* REG-&lt;issue&gt;</code> on the line under its name. The runner stops before anything runs when a suite has no name, a name twice or an unknown family, and it reports the last name a failed suite reached.</p>
+<ul>
+<li>Each suite runs in a batch Stata of its own, so what one suite leaves behind cannot reach the next.</li>
+<li>The verdict comes from a result file that a wrapper writes after the suite, never from the log: a log echoes every line it reads, so “PASS” reaches it from a comment.</li>
+<li>A suite passes only with return code 0 and its last line, <code>global cert_suite_done 1</code>, reached. A suite that left no result file failed.</li>
+<li>A full run appends one stanza to <code>stata/qa/test_history.txt</code>: the date, the branch and commit, the toolkit’s version, Stata’s, the checks by family, and a line per suite. Red runs are recorded too, and the file is never edited.</li>
+</ul>
+<p>These are the rules <code>sh tools/certify</code> follows when it runs the same suites for the parity certificate (<a href="parity.html" class="quarto-xref"><span>Chapter 17</span></a>), which stays the gate of a release. The folder <code>stata/qa/</code> holds the guide (<code>TESTING_GUIDE.md</code>) and the protocol for a change and for a release (<code>test_protocol.md</code>).</p>
+</section>
+<section id="rules-for-a-new-test" class="level2" data-number="18.12">
+<h2 data-number="18.12" class="anchored" data-anchor-id="rules-for-a-new-test"><span class="header-section-number">18.12</span> Rules for a new test</h2>
 <ul>
 <li>Name it after what it checks, as a sentence: “a reviewer session cannot write to Z:”.</li>
 <li>Touch nothing outside a temporary folder: no real Teams folder, Z: drive, network or user configuration. Mock what the test cannot reach.</li>
