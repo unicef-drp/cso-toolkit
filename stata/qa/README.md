@@ -58,4 +58,5 @@ The runner starts the same Stata that runs it. To start another one:
 global cso_qa_stata "C:/Program Files/Stata18/StataMP-64.exe"
 ```
 
-or set the environment variable `STATA_EXE` before starting Stata.
+or set the environment variable `STATA_EXE` before starting Stata. The
+stanza then names that Stata by its file name.

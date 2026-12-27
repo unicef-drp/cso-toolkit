@@ -332,8 +332,13 @@ if "`target'" != "" {
 
 *-- the Stata that runs a suite ------------------------------------------------
 local exe `"$cso_qa_stata"'
-if `"`exe'"' == "" local exe : env STATA_EXE
+local exe_src "cso_qa_stata"
 if `"`exe'"' == "" {
+    local exe : env STATA_EXE
+    local exe_src "STATA_EXE"
+}
+if `"`exe'"' == "" {
+    local exe_src ""
     local ed "`c(edition_real)'"
     if "`ed'" == "" {
         local ed "IC"
@@ -348,6 +353,14 @@ if `"`exe'"' == "" {
     }
 }
 local exe = subinstr(`"`exe'"', "\", "/", .)
+* The Stata that runs the suites, for the stanza: this one, unless a setting
+* names another, which is then given by its file name (not its path, which
+* belongs to the machine) with the setting and this Stata.
+local stata_desc "`c(stata_version)' `c(edition_real)' (`c(os)')"
+if "`exe_src'" != "" {
+    mata: st_local("exe_name", pathbasename(st_local("exe")))
+    local stata_desc "`exe_name', set by `exe_src'; the runner: `stata_desc'"
+}
 capture confirm file `"`exe'"'
 if _rc {
     display as error `"run_tests.do: no Stata at `exe'"'
@@ -388,7 +401,7 @@ capture {
     mata: csoqa_line1("`gout'", "g2")
     if strlen(`"`g2'"') == 40 & strpos(`"`g2'"', " ") == 0 {
         local commit `"`g2'"'
-        shell git -C "`repo'" status --porcelain --untracked-files=no -- . ":(exclude)stata/qa/test_history.txt" > "`gout'" 2>&1
+        shell git -C "`repo'" status --porcelain -- . ":(exclude)stata/qa/test_history.txt" > "`gout'" 2>&1
         mata: csoqa_line1("`gout'", "g3")
         local dirty = cond(`"`g3'"' == "", "no", "yes")
     }
@@ -404,7 +417,7 @@ display as text "{hline 78}"
 display as text "  repository : `repo'"
 display as text "  toolkit    : `tkver'"
 display as text "  branch     : `branch'"
-display as text "  commit     : `commit'   changes in tracked files: `dirty'"
+display as text "  commit     : `commit'   changes not committed: `dirty'"
 display as text "  Stata      : `c(stata_version)' `c(edition_real)' (`c(os)')"
 display as text `"  runs with  : `exe'"'
 display as text "  started    : `start_date' `start_time'"
@@ -443,6 +456,15 @@ foreach f of local files {
     * never be read as this run's.
     capture erase "`result'"
     capture erase "`slog'"
+    * One that cannot be erased (locked, or read-only) would be read as this
+    * run's: the run stops instead, as the certificate's does.
+    foreach old in result slog {
+        capture confirm file "``old''"
+        if _rc == 0 {
+            display as error "the run before left a file that cannot be erased: ``old''"
+            exit 608
+        }
+    }
 
     * The wrapper. Its last three lines run whatever the suite did, and only
     * they write the result.
@@ -559,7 +581,7 @@ if "`target'" == "" {
         file write `hh' "Commit:    `commit'" _n
         file write `hh' "Dirty:     `dirty'" _n
         file write `hh' "Version:   `tkver'" _n
-        file write `hh' "Stata:     `c(stata_version)' `c(edition_real)' (`c(os)')" _n
+        file write `hh' "Stata:     `stata_desc'" _n
         file write `hh' "Suites:    `n_suite' run, `n_green' green, `n_red' red" _n
         file write `hh' "Checks:    `checks' of `n_ids_all'" _n
         file write `hh' "Families:  `fam_totals'" _n

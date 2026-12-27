@@ -32,7 +32,9 @@ and must keep doing it. Three things show that:
 3. Run the suite: `do stata/qa/run_tests.do <area>`.
 4. Run every suite: `do stata/qa/run_tests.do`. The result must be
    `GATE GREEN`.
-5. Commit the new stanza of `stata/qa/test_history.txt` with the change.
+5. Commit the new stanza of `stata/qa/test_history.txt` in the same pull
+   request, after the change: run step 4 on the committed change, so that
+   the stanza says `Dirty: no`.
 6. If the command exists in R and Python, change them in the same pull
    request, or register the gap in the parity case with its issue and reason.
 7. Record the parity certificate: `sh tools/certify --record`.

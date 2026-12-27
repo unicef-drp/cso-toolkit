@@ -186,8 +186,13 @@ Logs:      stata/qa/logs/test_<suite>.log
   Tests and their results are kept, not thrown away (Gould 2001).
 - **A run of one suite appends nothing.** It is not a record of the suites.
 - **`Commit` and `Dirty` say what was tested.** `Dirty: yes` means a tracked
-  file differed from the commit, so the stanza is not evidence about the
-  commit. The history file itself is left out of that question.
+  file differed from the commit, or a file git neither tracks nor ignores was
+  there (a new suite, say: the runner runs every `test_*.do` on disk), so the
+  stanza is not evidence about the commit. The history file itself is left
+  out of that question.
+- **`Stata` is the Stata that ran the suites.** When `cso_qa_stata` or
+  `STATA_EXE` names another one, the line gives its file name and the
+  setting, then the Stata that ran the runner.
 - **`Checks` counts the named checks** of the suites that passed, out of all
   that exist, and `Families` gives all of them by family. A total that falls
   between two runs means checks were removed: the table of retired names must
@@ -196,7 +201,8 @@ Logs:      stata/qa/logs/test_<suite>.log
   passed. It is the size of what ran, not a count of checks that passed one
   by one: a suite stops at its first failure, so a suite that passed ran to
   its end. A number that falls between two runs means assertions were removed.
-- **Commit the stanza** with the change it tested.
+- **Commit the stanza** in the pull request of the change it tested, after
+  that change is committed: a run of work not yet committed says `Dirty: yes`.
 
 ## What the runner does not do
 
