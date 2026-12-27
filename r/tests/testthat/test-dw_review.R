@@ -315,3 +315,45 @@ test_that("names that need quoting are written and read back", {
 	expect_identical(y$files[[1]]$reviewer, "d'arc: y")
 	expect_identical(y$files[[1]]$status, "same")
 })
+
+test_that("the hash is this save's, never a record an earlier save left", {
+	# Review of #575: with provenance = FALSE the record of the save before
+	# stays beside the file; it was read as this file's, so other data read
+	# as "same".
+	p <- local_review_project()
+	deposit(p, DF, "gn/a.csv")
+	save_as_reviewer(p, DF, "gn/a.csv", isid = KEYS)
+	expect_identical(review_of(p, "gn")$files[["a.csv"]]$status, "same")
+	save_as_reviewer(p, transform(DF, OBS_VALUE = OBS_VALUE + 1), "gn/a.csv", isid = KEYS, provenance = FALSE)
+	e <- review_of(p, "gn")$files[["a.csv"]]
+	expect_false(identical(e$status, "same"))
+	expect_identical(e$reviewed$sha256, sha(file.path(p$sandbox, "gn", "a.csv")))
+})
+
+test_that("with dw_autostage on, the rows are still compared", {
+	# Review of #575: dw_use() staged the deposit into the sandbox, where the
+	# file just written is, and the rows were never compared.
+	skip_if_not_installed("data.table")
+	skip_if_not_installed("dplyr")
+	p <- local_review_project()
+	local_state(dw_autostage = TRUE)
+	deposit(p, DF, "gn/a.csv")
+	save_as_reviewer(p, DF[c(3, 1, 2), ], "gn/a.csv", isid = KEYS)
+	e <- review_of(p, "gn")$files[["a.csv"]]
+	expect_identical(e$status, "same rows")
+	expect_identical(unlist(e$rows), c(added = 0L, removed = 0L, changed = 0L))
+})
+
+test_that("a .dta with the same rows: same rows, as in Stata", {
+	# Review of #575: a .dta holds the time it was written, so its bytes
+	# differ on every save; only its rows can say it reproduces.
+	skip_if_not_installed("haven")
+	skip_if_not_installed("data.table")
+	skip_if_not_installed("dplyr")
+	p <- local_review_project()
+	deposit(p, DF, "gn/a.dta")
+	save_as_reviewer(p, DF[c(3, 1, 2), ], "gn/a.dta", isid = KEYS)
+	y <- review_of(p, "gn")
+	expect_identical(y$files[["a.dta"]]$status, "same rows")
+	expect_identical(y$verdict, "reproduces")
+})

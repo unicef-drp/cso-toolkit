@@ -124,7 +124,8 @@ def _keys_of(x: Any) -> List[str]:
 
 
 def _check(path: Any, rows: Optional[int] = None,
-           isid: Optional[Sequence[str]] = None) -> Optional[Dict[str, Any]]:
+           isid: Optional[Sequence[str]] = None,
+           sha: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """Check the file a reviewer's ``dw_save()`` wrote against the deposit.
 
     ``None`` when there is nothing to check against (no canonical root for
@@ -138,8 +139,11 @@ def _check(path: Any, rows: Optional[int] = None,
         return None
     path = str(path)
     ref = target["ref"]
-    own = _side(path) or {}
-    cur_sha = _str(own.get("sha256")) or _sha256_file(path)
+    # The hash of the file just written: the one this save computed, else its
+    # bytes are read.  Never the record beside it, which an earlier save
+    # leaves in place when this one writes none (provenance=False, or a
+    # record that could not be written).
+    cur_sha = _str(sha) or _sha256_file(path)
     rec: Dict[str, Any] = {
         "folder": target["folder"], "key": target["key"], "root": target["root"],
         "canon_folder": target["canon_folder"], "status": "not deposited",
@@ -180,7 +184,9 @@ def _check(path: Any, rows: Optional[int] = None,
     ext = Path(path).suffix.lower().lstrip(".")
     compare_max = _state._get("dw_review_compare_max", _COMPARE_MAX)
     small = ref_there and max(os.path.getsize(path), os.path.getsize(ref)) <= compare_max
-    if keys and small and ext in ("csv", "tsv", "txt"):
+    # A .dta holds the time it was written, so two saves of the same data
+    # never have the same bytes: its rows are compared too, as in Stata.
+    if keys and small and ext in ("csv", "tsv", "txt", "dta"):
         from .dw_io import _read_csv, dw_compare, dw_use
 
         try:
@@ -189,8 +195,14 @@ def _check(path: Any, rows: Optional[int] = None,
                 # The file just written is read where it is, not through
                 # dw_use(): in reviewer mode dw_use() reads a sandbox path
                 # from the deposit.
-                cur = _read_csv(path, sep="," if ext == "csv" else "\t")
-                old = dw_use(ref, verify_z=False)
+                if ext == "dta":
+                    import pandas as pd
+                    cur = pd.read_stata(path)
+                else:
+                    cur = _read_csv(path, sep="," if ext == "csv" else "\t")
+                # stage=False: with dw_autostage on, dw_use() would stage
+                # the deposit into the sandbox, where the file just written is.
+                old = dw_use(ref, verify_z=False, stage=False)
                 s = dw_compare(cur, old, by=keys, label=os.path.basename(path))["summary"]
             got = {k: int(s[k].iloc[0]) for k in ("added", "removed", "changed")}
             # dw_compare() compares the columns the two have in common: a
@@ -251,7 +263,8 @@ def _dir() -> Optional[str]:
         return None
     x = x.strip()
     if re.match(r"^([A-Za-z]:|/|\\|~)", x):
-        return x
+        # A leading ~ is the user's folder, as R reads it.
+        return os.path.expanduser(x)
     root = _state._get("rootFolder")
     if not isinstance(root, (str, os.PathLike)) or not str(root):
         warnings.warn(
@@ -417,7 +430,8 @@ def _write(dir_: str, rec: Dict[str, Any]) -> Optional[str]:
     return file
 
 
-def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]]) -> Optional[Dict[str, Any]]:
+def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]],
+                sha: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """The reviewer's check of ``dw_save()``, with its line and its review file.
 
     Never stops: the file is written by the time this runs, and a check that
@@ -425,7 +439,7 @@ def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]]) -> Optional[Di
     """
     try:
         rows = len(x) if hasattr(x, "columns") and hasattr(x, "__len__") else None
-        rec = _check(path, rows=rows, isid=isid)
+        rec = _check(path, rows=rows, isid=isid, sha=sha)
         if rec is not None:
             # What reproduces is said like the rest of the session's
             # progress; what does not is said always.

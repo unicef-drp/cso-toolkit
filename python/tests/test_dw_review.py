@@ -346,3 +346,52 @@ def test_names_that_need_quoting_are_written_and_read_back(p, monkeypatch):
     assert e["producer"] == 'o"brien\\x'
     assert e["reviewer"] == "d'arc: y"
     assert e["status"] == "same"
+
+
+def test_the_hash_is_this_saves_never_a_record_an_earlier_save_left(p):
+    # Review of #575: with provenance=False the record of the save before
+    # stays beside the file; it was read as this file's, so other data read
+    # as "same".
+    p.deposit(DF, "gn/a.csv")
+    p.save(DF, "gn/a.csv", isid=KEYS)
+    assert p.of("gn")["files"]["a.csv"]["status"] == "same"
+    p.save(DF.assign(OBS_VALUE=DF["OBS_VALUE"] + 1), "gn/a.csv", isid=KEYS, provenance=False)
+    e = p.of("gn")["files"]["a.csv"]
+    assert e["status"] != "same"
+    assert e["reviewed"]["sha256"] == sha(p.sandbox / "gn" / "a.csv")
+
+
+def test_with_dw_autostage_on_the_rows_are_still_compared(p):
+    # Review of #575: dw_use() staged the deposit into the sandbox, where the
+    # file just written is, and the rows were never compared.
+    _state.configure(dw_autostage=True)
+    p.deposit(DF, "gn/a.csv")
+    p.save(DF.iloc[[2, 0, 1]], "gn/a.csv", isid=KEYS)
+    e = p.of("gn")["files"]["a.csv"]
+    assert e["status"] == "same rows"
+    assert e["rows"] == {"added": 0, "removed": 0, "changed": 0}
+
+
+def test_a_dta_with_the_same_rows_is_same_rows_as_in_stata(p):
+    # Review of #575: a .dta holds the time it was written, so its bytes
+    # differ on every save; only its rows can say it reproduces.
+    p.deposit(DF, "gn/a.dta")
+    p.save(DF.iloc[[2, 0, 1]], "gn/a.dta", isid=KEYS)
+    y = p.of("gn")
+    assert y["files"]["a.dta"]["status"] == "same rows"
+    assert y["verdict"] == "reproduces"
+
+
+def test_a_records_folder_under_the_home_folder_is_expanded(p, monkeypatch, tmp_path):
+    # Review of #575: "~/records" made a folder named "~" in the working
+    # directory; R reads it as the user's folder.
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.chdir(tmp_path)
+    _state.configure(dw_records_dir="~/records")
+    p.deposit(DF, "gn/a.csv")
+    p.save(DF, "gn/a.csv", isid=KEYS)
+    assert (home / "records" / "gn" / "review.yml").is_file()
+    assert not (tmp_path / "~").exists()

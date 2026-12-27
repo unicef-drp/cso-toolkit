@@ -881,7 +881,7 @@ def _write_provenance(
     vintage: Optional[str], metadata: Optional[Mapping[str, Any]],
     isid: Optional[Sequence[str]],
     lineage: Optional[Mapping[str, Any]] = None,
-) -> None:
+) -> Optional[str]:
     """Emit a ``.provenance.json`` sidecar alongside a saved file.
 
     ``lineage`` carries the multi-producer fields from
@@ -892,6 +892,7 @@ def _write_provenance(
     if isinstance(x, pd.DataFrame):
         schema = {"rows": int(len(x)), "cols": int(len(x.columns)),
                   "columns": list(x.columns)}
+    sha = _sha256_file(path)
     prov = {
         "path": path,
         "format": fmt,
@@ -899,7 +900,7 @@ def _write_provenance(
         "user": _current_user(),
         "dw_mode": _state._get("dw_mode"),
         "vintage": vintage,
-        "sha256": _sha256_file(path),
+        "sha256": sha,
         "isid": list(isid) if isid else None,
         "schema": schema,
     }
@@ -925,6 +926,8 @@ def _write_provenance(
             "(atomic types, lists of atomics, or dicts thereof).",
             stacklevel=2,
         )
+    # The hash, for the reviewer's check (dw_review.py).
+    return sha
 
 
 def dw_save(
@@ -1279,8 +1282,9 @@ def dw_save(
             "process (Excel locks .xlsx files), then retry."
         ) from exc
 
+    psha = None
     if provenance and fmt_dispatch not in ("",):
-        _write_provenance(path, x, fmt=fmt_dispatch,
+        psha = _write_provenance(path, x, fmt=fmt_dispatch,
                           vintage=vintage, metadata=metadata, isid=isid,
                           lineage=lineage)
 
@@ -1290,7 +1294,7 @@ def dw_save(
     if is_reviewer and not is_canon and review:
         from . import dw_review
 
-        dw_review._after_save(path, x, isid)
+        dw_review._after_save(path, x, isid, sha=psha)
 
     # --- v0.4.0 redundant mirror fan-out ---
     # Only producer-mode writes (and DBM-bootstrap canonical writes) fan

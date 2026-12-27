@@ -1446,8 +1446,9 @@ dw_save <- function(x,
 	}
 
 	# Provenance sidecar
+	prov_sha <- NULL
 	if (isTRUE(provenance) && !fmt_for_dispatch %in% c("rdata", "rda")) {
-		.write_provenance(path, x, fmt = fmt_for_dispatch,
+		prov_sha <- .write_provenance(path, x, fmt = fmt_for_dispatch,
 		 vintage = vintage, metadata = metadata, isid = isid,
 		 lineage = lineage)
 	}
@@ -1457,7 +1458,7 @@ dw_save <- function(x,
 	# the deposit itself. Never stops the save.
 	if (is_reviewer && !is_canon && isTRUE(review)) {
 		if (exists(".dw_review_after_save", mode = "function")) {
-			.dw_review_after_save(path, x, isid, v, d)
+			.dw_review_after_save(path, x, isid, v, d, sha = prov_sha)
 		} else if (!isTRUE(getOption("dw.review_missing_said"))) {
 			# A project that vendors dw_io.R without dw_review.R: say so once.
 			options(dw.review_missing_said = TRUE)
@@ -1724,6 +1725,8 @@ dw_save <- function(x,
 			), call. = FALSE)
 		}
 	)
+	# The hash, for the reviewer's check (dw_review.R).
+	invisible(sha)
 }
 
 # ============================================================================

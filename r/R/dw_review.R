@@ -82,6 +82,8 @@
 #' @param path The file just written, in the sandbox.
 #' @param rows Its rows, or `NA` when it is not a table.
 #' @param isid The key columns given to `dw_save()`, or `NULL`.
+#' @param sha The SHA-256 this save computed for the file, or `NULL`: the
+#'   file is then read to hash it.
 #' @return `NULL` when there is nothing to check against (no canonical root
 #'   for this path, or no `digest` package); else the record: `folder`,
 #'   `key`, `root`, `status`, `producer`, `reviewer`, `deposited` and
@@ -90,7 +92,7 @@
 #'   `removed`) when the two files do not have the same columns.
 #' @keywords internal
 #' @noRd
-.dw_review_check <- function(path, rows = NA_real_, isid = NULL, d = FALSE) {
+.dw_review_check <- function(path, rows = NA_real_, isid = NULL, d = FALSE, sha = NULL) {
 	target <- .dw_review_target(path)
 	if (is.null(target) || !requireNamespace("digest", quietly = TRUE)) return(NULL)
 	ref <- target$ref
@@ -101,8 +103,11 @@
 		if (!file.exists(f) || !requireNamespace("jsonlite", quietly = TRUE)) return(NULL)
 		tryCatch(jsonlite::read_json(f, simplifyVector = TRUE), error = function(e) NULL)
 	}
-	own <- side(path)
-	cur_sha <- .dw_review_str(own$sha256)
+	# The hash of the file just written: the one this save computed, else its
+	# bytes are read. Never the record beside it, which an earlier save leaves
+	# in place when this one writes none (provenance = FALSE, or a record that
+	# could not be written).
+	cur_sha <- .dw_review_str(sha)
 	if (is.na(cur_sha)) cur_sha <- .dw_sha256_file(path)
 	rec <- list(folder = target$folder, key = target$key, root = target$root, canon_folder = target$canon_folder,
 	            status = "not deposited", producer = NA_character_, reviewer = .dw_review_str(.dw_current_user()),
@@ -131,13 +136,18 @@
 	ext <- tolower(tools::file_ext(path))
 	small <- file.exists(ref) &&
 		max(file.size(path), file.size(ref)) <= getOption("dw.review_compare_max", 200 * 1024^2)
-	if (length(keys) && small && ext %in% c("csv", "tsv", "txt") &&
+	# A .dta holds the time it was written, so two saves of the same data never
+	# have the same bytes: its rows are compared too, as in Stata.
+	if (length(keys) && small && ext %in% c("csv", "tsv", "txt", "dta") &&
+	    (ext != "dta" || requireNamespace("haven", quietly = TRUE)) &&
 	    requireNamespace("data.table", quietly = TRUE) && requireNamespace("dplyr", quietly = TRUE)) {
 		s <- tryCatch(suppressWarnings(suppressMessages({
 			# The file just written is read where it is, not through dw_use(): in
 			# reviewer mode dw_use() reads a sandbox path from the deposit.
-			cur <- data.table::fread(path, showProgress = FALSE)
-			old <- dw_use(ref, verify_z = FALSE, verbose = FALSE, debug = FALSE)
+			cur <- if (identical(ext, "dta")) haven::read_dta(path) else data.table::fread(path, showProgress = FALSE)
+			# stage = FALSE: with dw_autostage on, dw_use() would stage the
+			# deposit into the sandbox, where the file just written is.
+			old <- dw_use(ref, verify_z = FALSE, stage = FALSE, verbose = FALSE, debug = FALSE)
 			# dw_compare() compares the columns the two have in common: a column
 			# that only one of them has is counted here.
 			c(as.list(dw_compare(cur, old, by = keys, label = basename(path), verbose = FALSE, debug = FALSE)$summary),
@@ -334,9 +344,9 @@
 #' fails is a warning, not a save undone.
 #' @keywords internal
 #' @noRd
-.dw_review_after_save <- function(path, x, isid, v, d) {
+.dw_review_after_save <- function(path, x, isid, v, d, sha = NULL) {
 	tryCatch({
-		rec <- .dw_review_check(path, rows = if (is.data.frame(x)) nrow(x) else NA_real_, isid = isid, d = d)
+		rec <- .dw_review_check(path, rows = if (is.data.frame(x)) nrow(x) else NA_real_, isid = isid, d = d, sha = sha)
 		if (!is.null(rec)) {
 			line <- .dw_review_line(rec)
 			# What reproduces is said like the rest of dw_save(); what does not is said always.
