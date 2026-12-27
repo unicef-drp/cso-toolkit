@@ -172,42 +172,80 @@ dw_aggregate_data_v2 <- function(data,
   weight_sym  <- rlang::sym(weight)
   by_syms     <- rlang::syms(by)
 
+  # Row-level helpers. They do not depend on the group, so they are made once.
   data_prep <- data %>%
     tidyr::drop_na(all_of(by)) %>%
-    dplyr::group_by(dplyr::across(dplyr::all_of(by))) %>%
+    dplyr::ungroup() %>%
+    dplyr::as_tibble() %>%
     dplyr::mutate(
-      .total_weight = sum(!!weight_sym, na.rm = TRUE),
       .weight_non_na = dplyr::if_else(!is.na(!!value_sym), !!weight_sym, 0),
-      .coverage_actual = dplyr::if_else(.total_weight > 0, sum(.weight_non_na, na.rm = TRUE) / .total_weight, 0),
-      .non_na_count = dplyr::if_else(!is.na(!!value_sym), 1L, 0L),
-      .total_count = dplyr::n(),
       .num_affected = dplyr::if_else(!is.na(!!value_sym), (as.numeric(!!value_sym) / 100) * !!weight_sym, NA_real_)
-    ) %>%
-    dplyr::ungroup()
-
-  aggregated_data <- data_prep %>%
-    dplyr::group_by(dplyr::across(dplyr::all_of(by))) %>%
-    dplyr::summarise(
-      Aggregate = dplyr::case_when(
-        method == "mean" ~ mean(as.numeric(!!value_sym), na.rm = TRUE),
-        method == "weighted_mean" ~ .cso_wmean(!!value_sym, !!weight_sym),
-        method == "sum" ~ (sum(as.numeric(!!value_sym), na.rm = TRUE) / sum(as.numeric(!!weight_sym), na.rm = TRUE)) * 100,
-        method == "total" ~ sum(as.numeric(!!value_sym), na.rm = TRUE),
-        method == "proportion" ~ {
-          datapop <- sum(.weight_non_na, na.rm = TRUE)
-          popaffected <- sum(.num_affected, na.rm = TRUE)
-          dplyr::if_else(datapop > 0, (popaffected / datapop) * 100, NA_real_)
-        }
-      ),
-      Pop_Covered = dplyr::if_else(sum(as.numeric(!!weight_sym), na.rm = TRUE) > 0,
-                                   sum(.weight_non_na, na.rm = TRUE) / sum(as.numeric(!!weight_sym), na.rm = TRUE), 0),
-      Country_Coverage = if (country_id %in% names(dplyr::pick(dplyr::everything()))) dplyr::n_distinct(dplyr::if_else(!is.na(!!value_sym), as.character(!!rlang::sym(country_id)), NA_character_), na.rm = TRUE) else dplyr::n(),
-      Total_Countries = if (country_id %in% names(dplyr::pick(dplyr::everything()))) dplyr::n_distinct(!!rlang::sym(country_id), na.rm = TRUE) else dplyr::n(),
-      Total_Population = sum(as.numeric(!!weight_sym), na.rm = TRUE),
-      Data_Population = sum(.weight_non_na, na.rm = TRUE),
-      Number_Affected = sum(.num_affected, na.rm = TRUE),
-      .groups = 'drop'
     )
+
+  # The groups. Each statistic is then one base-R call per group over the
+  # split column: the same sum(), mean() and weighted mean as before, in the
+  # same row order, so the results are unchanged; only the selected method and
+  # the requested columns are computed, and the country counts are vectorised.
+  # A grouped dplyr::summarise() evaluated every method for every group, which
+  # is slow when there are many groups.
+  grouped  <- dplyr::group_by(data_prep, dplyr::across(dplyr::all_of(by)))
+  keys     <- dplyr::group_keys(grouped)
+  gid      <- dplyr::group_indices(grouped)
+  n_groups <- nrow(keys)
+  group_f  <- structure(gid, levels = as.character(seq_len(n_groups)), class = "factor")
+  by_group <- function(x, fun) {
+    vapply(split(x, group_f), fun, numeric(1), na.rm = TRUE, USE.NAMES = FALSE)
+  }
+  value_raw  <- data_prep[[value]]
+  weight_raw <- data_prep[[weight]]
+  sum_value  <- function() by_group(as.numeric(value_raw), sum)
+  sum_weight <- by_group(as.numeric(weight_raw), sum)
+  need_non_na <- method == "proportion" || pop.coverage || total.population || !is.null(coverage_threshold)
+  sum_weight_non_na <- if (need_non_na) by_group(data_prep$.weight_non_na, sum) else NULL
+
+  aggregated_data <- keys
+  aggregated_data$Aggregate <- switch(
+    method,
+    mean = by_group(as.numeric(value_raw), mean),
+    weighted_mean = vapply(split(seq_along(gid), group_f),
+                           function(i) .cso_wmean(value_raw[i], weight_raw[i]),
+                           numeric(1), USE.NAMES = FALSE),
+    sum = (sum_value() / sum_weight) * 100,
+    total = sum_value(),
+    proportion = dplyr::if_else(sum_weight_non_na > 0,
+                                (by_group(data_prep$.num_affected, sum) / sum_weight_non_na) * 100,
+                                NA_real_)
+  )
+  if (pop.coverage || !is.null(coverage_threshold)) {
+    aggregated_data$Pop_Covered <- dplyr::if_else(sum_weight > 0, sum_weight_non_na / sum_weight, 0)
+  }
+  if (country.coverage) {
+    # As in a grouped summarise, a `country_id` that is one of the `by`
+    # columns does not count as a country column: rows are counted instead.
+    if (country_id %in% setdiff(names(data_prep), by)) {
+      ids <- data_prep[[country_id]]
+      distinct_by_group <- function(codes, keep) {
+        keep <- keep & !is.na(codes)
+        pair <- (as.numeric(gid[keep]) - 1) * (max(c(codes, 0L), na.rm = TRUE) + 1) + codes[keep]
+        tabulate(gid[keep][!duplicated(pair)], nbins = n_groups)
+      }
+      ids_chr <- as.character(ids)
+      aggregated_data$Country_Coverage <- distinct_by_group(match(ids_chr, unique(ids_chr[!is.na(ids_chr)])),
+                                                            !is.na(value_raw))
+      aggregated_data$Total_Countries  <- distinct_by_group(match(ids, unique(ids[!is.na(ids)])),
+                                                            rep(TRUE, length(gid)))
+    } else {
+      aggregated_data$Country_Coverage <- tabulate(gid, nbins = n_groups)
+      aggregated_data$Total_Countries  <- aggregated_data$Country_Coverage
+    }
+  }
+  if (total.population) {
+    aggregated_data$Total_Population <- sum_weight
+    aggregated_data$Data_Population  <- sum_weight_non_na
+  }
+  if (number.affected && method == "proportion") {
+    aggregated_data$Number_Affected <- by_group(data_prep$.num_affected, sum)
+  }
 
   if (!is.null(coverage_threshold)) {
     aggregated_data <- aggregated_data %>%
