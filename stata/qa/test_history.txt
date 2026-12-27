@@ -206,3 +206,46 @@ Asserts:   1191
 Result:    GATE GREEN
 Logs:      stata/qa/logs/test_<suite>.log
 ==============================================================================
+
+==============================================================================
+Test Run:  27 Dec 2026
+Started:   01:15:45
+Ended:     01:24:58
+Duration:  9m 13s
+Branch:    chore/land-stack-575-576-579
+Commit:    c5f33f9d33a7afb3ddcd438e0d8138446c69ec27
+Dirty:     no
+Version:   0.19.4
+Stata:     17 MP (Windows)
+Suites:    25 run, 25 green, 0 red
+Checks:    338 of 338
+Families:  ENV 4, SMOKE 4, DET 86, REGR 1, ERR 98, EDGE 32, DATA 6, TRANS 6, META 35, DISC 2, SYNC 9, INT 8, DOC 42, XPLAT 5
+Asserts:   1195
+  - collab_guards              passed      14 checks   87 asserts    61s
+  - config_user_block          passed      9 checks    20 asserts    7s
+  - cso_toolkit_vendoring      passed      10 checks   43 asserts    55s
+  - dw_api_cache               passed      5 checks    22 asserts    7s
+  - dw_api_fetch_publish       passed      10 checks   54 asserts    8s
+  - dw_compare                 passed      20 checks   70 asserts    5s
+  - dw_compare_report          passed      17 checks   33 asserts    4s
+  - dw_deposit                 passed      8 checks    37 asserts    32s
+  - dw_map_drive               passed      3 checks    7 asserts     3s
+  - dw_provenance              passed      7 checks    75 asserts    10s
+  - dw_require_no_api          passed      4 checks    13 asserts    3s
+  - dw_review                  passed      9 checks    40 asserts    41s
+  - dw_review_reports          passed      8 checks    49 asserts    6s
+  - dw_run                     passed      89 checks   179 asserts   106s
+  - dw_save_contract           passed      10 checks   25 asserts    12s
+  - dw_set_collaboration       passed      5 checks    28 asserts    7s
+  - dw_use_guards              passed      15 checks   41 asserts    4s
+  - examples                   passed      38 checks   76 asserts    54s
+  - indent_guard               passed      1 checks    4 asserts     3s
+  - native_helpers             passed      6 checks    126 asserts   47s
+  - project_scaffold           passed      15 checks   59 asserts    31s
+  - reviewer_guard             passed      9 checks    2 asserts     4s
+  - stata_aggregation          passed      12 checks   48 asserts    16s
+  - stata_core                 passed      13 checks   53 asserts    10s
+  - use_cases                  passed      1 checks    4 asserts     15s
+Result:    GATE GREEN
+Logs:      stata/qa/logs/test_<suite>.log
+==============================================================================
