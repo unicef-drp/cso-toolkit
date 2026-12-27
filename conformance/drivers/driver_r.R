@@ -1871,7 +1871,7 @@ cases <- list(
 		d <- file.path(work, id)
 		unlink(d, recursive = TRUE)
 		dep <- file.path(d, "deposit"); sb <- file.path(d, "sandbox"); rec <- file.path(d, "records")
-		for (r in c(file.path(dep, "gn", "sub"), sb)) dir.create(r, recursive = TRUE, showWarnings = FALSE)
+		for (r in c(file.path(dep, "gn", c("sub", "v2")), sb)) dir.create(r, recursive = TRUE, showWarnings = FALSE)
 		set_state(dw_mode = "reviewer", teamsWrkData = sb, teamsWrkDataCanonical = dep, dw_records_dir = rec)
 		on.exit({
 			set_state(teamsWrkData = NULL, teamsWrkDataCanonical = NULL, dw_records_dir = NULL)
@@ -1899,8 +1899,16 @@ cases <- list(
 		put("rows.csv", c(head, "CCC,2020,3.5", "AAA,2020,1.5", "BBB,2020,2.5")); record("rows.csv")
 		put("diff.csv", c(head, "AAA,2020,1.5", "BBB,2020,9", "DDD,2020,4.5")); record("diff.csv")
 		put("cols.csv", c(paste0(head, ",NOTE"), "AAA,2020,1.5,x", "BBB,2020,2.5,y", "CCC,2020,3.5,z")); record("cols.csv")
-		put("sub/later.csv", c(head, "AAA,2020,1.5")); record("sub/later.csv", 1L)
-		for (f in c("same.csv", "norecord.csv", "rows.csv", "diff.csv", "cols.csv", "new.csv")) save(f)
+		# Deposited and not rerun: one beside the files rerun, one in the part v2
+		# that the review covers, and one in the part sub that it does not.
+		for (f in c("later.csv", "v2/old.csv", "sub/later.csv", "gone.csv")) {
+			put(f, c(head, "AAA,2020,1.5")); record(f, 1L)
+		}
+		# A file rerun and then gone from the sandbox (an output renamed): its
+		# entry is dropped, and gone.csv is listed as not rerun.
+		save("gone.csv")
+		unlink(file.path(sb, "gn", "gone.csv"))
+		for (f in c("same.csv", "norecord.csv", "rows.csv", "diff.csv", "cols.csv", "new.csv", "v2/new.csv")) save(f)
 		# A deposited file without a record, too large to hash here: not checked.
 		old <- options(dw.review_hash_max = 0)
 		save("toobig.csv")

@@ -29,7 +29,11 @@
 # it. The file holds no date and no path, so a
 # rerun with the same result leaves it byte for byte as it was. It names the
 # producer (from the deposit's record) and the reviewer (the user of the
-# session) of each file.
+# session) of each file. It covers the parts of the folder its entries are in
+# (a vintage's subfolder, or `.` for the folder's own files): the deposited
+# files of those parts that were not rerun are listed (`not_rerun`), and the
+# deposit's other parts too (`not_covered`). An entry stays while its file is
+# in the sandbox.
 #
 # The same check and the same file in Python (dw_review.py) and Stata
 # (_dw_review.ado); parity case review_file.
@@ -42,8 +46,9 @@
 #' @return `NULL` when `path` is not under a sandbox root that has a canonical
 #'   root of its own; else a list: `ref` (the deposited path), `root`
 #'   (`"wrk"` or `"raw"`), `canon_root` (the canonical root), `canon_folder`,
-#'   `folder` (the first folder under the root, or `"_root"`) and `key` (the
-#'   path under that folder).
+#'   `sandbox_folder` (the same folder in the sandbox), `folder` (the first
+#'   folder under the root, or `"_root"`) and `key` (the path under that
+#'   folder).
 #' @keywords internal
 #' @noRd
 .dw_review_target <- function(path) {
@@ -61,6 +66,7 @@
 		one <- length(parts) == 1L
 		return(list(ref = file.path(cn, rel), root = root, canon_root = cn,
 		            canon_folder = if (one) cn else file.path(cn, parts[1]),
+		            sandbox_folder = if (one) ln else file.path(ln, parts[1]),
 		            folder = if (one) "_root" else parts[1],
 		            key = if (one) rel else paste(parts[-1], collapse = "/")))
 	}
@@ -113,9 +119,10 @@
 	# could not be written).
 	cur_sha <- .dw_review_str(sha)
 	if (is.na(cur_sha)) cur_sha <- .dw_sha256_file(path)
-	# `why` and `canon_root` are for the line dw_save() says; the review file
-	# does not keep them.
+	# `why` and `canon_root` are for the line dw_save() says, and
+	# `sandbox_folder` for the review file's entries; the file keeps none of them.
 	rec <- list(folder = target$folder, key = target$key, root = target$root, canon_folder = target$canon_folder,
+	            sandbox_folder = target$sandbox_folder,
 	            canon_root = target$canon_root, status = "not deposited", why = NA_character_,
 	            producer = NA_character_, reviewer = .dw_review_str(.dw_current_user()),
 	            deposited = list(sha256 = NA_character_, rows = NA_real_),
@@ -249,11 +256,33 @@
 	if (is.null(x) || is.na(x)) "null" else format(x, scientific = FALSE, trim = TRUE)
 }
 
+#' The part of a folder each file is in
+#'
+#' A file's first subfolder (a vintage, as `dw_resolve_path()` writes one:
+#' `<sector>/<vintage>/<name>`), or `"."` for a file directly in the folder.
+#' @param key Character. Paths under the folder, with `/`.
+#' @keywords internal
+#' @noRd
+.dw_review_part <- function(key) {
+	part <- sub("/.*$", "", key)
+	part[!grepl("/", key, fixed = TRUE)] <- "."
+	part
+}
+
+#' A list of a review file, `name: []` or one quoted item a line
+#' @keywords internal
+#' @noRd
+.dw_review_list <- function(name, x) {
+	if (!length(x)) return(paste0(name, ": []"))
+	c(paste0(name, ":"), sprintf("  - %s", vapply(sort(x, method = "radix"), .dw_review_q, "")))
+}
+
 #' The verdict of a review file's entries
 #'
 #' `differs` when a file differs; else `incomplete` when a file could not be
-#' confirmed (not deposited, not checked) or a deposited file was not rerun;
-#' else `reproduces`.
+#' confirmed (not deposited, not checked) or a deposited file of a part the
+#' review covers was not rerun; else `reproduces`. The parts it does not
+#' cover are listed apart (`not_covered`), and do not change the verdict.
 #' @keywords internal
 #' @noRd
 .dw_review_verdict <- function(statuses, n_not_rerun) {
@@ -271,17 +300,22 @@
 #' @param files Named list of entries, each `status`, `producer`,
 #'   `reviewer`, `deposited`, `reviewed`, when compared `rows`, and, when
 #'   the columns differ, `columns`.
-#' @param not_rerun Character. Deposited files with a provenance record
-#'   that have no entry.
+#' @param not_rerun Character. Deposited files with a provenance record, in
+#'   a part the review covers, that have no entry.
+#' @param covers Character. The parts of the folder the entries are in
+#'   ([.dw_review_part()]).
+#' @param not_covered Character. The deposit's other parts: those that hold
+#'   a file with a provenance record and no entry's file.
 #' @keywords internal
 #' @noRd
-.dw_review_lines <- function(folder, files, not_rerun) {
+.dw_review_lines <- function(folder, files, not_rerun, covers = character(0), not_covered = character(0)) {
 	keys <- sort(names(files), method = "radix")
-	not_rerun <- sort(not_rerun, method = "radix")
 	statuses <- vapply(files[keys], function(f) f$status, "")
 	out <- c(sprintf("# Review of %s: does a reviewer's run give the deposited files?", folder),
 	         "# Written by dw_save() in reviewer mode, one entry per file it wrote. Do not edit.",
 	         paste("verdict:", .dw_review_verdict(statuses, length(not_rerun))),
+	         .dw_review_list("covers", covers),
+	         .dw_review_list("not_covered", not_covered),
 	         if (length(keys)) "files:" else "files: {}")
 	for (k in keys) {
 		f <- files[[k]]
@@ -297,7 +331,7 @@
 			if (!is.null(f$columns)) sprintf("    columns: {added: %s, removed: %s}",
 			                                 .dw_review_n(f$columns$added), .dw_review_n(f$columns$removed)))
 	}
-	c(out, if (length(not_rerun)) c("not_rerun:", sprintf("  - %s", vapply(not_rerun, .dw_review_q, ""))) else "not_rerun: []")
+	c(out, .dw_review_list("not_rerun", not_rerun))
 }
 
 #' The entries of a review file that is there, as `.dw_review_lines()` takes them
@@ -328,20 +362,34 @@
 
 #' Put a check into its folder's review file
 #'
-#' The entry of the file replaces the one that was there; the other entries
-#' stay. The deposited files of the folder that have a provenance record and
-#' no entry are listed as not rerun, so a run of some of a folder's files
-#' cannot read as a review of all of them.
+#' The entry of the file replaces the one that was there. Another entry
+#' stays while its file is in the sandbox; one whose file is gone (an output
+#' renamed or removed) is dropped, and said, since it no longer describes
+#' what the run writes.
+#'
+#' The review covers the parts of the folder its entries are in (a
+#' vintage's subfolder, or `.` for the folder's own files): `covers`. A
+#' deposited file of a covered part that has a provenance record and no
+#' entry is listed as not rerun, so a run of some of a part's files cannot
+#' read as a review of all of them; the deposit's other parts are listed as
+#' `not_covered`, so a review of one vintage cannot read as a review of the
+#' folder. A dropped entry's deposited file is listed again in one of the two.
 #' @param dir The folder for review files.
 #' @param rec A record of [.dw_review_check()].
+#' @param v Logical. Say the entries dropped.
 #' @return The review file's path, invisibly; `NULL` when the record is not
 #'   of the working data, which is all the review files cover.
 #' @keywords internal
 #' @noRd
-.dw_review_write <- function(dir, rec) {
+.dw_review_write <- function(dir, rec, v = FALSE) {
 	if (!identical(rec$root, "wrk")) return(invisible(NULL))
 	file <- file.path(dir, rec$folder, "review.yml")
 	files <- .dw_review_read(file)
+	had <- as.character(names(files))
+	gone <- sort(setdiff(had[!file.exists(file.path(rec$sandbox_folder, had))], rec$key), method = "radix")
+	files[gone] <- NULL
+	for (k in gone) .dw_msg("dw_save", sprintf("review: %s is no longer in the sandbox, so its entry in the review file is dropped",
+	                                           if (identical(rec$folder, "_root")) k else paste(rec$folder, k, sep = "/")), v = v)
 	files[[rec$key]] <- rec[c("status", "producer", "reviewer", "deposited", "reviewed", "rows", "columns")]
 	deposited <- character(0)
 	if (dir.exists(rec$canon_folder)) {
@@ -350,7 +398,10 @@
 		                   recursive = !identical(rec$folder, "_root"))
 		deposited <- sub("[.]provenance[.]json$", "", side)
 	}
-	lines <- .dw_review_lines(rec$folder, files, setdiff(deposited, names(files)))
+	covers <- unique(.dw_review_part(names(files)))
+	in_part <- .dw_review_part(deposited) %in% covers
+	lines <- .dw_review_lines(rec$folder, files, setdiff(deposited[in_part], names(files)), covers,
+	                          unique(.dw_review_part(deposited[!in_part])))
 	old <- if (file.exists(file)) tryCatch(readLines(file, encoding = "UTF-8", warn = FALSE), error = function(e) NULL) else NULL
 	if (!identical(old, lines)) {
 		dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
@@ -377,7 +428,7 @@
 			else if (exists(".dw_log_lines", mode = "function")) .dw_log_lines("dw_save", line)
 			else .dw_msg("dw_save", line, v = TRUE)
 			dir <- .dw_records_dir()
-			if (!is.null(dir)) .dw_review_write(dir, rec)
+			if (!is.null(dir)) .dw_review_write(dir, rec, v = v)
 		}
 		invisible(rec)
 	}, error = function(e) {

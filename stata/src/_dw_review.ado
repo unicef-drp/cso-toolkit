@@ -35,7 +35,11 @@
 * the working data, one entry per file. The file holds no date and no
 * path, so a rerun with the same result leaves it byte for byte as it was.
 * It names the producer (from the deposit's record) and the reviewer (the
-* user of the session) of each file.
+* user of the session) of each file. It covers the parts of the folder its
+* entries are in (a vintage's subfolder, or . for the folder's own files):
+* the deposited files of those parts that were not rerun are listed
+* (not_rerun), and the deposit's other parts too (not_covered). An entry
+* stays while its file is in the sandbox.
 *
 *   _dw_review , path(<file written>) rows(<#>) [isid(<names>) sha(<hex>)
 *                user(<name>) fmt(dta|csv|tsv|csv.gz|tsv.gz)]
@@ -94,15 +98,19 @@ program define _dw_review, rclass
     }
     if !`found' exit
     local k = strpos(`"`rel'"', "/")
+    * The folder in the deposit and in the sandbox (for the review file's
+    * entries, whose files must still be there).
     if `k' == 0 {
         local folder "_root"
         local key `"`rel'"'
         local canon_folder `"`cn'"'
+        local sbfolder `"`ln'"'
     }
     else {
         local folder = substr(`"`rel'"', 1, `k' - 1)
         local key = substr(`"`rel'"', `k' + 1, .)
         local canon_folder `"`cn'/`folder'"'
+        local sbfolder `"`ln'/`folder'"'
     }
     local ref `"`cn'/`rel'"'
     local file = cond("`folder'" == "_root", `"`key'"', `"`folder'/`key'"')
@@ -310,9 +318,10 @@ program define _dw_review, rclass
         }
     }
     if `"`rdir'"' != "" & "`which'" == "wrk" {
-        * The deposited files of the folder that have a record: those with
-        * no entry are listed as not rerun, so a run of some of a folder's
-        * files cannot read as a review of all of them.
+        * The deposited files of the folder that have a record: those of a
+        * part the review covers with no entry are listed as not rerun, so
+        * a run of some of a part's files cannot read as a review of all of
+        * them; the other parts are listed as not covered.
         quietly _dw_files list `"`canon_folder'"', pattern("[.]provenance[.]json$")
         local deplist `"`r(files)'"'
         quietly _dw_files mkdir `"`rdir'/`folder'"'
@@ -338,6 +347,8 @@ capture mata: mata drop _dw_review_write()
 capture mata: mata drop _dw_review_q()
 capture mata: mata drop _dw_review_unq()
 capture mata: mata drop _dw_review_n()
+capture mata: mata drop _dw_review_part()
+capture mata: mata drop _dw_review_list()
 
 mata:
 
@@ -371,16 +382,41 @@ string scalar _dw_review_n(string scalar s)
     return(s == "" ? "null" : s)
 }
 
+/* The part of a folder a file is in: its first subfolder (a vintage, as
+   <sector>/<vintage>/<name>), or "." for a file directly in the folder. */
+string scalar _dw_review_part(string scalar k)
+{
+    real scalar p
+    p = strpos(k, "/")
+    return(p ? substr(k, 1, p - 1) : ".")
+}
+
+/* A list of a review file: name: [], or one quoted item a line. */
+string colvector _dw_review_list(string scalar name, string colvector x)
+{
+    string colvector out
+    real scalar i
+    if (!rows(x)) return(name + ": []")
+    out = name + ":"
+    for (i = 1; i <= rows(x); i++) out = out \ "  - " + _dw_review_q(x[i])
+    return(out)
+}
+
 /* Put the check into its folder's review file. The entry of the file
-   replaces the one that was there; the other entries stay. Written by
+   replaces the one that was there; another entry stays while its file is
+   in the sandbox, and one whose file is gone (an output renamed or
+   removed) is dropped, and said. The review covers the parts of the
+   folder its entries are in; a deposited file of a covered part with no
+   entry is not rerun, and the deposit's other parts are not covered, so a
+   review of one vintage cannot read as a review of the folder. Written by
    hand so that the file is the same bytes whatever wrote it: keys in byte
    order, every string in double quotes, LF line ends. An entry of the old
    file that does not have this format's fields is dropped: the file is
    rewritten from what can be read. Reads the caller's locals. */
 void _dw_review_write()
 {
-    string scalar file, folder, key, ln, t, k, verdict, suffix, tmp, q1, q2
-    string colvector L, keys, dep, out, nr
+    string scalar file, folder, key, ln, t, k, verdict, suffix, tmp, q1, q2, sbf
+    string colvector L, keys, dep, out, nr, cov, ncov
     string rowvector e, tok
     transmorphic A
     real scalar i, j, infiles, fh, differs, unsure, rc
@@ -444,6 +480,22 @@ void _dw_review_write()
         if (!anyof(("same", "same rows", "differs", "not deposited", "not checked"), e[1])) asarray_remove(A, keys[i])
     }
 
+    /* An entry whose file is no longer in the sandbox (an output renamed
+       or removed) is dropped, and said like the rest of dw_save: it no
+       longer describes what the run writes. */
+    sbf = st_local("sbfolder")
+    keys = asarray_keys(A)
+    if (rows(keys)) keys = sort(keys, 1)
+    for (i = 1; i <= rows(keys); i++) {
+        if (keys[i] == st_local("key") | fileexists(sbf + "/" + keys[i])) continue
+        asarray_remove(A, keys[i])
+        if (st_local("verbose") == "1") {
+            displayas("txt")
+            printf("{pstd}dw_save: review: %s is no longer in the sandbox, so its entry in the review file is dropped{p_end}\n",
+                   (folder == "_root" ? keys[i] : folder + "/" + keys[i]))
+        }
+    }
+
     /* This check. */
     e = J(1, 12, "")
     e[1] = st_local("status")
@@ -465,11 +517,21 @@ void _dw_review_write()
     asarray(A, st_local("key"), e)
     keys = sort(asarray_keys(A), 1)
 
-    /* The deposited files with a record and no entry. Under its own
-       folder; for a file at the root, the root's own files only. */
+    /* The parts of the folder the entries are in. */
+    cov = J(0, 1, "")
+    for (i = 1; i <= rows(keys); i++) {
+        t = _dw_review_part(keys[i])
+        if (!anyof(cov, t)) cov = cov \ t
+    }
+    cov = sort(cov, 1)
+
+    /* The deposited files with a record: those of a covered part with no
+       entry, and the other parts. Under its own folder; for a file at the
+       root, the root's own files only. */
     suffix = ".provenance.json"
     tok = tokens(st_local("deplist"))
     dep = J(0, 1, "")
+    ncov = J(0, 1, "")
     for (j = 1; j <= cols(tok); j++) {
         k = tok[j]
         if (substr(k, 1, 1) == char(34) & strlen(k) >= 2) k = substr(k, 2, strlen(k) - 2)
@@ -478,13 +540,19 @@ void _dw_review_write()
         if (folder == "_root" & strpos(k, "/")) continue
         /* A name that starts with a dot is left out, as R and Python leave it out. */
         if (substr(k, 1, 1) == "." | strpos(k, "/.")) continue
-        if (!asarray_contains(A, k)) dep = dep \ k
+        t = _dw_review_part(k)
+        if (anyof(cov, t)) {
+            if (!asarray_contains(A, k)) dep = dep \ k
+        }
+        else if (!anyof(ncov, t)) ncov = ncov \ t
     }
     nr = (rows(dep) ? sort(dep, 1) : dep)
+    if (rows(ncov)) ncov = sort(ncov, 1)
 
     /* The verdict: differs when a file differs; else incomplete when a
-       file could not be confirmed or a deposited file was not rerun;
-       else reproduces. */
+       file could not be confirmed or a deposited file of a covered part
+       was not rerun; else reproduces. The parts not covered are listed
+       apart, and do not change it. */
     differs = 0
     unsure = (rows(nr) > 0)
     for (i = 1; i <= rows(keys); i++) {
@@ -497,6 +565,8 @@ void _dw_review_write()
     out = "# Review of " + folder + ": does a reviewer's run give the deposited files?" \
           "# Written by dw_save() in reviewer mode, one entry per file it wrote. Do not edit." \
           "verdict: " + verdict \
+          _dw_review_list("covers", cov) \
+          _dw_review_list("not_covered", ncov) \
           "files:"
     for (i = 1; i <= rows(keys); i++) {
         e = asarray(A, keys[i])
@@ -514,11 +584,7 @@ void _dw_review_write()
             out = out \ "    columns: {added: " + e[11] + ", removed: " + e[12] + "}"
         }
     }
-    if (rows(nr)) {
-        out = out \ "not_rerun:"
-        for (i = 1; i <= rows(nr); i++) out = out \ "  - " + _dw_review_q(nr[i])
-    }
-    else out = out \ "not_rerun: []"
+    out = out \ _dw_review_list("not_rerun", nr)
 
     /* A rerun with the same result leaves the file as it was. */
     for (i = 1; i <= rows(L); i++) L[i] = subinstr(L[i], char(13), "")

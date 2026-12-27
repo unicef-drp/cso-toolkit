@@ -104,6 +104,9 @@ def test_same_file_names_the_producer_and_the_reviewer(p):
         "# Review of gn: does a reviewer's run give the deposited files?",
         "# Written by dw_save() in reviewer mode, one entry per file it wrote. Do not edit.",
         "verdict: reproduces",
+        "covers:",
+        '  - "."',
+        "not_covered: []",
         "files:",
         '  "a.csv":',
         "    status: same",
@@ -184,14 +187,18 @@ def test_same_rows_and_differs_with_the_counts(p, capsys):
 
 def test_not_deposited_and_deposited_files_that_were_not_rerun(p):
     p.deposit(DF, "gn/a.csv")
+    p.deposit(DF, "gn/b.csv")
     p.deposit(DF, "gn/sub/b.csv")
     p.deposit(DF, "other/c.csv")
 
-    # only a.csv is rerun: sub/b.csv is deposited and was not; other/ is another folder
+    # only a.csv is rerun: b.csv is deposited beside it and was not; sub/ is a
+    # part of the folder the review does not cover; other/ is another folder
     p.save(DF, "gn/a.csv", isid=KEYS)
     y = p.of("gn")
     assert y["verdict"] == "incomplete"
-    assert y["not_rerun"] == ["sub/b.csv"]
+    assert y["covers"] == ["."]
+    assert y["not_rerun"] == ["b.csv"]
+    assert y["not_covered"] == ["sub"]
     assert not (p.review / "other" / "review.yml").exists()
 
     # a new file, never deposited
@@ -206,10 +213,13 @@ def test_not_deposited_and_deposited_files_that_were_not_rerun(p):
     assert e["reviewed"]["rows"] == 3
 
     # the rest rerun: still incomplete, because new.csv has nothing to be compared with
+    p.save(DF, "gn/b.csv", isid=KEYS)
     p.save(DF, "gn/sub/b.csv", isid=KEYS)
     y = p.of("gn")
     assert y["not_rerun"] == []
-    assert list(y["files"]) == ["a.csv", "new.csv", "sub/b.csv"]
+    assert y["covers"] == [".", "sub"]
+    assert y["not_covered"] == []
+    assert list(y["files"]) == ["a.csv", "b.csv", "new.csv", "sub/b.csv"]
     assert y["verdict"] == "incomplete"
 
     # once it is deposited, the folder reproduces
@@ -452,3 +462,83 @@ def test_a_review_file_that_cannot_be_written_warns_and_the_save_stands(p):
         p.save(DF, "gn/a.csv", isid=KEYS)
     assert (p.sandbox / "gn" / "a.csv").exists()
     assert (p.review / "gn" / "review.yml").is_dir()
+
+
+def test_a_review_of_one_vintage_covers_it_and_can_reproduce(p):
+    """#580: the deposit's other vintages are listed as not covered."""
+    for v in ("2025Q1", "2025Q2"):
+        for f in ("a.csv", "b.csv"):
+            p.deposit(DF, f"gn/{v}/{f}")
+
+    # 2025Q2 rerun in part: its b.csv was not rerun; 2025Q1 is not covered
+    p.save(DF, "gn/2025Q2/a.csv", isid=KEYS)
+    y = p.of("gn")
+    assert y["verdict"] == "incomplete"
+    assert y["covers"] == ["2025Q2"]
+    assert y["not_rerun"] == ["2025Q2/b.csv"]
+    assert y["not_covered"] == ["2025Q1"]
+
+    # 2025Q2 rerun in full: it reproduces, and the file says 2025Q1 was not reviewed
+    p.save(DF, "gn/2025Q2/b.csv", isid=KEYS)
+    y = p.of("gn")
+    assert y["verdict"] == "reproduces"
+    assert y["not_rerun"] == []
+    assert y["not_covered"] == ["2025Q1"]
+
+    # one file of 2025Q1 rerun: that vintage is covered now, and its other file was not rerun
+    p.save(DF, "gn/2025Q1/a.csv", isid=KEYS)
+    y = p.of("gn")
+    assert y["verdict"] == "incomplete"
+    assert y["covers"] == ["2025Q1", "2025Q2"]
+    assert y["not_rerun"] == ["2025Q1/b.csv"]
+    assert y["not_covered"] == []
+
+    # a file directly in the folder is in a part of its own, "."
+    p.deposit(DF, "gn/top.csv")
+    p.save(DF, "gn/2025Q1/b.csv", isid=KEYS)
+    y = p.of("gn")
+    assert y["verdict"] == "reproduces"
+    assert y["not_covered"] == ["."]
+    p.save(DF, "gn/top.csv", isid=KEYS)
+    y = p.of("gn")
+    assert y["covers"] == [".", "2025Q1", "2025Q2"]
+    assert y["not_covered"] == []
+    assert y["verdict"] == "reproduces"
+
+
+def test_an_entry_whose_file_left_the_sandbox_is_dropped_and_said(p, capsys):
+    """#580: its deposited file is listed again, as not rerun or not covered."""
+    p.deposit(DF, "gn/a.csv")
+    p.deposit(DF, "gn/old.csv")
+    p.deposit(DF, "gn/2025Q1/c.csv")
+    p.save(DF, "gn/a.csv", isid=KEYS)
+    p.save(DF.iloc[:2], "gn/old.csv", isid=KEYS)
+    p.save(DF, "gn/2025Q1/c.csv", isid=KEYS)
+    assert p.of("gn")["verdict"] == "differs"
+
+    # an output renamed: old.csv and 2025Q1/c.csv leave the sandbox, new.csv is written
+    for f in ("old.csv", "2025Q1/c.csv"):
+        (p.sandbox / "gn" / f).unlink()
+    _state.configure(dw_verbose=True)
+    capsys.readouterr()
+    p.save(DF, "gn/new.csv", isid=KEYS)
+    out = capsys.readouterr().out
+    assert ("review: gn/2025Q1/c.csv is no longer in the sandbox, so its entry in the review file "
+            "is dropped") in out
+    assert "review: gn/old.csv is no longer in the sandbox, so its entry in the review file is dropped" in out
+    y = p.of("gn")
+    assert list(y["files"]) == ["a.csv", "new.csv"]
+    # the old `differs` no longer pins the verdict, and nothing is hidden: the
+    # deposited old.csv was not rerun, and 2025Q1 is not covered
+    assert y["not_rerun"] == ["old.csv"]
+    assert y["not_covered"] == ["2025Q1"]
+    assert y["verdict"] == "incomplete"
+
+    # said like the rest of dw_save(): quiet by default
+    p.save(DF, "gn/old.csv", isid=KEYS)
+    (p.sandbox / "gn" / "old.csv").unlink()
+    _state.configure(dw_verbose=False)
+    capsys.readouterr()
+    p.save(DF, "gn/a.csv", isid=KEYS)
+    assert capsys.readouterr().out == ""
+    assert list(p.of("gn")["files"]) == ["a.csv", "new.csv"]

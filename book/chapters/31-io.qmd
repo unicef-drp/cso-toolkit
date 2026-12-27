@@ -161,8 +161,12 @@ When the project sets `dw_records_dir` (a profile global in R, `_state.configure
 # Review of gn: does a reviewer's run give the deposited files?
 # Written by dw_save() in reviewer mode, one entry per file it wrote. Do not edit.
 verdict: reproduces
+covers:
+  - "2025Q2"
+not_covered:
+  - "2025Q1"
 files:
-  "dw_gn.csv":
+  "2025Q2/dw_gn.csv":
     status: same
     producer: "alice"
     reviewer: "bob"
@@ -171,7 +175,9 @@ files:
 not_rerun: []
 ```
 
-`producer` is the user in the deposit's sidecar, and `reviewer` the user of the session. `not_rerun` lists the deposited files of the folder that have a sidecar and no entry, so a run of some of a folder's files cannot read as a review of all of them. It lists those of every subfolder, earlier vintages included: a folder that keeps vintages reads `incomplete` until each one is rerun. The `verdict` is `differs` when a file differs; else `incomplete` when a file is not deposited, not checked or not rerun; else `reproduces`. The file holds no date and no path, and R, Python and Stata write the same bytes, so a rerun with the same result leaves it unchanged (but for a `.dta`, whose checksum changes with the time it holds), and it can be committed. An entry stays until its file is written again, so one for an output that has since been renamed stays too: delete the review file to start it afresh.
+`producer` is the user in the deposit's sidecar, and `reviewer` the user of the session. The file covers the parts of the folder its entries are in (`covers`): a file's first subfolder, a vintage as `dw_resolve_path()` writes one (`<sector>/<vintage>/<name>`), or `.` for a file directly in the folder. `not_rerun` lists the deposited files of those parts that have a sidecar and no entry, so a run of some of a vintage's files cannot read as a review of all of them. `not_covered` lists the deposit's other parts, so a review of the latest vintage can read `reproduces` and still says which vintages it did not review, as in the example above. The `verdict` is `differs` when a file differs; else `incomplete` when a file is not deposited, not checked or not rerun; else `reproduces`: a verdict on the parts covered, with the rest named beside it. The file holds no date and no path, and R, Python and Stata write the same bytes, so a rerun with the same result leaves it unchanged (but for a `.dta`, whose checksum changes with the time it holds), and it can be committed.
+
+An entry stays while its file is in the sandbox. One whose file is gone, an output renamed or removed, is dropped the next time `dw_save` writes the review file, and `dw_save` says so (with the session's verbosity); its deposited file, if there is one, is then listed again, under `not_rerun` or `not_covered`. An old output left in the sandbox keeps its entry: remove the file to drop it.
 
 The check never stops a save: the file is written first, and a check that fails is a warning. `review = FALSE` leaves it out (Stata: the option `noreview`). It does not run in producer mode, where the file written is the deposit.
 

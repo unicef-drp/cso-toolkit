@@ -204,8 +204,16 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `<dw_records_dir>/<folder>/review.yml`, one file per folder of the
   working data and one entry per file, with the name of the producer
   (from the deposit's record) and of the reviewer (the user of the
-  session), the two checksums and row counts, the deposited files that
-  were not rerun, and a verdict: `reproduces`, `differs` or `incomplete`.
+  session), the two checksums and row counts, and a verdict:
+  `reproduces`, `differs` or `incomplete`. The file covers the parts of
+  the folder its entries are in (#580): a file's first subfolder, a
+  vintage, or `.` for the folder's own files (`covers`). It lists the
+  deposited files of those parts that were not rerun (`not_rerun`) and
+  the deposit's other parts (`not_covered`), so a review of the latest
+  vintage can read `reproduces` and still names the vintages it did not
+  review. An entry stays while its file is in the sandbox; one whose file
+  is gone (an output renamed or removed) is dropped, and said, and its
+  deposited file is listed again under `not_rerun` or `not_covered`.
   The file holds no date and no path, so a rerun with the same result
   leaves it as it was (but for a `.dta`, whose checksum changes with the
   time it holds), and R, Python and Stata write the same bytes (parity
