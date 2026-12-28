@@ -259,7 +259,13 @@
 #'   ever replaced through `refresh = TRUE`; the new provenance keeps the
 #'   previous fetch (`metadata$previous_fetch`: sha256, user, fetched_at).
 #' @param ... API-specific arguments — see the per-API helpers
-#'   (`.api_fetch_uis`, `.api_fetch_sdmx`, etc.).
+#'   (`.api_fetch_uis`, `.api_fetch_sdmx`, etc.). Each must be named. Only
+#'   `api` and `cache_key` are read by position: `refresh`, `ext`,
+#'   `metadata`, `takeover`, `verbose` and `debug` come after `...`, so R
+#'   takes them only when they are named in full. Before v0.20.1 they came
+#'   before `...`, and R took an argument that abbreviated one of them for
+#'   it: `ref = "<sha>"` was read as `refresh`, never reached the
+#'   `github_raw` fetcher, and the default branch was fetched (#606).
 #'
 #' @return The fetched (or cached) object, typed per the API's shape
 #'   (tibble / data frame / list).
@@ -297,13 +303,13 @@
 #' @export
 dw_api_fetch <- function(api,
                          cache_key,
+                         ...,
                          refresh = FALSE,
                          ext = NULL,
                          metadata = NULL,
                          takeover = FALSE,
                          verbose = NULL,
-                         debug = NULL,
-                         ...) {
+                         debug = NULL) {
 
 	# Resolve per-api default extension if caller didn't override.
 	if (is.null(ext)) ext <- .dw_api_default_ext(api)
@@ -311,6 +317,15 @@ dw_api_fetch <- function(api,
 	cache_path           <- .dw_api_cache_path(api, cache_key, ext)
 	canonical_cache_path <- .dw_api_canonical_cache_path(api, cache_key, ext)
 	args <- list(...)
+	# `...` comes straight after `cache_key` (#606), so anything unnamed in
+	# it was meant for `refresh` or another optional argument by position
+	# and would otherwise travel to the fetcher.
+	if (length(args) > 0 && (is.null(names(args)) || !all(nzchar(names(args))))) {
+		stop(sprintf(
+			"[cso_toolkit.dw_api_fetch] %d argument(s) after `cache_key` have no name.\n  Reason: only `api` and `cache_key` are read by position. `refresh`, `ext`, `metadata`, `takeover`, `verbose`, `debug` and the API's own arguments must be named in full (#606).\n  Fix: name each one, for example `refresh = TRUE`.",
+			if (is.null(names(args))) length(args) else sum(!nzchar(names(args)))
+		), call. = FALSE)
+	}
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	.dw_dbg("dw_api_fetch", "api=", api, " cache_key=", cache_key, " refresh=", refresh, " ext=", ext, d = d)
 

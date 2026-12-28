@@ -148,7 +148,7 @@
     },
     "expected/api_surface.json": {
       "bytes": 29201,
-      "sha256": "fafceaf902ad88c50f1d9af8da0113307b2776730997b8b6191eecb50b633f28",
+      "sha256": "cfba3a40ddd637d1161bd20f3ddb7e3957bb692b9012bad122974352978c0df7",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/compare_report.md": {

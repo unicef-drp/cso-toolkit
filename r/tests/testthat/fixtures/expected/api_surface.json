@@ -143,13 +143,13 @@
     "dw_api_fetch": [
       "api",
       "cache_key",
+      "...",
       "refresh = FALSE",
       "ext = NULL",
       "metadata = NULL",
       "takeover = FALSE",
       "verbose = NULL",
-      "debug = NULL",
-      "..."
+      "debug = NULL"
     ],
     "dw_api_inventory": [
       "api = NULL",

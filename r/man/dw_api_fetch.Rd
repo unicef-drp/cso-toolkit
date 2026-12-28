@@ -7,13 +7,13 @@
 dw_api_fetch(
   api,
   cache_key,
+  ...,
   refresh = FALSE,
   ext = NULL,
   metadata = NULL,
   takeover = FALSE,
   verbose = NULL,
-  debug = NULL,
-  ...
+  debug = NULL
 )
 }
 \arguments{
@@ -23,6 +23,15 @@ dw_api_fetch(
 
 \item{cache_key}{Character. Short snake_case identifier used as the
 cache filename basename.}
+
+\item{...}{API-specific arguments — see the per-API helpers
+(`.api_fetch_uis`, `.api_fetch_sdmx`, etc.). Each must be named. Only
+`api` and `cache_key` are read by position: `refresh`, `ext`,
+`metadata`, `takeover`, `verbose` and `debug` come after `...`, so R
+takes them only when they are named in full. Before v0.20.1 they came
+before `...`, and R took an argument that abbreviated one of them for
+it: `ref = "<sha>"` was read as `refresh`, never reached the
+`github_raw` fetcher, and the default branch was fetched (#606).}
 
 \item{refresh}{Logical. If `TRUE`, hit the API even when a cache exists
 and replace that cache (producer only). Default `FALSE`: an existing
@@ -50,9 +59,6 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
-
-\item{...}{API-specific arguments — see the per-API helpers
-(`.api_fetch_uis`, `.api_fetch_sdmx`, etc.).}
 }
 \value{
 The fetched (or cached) object, typed per the API's shape
