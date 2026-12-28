@@ -671,6 +671,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes: the report in <code>r()</code> and, with <code>frame()</code>, a frame</td>
 </tr>
 <tr class="even">
+<td><code>dw_download_raw</code></td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes: <code>dw_download_raw "address", to(path)</code>, the result in <code>r()</code>; needs Stata 17 or later (Java) and stops in Stata 16</td>
+</tr>
+<tr class="odd">
+<td><code>dw_download_files</code></td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes: the list from a CSV file (<code>using</code>) or the data in memory; the statuses in <code>r()</code> and, with <code>frame()</code>, a frame; the same <code>download.json</code></td>
+</tr>
+<tr class="even">
 <td><code>dw_provenance_read</code></td>
 <td>Yes</td>
 <td>Yes</td>
