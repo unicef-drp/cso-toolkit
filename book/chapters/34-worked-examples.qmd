@@ -1,6 +1,6 @@
 # Worked examples
 
-The chapters before this one take the helpers one at a time. This one shows how they combine: seven everyday tasks, each done from start to finish with the toolkit. Each task is a folder under `examples/` in the repository, with a script for each language it is written in (`r.R`, `python.py`, `stata.do`). The tabs under each task show them.
+The chapters before this one take the helpers one at a time. This one shows how they combine: eight everyday tasks, each done from start to finish with the toolkit. Each task is a folder under `examples/` in the repository, with a script for each language it is written in (`r.R`, `python.py`, `stata.do`). The tabs under each task show them.
 
 The scripts are tested, not just shown. Each writes what it found at each step to a small results file, and the test suite of each language runs it and compares that file with the folder's `expected.csv`, so every version must reach the same results. A Stata twin reports some of the steps, and each step it reports must match. A script that stops working, or starts to disagree with its twins, fails a test. The tests are described in [Testing](testing.qmd#the-use-cases).
 
@@ -66,3 +66,11 @@ The toolkit source in the script is the repository's own checkout, read at two r
 Before outputs leave the project, the script writes a markdown report for an output file and then for every output in the folder (`dw_generate_markdown_report()`, `dw_process_all_csv_files()`). It lists the API caches the outputs were built from (`dw_api_inventory()`), and checks that a remote input's address is on the allowlist (`dw_default_unicef_allowlist()`). Then it makes a dry run of the publication (`dw_publish()`): this checks the file and returns the submission it would send, without contacting anything. The R version also starts an [indicator register](indicator-register.qmd) from the toolkit's template, which registers the published code, and checks that it reads with no finding (`dw_indicator_register()`).
 
 {{< include ../_generated/use-cases/g-describe-and-publish.md >}}
+
+## H. Bring in the files a source publishes {#sec-uc-h}
+
+A source publishes its files at web addresses, and the project keeps them as published. A producer downloads one file (`dw_download_raw()`), then the files of an edition from a list (`dw_download_files()`). Each file is checked before it is saved under the raw data folder, with a record of the download beside it and a copy on Z:, and the list leaves a manifest, `download.json`, beside the records of the runs. Then the source corrects a file. The next download stops, because a file that is there is never replaced unless asked, and it goes through once the producer names the file; the record keeps the checksum of the file that was replaced. Last, a reviewer downloads the same list into a sandbox, and each file says whether it equals the one in the deposit.
+
+In the scripts the site is a folder of made-up files, read through `file://` addresses, so nothing is fetched from the network. The Stata version needs Stata 17 or later. [Input and output](31-io.qmd) describes the two functions.
+
+{{< include ../_generated/use-cases/h-download-source-files.md >}}
