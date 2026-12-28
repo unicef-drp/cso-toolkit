@@ -6,6 +6,16 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.20.1 (2026-12-28)
+
+A patch for R's `dw_api_fetch()`. A call that named a ref,
+`dw_api_fetch(api = "github_raw", ..., ref = "<sha>")`, fetched `main`
+instead: R read `ref` as an abbreviation of `refresh`. The ref now
+reaches the fetcher. If your R code fetches from GitHub at a named ref,
+update and fetch those copies again; the entry below says how to find
+them. One call form now stops: an argument after `cache_key` with no
+name. Python and Stata were not affected, and nothing else changes.
+
 ### Fixed
 
 - **R's `dw_api_fetch()` passes `ref =` to the fetcher** (R; #606).
