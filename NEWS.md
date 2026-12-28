@@ -72,6 +72,31 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **`dw_download_raw()` and `dw_download_files()`: source files, as
+  published** (R, Python, Stata). `dw_download_raw()` saves a file that a
+  source publishes at a web address under the raw data folder, unchanged.
+  The download is checked before it is saved: its size and checksum when
+  the server gives them, and its content (a gzip file must read to its
+  end, a zip or Excel file must list its contents), so only `.gz`, `.zip`
+  and `.xlsx` files are downloaded. A file that is already there with the
+  same content is kept; a different one stops the call unless `replace`
+  is given. The record beside the file has `dw_save`'s fields, so
+  `dw_provenance_read()` reads it, and keeps every completed download:
+  when, by whom, the checksum, the date of the file on the server, and
+  the checksum of a file that was replaced. The address must match
+  `dw_url_allowlist`. A producer's file is saved in the deposit and
+  copied to Z:; a reviewer's goes to the sandbox, never to the deposit,
+  and the result says whether it equals the deposit's file.
+  `dw_download_files()` does the same for a list (`key`, `url`,
+  `rel_path`): a file that fails does not stop the others, and with
+  `dw_records_dir` set the download leaves a manifest, `download.json`,
+  in a folder of its own beside the folders of the runs, copied add-only
+  to the shared stores for a producer. The functions are called by hand
+  when there is a new edition, never from a pipeline run. In Stata they
+  need version 17 or later (they use Java) and stop in Stata 16. New:
+  the parity case `download_raw`, the worked example
+  `examples/h-download-source-files/` in the three languages, and the
+  Stata suite `test_dw_download.do`.
 - **`dw_run` in Stata** (Stata; #462). Stata has its own `dw_run`,
   `dw_run_indicators` and `dw_run_scope`, written in Stata and Mata, with
   no other package. `dw_run` reads the run plan R reads (`run_plan.yml`),

@@ -462,6 +462,77 @@ Stata returns the manifest in `r()` and, with `frame()`, as a frame; `r(inputs)`
 
 Record the manifest in the outputs' sidecars, with `dw_save(..., metadata = list(inputs = manifest[, c("file", "sha256", "origin")]))`, (in Stata, `dw_save, inputs(`inputs')`), so each output names the exact inputs it was built from; `dw_provenance_diff` (below) reads that record back.
 
+### `dw_download_raw` and `dw_download_files`: source files, as published
+
+{{< include ../_generated/badges/dw_download_raw.md >}}
+
+Some inputs are files a source publishes at a web address, such as a statistical office's bulk files, and a project keeps them as published. `dw_download_raw(url, rel_path)` saves one under the raw data folder (`teamsRawData`), unchanged, with a provenance record beside it. It is called by hand when there is a new edition, never from a pipeline run: a run reads the raw data folder and never the network.
+
+The download goes to a temporary file first and is checked there, so a download that fails never reaches the folder:
+
+- its size and checksum, when the server gives them;
+- its content: a gzip file must read to its end, and a zip or Excel file must list its contents. Only `.gz`, `.zip` and `.xlsx` files are downloaded, because only those can be checked. A gzip file of more than one member does not pass.
+
+What happens next depends on what is already there:
+
+| The place has | Result | `status` |
+|---|---|---|
+| no file | the file is saved | `new` |
+| the same file | the file is kept, and the download is added to its record | `same` |
+| a different file | the call stops and nothing changes; with `replace = TRUE` the file is replaced | `replaced` |
+
+A different file is not an error of the download: the source may have corrected the file, or the address may now point to another edition. Find out which before replacing.
+
+Only an address that matches a pattern in `dw_url_allowlist` is downloaded, the rule `dw_use` has for a web address. A `file://` address is accepted as a web address is, which is how the tests and the worked example run without a network.
+
+**By mode.** In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session `teamsRawData` is the reviewer's sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher's, but never into the deposit. The result says, in `same_as_deposit`, whether the file equals the one at the same place in the deposit.
+
+**The record.** `<file>.provenance.json` has the fields `dw_save` writes (`path`, `format`, `written_at`, `user`, `dw_mode`, `vintage`, `sha256`), so `dw_provenance_read` reads it. Under `metadata` it has the address, the size, the time of the last download, and `downloads`: one entry for every completed download, oldest first, with its time, user, size, checksum, status, the date of the file on the server and, when the download replaced a file, the checksum of that file. [Appendix B](../appendices/b-provenance-schema.qmd) lists the fields.
+
+{{< include ../_generated/badges/dw_download_files.md >}}
+
+`dw_download_files(files, sector)` downloads a list, such as the files of one edition: one row per file with a `key` (a short name), a `url` and a `rel_path`. A file that fails does not stop the others; the errors come together at the end, and the call then stops. `replace` names, by key, the files that may replace a different file.
+
+When the profile sets `dw_records_dir`, the list leaves a manifest, `download.json`, in a folder of its own beside the folders of the runs: `<dw_records_dir>/<sector>/runs/<time>_<mode>_<user>/`. It says who downloaded, when, in which mode and from which commit, and has one entry for every file of the list, also for one that failed. It is written before the errors stop the call. A producer's manifest is copied to the shared stores, where it is added and never replaced; a reviewer's stays on the reviewer's computer.
+
+::: {.panel-tabset}
+#### R {.unnumbered .unlisted}
+```r
+dw_download_raw("https://stats.example.org/2024/population.csv.gz",
+                "census/2024/population.csv.gz", vintage = "2024")
+
+files <- read.csv(file.path(projectFolder, "metadata", "census_files.csv"))
+got <- dw_download_files(files, sector = "census", vintage = "2024")
+got[, c("key", "status", "same_as_deposit")]
+attr(got, "record")                          # the manifest
+```
+#### Python {.unnumbered .unlisted}
+```python
+import pandas as pd
+from cso_toolkit import dw_download_files, dw_download_raw
+
+dw_download_raw("https://stats.example.org/2024/population.csv.gz",
+                "census/2024/population.csv.gz", vintage="2024")
+
+files = pd.read_csv(f"{project_folder}/metadata/census_files.csv")
+got = dw_download_files(files, sector="census", vintage="2024")
+got[["key", "status", "same_as_deposit"]]
+got.attrs["record"]                          # the manifest
+```
+#### Stata {.unnumbered .unlisted}
+```stata
+dw_download_raw "https://stats.example.org/2024/population.csv.gz", ///
+    to("census/2024/population.csv.gz") vintage(2024)
+
+dw_download_files using "$projectFolder/metadata/census_files.csv", ///
+    sector(census) vintage(2024) frame(got)
+frame got: list key status same_as_deposit
+display "`r(record)'"                        // the manifest
+```
+:::
+
+In Stata the two commands need version 17 or later: they download and check the file with Java, and in Stata 16 they stop without downloading. The list is a CSV file named with `using`, or the data in memory. The worked example [Bring in the files a source publishes](34-worked-examples.qmd#sec-uc-h) runs all of this from start to finish.
+
 ## Comparing and joining
 
 ### `dw_compare`: what changed since the last deposit

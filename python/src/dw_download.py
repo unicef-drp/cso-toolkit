@@ -1,0 +1,762 @@
+"""dw_download -- save original source files, as published, in the raw data folder.
+
+Python port of ``r/R/dw_download.R``. Some sources are files published at a
+web address that a project keeps as they are: a statistical office's bulk
+files, for example.
+
+* :func:`dw_download_raw` downloads one file, checks it, and saves it with
+  its provenance;
+* :func:`dw_download_files` downloads a list of files, and leaves a manifest
+  of the download in the records of the runs.
+
+Neither is part of a pipeline run: they are called by hand, when a source
+publishes a new edition. A run reads the raw data folder and never the
+network.
+
+Mode contract: the file goes to ``teamsRawData``. In a producer session that
+is the deposit, and the file is also copied to the Z: drive when it is
+available. In a reviewer session it is the reviewer's sandbox: a reviewer
+may download, to check that the deposited files are still the publisher's,
+but never into the deposit or onto Z:. This is the one place where a
+reviewer session reaches the network; ``dw_use(<url>)`` and
+``dw_api_fetch()`` do not.
+
+Which addresses: only those the session lists in ``dw_url_allowlist``, the
+rule ``dw_use(<url>)`` has.
+
+Provenance: ``<file>.provenance.json`` has the fields :func:`dw_save`
+writes, so :func:`dw_provenance_read` reads it. ``metadata["downloads"]``
+has one entry for every completed download, oldest first, also when the file
+had not changed.
+
+Standard library only for the network (``urllib``). Parity case:
+``conformance/cases/download_raw.json``.
+"""
+from __future__ import annotations
+
+import base64
+import binascii
+import datetime as _dt
+import gzip
+import hashlib
+import json
+import os
+import re
+import shutil
+import tempfile
+import urllib.error
+import urllib.request
+import warnings
+import zipfile
+import zlib
+from typing import Any, Dict, Iterable, List, Optional, Union
+
+import pandas as pd
+
+from . import _state
+from .dw_io import (_dw_path_is_under_z, _dw_remote_mirrors, _is_allowlisted_url, _normalize,
+                    _sha256_file, _utc_now_iso, dw_is_canonical, dw_toolkit_version)
+from .dw_project import _current_user, _git_info
+
+__all__ = ["dw_download_files", "dw_download_raw"]
+
+#: The types of file that can be checked after a download.
+_TYPES = ("gz", "zip", "xlsx")
+_COLUMNS = ["file", "status", "bytes", "sha256", "last_modified", "same_as_deposit"]
+
+
+def _say(fn: str, v: bool, *parts: str) -> None:
+    if v:
+        print(f"[cso_toolkit.{fn}] " + "".join(parts))
+
+
+def _envelope(fn: str, what: str, why: str, fix: str) -> str:
+    return f"[cso_toolkit.{fn}] {what}\n  Why: {why}\n  Fix: {fix}"
+
+
+def _one(x: Any) -> bool:
+    return isinstance(x, str) and bool(x)
+
+
+def _fetch(url: str, path: str) -> Dict[str, Any]:
+    """Save an address to a file, and return what the server says about it.
+
+    The one place that reaches the network, so that the tests and the parity
+    case can stand in for it. Returns ``bytes``, ``md5`` (hex) and
+    ``last_modified``; ``None`` for what the server does not say.
+    """
+    request = urllib.request.Request(url, headers={"User-Agent": "cso-toolkit"})
+    try:
+        with urllib.request.urlopen(request, timeout=1800) as response, open(path, "wb") as out:
+            shutil.copyfileobj(response, out, 1 << 20)
+            headers = response.headers
+    except urllib.error.HTTPError as exc:
+        raise OSError(f"the server answered {exc.code}") from exc
+    except urllib.error.URLError as exc:
+        raise OSError(str(exc.reason)) from exc
+    # A body that the server encoded for the transfer has another size and
+    # checksum than the file.
+    encoded = headers.get("Content-Encoding")
+    size = headers.get("Content-Length")
+    md5 = headers.get("Content-MD5")
+    if md5:
+        try:
+            md5 = binascii.hexlify(base64.b64decode(md5, validate=True)).decode("ascii")
+        except (binascii.Error, ValueError):
+            md5 = None
+    return {"bytes": int(size) if size and size.isdigit() and not encoded else None,
+            "md5": md5 if md5 and not encoded else None,
+            "last_modified": headers.get("Last-Modified") or None}
+
+
+def _md5_file(path: str) -> str:
+    h = hashlib.md5()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(65536), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def _problem(path: str, kind: str, said: Dict[str, Any]) -> Optional[str]:
+    """Why a downloaded file cannot be kept, or ``None`` when it can.
+
+    The size and checksum the server gave, then the content: a gzip file
+    must read to its end, and a zip or Excel file must list its contents.
+    The first bytes are read first, because an error page saved under the
+    file's name opens as text without complaint.
+    """
+    size = os.path.getsize(path) if os.path.exists(path) else 0
+    if size == 0:
+        return "nothing was received"
+    expected = said.get("bytes")
+    if expected is not None and size != expected:
+        return f"the download is incomplete ({size} bytes of {expected})"
+    if said.get("md5") and said["md5"].lower() != _md5_file(path):
+        return "the download is damaged (its checksum is not the server's)"
+    with open(path, "rb") as f:
+        starts = f.read(2)
+    if kind == "gz":
+        if starts != b"\x1f\x8b":
+            return "what the server sent is not a gzip file"
+        # The same rule as in R, where reading a file that was cut short
+        # does not complain: the bytes read are counted against the size the
+        # file itself gives in its last four bytes (modulo 2^32). A gzip
+        # file of more than one member does not pass.
+        read: Optional[int] = 0
+        try:
+            with gzip.open(path, "rb") as g:
+                for block in iter(lambda: g.read(1 << 24), b""):
+                    read += len(block)
+        except (OSError, EOFError, zlib.error):
+            read = None
+        with open(path, "rb") as f:
+            f.seek(size - 4)
+            end = int.from_bytes(f.read(4), "little")
+        if read is None or read % 2 ** 32 != end:
+            return "the gzip file cannot be read to its end"
+        return None
+    what = "an Excel file" if kind == "xlsx" else "a zip file"
+    if starts != b"PK":
+        return f"what the server sent is not {what}"
+    try:
+        with zipfile.ZipFile(path) as z:
+            inside = z.namelist()
+    except (zipfile.BadZipFile, OSError, ValueError, NotImplementedError):
+        inside = []
+    if not inside:
+        return f"the {what.split(' ', 1)[1]} cannot be opened"
+    if kind == "xlsx" and "[Content_Types].xml" not in inside:
+        return "what the server sent is not an Excel file"
+    return None
+
+
+def _record(side: str) -> Dict[str, Any]:
+    """The provenance of a file that is already there (``{}`` when none).
+
+    Raises when it cannot be used, so that a record of earlier downloads is
+    repaired and not lost.
+    """
+    if not os.path.exists(side):
+        return {}
+    try:
+        with open(side, encoding="utf-8") as f:
+            old = json.load(f)
+        if old is None:
+            old = {}
+        if not isinstance(old, dict) or not isinstance(old.get("metadata") or {}, dict):
+            raise ValueError("it is not a provenance record")
+        done = (old.get("metadata") or {}).get("downloads")
+        if isinstance(done, dict):          # one download, not in a list
+            done = [done]
+        if not (done is None or (isinstance(done, list) and all(isinstance(x, dict) for x in done))):
+            raise ValueError("its downloads cannot be read")
+        if done:
+            old["metadata"]["downloads"] = done
+        return old
+    except (OSError, ValueError) as exc:
+        reason = "it is not JSON" if isinstance(exc, json.JSONDecodeError) else str(exc)
+        raise ValueError(_envelope(
+            "dw_download_raw",
+            f"The provenance file cannot be read: {side} ({reason}). Nothing was saved.",
+            "it holds the record of the earlier downloads of this file, which a new record would replace.",
+            "repair it, or move it away to start a new record; then call again.")) from exc
+
+
+def _put(source: str, to: str) -> None:
+    """Copy a file beside its target, then rename it, so that a copy that
+    stops half way never has the file's name."""
+    part = to + ".part"
+    try:
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        shutil.copyfile(source, part)
+        if os.path.getsize(part) != os.path.getsize(source):
+            raise OSError("the copy is incomplete")
+        os.replace(part, to)
+    except OSError as exc:
+        if os.path.isfile(part):
+            os.unlink(part)
+        raise OSError(f"could not write {to}") from exc
+
+
+def _text(x: Any) -> Optional[str]:
+    return None if x is None or x == "" else str(x)
+
+
+def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, replace: bool = False,
+                    verbose: Optional[bool] = None, debug: Optional[bool] = None) -> pd.DataFrame:
+    """Download an original source file into the raw data folder.
+
+    Saves a file that a source publishes at a web address, unchanged, under
+    ``teamsRawData``, with a provenance record beside it. For files a
+    project keeps as published, such as a statistical office's bulk files.
+    It is called by hand when there is a new edition, never by a pipeline
+    run.
+
+    The download goes to a temporary file first and is checked there: its
+    size and checksum, when the server gives them, and its content (a gzip
+    file must read to its end; a zip or Excel file must list its contents).
+    A download that fails a check never reaches the folder.
+
+    A file that is already there with the same content is kept, and the
+    download is added to its record. One with a different content stops the
+    call, unless ``replace=True``.
+
+    In a producer session the file is saved in the deposit and copied to the
+    Z: drive when it is available. Each place gets the file and then, at
+    once, its record. When only the copy fails, the call warns and the file
+    stays saved; the next call completes the copy. In a reviewer session
+    ``teamsRawData`` is the reviewer's sandbox, and the call stops if it is
+    the deposit: a reviewer may download, to check that the deposited files
+    are still the publisher's, but never into the deposit.
+
+    The record, ``<file>.provenance.json``, has the fields :func:`dw_save`
+    writes (``path``, ``format``, ``written_at``, ``user``, ``dw_mode``,
+    ``vintage``, ``sha256``), so :func:`dw_provenance_read` reads it. Under
+    ``metadata`` it has the address (``url``), the size (``bytes``), the
+    time of the last download (``fetched_at``) and ``downloads``: one entry
+    for every completed download, oldest first, with its time, user, size,
+    checksum, status, the date of the file on the server
+    (``last_modified``) and, when the download replaced a file, the checksum
+    of that file (``replaced_sha256``). ``written_at``, ``user`` and
+    ``dw_mode`` say who saved the file that is there now; they are empty for
+    a file that was placed by hand.
+
+    Parameters
+    ----------
+    url
+        The address of the file: ``http://``, ``https://`` or ``file://``.
+        It must match ``dw_url_allowlist``.
+    rel_path
+        Where to save it, relative to ``teamsRawData`` and inside it: no
+        ``..``, drive or root. The name ends in ``.gz``, ``.zip`` or
+        ``.xlsx``, the types that can be checked.
+    vintage
+        The edition, such as ``"2024"``.
+    replace
+        Replace a file whose content is different.
+    verbose, debug
+        ``None`` follows the session (:func:`dw_verbosity`).
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row: ``file`` (``rel_path``), ``status`` (``"new"``, ``"same"``
+        or ``"replaced"``), ``bytes``, ``sha256``, ``last_modified`` (the
+        date of the file on the server, ``None`` when it gives none) and
+        ``same_as_deposit`` (does the file equal the one at the same place
+        under ``teamsRawDataCanonical``; ``None`` when the deposit does not
+        have it).
+
+    Raises
+    ------
+    ValueError
+        An argument that cannot be used, a place outside the raw data
+        folder, a type of file that cannot be checked, or a provenance file
+        that cannot be read.
+    PermissionError
+        An address that is not in ``dw_url_allowlist``, or a reviewer
+        session whose raw data folder is the deposit.
+    FileExistsError
+        The file is different from the one already there, without
+        ``replace=True``.
+    OSError
+        The download failed, did not pass a check, or could not be written.
+
+    Examples
+    --------
+    A source file, here a local one, stands for the publisher's site:
+
+    >>> import gzip, tempfile
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state, dw_download_raw
+    >>> site, raw = Path(tempfile.mkdtemp()), tempfile.mkdtemp()
+    >>> with gzip.open(site / "population.csv.gz", "wb") as f:
+    ...     _ = f.write(b"area,value\\nBFA,22\\n")
+    >>> _state.configure(teamsRawData=raw, teamsRawDataCanonical=raw, dw_url_allowlist=["^file://"])
+    >>> address = (site / "population.csv.gz").as_uri()
+    >>> r = dw_download_raw(address, "census/2024/population.csv.gz", vintage="2024", verbose=False)
+    >>> r["status"].tolist()
+    ['new']
+
+    A second download finds the same file, and adds itself to the record:
+
+    >>> dw_download_raw(address, "census/2024/population.csv.gz", vintage="2024", verbose=False)["status"].tolist()
+    ['same']
+    """
+    v, d = _state._vd(verbose, debug)
+    return _frame([_download(url, rel_path, vintage, replace, v, d)])
+
+
+def _frame(rows: List[Dict[str, Any]], key: bool = False) -> pd.DataFrame:
+    """The rows as the data frame both functions return."""
+    cols = (["key"] if key else []) + _COLUMNS
+    out = pd.DataFrame({c: pd.Series([r[c] for r in rows], dtype=object) for c in cols}, columns=cols)
+    return out.astype({"bytes": "int64"})
+
+
+def _download(url: Any, rel_path: Any, vintage: Any, replace: Any, v: bool, d: bool) -> Dict[str, Any]:
+    """One download, as :func:`dw_download_raw` documents it; returns the row."""
+    fn = "dw_download_raw"
+    if not _one(url) or not re.match(r"^(https?|file)://", url):
+        raise ValueError(_envelope(fn, "`url` must be one address that starts with http://, https:// or file://.",
+                                   "it is where the file is published.", "pass the full address of one file."))
+    if isinstance(rel_path, os.PathLike):
+        rel_path = os.fspath(rel_path)
+    if not _one(rel_path):
+        raise ValueError(_envelope(fn, "`rel_path` must be one path.",
+                                   "it says where the file is saved, under teamsRawData.",
+                                   'pass a path from the raw data folder, such as "source/2024/file.csv.gz".'))
+    if vintage is not None and not _one(vintage):
+        raise ValueError(_envelope(fn, "`vintage` must be one string, or None.",
+                                   "it names the edition in the file's record.",
+                                   'pass the edition, such as vintage="2024", or leave it out.'))
+    if not isinstance(replace, bool):
+        raise ValueError(_envelope(fn, "`replace` must be True or False.",
+                                   "it says whether a file with a different content may be replaced.",
+                                   "pass replace=True only after finding out what changed."))
+    rel = rel_path.replace("\\", "/")
+    if re.match(r"^([A-Za-z]:|/|~)", rel) or ".." in rel.split("/"):
+        raise ValueError(_envelope(fn, f"The place must be inside the raw data folder: {rel_path}",
+                                   'a path with "..", a drive or a root would save the file somewhere else.',
+                                   'give a path from the raw data folder, without "..".'))
+    name = rel.rsplit("/", 1)[-1]
+    kind = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if kind not in _TYPES:
+        raise ValueError(_envelope(fn, f"{name}: a file of this type cannot be checked, so it is not downloaded.",
+                                   "a download is kept only when its content can be checked: .gz, .zip and .xlsx files.",
+                                   "download the compressed file the source publishes, or place this file by hand."))
+    if not _is_allowlisted_url(url):
+        allow = _state._get("dw_url_allowlist", ())
+        raise PermissionError(_envelope(
+            fn, f"This address is not in `dw_url_allowlist`: {url}",
+            "the toolkit fetches only from the sites the session lists (now: "
+            f"{', '.join(allow) if allow else '<empty>'}).",
+            "add the site to dw_url_allowlist with _state.configure()."))
+    raw_root = _state._get("teamsRawData")
+    if isinstance(raw_root, os.PathLike):
+        raw_root = os.fspath(raw_root)
+    if not _one(raw_root):
+        raise ValueError(_envelope(fn, "The session is not configured: `teamsRawData` is not set, so nothing was downloaded.",
+                                   "the file is saved under the raw data folder that the session sets.",
+                                   "set it with _state.configure(teamsRawData=...), then call again."))
+    dest = f"{raw_root.rstrip('/')}/{rel}"
+    mode = _state._get("dw_mode")
+    mode = mode if _one(mode) else "unknown"
+    if mode == "reviewer" and (dw_is_canonical(dest) or _dw_path_is_under_z(dest)):
+        raise PermissionError(_envelope(fn, f"A reviewer session does not download into the deposit: {dest}",
+                                        "only a producer session writes to the deposit and to Z:.",
+                                        "use the session's reviewer mode, where teamsRawData is your sandbox."))
+    # The places: the raw data folder and, for a producer only, the copies
+    # that dw_save() also makes.
+    places: Dict[str, str] = {"the raw data folder": dest}
+    if mode == "producer":
+        mirrors = _dw_remote_mirrors(dest)
+        for label, key in (("the deposit", "teams"), ("Z:", "z")):
+            m = mirrors.get(key)
+            if m and _normalize(m) != _normalize(dest):
+                places[label] = str(m)
+    sides = {k: p + ".provenance.json" for k, p in places.items()}
+    records = {k: _record(s) for k, s in sides.items()}     # read before anything is written
+    if d:
+        _say(fn, True, "places: ", " | ".join(places.values()))
+
+    _say(fn, v, "Downloading ", name)
+    work = tempfile.mkdtemp(prefix="dw_download_")
+    try:
+        tmp = os.path.join(work, name)
+        try:
+            said = _fetch(url, tmp)
+        except Exception as exc:  # noqa: BLE001 - every failure of the download is reported the same way
+            raise OSError(_envelope(fn, f"{name} could not be downloaded: {exc}. Nothing was saved.",
+                                    f"the address is {url}",
+                                    "check the address and the connection, then call again.")) from exc
+        problem = _problem(tmp, kind, said)
+        if problem is not None:
+            raise OSError(_envelope(fn, f"{name}: {problem}. Nothing was saved.",
+                                    "a file that is incomplete or of another type would be read as the source's.",
+                                    "call again; if it happens again, open the address in a browser to see what the site sends."))
+        size = os.path.getsize(tmp)
+        sha = _sha256_file(tmp).lower()
+
+        # Every place is looked at before any of them is written to.
+        was = {k: (_sha256_file(p).lower() if os.path.exists(p) else None) for k, p in places.items()}
+        same = {k: w == sha for k, w in was.items()}
+        different = [k for k, w in was.items() if w is not None and w != sha]
+        if different and not replace:
+            raise FileExistsError(_envelope(
+                fn, f"{name} is different from the file already in {' and '.join(different)}. Nothing was saved.\n  "
+                + "\n  ".join(places[k] for k in different),
+                "a file that is there is never replaced unless asked: the source may have corrected it, "
+                "or the file there may be another one.",
+                "find out what changed; then call again with replace=True."))
+        first = "the raw data folder"
+        status = "replaced" if different else ("new" if was[first] is None else "same")
+
+        now = _utc_now_iso()
+        user = _current_user()
+
+        # The earlier downloads recorded in any place, once each, oldest first.
+        history: List[Dict[str, Any]] = []
+        for r in records.values():
+            for entry in (r.get("metadata") or {}).get("downloads") or []:
+                if entry not in history:
+                    history.append(entry)
+        history.sort(key=lambda x: _text(x.get("fetched_at")) or "")
+
+        # Fields that this function does not set, such as a note, are kept.
+        prov = dict(next((r for r in records.values() if r), {}))
+        # Who saved these bytes, and when. Not known for a file placed by hand.
+        if not same[first]:
+            saved = (now, user, mode)
+        elif (_text(prov.get("sha256")) or "").lower() == sha:
+            saved = tuple(_text(prov.get(k)) for k in ("written_at", "user", "dw_mode"))
+        else:
+            saved = (None, None, None)
+        meta = dict(prov.get("metadata") or {})
+        prov.update({"path": dest, "format": kind, "written_at": saved[0], "user": saved[1], "dw_mode": saved[2],
+                     "vintage": _text(vintage), "sha256": sha})
+        meta.update({"url": url, "bytes": size, "fetched_at": now})
+        meta["downloads"] = history + [{
+            "fetched_at": now, "user": user, "last_modified": _text(said.get("last_modified")),
+            "bytes": size, "sha256": sha, "status": status,
+            "replaced_sha256": was[different[0]] if different else None}]
+        prov.pop("metadata", None)
+        prov["metadata"] = meta
+        side_tmp = os.path.join(work, "provenance.json")
+        with open(side_tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(prov, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+
+        def save_in(place: str) -> None:
+            if not same[place]:
+                _put(tmp, places[place])
+            _put(side_tmp, sides[place])
+
+        try:
+            save_in(first)
+        except OSError as exc:
+            raise OSError(_envelope(fn, f"{name}: {exc}",
+                                    "the file or its record could not be written in the raw data folder.",
+                                    "close the file if it is open, check the folder, then call again.")) from exc
+        for place in list(places)[1:]:
+            try:
+                save_in(place)
+            except OSError as exc:
+                warnings.warn(
+                    f"[cso_toolkit.{fn}] {name} is saved in the raw data folder, but the copy to {place} failed: {exc}\n"
+                    f"  Fix: when {place} can be reached, call again; the call completes the copy.", stacklevel=2)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+    _say(fn, v, name, ": ", status, f" (in {' and '.join(different)})" if different else "")
+    canonical = _state._get("teamsRawDataCanonical")
+    deposit = f"{os.fspath(canonical).rstrip('/')}/{rel}" if isinstance(canonical, (str, os.PathLike)) and str(canonical) else None
+    same_as_deposit = (_sha256_file(deposit).lower() == sha) if deposit and os.path.exists(deposit) else None
+    return {"file": rel, "status": status, "bytes": size, "sha256": sha,
+            "last_modified": _text(said.get("last_modified")), "same_as_deposit": same_as_deposit}
+
+
+# ---------------------------------------------------------------------------
+# dw_download_files
+# ---------------------------------------------------------------------------
+
+def _safe_name(s: str) -> str:
+    s = re.sub(r"[^A-Za-z0-9._-]+", "-", s).strip("-")
+    return s or "unknown"
+
+
+def _is_abs(x: str) -> bool:
+    return bool(re.match(r"^([A-Za-z]:|/|\\|~)", x))
+
+
+def _records_dir() -> Optional[str]:
+    """The folder of the records of the runs: the session's ``dw_records_dir``.
+
+    ``None`` when it is not set, or is a relative folder and ``rootFolder``
+    is not set.
+    """
+    x = _state._get("dw_records_dir")
+    if isinstance(x, os.PathLike):
+        x = os.fspath(x)
+    if x is None:
+        return None
+    if not isinstance(x, str) or not x.strip():
+        raise ValueError(_envelope(
+            "dw_download_files", "`dw_records_dir` must be one folder name; nothing was downloaded.",
+            "it names the folder that keeps the records of the runs, one sub-folder per sector.",
+            'set it to one path, such as _state.configure(dw_records_dir="records"), or to None.'))
+    x = x.strip()
+    if _is_abs(x):
+        return os.path.expanduser(x)
+    root = _state._get("rootFolder")
+    if not isinstance(root, (str, os.PathLike)) or not str(root) or not os.path.isdir(root):
+        return None
+    return f"{os.fspath(root).rstrip('/')}/{x}"
+
+
+def _run_folder(records_dir: str, sector: str, mode: str, user: str) -> str:
+    """The folder of this download: the time (UTC), the mode and the user,
+    as a run's folder is named; ``_2``, ``_3`` when it is taken."""
+    stem = "{}_{}_{}".format(_dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
+                             _safe_name(mode), _safe_name(user))
+    base = f"{records_dir}/{_safe_name(sector)}/runs"
+    folder, k = f"{base}/{stem}", 1
+    while os.path.exists(folder):
+        k += 1
+        folder = f"{base}/{stem}_{k}"
+    return folder
+
+
+def _records_mirrors(records_dir: str) -> Dict[str, str]:
+    """Where the shared stores keep the records: the same path from their
+    own root as ``records_dir`` has from ``rootFolder``."""
+    root = _state._get("rootFolder")
+    if _state._get("dw_records_mirror") is False or not isinstance(root, (str, os.PathLike)) or not str(root):
+        return {}
+    rn = _normalize(root).rstrip("/")
+    dn = _normalize(records_dir)
+    if not dn.startswith(rn + "/"):
+        return {}
+    rel = dn[len(rn) + 1:]
+    roots = {"teams": _state._get("teamsFolderCanonical"),
+             "z": _state._get("dwZDrive") if _state._get("dw_z_available") is True else None}
+    return {k: f"{os.fspath(r).rstrip('/')}/{rel}" for k, r in roots.items()
+            if isinstance(r, (str, os.PathLike)) and str(r) and _normalize(r).rstrip("/") != rn}
+
+
+def _mirror(records_dir: str, folder: str, v: bool) -> None:
+    """Copy the folder of a download to the shared stores, if they lack it.
+
+    Add-only, as for the folder of a run: a folder that a store has is never
+    written into. Under another name first, then renamed. A copy that fails
+    warns and stops nothing.
+    """
+    sector = os.path.basename(os.path.dirname(os.path.dirname(folder)))
+    for store in _records_mirrors(records_dir).values():
+        dest = f"{store}/{sector}/runs/{os.path.basename(folder)}"
+        if os.path.isdir(dest):
+            continue
+        tmp = f"{os.path.dirname(dest)}/.{os.path.basename(folder)}.copying"
+        try:
+            shutil.rmtree(tmp, ignore_errors=True)
+            shutil.copytree(folder, tmp)
+            os.rename(tmp, dest)
+        except OSError as exc:
+            shutil.rmtree(tmp, ignore_errors=True)
+            if os.path.isdir(dest):
+                continue
+            warnings.warn(
+                f"[cso_toolkit.dw_download_files] The record of this download was not copied to {store}: {exc}\n"
+                f"  Fix: copy the folder {folder} there by hand; the download itself is not affected.", stacklevel=3)
+            continue
+        _say("dw_download_files", v, "Record copied to ", dest)
+
+
+def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sector: str,
+                      vintage: Optional[str] = None, replace: Iterable[str] = (),
+                      verbose: Optional[bool] = None, debug: Optional[bool] = None) -> pd.DataFrame:
+    """Download a list of source files, and keep a manifest of the download.
+
+    Calls :func:`dw_download_raw` for each file of a list, such as the files
+    of one edition of a source. A file that fails does not stop the others:
+    the errors come together at the end.
+
+    When the session sets ``dw_records_dir``, the download leaves
+    ``download.json`` in a folder of its own beside the folders of the runs:
+    ``<dw_records_dir>/<sector>/runs/<run>/``, where ``<run>`` is the time
+    the download began (UTC), the mode and the user. It says who downloaded,
+    when, in which mode and from which commit, and has one entry for every
+    file of the list, also for one that failed: its ``key``, ``file``,
+    ``url``, ``status`` (``new``, ``same``, ``replaced`` or ``failed``),
+    ``bytes``, ``sha256``, ``last_modified``, ``same_as_deposit``, and the
+    ``error`` of a file that failed. It is written before the errors stop
+    the call. A producer's download copies the folder to the shared stores,
+    where it is added and never replaced; a reviewer's stays on the
+    reviewer's computer. Without ``dw_records_dir`` no manifest is written,
+    and the call says so.
+
+    Parameters
+    ----------
+    files
+        One row per file, with the columns ``key`` (a short name, different
+        for each file), ``url`` and ``rel_path``, as :func:`dw_download_raw`
+        takes them: a data frame, or a list of dictionaries.
+    sector
+        The sector the files belong to: the manifest goes to its folder of
+        the records.
+    vintage
+        The edition, written to each file's record and to the manifest.
+    replace
+        The ``key`` of each file that may replace a file with a different
+        content. None by default.
+    verbose, debug
+        ``None`` follows the session (:func:`dw_verbosity`).
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per file that was downloaded, as :func:`dw_download_raw`
+        returns them, with ``key`` first. ``.attrs["record"]`` is the path
+        of the manifest, or ``None`` when none was written.
+
+    Raises
+    ------
+    ValueError
+        A list, sector, vintage or ``replace`` that cannot be used.
+    RuntimeError
+        One or more files failed; the message lists each error, and the
+        manifest when one was written.
+
+    Examples
+    --------
+    Two source files, here local ones, stand for the publisher's site:
+
+    >>> import gzip, tempfile
+    >>> from pathlib import Path
+    >>> from cso_toolkit import _state, dw_download_files
+    >>> site, raw = Path(tempfile.mkdtemp()), tempfile.mkdtemp()
+    >>> for name in ("population", "births"):
+    ...     with gzip.open(site / f"{name}.csv.gz", "wb") as f:
+    ...         _ = f.write(b"area,value\\nBFA,22\\n")
+    >>> files = [{"key": "pop", "url": (site / "population.csv.gz").as_uri(),
+    ...           "rel_path": "census/2024/population.csv.gz"},
+    ...          {"key": "births", "url": (site / "births.csv.gz").as_uri(),
+    ...           "rel_path": "census/2024/births.csv.gz"}]
+    >>> _state.configure(teamsRawData=raw, teamsRawDataCanonical=raw, dw_url_allowlist=["^file://"])
+    >>> r = dw_download_files(files, sector="census", vintage="2024", verbose=False)
+    >>> r[["key", "status"]].values.tolist()
+    [['pop', 'new'], ['births', 'new']]
+    """
+    fn = "dw_download_files"
+    v, d = _state._vd(verbose, debug)
+    cols = ["key", "url", "rel_path"]
+    if not isinstance(files, pd.DataFrame):
+        try:
+            files = pd.DataFrame(list(files))
+        except (TypeError, ValueError):
+            files = pd.DataFrame()
+    if not all(c in files.columns for c in cols) or not len(files):
+        raise ValueError(_envelope(fn, "`files` must have at least one row and the columns key, url and rel_path.",
+                                   "it lists the files to download: a short name, the address and the place of each.",
+                                   "pass one row per file, for example read from a CSV file kept with the project's metadata."))
+    rows = files[cols].to_dict("records")
+    if (any(not _one(x[c]) for x in rows for c in cols)
+            or len({x["key"] for x in rows}) < len(rows) or len({x["rel_path"] for x in rows}) < len(rows)):
+        raise ValueError(_envelope(fn, "`files` has an empty value, or the same key or rel_path twice.",
+                                   "each file is named by its key and saved in a place of its own.",
+                                   "give every row a key, an address and a place, each key and place once."))
+    if not _one(sector) or sector != _safe_name(sector):
+        raise ValueError(_envelope(fn, "`sector` must be one name, of letters, digits, dots, dashes and underscores.",
+                                   "the manifest of the download goes to the sector's folder of the records.",
+                                   'pass the sector\'s short name, such as sector="census".'))
+    if vintage is not None and not _one(vintage):
+        raise ValueError(_envelope(fn, "`vintage` must be one string, or None.", "it names the edition in the records.",
+                                   'pass the edition, such as vintage="2024", or leave it out.'))
+    replace = [replace] if isinstance(replace, str) else list(replace)
+    keys = [x["key"] for x in rows]
+    unknown = [k for k in replace if k not in keys]
+    if unknown:
+        raise ValueError(_envelope(fn, f"`replace` names a file that is not in the list: {', '.join(map(str, unknown))}",
+                                   f"it takes the keys of the files that may replace a different file (the keys are: {', '.join(keys)}).",
+                                   "name the files by their key."))
+
+    mode = _state._get("dw_mode")
+    mode = mode if _one(mode) else "local"
+    user = _current_user()
+    records_dir = _records_dir()
+    run_dir = _run_folder(records_dir, sector, mode, user or "unknown") if records_dir else None
+    record = f"{run_dir}/download.json" if run_dir else None
+    if record is None:
+        _say(fn, v, "No manifest of this download is written: the session does not set dw_records_dir.")
+
+    def utc() -> str:
+        return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    started = utc()
+
+    failed: List[str] = []
+    done: List[Dict[str, Any]] = []
+    listed: List[Dict[str, Any]] = []
+    for x in rows:
+        entry: Dict[str, Any] = {"key": x["key"], "file": x["rel_path"].replace("\\", "/"), "url": x["url"]}
+        try:
+            row = _download(x["url"], x["rel_path"], vintage, x["key"] in replace, v, d)
+        except Exception as exc:  # noqa: BLE001 - one file that fails does not stop the others
+            failed.append(f"{x['key']}: {exc}")
+            listed.append({**entry, "status": "failed", "error": str(exc)})
+            continue
+        done.append({"key": x["key"], **row})
+        listed.append({**entry, **{k: row[k] for k in _COLUMNS if k != "file"}})
+    result = _frame(done, key=True)
+
+    if record is not None:
+        try:
+            root = _state._get("rootFolder")
+            git = _git_info(f"{os.fspath(root)}/.git") if isinstance(root, (str, os.PathLike)) and str(root) else {}
+            commit = git.get("commit")
+            out = {"format": "dw_download.record/1", "run": os.path.basename(run_dir), "started": started,
+                   "finished": utc(), "sector": sector, "vintage": vintage, "mode": mode, "user": user,
+                   "branch": git.get("branch"), "commit": commit[:7] if commit else None,
+                   "toolkit": dw_toolkit_version(), "files_listed": len(rows), "files_failed": len(failed),
+                   "files": listed}
+            os.makedirs(run_dir, exist_ok=True)
+            with open(record, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(out, f, indent=2, ensure_ascii=False)
+                f.write("\n")
+        except OSError as exc:
+            warnings.warn(
+                f"[cso_toolkit.{fn}] The manifest of this download could not be written: {exc}\n"
+                f"  Fix: check the records folder ({run_dir}); the files themselves are not affected.", stacklevel=2)
+            record = None
+        else:
+            _say(fn, v, "Manifest: ", record)
+            if mode == "producer":
+                _mirror(records_dir, run_dir, v)
+    if failed:
+        raise RuntimeError(_envelope(
+            fn, "{} of {} files failed:\n  {}{}".format(
+                len(failed), len(rows), "\n  ".join(x.replace("\n", "\n    ") for x in failed),
+                f"\n  Manifest: {record}" if record else ""),
+            "the other files were downloaded; each error above says what stopped its file.",
+            "deal with each error, then call again: a file that is already there is kept."))
+    result.attrs["record"] = record
+    return result

@@ -96,6 +96,26 @@
       "sha256": "689b0ba393a34839e8ce25406050c493dc8e134a3a519d27f5f110030dc795f4",
       "about": "A file in the deposit folder that is not an input and must not be fetched."
     },
+    "download/codes.zip": {
+      "bytes": 292,
+      "sha256": "0a57c425765ca9e7b0a4ec3b035c8828cba2189b96ef062c9d4e7c194608dd59",
+      "about": "A zip file of two members: a zip download passes when its contents can be listed, and fails the Excel check when it is saved as .xlsx."
+    },
+    "download/cut_short.csv.gz": {
+      "bytes": 1030,
+      "sha256": "6bdff13da06ee4f8eff629f4e6d73db50d134be1d790b54254f31d0776a49517",
+      "about": "The first half of a gzip file, standing for a download that stopped part way: the check refuses it and nothing is saved."
+    },
+    "download/population.csv.gz": {
+      "bytes": 104,
+      "sha256": "c50c39264f654bf7c4bee9ab39efeffa364a63d84a602b4e342b992b919ce72d",
+      "about": "A small gzip file standing for a file a source publishes: downloaded from a file:// address, checked and saved (dw_download_raw, dw_download_files)."
+    },
+    "download/population_corrected.csv.gz": {
+      "bytes": 105,
+      "sha256": "afc59a192a3507a7f53a029661bf359be950de0ab853bf3375901a696e1d252b",
+      "about": "The same file after the source corrected one figure: a second download finds a different file, which stops unless a replacement is asked for."
+    },
     "duplicate_keys.csv": {
       "bytes": 64,
       "sha256": "19bbf8b30efa2fc3ce486c61304e6fe9efabbd92331c4f2e4406a3bd70c3b68b",
@@ -127,8 +147,8 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 28351,
-      "sha256": "d2f214738ba1f49a4b38bb3d4bb149965c1c870cbcb547afd91831e1879b8435",
+      "bytes": 29201,
+      "sha256": "fafceaf902ad88c50f1d9af8da0113307b2776730997b8b6191eecb50b633f28",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/compare_report.md": {
@@ -140,6 +160,11 @@
       "bytes": 268,
       "sha256": "823bb9536dad51b4dc5606adad6066c6d3b189467144cffa082e29d4526c46c3",
       "about": "Golden output of the parity case deposit_fetch_inputs: the input manifest (file, SHA-256, origin, Teams and Z: status)."
+    },
+    "expected/download_raw.csv": {
+      "bytes": 595,
+      "sha256": "b2f781030f693409a641f054a875c37a6de0e739bf0ee28cc0f2c098f018e7bc",
+      "about": "Golden output of the parity case download_raw: for each of six downloads, the status, size and SHA-256 returned, whether the file equals the deposit's, the downloads in its record and whether Z: holds the same file."
     },
     "expected/nestweight_redistribute.csv": {
       "bytes": 130,

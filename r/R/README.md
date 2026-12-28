@@ -124,6 +124,7 @@ as well.
 | [`dw_aggregate_groupings.R`](dw_aggregate_groupings.R) | `dw_groupings.R`, `dw_pop.R`, `dw_api.R`, `aggregate_data_v2.R` |
 | [`dw_api.R`](dw_api.R) | — |
 | [`dw_deposit.R`](dw_deposit.R) | — |
+| [`dw_download.R`](dw_download.R) | `dw_run.R` |
 | [`dw_groupings.R`](dw_groupings.R) | — |
 | [`dw_indicator_register.R`](dw_indicator_register.R) | — |
 | [`dw_io.R`](dw_io.R) | — |

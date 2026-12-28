@@ -344,6 +344,20 @@ For pipelines whose inputs are kept out of Git, the deposit on Teams / Z: is the
 
 `dw_check_deposit(..., stop_on_fail = FALSE)` (Stata: `nostop`) returns the per-file report instead of stopping on missing or differing files.
 
+### Downloaded source files (`dw_download_raw`, `dw_download_files`)
+
+A file a source publishes is saved only when it is whole, and a file that is already there is never replaced by a different one unless asked. The stops:
+
+- `[cso_toolkit.dw_download_raw] <file>: the gzip file cannot be read to its end. Nothing was saved.` The download stopped part way, or the file has more than one gzip member. The same line reports `what the server sent is not a gzip file` (often a sign-in or error page saved under the file's name), `the zip file cannot be opened`, `what the server sent is not an Excel file`, `the download is incomplete` and `the download is damaged`. Fix: call again; if it happens again, open the address in a browser to see what the site sends.
+- `[cso_toolkit.dw_download_raw] <file> is different from the file already in the raw data folder.` Nothing was saved. The source corrected the file, or the address now points to another edition. Fix: find out which, then call again with `replace = TRUE` (Stata: `replace`; in a list, `replace` with the file's key).
+- `[cso_toolkit.dw_download_raw] This address is not in dw_url_allowlist.` Fix: add the site to the list in the project profile.
+- `[cso_toolkit.dw_download_raw] A reviewer session does not download into the deposit.` A mode-contract stop (category 1): in reviewer mode the raw data folder must be the sandbox.
+- `[cso_toolkit.dw_download_raw] The provenance file cannot be read.` The record beside the file holds the earlier downloads, and a new record would replace it. Fix: repair it or move it away, then call again.
+- `[cso_toolkit.dw_download_raw] <file> could not be downloaded.` The address, the connection or the server; the message has the server's answer.
+- `[cso_toolkit.dw_download_files] N of M files failed.` The other files were downloaded. The message repeats each file's error and names the manifest, which lists every file with its status.
+
+A place outside the raw data folder, a file of a type that cannot be checked and a list without its columns stop as wrong arguments, before anything is fetched. Python raises `ValueError` for those and for a record that cannot be read, `PermissionError` for an address that is not allowed and for a reviewer's download into the deposit, `FileExistsError` for a different file, `OSError` for a download that fails or does not pass a check, and `RuntimeError` when files of a list failed. Stata stops with error 198, 459 (not allowed, a reviewer's download into the deposit, a different file, a failed check, an unreadable record, files of a list that failed), 631 (the download failed), 603 (a file could not be written) and, in Stata 16, 693.
+
 ### Run comparison (`dw_provenance_read`, `dw_provenance_diff`)
 
 Run comparison is informational: a difference between two runs is a **status**, not an error. Only these conditions raise:
