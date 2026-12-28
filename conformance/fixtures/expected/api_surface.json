@@ -224,6 +224,22 @@
     "dw_diff_profile": [
       "..."
     ],
+    "dw_download_files": [
+      "files",
+      "sector",
+      "vintage = NULL",
+      "replace = character(0)",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
+    "dw_download_raw": [
+      "url",
+      "rel_path",
+      "vintage = NULL",
+      "replace = FALSE",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
     "dw_fetch_inputs": [
       "local_root",
       "rel_dir",
@@ -742,6 +758,22 @@
       "overwrite=False"
     ],
     "dw_default_unicef_allowlist": [],
+    "dw_download_files": [
+      "files",
+      "sector",
+      "vintage=None",
+      "replace=()",
+      "verbose=None",
+      "debug=None"
+    ],
+    "dw_download_raw": [
+      "url",
+      "rel_path",
+      "vintage=None",
+      "replace=False",
+      "verbose=None",
+      "debug=None"
+    ],
     "dw_fetch_inputs": [
       "local_root",
       "rel_dir",
