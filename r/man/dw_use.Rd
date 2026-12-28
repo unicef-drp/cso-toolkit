@@ -82,8 +82,10 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 
 \item{...}{Format-specific arguments passed through to the underlying
 reader. For `.csv`, `.tsv` and `.txt` that is `data.table::fread()`; a
-blank cell in a text column (`,,` or `,"",`) reads as `NA`, as in
-Python and Stata. Pass `na.strings` to choose the missing strings
+blank cell (`,,` or `,"",`) and a cell of whitespace only (spaces, tabs,
+a no-break space or any other Unicode space, quoted or not) read as
+`NA`, as in Python and Stata, and a number column with such a cell stays
+a number column (#320). Pass `na.strings` to choose the missing strings
 yourself: `na.strings = NULL` keeps a blank as `""`.}
 }
 \value{
@@ -141,6 +143,8 @@ Other io:
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
 \code{\link{dw_default_unicef_allowlist}()},
+\code{\link{dw_download_files}()},
+\code{\link{dw_download_raw}()},
 \code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},

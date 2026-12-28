@@ -60,7 +60,7 @@ _put "`Z'/in/a.csv" "id,v" "AFG,1"
 _put "`Z'/in/c.csv" "id" "2"
 
 *------------------------------------------------------------------
-* 1. _dw_files
+* DISC-01. _dw_files
 *------------------------------------------------------------------
 _put "`T'/in/sub/.gitkeep"
 _dw_files list "`T'/in"
@@ -81,7 +81,7 @@ assert ustrregexm("`r(mtime)'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9
 erase "`T'/in/sub/.gitkeep"
 
 *------------------------------------------------------------------
-* 2. dw_check_deposit: each status, nostop, frame(), refusals
+* DET-01. dw_check_deposit: each status, nostop, frame(), refusals
 *------------------------------------------------------------------
 copy "`T'/in/a.csv" "`d'/local/a.csv"
 _dw_files mkdir "`d'/local/sub"
@@ -115,6 +115,7 @@ local t1 : word 1 of `r(teams)'
 local z1 : word 1 of `r(z)'
 assert r(n_ok) == 0 & "`t1'" == "missing" & "`z1'" == "missing"
 erase "`d'/local/zonly.csv"
+* ERR-01. dw_check_deposit: a local file that differs from the deposit stops with 459 unless nostop; a path outside localroot() and a missing deposit stop
 * A local file that differs from Teams: stops, unless nostop.
 _put "`d'/local/c.csv" "id" "1"
 _run "`lf'" dw_check_deposit "`d'/local/c.csv", localroot("`d'/local") reldir(in) teamsroot("`T'") zroot("`Z'")
@@ -135,7 +136,7 @@ _log_has "`lf'" "[cso_toolkit.dw_check_deposit] Cannot verify the inputs"
 assert r(found) == "1"
 
 *------------------------------------------------------------------
-* 3. dw_fetch_inputs
+* DET-02. dw_fetch_inputs
 *------------------------------------------------------------------
 * nocopy: read in place, nothing copied; Teams only (c.csv excluded).
 local L "`d'/fetch1"
@@ -168,6 +169,7 @@ frame man {
 quietly dw_fetch_inputs, localroot("`L'") reldir(in) pattern("^[ab]\.csv$") teamsroot("`T'") zroot("`Z'")
 local o1 : word 1 of `r(origin)'
 assert "`o1'" == "local"
+* META-01. r(inputs) of dw_fetch_inputs is the input record dw_save, inputs() writes in the sidecar
 * r(inputs) is what dw_save, inputs() records.
 clear
 quietly set obs 1
@@ -175,6 +177,7 @@ gen k = 1
 quietly dw_save, filename(out.csv) path("`d'") idvars(k) overwrite inputs(`in')
 quietly _dw_json using "`d'/out.csv.provenance.json", keys(metadata.inputs metadata.inputs[1].file metadata.inputs[2].file metadata.inputs[1].sha256)
 assert "`r(v1)'" == "2" & "`r(v2)'" == "a.csv" & "`r(v3)'" == "sub/b.csv" & strlen("`r(v4)'") == 64
+* ERR-02. dw_fetch_inputs: Teams and Z: disagreeing stops with 459 before copying; no input anywhere stops with 601
 * Teams and Z: disagree on c.csv: stop before copying.
 _run "`lf'" dw_fetch_inputs, localroot("`d'/fetch3") reldir(in) pattern("^c\.csv$") teamsroot("`T'") zroot("`Z'")
 assert r(rc) == 459
@@ -187,7 +190,7 @@ _run "`lf'" dw_fetch_inputs, localroot("`d'/fetch4") reldir(in) pattern("^none\.
 assert r(rc) == 601
 
 *------------------------------------------------------------------
-* 4. dw_stage
+* DET-03. dw_stage
 *------------------------------------------------------------------
 * Outside reviewer mode: the path, untouched.
 dw_stage "`T'/in/a.csv"
@@ -209,6 +212,7 @@ assert "`r(status)'" == "staged" & "`r(source_root)'" == "teams"
 local sbp "`r(path)'"
 dw_stage "`sbp'"
 assert "`r(status)'" == "verified" & r(upstream_changed) == 0
+* ERR-03. dw_stage: a staged copy without its sidecar (601), a sidecar of another type (459) and an input found nowhere (601) stop
 * A staged copy whose sidecar was removed.
 copy "`sbp'.staged.json" "`d'/keep.json"
 erase "`sbp'.staged.json"

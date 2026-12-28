@@ -1,4 +1,4 @@
-*! version 1.0 26MAY2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 26MAY2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_require_no_api -- Stata sibling of the R / Python no-API gate.

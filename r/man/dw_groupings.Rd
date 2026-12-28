@@ -157,7 +157,6 @@ options(dw.grouping_ref = nov)                     # or for every later call
 
 Other demographics: 
 \code{\link{dw_aggregate_groupings}()},
-\code{\link{dw_pop}()},
-\code{\link{dw_regions}()}
+\code{\link{dw_pop}()}
 }
 \concept{demographics}

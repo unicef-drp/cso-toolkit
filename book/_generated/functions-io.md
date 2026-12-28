@@ -8,9 +8,9 @@
 | `dw_profile_diff` / `dw_compare(diagnose = TRUE)` | Yes | Yes | Yes: `dw_compare, diagnose` (or `dw_profile_diff` on the same files) returns the profile in `r(diag_*)`; Stata's `dw_compare` returns no frames |
 | `dw_log_output` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
 | `dw_log_compare` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
-| `dw_run` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
-| `dw_run_indicators` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
-| `dw_run_scope` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
+| `dw_run` | Yes | Planned (#462): after the DW-Production pilot | Yes: steps are do-files; it does not read the indicator register, and a step cannot log an output or a comparison of its own (`help dw_run`, Differences from R) |
+| `dw_run_indicators` | Yes | Planned (#462): after the DW-Production pilot | Yes: the codes in `r(indicators)`, empty for every code |
+| `dw_run_scope` | Yes | Planned (#462): after the DW-Production pilot | Yes: in `r(sector)`, `r(domain)` and `r(indicator)` |
 | `dw_indicator_register` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
 | `dw_indicator_register_seed` | Yes | Planned (#462): with the register's Python port | Planned (#462): with the register's Stata port |
 | `dw_merge` | Yes | Yes | Yes |
@@ -19,6 +19,8 @@
 | `dw_stage` | Yes | Yes | Yes: `dw_stage "path"` stages into the sandbox in reviewer mode; its `.staged.json` sidecar verifies in R and Python too |
 | `dw_fetch_inputs` | Yes | Yes | Yes: the manifest in `r()` and, with `frame()`, a frame; `r(inputs)` feeds `dw_save, inputs()` |
 | `dw_check_deposit` | Yes | Yes | Yes: the report in `r()` and, with `frame()`, a frame |
+| `dw_download_raw` | Yes | Yes | Yes: `dw_download_raw "address", to(path)`, the result in `r()`; needs Stata 17 or later (Java) and stops in Stata 16 |
+| `dw_download_files` | Yes | Yes | Yes: the list from a CSV file (`using`) or the data in memory; the statuses in `r()` and, with `frame()`, a frame; the same `download.json` |
 | `dw_provenance_read` | Yes | Yes | Yes: `dw_provenance_read "path"` returns the sidecar in `r()`; `saving()` keeps a copy for the next comparison |
 | `dw_provenance_diff` | Yes | Yes | Yes: `dw_provenance_diff, previous() current()`, the same five statuses; `dw_save`'s `inputs()` records the input files and their SHA-256 |
 | `dw_collaboration` | Yes | Yes | Yes (`dw_collaboration.ado`, #168) |

@@ -1,6 +1,6 @@
 #-------------------------------------------------------------------
 # 00_functions/dw_io.R
-# Toolkit version: 0.19.4
+# Toolkit version: 0.20.0
 # Purpose: Uniform read/write helpers for DW-Production R scripts.
 # Auto-dispatch by file extension; supports every IO form the
 # sector scripts currently use; enforces the reviewer/producer
@@ -133,16 +133,23 @@
 .dw_dbg <- function(fn, ..., d = FALSE)
 	if (isTRUE(d)) message("[cso_toolkit.", fn, ":debug] ", ...)
 
-#' Old names of renamed functions
+#' Old names of renamed functions, removed in v0.20.0
 #'
-#' Up to v0.15.0 these functions had other names. They were renamed so that
+#' Up to v0.15.0 these functions had other names, and up to v0.14.0
+#' \code{dw_aggregate_groupings()} was \code{dw_regions()}. They were renamed so that
 #' every exported function starts with \code{dw_} and a family of functions puts
-#' the family first (\code{dw_profile_*}, \code{dw_provenance_*}). The old names still
-#' work: each runs the function under its new name, with the same arguments,
-#' and warns once a session. They will be removed in a later minor release.
+#' the family first (\code{dw_profile_*}, \code{dw_provenance_*}). The old names
+#' warned once a session from v0.16.0 (\code{dw_regions()} from v0.15.0) and were
+#' removed in v0.20.0. Each is kept only as a stub that stops with a message
+#' naming the function to call, instead of R's "could not find function". The
+#' error has class \code{defunctError}, as the error from \code{.Defunct()}
+#' does. Rename the call: the new name takes the same arguments, except that
+#' \code{dw_aggregate_groupings()} takes \code{groupings} where
+#' \code{dw_regions()} took \code{taxonomy}.
 #'
 #' \tabular{ll}{
 #'    Old name \tab New name \cr
+#'    \code{dw_regions()} \tab \code{\link[=dw_aggregate_groupings]{dw_aggregate_groupings()}} \cr
 #'    \code{aggregate_data()} \tab \code{\link[=dw_aggregate_data]{dw_aggregate_data()}} \cr
 #'    \code{aggregate_data_v2()} \tab \code{\link[=dw_aggregate_data_v2]{dw_aggregate_data_v2()}} \cr
 #'    \code{apply_time_window()} \tab \code{\link[=dw_apply_time_window]{dw_apply_time_window()}} \cr
@@ -159,34 +166,31 @@
 #'    \code{dw_diff_profile()} \tab \code{\link[=dw_profile_diff]{dw_profile_diff()}} \cr
 #' }
 #'
-#' @name csotoolkit-deprecated
+#' @name csotoolkit-defunct
 #' @keywords internal
 NULL
 
-# Old names that have already warned in this session (dw_regions() and the
-# names renamed in #363). Each file with an old name also carries a guarded
-# copy of this line and of .dw_deprecate_once(), so that a file sourced on
-# its own keeps its old names working; the guard keeps a later file from
-# emptying the list.
-if (!exists(".dw_deprecated_seen", inherits = FALSE)) .dw_deprecated_seen <- new.env(parent = emptyenv())
-
-#' Warn, once a session, that a function's old name is deprecated
+#' Stop: a function's old name was removed in v0.20.0
 #'
-#' Each old name is defined next to its function as a copy of it whose body
-#' starts with this call, so it takes the same arguments and does the same.
+#' Each removed old name is a stub, \code{function(...)}, that calls this, so a
+#' call stops with a message naming the function to call. Each file with a
+#' stub also carries a guarded copy of this function, so that a file sourced
+#' on its own stops with the same message. The list of removed names that
+#' consumers' updates read is conformance/removed_names.json; tests check
+#' that the stubs follow it.
 #'
 #' @param old,new The old and the new name, without parentheses.
-#' @return `NULL`, invisibly.
+#' @param fix The text after "Fix:", or \code{NULL} for "rename the call to
+#'   <new>()".
+#' @return Does not return: signals an error of class \code{defunctError}.
 #' @keywords internal
 #' @noRd
-.dw_deprecate_once <- function(old, new) {
-	if (!isTRUE(.dw_deprecated_seen[[old]])) {
-		assign(old, TRUE, envir = .dw_deprecated_seen)
-		warning(sprintf(paste0("[cso_toolkit.%s] %s() is deprecated; use %s(), the same function under its new name.\n",
-		                       "  Fix: rename the call to %s(). %s() will be removed in a later minor release."),
-		                old, old, new, new, old), call. = FALSE)
-	}
-	invisible(NULL)
+.dw_defunct <- function(old, new, fix = NULL) {
+	if (is.null(fix)) fix <- sprintf("rename the call to %s().", new)
+	stop(structure(class = c("defunctError", "error", "condition"), list(
+		message = sprintf("[cso_toolkit.%s] %s() was removed in v0.20.0; use %s(), the same function under its new name.\n  Fix: %s",
+		                  old, old, new, fix),
+		call = NULL)))
 }
 
 #' Set toolkit verbosity for the session
@@ -551,7 +555,7 @@ dw_is_canonical <- function(path, debug = NULL) {
 #' rely on a v0.4.0+ contract (e.g. network-first reviewer reads,
 #' mirror-to-both producer writes).
 #'
-#' @return Character. Currently `"0.19.4"`.
+#' @return Character. Currently `"0.20.0"`.
 #'
 #' @examples
 #' if (utils::compareVersion(dw_toolkit_version(), "0.4.0") < 0) {
@@ -566,8 +570,8 @@ dw_is_canonical <- function(path, debug = NULL) {
 #'   See [dw_verbosity()].
 #' @export
 dw_toolkit_version <- function(debug = NULL) {
-	.dw_dbg("dw_toolkit_version", "vendored tag = 0.19.4", d = .dw_d(debug))
-	"0.19.4"
+	.dw_dbg("dw_toolkit_version", "vendored tag = 0.20.0", d = .dw_d(debug))
+	"0.20.0"
 }
 
 # ============================================================================
@@ -1109,11 +1113,58 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' or written by another user after this session started. The takeover is
 #' recorded in the new sidecar (`takeover`: user, time, guards overridden).
 #' Default `FALSE`. Ignored in single-producer projects.
+#' @param review Logical. Reviewer mode only. `TRUE` (the default) checks
+#' the file just written against the deposited file of the same place,
+#' says the result in one line and, when the project profile sets
+#' `dw_records_dir`, writes it into that folder's review file (see the
+#' section "The reviewer's check"). `FALSE` skips the check. Ignored in
+#' producer mode, where the file written is the deposit.
 #' @param ... Format-specific arguments passed through to the underlying
 #' writer (`fwrite`, `write_xlsx`, `saveRDS`, ...). The legacy
 #' `mirror_to_z` keyword (v0.3.0) is silently dropped with a
 #' deprecation warning -- Z: mirror is now automatic and paired with
 #' the Teams mirror.
+#'
+#' @section The reviewer's check:
+#' In reviewer mode `dw_save()` writes to the sandbox and then checks the
+#' file against the deposited file of the same place. The result is one of:
+#' `same` (the same bytes), `same rows` (the bytes differ, the rows and
+#' the columns do not), `differs`, `not deposited` (the deposit has no such
+#' file) and `not checked`: the deposit's folder is not on this machine
+#' (a library that is not synced), or the deposited file has no provenance
+#' record and is too large to hash or cannot be read, or its record holds
+#' no SHA-256 and the file is not there. The line says which. A file with
+#' a column more or a column less than the deposited one differs, whatever
+#' its rows.
+#'
+#' The deposited file is not read when it has a provenance record, which
+#' holds its SHA-256, its rows, its key columns and the user who deposited
+#' it. Without a record the file is hashed, up to
+#' `getOption("dw.review_hash_max", 2^30)` bytes; a larger one is `not
+#' checked`. When the bytes differ, the rows of a CSV, TSV or TXT file are
+#' compared by key (`isid`, or the key columns of the deposit's record)
+#' with [dw_compare()], when both files are at most
+#' `getOption("dw.review_compare_max", 200 * 1024^2)` bytes.
+#'
+#' When the project profile sets `dw_records_dir` (a folder; a relative path
+#' is taken from `projectFolder`), the result is also written into
+#' `<dw_records_dir>/<folder>/review.yml`, one file per folder of the working data
+#' and one entry per file: its status, the producer (from the deposit's
+#' record), the reviewer (the user of the session), the two checksums and
+#' row counts, the rows added, removed and changed when they were
+#' compared, and the columns added and removed when the columns differ. The
+#' file covers the parts of the folder the files written are in (`covers`:
+#' each one's first subfolder, a vintage, or `.` for the folder's own files):
+#' deposited files of those parts that have a provenance record and were not
+#' written are listed under `not_rerun`, and the deposit's other parts under
+#' `not_covered`. An entry stays while its file is in the sandbox; one whose
+#' file is gone (an output renamed or removed) is dropped, and said. The
+#' file's `verdict` is `differs` when a file differs; else `incomplete` when
+#' a file is not deposited, not checked or not rerun; else `reproduces`: a
+#' verdict on the parts covered, with the rest named. It holds no date
+#' and no path, so a rerun with the same result leaves it as it was (but
+#' for a `.dta`, whose checksum changes with the time it holds). The
+#' check never stops a save: if it fails, a warning says so.
 #'
 #' @return Invisibly, the resolved output `path`.
 #'
@@ -1163,6 +1214,7 @@ dw_save <- function(x,
  vintage = NULL,
  allow_canonical_write = FALSE,
  takeover = FALSE,
+ review = TRUE,
  verbose = NULL,
  debug = NULL,
  ...) {
@@ -1405,10 +1457,25 @@ dw_save <- function(x,
 	}
 
 	# Provenance sidecar
+	prov_sha <- NULL
 	if (isTRUE(provenance) && !fmt_for_dispatch %in% c("rdata", "rda")) {
-		.write_provenance(path, x, fmt = fmt_for_dispatch,
+		prov_sha <- .write_provenance(path, x, fmt = fmt_for_dispatch,
 		 vintage = vintage, metadata = metadata, isid = isid,
 		 lineage = lineage)
+	}
+
+	# === The reviewer's check against the deposit (dw_review.R) ===
+	# A sandbox write only: with allow_canonical_write the file written is
+	# the deposit itself. Never stops the save.
+	if (is_reviewer && !is_canon && isTRUE(review)) {
+		if (exists(".dw_review_after_save", mode = "function")) {
+			.dw_review_after_save(path, x, isid, v, d, sha = prov_sha)
+		} else if (!isTRUE(getOption("dw.review_missing_said"))) {
+			# A project that vendors dw_io.R without dw_review.R: say so once.
+			options(dw.review_missing_said = TRUE)
+			.dw_msg("dw_save", "the reviewer's check against the deposit is skipped: dw_review.R is not sourced. ",
+			        "Vendor it beside dw_io.R, or pass review = FALSE.", v = TRUE)
+		}
 	}
 
 	# === Producer-mode redundant mirror writes (v0.4.0) ===
@@ -1669,6 +1736,8 @@ dw_save <- function(x,
 			), call. = FALSE)
 		}
 	)
+	# The hash, for the reviewer's check (dw_review.R).
+	invisible(sha)
 }
 
 # ============================================================================
@@ -1741,8 +1810,10 @@ dw_save <- function(x,
 #' `stage` is not active.
 #' @param ... Format-specific arguments passed through to the underlying
 #' reader. For `.csv`, `.tsv` and `.txt` that is `data.table::fread()`; a
-#' blank cell in a text column (`,,` or `,"",`) reads as `NA`, as in
-#' Python and Stata. Pass `na.strings` to choose the missing strings
+#' blank cell (`,,` or `,"",`) and a cell of whitespace only (spaces, tabs,
+#' a no-break space or any other Unicode space, quoted or not) read as
+#' `NA`, as in Python and Stata, and a number column with such a cell stays
+#' a number column (#320). Pass `na.strings` to choose the missing strings
 #' yourself: `na.strings = NULL` keeps a blank as `""`.
 #'
 #' @return The loaded object. Tabular formats are coerced to the requested
@@ -2050,11 +2121,11 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	if (needs_copy) {
 		src <- first_src()
 		if (is.null(src)) {
-			stop(sprintf(
+			.dw_stop_not_found(sprintf(
 				"[cso_toolkit.dw_stage] '%s' not found in sandbox, Z:, or Teams.\n Looked: %s\n Fix: ask the producer to deposit this input, or remount the missing canonical drive.",
 				basename(sandbox_path),
 				paste(unique(c(sandbox_path, unname(src_candidates))), collapse = "\n        ")
-			), call. = FALSE)
+			))
 		}
 		# cross-mirror integrity: if BOTH mirrors exist, they must agree
 		if (!is.na(src_candidates["z"]) && !is.na(src_candidates["teams"]) &&
@@ -2185,7 +2256,13 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #' A blank cell in a text column, `,,` or `,"",`, reads as `NA`, as in
 #' Python (pandas) and Stata, where it is the missing string (step 4,
 #' decision 2, docs/qa-audit-2026-12-05/decisions.md). `fread()` keeps it as
-#' `""`. Skipped when the caller passes `na.strings`.
+#' `""`. So does a cell of whitespace only, quoted or not: spaces, tabs, a
+#' no-break space or any other Unicode space (`.DW_WS_CLASS`), in every
+#' column (#320). A column that `fread()` read as text only because of such
+#' cells is typed again without them, so a number column with a `"  "` cell
+#' stays a number column. Skipped when the caller passes `na.strings`; the
+#' typing is also skipped when the caller passes `colClasses` or
+#' `keepLeadingZeros`.
 #'
 #' @return A `data.table`.
 #'
@@ -2198,10 +2275,12 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	dots <- list(...)
 	unescape <- !identical(dots$quote, "")
 	blank_na <- !("na.strings" %in% names(dots))
+	retype <- blank_na && !any(c("colClasses", "keepLeadingZeros") %in% names(dots))
 	if (!unescape && !blank_na) return(dt)
 	for (j in which(vapply(dt, is.character, logical(1)))) {
 		x <- dt[[j]]
 		changed <- FALSE
+		spaces <- FALSE
 		if (unescape) {
 			hit <- !is.na(x) & grepl('""', x, fixed = TRUE)
 			if (any(hit)) {
@@ -2210,12 +2289,14 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 			}
 		}
 		if (blank_na) {
-			blank <- !is.na(x) & x == ""
+			blank <- .dw_is_blank(x)
 			if (any(blank)) {
+				spaces <- any(x[blank] != "")
 				x[blank] <- NA_character_
 				changed <- TRUE
 			}
 		}
+		if (spaces && retype) x <- .dw_retype(x, dots)
 		if (changed) data.table::set(dt, j = j, value = x)
 	}
 	# A text column read as a factor (stringsAsFactors = TRUE) gets the same
@@ -2225,13 +2306,83 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 		lv <- levels(x)
 		new <- lv
 		if (unescape) new <- gsub('""', '"', new, fixed = TRUE)
-		if (blank_na) new[new == ""] <- NA_character_
+		if (blank_na) new[.dw_is_blank(new)] <- NA_character_
 		if (!identical(new, lv)) {
 			levels(x) <- new
 			data.table::set(dt, j = j, value = x)
 		}
 	}
 	dt
+}
+
+# The Unicode White_Space characters, as a regular-expression class for
+# perl = TRUE: tab to carriage return, space, next line, no-break space,
+# ogham space mark, en quad to hair space, the line and paragraph
+# separators, narrow no-break space, medium mathematical space and
+# ideographic space. Written out rather than left to each engine's \s, so
+# that R, Python (_WS_CHARS) and Stata (dw_use, dw_compare) mean the same
+# characters by "whitespace" (#320).
+.DW_WS_CLASS <- "[\t-\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
+
+#' Which strings hold only whitespace (#320)
+#'
+#' @param x A vector, read as text.
+#' @return A logical vector: `TRUE` for `""` and for a string made only of
+#'   `.DW_WS_CLASS` characters, `FALSE` for `NA` and for a string that is
+#'   not valid UTF-8 (a regular expression cannot read it).
+#' @keywords internal
+#' @noRd
+.dw_is_blank <- function(x) {
+	x <- enc2utf8(as.character(x))
+	ok <- !is.na(x) & validUTF8(x)
+	out <- logical(length(x))
+	out[ok] <- grepl(paste0("^", .DW_WS_CLASS, "*$"), x[ok], perl = TRUE)
+	out
+}
+
+#' Strings with whitespace removed from both ends (#320)
+#'
+#' `trimws()` removes only spaces, tabs and line ends; this removes every
+#' `.DW_WS_CLASS` character, as Python's and Stata's comparisons do.
+#'
+#' @param x A vector, read as text.
+#' @return A character vector; `NA` and strings that are not valid UTF-8
+#'   are returned as they are.
+#' @keywords internal
+#' @noRd
+.dw_trim_ws <- function(x) {
+	x <- enc2utf8(as.character(x))
+	ok <- !is.na(x) & validUTF8(x)
+	x[ok] <- gsub(paste0("^", .DW_WS_CLASS, "+|", .DW_WS_CLASS, "+$"), "",
+	              x[ok], perl = TRUE)
+	x
+}
+
+#' Type a text column again once its whitespace cells are `NA` (#320)
+#'
+#' `fread()` reads a column as text when one cell is `"  "`, even if every
+#' other cell is a number. Reading the cleaned column again with `fread()`
+#' gives the type it would have had, by `fread()`'s own rules. The column
+#' stays text when a value holds a comma, quote or line end (the column is
+#' re-read as one-column text, so such a value would split), or when the
+#' read fails.
+#'
+#' @param x Character vector, its whitespace cells already `NA`.
+#' @param dots The arguments the caller passed to `fread()`.
+#' @return `x`, or the column `fread()` reads from it.
+#' @keywords internal
+#' @noRd
+.dw_retype <- function(x, dots) {
+	vals <- x[!is.na(x)]
+	if (any(grepl("[,\"\r\n]", vals))) return(x)
+	args <- c(list(text = c("v", ifelse(is.na(x), "", x)), sep = ",", quote = "",
+	               header = TRUE, na.strings = "", strip.white = FALSE,
+	               showProgress = FALSE),
+	          dots[intersect(names(dots), c("dec", "integer64", "logical01", "logicalYN"))])
+	got <- tryCatch(do.call(data.table::fread, args), error = function(e) NULL)
+	if (is.null(got) || nrow(got) != length(x) || ncol(got) != 1L) return(x)
+	y <- got[[1L]]
+	if (is.character(y)) x else y
 }
 
 #' Cheap schema-only introspection for the `cols_lenient` path in dw_use
@@ -2711,11 +2862,11 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	}
 
 	# 4. Hard-stop
-	stop(sprintf(
+	.dw_stop_not_found(sprintf(
 		"[cso_toolkit.dw_use] Reviewer-mode read: file '%s' not found on Teams, Z:, or in the repo.\n Attempted:\n %s\n Fix: the producer has not deposited this artifact yet, or your network mount is missing. Contact the sector producer.",
 		basename(path),
 		paste(unique(attempted), collapse = "\n ")
-	), call. = FALSE)
+	))
 }
 
 #' Resolve a read path with LOCAL-FIRST order (producer mode; v0.3.0
@@ -2726,10 +2877,10 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 .resolve_for_read_producer <- function(path, fallback_canonical) {
 	if (file.exists(path)) return(path)
 	if (!isTRUE(fallback_canonical)) {
-		stop(sprintf(
+		.dw_stop_not_found(sprintf(
 			"[cso_toolkit.dw_use] File not found and fallback_canonical = FALSE: %s\n Fix: drop the fallback_canonical = FALSE argument, or verify the path exists.",
 			path
-		), call. = FALSE)
+		))
 	}
 	swaps <- list(
 		c(.try_get("teamsRawData"), .try_get("teamsRawDataCanonical")),
@@ -2748,10 +2899,24 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 			}
 		}
 	}
-	stop(sprintf(
+	.dw_stop_not_found(sprintf(
 		"[cso_toolkit.dw_use] File not found at literal path or under any configured canonical root.\n Attempted:\n %s\n Fix: confirm the file was produced by the upstream pipeline, or that team*Canonical globals are set to the right roots.",
 		paste(attempted, collapse = "\n ")
-	), call. = FALSE)
+	))
+}
+
+#' Stop because a file to read is not there (#320)
+#'
+#' As `stop(msg, call. = FALSE)`, with the class `cso_toolkit_not_found` on
+#' the error, so that [dw_compare()] can tell a reference that is missing (a
+#' first deposit) from one that exists but cannot be read (an error).
+#'
+#' @param msg The message, with its envelope.
+#' @keywords internal
+#' @noRd
+.dw_stop_not_found <- function(msg) {
+	stop(structure(class = c("cso_toolkit_not_found", "error", "condition"),
+	               list(message = msg, call = NULL)))
 }
 
 # ============================================================================
@@ -2759,12 +2924,43 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 # ============================================================================
 
 # The folding dw_compare() applies to every column the two sides share
-# before it joins them: text, trimmed, and the empty equivalents made "".
-# Its keys are checked on the same folded values (#455).
+# before it joins them: text, trimmed of every Unicode space (#320), and the
+# empty equivalents made "". Its keys are checked on the same folded values
+# (#455).
 .dw_compare_fold <- function(v) {
-	v <- trimws(as.character(v))
+	v <- .dw_trim_ws(v)
 	v[is.na(v) | v %in% c("NA", "N/A", "NULL", ".")] <- ""
 	v
+}
+
+#' Stop when a side read from a file holds text that is not UTF-8 (#320)
+#'
+#' Python cannot read such a file at all; R reads its bytes, and its
+#' comparison then failed inside the fold with R's own error. A reference
+#' file goes to `unreadable()`, as any reference that cannot be read does;
+#' a current file stops with the same envelope.
+#'
+#' @param x The data frame read from the file.
+#' @param side `"current"` or `"reference"`.
+#' @param unreadable `NULL`, or the function that stops for the reference.
+#' @keywords internal
+#' @noRd
+.dw_compare_check_utf8 <- function(x, side, unreadable) {
+	if (!is.data.frame(x)) return(invisible(NULL))
+	for (nm in names(x)) {
+		col <- x[[nm]]
+		if (is.factor(col)) col <- levels(col)
+		if (!is.character(col)) next
+		bad <- !is.na(col) & !validUTF8(enc2utf8(col))
+		if (!any(bad)) next
+		why <- sprintf("column `%s` holds text that is not UTF-8 (row %d is the first).",
+		               nm, which(bad)[1])
+		if (!is.null(unreadable)) unreadable(why)
+		stop(sprintf(
+			"[cso_toolkit.dw_compare] `%s` cannot be compared: %s\n Fix: save the file as UTF-8, or read it with dw_use(..., encoding = \"Latin-1\") and pass the data frame.",
+			side, why), call. = FALSE)
+	}
+	invisible(NULL)
 }
 
 #' What is wrong with the `by` keys of a comparison, if anything (#455)
@@ -2824,17 +3020,19 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' rows added on the current side, removed on the reference side, and
 #' value-changed rows on the intersection. Numeric value columns can use a
 #' tolerance-based equality. Before comparing, every column on both sides
-#' is read as text and trimmed (case is kept), and the empty equivalents
-#' (`""`, `"NA"`, `"N/A"`, `"NULL"`, `"."`) are folded together.
+#' is read as text and trimmed of every Unicode space (case is kept), and
+#' the empty equivalents (`""`, `"NA"`, `"N/A"`, `"NULL"`, `"."`) are
+#' folded together.
 #'
 #' @param current Data frame or character path. The "new" side. In REVIEWER
 #'   mode prefer an **in-memory** data frame: a wrk-rooted path is resolved
 #'   network-first and redirected to the canonical deposit, so a path can
 #'   silently compare the deposit against itself. An empty/0-row `current`
 #'   warns ("nothing loaded to compare").
-#' @param reference Data frame or character path. The "old" side. A missing or
-#'   unreadable reference (a first producer deposit -- nothing in Teams/Z yet)
-#'   is treated as empty with a warning, not an error.
+#' @param reference Data frame or character path. The "old" side. A missing
+#'   reference file (a first producer deposit -- nothing in Teams/Z yet) is
+#'   treated as empty with a warning, not an error. A file that is there but
+#'   cannot be read stops the comparison (see Errors).
 #' @param by Character vector of key columns. Each must be in both sides,
 #'   and together they must identify the rows of each side after the
 #'   folding above; one row whose keys are all empty is a key like any
@@ -2855,9 +3053,46 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #'   which columns differ, how far the numeric values moved, and which key
 #'   values the changed, added and removed rows concentrate on; and prints
 #'   it. Default `FALSE`.
+#' @param report Logical. `TRUE` adds `report`, the detailed report: the
+#'   counts, the columns that differ, the changes of each numeric column by
+#'   size and, with `unit_col`, every unit that differs. With
+#'   `write_report_to` it is also written as `<label>_compare.md`, and its
+#'   lines by unit as `<label>_by_unit.csv`. Python and Stata write the same
+#'   Markdown file, byte for byte. Default `FALSE`.
+#' @param unit_col Character or `NULL`. With `report`, the key column that
+#'   names the unit of a row, such as the area. The report then lists each
+#'   unit with a changed, added or removed row: how many rows, and the
+#'   median and the largest relative change of the first column of
+#'   `numeric_value_cols`.
+#' @param base_units Character vector or `NULL`. With `unit_col`, the codes
+#'   of the base units, such as the countries; every other code is an
+#'   aggregate. The report then has a section for each of the two levels.
+#'   `NULL` (default) puts every unit in one level.
+#' @param group_col Character or `NULL`. With `unit_col`, a second key
+#'   column to break each unit down by, such as the indicator.
+#' @param level_names Character, two names: the level of the units in
+#'   `base_units` (of every unit, without `base_units`) and the level of the
+#'   others. Default `c("units", "aggregates")`.
+#' @param max_lines Number. The most lines a table by unit shows in the
+#'   report; `report$cells` and the CSV file keep every line. Default 1000.
 #'
 #' @return A list with `summary` (one-row tibble) and `added`, `removed`,
-#' `changed` data frames; with `diagnose = TRUE` also `profile`.
+#' `changed` data frames; with `diagnose = TRUE` also `profile`; with
+#' `report = TRUE` also `report`, a list of `counts` (`rows`, `n`),
+#' `columns` (`column`, `n_changed`), `bands` (`column`, `band`, `n`),
+#' `levels`, `units` and `cells` (`NULL` without `unit_col`; `cells` has
+#' `level`, `unit`, `status`, `group`, `rows`, `median_rel`, `max_rel`), and
+#' `text`, the lines of the Markdown report.
+#'
+#' @section The report:
+#' A relative change is `abs(current - reference) / abs(reference)`; it is
+#' not measured where the reference is 0 or either value is not a number.
+#' Each size band holds its lower limit. A percentage is rounded half up:
+#' two decimals below 10%, one below 100%, none above, and `<0.01%` for a
+#' change that would print as 0.00%. Units, statuses (changed, added,
+#' removed) and groups are listed in that order, the codes by their bytes.
+#' The report holds no date, path or user name, so the same data give the
+#' same file.
 #'
 #' @section Errors:
 #' When `current` and `reference` are both paths that resolve to the same
@@ -2874,6 +3109,12 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' column was left out of the key without a message, and repeated keys
 #' were joined many to many, which can match rows that are not the same
 #' and outgrow the memory.
+#'
+#' Also stops when `reference` is a path to a file that exists but cannot
+#' be read: [dw_use()] fails on it, it reads with no columns (a zero-byte
+#' file), or it holds text that is not UTF-8. Until #320 any such file was
+#' a first deposit, so a damaged deposit reported every current row as
+#' added. A missing file is still a first deposit.
 #'
 #' @seealso [dw_use()] (used to materialise the inputs when paths are
 #' supplied); [dw_merge()] for a Stata-style join with cardinality
@@ -2905,6 +3146,12 @@ dw_compare <- function(current, reference,
  label = "compare",
  write_report_to = NULL,
  diagnose = FALSE,
+ report = FALSE,
+ unit_col = NULL,
+ base_units = NULL,
+ group_col = NULL,
+ level_names = c("units", "aggregates"),
+ max_lines = 1000L,
  verbose = NULL,
  debug = NULL) {
 
@@ -2932,17 +3179,30 @@ dw_compare <- function(current, reference,
 	}
 	if (is.character(current) && length(current) == 1) {
 		current <- dw_use(current, verbose = v, debug = d)
+		.dw_compare_check_utf8(current, "current", NULL)
 	}
-	# The reference (deposited "old" side) may legitimately be absent on a first
-	# producer run -- materialise it under tryCatch so a missing/unreadable
-	# reference becomes NULL (warned below as a first deposit) instead of
-	# stopping the whole comparison.
-	ref_unreadable <- NULL
+	# The reference (deposited "old" side) is absent on a first producer run:
+	# a missing file becomes NULL, warned below as a first deposit. A file
+	# that is there but cannot be read stops, as does one that reads with no
+	# columns (a zero-byte file) or with text that is not UTF-8: treating it
+	# as a first deposit would report every current row as added (#320).
+	ref_missing <- NULL
 	if (is.character(reference) && length(reference) == 1) {
+		ref_path <- reference
+		unreadable <- function(why) {
+			stop(sprintf(
+				"[cso_toolkit.dw_compare] the reference file exists but cannot be read, so there is nothing to compare against:\n reference: %s\n Why: %s\n Only a missing reference is a first deposit.\n Fix: repair or replace the file, or point `reference` at the deposited one.",
+				ref_path, why), call. = FALSE)
+		}
 		reference <- tryCatch(
 			dw_use(reference, verbose = v, debug = d),
-			error = function(e) { ref_unreadable <<- conditionMessage(e); NULL }
+			cso_toolkit_not_found = function(e) { ref_missing <<- conditionMessage(e); NULL },
+			error = function(e) unreadable(conditionMessage(e))
 		)
+		if (is.data.frame(reference) && ncol(reference) == 0L) {
+			unreadable("it reads with no columns, as an empty (zero-byte) file does.")
+		}
+		.dw_compare_check_utf8(reference, "reference", unreadable)
 	}
 
 	# A frame with no columns (data.frame()) carries nothing to compare on:
@@ -2966,7 +3226,7 @@ dw_compare <- function(current, reference,
 	if (side_empty(reference)) {
 		warning(sprintf(
 			"[cso_toolkit.dw_compare] `reference` is empty%s -- treating as a first deposit: nothing to compare against; every `current` row reports as added.\n Fix: expected on a first deposit; otherwise check the reference path/deposit is present and readable.",
-			if (!is.null(ref_unreadable)) sprintf(" (unreadable: %s)", ref_unreadable) else ""), call. = FALSE)
+			if (!is.null(ref_missing)) sprintf(" (no file: %s)", ref_missing) else ""), call. = FALSE)
 	}
 
 	# Backfill a NULL side with a 0-row frame matching the other's columns so the
@@ -2995,6 +3255,11 @@ dw_compare <- function(current, reference,
 	}
 	value_cols <- if (is.null(value_cols)) setdiff(common, by) else value_cols[value_cols %in% common]
 	numeric_value_cols <- intersect(numeric_value_cols, value_cols)
+	# The report's settings, checked before the comparison is made.
+	rp <- .dw_compare_report_problem(isTRUE(report), by, unit_col, base_units, group_col, level_names, max_lines)
+	if (!is.null(rp)) {
+		stop(sprintf("[cso_toolkit.dw_compare] %s\n Why: %s\n Fix: %s", rp$what, rp$why, rp$fix), call. = FALSE)
+	}
 	.dw_msg("dw_compare", sprintf(
 	 "%s: current=%d rows vs reference=%d rows | keys [%s] | value cols [%s]",
 	 label, nrow(current), nrow(reference),
@@ -3069,6 +3334,20 @@ dw_compare <- function(current, reference,
 		}
 		if (!is.null(write_report_to)) {
 			writeLines(out$profile$text, file.path(write_report_to, paste0(label, "_profile.txt")))
+		}
+	}
+	if (isTRUE(report)) {
+		out$report <- .dw_compare_report(current, reference, added, removed, joined, by, value_cols,
+		                                 numeric_value_cols, tol, label, unit_col, base_units, group_col,
+		                                 level_names, max_lines)
+		if (!is.null(write_report_to)) {
+			# The same bytes on every system: UTF-8, line feeds.
+			con <- file(file.path(write_report_to, paste0(label, "_compare.md")), open = "wb")
+			writeLines(enc2utf8(out$report$text), con, sep = "\n", useBytes = TRUE)
+			close(con)
+			if (is.data.frame(out$report$cells) && nrow(out$report$cells)) {
+				data.table::fwrite(out$report$cells, file.path(write_report_to, paste0(label, "_by_unit.csv")))
+			}
 		}
 	}
 	if (!is.null(write_report_to)) {
@@ -3206,6 +3485,263 @@ dw_profile_diff <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 	removed <- side("removed")
 	list(columns = columns, magnitude = magnitude, keys = keys,
 	     added = added, removed = removed, text = text)
+}
+
+#' What is wrong with the settings of dw_compare()'s report, or `NULL`
+#' @keywords internal
+#' @noRd
+.dw_compare_report_problem <- function(report, by, unit_col, base_units, group_col, level_names, max_lines) {
+	one <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+	if (!report) {
+		if (is.null(unit_col) && is.null(base_units) && is.null(group_col)) return(NULL)
+		return(list(what = "`unit_col`, `base_units` and `group_col` describe the report, and `report` is not `TRUE`.",
+		            why = "without the report they would be ignored without a message.",
+		            fix = "add `report = TRUE`, or leave them out."))
+	}
+	if (is.null(unit_col)) {
+		if (is.null(base_units) && is.null(group_col)) return(NULL)
+		return(list(what = "`base_units` and `group_col` need `unit_col`.",
+		            why = "they split and break down the units, and no column names the unit.",
+		            fix = "name the column in `unit_col`, as `unit_col = \"REF_AREA\"`."))
+	}
+	for (nm in c("unit_col", "group_col")) {
+		x <- if (nm == "unit_col") unit_col else group_col
+		if (is.null(x)) next
+		if (!one(x) || !(x %in% by)) {
+			return(list(what = sprintf("`%s` must be one of the `by` columns (%s).", nm, paste(by, collapse = ", ")),
+			            why = "a row is counted under the unit its key names; a column that is not in the key can differ between the two sides.",
+			            fix = sprintf("pass one key column in `%s`.", nm)))
+		}
+	}
+	if (!is.null(group_col) && identical(group_col, unit_col)) {
+		return(list(what = "`group_col` is the same column as `unit_col`.",
+		            why = "the breakdown would repeat the unit.",
+		            fix = "pass another key column in `group_col`, or leave it out."))
+	}
+	if (!is.null(base_units) && !is.character(base_units)) {
+		return(list(what = "`base_units` must be a character vector of codes.",
+		            why = "the codes are matched with the values of `unit_col`, which are compared as text.",
+		            fix = "pass the codes as text, as `base_units = c(\"AAA\", \"BBB\")`."))
+	}
+	if (!is.character(level_names) || length(level_names) != 2L || anyNA(level_names) ||
+	    any(!nzchar(level_names)) || level_names[1] == level_names[2]) {
+		return(list(what = "`level_names` must be two different names.",
+		            why = "the first names the units in `base_units` (or every unit, without it), the second the others.",
+		            fix = "pass, for example, `level_names = c(\"countries\", \"aggregates\")`."))
+	}
+	if (!is.numeric(max_lines) || length(max_lines) != 1L || is.na(max_lines) || max_lines < 1) {
+		return(list(what = "`max_lines` must be 1 or more.",
+		            why = "it is the number of lines a table of the report shows.",
+		            fix = "pass `max_lines = 1000`, the default, or another positive number."))
+	}
+	NULL
+}
+
+#' The detailed report of a dw_compare() comparison
+#'
+#' Builds what `dw_compare(report = TRUE)` returns as `report`: the counts,
+#' the columns that differ, the changes by size and, with `unit_col`, every
+#' unit that differs, by level. The same lines are written by Python and
+#' Stata, so every number is formatted by a rule all three can follow.
+#' @keywords internal
+#' @noRd
+.dw_compare_report <- function(current, reference, added, removed, joined, by, value_cols,
+                               numeric_value_cols, tol, label, unit_col, base_units, group_col,
+                               level_names, max_lines) {
+	big <- function(x) formatC(as.numeric(x), format = "f", digits = 0, big.mark = ",")
+	# A change that was not measured reads "n/a" for a changed row, and is
+	# left empty for an added or removed one, which has no change.
+	pct <- function(r, status) {
+		vapply(seq_along(r), function(i) {
+			z <- r[i]
+			if (is.na(z)) return(if (status[i] == "changed") "n/a" else "")
+			# Rounded half up by hand, so that R, Python and Stata print one
+			# text for a value that lies halfway.
+			p <- z * 100
+			if (p < 0.005) return("<0.01%")
+			if (p < 10) return(sprintf("%.2f%%", floor(p * 100 + 0.5) / 100))
+			if (p < 100) return(sprintf("%.1f%%", floor(p * 10 + 0.5) / 10))
+			paste0(formatC(floor(p + 0.5), format = "f", digits = 0, big.mark = ","), "%")
+		}, character(1))
+	}
+	esc <- function(x) gsub("|", "\\|", gsub("[\r\n]+", " ", as.character(x)), fixed = TRUE)
+	code <- function(x) paste0("`", esc(x), "`")
+	ord <- function(...) order(..., method = "radix")
+	cap1 <- function(s) paste0(toupper(substr(s, 1, 1)), substr(s, 2, nchar(s)))
+	flag <- function(vc) joined[[paste0("changed_", vc)]] %in% TRUE
+	rel_of <- function(vc, sel) {
+		rv <- suppressWarnings(as.numeric(joined[[paste0(vc, "_reference")]][sel]))
+		cv <- suppressWarnings(as.numeric(joined[[paste0(vc, "_current")]][sel]))
+		ifelse(is.finite(rv) & is.finite(cv) & abs(rv) > 1e-9, abs(cv - rv) / abs(rv), NA_real_)
+	}
+	# The middle value, or the mean of the two middle ones, written out so
+	# that the three languages add and halve in the same order.
+	med <- function(x) {
+		x <- sort(x[!is.na(x)]); n <- length(x)
+		if (!n) return(NA_real_)
+		if (n %% 2) x[(n + 1) / 2] else (x[n / 2] + x[n / 2 + 1]) / 2
+	}
+	top <- function(x) { x <- x[!is.na(x)]; if (length(x)) max(x) else NA_real_ }
+
+	any_changed <- rep(FALSE, nrow(joined))
+	for (vc in value_cols) any_changed <- any_changed | flag(vc)
+	counts <- data.frame(
+		rows = c("reference", "current", "same", "changed", "added", "removed"),
+		n = c(nrow(reference), nrow(current), nrow(joined) - sum(any_changed), sum(any_changed),
+		      nrow(added), nrow(removed)),
+		stringsAsFactors = FALSE)
+
+	tally <- vapply(value_cols, function(vc) sum(flag(vc)), numeric(1))
+	columns <- data.frame(column = value_cols, n_changed = as.numeric(tally), stringsAsFactors = FALSE)
+	columns <- columns[columns$n_changed > 0, , drop = FALSE]
+	columns <- columns[ord(-columns$n_changed, columns$column), , drop = FALSE]
+	rownames(columns) <- NULL
+
+	band_names <- c("Under 0.01%", "0.01% to 0.1%", "0.1% to 1%", "1% to 10%", "10% and over",
+	                "Not measured (the reference is 0 or not a number)")
+	bands <- data.frame(column = character(0), band = character(0), n = numeric(0), stringsAsFactors = FALSE)
+	for (vc in intersect(numeric_value_cols, columns$column)) {
+		rel <- rel_of(vc, flag(vc))
+		# Each band holds its lower limit and not its upper one.
+		n <- c(sum(rel < 1e-4, na.rm = TRUE), sum(rel >= 1e-4 & rel < 1e-3, na.rm = TRUE),
+		       sum(rel >= 1e-3 & rel < 1e-2, na.rm = TRUE), sum(rel >= 1e-2 & rel < 1e-1, na.rm = TRUE),
+		       sum(rel >= 1e-1, na.rm = TRUE), sum(is.na(rel)))
+		bands <- rbind(bands, data.frame(column = vc, band = band_names, n = as.numeric(n), stringsAsFactors = FALSE))
+	}
+
+	tol_txt <- sub("\\.$", "", sub("0+$", "", sprintf("%.12f", tol)))
+	text <- c(sprintf("# Comparison report: %s", esc(label)), "",
+	          sprintf("- Key: %s", paste(code(by), collapse = ", ")),
+	          sprintf("- Columns compared: %s", big(length(value_cols))),
+	          sprintf("- Columns compared as numbers, with a tolerance of %s: %s", tol_txt,
+	                  if (length(numeric_value_cols)) paste(code(numeric_value_cols), collapse = ", ") else "none"))
+	if (!is.null(unit_col)) {
+		text <- c(text, sprintf("- Unit column: %s", code(unit_col)))
+		if (!is.null(group_col)) text <- c(text, sprintf("- Breakdown column: %s", code(group_col)))
+	}
+	count_names <- c("In the reference", "In the current data", "Same on both sides", "Changed",
+	                 "Added (only in the current data)", "Removed (only in the reference)")
+	text <- c(text, "", "## Counts", "", "| Rows | Count |", "|---|---:|",
+	          sprintf("| %s | %s |", count_names, big(counts$n)),
+	          "", "## Columns that differ", "")
+	text <- c(text, if (nrow(columns)) c("| Column | Changed rows |", "|---|---:|",
+	                                     sprintf("| %s | %s |", code(columns$column), big(columns$n_changed)))
+	                else "No column differs.")
+	for (vc in unique(bands$column)) {
+		b <- bands[bands$column == vc, , drop = FALSE]
+		text <- c(text, "", sprintf("## Size of the changes in %s", code(vc)), "",
+		          "Relative to the reference value.", "",
+		          "| Change | Rows |", "|---|---:|", sprintf("| %s | %s |", b$band, big(b$n)))
+	}
+
+	levels_tbl <- units <- cells <- NULL
+	if (!is.null(unit_col)) {
+		measured <- intersect(numeric_value_cols, value_cols)
+		measured <- if (length(measured)) measured[1] else NULL
+		rel <- rep(NA_real_, nrow(joined))
+		if (!is.null(measured)) { sel <- flag(measured); rel[sel] <- rel_of(measured, sel) }
+		grp <- function(df) if (is.null(group_col)) rep("", nrow(df)) else as.character(df[[group_col]])
+		rows <- rbind(
+			data.frame(unit = as.character(joined[[unit_col]])[any_changed], group = grp(joined)[any_changed],
+			           status = rep("changed", sum(any_changed)), rel = rel[any_changed], stringsAsFactors = FALSE),
+			data.frame(unit = as.character(added[[unit_col]]), group = grp(added),
+			           status = rep("added", nrow(added)), rel = rep(NA_real_, nrow(added)), stringsAsFactors = FALSE),
+			data.frame(unit = as.character(removed[[unit_col]]), group = grp(removed),
+			           status = rep("removed", nrow(removed)), rel = rep(NA_real_, nrow(removed)), stringsAsFactors = FALSE))
+		status_order <- c("changed", "added", "removed")
+		summarise <- function(keys) {
+			if (!nrow(rows)) return(data.frame())
+			parts <- split(rows, rows[keys], drop = TRUE, sep = "\r")
+			out <- do.call(rbind, lapply(parts, function(p) {
+				data.frame(p[1, keys, drop = FALSE], rows = nrow(p), median_rel = med(p$rel), max_rel = top(p$rel),
+				           stringsAsFactors = FALSE)
+			}))
+			rownames(out) <- NULL
+			out
+		}
+		cells <- summarise(c("unit", "status", "group"))
+		by_unit <- summarise(c("unit", "status"))
+		ref_units <- table(as.character(reference[[unit_col]]))
+		cur_units <- table(as.character(current[[unit_col]]))
+		all_units <- sort(unique(c(names(ref_units), names(cur_units))), method = "radix")
+		n_of <- function(tb, u) { x <- as.numeric(tb[u]); x[is.na(x)] <- 0; x }
+		n_status <- function(s) {
+			tb <- table(rows$unit[rows$status == s])
+			n_of(tb, all_units)
+		}
+		units <- data.frame(unit = all_units,
+		                    level = if (is.null(base_units)) level_names[1]
+		                            else ifelse(all_units %in% base_units, level_names[1], level_names[2]),
+		                    reference_rows = n_of(ref_units, all_units), current_rows = n_of(cur_units, all_units),
+		                    changed = n_status("changed"), added = n_status("added"), removed = n_status("removed"),
+		                    stringsAsFactors = FALSE)
+		units$same <- units$reference_rows - units$removed - units$changed
+		level_of <- stats::setNames(units$level, units$unit)
+		lv <- if (is.null(base_units)) level_names[1] else level_names
+		levels_tbl <- do.call(rbind, lapply(lv, function(l) {
+			u <- units[units$level == l, , drop = FALSE]
+			data.frame(level = l, units_reference = sum(u$reference_rows > 0), units_current = sum(u$current_rows > 0),
+			           same = sum(u$same), changed = sum(u$changed), added = sum(u$added), removed = sum(u$removed),
+			           stringsAsFactors = FALSE)
+		}))
+		if (length(lv) > 1) {
+			text <- c(text, "", "## Levels", "",
+			          "| Level | Units in the reference | Units in the current data | Same | Changed | Added | Removed |",
+			          "|---|---:|---:|---:|---:|---:|---:|",
+			          sprintf("| %s | %s | %s | %s | %s | %s | %s |", esc(levels_tbl$level), big(levels_tbl$units_reference),
+			                  big(levels_tbl$units_current), big(levels_tbl$same), big(levels_tbl$changed),
+			                  big(levels_tbl$added), big(levels_tbl$removed)))
+		}
+		name_list <- function(x) {
+			if (length(x) > 50) paste0(paste(esc(x[1:50]), collapse = ", "), sprintf(", and %s more", big(length(x) - 50)))
+			else paste(esc(x), collapse = ", ")
+		}
+		table_of <- function(tb, with_group) {
+			if (!nrow(tb)) return(character(0))
+			tb <- tb[ord(tb$unit, match(tb$status, status_order), if (with_group) tb$group else rep("", nrow(tb))), , drop = FALSE]
+			shown <- utils::head(tb, max_lines)
+			head_line <- if (with_group) sprintf("| %s | Status | %s | Rows | Median change | Largest change |", esc(unit_col), esc(group_col))
+			             else sprintf("| %s | Status | Rows | Median change | Largest change |", esc(unit_col))
+			rule <- if (with_group) "|---|---|---|---:|---:|---:|" else "|---|---|---:|---:|---:|"
+			body <- if (with_group) sprintf("| %s | %s | %s | %s | %s | %s |", esc(shown$unit), shown$status, esc(shown$group),
+			                                big(shown$rows), pct(shown$median_rel, shown$status), pct(shown$max_rel, shown$status))
+			        else sprintf("| %s | %s | %s | %s | %s |", esc(shown$unit), shown$status, big(shown$rows),
+			                     pct(shown$median_rel, shown$status), pct(shown$max_rel, shown$status))
+			c(head_line, rule, body,
+			  if (nrow(tb) > max_lines) c("", sprintf("The first %s of %s lines.", big(max_lines), big(nrow(tb)))))
+		}
+		for (l in lv) {
+			u <- units[units$level == l, , drop = FALSE]
+			differs <- u$unit[u$changed + u$added + u$removed > 0]
+			text <- c(text, "", sprintf("## %s that differ", cap1(l)), "")
+			if (!length(differs)) {
+				text <- c(text, sprintf("No row of the %s differs (%s units).", esc(l), big(nrow(u))))
+				next
+			}
+			text <- c(text, sprintf("Units with a row that differs: %s of %s.", big(length(differs)), big(nrow(u))))
+			only_cur <- u$unit[u$reference_rows == 0]; only_ref <- u$unit[u$current_rows == 0]
+			if (length(only_cur)) text <- c(text, "", sprintf("Only in the current data (%s): %s.", big(length(only_cur)), name_list(only_cur)))
+			if (length(only_ref)) text <- c(text, "", sprintf("Only in the reference (%s): %s.", big(length(only_ref)), name_list(only_ref)))
+			if (!is.null(measured)) text <- c(text, "", sprintf("The changes are those of %s, relative to the reference value.", code(measured)))
+			text <- c(text, "", table_of(by_unit[level_of[by_unit$unit] == l, , drop = FALSE], FALSE))
+			if (!is.null(group_col)) {
+				text <- c(text, "", sprintf("### %s that differ, by %s", cap1(l), code(group_col)), "",
+				          table_of(cells[level_of[cells$unit] == l, , drop = FALSE], TRUE))
+			}
+		}
+		if (nrow(cells)) {
+			cells$level <- unname(level_of[cells$unit])
+			cells <- cells[ord(cells$unit, match(cells$status, status_order), cells$group),
+			               c("level", "unit", "status", "group", "rows", "median_rel", "max_rel"), drop = FALSE]
+			rownames(cells) <- NULL
+		} else {
+			cells <- data.frame(level = character(0), unit = character(0), status = character(0),
+			                    group = character(0), rows = numeric(0), median_rel = numeric(0),
+			                    max_rel = numeric(0), stringsAsFactors = FALSE)
+		}
+	}
+	list(counts = counts, columns = columns, bands = bands, levels = levels_tbl, units = units,
+	     cells = cells, text = text)
 }
 
 # ============================================================================
@@ -3707,13 +4243,12 @@ dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug
 }
 
 # -----------------------------------------------------------------------------
-# Old names (#363): each is a copy of the function under its new name, whose
-# body first warns once a session that the old name is deprecated. Defined in
-# this file so that a repository that vendors only this file keeps them.
+# Old names (#363), removed in v0.20.0: each is a stub that stops with a
+# message naming the function to call. Defined in this file so that a
+# repository that vendors only this file gets the message too.
 # -----------------------------------------------------------------------------
 
-#' @rdname csotoolkit-deprecated
+#' @rdname csotoolkit-defunct
 #' @usage NULL
 #' @export
-dw_diff_profile <- dw_profile_diff
-body(dw_diff_profile) <- call("{", quote(.dw_deprecate_once("dw_diff_profile", "dw_profile_diff")), body(dw_profile_diff))
+dw_diff_profile <- function(...) .dw_defunct("dw_diff_profile", "dw_profile_diff")

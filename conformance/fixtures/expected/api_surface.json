@@ -2,45 +2,13 @@
   "about": "The API-surface lock. For each language, every exported function or command and its arguments with their defaults, as the code declares them. Written by python tools/api_surface.py --write; compared with the code by r/tests/testthat/test-api_surface.R, python/tests/test_api_surface.py and tools/test_api_surface_stata.py. R: \"arg\" has no default, \"arg = value\" has one. Python: as in the signature without annotations, with a bare \"*\" before keyword-only parameters. Stata: the command's -syntax- statement, whitespace collapsed; two, joined by \" | \", for a command that reads its no- options on a first pass.",
   "r": {
     "aggregate_data": [
-      "data",
-      "value",
-      "weight",
-      "by",
-      "global = TRUE",
-      "method = c(\"mean\", \"weighted_mean\")",
-      "pop.coverage = FALSE",
-      "country.coverage = FALSE",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ],
     "aggregate_data_v2": [
-      "data",
-      "value",
-      "weight",
-      "by",
-      "country_id = \"REF_AREA\"",
-      "global = TRUE",
-      "method = c(\"weighted_mean\", \"mean\", \"sum\", \"proportion\", \"total\")",
-      "coverage_threshold = NULL",
-      "pop.coverage = TRUE",
-      "country.coverage = TRUE",
-      "total.population = FALSE",
-      "number.affected = FALSE",
-      "global_label = \"WORLD\"",
-      "validate = TRUE",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ],
     "apply_time_window": [
-      "data",
-      "country_col = \"REF_AREA\"",
-      "time_col = \"TIME_PERIOD\"",
-      "start_year",
-      "end_year",
-      "exemptions = NULL",
-      "exclusions = NULL",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ],
     "create_dw_sector_script": [
       "sector_name",
@@ -65,15 +33,7 @@
       "debug = NULL"
     ],
     "create_profile": [
-      "repo_name",
-      "project_title = repo_name",
-      "output_path = \".\"",
-      "include_dw_mode = TRUE",
-      "include_z_drive_check = FALSE",
-      "author = .dw_current_user()",
-      "overwrite = FALSE",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ],
     "create_research_project": [
       "path",
@@ -90,16 +50,7 @@
       "debug = NULL"
     ],
     "create_sector_script": [
-      "sector_name",
-      "sector_code",
-      "base_dir = \".\"",
-      "profile_name = \"projectFolder\"",
-      "profile_file = \"profile_DW-Production.R\"",
-      "input_subpath = c(\"01_dw_prep\", \"011_rawdata\")",
-      "output_subpath = c(\"01_dw_prep\", \"013_wrkdata\")",
-      "overwrite = FALSE",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ],
     "cso_toolkit_check": [
       "quiet = TRUE",
@@ -213,6 +164,7 @@
       "end_year",
       "exemptions = NULL",
       "exclusions = NULL",
+      "by = NULL",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -242,19 +194,17 @@
       "label = \"compare\"",
       "write_report_to = NULL",
       "diagnose = FALSE",
+      "report = FALSE",
+      "unit_col = NULL",
+      "base_units = NULL",
+      "group_col = NULL",
+      "level_names = c(\"units\", \"aggregates\")",
+      "max_lines = 1000L",
       "verbose = NULL",
       "debug = NULL"
     ],
     "dw_create_profile": [
-      "repo_name",
-      "project_title = repo_name",
-      "output_path = \".\"",
-      "include_dw_mode = TRUE",
-      "include_z_drive_check = FALSE",
-      "author = .dw_current_user()",
-      "overwrite = FALSE",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ],
     "dw_create_sector_script": [
       "sector_name",
@@ -272,10 +222,23 @@
       "debug = NULL"
     ],
     "dw_diff_profile": [
-      "cmp",
-      "by",
-      "numeric_value_cols = NULL",
-      "top_n = 5L"
+      "..."
+    ],
+    "dw_download_files": [
+      "files",
+      "sector",
+      "vintage = NULL",
+      "replace = character(0)",
+      "verbose = NULL",
+      "debug = NULL"
+    ],
+    "dw_download_raw": [
+      "url",
+      "rel_path",
+      "vintage = NULL",
+      "replace = FALSE",
+      "verbose = NULL",
+      "debug = NULL"
     ],
     "dw_fetch_inputs": [
       "local_root",
@@ -354,6 +317,13 @@
       "label = NULL",
       "indicators = NULL",
       "indicator_col = \"INDICATOR\"",
+      "report_to = NULL",
+      "unit_col = NULL",
+      "base_units = NULL",
+      "base_units_pattern = NULL",
+      "group_col = NULL",
+      "level_names = c(\"units\", \"aggregates\")",
+      "max_lines = 1000L",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -468,21 +438,10 @@
       "..."
     ],
     "dw_read_provenance": [
-      "path",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ],
     "dw_regions": [
-      "data",
-      "value",
-      "weight = \"population\"",
-      "method = \"weighted_mean\"",
-      "taxonomy = NULL",
-      "by = c(\"INDICATOR\", \"TIME_PERIOD\")",
-      "refresh_metadata = FALSE",
-      "verbose = NULL",
-      "debug = NULL",
-      "ref = NULL"
+      "..."
     ],
     "dw_require_no_api": [
       "context = NULL"
@@ -496,11 +455,7 @@
       "debug = NULL"
     ],
     "dw_review_profile": [
-      "path",
-      "require_dw_mode = TRUE",
-      "require_z_drive_check = FALSE",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ],
     "dw_root": [
       "kind = c(\"wrk\", \"raw\", \"meta\")",
@@ -543,6 +498,7 @@
       "vintage = NULL",
       "allow_canonical_write = FALSE",
       "takeover = FALSE",
+      "review = TRUE",
       "verbose = NULL",
       "debug = NULL",
       "..."
@@ -602,93 +558,22 @@
       "debug = NULL"
     ],
     "generate_agg_footnote": [
-      "country_coverage",
-      "total_countries",
-      "pop_coverage",
-      "start_year = NULL",
-      "end_year = NULL",
-      "exemptions = NULL",
-      "exclusions = NULL",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ],
     "generate_markdown_report": [
-      "csv_file_path",
-      "country_column",
-      "year_column",
-      "indicator_column",
-      "value_column",
-      "output_path = NULL",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ],
     "process_all_csv_files": [
-      "folder_path",
-      "country_column",
-      "year_column",
-      "indicator_column",
-      "value_column",
-      "output_path = NULL",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ],
     "review_profile": [
-      "path",
-      "require_dw_mode = TRUE",
-      "require_z_drive_check = FALSE",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ],
     "test_scripts": [
-      "path",
-      "pattern = \"\\\\.R$\"",
-      "recursive = TRUE",
-      "ignore_files = c(\"dw_io.R\", \"dw_api.R\", \"cso_toolkit_sync.R\", \"profile_helpers.R\", \"test_scripts.R\")",
-      "ignore_dirs = c(\".git\", \"renv\", \"packrat\", \"node_modules\", \".Rproj.user\")",
-      "custom_rules = NULL",
-      "error_on_violation = FALSE",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ]
   },
   "python": {
-    "aggregate_data": [
-      "data",
-      "value",
-      "weight",
-      "by",
-      "global_=True",
-      "method='mean'",
-      "pop_coverage=False",
-      "country_coverage=False"
-    ],
-    "aggregate_data_v2": [
-      "data",
-      "value",
-      "weight",
-      "by",
-      "*",
-      "country_id='REF_AREA'",
-      "global_=True",
-      "method='weighted_mean'",
-      "coverage_threshold=None",
-      "pop_coverage=True",
-      "country_coverage=True",
-      "total_population=False",
-      "number_affected=False",
-      "global_label='WORLD'",
-      "validate=True"
-    ],
-    "apply_time_window": [
-      "data",
-      "*",
-      "country_col='REF_AREA'",
-      "time_col='TIME_PERIOD'",
-      "start_year",
-      "end_year",
-      "exemptions=None",
-      "exclusions=None"
-    ],
     "create_dw_sector_script": [
       "sector_name",
       "sector_code",
@@ -708,16 +593,6 @@
       "git=False",
       "overwrite=False"
     ],
-    "create_profile": [
-      "repo_name",
-      "*",
-      "project_title=None",
-      "output_path='.'",
-      "include_dw_mode=True",
-      "include_z_drive_check=False",
-      "author=None",
-      "overwrite=False"
-    ],
     "create_research_project": [
       "path",
       "collaboration=None",
@@ -729,17 +604,6 @@
       "toolkit_version=None",
       "workflows=False",
       "git=False",
-      "overwrite=False"
-    ],
-    "create_sector_script": [
-      "sector_name",
-      "sector_code",
-      "base_dir='.'",
-      "*",
-      "profile_name='profile_DW_Production'",
-      "profile_file='profile_DW-Production.py'",
-      "input_subpath=('01_dw_prep', '011_rawdata')",
-      "output_subpath=('01_dw_prep', '013_wrkdata')",
       "overwrite=False"
     ],
     "cso_toolkit_check": [
@@ -848,7 +712,8 @@
       "start_year",
       "end_year",
       "exemptions=None",
-      "exclusions=None"
+      "exclusions=None",
+      "by=None"
     ],
     "dw_check_deposit": [
       "paths",
@@ -873,17 +738,13 @@
       "tol=1e-05",
       "label='compare'",
       "write_report_to=None",
-      "diagnose=False"
-    ],
-    "dw_create_profile": [
-      "repo_name",
-      "*",
-      "project_title=None",
-      "output_path='.'",
-      "include_dw_mode=True",
-      "include_z_drive_check=False",
-      "author=None",
-      "overwrite=False"
+      "diagnose=False",
+      "report=False",
+      "unit_col=None",
+      "base_units=None",
+      "group_col=None",
+      "level_names=('units', 'aggregates')",
+      "max_lines=1000"
     ],
     "dw_create_sector_script": [
       "sector_name",
@@ -897,11 +758,21 @@
       "overwrite=False"
     ],
     "dw_default_unicef_allowlist": [],
-    "dw_diff_profile": [
-      "cmp",
-      "by",
-      "numeric_value_cols=None",
-      "top_n=5"
+    "dw_download_files": [
+      "files",
+      "sector",
+      "vintage=None",
+      "replace=()",
+      "verbose=None",
+      "debug=None"
+    ],
+    "dw_download_raw": [
+      "url",
+      "rel_path",
+      "vintage=None",
+      "replace=False",
+      "verbose=None",
+      "debug=None"
     ],
     "dw_fetch_inputs": [
       "local_root",
@@ -1045,11 +916,6 @@
       "debug=None",
       "**kwargs"
     ],
-    "dw_read_provenance": [
-      "path",
-      "verbose=None",
-      "debug=None"
-    ],
     "dw_require_no_api": [
       "context=None"
     ],
@@ -1059,13 +925,6 @@
       "sector=None",
       "kind='wrk'",
       "vintage=None"
-    ],
-    "dw_review_profile": [
-      "path",
-      "*",
-      "require_dw_mode=True",
-      "require_z_drive_check=False",
-      "verbose=None"
     ],
     "dw_root": [
       "kind='wrk'"
@@ -1085,6 +944,7 @@
       "vintage=None",
       "allow_canonical_write=False",
       "takeover=False",
+      "review=True",
       "**kwargs"
     ],
     "dw_set_collaboration": [
@@ -1130,49 +990,6 @@
     "dw_verify_z": [
       "path",
       "compare='size'"
-    ],
-    "generate_agg_footnote": [
-      "country_coverage",
-      "total_countries",
-      "pop_coverage",
-      "start_year=None",
-      "end_year=None",
-      "exemptions=None",
-      "exclusions=None"
-    ],
-    "generate_markdown_report": [
-      "csv_file_path",
-      "country_column",
-      "year_column",
-      "indicator_column",
-      "value_column",
-      "output_path=None"
-    ],
-    "process_all_csv_files": [
-      "folder_path",
-      "country_column",
-      "year_column",
-      "indicator_column",
-      "value_column",
-      "output_path=None"
-    ],
-    "review_profile": [
-      "path",
-      "*",
-      "require_dw_mode=True",
-      "require_z_drive_check=False",
-      "verbose=None"
-    ],
-    "test_scripts": [
-      "path",
-      "pattern='\\\\.py$'",
-      "*",
-      "recursive=True",
-      "ignore_files=('dw_io.py', 'dw_api.py', 'cso_toolkit_sync.py', 'profile_helpers.py', 'test_scripts.py', '_state.py', '__init__.py')",
-      "ignore_dirs=('.git', '.venv', 'venv', 'env', '__pycache__', '.tox', '.pytest_cache', 'node_modules')",
-      "custom_rules=None",
-      "error_on_violation=False",
-      "verbose=None"
     ]
   },
   "stata": {
@@ -1190,12 +1007,14 @@
     "dw_api_cached": "syntax anything(name=args id=\"api and cache_key\") [, EXT(string) ]",
     "dw_api_fetch": "syntax anything(name=api id=\"api\") , CACHEkey(string) [ EXT(string) REFRESH URL(string) OWNERrepo(string) REF(string) PATH(string) IDvars(string) METAdata(string asis) TAKEover ]",
     "dw_api_inventory": "syntax [anything(name=only id=\"api\")]",
-    "dw_apply_time_window": "syntax , startyear(real) endyear(real) [countrycol(string) timecol(string) exemptions(string asis) exclusions(string asis)]",
+    "dw_apply_time_window": "syntax , startyear(real) endyear(real) [countrycol(string) timecol(string) by(string) exemptions(string asis) exclusions(string asis)]",
     "dw_check_deposit": "syntax anything(name=paths id=\"paths\") , LOCALroot(string) RELdir(string) [ TEAMSroot(string) Zroot(string) NOSTOP FRAME(name) ]",
     "dw_collaboration": "syntax , [ ROOT(string) REFRESH ]",
-    "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) DIAGnose NUMericvars(string) TOP(integer 5) ]",
+    "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) DIAGnose NUMericvars(string) TOP(integer 5) UNITvar(string) BASEunits(string) GROUPvar(string) LEVELnames(string) MAXLines(integer 1000) ]",
     "dw_create_sector_script": "syntax [anything(name=args)] [, BASEdir(string) PROFILEName(string) PROFILEFile(string) INPUTsubpath(string) OUTPUTsubpath(string) OVERwrite]",
     "dw_default_unicef_allowlist": "syntax [, SET ]",
+    "dw_download_files": "syntax [using/] , [ SECtor(string) VINtage(string) REPLACE(string) FRAME(name) ]",
+    "dw_download_raw": "syntax [anything(name=url id=\"address\" everything)] , [ TO(string) VINtage(string) REPLACE ]",
     "dw_fetch_inputs": "syntax , LOCALroot(string) RELdir(string) [ PATtern(string asis) NOCOPY NOGITKEEP TEAMSroot(string) Zroot(string) FRAME(name) ]",
     "dw_generate_agg_footnote": "syntax , countrycoverage(real) totalcountries(real) popcoverage(real) [startyear(string) endyear(string) exemptions(string asis) exclusions(string asis)]",
     "dw_generate_markdown_report": "syntax anything(name=csv id=\"CSV file\") , COUNTRY(string) YEAR(string) INDICATOR(string) VALUE(string) [OUTputpath(string)]",
@@ -1218,7 +1037,10 @@
     "dw_require_no_api": "syntax , [ CONtext(string) ]",
     "dw_resolve_path": "syntax , [KINd(string) Path(string) Name(string) SECtor(string) VIntage(string)]",
     "dw_root": "syntax [anything(name=kind)]",
-    "dw_save": "syntax , [noOVERwrite *] | syntax , FILEname(string) Path(string) IDvars(string) [ METAdata(string asis) INPuts(string asis) TItle(string asis) PROducer(string asis) SOurces(string asis) CONtact(string) VIntage(string) allow_canonical_write NOCompress NOSidecar TAKEover OVERwrite ]",
+    "dw_run": "syntax [, SECtor(string) DOMain(string) INDicator(string) ACTion(string) ON_error(string) PLAN(string) LOG_file(string) noLOG STRICT VERbose DEBUG]",
+    "dw_run_indicators": "syntax [, VERbose DEBUG]",
+    "dw_run_scope": "syntax [, VERbose DEBUG]",
+    "dw_save": "syntax , [noOVERwrite *] | syntax , FILEname(string) Path(string) IDvars(string) [ METAdata(string asis) INPuts(string asis) TItle(string asis) PROducer(string asis) SOurces(string asis) CONtact(string) VIntage(string) allow_canonical_write NOCompress NOSidecar TAKEover OVERwrite noREView ]",
     "dw_set_collaboration": "syntax anything(name=model id=\"model\") [, ROOT(string) MEMbers(string) NOBASEline ]",
     "dw_stage": "syntax anything(name=path id=\"path\") [, OVERwrite]",
     "dw_test_scripts": "syntax anything(name=path id=\"path\") [, PATtern(string) noRECursive IGNOREFiles(string asis) IGNOREDirs(string asis) CUSTOMrules(string asis) ERRORonviolation CLEAR]",

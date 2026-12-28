@@ -48,9 +48,10 @@ sector pipeline you are vendoring into.
 - [`aggregate_data_v2.R`](aggregate_data_v2.R) — `dw_aggregate_data_v2()` with
   `weighted_mean`, `mean`, `sum`, `proportion`, `total`; coverage threshold;
   metadata columns. Also ships `dw_generate_agg_footnote()` and
-  `dw_apply_time_window()`, and the deprecated old names
+  `dw_apply_time_window()`, and stubs for the old names
   `aggregate_data_v2()`, `generate_agg_footnote()` and
-  `apply_time_window()`, which warn once a session.
+  `apply_time_window()`, removed in v0.20.0, which stop with a message
+  naming the new ones.
 - [`generate_markdown_report.R`](generate_markdown_report.R) — turn a CSV (or
   a folder of CSVs) into a Markdown descriptive-statistics report with
   variable details and optional country / year / indicator summaries.
@@ -123,6 +124,7 @@ as well.
 | [`dw_aggregate_groupings.R`](dw_aggregate_groupings.R) | `dw_groupings.R`, `dw_pop.R`, `dw_api.R`, `aggregate_data_v2.R` |
 | [`dw_api.R`](dw_api.R) | — |
 | [`dw_deposit.R`](dw_deposit.R) | — |
+| [`dw_download.R`](dw_download.R) | `dw_run.R` |
 | [`dw_groupings.R`](dw_groupings.R) | — |
 | [`dw_indicator_register.R`](dw_indicator_register.R) | — |
 | [`dw_io.R`](dw_io.R) | — |
@@ -136,6 +138,7 @@ as well.
 | [`dw_publish.R`](dw_publish.R) | — |
 | [`dw_run.R`](dw_run.R) | `dw_log.R`, `dw_indicator_register.R` |
 | [`dw_require_no_api.R`](dw_require_no_api.R) | — |
+| [`dw_review.R`](dw_review.R) | — |
 | [`generate_markdown_report.R`](generate_markdown_report.R) | — |
 | [`profile_helpers.R`](profile_helpers.R) | — |
 | [`test_scripts.R`](test_scripts.R) | — |
@@ -145,6 +148,11 @@ A test, `r/tests/testthat/test-vendored-file-deps.R`, reads this table.
 It sources each file into a clean R session with only `zzz.R`, `dw_io.R`
 and the files in its row, and makes one call with synthetic data. A file
 added here without a row, or a row that misses a file, fails it.
+
+One file is used by `dw_io.R` when it is there: in reviewer mode
+`dw_save()` checks the file it wrote against the deposit with
+`dw_review.R`. Without that file `dw_save()` writes as before and says
+once that the check was skipped.
 
 ## See also
 

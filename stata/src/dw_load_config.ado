@@ -1,4 +1,4 @@
-*! version 1.3 21NOV2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.3 21NOV2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 *! v1.3: reads the user's block of user_config.yml (DW-Production's
 *!       layout) with top-level keys as the fallback, and resolves dw_mode

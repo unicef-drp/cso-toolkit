@@ -1,4 +1,4 @@
-*! version 1.0 07DEC2026 cso-toolkit cso-toolkit@unicef.org
+*! version 1.0 07DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _dw_git -- what git says about a file, for dw_save's multi-producer guards.

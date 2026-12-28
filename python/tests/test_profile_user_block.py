@@ -28,7 +28,7 @@ def _run(tmp_path: Path, config, username: str = "tester", repo: str = "proj-x",
     """Run a freshly generated profile in a child Python, as ``username``."""
     work = tmp_path / "work"
     (work / ".git").mkdir(parents=True)
-    profile = Path(m.create_profile(repo, output_path=work))
+    profile = Path(m.dw_profile_create(repo, output_path=work))
     home = tmp_path / "home"
     (home / ".config").mkdir(parents=True)
     if config is not None:
@@ -85,8 +85,8 @@ def test_missing_mode_shows_the_yaml(tmp_path):
 
 
 def test_review_profile_user_block(tmp_path):
-    p = m.create_profile("proj-x", output_path=tmp_path)
-    rev = m.review_profile(p, verbose=False)
+    p = m.dw_profile_create("proj-x", output_path=tmp_path)
+    rev = m.dw_profile_review(p, verbose=False)
     assert rev.loc[rev["check"] == "User block in user_config.yml", "status"].item() == "pass"
     old = tmp_path / "profile_old.py"
     old.write_text(
@@ -94,7 +94,7 @@ def test_review_profile_user_block(tmp_path):
         "user_config = yaml.safe_load(open('user_config.yml'))\n"
         "dw_mode = user_config.get('dw_mode')\nassert dw_mode in ('producer', 'reviewer')\n"
         "def dw_require_no_api(): pass\nprofile_old = True\n", encoding="utf-8")
-    rev = m.review_profile(old, verbose=False)
+    rev = m.dw_profile_review(old, verbose=False)
     row = rev[rev["check"] == "User block in user_config.yml"].iloc[0]
     assert row["status"] == "warn" and "top-level keys only" in row["detail"]
 

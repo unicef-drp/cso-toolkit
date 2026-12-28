@@ -43,6 +43,7 @@ cso_state.configure(
 | `dw_io.py`                      | `dw_save`, `dw_use`, `dw_compare`, `dw_merge`, `dw_isid`, `dw_verify_z`, `dw_resolve_path`, `dw_is_canonical` |
 | `dw_api.py`                     | `dw_api_fetch`, `dw_api_cached`, `dw_api_inventory` |
 | `dw_deposit.py`                 | `dw_fetch_inputs`, `dw_check_deposit` (inputs kept out of Git, from the Teams / Z: deposit) |
+| `dw_download.py`                | `dw_download_raw`, `dw_download_files` (original source files, as published, into the raw data folder) |
 | `dw_provenance.py`              | `dw_provenance_read`, `dw_provenance_diff` (did this run reproduce the last one?) |
 | `cso_toolkit_sync.py`           | `cso_toolkit_check`, `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync`, `cso_toolkit_update` |
 | `aggregate_data.py`             | `dw_aggregate_data`, `dw_aggregate_data_v2`, `dw_generate_agg_footnote`, `dw_apply_time_window` |

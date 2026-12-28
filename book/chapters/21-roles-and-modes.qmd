@@ -203,6 +203,7 @@ The same functions serve all three roles, but each role uses a different subset 
 | `dw_compare` | runs on every production run | runs on every reviewer run | reads compare reports as a publication gate |
 | `dw_verify_z` | confirms the mirror landed after a canonical write | verifies integrity on canonical reads | final pre-publication check |
 | `dw_fetch_inputs` / `dw_check_deposit` | fetch gitignored inputs from the deposit and verify them (read only on the deposit) | same: reproduce from the deposited inputs, never write to Teams or Z: | n/a |
+| `dw_download_raw` / `dw_download_files` | download a source's files into the deposit, with a copy on Z: | download into the sandbox, to check the deposit against the source; a download into the deposit or Z: stops | n/a |
 | `dw_provenance_read` / `dw_provenance_diff` | check each run against the previous one | confirm a reproduction is byte-identical | read the sidecars as lineage evidence |
 | `dw_publish` | submits to Helix (dry-run stub today) | refused | n/a |
 

@@ -40,7 +40,7 @@ The repository version is carried by the R package (`csotoolkit`, `r/DESCRIPTION
 
 ## Function coverage matrix
 
-The tables below are grouped by the five capability families. Each row is one public function; each cell is the state of that function in that language. They are generated from the code (`r/NAMESPACE`, Python's `__all__`, `stata/src/*.ado`) by `sh tools/docs-tables`, with the notes kept in `book/_data/coverage.json`; the check fails when a function has no row or a note contradicts the code. (R and Python also export the old names of the functions renamed in v0.16.0, such as `aggregate_data` for `dw_aggregate_data`. Each runs the function under its new name and warns once a session; the old names are left out of the rows below. `dw_regions`, the name `dw_aggregate_groupings` had in R up to v0.14.0, has a row of its own.)
+The tables below are grouped by the five capability families. Each row is one public function; each cell is the state of that function in that language. They are generated from the code (`r/NAMESPACE`, Python's `__all__`, `stata/src/*.ado`) by `sh tools/docs-tables`, with the notes kept in `book/_data/coverage.json`; the check fails when a function has no row or a note contradicts the code. (The old names of renamed functions, such as `aggregate_data` for `dw_aggregate_data` and `dw_regions` for `dw_aggregate_groupings`, were removed in v0.20.0 and have no rows. R keeps each as a stub that stops with a message naming the new function; Python no longer has them.)
 
 ### IO contract
 
@@ -218,8 +218,8 @@ The headline gaps:
 
 ## Summary: how complete is each sibling?
 
-- **R** is the reference implementation, with the only generated reference (`.Rd` help pages). Its version stamp is v0.19.4, level with Python. If a behaviour is ambiguous, R defines it.
-- **Python** has full type hints, but no generated reference site. Its version stamp matches R at 0.19.4, as the three siblings are versioned together.
+- **R** is the reference implementation, with the only generated reference (`.Rd` help pages). Its version stamp is v0.20.0, level with Python. If a behaviour is ambiguous, R defines it.
+- **Python** has full type hints, but no generated reference site. Its version stamp matches R at 0.20.0, as the three siblings are versioned together.
 - **Stata** installs with `net install` (`stata/cso_toolkit.pkg`) or by copying the files. Its tests (`stata/tests/`) run locally in the parity certificate, not in CI. Where it differs from R and Python, the cells above say so.
 
 When you vendor, choose the language that fits the pipeline — and where a Stata pipeline needs a capability this matrix marks "Route via R/Python," plan that crossing explicitly. [Vendoring and updates](../chapters/vendoring-and-updates.qmd) and [Starting a repository](../chapters/40-new-repository.qmd) walk through how to wire a multi-language sector so the crossings are clean.

@@ -38,9 +38,19 @@ test_that("an argument with no default, a default and dots are written apart", {
 	                 c("x", "path = NULL", "kind = c(\"a\", \"b\")", "..."))
 })
 
-test_that("the dw_ aliases have the same arguments as the functions they alias", {
+test_that("each old name is a stub that takes only ... and names an export (#363)", {
+	skip_on_covr()  # covr rewrites the stubs' bodies
 	s <- as_surface(surface_file()$r)
-	pairs <- names(s)[startsWith(names(s), "dw_") & sub("^dw_", "", names(s)) %in% names(s)]
-	expect_gt(length(pairs), 0)
-	for (a in pairs) expect_identical(s[[a]], s[[sub("^dw_", "", a)]], info = a)
+	ns <- asNamespace("csotoolkit")
+	stub_of <- function(n) {
+		b <- body(get(n, envir = ns))
+		if (is.call(b) && identical(b[[1]], as.name(".dw_defunct"))) b[[3]] else NA_character_
+	}
+	new <- vapply(names(s), stub_of, "")
+	new <- new[!is.na(new)]
+	expect_length(new, 15)
+	for (n in names(new)) {
+		expect_identical(s[[n]], "...", info = n)
+		expect_true(new[[n]] %in% names(s) && !identical(s[[new[[n]]]], "..."), info = n)
+	}
 })

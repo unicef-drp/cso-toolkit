@@ -136,3 +136,62 @@ test_that("T12: quiet = TRUE prints nothing: behind target (warning only) or a n
   expect_silent(res <- cso_toolkit_check(quiet = TRUE))
   expect_true(res$updates_available)
 })
+
+# --- calls to removed names (#363) -----------------------------------------------
+# With quiet = FALSE, a producer behind its target or the latest release gets
+# the calls to the names that release removes. A project folder (not git)
+# holds the vendored folder and a script; the list is mocked (no network).
+local_scan_project <- function(pulled, target = NULL, env = parent.frame()) {
+  base <- withr::local_tempdir(.local_envir = env)
+  fd <- file.path(base, "00_functions")
+  dir.create(fd)
+  lines <- c('source: "unicef-drp/cso-toolkit"', sprintf('pulled_version: "%s"', pulled))
+  if (!is.null(target)) lines <- c(lines, sprintf('target_version: "%s"', target))
+  writeLines(lines, file.path(fd, ".toolkit_manifest.yml"))
+  writeLines("old_a <- function(...) stop('removed')", file.path(fd, "vendored.R"))
+  writeLines(c("x <- old_a(1)", "y <- dw_a(2)"), file.path(base, "use.R"))
+  withr::local_dir(base, .local_envir = env)
+  fd
+}
+
+SCAN_ROWS <- list(list(name = "old_a", replacement = "dw_a", removed_in = "0.2.0", languages = list("r")))
+
+test_that("check lists the calls to names the newer release removes, with quiet = FALSE only (#363)", {
+  fd <- local_scan_project("v0.1.0")
+  local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+  asked <- character(0)
+  local_mocked_bindings(.cso_upstream_latest_tag = function(...) "v0.2.0",
+                        .cso_removed_list_remote = function(source_repo, tag) { asked <<- c(asked, tag); SCAN_ROWS })
+  res <- cso_toolkit_check(quiet = TRUE)
+  expect_true("removed_calls" %in% names(res))
+  expect_null(res$removed_calls)
+  expect_identical(asked, character(0))       # quiet: no network read for the scan
+  msgs <- character(0)
+  res <- withCallingHandlers(cso_toolkit_check(quiet = FALSE),
+    message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") })
+  expect_identical(asked, "v0.2.0")
+  expect_identical(res$removed_calls$calls$file, "use.R")   # not the vendored copy
+  expect_identical(res$removed_calls$calls$line, 1L)
+  box <- paste(msgs, collapse = "\n")
+  expect_match(box, "1 call(s) to names v0.2.0 removes", fixed = TRUE)
+  expect_match(box, "use.R:1  old_a() -> dw_a()", fixed = TRUE)
+  expect_match(box, "does not rename them", fixed = TRUE)
+})
+
+test_that("check: behind a target, the target's list; reviewer mode skips; an unreadable list is said (#363)", {
+  fd <- local_scan_project("v0.1.0", target = "v0.2.0")
+  local_state(dw_apis_allowed = TRUE, dwFunct = fd)
+  asked <- character(0)
+  local_mocked_bindings(.cso_upstream_latest_tag = function(...) "v0.3.0",
+                        .cso_removed_list_remote = function(source_repo, tag) { asked <<- c(asked, tag); SCAN_ROWS })
+  res <- suppressMessages(suppressWarnings(cso_toolkit_check(quiet = FALSE)))
+  expect_identical(asked, "v0.2.0")
+  expect_identical(nrow(res$removed_calls$calls), 1L)
+  local_mocked_bindings(.cso_removed_list_remote = function(...) FALSE)
+  expect_message(suppressWarnings(res <- cso_toolkit_check(quiet = FALSE)), "could not read the list of names v0.2.0 removes")
+  expect_null(res$removed_calls)
+  local_state(dw_apis_allowed = FALSE, dwFunct = fd)
+  local_mocked_bindings(.cso_removed_list_remote = function(...) stop("no network in reviewer mode"))
+  expect_message(suppressWarnings(res <- cso_toolkit_check(quiet = FALSE)), "skipped \\(reviewer mode")
+  expect_null(res$removed_calls)
+})

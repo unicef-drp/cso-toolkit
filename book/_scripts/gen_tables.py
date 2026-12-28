@@ -58,15 +58,15 @@ class NotesError(Exception):
 # --------------------------------------------------------------------------
 
 def renamed() -> dict:
-    """{old name: new name} for the renamed functions (python/src/_deprecation.py,
-    the same table as R's ?csotoolkit-deprecated)."""
-    tree = ast.parse((REPO / "python" / "src" / "_deprecation.py").read_text(encoding="utf-8"))
-    for node in tree.body:
-        target = node.target if isinstance(node, ast.AnnAssign) else (
-            node.targets[0] if isinstance(node, ast.Assign) else None)
-        if isinstance(target, ast.Name) and target.id == "RENAMED":
-            return ast.literal_eval(node.value)
-    raise SystemExit("[docs-tables] python/src/_deprecation.py has no RENAMED table.")
+    """{old name: new name} for the old names removed in v0.20.0, in any language
+    (conformance/removed_names.json: R keeps each as a stub, so its NAMESPACE
+    still exports them)."""
+    path = REPO / "conformance" / "removed_names.json"
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))["removed"]
+    except (OSError, ValueError, KeyError) as e:
+        raise SystemExit(f"[docs-tables] cannot read {path.relative_to(REPO)}: {e}")
+    return {r["name"]: r["replacement"] for r in rows}
 
 
 def _collapse_aliases(names: set) -> set:
@@ -446,6 +446,7 @@ def case_surface(c: dict) -> dict:
 def surface_errors(cs: list) -> list:
     """Every `surface` that is not a list of functions the case's languages export."""
     have = all_exports()
+    old = renamed()
     errs = []
     for c in cs:
         n_before = len(errs)
@@ -470,6 +471,10 @@ def surface_errors(cs: list) -> list:
                 errs.append(f"case `{cid}`: `surface` lists must hold function names (strings).")
                 continue
             for n in names:
+                if n in old:
+                    errs.append(f"case `{cid}`: `surface` names `{n}`, which was removed in v0.20.0 "
+                                f"(#363); name `{old[n]}`.")
+                    continue
                 for target in ([lg] if lg else checked):
                     if target in checked and n not in have[target]:
                         errs.append(f"case `{cid}`: `surface` names `{n}`, which {LANG_NAME[target]} "

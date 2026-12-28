@@ -529,49 +529,43 @@ dw_profile_review <- function(path,
 }
 
 # -----------------------------------------------------------------------------
-# Old names (#363): each is a copy of the function under its new name, whose
-# body first warns once a session that the old name is deprecated. Defined in
-# this file so that a repository that vendors only this file keeps them.
+# Old names (#363), removed in v0.20.0: each is a stub that stops with a
+# message naming the function to call. Defined in this file so that a
+# repository that vendors only this file gets the message too.
 # -----------------------------------------------------------------------------
 
-# The helper the old names call is defined in dw_io.R. Every file with an
-# old name carries this same guarded copy, so the old names also work when
-# the file is sourced on its own, without dw_io.R; when dw_io.R or another
-# such file was loaded first, these lines change nothing. A test checks
-# that the copies match dw_io.R.
-if (!exists(".dw_deprecated_seen", inherits = FALSE)) .dw_deprecated_seen <- new.env(parent = emptyenv())
-if (!exists(".dw_deprecate_once", mode = "function", inherits = FALSE)) {
-	.dw_deprecate_once <- function(old, new) {
-		if (!isTRUE(.dw_deprecated_seen[[old]])) {
-			assign(old, TRUE, envir = .dw_deprecated_seen)
-			warning(sprintf(paste0("[cso_toolkit.%s] %s() is deprecated; use %s(), the same function under its new name.\n",
-			                       "  Fix: rename the call to %s(). %s() will be removed in a later minor release."),
-			                old, old, new, new, old), call. = FALSE)
-		}
-		invisible(NULL)
+# The helper the old-name stubs call is defined in dw_io.R. Every file with
+# a stub carries this same guarded copy, so a stub also stops with its
+# message when the file is sourced on its own, without dw_io.R; when
+# dw_io.R or another such file was loaded first, these lines change
+# nothing. A test checks that the copies match dw_io.R.
+if (!exists(".dw_defunct", mode = "function", inherits = FALSE)) {
+	.dw_defunct <- function(old, new, fix = NULL) {
+		if (is.null(fix)) fix <- sprintf("rename the call to %s().", new)
+		stop(structure(class = c("defunctError", "error", "condition"), list(
+			message = sprintf("[cso_toolkit.%s] %s() was removed in v0.20.0; use %s(), the same function under its new name.
+  Fix: %s",
+			                  old, old, new, fix),
+			call = NULL)))
 	}
 }
 
-#' @rdname csotoolkit-deprecated
+#' @rdname csotoolkit-defunct
 #' @usage NULL
 #' @export
-create_profile <- dw_profile_create
-body(create_profile) <- call("{", quote(.dw_deprecate_once("create_profile", "dw_profile_create")), body(dw_profile_create))
+create_profile <- function(...) .dw_defunct("create_profile", "dw_profile_create")
 
-#' @rdname csotoolkit-deprecated
+#' @rdname csotoolkit-defunct
 #' @usage NULL
 #' @export
-dw_create_profile <- dw_profile_create
-body(dw_create_profile) <- call("{", quote(.dw_deprecate_once("dw_create_profile", "dw_profile_create")), body(dw_profile_create))
+dw_create_profile <- function(...) .dw_defunct("dw_create_profile", "dw_profile_create")
 
-#' @rdname csotoolkit-deprecated
+#' @rdname csotoolkit-defunct
 #' @usage NULL
 #' @export
-review_profile <- dw_profile_review
-body(review_profile) <- call("{", quote(.dw_deprecate_once("review_profile", "dw_profile_review")), body(dw_profile_review))
+review_profile <- function(...) .dw_defunct("review_profile", "dw_profile_review")
 
-#' @rdname csotoolkit-deprecated
+#' @rdname csotoolkit-defunct
 #' @usage NULL
 #' @export
-dw_review_profile <- dw_profile_review
-body(dw_review_profile) <- call("{", quote(.dw_deprecate_once("dw_review_profile", "dw_profile_review")), body(dw_profile_review))
+dw_review_profile <- function(...) .dw_defunct("dw_review_profile", "dw_profile_review")

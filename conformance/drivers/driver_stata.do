@@ -114,6 +114,96 @@ program define case_use_blank_text_cell
     _cert_json, id(`id') body(`"{"missing": [`body'], "rows": `=_N'}"')
 end
 
+* missing() of s and of n by row, and whether n is numeric (#320).
+program define case_use_whitespace_cell
+    local id use_whitespace_cell
+    dw_use, filename(whitespace_cells.csv) path("$CERT_FIX")
+    destring id, replace
+    sort id
+    local sm
+    local nm
+    forvalues i = 1/`=_N' {
+        local sep = cond(`i' > 1, ", ", "")
+        local sm "`sm'`sep'`=cond(missing(s[`i']), "true", "false")'"
+        local nm "`nm'`sep'`=cond(missing(n[`i']), "true", "false")'"
+    }
+    capture confirm numeric variable n
+    local num = cond(_rc == 0, "true", "false")
+    _cert_json, id(`id') body(`"{"s_missing": [`sm'], "n_numeric": `num', "n_missing": [`nm'], "rows": `=_N'}"')
+end
+
+* The fold, one key at a time: dw_compare returns counts, not the changed
+* keys, so each key is compared on its own (#320).
+program define case_compare_fold_spaces
+    local id compare_fold_spaces
+    local nb = uchar(160)
+    local ideo = uchar(12288)
+    local refv `""x" "x" "" "" "" "" "x""'
+    local curv `""x`nb'" "`ideo'x`=char(9)'" "`nb'NA" "nan" "None" "na" "x""'
+    clear
+    quietly set obs 7
+    gen str1 k = char(64 + _n)
+    gen strL v = ""
+    forvalues i = 1/7 {
+        local a : word `i' of `refv'
+        quietly replace v = `"`a'"' in `i'
+    }
+    quietly save "$CERT_WORK/cfs_ref.dta", replace
+    forvalues i = 1/7 {
+        local a : word `i' of `curv'
+        quietly replace v = `"`a'"' in `i'
+    }
+    quietly save "$CERT_WORK/cfs_cur.dta", replace
+    dw_compare, current("$CERT_WORK/cfs_cur.dta") reference("$CERT_WORK/cfs_ref.dta") idvars(k) valuevars(v)
+    local added = r(n_added)
+    local removed = r(n_removed)
+    local changed = r(n_changed_rows)
+    local keys
+    forvalues i = 1/7 {
+        foreach side in ref cur {
+            use "$CERT_WORK/cfs_`side'.dta", clear
+            quietly keep in `i'
+            quietly save "$CERT_WORK/cfs_`side'_`i'.dta", replace
+        }
+        local kk = k[1]
+        quietly dw_compare, current("$CERT_WORK/cfs_cur_`i'.dta") reference("$CERT_WORK/cfs_ref_`i'.dta") idvars(k) valuevars(v)
+        if r(n_changed_rows) > 0 local keys `keys' `kk'
+    }
+    _cert_jlist `keys'
+    _cert_json, id(`id') body(`"{"added": `added', "removed": `removed', "changed": `changed', "changed_keys": `r(s)'}"')
+end
+
+* A missing reference is a first deposit; a zero-byte one and a folder are
+* refused (#320). The current side has two rows.
+program define case_compare_ref_unreadable
+    local id compare_ref_unreadable
+    local d "$CERT_WORK/`id'"
+    capture mkdir "`d'"
+    clear
+    quietly set obs 2
+    gen str1 k = cond(_n == 1, "a", "b")
+    gen str1 v = cond(_n == 1, "1", "2")
+    quietly save "`d'/cur.dta", replace
+    _cert_try, id(`id'_missing) cmd(dw_compare, current("`d'/cur.dta") reference("`d'/no_such_reference.dta") idvars(k)) find(first)
+    local first = r(rc) == 0 & r(found)
+    quietly dw_compare, current("`d'/cur.dta") reference("`d'/no_such_reference.dta") idvars(k)
+    local added = r(n_added)
+    tempname fh
+    file open `fh' using "`d'/zero.dta", write binary replace
+    file close `fh'
+    capture mkdir "`d'/folder.dta"
+    _cert_try, id(`id'_zero) cmd(dw_compare, current("`d'/cur.dta") reference("`d'/zero.dta") idvars(k))
+    local z_r = r(rc) != 0
+    local z_e = r(envelope)
+    _cert_try, id(`id'_folder) cmd(dw_compare, current("`d'/cur.dta") reference("`d'/folder.dta") idvars(k))
+    local f_r = r(rc) != 0
+    local f_e = r(envelope)
+    _cert_flags missing_first_deposit `first'
+    local a `"`r(s)'"'
+    _cert_flags zero_refused `z_r' zero_envelope `z_e' folder_refused `f_r' folder_envelope `f_e'
+    _cert_json, id(`id') body(`"{`a', "missing_added": `added', `r(s)'}"')
+end
+
 program define case_save_isid_duplicate
     local id save_isid_duplicate
     dw_use, filename(duplicate_keys.csv) path("$CERT_FIX")
@@ -308,6 +398,41 @@ program define case_compare_diagnose
         local `k' `"`r(s)'"'
     }
     _cert_json, id(`id') body(`"{"columns": `cols', "n_changed": [`ncols'], "rel_q50": `rel', "keys": `keys', "added": `add', "removed": `rem'}"')
+end
+
+* The detailed report of dw_compare, written to a file: whether its bytes
+* are those of expected/compare_report.md, and its size.
+capture mata: mata drop _cert_wholefile()
+mata:
+string scalar _cert_wholefile(string scalar path)
+{
+    real scalar fh
+    string scalar s
+    string matrix b
+    fh = fopen(path, "r")
+    s = ""
+    while ((b = fread(fh, 65536)) != J(0, 0, "")) s = s + b
+    fclose(fh)
+    return(s)
+}
+end
+program define case_compare_report
+    local id compare_report
+    foreach side in reference current {
+        import delimited using "$CERT_FIX/compare_report_`side'.csv", clear varnames(1) case(preserve) asdouble
+        quietly save "$CERT_WORK/cmpr_`side'.dta", replace
+    }
+    local md "$CERT_WORK/`id'_compare.md"
+    dw_compare, current("$CERT_WORK/cmpr_current.dta") reference("$CERT_WORK/cmpr_reference.dta") ///
+        idvars(REF_AREA INDICATOR TIME_PERIOD) tol(1e-5) label(`id') report("`md'") ///
+        unitvar(REF_AREA) baseunits(AAA BBB CCC DDD) groupvar(INDICATOR) levelnames(countries aggregates)
+    local chg = r(n_changed_rows)
+    local add = r(n_added)
+    local rem = r(n_removed)
+    mata: st_local("same", _cert_wholefile(st_local("md")) == _cert_wholefile("$CERT_FIX/expected/compare_report.md") ? "true" : "false")
+    mata: st_local("bytes", strofreal(strlen(_cert_wholefile(st_local("md")))))
+    mata: st_local("lines", strofreal(rows(cat(st_local("md")))))
+    _cert_json, id(`id') body(`"{"identical": `same', "bytes": `bytes', "lines": `lines', "changed": `chg', "added": `add', "removed": `rem'}"')
 end
 
 * Five runs of one output with dw_save: first run, reproduced, output
@@ -916,6 +1041,105 @@ program define case_save_line_endings
     _cert_json, id(`id') body(`"{"small_csv_sha256": "`sha'", "csv_cr_bytes": `cr_csv', "tsv_cr_bytes": `cr_tsv', "gz_cr_bytes": `cr_gz', "gz_mtime": `mtime', `r(s)'}"')
 end
 
+* A reviewer's dw_save: the check against the deposit and the review file.
+* The deposit's files are written as bytes and their records by hand.
+program define _cert_review_x
+    clear
+    quietly set obs 3
+    gen str3 REF_AREA = word("AAA BBB CCC", _n)
+    gen int TIME_PERIOD = 2020
+    gen double OBS_VALUE = _n + 0.5
+end
+
+program define _cert_review_rec
+    args f rows
+    quietly _dw_sha256 using "`f'"
+    local j `"{"sha256": "`r(sha256)'", "user": "alice", "isid": ["REF_AREA", "TIME_PERIOD"], "schema": {"rows": `rows'}}"'
+    mata: _cert_put(st_local("f") + ".provenance.json", st_local("j") + char(10))
+end
+
+program define case_review_file
+    local id review_file
+    local d "$CERT_WORK/`id'"
+    foreach f in "" /deposit /deposit/gn /deposit/gn/sub /deposit/gn/v2 /sandbox /sandbox/gn /sandbox/gn/v2 /records {
+        capture mkdir "`d'`f'"
+    }
+    local dep "`d'/deposit/gn"
+    local sb "`d'/sandbox/gn"
+    local file "`d'/records/gn/review.yml"
+    capture erase "`file'"
+    global dw_mode "reviewer"
+    global teamsWrkData "`d'/sandbox"
+    global teamsWrkDataCanonical "`d'/deposit"
+    global dw_records_dir "`d'/records"
+    local keys "REF_AREA TIME_PERIOD"
+    local head "REF_AREA,TIME_PERIOD,OBS_VALUE"
+    * The reviewer's own bytes, deposited: with a record, and without one.
+    _cert_review_x
+    quietly dw_save, filename(same.csv) path("`sb'") idvars(`keys') noreview
+    copy "`sb'/same.csv" "`dep'/same.csv", replace
+    copy "`sb'/same.csv" "`dep'/norecord.csv", replace
+    copy "`sb'/same.csv" "`dep'/toobig.csv", replace
+    _cert_review_rec "`dep'/same.csv" 3
+    mata: _cert_put("`dep'/rows.csv", "`head'" + char(10) + "CCC,2020,3.5" + char(10) + "AAA,2020,1.5" + char(10) + "BBB,2020,2.5" + char(10))
+    _cert_review_rec "`dep'/rows.csv" 3
+    mata: _cert_put("`dep'/diff.csv", "`head'" + char(10) + "AAA,2020,1.5" + char(10) + "BBB,2020,9" + char(10) + "DDD,2020,4.5" + char(10))
+    _cert_review_rec "`dep'/diff.csv" 3
+    mata: _cert_put("`dep'/cols.csv", "`head',NOTE" + char(10) + "AAA,2020,1.5,x" + char(10) + "BBB,2020,2.5,y" + char(10) + "CCC,2020,3.5,z" + char(10))
+    _cert_review_rec "`dep'/cols.csv" 3
+    * Deposited and not rerun: one beside the files rerun, one in the part v2
+    * that the review covers, and one in the part sub that it does not.
+    foreach f in later.csv v2/old.csv sub/later.csv gone.csv {
+        mata: _cert_put("`dep'/`f'", "`head'" + char(10) + "AAA,2020,1.5" + char(10))
+        _cert_review_rec "`dep'/`f'" 1
+    }
+    * A file rerun and then gone from the sandbox (an output renamed): its
+    * entry is dropped, and gone.csv is listed as not rerun.
+    _cert_review_x
+    quietly dw_save, filename(gone.csv) path("`sb'") idvars(`keys')
+    erase "`sb'/gone.csv"
+    foreach f in same norecord rows diff cols new {
+        _cert_review_x
+        quietly dw_save, filename(`f'.csv) path("`sb'") idvars(`keys')
+    }
+    _cert_review_x
+    quietly dw_save, filename(new.csv) path("`sb'/v2") idvars(`keys')
+    * A deposited file without a record, too large to hash here: not checked.
+    global dw_review_hash_max 0
+    _cert_review_x
+    quietly dw_save, filename(toobig.csv) path("`sb'") idvars(`keys')
+    global dw_review_hash_max ""
+    mata: _cert_review_first = _cert_bytes("`file'")
+    _cert_review_x
+    quietly dw_save, filename(same.csv) path("`sb'") idvars(`keys')
+    local me : env USERNAME
+    foreach v in LOGNAME USER LNAME {
+        if `"`me'"' == "" local me : env `v'
+    }
+    if `"`me'"' == "" local me `"`c(username)'"'
+    mata: _cert_review_out("`file'", _cert_review_first, st_local("me"), "$CERT_OUT/`id'.json")
+    _cert_unset dw_mode teamsWrkData teamsWrkDataCanonical dw_records_dir
+end
+mata:
+void _cert_review_out(string scalar file, string scalar first, string scalar me, string scalar out)
+{
+    string colvector L
+    string scalar s, t, bs, dq
+    real scalar i
+    bs = char(92)
+    dq = char(34)
+    L = cat(file)
+    s = ""
+    for (i = 1; i <= rows(L); i++) {
+        t = ustrregexra(L[i], dq + "[0-9a-f]{64}" + dq, dq + "<sha>" + dq)
+        t = subinstr(t, "reviewer: " + dq + me + dq, "reviewer: " + dq + "<user>" + dq)
+        t = subinstr(subinstr(t, bs, bs + bs), dq, bs + dq)
+        s = s + (i > 1 ? ", " : "") + dq + t + dq
+    }
+    _cert_put(out, "{" + dq + "lines" + dq + ": [" + s + "], " + dq + "lf_only" + dq + ": " + (strpos(first, char(13)) ? "false" : "true") + ", " + dq + "unchanged_by_rerun" + dq + ": " + (_cert_bytes(file) == first ? "true" : "false") + "}" + char(10))
+}
+end
+
 program define case_verify_z_mirror
     local id verify_z_mirror
     local w "$CERT_WORK/`id'"
@@ -965,6 +1189,31 @@ program define case_time_window_latest
     _cert_fixture time_window_input.csv
     dw_apply_time_window, startyear(2016) endyear(2020) exemptions(CCC) exclusions(DDD)
     _cert_export time_window_latest
+end
+
+program define case_time_window_by
+    _cert_fixture time_window_by_input.csv
+    dw_apply_time_window, startyear(2015) endyear(2023) by(INDICATOR SEX)
+    _cert_export time_window_by
+end
+
+program define case_time_window_warnings
+    local rows ""
+    local warns ""
+    foreach b in no_by by_indicator by_indicator_sex {
+        _cert_fixture time_window_by_input.csv
+        local o ""
+        if "`b'" == "by_indicator"     local o "by(INDICATOR)"
+        if "`b'" == "by_indicator_sex" local o "by(INDICATOR SEX)"
+        dw_apply_time_window, startyear(2015) endyear(2023) `o'
+        local w ""
+        foreach s in `r(warnings)' {
+            local w = cond(`"`w'"' == "", `""`s'""', `"`w', "`s'""')
+        }
+        local rows = cond(`"`rows'"' == "", `""`b'": `r(N)'"', `"`rows', "`b'": `r(N)'"')
+        local warns = cond(`"`warns'"' == "", `""`b'": [`w']"', `"`warns', "`b'": [`w']"')
+    }
+    _cert_json, id(time_window_warnings) body(`"{"rows": {`rows'}, "warnings": {`warns'}}"')
 end
 
 program define case_agg_footnote
@@ -3179,6 +3428,260 @@ program define case_project_scaffold_guards
     mata: st_local("vnone", _cert_vb(_cert_pnone(st_local("d") + "/oc1") & _cert_pnone(st_local("d") + "/oc2")))
     _cert_unset dw_verbose
     _cert_json, id(`id') body(`"{"no_model_refused": `nm_r', "no_model_envelope": `nm_e', "bad_model_refused": `bm_r', "bad_model_envelope": `bm_e', "refusals_wrote_nothing": `none', "first_all_written": `allw', "second_all_unchanged": `allu', "same_files_both_runs": `samef', "conflict_refused": `cf_r', "conflict_envelope": `cf_e', "conflict_stopped_before_writing": `stopped', "overwrite_readme": `readme', "overwrite_contributing": `contrib', "overwrite_others_unchanged": `others', "vendor_not_a_clone_refused": `nc_r', "vendor_not_a_clone_envelope": `nc_e', "vendor_no_tag_refused": `nt_r', "vendor_no_tag_envelope": `nt_e', "vendor_refusals_wrote_nothing": `vnone'}"')
+end
+
+* ---- dw_run: the run plan at each level (#462) ---------------------------
+
+* What a step of the run_plan_levels case does. A step's do-file is one or
+* two lines that call these, so each run can say what its steps were given.
+*   _cert_rp_mark <name>     add "<name>:<the codes the step was given,
+*                            joined by +>" to $cert_trail
+*   _cert_rp_file <file> "<codes>"   write the file, two rows a code, kept
+*                            to the codes dw_run_indicators asks for
+*   _cert_rp_rows <name> <output> "<codes>"   mark, then write the output
+*                            under $teamsWrkData
+*   _cert_rp_scope           keep dw_run_scope's domains in $cert_scope
+*   _cert_rp_finish          mark, then assemble PT_CM from A and B
+program define _cert_rp_mark
+    args name
+    quietly dw_run_indicators
+    global cert_trail "$cert_trail `name':`=subinstr("`r(indicators)'", " ", "+", .)'"
+end
+
+program define _cert_rp_file
+    args file codes
+    quietly dw_run_indicators
+    local asked `"`r(indicators)'"'
+    clear
+    local n : word count `codes'
+    quietly set obs `=2 * `n''
+    gen str12 INDICATOR = word("`codes'", ceil(_n / 2))
+    gen str3 REF_AREA = cond(mod(_n, 2) == 1, "AAA", "BBB")
+    gen double OBS_VALUE = 1
+    if `"`asked'"' != "" quietly keep if strpos(" `asked' ", " " + INDICATOR + " ")
+    _cert_mkdirs "`=substr("`file'", 1, strrpos("`file'", "/") - 1)'"
+    quietly export delimited using "`file'", replace
+end
+
+program define _cert_rp_rows
+    args name out codes
+    _cert_rp_mark `name'
+    _cert_rp_file "$teamsWrkData/`out'" "`codes'"
+end
+
+program define _cert_rp_scope
+    quietly dw_run_scope
+    global cert_scope "`r(domain)'"
+end
+
+program define _cert_rp_finish
+    _cert_rp_mark cm/finish
+    tempfile a
+    import delimited using "$teamsWrkData/CPD/cm/A.csv", clear varnames(1) case(preserve) stringcols(1 2)
+    quietly save `a'
+    import delimited using "$teamsWrkData/CPD/cm/B.csv", clear varnames(1) case(preserve) stringcols(1 2)
+    quietly append using `a'
+    sort INDICATOR REF_AREA
+    quietly export delimited using "$teamsWrkData/CPD/PT_CM.csv", replace
+end
+
+* The repository of R's case, with do-files for steps: gn, whose one shared
+* step makes GN_A and GN_B and says `selects: indicators`; cpd, with a setup
+* and a domain cm with a setup, two per-indicator scripts (B needs A), a
+* finish and a compare block; and a deposit that a full run reproduces.
+* R sets DW_SCOPE_DOMAINS and DW_SCOPE_INDICATORS in the environment; Stata
+* cannot set its own, so they are set as globals of the same names, which
+* dw_run_scope reads first.
+program define case_run_plan_levels
+    local id run_plan_levels
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree(st_local("d"))
+    foreach f in "" /code /code/gn /code/cpd /code/cpd/cm /deposit /sandbox {
+        capture mkdir "`d'`f'"
+    }
+    mata: _cert_put(st_local("d") + "/code/gn/01.do", `"_cert_rp_rows gn/01 gn/dw_gn.csv "GN_A GN_B""' + char(10))
+    mata: _cert_put(st_local("d") + "/code/cpd/setup.do", "_cert_rp_mark cpd/setup" + char(10))
+    mata: _cert_put(st_local("d") + "/code/cpd/cm/setup.do", "_cert_rp_mark cm/setup" + char(10) + "_cert_rp_scope" + char(10))
+    mata: _cert_put(st_local("d") + "/code/cpd/cm/A.do", "_cert_rp_rows cm/A CPD/cm/A.csv A" + char(10))
+    mata: _cert_put(st_local("d") + "/code/cpd/cm/B.do", "_cert_rp_rows cm/B CPD/cm/B.csv B" + char(10))
+    mata: _cert_put(st_local("d") + "/code/cpd/cm/finish.do", "_cert_rp_finish" + char(10))
+    tempname fh
+    file open `fh' using "`d'/run_plan.yml", write text replace
+    foreach l in "code_root: code" "sectors:" "  gn:" "    selects: indicators" "    steps: [gn/01.do]" "    compare:" ///
+        "      - {output: gn/dw_gn.csv, reference: canonical, by: [INDICATOR, REF_AREA]}" ///
+        "  cpd:" "    setup: [cpd/setup.do]" "    domains:" "      cm:" "        setup: [cpd/cm/setup.do]" ///
+        "        indicators:" ///
+        "          - {code: A, script: cpd/cm/A.do, output: CPD/cm/A.csv}" ///
+        "          - {code: B, script: cpd/cm/B.do, output: CPD/cm/B.csv, needs: [A]}" ///
+        "        finish: [cpd/cm/finish.do]" "        compare:" ///
+        "          - {output: CPD/PT_CM.csv, reference: canonical, by: [INDICATOR, REF_AREA]}" {
+        file write `fh' `"`l'"' _n
+    }
+    file close `fh'
+    foreach g in projectFolder teamsWrkData teamsWrkDataCanonical dw_mode dw_records_dir dw_run_plan repoBranch repoCommit ///
+        DW_SCOPE_DOMAINS DW_SCOPE_INDICATORS {
+        local keep_`g' `"${`g'}"'
+        global `g' ""
+    }
+    * The deposit a full run reproduces.
+    _cert_rp_file "`d'/deposit/gn/dw_gn.csv" "GN_A GN_B"
+    _cert_rp_file "`d'/deposit/CPD/PT_CM.csv" "A B"
+    global projectFolder "`d'"
+    global teamsWrkData "`d'/sandbox"
+    global teamsWrkDataCanonical "`d'/deposit"
+    global dw_mode "reviewer"
+    foreach run in whole domain one shared {
+        local sel ""
+        if "`run'" == "domain" local sel "sector(cpd) domain(cm)"
+        if "`run'" == "one" local sel "indicator(B)"
+        if "`run'" == "shared" local sel "sector(gn) indicator(GN_A)"
+        global cert_trail ""
+        global cert_scope ""
+        quietly dw_run, `sel' on_error(continue) nolog
+        local v "`r(verdict)'"
+        _cert_jlist $cert_trail
+        local `run' `"{"steps": `r(s)', "verdict": "`v'""'
+        if "`run'" == "domain" local `run' `"``run'', "scope_domain": "$cert_scope""'
+        local `run' `"``run''}"'
+    }
+    * The plan of a run of B: the kind of each step, and its script without
+    * the extension (.do here, .R in R).
+    quietly dw_run, indicator(B) action(plan)
+    local n = r(n_steps)
+    local kinds ""
+    local steps ""
+    forvalues i = 1/`n' {
+        local kinds "`kinds' `r(step`i'_kind)'"
+        local steps "`steps' `=regexr("`r(step`i')'", "\.do$", "")'"
+    }
+    _cert_jlist `kinds'
+    local kinds `"`r(s)'"'
+    _cert_jlist `steps'
+    local steps `"`r(s)'"'
+    quietly dw_run, sector(gn) indicator(GN_B) action(load)
+    local load_rows = _N
+    quietly levelsof INDICATOR, local(codes) clean
+    _cert_jlist `codes'
+    local codes `"`r(s)'"'
+    * GN_A without its sector is not a per-indicator script.
+    global cert_trail ""
+    _cert_try, id(`id') cmd(dw_run, indicator(GN_A) on_error(continue) nolog)
+    local refused = cond(r(rc) != 0 & "$cert_trail" == "", "true", "false")
+    local envelope = cond(r(rc) != 0 & r(envelope), "true", "false")
+    global DW_SCOPE_DOMAINS "cm, pt"
+    global DW_SCOPE_INDICATORS ""
+    quietly dw_run_scope
+    local sector_null = cond("`r(sector)'" == "", "true", "false")
+    local ind_null = cond("`r(indicator)'" == "", "true", "false")
+    _cert_jlist `r(domain)'
+    local dom `"`r(s)'"'
+    quietly dw_run_indicators
+    local out_null = cond("`r(indicators)'" == "" & r(n) == 0, "true", "false")
+    foreach g in projectFolder teamsWrkData teamsWrkDataCanonical dw_mode dw_records_dir dw_run_plan repoBranch repoCommit ///
+        DW_SCOPE_DOMAINS DW_SCOPE_INDICATORS {
+        global `g' `"`keep_`g''"'
+    }
+    _cert_unset cert_trail cert_scope
+    capture macro drop DW_SCOPE_SEEN_*
+    _cert_json, id(`id') body(`"{"whole": `whole', "domain": `domain', "indicator_own_script": `one', "indicator_shared_steps": `shared', "plan_kinds": `kinds', "plan_steps": `steps', "load_rows": `load_rows', "load_codes": `codes', "unrunnable_refused": `refused', "unrunnable_envelope": `envelope', "scope_outside": {"sector_null": `sector_null', "domain": `dom', "indicator_null": `ind_null'}, "indicators_outside_null": `out_null'}"')
+end
+
+* One row of the case download_raw: what the call returned (status
+* "refused" when it stopped), and what is in the raw data folder and on Z:
+* after it.
+program define _cert_dl_post
+    args step rel status bytes sha dep z
+    local at "$teamsRawData/`rel'"
+    local n .
+    capture confirm file "`at'.provenance.json"
+    if !_rc {
+        quietly _dw_json using "`at'.provenance.json", keys(metadata.downloads)
+        local n = real("`r(v1)'")
+    }
+    local zc "false"
+    capture confirm file "`at'"
+    if !_rc {
+        capture confirm file "`z'/raw/`rel'"
+        if !_rc {
+            quietly _dw_sha256 using "`at'"
+            local a "`r(sha256)'"
+            quietly _dw_sha256 using "`z'/raw/`rel'"
+            if "`a'" == "`r(sha256)'" local zc "true"
+        }
+    }
+    local d = cond("`dep'" == "1", "true", cond("`dep'" == "0", "false", ""))
+    if "`bytes'" == "" local bytes .
+    frame post _certdl ("`step'") ("`status'") (`bytes') ("`sha'") ("`d'") (`n') ("`zc'")
+end
+
+* The files of fixtures/download, read through file:// addresses: a first
+* download, the same again, a corrected file without and with replace, a
+* file cut short, and a reviewer's download into a sandbox.
+program define case_download_raw
+    local id download_raw
+    local d "$CERT_WORK/`id'"
+    mata: _cert_rmtree("`d'")
+    foreach r in teams z sandbox {
+        _cert_mkdirs "`d'/`r'/raw"
+    }
+    local fix = subinstr("$CERT_FIX", "\", "/", .)
+    if !regexm("`fix'", "^(/|[A-Za-z]:)") local fix = subinstr(c(pwd), "\", "/", .) + "/`fix'"
+    local site = "file://" + cond(substr("`fix'", 1, 1) == "/", "", "/") + "`fix'/download"
+    local sv "$dw_verbose"
+    global dw_verbose "0"
+    global dw_mode "producer"
+    global teamsFolder "`d'/teams"
+    global teamsFolderCanonical "`d'/teams"
+    global teamsRawData "`d'/teams/raw"
+    global teamsRawDataCanonical "`d'/teams/raw"
+    global dwZDrive "`d'/z"
+    global dw_z_available "1"
+    global dw_url_allowlist `""^file://""'
+    local srec "$dw_records_dir"
+    global dw_records_dir ""
+    capture frame drop _certdl
+    frame create _certdl str20 step str10 status double bytes str64 sha256 str5 same_as_deposit double downloads str5 z_copy
+    local rel "census/2024/population.csv.gz"
+    foreach s in first again {
+        quietly dw_download_raw "`site'/population.csv.gz", to("`rel'") vintage(2024)
+        _cert_dl_post `s' "`rel'" "`r(status)'" "`r(bytes)'" "`r(sha256)'" "`r(same_as_deposit)'" "`d'/z"
+    }
+    capture quietly dw_download_raw "`site'/population_corrected.csv.gz", to("`rel'")
+    if _rc _cert_dl_post corrected "`rel'" "refused" "" "" "" "`d'/z"
+    else _cert_dl_post corrected "`rel'" "`r(status)'" "`r(bytes)'" "`r(sha256)'" "`r(same_as_deposit)'" "`d'/z"
+    local cut "census/2024/cut_short.csv.gz"
+    capture quietly dw_download_raw "`site'/cut_short.csv.gz", to("`cut'")
+    if _rc _cert_dl_post cut_short "`cut'" "refused" "" "" "" "`d'/z"
+    else _cert_dl_post cut_short "`cut'" "`r(status)'" "`r(bytes)'" "`r(sha256)'" "`r(same_as_deposit)'" "`d'/z"
+    local nl = char(10)
+    mata: _cert_put("`d'/list.csv", "key,url,rel_path`nl'population,`site'/population_corrected.csv.gz,`rel'`nl'codes,`site'/codes.zip,census/2024/codes.zip`nl'")
+    capture frame drop _certgot
+    quietly dw_download_files using "`d'/list.csv", sector(census) vintage(2024) replace(population) frame(_certgot)
+    frame _certgot: local ng = _N
+    forvalues i = 1/`ng' {
+        frame _certgot {
+            local k = key[`i']
+            local f = file[`i']
+            local st = status[`i']
+            local b = bytes[`i']
+            local s = sha256[`i']
+            local dp = cond(missing(same_as_deposit[`i']), "", string(same_as_deposit[`i']))
+        }
+        _cert_dl_post list_`k' "`f'" "`st'" "`b'" "`s'" "`dp'" "`d'/z"
+    }
+    frame drop _certgot
+    global dw_mode "reviewer"
+    global teamsRawData "`d'/sandbox/raw"
+    quietly dw_download_raw "`site'/population.csv.gz", to("`rel'")
+    _cert_dl_post reviewer "`rel'" "`r(status)'" "`r(bytes)'" "`r(sha256)'" "`r(same_as_deposit)'" "`d'/z"
+    _cert_unset dw_mode teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical dwZDrive dw_z_available dw_url_allowlist
+    global dw_verbose "`sv'"
+    global dw_records_dir "`srec'"
+    frame _certdl {
+        _cert_export `id'
+    }
+    frame drop _certdl
 end
 
 * ---- run -----------------------------------------------------------

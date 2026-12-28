@@ -342,23 +342,23 @@ def test_refresh_over_other_users_cache_keeps_previous_fetch(tmp_path, monkeypat
 def test_create_profile_emits_block_and_review_passes(tmp_path, capsys):
     (tmp_path / ".git").mkdir()
     write_project(tmp_path, "multi-producer")
-    p = m.create_profile("collab", output_path=tmp_path)
+    p = m.dw_profile_create("collab", output_path=tmp_path)
     src = Path(p).read_text(encoding="utf-8")
     assert "dw_collaboration(" in src
-    rev = m.review_profile(p, verbose=False)
+    rev = m.dw_profile_review(p, verbose=False)
     assert rev.loc[rev["check"] == "Collaboration model block", "status"].item() == "pass"
 
 
 def test_review_profile_warns_for_multi_producer_without_block(tmp_path):
     (tmp_path / ".git").mkdir()
-    p = Path(m.create_profile("old", output_path=tmp_path))
+    p = Path(m.dw_profile_create("old", output_path=tmp_path))
     lines = [ln for ln in p.read_text(encoding="utf-8").splitlines()
              if "dw_collaboration" not in ln]
     p.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    rev = m.review_profile(p, verbose=False)
+    rev = m.dw_profile_review(p, verbose=False)
     assert rev.loc[rev["check"] == "Collaboration model block", "status"].item() == "pass"
     write_project(tmp_path, "multi-producer")
-    rev = m.review_profile(p, verbose=False)
+    rev = m.dw_profile_review(p, verbose=False)
     row = rev[rev["check"] == "Collaboration model block"].iloc[0]
     assert row["status"] == "warn" and "multi-producer" in row["detail"]
 

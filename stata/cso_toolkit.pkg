@@ -7,7 +7,9 @@ d compare releases and runs (dw_compare, dw_profile_diff, dw_provenance_read,
 d dw_provenance_diff), resolve and test paths (dw_root,
 d dw_resolve_path, dw_is_canonical, dw_verify_z), fetch and check inputs
 d kept in the canonical deposit (dw_fetch_inputs, dw_check_deposit,
-d dw_stage), check keys and join (dw_isid, dw_merge), and set up a session
+d dw_stage), download original source files into the raw data folder
+d (dw_download_raw, dw_download_files), check keys and join (dw_isid,
+d dw_merge), and set up a session
 d (dw_load_config, dw_map_drive, dw_verbosity, dw_collaboration,
 d dw_set_collaboration, dw_require_no_api), read and fetch API data
 d (dw_api_fetch, dw_api_cached, dw_api_inventory, dw_pop,
@@ -23,10 +25,11 @@ d dw_create_sector_script, create_dw_sector_script).
 d Write and audit a profile do-file (dw_profile_create, dw_profile_review),
 d report on CSV files (dw_generate_markdown_report,
 d dw_process_all_csv_files) and audit do-files for raw IO and network
-d commands (dw_test_scripts).
+d commands (dw_test_scripts). Run any part of a pipeline from its run plan,
+d with a verdict (dw_run, dw_run_indicators, dw_run_scope).
 d
-d Version: 0.19.4
-d Distribution-Date: 20261225
+d Version: 0.20.0
+d Distribution-Date: 20261228
 d License: MIT
 d
 d Author: UNICEF Chief Statistician Office
@@ -39,12 +42,14 @@ f src/_dw_api_cache_path.ado
 f src/_dw_csv_write.ado
 f src/_dw_deposit_compare.ado
 f src/_dw_deposit_dirs.ado
+f src/_dw_download.ado
 f src/_dw_files.ado
 f src/_dw_git.ado
 f src/_dw_iso_ms.ado
 f src/_dw_json.ado
 f src/_dw_normpath.ado
 f src/_dw_preflight.ado
+f src/_dw_review.ado
 f src/_dw_sha256.ado
 f src/_dw_shell.ado
 f src/_dw_url_allowed.ado
@@ -90,6 +95,10 @@ f src/dw_create_sector_script.ado
 f src/dw_create_sector_script.sthlp
 f src/dw_default_unicef_allowlist.ado
 f src/dw_default_unicef_allowlist.sthlp
+f src/dw_download_files.ado
+f src/dw_download_files.sthlp
+f src/dw_download_raw.ado
+f src/dw_download_raw.sthlp
 f src/dw_fetch_inputs.ado
 f src/dw_fetch_inputs.sthlp
 f src/dw_generate_agg_footnote.ado
@@ -134,6 +143,12 @@ f src/dw_resolve_path.ado
 f src/dw_resolve_path.sthlp
 f src/dw_root.ado
 f src/dw_root.sthlp
+f src/dw_run.ado
+f src/dw_run.sthlp
+f src/dw_run_indicators.ado
+f src/dw_run_indicators.sthlp
+f src/dw_run_scope.ado
+f src/dw_run_scope.sthlp
 f src/dw_save.ado
 f src/dw_save.sthlp
 f src/dw_set_collaboration.ado

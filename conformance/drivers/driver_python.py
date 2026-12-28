@@ -238,7 +238,7 @@ def compare_float_text(cid: str) -> None:
 def aggregate_weighted_mean(cid: str) -> None:
     plain()
     x = m.dw_use(fx("aggregate_input.csv"))
-    a = m.aggregate_data_v2(x, value="value", weight="weight", by=["Region_Code"],
+    a = m.dw_aggregate_data_v2(x, value="value", weight="weight", by=["Region_Code"],
                             method="weighted_mean", global_=True, global_label="WORLD")
     out_csv(a, cid)
 
@@ -246,7 +246,7 @@ def aggregate_weighted_mean(cid: str) -> None:
 def aggregate_total(cid: str) -> None:
     plain()
     x = m.dw_use(fx("aggregate_total_input.csv"))
-    a = m.aggregate_data_v2(x, value="value", weight="weight", by=["Region_Code"],
+    a = m.dw_aggregate_data_v2(x, value="value", weight="weight", by=["Region_Code"],
                             method="total", global_=True, global_label="WORLD")
     out_csv(a, cid)
 
@@ -261,7 +261,7 @@ def config_user_block(cid: str) -> None:
     case = json.loads((REPO / "conformance" / "cases" / f"{cid}.json").read_text(encoding="utf-8"))
     d = work / cid
     (d / "repo" / ".git").mkdir(parents=True, exist_ok=True)
-    profile = Path(m.create_profile(case["project"], output_path=d / "repo"))
+    profile = Path(m.dw_profile_create(case["project"], output_path=d / "repo"))
     modes = []
     for i, f in enumerate(case["fixtures"], start=1):
         home = d / f"home{i}"
@@ -291,6 +291,22 @@ def compare_diagnose(cid: str) -> None:
               "n_changed": [int(x) for x in p["columns"]["n_changed"]],
               "rel_q50": float(mag.loc["OBS_VALUE", "rel_q50"]),
               "keys": vals(p["keys"]), "added": vals(p["added"]), "removed": vals(p["removed"])}, cid)
+
+
+def compare_report(cid: str) -> None:
+    plain()
+    ref = m.dw_use(fx("compare_report_reference.csv"))
+    cur = m.dw_use(fx("compare_report_current.csv"))
+    d = work / cid
+    r = m.dw_compare(cur, ref, by=["REF_AREA", "INDICATOR", "TIME_PERIOD"], numeric_value_cols=["OBS_VALUE"],
+                     label=cid, report=True, write_report_to=d, unit_col="REF_AREA",
+                     base_units=["AAA", "BBB", "CCC", "DDD"], group_col="INDICATOR",
+                     level_names=("countries", "aggregates"))["report"]
+    got = (d / f"{cid}_compare.md").read_bytes()
+    n = dict(zip(r["counts"]["rows"], r["counts"]["n"]))
+    out_json({"identical": got == Path(fx("expected/compare_report.md")).read_bytes(), "bytes": len(got),
+              "lines": len(got.decode("utf-8").splitlines()),
+              "changed": int(n["changed"]), "added": int(n["added"]), "removed": int(n["removed"])}, cid)
 
 
 def compare_bad_keys(cid: str) -> None:
@@ -391,17 +407,17 @@ def provenance_diff_status(cid: str) -> None:
     st = []
     run(df1, in1)
     st.append(m.dw_provenance_diff(None, p, verbose=False)["status"])
-    prev = m.dw_read_provenance(p, verbose=False)
+    prev = m.dw_provenance_read(p, verbose=False)
     run(df1, in1)
     st.append(m.dw_provenance_diff(prev, p, verbose=False)["status"])
-    prev = m.dw_read_provenance(p, verbose=False)
+    prev = m.dw_provenance_read(p, verbose=False)
     run(df1.assign(v=df1["v"] * 10), in1)
     st.append(m.dw_provenance_diff(prev, p, warn=False, verbose=False)["status"])
-    prev = m.dw_read_provenance(p, verbose=False)
+    prev = m.dw_provenance_read(p, verbose=False)
     run(df1, inp(["a.csv", "c.csv"], ["aaa2", "ccc"]))
     r4 = m.dw_provenance_diff(prev, p, verbose=False)
     st.append(r4["status"])
-    prev = m.dw_read_provenance(p, verbose=False)
+    prev = m.dw_provenance_read(p, verbose=False)
     run(df1, None)
     st.append(m.dw_provenance_diff(prev, p, verbose=False)["status"])
     out_json({"statuses": st, "inputs_added": r4["inputs_added"],
@@ -570,6 +586,80 @@ def stage_canonical_target(cid: str) -> None:
         plain()
 
 
+def review_file(cid: str) -> None:
+    import contextlib
+    import io
+    import re
+    from cso_toolkit.dw_project import _current_user
+    plain()
+    d = work / cid
+    shutil.rmtree(d, ignore_errors=True)
+    dep, sb, rec = d / "deposit", d / "sandbox", d / "records"
+    for r in (dep / "gn" / "sub", dep / "gn" / "v2", sb):
+        r.mkdir(parents=True, exist_ok=True)
+    state.configure(dw_mode="reviewer", teamsWrkData=str(sb), teamsWrkDataCanonical=str(dep),
+                    dw_records_dir=str(rec))
+    try:
+        keys = ["REF_AREA", "TIME_PERIOD"]
+        x = pd.DataFrame({"REF_AREA": ["AAA", "BBB", "CCC"], "TIME_PERIOD": [2020, 2020, 2020],
+                          "OBS_VALUE": [1.5, 2.5, 3.5]})
+
+        def sha(p: Path) -> str:
+            return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+        def put(rel: str, lines: list) -> None:
+            (dep / "gn" / rel).write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+
+        def record(rel: str, rows: int = 3) -> None:
+            """The deposit's record of a file, as a producer's dw_save() leaves it."""
+            f = dep / "gn" / rel
+            Path(f"{f}.provenance.json").write_text(json.dumps(
+                {"sha256": sha(f), "user": "alice", "isid": keys, "schema": {"rows": rows}}), encoding="utf-8")
+
+        def save(rel: str, **kwargs) -> None:
+            with contextlib.redirect_stdout(io.StringIO()):
+                m.dw_save(x, str(sb / "gn" / rel), isid=keys, **kwargs)
+
+        head = "REF_AREA,TIME_PERIOD,OBS_VALUE"
+        # The reviewer's own bytes, deposited: with a record, and without one.
+        save("same.csv", review=False)
+        for f in ("same.csv", "norecord.csv", "toobig.csv"):
+            shutil.copyfile(sb / "gn" / "same.csv", dep / "gn" / f)
+        record("same.csv")
+        put("rows.csv", [head, "CCC,2020,3.5", "AAA,2020,1.5", "BBB,2020,2.5"])
+        record("rows.csv")
+        put("diff.csv", [head, "AAA,2020,1.5", "BBB,2020,9", "DDD,2020,4.5"])
+        record("diff.csv")
+        put("cols.csv", [head + ",NOTE", "AAA,2020,1.5,x", "BBB,2020,2.5,y", "CCC,2020,3.5,z"])
+        record("cols.csv")
+        # Deposited and not rerun: one beside the files rerun, one in the part v2
+        # that the review covers, and one in the part sub that it does not.
+        for f in ("later.csv", "v2/old.csv", "sub/later.csv", "gone.csv"):
+            put(f, [head, "AAA,2020,1.5"])
+            record(f, 1)
+        # A file rerun and then gone from the sandbox (an output renamed): its
+        # entry is dropped, and gone.csv is listed as not rerun.
+        save("gone.csv")
+        (sb / "gn" / "gone.csv").unlink()
+        for f in ("same.csv", "norecord.csv", "rows.csv", "diff.csv", "cols.csv", "new.csv", "v2/new.csv"):
+            save(f)
+        # A deposited file without a record, too large to hash here: not checked.
+        state.configure(dw_review_hash_max=0)
+        save("toobig.csv")
+        state.configure(dw_review_hash_max=None)
+        file = rec / "gn" / "review.yml"
+        first = file.read_bytes()
+        save("same.csv")
+        lines = [re.sub(r'"[0-9a-f]{64}"', '"<sha>"', ln) for ln in first.decode("utf-8").splitlines()]
+        me = f'reviewer: "{_current_user()}"'
+        lines = [ln.replace(me, 'reviewer: "<user>"') for ln in lines]
+        out_json({"lines": lines, "lf_only": b"\r" not in first,
+                  "unchanged_by_rerun": file.read_bytes() == first}, cid)
+    finally:
+        state.configure(teamsWrkData=None, teamsWrkDataCanonical=None, dw_records_dir=None)
+        plain()
+
+
 def file_sha256(cid: str) -> None:
     from cso_toolkit.dw_project import _sha256_file
     d = Path(fx("sha256"))
@@ -618,6 +708,45 @@ def use_blank_text_cell(cid: str) -> None:
     plain()
     x = m.dw_use(fx("blank_text.csv")).sort_values("id")
     out_json({"missing": [bool(v) for v in x["s"].isna()], "rows": len(x)}, cid)
+
+
+def use_whitespace_cell(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("whitespace_cells.csv")).sort_values("id")
+    out_json({"s_missing": [bool(v) for v in x["s"].isna()],
+              "n_numeric": bool(pd.api.types.is_numeric_dtype(x["n"])),
+              "n_missing": [bool(v) for v in x["n"].isna()], "rows": len(x)}, cid)
+
+
+def compare_fold_spaces(cid: str) -> None:
+    plain()
+    ref = pd.DataFrame({"k": list("ABCDEFG"), "v": ["x", "x", "", "", "", "", "x"]})
+    cur = pd.DataFrame({"k": list("ABCDEFG"),
+                        "v": ["x\u00a0", "\u3000x\t", "\u00a0NA", "nan", "None", "na", "x"]})
+    r = m.dw_compare(cur, ref, by=["k"], value_cols=["v"])
+    s = r["summary"].iloc[0]
+    out_json({"added": int(s["added"]), "removed": int(s["removed"]), "changed": int(s["changed"]),
+              "changed_keys": sorted(str(k) for k in r["changed"]["k"])}, cid)
+
+
+def compare_ref_unreadable(cid: str) -> None:
+    plain()
+    d = work / cid
+    d.mkdir(parents=True, exist_ok=True)
+    cur = pd.DataFrame({"k": ["a", "b"], "v": ["1", "2"]})
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter("always")
+        r = m.dw_compare(cur, str(d / "no_such_reference.csv"), by=["k"])
+    first = any("first deposit" in str(w.message) for w in rec)
+    zero = d / "zero.csv"
+    zero.write_bytes(b"")
+    folder = d / "folder.csv"
+    folder.mkdir(exist_ok=True)
+    z = _refused(lambda: m.dw_compare(cur, str(zero), by=["k"]))
+    f = _refused(lambda: m.dw_compare(cur, str(folder), by=["k"]))
+    out_json({"missing_first_deposit": first, "missing_added": int(r["summary"].iloc[0]["added"]),
+              "zero_refused": z["refused"], "zero_envelope": z["envelope"],
+              "folder_refused": f["refused"], "folder_envelope": f["envelope"]}, cid)
 
 
 def _refused(fn) -> dict:
@@ -673,7 +802,7 @@ def aggregate_v1(cid: str) -> None:
     x = m.dw_use(fx("aggregate_v1_input.csv"))
 
     def run(method: str) -> pd.DataFrame:
-        a = m.aggregate_data(x, value="value", weight="weight", by=["Region_Code"], method=method,
+        a = m.dw_aggregate_data(x, value="value", weight="weight", by=["Region_Code"], method=method,
                              pop_coverage=True, country_coverage=True)
         a = a[["Region_Code", "Aggregate", "Pop_Covered", "Country_Coverage"]]
         return a.assign(method=method)[["method", "Region_Code", "Aggregate", "Pop_Covered",
@@ -685,12 +814,40 @@ def aggregate_v1(cid: str) -> None:
 def time_window_latest(cid: str) -> None:
     plain()
     x = m.dw_use(fx("time_window_input.csv"))
-    out_csv(m.apply_time_window(x, start_year=2016, end_year=2020, exemptions=["CCC"],
+    out_csv(m.dw_apply_time_window(x, start_year=2016, end_year=2020, exemptions=["CCC"],
                                 exclusions=["DDD"]), cid)
 
 
+def time_window_by(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("time_window_by_input.csv"))
+    out_csv(m.dw_apply_time_window(x, start_year=2015, end_year=2023, by=["INDICATOR", "SEX"]), cid)
+
+
+def time_window_warnings(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("time_window_by_input.csv"))
+
+    def run(by):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            r = m.dw_apply_time_window(x, start_year=2015, end_year=2023, by=by)
+        msgs = [str(w.message) for w in caught]
+        found = []
+        if any("more than one INDICATOR" in t for t in msgs):
+            found.append("indicators")
+        if any("more than one row in their latest year" in t for t in msgs):
+            found.append("ties")
+        return len(r), found
+
+    runs = {"no_by": run(None), "by_indicator": run("INDICATOR"),
+            "by_indicator_sex": run(["INDICATOR", "SEX"])}
+    out_json({"rows": {k: v[0] for k, v in runs.items()},
+              "warnings": {k: v[1] for k, v in runs.items()}}, cid)
+
+
 def agg_footnote(cid: str) -> None:
-    f = m.generate_agg_footnote
+    f = m.dw_generate_agg_footnote
     out_json({"text": [
         f(12, 20, 0.625),
         f(12, 20, 0.375),
@@ -1039,13 +1196,13 @@ def review_profile_checks(cid: str) -> None:
     plain()
     d = _fresh(cid)
     (d / "repo" / ".git").mkdir(parents=True)
-    p = m.create_profile("certproj", output_path=d / "repo")
-    good = m.review_profile(p, verbose=False)
+    p = m.dw_profile_create("certproj", output_path=d / "repo")
+    good = m.dw_profile_review(p, verbose=False)
     bare = d / "bare.py"
     bare.write_text("x = 1\n", encoding="utf-8")
-    b = m.review_profile(bare, verbose=False)
-    lax = m.review_profile(bare, require_dw_mode=False, verbose=False)
-    miss = _refused(lambda: m.review_profile(d / "absent.py", verbose=False))
+    b = m.dw_profile_review(bare, verbose=False)
+    lax = m.dw_profile_review(bare, require_dw_mode=False, verbose=False)
+    miss = _refused(lambda: m.dw_profile_review(d / "absent.py", verbose=False))
     # Python names its last check "Imports block", R "Packages block": the same check.
     chk = ["dependencies block" if c == "Imports block" else c for c in good["check"]]
     out_json({"checks": chk, "generated": good["status"].tolist(),
@@ -1547,18 +1704,18 @@ def script_rules(cid: str) -> None:
             out.append([rel, int(ln), neutral.get(rule, "unmapped:" + rule), fam])
         return sorted(out)
 
-    every = m.test_scripts(str(d), verbose=False)
-    style = m.test_scripts(str(d / "style"), custom_rules=custom, error_on_violation=True,
+    every = m.dw_test_scripts(str(d), verbose=False)
+    style = m.dw_test_scripts(str(d / "style"), custom_rules=custom, error_on_violation=True,
                            verbose=False)
-    fail = _refused(lambda: m.test_scripts(str(d), error_on_violation=True, verbose=False))
-    miss = _refused(lambda: m.test_scripts(str(d / "absent"), verbose=False))
-    clean = m.test_scripts(str(d / "clean.py"), verbose=False)
+    fail = _refused(lambda: m.dw_test_scripts(str(d), error_on_violation=True, verbose=False))
+    miss = _refused(lambda: m.dw_test_scripts(str(d / "absent"), verbose=False))
+    clean = m.dw_test_scripts(str(d / "clean.py"), verbose=False)
     out_json({
         "all": rows(every),
-        "not_recursive": rows(m.test_scripts(str(d), recursive=False, verbose=False)),
-        "one_file": [r[1:] for r in rows(m.test_scripts(str(d / "sub" / "other.py"),
+        "not_recursive": rows(m.dw_test_scripts(str(d), recursive=False, verbose=False)),
+        "one_file": [r[1:] for r in rows(m.dw_test_scripts(str(d / "sub" / "other.py"),
                                                          verbose=False))],
-        "custom": [r[1:] for r in rows(m.test_scripts(str(d / "bad.py"), custom_rules=custom,
+        "custom": [r[1:] for r in rows(m.dw_test_scripts(str(d / "bad.py"), custom_rules=custom,
                                                        verbose=False))],
         # error_on_violation=True, but a style rule never fails the audit
         "style_only_passes": rows(style),
@@ -1609,8 +1766,8 @@ def markdown_report(cid: str) -> None:
     import contextlib
     import io
     with contextlib.redirect_stdout(io.StringIO()):
-        m.process_all_csv_files(str(src), *cols, output_path=str(out))
-        miss = _refused(lambda: m.generate_markdown_report(str(src / "absent.csv"), *cols,
+        m.dw_process_all_csv_files(str(src), *cols, output_path=str(out))
+        miss = _refused(lambda: m.dw_generate_markdown_report(str(src / "absent.csv"), *cols,
                                                            output_path=str(out)))
     rep = _md_report(out / "report_input.md")
     sec = _md_report(out / "second.md")
@@ -1626,7 +1783,7 @@ def markdown_report_noise(cid: str) -> None:
     import contextlib
     import io
     with contextlib.redirect_stdout(io.StringIO()):
-        m.generate_markdown_report(str(d / "report_noise.csv"), "REF_AREA", "TIME_PERIOD",
+        m.dw_generate_markdown_report(str(d / "report_noise.csv"), "REF_AREA", "TIME_PERIOD",
                                    "INDICATOR", "OBS_VALUE", output_path=str(d))
     rep = _md_report(d / "report_noise.md")
     out_json({"variable_rows": rep["variable_rows"], "summaries": rep["summaries"]}, cid)
@@ -1772,8 +1929,8 @@ def sector_scripts(cid: str) -> None:
         Path(dw).write_bytes(b"# edited by hand\n")
         over = m.create_dw_sector_script("Water and Sanitation", "ws", project_root=d / "dw",
                                          overwrite=True)
-        gen = m.create_sector_script("Nutrition", "nt", base_dir=d / "gen")
-        custom = m.create_sector_script("Nutrition", "nt", base_dir=d / "custom",
+        gen = m.dw_create_sector_script("Nutrition", "nt", base_dir=d / "gen")
+        custom = m.dw_create_sector_script("Nutrition", "nt", base_dir=d / "custom",
                                         input_subpath=["in", "raw"], output_subpath=["out"])
     out_json({"dw": first, "exists_refused": again["refused"],
               "exists_envelope": again["envelope"], "overwrite_same_path": Path(over) == Path(dw),
@@ -2050,6 +2207,112 @@ def regions_not_a_frame(cid: str) -> None:
         lambda: m.dw_aggregate_groupings({"a": 1}, value="value", verbose=False))}, cid)
 
 
+def removed_names_scan(cid: str) -> None:
+    import subprocess
+    from cso_toolkit.cso_toolkit_sync import _cso_removed_body, _cso_removed_calls, _cso_tag
+    inp = _case(cid)["input"]
+    # Outside any repository (the work folder may be in one): a new git
+    # repository, and a plain folder.
+    base = Path(tempfile.mkdtemp(prefix="cert_scan_"))
+    try:
+        def write_files(root: Path) -> None:
+            for rel, text in inp["files"].items():
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(text.encode("utf-8"))
+        g, plain = base / "git", base / "plain"
+        write_files(g)
+        write_files(plain)
+        subprocess.run(["git", "-C", str(g), "init", "--quiet"], capture_output=True)
+
+        def scan(root, frm=inp["from"], to=inp["to"]):
+            return _cso_removed_calls(root, inp["removed"], frm, to, inp["exclude"])
+        rc = scan(g)
+        past = scan(g, frm=inp["to"])
+        tag = _cso_tag(inp["to"])
+        found = {c["old"] for c in rc["calls"]}
+        later = [c["old"] for c in scan(g, to="v0.21.0")["calls"]]
+        out_json({
+            "calls": rc["calls"],
+            "own": rc["own"],
+            "outside_git_files": sorted({c["file"] for c in scan(plain)["calls"]}),
+            "already_past_count": len(past["calls"]),
+            "before_removal_count": len(scan(g, to="v0.19.9")["calls"]),
+            "not_a_version_count": len(scan(g, frm="inrepo")["calls"]),
+            "later_release_new": [o for o in dict.fromkeys(later) if o not in found],
+            "body": _cso_removed_body(rc, tag),
+            "body_no_calls": _cso_removed_body(past, tag),
+            "body_no_list": _cso_removed_body(None, tag),
+        }, cid)
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def download_raw(cid: str) -> None:
+    """The files of fixtures/download, read through file:// addresses: a first
+    download, the same again, a corrected file without and with replace, a
+    file cut short, and a reviewer's download into a sandbox."""
+    d = work / cid
+    shutil.rmtree(d, ignore_errors=True)
+    teams, z, sb = d / "teams", d / "z", d / "sandbox"
+    for r in (teams, z, sb):
+        (r / "raw").mkdir(parents=True)
+    roots = dict(teamsFolder=str(teams), teamsFolderCanonical=str(teams),
+                 teamsRawData=str(teams / "raw"), teamsRawDataCanonical=str(teams / "raw"),
+                 dwZDrive=str(z), dw_z_available=True, dw_url_allowlist=["^file://"])
+    state.configure(dw_mode="producer", dw_records_dir=None, **roots)
+    site = (fix_dir / "download").as_uri()
+    rows = []
+
+    def sha(p: Path) -> str:
+        return hashlib.sha256(p.read_bytes()).hexdigest()
+
+    def add(step: str, res, rel: str) -> None:
+        # What the call returned (None when it stopped), and what is in the
+        # raw data folder and on Z: after it.
+        at = Path(state._get("teamsRawData")) / rel
+        side = Path(str(at) + ".provenance.json")
+        zf = z / "raw" / rel
+        dep = None if res is None else res["same_as_deposit"]
+        rows.append({
+            "step": step, "status": "refused" if res is None else res["status"],
+            "bytes": None if res is None else int(res["bytes"]),
+            "sha256": None if res is None else res["sha256"],
+            "same_as_deposit": None if dep is None or pd.isna(dep) else str(bool(dep)).lower(),
+            "downloads": (len(json.loads(side.read_text(encoding="utf-8"))["metadata"]["downloads"])
+                          if side.exists() else None),
+            "z_copy": str(at.exists() and zf.exists() and sha(at) == sha(zf)).lower()})
+
+    def attempt(url: str, rel: str):
+        try:
+            return m.dw_download_raw(url, rel).iloc[0]
+        except OSError:
+            return None
+
+    try:
+        rel = "census/2024/population.csv.gz"
+        for step in ("first", "again"):
+            add(step, m.dw_download_raw(f"{site}/population.csv.gz", rel, vintage="2024").iloc[0], rel)
+        add("corrected", attempt(f"{site}/population_corrected.csv.gz", rel), rel)
+        add("cut_short", attempt(f"{site}/cut_short.csv.gz", "census/2024/cut_short.csv.gz"),
+            "census/2024/cut_short.csv.gz")
+        files = pd.DataFrame({"key": ["population", "codes"],
+                              "url": [f"{site}/population_corrected.csv.gz", f"{site}/codes.zip"],
+                              "rel_path": [rel, "census/2024/codes.zip"]})
+        got = m.dw_download_files(files, sector="census", vintage="2024", replace=["population"])
+        for _, r in got.iterrows():
+            add("list_" + r["key"], r, r["file"])
+        state.configure(dw_mode="reviewer", teamsRawData=str(sb / "raw"))
+        add("reviewer", m.dw_download_raw(f"{site}/population.csv.gz", rel).iloc[0], rel)
+    finally:
+        state.configure(**{k: None for k in roots})
+        plain()
+    out = pd.DataFrame(rows)
+    for c in ("bytes", "downloads"):
+        out[c] = out[c].astype("Int64")
+    out_csv(out, cid)
+
+
 CASES = {
     "api_inventory": api_inventory,
     "pop_from_cache": pop_from_cache,
@@ -2073,6 +2336,8 @@ CASES = {
     "merge_cardinality": merge_cardinality,
     "aggregate_v1": aggregate_v1,
     "time_window_latest": time_window_latest,
+    "time_window_by": time_window_by,
+    "time_window_warnings": time_window_warnings,
     "agg_footnote": agg_footnote,
     "nestweight_redistribute": nestweight_redistribute,
     "toolkit_version_stamp": toolkit_version_stamp,
@@ -2083,6 +2348,7 @@ CASES = {
     "region_fetch_commit_check": region_fetch_commit_check,
     "regions_append": regions_append,
     "regions_not_a_frame": regions_not_a_frame,
+    "removed_names_scan": removed_names_scan,
     "mkdir_nested": mkdir_nested,
     "map_drive_dryrun": map_drive_dryrun,
     "unicef_allowlist": unicef_allowlist,
@@ -2104,6 +2370,7 @@ CASES = {
     "version_compare": version_compare,
     "config_user_block": config_user_block,
     "compare_diagnose": compare_diagnose,
+    "compare_report": compare_report,
     "compare_bad_keys": compare_bad_keys,
     "compare_missing_key": compare_missing_key,
     "compare_same_file": compare_same_file,
@@ -2115,6 +2382,11 @@ CASES = {
     "file_sha256": file_sha256,
     "save_line_endings": save_line_endings,
     "use_blank_text_cell": use_blank_text_cell,
+    "use_whitespace_cell": use_whitespace_cell,
+    "compare_fold_spaces": compare_fold_spaces,
+    "compare_ref_unreadable": compare_ref_unreadable,
+    "review_file": review_file,
+    "download_raw": download_raw,
 }
 
 for cid in case_ids:

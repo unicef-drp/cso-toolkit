@@ -5,9 +5,7 @@
 
 # Need the network or a checkout of the toolkit: shown in \dontrun{} only.
 .examples_network_only <- c("cso_toolkit_diff", "cso_toolkit_pull",
-                            "cso_toolkit_sync", "cso_toolkit_update",
-                            # deprecated name, shown with its replacement
-                            "dw_regions")
+                            "cso_toolkit_sync", "cso_toolkit_update")
 
 .examples_rd_db <- function() {
   src <- testthat::test_path("..", "..")
@@ -31,11 +29,12 @@ test_that("every export has an example that runs outside \\dontrun{}", {
   })
   exports <- sort(getNamespaceExports("csotoolkit"))
   exports <- exports[vapply(exports, function(n) is.function(getExportedValue("csotoolkit", n)), TRUE)]
-  # Old names of renamed functions (?csotoolkit-deprecated): shown by their
-  # new names' examples.
-  deprecated <- aliases[["csotoolkit-deprecated.Rd"]]
+  # Old names of renamed functions, removed in v0.20.0 (?csotoolkit-defunct):
+  # each only stops, and its new name has the example.
+  defunct <- aliases[["csotoolkit-defunct.Rd"]]
+  expect_true("dw_regions" %in% defunct)
   missing <- character()
-  for (n in setdiff(exports, c(.examples_network_only, deprecated))) {
+  for (n in setdiff(exports, c(.examples_network_only, defunct))) {
     hit <- names(aliases)[vapply(aliases, function(a) n %in% a, TRUE)]
     if (length(hit) == 0 || length(.examples_runnable_lines(db[[hit[1]]])) == 0) missing <- c(missing, n)
   }

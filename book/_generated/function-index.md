@@ -10,9 +10,9 @@
 | `dw_profile_diff` | Profile where a dw_compare() mismatch comes from | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_log_output` | Log an output a step wrote, and record it | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
 | `dw_log_compare` | Compare an output with its canonical deposit, log the result and record it | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
-| `dw_run` | Run any part of the pipeline from the run plan | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
-| `dw_run_indicators` | The indicator codes a run asks a step for | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
-| `dw_run_scope` | The scope a run gives a step: sector, domains and indicators | ✓ | — | — | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
+| `dw_run` | Run any part of the pipeline from the run plan | ✓ | — | ✓ | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
+| `dw_run_indicators` | The indicator codes a run asks a step for | ✓ | — | ✓ | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
+| `dw_run_scope` | The scope a run gives a step: sector, domains and indicators | ✓ | — | ✓ | [Running the pipeline with `dw_run()`](../chapters/running-the-pipeline.qmd) |
 | `dw_indicator_register` | Read and check the indicator register; rebuild its generated tables | ✓ | — | — | [The indicator register](../chapters/indicator-register.qmd) |
 | `dw_indicator_register_seed` | Seed a sector's deep dives from a reference | ✓ | — | — | [The indicator register](../chapters/indicator-register.qmd) |
 | `dw_merge` | Stata-style merge with cardinality assertion | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
@@ -21,6 +21,8 @@
 | `dw_stage` | Stage a canonical input into the reviewer sandbox with hash-guard | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_fetch_inputs` | Fetch pipeline inputs from the canonical deposit, then verify them | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_check_deposit` | Check that local input files are deposited on Teams or Z: | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_download_raw` | Download an original source file into the raw data folder | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_download_files` | Download a list of source files, and keep a manifest of the download | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_provenance_read` | Read the provenance sidecar of an output | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_provenance_diff` | Compare the provenance of two runs of the same output | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_collaboration` | Resolve the collaboration model of the current project | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
@@ -56,7 +58,6 @@
 | `dw_pop` | Latest country-level population numbers | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
 | `dw_groupings` | The groups of countries of the Country and Region Metadata release | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
 | `dw_aggregate_groupings` | Group aggregates appended to a country-level tibble | ✓ | ✓ | ✓ | [Aggregation](../chapters/33-aggregation.qmd) |
-| `dw_regions` | Deprecated name of dw_aggregate_groupings() | ✓ | — | — | [Aggregation](../chapters/33-aggregation.qmd) |
 
 ### Vintage sync
 

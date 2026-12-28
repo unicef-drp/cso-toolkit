@@ -20,6 +20,7 @@ dw_save(
   vintage = NULL,
   allow_canonical_write = FALSE,
   takeover = FALSE,
+  review = TRUE,
   verbose = NULL,
   debug = NULL,
   ...
@@ -100,6 +101,13 @@ or written by another user after this session started. The takeover is
 recorded in the new sidecar (`takeover`: user, time, guards overridden).
 Default `FALSE`. Ignored in single-producer projects.}
 
+\item{review}{Logical. Reviewer mode only. `TRUE` (the default) checks
+the file just written against the deposited file of the same place,
+says the result in one line and, when the project profile sets
+`dw_records_dir`, writes it into that folder's review file (see the
+section "The reviewer's check"). `FALSE` skips the check. Ignored in
+producer mode, where the file written is the deposit.}
+
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
@@ -114,6 +122,49 @@ writer (`fwrite`, `write_xlsx`, `saveRDS`, ...). The legacy
 deprecation warning -- Z: mirror is now automatic and paired with
 the Teams mirror.}
 }
+\section{The reviewer's check}{
+
+In reviewer mode `dw_save()` writes to the sandbox and then checks the
+file against the deposited file of the same place. The result is one of:
+`same` (the same bytes), `same rows` (the bytes differ, the rows and
+the columns do not), `differs`, `not deposited` (the deposit has no such
+file) and `not checked`: the deposit's folder is not on this machine
+(a library that is not synced), or the deposited file has no provenance
+record and is too large to hash or cannot be read, or its record holds
+no SHA-256 and the file is not there. The line says which. A file with
+a column more or a column less than the deposited one differs, whatever
+its rows.
+
+The deposited file is not read when it has a provenance record, which
+holds its SHA-256, its rows, its key columns and the user who deposited
+it. Without a record the file is hashed, up to
+`getOption("dw.review_hash_max", 2^30)` bytes; a larger one is `not
+checked`. When the bytes differ, the rows of a CSV, TSV or TXT file are
+compared by key (`isid`, or the key columns of the deposit's record)
+with [dw_compare()], when both files are at most
+`getOption("dw.review_compare_max", 200 * 1024^2)` bytes.
+
+When the project profile sets `dw_records_dir` (a folder; a relative path
+is taken from `projectFolder`), the result is also written into
+`<dw_records_dir>/<folder>/review.yml`, one file per folder of the working data
+and one entry per file: its status, the producer (from the deposit's
+record), the reviewer (the user of the session), the two checksums and
+row counts, the rows added, removed and changed when they were
+compared, and the columns added and removed when the columns differ. The
+file covers the parts of the folder the files written are in (`covers`:
+each one's first subfolder, a vintage, or `.` for the folder's own files):
+deposited files of those parts that have a provenance record and were not
+written are listed under `not_rerun`, and the deposit's other parts under
+`not_covered`. An entry stays while its file is in the sandbox; one whose
+file is gone (an output renamed or removed) is dropped, and said. The
+file's `verdict` is `differs` when a file differs; else `incomplete` when
+a file is not deposited, not checked or not rerun; else `reproduces`: a
+verdict on the parts covered, with the rest named. It holds no date
+and no path, so a rerun with the same result leaves it as it was (but
+for a \code{.dta}, whose checksum changes with the time it holds). The
+check never stops a save: if it fails, a warning says so.
+}
+
 \value{
 Invisibly, the resolved output `path`.
 }
@@ -226,6 +277,8 @@ Other io:
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
 \code{\link{dw_default_unicef_allowlist}()},
+\code{\link{dw_download_files}()},
+\code{\link{dw_download_raw}()},
 \code{\link{dw_profile_diff}()},
 \code{\link{dw_fetch_inputs}()},
 \code{\link{dw_is_canonical}()},

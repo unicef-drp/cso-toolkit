@@ -21,10 +21,10 @@ documents the contract once for all three languages.
 
 | Component | Folder | Version | Requires | README | Changelog |
 |---|---|---|---|---|---|
-| **R** package `csotoolkit` | [`r/`](r/) | 0.19.4 | R | [r/README.md](r/README.md) | [NEWS.md](NEWS.md) |
-| **Python** package `cso_toolkit` | [`python/`](python/) | 0.19.4 | Python 3.9+ | [python/README.md](python/README.md) | [NEWS.md](NEWS.md) |
-| **Stata** commands | [`stata/`](stata/) | 0.19.4 | Stata 16+ | [stata/README.md](stata/README.md) | [NEWS.md](NEWS.md) |
-| **The CSO Handbook** | [`book/`](book/) | 0.19.4 | — | [online](https://unicef-drp.github.io/cso-toolkit/handbook/) | [NEWS.md](NEWS.md) |
+| **R** package `csotoolkit` | [`r/`](r/) | 0.20.0 | R | [r/README.md](r/README.md) | [NEWS.md](NEWS.md) |
+| **Python** package `cso_toolkit` | [`python/`](python/) | 0.20.0 | Python 3.9+ | [python/README.md](python/README.md) | [NEWS.md](NEWS.md) |
+| **Stata** commands | [`stata/`](stata/) | 0.20.0 | Stata 16+ | [stata/README.md](stata/README.md) | [NEWS.md](NEWS.md) |
+| **The CSO Handbook** | [`book/`](book/) | 0.20.0 | — | [online](https://unicef-drp.github.io/cso-toolkit/handbook/) | [NEWS.md](NEWS.md) |
 
 The three libraries and the handbook ship together in one release and
 carry one version number. What each language implements is in the
@@ -228,11 +228,10 @@ See the handbook chapter
 
 Every public function, by family, with the languages that have it. R
 and Python have every function except Stata's `dw_load_config`, the
-run-record helpers `dw_log_output` and `dw_log_compare`, the run
-functions `dw_run`, `dw_run_indicators` and `dw_run_scope`, and the
-indicator register's `dw_indicator_register` and
-`dw_indicator_register_seed`, which are in R only for now (and R keeps the deprecated name `dw_regions`, which Python
-does not have). Stata
+run functions `dw_run`, `dw_run_indicators` and `dw_run_scope`, which
+are in R and Stata, and the run-record helpers `dw_log_output` and
+`dw_log_compare` and the indicator register's `dw_indicator_register`
+and `dw_indicator_register_seed`, which are in R only for now. Stata
 has the IO contract, the path, session and collaboration helpers, the
 reviewer no-API gate, the aggregation helpers, the API fetchers, the
 vendoring commands, the profile writer and reviewer, the data report,
@@ -267,6 +266,8 @@ run-level comparison of two outputs from their sidecars.
 | `dw_stage` | Reviewer: copy a canonical input into the sandbox under a hash guard (`.staged.json`); also `dw_use(stage = TRUE)` or the `dw_autostage` session key | ✅ | ✅ | ✅ |
 | `dw_fetch_inputs` | Fill a gitignored inputs folder from the Teams / Z: deposit, SHA-256-verified | ✅ | ✅ | ✅ |
 | `dw_check_deposit` | Check that every local input has an identical copy on Teams or Z: | ✅ | ✅ | ✅ |
+| `dw_download_raw` | Download a file a source publishes into the raw data folder: checked before it is saved, never replaced by a different file unless asked, every download recorded | ✅ | ✅ | ✅ |
+| `dw_download_files` | The same for a list of files, with a manifest of the download (`download.json`) beside the records of the runs | ✅ | ✅ | ✅ |
 | `dw_provenance_read` | Read an output's `.provenance.json` sidecar | ✅ | ✅ | ✅ |
 | `dw_provenance_diff` | Compare two runs' sidecars: did this run reproduce the last one? | ✅ | ✅ | ✅ |
 
@@ -283,16 +284,18 @@ References: [R](docs/dw_io_reference.md) · [Python](docs/dw_io_python_reference
 indicators or one indicator, the same way at each level, in RStudio or
 unattended. It logs and compares the outputs the plan names and gives a
 verdict per sector or domain and for the run. It is new: DW-Production
-adopts it after a pilot (#462). The template plan is
+adopts it after a pilot (#462). Stata has its own `dw_run`, which reads
+the same plan and runs do-files; `help dw_run` lists what differs from R.
+The template plan is
 [`templates/metadata/run_plan.yml`](templates/metadata/run_plan.yml); the
 handbook chapter is
 [Running the pipeline with `dw_run()`](book/chapters/running-the-pipeline.qmd).
 
 | Function | What it does | R | Python | Stata |
 |---|---|---|---|---|
-| `dw_run` | Run, read (`action = "load"`) or list (`action = "plan"`) any part of the pipeline from the run plan, with a verdict per node and for the run | ✅ | — | — |
-| `dw_run_indicators` | Inside a step: the indicator codes the run asks for, or `NULL` for every code | ✅ | — | — |
-| `dw_run_scope` | Inside a step: the run's sector, domains and indicators; outside a run, the `DW_SCOPE_*` variables, for sector conductors | ✅ | — | — |
+| `dw_run` | Run, read (`action = "load"`) or list (`action = "plan"`) any part of the pipeline from the run plan, with a verdict per node and for the run. Stata runs do-files, R runs R scripts | ✅ | — | ✅ |
+| `dw_run_indicators` | Inside a step: the indicator codes the run asks for, or `NULL` (Stata: an empty `r(indicators)`) for every code | ✅ | — | ✅ |
+| `dw_run_scope` | Inside a step: the run's sector, domains and indicators; outside a run, the `DW_SCOPE_*` variables, for sector conductors | ✅ | — | ✅ |
 
 ### Paths, session and collaboration
 
@@ -595,6 +598,7 @@ Semantic versioning (MAJOR.MINOR.PATCH).
 | `v0.19.2` | 2026-12-24 | Patch: the indicator register's own files can sit in a `_system/` folder, and `dw_indicator_register(write = TRUE)` can write a comparison table for each sector (R; [#534](https://github.com/unicef-drp/cso-toolkit/pull/534)). A register without either is read as before. |
 | `v0.19.3` | 2026-12-25 | Patch: `dw_groupings()` checks a release file it fetches against the commit that `ref` names before freezing it (R, Python; [#546](https://github.com/unicef-drp/cso-toolkit/pull/546), for #528); its examples use `WB_INCOME`, which the default release has ([#542](https://github.com/unicef-drp/cso-toolkit/pull/542)); its help shows how to pin a release ([#544](https://github.com/unicef-drp/cso-toolkit/pull/544)), and the handbook lists the releases there are ([#538](https://github.com/unicef-drp/cso-toolkit/pull/538)). |
 | `v0.19.4` | 2026-12-25 | Patch: `dw_use()` refuses the URL of the region release file and names `dw_groupings(ref = )`, which checks the file against its commit before it freezes it (R, Python, Stata; [#553](https://github.com/unicef-drp/cso-toolkit/pull/553), for #552). Code that read that file with `dw_use()` now stops. |
+| `v0.20.0` | 2026-12-28 | The breaking clean-up. The old names of the functions renamed in v0.16.0 stop (R, Python; [#562](https://github.com/unicef-drp/cso-toolkit/pull/562), for #363): rename the calls before you update, and the update lists them. One rule in R, Python and Stata for a cell of whitespace only, for folding strings in `dw_compare()` and for a first deposit ([#559](https://github.com/unicef-drp/cso-toolkit/pull/559), for #320). New: `dw_run()` keeps the records of each run in a folder of its own and copies a producer's run to the shared stores (R); a reviewer's `dw_save()` checks the file it wrote against the deposit and writes a review file; `dw_compare(report = TRUE)` writes a detailed report of the differences; `dw_download_raw()` and `dw_download_files()` save source files as published; `dw_apply_time_window()` takes `by` (#456); Stata has its own `dw_run` (#462). R's `dw_aggregate_data_v2()` is faster when there are many groups, with the same results. See NEWS, Migration notes. |
 | `v1.0.0` | _committed API_ | After the `ed` sector pilot lands and a second sector vendors the helpers without modification. |
 
 **Changelog.** Per-release notes — including breaking-change migration
@@ -679,7 +683,7 @@ give the detail.
 Code under [MIT](LICENSE); documentation under CC BY 4.0.
 
 > UNICEF Chief Statistician Office, *cso-toolkit: Shared helpers and
-> operating model for child-indicator data warehousing*, v0.19.4 (2026),
+> operating model for child-indicator data warehousing*, v0.20.0 (2026),
 > <https://github.com/unicef-drp/cso-toolkit>
 
 ---

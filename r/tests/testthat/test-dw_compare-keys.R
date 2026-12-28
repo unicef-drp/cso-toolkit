@@ -77,3 +77,27 @@ test_that("no `by` columns stops with the envelope", {
   msg <- refusal(dw_compare(cur, ref, by = character(0), verbose = FALSE))
   expect_match(msg, "^\\[cso_toolkit\\.dw_compare\\] no `by` columns were given\\.")
 })
+
+test_that("the fold trims every Unicode space and folds only the five spellings (#320)", {
+  # One rule in all three languages: "" "NA" "N/A" "NULL" "." are one
+  # missing value; "nan", "None" and "na" are text. R trimmed only spaces,
+  # tabs and line ends, so a no-break space was a change.
+  local_state()
+  verdict <- function(a, b) {
+    r <- dw_compare(data.frame(k = "a", v = a), data.frame(k = "a", v = b),
+                    by = "k", value_cols = "v", verbose = FALSE)
+    if (nrow(r$changed)) "changed" else "same"
+  }
+  expect_identical(verdict("x", "x\u00a0"), "same")
+  expect_identical(verdict("\u3000x\t", "x"), "same")
+  expect_identical(verdict("\u00a0NA", ""), "same")
+  expect_identical(verdict(".", ""), "same")
+  expect_identical(verdict("N/A", "NULL"), "same")
+  expect_identical(verdict("nan", ""), "changed")
+  expect_identical(verdict("None", ""), "changed")
+  expect_identical(verdict("na", ""), "changed")
+  # A key with a no-break space is the same key.
+  r <- dw_compare(data.frame(k = "AGO\u00a0", v = 1), data.frame(k = "AGO", v = 1),
+                  by = "k", verbose = FALSE)
+  expect_equal(c(r$summary$added, r$summary$removed), c(0, 0))
+})

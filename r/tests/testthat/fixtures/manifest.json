@@ -41,6 +41,16 @@
       "sha256": "7ceb996e545ac5ac86952927de4ab4613b414593a2360cf498bf3be123dbdb69",
       "about": "The reference side of a comparison, and the file compared with itself."
     },
+    "compare_report_current.csv": {
+      "bytes": 410,
+      "sha256": "aae5952bddbace54d60435e9449ce6f8cda54e57a6e69e6498e3424ea18656b2",
+      "about": "The current side for the detailed comparison report: countries and aggregates, with changed, added and removed rows, a change below 0.01%, one of exactly 10%, one over 1,000%, a reference of 0 and a change in a text column only."
+    },
+    "compare_report_reference.csv": {
+      "bytes": 382,
+      "sha256": "3fe6c1bc33d74e0a1345d6ba7890a55b934b01d8d574380b947c5ac3426d2dff",
+      "about": "The reference side for the detailed comparison report (see compare_report_current.csv)."
+    },
     "config/flat.yml": {
       "bytes": 20,
       "sha256": "13c48eca7a2fc703ea07400db5feabf9177eaf863c970801e61e9bdd6dfd22df",
@@ -86,6 +96,26 @@
       "sha256": "689b0ba393a34839e8ce25406050c493dc8e134a3a519d27f5f110030dc795f4",
       "about": "A file in the deposit folder that is not an input and must not be fetched."
     },
+    "download/codes.zip": {
+      "bytes": 292,
+      "sha256": "0a57c425765ca9e7b0a4ec3b035c8828cba2189b96ef062c9d4e7c194608dd59",
+      "about": "A zip file of two members: a zip download passes when its contents can be listed, and fails the Excel check when it is saved as .xlsx."
+    },
+    "download/cut_short.csv.gz": {
+      "bytes": 1030,
+      "sha256": "6bdff13da06ee4f8eff629f4e6d73db50d134be1d790b54254f31d0776a49517",
+      "about": "The first half of a gzip file, standing for a download that stopped part way: the check refuses it and nothing is saved."
+    },
+    "download/population.csv.gz": {
+      "bytes": 104,
+      "sha256": "c50c39264f654bf7c4bee9ab39efeffa364a63d84a602b4e342b992b919ce72d",
+      "about": "A small gzip file standing for a file a source publishes: downloaded from a file:// address, checked and saved (dw_download_raw, dw_download_files)."
+    },
+    "download/population_corrected.csv.gz": {
+      "bytes": 105,
+      "sha256": "afc59a192a3507a7f53a029661bf359be950de0ab853bf3375901a696e1d252b",
+      "about": "The same file after the source corrected one figure: a second download finds a different file, which stops unless a replacement is asked for."
+    },
     "duplicate_keys.csv": {
       "bytes": 64,
       "sha256": "19bbf8b30efa2fc3ce486c61304e6fe9efabbd92331c4f2e4406a3bd70c3b68b",
@@ -117,14 +147,24 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 33702,
-      "sha256": "0c6abb8a4e9ab741801d1c55bcc1245421a71ec7af8e69827f998f7fe319fc1d",
+      "bytes": 29201,
+      "sha256": "fafceaf902ad88c50f1d9af8da0113307b2776730997b8b6191eecb50b633f28",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
+    },
+    "expected/compare_report.md": {
+      "bytes": 2675,
+      "sha256": "173692431a412cb768095470b1bf5413a71735bccb1d383f29f3ad5a18e8cfff",
+      "about": "The report dw_compare writes for compare_report_current.csv against compare_report_reference.csv, by unit and level: R, Python and Stata must write these bytes."
     },
     "expected/deposit_fetch_inputs.csv": {
       "bytes": 268,
       "sha256": "823bb9536dad51b4dc5606adad6066c6d3b189467144cffa082e29d4526c46c3",
       "about": "Golden output of the parity case deposit_fetch_inputs: the input manifest (file, SHA-256, origin, Teams and Z: status)."
+    },
+    "expected/download_raw.csv": {
+      "bytes": 595,
+      "sha256": "b2f781030f693409a641f054a875c37a6de0e739bf0ee28cc0f2c098f018e7bc",
+      "about": "Golden output of the parity case download_raw: for each of six downloads, the status, size and SHA-256 returned, whether the file equals the deposit's, the downloads in its record and whether Z: holds the same file."
     },
     "expected/nestweight_redistribute.csv": {
       "bytes": 130,
@@ -135,6 +175,11 @@
       "bytes": 285,
       "sha256": "540e117693a45d198b2bbd8769c159a092b72f5d7e3414d70892897772583fa8",
       "about": "Golden output of the parity case pop_from_cache: population by country and year for four calls."
+    },
+    "expected/time_window_by.csv": {
+      "bytes": 107,
+      "sha256": "6766a0e042059cedaa3519ebaa453b8e424b364e63c21e0ce42c7a2157e03e04",
+      "about": "Golden output of the parity case time_window_by: the latest year of each country, indicator and sex in 2015-2023. BBB's Y (2012) and CCC (latest year 2024, outside the window) drop out."
     },
     "expected/time_window_latest.csv": {
       "bytes": 76,
@@ -257,8 +302,8 @@
       "about": "Strata with missing values: dw_nestweight() moves each stratum's weight onto its observed rows."
     },
     "options/aggregation.json": {
-      "bytes": 19999,
-      "sha256": "84352b46fdd832c1a1eb8e4bc334d5cfe06c784e809fc75cbe22bc76d97c423f",
+      "bytes": 22290,
+      "sha256": "8268551105d68848990c6f7fdf8df09b4dd40405bb14cfcac4695b08166ca970",
       "about": "Options table for the aggregation family (aggregate_data_v2, aggregate_data, apply_time_window, generate_agg_footnote, dw_nestweight): one row per argument setting with its hand-worked result or refusal, run by test-options.R and test_options.py."
     },
     "options_aggregate_input.csv": {
@@ -296,6 +341,11 @@
       "sha256": "cf4e767a73bdbad04a509d02bc0bce243b8bc691a8fab1a71dac7e4eb4dedb41",
       "about": "The same CSV with LF line endings: a different hash from the CRLF one."
     },
+    "time_window_by_input.csv": {
+      "bytes": 219,
+      "sha256": "7921c3acd1e9335be6cf5d7d8193e54f0347e89a41b75e12827e1b27df36c8a7",
+      "about": "Several series per country: indicators X and Y, each with its own latest year, and BBB's X by sex, with a female and a male row in 2017 and in 2022. A 2015-2023 window by INDICATOR and SEX keeps four rows; without SEX, BBB's 2022 rows tie, and without by the indicators mix."
+    },
     "time_window_input.csv": {
       "bytes": 142,
       "sha256": "510fc4099a9aa37f7ce28181eac7fb40f4e1a19deffc68255d898bb6927fb68c",
@@ -307,9 +357,9 @@
       "about": "Use cases (examples/): a made-up groupings release in the country_region layout, six countries AAA-FFF in two regions of a made-up MY_REGIONS grouping (NORTH: AAA, BBB, CCC; SOUTH: DDD, EEE, FFF)."
     },
     "use_cases/national.csv": {
-      "bytes": 225,
-      "sha256": "40f0550adb0d14624562a2f2c56874cc52f7c2ee355ee876c1b82368f124217b",
-      "about": "Use cases (examples/): made-up national values of indicator XX_EXAMPLE for AAA-FFF, one or two years each between 2014 and 2023. A 2018-2023 window keeps AAA, BBB, DDD and EEE; CCC (2014) is kept only as an exemption and FFF (2015) drops out."
+      "bytes": 285,
+      "sha256": "073a0e46e92caa065e3f2ea17110f2205cf9dd8e1fb735e1bf79cf0fe0ac10de",
+      "about": "Use cases (examples/): made-up national values of two indicators for AAA-FFF between 2014 and 2023. XX_EXAMPLE has one or two years per country: a 2018-2023 window keeps AAA, BBB, DDD and EEE; CCC (2014) is kept only as an exemption and FFF (2015) drops out. XX_OTHER has a later year than XX_EXAMPLE for AAA, CCC and FFF, so a window that ignored the indicator would keep the wrong rows."
     },
     "use_cases/population.csv": {
       "bytes": 160,
@@ -320,6 +370,11 @@
       "bytes": 238,
       "sha256": "f02ecce0349a958c190569d7ff0df562108164505e9436257ecd755817e62b43",
       "about": "A cached World Bank population table for made-up areas: dw_pop() and population-weighted groupings without the network."
+    },
+    "whitespace_cells.csv": {
+      "bytes": 61,
+      "sha256": "4f97dce9a13893e6dad69e0d63933129c08c361f8c3af68f7d3d5de22fff17a9",
+      "about": "A text column s and a number column n with cells of whitespace only: unquoted spaces, quoted spaces, a tab, a no-break space and an ideographic space in s, quoted spaces in n. Each reads as missing, and n stays a number column (#320)."
     }
   }
 }

@@ -446,6 +446,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#sec-uc-e" id="toc-sec-uc-e" class="nav-link" data-scroll-target="#sec-uc-e"><span class="header-section-number">8.5</span> E. Work with several producers</a></li>
   <li><a href="#sec-uc-f" id="toc-sec-uc-f" class="nav-link" data-scroll-target="#sec-uc-f"><span class="header-section-number">8.6</span> F. Keep the vendored toolkit current</a></li>
   <li><a href="#sec-uc-g" id="toc-sec-uc-g" class="nav-link" data-scroll-target="#sec-uc-g"><span class="header-section-number">8.7</span> G. Describe and publish outputs</a></li>
+  <li><a href="#sec-uc-h" id="toc-sec-uc-h" class="nav-link" data-scroll-target="#sec-uc-h"><span class="header-section-number">8.8</span> H. Bring in the files a source publishes</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/34-worked-examples.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -471,13 +472,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<p>The chapters before this one take the helpers one at a time. This one shows how they combine: seven everyday tasks, each done from start to finish with the toolkit. Each task is a folder under <code>examples/</code> in the repository, with a script for each language it is written in (<code>r.R</code>, <code>python.py</code>, <code>stata.do</code>). The tabs under each task show them.</p>
+<p>The chapters before this one take the helpers one at a time. This one shows how they combine: eight everyday tasks, each done from start to finish with the toolkit. Each task is a folder under <code>examples/</code> in the repository, with a script for each language it is written in (<code>r.R</code>, <code>python.py</code>, <code>stata.do</code>). The tabs under each task show them.</p>
 <p>The scripts are tested, not just shown. Each writes what it found at each step to a small results file, and the test suite of each language runs it and compares that file with the folder’s <code>expected.csv</code>, so every version must reach the same results. A Stata twin reports some of the steps, and each step it reports must match. A script that stops working, or starts to disagree with its twins, fails a test. The tests are described in <a href="../chapters/testing.html#the-use-cases">Testing</a>.</p>
 <p>Every script runs offline. Each one sets up a temporary folder that stands in for the Teams folders and the Z: drive, and reads small made-up files from <code>conformance/fixtures/</code>, so nothing on a real drive or server is touched. To run one, start from the root of a clone of the repository, with the package installed:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode sh code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> examples/a-produce-an-indicator/r.R</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> examples/a-produce-an-indicator/python.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>In Stata, from the same folder: <code>do examples/a-produce-an-indicator/stata.do</code>.</p>
-<p>Between them the scripts call every public function of the R and Python packages; a test fails when a new function is not in any of them. The old names of renamed functions are the exception: R’s <code>dw_regions()</code>, the old name of <code>dw_aggregate_groupings()</code>, which use case B calls, and the names renamed in v0.16.0, listed in <a href="../chapters/contributing.html#naming-a-function">Contributing</a> and in NEWS.</p>
+<p>Between them the scripts call every public function of the R and Python packages; a test fails when a new function is not in any of them. The old names of renamed functions, removed in v0.20.0, are the exception: R keeps each one only to stop with a message naming its new name. <code>conformance/removed_names.json</code> and NEWS list them.</p>
 <section id="sec-uc-a" class="level2" data-number="8.1">
 <h2 data-number="8.1" class="anchored" data-anchor-id="sec-uc-a"><span class="header-section-number">8.1</span> A. Produce an indicator file</h2>
 <p>A producer’s everyday step. The script starts a producer session, asks where an output belongs (<code>dw_root()</code>, <code>dw_resolve_path()</code>, <code>dw_is_canonical()</code>), and reads an API download that is already in the cache (<code>dw_api_cached()</code>; <code>dw_api_fetch()</code> would have put it there). It checks that the keys identify rows (<code>dw_isid()</code>), joins a country list (<code>dw_merge()</code>), and saves the result with <code>dw_save()</code>, which writes the provenance sidecar and copies the file to Z:. Then it compares the new file with the previous vintage (<code>dw_compare()</code>) and checks that the Z: copy is the same file (<code>dw_verify_z()</code>).</p>
@@ -824,7 +825,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="sec-uc-b" class="level2" data-number="8.2">
 <h2 data-number="8.2" class="anchored" data-anchor-id="sec-uc-b"><span class="header-section-number">8.2</span> B. Regional and global aggregates</h2>
-<p>From national values to regional and world aggregates. The script keeps the latest value for each country within 2018–2023 (<code>dw_apply_time_window()</code>), with one country exempted, so its older value is kept. It reads population weights from the cached World Bank series (<code>dw_pop()</code>) and the regions from the pinned grouping release (<code>dw_groupings()</code>). It computes population-weighted means with their coverage (<code>dw_aggregate_data_v2()</code>), and checks the first version, <code>dw_aggregate_data()</code>, against it. It gets the same regional means in one call with <code>dw_aggregate_groupings()</code>, writes the footnote for the world figure (<code>dw_generate_agg_footnote()</code>), turns survey rows into a national value with <code>dw_nestweight()</code>, and saves the result.</p>
+<p>From national values to regional and world aggregates. The national table holds two indicators, so the script keeps the latest value of each indicator for each country within 2018–2023 (<code>dw_apply_time_window()</code> with <code>by = "INDICATOR"</code>), with one country exempted, so its older value is kept, and goes on with one of the two. It reads population weights from the cached World Bank series (<code>dw_pop()</code>) and the regions from the pinned grouping release (<code>dw_groupings()</code>). It computes population-weighted means with their coverage (<code>dw_aggregate_data_v2()</code>), and checks the first version, <code>dw_aggregate_data()</code>, against it. It gets the same regional means in one call with <code>dw_aggregate_groupings()</code>, writes the footnote for the world figure (<code>dw_generate_agg_footnote()</code>), turns survey rows into a national value with <code>dw_nestweight()</code>, and saves the result.</p>
 <p><a href="../chapters/33-aggregation.html">Aggregation</a> explains each of these functions.</p>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <div class="tabset-margin-container"></div><div class="panel-tabset">
@@ -881,77 +882,81 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a>regions <span class="ot">&lt;-</span> <span class="fu">dw_groupings</span>(<span class="st">"MY_REGIONS"</span>)</span>
 <span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a>regions <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">REF_AREA =</span> regions<span class="sc">$</span>REF_AREA, <span class="at">region =</span> regions<span class="sc">$</span>GROUP)</span>
 <span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. The latest value per country in 2018-2023; CCC's older value is kept</span></span>
-<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a><span class="co">#    on purpose (an exemption) and FFF has none in the window</span></span>
-<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a>national <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="fu">file.path</span>(fixtures, <span class="st">"national.csv"</span>))</span>
-<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> <span class="fu">dw_apply_time_window</span>(national, <span class="at">start_year =</span> <span class="dv">2018</span>, <span class="at">end_year =</span> <span class="dv">2023</span>,</span>
-<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a>                            <span class="at">exemptions =</span> <span class="st">"CCC"</span>)</span>
-<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a>latest<span class="sc">$</span>TIME_PERIOD <span class="ot">&lt;-</span> <span class="dv">2023</span>L  <span class="co"># reported as the window's last year</span></span>
-<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. Weights and regions, one row each per country</span></span>
-<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> <span class="fu">dw_merge</span>(latest, pop[, <span class="fu">c</span>(<span class="st">"REF_AREA"</span>, <span class="st">"population"</span>)], <span class="at">by =</span> <span class="st">"REF_AREA"</span>,</span>
-<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a>                   <span class="at">how =</span> <span class="st">"1:1"</span>)</span>
-<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> <span class="fu">dw_merge</span>(latest, regions, <span class="at">by =</span> <span class="st">"REF_AREA"</span>, <span class="at">how =</span> <span class="st">"1:1"</span>)</span>
-<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a><span class="co"># 5. Population-weighted means by region and for the world, with coverage.</span></span>
-<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a><span class="co">#    FFF has a population but no value, so it lowers the coverage.</span></span>
-<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a>frame <span class="ot">&lt;-</span> <span class="fu">merge</span>(regions, pop[, <span class="fu">c</span>(<span class="st">"REF_AREA"</span>, <span class="st">"population"</span>)], <span class="at">by =</span> <span class="st">"REF_AREA"</span>)</span>
-<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a>frame <span class="ot">&lt;-</span> <span class="fu">merge</span>(frame, latest[, <span class="fu">c</span>(<span class="st">"REF_AREA"</span>, <span class="st">"OBS_VALUE"</span>)], <span class="at">by =</span> <span class="st">"REF_AREA"</span>,</span>
-<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a>               <span class="at">all.x =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb5-64"><a href="#cb5-64" aria-hidden="true" tabindex="-1"></a>agg <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(<span class="fu">dw_aggregate_data_v2</span>(frame, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>,</span>
-<span id="cb5-65"><a href="#cb5-65" aria-hidden="true" tabindex="-1"></a>                                       <span class="at">weight =</span> <span class="st">"population"</span>, <span class="at">by =</span> <span class="st">"region"</span>))</span>
-<span id="cb5-66"><a href="#cb5-66" aria-hidden="true" tabindex="-1"></a>first <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(<span class="fu">dw_aggregate_data</span>(frame, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>,</span>
-<span id="cb5-67"><a href="#cb5-67" aria-hidden="true" tabindex="-1"></a>                                      <span class="at">weight =</span> <span class="st">"population"</span>, <span class="at">by =</span> <span class="st">"region"</span>,</span>
-<span id="cb5-68"><a href="#cb5-68" aria-hidden="true" tabindex="-1"></a>                                      <span class="at">method =</span> <span class="st">"weighted_mean"</span>))</span>
-<span id="cb5-69"><a href="#cb5-69" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-70"><a href="#cb5-70" aria-hidden="true" tabindex="-1"></a><span class="co"># 6. The same regional means in one call, from the release and the cached</span></span>
-<span id="cb5-71"><a href="#cb5-71" aria-hidden="true" tabindex="-1"></a><span class="co">#    population</span></span>
-<span id="cb5-72"><a href="#cb5-72" aria-hidden="true" tabindex="-1"></a>one_call <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(latest, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>,</span>
-<span id="cb5-73"><a href="#cb5-73" aria-hidden="true" tabindex="-1"></a>                                   <span class="at">groupings =</span> <span class="st">"MY_REGIONS"</span>)</span>
-<span id="cb5-74"><a href="#cb5-74" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-75"><a href="#cb5-75" aria-hidden="true" tabindex="-1"></a><span class="co"># 7. The footnote for the world aggregate</span></span>
-<span id="cb5-76"><a href="#cb5-76" aria-hidden="true" tabindex="-1"></a>world <span class="ot">&lt;-</span> agg[agg<span class="sc">$</span>region <span class="sc">==</span> <span class="st">"WORLD"</span>, ]</span>
-<span id="cb5-77"><a href="#cb5-77" aria-hidden="true" tabindex="-1"></a>footnote <span class="ot">&lt;-</span> <span class="fu">dw_generate_agg_footnote</span>(<span class="at">country_coverage =</span> world<span class="sc">$</span>Country_Coverage,</span>
-<span id="cb5-78"><a href="#cb5-78" aria-hidden="true" tabindex="-1"></a>                                  <span class="at">total_countries =</span> world<span class="sc">$</span>Total_Countries,</span>
-<span id="cb5-79"><a href="#cb5-79" aria-hidden="true" tabindex="-1"></a>                                  <span class="at">pop_coverage =</span> world<span class="sc">$</span>Pop_Covered,</span>
-<span id="cb5-80"><a href="#cb5-80" aria-hidden="true" tabindex="-1"></a>                                  <span class="at">start_year =</span> <span class="dv">2018</span>, <span class="at">end_year =</span> <span class="dv">2023</span>,</span>
-<span id="cb5-81"><a href="#cb5-81" aria-hidden="true" tabindex="-1"></a>                                  <span class="at">exemptions =</span> <span class="st">"CCC"</span>)</span>
-<span id="cb5-82"><a href="#cb5-82" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-83"><a href="#cb5-83" aria-hidden="true" tabindex="-1"></a><span class="co"># 8. A national value from survey rows: dw_nestweight() moves each stratum's</span></span>
-<span id="cb5-84"><a href="#cb5-84" aria-hidden="true" tabindex="-1"></a><span class="co">#    weight onto the rows with an observed value before the weighted mean</span></span>
-<span id="cb5-85"><a href="#cb5-85" aria-hidden="true" tabindex="-1"></a>survey <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">stratum =</span> <span class="fu">c</span>(<span class="st">"s1"</span>, <span class="st">"s1"</span>, <span class="st">"s1"</span>, <span class="st">"s2"</span>, <span class="st">"s2"</span>),</span>
-<span id="cb5-86"><a href="#cb5-86" aria-hidden="true" tabindex="-1"></a>                     <span class="at">stunted =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="cn">NA</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>),</span>
-<span id="cb5-87"><a href="#cb5-87" aria-hidden="true" tabindex="-1"></a>                     <span class="at">w       =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">3</span>))</span>
-<span id="cb5-88"><a href="#cb5-88" aria-hidden="true" tabindex="-1"></a>survey <span class="ot">&lt;-</span> <span class="fu">dw_nestweight</span>(survey, <span class="at">value =</span> <span class="st">"stunted"</span>, <span class="at">by =</span> <span class="st">"stratum"</span>, <span class="at">weight =</span> <span class="st">"w"</span>)</span>
-<span id="cb5-89"><a href="#cb5-89" aria-hidden="true" tabindex="-1"></a>ok <span class="ot">&lt;-</span> <span class="sc">!</span><span class="fu">is.na</span>(survey<span class="sc">$</span>stunted)</span>
-<span id="cb5-90"><a href="#cb5-90" aria-hidden="true" tabindex="-1"></a>survey_rate <span class="ot">&lt;-</span> <span class="fu">sum</span>(survey<span class="sc">$</span>stunted[ok] <span class="sc">*</span> survey<span class="sc">$</span>weight_adj[ok]) <span class="sc">/</span> <span class="fu">sum</span>(survey<span class="sc">$</span>weight_adj[ok])</span>
-<span id="cb5-91"><a href="#cb5-91" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-92"><a href="#cb5-92" aria-hidden="true" tabindex="-1"></a><span class="co"># 9. Save the aggregates</span></span>
-<span id="cb5-93"><a href="#cb5-93" aria-hidden="true" tabindex="-1"></a>saved <span class="ot">&lt;-</span> <span class="fu">dw_save</span>(agg, <span class="at">name =</span> <span class="st">"dw_xx_regions.csv"</span>, <span class="at">sector =</span> <span class="st">"xx"</span>, <span class="at">kind =</span> <span class="st">"wrk"</span>,</span>
-<span id="cb5-94"><a href="#cb5-94" aria-hidden="true" tabindex="-1"></a>                 <span class="at">isid =</span> <span class="st">"region"</span>, <span class="at">metadata =</span> <span class="fu">list</span>(<span class="at">vintage =</span> <span class="st">"2026-12"</span>))</span>
-<span id="cb5-95"><a href="#cb5-95" aria-hidden="true" tabindex="-1"></a><span class="fu">options</span>(old)</span>
-<span id="cb5-96"><a href="#cb5-96" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-97"><a href="#cb5-97" aria-hidden="true" tabindex="-1"></a>value_of <span class="ot">&lt;-</span> <span class="cf">function</span>(d, code, col) d[[col]][d[[<span class="dv">1</span>]] <span class="sc">==</span> code]</span>
-<span id="cb5-98"><a href="#cb5-98" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb5-99"><a href="#cb5-99" aria-hidden="true" tabindex="-1"></a>  <span class="at">step =</span> <span class="fu">c</span>(<span class="st">"countries_in_window"</span>, <span class="st">"north"</span>, <span class="st">"south"</span>, <span class="st">"world"</span>, <span class="st">"world_pop_covered"</span>,</span>
-<span id="cb5-100"><a href="#cb5-100" aria-hidden="true" tabindex="-1"></a>           <span class="st">"world_countries"</span>, <span class="st">"north_first_version"</span>, <span class="st">"north_one_call"</span>,</span>
-<span id="cb5-101"><a href="#cb5-101" aria-hidden="true" tabindex="-1"></a>           <span class="st">"south_one_call"</span>, <span class="st">"survey_rate"</span>, <span class="st">"footnote"</span>, <span class="st">"saved"</span>),</span>
-<span id="cb5-102"><a href="#cb5-102" aria-hidden="true" tabindex="-1"></a>  <span class="at">value =</span> <span class="fu">c</span>(<span class="fu">nrow</span>(latest),</span>
-<span id="cb5-103"><a href="#cb5-103" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(<span class="fu">value_of</span>(agg, <span class="st">"NORTH"</span>, <span class="st">"Aggregate"</span>), <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
-<span id="cb5-104"><a href="#cb5-104" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(<span class="fu">value_of</span>(agg, <span class="st">"SOUTH"</span>, <span class="st">"Aggregate"</span>), <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
-<span id="cb5-105"><a href="#cb5-105" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(world<span class="sc">$</span>Aggregate, <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
-<span id="cb5-106"><a href="#cb5-106" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(world<span class="sc">$</span>Pop_Covered, <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
-<span id="cb5-107"><a href="#cb5-107" aria-hidden="true" tabindex="-1"></a>            <span class="fu">paste0</span>(world<span class="sc">$</span>Country_Coverage, <span class="st">"/"</span>, world<span class="sc">$</span>Total_Countries),</span>
-<span id="cb5-108"><a href="#cb5-108" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(<span class="fu">value_of</span>(first, <span class="st">"NORTH"</span>, <span class="st">"Aggregate"</span>), <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
-<span id="cb5-109"><a href="#cb5-109" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(one_call<span class="sc">$</span>OBS_VALUE[one_call<span class="sc">$</span>REF_AREA <span class="sc">==</span> <span class="st">"NORTH"</span>], <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
-<span id="cb5-110"><a href="#cb5-110" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(one_call<span class="sc">$</span>OBS_VALUE[one_call<span class="sc">$</span>REF_AREA <span class="sc">==</span> <span class="st">"SOUTH"</span>], <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
-<span id="cb5-111"><a href="#cb5-111" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(survey_rate, <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
-<span id="cb5-112"><a href="#cb5-112" aria-hidden="true" tabindex="-1"></a>            footnote,</span>
-<span id="cb5-113"><a href="#cb5-113" aria-hidden="true" tabindex="-1"></a>            <span class="fu">basename</span>(saved)))</span>
-<span id="cb5-114"><a href="#cb5-114" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(result)</span>
-<span id="cb5-115"><a href="#cb5-115" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">nzchar</span>(<span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>))) {</span>
-<span id="cb5-116"><a href="#cb5-116" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write.csv</span>(result, <span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb5-117"><a href="#cb5-117" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. The latest value per country and indicator in 2018-2023. The table</span></span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a><span class="co">#    holds two indicators, so `by = "INDICATOR"` gives each its own latest</span></span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a><span class="co">#    year; without it, a country would keep only its latest row of either.</span></span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a><span class="co">#    CCC's older value is kept on purpose (an exemption). The rest of the</span></span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a><span class="co">#    example uses XX_EXAMPLE, which FFF has none of in the window.</span></span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a>national <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="fu">file.path</span>(fixtures, <span class="st">"national.csv"</span>))</span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> <span class="fu">dw_apply_time_window</span>(national, <span class="at">start_year =</span> <span class="dv">2018</span>, <span class="at">end_year =</span> <span class="dv">2023</span>,</span>
+<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a>                            <span class="at">exemptions =</span> <span class="st">"CCC"</span>, <span class="at">by =</span> <span class="st">"INDICATOR"</span>)</span>
+<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> latest[latest<span class="sc">$</span>INDICATOR <span class="sc">==</span> <span class="st">"XX_EXAMPLE"</span>, ]</span>
+<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a>latest<span class="sc">$</span>TIME_PERIOD <span class="ot">&lt;-</span> <span class="dv">2023</span>L  <span class="co"># reported as the window's last year</span></span>
+<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. Weights and regions, one row each per country</span></span>
+<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> <span class="fu">dw_merge</span>(latest, pop[, <span class="fu">c</span>(<span class="st">"REF_AREA"</span>, <span class="st">"population"</span>)], <span class="at">by =</span> <span class="st">"REF_AREA"</span>,</span>
+<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a>                   <span class="at">how =</span> <span class="st">"1:1"</span>)</span>
+<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a>latest <span class="ot">&lt;-</span> <span class="fu">dw_merge</span>(latest, regions, <span class="at">by =</span> <span class="st">"REF_AREA"</span>, <span class="at">how =</span> <span class="st">"1:1"</span>)</span>
+<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a><span class="co"># 5. Population-weighted means by region and for the world, with coverage.</span></span>
+<span id="cb5-64"><a href="#cb5-64" aria-hidden="true" tabindex="-1"></a><span class="co">#    FFF has a population but no value, so it lowers the coverage.</span></span>
+<span id="cb5-65"><a href="#cb5-65" aria-hidden="true" tabindex="-1"></a>frame <span class="ot">&lt;-</span> <span class="fu">merge</span>(regions, pop[, <span class="fu">c</span>(<span class="st">"REF_AREA"</span>, <span class="st">"population"</span>)], <span class="at">by =</span> <span class="st">"REF_AREA"</span>)</span>
+<span id="cb5-66"><a href="#cb5-66" aria-hidden="true" tabindex="-1"></a>frame <span class="ot">&lt;-</span> <span class="fu">merge</span>(frame, latest[, <span class="fu">c</span>(<span class="st">"REF_AREA"</span>, <span class="st">"OBS_VALUE"</span>)], <span class="at">by =</span> <span class="st">"REF_AREA"</span>,</span>
+<span id="cb5-67"><a href="#cb5-67" aria-hidden="true" tabindex="-1"></a>               <span class="at">all.x =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb5-68"><a href="#cb5-68" aria-hidden="true" tabindex="-1"></a>agg <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(<span class="fu">dw_aggregate_data_v2</span>(frame, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>,</span>
+<span id="cb5-69"><a href="#cb5-69" aria-hidden="true" tabindex="-1"></a>                                       <span class="at">weight =</span> <span class="st">"population"</span>, <span class="at">by =</span> <span class="st">"region"</span>))</span>
+<span id="cb5-70"><a href="#cb5-70" aria-hidden="true" tabindex="-1"></a>first <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(<span class="fu">dw_aggregate_data</span>(frame, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>,</span>
+<span id="cb5-71"><a href="#cb5-71" aria-hidden="true" tabindex="-1"></a>                                      <span class="at">weight =</span> <span class="st">"population"</span>, <span class="at">by =</span> <span class="st">"region"</span>,</span>
+<span id="cb5-72"><a href="#cb5-72" aria-hidden="true" tabindex="-1"></a>                                      <span class="at">method =</span> <span class="st">"weighted_mean"</span>))</span>
+<span id="cb5-73"><a href="#cb5-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-74"><a href="#cb5-74" aria-hidden="true" tabindex="-1"></a><span class="co"># 6. The same regional means in one call, from the release and the cached</span></span>
+<span id="cb5-75"><a href="#cb5-75" aria-hidden="true" tabindex="-1"></a><span class="co">#    population</span></span>
+<span id="cb5-76"><a href="#cb5-76" aria-hidden="true" tabindex="-1"></a>one_call <span class="ot">&lt;-</span> <span class="fu">dw_aggregate_groupings</span>(latest, <span class="at">value =</span> <span class="st">"OBS_VALUE"</span>,</span>
+<span id="cb5-77"><a href="#cb5-77" aria-hidden="true" tabindex="-1"></a>                                   <span class="at">groupings =</span> <span class="st">"MY_REGIONS"</span>)</span>
+<span id="cb5-78"><a href="#cb5-78" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-79"><a href="#cb5-79" aria-hidden="true" tabindex="-1"></a><span class="co"># 7. The footnote for the world aggregate</span></span>
+<span id="cb5-80"><a href="#cb5-80" aria-hidden="true" tabindex="-1"></a>world <span class="ot">&lt;-</span> agg[agg<span class="sc">$</span>region <span class="sc">==</span> <span class="st">"WORLD"</span>, ]</span>
+<span id="cb5-81"><a href="#cb5-81" aria-hidden="true" tabindex="-1"></a>footnote <span class="ot">&lt;-</span> <span class="fu">dw_generate_agg_footnote</span>(<span class="at">country_coverage =</span> world<span class="sc">$</span>Country_Coverage,</span>
+<span id="cb5-82"><a href="#cb5-82" aria-hidden="true" tabindex="-1"></a>                                  <span class="at">total_countries =</span> world<span class="sc">$</span>Total_Countries,</span>
+<span id="cb5-83"><a href="#cb5-83" aria-hidden="true" tabindex="-1"></a>                                  <span class="at">pop_coverage =</span> world<span class="sc">$</span>Pop_Covered,</span>
+<span id="cb5-84"><a href="#cb5-84" aria-hidden="true" tabindex="-1"></a>                                  <span class="at">start_year =</span> <span class="dv">2018</span>, <span class="at">end_year =</span> <span class="dv">2023</span>,</span>
+<span id="cb5-85"><a href="#cb5-85" aria-hidden="true" tabindex="-1"></a>                                  <span class="at">exemptions =</span> <span class="st">"CCC"</span>)</span>
+<span id="cb5-86"><a href="#cb5-86" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-87"><a href="#cb5-87" aria-hidden="true" tabindex="-1"></a><span class="co"># 8. A national value from survey rows: dw_nestweight() moves each stratum's</span></span>
+<span id="cb5-88"><a href="#cb5-88" aria-hidden="true" tabindex="-1"></a><span class="co">#    weight onto the rows with an observed value before the weighted mean</span></span>
+<span id="cb5-89"><a href="#cb5-89" aria-hidden="true" tabindex="-1"></a>survey <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">stratum =</span> <span class="fu">c</span>(<span class="st">"s1"</span>, <span class="st">"s1"</span>, <span class="st">"s1"</span>, <span class="st">"s2"</span>, <span class="st">"s2"</span>),</span>
+<span id="cb5-90"><a href="#cb5-90" aria-hidden="true" tabindex="-1"></a>                     <span class="at">stunted =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="cn">NA</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>),</span>
+<span id="cb5-91"><a href="#cb5-91" aria-hidden="true" tabindex="-1"></a>                     <span class="at">w       =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">3</span>))</span>
+<span id="cb5-92"><a href="#cb5-92" aria-hidden="true" tabindex="-1"></a>survey <span class="ot">&lt;-</span> <span class="fu">dw_nestweight</span>(survey, <span class="at">value =</span> <span class="st">"stunted"</span>, <span class="at">by =</span> <span class="st">"stratum"</span>, <span class="at">weight =</span> <span class="st">"w"</span>)</span>
+<span id="cb5-93"><a href="#cb5-93" aria-hidden="true" tabindex="-1"></a>ok <span class="ot">&lt;-</span> <span class="sc">!</span><span class="fu">is.na</span>(survey<span class="sc">$</span>stunted)</span>
+<span id="cb5-94"><a href="#cb5-94" aria-hidden="true" tabindex="-1"></a>survey_rate <span class="ot">&lt;-</span> <span class="fu">sum</span>(survey<span class="sc">$</span>stunted[ok] <span class="sc">*</span> survey<span class="sc">$</span>weight_adj[ok]) <span class="sc">/</span> <span class="fu">sum</span>(survey<span class="sc">$</span>weight_adj[ok])</span>
+<span id="cb5-95"><a href="#cb5-95" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-96"><a href="#cb5-96" aria-hidden="true" tabindex="-1"></a><span class="co"># 9. Save the aggregates</span></span>
+<span id="cb5-97"><a href="#cb5-97" aria-hidden="true" tabindex="-1"></a>saved <span class="ot">&lt;-</span> <span class="fu">dw_save</span>(agg, <span class="at">name =</span> <span class="st">"dw_xx_regions.csv"</span>, <span class="at">sector =</span> <span class="st">"xx"</span>, <span class="at">kind =</span> <span class="st">"wrk"</span>,</span>
+<span id="cb5-98"><a href="#cb5-98" aria-hidden="true" tabindex="-1"></a>                 <span class="at">isid =</span> <span class="st">"region"</span>, <span class="at">metadata =</span> <span class="fu">list</span>(<span class="at">vintage =</span> <span class="st">"2026-12"</span>))</span>
+<span id="cb5-99"><a href="#cb5-99" aria-hidden="true" tabindex="-1"></a><span class="fu">options</span>(old)</span>
+<span id="cb5-100"><a href="#cb5-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-101"><a href="#cb5-101" aria-hidden="true" tabindex="-1"></a>value_of <span class="ot">&lt;-</span> <span class="cf">function</span>(d, code, col) d[[col]][d[[<span class="dv">1</span>]] <span class="sc">==</span> code]</span>
+<span id="cb5-102"><a href="#cb5-102" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb5-103"><a href="#cb5-103" aria-hidden="true" tabindex="-1"></a>  <span class="at">step =</span> <span class="fu">c</span>(<span class="st">"countries_in_window"</span>, <span class="st">"north"</span>, <span class="st">"south"</span>, <span class="st">"world"</span>, <span class="st">"world_pop_covered"</span>,</span>
+<span id="cb5-104"><a href="#cb5-104" aria-hidden="true" tabindex="-1"></a>           <span class="st">"world_countries"</span>, <span class="st">"north_first_version"</span>, <span class="st">"north_one_call"</span>,</span>
+<span id="cb5-105"><a href="#cb5-105" aria-hidden="true" tabindex="-1"></a>           <span class="st">"south_one_call"</span>, <span class="st">"survey_rate"</span>, <span class="st">"footnote"</span>, <span class="st">"saved"</span>),</span>
+<span id="cb5-106"><a href="#cb5-106" aria-hidden="true" tabindex="-1"></a>  <span class="at">value =</span> <span class="fu">c</span>(<span class="fu">nrow</span>(latest),</span>
+<span id="cb5-107"><a href="#cb5-107" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(<span class="fu">value_of</span>(agg, <span class="st">"NORTH"</span>, <span class="st">"Aggregate"</span>), <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
+<span id="cb5-108"><a href="#cb5-108" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(<span class="fu">value_of</span>(agg, <span class="st">"SOUTH"</span>, <span class="st">"Aggregate"</span>), <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
+<span id="cb5-109"><a href="#cb5-109" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(world<span class="sc">$</span>Aggregate, <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
+<span id="cb5-110"><a href="#cb5-110" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(world<span class="sc">$</span>Pop_Covered, <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
+<span id="cb5-111"><a href="#cb5-111" aria-hidden="true" tabindex="-1"></a>            <span class="fu">paste0</span>(world<span class="sc">$</span>Country_Coverage, <span class="st">"/"</span>, world<span class="sc">$</span>Total_Countries),</span>
+<span id="cb5-112"><a href="#cb5-112" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(<span class="fu">value_of</span>(first, <span class="st">"NORTH"</span>, <span class="st">"Aggregate"</span>), <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
+<span id="cb5-113"><a href="#cb5-113" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(one_call<span class="sc">$</span>OBS_VALUE[one_call<span class="sc">$</span>REF_AREA <span class="sc">==</span> <span class="st">"NORTH"</span>], <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
+<span id="cb5-114"><a href="#cb5-114" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(one_call<span class="sc">$</span>OBS_VALUE[one_call<span class="sc">$</span>REF_AREA <span class="sc">==</span> <span class="st">"SOUTH"</span>], <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
+<span id="cb5-115"><a href="#cb5-115" aria-hidden="true" tabindex="-1"></a>            <span class="fu">format</span>(<span class="fu">round</span>(survey_rate, <span class="dv">4</span>), <span class="at">nsmall =</span> <span class="dv">4</span>),</span>
+<span id="cb5-116"><a href="#cb5-116" aria-hidden="true" tabindex="-1"></a>            footnote,</span>
+<span id="cb5-117"><a href="#cb5-117" aria-hidden="true" tabindex="-1"></a>            <span class="fu">basename</span>(saved)))</span>
+<span id="cb5-118"><a href="#cb5-118" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(result)</span>
+<span id="cb5-119"><a href="#cb5-119" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">nzchar</span>(<span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>))) {</span>
+<span id="cb5-120"><a href="#cb5-120" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write.csv</span>(result, <span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb5-121"><a href="#cb5-121" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 <div id="tabset-2-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-2-tab">
@@ -1017,77 +1022,82 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb6-56"><a href="#cb6-56" aria-hidden="true" tabindex="-1"></a>regions <span class="op">=</span> dw_groupings(<span class="st">"MY_REGIONS"</span>)</span>
 <span id="cb6-57"><a href="#cb6-57" aria-hidden="true" tabindex="-1"></a>regions <span class="op">=</span> pd.DataFrame({<span class="st">"REF_AREA"</span>: regions[<span class="st">"REF_AREA"</span>], <span class="st">"region"</span>: regions[<span class="st">"GROUP"</span>]})</span>
 <span id="cb6-58"><a href="#cb6-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-59"><a href="#cb6-59" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. The latest value per country in 2018-2023; CCC's older value is kept</span></span>
-<span id="cb6-60"><a href="#cb6-60" aria-hidden="true" tabindex="-1"></a><span class="co">#    on purpose (an exemption) and FFF has none in the window</span></span>
-<span id="cb6-61"><a href="#cb6-61" aria-hidden="true" tabindex="-1"></a>national <span class="op">=</span> pd.read_csv(fixtures <span class="op">/</span> <span class="st">"national.csv"</span>)</span>
-<span id="cb6-62"><a href="#cb6-62" aria-hidden="true" tabindex="-1"></a>latest <span class="op">=</span> dw_apply_time_window(national, start_year<span class="op">=</span><span class="dv">2018</span>, end_year<span class="op">=</span><span class="dv">2023</span>, exemptions<span class="op">=</span>[<span class="st">"CCC"</span>])</span>
-<span id="cb6-63"><a href="#cb6-63" aria-hidden="true" tabindex="-1"></a>latest[<span class="st">"TIME_PERIOD"</span>] <span class="op">=</span> <span class="dv">2023</span>  <span class="co"># reported as the window's last year</span></span>
-<span id="cb6-64"><a href="#cb6-64" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-65"><a href="#cb6-65" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. Weights and regions, one row each per country</span></span>
-<span id="cb6-66"><a href="#cb6-66" aria-hidden="true" tabindex="-1"></a>latest <span class="op">=</span> dw_merge(latest, pop[[<span class="st">"REF_AREA"</span>, <span class="st">"population"</span>]], by<span class="op">=</span>[<span class="st">"REF_AREA"</span>], how<span class="op">=</span><span class="st">"1:1"</span>)</span>
-<span id="cb6-67"><a href="#cb6-67" aria-hidden="true" tabindex="-1"></a>latest <span class="op">=</span> dw_merge(latest, regions, by<span class="op">=</span>[<span class="st">"REF_AREA"</span>], how<span class="op">=</span><span class="st">"1:1"</span>)</span>
-<span id="cb6-68"><a href="#cb6-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-69"><a href="#cb6-69" aria-hidden="true" tabindex="-1"></a><span class="co"># 5. Population-weighted means by region and for the world, with coverage.</span></span>
-<span id="cb6-70"><a href="#cb6-70" aria-hidden="true" tabindex="-1"></a><span class="co">#    FFF has a population but no value, so it lowers the coverage.</span></span>
-<span id="cb6-71"><a href="#cb6-71" aria-hidden="true" tabindex="-1"></a>frame <span class="op">=</span> regions.merge(pop[[<span class="st">"REF_AREA"</span>, <span class="st">"population"</span>]], on<span class="op">=</span><span class="st">"REF_AREA"</span>)</span>
-<span id="cb6-72"><a href="#cb6-72" aria-hidden="true" tabindex="-1"></a>frame <span class="op">=</span> frame.merge(latest[[<span class="st">"REF_AREA"</span>, <span class="st">"OBS_VALUE"</span>]], on<span class="op">=</span><span class="st">"REF_AREA"</span>, how<span class="op">=</span><span class="st">"left"</span>)</span>
-<span id="cb6-73"><a href="#cb6-73" aria-hidden="true" tabindex="-1"></a>agg <span class="op">=</span> dw_aggregate_data_v2(frame, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>, weight<span class="op">=</span><span class="st">"population"</span>, by<span class="op">=</span>[<span class="st">"region"</span>])</span>
-<span id="cb6-74"><a href="#cb6-74" aria-hidden="true" tabindex="-1"></a>first <span class="op">=</span> dw_aggregate_data(frame, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>, weight<span class="op">=</span><span class="st">"population"</span>, by<span class="op">=</span>[<span class="st">"region"</span>],</span>
-<span id="cb6-75"><a href="#cb6-75" aria-hidden="true" tabindex="-1"></a>                       method<span class="op">=</span><span class="st">"weighted_mean"</span>)</span>
-<span id="cb6-76"><a href="#cb6-76" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-77"><a href="#cb6-77" aria-hidden="true" tabindex="-1"></a><span class="co"># 6. The same regional means in one call, from the release and the cached</span></span>
-<span id="cb6-78"><a href="#cb6-78" aria-hidden="true" tabindex="-1"></a><span class="co">#    population</span></span>
-<span id="cb6-79"><a href="#cb6-79" aria-hidden="true" tabindex="-1"></a>one_call <span class="op">=</span> dw_aggregate_groupings(latest, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>, groupings<span class="op">=</span><span class="st">"MY_REGIONS"</span>)</span>
-<span id="cb6-80"><a href="#cb6-80" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-81"><a href="#cb6-81" aria-hidden="true" tabindex="-1"></a><span class="co"># 7. The footnote for the world aggregate</span></span>
-<span id="cb6-82"><a href="#cb6-82" aria-hidden="true" tabindex="-1"></a>world <span class="op">=</span> agg[agg[<span class="st">"region"</span>] <span class="op">==</span> <span class="st">"WORLD"</span>].iloc[<span class="dv">0</span>]</span>
-<span id="cb6-83"><a href="#cb6-83" aria-hidden="true" tabindex="-1"></a>footnote <span class="op">=</span> dw_generate_agg_footnote(country_coverage<span class="op">=</span>world[<span class="st">"Country_Coverage"</span>],</span>
-<span id="cb6-84"><a href="#cb6-84" aria-hidden="true" tabindex="-1"></a>                                 total_countries<span class="op">=</span>world[<span class="st">"Total_Countries"</span>],</span>
-<span id="cb6-85"><a href="#cb6-85" aria-hidden="true" tabindex="-1"></a>                                 pop_coverage<span class="op">=</span>world[<span class="st">"Pop_Covered"</span>],</span>
-<span id="cb6-86"><a href="#cb6-86" aria-hidden="true" tabindex="-1"></a>                                 start_year<span class="op">=</span><span class="dv">2018</span>, end_year<span class="op">=</span><span class="dv">2023</span>, exemptions<span class="op">=</span>[<span class="st">"CCC"</span>])</span>
-<span id="cb6-87"><a href="#cb6-87" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-88"><a href="#cb6-88" aria-hidden="true" tabindex="-1"></a><span class="co"># 8. A national value from survey rows: dw_nestweight() moves each stratum's</span></span>
-<span id="cb6-89"><a href="#cb6-89" aria-hidden="true" tabindex="-1"></a><span class="co">#    weight onto the rows with an observed value before the weighted mean</span></span>
-<span id="cb6-90"><a href="#cb6-90" aria-hidden="true" tabindex="-1"></a>survey <span class="op">=</span> pd.DataFrame({<span class="st">"stratum"</span>: [<span class="st">"s1"</span>, <span class="st">"s1"</span>, <span class="st">"s1"</span>, <span class="st">"s2"</span>, <span class="st">"s2"</span>],</span>
-<span id="cb6-91"><a href="#cb6-91" aria-hidden="true" tabindex="-1"></a>                       <span class="st">"stunted"</span>: [<span class="dv">1</span>, <span class="va">None</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>],</span>
-<span id="cb6-92"><a href="#cb6-92" aria-hidden="true" tabindex="-1"></a>                       <span class="st">"w"</span>: [<span class="dv">2</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">3</span>]})</span>
-<span id="cb6-93"><a href="#cb6-93" aria-hidden="true" tabindex="-1"></a>survey <span class="op">=</span> dw_nestweight(survey, value<span class="op">=</span><span class="st">"stunted"</span>, by<span class="op">=</span><span class="st">"stratum"</span>, weight<span class="op">=</span><span class="st">"w"</span>, verbose<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb6-94"><a href="#cb6-94" aria-hidden="true" tabindex="-1"></a>ok <span class="op">=</span> survey[<span class="st">"stunted"</span>].notna()</span>
-<span id="cb6-95"><a href="#cb6-95" aria-hidden="true" tabindex="-1"></a>survey_rate <span class="op">=</span> ((survey.loc[ok, <span class="st">"stunted"</span>] <span class="op">*</span> survey.loc[ok, <span class="st">"weight_adj"</span>]).<span class="bu">sum</span>()</span>
-<span id="cb6-96"><a href="#cb6-96" aria-hidden="true" tabindex="-1"></a>               <span class="op">/</span> survey.loc[ok, <span class="st">"weight_adj"</span>].<span class="bu">sum</span>())</span>
-<span id="cb6-97"><a href="#cb6-97" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-98"><a href="#cb6-98" aria-hidden="true" tabindex="-1"></a><span class="co"># 9. Save the aggregates</span></span>
-<span id="cb6-99"><a href="#cb6-99" aria-hidden="true" tabindex="-1"></a>saved <span class="op">=</span> dw_save(agg, name<span class="op">=</span><span class="st">"dw_xx_regions.csv"</span>, sector<span class="op">=</span><span class="st">"xx"</span>, kind<span class="op">=</span><span class="st">"wrk"</span>,</span>
-<span id="cb6-100"><a href="#cb6-100" aria-hidden="true" tabindex="-1"></a>                isid<span class="op">=</span>[<span class="st">"region"</span>], metadata<span class="op">=</span>{<span class="st">"vintage"</span>: <span class="st">"2026-12"</span>})</span>
-<span id="cb6-101"><a href="#cb6-101" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-59"><a href="#cb6-59" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. The latest value per country and indicator in 2018-2023. The table</span></span>
+<span id="cb6-60"><a href="#cb6-60" aria-hidden="true" tabindex="-1"></a><span class="co">#    holds two indicators, so `by="INDICATOR"` gives each its own latest</span></span>
+<span id="cb6-61"><a href="#cb6-61" aria-hidden="true" tabindex="-1"></a><span class="co">#    year; without it, a country would keep only its latest row of either.</span></span>
+<span id="cb6-62"><a href="#cb6-62" aria-hidden="true" tabindex="-1"></a><span class="co">#    CCC's older value is kept on purpose (an exemption). The rest of the</span></span>
+<span id="cb6-63"><a href="#cb6-63" aria-hidden="true" tabindex="-1"></a><span class="co">#    example uses XX_EXAMPLE, which FFF has none of in the window.</span></span>
+<span id="cb6-64"><a href="#cb6-64" aria-hidden="true" tabindex="-1"></a>national <span class="op">=</span> pd.read_csv(fixtures <span class="op">/</span> <span class="st">"national.csv"</span>)</span>
+<span id="cb6-65"><a href="#cb6-65" aria-hidden="true" tabindex="-1"></a>latest <span class="op">=</span> dw_apply_time_window(national, start_year<span class="op">=</span><span class="dv">2018</span>, end_year<span class="op">=</span><span class="dv">2023</span>, exemptions<span class="op">=</span>[<span class="st">"CCC"</span>],</span>
+<span id="cb6-66"><a href="#cb6-66" aria-hidden="true" tabindex="-1"></a>                              by<span class="op">=</span><span class="st">"INDICATOR"</span>)</span>
+<span id="cb6-67"><a href="#cb6-67" aria-hidden="true" tabindex="-1"></a>latest <span class="op">=</span> latest[latest[<span class="st">"INDICATOR"</span>] <span class="op">==</span> <span class="st">"XX_EXAMPLE"</span>].copy()</span>
+<span id="cb6-68"><a href="#cb6-68" aria-hidden="true" tabindex="-1"></a>latest[<span class="st">"TIME_PERIOD"</span>] <span class="op">=</span> <span class="dv">2023</span>  <span class="co"># reported as the window's last year</span></span>
+<span id="cb6-69"><a href="#cb6-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-70"><a href="#cb6-70" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. Weights and regions, one row each per country</span></span>
+<span id="cb6-71"><a href="#cb6-71" aria-hidden="true" tabindex="-1"></a>latest <span class="op">=</span> dw_merge(latest, pop[[<span class="st">"REF_AREA"</span>, <span class="st">"population"</span>]], by<span class="op">=</span>[<span class="st">"REF_AREA"</span>], how<span class="op">=</span><span class="st">"1:1"</span>)</span>
+<span id="cb6-72"><a href="#cb6-72" aria-hidden="true" tabindex="-1"></a>latest <span class="op">=</span> dw_merge(latest, regions, by<span class="op">=</span>[<span class="st">"REF_AREA"</span>], how<span class="op">=</span><span class="st">"1:1"</span>)</span>
+<span id="cb6-73"><a href="#cb6-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-74"><a href="#cb6-74" aria-hidden="true" tabindex="-1"></a><span class="co"># 5. Population-weighted means by region and for the world, with coverage.</span></span>
+<span id="cb6-75"><a href="#cb6-75" aria-hidden="true" tabindex="-1"></a><span class="co">#    FFF has a population but no value, so it lowers the coverage.</span></span>
+<span id="cb6-76"><a href="#cb6-76" aria-hidden="true" tabindex="-1"></a>frame <span class="op">=</span> regions.merge(pop[[<span class="st">"REF_AREA"</span>, <span class="st">"population"</span>]], on<span class="op">=</span><span class="st">"REF_AREA"</span>)</span>
+<span id="cb6-77"><a href="#cb6-77" aria-hidden="true" tabindex="-1"></a>frame <span class="op">=</span> frame.merge(latest[[<span class="st">"REF_AREA"</span>, <span class="st">"OBS_VALUE"</span>]], on<span class="op">=</span><span class="st">"REF_AREA"</span>, how<span class="op">=</span><span class="st">"left"</span>)</span>
+<span id="cb6-78"><a href="#cb6-78" aria-hidden="true" tabindex="-1"></a>agg <span class="op">=</span> dw_aggregate_data_v2(frame, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>, weight<span class="op">=</span><span class="st">"population"</span>, by<span class="op">=</span>[<span class="st">"region"</span>])</span>
+<span id="cb6-79"><a href="#cb6-79" aria-hidden="true" tabindex="-1"></a>first <span class="op">=</span> dw_aggregate_data(frame, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>, weight<span class="op">=</span><span class="st">"population"</span>, by<span class="op">=</span>[<span class="st">"region"</span>],</span>
+<span id="cb6-80"><a href="#cb6-80" aria-hidden="true" tabindex="-1"></a>                       method<span class="op">=</span><span class="st">"weighted_mean"</span>)</span>
+<span id="cb6-81"><a href="#cb6-81" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-82"><a href="#cb6-82" aria-hidden="true" tabindex="-1"></a><span class="co"># 6. The same regional means in one call, from the release and the cached</span></span>
+<span id="cb6-83"><a href="#cb6-83" aria-hidden="true" tabindex="-1"></a><span class="co">#    population</span></span>
+<span id="cb6-84"><a href="#cb6-84" aria-hidden="true" tabindex="-1"></a>one_call <span class="op">=</span> dw_aggregate_groupings(latest, value<span class="op">=</span><span class="st">"OBS_VALUE"</span>, groupings<span class="op">=</span><span class="st">"MY_REGIONS"</span>)</span>
+<span id="cb6-85"><a href="#cb6-85" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-86"><a href="#cb6-86" aria-hidden="true" tabindex="-1"></a><span class="co"># 7. The footnote for the world aggregate</span></span>
+<span id="cb6-87"><a href="#cb6-87" aria-hidden="true" tabindex="-1"></a>world <span class="op">=</span> agg[agg[<span class="st">"region"</span>] <span class="op">==</span> <span class="st">"WORLD"</span>].iloc[<span class="dv">0</span>]</span>
+<span id="cb6-88"><a href="#cb6-88" aria-hidden="true" tabindex="-1"></a>footnote <span class="op">=</span> dw_generate_agg_footnote(country_coverage<span class="op">=</span>world[<span class="st">"Country_Coverage"</span>],</span>
+<span id="cb6-89"><a href="#cb6-89" aria-hidden="true" tabindex="-1"></a>                                 total_countries<span class="op">=</span>world[<span class="st">"Total_Countries"</span>],</span>
+<span id="cb6-90"><a href="#cb6-90" aria-hidden="true" tabindex="-1"></a>                                 pop_coverage<span class="op">=</span>world[<span class="st">"Pop_Covered"</span>],</span>
+<span id="cb6-91"><a href="#cb6-91" aria-hidden="true" tabindex="-1"></a>                                 start_year<span class="op">=</span><span class="dv">2018</span>, end_year<span class="op">=</span><span class="dv">2023</span>, exemptions<span class="op">=</span>[<span class="st">"CCC"</span>])</span>
+<span id="cb6-92"><a href="#cb6-92" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-93"><a href="#cb6-93" aria-hidden="true" tabindex="-1"></a><span class="co"># 8. A national value from survey rows: dw_nestweight() moves each stratum's</span></span>
+<span id="cb6-94"><a href="#cb6-94" aria-hidden="true" tabindex="-1"></a><span class="co">#    weight onto the rows with an observed value before the weighted mean</span></span>
+<span id="cb6-95"><a href="#cb6-95" aria-hidden="true" tabindex="-1"></a>survey <span class="op">=</span> pd.DataFrame({<span class="st">"stratum"</span>: [<span class="st">"s1"</span>, <span class="st">"s1"</span>, <span class="st">"s1"</span>, <span class="st">"s2"</span>, <span class="st">"s2"</span>],</span>
+<span id="cb6-96"><a href="#cb6-96" aria-hidden="true" tabindex="-1"></a>                       <span class="st">"stunted"</span>: [<span class="dv">1</span>, <span class="va">None</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>],</span>
+<span id="cb6-97"><a href="#cb6-97" aria-hidden="true" tabindex="-1"></a>                       <span class="st">"w"</span>: [<span class="dv">2</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">3</span>]})</span>
+<span id="cb6-98"><a href="#cb6-98" aria-hidden="true" tabindex="-1"></a>survey <span class="op">=</span> dw_nestweight(survey, value<span class="op">=</span><span class="st">"stunted"</span>, by<span class="op">=</span><span class="st">"stratum"</span>, weight<span class="op">=</span><span class="st">"w"</span>, verbose<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb6-99"><a href="#cb6-99" aria-hidden="true" tabindex="-1"></a>ok <span class="op">=</span> survey[<span class="st">"stunted"</span>].notna()</span>
+<span id="cb6-100"><a href="#cb6-100" aria-hidden="true" tabindex="-1"></a>survey_rate <span class="op">=</span> ((survey.loc[ok, <span class="st">"stunted"</span>] <span class="op">*</span> survey.loc[ok, <span class="st">"weight_adj"</span>]).<span class="bu">sum</span>()</span>
+<span id="cb6-101"><a href="#cb6-101" aria-hidden="true" tabindex="-1"></a>               <span class="op">/</span> survey.loc[ok, <span class="st">"weight_adj"</span>].<span class="bu">sum</span>())</span>
 <span id="cb6-102"><a href="#cb6-102" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-103"><a href="#cb6-103" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> value_of(d, code, col):</span>
-<span id="cb6-104"><a href="#cb6-104" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> d.loc[d.iloc[:, <span class="dv">0</span>] <span class="op">==</span> code, col].iloc[<span class="dv">0</span>]</span>
-<span id="cb6-105"><a href="#cb6-105" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-103"><a href="#cb6-103" aria-hidden="true" tabindex="-1"></a><span class="co"># 9. Save the aggregates</span></span>
+<span id="cb6-104"><a href="#cb6-104" aria-hidden="true" tabindex="-1"></a>saved <span class="op">=</span> dw_save(agg, name<span class="op">=</span><span class="st">"dw_xx_regions.csv"</span>, sector<span class="op">=</span><span class="st">"xx"</span>, kind<span class="op">=</span><span class="st">"wrk"</span>,</span>
+<span id="cb6-105"><a href="#cb6-105" aria-hidden="true" tabindex="-1"></a>                isid<span class="op">=</span>[<span class="st">"region"</span>], metadata<span class="op">=</span>{<span class="st">"vintage"</span>: <span class="st">"2026-12"</span>})</span>
 <span id="cb6-106"><a href="#cb6-106" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-107"><a href="#cb6-107" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fmt(x):</span>
-<span id="cb6-108"><a href="#cb6-108" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"</span><span class="sc">{</span>x<span class="sc">:.4f}</span><span class="ss">"</span></span>
-<span id="cb6-109"><a href="#cb6-109" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-107"><a href="#cb6-107" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-108"><a href="#cb6-108" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> value_of(d, code, col):</span>
+<span id="cb6-109"><a href="#cb6-109" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> d.loc[d.iloc[:, <span class="dv">0</span>] <span class="op">==</span> code, col].iloc[<span class="dv">0</span>]</span>
 <span id="cb6-110"><a href="#cb6-110" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-111"><a href="#cb6-111" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> pd.DataFrame({</span>
-<span id="cb6-112"><a href="#cb6-112" aria-hidden="true" tabindex="-1"></a>    <span class="st">"step"</span>: [<span class="st">"countries_in_window"</span>, <span class="st">"north"</span>, <span class="st">"south"</span>, <span class="st">"world"</span>, <span class="st">"world_pop_covered"</span>,</span>
-<span id="cb6-113"><a href="#cb6-113" aria-hidden="true" tabindex="-1"></a>             <span class="st">"world_countries"</span>, <span class="st">"north_first_version"</span>, <span class="st">"north_one_call"</span>,</span>
-<span id="cb6-114"><a href="#cb6-114" aria-hidden="true" tabindex="-1"></a>             <span class="st">"south_one_call"</span>, <span class="st">"survey_rate"</span>, <span class="st">"footnote"</span>, <span class="st">"saved"</span>],</span>
-<span id="cb6-115"><a href="#cb6-115" aria-hidden="true" tabindex="-1"></a>    <span class="st">"value"</span>: [<span class="bu">len</span>(latest),</span>
-<span id="cb6-116"><a href="#cb6-116" aria-hidden="true" tabindex="-1"></a>              fmt(value_of(agg, <span class="st">"NORTH"</span>, <span class="st">"Aggregate"</span>)),</span>
-<span id="cb6-117"><a href="#cb6-117" aria-hidden="true" tabindex="-1"></a>              fmt(value_of(agg, <span class="st">"SOUTH"</span>, <span class="st">"Aggregate"</span>)),</span>
-<span id="cb6-118"><a href="#cb6-118" aria-hidden="true" tabindex="-1"></a>              fmt(world[<span class="st">"Aggregate"</span>]),</span>
-<span id="cb6-119"><a href="#cb6-119" aria-hidden="true" tabindex="-1"></a>              fmt(world[<span class="st">"Pop_Covered"</span>]),</span>
-<span id="cb6-120"><a href="#cb6-120" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>world[<span class="st">'Country_Coverage'</span>]<span class="sc">}</span><span class="ss">/</span><span class="sc">{</span>world[<span class="st">'Total_Countries'</span>]<span class="sc">}</span><span class="ss">"</span>,</span>
-<span id="cb6-121"><a href="#cb6-121" aria-hidden="true" tabindex="-1"></a>              fmt(value_of(first, <span class="st">"NORTH"</span>, <span class="st">"Aggregate"</span>)),</span>
-<span id="cb6-122"><a href="#cb6-122" aria-hidden="true" tabindex="-1"></a>              fmt(value_of(one_call, <span class="st">"NORTH"</span>, <span class="st">"OBS_VALUE"</span>)),</span>
-<span id="cb6-123"><a href="#cb6-123" aria-hidden="true" tabindex="-1"></a>              fmt(value_of(one_call, <span class="st">"SOUTH"</span>, <span class="st">"OBS_VALUE"</span>)),</span>
-<span id="cb6-124"><a href="#cb6-124" aria-hidden="true" tabindex="-1"></a>              fmt(survey_rate),</span>
-<span id="cb6-125"><a href="#cb6-125" aria-hidden="true" tabindex="-1"></a>              footnote,</span>
-<span id="cb6-126"><a href="#cb6-126" aria-hidden="true" tabindex="-1"></a>              Path(saved).name]})</span>
-<span id="cb6-127"><a href="#cb6-127" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(result.to_string(index<span class="op">=</span><span class="va">False</span>))</span>
-<span id="cb6-128"><a href="#cb6-128" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> os.environ.get(<span class="st">"CSO_EXAMPLE_RESULT"</span>):</span>
-<span id="cb6-129"><a href="#cb6-129" aria-hidden="true" tabindex="-1"></a>    result.to_csv(os.environ[<span class="st">"CSO_EXAMPLE_RESULT"</span>], index<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb6-111"><a href="#cb6-111" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-112"><a href="#cb6-112" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fmt(x):</span>
+<span id="cb6-113"><a href="#cb6-113" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"</span><span class="sc">{</span>x<span class="sc">:.4f}</span><span class="ss">"</span></span>
+<span id="cb6-114"><a href="#cb6-114" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-115"><a href="#cb6-115" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-116"><a href="#cb6-116" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb6-117"><a href="#cb6-117" aria-hidden="true" tabindex="-1"></a>    <span class="st">"step"</span>: [<span class="st">"countries_in_window"</span>, <span class="st">"north"</span>, <span class="st">"south"</span>, <span class="st">"world"</span>, <span class="st">"world_pop_covered"</span>,</span>
+<span id="cb6-118"><a href="#cb6-118" aria-hidden="true" tabindex="-1"></a>             <span class="st">"world_countries"</span>, <span class="st">"north_first_version"</span>, <span class="st">"north_one_call"</span>,</span>
+<span id="cb6-119"><a href="#cb6-119" aria-hidden="true" tabindex="-1"></a>             <span class="st">"south_one_call"</span>, <span class="st">"survey_rate"</span>, <span class="st">"footnote"</span>, <span class="st">"saved"</span>],</span>
+<span id="cb6-120"><a href="#cb6-120" aria-hidden="true" tabindex="-1"></a>    <span class="st">"value"</span>: [<span class="bu">len</span>(latest),</span>
+<span id="cb6-121"><a href="#cb6-121" aria-hidden="true" tabindex="-1"></a>              fmt(value_of(agg, <span class="st">"NORTH"</span>, <span class="st">"Aggregate"</span>)),</span>
+<span id="cb6-122"><a href="#cb6-122" aria-hidden="true" tabindex="-1"></a>              fmt(value_of(agg, <span class="st">"SOUTH"</span>, <span class="st">"Aggregate"</span>)),</span>
+<span id="cb6-123"><a href="#cb6-123" aria-hidden="true" tabindex="-1"></a>              fmt(world[<span class="st">"Aggregate"</span>]),</span>
+<span id="cb6-124"><a href="#cb6-124" aria-hidden="true" tabindex="-1"></a>              fmt(world[<span class="st">"Pop_Covered"</span>]),</span>
+<span id="cb6-125"><a href="#cb6-125" aria-hidden="true" tabindex="-1"></a>              <span class="ss">f"</span><span class="sc">{</span>world[<span class="st">'Country_Coverage'</span>]<span class="sc">}</span><span class="ss">/</span><span class="sc">{</span>world[<span class="st">'Total_Countries'</span>]<span class="sc">}</span><span class="ss">"</span>,</span>
+<span id="cb6-126"><a href="#cb6-126" aria-hidden="true" tabindex="-1"></a>              fmt(value_of(first, <span class="st">"NORTH"</span>, <span class="st">"Aggregate"</span>)),</span>
+<span id="cb6-127"><a href="#cb6-127" aria-hidden="true" tabindex="-1"></a>              fmt(value_of(one_call, <span class="st">"NORTH"</span>, <span class="st">"OBS_VALUE"</span>)),</span>
+<span id="cb6-128"><a href="#cb6-128" aria-hidden="true" tabindex="-1"></a>              fmt(value_of(one_call, <span class="st">"SOUTH"</span>, <span class="st">"OBS_VALUE"</span>)),</span>
+<span id="cb6-129"><a href="#cb6-129" aria-hidden="true" tabindex="-1"></a>              fmt(survey_rate),</span>
+<span id="cb6-130"><a href="#cb6-130" aria-hidden="true" tabindex="-1"></a>              footnote,</span>
+<span id="cb6-131"><a href="#cb6-131" aria-hidden="true" tabindex="-1"></a>              Path(saved).name]})</span>
+<span id="cb6-132"><a href="#cb6-132" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(result.to_string(index<span class="op">=</span><span class="va">False</span>))</span>
+<span id="cb6-133"><a href="#cb6-133" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> os.environ.get(<span class="st">"CSO_EXAMPLE_RESULT"</span>):</span>
+<span id="cb6-134"><a href="#cb6-134" aria-hidden="true" tabindex="-1"></a>    result.to_csv(os.environ[<span class="st">"CSO_EXAMPLE_RESULT"</span>], index<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -2520,6 +2530,414 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p>The result every version gives, from <code>examples/g-describe-and-publish/expected.csv</code>.</p>
+</section>
+<section id="sec-uc-h" class="level2" data-number="8.8">
+<h2 data-number="8.8" class="anchored" data-anchor-id="sec-uc-h"><span class="header-section-number">8.8</span> H. Bring in the files a source publishes</h2>
+<p>A source publishes its files at web addresses, and the project keeps them as published. A producer downloads one file (<code>dw_download_raw()</code>), then the files of an edition from a list (<code>dw_download_files()</code>). Each file is checked before it is saved under the raw data folder, with a record of the download beside it and a copy on Z:, and the list leaves a manifest, <code>download.json</code>, beside the records of the runs. Then the source corrects a file. The next download stops, because a file that is there is never replaced unless asked, and it goes through once the producer names the file; the record keeps the checksum of the file that was replaced. Last, a reviewer downloads the same list into a sandbox, and each file says whether it equals the one in the deposit.</p>
+<p>In the scripts the site is a folder of made-up files, read through <code>file://</code> addresses, so nothing is fetched from the network. The Stata version needs Stata 17 or later. <a href="../chapters/31-io.html">Input and output</a> describes the two functions.</p>
+<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
+<div class="tabset-margin-container"></div><div class="panel-tabset">
+<ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-8-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-8-1" role="tab" aria-controls="tabset-8-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-8-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-8-2" role="tab" aria-controls="tabset-8-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-8-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-8-3" role="tab" aria-controls="tabset-8-3" aria-selected="false" href="">Stata</a></li></ul>
+<div class="tab-content">
+<div id="tabset-8-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-8-1-tab">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>examples/h-download-source-files/r.R</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19" data-filename="examples/h-download-source-files/r.R"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Use case H: bring in the files a source publishes.</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co"># A source publishes its files at web addresses. A producer downloads one,</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="co"># then the whole list of an edition: each file is checked before it is</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="co"># saved under the raw data folder, with a record of the download beside it</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="co"># and a copy on Z:, and the list leaves a manifest beside the records of</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="co"># the runs. Later the source corrects a file: the download stops, because</span></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a><span class="co"># a file that is there is never replaced unless asked, and goes through</span></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a><span class="co"># once the producer names the file. Last, a reviewer downloads the same</span></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a><span class="co"># list into a sandbox, to check that the deposit still holds what the</span></span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a><span class="co"># source publishes.</span></span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a><span class="co"># The "site" is a folder of made-up files read through file:// addresses,</span></span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a><span class="co"># and every root is in a temporary folder, so the script runs offline</span></span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a><span class="co"># anywhere. Run it from the repository root:</span></span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a><span class="co">#     Rscript examples/h-download-source-files/r.R</span></span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Twins: python.py and stata.do in this folder.</span></span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(csotoolkit)</span>
+<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a>fixtures <span class="ot">&lt;-</span> <span class="fu">Sys.getenv</span>(<span class="st">"CSO_FIXTURES"</span>, <span class="st">"conformance/fixtures"</span>)</span>
+<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_verbosity</span>(<span class="at">verbose =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. The session: a producer, with every root in a temporary folder. The</span></span>
+<span id="cb19-24"><a href="#cb19-24" aria-hidden="true" tabindex="-1"></a><span class="co">#    profile lists the sites downloads may come from, and says where the</span></span>
+<span id="cb19-25"><a href="#cb19-25" aria-hidden="true" tabindex="-1"></a><span class="co">#    records of the runs are kept.</span></span>
+<span id="cb19-26"><a href="#cb19-26" aria-hidden="true" tabindex="-1"></a>root <span class="ot">&lt;-</span> <span class="fu">tempfile</span>(<span class="st">"use_case_h_"</span>)</span>
+<span id="cb19-27"><a href="#cb19-27" aria-hidden="true" tabindex="-1"></a>teamsFolder <span class="ot">&lt;-</span> teamsFolderCanonical <span class="ot">&lt;-</span> <span class="fu">file.path</span>(root, <span class="st">"teams"</span>)</span>
+<span id="cb19-28"><a href="#cb19-28" aria-hidden="true" tabindex="-1"></a>teamsRawData <span class="ot">&lt;-</span> teamsRawDataCanonical <span class="ot">&lt;-</span> <span class="fu">file.path</span>(teamsFolder, <span class="st">"raw"</span>)</span>
+<span id="cb19-29"><a href="#cb19-29" aria-hidden="true" tabindex="-1"></a>dwZDrive <span class="ot">&lt;-</span> <span class="fu">file.path</span>(root, <span class="st">"z"</span>)</span>
+<span id="cb19-30"><a href="#cb19-30" aria-hidden="true" tabindex="-1"></a>dw_z_available <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
+<span id="cb19-31"><a href="#cb19-31" aria-hidden="true" tabindex="-1"></a>projectFolder <span class="ot">&lt;-</span> <span class="fu">file.path</span>(root, <span class="st">"project"</span>)</span>
+<span id="cb19-32"><a href="#cb19-32" aria-hidden="true" tabindex="-1"></a>dw_records_dir <span class="ot">&lt;-</span> <span class="st">"records"</span></span>
+<span id="cb19-33"><a href="#cb19-33" aria-hidden="true" tabindex="-1"></a>dw_mode <span class="ot">&lt;-</span> <span class="st">"producer"</span></span>
+<span id="cb19-34"><a href="#cb19-34" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (d <span class="cf">in</span> <span class="fu">c</span>(teamsRawData, dwZDrive, projectFolder)) <span class="fu">dir.create</span>(d, <span class="at">recursive =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb19-35"><a href="#cb19-35" aria-hidden="true" tabindex="-1"></a>site <span class="ot">&lt;-</span> <span class="fu">gsub</span>(<span class="st">"</span><span class="sc">\\\\</span><span class="st">"</span>, <span class="st">"/"</span>, <span class="fu">normalizePath</span>(<span class="fu">file.path</span>(fixtures, <span class="st">"download"</span>)))</span>
+<span id="cb19-36"><a href="#cb19-36" aria-hidden="true" tabindex="-1"></a>site <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">"file://"</span>, <span class="cf">if</span> (<span class="sc">!</span><span class="fu">startsWith</span>(site, <span class="st">"/"</span>)) <span class="st">"/"</span>, site)</span>
+<span id="cb19-37"><a href="#cb19-37" aria-hidden="true" tabindex="-1"></a>dw_url_allowlist <span class="ot">&lt;-</span> <span class="st">"^file://"</span></span>
+<span id="cb19-38"><a href="#cb19-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-39"><a href="#cb19-39" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. One file: checked, saved as published, recorded</span></span>
+<span id="cb19-40"><a href="#cb19-40" aria-hidden="true" tabindex="-1"></a>first <span class="ot">&lt;-</span> <span class="fu">dw_download_raw</span>(<span class="fu">paste0</span>(site, <span class="st">"/population.csv.gz"</span>),</span>
+<span id="cb19-41"><a href="#cb19-41" aria-hidden="true" tabindex="-1"></a>                         <span class="st">"census/2024/population.csv.gz"</span>, <span class="at">vintage =</span> <span class="st">"2024"</span>)</span>
+<span id="cb19-42"><a href="#cb19-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-43"><a href="#cb19-43" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. The files of the edition, from a list. The file that is already there</span></span>
+<span id="cb19-44"><a href="#cb19-44" aria-hidden="true" tabindex="-1"></a><span class="co">#    is found the same and kept; the manifest says what was done with each.</span></span>
+<span id="cb19-45"><a href="#cb19-45" aria-hidden="true" tabindex="-1"></a>edition <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb19-46"><a href="#cb19-46" aria-hidden="true" tabindex="-1"></a>  <span class="at">key =</span> <span class="fu">c</span>(<span class="st">"population"</span>, <span class="st">"codes"</span>),</span>
+<span id="cb19-47"><a href="#cb19-47" aria-hidden="true" tabindex="-1"></a>  <span class="at">url =</span> <span class="fu">paste0</span>(site, <span class="fu">c</span>(<span class="st">"/population.csv.gz"</span>, <span class="st">"/codes.zip"</span>)),</span>
+<span id="cb19-48"><a href="#cb19-48" aria-hidden="true" tabindex="-1"></a>  <span class="at">rel_path =</span> <span class="fu">c</span>(<span class="st">"census/2024/population.csv.gz"</span>, <span class="st">"census/2024/codes.zip"</span>))</span>
+<span id="cb19-49"><a href="#cb19-49" aria-hidden="true" tabindex="-1"></a>got <span class="ot">&lt;-</span> <span class="fu">dw_download_files</span>(edition, <span class="at">sector =</span> <span class="st">"census"</span>, <span class="at">vintage =</span> <span class="st">"2024"</span>)</span>
+<span id="cb19-50"><a href="#cb19-50" aria-hidden="true" tabindex="-1"></a>manifest <span class="ot">&lt;-</span> jsonlite<span class="sc">::</span><span class="fu">read_json</span>(<span class="fu">attr</span>(got, <span class="st">"record"</span>))</span>
+<span id="cb19-51"><a href="#cb19-51" aria-hidden="true" tabindex="-1"></a>record <span class="ot">&lt;-</span> <span class="fu">dw_provenance_read</span>(<span class="fu">file.path</span>(teamsRawData, <span class="st">"census/2024/population.csv.gz"</span>))</span>
+<span id="cb19-52"><a href="#cb19-52" aria-hidden="true" tabindex="-1"></a>downloads <span class="ot">&lt;-</span> <span class="fu">nrow</span>(record<span class="sc">$</span>metadata<span class="sc">$</span>downloads)</span>
+<span id="cb19-53"><a href="#cb19-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-54"><a href="#cb19-54" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. The source corrects the population file. The download stops: nothing</span></span>
+<span id="cb19-55"><a href="#cb19-55" aria-hidden="true" tabindex="-1"></a><span class="co">#    is replaced until the producer has looked and names the file.</span></span>
+<span id="cb19-56"><a href="#cb19-56" aria-hidden="true" tabindex="-1"></a>edition<span class="sc">$</span>url[<span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">paste0</span>(site, <span class="st">"/population_corrected.csv.gz"</span>)</span>
+<span id="cb19-57"><a href="#cb19-57" aria-hidden="true" tabindex="-1"></a>stopped <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>({</span>
+<span id="cb19-58"><a href="#cb19-58" aria-hidden="true" tabindex="-1"></a>  <span class="fu">dw_download_files</span>(edition, <span class="at">sector =</span> <span class="st">"census"</span>, <span class="at">vintage =</span> <span class="st">"2024"</span>)</span>
+<span id="cb19-59"><a href="#cb19-59" aria-hidden="true" tabindex="-1"></a>  <span class="cn">FALSE</span></span>
+<span id="cb19-60"><a href="#cb19-60" aria-hidden="true" tabindex="-1"></a>}, <span class="at">error =</span> <span class="cf">function</span>(e) <span class="fu">grepl</span>(<span class="st">"is different from the file already in"</span>, <span class="fu">conditionMessage</span>(e)))</span>
+<span id="cb19-61"><a href="#cb19-61" aria-hidden="true" tabindex="-1"></a>kept <span class="ot">&lt;-</span> <span class="fu">unname</span>(tools<span class="sc">::</span><span class="fu">md5sum</span>(<span class="fu">file.path</span>(teamsRawData, <span class="st">"census/2024/population.csv.gz"</span>))) <span class="sc">==</span></span>
+<span id="cb19-62"><a href="#cb19-62" aria-hidden="true" tabindex="-1"></a>  <span class="fu">unname</span>(tools<span class="sc">::</span><span class="fu">md5sum</span>(<span class="fu">file.path</span>(fixtures, <span class="st">"download"</span>, <span class="st">"population.csv.gz"</span>)))</span>
+<span id="cb19-63"><a href="#cb19-63" aria-hidden="true" tabindex="-1"></a>again <span class="ot">&lt;-</span> <span class="fu">dw_download_files</span>(edition, <span class="at">sector =</span> <span class="st">"census"</span>, <span class="at">vintage =</span> <span class="st">"2024"</span>, <span class="at">replace =</span> <span class="st">"population"</span>)</span>
+<span id="cb19-64"><a href="#cb19-64" aria-hidden="true" tabindex="-1"></a>record <span class="ot">&lt;-</span> <span class="fu">dw_provenance_read</span>(<span class="fu">file.path</span>(teamsRawData, <span class="st">"census/2024/population.csv.gz"</span>))</span>
+<span id="cb19-65"><a href="#cb19-65" aria-hidden="true" tabindex="-1"></a>last <span class="ot">&lt;-</span> utils<span class="sc">::</span><span class="fu">tail</span>(record<span class="sc">$</span>metadata<span class="sc">$</span>downloads, <span class="dv">1</span>)</span>
+<span id="cb19-66"><a href="#cb19-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-67"><a href="#cb19-67" aria-hidden="true" tabindex="-1"></a><span class="co"># 5. A reviewer checks the deposit against the source: the files go to the</span></span>
+<span id="cb19-68"><a href="#cb19-68" aria-hidden="true" tabindex="-1"></a><span class="co">#    reviewer's sandbox, never to the deposit, and each says whether it</span></span>
+<span id="cb19-69"><a href="#cb19-69" aria-hidden="true" tabindex="-1"></a><span class="co">#    equals the deposit's file.</span></span>
+<span id="cb19-70"><a href="#cb19-70" aria-hidden="true" tabindex="-1"></a>dw_mode <span class="ot">&lt;-</span> <span class="st">"reviewer"</span></span>
+<span id="cb19-71"><a href="#cb19-71" aria-hidden="true" tabindex="-1"></a>teamsRawData <span class="ot">&lt;-</span> <span class="fu">file.path</span>(root, <span class="st">"sandbox"</span>, <span class="st">"raw"</span>)</span>
+<span id="cb19-72"><a href="#cb19-72" aria-hidden="true" tabindex="-1"></a>check <span class="ot">&lt;-</span> <span class="fu">dw_download_files</span>(edition, <span class="at">sector =</span> <span class="st">"census"</span>, <span class="at">vintage =</span> <span class="st">"2024"</span>)</span>
+<span id="cb19-73"><a href="#cb19-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-74"><a href="#cb19-74" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb19-75"><a href="#cb19-75" aria-hidden="true" tabindex="-1"></a>  <span class="at">step =</span> <span class="fu">c</span>(<span class="st">"first_status"</span>, <span class="st">"list_status"</span>, <span class="st">"manifest_files"</span>, <span class="st">"z_copy"</span>, <span class="st">"downloads_recorded"</span>,</span>
+<span id="cb19-76"><a href="#cb19-76" aria-hidden="true" tabindex="-1"></a>           <span class="st">"corrected_stops"</span>, <span class="st">"file_kept"</span>, <span class="st">"replaced_status"</span>, <span class="st">"replaced_file_recorded"</span>,</span>
+<span id="cb19-77"><a href="#cb19-77" aria-hidden="true" tabindex="-1"></a>           <span class="st">"reviewer_status"</span>, <span class="st">"same_as_deposit"</span>, <span class="st">"manifests"</span>),</span>
+<span id="cb19-78"><a href="#cb19-78" aria-hidden="true" tabindex="-1"></a>  <span class="at">value =</span> <span class="fu">c</span>(first<span class="sc">$</span>status, <span class="fu">paste</span>(got<span class="sc">$</span>status, <span class="at">collapse =</span> <span class="st">","</span>), <span class="fu">length</span>(manifest<span class="sc">$</span>files),</span>
+<span id="cb19-79"><a href="#cb19-79" aria-hidden="true" tabindex="-1"></a>            <span class="fu">tolower</span>(<span class="fu">file.exists</span>(<span class="fu">file.path</span>(dwZDrive, <span class="st">"raw/census/2024/codes.zip"</span>))),</span>
+<span id="cb19-80"><a href="#cb19-80" aria-hidden="true" tabindex="-1"></a>            downloads, <span class="fu">tolower</span>(stopped), <span class="fu">tolower</span>(kept), <span class="fu">paste</span>(again<span class="sc">$</span>status, <span class="at">collapse =</span> <span class="st">","</span>),</span>
+<span id="cb19-81"><a href="#cb19-81" aria-hidden="true" tabindex="-1"></a>            <span class="fu">tolower</span>(<span class="fu">identical</span>(last<span class="sc">$</span>replaced_sha256, first<span class="sc">$</span>sha256)),</span>
+<span id="cb19-82"><a href="#cb19-82" aria-hidden="true" tabindex="-1"></a>            <span class="fu">paste</span>(check<span class="sc">$</span>status, <span class="at">collapse =</span> <span class="st">","</span>),</span>
+<span id="cb19-83"><a href="#cb19-83" aria-hidden="true" tabindex="-1"></a>            <span class="fu">paste</span>(<span class="fu">tolower</span>(check<span class="sc">$</span>same_as_deposit), <span class="at">collapse =</span> <span class="st">","</span>),</span>
+<span id="cb19-84"><a href="#cb19-84" aria-hidden="true" tabindex="-1"></a>            <span class="fu">length</span>(<span class="fu">list.files</span>(<span class="fu">file.path</span>(projectFolder, <span class="st">"records/census/runs"</span>)))))</span>
+<span id="cb19-85"><a href="#cb19-85" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(result)</span>
+<span id="cb19-86"><a href="#cb19-86" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">nzchar</span>(<span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>))) {</span>
+<span id="cb19-87"><a href="#cb19-87" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write.csv</span>(result, <span class="fu">Sys.getenv</span>(<span class="st">"CSO_EXAMPLE_RESULT"</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb19-88"><a href="#cb19-88" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+<div id="tabset-8-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-8-2-tab">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>examples/h-download-source-files/python.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20" data-filename="examples/h-download-source-files/python.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Use case H: bring in the files a source publishes.</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co">A source publishes its files at web addresses. A producer downloads one,</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="co">then the whole list of an edition: each file is checked before it is saved</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="co">under the raw data folder, with a record of the download beside it and a</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a><span class="co">copy on Z:, and the list leaves a manifest beside the records of the runs.</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a><span class="co">Later the source corrects a file: the download stops, because a file that</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a><span class="co">is there is never replaced unless asked, and goes through once the</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a><span class="co">producer names the file. Last, a reviewer downloads the same list into a</span></span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a><span class="co">sandbox, to check that the deposit still holds what the source publishes.</span></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a><span class="co">The "site" is a folder of made-up files read through file:// addresses,</span></span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a><span class="co">and every root is in a temporary folder, so the script runs offline</span></span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a><span class="co">anywhere. Run it from the repository root, with the package installed:</span></span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a><span class="co">    python examples/h-download-source-files/python.py</span></span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a><span class="co">Twins: r.R and stata.do in this folder.</span></span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a><span class="co">"""</span></span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> json</span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb20-23"><a href="#cb20-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-24"><a href="#cb20-24" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb20-25"><a href="#cb20-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-26"><a href="#cb20-26" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> (_state, dw_download_files, dw_download_raw, dw_provenance_read,</span>
+<span id="cb20-27"><a href="#cb20-27" aria-hidden="true" tabindex="-1"></a>                         dw_verbosity)</span>
+<span id="cb20-28"><a href="#cb20-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-29"><a href="#cb20-29" aria-hidden="true" tabindex="-1"></a>fixtures <span class="op">=</span> Path(os.environ.get(<span class="st">"CSO_FIXTURES"</span>, <span class="st">"conformance/fixtures"</span>))</span>
+<span id="cb20-30"><a href="#cb20-30" aria-hidden="true" tabindex="-1"></a>dw_verbosity(verbose<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb20-31"><a href="#cb20-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-32"><a href="#cb20-32" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. The session: a producer, with every root in a temporary folder. The</span></span>
+<span id="cb20-33"><a href="#cb20-33" aria-hidden="true" tabindex="-1"></a><span class="co">#    profile lists the sites downloads may come from, and says where the</span></span>
+<span id="cb20-34"><a href="#cb20-34" aria-hidden="true" tabindex="-1"></a><span class="co">#    records of the runs are kept.</span></span>
+<span id="cb20-35"><a href="#cb20-35" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> Path(tempfile.mkdtemp(prefix<span class="op">=</span><span class="st">"use_case_h_"</span>))</span>
+<span id="cb20-36"><a href="#cb20-36" aria-hidden="true" tabindex="-1"></a>teams, z_drive, project <span class="op">=</span> root <span class="op">/</span> <span class="st">"teams"</span>, root <span class="op">/</span> <span class="st">"z"</span>, root <span class="op">/</span> <span class="st">"project"</span></span>
+<span id="cb20-37"><a href="#cb20-37" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> d <span class="kw">in</span> (teams <span class="op">/</span> <span class="st">"raw"</span>, z_drive, project):</span>
+<span id="cb20-38"><a href="#cb20-38" aria-hidden="true" tabindex="-1"></a>    d.mkdir(parents<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb20-39"><a href="#cb20-39" aria-hidden="true" tabindex="-1"></a>site <span class="op">=</span> (fixtures <span class="op">/</span> <span class="st">"download"</span>).resolve().as_uri()</span>
+<span id="cb20-40"><a href="#cb20-40" aria-hidden="true" tabindex="-1"></a>_state.configure(</span>
+<span id="cb20-41"><a href="#cb20-41" aria-hidden="true" tabindex="-1"></a>    teamsFolder<span class="op">=</span><span class="bu">str</span>(teams), teamsFolderCanonical<span class="op">=</span><span class="bu">str</span>(teams),</span>
+<span id="cb20-42"><a href="#cb20-42" aria-hidden="true" tabindex="-1"></a>    teamsRawData<span class="op">=</span><span class="bu">str</span>(teams <span class="op">/</span> <span class="st">"raw"</span>), teamsRawDataCanonical<span class="op">=</span><span class="bu">str</span>(teams <span class="op">/</span> <span class="st">"raw"</span>),</span>
+<span id="cb20-43"><a href="#cb20-43" aria-hidden="true" tabindex="-1"></a>    dwZDrive<span class="op">=</span><span class="bu">str</span>(z_drive), dw_z_available<span class="op">=</span><span class="va">True</span>, dw_mode<span class="op">=</span><span class="st">"producer"</span>,</span>
+<span id="cb20-44"><a href="#cb20-44" aria-hidden="true" tabindex="-1"></a>    rootFolder<span class="op">=</span><span class="bu">str</span>(project), dw_records_dir<span class="op">=</span><span class="st">"records"</span>, dw_url_allowlist<span class="op">=</span>[<span class="st">"^file://"</span>])</span>
+<span id="cb20-45"><a href="#cb20-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-46"><a href="#cb20-46" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. One file: checked, saved as published, recorded</span></span>
+<span id="cb20-47"><a href="#cb20-47" aria-hidden="true" tabindex="-1"></a>first <span class="op">=</span> dw_download_raw(<span class="ss">f"</span><span class="sc">{</span>site<span class="sc">}</span><span class="ss">/population.csv.gz"</span>, <span class="st">"census/2024/population.csv.gz"</span>,</span>
+<span id="cb20-48"><a href="#cb20-48" aria-hidden="true" tabindex="-1"></a>                        vintage<span class="op">=</span><span class="st">"2024"</span>).iloc[<span class="dv">0</span>]</span>
+<span id="cb20-49"><a href="#cb20-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-50"><a href="#cb20-50" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. The files of the edition, from a list. The file that is already there</span></span>
+<span id="cb20-51"><a href="#cb20-51" aria-hidden="true" tabindex="-1"></a><span class="co">#    is found the same and kept; the manifest says what was done with each.</span></span>
+<span id="cb20-52"><a href="#cb20-52" aria-hidden="true" tabindex="-1"></a>edition <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb20-53"><a href="#cb20-53" aria-hidden="true" tabindex="-1"></a>    <span class="st">"key"</span>: [<span class="st">"population"</span>, <span class="st">"codes"</span>],</span>
+<span id="cb20-54"><a href="#cb20-54" aria-hidden="true" tabindex="-1"></a>    <span class="st">"url"</span>: [<span class="ss">f"</span><span class="sc">{</span>site<span class="sc">}</span><span class="ss">/population.csv.gz"</span>, <span class="ss">f"</span><span class="sc">{</span>site<span class="sc">}</span><span class="ss">/codes.zip"</span>],</span>
+<span id="cb20-55"><a href="#cb20-55" aria-hidden="true" tabindex="-1"></a>    <span class="st">"rel_path"</span>: [<span class="st">"census/2024/population.csv.gz"</span>, <span class="st">"census/2024/codes.zip"</span>]})</span>
+<span id="cb20-56"><a href="#cb20-56" aria-hidden="true" tabindex="-1"></a>got <span class="op">=</span> dw_download_files(edition, sector<span class="op">=</span><span class="st">"census"</span>, vintage<span class="op">=</span><span class="st">"2024"</span>)</span>
+<span id="cb20-57"><a href="#cb20-57" aria-hidden="true" tabindex="-1"></a>manifest <span class="op">=</span> json.loads(Path(got.attrs[<span class="st">"record"</span>]).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
+<span id="cb20-58"><a href="#cb20-58" aria-hidden="true" tabindex="-1"></a>saved <span class="op">=</span> teams <span class="op">/</span> <span class="st">"raw"</span> <span class="op">/</span> <span class="st">"census"</span> <span class="op">/</span> <span class="st">"2024"</span> <span class="op">/</span> <span class="st">"population.csv.gz"</span></span>
+<span id="cb20-59"><a href="#cb20-59" aria-hidden="true" tabindex="-1"></a>downloads <span class="op">=</span> <span class="bu">len</span>(dw_provenance_read(saved)[<span class="st">"metadata"</span>][<span class="st">"downloads"</span>])</span>
+<span id="cb20-60"><a href="#cb20-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-61"><a href="#cb20-61" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. The source corrects the population file. The download stops: nothing</span></span>
+<span id="cb20-62"><a href="#cb20-62" aria-hidden="true" tabindex="-1"></a><span class="co">#    is replaced until the producer has looked and names the file.</span></span>
+<span id="cb20-63"><a href="#cb20-63" aria-hidden="true" tabindex="-1"></a>edition.loc[<span class="dv">0</span>, <span class="st">"url"</span>] <span class="op">=</span> <span class="ss">f"</span><span class="sc">{</span>site<span class="sc">}</span><span class="ss">/population_corrected.csv.gz"</span></span>
+<span id="cb20-64"><a href="#cb20-64" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb20-65"><a href="#cb20-65" aria-hidden="true" tabindex="-1"></a>    dw_download_files(edition, sector<span class="op">=</span><span class="st">"census"</span>, vintage<span class="op">=</span><span class="st">"2024"</span>)</span>
+<span id="cb20-66"><a href="#cb20-66" aria-hidden="true" tabindex="-1"></a>    stopped <span class="op">=</span> <span class="va">False</span></span>
+<span id="cb20-67"><a href="#cb20-67" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">RuntimeError</span> <span class="im">as</span> e:</span>
+<span id="cb20-68"><a href="#cb20-68" aria-hidden="true" tabindex="-1"></a>    stopped <span class="op">=</span> <span class="st">"is different from the file already in"</span> <span class="kw">in</span> <span class="bu">str</span>(e)</span>
+<span id="cb20-69"><a href="#cb20-69" aria-hidden="true" tabindex="-1"></a>kept <span class="op">=</span> saved.read_bytes() <span class="op">==</span> (fixtures <span class="op">/</span> <span class="st">"download"</span> <span class="op">/</span> <span class="st">"population.csv.gz"</span>).read_bytes()</span>
+<span id="cb20-70"><a href="#cb20-70" aria-hidden="true" tabindex="-1"></a>again <span class="op">=</span> dw_download_files(edition, sector<span class="op">=</span><span class="st">"census"</span>, vintage<span class="op">=</span><span class="st">"2024"</span>, replace<span class="op">=</span>[<span class="st">"population"</span>])</span>
+<span id="cb20-71"><a href="#cb20-71" aria-hidden="true" tabindex="-1"></a>last <span class="op">=</span> dw_provenance_read(saved)[<span class="st">"metadata"</span>][<span class="st">"downloads"</span>].iloc[<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb20-72"><a href="#cb20-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-73"><a href="#cb20-73" aria-hidden="true" tabindex="-1"></a><span class="co"># 5. A reviewer checks the deposit against the source: the files go to the</span></span>
+<span id="cb20-74"><a href="#cb20-74" aria-hidden="true" tabindex="-1"></a><span class="co">#    reviewer's sandbox, never to the deposit, and each says whether it</span></span>
+<span id="cb20-75"><a href="#cb20-75" aria-hidden="true" tabindex="-1"></a><span class="co">#    equals the deposit's file.</span></span>
+<span id="cb20-76"><a href="#cb20-76" aria-hidden="true" tabindex="-1"></a>_state.configure(dw_mode<span class="op">=</span><span class="st">"reviewer"</span>, teamsRawData<span class="op">=</span><span class="bu">str</span>(root <span class="op">/</span> <span class="st">"sandbox"</span> <span class="op">/</span> <span class="st">"raw"</span>))</span>
+<span id="cb20-77"><a href="#cb20-77" aria-hidden="true" tabindex="-1"></a>check <span class="op">=</span> dw_download_files(edition, sector<span class="op">=</span><span class="st">"census"</span>, vintage<span class="op">=</span><span class="st">"2024"</span>)</span>
+<span id="cb20-78"><a href="#cb20-78" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-79"><a href="#cb20-79" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb20-80"><a href="#cb20-80" aria-hidden="true" tabindex="-1"></a>    <span class="st">"step"</span>: [<span class="st">"first_status"</span>, <span class="st">"list_status"</span>, <span class="st">"manifest_files"</span>, <span class="st">"z_copy"</span>, <span class="st">"downloads_recorded"</span>,</span>
+<span id="cb20-81"><a href="#cb20-81" aria-hidden="true" tabindex="-1"></a>             <span class="st">"corrected_stops"</span>, <span class="st">"file_kept"</span>, <span class="st">"replaced_status"</span>, <span class="st">"replaced_file_recorded"</span>,</span>
+<span id="cb20-82"><a href="#cb20-82" aria-hidden="true" tabindex="-1"></a>             <span class="st">"reviewer_status"</span>, <span class="st">"same_as_deposit"</span>, <span class="st">"manifests"</span>],</span>
+<span id="cb20-83"><a href="#cb20-83" aria-hidden="true" tabindex="-1"></a>    <span class="st">"value"</span>: [first[<span class="st">"status"</span>], <span class="st">","</span>.join(got[<span class="st">"status"</span>]), <span class="bu">len</span>(manifest[<span class="st">"files"</span>]),</span>
+<span id="cb20-84"><a href="#cb20-84" aria-hidden="true" tabindex="-1"></a>              <span class="bu">str</span>((z_drive <span class="op">/</span> <span class="st">"raw"</span> <span class="op">/</span> <span class="st">"census"</span> <span class="op">/</span> <span class="st">"2024"</span> <span class="op">/</span> <span class="st">"codes.zip"</span>).exists()).lower(),</span>
+<span id="cb20-85"><a href="#cb20-85" aria-hidden="true" tabindex="-1"></a>              downloads, <span class="bu">str</span>(stopped).lower(), <span class="bu">str</span>(kept).lower(), <span class="st">","</span>.join(again[<span class="st">"status"</span>]),</span>
+<span id="cb20-86"><a href="#cb20-86" aria-hidden="true" tabindex="-1"></a>              <span class="bu">str</span>(last[<span class="st">"replaced_sha256"</span>] <span class="op">==</span> first[<span class="st">"sha256"</span>]).lower(),</span>
+<span id="cb20-87"><a href="#cb20-87" aria-hidden="true" tabindex="-1"></a>              <span class="st">","</span>.join(check[<span class="st">"status"</span>]),</span>
+<span id="cb20-88"><a href="#cb20-88" aria-hidden="true" tabindex="-1"></a>              <span class="st">","</span>.join(<span class="bu">str</span>(<span class="bu">bool</span>(x)).lower() <span class="cf">for</span> x <span class="kw">in</span> check[<span class="st">"same_as_deposit"</span>]),</span>
+<span id="cb20-89"><a href="#cb20-89" aria-hidden="true" tabindex="-1"></a>              <span class="bu">len</span>(<span class="bu">list</span>((project <span class="op">/</span> <span class="st">"records"</span> <span class="op">/</span> <span class="st">"census"</span> <span class="op">/</span> <span class="st">"runs"</span>).iterdir()))]})</span>
+<span id="cb20-90"><a href="#cb20-90" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(result.to_string(index<span class="op">=</span><span class="va">False</span>))</span>
+<span id="cb20-91"><a href="#cb20-91" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> os.environ.get(<span class="st">"CSO_EXAMPLE_RESULT"</span>):</span>
+<span id="cb20-92"><a href="#cb20-92" aria-hidden="true" tabindex="-1"></a>    result.to_csv(os.environ[<span class="st">"CSO_EXAMPLE_RESULT"</span>], index<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+<div id="tabset-8-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-8-3-tab">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>examples/h-download-source-files/stata.do</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21" data-filename="examples/h-download-source-files/stata.do"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>* Use <span class="kw">case</span> H: bring <span class="kw">in</span> the files a source publishes.</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>*</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>* A source publishes its files <span class="fu">at</span> web addresses. A producer downloads one,</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>* then the whole <span class="ot">list</span> <span class="kw">of</span> an edition: each file is checked before it is</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>* saved under the raw <span class="kw">data</span> folder, with a record <span class="kw">of</span> the download beside it</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>* and a copy <span class="kw">on</span> Z:, and the <span class="ot">list</span> leaves a manifest beside the records <span class="kw">of</span></span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>* the runs. Later the source corrects a file: the download stops, because</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>* a file that is there is never replaced unless asked, and goes through</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>* once the producer names the file. Last, a reviewer downloads the same</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>* <span class="ot">list</span> into a sandbox, to check that the deposit still holds what the</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>* source publishes.</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>*</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>* This twin reports the steps the commands <span class="fu">return</span>; it does <span class="kw">not</span> open the</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>* manifest <span class="kw">or</span> the records, which R and Python read back.</span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>*</span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a>* The <span class="st">"site"</span> is a folder <span class="kw">of</span> made-up files read through file:<span class="co">// addresses,</span></span>
+<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a>* and every root is <span class="kw">in</span> a temporary folder, so the <span class="kw">do</span>-file runs offline</span>
+<span id="cb21-18"><a href="#cb21-18" aria-hidden="true" tabindex="-1"></a>* anywhere. It needs Stata 17 <span class="kw">or</span> later: the download commands check a file</span>
+<span id="cb21-19"><a href="#cb21-19" aria-hidden="true" tabindex="-1"></a>* with Java. Run it from the repository root:</span>
+<span id="cb21-20"><a href="#cb21-20" aria-hidden="true" tabindex="-1"></a>*     <span class="kw">do</span> examples/<span class="kw">h</span>-download-source-files/stata.<span class="kw">do</span></span>
+<span id="cb21-21"><a href="#cb21-21" aria-hidden="true" tabindex="-1"></a>* Twins: <span class="fu">r</span>.R and python.py <span class="kw">in</span> <span class="kw">this</span> folder.</span>
+<span id="cb21-22"><a href="#cb21-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-23"><a href="#cb21-23" aria-hidden="true" tabindex="-1"></a><span class="kw">version</span> 16</span>
+<span id="cb21-24"><a href="#cb21-24" aria-hidden="true" tabindex="-1"></a><span class="kw">clear</span> <span class="ot">all</span></span>
+<span id="cb21-25"><a href="#cb21-25" aria-hidden="true" tabindex="-1"></a><span class="kw">adopath</span> ++ <span class="st">"`c(pwd)'/stata/src"</span></span>
+<span id="cb21-26"><a href="#cb21-26" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> c(stata_version) &lt; 17 {</span>
+<span id="cb21-27"><a href="#cb21-27" aria-hidden="true" tabindex="-1"></a>    <span class="kw">display</span> <span class="kw">as</span> <span class="bn">text</span> <span class="st">"This use case needs Stata 17 or later; nothing was run."</span></span>
+<span id="cb21-28"><a href="#cb21-28" aria-hidden="true" tabindex="-1"></a>    <span class="kw">exit</span></span>
+<span id="cb21-29"><a href="#cb21-29" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb21-30"><a href="#cb21-30" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> fixtures : env CSO_FIXTURES</span>
+<span id="cb21-31"><a href="#cb21-31" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="st">"`fixtures'"</span> == <span class="st">""</span> <span class="kw">local</span> fixtures <span class="st">"conformance/fixtures"</span></span>
+<span id="cb21-32"><a href="#cb21-32" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> fixtures = <span class="fu">subinstr</span>(<span class="st">"`fixtures'"</span>, <span class="st">"</span><span class="ch">\"</span><span class="st">, "</span>/<span class="st">", .)</span></span>
+<span id="cb21-33"><a href="#cb21-33" aria-hidden="true" tabindex="-1"></a><span class="st">if !regexm("</span><span class="ot">`fixtures'</span><span class="st">", "</span>^(/|[A-Za-z]:)<span class="st">") local fixtures = subinstr(c(pwd), "</span>\<span class="st">", "</span>/<span class="st">", .) + "</span>/<span class="ot">`fixtures'</span><span class="st">"</span></span>
+<span id="cb21-34"><a href="#cb21-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-35"><a href="#cb21-35" aria-hidden="true" tabindex="-1"></a><span class="st">* 1. The session: a producer, with every root in a temporary folder. The</span></span>
+<span id="cb21-36"><a href="#cb21-36" aria-hidden="true" tabindex="-1"></a><span class="st">*    profile lists the sites downloads may come from, and says where the</span></span>
+<span id="cb21-37"><a href="#cb21-37" aria-hidden="true" tabindex="-1"></a><span class="st">*    records of the runs are kept.</span></span>
+<span id="cb21-38"><a href="#cb21-38" aria-hidden="true" tabindex="-1"></a><span class="st">local root = subinstr(c(tmpdir), "</span>\<span class="st">", "</span>/<span class="st">", .)</span></span>
+<span id="cb21-39"><a href="#cb21-39" aria-hidden="true" tabindex="-1"></a><span class="st">local stamp = string(clock("</span><span class="ot">`c(current_date)'</span> <span class="ot">`c(current_time)'</span><span class="st">", "</span>DMYhms<span class="st">"), "</span>%15.0f<span class="st">")</span></span>
+<span id="cb21-40"><a href="#cb21-40" aria-hidden="true" tabindex="-1"></a><span class="st">local root = regexr("</span><span class="ot">`root'</span><span class="st">", "</span>/$<span class="st">", "") + "</span>/use_case_h_<span class="ot">`stamp'</span><span class="st">"</span></span>
+<span id="cb21-41"><a href="#cb21-41" aria-hidden="true" tabindex="-1"></a><span class="st">mkdir "</span><span class="ot">`root'</span><span class="st">"</span></span>
+<span id="cb21-42"><a href="#cb21-42" aria-hidden="true" tabindex="-1"></a><span class="st">foreach f in teams teams/raw z project sandbox sandbox/raw {</span></span>
+<span id="cb21-43"><a href="#cb21-43" aria-hidden="true" tabindex="-1"></a><span class="st">    mkdir "</span><span class="ot">`root'</span>/<span class="ot">`f'</span><span class="st">"</span></span>
+<span id="cb21-44"><a href="#cb21-44" aria-hidden="true" tabindex="-1"></a><span class="st">}</span></span>
+<span id="cb21-45"><a href="#cb21-45" aria-hidden="true" tabindex="-1"></a><span class="st">global dw_verbose "</span>0<span class="st">"</span></span>
+<span id="cb21-46"><a href="#cb21-46" aria-hidden="true" tabindex="-1"></a><span class="st">global dw_mode "</span>producer<span class="st">"</span></span>
+<span id="cb21-47"><a href="#cb21-47" aria-hidden="true" tabindex="-1"></a><span class="st">global teamsFolder "</span><span class="ot">`root'</span>/teams<span class="st">"</span></span>
+<span id="cb21-48"><a href="#cb21-48" aria-hidden="true" tabindex="-1"></a><span class="st">global teamsFolderCanonical "</span><span class="ot">`root'</span>/teams<span class="st">"</span></span>
+<span id="cb21-49"><a href="#cb21-49" aria-hidden="true" tabindex="-1"></a><span class="st">global teamsRawData "</span><span class="ot">`root'</span>/teams/raw<span class="st">"</span></span>
+<span id="cb21-50"><a href="#cb21-50" aria-hidden="true" tabindex="-1"></a><span class="st">global teamsRawDataCanonical "</span><span class="ot">`root'</span>/teams/raw<span class="st">"</span></span>
+<span id="cb21-51"><a href="#cb21-51" aria-hidden="true" tabindex="-1"></a><span class="st">global dwZDrive "</span><span class="ot">`root'</span>/z<span class="st">"</span></span>
+<span id="cb21-52"><a href="#cb21-52" aria-hidden="true" tabindex="-1"></a><span class="st">global dw_z_available "</span>1<span class="st">"</span></span>
+<span id="cb21-53"><a href="#cb21-53" aria-hidden="true" tabindex="-1"></a><span class="st">global projectFolder "</span><span class="ot">`root'</span>/project<span class="st">"</span></span>
+<span id="cb21-54"><a href="#cb21-54" aria-hidden="true" tabindex="-1"></a><span class="st">global dw_records_dir "</span>records<span class="st">"</span></span>
+<span id="cb21-55"><a href="#cb21-55" aria-hidden="true" tabindex="-1"></a><span class="st">global dw_url_allowlist `""^file://""'</span></span>
+<span id="cb21-56"><a href="#cb21-56" aria-hidden="true" tabindex="-1"></a><span class="st">local site = "</span>file:<span class="co">//" + cond(substr("`fixtures'", 1, 1) == "/", "", "/") + "`fixtures'/download"</span></span>
+<span id="cb21-57"><a href="#cb21-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-58"><a href="#cb21-58" aria-hidden="true" tabindex="-1"></a>* 2. One file: checked, saved <span class="kw">as</span> published, recorded</span>
+<span id="cb21-59"><a href="#cb21-59" aria-hidden="true" tabindex="-1"></a>dw_download_raw <span class="st">"`site'/population.csv.gz"</span>, to(<span class="st">"census/2024/population.csv.gz"</span>) vintage(2024)</span>
+<span id="cb21-60"><a href="#cb21-60" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> first_status <span class="st">"`r(status)'"</span></span>
+<span id="cb21-61"><a href="#cb21-61" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-62"><a href="#cb21-62" aria-hidden="true" tabindex="-1"></a>* 3. The files <span class="kw">of</span> the edition, from a <span class="ot">list</span>. The file that is already there</span>
+<span id="cb21-63"><a href="#cb21-63" aria-hidden="true" tabindex="-1"></a>*    is found the same and kept.</span>
+<span id="cb21-64"><a href="#cb21-64" aria-hidden="true" tabindex="-1"></a><span class="kw">tempname</span> fh</span>
+<span id="cb21-65"><a href="#cb21-65" aria-hidden="true" tabindex="-1"></a>file open <span class="ot">`fh'</span> <span class="kw">using</span> <span class="st">"`root'/census_2024.csv"</span>, write <span class="bn">text</span> <span class="kw">replace</span></span>
+<span id="cb21-66"><a href="#cb21-66" aria-hidden="true" tabindex="-1"></a>file write <span class="ot">`fh'</span> <span class="st">"key,url,rel_path"</span> <span class="dt">_n</span></span>
+<span id="cb21-67"><a href="#cb21-67" aria-hidden="true" tabindex="-1"></a>file write <span class="ot">`fh'</span> <span class="st">"population,`site'/population.csv.gz,census/2024/population.csv.gz"</span> <span class="dt">_n</span></span>
+<span id="cb21-68"><a href="#cb21-68" aria-hidden="true" tabindex="-1"></a>file write <span class="ot">`fh'</span> <span class="st">"codes,`site'/codes.zip,census/2024/codes.zip"</span> <span class="dt">_n</span></span>
+<span id="cb21-69"><a href="#cb21-69" aria-hidden="true" tabindex="-1"></a>file <span class="kw">close</span> <span class="ot">`fh'</span></span>
+<span id="cb21-70"><a href="#cb21-70" aria-hidden="true" tabindex="-1"></a>dw_download_files <span class="kw">using</span> <span class="st">"`root'/census_2024.csv"</span>, sector(census) vintage(2024)</span>
+<span id="cb21-71"><a href="#cb21-71" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> list_status = <span class="fu">subinstr</span>(<span class="st">"`r(status)'"</span>, <span class="st">" "</span>, <span class="st">","</span>, .)</span>
+<span id="cb21-72"><a href="#cb21-72" aria-hidden="true" tabindex="-1"></a><span class="kw">capture</span> <span class="kw">confirm</span> file <span class="st">"$dwZDrive/raw/census/2024/codes.zip"</span></span>
+<span id="cb21-73"><a href="#cb21-73" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> z_copy = <span class="fu">cond</span>(<span class="dt">_rc</span> == 0, <span class="st">"true"</span>, <span class="st">"false"</span>)</span>
+<span id="cb21-74"><a href="#cb21-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-75"><a href="#cb21-75" aria-hidden="true" tabindex="-1"></a>* 4. The source corrects the population file. The download stops: nothing</span>
+<span id="cb21-76"><a href="#cb21-76" aria-hidden="true" tabindex="-1"></a>*    is replaced <span class="kw">until</span> the producer has looked and names the file.</span>
+<span id="cb21-77"><a href="#cb21-77" aria-hidden="true" tabindex="-1"></a>file open <span class="ot">`fh'</span> <span class="kw">using</span> <span class="st">"`root'/census_2024.csv"</span>, write <span class="bn">text</span> <span class="kw">replace</span></span>
+<span id="cb21-78"><a href="#cb21-78" aria-hidden="true" tabindex="-1"></a>file write <span class="ot">`fh'</span> <span class="st">"key,url,rel_path"</span> <span class="dt">_n</span></span>
+<span id="cb21-79"><a href="#cb21-79" aria-hidden="true" tabindex="-1"></a>file write <span class="ot">`fh'</span> <span class="st">"population,`site'/population_corrected.csv.gz,census/2024/population.csv.gz"</span> <span class="dt">_n</span></span>
+<span id="cb21-80"><a href="#cb21-80" aria-hidden="true" tabindex="-1"></a>file write <span class="ot">`fh'</span> <span class="st">"codes,`site'/codes.zip,census/2024/codes.zip"</span> <span class="dt">_n</span></span>
+<span id="cb21-81"><a href="#cb21-81" aria-hidden="true" tabindex="-1"></a>file <span class="kw">close</span> <span class="ot">`fh'</span></span>
+<span id="cb21-82"><a href="#cb21-82" aria-hidden="true" tabindex="-1"></a><span class="kw">capture</span> <span class="kw">noisily</span> dw_download_files <span class="kw">using</span> <span class="st">"`root'/census_2024.csv"</span>, sector(census) vintage(2024)</span>
+<span id="cb21-83"><a href="#cb21-83" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> corrected_stops = <span class="fu">cond</span>(<span class="dt">_rc</span> == 459, <span class="st">"true"</span>, <span class="st">"false"</span>)</span>
+<span id="cb21-84"><a href="#cb21-84" aria-hidden="true" tabindex="-1"></a><span class="kw">quietly</span> <span class="dv">checksum</span> <span class="st">"$teamsRawData/census/2024/population.csv.gz"</span></span>
+<span id="cb21-85"><a href="#cb21-85" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> now = <span class="fu">r</span>(<span class="dv">checksum</span>)</span>
+<span id="cb21-86"><a href="#cb21-86" aria-hidden="true" tabindex="-1"></a><span class="kw">quietly</span> <span class="dv">checksum</span> <span class="st">"`fixtures'/download/population.csv.gz"</span></span>
+<span id="cb21-87"><a href="#cb21-87" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> file_kept = <span class="fu">cond</span>(<span class="ot">`now'</span> == <span class="fu">r</span>(<span class="dv">checksum</span>), <span class="st">"true"</span>, <span class="st">"false"</span>)</span>
+<span id="cb21-88"><a href="#cb21-88" aria-hidden="true" tabindex="-1"></a>dw_download_files <span class="kw">using</span> <span class="st">"`root'/census_2024.csv"</span>, sector(census) vintage(2024) <span class="kw">replace</span>(population)</span>
+<span id="cb21-89"><a href="#cb21-89" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> replaced_status = <span class="fu">subinstr</span>(<span class="st">"`r(status)'"</span>, <span class="st">" "</span>, <span class="st">","</span>, .)</span>
+<span id="cb21-90"><a href="#cb21-90" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-91"><a href="#cb21-91" aria-hidden="true" tabindex="-1"></a>* 5. A reviewer checks the deposit against the source: the files go to the</span>
+<span id="cb21-92"><a href="#cb21-92" aria-hidden="true" tabindex="-1"></a>*    reviewer's sandbox, never to the deposit, and each says whether it</span>
+<span id="cb21-93"><a href="#cb21-93" aria-hidden="true" tabindex="-1"></a>*    equals the deposit's file.</span>
+<span id="cb21-94"><a href="#cb21-94" aria-hidden="true" tabindex="-1"></a><span class="kw">global</span> dw_mode <span class="st">"reviewer"</span></span>
+<span id="cb21-95"><a href="#cb21-95" aria-hidden="true" tabindex="-1"></a><span class="kw">global</span> teamsRawData <span class="st">"`root'/sandbox/raw"</span></span>
+<span id="cb21-96"><a href="#cb21-96" aria-hidden="true" tabindex="-1"></a><span class="kw">capture</span> frame <span class="kw">drop</span> check</span>
+<span id="cb21-97"><a href="#cb21-97" aria-hidden="true" tabindex="-1"></a>dw_download_files <span class="kw">using</span> <span class="st">"`root'/census_2024.csv"</span>, sector(census) vintage(2024) frame(check)</span>
+<span id="cb21-98"><a href="#cb21-98" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> reviewer_status = <span class="fu">subinstr</span>(<span class="st">"`r(status)'"</span>, <span class="st">" "</span>, <span class="st">","</span>, .)</span>
+<span id="cb21-99"><a href="#cb21-99" aria-hidden="true" tabindex="-1"></a>frame check: <span class="kw">local</span> same_as_deposit = <span class="fu">cond</span>(same_as_deposit[1] == 1, <span class="st">"true"</span>, <span class="st">"false"</span>) + <span class="st">","</span> + <span class="fu">cond</span>(same_as_deposit[2] == 1, <span class="st">"true"</span>, <span class="st">"false"</span>)</span>
+<span id="cb21-100"><a href="#cb21-100" aria-hidden="true" tabindex="-1"></a>frame <span class="kw">drop</span> check</span>
+<span id="cb21-101"><a href="#cb21-101" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> runs : <span class="ot">dir</span> <span class="st">"$projectFolder/records/census/runs"</span> dirs <span class="st">"*"</span></span>
+<span id="cb21-102"><a href="#cb21-102" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> manifests : <span class="fu">word</span> <span class="fu">count</span> <span class="ot">`runs'</span></span>
+<span id="cb21-103"><a href="#cb21-103" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-104"><a href="#cb21-104" aria-hidden="true" tabindex="-1"></a>* The result, <span class="kw">as</span> the R and Python twins write it (the steps Stata has)</span>
+<span id="cb21-105"><a href="#cb21-105" aria-hidden="true" tabindex="-1"></a>* The <span class="kw">test</span> suite names the file <span class="kw">in</span> <span class="ot">$cso_example_result</span> (Stata cannot <span class="kw">set</span></span>
+<span id="cb21-106"><a href="#cb21-106" aria-hidden="true" tabindex="-1"></a>* an <span class="ot">environment</span> <span class="kw">variable</span> <span class="kw">for</span> itself); a shell can <span class="kw">use</span> CSO_EXAMPLE_RESULT.</span>
+<span id="cb21-107"><a href="#cb21-107" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> out <span class="st">"$cso_example_result"</span></span>
+<span id="cb21-108"><a href="#cb21-108" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="st">"`out'"</span> == <span class="st">""</span> <span class="kw">local</span> out : env CSO_EXAMPLE_RESULT</span>
+<span id="cb21-109"><a href="#cb21-109" aria-hidden="true" tabindex="-1"></a><span class="kw">local</span> steps first_status list_status z_copy corrected_stops file_kept replaced_status reviewer_status same_as_deposit manifests</span>
+<span id="cb21-110"><a href="#cb21-110" aria-hidden="true" tabindex="-1"></a><span class="kw">foreach</span> <span class="fu">s</span> <span class="kw">of</span> <span class="kw">local</span> steps {</span>
+<span id="cb21-111"><a href="#cb21-111" aria-hidden="true" tabindex="-1"></a>    <span class="kw">display</span> <span class="kw">as</span> result <span class="st">"`s': ``s''"</span></span>
+<span id="cb21-112"><a href="#cb21-112" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb21-113"><a href="#cb21-113" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="st">"`out'"</span> != <span class="st">""</span> {</span>
+<span id="cb21-114"><a href="#cb21-114" aria-hidden="true" tabindex="-1"></a>    file open <span class="ot">`fh'</span> <span class="kw">using</span> <span class="st">"`out'"</span>, write <span class="bn">text</span> <span class="kw">replace</span></span>
+<span id="cb21-115"><a href="#cb21-115" aria-hidden="true" tabindex="-1"></a>    file write <span class="ot">`fh'</span> <span class="st">`""step"</span>,<span class="st">"value""' _n</span></span>
+<span id="cb21-116"><a href="#cb21-116" aria-hidden="true" tabindex="-1"></a><span class="st">    foreach s of local steps {</span></span>
+<span id="cb21-117"><a href="#cb21-117" aria-hidden="true" tabindex="-1"></a><span class="st">        file write `fh' `""`s'"</span>,<span class="st">"``s''""' _n</span></span>
+<span id="cb21-118"><a href="#cb21-118" aria-hidden="true" tabindex="-1"></a><span class="st">    }</span></span>
+<span id="cb21-119"><a href="#cb21-119" aria-hidden="true" tabindex="-1"></a><span class="st">    file close `fh'</span></span>
+<span id="cb21-120"><a href="#cb21-120" aria-hidden="true" tabindex="-1"></a><span class="st">}</span></span>
+<span id="cb21-121"><a href="#cb21-121" aria-hidden="true" tabindex="-1"></a><span class="st">foreach g in dw_verbose dw_mode teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical ///</span></span>
+<span id="cb21-122"><a href="#cb21-122" aria-hidden="true" tabindex="-1"></a><span class="st">    dwZDrive dw_z_available projectFolder dw_records_dir dw_url_allowlist {</span></span>
+<span id="cb21-123"><a href="#cb21-123" aria-hidden="true" tabindex="-1"></a><span class="st">    global `g' ""</span></span>
+<span id="cb21-124"><a href="#cb21-124" aria-hidden="true" tabindex="-1"></a><span class="st">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</div>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>Result</th>
+<th>Stata</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>first_status</code></td>
+<td>new</td>
+<td>yes</td>
+</tr>
+<tr class="even">
+<td><code>list_status</code></td>
+<td>same,new</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td><code>manifest_files</code></td>
+<td>2</td>
+<td></td>
+</tr>
+<tr class="even">
+<td><code>z_copy</code></td>
+<td>true</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td><code>downloads_recorded</code></td>
+<td>2</td>
+<td></td>
+</tr>
+<tr class="even">
+<td><code>corrected_stops</code></td>
+<td>true</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td><code>file_kept</code></td>
+<td>true</td>
+<td>yes</td>
+</tr>
+<tr class="even">
+<td><code>replaced_status</code></td>
+<td>replaced,same</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td><code>replaced_file_recorded</code></td>
+<td>true</td>
+<td></td>
+</tr>
+<tr class="even">
+<td><code>reviewer_status</code></td>
+<td>new,new</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td><code>same_as_deposit</code></td>
+<td>true,true</td>
+<td>yes</td>
+</tr>
+<tr class="even">
+<td><code>manifests</code></td>
+<td>4</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<p>The result every version gives, from <code>examples/h-download-source-files/expected.csv</code>; the Stata version reports the steps marked.</p>
 
 
 </section>

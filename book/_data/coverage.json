@@ -22,6 +22,8 @@
         "dw_stage",
         "dw_fetch_inputs",
         "dw_check_deposit",
+        "dw_download_raw",
+        "dw_download_files",
         "dw_provenance_read",
         "dw_provenance_diff",
         "dw_collaboration",
@@ -61,8 +63,7 @@
         "dw_nestweight",
         "dw_pop",
         "dw_groupings",
-        "dw_aggregate_groupings",
-        "dw_regions"
+        "dw_aggregate_groupings"
       ],
       "chapter": "33-aggregation"
     },
@@ -123,17 +124,17 @@
     },
     "dw_run": {
       "python": "Planned (#462): after the DW-Production pilot",
-      "stata": "Planned (#462): after Python",
+      "stata": "Yes: steps are do-files; it does not read the indicator register, and a step cannot log an output or a comparison of its own (`help dw_run`, Differences from R)",
       "chapter": "running-the-pipeline"
     },
     "dw_run_indicators": {
       "python": "Planned (#462): after the DW-Production pilot",
-      "stata": "Planned (#462): after Python",
+      "stata": "Yes: the codes in `r(indicators)`, empty for every code",
       "chapter": "running-the-pipeline"
     },
     "dw_run_scope": {
       "python": "Planned (#462): after the DW-Production pilot",
-      "stata": "Planned (#462): after Python",
+      "stata": "Yes: in `r(sector)`, `r(domain)` and `r(indicator)`",
       "chapter": "running-the-pipeline"
     },
     "dw_indicator_register": {
@@ -157,6 +158,12 @@
     },
     "dw_check_deposit": {
       "stata": "Yes: the report in `r()` and, with `frame()`, a frame"
+    },
+    "dw_download_raw": {
+      "stata": "Yes: `dw_download_raw \"address\", to(path)`, the result in `r()`; needs Stata 17 or later (Java) and stops in Stata 16"
+    },
+    "dw_download_files": {
+      "stata": "Yes: the list from a CSV file (`using`) or the data in memory; the statuses in `r()` and, with `frame()`, a frame; the same `download.json`"
     },
     "dw_provenance_read": {
       "stata": "Yes: `dw_provenance_read \"path\"` returns the sidecar in `r()`; `saving()` keeps a copy for the next comparison"
@@ -237,10 +244,6 @@
     },
     "dw_aggregate_groupings": {
       "stata": "Yes (`weight(population)` reads the cached World Bank population with `dw_pop`)"
-    },
-    "dw_regions": {
-      "python": "No (deprecated name of dw_aggregate_groupings, kept in R only)",
-      "stata": "No (deprecated name of dw_aggregate_groupings, kept in R only)"
     },
     "cso_toolkit_check": {
       "stata": "Yes: `cso_toolkit_check [tag]` returns the versions and `r(behind_target)` in `r()`; `noquiet` prints the box"

@@ -6,6 +6,444 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.20.0 (2026-12-28)
+
+The breaking clean-up. The old names of the functions renamed in
+v0.16.0 stop, in R and Python: rename the calls before you update.
+`cso_toolkit_update()` and `cso_toolkit_check()` list them for you.
+Three rules are now the same in R, Python and Stata: a cell of
+whitespace only reads as missing, `dw_compare()` folds strings one way,
+and only a missing reference file is a first deposit. The release also
+adds the records of a run: `dw_run()` keeps each run's log, summary,
+comparison reports and review files in a folder of its own (R), a
+reviewer's `dw_save()` checks the file it wrote against the deposit and
+writes the verdict, and `dw_compare()` writes a detailed report of the
+differences. `dw_download_raw()` and `dw_download_files()` save source
+files as published, `dw_apply_time_window()` takes `by`, and Stata has
+its own `dw_run`. R's `dw_aggregate_data_v2()` is faster when there are
+many groups, with the same results. Two changes planned for this
+release are not in it and move to a later one: the open formats for the
+API caches (#307) and the recorded identity that a project can set
+(#261).
+
+### Migration notes
+
+- **The old names of renamed functions now stop** (R, Python; #363).
+  The fourteen names renamed in v0.16.0, and `dw_regions()`, which R
+  renamed `dw_aggregate_groupings()` in v0.15.0, were removed. In R each
+  old name is still exported, but calling it stops with an error of
+  class `defunctError` whose message names the function to call. In
+  Python the old names are no longer in `cso_toolkit`; using one, as
+  `cso_toolkit.aggregate_data_v2` or in
+  `from cso_toolkit import aggregate_data_v2`, raises
+  `RemovedNameError`, a kind of `ImportError`, with the same message.
+  Rename each call; the new name takes the same arguments, except that
+  `dw_aggregate_groupings()` takes `groupings` where `dw_regions()` took
+  `taxonomy`.
+
+  | Old name | New name |
+  |---|---|
+  | `aggregate_data()` | `dw_aggregate_data()` |
+  | `aggregate_data_v2()` | `dw_aggregate_data_v2()` |
+  | `apply_time_window()` | `dw_apply_time_window()` |
+  | `generate_agg_footnote()` | `dw_generate_agg_footnote()` |
+  | `generate_markdown_report()` | `dw_generate_markdown_report()` |
+  | `process_all_csv_files()` | `dw_process_all_csv_files()` |
+  | `create_sector_script()` | `dw_create_sector_script()` |
+  | `test_scripts()` | `dw_test_scripts()` |
+  | `create_profile()` | `dw_profile_create()` |
+  | `dw_create_profile()` | `dw_profile_create()` |
+  | `review_profile()` | `dw_profile_review()` |
+  | `dw_review_profile()` | `dw_profile_review()` |
+  | `dw_read_provenance()` | `dw_provenance_read()` |
+  | `dw_diff_profile()` | `dw_profile_diff()` |
+  | `dw_regions()` | `dw_aggregate_groupings()` |
+
+  In Python, `hasattr(cso_toolkit, name)` now raises that error for ten
+  of the old names, where it returned `True`. The other four are also
+  the names of modules (`aggregate_data`, `create_sector_script`,
+  `generate_markdown_report` and `test_scripts`): `hasattr` still
+  returns `True` and importing the module still works, but calling it
+  raises the error. Stata never had the old names. To find your calls,
+  run `cso_toolkit_update("v0.20.0", dry_run = TRUE)` or
+  `cso_toolkit_check(quiet = FALSE)`: both list them, with file and line
+  (see Added).
+- **A reference file that cannot be read now stops `dw_compare()`**
+  (#320). Code that passed a path to a deposit that is damaged, empty
+  (zero bytes) or a folder used to get a first-deposit warning and every
+  current row reported as added; it now gets an error. A missing file is
+  still a first deposit. `dw_log_compare()` does not stop: it records
+  the comparison as one that could not be made, as before for a missing
+  deposit.
+- **Comparisons can change verdict** (#320). `"nan"` and `"None"` are
+  text in Python's `dw_compare()`, as in R and Stata, so a value that
+  changed from a blank to `"None"` is now a change. A value that differs
+  only by a no-break space or another Unicode space is now the same in
+  R, as in Python and Stata.
+- **Cells of whitespace only now read as missing** (#320). A column
+  that held such cells as text holds missing values instead, and a
+  number column that `dw_use()` read as text because of one is now a
+  number column. Code that tested for `" "` should test for missing.
+- **`dw_apply_time_window()` warns when one row per country may drop
+  another series** (R, Python, Stata; #456). A table that holds more
+  than one `INDICATOR` for a country, or a kept country with more than
+  one row in its latest year, now gives a warning; the result is as
+  before. Pass the columns that tell the series apart in `by` (below).
+
+### Added
+
+- **`dw_download_raw()` and `dw_download_files()`: source files, as
+  published** (R, Python, Stata). `dw_download_raw()` saves a file that a
+  source publishes at a web address under the raw data folder, unchanged.
+  The download is checked before it is saved: its size and checksum when
+  the server gives them, and its content (a gzip file must read to its
+  end, a zip or Excel file must list its contents), so only `.gz`, `.zip`
+  and `.xlsx` files are downloaded. A file that is already there with the
+  same content is kept; a different one stops the call unless `replace`
+  is given. The record beside the file has `dw_save`'s fields, so
+  `dw_provenance_read()` reads it, and keeps every completed download:
+  when, by whom, the checksum, the date of the file on the server, and
+  the checksum of a file that was replaced. The address must match
+  `dw_url_allowlist`. A producer's file is saved in the deposit and
+  copied to Z:; a reviewer's goes to the sandbox, never to the deposit,
+  and the result says whether it equals the deposit's file.
+  `dw_download_files()` does the same for a list (`key`, `url`,
+  `rel_path`): a file that fails does not stop the others, and with
+  `dw_records_dir` set the download leaves a manifest, `download.json`,
+  in a folder of its own beside the folders of the runs, copied add-only
+  to the shared stores for a producer. The functions are called by hand
+  when there is a new edition, never from a pipeline run. In Stata they
+  need version 17 or later (they use Java) and stop in Stata 16. New:
+  the parity case `download_raw`, the worked example
+  `examples/h-download-source-files/` in the three languages, and the
+  Stata suite `test_dw_download.do`.
+- **`dw_run` in Stata** (Stata; #462). Stata has its own `dw_run`,
+  `dw_run_indicators` and `dw_run_scope`, written in Stata and Mata, with
+  no other package. `dw_run` reads the run plan R reads (`run_plan.yml`),
+  takes the same selections (`sector()`, `domain()`, `indicator()`),
+  runs the steps in the same order, compares the outputs the plan lists
+  with `dw_compare`, and ends with the same verdict per node and for the
+  run (`clean`, `differs`, `unverified`, `errors`), returned in
+  `r(verdict)` with every step and node. `action(plan)` lists the steps
+  and runs nothing; `action(load)` reads the deposited outputs with
+  `dw_use`. The log has R's lines, and with `$dw_records_dir` set each
+  run keeps R's run folder (`log.txt`, `compare/`, `records/`,
+  `run.json` with the same keys, order and formats), copied add-only to
+  the shared stores. A plan's problems and a selection it cannot serve
+  stop the call before a step runs, in the `[cso_toolkit.dw_run]`
+  envelope. From the review of #579 (#581): `steps: []`, `setup: []` and
+  `finish: []` are refused, as in R; a `value_cols` or
+  `numeric_value_cols` column that one of the two files lacks is left out
+  and the rest compared, as in R, where it made the node unverified;
+  `action(load)` of several files keeps the plan's order; the plan's
+  reader refuses a flow list with an empty item (`[a, , b]`), as R's
+  does, and says when a value is on the line below its key; and without
+  a UTC clock, `run.json` gives the local time without the `Z` of UTC.
+  What differs from R is under "Differences from R" in
+  `help dw_run`: a step is a do-file (an R script of a selected node is
+  refused, and R refuses a plan that lists a do-file, so a plan serves
+  one language); the indicator register is not read, so a code that a
+  node's shared steps make needs `sector()`, and `strict` has no effect;
+  there is no `quit_on_failure` (a batch Stata exits 0: read
+  `r(verdict)`), no `dw_log_output` and no `dw_log_compare` (a node's
+  outputs are those its plan entries list); and a `dw_run` inside a step
+  is refused. The parity case `run_plan_levels` now runs in R and Stata.
+  Tests: `stata/tests/test_dw_run.do`.
+- **The Stata suites have one entry point and a history** (Stata). From
+  the repository root, `do stata/qa/run_tests.do` runs every
+  `stata/tests/test_*.do`, each in a batch Stata of its own, and ends
+  with `GATE GREEN` or `GATE RED`; with a suite's name it runs that one,
+  with a family's code (`ERR`, `DET`, ...) the suites that hold checks
+  of that family, and with `LIST` it prints the suites, what each asks
+  and its checks. Every check of a suite now has a name, `FAMILY-NN`, on
+  a comment line that says what it asks; the families are the typology
+  of the author's other Stata packages (`stata/qa/TESTING_GUIDE.md`). A
+  suite with no name, a name twice or an unknown family stops the run,
+  and a failed suite is reported with the last name it reached. From the
+  review of #576 (#581), so do the numbers of a family not running from
+  01 in file order (a skipped number must be in the guide's table of
+  retired names), a retired name used again, and a last line of code
+  other than `global cert_suite_done 1`, as `sh tools/certify --lint`
+  checks; a line that looks like a name and is not one is said, as a
+  warning. On macOS the default Stata is the console Stata inside its
+  application, and a suite's variables are set with `env`, so a csh
+  login shell works too. A full
+  run appends one stanza to `stata/qa/test_history.txt`: date, branch,
+  commit, the toolkit's version, Stata's, the checks by family, and a
+  line per suite, for red runs as well as green. The verdict follows the parity certificate's
+  rules (a result file written after the suite, return code 0 and the
+  suite's last line reached), and the certificate stays the gate of a
+  release. `stata/qa/` also holds `TESTING_GUIDE.md` and
+  `test_protocol.md`, the steps for a change and for a release.
+- **`dw_compare()` writes a detailed report of the differences** (R,
+  Python, Stata). `report = TRUE` (Python `report=True`) adds `report`
+  to the result: the counts, the columns that differ, and the changes of
+  each numeric column by size. With `unit_col`, a key column such as the
+  area, it lists every unit with a changed, added or removed row, with
+  the number of rows and the median and largest relative change;
+  `base_units` splits the units into two levels, such as countries and
+  aggregates, and `group_col` breaks each unit down by a second key
+  column, such as the indicator. With `write_report_to` the report is
+  written as `<label>_compare.md`. In Stata, `dw_compare, report()`
+  writes it, with `unitvar()`, `baseunits()`, `groupvar()`,
+  `levelnames()` and `maxlines()`. The three languages write the same
+  bytes for the same data (parity case `compare_report`): the file holds
+  no date, path or user name, and percentages are rounded by one stated
+  rule. Stata's `report()` file used to be a shorter summary with the two
+  paths; with `diagnose`, the profile is now written beside the report,
+  as `<report>_profile.txt`, and no longer inside it.
+- **`dw_run()` keeps the records of every run in a folder of its own**
+  (R). When the project profile sets `dw_records_dir` to a folder (a
+  relative one is taken from the repository root), a run no longer
+  replaces the log of the run before it. It writes into
+  `<dw_records_dir>/<sector>/runs/<run>/`, or `<dw_records_dir>/_all/runs/<run>/`
+  when it runs more than one sector, where `<run>` is the time the run
+  began (UTC), the mode and the user, as in
+  `20261226T152937Z_reviewer_alice`. The folder holds `log.txt`, the
+  detailed reports of the run's comparisons in `compare/`, the
+  `manifest.yml` and `review.yml` of each folder of the working data the
+  run writes to, as the run left them, in `records/<folder>/`, and
+  `run.json`: who ran what, on which commit, with which verdict, and
+  every file of the folder with its SHA-256. A sector that writes into a
+  folder of another name keeps that folder's records too. `log_file` still names another file, and
+  `FALSE` still writes none; neither makes a folder. A setting that is
+  not one folder name stops the call before anything runs. Without the
+  setting nothing changes.
+- **The records of a producer's run are copied to the shared stores**
+  (R). The folder of a producer's finished run is copied to the same path
+  under `teamsFolderCanonical`, and under `dwZDrive` when
+  `dw_z_available` is `TRUE`. Run folders are only added: a folder that
+  a store has is never replaced, and a store that could not be reached
+  gets the folders it lacks from the next run that reaches it. The run
+  also copies the `manifest.yml` of each folder it writes to, over the
+  store's copy. A reviewer's run copies nothing to the stores, as
+  `dw_save()` writes nothing there in reviewer mode. `dw_records_mirror <- FALSE` in the profile keeps the
+  records in the repository only.
+  From the review of #575 and #579 (#581; R and Stata): the manifest goes
+  in under another name and is then renamed, so a store never holds half
+  of one; a run whose `run.json` a crash cut short is not a finished run
+  and is not copied; a copy of a run's folder that another run made
+  meanwhile leaves no temporary folder behind; and the plan refuses an
+  output that goes up a folder (`..`), a `label` that is a path, and a
+  sector named `.` or `..` or with a slash or a backslash in its name,
+  each of which put records or reports outside their folder.
+- **In reviewer mode `dw_save()` checks the file it wrote against the
+  deposit** (R, Python, Stata; new argument `review`, default on; in Stata
+  the option `noreview` turns it off). The file in
+  the sandbox is compared with the deposited file of the same place: by
+  SHA-256, taken from the deposit's provenance record when there is one,
+  and by rows (`dw_compare()` on the key columns) when the bytes differ
+  and both files are at most 200 MiB. One line says the result: `same`,
+  `same rows`, `differs`, `not deposited` or `not checked`. A file with a
+  column more or a column less than the deposited one differs, whatever
+  its rows. `not checked` says why (#581): the deposit's folder is not on
+  this machine, as when its library is not synced (each file then reads
+  `not checked`, said whatever the verbosity, not `not deposited`); the
+  deposited file has no record and is too large to hash, or cannot be
+  read; its record holds no SHA-256 and the file is not there; or, in
+  Stata, the file just written could not be hashed, which now writes an
+  entry as R and Python do. Stata writes the review file to a temporary
+  file and copies it over, so a review file that cannot be replaced keeps
+  its entries, with a warning. With
+  `dw_records_dir` set, the result is also written into
+  `<dw_records_dir>/<folder>/review.yml`, one file per folder of the
+  working data and one entry per file, with the name of the producer
+  (from the deposit's record) and of the reviewer (the user of the
+  session), the two checksums and row counts, and a verdict:
+  `reproduces`, `differs` or `incomplete`. The file covers the parts of
+  the folder its entries are in (#580): a file's first subfolder, a
+  vintage, or `.` for the folder's own files (`covers`). It lists the
+  deposited files of those parts that were not rerun (`not_rerun`) and
+  the deposit's other parts (`not_covered`), so a review of the latest
+  vintage can read `reproduces` and still names the vintages it did not
+  review. An entry stays while its file is in the sandbox; one whose file
+  is gone (an output renamed or removed) is dropped, and said, and its
+  deposited file is listed again under `not_rerun` or `not_covered`.
+  The file holds no date and no path, so a rerun with the same result
+  leaves it as it was (but for a `.dta`, whose checksum changes with the
+  time it holds), and R, Python and Stata write the same bytes (parity
+  case `review_file`). The check never stops a save. `review = FALSE`
+  leaves it out. Stata reads its settings from `$dw_records_dir`,
+  `$dw_review_hash_max` and `$dw_review_compare_max`, and returns the
+  status in `r(review)`. The rows of a `.csv`, `.tsv` or `.dta` are
+  compared in all three languages (and a `.txt`'s in R and Python): a
+  `.dta`'s bytes hold the time it was written.
+- **`dw_run()` writes the detailed report of a comparison** (R).
+  `report: true` in a `compare:` entry of the run plan, or in a
+  per-indicator entry with a `reference`, writes
+  `<label>_compare.md`, with the rows that differ in CSV files beside
+  it, into the folder `compare` beside the run log, under the output's
+  own folder. `unit_col`, `base_units`, `group_col`, `level_names` and
+  `max_lines` are the report's settings; `base_units_pattern` gives a
+  regular expression in place of the codes, such as `"^[A-Z]{3}$"`.
+  `dw_log_compare()` has the same settings, with `report_to` for the
+  folder, and its record of a comparison then has `report`, the path of
+  the file. The plan is checked before anything runs.
+- **`dw_apply_time_window()` keeps the latest row of each series with
+  `by`** (R, Python, Stata; #456). With `by = c("INDICATOR", "SEX")`
+  (Python `by=["INDICATOR", "SEX"]`, Stata `by(INDICATOR SEX)`), the
+  latest year is chosen within each country and each combination of the
+  `by` columns, so a table with several indicators or breakdowns keeps
+  one row per series. Exemptions and exclusions still apply by country.
+  Without `by`, such a table kept each country's single latest row,
+  whatever series it belonged to, and nothing said so; the warning above
+  now names what is likely to be lost, with an example group. `by`
+  cannot name the time column, and a column that is not in the data
+  stops with a message in all three languages. Stata returns the
+  warning's signals in `r(warnings)`. Use case B's national table now
+  holds two indicators and windows them with `by`. Parity cases
+  `time_window_by` and `time_window_warnings`.
+- **An update lists the calls to the names its release removes** (R,
+  Python; #363). Before anything is vendored, `cso_toolkit_update()`
+  reads the repository's R and Python code (`.R` and `.py` files and the
+  r and python chunks of `.Rmd` and `.qmd` files that git tracks or does
+  not ignore, the vendored folder left out) and lists each call to a name
+  the target release removes, with file, line, old name and new name: in
+  the plan, in the result's `removed_calls` and in the pull-request body.
+  Comments and strings are not code, and a name the repository defines
+  itself is listed as its own, not flagged. `cso_toolkit_check(quiet =
+  FALSE)` lists the same calls for a producer behind its target or the
+  latest release. The names come from the target release's
+  `conformance/removed_names.json`, so the lists start with v0.20.0.
+  Stata's `cso_toolkit_update` does not scan. Parity case
+  `removed_names_scan`.
+
+### Changed
+
+- **R's `dw_aggregate_data_v2()` is faster when there are many groups.**
+  It computed every method for every group and then kept one; it now
+  computes only the method asked for, and only the coverage columns
+  asked for, with one base-R call per group. On 3.4 million rows in
+  121,200 groups, `method = "total"` with the country counts took 39.9
+  seconds and now takes 2.4. The results are the same: 5,120 made-up
+  cases (every method, with and without the global row, every
+  combination of coverage columns, missing values, factor and grouped
+  input) return an object identical to the one before, or stop as
+  before. The arguments are unchanged. Python and Stata are not changed.
+- **Python's `dw_apply_time_window()` keeps a row whose country is
+  missing** (#456). Missing values form a group of their own, as in R
+  and Stata; Python dropped them.
+- **One rule for a cell of whitespace only** (R, Python, Stata; #320,
+  decision D9). `dw_use()` reads a `.csv`, `.tsv` or `.txt` cell of
+  whitespace only as missing, quoted or not, in every column: spaces, a
+  tab, a no-break space or any other character of Unicode's White_Space
+  property, a set each language writes out so that the three agree. A
+  number column with such a cell stays a number column. R kept every
+  such cell but unquoted spaces, Python kept them all and read a number
+  column holding one as text, and Stata kept them in text columns.
+  Passing `na.strings` in R, or `na_values`, `keep_default_na`,
+  `na_filter`, `dtype` or `converters` in Python, keeps them as the
+  reader reads them. Stata's `dw_use` also reads a CSV or TSV as UTF-8,
+  as R and Python do; `import delimited` guessed, and in some sessions
+  read a no-break space as two Latin-1 characters. Parity case
+  `use_whitespace_cell`.
+- **One rule for folding strings in `dw_compare()`** (R, Python, Stata;
+  #320, decision D9). All three trim every Unicode space from a string
+  and read `""`, `"NA"`, `"N/A"`, `"NULL"` and `"."` as one missing
+  value, and nothing else. R trimmed only spaces, tabs and line ends;
+  Python also read `"nan"` and `"None"` as missing, though `"None"` can
+  be a category (a real `NaN` or `None` is still missing). Parity case
+  `compare_fold_spaces`.
+- **Only a missing reference is a first deposit in `dw_compare()`** (R,
+  Python, Stata; #320, decision D9). A reference file that exists but
+  cannot be read stops with the envelope: a folder, a zero-byte or
+  damaged file and, in R, text that is not UTF-8 (Python cannot read
+  such a file). R and Python treated any reference they could not read
+  as a first deposit, so a damaged deposit reported every current row as
+  added. Stata, which stopped with error 601 on a missing reference,
+  compares it as an empty reference with the warning, as R and Python
+  do; it stops with error 603 on a folder and with `describe`'s error on
+  a file that is not a Stata dataset, on either side. The warning now
+  says that no file was found. R's not-found errors from `dw_use()` and
+  `dw_stage()` carry the class `cso_toolkit_not_found`. Parity case
+  `compare_ref_unreadable`.
+- **Questions and reports go through the Issues tab.** The header line
+  of each Stata command, which Stata shows with `which`, names
+  <https://github.com/unicef-drp/cso-toolkit/issues> instead of a team
+  email address. Version numbers and dates are unchanged. The
+  maintainer's address in the R, Python and citation metadata is
+  corrected.
+- **The workflow templates pin every action to a commit SHA**
+  (templates; #571, decided 26 December 2026). Each `uses:` in
+  `templates/workflows/` named a major tag (`actions/checkout@v4`,
+  `r-lib/actions/setup-r@v2`, and so on), which its owner can move to
+  other code. Each now names the commit that tag pointed to on
+  26 December 2026, with the release in a comment, for example
+  `actions/checkout@11d5960… # v4.4.0`; the commented jobs are pinned
+  too. What the jobs run is unchanged; updates come only as deliberate
+  edits. The toolkit's own workflows in `.github/workflows/` are not
+  covered by this decision and keep their tags.
+
+### Removed
+
+- **The old names of renamed functions** (R, Python; #363, decision
+  D4): see the migration note. R's help page `?csotoolkit-deprecated`
+  is now `?csotoolkit-defunct`, and `dw_regions()` has no page of its
+  own. `conformance/removed_names.json` lists the fifteen names, their
+  replacements and the release that removed them, and
+  `tools/check_names.py` checks that R and Python agree with it. The
+  parity case `regions_old_name`, which checked that `dw_regions()`
+  returned the rows of `dw_aggregate_groupings()`, is retired.
+
+### Fixed
+
+- **`EXEMPT_PATHS` in the `check-record` workflow matches files in
+  subfolders** (templates; #571). The workflow read its patterns
+  unquoted with globbing on, so bash first expanded each one against
+  the checked-out files. With `docs/handbook/` in the commit,
+  `docs/handbook/*` became the names of the files and folders inside
+  it, and a changed file one folder further down,
+  `docs/handbook/chapters/new.html`, matched none of them: a bot pull
+  request that touched it needed a record, and could not merge where
+  `check-record` is required. The step now turns globbing off before
+  it reads the patterns, so `*` matches across `/`, as the workflow's
+  header says. Repositories scaffolded earlier keep the old step:
+  copy `.github/workflows/check-record.yml` again, or add `set -f`
+  after `set -euo pipefail` in the step "Exempt a pull request that
+  only touches EXEMPT_PATHS".
+- **The `sidecars` check reads a Stata sidecar's `sha256`**
+  (templates; #571). `tools/check.R` required `datasignature` in a
+  Stata sidecar (`format` `dw_save.provenance/1`) and never looked at
+  its `sha256`, which Stata writes beside it as R and Python do. It
+  now checks that `sha256` is a 64-character hex digest whenever the
+  key is there. A sidecar without `sha256`, which Stata writes when no
+  hasher worked, still passes on `datasignature`, as before.
+  Repositories scaffolded earlier keep the old check until
+  `tools/check.R` is copied again.
+- **`contract-audit` names the Python and Stata files it does not
+  read** (templates; #571). The check runs R's `dw_test_scripts()`,
+  which reads `.R` files only, and printed PASS over a folder of `.py`,
+  `.do` or `.ado` files it had never read. The scaffolders write the
+  same `tools/check.R` whichever language runs them, so a Python or
+  Stata repository passed the audit unread. Those files are now listed
+  in a WARN, with the commands that audit them by hand
+  (`cso_toolkit.dw_test_scripts()`, Stata's `dw_test_scripts`); the
+  vendored folder is skipped as before. A WARN does not fail the run,
+  so a repository that passed still passes. Running the Python and
+  Stata auditors from the check is #569.
+- **The lintr job runs the local `lint` check, which now runs in an
+  unvendored repository** (templates; #571). The job in
+  `ci-r-tests.yml` called `lintr::lint_dir()` with its own exclusions
+  (`00_functions` written out, not `TOOLKIT_DIR`) and failed on any
+  lint, where `sh tools/check --only lint` only warns. It now runs
+  `Rscript --no-init-file tools/check.R --only lint`, so CI and the
+  local run cannot differ. The check itself stopped with "invalid 'file'
+  argument" whenever an excluded folder held nothing lintr would read,
+  as `TOOLKIT_DIR` does before any helper is vendored (lintr 3.4.0): it
+  now leaves such folders out of the exclusions.
+- **The content-hash command is shown exactly** (templates; #571).
+  `.checks/README.md` and a comment in `tools/check.R` showed
+  `git ls-tree HEAD | grep -v .checks | git mktree`, which drops every
+  entry whose name contains "checks" anywhere, `.` matching any
+  character. They now show the command the check-record workflow runs,
+  `grep -v -P '\t\.checks$'`, and the tab form the pre-push hook uses
+  for grep without `-P` (macOS). The chapter "Checks and CI" printed
+  the command without `-P`, where grep does not read `\t` as a tab; it
+  is corrected too.
+- **R's help names the chapter "Checks and CI"** (R; #571). The
+  `workflows` argument of `create_research_project()` and
+  `create_official_stats_project()` named it by its old title.
+
 ## v0.19.4 (2026-12-25)
 
 A patch for `dw_use()`. It refuses the URL of the region release file,

@@ -66,8 +66,7 @@ to `.github/workflows/`. Default `FALSE`: checks run locally. The
 `check-record.yml` workflow is always written: it verifies the local
 check record on pull requests, without running R. The opt-in
 workflows run only when started by hand and on pull requests into
-`main` (handbook chapter "Continuous integration and repository
-hygiene").}
+`main` (handbook chapter "Checks and CI").}
 
 \item{git}{Logical. Default `FALSE`. `TRUE` runs `git init` (when `path`
 is not a repository yet) with `develop` as the first branch, sets

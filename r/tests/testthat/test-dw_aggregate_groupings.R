@@ -525,23 +525,3 @@ test_that("a region code in two groupings is refused until one grouping is named
     "3 country code(s) in no group of grouping(s) G_B", fixed = TRUE)
   expect_equal(reg_value(out, "SHARED"), (0.50 * 23 + 0.30 * 18) / 41, tolerance = 1e-9)
 })
-
-test_that("dw_regions() still works, warns once a session, and passes taxonomy on as groupings", {
-  reg_setup()
-  suppressWarnings(rm(list = "dw_regions", envir = .dw_deprecated_seen))
-  new <- dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", verbose = FALSE)
-  w <- expect_warning(old <- dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE),
-                      "dw_regions() is deprecated; use dw_aggregate_groupings()", fixed = TRUE)
-  expect_envelope(w, "dw_regions")
-  expect_identical(old, new)
-  # The second call of the session does not warn again.
-  expect_no_warning(again <- dw_regions(reg_national(), value = "OBS_VALUE", verbose = FALSE))
-  expect_identical(again, new)
-  # taxonomy is the old name of groupings.
-  expect_identical(dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = "TEST_GROUPING", verbose = FALSE),
-                   dw_aggregate_groupings(reg_national(), value = "OBS_VALUE", groupings = "TEST_GROUPING",
-                                          verbose = FALSE))
-  err <- expect_error(dw_regions(reg_national(), value = "OBS_VALUE", taxonomy = "NO_SUCH", verbose = FALSE),
-                      "Unknown grouping(s): NO_SUCH", fixed = TRUE)
-  expect_envelope(err, "dw_groupings")
-})

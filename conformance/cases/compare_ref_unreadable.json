@@ -1,0 +1,25 @@
+{
+  "id": "compare_ref_unreadable",
+  "title": "dw_compare treats only a missing reference file as a first deposit; one that exists but cannot be read is refused with the envelope",
+  "surface": [
+    "dw_compare"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "missing_first_deposit": true,
+    "missing_added": 2,
+    "zero_refused": true,
+    "zero_envelope": true,
+    "folder_refused": true,
+    "folder_envelope": true
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The current side has two rows. The reference is, in turn, a path where no file is (missing; first_deposit is whether the first-deposit warning was given), a zero-byte file and a folder, all made in the case's work folder: a .csv in R and Python, a .dta in Stata. Until #320 (decision D9) R and Python treated all three as a first deposit (every current row added), and Stata stopped with 601 on the missing file.",
+  "gaps": {},
+  "divergences": {}
+}

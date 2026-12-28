@@ -43,9 +43,12 @@ def test_parameters_are_written_as_in_the_signature_without_annotations():
     assert api_surface_args(g) == ["a", "*args", "b=2"]
 
 
-def test_the_dw_aliases_have_the_same_parameters_as_the_functions_they_alias():
+def test_the_old_names_are_not_exported_and_their_new_names_are():
+    # Removed in v0.20.0 (#363). R keeps each old name as a stub taking only
+    # `...` (r/tests/testthat/test-api_surface.R checks it).
+    from cso_toolkit._deprecation import RENAMED
     s = surface_file()["python"]
-    pairs = [a for a in s if a.startswith("dw_") and a[3:] in s]
-    assert pairs
-    for a in pairs:
-        assert s[a] == s[a[3:]], a
+    assert len(RENAMED) == 14
+    for old, new in RENAMED.items():
+        assert old not in s, old
+        assert new in s, new

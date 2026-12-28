@@ -1,8 +1,8 @@
 # Worked examples
 
-Seven everyday tasks, each done from start to finish with the toolkit. Each
+Eight everyday tasks, each done from start to finish with the toolkit. Each
 folder holds the same script in R (`r.R`), Python (`python.py`) and, for
-A, C and E, Stata (`stata.do`), and `expected.csv`: what every version must
+A, C, E and H, Stata (`stata.do`), and `expected.csv`: what every version must
 find, one `step` and `value` per row.
 
 | Folder | Task | Languages |
@@ -14,6 +14,7 @@ find, one `step` and `value` per row.
 | `e-several-producers` | Switch to several producers; the write guard and a takeover | R, Python, Stata |
 | `f-keep-the-toolkit-current` | Check, preview and apply an update of the vendored toolkit | R, Python |
 | `g-describe-and-publish` | Reports, the API cache list, the allowlist, a dry-run publication | R, Python |
+| `h-download-source-files` | Download the files a source publishes, checked and recorded; a corrected file; a reviewer's check | R, Python, Stata |
 
 Every script runs offline: it works in a temporary folder and reads small
 made-up files from `conformance/fixtures/`. Run them from the repository

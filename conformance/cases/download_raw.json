@@ -1,0 +1,38 @@
+{
+  "id": "download_raw",
+  "title": "dw_download_raw and dw_download_files: the same status, checksum, record and Z: copy for each of six downloads",
+  "surface": [
+    "dw_download_raw",
+    "dw_download_files"
+  ],
+  "kind": "values",
+  "fixtures": [
+    "download/population.csv.gz",
+    "download/population_corrected.csv.gz",
+    "download/cut_short.csv.gz",
+    "download/codes.zip"
+  ],
+  "keys": [
+    "step"
+  ],
+  "columns": [
+    "step",
+    "status",
+    "bytes",
+    "sha256",
+    "same_as_deposit",
+    "downloads",
+    "z_copy"
+  ],
+  "tolerance": 0,
+  "rows": 7,
+  "reference": "expected",
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "gaps": {},
+  "notes": "The files are read through file:// addresses of fixtures/download, so no language needs a stand-in for the network. A producer session with Z:: a first download (new), the same again (same), a corrected file without replace (refused: status 'refused', nothing returned), a gzip file cut short (refused, nothing saved), then a list that replaces the corrected file and adds a zip file, and last a reviewer's download of the first edition into a sandbox, which differs from the deposit's file. For each step: what the call returned, the number of downloads in the record beside the file in the raw data folder (empty when there is no record), and whether Z: holds the same file. The date of the file on the server is left out: it is the fixture's time on disk. Stata needs version 17 or later (Java).",
+  "divergences": {}
+}

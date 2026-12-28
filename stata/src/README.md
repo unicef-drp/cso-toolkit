@@ -90,6 +90,10 @@ the same behaviour, checked by the parity certificate:
 - Internal: [`_dw_normpath.ado`](_dw_normpath.ado) (a path in one form,
   for comparing) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
   CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).
+  [`_dw_review.ado`](_dw_review.ado) is `dw_save`'s check of a reviewer's
+  file against the deposit, with the review file
+  `<dw_records_dir>/<folder>/review.yml` (R's `dw_review.R`, Python's
+  `dw_review.py`).
 
 ### Inputs in the deposit, and reviewer staging (Unreleased)
 
@@ -108,6 +112,23 @@ the same behaviour, checked by the parity certificate:
   [`_dw_deposit_dirs.ado`](_dw_deposit_dirs.ado) (the Teams and Z:
   deposit folders) and [`_dw_deposit_compare.ado`](_dw_deposit_compare.ado)
   (one side's status).
+
+### Original source files, as published (Unreleased)
+
+- [`dw_download_raw.ado`](dw_download_raw.ado) — download a file that a
+  source publishes at a web address into the raw data folder: checked
+  before it is saved (size and checksum when the server gives them; a gzip
+  file must read to its end, a zip or Excel file must list its contents),
+  never replaced by a different file unless asked, with a provenance
+  record that keeps every download. A producer's file is also copied to
+  Z:; a reviewer's goes to the sandbox, never to the deposit.
+  [`dw_download_files.ado`](dw_download_files.ado) — the same for a list
+  of files, with a manifest (`download.json`) beside the folders of the
+  runs. Both need Stata 17 or later (Java). Companion help:
+  [`dw_download_raw.sthlp`](dw_download_raw.sthlp),
+  [`dw_download_files.sthlp`](dw_download_files.sthlp).
+- Internal: [`_dw_download.ado`](_dw_download.ado) (one download, returned
+  without stopping, so that a list goes on with its other files).
 
 ### API fetches, the URL freeze and publishing (Unreleased)
 
@@ -220,6 +241,34 @@ toolkit's `templates/` folder, read from a clone (the one whose
   on the vendoring engine's helpers). Companion help: one `.sthlp` per
   command. R's older `create_sector_script()` name has no Stata copy:
   Stata never had it.
+
+### Running the pipeline from the run plan (Unreleased)
+
+The Stata siblings of R's `dw_run()`, `dw_run_indicators()` and
+`dw_run_scope()`: the same run plan (`run_plan.yml`), selection, order of
+steps, verdicts, log lines, run folder and `run.json`. A step is a
+do-file. Each help file's "Differences from R" says what Stata does not
+do: it does not read the indicator register, has no `quit_on_failure`,
+no `dw_log_output` or `dw_log_compare`, and refuses a `dw_run` inside a
+step.
+
+- [`dw_run.ado`](dw_run.ado) — run every sector, one sector, one domain or
+  some indicators (`sector()`, `domain()`, `indicator()`), list the steps
+  without running them (`action(plan)`), or read the deposited outputs
+  (`action(load)`). It compares the outputs the plan lists with
+  `dw_compare` and returns the verdict (`clean`, `differs`, `unverified`,
+  `errors`) and every step and node in `r()`. With `$dw_records_dir` set,
+  each run keeps a folder with its log, its reports, the records of the
+  data folders it writes to and `run.json`, copied add-only to the shared
+  stores. The plan's YAML is read by the command's own Mata reader (no
+  other package). Companion help: [`dw_run.sthlp`](dw_run.sthlp).
+- [`dw_run_indicators.ado`](dw_run_indicators.ado) — inside a step, the
+  codes the run asks for, in `r(indicators)`; empty for every code.
+  Companion help: [`dw_run_indicators.sthlp`](dw_run_indicators.sthlp).
+- [`dw_run_scope.ado`](dw_run_scope.ado) — inside a step, the run's
+  sector, domains and codes; outside a run, `DW_SCOPE_DOMAINS` and
+  `DW_SCOPE_INDICATORS`. Companion help:
+  [`dw_run_scope.sthlp`](dw_run_scope.sthlp).
 
 ### Aggregation and groupings (v0.16.0)
 

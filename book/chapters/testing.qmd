@@ -109,14 +109,14 @@ Every public function has an example in its help, and a test runs it, so an exam
 - Python: each public function's docstring has an `Examples` section. `test_examples.py` runs them with doctest, each module in a temporary folder, with the session settings restored after each docstring, and fails for a function with no example.
 - Stata: each help file has an Examples section. `stata/tests/test_examples.do` checks that every `.sthlp` file has one with a call, then runs the calls as the help files show them, in a temporary folder that stands in for the Teams roots.
 
-An example runs offline, in a temporary folder. A call that needs the network, the Z: drive or a canonical root is shown beside it, under `\dontrun{}` in R and `# doctest: +SKIP` in Python, and in Stata is listed at the top of the suite as not run. Four functions have no runnable example in R or Python because all they do is reach the network: `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync` and `cso_toolkit_update`; R's deprecated `dw_regions()` is the fifth. Both tests name them. The old names of renamed functions need no example of their own: their new names have one.
+An example runs offline, in a temporary folder. A call that needs the network, the Z: drive or a canonical root is shown beside it, under `\dontrun{}` in R and `# doctest: +SKIP` in Python, and in Stata is listed at the top of the suite as not run. Four functions have no runnable example in R or Python because all they do is reach the network: `cso_toolkit_diff`, `cso_toolkit_pull`, `cso_toolkit_sync` and `cso_toolkit_update`. Both tests name them. The old names removed in v0.20.0 need no example: in R each only stops (`?csotoolkit-defunct`), and Python no longer has them.
 
 ## The use cases
 
 The use cases in `examples/`, shown in [Worked examples](34-worked-examples.qmd), are tests too. Each folder has a script per language and an `expected.csv`, two columns, `step` and `value`, holding what the scripts must find. A script writes its own results to the file named by the `CSO_EXAMPLE_RESULT` environment variable (in Stata, the global `$cso_example_result`), and the tests compare the two files value by value, so line endings and quoting do not matter.
 
-- Python: `test_use_cases.py` runs each `python.py` in its own Python, from the repository root, and checks that the scripts between them call every name in `__all__` except the old names of renamed functions.
-- R: `test-use_cases.R` sources each `r.R` into the global environment, as `Rscript` would, and removes the globals and options it left behind. A warning fails the test unless the use case gives it on purpose (F's "behind its target version"). It also checks that every export is called, except the old names of renamed functions, such as `dw_regions()`, the old name of `dw_aggregate_groupings()`. `R CMD check` has no `examples/` folder, so there the test skips.
+- Python: `test_use_cases.py` runs each `python.py` in its own Python, from the repository root, and checks that the scripts between them call every name in `__all__`.
+- R: `test-use_cases.R` sources each `r.R` into the global environment, as `Rscript` would, and removes the globals and options it left behind. A warning fails the test unless the use case gives it on purpose (F's "behind its target version"). It also checks that every export is called, except the old names removed in v0.20.0, which only stop. `R CMD check` has no `examples/` folder, so there the test skips.
 - Stata: `stata/tests/test_use_cases.do` runs the three Stata scripts (A, C and E), which report the steps their commands cover; each must match `expected.csv`.
 
 Use case F reads the repository at the tags `v0.14.0` and `v0.15.0`, so it skips in a clone without them; the Python workflow fetches the full history for it.
@@ -138,6 +138,26 @@ python -m coverage json -o coverage.json && python tools/coverage_gate.py covera
 ```
 
 R needs covr, and Python needs coverage.py. Tests that skip on your machine are not counted, so a local share can differ a little from CI's.
+
+## Running the Stata suites
+
+GitHub's runners have no Stata licence, so the Stata suites run on a computer with Stata. One do-file runs them all, from the repository root:
+
+```stata
+do stata/qa/run_tests.do              // every suite; appends stata/qa/test_history.txt
+do stata/qa/run_tests.do dw_compare   // one suite; the history is not touched
+do stata/qa/run_tests.do ERR          // the suites that hold checks of one family
+do stata/qa/run_tests.do LIST         // the suites, what each asks, its checks
+```
+
+Each check of a Stata suite begins with a comment line that names it, `FAMILY-NN`, and says what it asks: `* ERR-01. duplicated ids: r(459), the envelope, no file and no sidecar`. The family is the kind of question: `DET` for a pinned input that gives a pinned result, `ERR` for a refusal, `META` for the records about data, `XPLAT` for agreement with R and Python, and so on; `stata/qa/TESTING_GUIDE.md` has the table and the rules. Numbers run from 01 for each family inside a suite, a name is never reused, and a check written for a fixed bug has the tag `* REG-<issue>` on the line under its name. The runner stops before anything runs when a suite has no name, a name twice or an unknown family, and it reports the last name a failed suite reached.
+
+- Each suite runs in a batch Stata of its own, so what one suite leaves behind cannot reach the next.
+- The verdict comes from a result file that a wrapper writes after the suite, never from the log: a log echoes every line it reads, so "PASS" reaches it from a comment.
+- A suite passes only with return code 0 and its last line, `global cert_suite_done 1`, reached. A suite that left no result file failed.
+- A full run appends one stanza to `stata/qa/test_history.txt`: the date, the branch and commit, the toolkit's version, Stata's, the checks by family, and a line per suite. Red runs are recorded too, and the file is never edited.
+
+These are the rules `sh tools/certify` follows when it runs the same suites for the parity certificate (@sec-parity), which stays the gate of a release. The folder `stata/qa/` holds the guide (`TESTING_GUIDE.md`) and the protocol for a change and for a release (`test_protocol.md`).
 
 ## Rules for a new test
 

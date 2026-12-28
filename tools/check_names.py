@@ -6,12 +6,15 @@ Fails when:
 
 1. an exported name does not follow the scheme: `dw_` for the toolkit's
    functions and commands, `cso_toolkit_` for its maintenance functions.
-   An old name of a renamed function is allowed while it is deprecated, and
-   so are the names in EXCEPTIONS below, each with its reason;
-2. R and Python disagree on which names were renamed, or an old name is not
-   exported next to its new name. The tables are R's old-name definitions
-   (`old <- new` followed by `body(old) <- call("{", quote(.dw_deprecate_once(...)))`)
-   and python/src/_deprecation.py RENAMED;
+   An old name of a renamed function is allowed (R keeps each as a stub
+   that stops, #363), and so are the names in EXCEPTIONS below, each with
+   its reason;
+2. R and Python disagree on which names were renamed and removed, or with
+   conformance/removed_names.json; an old name is not exported in R (its
+   stub), or is still exported in Python, where it was removed; or its new
+   name is not exported. The tables are R's stubs
+   (`old <- function(...) .dw_defunct("old", "new"...)`) and
+   python/src/_deprecation.py RENAMED;
 3. a name is defined in more than one file: any top-level name in r/R/ (R
    loads the files into one namespace), a public top-level function or
    class in python/src/, a program in stata/src/;
@@ -46,12 +49,14 @@ EXCEPTIONS = {
     "create_research_project": "scaffolding family (create_*), called once per repository",
 }
 
-# Old names deprecated in one language only, with the reason.
+# Old names in one language only, with the reason.
 ONE_LANGUAGE_OLD_NAMES = {
     "dw_regions": ("r", "renamed dw_aggregate_groupings() in v0.15.0, before Python had it"),
 }
 
-R_OLD = re.compile(r'^(\w+) <- (\w+)\nbody\(\1\) <- call\("\{", quote\(\.dw_deprecate_once\("\1", "\2"\)\)', re.M)
+R_OLD = re.compile(r'^(\w+) <- function\(\.\.\.\) \.dw_defunct\("\1", "(\w+)"', re.M)
+
+REMOVED = "conformance/removed_names.json"
 
 
 def r_exports(root: Path = ROOT) -> set:
@@ -111,10 +116,32 @@ def renamed_problems(r_table: dict, py_table: dict, exports: dict) -> list:
             out.append(f"`{old}` is renamed {r_table[old]} in R but {py_table[old]} in Python")
     for lang, table in (("r", r_table), ("python", py_table)):
         for old, new in sorted(table.items()):
-            if old not in exports[lang]:
-                out.append(f"{lang}: the old name `{old}` is not exported")
+            if lang == "r" and old not in exports[lang]:
+                out.append(f"{lang}: the old name `{old}` is not exported (R keeps it as a stub)")
+            if lang == "python" and old in exports[lang]:
+                out.append(f"{lang}: the old name `{old}` is still in __all__ (it was removed)")
             if new not in exports[lang]:
                 out.append(f"{lang}: `{old}` is renamed `{new}`, which is not exported")
+    return out
+
+
+def removed_list(root: Path = ROOT) -> dict:
+    """{language: {old name: new name}} from conformance/removed_names.json."""
+    import json
+    rows = json.loads((root / REMOVED).read_text(encoding="utf-8"))["removed"]
+    return {lang: {r["name"]: r["replacement"] for r in rows if lang in r["languages"]}
+            for lang in ("r", "python")}
+
+
+def removed_list_problems(r_table: dict, py_table: dict, listed: dict) -> list:
+    out = []
+    for lang, table in (("r", r_table), ("python", py_table)):
+        if table != listed[lang]:
+            extra = sorted(set(table) - set(listed[lang]))
+            missing = sorted(set(listed[lang]) - set(table))
+            differ = sorted(k for k in set(table) & set(listed[lang]) if table[k] != listed[lang][k])
+            out.append(f"{lang}: the old names do not follow {REMOVED} (not listed: {extra}; "
+                       f"listed but not in the code: {missing}; other replacement: {differ})")
     return out
 
 
@@ -175,10 +202,11 @@ def readme_problems(names: set, root: Path = ROOT) -> list:
 def problems(root: Path = ROOT) -> list:
     exports = {"r": r_exports(root), "python": python_exports(root), "stata": stata_exports(root)}
     r_table, py_table = r_renamed(root), python_renamed(root)
+    listed = removed_list_problems(r_table, py_table, removed_list(root))
     r_table.update({k: None for k, (lang, _) in ONE_LANGUAGE_OLD_NAMES.items() if lang == "r"})
     old_names = set(r_table) | set(py_table)
     r_table = {k: v for k, v in r_table.items() if v is not None}
-    return (scheme_problems(exports, old_names) + renamed_problems(r_table, py_table, exports)
+    return (scheme_problems(exports, old_names) + renamed_problems(r_table, py_table, exports) + listed
             + duplicate_problems(root) + coverage_problems(root) + stata_package_problems(root)
             + readme_problems(set().union(*exports.values()) - old_names, root))
 

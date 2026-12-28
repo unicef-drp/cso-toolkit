@@ -34,26 +34,26 @@ def save_run(folder, df, inputs=None, name="out.csv"):
 
 def test_p1_reads_from_output_or_sidecar(tmp_path):
     out = save_run(tmp_path, DF, INPUTS)
-    p1 = m.dw_read_provenance(out, verbose=False)
-    p2 = m.dw_read_provenance(str(out) + ".provenance.json", verbose=False)
+    p1 = m.dw_provenance_read(out, verbose=False)
+    p2 = m.dw_provenance_read(str(out) + ".provenance.json", verbose=False)
     assert p1["sha256"] == p2["sha256"]
     assert isinstance(p1["metadata"]["inputs"], pd.DataFrame)
     assert p1["metadata"]["inputs"]["file"].tolist() == INPUTS["file"].tolist()
 
 
 def test_p2_no_sidecar_is_none(tmp_path):
-    assert m.dw_read_provenance(tmp_path / "none.csv", verbose=False) is None
+    assert m.dw_provenance_read(tmp_path / "none.csv", verbose=False) is None
 
 
 def test_p3_invalid_sidecar(tmp_path):
     (tmp_path / "bad.csv.provenance.json").write_text("{ not json", encoding="utf-8")
     with pytest.raises(ValueError, match=r"^\[cso_toolkit\.dw_provenance_read\](?s:.*)Fix:"):
-        m.dw_read_provenance(tmp_path / "bad.csv", verbose=False)
+        m.dw_provenance_read(tmp_path / "bad.csv", verbose=False)
 
 
 def test_p4_reproduced(tmp_path):
     out = save_run(tmp_path, DF, INPUTS)
-    prev = m.dw_read_provenance(out, verbose=False)
+    prev = m.dw_provenance_read(out, verbose=False)
     save_run(tmp_path, DF, INPUTS)
     run = m.dw_provenance_diff(prev, out, verbose=False)
     assert run["status"] == "reproduced" and run["same_inputs"] and run["same_output"]
@@ -61,7 +61,7 @@ def test_p4_reproduced(tmp_path):
 
 def test_p5_output_changed_warns(tmp_path):
     out = save_run(tmp_path, DF, INPUTS)
-    prev = m.dw_read_provenance(out, verbose=False)
+    prev = m.dw_provenance_read(out, verbose=False)
     save_run(tmp_path, DF.assign(v=DF["v"] * 10), INPUTS)
     with pytest.warns(UserWarning, match=r"^\[cso_toolkit\.dw_provenance_diff\]"):
         run = m.dw_provenance_diff(prev, out, verbose=False)
@@ -74,7 +74,7 @@ def test_p5_output_changed_warns(tmp_path):
 
 def test_p6_inputs_added_removed_changed(tmp_path):
     out = save_run(tmp_path, DF, INPUTS)
-    prev = m.dw_read_provenance(out, verbose=False)
+    prev = m.dw_provenance_read(out, verbose=False)
     new = pd.DataFrame({"file": ["2024/A_2024.csv", "2023/C_2023.csv"],
                         "sha256": ["aaa-changed", "ccc"], "origin": "local"})
     save_run(tmp_path, DF, new)
@@ -93,7 +93,7 @@ def test_p7_first_run(tmp_path):
 
 def test_p8_no_input_record(tmp_path):
     out = save_run(tmp_path, DF)
-    prev = m.dw_read_provenance(out, verbose=False)
+    prev = m.dw_provenance_read(out, verbose=False)
     save_run(tmp_path, DF, INPUTS)
     run = m.dw_provenance_diff(prev, out, verbose=False)
     assert run["status"] == "no_input_record" and run["same_output"] is True
