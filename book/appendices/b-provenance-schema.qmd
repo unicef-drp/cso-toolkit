@@ -223,6 +223,24 @@ The other differences are smaller but worth cataloguing:
 
 `dw_save()` is not the only producer of `.provenance.json` files. `dw_use()` called with an allowlisted `http(s)` URL (the remote-URL freeze) downloads the file once and writes its own sidecar with a *different* shape — `url`, `sha256`, `bytes`, `fetched_at`, `fetched_by`, `dw_mode` (which falls back to the literal `"unknown"` when no mode is set). API caches written by `dw_api_fetch()` are not of this kind: they go through `dw_save()` and carry the standard write sidecar, with the fetch details in its `metadata` block. The remote-URL variant records the provenance of a network fetch rather than a local write. It shares the `.provenance.json` extension and the `dw_mode` / hashing conventions, but its key set is distinct; do not parse it with the same reader you use for the write sidecar. This appendix documents only the `dw_save()` write sidecar. Its `fetched_at` is UTC in each language but spelled differently: R writes `2026-11-24T13:34:49Z`, Python and Stata `2026-11-24T13:34:49+0000`; a reader comparing the two should parse the timestamp rather than compare strings.
 
+## The record of a downloaded source file
+
+`dw_download_raw()` and `dw_download_files()` write a record of the same name beside each file they save. It starts with the core fields above, so `dw_provenance_read()` reads it, and keeps what is particular to a download under `metadata`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `path`, `format`, `sha256` | string | Where the file is, its type (`gz`, `zip`, `xlsx`) and the SHA-256 of the file as published. |
+| `written_at`, `user`, `dw_mode` | string or null | Who saved the file that is there now, when and in which mode. Null for a file that was placed by hand and only found by a download. |
+| `vintage` | string or null | The edition, when the call gave one. |
+| `metadata.url` | string | The address of the last download. |
+| `metadata.bytes` | number | The size of the file. |
+| `metadata.fetched_at` | string | The time of the last download. |
+| `metadata.downloads` | array\<object\> | One entry for every completed download, oldest first. |
+
+Each entry of `downloads` has `fetched_at`, `user`, `bytes`, `sha256`, `status` (`new`, `same` or `replaced`), `last_modified` (the date of the file on the server, null when the server gives none) and `replaced_sha256` (the checksum of the file the download replaced, null otherwise). A download that finds the same file adds an entry and leaves `written_at` and `user` as they were, so the record shows both who saved the file and every time it was checked against the source. A field added by hand is kept. A download that stops adds nothing.
+
+The record has no `schema` or `isid`: the toolkit does not read the file's content, only checks that it is whole. A list downloaded with `dw_download_files()` also leaves a manifest of the download, `download.json` (format `dw_download.record/1`), in the records of the runs; [Input and output](../chapters/31-io.qmd) describes it.
+
 ## Consuming the sidecar
 
 A reviewer or a CI check typically does three things with a sidecar: read it, confirm the recorded `sha256` still matches the file on disk, and inspect `dw_mode` / `metadata` for lineage. Reading is plain JSON; `dw_provenance_read()` does it for you (output path or sidecar path; `NULL` / `None` when there is no sidecar, and `r(found)` is 0 in Stata):
@@ -270,6 +288,7 @@ Relevant source files (paths relative to the repository root):
 - `python/src/dw_project.py` — the Python siblings of both, and `_sha256_file()` (the SHA-256 that `dw_io.py` imports)
 - `r/R/dw_provenance.R` — `dw_provenance_read()` and `dw_provenance_diff()` (read a sidecar; compare two runs)
 - `r/R/dw_deposit.R` — `dw_fetch_inputs()` (returns the input manifest recorded as `metadata.inputs`)
+- `r/R/dw_download.R`, `python/src/dw_download.py` and `stata/src/_dw_download.ado` — `dw_download_raw()` and `dw_download_files()` (the record of a downloaded source file)
 - `python/src/dw_io.py` — `_write_provenance()` and `_utc_now_iso()` (Python write sidecar); `_write_remote_provenance()` (remote-URL freeze sidecar)
 - `python/src/dw_provenance.py` and `python/src/dw_deposit.py` — the Python siblings of `dw_provenance_read()`, `dw_provenance_diff()` and `dw_fetch_inputs()`
 - `stata/src/dw_save.ado` — Stata sidecar emission (`datasignature`, `idvars`, `isid`, `format: dw_save.provenance/1`)
