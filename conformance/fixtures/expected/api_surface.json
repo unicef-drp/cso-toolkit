@@ -1013,6 +1013,8 @@
     "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) DIAGnose NUMericvars(string) TOP(integer 5) UNITvar(string) BASEunits(string) GROUPvar(string) LEVELnames(string) MAXLines(integer 1000) ]",
     "dw_create_sector_script": "syntax [anything(name=args)] [, BASEdir(string) PROFILEName(string) PROFILEFile(string) INPUTsubpath(string) OUTPUTsubpath(string) OVERwrite]",
     "dw_default_unicef_allowlist": "syntax [, SET ]",
+    "dw_download_files": "syntax [using/] , [ SECtor(string) VINtage(string) REPLACE(string) FRAME(name) ]",
+    "dw_download_raw": "syntax [anything(name=url id=\"address\" everything)] , [ TO(string) VINtage(string) REPLACE ]",
     "dw_fetch_inputs": "syntax , LOCALroot(string) RELdir(string) [ PATtern(string asis) NOCOPY NOGITKEEP TEAMSroot(string) Zroot(string) FRAME(name) ]",
     "dw_generate_agg_footnote": "syntax , countrycoverage(real) totalcountries(real) popcoverage(real) [startyear(string) endyear(string) exemptions(string asis) exclusions(string asis)]",
     "dw_generate_markdown_report": "syntax anything(name=csv id=\"CSV file\") , COUNTRY(string) YEAR(string) INDICATOR(string) VALUE(string) [OUTputpath(string)]",

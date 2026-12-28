@@ -113,6 +113,23 @@ the same behaviour, checked by the parity certificate:
   deposit folders) and [`_dw_deposit_compare.ado`](_dw_deposit_compare.ado)
   (one side's status).
 
+### Original source files, as published (Unreleased)
+
+- [`dw_download_raw.ado`](dw_download_raw.ado) — download a file that a
+  source publishes at a web address into the raw data folder: checked
+  before it is saved (size and checksum when the server gives them; a gzip
+  file must read to its end, a zip or Excel file must list its contents),
+  never replaced by a different file unless asked, with a provenance
+  record that keeps every download. A producer's file is also copied to
+  Z:; a reviewer's goes to the sandbox, never to the deposit.
+  [`dw_download_files.ado`](dw_download_files.ado) — the same for a list
+  of files, with a manifest (`download.json`) beside the folders of the
+  runs. Both need Stata 17 or later (Java). Companion help:
+  [`dw_download_raw.sthlp`](dw_download_raw.sthlp),
+  [`dw_download_files.sthlp`](dw_download_files.sthlp).
+- Internal: [`_dw_download.ado`](_dw_download.ado) (one download, returned
+  without stopping, so that a list goes on with its other files).
+
 ### API fetches, the URL freeze and publishing (Unreleased)
 
 - [`dw_api_fetch.ado`](dw_api_fetch.ado) — the cache first (sandbox, then

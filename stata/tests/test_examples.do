@@ -682,6 +682,41 @@ global dw_mode "`keep_mode'"
 global teamsWrkData "`keep_wrk'"
 global teamsWrkDataCanonical "`d'/wrk_canonical"
 
+* DOC-37. dw_download_raw and dw_download_files: a published file is saved, found the same on a second call, and a list is downloaded
+* A folder of this computer stands for the source's site ($site, a file://
+* address), so nothing is fetched from the network. The commands need Stata
+* 17 or later (Java): in Stata 16 the examples are not run.
+if c(stata_version) >= 17 {
+    local keep_allow `"$dw_url_allowlist"'
+    global dw_url_allowlist `""^file://""'
+    global repo "`d'/repo_download"
+    capture mkdir "$repo"
+    capture mkdir "`d'/site"
+    copy "$cso_fixtures/download/population.csv.gz" "`d'/site/population.csv.gz"
+    copy "$cso_fixtures/download/codes.zip" "`d'/site/codes.zip"
+    global site = "file://" + cond(substr("`d'", 1, 1) == "/", "", "/") + "`d'/site"
+    tempname fh
+    file open `fh' using "$repo/census_files.csv", write text replace
+    file write `fh' "key,url,rel_path" _n "population,$site/population.csv.gz,census/2024/population.csv.gz" _n
+    file write `fh' "codes,$site/codes.zip,census/2024/codes.zip" _n
+    file close `fh'
+    dw_download_raw "$site/population.csv.gz", to("census/2024/population.csv.gz") vintage(2024)
+    assert "`r(status)'" == "new"
+    dw_download_raw "$site/population.csv.gz", to("census/2024/population.csv.gz") vintage(2024)
+    display "`r(status)'"
+    assert "`r(status)'" == "same"
+    confirm file "$teamsRawData/census/2024/population.csv.gz.provenance.json"
+    capture frame drop got
+    dw_download_files using "$repo/census_files.csv", sector(census) vintage(2024) frame(got)
+    assert r(n) == 2 & "`r(status)'" == "same new"
+    frame got: list key status
+    frame got: assert _N == 2 & key[2] == "codes" & status[2] == "new"
+    frame drop got
+    global repo ""
+    global site ""
+    global dw_url_allowlist `"`keep_allow'"'
+}
+
 display as result "PASS: the help-file examples run."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
