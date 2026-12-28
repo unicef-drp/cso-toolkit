@@ -49,6 +49,20 @@
   "dw_api.R" = quote(dw_api_inventory(verbose = FALSE)),
   "dw_deposit.R" = quote(dw_check_deposit(file.path(W, "dep", "a.csv"), file.path(W, "dep"), "inputs",
                                           stop_on_fail = FALSE, verbose = FALSE)),
+  # A list of one file, from a local address that stands for the
+  # publisher's site, with the manifest that dw_run.R's helpers place.
+  "dw_download.R" = quote({
+    site <- file.path(W, "site")
+    dir.create(file.path(W, "dl", "records"), recursive = TRUE); dir.create(site)
+    con <- gzfile(file.path(site, "a.csv.gz"), "wb"); writeLines("a,1", con); close(con)
+    assign("dw_url_allowlist", "^file://", envir = globalenv())
+    assign("projectFolder", file.path(W, "dl"), envir = globalenv())
+    assign("dw_records_dir", "records", envir = globalenv())
+    r <- dw_download_files(data.frame(key = "a", url = paste0("file:///", sub("^/", "", site), "/a.csv.gz"),
+                                      rel_path = "src/a.csv.gz"), sector = "src", verbose = FALSE)
+    rm(list = c("dw_url_allowlist", "dw_records_dir"), envir = globalenv())
+    stopifnot(identical(r$status, "new"), file.exists(attr(r, "record")))
+  }),
   "dw_groupings.R" = quote(dw_groupings(verbose = FALSE)),
   "dw_indicator_register.R" = quote(dw_indicator_register(file.path(W, "meta"), write = TRUE, verbose = FALSE)),
   "dw_io.R" = quote(dw_isid(x, "REF_AREA", verbose = FALSE)),
