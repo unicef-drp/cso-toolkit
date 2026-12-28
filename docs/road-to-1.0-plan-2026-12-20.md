@@ -65,7 +65,7 @@ Section 2 gives the evidence. Section 3 is the corrected sequence, with the hand
 
 ## 2. Corrections to #447 as written
 
-Applied to #447 on 21 December 2026, after v0.17.0: rows 1, 2, 7 and 15 as done; rows 3 to 6, 8, 11, 14, 16 and 18 by naming the decision each waits on; rows 9, 10, 12, 13 and 17 as written here. The changes to other issues are not made yet: #15's milestone and title (row 5), #334's banner and scope (row 6), the boxes of #363 and #320 (rows 8 and 11), Stata in #307 and #261 (rows 9 and 12), an issue for Stata's key check (row 10), and #338 and #340 rewritten to what remains (row 17).
+Applied to #447 on 21 December 2026, after v0.17.0: rows 1, 2, 7 and 15 as done; rows 3 to 6, 8, 11, 14, 16 and 18 by naming the decision each waits on; rows 9, 10, 12, 13 and 17 as written here. The changes to other issues are not made yet: #15's milestone and title (row 5), #334's banner and scope (row 6), the boxes of #363 and #320 (rows 8 and 11), Stata in #307 and #261 (rows 9 and 12) and an issue for Stata's key check (row 10). #338 and #340 were rewritten to what remains on 25 December 2026 (row 17).
 
 | # | What #447 says | What is true on `98f1cee` | Correction |
 |---|---|---|---|
@@ -85,7 +85,7 @@ Applied to #447 on 21 December 2026, after v0.17.0: rows 1, 2, 7 and 15 as done;
 | 14 | (absent) | #462 (the run and the register) is open: `action = "check"`, the register seed, Stata steps, and the Python and Stata ports are not built. | Say whether any of these gates 1.0, and whether `run_plan.yml` and the register schema fall under "formats" (D10). |
 | 15 | (absent) | #476 (the run summary says "0 UNVERIFIED" and then "3 output(s) … UNVERIFIED") and #474 (a missing Python test dependency skips a file silently) are open. | List both as fixes to take in v0.17.0. |
 | 16 | Not gates: #32 | #32 has the open milestone "v0.4.3" and proposes that `dw_use()` verifies provenance by default and fails on a missing sidecar. Its own label text is `breaking-change-after-v0.5.0`. | Not safe as written. Rescope to opt-in, or move to the breaking list (D5). |
-| 17 | Not gates: #338, #340 | Both carry "[on hold]" titles; most of each shipped in v0.16.0. #338 depends on #307, which is a gate. #340's residue adds a new kind of manifest entry, and #447 puts the manifest format under the promise. | Rewrite both to what remains. State in the scope that a new manifest entry kind is a MINOR change. |
+| 17 | Not gates: #338, #340 | Both carry "[on hold]" titles; most of each shipped in v0.16.0. #338 depends on #307, which is a gate. #340's residue adds a new kind of manifest entry, and #447 puts the manifest format under the promise. | Rewrite both to what remains. State in the scope that a new manifest entry kind is a MINOR change. **Done:** #447's scope has said since 21 December that a new manifest entry kind is a MINOR change; on 25 December #338 and #340 were rewritten to what remains, and "[on hold]" left their titles. |
 | 18 | Not gates (absent) | #454 (one folder per language) and #456 (`dw_apply_time_window` by group) are additive. #454 has one open choice: the default layout for new projects. | List both as not gates; take #454's default before 1.0 (D8). |
 
 ---
