@@ -452,11 +452,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </ul></li>
   <li><a href="#the-stata-sidecar-same-shape-one-difference-that-matters" id="toc-the-stata-sidecar-same-shape-one-difference-that-matters" class="nav-link" data-scroll-target="#the-stata-sidecar-same-shape-one-difference-that-matters"><span class="header-section-number">B.5</span> The Stata sidecar: same shape, one difference that matters</a></li>
   <li><a href="#a-note-on-the-remote-url-freeze-sidecar" id="toc-a-note-on-the-remote-url-freeze-sidecar" class="nav-link" data-scroll-target="#a-note-on-the-remote-url-freeze-sidecar"><span class="header-section-number">B.6</span> A note on the remote-URL freeze sidecar</a></li>
-  <li><a href="#consuming-the-sidecar" id="toc-consuming-the-sidecar" class="nav-link" data-scroll-target="#consuming-the-sidecar"><span class="header-section-number">B.7</span> Consuming the sidecar</a>
+  <li><a href="#the-record-of-a-downloaded-source-file" id="toc-the-record-of-a-downloaded-source-file" class="nav-link" data-scroll-target="#the-record-of-a-downloaded-source-file"><span class="header-section-number">B.7</span> The record of a downloaded source file</a></li>
+  <li><a href="#consuming-the-sidecar" id="toc-consuming-the-sidecar" class="nav-link" data-scroll-target="#consuming-the-sidecar"><span class="header-section-number">B.8</span> Consuming the sidecar</a>
   <ul class="collapse">
-  <li><a href="#comparing-the-sidecars-of-two-runs" id="toc-comparing-the-sidecars-of-two-runs" class="nav-link" data-scroll-target="#comparing-the-sidecars-of-two-runs"><span class="header-section-number">B.7.1</span> Comparing the sidecars of two runs</a></li>
+  <li><a href="#comparing-the-sidecars-of-two-runs" id="toc-comparing-the-sidecars-of-two-runs" class="nav-link" data-scroll-target="#comparing-the-sidecars-of-two-runs"><span class="header-section-number">B.8.1</span> Comparing the sidecars of two runs</a></li>
   </ul></li>
-  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">B.8</span> Summary</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">B.9</span> Summary</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/appendices/b-provenance-schema.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -916,8 +917,65 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 data-number="B.6" class="anchored" data-anchor-id="a-note-on-the-remote-url-freeze-sidecar"><span class="header-section-number">B.6</span> A note on the remote-URL freeze sidecar</h2>
 <p><code>dw_save()</code> is not the only producer of <code>.provenance.json</code> files. <code>dw_use()</code> called with an allowlisted <code>http(s)</code> URL (the remote-URL freeze) downloads the file once and writes its own sidecar with a <em>different</em> shape — <code>url</code>, <code>sha256</code>, <code>bytes</code>, <code>fetched_at</code>, <code>fetched_by</code>, <code>dw_mode</code> (which falls back to the literal <code>"unknown"</code> when no mode is set). API caches written by <code>dw_api_fetch()</code> are not of this kind: they go through <code>dw_save()</code> and carry the standard write sidecar, with the fetch details in its <code>metadata</code> block. The remote-URL variant records the provenance of a network fetch rather than a local write. It shares the <code>.provenance.json</code> extension and the <code>dw_mode</code> / hashing conventions, but its key set is distinct; do not parse it with the same reader you use for the write sidecar. This appendix documents only the <code>dw_save()</code> write sidecar. Its <code>fetched_at</code> is UTC in each language but spelled differently: R writes <code>2026-11-24T13:34:49Z</code>, Python and Stata <code>2026-11-24T13:34:49+0000</code>; a reader comparing the two should parse the timestamp rather than compare strings.</p>
 </section>
-<section id="consuming-the-sidecar" class="level2" data-number="B.7">
-<h2 data-number="B.7" class="anchored" data-anchor-id="consuming-the-sidecar"><span class="header-section-number">B.7</span> Consuming the sidecar</h2>
+<section id="the-record-of-a-downloaded-source-file" class="level2" data-number="B.7">
+<h2 data-number="B.7" class="anchored" data-anchor-id="the-record-of-a-downloaded-source-file"><span class="header-section-number">B.7</span> The record of a downloaded source file</h2>
+<p><code>dw_download_raw()</code> and <code>dw_download_files()</code> write a record of the same name beside each file they save. It starts with the core fields above, so <code>dw_provenance_read()</code> reads it, and keeps what is particular to a download under <code>metadata</code>:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>path</code>, <code>format</code>, <code>sha256</code></td>
+<td>string</td>
+<td>Where the file is, its type (<code>gz</code>, <code>zip</code>, <code>xlsx</code>) and the SHA-256 of the file as published.</td>
+</tr>
+<tr class="even">
+<td><code>written_at</code>, <code>user</code>, <code>dw_mode</code></td>
+<td>string or null</td>
+<td>Who saved the file that is there now, when and in which mode. Null for a file that was placed by hand and only found by a download.</td>
+</tr>
+<tr class="odd">
+<td><code>vintage</code></td>
+<td>string or null</td>
+<td>The edition, when the call gave one.</td>
+</tr>
+<tr class="even">
+<td><code>metadata.url</code></td>
+<td>string</td>
+<td>The address of the last download.</td>
+</tr>
+<tr class="odd">
+<td><code>metadata.bytes</code></td>
+<td>number</td>
+<td>The size of the file.</td>
+</tr>
+<tr class="even">
+<td><code>metadata.fetched_at</code></td>
+<td>string</td>
+<td>The time of the last download.</td>
+</tr>
+<tr class="odd">
+<td><code>metadata.downloads</code></td>
+<td>array&lt;object&gt;</td>
+<td>One entry for every completed download, oldest first.</td>
+</tr>
+</tbody>
+</table>
+<p>Each entry of <code>downloads</code> has <code>fetched_at</code>, <code>user</code>, <code>bytes</code>, <code>sha256</code>, <code>status</code> (<code>new</code>, <code>same</code> or <code>replaced</code>), <code>last_modified</code> (the date of the file on the server, null when the server gives none) and <code>replaced_sha256</code> (the checksum of the file the download replaced, null otherwise). A download that finds the same file adds an entry and leaves <code>written_at</code> and <code>user</code> as they were, so the record shows both who saved the file and every time it was checked against the source. A field added by hand is kept. A download that stops adds nothing.</p>
+<p>The record has no <code>schema</code> or <code>isid</code>: the toolkit does not read the file’s content, only checks that it is whole. A list downloaded with <code>dw_download_files()</code> also leaves a manifest of the download, <code>download.json</code> (format <code>dw_download.record/1</code>), in the records of the runs; <a href="../chapters/31-io.html">Input and output</a> describes it.</p>
+</section>
+<section id="consuming-the-sidecar" class="level2" data-number="B.8">
+<h2 data-number="B.8" class="anchored" data-anchor-id="consuming-the-sidecar"><span class="header-section-number">B.8</span> Consuming the sidecar</h2>
 <p>A reviewer or a CI check typically does three things with a sidecar: read it, confirm the recorded <code>sha256</code> still matches the file on disk, and inspect <code>dw_mode</code> / <code>metadata</code> for lineage. Reading is plain JSON; <code>dw_provenance_read()</code> does it for you (output path or sidecar path; <code>NULL</code> / <code>None</code> when there is no sidecar, and <code>r(found)</code> is 0 in Stata):</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-2-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-1" role="tab" aria-controls="tabset-2-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-2" role="tab" aria-controls="tabset-2-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-3" role="tab" aria-controls="tabset-2-3" aria-selected="false" href="">Stata</a></li></ul>
@@ -944,13 +1002,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>A <code>FALSE</code> / <code>False</code> result here means the file changed since it was written — the lineage record no longer describes the bytes on disk, so the sidecar can no longer vouch for the artifact. R and Python can run this byte-integrity check directly because the sidecar records a byte hash, which a Stata sidecar also carries when Stata’s <code>shell</code> can run (#334). Inside Stata itself, verification uses <code>datasignature</code>: re-open the dataset, recompute it, and compare against the value in the sidecar.</p>
-<section id="comparing-the-sidecars-of-two-runs" class="level3" data-number="B.7.1">
-<h3 data-number="B.7.1" class="anchored" data-anchor-id="comparing-the-sidecars-of-two-runs"><span class="header-section-number">B.7.1</span> Comparing the sidecars of two runs</h3>
+<section id="comparing-the-sidecars-of-two-runs" class="level3" data-number="B.8.1">
+<h3 data-number="B.8.1" class="anchored" data-anchor-id="comparing-the-sidecars-of-two-runs"><span class="header-section-number">B.8.1</span> Comparing the sidecars of two runs</h3>
 <p>Two sidecars of the same output answer a fourth question: did the new run reproduce the previous one? <code>dw_provenance_diff(previous, current)</code> compares the <code>metadata.inputs</code> records (inputs) and the <code>sha256</code> fields (outputs) and returns <code>reproduced</code>, <code>inputs_changed</code> (with the input files added, removed, and changed), <code>output_changed</code> (same inputs, different output; warns), <code>first_run</code>, or <code>no_input_record</code>. Read the previous sidecar with <code>dw_provenance_read()</code> before the new run overwrites the output. Stata has both: <code>dw_provenance_read ..., saving()</code> keeps a copy of the previous sidecar, <code>dw_provenance_diff, previous() current()</code> returns the status in <code>r()</code>, and <code>dw_save</code>’s <code>inputs()</code> writes the <code>metadata.inputs</code> record.</p>
 </section>
 </section>
-<section id="summary" class="level2" data-number="B.8">
-<h2 data-number="B.8" class="anchored" data-anchor-id="summary"><span class="header-section-number">B.8</span> Summary</h2>
+<section id="summary" class="level2" data-number="B.9">
+<h2 data-number="B.9" class="anchored" data-anchor-id="summary"><span class="header-section-number">B.9</span> Summary</h2>
 <p>Across R and Python the sidecar is effectively identical — same keys, same types, a byte-level <code>sha256</code>, ISO-8601 UTC timestamps, an <code>isid</code> array, and a full <code>schema.columns</code> list. Stata emits a parallel file with the same intent and most of the same keys, but adds <code>datasignature</code> (and, where <code>shell</code> cannot run, has it in place of <code>sha256</code>, with a local timestamp in place of the UTC one), adds <code>idvars</code> beside <code>isid</code>, uses a version tag for <code>format</code>, and omits <code>schema.columns</code>. A cross-language consumer must therefore check whether a Stata sidecar carries <code>sha256</code>, normalise the timestamp when it does not, and never compare <code>datasignature</code> with an R or Python <code>sha256</code>.</p>
 <p>Relevant source files (paths relative to the repository root):</p>
 <ul>
@@ -960,6 +1018,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>python/src/dw_project.py</code> — the Python siblings of both, and <code>_sha256_file()</code> (the SHA-256 that <code>dw_io.py</code> imports)</li>
 <li><code>r/R/dw_provenance.R</code> — <code>dw_provenance_read()</code> and <code>dw_provenance_diff()</code> (read a sidecar; compare two runs)</li>
 <li><code>r/R/dw_deposit.R</code> — <code>dw_fetch_inputs()</code> (returns the input manifest recorded as <code>metadata.inputs</code>)</li>
+<li><code>r/R/dw_download.R</code>, <code>python/src/dw_download.py</code> and <code>stata/src/_dw_download.ado</code> — <code>dw_download_raw()</code> and <code>dw_download_files()</code> (the record of a downloaded source file)</li>
 <li><code>python/src/dw_io.py</code> — <code>_write_provenance()</code> and <code>_utc_now_iso()</code> (Python write sidecar); <code>_write_remote_provenance()</code> (remote-URL freeze sidecar)</li>
 <li><code>python/src/dw_provenance.py</code> and <code>python/src/dw_deposit.py</code> — the Python siblings of <code>dw_provenance_read()</code>, <code>dw_provenance_diff()</code> and <code>dw_fetch_inputs()</code></li>
 <li><code>stata/src/dw_save.ado</code> — Stata sidecar emission (<code>datasignature</code>, <code>idvars</code>, <code>isid</code>, <code>format: dw_save.provenance/1</code>)</li>
