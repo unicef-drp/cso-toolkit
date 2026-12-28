@@ -2336,6 +2336,61 @@ cases <- list(
 		              missing_refused = missing$refused, missing_envelope = missing$envelope,
 		              wrong_ext_refused = wrong_ext$refused,
 		              unset_root_refused = unset$refused, unset_root_envelope = unset$envelope), id)
+	},
+
+	# The files of fixtures/download, read through file:// addresses: a first
+	# download, the same again, a corrected file without and with replace, a
+	# file cut short, and a reviewer's download into a sandbox.
+	download_raw = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		teams <- file.path(d, "teams"); z <- file.path(d, "z"); sb <- file.path(d, "sandbox")
+		for (r in c(teams, z, sb)) dir.create(file.path(r, "raw"), recursive = TRUE, showWarnings = FALSE)
+		set_state(dw_mode = "producer", teamsFolder = teams, teamsFolderCanonical = teams,
+		          teamsRawData = file.path(teams, "raw"), teamsRawDataCanonical = file.path(teams, "raw"),
+		          dwZDrive = z, dw_z_available = TRUE, dw_url_allowlist = "^file://",
+		          dw_records_dir = NULL)
+		on.exit({
+			set_state(teamsFolder = NULL, teamsFolderCanonical = NULL, teamsRawData = NULL,
+			          teamsRawDataCanonical = NULL, dwZDrive = NULL, dw_z_available = NULL,
+			          dw_url_allowlist = NULL)
+			plain()
+		})
+		site <- paste0("file://", if (!startsWith(fix_dir, "/")) "/", fix_dir, "/download")
+		sha <- function(f) digest::digest(file = f, algo = "sha256")
+		rows <- list()
+		# One row: what the call returned (NULL when it stopped), and what is
+		# in the raw data folder and on Z: after it.
+		add <- function(step, res, rel) {
+			at <- file.path(get("teamsRawData", envir = .GlobalEnv), rel)
+			side <- paste0(at, ".provenance.json")
+			zf <- file.path(z, "raw", rel)
+			dep <- if (is.null(res) || is.na(res$same_as_deposit)) NA_character_ else tolower(res$same_as_deposit)
+			rows[[length(rows) + 1L]] <<- data.frame(
+				step = step, status = if (is.null(res)) "refused" else res$status,
+				bytes = if (is.null(res)) NA_real_ else as.numeric(res$bytes),
+				sha256 = if (is.null(res)) NA_character_ else res$sha256,
+				same_as_deposit = dep,
+				downloads = if (file.exists(side)) length(jsonlite::read_json(side)$metadata$downloads) else NA_integer_,
+				z_copy = tolower(file.exists(at) && file.exists(zf) && sha(at) == sha(zf)),
+				stringsAsFactors = FALSE)
+		}
+		attempt <- function(expr) tryCatch(expr, error = function(e) NULL)
+		rel <- "census/2024/population.csv.gz"
+		add("first", dw_download_raw(paste0(site, "/population.csv.gz"), rel, vintage = "2024"), rel)
+		add("again", dw_download_raw(paste0(site, "/population.csv.gz"), rel, vintage = "2024"), rel)
+		add("corrected", attempt(dw_download_raw(paste0(site, "/population_corrected.csv.gz"), rel)), rel)
+		add("cut_short", attempt(dw_download_raw(paste0(site, "/cut_short.csv.gz"),
+		                                         "census/2024/cut_short.csv.gz")),
+		    "census/2024/cut_short.csv.gz")
+		files <- data.frame(key = c("population", "codes"),
+		                    url = paste0(site, c("/population_corrected.csv.gz", "/codes.zip")),
+		                    rel_path = c(rel, "census/2024/codes.zip"), stringsAsFactors = FALSE)
+		got <- dw_download_files(files, sector = "census", vintage = "2024", replace = "population")
+		for (i in seq_len(nrow(got))) add(paste0("list_", got$key[i]), got[i, ], got$file[i])
+		set_state(dw_mode = "reviewer", teamsRawData = file.path(sb, "raw"))
+		add("reviewer", dw_download_raw(paste0(site, "/population.csv.gz"), rel), rel)
+		out_csv(do.call(rbind, rows), id)
 	}
 )
 

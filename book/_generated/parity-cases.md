@@ -23,6 +23,7 @@
 | `compare_same_file` | json | dw_compare refuses to compare a file with itself | checked | checked | checked |
 | `config_user_block` | json | dw_mode from user_config.yml: the user's block, dw_mode_by_project, the top-level fallback, no default | checked | checked | checked |
 | `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | checked |
+| `download_raw` | values | dw_download_raw and dw_download_files: the same status, checksum, record and Z: copy for each of six downloads | checked | checked | checked |
 | `file_sha256` | json | Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder | checked | checked | checked |
 | `indicator_register` | json | dw_indicator_register reads the sector masters and deep dives, merges the defaults, types every value from the schema, reports its findings by kind and writes the generated tables only when asked, the same bytes every time | checked | gap | gap |
 | `indicator_register_seed` | json | dw_indicator_register_seed writes a sector's deep dives from a reference: the deep-dive fields compared with it, copied as they are, a cut text left as a comment, a deep dive that exists kept, the same bytes every time, and no downstream difference after on a value copied | checked | gap | gap |
@@ -79,7 +80,7 @@
 | `verify_z_mirror` | json | dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops | checked | checked | checked |
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 
-76 cases: 217 language checks, 11 gaps, 0 divergences. A certificate records each check as a pass.
+77 cases: 220 language checks, 11 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

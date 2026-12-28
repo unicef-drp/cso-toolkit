@@ -3587,6 +3587,103 @@ program define case_run_plan_levels
     _cert_json, id(`id') body(`"{"whole": `whole', "domain": `domain', "indicator_own_script": `one', "indicator_shared_steps": `shared', "plan_kinds": `kinds', "plan_steps": `steps', "load_rows": `load_rows', "load_codes": `codes', "unrunnable_refused": `refused', "unrunnable_envelope": `envelope', "scope_outside": {"sector_null": `sector_null', "domain": `dom', "indicator_null": `ind_null'}, "indicators_outside_null": `out_null'}"')
 end
 
+* One row of the case download_raw: what the call returned (status
+* "refused" when it stopped), and what is in the raw data folder and on Z:
+* after it.
+program define _cert_dl_post
+    args step rel status bytes sha dep z
+    local at "$teamsRawData/`rel'"
+    local n .
+    capture confirm file "`at'.provenance.json"
+    if !_rc {
+        quietly _dw_json using "`at'.provenance.json", keys(metadata.downloads)
+        local n = real("`r(v1)'")
+    }
+    local zc "false"
+    capture confirm file "`at'"
+    if !_rc {
+        capture confirm file "`z'/raw/`rel'"
+        if !_rc {
+            quietly _dw_sha256 using "`at'"
+            local a "`r(sha256)'"
+            quietly _dw_sha256 using "`z'/raw/`rel'"
+            if "`a'" == "`r(sha256)'" local zc "true"
+        }
+    }
+    local d = cond("`dep'" == "1", "true", cond("`dep'" == "0", "false", ""))
+    if "`bytes'" == "" local bytes .
+    frame post _certdl ("`step'") ("`status'") (`bytes') ("`sha'") ("`d'") (`n') ("`zc'")
+end
+
+* The files of fixtures/download, read through file:// addresses: a first
+* download, the same again, a corrected file without and with replace, a
+* file cut short, and a reviewer's download into a sandbox.
+program define case_download_raw
+    local id download_raw
+    local d "$CERT_WORK/`id'"
+    mata: _cert_rmtree("`d'")
+    foreach r in teams z sandbox {
+        _cert_mkdirs "`d'/`r'/raw"
+    }
+    local fix = subinstr("$CERT_FIX", "\", "/", .)
+    if !regexm("`fix'", "^(/|[A-Za-z]:)") local fix = subinstr(c(pwd), "\", "/", .) + "/`fix'"
+    local site = "file://" + cond(substr("`fix'", 1, 1) == "/", "", "/") + "`fix'/download"
+    local sv "$dw_verbose"
+    global dw_verbose "0"
+    global dw_mode "producer"
+    global teamsFolder "`d'/teams"
+    global teamsFolderCanonical "`d'/teams"
+    global teamsRawData "`d'/teams/raw"
+    global teamsRawDataCanonical "`d'/teams/raw"
+    global dwZDrive "`d'/z"
+    global dw_z_available "1"
+    global dw_url_allowlist `""^file://""'
+    local srec "$dw_records_dir"
+    global dw_records_dir ""
+    capture frame drop _certdl
+    frame create _certdl str20 step str10 status double bytes str64 sha256 str5 same_as_deposit double downloads str5 z_copy
+    local rel "census/2024/population.csv.gz"
+    foreach s in first again {
+        quietly dw_download_raw "`site'/population.csv.gz", to("`rel'") vintage(2024)
+        _cert_dl_post `s' "`rel'" "`r(status)'" "`r(bytes)'" "`r(sha256)'" "`r(same_as_deposit)'" "`d'/z"
+    }
+    capture quietly dw_download_raw "`site'/population_corrected.csv.gz", to("`rel'")
+    if _rc _cert_dl_post corrected "`rel'" "refused" "" "" "" "`d'/z"
+    else _cert_dl_post corrected "`rel'" "`r(status)'" "`r(bytes)'" "`r(sha256)'" "`r(same_as_deposit)'" "`d'/z"
+    local cut "census/2024/cut_short.csv.gz"
+    capture quietly dw_download_raw "`site'/cut_short.csv.gz", to("`cut'")
+    if _rc _cert_dl_post cut_short "`cut'" "refused" "" "" "" "`d'/z"
+    else _cert_dl_post cut_short "`cut'" "`r(status)'" "`r(bytes)'" "`r(sha256)'" "`r(same_as_deposit)'" "`d'/z"
+    local nl = char(10)
+    mata: _cert_put("`d'/list.csv", "key,url,rel_path`nl'population,`site'/population_corrected.csv.gz,`rel'`nl'codes,`site'/codes.zip,census/2024/codes.zip`nl'")
+    capture frame drop _certgot
+    quietly dw_download_files using "`d'/list.csv", sector(census) vintage(2024) replace(population) frame(_certgot)
+    frame _certgot: local ng = _N
+    forvalues i = 1/`ng' {
+        frame _certgot {
+            local k = key[`i']
+            local f = file[`i']
+            local st = status[`i']
+            local b = bytes[`i']
+            local s = sha256[`i']
+            local dp = cond(missing(same_as_deposit[`i']), "", string(same_as_deposit[`i']))
+        }
+        _cert_dl_post list_`k' "`f'" "`st'" "`b'" "`s'" "`dp'" "`d'/z"
+    }
+    frame drop _certgot
+    global dw_mode "reviewer"
+    global teamsRawData "`d'/sandbox/raw"
+    quietly dw_download_raw "`site'/population.csv.gz", to("`rel'")
+    _cert_dl_post reviewer "`rel'" "`r(status)'" "`r(bytes)'" "`r(sha256)'" "`r(same_as_deposit)'" "`d'/z"
+    _cert_unset dw_mode teamsFolder teamsFolderCanonical teamsRawData teamsRawDataCanonical dwZDrive dw_z_available dw_url_allowlist
+    global dw_verbose "`sv'"
+    global dw_records_dir "`srec'"
+    frame _certdl {
+        _cert_export `id'
+    }
+    frame drop _certdl
+end
+
 * ---- run -----------------------------------------------------------
 
 foreach id of global CERT_CASES {

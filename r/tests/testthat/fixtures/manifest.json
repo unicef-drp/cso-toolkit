@@ -161,6 +161,11 @@
       "sha256": "823bb9536dad51b4dc5606adad6066c6d3b189467144cffa082e29d4526c46c3",
       "about": "Golden output of the parity case deposit_fetch_inputs: the input manifest (file, SHA-256, origin, Teams and Z: status)."
     },
+    "expected/download_raw.csv": {
+      "bytes": 595,
+      "sha256": "b2f781030f693409a641f054a875c37a6de0e739bf0ee28cc0f2c098f018e7bc",
+      "about": "Golden output of the parity case download_raw: for each of six downloads, the status, size and SHA-256 returned, whether the file equals the deposit's, the downloads in its record and whether Z: holds the same file."
+    },
     "expected/nestweight_redistribute.csv": {
       "bytes": 130,
       "sha256": "e7ff1c1974ad0d557d0b282b3bd5a1f5f41ef7a081ede9fa37bfca0ebab25a12",

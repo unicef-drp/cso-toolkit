@@ -2248,6 +2248,71 @@ def removed_names_scan(cid: str) -> None:
         shutil.rmtree(base, ignore_errors=True)
 
 
+def download_raw(cid: str) -> None:
+    """The files of fixtures/download, read through file:// addresses: a first
+    download, the same again, a corrected file without and with replace, a
+    file cut short, and a reviewer's download into a sandbox."""
+    d = work / cid
+    shutil.rmtree(d, ignore_errors=True)
+    teams, z, sb = d / "teams", d / "z", d / "sandbox"
+    for r in (teams, z, sb):
+        (r / "raw").mkdir(parents=True)
+    roots = dict(teamsFolder=str(teams), teamsFolderCanonical=str(teams),
+                 teamsRawData=str(teams / "raw"), teamsRawDataCanonical=str(teams / "raw"),
+                 dwZDrive=str(z), dw_z_available=True, dw_url_allowlist=["^file://"])
+    state.configure(dw_mode="producer", dw_records_dir=None, **roots)
+    site = (fix_dir / "download").as_uri()
+    rows = []
+
+    def sha(p: Path) -> str:
+        return hashlib.sha256(p.read_bytes()).hexdigest()
+
+    def add(step: str, res, rel: str) -> None:
+        # What the call returned (None when it stopped), and what is in the
+        # raw data folder and on Z: after it.
+        at = Path(state._get("teamsRawData")) / rel
+        side = Path(str(at) + ".provenance.json")
+        zf = z / "raw" / rel
+        dep = None if res is None else res["same_as_deposit"]
+        rows.append({
+            "step": step, "status": "refused" if res is None else res["status"],
+            "bytes": None if res is None else int(res["bytes"]),
+            "sha256": None if res is None else res["sha256"],
+            "same_as_deposit": None if dep is None or pd.isna(dep) else str(bool(dep)).lower(),
+            "downloads": (len(json.loads(side.read_text(encoding="utf-8"))["metadata"]["downloads"])
+                          if side.exists() else None),
+            "z_copy": str(at.exists() and zf.exists() and sha(at) == sha(zf)).lower()})
+
+    def attempt(url: str, rel: str):
+        try:
+            return m.dw_download_raw(url, rel).iloc[0]
+        except OSError:
+            return None
+
+    try:
+        rel = "census/2024/population.csv.gz"
+        for step in ("first", "again"):
+            add(step, m.dw_download_raw(f"{site}/population.csv.gz", rel, vintage="2024").iloc[0], rel)
+        add("corrected", attempt(f"{site}/population_corrected.csv.gz", rel), rel)
+        add("cut_short", attempt(f"{site}/cut_short.csv.gz", "census/2024/cut_short.csv.gz"),
+            "census/2024/cut_short.csv.gz")
+        files = pd.DataFrame({"key": ["population", "codes"],
+                              "url": [f"{site}/population_corrected.csv.gz", f"{site}/codes.zip"],
+                              "rel_path": [rel, "census/2024/codes.zip"]})
+        got = m.dw_download_files(files, sector="census", vintage="2024", replace=["population"])
+        for _, r in got.iterrows():
+            add("list_" + r["key"], r, r["file"])
+        state.configure(dw_mode="reviewer", teamsRawData=str(sb / "raw"))
+        add("reviewer", m.dw_download_raw(f"{site}/population.csv.gz", rel).iloc[0], rel)
+    finally:
+        state.configure(**{k: None for k in roots})
+        plain()
+    out = pd.DataFrame(rows)
+    for c in ("bytes", "downloads"):
+        out[c] = out[c].astype("Int64")
+    out_csv(out, cid)
+
+
 CASES = {
     "api_inventory": api_inventory,
     "pop_from_cache": pop_from_cache,
@@ -2321,6 +2386,7 @@ CASES = {
     "compare_fold_spaces": compare_fold_spaces,
     "compare_ref_unreadable": compare_ref_unreadable,
     "review_file": review_file,
+    "download_raw": download_raw,
 }
 
 for cid in case_ids:
