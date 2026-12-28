@@ -6,6 +6,27 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Fixed
+
+- **R's `dw_api_fetch()` passes `ref =` to the fetcher** (R; #606).
+  `refresh` and the other optional arguments came before `...`, and R
+  matches a supplied argument to one of those by abbreviation. So
+  `ref = "<sha>"` was read as `refresh`: the ref never reached the
+  `github_raw` fetcher, the file came from `main`, the record held no
+  `ref`, and there was no message. `...` now comes straight after
+  `cache_key`, so `refresh`, `ext`, `metadata`, `takeover`, `verbose`
+  and `debug` are taken only when named in full, as in Python, where
+  they are keyword-only. The same matching took any argument that
+  abbreviated one of them. Python and Stata were not affected.
+  - **Check your copies.** A copy fetched by R with
+    `api = "github_raw"` from a call that named a ref other than `main`
+    may hold `main`'s file. Its record shows it: `fetch_args` has no
+    `ref`. Fetch it again with `refresh = TRUE`.
+  - **One call form stops.** An argument after `cache_key` with no name
+    (`dw_api_fetch("csv", "k", TRUE, ...)`) now stops and asks for the
+    name, since it would otherwise travel to the fetcher. Name it:
+    `refresh = TRUE`.
+
 ## v0.20.0 (2026-12-28)
 
 The breaking clean-up. The old names of the functions renamed in
