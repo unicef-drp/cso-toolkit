@@ -6,6 +6,26 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.20.0 (2026-12-28)
+
+The breaking clean-up. The old names of the functions renamed in
+v0.16.0 stop, in R and Python: rename the calls before you update.
+`cso_toolkit_update()` and `cso_toolkit_check()` list them for you.
+Three rules are now the same in R, Python and Stata: a cell of
+whitespace only reads as missing, `dw_compare()` folds strings one way,
+and only a missing reference file is a first deposit. The release also
+adds the records of a run: `dw_run()` keeps each run's log, summary,
+comparison reports and review files in a folder of its own (R), a
+reviewer's `dw_save()` checks the file it wrote against the deposit and
+writes the verdict, and `dw_compare()` writes a detailed report of the
+differences. `dw_download_raw()` and `dw_download_files()` save source
+files as published, `dw_apply_time_window()` takes `by`, and Stata has
+its own `dw_run`. R's `dw_aggregate_data_v2()` is faster when there are
+many groups, with the same results. Two changes planned for this
+release are not in it and move to a later one: the open formats for the
+API caches (#307) and the recorded identity that a project can set
+(#261).
+
 ### Migration notes
 
 - **The old names of renamed functions now stop** (R, Python; #363).
