@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -530,6 +530,42 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </thead>
 <tbody>
 <tr class="odd">
+<td><code>COMPARE_CURRENT_EMPTY</code></td>
+<td>warning</td>
+<td><code>dw_compare</code> got no new rows, so every row of the reference reports as removed.</td>
+<td>Pass the rows you recomputed, and check that the step before it produced data.</td>
+</tr>
+<tr class="even">
+<td><code>COMPARE_LOG_DIFFERS</code></td>
+<td>warning</td>
+<td><code>dw_log_compare</code> found rows added, removed or changed against the deposited file. Not raised in Python or Stata.</td>
+<td>Read the differences it lists before you use the output, and take them to the sector lead.</td>
+</tr>
+<tr class="odd">
+<td><code>COMPARE_REFERENCE_EMPTY</code></td>
+<td>warning</td>
+<td><code>dw_compare</code> has no reference to compare with, so every row reports as added.</td>
+<td>Nothing, for a first deposit. Otherwise check that the reference file is there and can be read.</td>
+</tr>
+<tr class="even">
+<td><code>DOWNLOAD_COPY_FAILED</code></td>
+<td>warning</td>
+<td>A download is saved in the raw data folder, but its copy to the deposit or to Z: failed.</td>
+<td>Call again when the place can be reached: the call completes the copy.</td>
+</tr>
+<tr class="odd">
+<td><code>DOWNLOAD_NO_MANIFEST</code></td>
+<td>warning</td>
+<td>The files were downloaded, but the manifest that lists them could not be written.</td>
+<td>Check that you can write to the records folder, then call again: files that are already there are kept.</td>
+</tr>
+<tr class="even">
+<td><code>DOWNLOAD_RECORD_NOT_COPIED</code></td>
+<td>warning</td>
+<td>The record of a download was not copied to a shared store. The files themselves are not affected.</td>
+<td>Copy the folder the message names by hand.</td>
+</tr>
+<tr class="odd">
 <td><code>DOWNLOAD_REPLACED</code></td>
 <td>note</td>
 <td>A download with <code>overwrite</code> replaced a file that was different; the file it replaced is kept.</td>
@@ -542,16 +578,40 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Put the original file back, or ask the producer to fetch it again with <code>overwrite</code>.</td>
 </tr>
 <tr class="odd">
+<td><code>FETCH_COPY_NOT_CHECKED</code></td>
+<td>warning</td>
+<td>The SHA-256 of the frozen copy could not be worked out on this computer, so the copy is read without checking that it is the file its record describes. R and Python work it out themselves. Not raised in R or Python.</td>
+<td>Call again when no other program holds the file, or check it with <code>dw_api_fetch</code> in R or Python.</td>
+</tr>
+<tr class="even">
+<td><code>FETCH_METADATA_RESERVED</code></td>
+<td>warning</td>
+<td><code>metadata</code> uses a name that the toolkit sets itself; the record keeps the toolkit’s value.</td>
+<td>Rename your entry.</td>
+</tr>
+<tr class="odd">
+<td><code>FETCH_METADATA_UNNAMED</code></td>
+<td>warning</td>
+<td>An entry of <code>metadata</code> has no name, so the record leaves it out. Not raised in Stata.</td>
+<td>Name every entry.</td>
+</tr>
+<tr class="even">
 <td><code>FETCH_NEW</code></td>
 <td>note; warning for a reviewer</td>
 <td>No frozen copy existed: the call reached the API and froze the answer.</td>
 <td>Nothing, for a series you are adding. For one that was fetched before, correct the key and delete the new copy.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_NOT_DEPOSITED</code></td>
 <td>warning</td>
 <td>The session read a copy from its own raw data folder that the deposit does not have, or has in another version, so a reviewer gets other data or none.</td>
 <td>Copy the file and its record to the deposit, with the folder <code>_superseded</code>. If the deposit’s copy is the right one, delete yours.</td>
+</tr>
+<tr class="even">
+<td><code>FETCH_NOT_UTF8</code></td>
+<td>warning</td>
+<td>The source sent text that is not valid UTF-8; it is read as Latin-1. Not raised in Stata.</td>
+<td>Check accented names. If the source uses another encoding, fetch the text with the source <code>http</code> and convert it.</td>
 </tr>
 <tr class="odd">
 <td><code>FETCH_NO_RECORD</code></td>
@@ -582,6 +642,90 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>note; warning for a reviewer</td>
 <td>Some or all of the request in the record could not be compared with the call, so the copy is read without that check.</td>
 <td>Compare the arguments the message names with the record yourself. A new fetch with <code>overwrite</code> records the request in full.</td>
+</tr>
+<tr class="even">
+<td><code>FETCH_VERSION_IGNORED</code></td>
+<td>warning</td>
+<td>The version of an SDMX flow was given apart from the flow, and was not sent. Not raised in Stata.</td>
+<td>Put it in the flow: agency, flow and version, separated by commas.</td>
+</tr>
+<tr class="odd">
+<td><code>MERGE_HOW_DIFFERS</code></td>
+<td>warning</td>
+<td>In <code>dw_merge</code>, one side has repeated keys where <code>how</code> says that they are unique, or the reverse.</td>
+<td>Check that <code>by</code> names every key column, or pass the <code>how</code> that describes the data.</td>
+</tr>
+<tr class="even">
+<td><code>PROVENANCE_OUTPUT_CHANGED</code></td>
+<td>warning</td>
+<td><code>dw_provenance_diff</code> found the same inputs as in the previous run, but another output.</td>
+<td>If the change is intended, record it. Otherwise compare the two outputs with <code>dw_compare</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>REVIEW_CHECK_FAILED</code></td>
+<td>warning</td>
+<td>The file was saved, but it could not be checked against the deposit, or the review file could not be written.</td>
+<td>Compare the file with the deposit yourself, with <code>dw_compare</code>, or save it again.</td>
+</tr>
+<tr class="even">
+<td><code>REVIEW_NO_FOLDER</code></td>
+<td>warning</td>
+<td>The folder for records in the project profile cannot be used, so no review file was written.</td>
+<td>Set <code>dw_records_dir</code> to one folder, and load the profile that says where the project is.</td>
+</tr>
+<tr class="odd">
+<td><code>SAVE_ARGUMENT_IGNORED</code></td>
+<td>warning</td>
+<td>A save was given <code>mirror_to_z</code>, which has had no effect since v0.4.0: a producer’s copies are made by themselves. Not raised in Stata.</td>
+<td>Drop it from the call.</td>
+</tr>
+<tr class="even">
+<td><code>SAVE_MIRROR_FAILED</code></td>
+<td>warning</td>
+<td>The file was saved, but its copy to the deposit or to Z:, or the copy of its record, failed. Not raised in Stata.</td>
+<td>Save again with <code>overwrite</code> when the place can be reached.</td>
+</tr>
+<tr class="odd">
+<td><code>SAVE_RECORD_INCOMPLETE</code></td>
+<td>warning</td>
+<td>The file was written, but its provenance record was not, or lacks the file’s SHA-256.</td>
+<td>Correct what the message names, then save again with <code>overwrite</code>.</td>
+</tr>
+<tr class="even">
+<td><code>STAGE_SOURCE_CHANGED</code></td>
+<td>warning</td>
+<td>The deposited file changed after it was staged; the staged copy is the one read.</td>
+<td>Stage it again with <code>overwrite</code> to read the new version.</td>
+</tr>
+<tr class="odd">
+<td><code>USE_COLS_NOT_MATCHED</code></td>
+<td>warning</td>
+<td>With <code>cols_lenient</code>, none of the columns asked for is in the file, or the file’s columns could not be listed first. Not raised in Python or Stata.</td>
+<td>Compare the names in <code>cols</code> with those of the file.</td>
+</tr>
+<tr class="even">
+<td><code>USE_COPIES_DIFFER</code></td>
+<td>warning</td>
+<td>The deposited file and its copy on Z: are not the same, or the copy is missing. The deposited file is the one read.</td>
+<td>Find out which one is right, then ask the producer to save the file again.</td>
+</tr>
+<tr class="odd">
+<td><code>USE_FILE_CHANGED</code></td>
+<td>warning</td>
+<td>The data are not those the file’s record describes: Stata’s data signature differs. Not raised in R or Python.</td>
+<td>Find out who changed the file; the producer can save it again.</td>
+</tr>
+<tr class="even">
+<td><code>USE_FROZEN_ROOT_NOT_SET</code></td>
+<td>warning</td>
+<td>The profile does not say where files frozen from the web are kept, so the working folder is used, where nobody else finds them. Not raised in Python.</td>
+<td>Set <code>dw_frozen_root</code> in the profile.</td>
+</tr>
+<tr class="odd">
+<td><code>USE_LOCAL_COPY</code></td>
+<td>warning</td>
+<td>A reviewer’s session could not reach the deposit or Z:, and read a local copy that nothing confirms.</td>
+<td>Reconnect to Teams or Z: and run it again.</td>
 </tr>
 </tbody>
 </table>
@@ -615,7 +759,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>Stata</td>
 <td><code>dw_warnings</code>, then <code>r(warning_codes)</code>, <code>r(note_codes)</code> and <code>r(stop_codes)</code></td>
-<td><code>r(warning_codes)</code> after <code>dw_api_fetch</code>; for a stop, <code>capture</code>, then <code>dw_warnings</code></td>
+<td><code>r(warning_codes)</code> after the command that raised it, such as <code>dw_api_fetch</code> or <code>dw_use</code>; for a stop, <code>capture</code>, then <code>dw_warnings</code></td>
 </tr>
 </tbody>
 </table>
@@ -1063,7 +1207,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li><code>[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON</code> — Fix: rewrite the output with <code>dw_save()</code> to regenerate its sidecar, or restore the sidecar from version control. A <em>missing</em> sidecar is not an error: <code>dw_provenance_read</code> returns <code>NULL</code> (<code>None</code> in Python; <code>r(found)</code> is 0 in Stata).</li>
 <li><code>[cso_toolkit.dw_provenance_diff] The current output has no provenance sidecar.</code> — Fix: write the output with <code>dw_save()</code> (<code>provenance = TRUE</code>, the default) before comparing runs.</li>
-<li><code>[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output</code> (Stata: <code>Warning: same inputs as the previous run but a different output</code>) — a <strong>warning</strong> (status <code>output_changed</code>): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run <code>dw_compare()</code> on the two outputs. Pass <code>warn = FALSE</code> (Stata: <code>nowarn</code>) to silence it.</li>
+<li><code>PROVENANCE_OUTPUT_CHANGED: Same inputs as the previous run but a different output</code> — a <strong>warning</strong> (status <code>output_changed</code>): the code or the environment changed between two runs on identical inputs. Fix: if intended, record the change; otherwise run <code>dw_compare()</code> on the two outputs. Pass <code>warn = FALSE</code> (Stata: <code>nowarn</code>) to silence it.</li>
 </ul>
 </section>
 </section>
