@@ -163,6 +163,25 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 - **One `github_raw` key stands for one file.** A call for a file of
   another type under a key that is taken (`b.json` where `a.csv` is frozen)
   stops; it fetched the new file and left two copies under one key.
+- **`dw_test_scripts()` has new rules** (R, Python and Stata; #570). A
+  contract audit that passed can now fail. The new rules are:
+  - R: `io-table` (`read.table`, `read.delim`, `write.table`) and `io-lines`
+    (`readLines`, and `writeLines` to a file). `api-download` also catches
+    `curl_download()`, `curl_fetch_memory()` and `curl_fetch_disk()` without
+    the `curl::` prefix.
+  - Python: `io-read-other` and `io-to-other`, for the other pandas readers
+    and writers, such as `read_json`, `read_pickle` and `.to_pickle`.
+  - Stata: `io-merge` (`merge`, `joinby`, `cross`), `io-append`,
+    `io-import-other` (SAS, SPSS and dBase files, `infile`, `infix`) and
+    `io-file-open`.
+  - All three: `api-mode`, for a script that sets `dw_mode`, or switches live
+    calls on with `dw_apis_allowed`. `reviewer` and false are not flagged, and
+    a file whose name starts with `profile` is not checked for it.
+  - **Migration:** use the wrapper the message names. Where the raw call is
+    meant, such as a merge with a tempfile, add `cso-allow: <rule>` in a
+    comment on the line. If you keep a copy of the template `tools/check.R`,
+    add `# cso-allow: io-lines` to its line `writeLines(lt, con, sep = "\n")`
+    if your audit reads that file.
 - **An argument the source does not take stops** (Python, and R for
   `json_get` and the text files of `github_raw`; #307). Python's
   fetchers ignored it, so a misspelt `start_dat` fetched every year. In
@@ -312,10 +331,21 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   the header and but for the date and the user. R wrote longer separator
   rows, `NA` for a missing key and Windows line endings; Python wrote
   `nan`, and years as `2020.0` in a column with a missing year.
-- **A parity certificate no longer leaves consoles running** (Windows). Where
-  Windows Terminal is the default terminal, each `shell` of a Stata suite left
-  its console host behind, over a thousand in a full run, until Terminal
-  crashed. `tools/certify` now ends what a run started when the run ends.
+- **A parity certificate no longer opens or leaves consoles** (Windows). Where
+  Windows Terminal is the default terminal, each `shell` of a Stata suite
+  opened a console in it, over a thousand in a full run, until Terminal
+  crashed or stopped answering, and the run with it. The `shell` commands of a
+  run now share one console without a window (this needs Stata's Python), and
+  `tools/certify` ends what a run started, also when it is itself stopped.
+- **`dw_test_scripts()` reports the same in R, Python and Stata** (#570):
+  - the message of a failed audit counts `io` and `api` violations only, as
+    Stata did. R and Python also counted those of advisory rules, and named
+    their files;
+  - Python no longer reads files and folders whose name starts with a dot;
+  - `cso-allow:` counts in a comment only. In R and Python it also worked
+    inside a string, and in Stata after a `*` in the middle of a line;
+  - Python's `io-open` no longer flags another function whose name ends in
+    `open`, such as `gzip.open()`.
 
 ## v0.20.2 (2026-12-29)
 

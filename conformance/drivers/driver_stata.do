@@ -3784,6 +3784,8 @@ program define case_script_rules
     mata: st_local("j_style", _cert_srows(st_local("d"), 0))
     _cert_vref, id(`id'_fail) cmd(dw_test_scripts "`d'", erroronviolation)
     local fail `""audit_fails": `r(refused)', "audit_fails_envelope": `r(envelope)'"'
+    _cert_vref, id(`id'_counts) cmd(dw_test_scripts "`d'", customrules(`cr') erroronviolation)
+    mata: st_local("j_counts", ustrregexm(ustrregexra(_cert_bytes("$CERT_WORK/script_rules_counts_try.log"), "\s+", " "), "([0-9]+) io/api violation\(s\) across ([0-9]+) file\(s\)") ? "[" + ustrregexs(1) + ", " + ustrregexs(2) + "]" : "[]")
     _cert_vref, id(`id'_missing) cmd(dw_test_scripts "`d'/absent")
     local miss `""missing_refused": `r(refused)', "missing_envelope": `r(envelope)'"'
     preserve
@@ -3793,7 +3795,7 @@ program define case_script_rules
     mata: _cert_rc = tokens(st_global("r(varlist)")); for (_cert_ri = 1; _cert_ri <= cols(_cert_rc); _cert_ri++) _cert_rc[_cert_ri] = _cert_vjs(_cert_rc[_cert_ri]); st_local("j_cols", _cert_vlist(_cert_rc))
     restore
     _cert_unset dw_verbose
-    _cert_json, id(`id') body(`"{"all": `j_all', "not_recursive": `j_nr', "one_file": `j_one', "custom": `j_custom', "style_only_passes": `j_style', `fail', `miss', "clean_rows": `nclean', "columns": `j_cols'}"')
+    _cert_json, id(`id') body(`"{"all": `j_all', "not_recursive": `j_nr', "one_file": `j_one', "custom": `j_custom', "style_only_passes": `j_style', `fail', "audit_counts": `j_counts', `miss', "clean_rows": `nclean', "columns": `j_cols'}"')
 end
 
 * ---- Project and sector-script generators -----------------------------------

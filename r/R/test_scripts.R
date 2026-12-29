@@ -31,6 +31,16 @@
        pattern = "(?<![a-zA-Z0-9_.])(?:utils::|readr::)?(?:write\\.csv2?|write_csv|write_tsv|write_delim)\\s*\\(",
        message = "Direct CSV write.",
        suggest = "dw_save(x, name = ..., sector = ..., kind = ..., isid = ...)"),
+  list(id = "io-table",        family = "io",
+       pattern = "(?<![a-zA-Z0-9_.])(?:utils::)?(?:read\\.(?:table|delim2?)|write\\.table)\\s*\\(",
+       message = "Direct text-table read / write.",
+       suggest = "dw_use(...) / dw_save(...)"),
+  list(id = "io-lines",        family = "io",
+       # writeLines(x) prints to the console: a second argument that is not
+       # sep makes it a write. The group counts nested parentheses.
+       pattern = "(?<![a-zA-Z0-9_.])(?:base::)?(?:readLines\\s*\\(|writeLines\\s*\\((?:[^(),]|(\\((?:[^()]|(?1))*\\)))*,(?!\\s*sep\\s*=))",
+       message = "Direct read / write of a file's lines.",
+       suggest = "dw_use(...) / dw_save(...); for a log or a scratch file, add `# cso-allow: io-lines`."),
   list(id = "io-fread",        family = "io",
        pattern = "(?<![a-zA-Z0-9_.])(?:data\\.table::)?(?:fread|fwrite)\\s*\\(",
        message = "Direct data.table fread / fwrite.",
@@ -90,10 +100,30 @@
        message = "Direct Rilostat::get_ilostat call.",
        suggest = "dw_api_fetch(api = 'ilo', flowRef = ..., key = ..., fetch_key = ...)"),
   list(id = "api-download",    family = "api",
-       pattern = "(?<![a-zA-Z0-9_.])(?:download\\.file|curl::curl_download|curl::curl_fetch_memory|curl::curl_fetch_disk)\\s*\\(",
+       pattern = "(?<![a-zA-Z0-9_.])(?:(?:utils::)?download\\.file|(?:curl::)?curl_(?:download|fetch_memory|fetch_disk))\\s*\\(",
        message = "Direct file download bypasses the cache.",
-       suggest = "dw_api_fetch(api = 'http', fetch_key = ...) and pass the cached bytes to your reader.")
+       suggest = "dw_api_fetch(api = 'http', fetch_key = ...) and pass the cached bytes to your reader."),
+  list(id = "api-mode",        family = "api",
+       # Matched on the raw line, for the values and for assign("dw_mode");
+       # the start of the pattern steps over whole string literals, so a name
+       # inside another string does not count. "reviewer" and FALSE only take
+       # away, so they are not flagged; nor is a profile (.cso_test_exempt).
+       pattern = paste0("^(?:[^\"']|\"[^\"]*\"|'[^']*')*?(?<![a-zA-Z0-9_.$@])(?:",
+                        "dw_mode\\s*<<?-(?!\\s*[\"']reviewer[\"'])|",
+                        "(?<=^|[;{}])\\s*dw_mode\\s*=(?!=|\\s*[\"']reviewer[\"'])(?!.*[,)]\\s*$)|",
+                        "assign\\s*\\(\\s*[\"']dw_mode[\"']\\s*,(?!\\s*[\"']reviewer[\"'])|",
+                        "dw_apis_allowed\\s*<<?-(?!\\s*(?:FALSE|F)\\b)|",
+                        "(?<=^|[;{}])\\s*dw_apis_allowed\\s*=(?!=|\\s*(?:FALSE|F)\\b)(?!.*[,)]\\s*$)|",
+                        "assign\\s*\\(\\s*[\"']dw_apis_allowed[\"']\\s*,(?!\\s*(?:FALSE|F)\\b))"),
+       message = "A script sets the session's mode, or switches live API calls on.",
+       suggest = "leave both to the profile, which reads user_config.yml.",
+       raw = TRUE)
 )
+
+# The profile is where the session's mode is set.
+.cso_test_exempt <- function(rule, file) {
+  identical(rule$id, "api-mode") && grepl("^profile", basename(file), ignore.case = TRUE)
+}
 
 #' Audit R scripts for direct calls to commands wrapped by cso-toolkit
 #'
@@ -109,6 +139,8 @@
 #' Per-line escape hatch: add a trailing `# cso-allow: <rule-id>` comment
 #' on the line you genuinely need to allow (e.g. the YAML config loader in
 #' a project profile is exempt: `yaml::read_yaml(config_path)  # cso-allow: io-yaml`).
+#' It counts in a comment only, not inside a string. Files and folders whose
+#' name starts with a dot are not read.
 #'
 #' @param path Character. Directory (recursed) or single `.R` file to scan.
 #' @param pattern Character. Regex of filenames to include. Default `"\\.R$"`.
@@ -127,6 +159,7 @@
 #'   Merged with the built-in registry.
 #' @param error_on_violation Logical. If `TRUE`, `stop()` after reporting
 #'   when any `family == "io"` or `"api"` violation is found (useful in CI).
+#'   The message counts those only.
 #'   Default `FALSE`.
 #' @param verbose Logical or `NULL`. Print a formatted summary. `NULL` (default)
 #'   inherits `getOption("dw.verbose", TRUE)`, which [dw_verbosity()] sets;
@@ -221,10 +254,11 @@ dw_test_scripts <- function(path,
 
     for (i in seq_along(lines)) {
       raw <- lines[i]
-      # Strip strings + trailing comment for matching (but keep `cso-allow`).
+      # Strip strings + trailing comment for matching. A `cso-allow` counts
+      # in the comment only, not inside a string literal.
       no_str <- gsub("\"[^\"]*\"|'[^']*'", "\"\"", raw, perl = TRUE)
-      allow_match <- regmatches(raw, regexpr("#\\s*cso-allow:\\s*([A-Za-z0-9_-]+(?:\\s*,\\s*[A-Za-z0-9_-]+)*)",
-                                              raw, perl = TRUE))
+      allow_match <- regmatches(no_str, regexpr("#\\s*cso-allow:\\s*([A-Za-z0-9_-]+(?:\\s*,\\s*[A-Za-z0-9_-]+)*)",
+                                                 no_str, perl = TRUE))
       allowed_ids <- if (length(allow_match) && nchar(allow_match)) {
         ids_str <- sub("^#\\s*cso-allow:\\s*", "", allow_match, perl = TRUE)
         trimws(strsplit(ids_str, ",")[[1]])
@@ -233,7 +267,7 @@ dw_test_scripts <- function(path,
       raw_no_comment <- sub("#.*$", "", raw)
 
       for (rule in rules) {
-        if (rule$id %in% allowed_ids) next
+        if (rule$id %in% allowed_ids || .cso_test_exempt(rule, f)) next
         target <- if (isTRUE(rule$raw)) raw_no_comment else no_comment
         if (grepl(rule$pattern, target, perl = TRUE)) {
           violations[[length(violations) + 1]] <- data.frame(
@@ -280,11 +314,13 @@ dw_test_scripts <- function(path,
 
   if (isTRUE(error_on_violation) &&
       any(out$family %in% c("io", "api"))) {
-    offenders <- utils::head(unique(out$file), 5)
-    more <- if (length(unique(out$file)) > 5) sprintf(" (and %d more)", length(unique(out$file)) - 5) else ""
+    failing <- out[out$family %in% c("io", "api"), , drop = FALSE]   # an advisory rule does not count
+    n_files <- length(unique(failing$file))
+    offenders <- utils::head(unique(failing$file), 5)
+    more <- if (n_files > 5) sprintf(" (and %d more)", n_files - 5) else ""
     stop(sprintf(
-      "[cso_toolkit.dw_test_scripts] Contract audit failed: %d violation(s) across %d file(s).\n  Offending files%s:\n    %s\n  Fix: replace raw IO / HTTP calls with their cso-toolkit equivalents (`dw_save` / `dw_use` / `dw_api_fetch`). For the rare legitimate exceptions, append `# cso-allow: <rule-id>` to the offending line.",
-      nrow(out), length(unique(out$file)), more,
+      "[cso_toolkit.dw_test_scripts] Contract audit failed: %d io/api violation(s) across %d file(s).\n  Offending files%s:\n    %s\n  Fix: replace raw IO / HTTP calls with their cso-toolkit equivalents (`dw_save` / `dw_use` / `dw_api_fetch`). For the rare legitimate exceptions, append `# cso-allow: <rule-id>` to the offending line.",
+      nrow(failing), n_files, more,
       paste(offenders, collapse = "\n    ")
     ), call. = FALSE)
   }

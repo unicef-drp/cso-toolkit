@@ -41,6 +41,7 @@ Merged with the built-in registry.}
 
 \item{error_on_violation}{Logical. If `TRUE`, `stop()` after reporting
 when any `family == "io"` or `"api"` violation is found (useful in CI).
+The message counts those only.
 Default `FALSE`.}
 
 \item{verbose}{Logical or `NULL`. Print a formatted summary. `NULL` (default)
@@ -69,6 +70,8 @@ calls a raw file-IO or external-API function that `dw_io.R` or
 Per-line escape hatch: add a trailing `# cso-allow: <rule-id>` comment
 on the line you genuinely need to allow (e.g. the YAML config loader in
 a project profile is exempt: `yaml::read_yaml(config_path)  # cso-allow: io-yaml`).
+It counts in a comment only, not inside a string. Files and folders whose
+name starts with a dot are not read.
 }
 \examples{
 # Audit a folder of scripts for reads and writes that bypass the toolkit
