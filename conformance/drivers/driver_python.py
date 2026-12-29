@@ -176,15 +176,22 @@ def reviewer_guard_refuses(cid: str) -> None:
         m.dw_require_no_api(context="certify")
     except Exception as e:  # noqa: BLE001
         err = e
-    state.configure(dw_mode="producer")
-    passes = True
-    try:
-        m.dw_require_no_api(context="certify")
-    except Exception:  # noqa: BLE001
-        passes = False
+
+    def stops(mode, flag):
+        state.configure(dw_mode=mode, dw_apis_allowed=flag)
+        try:
+            m.dw_require_no_api(context="certify")
+        except Exception:  # noqa: BLE001
+            return True
+        return False
+
+    got = {"refused": err is not None, "envelope": err is not None and is_envelope(err),
+           "producer_passes": not stops("producer", True),
+           "reviewer_with_flag_refused": stops("reviewer", True),
+           "producer_without_flag_refused": stops("producer", False),
+           "no_mode_refused": stops(None, True)}
     plain()
-    out_json({"refused": err is not None, "envelope": err is not None and is_envelope(err),
-              "producer_passes": passes}, cid)
+    out_json(got, cid)
 
 
 def provenance_sidecar(cid: str) -> None:

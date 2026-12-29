@@ -332,7 +332,7 @@ sources itself; the others are fetched with R or Python.
 |---|---|---|---|---|
 | `dw_api_fetch` | Fetch from one of the sources below: a producer's first call fetches and freezes, every later call and every reviewer reads the frozen copy; an overwrite keeps the copy it replaces | ✅ | ✅ | ✅ (fetches `csv`, `github_raw`) |
 | `dw_api_inventory` | List every frozen fetch under the canonical root | ✅ | ✅ | ✅ |
-| `dw_require_no_api` | Stop a reviewer session before a live API call | ✅ | ✅ | ✅ |
+| `dw_require_no_api` | Stop before a live API call unless this is a producer's session | ✅ | ✅ | ✅ |
 | `dw_publish` | Submit a deposit to the Helix data platform: a dry-run stub until live submission lands ([#15](https://github.com/unicef-drp/cso-toolkit/issues/15)) | ✅ | ✅ | ✅ |
 
 | `api =` value | Source | R | Python |

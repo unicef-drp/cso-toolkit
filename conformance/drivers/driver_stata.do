@@ -326,17 +326,23 @@ program define case_reviewer_guard_refuses
     _cert_try, id(`id') cmd(dw_require_no_api, context(certify))
     local refused = r(rc) != 0
     local env = r(rc) != 0 & r(envelope)
-    global dw_mode "producer"
-    capture dw_require_no_api, context(certify)
-    local passes = _rc == 0
+    local i 0
+    foreach state in "producer true" "reviewer true" "producer false" ". true" {
+        local ++i
+        global dw_mode : word 1 of `state'
+        if "$dw_mode" == "." global dw_mode ""
+        global dw_apis_allowed : word 2 of `state'
+        capture dw_require_no_api, context(certify)
+        _cert_bool `=cond(`i' == 1, _rc == 0, _rc != 0)'
+        local s`i' `r(s)'
+    }
     global dw_mode ""
+    global dw_apis_allowed ""
     _cert_bool `refused'
     local s_ref `r(s)'
     _cert_bool `env'
     local s_env `r(s)'
-    _cert_bool `passes'
-    local s_pass `r(s)'
-    _cert_json, id(`id') body(`"{"refused": `s_ref', "envelope": `s_env', "producer_passes": `s_pass'}"')
+    _cert_json, id(`id') body(`"{"refused": `s_ref', "envelope": `s_env', "producer_passes": `s1', "reviewer_with_flag_refused": `s2', "producer_without_flag_refused": `s3', "no_mode_refused": `s4'}"')
 end
 
 program define case_provenance_sidecar

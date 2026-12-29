@@ -319,7 +319,8 @@ memory, and every command leaves the data as they were on error:
   default, `datasignature` deep check on request). Companion help:
   [`dw_use.sthlp`](dw_use.sthlp).
 - [`dw_require_no_api.ado`](dw_require_no_api.ado) — preflight gate that
-  aborts (Stata error 459) when `$dw_mode == "reviewer"`. Use at the
+  aborts (Stata error 459) unless `$dw_mode` is `producer` and
+  `$dw_apis_allowed` is `true`. Use at the
   top of any script that would otherwise call a live external API; the
   optional `context()` argument labels the failing call site in the
   error log. Companion help:

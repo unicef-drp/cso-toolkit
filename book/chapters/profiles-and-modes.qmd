@@ -238,39 +238,35 @@ and ends with a summary line: `[OK] profile_<project>.R loaded: user <name>, dw_
 
 The second half of the contract is that reviewer sessions never make live API calls: every upstream input must already be frozen in the producer's deposit. The profile settles the mode at load time, and each network entry point checks again at the call site. The redundancy is deliberate. A check in the profile alone could be bypassed by a script that calls `httr::GET` directly, so the guard is called wherever a live call could start.
 
-In R and Python the guard is not exported by the package: the profile defines it (when `include_dw_mode` is on). In Stata it ships as `dw_require_no_api.ado`.
+The toolkit has the guard in R, Python and Stata:
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
-dw_require_no_api <- function(context = NULL) {
-  if (identical(dw_mode, "reviewer")) {
-    msg <- "[X] External API access is forbidden in reviewer mode."
-    if (!is.null(context)) msg <- paste0(msg, " Context: ", context)
-    stop(msg, call. = FALSE)
-  }
-}
+dw_require_no_api(context = "ed/06_pull_uis")
 ```
 
 #### Python {.unnumbered .unlisted}
 ```python
-def dw_require_no_api(context: str | None = None) -> None:
-    if dw_mode == "reviewer":
-        msg = "[X] External API access is forbidden in reviewer mode."
-        if context:
-            msg += f" Context: {context}"
-        raise PermissionError(msg)
+dw_require_no_api(context="ed/06_pull_uis")
 ```
 
 #### Stata {.unnumbered .unlisted}
 ```stata
 dw_require_no_api , context("ed/06_pull_uis")
-* With $dw_mode == "reviewer" this stops with error 459; any other
-* value passes silently.
 ```
 :::
 
-All three block only in reviewer mode and pass silently for a producer. Call the guard at the top of any script that reaches a remote outside `dw_api_fetch`. The toolkit's `dw_api_fetch` carries its own stricter check against `dw_apis_allowed`, made after it has looked for a frozen copy and before any HTTP request. Its message, the Stata guard's message, and the gotcha that an unset Stata mode passes are in [Roles and the mode contract](21-roles-and-modes.qmd); the fetch helper is in [The external-API contract](32-external-api.qmd).
+It returns, and the script goes on, only when `dw_mode` is `producer` **and** `dw_apis_allowed` is true. The profile sets both. It stops:
+
+- in a reviewer's session, whatever `dw_apis_allowed` says;
+- in a session with no mode, such as one where no profile ran;
+- in a producer's session where a script switched live calls off with `dw_apis_allowed <- FALSE`;
+- when `dw_mode` is a word it does not know.
+
+Call the guard at the top of any script that reaches a remote outside `dw_api_fetch`. `dw_api_fetch` follows the same rule, after it has looked for a frozen copy and before any HTTP request. The messages are in [Roles and the mode contract](21-roles-and-modes.qmd); the fetch helper is in [The external-API contract](32-external-api.qmd).
+
+A profile from `dw_profile_create()` also defines a function of this name (when `include_dw_mode` is on), for sessions that do not load the toolkit. It stops a reviewer's session with a one-line `[X]` message.
 
 ## The conductor shadow pattern
 

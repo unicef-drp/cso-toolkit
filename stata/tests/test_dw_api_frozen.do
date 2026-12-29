@@ -26,8 +26,10 @@ local lf "`d'/run.log"
 foreach s in src sandbox/_apis/csv sandbox/_apis/github_raw sandbox/_apis/http sandbox/_apis/wb canon/_apis/csv {
     _dw_files mkdir "`d'/`s'"
 }
+* One folder, so that no copy lacks its twin in the deposit; DET-07 and DET-08
+* use two.
 global teamsRawData "`d'/sandbox"
-global teamsRawDataCanonical "`d'/canon"
+global teamsRawDataCanonical "`d'/sandbox"
 global dw_mode "producer"
 global dw_apis_allowed "true"
 local nl = char(10)
@@ -40,6 +42,15 @@ void _t_put(string scalar f, string scalar text)
     fh = fopen(f, "w")
     fwrite(fh, text)
     fclose(fh)
+}
+string scalar _t_get(string scalar f)
+{
+    real scalar fh
+    string scalar t
+    fh = fopen(f, "r")
+    t = fread(fh, 65536)
+    fclose(fh)
+    return(t)
 }
 end
 
@@ -167,6 +178,7 @@ assert r(found) == "1"
 *------------------------------------------------------------------
 * DET-07. overwrite replaces a copy that is in the deposit only
 *------------------------------------------------------------------
+global teamsRawDataCanonical "`d'/canon"
 quietly dw_api_fetch csv, fetchkey(dep) url("`d'/src/a.csv")
 foreach x in "" ".provenance.json" {
     copy "`d'/sandbox/_apis/csv/dep.csv`x'" "`d'/canon/_apis/csv/dep.csv`x'"
@@ -175,6 +187,42 @@ foreach x in "" ".provenance.json" {
 dw_api_fetch csv, fetchkey(dep) url("`d'/src/a.csv") overwrite
 assert "`r(status)'" == "fetched" & _N == 2
 confirm file "`d'/sandbox/_apis/csv/dep.csv"
+
+*------------------------------------------------------------------
+* DET-08. a copy the deposit does not have, or has in another version, is read with a warning
+*------------------------------------------------------------------
+* Stata writes to the session's own folder only, so the first call warns too.
+dw_api_fetch csv, fetchkey(nd) url("`d'/src/a.csv")
+assert "`r(status)'" == "fetched" & "`r(warning_codes)'" == "FETCH_NOT_DEPOSITED"
+assert strpos("`r(warning1_message)'", "the deposit does not have it") > 0
+dw_api_fetch csv, fetchkey(nd)
+assert "`r(status)'" == "cache" & "`r(warning_codes)'" == "FETCH_NOT_DEPOSITED"
+local mine "`d'/sandbox/_apis/csv/nd.csv"
+local theirs "`d'/canon/_apis/csv/nd.csv"
+foreach x in "" ".provenance.json" {
+    copy "`mine'`x'" "`theirs'`x'"
+}
+dw_api_fetch csv, fetchkey(nd)
+assert r(n_warnings) == 0
+* Other line endings are not other data.
+mata: _t_put(st_local("theirs"), subinstr(subinstr(_t_get(st_local("mine")), char(13), ""), char(10), char(13) + char(10)))
+dw_api_fetch csv, fetchkey(nd)
+assert r(n_warnings) == 0
+mata: _t_put(st_local("theirs"), "id,v`nl'004,9`nl'")
+dw_api_fetch csv, fetchkey(nd)
+assert "`r(warning_codes)'" == "FETCH_NOT_DEPOSITED"
+assert strpos("`r(warning1_message)'", "the deposit's is another one, fetched at ") > 0
+assert strpos("`r(warning1_fix)'", "with the folder _superseded; or, if the deposit's copy is the right one") > 0
+* A reviewer reads the deposit's copy; with none there, the local one, and is told.
+erase "`theirs'"
+erase "`theirs'.provenance.json"
+global dw_mode "reviewer"
+dw_api_fetch csv, fetchkey(nd)
+assert "`r(warning_codes)'" == "FETCH_NOT_DEPOSITED"
+global dw_mode "producer"
+global teamsRawDataCanonical "`d'/sandbox"
+dw_api_fetch csv, fetchkey(nd)
+assert r(n_warnings) == 0
 
 *------------------------------------------------------------------
 * ERR-02. a copy that is not the file of its record stops; other line endings, and no record, do not

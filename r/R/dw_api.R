@@ -205,23 +205,6 @@
 		call. = FALSE)
 }
 
-#' Why this session may not call an API, or `NULL` when it may
-#'
-#' A live call needs both: `dw_mode` is `producer`, and `dw_apis_allowed` is
-#' `TRUE` (#607). The flag alone let a reviewer's session reach the network.
-#' @keywords internal
-#' @noRd
-.dw_live_refusal <- function() {
-	mode <- .dw_str1(.try_get("dw_mode"))
-	if (!is.na(mode) && !mode %in% c("producer", "reviewer")) {
-		stop(sprintf("[cso_toolkit.dw_api] Unknown dw_mode \"%s\".\n  Fix: set dw_mode to producer or reviewer.", mode), call. = FALSE)
-	}
-	if (identical(mode, "reviewer")) return("Reviewer mode")
-	if (is.na(mode)) return("A session without dw_mode")
-	if (!isTRUE(.try_get("dw_apis_allowed"))) return("A session where dw_apis_allowed is not TRUE")
-	NULL
-}
-
 # ============================================================================
 # What each source is asked for (#307, #607)
 # ============================================================================
@@ -1027,7 +1010,46 @@
 	text <- .dw_fetch_is_text(api, if (old_format && length(exts) == 1L) exts else tolower(tools::file_ext(path)))
 	# The file the session reads for that path, against the chosen record.
 	.dw_fetch_check(api, fetch_key, .dw_fetch_resolved(path), args, ignore, text, earlier = x)
+	.dw_fetch_deposited(api, fetch_key, .dw_fetch_resolved(path), earlier = TRUE)
 	if (old_format) dw_use(path, verbose = FALSE, debug = d) else .dw_fetch_read(path, api, args, d)
+}
+
+#' Say when the copy read is not in the deposit (#607)
+#'
+#' A mirror write that failed, or a new file nobody deposited, leaves a session
+#' computing from data that a reviewer does not get. Nothing is said when the
+#' copy came from the deposit, or when the two raw data folders are one.
+#' @param path The file read. @param earlier `TRUE` for one `fetched_at` chose:
+#'   any of the deposit's copies will do.
+#' @keywords internal
+#' @noRd
+.dw_fetch_deposited <- function(api, fetch_key, path, earlier = FALSE) {
+	here <- dirname(.dw_api_cache_path(api, fetch_key))
+	deposit <- .dw_api_canonical_cache_path(api, fetch_key, tools::file_ext(path))
+	from <- dirname(path)
+	if (basename(from) == .DW_KEPT_DIR) from <- dirname(from)
+	norm <- .normalize_for_comparison
+	if (identical(norm(here), norm(dirname(deposit))) || !identical(norm(from), norm(here))) return(invisible(TRUE))
+	theirs <- .dw_fetch_versions(dirname(deposit), tools::file_path_sans_ext(basename(deposit)))
+	theirs <- Filter(function(x) x$there && (earlier || x$current), theirs)
+	mine <- tolower(c(.dw_sha256_file(path), .dw_sha256_eol_variants(path)))
+	# The deposit can be on a slow network drive: its file is read only when its
+	# record and its size do not settle it.
+	same <- function(x) (x$sha256 %in% mine && identical(file.size(x$path), file.size(path))) ||
+		tolower(.dw_sha256_file(x$path)) %in% mine
+	if (any(vapply(theirs, same, NA))) return(invisible(TRUE))
+	other <- if (length(theirs) && !earlier) theirs[[1]]
+	.dw_warn("FETCH_NOT_DEPOSITED", "dw_api_fetch",
+	         sprintf("The copy of %s/%s read here is not in the deposit: %s.", api, fetch_key,
+	                 if (is.null(other)) "the deposit does not have it"
+	                 else paste0("the deposit's is another one",
+	                             if (!is.na(other$fetched_at)) paste0(", fetched at ", other$fetched_at),
+	                             if (!is.na(other$user)) paste0(" by ", other$user))),
+	         why = "a reviewer reads the deposit, so nobody else can get this result from the same data.",
+	         fix = sprintf("put the file and its record in %s%s", dirname(deposit),
+	                       if (is.null(other)) "." else ", with the folder _superseded; or, if the deposit's copy is the right one, delete the one in your raw data folder."),
+	         path = path)
+	invisible(FALSE)
 }
 
 #' The request, as the two fields of a record
@@ -1263,6 +1285,7 @@ dw_api_fetch <- function(api,
 			.dw_msg("dw_api_fetch", api, "/", fetch_key, " frozen copy: ", hit, v = v)
 			text <- .dw_fetch_is_text(api, tolower(tools::file_ext(hit)))
 			.dw_fetch_check(api, fetch_key, .dw_fetch_resolved(hit), args, ignore_args, text)
+			.dw_fetch_deposited(api, fetch_key, .dw_fetch_resolved(hit))
 			return(.dw_fetch_read(hit, api, args, d))
 		}
 		if (!is.na(hit_old)) return(.dw_fetch_old(hit_old, api, fetch_key, exts, args, ignore_args, d))
@@ -1389,6 +1412,7 @@ dw_api_fetch <- function(api,
 		         fix = "nothing, if the key is new; if not, correct fetch_key and delete the new copy.",
 		         path = cache_path)
 	}
+	.dw_fetch_deposited(api, fetch_key, cache_path)
 	# The copy, not the answer: the first run and every later one compute from
 	# the same object (#607).
 	result <- .dw_fetch_read(cache_path, api, args, d)

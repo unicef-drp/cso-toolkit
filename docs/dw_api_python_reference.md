@@ -44,6 +44,9 @@ SHA-256: `"2026-12-01T05:31:00Z__4a7f58ea"`.
 - **The file.** Its SHA-256 must be the one in its record, or the call raises
   `DwError` with the code `FETCH_COPY_CHANGED`. A copy without a record is
   read with the warning `FETCH_NO_RECORD`.
+- **The deposit.** A copy read from the session's own raw data folder that the
+  deposit does not have, or has in another version, is read with the warning
+  `FETCH_NOT_DEPOSITED`.
 - **The request.** What the call asks for must be what was frozen under the
   key, or it raises `DwError` with the code `FETCH_REQUEST_DIFFERS`, which
   names the argument. Use a new `fetch_key`, `overwrite=True` as the producer,

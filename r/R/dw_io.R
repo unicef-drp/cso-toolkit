@@ -4213,6 +4213,28 @@ dw_current_user <- function() .dw_current_user()
 }
 
 # ============================================================================
+# The network gate (#607)
+# ============================================================================
+
+#' Why this session may not call an API, or `NULL` when it may
+#'
+#' A live call needs both: `dw_mode` is `producer`, and `dw_apis_allowed` is
+#' `TRUE` (#607). The flag alone let a reviewer's session reach the network.
+#' [dw_api_fetch()] and [dw_require_no_api()] ask here.
+#' @keywords internal
+#' @noRd
+.dw_live_refusal <- function() {
+	mode <- .dw_str1(.try_get("dw_mode"))
+	if (!is.na(mode) && !mode %in% c("producer", "reviewer")) {
+		stop(sprintf("[cso_toolkit.dw_api] Unknown dw_mode \"%s\".\n  Fix: set dw_mode to producer or reviewer.", mode), call. = FALSE)
+	}
+	if (identical(mode, "reviewer")) return("Reviewer mode")
+	if (is.na(mode)) return("A session without dw_mode")
+	if (!isTRUE(.try_get("dw_apis_allowed"))) return("A session where dw_apis_allowed is not TRUE")
+	NULL
+}
+
+# ============================================================================
 # Warnings a program can read (#602)
 # ============================================================================
 
@@ -4223,6 +4245,7 @@ dw_current_user <- function() .dw_current_user()
 .dw_warning_codes <- list(
 	FETCH_COPY_CHANGED         = list(producer = "stop",    reviewer = "stop",    file = TRUE),
 	FETCH_NEW                  = list(producer = "note",    reviewer = "warning", file = TRUE),
+	FETCH_NOT_DEPOSITED        = list(producer = "warning", reviewer = "warning", file = TRUE),
 	FETCH_NO_RECORD            = list(producer = "warning", reviewer = "warning", file = TRUE),
 	FETCH_OLD_FORMAT           = list(producer = "note",    reviewer = "warning", file = TRUE),
 	FETCH_REPLACED             = list(producer = "note",    reviewer = "note",    file = TRUE),

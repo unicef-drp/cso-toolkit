@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 26MAY2026}{...}
+{* *! version 1.1 29DEC2026}{...}
 {viewerjumpto "Syntax" "dw_require_no_api##syntax"}{...}
 {viewerjumpto "Description" "dw_require_no_api##description"}{...}
 {viewerjumpto "Options" "dw_require_no_api##options"}{...}
@@ -10,7 +10,7 @@
 {title:Title}
 
 {phang}
-{bf:dw_require_no_api} {hline 2} Block live API calls in reviewer mode.
+{bf:dw_require_no_api} {hline 2} Stop before a live API call unless this is a producer's session.
 
 {marker syntax}{...}
 {title:Syntax}
@@ -22,19 +22,17 @@
 {title:Description}
 
 {pstd}
-{cmd:dw_require_no_api} asserts the cso-toolkit reviewer-mode no-API
-contract: when {bf:$dw_mode == "reviewer"} the call aborts (Stata
-error 459) with the envelope-shaped {bf:[cso_toolkit.<func>]} WHAT /
-Why / Fix message. In any other mode (producer, empty, anything
-non-reviewer) the call returns silently.{p_end}
+{cmd:dw_require_no_api} returns only in a session that may call an API:
+{bf:$dw_mode} is {bf:producer} and {bf:$dw_apis_allowed} is {bf:true}, as the
+profile sets them. In any other session it stops with error 459 and the
+toolkit's message: a reviewer's, one with no mode set, and one where a script
+switched live calls off with {cmd:global dw_apis_allowed "false"}. An unknown
+mode stops with error 198.{p_end}
 
 {pstd}
-The rationale is the same as for the R + Python siblings: reviewer
-sessions must read frozen producer-deposited caches so vintage
-permanence is preserved. Any live network call (UIS, ILO, IGME, World
-Bank, SDMX, generic HTTP) breaks that contract -- so call sites that
-would otherwise issue one should preflight via
-{cmd:dw_require_no_api}.{p_end}
+{helpb dw_api_fetch} follows the same rule when it is about to call an API. This
+command is for a network call the toolkit does not make, such as a direct
+download: call it just before.{p_end}
 
 {marker options}{...}
 {title:Options}
@@ -78,6 +76,4 @@ Inside a wrapper that decides between cache and live fetch:{p_end}
 
 {pstd}
 João Pedro Azevedo (UNICEF Data & Analytics, Office of Strategy and Evidence).
-Mirrors the R helper {bf:dw_require_no_api()} shipped in
-{bf:r/R/profile_helpers.R} and the Python equivalent in
-{bf:python/src/profile_helpers.py}.{p_end}
+Same behaviour as {bf:dw_require_no_api()} in R and Python.{p_end}

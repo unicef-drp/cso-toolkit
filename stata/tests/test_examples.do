@@ -143,6 +143,7 @@ if "`c(os)'" == "Windows" {
 * DOC-10. dw_require_no_api: a producer session passes
 * dw_require_no_api: passes in a producer session
 global dw_mode "producer"
+global dw_apis_allowed "true"
 dw_require_no_api , context("ed/06_pull_uis")
 local cache_path "`d'/raw/_apis/uis/missing.csv"
 local sector "ed"

@@ -156,6 +156,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   only, and Stata took a producer without the flag as allowed. A mode that
   is neither `producer` nor `reviewer` stops. **Migration:** a script that
   sets them itself, without a profile, has to set both.
+  - **`dw_require_no_api()` follows the same rule.** It let through a session
+    with no mode, and a producer whose script had switched live calls off with
+    `dw_apis_allowed`. Both now stop. **Migration:** run the profile before the
+    call, or set both.
 - **One `github_raw` key stands for one file.** A call for a file of
   another type under a key that is taken (`b.json` where `a.csv` is frozen)
   stops; it fetched the new file and left two copies under one key.
@@ -208,6 +212,11 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
     `overwrite` writes the record.
   - `FETCH_NEW`, a note for a producer: there was no frozen copy, so the API
     was called.
+  - `FETCH_NOT_DEPOSITED`, a warning: the session read a copy from its own raw
+    data folder that the deposit does not have, or has in another version, so a
+    reviewer gets other data or none. It is raised on each read, and after a
+    fetch whose copy did not reach the deposit. In Stata, which writes to that
+    folder only, it stays until somebody deposits the file.
   - `FETCH_REPLACED`, a note: an overwrite replaced a copy; it says when that
     copy was fetched, by whom, and whether the data differ.
   - `FETCH_COPY_CHANGED` and `FETCH_REQUEST_DIFFERS`, which stop the call

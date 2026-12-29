@@ -158,7 +158,7 @@ test_that("a copy without a record is kept under the time of its file", {
   stamp <- strsplit(prev$kept_as, "__", fixed = TRUE)[[1]][[2]]
   dw_warnings(clear = TRUE)
   expect_identical(value(fetched_at = stamp), 7)
-  expect_identical(dw_warnings()$code, "FETCH_NO_RECORD")
+  expect_identical(dw_warnings()$code, c("FETCH_NO_RECORD", "FETCH_NOT_DEPOSITED"))
 })
 
 test_that("an old format stays where it is, and the new record names it", {
