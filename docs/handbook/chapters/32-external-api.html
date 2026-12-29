@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -440,7 +440,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
    
   <ul>
   <li><a href="#why-a-wrapper-at-all" id="toc-why-a-wrapper-at-all" class="nav-link active" data-scroll-target="#why-a-wrapper-at-all"><span class="header-section-number">6.1</span> Why a wrapper at all</a></li>
-  <li><a href="#the-three-entry-points" id="toc-the-three-entry-points" class="nav-link" data-scroll-target="#the-three-entry-points"><span class="header-section-number">6.2</span> The three entry points</a></li>
+  <li><a href="#the-two-entry-points" id="toc-the-two-entry-points" class="nav-link" data-scroll-target="#the-two-entry-points"><span class="header-section-number">6.2</span> The two entry points</a></li>
   <li><a href="#the-mode-contract-applied-to-the-network" id="toc-the-mode-contract-applied-to-the-network" class="nav-link" data-scroll-target="#the-mode-contract-applied-to-the-network"><span class="header-section-number">6.3</span> The mode contract, applied to the network</a></li>
   <li><a href="#the-supported-sources" id="toc-the-supported-sources" class="nav-link" data-scroll-target="#the-supported-sources"><span class="header-section-number">6.4</span> The supported sources</a></li>
   <li><a href="#the-cache-and-its-provenance" id="toc-the-cache-and-its-provenance" class="nav-link" data-scroll-target="#the-cache-and-its-provenance"><span class="header-section-number">6.5</span> The cache and its provenance</a></li>
@@ -476,16 +476,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Two session modes govern the network. A producer session may hit the live API and populate the cache; a reviewer session reads the frozen cache and may not touch the network at all. The Database Manager, the producer who owns the deposit, decides when each cache is refreshed. <a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a> defines the roles; this chapter shows how the API wrapper enforces them.</p>
 <section id="why-a-wrapper-at-all" class="level2" data-number="6.1">
 <h2 data-number="6.1" class="anchored" data-anchor-id="why-a-wrapper-at-all"><span class="header-section-number">6.1</span> Why a wrapper at all</h2>
-<p>A direct API call ties together three concerns that belong apart: <em>what</em> you want (an indicator, a codelist, a flow), <em>how</em> you reach it (the package, the URL shape, the authentication), and <em>when</em> it was last retrieved. The wrapper separates them. You name the source with a short <code>api =</code> string and the result with a stable <code>cache_key</code>. The wrapper picks the right package, builds the URL, writes the result to disk and records where it came from. A sector script stops being a tangle of bespoke HTTP and becomes a list of named fetches. In DW-Production, fourteen hand-coded SDMX codelist requests became a small manifest table and one loop over <code>dw_api_fetch(api = "sdmx_codelist", ...)</code>.</p>
+<p>A direct API call ties together three concerns that belong apart: <em>what</em> you want (an indicator, a codelist, a flow), <em>how</em> you reach it (the package, the URL shape, the authentication), and <em>when</em> it was last retrieved. The wrapper separates them. You name the source with a short <code>api =</code> string and the result with a stable <code>fetch_key</code>. The wrapper picks the right package, builds the URL, writes the result to disk and records where it came from. A sector script stops being a tangle of bespoke HTTP and becomes a list of named fetches. In DW-Production, fourteen hand-coded SDMX codelist requests became a small manifest table and one loop over <code>dw_api_fetch(api = "sdmx_codelist", ...)</code>.</p>
 </section>
-<section id="the-three-entry-points" class="level2" data-number="6.2">
-<h2 data-number="6.2" class="anchored" data-anchor-id="the-three-entry-points"><span class="header-section-number">6.2</span> The three entry points</h2>
-<p><code>dw_api_fetch(api, cache_key, ...)</code> does the work. It checks the cache first; on a miss it either fetches live (producer) or stops (reviewer). Besides <code>api</code> and <code>cache_key</code> it takes <code>refresh</code>, <code>ext</code>, <code>metadata</code> and <code>takeover</code> (the last only matters in multi-producer projects), and passes every other argument to the fetcher for that source.</p>
+<section id="the-two-entry-points" class="level2" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="the-two-entry-points"><span class="header-section-number">6.2</span> The two entry points</h2>
+<p><code>dw_api_fetch(api, fetch_key, ...)</code> does the work. It checks the cache first; on a miss it either fetches live (producer) or stops (reviewer). A producer and a reviewer make the same call. Besides <code>api</code> and <code>fetch_key</code> it takes <code>overwrite</code>, <code>ext</code>, <code>metadata</code> and <code>takeover</code> (the last only matters in multi-producer projects), and passes every other argument to the fetcher for that source.</p>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
-<p><code>dw_api_cached(api, cache_key, ext = "csv")</code> reads a cache and never touches the network, whatever the mode. It reads only the canonical root (<code>teamsRawDataCanonical</code>), never the reviewer sandbox. Its <code>ext</code> defaults to <code>"csv"</code>, not to the source’s default format, so a cache stored as RDS or pickle needs <code>ext = "rds"</code> (R) or <code>ext="pkl"</code> (Python). A missing cache stops in R and raises <code>FileNotFoundError</code> in Python; the message says that an <code>ext</code> mismatch is a common cause. Stata’s <code>dw_api_cached api cache_key [, ext()]</code> reads the same file into memory with <code>dw_use</code> and stops with error 601.</p>
-<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
-<p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
+<p>Its <code>ext</code> defaults to the source’s own format (<code>csv</code> for most), so a cache stored in another format needs <code>ext</code>, such as <code>ext = "rds"</code> in R or <code>ext="pkl"</code> in Python. When the cache is missing, the message gives the path it looked at.</p>
+<p>Up to v0.20, <code>dw_api_cached()</code> read a cache without ever fetching. It was removed in v0.21.0: a reviewer’s <code>dw_api_fetch()</code> never fetches either, and a producer’s fetches only when the cache is missing. A call to <code>dw_api_cached()</code> stops and names <code>dw_api_fetch()</code>. In the same release <code>cache_key</code> became <code>fetch_key</code> and <code>refresh</code> became <code>overwrite</code>; the old names stop with the new one.</p>
 <p><code>dw_api_inventory(api = NULL)</code> lists what has been cached, so the Database Manager can audit freshness (see <a href="#auditing-what-is-cached">Auditing what is cached</a> below).</p>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
@@ -498,40 +497,38 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">api       =</span> <span class="st">"uis"</span>,</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">endpoint  =</span> <span class="st">"indicators"</span>,</span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">params    =</span> <span class="fu">list</span>(<span class="at">indicator =</span> <span class="st">"299905"</span>),</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">cache_key =</span> <span class="st">"uis_entrance_age_primary"</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">fetch_key =</span> <span class="st">"uis_entrance_age_primary"</span></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Cache-only read; never hits the network, stops if absent.</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>lp <span class="ot">&lt;-</span> <span class="fu">dw_api_cached</span>(<span class="at">api =</span> <span class="st">"wb"</span>, <span class="at">cache_key =</span> <span class="st">"wb_learning_poverty_primary"</span>)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="co"># The same call reads the frozen copy; a reviewer session stops if it is absent.</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>lp <span class="ot">&lt;-</span> <span class="fu">dw_api_fetch</span>(<span class="at">api =</span> <span class="st">"wb"</span>, <span class="at">fetch_key =</span> <span class="st">"wb_learning_poverty_primary"</span>)</span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="co"># What is already cached?</span></span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_api_inventory</span>(<span class="st">"wb"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-1-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-1-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> dw_api_fetch, dw_api_cached, dw_api_inventory</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cso_toolkit <span class="im">import</span> dw_api_fetch, dw_api_inventory</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>entrance_age_primary <span class="op">=</span> dw_api_fetch(</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    api<span class="op">=</span><span class="st">"uis"</span>,</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    endpoint<span class="op">=</span><span class="st">"indicators"</span>,</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    params<span class="op">=</span>{<span class="st">"indicator"</span>: <span class="st">"299905"</span>},</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    cache_key<span class="op">=</span><span class="st">"uis_entrance_age_primary"</span>,</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    fetch_key<span class="op">=</span><span class="st">"uis_entrance_age_primary"</span>,</span>
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Raises FileNotFoundError if no cache exists.</span></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>lp <span class="op">=</span> dw_api_cached(api<span class="op">=</span><span class="st">"wb"</span>, cache_key<span class="op">=</span><span class="st">"wb_learning_poverty_primary"</span>)</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>dw_api_inventory(<span class="st">"wb"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co"># The same call reads the frozen copy; a reviewer session raises</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="co"># PermissionError if it is absent.</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>lp <span class="op">=</span> dw_api_fetch(api<span class="op">=</span><span class="st">"wb"</span>, fetch_key<span class="op">=</span><span class="st">"wb_learning_poverty_primary"</span>)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>dw_api_inventory(<span class="st">"wb"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-1-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-1-3-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>* Read the cache (sandbox, then canonical). Stata fetches only csv and</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>* github_raw itself; a uis <span class="kw">or</span> wb cache is fetched with R <span class="kw">or</span> Python.</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>dw_api_fetch uis, cachekey(uis_entrance_age_primary)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>dw_api_fetch uis, fetchkey(uis_entrance_age_primary)</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>* Cache-only read; never hits the network, <span class="kw">error</span> 601 <span class="kw">if</span> absent.</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>dw_api_cached wb wb_learning_poverty_primary</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>* What is already cached? (replaces the <span class="kw">data</span> <span class="kw">in</span> <span class="dv">memory</span>)</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>dw_api_inventory wb</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>* What is already cached? (replaces the <span class="kw">data</span> <span class="kw">in</span> <span class="dv">memory</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>dw_api_inventory wb</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -555,28 +552,33 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>Producer</td>
-<td>cache present, <code>refresh = FALSE</code></td>
+<td>cache present, <code>overwrite = FALSE</code></td>
 <td>reads the cache</td>
 </tr>
 <tr class="even">
 <td>Producer</td>
-<td>cache missing <strong>or</strong> <code>refresh = TRUE</code></td>
+<td>cache missing <strong>or</strong> <code>overwrite = TRUE</code></td>
 <td>hits the live API, writes the cache through <code>dw_save</code>, returns the result</td>
 </tr>
 <tr class="odd">
 <td>Reviewer</td>
-<td>cache present, <code>refresh = FALSE</code></td>
+<td>cache present, <code>overwrite = FALSE</code></td>
 <td>reads the cache</td>
 </tr>
 <tr class="even">
 <td>Reviewer</td>
-<td>cache missing <strong>or</strong> <code>refresh = TRUE</code></td>
+<td>cache missing</td>
 <td><strong>stops</strong> with the <code>[cso_toolkit.dw_api] Reviewer mode forbids live API calls.</code> envelope (<code>stop()</code> in R, <code>PermissionError</code> in Python)</td>
+</tr>
+<tr class="odd">
+<td>Reviewer</td>
+<td><code>overwrite = TRUE</code></td>
+<td><strong>stops</strong>: <code>A reviewer session does not replace a frozen fetch.</code></td>
 </tr>
 </tbody>
 </table>
-<p>The cache lookup has two tiers. On a call without <code>refresh</code>, the wrapper looks in the producer sandbox (<code>teamsRawData</code>) first and then in the canonical deposit (<code>teamsRawDataCanonical</code>), so a reviewer reads the frozen deposit even when no sandbox copy exists. <a href="../chapters/31-io.html">The IO contract</a> introduces both roots.</p>
-<p><code>refresh = TRUE</code> is the producer’s way to re-pull a source on purpose. It skips the lookup, fetches live and replaces the existing cache; the wrapper passes the overwrite confirmation to <code>dw_save</code> for you. In a reviewer session the same call stops; when a cache exists, the envelope’s <code>Reason</code> line says the refresh was refused (<code>refresh requested; the cache at &lt;path&gt; is read without refresh</code>), and otherwise that the cache is missing. In a multi-producer project, a refresh that replaces another user’s fetch says so and keeps that fetch’s <code>sha256</code>, <code>user</code> and <code>fetched_at</code> as <code>metadata.previous_fetch</code> in the new sidecar (<a href="../appendices/b-provenance-schema.html">Appendix B</a>).</p>
+<p>The cache lookup has two tiers. On a call without <code>overwrite</code>, the wrapper looks in the producer sandbox (<code>teamsRawData</code>) first and then in the canonical deposit (<code>teamsRawDataCanonical</code>), so a reviewer reads the frozen deposit even when no sandbox copy exists. <a href="../chapters/31-io.html">The IO contract</a> introduces both roots.</p>
+<p><code>overwrite = TRUE</code> is the producer’s way to re-pull a source on purpose. It skips the lookup, fetches live and replaces the existing cache; the wrapper passes the overwrite confirmation to <code>dw_save</code> for you. In a reviewer session the same call stops, whether or not a cache exists. In a multi-producer project, a call that replaces another user’s fetch says so and keeps that fetch’s <code>sha256</code>, <code>user</code> and <code>fetched_at</code> as <code>metadata.previous_fetch</code> in the new sidecar (<a href="../appendices/b-provenance-schema.html">Appendix B</a>).</p>
 <p>The lockout message names the call, the path it expected and two ways forward: check that the Database Manager has populated the canonical cache, or, if you are the producer, switch the session to producer mode. A script that reaches a remote <em>outside</em> the wrapper should call the reviewer gate <code>dw_require_no_api()</code> first; it is described in <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
 </section>
 <section id="the-supported-sources" class="level2" data-number="6.4">
@@ -680,7 +682,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>11 keys; Stata reads a cache in a format <code>dw_use</code> reads (<code>.csv</code>, <code>.tsv</code>, <code>.csv.gz</code>, <code>.tsv.gz</code>, <code>.dta</code>, <code>.xlsx</code>) with <code>dw_api_cached</code>, not an <code>.rds</code> or <code>.pkl</code> one, and fetches <code>csv</code> and <code>github_raw</code> itself with <code>dw_api_fetch</code>.</p>
+<p>11 keys; Stata reads a cache in a format <code>dw_use</code> reads (<code>.csv</code>, <code>.tsv</code>, <code>.csv.gz</code>, <code>.tsv.gz</code>, <code>.dta</code>, <code>.xlsx</code>) with <code>dw_api_fetch</code>, not an <code>.rds</code> or <code>.pkl</code> one, and fetches <code>csv</code> and <code>github_raw</code> itself.</p>
 <p>Each source has a thin internal fetcher that loads its package only when that source is fetched, so a repository that never touches SDMX needs neither <code>rsdmx</code> nor <code>sdmx1</code>. The arguments that matter per source:</p>
 <table class="caption-top table">
 <colgroup>
@@ -776,14 +778,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>raw_tree <span class="ot">&lt;-</span> <span class="fu">dw_api_fetch</span>(</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">api       =</span> <span class="st">"json_get"</span>,</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">url       =</span> <span class="st">"https://api.uis.unesco.org/api/public/data/indicators?indicator=299905"</span>,</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">cache_key =</span> <span class="st">"uis_entrance_age_primary_raw"</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">fetch_key =</span> <span class="st">"uis_entrance_age_primary_raw"</span></span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-2-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>raw_tree <span class="op">=</span> dw_api_fetch(</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    api<span class="op">=</span><span class="st">"json_get"</span>,</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    url<span class="op">=</span><span class="st">"https://api.uis.unesco.org/api/public/data/indicators?indicator=299905"</span>,</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    cache_key<span class="op">=</span><span class="st">"uis_entrance_age_primary_raw"</span>,</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    fetch_key<span class="op">=</span><span class="st">"uis_entrance_age_primary_raw"</span>,</span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
@@ -799,7 +801,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">agency    =</span> <span class="st">"UNICEF"</span>,</span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">codelist  =</span> <span class="st">"CL_RESIDENCE"</span>,</span>
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">version   =</span> <span class="st">"1.0"</span>,</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">cache_key =</span> <span class="st">"sdmx_codelist_UNICEF_CL_RESIDENCE_1_0"</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">fetch_key =</span> <span class="st">"sdmx_codelist_UNICEF_CL_RESIDENCE_1_0"</span></span>
 <span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="co"># World Bank Learning Poverty</span></span>
@@ -808,7 +810,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">indicator  =</span> <span class="fu">c</span>(<span class="st">"SE.LPV.PRIM"</span>, <span class="st">"SE.LPV.PRIM.FE"</span>, <span class="st">"SE.LPV.PRIM.MA"</span>),</span>
 <span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">start_date =</span> <span class="dv">2000</span>,</span>
 <span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">end_date   =</span> <span class="dv">2025</span>,</span>
-<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">cache_key  =</span> <span class="st">"wb_learning_poverty_primary"</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">fetch_key  =</span> <span class="st">"wb_learning_poverty_primary"</span></span>
 <span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="co"># A file from GitHub at a named ref</span></span>
@@ -817,7 +819,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>  <span class="at">owner_repo =</span> <span class="st">"unicef-drp/Country-and-Region-Metadata"</span>,</span>
 <span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>  <span class="at">ref        =</span> <span class="st">"main"</span>,</span>
 <span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>  <span class="at">path       =</span> <span class="st">"output/UNICEF_REP_REG_GLOBAL.csv"</span>,</span>
-<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>  <span class="at">cache_key  =</span> <span class="st">"github_unicef_regions_global"</span></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>  <span class="at">fetch_key  =</span> <span class="st">"github_unicef_regions_global"</span></span>
 <span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-3-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-3-2-tab">
@@ -836,7 +838,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>    agency<span class="op">=</span><span class="st">"UNICEF"</span>,</span>
 <span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>    codelist<span class="op">=</span><span class="st">"CL_RESIDENCE"</span>,</span>
 <span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>    version<span class="op">=</span><span class="st">"1.0"</span>,</span>
-<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    cache_key<span class="op">=</span><span class="st">"sdmx_codelist_UNICEF_CL_RESIDENCE_1_0"</span>,</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    fetch_key<span class="op">=</span><span class="st">"sdmx_codelist_UNICEF_CL_RESIDENCE_1_0"</span>,</span>
 <span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>lp_data <span class="op">=</span> dw_api_fetch(</span>
@@ -844,7 +846,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>    indicator<span class="op">=</span>[<span class="st">"SE.LPV.PRIM"</span>],</span>
 <span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>    start_date<span class="op">=</span><span class="dv">2000</span>,</span>
 <span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>    end_date<span class="op">=</span><span class="dv">2025</span>,</span>
-<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>    cache_key<span class="op">=</span><span class="st">"wb_learning_poverty_primary"</span>,</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>    fetch_key<span class="op">=</span><span class="st">"wb_learning_poverty_primary"</span>,</span>
 <span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
@@ -852,40 +854,41 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="the-cache-and-its-provenance" class="level2" data-number="6.5">
 <h2 data-number="6.5" class="anchored" data-anchor-id="the-cache-and-its-provenance"><span class="header-section-number">6.5</span> The cache and its provenance</h2>
-<p>Every fetch writes two files, at a fixed place keyed by <code>api</code> and <code>cache_key</code>:</p>
-<pre class="text"><code>&lt;rawdata&gt;/_apis/&lt;api&gt;/&lt;cache_key&gt;.&lt;ext&gt;
-&lt;rawdata&gt;/_apis/&lt;api&gt;/&lt;cache_key&gt;.&lt;ext&gt;.provenance.json</code></pre>
-<p>The <code>cache_key</code> <em>is</em> the file name, so make it readable snake_case that carries the distinguishing parameters: <code>wb_learning_poverty_primary</code> or <code>sdmx_codelist_UNICEF_CL_RESIDENCE_1_0</code>, not a hash. The wrapper writes the cache through <code>dw_save</code> and reads it back through <code>dw_use</code>, so the cache inherits the mode-aware write path, the Z: mirror when the drive is mapped, and the standard <code>.provenance.json</code> sidecar (<a href="../chapters/31-io.html">The IO contract</a>; fields in <a href="../appendices/b-provenance-schema.html">Appendix B</a>).</p>
+<p>Every fetch writes two files, at a fixed place keyed by <code>api</code> and <code>fetch_key</code>:</p>
+<pre class="text"><code>&lt;rawdata&gt;/_apis/&lt;api&gt;/&lt;fetch_key&gt;.&lt;ext&gt;
+&lt;rawdata&gt;/_apis/&lt;api&gt;/&lt;fetch_key&gt;.&lt;ext&gt;.provenance.json</code></pre>
+<p>The <code>fetch_key</code> <em>is</em> the file name, so make it readable snake_case that carries the distinguishing parameters: <code>wb_learning_poverty_primary</code> or <code>sdmx_codelist_UNICEF_CL_RESIDENCE_1_0</code>, not a hash. The wrapper writes the cache through <code>dw_save</code> and reads it back through <code>dw_use</code>, so the cache inherits the mode-aware write path, the Z: mirror when the drive is mapped, and the standard <code>.provenance.json</code> sidecar (<a href="../chapters/31-io.html">The IO contract</a>; fields in <a href="../appendices/b-provenance-schema.html">Appendix B</a>).</p>
 <p>To the sidecar’s standard fields, <code>dw_api_fetch</code> adds a <code>metadata</code> block that records how the cache was obtained:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="st">"metadata"</span><span class="er">:</span> <span class="fu">{</span></span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"api"</span><span class="fu">:</span> <span class="st">"sdmx_codelist"</span><span class="fu">,</span></span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"cache_key"</span><span class="fu">:</span> <span class="st">"sdmx_codelist_UNICEF_CL_RESIDENCE_1_0"</span><span class="fu">,</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"fetch_key"</span><span class="fu">:</span> <span class="st">"sdmx_codelist_UNICEF_CL_RESIDENCE_1_0"</span><span class="fu">,</span></span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"fetched_at"</span><span class="fu">:</span> <span class="st">"2026-05-25T14:23:11+0000"</span><span class="fu">,</span></span>
 <span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"elapsed_secs"</span><span class="fu">:</span> <span class="fl">0.412</span><span class="fu">,</span></span>
 <span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"refresh_flag"</span><span class="fu">:</span> <span class="kw">false</span><span class="fu">,</span></span>
 <span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"fetch_args"</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">"agency"</span><span class="fu">:</span> <span class="st">"UNICEF"</span><span class="fu">,</span> <span class="dt">"codelist"</span><span class="fu">:</span> <span class="st">"CL_RESIDENCE"</span><span class="fu">,</span> <span class="dt">"version"</span><span class="fu">:</span> <span class="st">"1.0"</span><span class="fu">}</span></span>
 <span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p><code>fetch_args</code> lets a reviewer, or a later producer, see exactly which parameters produced the frozen result. <code>fetched_at</code> and <code>elapsed_secs</code> give its age and its cost, and <code>refresh_flag</code> says whether it was a first fetch or a deliberate re-pull. Whatever you pass as <code>metadata =</code> is added to it, which is how a load-bearing fetch carries a reason, a ticket or a vintage into the sidecar. A key the toolkit sets itself (<code>api</code>, <code>cache_key</code>, <code>fetched_at</code>, <code>elapsed_secs</code>, <code>refresh_flag</code>, <code>fetch_args</code>, <code>previous_fetch</code>) keeps the toolkit’s value, in R and Python, and <code>dw_api_fetch</code> warns that it dropped yours.</p>
-<p>The two languages treat credentials differently. Python replaces the value of any <code>fetch_args</code> key whose name looks sensitive (it contains <code>token</code>, <code>auth</code>, <code>password</code>, <code>secret</code>, <code>api_key</code>, <code>headers</code>, <code>cookie</code>, <code>bearer</code> or a similar substring) with <code>"&lt;redacted&gt;"</code> before the sidecar is written. R stores <code>fetch_args</code> as passed, so a credential you pass through <code>...</code> in R ends up in the sidecar.</p>
-<p>Caches <strong>never expire on their own</strong>. A refresh is always an explicit <code>refresh = TRUE</code>, and the Database Manager owns the cadence for each cache.</p>
-<p>A CSV cache is an ordinary CSV file, so Stata reads it whichever language wrote it. R and Python cache <code>github_raw</code>, <code>http</code>, <code>json_get</code> and <code>wb_indicators</code> as <code>.rds</code> or <code>.pkl</code> unless <code>ext</code> says otherwise, and Stata cannot read those. Stata’s <code>dw_api_fetch</code> follows the same lookup and the same reviewer refusal, but its <code>github_raw</code> cache takes the extension of <code>path()</code>, usually <code>.csv</code>, so it is not the file R or Python write for the same <code>cache_key</code>. It fetches two sources itself, with Stata’s <code>copy</code>: <code>csv</code> (<code>url()</code>) and <code>github_raw</code> (<code>ownerrepo()</code>, <code>ref()</code>, <code>path()</code>, a <code>.csv</code> or <code>.tsv</code> file). Any other source stops with error 198 and says to fetch it in R or Python. It writes the fetch with <code>dw_save</code> and the same metadata keys, as text:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>dw_api_fetch csv, cachekey(ilo_rates) url(<span class="st">"https://rplumber.ilo.org/data/indicator/?id=X&amp;format=.csv"</span>)</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>dw_api_fetch wb, cachekey(wb_learning_poverty_primary)   <span class="co">// reads the cache R or Python wrote</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>fetch_args</code> lets a reviewer, or a later producer, see exactly which parameters produced the frozen result. <code>fetched_at</code> and <code>elapsed_secs</code> give its age and its cost, and <code>refresh_flag</code> says whether it was a first fetch or a deliberate re-pull. Whatever you pass as <code>metadata =</code> is added to it, which is how a load-bearing fetch carries a reason, a ticket or a vintage into the sidecar. A key the toolkit sets itself (<code>api</code>, <code>fetch_key</code>, <code>cache_key</code>, <code>fetched_at</code>, <code>elapsed_secs</code>, <code>refresh_flag</code>, <code>fetch_args</code>, <code>previous_fetch</code>) keeps the toolkit’s value, in R and Python, and <code>dw_api_fetch</code> warns that it dropped yours.</p>
+<p>Credentials do not reach the sidecar. R and Python replace the value of any <code>fetch_args</code> key whose name looks sensitive (it contains <code>token</code>, <code>auth</code>, <code>password</code>, <code>secret</code>, <code>api_key</code>, <code>headers</code>, <code>cookie</code>, <code>bearer</code> or a similar substring) with <code>"&lt;redacted&gt;"</code> before the sidecar is written.</p>
+<p>Caches <strong>never expire on their own</strong>. A cache is replaced only by a producer’s explicit <code>overwrite = TRUE</code>, and the Database Manager owns the cadence for each cache.</p>
+<p>A record written before v0.21.0 has <code>cache_key</code> where a newer one has <code>fetch_key</code>. The toolkit reads both, because it finds a cache by its file name; a script of yours that reads the field from the records should look for either.</p>
+<p>A CSV cache is an ordinary CSV file, so Stata reads it whichever language wrote it. R and Python cache <code>github_raw</code>, <code>http</code>, <code>json_get</code> and <code>wb_indicators</code> as <code>.rds</code> or <code>.pkl</code> unless <code>ext</code> says otherwise, and Stata cannot read those. Stata’s <code>dw_api_fetch</code> follows the same lookup and the same reviewer refusal, but its <code>github_raw</code> cache takes the extension of <code>path()</code>, usually <code>.csv</code>, so it is not the file R or Python write for the same <code>fetch_key</code>. It fetches two sources itself, with Stata’s <code>copy</code>: <code>csv</code> (<code>url()</code>) and <code>github_raw</code> (<code>ownerrepo()</code>, <code>ref()</code>, <code>path()</code>, a <code>.csv</code> or <code>.tsv</code> file). Any other source stops with error 198 and says to fetch it in R or Python. It writes the fetch with <code>dw_save</code> and the same metadata keys, as text:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>dw_api_fetch csv, fetchkey(ilo_rates) url(<span class="st">"https://rplumber.ilo.org/data/indicator/?id=X&amp;format=.csv"</span>)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>dw_api_fetch wb, fetchkey(wb_learning_poverty_primary)   <span class="co">// reads the cache R or Python wrote</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 <section id="auditing-what-is-cached" class="level2" data-number="6.6">
 <h2 data-number="6.6" class="anchored" data-anchor-id="auditing-what-is-cached"><span class="header-section-number">6.6</span> Auditing what is cached</h2>
-<p><code>dw_api_inventory</code> walks <code>teamsRawDataCanonical/_apis/</code>, skips the sidecars, and returns one row per cache file with the columns <code>api</code>, <code>cache_key</code>, <code>ext</code>, <code>size_bytes</code>, <code>mtime</code> and <code>fetched_at</code>. It takes <code>fetched_at</code> from the sidecar’s <code>metadata</code> (falling back to <code>written_at</code>), so stale caches stand out. It lists the canonical root only, and returns an empty frame when nothing is cached there.</p>
+<p><code>dw_api_inventory</code> walks <code>teamsRawDataCanonical/_apis/</code>, skips the sidecars, and returns one row per cache file with the columns <code>api</code>, <code>fetch_key</code>, <code>ext</code>, <code>size_bytes</code>, <code>mtime</code> and <code>fetched_at</code>. It takes <code>fetched_at</code> from the sidecar’s <code>metadata</code> (falling back to <code>written_at</code>), so stale caches stand out. It lists the canonical root only, and returns an empty frame when nothing is cached there.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-4-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-1" role="tab" aria-controls="tabset-4-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-2" role="tab" aria-controls="tabset-4-2" aria-selected="false" href="">Python</a></li></ul>
 <div class="tab-content">
 <div id="tabset-4-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-4-1-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_api_inventory</span>()</span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="co">#   api cache_key                   ext size_bytes mtime               fetched_at</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="co">#   api fetch_key                   ext size_bytes mtime               fetched_at</span></span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="co"># 1 wb  wb_learning_poverty_primary csv 142136     2026-05-23 16:42:31 2026-05-23T16:42:31+0000</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-2-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>inv <span class="op">=</span> dw_api_inventory()</span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="co"># DataFrame columns: api / cache_key / ext / size_bytes / mtime / fetched_at</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="co"># DataFrame columns: api / fetch_key / ext / size_bytes / mtime / fetched_at</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -899,11 +902,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>API failures are about the network, not your cache_key
+<span class="screen-reader-only">Warning</span>API failures are about the network, not your fetch_key
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>A timeout or a 403 can only happen on a live fetch: in producer mode, on a cache miss or with <code>refresh = TRUE</code>. A reviewer never sees one, because a reviewer never reaches the network. A recurring burst of 403s from the UNICEF SDMX endpoint is an upstream rate limit, not a wrapper bug. Retry later or from a different network, then commit the frozen cache.</p>
+<p>A timeout or a 403 can only happen on a live fetch: in producer mode, on a cache miss or with <code>overwrite = TRUE</code>. A reviewer never sees one, because a reviewer never reaches the network. A recurring burst of 403s from the UNICEF SDMX endpoint is an upstream rate limit, not a wrapper bug. Retry later or from a different network, then commit the frozen cache.</p>
 </div>
 </div>
 </section>
@@ -913,8 +916,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ol type="1">
 <li>Find each raw API call: <code>fromJSON</code>, <code>readSDMX</code>, <code>wbstats::wb_data</code> and <code>httr::GET</code>/<code>POST</code> in R; <code>requests.get</code>, <code>httpx.get</code>, <code>sdmx.Client</code> and <code>wbgapi</code> calls in Python.</li>
 <li>Pick the matching <code>api =</code> value from the tables above.</li>
-<li>Choose a stable, descriptive snake_case <code>cache_key</code> that carries the distinguishing parameters. It becomes the file name.</li>
-<li>Replace the call with <code>dw_api_fetch(api = ..., cache_key = ..., ...)</code>. Give load-bearing fetches a <code>metadata =</code> argument (a reason, a ticket, a vintage) so that context reaches the sidecar.</li>
+<li>Choose a stable, descriptive snake_case <code>fetch_key</code> that carries the distinguishing parameters. It becomes the file name.</li>
+<li>Replace the call with <code>dw_api_fetch(api = ..., fetch_key = ..., ...)</code>. Give load-bearing fetches a <code>metadata =</code> argument (a reason, a ticket, a vintage) so that context reaches the sidecar.</li>
 <li>Run once in producer mode to populate the cache.</li>
 <li>Open a pull request. The script passes when a reviewer session can run it end to end from the cache with <strong>no</strong> network access.</li>
 </ol>

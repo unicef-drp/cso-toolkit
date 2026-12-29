@@ -1401,7 +1401,7 @@ def collab_project_file(cid: str) -> None:
             "project_file_cr_bytes": raw.count(b"\r"),
             "sidecar_keys": sorted(prov), "sidecar_sha256": prov.get("sha256"),
             "baseline_collaboration": bl.get("collaboration"), "baseline_by": bl.get("by"),
-            "baseline_at_ok": bool(re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4}$",
+            "baseline_at_ok": bool(re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$",
                                             bl.get("at") or "")),
             "bad_model_refused": bad_model["refused"], "bad_model_envelope": bad_model["envelope"],
             "no_root_refused": no_root["refused"], "no_root_envelope": no_root["envelope"],

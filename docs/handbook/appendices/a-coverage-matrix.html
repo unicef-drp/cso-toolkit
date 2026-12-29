@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -707,54 +707,60 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes: <code>dw_set_collaboration multi-producer, root() members()</code>; results in <code>r()</code></td>
 </tr>
 <tr class="even">
+<td><code>dw_current_user</code></td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes: <code>dw_current_user</code>; the name is in <code>r(user)</code></td>
+</tr>
+<tr class="odd">
 <td><code>dw_save</code> multi-producer guards + lineage fields (<code>takeover</code>)</td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes (#168), without Python since #334: the OS hasher, clock and git through <code>shell</code>; where <code>shell</code> cannot run a multi-producer write stops unless <code>takeover</code>. No git timeout (<code>CSO_GIT_TIMEOUT</code> is R and Python only)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_root</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_resolve_path</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_is_canonical</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_mkdir</code></td>
 <td>Yes (folders under an existing parent, as Stata’s)</td>
 <td>Yes (folders under an existing parent, as Stata’s)</td>
 <td>Yes (<code>dw_mkdir.ado</code>: Stata’s built-in cannot nest)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_verbosity</code></td>
 <td>Yes (session verbose/debug switch)</td>
 <td>Yes (session verbose/debug switch in <code>_state</code>; also sets the <code>cso_toolkit</code> logger’s level)</td>
 <td>Yes (session switches <code>$dw_verbose</code> and <code>$dw_debug</code>; the <code>dw_*</code> commands follow them)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_toolkit_version</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_default_unicef_allowlist</code></td>
 <td>Yes (remote-URL freeze allowlist)</td>
 <td>Yes</td>
 <td>Yes: <code>dw_default_unicef_allowlist, set</code> puts the patterns in <code>$dw_url_allowlist</code>, which <code>dw_use</code> checks before it reads a URL</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_map_drive</code></td>
 <td>Yes (Windows; <code>net use</code>, from <code>dwZDrive</code> / <code>dwZDriveUNC</code>)</td>
 <td>Yes (Windows; <code>net use</code>, from <code>dwZDrive</code> / <code>dwZDriveUNC</code>)</td>
@@ -821,24 +827,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Yes: reads any api’s CSV cache; fetches <code>csv</code> and <code>github_raw</code> itself (the other sources route via R or Python)</td>
 </tr>
 <tr class="even">
-<td><code>dw_api_cached</code></td>
-<td>Yes</td>
-<td>Yes</td>
-<td>Yes: <code>dw_api_cached api key [, ext()]</code> reads the cache file into memory (no fetch)</td>
-</tr>
-<tr class="odd">
 <td><code>dw_api_inventory</code></td>
 <td>Yes</td>
 <td>Yes</td>
 <td>Yes: replaces the data in memory with one row per cache file</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dw_require_no_api</code> (reviewer gate)</td>
 <td>Yes (also defined by the generated profile)</td>
 <td>Yes (also defined by the generated profile)</td>
 <td>Yes (<code>dw_require_no_api.ado</code>)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dw_publish</code> (Helix submission)</td>
 <td>Yes: a dry-run stub (<code>dry_run = TRUE</code>, the default, returns a validated payload); <code>dry_run = FALSE</code> stops until live submission lands (#15)</td>
 <td>Yes: the same dry-run stub (<code>dry_run=True</code> returns the validated payload); <code>dry_run=False</code> raises until live submission lands (#15)</td>
@@ -846,7 +846,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>For a source that Stata does not fetch, an R or Python producer writes the deposit cache (<code>teamsRawData/_apis/&lt;api&gt;/&lt;cache_key&gt;.&lt;ext&gt;</code>, the canonical landing place for fetched upstream data, mirrored to the Z: drive), and the Stata pipeline reads it with <code>dw_api_fetch</code> or <code>dw_api_cached</code>.</p>
+<p>For a source that Stata does not fetch, an R or Python producer writes the deposit cache (<code>teamsRawData/_apis/&lt;api&gt;/&lt;fetch_key&gt;.&lt;ext&gt;</code>, the canonical landing place for fetched upstream data, mirrored to the Z: drive), and the Stata pipeline reads it with <code>dw_api_fetch</code>.</p>
 <p>In a reviewer session, Stata’s <code>dw_api_fetch</code> refuses a live call with error 459, as R and Python do. <code>dw_require_no_api</code> is the preflight gate for a <code>.do</code> script that would reach a live API by other means: in a reviewer session it aborts with error 459 before any network code runs, naming the failing call site via its <code>context()</code> option.</p>
 <div class="callout callout-style-simple callout-warning">
 <div class="callout-body d-flex">
@@ -863,16 +863,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-2-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-1" role="tab" aria-controls="tabset-2-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-2" role="tab" aria-controls="tabset-2-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-3" role="tab" aria-controls="tabset-2-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-2-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-2-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">dw_api_fetch</span>(<span class="at">api =</span> <span class="st">"wb"</span>, <span class="at">cache_key =</span> <span class="st">"wb_SI.POV.DDAY"</span>,</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">dw_api_fetch</span>(<span class="at">api =</span> <span class="st">"wb"</span>, <span class="at">fetch_key =</span> <span class="st">"wb_SI.POV.DDAY"</span>,</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>                   <span class="at">indicator =</span> <span class="st">"SI.POV.DDAY"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> dw_api_fetch(api<span class="op">=</span><span class="st">"wb"</span>, cache_key<span class="op">=</span><span class="st">"wb_SI.POV.DDAY"</span>,</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> dw_api_fetch(api<span class="op">=</span><span class="st">"wb"</span>, fetch_key<span class="op">=</span><span class="st">"wb_SI.POV.DDAY"</span>,</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>                  indicator<span class="op">=</span><span class="st">"SI.POV.DDAY"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>* Stata does <span class="kw">not</span> fetch from the World Bank. Pull <span class="kw">in</span> R/Python, then:</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>dw_api_fetch wb, cachekey(wb_SI.POV.DDAY)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>dw_api_fetch wb, fetchkey(wb_SI.POV.DDAY)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>

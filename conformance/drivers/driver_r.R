@@ -2443,7 +2443,7 @@ cases <- list(
 			project_file_cr_bytes = sum(raw == as.raw(0x0d)),
 			sidecar_keys = I(sort(names(prov))), sidecar_sha256 = prov$sha256,
 			baseline_collaboration = prov$baseline$collaboration, baseline_by = prov$baseline$by,
-			baseline_at_ok = grepl("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d[+-]\\d{4}$",
+			baseline_at_ok = grepl("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$",
 			                       prov$baseline$at %||% ""),
 			bad_model_refused = bad_model$refused, bad_model_envelope = bad_model$envelope,
 			no_root_refused = no_root$refused, no_root_envelope = no_root$envelope,
