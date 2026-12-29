@@ -2236,6 +2236,39 @@ cases <- list(
 		res$download <- I(c(codes(TRUE), r$z, user(paste0("\"", r$z_filled_by, "\"")), on_z()))
 		r <- suppressWarnings(dw_download_files(data.frame(key = "p", url = url, rel_path = name), sector = "s1"))
 		res$download_list <- I(c(codes(TRUE), r$z, user(paste0("\"", r$z_filled_by, "\"")), on_z()))
+		# The files a run only reads: a.csv, and b.csv of the raw data beside it.
+		read <- function(rel = f, ...) {
+			dw_warnings(clear = TRUE)
+			ok <- tryCatch({ suppressWarnings(suppressMessages(dw_use(at(sand, rel), ...))); TRUE }, error = function(e) FALSE)
+			said <- codes(ok)
+			file <- at(w, "records/s1/reads.yml")
+			lines <- if (file.exists(file)) readLines(file, encoding = "UTF-8") else "no file"
+			I(c(said, user(lines), on_z()))
+		}
+		for (s in c("read_complete", "read_missing", "read_no_record", "read_all", "read_told_all", "read_own", "read_z_away")) {
+			project()
+			if (!s %in% c("read_complete", "read_no_record")) gone(at(z, c(f, side)))
+			if (s == "read_no_record") gone(at(z, side))
+			if (s == "read_all") set_state(dw_fill_z = "all")
+			if (s == "read_own") put(at(sand, f), text)
+			if (s == "read_z_away") set_state(dw_z_available = FALSE)
+			res[[s]] <- if (s == "read_told_all") read(fill_z = "all") else if (s == "read_z_away") read(verify_z = FALSE) else read()
+			if (s == "read_all") {
+				res$read_all_record <- kept()
+				set_state(dw_fill_z = NULL)
+				res$read_again <- read()
+			}
+			if (s == "read_missing") {
+				dir.create(at(teams, "raw/s1"))
+				put(at(teams, "raw/s1/b.csv"), text)
+				res$read_two <- read("raw/s1/b.csv")
+				res$read_then_saved <- save(fill_z = "none")
+				res$read_then_saved_report <- .cert_role_report(at(w, "records/s1/report_reviewer.md"), short = TRUE)
+				res$read_after <- read("raw/s1/b.csv", fill_z = "all")
+				res$read_after_saved <- save()
+				res$read_after_saved_report <- .cert_role_report(at(w, "records/s1/report_reviewer.md"), short = TRUE)
+			}
+		}
 		out_json(res, id)
 	},
 

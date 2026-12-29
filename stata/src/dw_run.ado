@@ -3115,7 +3115,7 @@ void _dwrun_records(real scalar finished)
     v = strtoreal(st_local("v"))
     n = strtoreal(st_local("FN"))
     folders = _dwrun_locals("F", n, "")
-    two = ("manifest.yml", "review.yml", "produced.yml", "report_producer.md", "report_reviewer.md")
+    two = ("manifest.yml", "review.yml", "reads.yml", "produced.yml", "report_producer.md", "report_reviewer.md")
     for (i = 1; i <= rows(folders); i++) {
         for (j = 1; j <= cols(two); j++) {
             from = rec + "/" + folders[i] + "/" + two[j]

@@ -69,6 +69,15 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   producer's report that cannot be written gives the new code
   `REPORT_NOT_WRITTEN`, and the save stands. In `review.yml`, the line
   `deposited` also gives the time of the deposit, `at`.
+- **The files a review only reads are listed when Z: lacks them (R, Python,
+  Stata; part of issue 663).** When `dw_use()` in reviewer mode reads a file
+  of the deposit that the run does not write itself, and the file or its
+  record is not on Z:, the file goes into the new `<folder>/reads.yml`, and
+  the reviewer's report names it. With `fill_z = "all"` (Stata: `fillz(all)`),
+  or `dw_fill_z` set to `"all"`, the file is added to Z: instead, and the mark
+  in its record says `not reproduced`. `dw_use()` has the new argument
+  `fill_z`; `dw_run()` copies `reads.yml` into the run's folder. The files are
+  written with `dw_records_dir` set.
 - **A mode the toolkit does not know now stops every function that depends on
   the mode (R, Python, Stata).** Before, most took a misspelt mode for no
   mode at all. **Check before you update:** `dw_publish(dry_run = FALSE)` is

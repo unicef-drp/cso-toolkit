@@ -280,12 +280,13 @@
 	     written_with = .dw_written_with())
 }
 
-#' Look at a reproduced file's place on Z:, and add the file if it is not there
+#' Look at a file's place on Z:, and add the file if it is not there
 #'
 #' @param fn The function that checked the file, for the messages and the mark.
-#' @param path The file just written, in the sandbox.
-#' @param review `"same"` or `"same rows"`: what the check found.
-#' @param reviewed_sha The SHA-256 of the reviewer's own file.
+#' @param path The file just written, in the sandbox, or the file just read.
+#' @param review `"same"` or `"same rows"`: what the check found; `"not
+#'   reproduced"` for a file that the run only read.
+#' @param reviewed_sha The SHA-256 of the reviewer's own file, or `NA`.
 #' @param fill `.dw_fill_z()`.
 #' @return List: `status` (one of `.dw_z_statuses`) and `filled_by`, who put
 #'   the copy there, or `NA`. Never stops.
@@ -293,6 +294,7 @@
 #' @noRd
 .dw_z_check <- function(fn, path, review, reviewed_sha, fill) {
 	out <- function(status, by = NA_character_) list(status = status, filled_by = by)
+	because <- if (identical(review, "not reproduced")) "the run only read the file, and dw_fill_z is all" else "the run reproduces the file"
 	at <- .dw_two_places(path)
 	if (identical(at$z_state, "none") || is.na(at$teams)) return(out("no Z:"))
 	if (!identical(at$z_state, "here")) return(out("not checked"))
@@ -358,13 +360,13 @@
 		.dw_warn("REVIEW_Z_FILLED", fn, path = at$z,
 			message = sprintf("%s was not on Z:, so this review added the deposit's %s.", if (has) paste("The record of", name) else name,
 			                  if (has) "record" else "copy and its record"),
-			why = "the run reproduces the file, and a file is published only when the deposit and Z: both have it.",
+			why = paste0(because, "; a file is published only when the deposit and Z: both have it."),
 			fix = "nothing; the record on Z: says who added it. Set dw_fill_z to none for a run that must add nothing.")
 		return(out("filled", .dw_current_user()))
 	}
 	.dw_warn("REVIEW_Z_NOT_FILLED", fn, path = at$z,
 		message = sprintf("%s is not complete on Z:, and could not be added: %s.", name, why),
-		why = "the run reproduces the file, but a file is published only when the deposit and Z: both have it and its record.",
+		why = paste0(because, "; a file is published only when the deposit and Z: both have it and its record."),
 		fix = "check that Z: can be written to and call again, or ask the producer to save the file again.")
 	out(lacks())
 }
@@ -576,7 +578,8 @@
 	dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
 	if (!identical(old, lines)) put(file, lines)
 	put(file.path(dirname(file), "report_reviewer.md"),
-	    .dw_review_report(rec$folder, files, not_rerun, not_covered, .dw_now_iso()))
+	    .dw_review_report(rec$folder, files, not_rerun, not_covered, .dw_now_iso(),
+	                      .dw_reads_read(file.path(dirname(file), "reads.yml"))))
 	invisible(file)
 }
 
@@ -586,9 +589,10 @@
 #' for the time of the review.
 #' @param folder,files,not_rerun,not_covered As in [.dw_review_lines()].
 #' @param now The time of the review.
+#' @param reads The entries of the folder's `reads.yml` ([.dw_reads_read()]).
 #' @keywords internal
 #' @noRd
-.dw_review_report <- function(folder, files, not_rerun, not_covered, now) {
+.dw_review_report <- function(folder, files, not_rerun, not_covered, now, reads = list()) {
 	by <- function(x) sort(x, method = "radix")
 	keys <- by(names(files))
 	s <- function(x) if (is.null(x) || is.na(x)) "" else as.character(x)
@@ -600,6 +604,8 @@
 	z <- vapply(files[keys], function(f) s(f$z$status), "")
 	z[!nzchar(z)] <- "not checked"
 	filler <- vapply(files[keys], function(f) s(f$z$filled_by), "")
+
+	read <- vapply(reads[by(as.character(names(reads)))], function(f) f$status, "")
 
 	# Z: is looked at for the files that are reproduced.
 	seen_z <- z[status %in% c("same", "same rows")]
@@ -637,7 +643,14 @@
 	  list_of("Not rerun, or not covered", c(
 	    if (length(not_rerun)) paste0(by(not_rerun), ": in the deposit, not rerun."),
 	    if (length(not_covered)) paste0(ifelse(by(not_covered) == ".", "The folder's own files", by(not_covered)), ": not covered by this review."))),
-	  list_of("Added to Z:", if (any(z == "filled")) paste0(keys[z == "filled"], ": by ", ifelse(nzchar(filler[z == "filled"]), filler[z == "filled"], "somebody"), ".")),
+	  list_of("Only read, and not complete on Z:", c(
+	    if (any(read == "missing")) paste0(names(read)[read == "missing"], ": it is not on Z:."),
+	    if (any(read == "no record")) paste0(names(read)[read == "no record"], ": its record is not on Z:."),
+	    if (any(read == "differs")) paste0(names(read)[read == "differs"], ": Z: has another file or another record."))),
+	  list_of("Added to Z:", c(
+	    if (any(z == "filled")) paste0(keys[z == "filled"], ": by ", ifelse(nzchar(filler[z == "filled"]), filler[z == "filled"], "somebody"), "."),
+	    if (any(read == "filled")) paste0(names(read)[read == "filled"], ": by ",
+	      vapply(reads[names(read)[read == "filled"]], function(f) if (is.na(f$filled_by)) "somebody" else f$filled_by, ""), "; only read, not reproduced."))),
 	  list_of("Not confirmed", each(status == "not checked", ": it could not be compared with the deposit.")),
 	  list_of("For the producer to settle", c(differs,
 	    each(status == "not deposited", ": it is not in the deposit."),
@@ -664,7 +677,10 @@
 			rec$z <- if (rec$status %in% c("same", "same rows")) .dw_z_check("dw_save", path, rec$status, rec$reviewed$sha256, fill_z)
 			         else list(status = "not checked", filled_by = NA_character_)
 			dir <- .dw_records_dir()
-			if (!is.null(dir)) .dw_review_write(dir, rec, v = v)
+			if (!is.null(dir)) {
+				.dw_reads_note(path, "none", dir)       # the run writes this file, so it is not only read
+				.dw_review_write(dir, rec, v = v)
+			}
 		}
 		invisible(rec)
 	}, error = function(e) {
@@ -672,6 +688,99 @@
 			message = sprintf("The review check of %s failed: %s. The file itself was written.", basename(path), conditionMessage(e)),
 			why = "the deposited file, its record or the review file could not be read or written.",
 			fix = "compare the file with the deposit yourself (dw_compare()), or save it again.")
+		invisible(NULL)
+	})
+}
+
+# ---------------------------------------------------------------------------
+# The files a review only reads
+# ---------------------------------------------------------------------------
+# A run also reads files of the deposit that it does not write. Reading a file
+# does not confirm it, so by default one that is not complete on Z: is only
+# listed, in <dw_records_dir>/<folder>/reads.yml, which the reviewer's report
+# takes up at the next save. With `dw_fill_z` "all" it is added to Z:, and the
+# mark says "not reproduced". An entry goes when Z: is complete, or when the run
+# writes the file itself. The same in Python (dw_review.py) and Stata
+# (_dw_review.ado); parity case review_reads.
+
+#' The entries of `reads.yml`, by path below the deposit's root
+#' @keywords internal
+#' @noRd
+.dw_reads_read <- function(file) {
+	if (!file.exists(file) || !requireNamespace("yaml", quietly = TRUE)) return(list())
+	y <- tryCatch(yaml::read_yaml(file), error = function(e) NULL)
+	if (!is.list(y) || !is.list(y$files) || is.null(names(y$files))) return(list())
+	files <- lapply(y$files, function(f) {
+		if (!is.list(f) || !(.dw_review_str(f$z) %in% c("missing", "no record", "differs", "filled"))) return(NULL)
+		list(status = f$z, filled_by = .dw_review_str(f$filled_by))
+	})
+	files[!vapply(files, is.null, logical(1))]
+}
+
+#' The lines of `reads.yml`, written by hand as those of the review file
+#' @keywords internal
+#' @noRd
+.dw_reads_lines <- function(folder, files) {
+	keys <- sort(as.character(names(files)), method = "radix")
+	c(sprintf("# Files of %s that a review only read, and that were not complete on Z:.", folder),
+	  "# Written by dw_use() in reviewer mode, one entry per file. Do not edit.",
+	  if (length(keys)) "files:" else "files: {}",
+	  unlist(lapply(keys, function(k) sprintf("  %s: {z: %s, filled_by: %s}", .dw_review_q(k),
+	                                          .dw_review_q(files[[k]]$status), .dw_review_q(files[[k]]$filled_by)))))
+}
+
+#' Look at Z: for a file that a reviewer's run reads
+#'
+#' Says nothing of a file outside the deposit, of one that the run writes
+#' itself (the sandbox has it, and not as a staged copy), and when Z: is not
+#' connected. Never stops: the file can be read whatever this finds.
+#' @param path The file read, or the one just written.
+#' @param fill `.dw_fill_z()`.
+#' @param dir The folder for records; `NULL` looks it up.
+#' @keywords internal
+#' @noRd
+.dw_reads_note <- function(path, fill, dir = NULL) {
+	tryCatch({
+		at <- .dw_two_places(path)
+		if (is.na(at$teams) || is.na(at$z) || !identical(at$z_state, "here") || !file.exists(at$teams)) return(invisible(NULL))
+		own <- FALSE
+		for (k in c("Wrk", "Raw")) {
+			canon <- .dw_str1(.try_get(paste0("teams", k, "DataCanonical"))); local <- .dw_str1(.try_get(paste0("teams", k, "Data")))
+			if (is.na(canon) || is.na(local) || identical(.dw_rel_under(local, canon), "")) next
+			mine <- .dw_swap_root(at$teams, canon, local)
+			if (!is.na(mine) && file.exists(mine) && !file.exists(paste0(mine, ".staged.json"))) own <- TRUE
+		}
+		side <- function(p) file.exists(paste0(p, ".provenance.json"))
+		has <- file.exists(at$z)
+		z <- list(status = if (!has) "missing" else if (side(at$teams) && !side(at$z)) "no record" else "same", filled_by = NA_character_)
+		if (!own && !identical(z$status, "same") && identical(fill, "all")) z <- .dw_z_check("dw_use", at$teams, "not reproduced", NA_character_, fill)
+		if (!exists("dw_records_dir", envir = .GlobalEnv)) return(invisible(NULL))
+		if (is.null(dir)) {
+			# A folder that cannot be used is said only when there is a file to list.
+			look <- function() .dw_records_dir("dw_use", "list of the files only read")
+			dir <- if (own || identical(z$status, "same")) .dw_quiet(look()) else look()
+		}
+		if (is.null(dir)) return(invisible(NULL))
+		file <- file.path(dir, at$folder, "reads.yml")
+		files <- .dw_reads_read(file)
+		key <- .dw_rel_under(at$teams, .dw_str1(.try_get("teamsFolderCanonical")))
+		if (!own && z$status %in% c("missing", "no record", "differs", "filled")) files[[key]] <- z
+		else if (own || !identical(files[[key]]$status, "filled")) files[[key]] <- NULL
+		if (!length(files) && !file.exists(file)) return(invisible(NULL))
+		lines <- .dw_reads_lines(at$folder, files)
+		old <- if (file.exists(file)) readLines(file, encoding = "UTF-8", warn = FALSE) else NULL
+		if (!identical(old, lines)) {
+			dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
+			con <- suppressWarnings(file(file, open = "wb"))
+			on.exit(close(con), add = TRUE)
+			writeLines(enc2utf8(lines), con, sep = "\n", useBytes = TRUE)
+		}
+		invisible(z)
+	}, error = function(e) {
+		.dw_warn("REVIEW_CHECK_FAILED", "dw_use", path = path,
+			message = sprintf("The list of the files only read could not be brought up to date with %s: %s. The file itself was read.", basename(path), conditionMessage(e)),
+			why = "Z: or the folder for records could not be read or written.",
+			fix = "check the folder dw_records_dir names, then read the file again.")
 		invisible(NULL)
 	})
 }

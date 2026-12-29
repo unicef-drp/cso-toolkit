@@ -584,6 +584,7 @@
 	stage <- isTRUE(.try_get("dw_autostage")) && identical(.dw_mode("dw_api_fetch"), "reviewer")
 	path <- if (stage) dw_stage(path, verbose = FALSE, debug = d) else .resolve_for_read(path, fallback_canonical = TRUE)
 	text <- rawToChar(readBin(path, "raw", n = file.size(path)))
+	if (identical(.dw_mode("dw_api_fetch"), "reviewer")) .dw_reads_note(path, .dw_fill_z("dw_api_fetch"))
 	Encoding(text) <- "UTF-8"
 	.dw_fetch_parse(text, api, ext, .dw_fetch_extra(api, args))
 }

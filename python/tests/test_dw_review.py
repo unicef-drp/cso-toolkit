@@ -108,6 +108,7 @@ def test_the_reviewers_report_says_what_the_review_file_says_and_when(p):
         "## Not rerun, or not covered", "",
         "- later.csv: in the deposit, not rerun.",
         "- v1: not covered by this review.", "",
+        "## Only read, and not complete on Z:", "", "Nothing.", "",
         "## Added to Z:", "", "Nothing.", "",
         "## Not confirmed", "", "Nothing.", "",
         "## For the producer to settle", "",

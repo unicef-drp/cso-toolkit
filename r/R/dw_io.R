@@ -1351,8 +1351,8 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' @param fill_z Character or `NULL`. Reviewer mode only: which files the
 #' check may add to Z: when they are not there (see the section "The
 #' reviewer's check"). `"reproduced"` adds the deposit's copy of a file that
-#' this run gives again and `"none"` adds nothing; `"all"` is reserved for
-#' files that a run only reads, and today does the same as `"reproduced"`.
+#' this run gives again and `"none"` adds nothing; `"all"` does the
+#' same here as `"reproduced"`, and in [dw_use()] adds the files that a run only reads.
 #' `NULL` (the default) takes the session's `dw_fill_z`, and `"reproduced"` when that is not set.
 #' @param ... Format-specific arguments passed through to the underlying
 #' writer (`fwrite`, `write_xlsx`, `saveRDS`, ...), for example `na = "NA"`
@@ -2134,6 +2134,12 @@ dw_save <- function(x,
 #' `stage = TRUE` -- forces a re-copy of the sandbox file from the
 #' canonical source and re-archives the hash sidecar. No effect when
 #' `stage` is not active.
+#' @param fill_z Character or `NULL`. Reviewer mode only. `"all"` adds a file of
+#' the deposit that this run only reads to Z: when it is not there, with its
+#' record and a mark that says it was not reproduced. `"reproduced"` and
+#' `"none"` only list it, in the `reads.yml` of its folder of the profile's
+#' `dw_records_dir` and in the reviewer's report. `NULL` (the default) takes
+#' the session's `dw_fill_z`, and `"reproduced"` when that is not set.
 #' @param ... Format-specific arguments passed through to the underlying
 #' reader, for example `na = "N/A"` for an `.xlsx`. Name them in full: only
 #' `path` is read by position, and an argument with no name after it stops.
@@ -2192,12 +2198,14 @@ dw_use <- function(path = NULL,
  verify_z = TRUE,
  stage = NULL,
  overwrite = FALSE,
+ fill_z = NULL,
  verbose = NULL,
  debug = NULL) {
 	.dw_dots_named("dw_use", substitute(list(...)), 'name = "file.csv"')
 	kind <- match.arg(kind)
 	as <- match.arg(as)
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
+	fill_z <- .dw_fill_z("dw_use", fill_z)
 
 	if (is.null(path)) {
 		path <- dw_resolve_path(name = name, sector = sector, kind = kind)
@@ -2296,6 +2304,7 @@ dw_use <- function(path = NULL,
 		# frames -> coerce each; otherwise coerce the single frame.
 		x <- if (is.list(x) && !is.data.frame(x)) lapply(x, .coerce_as) else .coerce_as(x)
 	}
+	if (identical(.dw_mode("dw_use"), "reviewer")) .dw_reads_note(resolved, fill_z)
 	.dw_msg("dw_use", "read ", if (is.data.frame(x)) paste0(nrow(x), " x ", ncol(x)) else class(x)[1], v = v)
 	x
 }

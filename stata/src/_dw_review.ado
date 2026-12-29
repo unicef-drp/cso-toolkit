@@ -73,6 +73,11 @@ program define _dw_review, rclass
         return add
         exit
     }
+    if "`sub'" == "reads" {
+        _dw_reads `rest'
+        return add
+        exit
+    }
     syntax , PATH(string) ROWS(integer) [ ISID(string) SHA(string) USER(string) FMT(string) FILL(string) ]
     if "`fill'" == "" local fill "reproduced"
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
@@ -364,6 +369,8 @@ program define _dw_review, rclass
         capture quietly _dw_utc
         local now = cond(_rc, "time not known", "`r(now)'")
         local notwritten ""
+        * The run writes this file, so it is not only read.
+        _dw_reads `"`path'"', fill(none) dir(`"`rdir'"')
         mata: _dw_review_write()
         if "`notwritten'" != "" _dw_warn REVIEW_CHECK_FAILED, fn(dw_save) path(`"`path'"') ///
             message(`"The review file `rfile' could not be written (error `notwritten'); it was left as it was. The file itself was written."') ///
@@ -384,6 +391,83 @@ program define _dw_review, rclass
         return scalar cols_added = `cadded'
         return scalar cols_removed = `cremoved'
     }
+end
+
+* ----------------------------------------------------------------------------
+* The files a review only reads
+*
+* A run also reads files of the deposit that it does not write. Reading a file
+* does not confirm it, so by default one that is not complete on Z: is only
+* listed, in <dw_records_dir>/<folder>/reads.yml, which the reviewer's report
+* takes up at the next save. With $dw_fill_z all it is added to Z:, and the
+* mark says "not reproduced". An entry goes when Z: is complete, or when the
+* run writes the file itself. Parity case review_reads.
+*
+*   _dw_review reads "<file>", fill(<word>) [dir(<folder for records>)]
+*       Says nothing of a file outside the deposit, of one that the run writes
+*       itself (the sandbox has it, and not as a staged copy), and when Z: is
+*       not connected. dw_use calls it under -capture-.
+* ----------------------------------------------------------------------------
+cap program drop _dw_reads
+program define   _dw_reads, rclass
+    version 16
+    syntax anything(name=path id="path"), FILL(string) [ DIR(string) ]
+    local path `path'
+    _dw_publish_check places `"`path'"'
+    foreach k in teams z folder z_state {
+        local `k' `"`r(`k')'"'
+    }
+    if `"`teams'"' == "" | `"`z'"' == "" | "`z_state'" != "here" exit
+    foreach s in teams z {
+        mata: st_local("`s'_file", strofreal(fileexists(st_local("`s'"))))
+        mata: st_local("`s'_side", strofreal(fileexists(st_local("`s'") + ".provenance.json")))
+    }
+    if !`teams_file' exit
+    local own 0
+    foreach k in Wrk Raw {
+        if `"${teams`k'DataCanonical}"' == "" | `"${teams`k'Data}"' == "" continue
+        _dw_swap_root `"`teams'"' `"${teams`k'DataCanonical}"' `"${teams`k'Data}"'
+        if r(same_root) continue
+        local mine `"`r(path)'"'
+        if `"`mine'"' == "" continue
+        mata: st_local("own", strofreal(st_local("own") == "1" | (fileexists(st_local("mine")) & !fileexists(st_local("mine") + ".staged.json"))))
+    }
+    local z_by ""
+    local z_status = cond(!`z_file', "missing", cond(`teams_side' & !`z_side', "no record", "same"))
+    if !`own' & "`z_status'" != "same" & "`fill'" == "all" {
+        _dw_z_check check `"`teams'"', fn(dw_use) review(not reproduced) fill(all)
+        local z_status "`r(status)'"
+        local z_by `"`r(filled_by)'"'
+    }
+    return local z "`z_status'"
+    return local z_filled_by `"`z_by'"'
+
+    if `"`dir'"' == "" {
+        local dir = subinstr(strtrim(`"$dw_records_dir"'), "\", "/", .)
+        if `"`dir'"' == "" exit
+        if !ustrregexm(`"`dir'"', "^([A-Za-z]:|[/~])") {
+            if `"$projectFolder"' == "" {
+                * Said only when there is a file to list.
+                if `own' | "`z_status'" == "same" exit
+                _dw_warn REVIEW_NO_FOLDER, fn(dw_use) ///
+                    message("The global dw_records_dir is a relative folder and the global projectFolder is not set; no list of the files only read was written.") ///
+                    why("the list of the files only read goes to the project's folder for records.") ///
+                    fix("run the project profile, or give dw_records_dir as a full path.")
+                exit
+            }
+            local dir = subinstr(`"$projectFolder/`dir'"', "\", "/", .)
+        }
+    }
+    _dw_swap_root `"`teams'"' `"$teamsFolderCanonical"'
+    local rel `"`r(rel)'"'
+    local rfile `"`dir'/`folder'/reads.yml"'
+    local put 0
+    mata: _dwrd_lines()
+    if !`put' exit
+    quietly _dw_files mkdir `"`dir'/`folder'"'
+    mata: st_local("put", strofreal(_dw_review_put(_dwrd_out, st_local("rfile"))))
+    mata: mata drop _dwrd_out
+    if `put' exit `put'
 end
 
 * ----------------------------------------------------------------------------
@@ -525,6 +609,8 @@ capture mata: mata drop _dw_review_some()
 capture mata: mata drop _dw_review_section()
 capture mata: mata drop _dw_review_each()
 capture mata: mata drop _dw_review_report()
+capture mata: mata drop _dwrd_read()
+capture mata: mata drop _dwrd_lines()
 capture mata: mata drop _dwpr_place()
 capture mata: mata drop _dwpr_size()
 capture mata: mata drop _dwpr_read()
@@ -779,7 +865,8 @@ void _dw_review_write()
 
     /* The reviewer's report, from the same entries. It says when the review
        was made, so it is written each time. */
-    rc = _dw_review_put(_dw_review_report(folder, A, keys, nr, ncov, verdict, st_local("now")),
+    rc = _dw_review_put(_dw_review_report(folder, A, keys, nr, ncov, verdict, st_local("now"),
+                                          _dwrd_read(substr(file, 1, strlen(file) - strlen("review.yml")) + "reads.yml")),
                         substr(file, 1, strlen(file) - strlen("review.yml")) + "report_reviewer.md")
     st_local("notwritten", rc ? strofreal(rc) : "")
 
@@ -838,7 +925,7 @@ string colvector _dw_review_each(string colvector keys, string colvector values,
 /* The lines of the reviewer's report, made from the entries of the folder's
    review file and nothing else, but for the time of the review. */
 string colvector _dw_review_report(string scalar folder, transmorphic A, string colvector keys, string colvector nr,
-                                   string colvector ncov, string scalar verdict, string scalar now)
+                                   string colvector ncov, string scalar verdict, string scalar now, string matrix rd)
 {
     string matrix E
     string colvector out, made, times, seen, z, x, zr
@@ -892,9 +979,16 @@ string colvector _dw_review_report(string scalar folder, transmorphic A, string 
         x = x \ ((ncov[i] == "." ? "The folder's own files" : ncov[i]) + ": not covered by this review.")
     }
     out = out \ _dw_review_section("Not rerun, or not covered", x)
+    out = out \ _dw_review_section("Only read, and not complete on Z:",
+        _dw_review_each(rd[., 1], rd[., 2], "missing", ": it is not on Z:.") \
+        _dw_review_each(rd[., 1], rd[., 2], "no record", ": its record is not on Z:.") \
+        _dw_review_each(rd[., 1], rd[., 2], "differs", ": Z: has another file or another record."))
     x = J(0, 1, "")
     for (i = 1; i <= n; i++) {
         if (z[i] == "filled") x = x \ (keys[i] + ": by " + (E[i, 14] == "" ? "somebody" : E[i, 14]) + ".")
+    }
+    for (i = 1; i <= rows(rd); i++) {
+        if (rd[i, 2] == "filled") x = x \ (rd[i, 1] + ": by " + (rd[i, 3] == "" ? "somebody" : rd[i, 3]) + "; only read, not reproduced.")
     }
     out = out \ _dw_review_section("Added to Z:", x)
     out = out \ _dw_review_section("Not confirmed",
@@ -914,6 +1008,70 @@ string colvector _dw_review_report(string scalar folder, transmorphic A, string 
         _dw_review_each(keys, z, "missing", ": it is not on Z:.") \
         _dw_review_each(keys, z, "no record", ": its record is not on Z:.")
     return(out \ _dw_review_section("For the producer to settle", x))
+}
+
+/* The entries of reads.yml, by file: path below the deposit's root, what Z:
+   has, and who added it. */
+string matrix _dwrd_read(string scalar file)
+{
+    string colvector L
+    string matrix R
+    string scalar t
+    real scalar i
+    R = J(0, 3, "")
+    if (!fileexists(file)) return(R)
+    L = cat(file)
+    for (i = 1; i <= rows(L); i++) {
+        t = subinstr(L[i], char(13), "")
+        if (!ustrregexm(t, "^  (.+): \{z: (.+), filled_by: (.+)\}$")) continue
+        R = R \ (_dw_review_unq(ustrregexs(1)), _dw_review_unq(ustrregexs(2)), _dw_review_unq(ustrregexs(3)))
+    }
+    if (rows(R)) R = select(R, (R[., 2] :== "missing") :| (R[., 2] :== "no record") :| (R[., 2] :== "differs") :| (R[., 2] :== "filled"))
+    return(rows(R) ? sort(R, 1) : J(0, 3, ""))
+}
+
+/* What reads.yml is to hold once this file is looked at. Reads the caller's
+   locals; sets put to 1, and leaves the lines in _dwrd_out, when the file on
+   disk is another. */
+void _dwrd_lines()
+{
+    external string colvector _dwrd_out
+    string matrix R, old
+    string colvector L, out
+    string scalar file, z, rel
+    real scalar i
+    file = st_local("rfile")
+    rel = st_local("rel")
+    z = st_local("z_status")
+    R = _dwrd_read(file)
+    old = J(0, 3, "")
+    if (rows(R)) {
+        old = select(R, R[., 1] :== rel)
+        R = select(R, R[., 1] :!= rel)
+    }
+    if (st_local("own") != "1") {
+        if (anyof(("missing", "no record", "differs", "filled"), z)) R = R \ (rel, z, st_local("z_by"))
+        else if (rows(old)) {
+            if (old[1, 2] == "filled") R = R \ old
+        }
+    }
+    if (rows(R)) R = sort(R, 1)
+    else if (!fileexists(file)) return
+    out = ("# Files of " + st_local("folder") + " that a review only read, and that were not complete on Z:.") \
+          "# Written by dw_use() in reviewer mode, one entry per file. Do not edit." \
+          (rows(R) ? "files:" : "files: {}")
+    for (i = 1; i <= rows(R); i++) {
+        out = out \ ("  " + _dw_review_q(R[i, 1]) + ": {z: " + _dw_review_q(R[i, 2]) + ", filled_by: " + _dw_review_q(R[i, 3]) + "}")
+    }
+    if (fileexists(file)) {
+        L = cat(file)
+        for (i = 1; i <= rows(L); i++) L[i] = subinstr(L[i], char(13), "")
+        if (rows(L) == rows(out)) {
+            if (L == out) return
+        }
+    }
+    _dwrd_out = out
+    st_local("put", "1")
 }
 
 /* How a copy of the file just saved stands. */

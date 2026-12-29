@@ -337,7 +337,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'
 #' Called once the log is closed. Copies the `manifest.yml` and
 #' `review.yml` of each folder of the working data the run writes to, and
-#' the producer's and the reviewer's report with `produced.yml`, as
+#' the producer's and the reviewer's report with `produced.yml` and `reads.yml`, as
 #' they are now, into `records/<folder>/` in the run's folder, writes
 #' `run.json` (who, when, the commit, the verdict, the steps, and the
 #' folder's files with their SHA-256), and then copies the folder to the
@@ -353,7 +353,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	tryCatch({
 		dir <- rec$dir
 		for (folder in rec$folders) {
-			for (f in c("manifest.yml", "review.yml", "produced.yml", "report_producer.md", "report_reviewer.md")) {
+			for (f in c("manifest.yml", "review.yml", "reads.yml", "produced.yml", "report_producer.md", "report_reviewer.md")) {
 				from <- file.path(rec$records_dir, folder, f)
 				if (!file.exists(from)) next
 				dir.create(file.path(dir, "records", folder), recursive = TRUE, showWarnings = FALSE)
@@ -2217,7 +2217,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' folder also gets `records/<folder>/manifest.yml` and
 #' `records/<folder>/review.yml`, copies of the files
 #' `<dw_records_dir>/<folder>/` has when the run ends (`review.yml` is the
-#' file a reviewer's [dw_save()] keeps), and of `produced.yml`,
+#' file a reviewer's [dw_save()] keeps), and of `reads.yml`, `produced.yml`,
 #' `report_producer.md` and `report_reviewer.md` when they are there. `<folder>` is each folder of the
 #' working data the run writes to: the sector's own, and the first folder
 #' of every output the plan lists for the nodes that ran, since a sector

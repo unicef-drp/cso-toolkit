@@ -344,7 +344,7 @@ def _z_put(source: str, to: str, sha: str) -> None:
             os.unlink(tmp)
 
 
-def _z_mark(fn: str, file: Optional[str], sha: str, reason: str, review: str, reviewed_sha: str) -> Dict[str, Any]:
+def _z_mark(fn: str, file: Optional[str], sha: str, reason: str, review: str, reviewed_sha: Optional[str]) -> Dict[str, Any]:
     """The mark of a copy that a review adds to Z:."""
     from .dw_io import _written_with
 
@@ -357,12 +357,12 @@ def _z_mark(fn: str, file: Optional[str], sha: str, reason: str, review: str, re
             "run": os.path.basename(run.rstrip("/\\")) or None, "method": fn, "written_with": _written_with()}
 
 
-def _z_check(fn: str, path: Any, review: str, reviewed_sha: str, fill: str) -> Dict[str, Optional[str]]:
-    """Look at a reproduced file's place on Z:, and add the file if it is not
-    there.
+def _z_check(fn: str, path: Any, review: str, reviewed_sha: Optional[str], fill: str) -> Dict[str, Optional[str]]:
+    """Look at a file's place on Z:, and add the file if it is not there.
 
-    ``review`` is ``"same"`` or ``"same rows"``, ``reviewed_sha`` the SHA-256
-    of the reviewer's own file, and ``fill`` what ``_fill_z()`` gives.
+    ``review`` is ``"same"`` or ``"same rows"``, or ``"not reproduced"`` for a
+    file that the run only read, ``reviewed_sha`` the SHA-256 of the
+    reviewer's own file, if there is one, and ``fill`` what ``_fill_z()`` gives.
     Returns ``status`` (one of ``_Z_STATUSES``) and ``filled_by``, who put the
     copy there, or ``None``.  Never raises for a copy that fails.
     """
@@ -371,6 +371,8 @@ def _z_check(fn: str, path: Any, review: str, reviewed_sha: str, fill: str) -> D
     def out(status: str, by: Optional[str] = None) -> Dict[str, Optional[str]]:
         return {"status": status, "filled_by": by}
 
+    because = ("the run only read the file, and dw_fill_z is all" if review == "not reproduced" else
+               "the run reproduces the file")
     at = _two_places(str(path))
     if at["z_state"] == "none" or at["teams"] is None:
         return out("no Z:")
@@ -442,7 +444,7 @@ def _z_check(fn: str, path: Any, review: str, reviewed_sha: str, fill: str) -> D
         rec = raw(teams + _SIDE) if dep_side else b"{\n}\n"
         said = _str((_side(teams) or {}).get("sha256"))
         # The review may have trusted the record: the copy is of the file itself.
-        if (said is not None and said.lower() != sha) or (review == "same" and reviewed_sha.lower() != sha):
+        if (said is not None and said.lower() != sha) or (review == "same" and str(reviewed_sha).lower() != sha):
             raise _NotFilled("the deposit's file is not the one its record describes")
         rel = _rel_under(teams, _state._get("teamsFolderCanonical"))
         mark_ = _z_mark(fn, rel, sha, "record not found on Z:" if has else "not found on Z:", review, reviewed_sha)
@@ -460,13 +462,13 @@ def _z_check(fn: str, path: Any, review: str, reviewed_sha: str, fill: str) -> D
             _z_put(tmp, z + _SIDE, _sha256_file(tmp).lower())
     except _NotFilled as exc:
         _warn("REVIEW_Z_NOT_FILLED", fn, path=z, message=f"{name} is not complete on Z:, and could not be added: {exc}.",
-              why="the run reproduces the file, but a file is published only when the deposit and Z: both have it and its record.",
+              why=f"{because}; a file is published only when the deposit and Z: both have it and its record.",
               fix="check that Z: can be written to and call again, or ask the producer to save the file again.")
         return out(lacks())
     _warn("REVIEW_Z_FILLED", fn, path=z,
           message=(f"The record of {name} was not on Z:, so this review added the deposit's record." if has else
                    f"{name} was not on Z:, so this review added the deposit's copy and its record."),
-          why="the run reproduces the file, and a file is published only when the deposit and Z: both have it.",
+          why=f"{because}; a file is published only when the deposit and Z: both have it.",
           fix="nothing; the record on Z: says who added it. Set dw_fill_z to none for a run that must add nothing.")
     return out("filled", _current_user())
 
@@ -704,18 +706,21 @@ def _write(dir_: str, rec: Dict[str, Any]) -> Optional[str]:
     if old != new:
         with open(file, "wb") as fh:
             fh.write(new)
-    text = "\n".join(_report(rec["folder"], files, not_rerun, not_covered, _now_iso())) + "\n"
+    text = "\n".join(_report(rec["folder"], files, not_rerun, not_covered, _now_iso(),
+                             _reads_read(f"{os.path.dirname(file)}/reads.yml"))) + "\n"
     with open(f"{os.path.dirname(file)}/report_reviewer.md", "wb") as fh:
         fh.write(text.encode("utf-8"))
     return file
 
 
 def _report(folder: str, files: Dict[str, Dict[str, Any]], not_rerun: Sequence[str],
-            not_covered: Sequence[str], now: str) -> List[str]:
+            not_covered: Sequence[str], now: str,
+            reads: Optional[Dict[str, Dict[str, Optional[str]]]] = None) -> List[str]:
     """The lines of the reviewer's report.
 
-    Made from the entries of the folder's review file (:func:`_lines`) and
-    nothing else, but for ``now``, the time of the review.
+    Made from the entries of the folder's review file (:func:`_lines`) and of
+    its ``reads.yml`` (:func:`_reads_read`), and nothing else, but for
+    ``now``, the time of the review.
     """
     def by(xs: Any) -> List[str]:
         return sorted(xs, key=lambda k: k.encode("utf-8"))
@@ -765,6 +770,11 @@ def _report(folder: str, files: Dict[str, Dict[str, Any]], not_rerun: Sequence[s
     def each(values: Sequence[str], value: str, text: str) -> List[str]:
         return [f"{k}: {text}" for k, v in zip(keys, values) if v == value]
 
+    read = reads or {}
+
+    def only(value: str, text: str) -> List[str]:
+        return [f"{k}: {text}" for k in by(read) if read[k]["status"] == value]
+
     differs = []
     for k, f in zip(keys, of):
         if f["status"] != "differs":
@@ -779,7 +789,12 @@ def _report(folder: str, files: Dict[str, Dict[str, Any]], not_rerun: Sequence[s
             *list_of("Not rerun, or not covered",
                      [f"{k}: in the deposit, not rerun." for k in by(not_rerun)]
                      + [("The folder's own files" if p == "." else p) + ": not covered by this review." for p in by(not_covered)]),
-            *list_of("Added to Z:", [f"{k}: by {who or 'somebody'}." for k, b, who in zip(keys, z, filler) if b == "filled"]),
+            *list_of("Only read, and not complete on Z:",
+                     only("missing", "it is not on Z:.") + only("no record", "its record is not on Z:.")
+                     + only("differs", "Z: has another file or another record.")),
+            *list_of("Added to Z:", [f"{k}: by {who or 'somebody'}." for k, b, who in zip(keys, z, filler) if b == "filled"]
+                     + [f"{k}: by {read[k]['filled_by'] or 'somebody'}; only read, not reproduced."
+                        for k in by(read) if read[k]["status"] == "filled"]),
             *list_of("Not confirmed", each(status, "not checked", "it could not be compared with the deposit.")),
             *list_of("For the producer to settle", differs
                      + each(status, "not deposited", "it is not in the deposit.")
@@ -807,6 +822,7 @@ def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]],
                         if rec["status"] in ("same", "same rows") else {"status": "not checked", "filled_by": None})
             dir_ = _dir()
             if dir_ is not None:
+                _reads_note(path, "none", dir_)  # the run writes this file, so it is not only read
                 _write(dir_, rec)
         return rec
     except Exception as exc:  # noqa: BLE001 - see the docstring
@@ -814,6 +830,105 @@ def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]],
               message=f"The review check of {os.path.basename(str(path))} failed: {exc}. The file itself was written.",
               why="the deposited file, its record or the review file could not be read or written.",
               fix="compare the file with the deposit yourself (dw_compare()), or save it again.")
+        return None
+
+
+# ---------------------------------------------------------------------------
+# The files a review only reads
+# ---------------------------------------------------------------------------
+# A run also reads files of the deposit that it does not write.  Reading a file
+# does not confirm it, so by default one that is not complete on Z: is only
+# listed, in <dw_records_dir>/<folder>/reads.yml, which the reviewer's report
+# takes up at the next save.  With ``dw_fill_z`` "all" it is added to Z:, and
+# the mark says "not reproduced".  An entry goes when Z: is complete, or when
+# the run writes the file itself.  The same in R (dw_review.R) and Stata
+# (_dw_review.ado); parity case review_reads.
+
+_READS = ("missing", "no record", "differs", "filled")
+
+
+def _reads_read(file: str) -> Dict[str, Dict[str, Optional[str]]]:
+    """The entries of ``reads.yml``, by path below the deposit's root."""
+    if not os.path.isfile(file):
+        return {}
+    try:
+        import yaml
+
+        with open(file, encoding="utf-8") as fh:
+            y = yaml.safe_load(fh)
+    except Exception:  # noqa: BLE001 - an unreadable file is rewritten
+        return {}
+    if not isinstance(y, dict) or not isinstance(y.get("files"), dict):
+        return {}
+    return {str(k): {"status": f["z"], "filled_by": _str(f.get("filled_by"))}
+            for k, f in y["files"].items() if isinstance(f, dict) and f.get("z") in _READS}
+
+
+def _reads_lines(folder: str, files: Dict[str, Dict[str, Optional[str]]]) -> List[str]:
+    """The lines of ``reads.yml``, written by hand as those of the review file."""
+    return [f"# Files of {folder} that a review only read, and that were not complete on Z:.",
+            "# Written by dw_use() in reviewer mode, one entry per file. Do not edit.",
+            "files:" if files else "files: {}",
+            *(f"  {_q(k)}: {{z: {_q(files[k]['status'])}, filled_by: {_q(files[k]['filled_by'])}}}"
+              for k in sorted(files, key=lambda k: k.encode("utf-8")))]
+
+
+def _reads_note(path: Any, fill: str, dir_: Optional[str] = None) -> Optional[Dict[str, Optional[str]]]:
+    """Look at Z: for a file that a reviewer's run reads.
+
+    Says nothing of a file outside the deposit, of one that the run writes
+    itself (the sandbox has it, and not as a staged copy), and when Z: is not
+    connected.  Never stops: the file can be read whatever this finds.
+    ``dir_`` is the folder for records; ``None`` looks it up.
+    """
+    from .dw_io import _rel_under, _swap_root, _two_places
+
+    try:
+        at = _two_places(str(path))
+        if at["teams"] is None or at["z"] is None or at["z_state"] != "here" or not os.path.isfile(at["teams"]):
+            return None
+        teams, z_path = str(at["teams"]), str(at["z"])
+        own = False
+        for k in ("Wrk", "Raw"):
+            canon, local = _state._get(f"teams{k}DataCanonical"), _state._get(f"teams{k}Data")
+            if not canon or not local or _rel_under(local, canon) == "":
+                continue
+            mine = _swap_root(teams, canon, local)
+            if mine is not None and os.path.isfile(mine) and not os.path.isfile(f"{mine}.staged.json"):
+                own = True
+        z: Dict[str, Optional[str]] = {"status": "same", "filled_by": None}
+        if not os.path.exists(z_path):
+            z["status"] = "missing"
+        elif os.path.exists(teams + _SIDE) and not os.path.exists(z_path + _SIDE):
+            z["status"] = "no record"
+        if not own and z["status"] != "same" and fill == "all":
+            z = _z_check("dw_use", teams, "not reproduced", None, fill)
+        if dir_ is None:
+            # A folder that cannot be used is said only when there is a file to list.
+            with _quiet() if own or z["status"] == "same" else contextlib.nullcontext():
+                dir_ = _dir("dw_use", "list of the files only read")
+        if dir_ is None:
+            return None
+        file = f"{str(dir_).rstrip('/')}/{at['folder']}/reads.yml"
+        files = _reads_read(file)
+        key = str(_rel_under(teams, _state._get("teamsFolderCanonical")))
+        if not own and z["status"] in _READS:
+            files[key] = z
+        elif own or files.get(key, {}).get("status") != "filled":
+            files.pop(key, None)
+        if not files and not os.path.isfile(file):
+            return None
+        new = ("\n".join(_reads_lines(at["folder"], files)) + "\n").encode("utf-8")
+        if not os.path.isfile(file) or Path(file).read_bytes() != new:
+            os.makedirs(os.path.dirname(file), exist_ok=True)
+            Path(file).write_bytes(new)
+        return z
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        _warn("REVIEW_CHECK_FAILED", "dw_use", path=str(path),
+              message=f"The list of the files only read could not be brought up to date with {os.path.basename(str(path))}: "
+                      f"{exc}. The file itself was read.",
+              why="Z: or the folder for records could not be read or written.",
+              fix="check the folder dw_records_dir names, then read the file again.")
         return None
 
 

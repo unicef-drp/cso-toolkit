@@ -66,9 +66,9 @@ from urllib.parse import unquote
 import numpy as np
 import pandas as pd
 
-from . import _state
+from . import _state, dw_review
 from ._deprecation import args_renamed, reviewer_no_overwrite
-from .dw_io import (_commit, _dw_remote_mirrors, _FrozenText, _normalize, _read_csv, _resolve_for_read, _write_csv, _write_provenance,
+from .dw_io import (_commit, _dw_remote_mirrors, _fill_z, _FrozenText, _normalize, _read_csv, _resolve_for_read, _write_csv, _write_provenance,
                     dw_save, dw_stage, dw_use)
 from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _sha256_eol_variants,
                          _sha256_file, _str1)
@@ -625,6 +625,8 @@ def _fetch_read(path: str, api: str, args: Mapping[str, Any]) -> Any:
         path = dw_stage(path)
     else:
         path = _resolve_for_read(path, fallback_canonical=True)
+    if _state._mode("dw_api_fetch") == "reviewer":
+        dw_review._reads_note(path, _fill_z("dw_api_fetch"))
     return _fetch_parse(Path(path).read_bytes().decode("utf-8"), api, ext, _fetch_extra(api, args))
 
 

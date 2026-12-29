@@ -75,6 +75,7 @@ test_that("the reviewer's report says what the review file says, and when", {
 		"## Not rerun, or not covered", "",
 		"- later.csv: in the deposit, not rerun.",
 		"- v1: not covered by this review.", "",
+		"## Only read, and not complete on Z:", "", "Nothing.", "",
 		"## Added to Z:", "", "Nothing.", "",
 		"## Not confirmed", "", "Nothing.", "",
 		"## For the producer to settle", "",

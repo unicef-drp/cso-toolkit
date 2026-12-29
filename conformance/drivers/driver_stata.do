@@ -1754,6 +1754,16 @@ void _cert_rz_line(string scalar f)
     }
     st_local("line", _cert_rz_q(_cert_rz_user(s)))
 }
+void _cert_rz_lines(string scalar f)
+{
+    string colvector L
+    real scalar i
+    string scalar s
+    L = (fileexists(f) ? cat(f) : "no file")
+    s = ""
+    for (i = 1; i <= rows(L); i++) s = s + (i == 1 ? "" : ", ") + _cert_rz_q(_cert_rz_user(L[i]))
+    st_local("lines", s)
+}
 void _cert_rz_kept(string scalar f)
 {
     string scalar x, t, out, q
@@ -1829,6 +1839,16 @@ program define _cert_rz_save, rclass
     mata: _cert_rz_line("`w'/records/s1/review.yml")
     return local out `"[`s', `line', "`z'"]"'
 end
+program define _cert_rz_read, rclass
+    args w rel opts
+    quietly dw_warnings, clear
+    capture noisily dw_use, filename("`w'/sandbox/`rel'") `opts'
+    _cert_rz_said "`w'" `=_rc'
+    local s `""`r(codes)'""'
+    local z `"`r(z)'"'
+    mata: _cert_rz_lines("`w'/records/s1/reads.yml")
+    return local out `"[`s', `lines', "`z'"]"'
+end
 program define case_review_z
     local id review_z
     _cert_fresh `id'
@@ -1901,7 +1921,38 @@ program define case_review_z
         }
         mata: st_local("who", _cert_rz_q(_cert_rz_user(char(34) + st_local("who") + char(34))))
         _cert_rz_said "`w'" 0
-        local body `"`body'"`s'": ["`r(codes)'", "`one'", `who', "`r(z)'"]`=cond("`s'" == "download", ", ", "")'"'
+        local body `"`body'"`s'": ["`r(codes)'", "`one'", `who', "`r(z)'"], "'
+    }
+    * The files a run only reads: a.csv, and b.csv of the raw data beside it.
+    foreach s in read_complete read_missing read_no_record read_all read_told_all read_own read_z_away {
+        _cert_rz_project "`w'"
+        if !inlist("`s'", "read_complete", "read_no_record") erase "`z'"
+        if "`s'" != "read_complete" erase "`z'`x'"
+        if "`s'" == "read_all" global dw_fill_z "all"
+        if "`s'" == "read_own" _cert_rz_put "`w'/sandbox/wrk/s1/a.csv" "a,1 b,2"
+        if "`s'" == "read_z_away" global dw_z_available "0"
+        _cert_rz_read "`w'" wrk/s1/a.csv "`=cond("`s'" == "read_told_all", "fillz(all)", cond("`s'" == "read_z_away", "verify_z(off)", ""))'"
+        local body `"`body'"`s'": `r(out)'"'
+        if "`s'" == "read_all" {
+            mata: _cert_rz_kept("`z'`x'")
+            global dw_fill_z ""
+            _cert_rz_read "`w'" wrk/s1/a.csv
+            local body `"`body', "read_all_record": [`kept'], "read_again": `r(out)'"'
+        }
+        if "`s'" == "read_missing" {
+            _cert_rz_put "`w'/teams/raw/s1/b.csv" "a,1 b,2"
+            _cert_rz_read "`w'" raw/s1/b.csv
+            local body `"`body', "read_two": `r(out)'"'
+            _cert_rz_save "`w'" 0 "fillz(none)"
+            mata: st_local("rep", _cert_role_report("`w'/records/s1/report_reviewer.md", st_global("CERT_ME"), 1))
+            local body `"`body', "read_then_saved": `r(out)', "read_then_saved_report": [`rep']"'
+            _cert_rz_read "`w'" raw/s1/b.csv "fillz(all)"
+            local body `"`body', "read_after": `r(out)'"'
+            _cert_rz_save "`w'" 0
+            mata: st_local("rep", _cert_role_report("`w'/records/s1/report_reviewer.md", st_global("CERT_ME"), 1))
+            local body `"`body', "read_after_saved": `r(out)', "read_after_saved_report": [`rep']"'
+        }
+        if "`s'" != "read_z_away" local body `"`body', "'
     }
     _cert_unset dw_mode teamsWrkData teamsWrkDataCanonical teamsRawData teamsRawDataCanonical teamsFolderCanonical dwZDrive dw_z_available dw_records_dir dw_fill_z dw_url_allowlist CERT_ME
     _cert_json, id(`id') body(`"{`body'}"')
