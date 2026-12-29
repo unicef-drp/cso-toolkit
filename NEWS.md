@@ -6,6 +6,20 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### A producer's Stata session now writes to the shared stores
+
+- **`dw_api_fetch` in Stata writes the frozen copy and its record to the
+  deposit and to Z:, as in R and Python (part of issue 604).** Before, it
+  wrote to the session's raw data folder only, and somebody had to deposit
+  the files. With `overwrite`, the copy each place has is first kept in its
+  own `_superseded` folder; before, the deposit's was kept in the sandbox. A
+  place that cannot be written gives the warning `SAVE_MIRROR_FAILED`, and
+  the fetch goes on. When the only copy is on Z:, a fetch without
+  `overwrite` stops with `FILE_EXISTS` before it calls the API. A reviewer's
+  session still writes nothing to the deposit or to Z:. **Check before you
+  update:** a do-file that fetches in producer mode starts to write to the
+  folders `$teamsRawDataCanonical` and `$dwZDrive` point to.
+
 ### Added
 
 - **`dw_download_raw()` and `dw_download_files()` keep the file they replace

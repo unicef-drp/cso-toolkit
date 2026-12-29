@@ -2666,6 +2666,125 @@ program define case_fetch_frozen
 end
 
 * An overwrite keeps the copy it replaces (#601): see the case's notes.
+* A producer's fetch reaches the deposit and Z:, a reviewer's does not.
+* One call; r(value) is what it read and r(codes) its codes, sorted, each once.
+program define _cert_place_step, rclass
+    args src key value overwrite
+    mata: _cert_put(st_local("src"), "id,v" + char(10) + "a," + st_local("value") + char(10))
+    quietly dw_warnings, clear
+    capture noisily dw_api_fetch csv, fetchkey(`key') url("`src'") `overwrite'
+    if _rc {
+        return local codes "refused"
+        exit
+    }
+    return local value = v[1]
+    quietly dw_warnings
+    local codes "`r(warning_codes)' `r(note_codes)'"
+    local codes : list uniq codes
+    local codes : list sort codes
+    return local codes "`codes'"
+end
+* The files of a key in the three places: r(n), whether the copies and the
+* records are the same, r(same), their values and what is kept of them.
+program define _cert_place_look, rclass
+    args w key
+    local n 0
+    local same 1
+    local values ""
+    local kept ""
+    foreach p in sandbox teams/raw z/raw {
+        local f "`w'/`p'/_apis/csv/`key'.csv"
+        foreach x in "" .provenance.json {
+            local i = cond("`x'" == "", 1, 2)
+            capture confirm file "`f'`x'"
+            if _rc {
+                local same 0
+                continue
+            }
+            local ++n
+            quietly _dw_sha256 using "`f'`x'"
+            if "`sha`i''" == "" local sha`i' "`r(sha256)'"
+            else if "`sha`i''" != "`r(sha256)'" local same 0
+        }
+        capture confirm file "`f'"
+        if !_rc {
+            quietly import delimited using "`f'", clear varnames(1)
+            local values "`values' `=v[1]'"
+        }
+        local k ""
+        capture local k : dir "`w'/`p'/_apis/csv/_superseded" files "`key'__*", respectcase
+        local kept "`kept' `: word count `k''"
+    }
+    return scalar n = `n'
+    return scalar same = `same'
+    return local values = strtrim("`values'")
+    return local kept = strtrim("`kept'")
+end
+program define case_fetch_places
+    local id fetch_places
+    _cert_fresh `id'
+    local w "`r(d)'"
+    mata: _cert_rmtree("`w'")
+    _cert_mkdirs "`w'/sandbox"
+    _cert_mkdirs "`w'/teams/raw"
+    _cert_mkdirs "`w'/z/raw"
+    _cert_mkdirs "`w'/z2/raw"
+    local src "`w'/src.csv"
+    global teamsRawData "`w'/sandbox"
+    global teamsRawDataCanonical "`w'/teams/raw"
+    global teamsFolderCanonical "`w'/teams"
+    global dwZDrive "`w'/z"
+    global dw_z_available "1"
+    global dw_mode "producer"
+    global dw_apis_allowed "true"
+    _cert_place_step "`src'" k 1
+    local first "`r(codes)'"
+    _cert_place_look "`w'" k
+    local n = r(n)
+    local same1 = r(same)
+    _cert_place_step "`src'" k 9 overwrite
+    local again "`r(codes)'"
+    _cert_place_look "`w'" k
+    local same2 = r(same)
+    local values "`r(values)'"
+    local kept "`r(kept)'"
+    mata: _cert_put(st_local("w") + "/z/raw/_apis/csv/only.csv", "id,v" + char(10) + "a,5" + char(10))
+    _cert_place_step "`src'" only 6
+    local zonly "`r(codes)'"
+    _cert_place_look "`w'" only
+    local left "`r(values)' `=r(n) - 1'"
+    _cert_place_step "`src'" only 6 overwrite
+    local zover "`r(codes)'"
+    _cert_place_look "`w'" only
+    local zkept "`r(kept)'"
+    mata: _cert_put(st_local("w") + "/z2/raw/_apis", "a file")
+    global dwZDrive "`w'/z2"
+    _cert_place_step "`src'" f 3
+    local fails "`r(codes)'"
+    global dwZDrive "`w'/z"
+    local dep 1
+    foreach x in "" .provenance.json {
+        capture confirm file "`w'/teams/raw/_apis/csv/f.csv`x'"
+        if _rc local dep 0
+    }
+    global dw_mode "reviewer"
+    global dw_apis_allowed "false"
+    _cert_place_step "`src'" k 9
+    local reads `r(value)'
+    _cert_place_step "`src'" new 1
+    local new "`r(codes)'"
+    _cert_place_step "`src'" k 1 overwrite
+    local over "`r(codes)'"
+    _cert_place_look "`w'" new
+    local wrote = r(n)
+    _cert_place_look "`w'" k
+    if "`r(values)' `r(kept)'" != "`values' `kept'" local ++wrote
+    quietly dw_warnings, clear
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical teamsFolderCanonical dwZDrive dw_z_available dw_apis_allowed
+    _cert_flags first_same `same1' again_same `same2' z_fails_deposited `dep'
+    _cert_json, id(`id') body(`"{"first": "`first'", "first_files": `n', "again": "`again'", "again_values": "`values'", "kept": "`kept'", "z_only": "`zonly'", "z_only_left": "`left'", "z_only_overwrite": "`zover'", "z_only_kept": "`zkept'", "z_fails": "`fails'", "reviewer_reads": `reads', "reviewer_fetches": "`new'", "reviewer_overwrites": "`over'", "reviewer_wrote": `wrote', `r(s)'}"')
+end
+
 program define _cert_kept_step, rclass
     quietly dw_warnings, clear
     capture noisily dw_api_fetch csv, fetchkey(k) `0'

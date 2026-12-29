@@ -25,8 +25,9 @@ local lf "`d'/run.log"
 foreach s in src sandbox canon {
     _dw_files mkdir "`d'/`s'"
 }
+* One folder; KEPT-07 on use two, and a fetch writes to both.
 global teamsRawData "`d'/sandbox"
-global teamsRawDataCanonical "`d'/canon"
+global teamsRawDataCanonical "`d'/sandbox"
 global dw_mode "producer"
 global dw_apis_allowed "true"
 global T_SRC "`d'/src/a.csv"
@@ -171,7 +172,6 @@ di as result "KEPT-04 PASS"
 *------------------------------------------------------------------
 * KEPT-05. the inventory lists earlier copies only when asked
 *------------------------------------------------------------------
-global teamsRawDataCanonical "`d'/sandbox"
 dw_api_inventory
 assert r(N) == 1 & r(n_earlier) == 4 & r(bytes_earlier) > 0
 capture confirm variable current
@@ -183,7 +183,6 @@ forvalues i = 1/5 {
     assert fetched_at[`i'] == "2026-12-0`i'T05:31:00Z" & fetch_key[`i'] == "k" & fetched_by[`i'] == "ana"
     assert current[`i'] == (`i' == 5) & (size_bytes[`i'] == 0) == (`i' == 3) & strlen(sha256[`i']) == 64
 }
-global teamsRawDataCanonical "`d'/canon"
 di as result "KEPT-05 PASS"
 
 *------------------------------------------------------------------
@@ -203,6 +202,7 @@ di as result "KEPT-06 PASS"
 _dw_files mkdir "`d'/sandbox/_apis/github_raw"
 _dw_files mkdir "`d'/sandbox/_apis/csv2"
 global teamsRawData "`d'/second"
+global teamsRawDataCanonical "`d'/canon"
 _dw_files mkdir "`d'/second"
 _fetch 1
 mata: _t_put("`d'/second/_apis/csv/_superseded", "a file")
@@ -210,12 +210,24 @@ capture _fetch 2 overwrite
 assert _rc == 603
 dw_api_fetch csv, fetchkey(k)
 assert v[1] == 1
+* Nor when the deposit's cannot: the deposit is written too.
+_dw_files mkdir "`d'/secondb"
+global teamsRawData "`d'/secondb"
+global teamsRawDataCanonical "`d'/secondcanon"
+_fetch 1
+mata: _t_put("`d'/secondcanon/_apis/csv/_superseded", "a file")
+capture _fetch 2 overwrite
+assert _rc == 603
+foreach s in secondb secondcanon {
+    mata: assert(strpos(_t_get("`d'/`s'/_apis/csv/k.csv"), "a,1") > 0)
+}
 di as result "KEPT-07 PASS"
 
 *------------------------------------------------------------------
 * KEPT-08. a copy with no record, one in the deposit only, and none at all
 *------------------------------------------------------------------
 global teamsRawData "`d'/third"
+global teamsRawDataCanonical "`d'/third"
 _dw_files mkdir "`d'/third/_apis/csv"
 mata: _t_put("`d'/third/_apis/csv/k.csv", "id,v" + char(10) + "a,7" + char(10))
 _fetch 2 overwrite
@@ -223,15 +235,16 @@ _dw_json using "`d'/third/_apis/csv/k.csv.provenance.json", keys(metadata.previo
 assert "`r(t1)'" == "null" & strpos("`r(v2)'", "_superseded/k__") == 1
 
 global teamsRawData "`d'/fourth"
+global teamsRawDataCanonical "`d'/fourthcanon"
 _dw_files mkdir "`d'/fourth"
-_dw_files mkdir "`d'/canon/_apis/csv"
-mata: _t_put("`d'/canon/_apis/csv/k.csv", "id,v" + char(10) + "a,7" + char(10))
+_dw_files mkdir "`d'/fourthcanon/_apis/csv"
+mata: _t_put("`d'/fourthcanon/_apis/csv/k.csv", "id,v" + char(10) + "a,7" + char(10))
 _fetch 2 overwrite
 assert "`r(note_codes)'" == "FETCH_REPLACED"
 _dw_json using "`d'/fourth/_apis/csv/k.csv.provenance.json", keys(metadata.previous_fetch.kept_as)
 assert strpos("`r(v1)'", "_superseded/k__") == 1
-confirm file "`d'/fourth/_apis/csv/`r(v1)'"
-confirm file "`d'/canon/_apis/csv/k.csv"
+mata: assert(strpos(_t_get("`d'/fourthcanon/_apis/csv/`r(v1)'"), "a,7") > 0)
+mata: assert(strpos(_t_get("`d'/fourthcanon/_apis/csv/k.csv"), "a,2") > 0)
 
 dw_api_fetch csv, fetchkey(typo) url("$T_SRC") overwrite
 assert "`r(note_codes)'" == "FETCH_NEW"
@@ -302,7 +315,7 @@ assert _rc == 459
 di as result "KEPT-12 PASS"
 
 *------------------------------------------------------------------
-* KEPT-13. the sandbox's and the deposit's copies are both kept when they differ
+* KEPT-13. the sandbox's and the deposit's copies are each kept where they are
 *------------------------------------------------------------------
 global teamsRawData "`d'/six"
 global teamsRawDataCanonical "`d'/sixcanon"
@@ -313,16 +326,16 @@ _fetch 3 overwrite
 dw_warnings
 assert strpos(`"`r(note`r(n_notes)'_message)'"', "was another one; it is kept there too") > 0
 _kept
-assert r(n) == 4
+assert r(n) == 2
 _dw_json using "`d'/six/_apis/csv/k.csv.provenance.json", keys(metadata.previous_fetch.fetched_at metadata.previous_fetch.kept_as)
 assert "`r(v1)'" == "2026-12-02T05:31:00Z" & strpos("`r(v2)'", "_superseded/k__20261202T053100Z__") == 1
 forvalues i = 1/2 {
     dw_api_fetch csv, fetchkey(k) fetchedat(2026-12-0`i')
     assert v[1] == `i'
 }
-capture confirm file "`d'/sixcanon/_apis/csv/_superseded"
-mata: st_local("has", strofreal(direxists("`d'/sixcanon/_apis/csv/_superseded")))
-assert !`has'
+global T_KEEP "`d'/sixcanon/_apis/csv/_superseded"
+_kept
+assert r(n) == 2 & strpos(`"`r(files)'"', "k__20261202T053100Z__") > 0
 di as result "KEPT-13 PASS"
 
 *------------------------------------------------------------------

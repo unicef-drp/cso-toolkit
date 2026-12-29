@@ -50,6 +50,7 @@ f src/_dw_files.ado
 f src/_dw_git.ado
 f src/_dw_iso_ms.ado
 f src/_dw_json.ado
+f src/_dw_mirror.ado
 f src/_dw_normpath.ado
 f src/_dw_places.ado
 f src/_dw_preflight.ado

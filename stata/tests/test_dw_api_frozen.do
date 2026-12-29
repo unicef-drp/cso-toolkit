@@ -181,7 +181,7 @@ assert r(found) == "1"
 global teamsRawDataCanonical "`d'/canon"
 quietly dw_api_fetch csv, fetchkey(dep) url("`d'/src/a.csv")
 foreach x in "" ".provenance.json" {
-    copy "`d'/sandbox/_apis/csv/dep.csv`x'" "`d'/canon/_apis/csv/dep.csv`x'"
+    confirm file "`d'/canon/_apis/csv/dep.csv`x'"
     erase "`d'/sandbox/_apis/csv/dep.csv`x'"
 }
 dw_api_fetch csv, fetchkey(dep) url("`d'/src/a.csv") overwrite
@@ -191,14 +191,16 @@ confirm file "`d'/sandbox/_apis/csv/dep.csv"
 *------------------------------------------------------------------
 * DET-08. a copy the deposit does not have, or has in another version, is read with a warning
 *------------------------------------------------------------------
-* Stata writes to the session's own folder only, so the first call warns too.
-dw_api_fetch csv, fetchkey(nd) url("`d'/src/a.csv")
-assert "`r(status)'" == "fetched" & "`r(warning_codes)'" == "FETCH_NOT_DEPOSITED"
-assert strpos("`r(warning1_message)'", "the deposit does not have it") > 0
-dw_api_fetch csv, fetchkey(nd)
-assert "`r(status)'" == "cache" & "`r(warning_codes)'" == "FETCH_NOT_DEPOSITED"
 local mine "`d'/sandbox/_apis/csv/nd.csv"
 local theirs "`d'/canon/_apis/csv/nd.csv"
+dw_api_fetch csv, fetchkey(nd) url("`d'/src/a.csv")
+assert "`r(status)'" == "fetched" & r(n_warnings) == 0
+* As before v0.22.0, when a fetch in Stata wrote to the sandbox only.
+erase "`theirs'"
+erase "`theirs'.provenance.json"
+dw_api_fetch csv, fetchkey(nd)
+assert "`r(status)'" == "cache" & "`r(warning_codes)'" == "FETCH_NOT_DEPOSITED"
+assert strpos("`r(warning1_message)'", "the deposit does not have it") > 0
 foreach x in "" ".provenance.json" {
     copy "`mine'`x'" "`theirs'`x'"
 }
