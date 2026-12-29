@@ -147,12 +147,12 @@ test_that("a file with no current membership is refused with the envelope", {
   expect_identical(dw_groupings(verbose = FALSE)$REF_AREA, c("KEN", "UGA"))
 })
 
-test_that("derive and refresh must be TRUE or FALSE", {
+test_that("derive and overwrite must be TRUE or FALSE", {
   local_region_release(rm_map(REF_AREA = "KEN", GROUP = "A"))
   for (bad in list(1, "yes", NA, NULL, c(TRUE, FALSE))) {
     err <- expect_error(dw_groupings(derive = bad, verbose = FALSE), "`derive` must be TRUE or FALSE", fixed = TRUE)
     expect_envelope(err, "dw_groupings")
-    err <- expect_error(dw_groupings(refresh = bad, verbose = FALSE), "`refresh` must be TRUE or FALSE", fixed = TRUE)
+    err <- expect_error(dw_groupings(overwrite = bad, verbose = FALSE), "`overwrite` must be TRUE or FALSE", fixed = TRUE)
     expect_envelope(err, "dw_groupings")
   }
 })
@@ -360,7 +360,8 @@ test_that("reviewer mode reads a frozen release and never fetches a missing one"
   local_mocked_bindings(.dw_grouping_download = function(...) stop("the network was used"),
                         .dw_grouping_remote_blob = function(...) stop("the network was used"))
   expect_identical(dw_groupings(verbose = FALSE)$GROUP, "A")
-  expect_identical(dw_groupings(refresh = TRUE, verbose = FALSE)$GROUP, "A")   # refresh is ignored
+  expect_error(dw_groupings(overwrite = TRUE, verbose = FALSE),
+               "A reviewer session does not replace the frozen region release", fixed = TRUE)
   err <- expect_error(dw_groupings(ref = grouping_ref("0"), verbose = FALSE),
                       "Reviewer mode forbids fetching from the network", fixed = TRUE)
   expect_envelope(err, "dw_groupings")
@@ -390,12 +391,12 @@ test_that("producer mode fetches a missing release once, freezes it and writes i
                                     "Country-and-Region-Metadata-API-DB/", grouping_ref("f"), "/country_region.csv"))
   expect_identical(prov$sha256, digest::digest(file = path, algo = "sha256"))
   expect_identical(prov$git_blob, .dw_git_blob_id(path))
-  # A second call reads the frozen file; refresh = TRUE fetches again.
+  # A second call reads the frozen file; overwrite = TRUE fetches again.
   expect_identical(dw_groupings(verbose = FALSE)$GROUP, "FETCH1")
   expect_identical(calls, 1L)
-  expect_identical(dw_groupings(refresh = TRUE, verbose = FALSE)$GROUP, "FETCH2")
+  expect_identical(dw_groupings(overwrite = TRUE, verbose = FALSE)$GROUP, "FETCH2")
   expect_identical(calls, 2L)
-  # The refresh rewrote the record, so the new file reads against it.
+  # The second fetch rewrote the record, so the new file reads against it.
   expect_identical(jsonlite::fromJSON(paste0(path, ".provenance.json"))$sha256,
                    digest::digest(file = path, algo = "sha256"))
   expect_identical(dw_groupings(verbose = FALSE)$GROUP, "FETCH2")
@@ -543,7 +544,7 @@ test_that("with no blob id from GitHub, a recorded release is checked against it
   # ... and refused when its bytes are not the recorded ones.
   releases[[recorded]]$sha256 <- strrep("0", 64)
   local_mocked_bindings(.DW_GROUPING_RELEASES = releases)
-  err <- expect_error(dw_groupings(ref = recorded, refresh = TRUE, verbose = FALSE),
+  err <- expect_error(dw_groupings(ref = recorded, overwrite = TRUE, verbose = FALSE),
                       "The fetched file is not the release of 2026-01-01", fixed = TRUE)
   expect_envelope(err, "dw_groupings")
 })

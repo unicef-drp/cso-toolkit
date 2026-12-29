@@ -70,7 +70,7 @@ dir.create(root)
 res <- dw_set_collaboration("multi-producer", root = root,
                             members = c("alice", "bob"), verbose = FALSE)
 res$collaboration
-dw_collaboration(root = root, refresh = TRUE, verbose = FALSE)
+dw_collaboration(root = root, reload = TRUE, verbose = FALSE)
 }
 \seealso{
 [dw_collaboration()]; [dw_save()].

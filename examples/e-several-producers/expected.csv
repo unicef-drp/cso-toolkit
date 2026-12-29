@@ -5,3 +5,5 @@ out_of_band_write_refused,true
 takeover_recorded,true
 takeover_overrode,out_of_band
 sidecar_collaboration,multi-producer
+producer_name,alice
+sidecar_user,alice

@@ -1,7 +1,7 @@
 """cso-toolkit Python helpers.
 
 Python port of the R helpers shipped at ``r/R/`` in the same repo.  Same
-behaviour contract; mode-aware path routing, cached external-API access,
+behaviour contract; mode-aware path routing, frozen external-API fetches,
 provenance sidecars, and version-drift detection.
 
 The two main entry points mirror their R counterparts:
@@ -43,17 +43,18 @@ from .dw_download import dw_download_files, dw_download_raw
 from .dw_mkdir import dw_mkdir
 from .dw_map_drive import dw_map_drive
 from .dw_provenance import dw_provenance_diff, dw_provenance_read
+from .dw_warnings import DwError as DwError, DwWarning as DwWarning, dw_warnings  # the classes, to catch by
 
 # Collaboration model (dw_project.py)
 from .dw_project import (
     dw_collaboration,
+    dw_current_user,
     dw_set_collaboration,
 )
 from .dw_require_no_api import dw_require_no_api
 
 # API helpers (dw_api.py)
 from .dw_api import (
-    dw_api_cached,
     dw_api_fetch,
     dw_api_inventory,
 )
@@ -110,7 +111,7 @@ from .create_project import (
 # Contract auditor
 from .test_scripts import dw_test_scripts
 
-# Old names of renamed functions, removed in v0.20.0 (#363): asking the
+# Old names of functions, removed in v0.20.0 (#363) and v0.21.0 (#307): asking the
 # package, or the module that defines the new name (where the old name lived
 # up to v0.15.0), for one raises RemovedNameError with a message naming the
 # function to call (_deprecation.py). Neither keeps the old names. Four old
@@ -138,16 +139,16 @@ __all__ = [
     "dw_verify_z", "dw_resolve_path", "dw_is_canonical", "dw_stage",
     "dw_root", "dw_default_unicef_allowlist",
     "dw_toolkit_version",
-    "dw_verbosity",
+    "dw_verbosity", "dw_warnings",
     "dw_mkdir",
     "dw_map_drive",
     # Deposit inputs and run provenance
     "dw_fetch_inputs", "dw_check_deposit", "dw_provenance_read", "dw_provenance_diff",
     "dw_download_raw", "dw_download_files",
     # Collaboration model
-    "dw_collaboration", "dw_set_collaboration",
+    "dw_collaboration", "dw_set_collaboration", "dw_current_user",
     # API
-    "dw_api_fetch", "dw_api_cached", "dw_api_inventory", "dw_publish",
+    "dw_api_fetch", "dw_api_inventory", "dw_publish",
     # Sync
     "cso_toolkit_check", "cso_toolkit_diff", "cso_toolkit_pull", "cso_toolkit_sync",
     "cso_toolkit_update",
@@ -167,4 +168,4 @@ __all__ = [
     # is listed here (a test checks).
 ]
 
-__version__ = "0.20.2"
+__version__ = "0.21.0"

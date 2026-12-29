@@ -25,19 +25,20 @@
 * byte-table version it replaced): fine for a small file and as an
 * independent check in the tests, too slow for data files.
 *
-*   _dw_sha256 using <file> [, noos nojava nomata]
+*   _dw_sha256 using <file> [, noos nojava nomata as(<final name>)]
 *
 * Returns r(sha256) (64 lower-case hex digits, or empty) and r(method)
 * ("os", "java", "mata" or "none").
 *
 * $DW_TEST_FAILHASH (tests only): a file whose path contains this text
 * cannot be hashed by any route, as if the hasher and Java failed and the
-* file were too large for Mata.
+* file were too large for Mata. as() gives the final name of a temporary file,
+* for that text to be looked for in.
 
 cap program drop _dw_sha256
 program define _dw_sha256, rclass
     version 16
-    syntax using/ [, NOMATA NOOS NOJAVA]
+    syntax using/ [, NOMATA NOOS NOJAVA AS(string)]
 
     * A missing file or a folder is the caller's mistake: error 601. A
     * file that is there but cannot be opened or read (antivirus or a sync
@@ -65,7 +66,9 @@ program define _dw_sha256, rclass
     }
     local sha ""
     local method "none"
-    if `"$DW_TEST_FAILHASH"' != "" & strpos(`"`f'"', `"$DW_TEST_FAILHASH"') {
+    if `"`as'"' == "" local as `"`f'"'
+    local as = subinstr(`"`as'"', "\", "/", .)
+    if `"$DW_TEST_FAILHASH"' != "" & strpos(`"`as'"', `"$DW_TEST_FAILHASH"') {
         return local sha256 ""
         return local method "none"
         exit

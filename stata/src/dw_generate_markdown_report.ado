@@ -1,4 +1,4 @@
-*! version 1.0 14DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.1 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_generate_markdown_report -- a descriptive-statistics Markdown report of one CSV.
@@ -12,7 +12,11 @@
 * min, max).
 *
 *   dw_generate_markdown_report "<file.csv>", country() year() indicator()
-*       value() [outputpath()]
+*       value() [outputpath() norefresh]
+*
+* Below the title, a header says who produced the CSV, from the record
+* beside it, and in a reviewer's session who reviewed it (#615). With
+* norefresh a report that is there is kept.
 *
 * The statistics print as in R and Python: two decimals with a thousands
 * separator, three significant digits below 1, blank for a missing value
@@ -22,14 +26,14 @@
 * missing there. Absent group columns are skipped; an absent value column
 * skips the summaries with a warning. The data in memory are kept.
 *
-* Returns r(file) (the report written), r(N) and r(k) (observations and
-* variables of the CSV).
+* Returns r(file) (the report written or kept), r(N) and r(k)
+* (observations and variables of the CSV; not with a kept report).
 
 cap program drop dw_generate_markdown_report
 program define   dw_generate_markdown_report, rclass
     version 16
     syntax anything(name=csv id="CSV file") , COUNTRY(string) YEAR(string) ///
-        INDICATOR(string) VALUE(string) [OUTputpath(string)]
+        INDICATOR(string) VALUE(string) [OUTputpath(string) noREFResh]
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
     local debug = ("$dw_debug" == "1")
     local csv `csv'
@@ -44,15 +48,23 @@ program define   dw_generate_markdown_report, rclass
     local stem = cond(strrpos(`"`name'"', ".") > 1, substr(`"`name'"', 1, strrpos(`"`name'"', ".") - 1), `"`name'"')
     local out = cond(`"`outputpath'"' == "", `"`stem'.md"', ///
         subinstr(`"`outputpath'"', "\", "/", .) + "/" + `"`stem'.md"')
+    if "`refresh'" != "" {
+        mata: st_local("there", strofreal(fileexists(st_local("out"))))
+        if `there' {
+            if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_generate_markdown_report] norefresh: kept the report that was there: `out'{p_end}"'
+            return local file `"`out'"'
+            exit
+        }
+    }
     if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_generate_markdown_report] reading `name'{p_end}"'
     if `debug' noi di as txt `"{pstd}dw_generate_markdown_report: csv=`csv' outputpath=`=cond(`"`outputpath'"' == "", "<cwd>", `"`outputpath'"')'{p_end}"'
 
     * The user, in the order the toolkit records it.
-    local user : env USERNAME
-    foreach v in LOGNAME USER LNAME {
-        if `"`user'"' == "" local user : env `v'
-    }
-    if `"`user'"' == "" local user `"`c(username)'"'
+    _dw_current_user user
+    _dw_report_header `"`csv'"'
+    local hdr1 `"`r(produced)'"'
+    local hdr2 `"`r(reviewed)'"'
+    local hdr3 `"`r(mode)'"'
     local stamp = string(date(c(current_date), "DMY"), "%tdCCYY-NN-DD") + " " + c(current_time)
 
     preserve
@@ -108,7 +120,8 @@ program define   dw_generate_markdown_report, rclass
     }
 
     mata: _dwmr_report(st_local("name"), st_local("stamp"), st_local("user"), ///
-        st_local("country_v"), st_local("year_v"), st_local("indicator_v"), st_local("vv"))
+        st_local("country_v"), st_local("year_v"), st_local("indicator_v"), st_local("vv"), ///
+        (st_local("hdr1") \ st_local("hdr2") \ st_local("hdr3")))
     restore
 
     if `"`outputpath'"' != "" {
@@ -220,7 +233,7 @@ real scalar _dwmr_nuniq(string scalar v)
 }
 
 void _dwmr_report(string scalar name, string scalar stamp, string scalar user,
-    string scalar cv, string scalar yv, string scalar iv, string scalar vv)
+    string scalar cv, string scalar yv, string scalar iv, string scalar vv, string colvector hdr)
 {
     string colvector L, sk, keys
     string rowvector gv, gl, names, r
@@ -236,7 +249,7 @@ void _dwmr_report(string scalar name, string scalar stamp, string scalar user,
         lab = st_varlabel(j)
         names[j] = (lab != "" ? lab : st_varname(j))
     }
-    L = ("# Descriptive Statistics Report", "", "## General Preamble", "")'
+    L = ("# Descriptive Statistics Report" \ "") \ select(hdr, hdr :!= "") \ ("" \ "## General Preamble" \ "")
     L = L \ ("- **Filename**: " + name) \ ("- **Date and Time**: " + stamp) \ ("- **User**: " + user)
     L = L \ ("- **Number of Observations**: " + strofreal(st_nobs()))
     L = L \ ("- **Number of Unique Country Names**: " + (cv != "" ? strofreal(_dwmr_nuniq(cv)) : "N/A"))

@@ -1,7 +1,7 @@
 # stata/src/ — Stata helpers
 
 The Stata helpers cover the IO and mode contract, the collaboration
-model, API caches, aggregation, vendoring, profiles, reports and
+model, frozen API fetches, aggregation, vendoring, profiles, reports and
 scaffolding; they mirror the R API contract from [`r/R/`](https://github.com/unicef-drp/cso-toolkit/tree/main/r/R/) so a
 sector that runs partly in Stata and partly in R uses the same producer
 / reviewer contract on both sides.
@@ -33,6 +33,13 @@ sector that runs partly in Stata and partly in R uses the same producer
   project between single- and multi-producer: writes `cso_project.yml` and
   baselines the existing provenance sidecars, as R and Python do.
   Companion help: [`dw_set_collaboration.sthlp`](dw_set_collaboration.sthlp).
+- [`dw_current_user.ado`](dw_current_user.ado) — the name recorded in the
+  files the toolkit writes: `$CSO_USER_ID`, then the environment variable of
+  that name, then the login. Companion help:
+  [`dw_current_user.sthlp`](dw_current_user.sthlp). Internal, **vendor them
+  too**: [`_dw_current_user.ado`](_dw_current_user.ado) (the same, into a
+  local; the commands that record a name call it) and
+  [`_dw_written_with.ado`](_dw_written_with.ado) (a record's `written_with`).
 - Internal helpers for `dw_save` and `dw_collaboration` (#334), without
   help files; **vendor them with the other `.ado` files**:
   [`_dw_shell.ado`](_dw_shell.ado) (one command through `shell`),
@@ -40,7 +47,9 @@ sector that runs partly in Stata and partly in R uses the same producer
   then Stata's Java in Stata 17+, then Mata up to 1 MB), [`_dw_utc.ado`](_dw_utc.ado) (UTC time),
   [`_dw_json.ado`](_dw_json.ado) (a JSON reader in Mata),
   [`_dw_git.ado`](_dw_git.ado) (branch, commit, settled),
-  [`_dw_iso_ms.ado`](_dw_iso_ms.ado) (an ISO-8601 time in milliseconds UTC) and
+  [`_dw_iso_ms.ado`](_dw_iso_ms.ado) (an ISO-8601 time in milliseconds UTC),
+  [`_dw_report_header.ado`](_dw_report_header.ado) (who produced and who
+  reviewed the data, for a Markdown report) and
   [`_dw_preflight.ado`](_dw_preflight.ado) (the multi-producer guards).
 - [`dw_compare.ado`](dw_compare.ado) — `dw_compare(current, reference,
   idvars, valuevars, tol, report, label)`. Checks each side's id key
@@ -87,6 +96,10 @@ the same behaviour, checked by the parity certificate:
 - [`dw_verbosity.ado`](dw_verbosity.ado) — the session's `$dw_verbose` and
   `$dw_debug` switches, and [`dw_toolkit_version.ado`](dw_toolkit_version.ado)
   — the release.
+- [`dw_warnings.ado`](dw_warnings.ado) — the session's warnings and notes
+  that carry a code, in `r()`. Companion help:
+  [`dw_warnings.sthlp`](dw_warnings.sthlp). Internal, **vendor it too**:
+  [`_dw_warn.ado`](_dw_warn.ado), which raises one.
 - Internal: [`_dw_normpath.ado`](_dw_normpath.ado) (a path in one form,
   for comparing) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
   CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).
@@ -132,8 +145,8 @@ the same behaviour, checked by the parity certificate:
 
 ### API fetches, the URL freeze and publishing (Unreleased)
 
-- [`dw_api_fetch.ado`](dw_api_fetch.ado) — the cache first (sandbox, then
-  canonical; any source's CSV cache), the reviewer refusal, and a live
+- [`dw_api_fetch.ado`](dw_api_fetch.ado) — the frozen copy first (sandbox, then
+  canonical; any source's frozen table), the reviewer refusal, and a live
   fetch of the `csv` and `github_raw` sources with Stata's `copy`, written
   with `dw_save`. The other sources are fetched with R or Python.
   Companion help: [`dw_api_fetch.sthlp`](dw_api_fetch.sthlp).
@@ -146,24 +159,25 @@ the same behaviour, checked by the parity certificate:
 - [`dw_publish.ado`](dw_publish.ado) — the Helix dry run: the checks R and
   Python make and the payload in `r()`; `live` stops until live submission
   lands (#15). Companion help: [`dw_publish.sthlp`](dw_publish.sthlp).
-- [`dw_api_cached.ado`](dw_api_cached.ado) — read
-  `$teamsRawDataCanonical/_apis/<api>/<cache_key>.<ext>` with `dw_use`, in
-  any mode; it never touches the network.
-  [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per cache file
-  (api, cache key, extension, size, time, `fetched_at` from the sidecar).
-  Companion help: [`dw_api_cached.sthlp`](dw_api_cached.sthlp),
-  [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
+- [`dw_api_inventory.ado`](dw_api_inventory.ado) — one row per frozen copy
+  (api, fetch key, extension, size, time, `fetched_at` from the sidecar).
+  Companion help: [`dw_api_inventory.sthlp`](dw_api_inventory.sthlp).
+  [`dw_api_cached.ado`](dw_api_cached.ado) was removed in v0.21.0: it stops
+  and names `dw_api_fetch` ([`dw_api_cached.sthlp`](dw_api_cached.sthlp)).
 - [`dw_pop.ado`](dw_pop.ado) — population by country and year from the
-  cached World Bank fetch; a producer writes the cache with R or Python.
+  frozen World Bank fetch; a producer freezes the fetch with R or Python.
   Companion help: [`dw_pop.sthlp`](dw_pop.sthlp).
-- Internal: [`_dw_api_cache_path.ado`](_dw_api_cache_path.ado) (the cache
-  file's path).
+- Internal: [`_dw_api_cache_path.ado`](_dw_api_cache_path.ado) (the frozen
+  copy's path), [`_dw_api_versions.ado`](_dw_api_versions.ado) (the copies in
+  a source's folder, current and earlier) and [`_dw_args.ado`](_dw_args.ado) (an option's old name
+  stops; so does `overwrite` in a reviewer session).
 
 ### Vendoring and updates (Unreleased)
 
 The Stata siblings of R's and Python's sync helpers. They manage the same
 vendored R and Python helpers and the same `.toolkit_manifest.yml` (in
-`$dwFunct`, else `00_functions/`), read releases from a local clone of
+`$dwFunct`, else `00_functions/`, else its `stata/` folder; to update R's
+copy, `$dwFunct` is `00_functions/R`), read releases from a local clone of
 the toolkit through git (`toolkitsource()`, else `CSO_TOOLKIT_ROOT`), and
 are never interactive: a write by `cso_toolkit_pull` or
 `cso_toolkit_sync` needs `noconfirm` (`cso_toolkit_update` takes none). Reviewer mode forbids
@@ -227,7 +241,8 @@ toolkit's `templates/` folder, read from a clone (the one whose
   [`create_official_stats_project.ado`](create_official_stats_project.ado)
   — a new repository's floor (`cso_project.yml`, `tools/check.R`, the
   hook, the agent files, the skeletons); `collaboration()` is required;
-  `vendor`/`vendorfiles()` copy helpers from a release tag of the clone,
+  `vendor`/`vendorfiles()` copy helpers from a release tag of the clone
+  into `00_functions/R/` (`vendorlayout(flat)`: `00_functions/`),
   `workflows` adds the opt-in workflows, `git` runs `git init` with
   `develop` and the hook path. Results in `r()`, one file per row.
 - [`dw_create_sector_script.ado`](dw_create_sector_script.ado) — a
@@ -290,7 +305,7 @@ memory, and every command leaves the data as they were on error:
 - [`dw_groupings.ado`](dw_groupings.ado) — the map of groups and member
   countries from the frozen release file, its SHA-256 checked; it never
   fetches. [`dw_aggregate_groupings.ado`](dw_aggregate_groupings.ado) —
-  group rows appended to a country table, weighted by the cached World
+  group rows appended to a country table, weighted by the frozen World
   Bank population (`weight(population)`, the default, through `dw_pop`)
   or by a variable.
 
@@ -306,7 +321,8 @@ memory, and every command leaves the data as they were on error:
   default, `datasignature` deep check on request). Companion help:
   [`dw_use.sthlp`](dw_use.sthlp).
 - [`dw_require_no_api.ado`](dw_require_no_api.ado) — preflight gate that
-  aborts (Stata error 459) when `$dw_mode == "reviewer"`. Use at the
+  aborts (Stata error 459) unless `$dw_mode` is `producer` and
+  `$dw_apis_allowed` is `true`. Use at the
   top of any script that would otherwise call a live external API; the
   optional `context()` argument labels the failing call site in the
   error log. Companion help:
@@ -318,7 +334,9 @@ memory, and every command leaves the data as they were on error:
   Hard-stops when `dw_mode` is missing or not in `{producer, reviewer}`.
   Reads the user's block (named after the user), then top-level keys
   as a fallback; `dw_mode` comes from `dw_mode_by_project[<project>]`,
-  else `dw_mode`; another tool's block (e.g. `datalib:`) is ignored. Companion help:
+  else `dw_mode`; another tool's block (e.g. `datalib:`) is ignored.
+  `dw_user_id` in the user's block sets `$CSO_USER_ID`, unless it or the
+  environment variable is already set. Companion help:
   [`dw_load_config.sthlp`](dw_load_config.sthlp).
 
 ### Onboarding helpers (since v0.6.0)

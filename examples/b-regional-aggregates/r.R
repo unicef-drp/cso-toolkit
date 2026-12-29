@@ -1,13 +1,13 @@
 # Use case B: regional and global aggregates.
 #
 # From national values to regional and world aggregates: the latest value
-# per country inside a time window, population weights from the cached
+# per country inside a time window, population weights from the frozen
 # World Bank series, the regions from the pinned grouping release, the
 # weighted means with their coverage, the footnote that goes with them, and
 # the saved result. The same aggregates come from dw_aggregate_groupings()
 # in one call, which the script checks.
 #
-# The release, the population cache and the national values are made-up
+# The release, the frozen population and the national values are made-up
 # files from conformance/fixtures/use_cases/, set up in a temporary folder,
 # so the script runs offline anywhere. Run it from the repository root:
 #     Rscript examples/b-regional-aggregates/r.R
@@ -17,7 +17,8 @@ library(csotoolkit)
 fixtures <- file.path(Sys.getenv("CSO_FIXTURES", "conformance/fixtures"), "use_cases")
 
 # 1. The session: a producer, quiet, offline, with every root in a temporary
-#    folder; the population cache and a frozen grouping release are put there
+#    folder; the frozen population and a frozen grouping release are put
+#    there, each with the record of what it holds
 dw_verbosity(verbose = FALSE)
 root <- tempfile("use_case_b_")
 teamsRawData <- teamsRawDataCanonical <- file.path(root, "raw")
@@ -25,8 +26,8 @@ teamsWrkData <- teamsWrkDataCanonical <- file.path(root, "wrk")
 dw_mode <- "producer"
 dw_apis_allowed <- FALSE
 dir.create(file.path(teamsRawData, "_apis", "wb"), recursive = TRUE)
-file.copy(file.path(fixtures, "population.csv"),
-          file.path(teamsRawData, "_apis", "wb", "wb_population_sp_pop_totl.csv"))
+population <- file.path(teamsRawData, "_apis", "wb", "wb_population_sp_pop_totl.csv")
+file.copy(file.path(fixtures, "population.csv"), population)
 
 ref <- strrep("a", 40)  # the release's commit; a real one is a git hash
 dw_frozen_root <- file.path(root, "frozen")
@@ -34,8 +35,10 @@ release <- file.path(dw_frozen_root, "raw.githubusercontent.com", "unicef-drp",
                      "Country-and-Region-Metadata-API-DB", ref, "country_region.csv")
 dir.create(dirname(release), recursive = TRUE)
 file.copy(file.path(fixtures, "groupings_release.csv"), release)
-jsonlite::write_json(list(sha256 = digest::digest(file = release, algo = "sha256")),
-                     paste0(release, ".provenance.json"), auto_unbox = TRUE)
+for (f in c(population, release)) {
+  jsonlite::write_json(list(sha256 = digest::digest(file = f, algo = "sha256")),
+                       paste0(f, ".provenance.json"), auto_unbox = TRUE)
+}
 old <- options(dw.grouping_ref = ref)
 
 # 2. The inputs: population in 2023 and the countries of each region
@@ -71,7 +74,7 @@ first <- as.data.frame(dw_aggregate_data(frame, value = "OBS_VALUE",
                                       weight = "population", by = "region",
                                       method = "weighted_mean"))
 
-# 6. The same regional means in one call, from the release and the cached
+# 6. The same regional means in one call, from the release and the frozen
 #    population
 one_call <- dw_aggregate_groupings(latest, value = "OBS_VALUE",
                                    groupings = "MY_REGIONS")

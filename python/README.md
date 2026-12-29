@@ -22,21 +22,23 @@ Defined in [`pyproject.toml`](pyproject.toml):
 ## Installation
 
 Vendoring is the **production model** (drop `python/src/` into a
-consumer repo's `00_functions/cso_toolkit/`). `pip install -e` is
+consumer repo's `00_functions/python/cso_toolkit/`). `pip install -e` is
 supported for development.
 
 ### Option A — vendor into a consumer repo (production)
 
-Copy `python/src/` into the consumer's `00_functions/cso_toolkit/`, then:
+Copy `python/src/` into the consumer's `00_functions/python/cso_toolkit/`, then:
 
 ```python
 import sys
-sys.path.insert(0, "00_functions")           # makes `cso_toolkit` importable
+sys.path.insert(0, "00_functions/python")    # makes `cso_toolkit` importable
 from cso_toolkit import dw_save, dw_use, dw_api_fetch
 from cso_toolkit import _state as cso_state
 ```
 
-Pin the version in `.toolkit_manifest.yml` alongside the helpers:
+Pin the version in `00_functions/python/.toolkit_manifest.yml`. A
+repository that also runs R or Stata has a folder and a manifest for each,
+at the same release:
 
 ```yaml
 source: "unicef-drp/cso-toolkit"
@@ -74,13 +76,13 @@ Available extras: `excel` (openpyxl), `parquet` (pyarrow), `yaml`
 ```text
 python/
 ├── pyproject.toml          # package metadata + optional-dependency groups
-├── src/                    # vendored as 00_functions/cso_toolkit/
+├── src/                    # vendored as 00_functions/python/cso_toolkit/
 │   ├── README.md           # per-module catalogue (vendoring view)
 │   ├── __init__.py         # the public functions and their dw_ aliases; __version__
 │   ├── py.typed            # PEP 561 marker
 │   ├── _state.py           # session state (configure / _get)
 │   ├── dw_io.py            # IO contract: dw_save, dw_use, dw_compare, dw_stage, ...
-│   ├── dw_api.py           # cached external APIs (the api= keys)
+│   ├── dw_api.py           # frozen external APIs (the api= keys)
 │   ├── dw_deposit.py       # dw_fetch_inputs, dw_check_deposit
 │   ├── dw_provenance.py    # dw_provenance_read, dw_provenance_diff
 │   ├── dw_project.py       # collaboration model (cso_project.yml)
@@ -137,7 +139,7 @@ warehouse = dw_use(name="dw_ed_edu.csv", sector="ed", kind="wrk")
 
 `dw_save` raises `PermissionError` when reviewer-session writes would
 land under canonical, unless `allow_canonical_write=True` is passed.
-`dw_api_fetch` similarly raises `PermissionError` when the cache is
+`dw_api_fetch` similarly raises `PermissionError` when the frozen copy is
 missing and `_state.dw_apis_allowed` is `False`. The full contract is
 documented in
 [`docs/mode_contract_integration.md`](../docs/mode_contract_integration.md)

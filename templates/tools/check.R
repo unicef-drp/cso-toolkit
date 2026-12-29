@@ -60,8 +60,10 @@ CONFIG <- list(
   # Paths exempt from tracked-data and large-files (extended regex).
   ALLOW_PATHS = "^tests/|^_config_template/",
   MAX_FILE_MB = "50",
-  # Vendored cso-toolkit helpers and the code the contract audit reads.
-  TOOLKIT_DIR = "00_functions",
+  # Vendored cso-toolkit helpers and the code the contract audit reads. One
+  # folder per language: name each folder that holds a manifest, e.g.
+  # "00_functions/R 00_functions/python". A flat layout: "00_functions".
+  TOOLKIT_DIR = "00_functions/R",
   AUDIT_PATHS = "R",
   # What contract-audit does with a violation (a raw read, write or HTTP
   # call that bypasses the dw_* wrappers): "blocking" fails the run;
@@ -141,7 +143,7 @@ content_hash <- function(rev = "HEAD") {
   tf <- tempfile()
   on.exit(unlink(tf))
   con <- file(tf, "wb")                     # binary: LF line endings on Windows too
-  writeLines(lt, con, sep = "\n")
+  writeLines(lt, con, sep = "\n")  # cso-allow: io-lines
   close(con)
   h <- git_run("mktree", stdin = tf, stdout = TRUE)
   if (length(h) == 1 && grepl("^[0-9a-f]{40,64}$", h)) h else NA_character_
@@ -332,8 +334,16 @@ check[["sidecars"]] <- function(name) {
 
 # Vendored helpers read their session state from .GlobalEnv; reviewer mode
 # forbids network calls and canonical writes for the rest of this run.
+# With several TOOLKIT_DIR folders, the R helpers are in the first one that
+# holds dw_io.R.
+r_toolkit_dir <- function() {
+  tds <- words(cfg("TOOLKIT_DIR"))
+  has <- tds[file.exists(file.path(tds, "dw_io.R"))]
+  if (length(has)) has[1] else tds[1]
+}
+
 load_toolkit <- function(files) {
-  td <- cfg("TOOLKIT_DIR")
+  td <- r_toolkit_dir()
   assign("dw_mode", "reviewer", envir = globalenv())
   assign("dw_apis_allowed", FALSE, envir = globalenv())
   assign("dwFunct", td, envir = globalenv())
@@ -346,7 +356,8 @@ load_toolkit <- function(files) {
 }
 
 check[["contract-audit"]] <- function(name) {
-  td <- cfg("TOOLKIT_DIR")
+  tds <- words(cfg("TOOLKIT_DIR"))
+  td <- r_toolkit_dir()
   mode <- cfg("AUDIT_MODE")
   if (!mode %in% c("blocking", "advisory")) {
     return(report("FAIL", name, sprintf("AUDIT_MODE is \"%s\"", mode),
@@ -364,7 +375,12 @@ check[["contract-audit"]] <- function(name) {
     return(report("FAIL", name, sprintf("none of AUDIT_PATHS exists: %s", cfg("AUDIT_PATHS")),
                   fix = "set AUDIT_PATHS at the top of tools/check.R to the folders holding analysis code."))
   }
-  ign <- c(".git", "renv", "packrat", "node_modules", ".Rproj.user", basename(td))
+  # The audit leaves folders out by name. For 00_functions/R that name is
+  # 00_functions: "R" would leave out the project's own R/ folder.
+  own <- basename(tds)
+  by_language <- own %in% c("R", "python", "stata") & dirname(tds) != "."
+  own[by_language] <- basename(dirname(tds[by_language]))
+  ign <- c(".git", "renv", "packrat", "node_modules", ".Rproj.user", unique(own))
   hits <- do.call(rbind, lapply(paths, function(p) {
     get("dw_test_scripts", globalenv())(p, ignore_dirs = ign, verbose = FALSE)
   }))
@@ -399,25 +415,44 @@ check[["contract-audit"]] <- function(name) {
   }
 }
 
-check[["vintage"]] <- function(name) {
-  td <- cfg("TOOLKIT_DIR")
+# Read and check one folder's manifest: the manifest, or what is wrong with it
+# (list(what, fix)).
+read_manifest <- function(td) {
+  bad <- function(what, fix) list(what = what, fix = fix)
   mpath <- file.path(td, ".toolkit_manifest.yml")
-  fail <- function(what, fix) report("FAIL", name, what,
-                                     why = "the manifest is the record of which toolkit vintage this repo runs.", fix = fix)
-  if (!requireNamespace("yaml", quietly = TRUE)) return(fail("the yaml package is not installed", "install.packages(\"yaml\")"))
-  if (!file.exists(mpath)) return(fail(paste("no manifest at", mpath), "copy templates/.toolkit_manifest.yml from cso-toolkit and fill it in."))
+  if (!file.exists(mpath)) return(bad(paste("no manifest at", mpath), "copy templates/.toolkit_manifest.yml from cso-toolkit and fill it in."))
   m <- tryCatch(yaml::read_yaml(mpath), error = function(e) e)  # cso-allow: io-yaml (runs without the toolkit)
-  if (inherits(m, "error")) return(fail(paste("manifest does not parse:", conditionMessage(m)), "fix the YAML syntax."))
+  if (inherits(m, "error")) return(bad(paste0(mpath, " does not parse: ", conditionMessage(m)), "fix the YAML syntax."))
   miss <- setdiff(c("source", "pulled_version", "vendored"), names(m))
-  if (length(miss)) return(fail(paste("manifest lacks:", paste(miss, collapse = ", ")), "add the keys; see templates/.toolkit_manifest.yml."))
-  vend <- unlist(m$vendored)
+  if (length(miss)) return(bad(paste(mpath, "lacks:", paste(miss, collapse = ", ")), "add the keys; see templates/.toolkit_manifest.yml."))
+  vend <- as.character(unlist(m$vendored))
   # A folder entry (cso_toolkit/, the Python package copy) must be a folder;
   # file.exists() of a path ending in "/" is FALSE on Windows.
   is_dir <- endsWith(vend, "/")
   absent <- vend[ifelse(is_dir, !dir.exists(file.path(td, sub("/+$", "", vend))),
                         !file.exists(file.path(td, vend)))]
-  if (length(absent)) return(fail(paste("listed in vendored: but missing:", paste(absent, collapse = ", ")),
-                                  "re-vendor the files or remove them from vendored:."))
+  if (length(absent)) {
+    return(bad(paste0("listed in vendored: but missing from ", td, "/: ", paste(absent, collapse = ", ")),
+               "re-vendor the files or remove them from vendored:."))
+  }
+  list(manifest = m)
+}
+
+check[["vintage"]] <- function(name) {
+  tds <- words(cfg("TOOLKIT_DIR"))
+  fail <- function(what, fix) report("FAIL", name, what,
+                                     why = "the manifest is the record of which toolkit vintage this repo runs.", fix = fix)
+  if (!requireNamespace("yaml", quietly = TRUE)) return(fail("the yaml package is not installed", "install.packages(\"yaml\")"))
+  read <- lapply(tds, read_manifest)
+  wrong <- Filter(function(x) is.null(x$manifest), read)
+  if (length(wrong)) {
+    return(fail(vapply(wrong, `[[`, character(1), "what"), unique(vapply(wrong, `[[`, character(1), "fix"))))
+  }
+  pins <- vapply(read, function(x) as.character(x$manifest$pulled_version), character(1))
+  if (length(unique(sub("^v", "", pins[grepl("^v?[0-9]", pins)]))) > 1) {   # not "inrepo"
+    return(fail(c("the folders are pinned to different releases:", sprintf("%s: %s", tds, pins)),
+                "a producer updates the older folders to the same release."))
+  }
   missing <- load_toolkit(c("dw_io.R", "cso_toolkit_sync.R"))
   if (!is.null(missing)) return(fail(paste(missing, "not found"), "vendor cso_toolkit_sync.R (v0.10.0+) with dw_io.R."))
   behind <- character()
@@ -425,13 +460,14 @@ check[["vintage"]] <- function(name) {
     suppressMessages(get("cso_toolkit_check", globalenv())(quiet = FALSE)),
     warning = function(w) {
       if (grepl("[cso_toolkit.cso_toolkit_check]", conditionMessage(w), fixed = TRUE)) {
-        behind <<- conditionMessage(w)
+        behind <<- c(behind, conditionMessage(w))
         invokeRestart("muffleWarning")
       }
     })
-  if (length(behind)) return(fail(c("the vendored toolkit is behind target_version:", strsplit(behind, "\n")[[1]]),
+  if (length(behind)) return(fail(c("cso_toolkit_check() warns:", unlist(strsplit(behind, "\n"))),
                                   "a producer updates with cso_toolkit_sync(target_version = ...)."))
-  report("PASS", name, sprintf("manifest well-formed; pinned %s%s", m$pulled_version,
+  m <- read[[match(r_toolkit_dir(), tds)]]$manifest
+  report("PASS", name, sprintf("manifest%s well-formed; pinned %s%s", if (length(tds) > 1) "s" else "", m$pulled_version,
                                if (!is.null(m$target_version)) paste0(", target ", m$target_version) else ""))
 }
 
@@ -467,7 +503,7 @@ check[["lint"]] <- function(name) {
   if (!requireNamespace("lintr", quietly = TRUE)) {
     return(report("SKIP", name, "lintr is not installed (advisory check)"))
   }
-  ex <- c(cfg("TOOLKIT_DIR"), "renv", "tests/testthat/fixtures")
+  ex <- c(words(cfg("TOOLKIT_DIR")), "renv", "tests/testthat/fixtures")
   # lintr stops ("invalid 'file' argument") on an excluded folder with
   # nothing to lint in it, such as an unvendored TOOLKIT_DIR that holds only
   # its README: leave such folders out, as there is nothing to exclude.
@@ -532,7 +568,7 @@ if (RECORD && n_fail == 0) {
   if (identical(prior, "pass")) {
     cat("[check] check record already present:", f, "\n")
   } else {
-    manifest <- file.path(cfg("TOOLKIT_DIR"), ".toolkit_manifest.yml")
+    manifest <- file.path(r_toolkit_dir(), ".toolkit_manifest.yml")
     toolkit <- if (file.exists(manifest) && requireNamespace("yaml", quietly = TRUE))
       tryCatch(yaml::read_yaml(manifest)$pulled_version %||% NA, error = function(e) NA) else NA  # cso-allow: io-yaml
     status_of <- c(PASS = "pass", WARN = "advisory", SKIP = "skipped", FAIL = "fail")
@@ -547,10 +583,10 @@ if (RECORD && n_fail == 0) {
       toolkit = toolkit,
       r_version = paste(R.version$major, R.version$minor, sep = "."),
       platform = R.version$platform,
-      # git's user.name, else the toolkit's order (USERNAME, LOGNAME, USER,
-      # LNAME, then the system user), as in profile.R and the sidecars.
+      # git's user.name, else the name the toolkit records (CSO_USER_ID, then
+      # USERNAME, LOGNAME, USER, LNAME, then the system user), as in the sidecars.
       user = if (attr(user, "status") == 0L && length(user)) user[1] else {
-        u <- Sys.getenv(c("USERNAME", "LOGNAME", "USER", "LNAME"))
+        u <- trimws(Sys.getenv(c("CSO_USER_ID", "USERNAME", "LOGNAME", "USER", "LNAME")))
         c(u[nzchar(u)], tryCatch(Sys.info()[["user"]], error = function(e) ""))[1]
       },
       checked_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),

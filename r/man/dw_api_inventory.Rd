@@ -2,9 +2,9 @@
 % Please edit documentation in R/dw_api.R
 \name{dw_api_inventory}
 \alias{dw_api_inventory}
-\title{List all cached API fetches under the canonical root}
+\title{List all frozen API fetches under the canonical root}
 \usage{
-dw_api_inventory(api = NULL, verbose = NULL, debug = NULL)
+dw_api_inventory(api = NULL, verbose = NULL, debug = NULL, history = FALSE)
 }
 \arguments{
 \item{api}{Character. Optional API filter; default `NULL` lists all.}
@@ -16,33 +16,40 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
+
+\item{history}{Logical. Also list the earlier copies, which an `overwrite`
+replaced and `_superseded/` keeps. Default `FALSE`: the current ones, with
+a message that says how many earlier ones there are and their size.}
 }
 \value{
-A data frame with columns `api`, `cache_key`, `ext`, `size_bytes`,
-  `mtime`, `fetched_at`. Empty data frame when no caches exist.
+A data frame with columns `api`, `fetch_key`, `ext`, `size_bytes`,
+  `mtime`, `fetched_at`. Empty data frame when there are none. With
+  `history = TRUE` also `fetched_by`, `sha256` (both from the record) and
+  `current`, in the order of the fetch times. A fetch that brought the same
+  data as the one after it has a row with size 0: only its record is kept,
+  and `fetched_at =` still reads its data.
 }
 \description{
-Walks `teamsRawDataCanonical/_apis/<api>/` and returns a row per cache
+Walks `teamsRawDataCanonical/_apis/<api>/` and returns a row per frozen
 file (excluding `.provenance.json` sidecars). When a sidecar is present,
 its `metadata$fetched_at` is pulled into the result for auditability.
 }
 \examples{
-# Every cache under the canonical raw-data root
+# Every frozen fetch under the canonical raw-data root
 root <- tempfile("apis_")
 dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
 write.csv(data.frame(iso3c = "AAA", value = 1),
           file.path(root, "_apis", "wb", "wb_population.csv"), row.names = FALSE)
 teamsRawData <- root; teamsRawDataCanonical <- root
-dw_api_inventory(verbose = FALSE)[, c("api", "cache_key", "ext")]
+dw_api_inventory(verbose = FALSE)[, c("api", "fetch_key", "ext")]
 nrow(dw_api_inventory(api = "unsd_sdg", verbose = FALSE))
 rm(teamsRawData, teamsRawDataCanonical)
 }
 \seealso{
-[dw_api_fetch()] (populates caches); [dw_api_cached()] (reads
-  a single cache).
+[dw_api_fetch()] (freezes a fetch and
+  reads one).
 
 Other api: 
-\code{\link{dw_api_cached}()},
 \code{\link{dw_api_fetch}()},
 \code{\link{dw_publish}()}
 }

@@ -16,7 +16,8 @@ create_research_project(
   git = FALSE,
   overwrite = FALSE,
   verbose = NULL,
-  debug = NULL
+  debug = NULL,
+  vendor_layout = "language"
 )
 }
 \arguments{
@@ -37,7 +38,7 @@ folder name.}
 \item{vendor}{`FALSE` (default), `TRUE`, or a character vector of file
 names. `TRUE` copies the default helper set, as it is at the release
 tag `toolkit_version`, from a cso-toolkit clone's `r/R/` into
-`00_functions/` and writes `00_functions/.toolkit_manifest.yml`
+`00_functions/R/` and writes `00_functions/R/.toolkit_manifest.yml`
 (`pulled_version` = the tag, `pulled_commit` = the commit it points
 to). Helpers of the default set that the tag does not have yet are
 skipped and named in a message. A character vector names the files,
@@ -83,6 +84,13 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail.
 `NULL` (default) inherits `getOption("dw.debug", FALSE)`; implies
 `verbose`. See [dw_verbosity()].}
+
+\item{vendor_layout}{`"language"` (default) or `"flat"`. `"language"`:
+one folder per language, the R helpers and their manifest in
+`00_functions/R/`, with room for `python/` and `stata/` beside it.
+`"flat"`: in `00_functions/` itself, the only layout before v0.21.0.
+The profile (`dwFunct`), `tools/check.R` and `tests/testthat.R`
+(`TOOLKIT_DIR`) name the same folder, vendored or not.}
 }
 \value{
 Invisibly, a data frame with one row per file: `path` (relative
@@ -109,7 +117,7 @@ profile_<project>.R      sourced first: user, dw_mode, vendored helpers
 .githooks/pre-push       requires a check record before every push
 cso_project.yml          collaboration model (committed)
 README.md, CONTRIBUTING.md
-00_functions/README.md   (+ helpers and .toolkit_manifest.yml if vendored)
+00_functions/README.md   (+ R/: helpers, .toolkit_manifest.yml if vendored)
 R/README.md              numbered analysis scripts; R/functions/ for tests
 data/README.md, data/input_manifest.csv, data/provenance/README.md
 output/README.md         tables and figures, with sidecars
@@ -134,7 +142,7 @@ every session sources first, from the template `templates/profile/`:
 it reads the user's block of `~/.config/user_config.yml` (top-level keys
 as a fallback), resolves `dw_mode` as `dw_mode_by_project[[<project>]]`
 then `dw_mode` and stops, showing the YAML to add, when neither is set;
-sources the vendored helpers from `00_functions/` (`zzz.R` first); never
+sources the vendored helpers from `00_functions/R/` (`zzz.R` first); never
 installs packages; and sets the sentinel `profile_<project> <- TRUE`.
 [dw_profile_review()] passes it. The official-statistics profile also
 derives the deposit paths from `dw_mode` and checks the Z: mirror.

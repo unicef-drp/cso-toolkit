@@ -148,6 +148,18 @@ md_report <- function(p) {
 	     summaries = sums)
 }
 
+# Replace the HTTP call of dw_api by one that returns bodies[[url]], until the
+# calling case ends; $n counts the calls.
+fetch_stub <- function(bodies, env = parent.frame()) {
+	calls <- new.env()
+	calls$n <- 0L
+	testthat::local_mocked_bindings(
+		.dw_http_call = function(method, url, ...) { calls$n <- calls$n + 1L; url },
+		.dw_http_text = function(resp) bodies[[resp]],
+		.package = "csotoolkit", .env = env)
+	calls
+}
+
 cases <- list(
 	api_inventory = function(id) {
 		d <- .cert_fresh(id)
@@ -165,11 +177,11 @@ cases <- list(
 		put("wb/old.csv.provenance.json", '{"written_at": "2025-06-07T08:09:10+0000"}')
 		rows <- function(x) {
 			if (!nrow(x)) return(list())
-			x <- x[order(x$api, x$cache_key), , drop = FALSE]
+			x <- x[order(x$api, x$fetch_key), , drop = FALSE]
 			lapply(seq_len(nrow(x)), function(i) list(
-				api = x$api[i], cache_key = x$cache_key[i], ext = x$ext[i],
+				api = x$api[i], fetch_key = x$fetch_key[i], ext = x$ext[i],
 				size_bytes = x$size_bytes[i], fetched_at = x$fetched_at[i],
-				reads_back = nrow(dw_api_cached(x$api[i], x$cache_key[i], ext = x$ext[i])) == 1))
+				reads_back = nrow(dw_api_fetch(x$api[i], x$fetch_key[i], ext = x$ext[i])) == 1))
 		}
 		plain()
 		on.exit({set_state(teamsRawDataCanonical = NULL, teamsRawData = NULL); plain()})
@@ -178,7 +190,7 @@ cases <- list(
 		set_state(teamsRawDataCanonical = d, teamsRawData = d)
 		all <- dw_api_inventory()
 		out_json(list(all = rows(all), columns = I(names(all)),
-		              wb_only = I(sort(dw_api_inventory("wb")$cache_key)),
+		              wb_only = I(sort(dw_api_inventory("wb")$fetch_key)),
 		              unknown_api_rows = nrow(dw_api_inventory("absent")),
 		              unset_root_rows = nrow(unset)), id)
 	},
@@ -295,7 +307,7 @@ cases <- list(
 			idempotent = r$idempotent, payload_names = I(names(b)),
 			path_echoed = identical(b$path, p), indicator = b$indicator, vintage = b$vintage,
 			sector = b$sector, endpoint = b$endpoint, sha256 = b$sha256, bytes = b$bytes,
-			built_at_utc = grepl("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+0000$", b$built_at),
+			built_at_utc = grepl("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$", b$built_at),
 			toolkit_is_version = identical(b$toolkit, dw_toolkit_version()),
 			refusals = checks), id)
 	},
@@ -655,6 +667,9 @@ cases <- list(
 		style <- dw_test_scripts(file.path(d, "style"), custom_rules = custom, error_on_violation = TRUE,
 		                      verbose = FALSE)
 		fail <- refused(dw_test_scripts(d, error_on_violation = TRUE, verbose = FALSE))
+		msg <- tryCatch({dw_test_scripts(d, custom_rules = custom, error_on_violation = TRUE, verbose = FALSE); ""},
+		                error = conditionMessage)
+		counts <- regmatches(msg, regexec("([0-9]+) io/api violation\\(s\\) across ([0-9]+) file\\(s\\)", msg))[[1]][-1]
 		miss <- refused(dw_test_scripts(file.path(d, "absent"), verbose = FALSE))
 		clean <- dw_test_scripts(file.path(d, "clean.R"), verbose = FALSE)
 		out_json(list(
@@ -666,6 +681,7 @@ cases <- list(
 			# error_on_violation = TRUE, but a style rule never fails the audit
 			style_only_passes = rows(style),
 			audit_fails = fail$refused, audit_fails_envelope = fail$envelope,
+			audit_counts = I(as.integer(counts)),
 			missing_refused = miss$refused, missing_envelope = miss$envelope,
 			clean_rows = nrow(clean), columns = I(names(clean))), id)
 	},
@@ -1210,6 +1226,49 @@ cases <- list(
 		out_json(res, id)
 	},
 
+	vendor_language_folders = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(d, recursive = TRUE)
+		d <- normalizePath(d, winslash = "/")
+		on.exit({set_state(dwFunct = NULL); plain()})
+		plain()
+		set_state(dw_mode = "reviewer", dw_apis_allowed = FALSE)
+		folders <- function(name, pins) {
+			for (sub in names(pins)) {
+				fd <- if (sub == "flat") file.path(d, name) else file.path(d, name, sub)
+				dir.create(fd, recursive = TRUE, showWarnings = FALSE)
+				writeBin(charToRaw(sprintf(
+					'source: "unicef-drp/cso-toolkit"\npulled_version: "%s"\nvendored:\n  - a.R\n',
+					pins[[sub]])), file.path(fd, ".toolkit_manifest.yml"))
+			}
+			set_state(dwFunct = file.path(d, name))
+		}
+		run <- function(result, ...) {
+			w <- character(0)
+			r <- withCallingHandlers(cso_toolkit_check(...), warning = function(c) {
+				w <<- c(w, conditionMessage(c))
+				invokeRestart("muffleWarning")
+			})
+			hit <- regmatches(w, regexec("different cso-toolkit releases: (.*?)\\.\n", w, perl = TRUE))
+			pins <- unlist(lapply(hit, function(h) if (length(h)) h[2]))
+			keep <- c("source", "pinned_version", "upstream_version", "updates_available",
+			          "target_version", "target_source", "behind_target")
+			out <- list(pins_warning = if (length(pins)) pins[1] else NA)
+			if (result) out <- c(list(result = r[keep]), out)
+			out
+		}
+		folders("own", list(R = "v0.9.1", python = "v0.9.1", stata = "v0.9.1"))
+		res <- list(own_folder = run(TRUE, target_version = "v0.9.1"))
+		folders("flat", list(flat = "v0.10.0", R = "v0.9.1", python = "v0.9.1", stata = "v0.9.1"))
+		res$flat_first <- run(TRUE, target_version = "v0.10.0")
+		folders("differ", list(R = "v0.9.1", python = "v0.10.0", stata = "v0.9.1"))
+		res$pins_differ <- run(FALSE)
+		folders("inrepo", list(R = "inrepo", python = "v0.10.0", stata = "inrepo"))
+		res$inrepo_left_out <- run(FALSE)
+		out_json(res, id)
+	},
+
 	io_roundtrip_csv = function(id) roundtrip("indicators.csv", "csv", id),
 	io_roundtrip_dta = function(id) roundtrip("indicators.csv", "dta", id),
 	io_edge_values   = function(id) roundtrip("edge_values.csv", "csv", id),
@@ -1274,7 +1333,7 @@ cases <- list(
 		dir.create(d, showWarnings = FALSE)
 		set_state(dw_mode = "reviewer", dw_apis_allowed = FALSE,
 		          teamsRawData = d, teamsRawDataCanonical = d)
-		e <- tryCatch({dw_api_fetch("csv", cache_key = "never_cached",
+		e <- tryCatch({dw_api_fetch("csv", fetch_key = "never_cached",
 		                            url = "https://example.org/x.csv"); NULL},
 		              error = identity)
 		plain()
@@ -1284,11 +1343,17 @@ cases <- list(
 	reviewer_guard_refuses = function(id) {
 		set_state(dw_mode = "reviewer")
 		e <- tryCatch({dw_require_no_api(context = "certify"); NULL}, error = identity)
-		set_state(dw_mode = "producer")
-		passes <- !inherits(tryCatch(dw_require_no_api(context = "certify"), error = identity), "error")
+		stops <- function(mode, flag) {
+			set_state(dw_mode = mode, dw_apis_allowed = flag)
+			inherits(tryCatch(dw_require_no_api(context = "certify"), error = identity), "error")
+		}
+		got <- list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e),
+		            producer_passes = !stops("producer", TRUE),
+		            reviewer_with_flag_refused = stops("reviewer", TRUE),
+		            producer_without_flag_refused = stops("producer", FALSE),
+		            no_mode_refused = stops(NULL, TRUE))
 		plain()
-		out_json(list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e),
-		              producer_passes = passes), id)
+		out_json(got, id)
 	},
 
 	provenance_sidecar = function(id) {
@@ -1416,11 +1481,60 @@ cases <- list(
 		                base_units = c("AAA", "BBB", "CCC", "DDD"), group_col = "INDICATOR",
 		                level_names = c("countries", "aggregates"), verbose = FALSE)$report
 		bytes <- function(f) readBin(f, "raw", file.size(f))
-		got <- bytes(file.path(d, paste0(id, "_compare.md")))
+		# The file without its header: the same bytes for the same data.
+		got <- charToRaw(sub("(> [^\n]*\n)+\n", "", rawToChar(bytes(file.path(d, paste0(id, "_compare.md"))))))
 		n <- stats::setNames(r$counts$n, r$counts$rows)
 		out_json(list(identical = identical(got, bytes(fx("expected/compare_report.md"))), bytes = length(got),
 		              lines = length(r$text), changed = n[["changed"]], added = n[["added"]],
 		              removed = n[["removed"]]), id)
+	},
+
+	report_header = function(id) {
+		cs <- jsonlite::read_json(file.path(repo, "conformance", "cases", paste0(id, ".json")))
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE); dir.create(d)
+		old <- Sys.getenv("CSO_USER_ID", unset = NA)
+		on.exit({ if (is.na(old)) Sys.unsetenv("CSO_USER_ID") else Sys.setenv(CSO_USER_ID = old); plain() })
+		Sys.setenv(CSO_USER_ID = "Reviewer One")
+		mode <- function(m) { plain(); set_state(dw_mode = m) }
+		put <- function(f, text) writeBin(charToRaw(text), file.path(d, f))
+		record <- jsonlite::toJSON(cs$record, auto_unbox = TRUE)
+		put("deposit.csv", cs$deposit); put("deposit.csv.provenance.json", record)
+		put("changed.csv", paste0(cs$deposit, "z,3\n")); put("changed.csv.provenance.json", record)
+		put("bare.csv", cs$deposit)
+		put("summary.csv", cs$summary)
+		sum_rec <- cs$record; sum_rec$sha256 <- .dw_sha256_file(file.path(d, "summary.csv"))
+		put("summary.csv.provenance.json", jsonlite::toJSON(sum_rec, auto_unbox = TRUE))
+		lines <- function(f) readLines(file.path(d, f), encoding = "UTF-8", warn = FALSE)
+		head_of <- function(f) sub("(Reviewed by.*, )[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$", "\\1<time>",
+		                           grep("^> ", lines(f), value = TRUE))
+		cur <- data.frame(k = c("x", "y"), v = c(1, 3))
+		cmp <- function(ref, ...) invisible(dw_compare(cur, file.path(d, ref), by = "k", numeric_value_cols = "v", label = "c",
+			report = TRUE, write_report_to = d, verbose = FALSE, ...))
+		smry <- function(...) dw_generate_markdown_report(file.path(d, "summary.csv"), "REF_AREA", "TIME_PERIOD",
+			"INDICATOR", "OBS_VALUE", output_path = d, verbose = FALSE, ...)
+		out <- list()
+		mode("producer"); cmp("deposit.csv"); out$compare_producer <- I(head_of("c_compare.md"))
+		out$compare_below_title <- startsWith(lines("c_compare.md")[1], "# ") && identical(lines("c_compare.md")[2], "") &&
+			startsWith(lines("c_compare.md")[3], "> ") && identical(lines("c_compare.md")[5], "")
+		cmp("changed.csv"); out$compare_changed_file <- head_of("c_compare.md")[1]
+		cmp("bare.csv"); out$compare_no_record <- head_of("c_compare.md")[1]
+		mode("reviewer"); cmp("deposit.csv"); out$compare_reviewer <- I(head_of("c_compare.md"))
+		put("c_compare.md", "kept\n"); cmp("deposit.csv", refresh = FALSE)
+		out$compare_kept <- identical(lines("c_compare.md"), "kept")
+		cmp("deposit.csv"); out$compare_written_again <- startsWith(lines("c_compare.md")[1], "# ")
+		mode("producer"); smry(); out$summary_producer <- I(head_of("summary.md"))
+		mode("reviewer"); smry(); out$summary_reviewer <- I(head_of("summary.md"))
+		body <- sub("(> [^\n]*\n)+\n", "", rawToChar(readBin(file.path(d, "summary.md"), "raw", 1e6)))
+		body <- strsplit(sub("\n$", "", body), "\n", fixed = TRUE)[[1]]
+		out$summary_body <- I(body[!startsWith(body, "- **Date and Time**") & !startsWith(body, "- **User**")])
+		put("summary.md", "kept\n"); smry(refresh = FALSE)
+		out$summary_kept <- identical(lines("summary.md"), "kept")
+		dw_process_all_csv_files(d, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE", output_path = d,
+			refresh = FALSE, verbose = FALSE) |> suppressWarnings()
+		out$folder_kept <- identical(lines("summary.md"), "kept")
+		smry(); out$summary_written_again <- startsWith(lines("summary.md")[1], "# ")
+		out_json(out, id)
 	},
 
 	compare_bad_keys = function(id) {
@@ -1759,6 +1873,40 @@ cases <- list(
 		              takeover_written = nrow(back) == 1 && back$a[[1]] == 5), id)
 	},
 
+	recorded_identity = function(id) {
+		plain()
+		old <- Sys.getenv(c("USERNAME", "CSO_USER_ID"), unset = NA)
+		on.exit({
+			for (k in names(old)) if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, stats::setNames(list(old[[k]]), k))
+			plain()
+		})
+		Sys.setenv(USERNAME = "certify"); Sys.unsetenv("CSO_USER_ID")
+		p <- file.path(work, paste0(id, ".csv")); side <- paste0(p, ".provenance.json")
+		save <- function(value, ...) tryCatch({
+			dw_save(data.frame(a = value), path = p, overwrite = TRUE, ...)
+			NULL
+		}, error = identity)
+		out <- list(unset = dw_current_user())
+		Sys.setenv(CSO_USER_ID = "  Data team  "); out$set <- dw_current_user()
+		Sys.setenv(CSO_USER_ID = "   "); out$blank <- dw_current_user()
+		unlink(c(p, side))
+		set_state(dw_mode = NULL, dw_apis_allowed = NULL, dw_collaboration_model = "multi-producer",
+		          dw_session_start = "2000-01-01T00:00:00+0000")
+		save(1L)                                                 # saved under the login
+		Sys.setenv(CSO_USER_ID = "  Data team  ")
+		first <- save(2L); taken <- save(2L, takeover = TRUE); after <- save(3L)
+		rec <- jsonlite::read_json(side)
+		out_json(c(out, list(
+			sidecar_user = rec$user,
+			login_in_sidecar = any(grepl("\"certify\"", readLines(side), fixed = TRUE)),
+			written_with = names(rec$written_with),
+			language_is_own = identical(rec$written_with$language, "R"),
+			toolkit_is_own = identical(rec$written_with$toolkit, dw_toolkit_version()),
+			first_save_stops = !is.null(first) && is_envelope(first),
+			names_takeover = !is.null(first) && grepl("takeover", conditionMessage(first), fixed = TRUE),
+			takeover_passes = is.null(taken), next_save_passes = is.null(after))), id)
+	},
+
 	stage_lifecycle = function(id) {
 		d <- file.path(work, id)
 		unlink(d, recursive = TRUE)
@@ -1777,6 +1925,7 @@ cases <- list(
 			plain()
 		})
 		sha <- function(f) digest::digest(file = f, algo = "sha256")
+		sc_now <- function(f) jsonlite::fromJSON(f)$mtime
 		sbp <- file.path(sb, rel); scp <- paste0(sbp, ".staged.json")
 		out <- dw_stage(file.path(teams, rel))           # canonical input -> sandbox
 		sc <- jsonlite::fromJSON(scp)
@@ -1791,10 +1940,19 @@ cases <- list(
 		restored <- sha(sbp) == sha(file.path(teams, rel))
 		Sys.sleep(1.1)
 		put(teams, c("id,value", "AFG,9")); put(z, c("id,value", "AFG,9"))
-		w <- NULL
-		withCallingHandlers(dw_stage(sbp), warning = function(x) {
-			w <<- conditionMessage(x); invokeRestart("muffleWarning")
-		})
+		warned <- function() {
+			w <- NULL
+			withCallingHandlers(dw_stage(sbp), warning = function(x) {
+				w <<- conditionMessage(x); invokeRestart("muffleWarning")
+			})
+			w
+		}
+		w <- warned()
+		# A sidecar from before v0.21.0, with the altered source's own time.
+		old <- readLines(scp)
+		now <- format(file.mtime(file.path(z, rel)), "%Y-%m-%dT%H:%M:%S+0000", tz = "UTC")
+		writeLines(sub(sc_now(scp), now, old, fixed = TRUE), scp)
+		w_old <- warned()
 		rel2 <- file.path("nt", "other.csv")
 		put(teams, c("id", "A"), rel2); put(z, c("id", "B"), rel2)
 		e_mirror <- tryCatch({dw_stage(file.path(sb, rel2)); NULL}, error = identity)
@@ -1802,10 +1960,11 @@ cases <- list(
 			returns_sandbox = .normalize_for_comparison(out) == .normalize_for_comparison(sbp),
 			sidecar_keys = sort(names(sc)), sidecar_type = sc$type, source_root = sc$source_root,
 			sidecar_sha_matches = sc_sha_ok,
-			mtime_format_ok = grepl("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d[+-]\\d{4}$", sc$mtime),
+			mtime_format_ok = grepl("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", sc$mtime),
 			second_call_copied = second_copied,
 			drift_stops = !is.null(e_drift) && grepl("SANDBOX DRIFT", conditionMessage(e_drift)),
 			overwrite_restores = restored,
+			old_mtime_accepted = is.null(w_old),
 			upstream_warns = !is.null(w) && grepl("UPSTREAM CHANGED", w),
 			upstream_recopied = sha(sbp) == sha(file.path(teams, rel)),
 			mirrors_disagree_stops = !is.null(e_mirror) &&
@@ -1969,6 +2128,28 @@ cases <- list(
 		              n_missing = is.na(x$n), rows = nrow(x)), id)
 	},
 
+	use_na_spellings = function(id) {
+		plain()
+		x <- as.data.frame(dw_use(fx("na_spellings.csv")))
+		x <- x[order(x$id), ]
+		out_json(list(s_missing = is.na(x$s), s_kept = paste(x$s[!is.na(x$s)], collapse = " "),
+		              numeric = vapply(x[c("none", "null", "slash")], is.numeric, NA, USE.NAMES = FALSE),
+		              rows = nrow(x)), id)
+	},
+
+	use_excel_missing = function(id) {
+		plain()
+		read <- function(ext) {
+			x <- as.data.frame(dw_use(fx(paste0("excel_missing.", ext))))
+			x <- x[order(x$id), ]
+			list(s_missing = is.na(x$s), n_numeric = is.numeric(x$n), n_missing = is.na(x$n),
+			     none_numeric = is.numeric(x$none), none_missing = sum(is.na(x$none)),
+			     null_kept = paste(x$null[!is.na(x$null)], collapse = " "),
+			     d_missing = is.na(x$d), d_first = format(x$d[1], "%Y-%m-%d"))
+		}
+		out_json(list(xlsx = read("xlsx"), xlsm = read("xlsm")), id)
+	},
+
 	compare_fold_spaces = function(id) {
 		plain()
 		ref <- data.frame(k = LETTERS[1:7], v = c("x", "x", "", "", "", "", "x"))
@@ -1977,6 +2158,41 @@ cases <- list(
 		r <- dw_compare(cur, ref, by = "k", value_cols = "v", verbose = FALSE)
 		out_json(list(added = r$summary$added, removed = r$summary$removed,
 		              changed = r$summary$changed, changed_keys = I(sort(r$changed$k))), id)
+	},
+
+	compare_default_tolerance = function(id) {
+		plain()
+		ref <- data.frame(k = c("a", "b", "c"), v = c(1, 1, 1))
+		cur <- data.frame(k = c("a", "b", "c"), v = c(1, 1.000005, 1.00002))
+		r <- dw_compare(cur, ref, by = "k", numeric_value_cols = "v", verbose = FALSE)
+		out_json(list(changed = r$summary$changed, changed_keys = I(sort(r$changed$k))), id)
+	},
+
+	save_replace_producer = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(d, recursive = TRUE)
+		set_state(dw_mode = "producer", teamsFolder = d, teamsFolderCanonical = d)
+		on.exit({set_state(teamsFolder = NULL, teamsFolderCanonical = NULL, teamsWrkData = NULL); plain()})
+		p <- file.path(d, "x.csv")
+		put <- function(a, ...) tryCatch({dw_save(data.frame(a = a), path = p, verbose = FALSE, ...); NULL}, error = identity)
+		at <- function() as.data.frame(utils::read.csv(p))$a
+		put(1)
+		e <- put(2, overwrite = TRUE)
+		kept <- at() == 1
+		force_only <- put(3, overwrite = FALSE, force = TRUE)
+		put(4, overwrite = TRUE, force = TRUE)
+		replaced <- at() == 4
+		plain()
+		put(5, overwrite = TRUE)
+		no_mode <- at() == 5
+		set_state(dw_mode = "reviewer", teamsFolder = d, teamsWrkData = d, teamsFolderCanonical = NULL)
+		put(6)
+		out_json(list(
+			overwrite_alone_stops = !is.null(e), envelope = !is.null(e) && is_envelope(e),
+			names_force = !is.null(e) && grepl("force", conditionMessage(e), fixed = TRUE),
+			file_kept = kept, force_replaces = replaced, force_without_overwrite_stops = !is.null(force_only),
+			no_mode_overwrite_replaces = no_mode, reviewer_replaces = at() == 6), id)
 	},
 
 	compare_ref_unreadable = function(id) {
@@ -2049,6 +2265,14 @@ cases <- list(
 			using_path_same = identical(from_path$name, r$name) && identical(from_path$v, r$v),
 			bad_how_refused = !is.null(bad)
 		), id)
+	},
+
+	merge_shared_column = function(id) {
+		plain()
+		x <- data.frame(REF_AREA = c("AAA", "BBB"), v = c(1, 2))
+		y <- data.frame(REF_AREA = c("AAA", "CCC"), v = c(10, 30), name = c("a", "c"))
+		r <- as.data.frame(dw_merge(x, y, by = "REF_AREA", how = "1:1", verbose = FALSE))
+		out_json(list(columns = I(names(r)), v_x = I(r$v_x), v_y = I(r$v_y)), id)
 	},
 
 	aggregate_v1 = function(id) {
@@ -2284,7 +2508,7 @@ cases <- list(
 			project_file_cr_bytes = sum(raw == as.raw(0x0d)),
 			sidecar_keys = I(sort(names(prov))), sidecar_sha256 = prov$sha256,
 			baseline_collaboration = prov$baseline$collaboration, baseline_by = prov$baseline$by,
-			baseline_at_ok = grepl("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d[+-]\\d{4}$",
+			baseline_at_ok = grepl("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$",
 			                       prov$baseline$at %||% ""),
 			bad_model_refused = bad_model$refused, bad_model_envelope = bad_model$envelope,
 			no_root_refused = no_root$refused, no_root_envelope = no_root$envelope,
@@ -2323,19 +2547,190 @@ cases <- list(
 			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
 		}
 		plain()
-		on.exit({set_state(teamsRawDataCanonical = NULL); plain()})
-		unset <- refused(dw_api_cached("wb", "pop"))
-		set_state(teamsRawDataCanonical = d)
-		x <- as.data.frame(dw_api_cached("wb", "pop"))
-		missing <- refused(dw_api_cached("wb", "absent"))
-		wrong_ext <- refused(dw_api_cached("wb", "pop", ext = "parquet"))
+		on.exit({set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL); plain()})
+		unset <- refused(dw_api_fetch("wb", "pop"))
+		# An empty sandbox: the copy is found in the deposit.
+		set_state(teamsRawData = file.path(d, "sandbox"), teamsRawDataCanonical = d)
+		x <- as.data.frame(dw_api_fetch("wb", "pop"))
 		set_state(dw_mode = "reviewer", dw_apis_allowed = FALSE)
-		rv <- as.data.frame(dw_api_cached("wb", "pop"))
+		rv <- as.data.frame(dw_api_fetch("wb", "pop"))
+		missing <- refused(dw_api_fetch("wb", "absent"))
+		wrong_ext <- refused(dw_api_fetch("wb", "pop", ext = "parquet"))
 		out_json(list(rows = nrow(x), columns = I(names(x)), value = I(x$value),
 		              reviewer_reads = nrow(rv) == 2,
 		              missing_refused = missing$refused, missing_envelope = missing$envelope,
 		              wrong_ext_refused = wrong_ext$refused,
 		              unset_root_refused = unset$refused, unset_root_envelope = unset$envelope), id)
+	},
+
+	# A frozen copy against its record and the call (#307, #607): see the
+	# case's notes.
+	fetch_frozen = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(d, recursive = TRUE)
+		src <- file.path(d, "src.csv")
+		writeBin(charToRaw("id,v\n004,1.0\n005,2.5\n"), src)
+		body <- "id,v\n004,1\n005,2.5\n"
+		a <- "https://x.org/a.csv"; b <- "https://x.org/b.csv"
+		put <- function(api, key, meta, text = body) {
+			f <- file.path(d, "_apis", api, paste0(key, ".csv"))
+			dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+			writeBin(charToRaw(text), f)
+			jsonlite::write_json(list(sha256 = digest::digest(body, "sha256", serialize = FALSE), metadata = meta),
+			                     paste0(f, ".provenance.json"), auto_unbox = TRUE)
+		}
+		step <- function(...) {
+			dw_warnings(clear = TRUE)
+			stopped <- tryCatch({suppressWarnings(suppressMessages(dw_api_fetch(...))); FALSE}, error = function(e) TRUE)
+			got <- dw_warnings(clear = TRUE)$code
+			if (length(got)) got[length(got)] else if (stopped) "refused" else "silent"
+		}
+		plain()
+		on.exit({set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL); plain()}, add = TRUE)
+		set_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
+		res <- list()
+		res$first <- step("csv", "live", url = src)
+		res$again <- step("csv", "live", url = src)
+		put("csv", "c", list(request = list(url = a)))
+		res$other_url <- step("csv", "c", url = b)
+		res$ignored <- step("csv", "c", url = b, ignore_args = "url")
+		res$nothing_asked <- step("csv", "c")
+		put("csv", "s", list(request = list(url = paste0(a, "?api_key=<redacted>&y=1"))))
+		res$new_secret <- step("csv", "s", url = paste0(a, "?api_key=other&y=1"))
+		put("github_raw", "g", list(request = list(owner_repo = "o/r", path = "a.csv", ref = "v1")))
+		res$default_ref <- step("github_raw", "g", owner_repo = "o/r", path = "a.csv")
+		put("csv", "o", list(fetch_args = paste0("url=", a)))
+		res$old_text_same <- step("csv", "o", url = a)
+		res$old_text_other <- step("csv", "o", url = b)
+		put("csv", "o", list(fetch_args = list(url = a)))
+		res$old_object_same <- step("csv", "o", url = a)
+		put("csv", "n", list(api = "csv"))
+		res$no_arguments <- step("csv", "n", url = a)
+		put("csv", "e", list(request = list(url = a)), gsub("\n", "\r\n", body, fixed = TRUE))
+		res$line_endings <- step("csv", "e", url = a)
+		put("csv", "e", list(request = list(url = a)), sub("2.5", "9.5", body, fixed = TRUE))
+		res$edited <- step("csv", "e", url = a)
+		set_state(dw_apis_allowed = NULL)
+		res$no_flag <- step("csv", "absent", url = a)
+		set_state(dw_mode = "producr", dw_apis_allowed = TRUE)
+		res$unknown_mode <- step("csv", "absent", url = a)
+		meta <- jsonlite::read_json(file.path(d, "_apis", "csv", "live.csv.provenance.json"))$metadata
+		out_json(c(res, list(
+			record_keys = I(sort(names(meta), method = "radix")),
+			request_is_url = identical(meta$request, list(url = src)),
+			request_hash = identical(meta$request_sha256,
+			                         digest::digest(enc2utf8(paste0("url\t", src, "\n")), "sha256", serialize = FALSE)))), id)
+	},
+
+	# An overwrite keeps the copy it replaces (#601): see the case's notes.
+	fetch_kept = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(file.path(d, "_apis", "csv"), recursive = TRUE)
+		src <- file.path(d, "src.csv")
+		writeBin(charToRaw("id,v\na,9\n"), src)
+		body <- charToRaw("id,v\na,1\n"); at <- "2026-12-01T05:31:00Z"
+		sha <- digest::digest(body, "sha256", serialize = FALSE)
+		f <- file.path(d, "_apis", "csv", "k.csv")
+		rec <- paste0(f, ".provenance.json")
+		writeBin(body, f)
+		jsonlite::write_json(list(sha256 = sha, user = "ana", metadata = list(fetched_at = at, request = list(url = src))),
+		                     rec, auto_unbox = TRUE)
+		kept <- file.path(d, "_apis", "csv", "_superseded")
+		step <- function(...) {
+			dw_warnings(clear = TRUE)
+			x <- tryCatch(suppressWarnings(suppressMessages(dw_api_fetch("csv", "k", ...))), error = function(e) NULL)
+			got <- dw_warnings(clear = TRUE)$code
+			if (is.null(x)) return(list(value = "refused", code = "refused"))
+			list(value = as.integer(x$v[[1]]), code = if (length(got)) got[length(got)] else "silent")
+		}
+		plain()
+		on.exit({set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL); plain()}, add = TRUE)
+		set_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
+		one <- step(url = src, overwrite = TRUE)
+		names <- sort(list.files(kept), method = "radix")
+		prev <- jsonlite::read_json(rec)$metadata$previous_fetch
+		res <- list(
+			code = one$code, kept = I(names), same_bytes = identical(readBin(file.path(kept, names[[1]]), "raw", 1000), body),
+			previous_names_it = identical(prev[c("sha256", "user", "fetched_at", "kept_as")],
+				list(sha256 = sha, user = "ana", fetched_at = at, kept_as = paste0("_superseded/", names[[1]]))),
+			current = one$value, earlier = step(fetched_at = at)$value, earlier_by_day = step(fetched_at = "2026-12-01")$value,
+			wrong_time = step(fetched_at = "2025-01-01")$value, not_a_time = step(fetched_at = "yesterday")$value,
+			with_overwrite = step(fetched_at = at, overwrite = TRUE)$value)
+		Sys.sleep(1.1)                     # the next fetch has a time of its own
+		res$same_answer_code <- step(url = src, overwrite = TRUE)$code
+		names <- list.files(kept)
+		hist <- dw_api_inventory(history = TRUE, verbose = FALSE)
+		out_json(c(res, list(
+			data_files = sum(endsWith(names, ".csv")), records = sum(endsWith(names, ".json")),
+			listed = nrow(dw_api_inventory(verbose = FALSE)), history = nrow(hist), history_current = I(hist$current),
+			history_first_at = hist$fetched_at[[1]], history_first_by = hist$fetched_by[[1]])), id)
+	},
+
+	# Text answers, kept as they were sent (#307).
+	fetch_text_copy = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(d, recursive = TRUE)
+		sent <- c("https://x.org/a.txt" = "caf\u00e9 one\r\ntwo\n",
+		          "https://x.org/a.json" = '{"a": [1.5, 2], "b": null, "c": {"x": "004"}}\n',
+		          "https://raw.githubusercontent.com/o/r/main/a.md" = "# T\n\nline\n")
+		calls <- fetch_stub(sent)
+		plain()
+		on.exit({dw_warnings(clear = TRUE); set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL); plain()}, add = TRUE)
+		set_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
+		three <- function() suppressMessages(suppressWarnings(list(
+			dw_api_fetch("http", "h", url = "https://x.org/a.txt"),
+			dw_api_fetch("json_get", "j", url = "https://x.org/a.json"),
+			dw_api_fetch("github_raw", "g", owner_repo = "o/r", path = "a.md"))))
+		first <- three()
+		n <- calls$n
+		again <- identical(three(), first) && calls$n == n
+		files <- list.files(file.path(d, "_apis"), recursive = TRUE)
+		files <- sort(files[!grepl("\\.provenance\\.json$", files)], method = "radix")
+		bytes <- lapply(file.path(d, "_apis", files), function(f) readBin(f, "raw", 1000))
+		want <- lapply(unname(sent)[c(3, 1, 2)], function(s) charToRaw(enc2utf8(s)))
+		out_json(list(files = I(files), bytes_as_sent = identical(bytes, want), json_x = first[[2]]$c$x,
+		              json_a = I(first[[2]]$a), http = first[[1]], github_raw = I(first[[3]]), same_again = again), id)
+	},
+
+	# Warnings with a code (#602): see the case's notes.
+	warning_codes = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		apis <- file.path(d, "_apis", "csv")
+		dir.create(apis, recursive = TRUE); dir.create(file.path(d, "run"))
+		writeBin(charToRaw("a\n1\n"), file.path(apis, "bare.csv"))
+		old <- Sys.getenv(c("USERNAME", "CSO_RUN_DIR"), unset = NA)
+		plain()
+		on.exit({
+			for (k in names(old)) if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, stats::setNames(list(old[[k]]), k))
+			set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL); plain()
+		})
+		Sys.setenv(USERNAME = "certify", CSO_RUN_DIR = file.path(d, "run"))
+		kept <- file.path(apis, "kept.csv")
+		dw_save(data.frame(a = 1L), path = kept)
+		dw_warnings(clear = TRUE)
+		new <- function() suppressWarnings(suppressMessages(
+			.dw_warn("FETCH_NEW", "dw_api_fetch", "New.", why = "w", fix = "f", path = kept)))
+		set_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "reviewer", dw_apis_allowed = FALSE)
+		suppressWarnings(dw_api_fetch("csv", "bare"))
+		n1 <- nrow(dw_warnings())
+		dw_api_fetch("csv", "kept")
+		silent <- nrow(dw_warnings()) == n1
+		set_state(dw_mode = "producer"); new()
+		set_state(dw_mode = "reviewer"); new()
+		w <- dw_warnings(clear = TRUE)
+		lines <- readLines(file.path(d, "run", "warnings.jsonl"), encoding = "UTF-8")
+		out_json(list(
+			codes = I(w$code), levels = I(w$level), modes = I(w$mode),
+			no_record_who_empty = is.na(w$fetched_at[1]) && is.na(w$fetched_by[1]) && is.na(w$fetched_with[1]),
+			recorded_by = w$fetched_by[2], recorded_with_is_own = identical(w$fetched_with[2], "R"),
+			hash_matches = identical(w$sha256[2], digest::digest(file = kept, algo = "sha256")),
+			language_is_own = all(w$language == "R"), with_record_silent = silent,
+			file_lines = length(lines), file_fields = I(names(jsonlite::fromJSON(lines[1]))),
+			after_clear = nrow(dw_warnings())), id)
 	},
 
 	# The files of fixtures/download, read through file:// addresses: a first
@@ -2391,7 +2786,7 @@ cases <- list(
 		files <- data.frame(key = c("population", "codes"),
 		                    url = paste0(site, c("/population_corrected.csv.gz", "/codes.zip")),
 		                    rel_path = c(rel, "census/2024/codes.zip"), stringsAsFactors = FALSE)
-		got <- dw_download_files(files, sector = "census", vintage = "2024", replace = "population")
+		got <- dw_download_files(files, sector = "census", vintage = "2024", overwrite = "population")
 		for (i in seq_len(nrow(got))) add(paste0("list_", got$key[i]), got[i, ], got$file[i])
 		set_state(dw_mode = "reviewer", teamsRawData = file.path(sb, "raw"))
 		add("reviewer", dw_download_raw(paste0(site, "/population.csv.gz"), rel), rel)

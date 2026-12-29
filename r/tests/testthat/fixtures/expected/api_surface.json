@@ -30,7 +30,8 @@
       "git = FALSE",
       "overwrite = FALSE",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "vendor_layout = \"language\""
     ],
     "create_profile": [
       "..."
@@ -47,7 +48,8 @@
       "git = FALSE",
       "overwrite = FALSE",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "vendor_layout = \"language\""
     ],
     "create_sector_script": [
       "..."
@@ -128,24 +130,23 @@
       "method = \"weighted_mean\"",
       "groupings = NULL",
       "by = c(\"INDICATOR\", \"TIME_PERIOD\")",
-      "refresh_metadata = FALSE",
+      "overwrite = FALSE",
       "verbose = NULL",
       "debug = NULL",
-      "ref = NULL"
+      "ref = NULL",
+      "refresh_metadata"
     ],
     "dw_api_cached": [
-      "api",
-      "cache_key",
-      "ext = \"csv\"",
-      "verbose = NULL",
-      "debug = NULL"
+      "..."
     ],
     "dw_api_fetch": [
       "api",
-      "cache_key",
+      "fetch_key",
       "...",
-      "refresh = FALSE",
+      "overwrite = FALSE",
       "ext = NULL",
+      "ignore_args = NULL",
+      "fetched_at = NULL",
       "metadata = NULL",
       "takeover = FALSE",
       "verbose = NULL",
@@ -154,7 +155,8 @@
     "dw_api_inventory": [
       "api = NULL",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "history = FALSE"
     ],
     "dw_apply_time_window": [
       "data",
@@ -180,9 +182,10 @@
     ],
     "dw_collaboration": [
       "root = NULL",
-      "refresh = FALSE",
+      "reload = FALSE",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "refresh"
     ],
     "dw_compare": [
       "current",
@@ -200,6 +203,7 @@
       "group_col = NULL",
       "level_names = c(\"units\", \"aggregates\")",
       "max_lines = 1000L",
+      "refresh = TRUE",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -218,6 +222,7 @@
       "verbose = NULL",
       "debug = NULL"
     ],
+    "dw_current_user": [],
     "dw_default_unicef_allowlist": [
       "debug = NULL"
     ],
@@ -228,17 +233,19 @@
       "files",
       "sector",
       "vintage = NULL",
-      "replace = character(0)",
+      "overwrite = character(0)",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "replace"
     ],
     "dw_download_raw": [
       "url",
       "rel_path",
       "vintage = NULL",
-      "replace = FALSE",
+      "overwrite = FALSE",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "replace"
     ],
     "dw_fetch_inputs": [
       "local_root",
@@ -270,15 +277,17 @@
       "value_column",
       "output_path = NULL",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "refresh = TRUE"
     ],
     "dw_groupings": [
       "groupings = NULL",
       "ref = NULL",
       "derive = TRUE",
-      "refresh = FALSE",
+      "overwrite = FALSE",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "refresh"
     ],
     "dw_indicator_register": [
       "dir = NULL",
@@ -311,6 +320,7 @@
       "current",
       "reference",
       "by",
+      "...",
       "numeric_value_cols = NULL",
       "value_cols = NULL",
       "tol = 1e-05",
@@ -324,6 +334,7 @@
       "group_col = NULL",
       "level_names = c(\"units\", \"aggregates\")",
       "max_lines = 1000L",
+      "refresh = TRUE",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -349,10 +360,10 @@
       "x",
       "using",
       "by",
+      "...",
       "how = c(\"m:1\", \"1:1\", \"1:m\", \"m:m\")",
       "verbose = NULL",
-      "debug = NULL",
-      "..."
+      "debug = NULL"
     ],
     "dw_mkdir": [
       "parent",
@@ -374,10 +385,12 @@
       "year = NULL",
       "indicator = \"SP.POP.TOTL\"",
       "countries = NULL",
-      "refresh = FALSE",
-      "cache_key = \"wb_population_sp_pop_totl\"",
+      "overwrite = FALSE",
+      "fetch_key = \"wb_population_sp_pop_totl\"",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "refresh",
+      "cache_key"
     ],
     "dw_process_all_csv_files": [
       "folder_path",
@@ -387,7 +400,8 @@
       "value_column",
       "output_path = NULL",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "refresh = TRUE"
     ],
     "dw_profile_create": [
       "repo_name",
@@ -431,11 +445,11 @@
       "indicator",
       "vintage",
       "sector",
+      "...",
       "endpoint = \"helix\"",
       "dry_run = TRUE",
       "verbose = NULL",
-      "debug = NULL",
-      "..."
+      "debug = NULL"
     ],
     "dw_read_provenance": [
       "..."
@@ -485,6 +499,7 @@
     "dw_save": [
       "x",
       "path = NULL",
+      "...",
       "name = NULL",
       "sector = NULL",
       "kind = c(\"wrk\", \"raw\", \"meta\")",
@@ -500,8 +515,7 @@
       "takeover = FALSE",
       "review = TRUE",
       "verbose = NULL",
-      "debug = NULL",
-      "..."
+      "debug = NULL"
     ],
     "dw_set_collaboration": [
       "model = c(\"single-producer\", \"multi-producer\")",
@@ -533,6 +547,7 @@
     ],
     "dw_use": [
       "path = NULL",
+      "...",
       "name = NULL",
       "sector = NULL",
       "kind = c(\"wrk\", \"raw\", \"meta\")",
@@ -544,8 +559,7 @@
       "stage = NULL",
       "overwrite = FALSE",
       "verbose = NULL",
-      "debug = NULL",
-      "..."
+      "debug = NULL"
     ],
     "dw_verbosity": [
       "verbose = NULL",
@@ -556,6 +570,9 @@
       "compare = c(\"size\", \"sha256\")",
       "verbose = NULL",
       "debug = NULL"
+    ],
+    "dw_warnings": [
+      "clear = FALSE"
     ],
     "generate_agg_footnote": [
       "..."
@@ -591,7 +608,8 @@
       "toolkit_version=None",
       "workflows=False",
       "git=False",
-      "overwrite=False"
+      "overwrite=False",
+      "vendor_layout='language'"
     ],
     "create_research_project": [
       "path",
@@ -604,7 +622,8 @@
       "toolkit_version=None",
       "workflows=False",
       "git=False",
-      "overwrite=False"
+      "overwrite=False",
+      "vendor_layout='language'"
     ],
     "cso_toolkit_check": [
       "quiet=True",
@@ -681,28 +700,28 @@
       "method='weighted_mean'",
       "groupings=None",
       "by=('INDICATOR', 'TIME_PERIOD')",
-      "refresh_metadata=False",
+      "overwrite=False",
       "verbose=None",
       "debug=None",
-      "ref=None"
-    ],
-    "dw_api_cached": [
-      "api",
-      "cache_key",
-      "ext='csv'"
+      "ref=None",
+      "*",
+      "refresh_metadata=<renamed>"
     ],
     "dw_api_fetch": [
       "api",
-      "cache_key",
+      "fetch_key=None",
       "*",
-      "refresh=False",
+      "overwrite=False",
       "ext=None",
+      "ignore_args=None",
+      "fetched_at=None",
       "metadata=None",
       "takeover=False",
       "**kwargs"
     ],
     "dw_api_inventory": [
-      "api=None"
+      "api=None",
+      "history=False"
     ],
     "dw_apply_time_window": [
       "data",
@@ -727,7 +746,9 @@
     ],
     "dw_collaboration": [
       "root=None",
-      "refresh=False"
+      "reload=False",
+      "*",
+      "refresh=<renamed>"
     ],
     "dw_compare": [
       "current",
@@ -744,7 +765,8 @@
       "base_units=None",
       "group_col=None",
       "level_names=('units', 'aggregates')",
-      "max_lines=1000"
+      "max_lines=1000",
+      "refresh=True"
     ],
     "dw_create_sector_script": [
       "sector_name",
@@ -757,22 +779,27 @@
       "output_subpath=('01_dw_prep', '013_wrkdata')",
       "overwrite=False"
     ],
+    "dw_current_user": [],
     "dw_default_unicef_allowlist": [],
     "dw_download_files": [
       "files",
       "sector",
       "vintage=None",
-      "replace=()",
+      "overwrite=()",
       "verbose=None",
-      "debug=None"
+      "debug=None",
+      "*",
+      "replace=<renamed>"
     ],
     "dw_download_raw": [
       "url",
       "rel_path",
       "vintage=None",
-      "replace=False",
+      "overwrite=False",
       "verbose=None",
-      "debug=None"
+      "debug=None",
+      "*",
+      "replace=<renamed>"
     ],
     "dw_fetch_inputs": [
       "local_root",
@@ -800,15 +827,18 @@
       "year_column",
       "indicator_column",
       "value_column",
-      "output_path=None"
+      "output_path=None",
+      "refresh=True"
     ],
     "dw_groupings": [
       "groupings=None",
       "ref=None",
       "derive=True",
-      "refresh=False",
+      "overwrite=False",
       "verbose=None",
-      "debug=None"
+      "debug=None",
+      "*",
+      "refresh=<renamed>"
     ],
     "dw_is_canonical": [
       "path"
@@ -857,9 +887,12 @@
       "year=None",
       "indicator='SP.POP.TOTL'",
       "countries=None",
-      "refresh=False",
-      "cache_key='wb_population_sp_pop_totl'",
-      "verbose=None"
+      "overwrite=False",
+      "fetch_key='wb_population_sp_pop_totl'",
+      "verbose=None",
+      "*",
+      "refresh=<renamed>",
+      "cache_key=<renamed>"
     ],
     "dw_process_all_csv_files": [
       "folder_path",
@@ -867,7 +900,8 @@
       "year_column",
       "indicator_column",
       "value_column",
-      "output_path=None"
+      "output_path=None",
+      "refresh=True"
     ],
     "dw_profile_create": [
       "repo_name",
@@ -940,6 +974,7 @@
       "metadata=None",
       "compress=False",
       "overwrite=None",
+      "force=False",
       "provenance=True",
       "vintage=None",
       "allow_canonical_write=False",
@@ -990,12 +1025,15 @@
     "dw_verify_z": [
       "path",
       "compare='size'"
+    ],
+    "dw_warnings": [
+      "clear=False"
     ]
   },
   "stata": {
     "create_dw_sector_script": "syntax [anything(name=args)] [, PROJECTroot(string) OVERwrite]",
-    "create_official_stats_project": "syntax [anything(name=path)] [, COLLABoration(string) MEMbers(string asis) TItle(string) VENDor VENDORFiles(string) TOOLKITSource(string) TOOLKITVersion(string) WORKflows GIT OVERwrite]",
-    "create_research_project": "syntax [anything(name=path)] [, COLLABoration(string) MEMbers(string asis) TItle(string) VENDor VENDORFiles(string) TOOLKITSource(string) TOOLKITVersion(string) WORKflows GIT OVERwrite]",
+    "create_official_stats_project": "syntax [anything(name=path)] [, COLLABoration(string) MEMbers(string asis) TItle(string) VENDor VENDORFiles(string) TOOLKITSource(string) TOOLKITVersion(string) WORKflows GIT OVERwrite VENDORLayout(string)]",
+    "create_research_project": "syntax [anything(name=path)] [, COLLABoration(string) MEMbers(string asis) TItle(string) VENDor VENDORFiles(string) TOOLKITSource(string) TOOLKITVersion(string) WORKflows GIT OVERwrite VENDORLayout(string)]",
     "cso_toolkit_check": "syntax [anything(name=tag)] [, noQUIet]",
     "cso_toolkit_diff": "syntax [anything(name=tag)] [, TOOLKITsource(string)]",
     "cso_toolkit_pull": "syntax [anything(name=tag)] [, DRYrun noCONFirm ALLOWdowngrade TOOLKITsource(string)]",
@@ -1004,20 +1042,21 @@
     "dw_aggregate_data": "syntax , value(string) weight(string) by(string) [method(string) noglobal popcoverage countrycoverage]",
     "dw_aggregate_data_v2": "syntax , value(string) weight(string) by(string) [method(string) countryid(string) noglobal globallabel(string asis) coveragethreshold(string) nopopcoverage nocountrycoverage totalpopulation numberaffected novalidate]",
     "dw_aggregate_groupings": "syntax , value(string) [weight(string) method(string) groupings(string asis) by(string) ref(string)]",
-    "dw_api_cached": "syntax anything(name=args id=\"api and cache_key\") [, EXT(string) ]",
-    "dw_api_fetch": "syntax anything(name=api id=\"api\") , CACHEkey(string) [ EXT(string) REFRESH URL(string) OWNERrepo(string) REF(string) PATH(string) IDvars(string) METAdata(string asis) TAKEover ]",
-    "dw_api_inventory": "syntax [anything(name=only id=\"api\")]",
+    "dw_api_cached": "syntax [anything(everything)] [, * ]",
+    "dw_api_fetch": "syntax anything(name=api id=\"api\") , [ FETCHkey(string) EXT(string) OVERWRITE URL(string) OWNERrepo(string) REF(string) PATH(string) IGNOREargs(string) FETCHEDat(string) IDvars(string) METAdata(string asis) TAKEover CACHEkey(string) REFRESH ]",
+    "dw_api_inventory": "syntax [anything(name=only id=\"api\")] [, HISTory]",
     "dw_apply_time_window": "syntax , startyear(real) endyear(real) [countrycol(string) timecol(string) by(string) exemptions(string asis) exclusions(string asis)]",
     "dw_check_deposit": "syntax anything(name=paths id=\"paths\") , LOCALroot(string) RELdir(string) [ TEAMSroot(string) Zroot(string) NOSTOP FRAME(name) ]",
-    "dw_collaboration": "syntax , [ ROOT(string) REFRESH ]",
-    "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) DIAGnose NUMericvars(string) TOP(integer 5) UNITvar(string) BASEunits(string) GROUPvar(string) LEVELnames(string) MAXLines(integer 1000) ]",
+    "dw_collaboration": "syntax , [ ROOT(string) RELOAD REFRESH ]",
+    "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-5) REPort(string) LABel(string) DIAGnose NUMericvars(string) TOP(integer 5) UNITvar(string) BASEunits(string) GROUPvar(string) LEVELnames(string) MAXLines(integer 1000) noREFResh REFSource(string) ]",
     "dw_create_sector_script": "syntax [anything(name=args)] [, BASEdir(string) PROFILEName(string) PROFILEFile(string) INPUTsubpath(string) OUTPUTsubpath(string) OVERwrite]",
+    "dw_current_user": "syntax",
     "dw_default_unicef_allowlist": "syntax [, SET ]",
-    "dw_download_files": "syntax [using/] , [ SECtor(string) VINtage(string) REPLACE(string) FRAME(name) ]",
-    "dw_download_raw": "syntax [anything(name=url id=\"address\" everything)] , [ TO(string) VINtage(string) REPLACE ]",
+    "dw_download_files": "syntax [using/] , [ SECtor(string) VINtage(string) OVERWRITE(string) FRAME(name) REPLACE(string) ]",
+    "dw_download_raw": "syntax [anything(name=url id=\"address\" everything)] , [ TO(string) VINtage(string) OVERWRITE REPLACE ]",
     "dw_fetch_inputs": "syntax , LOCALroot(string) RELdir(string) [ PATtern(string asis) NOCOPY NOGITKEEP TEAMSroot(string) Zroot(string) FRAME(name) ]",
     "dw_generate_agg_footnote": "syntax , countrycoverage(real) totalcountries(real) popcoverage(real) [startyear(string) endyear(string) exemptions(string asis) exclusions(string asis)]",
-    "dw_generate_markdown_report": "syntax anything(name=csv id=\"CSV file\") , COUNTRY(string) YEAR(string) INDICATOR(string) VALUE(string) [OUTputpath(string)]",
+    "dw_generate_markdown_report": "syntax anything(name=csv id=\"CSV file\") , COUNTRY(string) YEAR(string) INDICATOR(string) VALUE(string) [OUTputpath(string) noREFResh]",
     "dw_groupings": "syntax [, groupings(string asis) ref(string) noderive]",
     "dw_is_canonical": "syntax [anything(name=p everything)]",
     "dw_isid": "syntax anything(name=keys) [, WHERE(string)]",
@@ -1026,10 +1065,10 @@
     "dw_merge": "syntax anything(name=spec) using/",
     "dw_mkdir": "syntax , parent(string) newfolders(string)",
     "dw_nestweight": "syntax anything(name=value) , by(string) [Weight(string) NEWweight(string) only(string asis)]",
-    "dw_pop": "syntax [, YEAR(numlist integer) COUNTries(string) INDicator(string) CACHEkey(string) ]",
-    "dw_process_all_csv_files": "syntax anything(name=folder id=\"folder\") , COUNTRY(string) YEAR(string) INDICATOR(string) VALUE(string) [OUTputpath(string)]",
-    "dw_profile_create": "syntax anything(name=repo id=\"repository name\") [, TItle(string) OUTputpath(string) noDWmode ZDRIVEcheck AUTHor(string) REPLACE]",
-    "dw_profile_diff": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-8) NUMericvars(string) TOP(integer 5) REPort(string) LABel(string) ]",
+    "dw_pop": "syntax [, YEAR(numlist integer) COUNTries(string) INDicator(string) FETCHkey(string) CACHEkey(string) ]",
+    "dw_process_all_csv_files": "syntax anything(name=folder id=\"folder\") , COUNTRY(string) YEAR(string) INDICATOR(string) VALUE(string) [OUTputpath(string) noREFResh]",
+    "dw_profile_create": "syntax anything(name=repo id=\"repository name\") [, TItle(string) OUTputpath(string) noDWmode ZDRIVEcheck AUTHor(string) OVERWRITE REPLACE]",
+    "dw_profile_diff": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-5) NUMericvars(string) TOP(integer 5) REPort(string) LABel(string) ]",
     "dw_profile_review": "syntax anything(name=path id=\"profile\") [, noREQUIREDwmode REQUIREZdrive]",
     "dw_provenance_diff": "syntax , CURrent(string) [ PREVious(string) INPutskey(string) noWARN ]",
     "dw_provenance_read": "syntax anything(name=path id=\"path\") [, INPutskey(string) SAVing(string) REPLACE]",
@@ -1040,13 +1079,14 @@
     "dw_run": "syntax [, SECtor(string) DOMain(string) INDicator(string) ACTion(string) ON_error(string) PLAN(string) LOG_file(string) noLOG STRICT VERbose DEBUG]",
     "dw_run_indicators": "syntax [, VERbose DEBUG]",
     "dw_run_scope": "syntax [, VERbose DEBUG]",
-    "dw_save": "syntax , [noOVERwrite *] | syntax , FILEname(string) Path(string) IDvars(string) [ METAdata(string asis) INPuts(string asis) TItle(string asis) PROducer(string asis) SOurces(string asis) CONtact(string) VIntage(string) allow_canonical_write NOCompress NOSidecar TAKEover OVERwrite noREView ]",
+    "dw_save": "syntax , [noOVERwrite *] | syntax , FILEname(string) Path(string) IDvars(string) [ METAdata(string asis) METAFile(string) INPuts(string asis) TItle(string asis) PROducer(string asis) SOurces(string asis) CONtact(string) VIntage(string) allow_canonical_write NOCompress NOSidecar TAKEover OVERwrite FORCE noREView ]",
     "dw_set_collaboration": "syntax anything(name=model id=\"model\") [, ROOT(string) MEMbers(string) NOBASEline ]",
     "dw_stage": "syntax anything(name=path id=\"path\") [, OVERwrite]",
     "dw_test_scripts": "syntax anything(name=path id=\"path\") [, PATtern(string) noRECursive IGNOREFiles(string asis) IGNOREDirs(string asis) CUSTOMrules(string asis) ERRORonviolation CLEAR]",
     "dw_toolkit_version": "syntax",
     "dw_use": "syntax , FILEname(string) [ Path(string) AS(string) COLs(string) VERIFY_z(string) CASE(string) noFALLBACK_canonical ]",
     "dw_verbosity": "syntax [, noVERbose noDEBug] | syntax [, VERbose DEBug]",
-    "dw_verify_z": "syntax [anything(name=p everything)] [, COMPare(string)]"
+    "dw_verify_z": "syntax [anything(name=p everything)] [, COMPare(string)]",
+    "dw_warnings": "syntax [, CLEAR FROM(integer 0) ]"
   }
 }

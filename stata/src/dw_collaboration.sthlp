@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.1 13DEC2026}{...}
+{* *! version 1.1 29DEC2026}{...}
 {viewerjumpto "Syntax" "dw_collaboration##syntax"}{...}
 {viewerjumpto "Description" "dw_collaboration##description"}{...}
 {viewerjumpto "Options" "dw_collaboration##options"}{...}
@@ -16,7 +16,7 @@ single- or multi-producer.
 {title:Syntax}
 
 {p 8 17 2}
-{cmd:dw_collaboration} [ {cmd:,} {cmd:root(}{it:string}{cmd:)} {cmd:refresh} ]
+{cmd:dw_collaboration} [ {cmd:,} {cmd:root(}{it:string}{cmd:)} {cmd:reload} ]
 
 {marker description}{...}
 {title:Description}
@@ -52,10 +52,11 @@ existing sidecars) is made in one reviewed pull request. Mirrors R/Python
 
 {phang}
 {cmd:root(}{it:string}{cmd:)} -- start the search there instead of the
-working directory; implies {cmd:refresh}.{p_end}
+working directory; implies {cmd:reload}.{p_end}
 
 {phang}
-{cmd:refresh} -- resolve again instead of returning the cached model.{p_end}
+{cmd:reload} -- resolve again instead of returning the cached
+model. It was {cmd:refresh} before v0.21.0; that name stops with error 198.{p_end}
 
 {marker examples}{...}
 {title:Examples}

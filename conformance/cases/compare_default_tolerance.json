@@ -1,0 +1,23 @@
+{
+  "id": "compare_default_tolerance",
+  "title": "dw_compare without a tolerance uses 1e-5",
+  "surface": [
+    "dw_compare"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "changed": 1,
+    "changed_keys": [
+      "c"
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The differences are 0, 0.000005 and 0.00002. Stata's default was 1e-8 until v0.21.0 (#614).",
+  "gaps": {},
+  "divergences": {}
+}

@@ -77,7 +77,7 @@ assert r(size) == `len' & `len' >= 11
 _dw_files size "`T'/in/absent.csv"
 assert r(size) == .
 _dw_files mtime "`T'/in/a.csv"
-assert ustrregexm("`r(mtime)'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9][+-][0-9][0-9][0-9][0-9]$")
+assert ustrregexm("`r(mtime)'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$")
 erase "`T'/in/sub/.gitkeep"
 
 *------------------------------------------------------------------

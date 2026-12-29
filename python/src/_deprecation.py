@@ -1,4 +1,4 @@
-"""Old names of renamed functions, removed in v0.20.0 (#363).
+"""Old names of functions and arguments, removed in v0.20.0 (#363) and v0.21.0 (#307, #615).
 
 Up to v0.15.0 some functions had other names. They were renamed so that
 every exported function starts with ``dw_`` and a family of functions puts
@@ -22,11 +22,17 @@ the function to call; the module itself works as before.
 Mirror: R keeps each old name as a stub that stops with the same message,
 documented in ``?csotoolkit-defunct``. The list that consumers' updates read
 is conformance/removed_names.json; tests check that this table follows it.
+
+Arguments renamed in v0.21.0 stay as a last keyword of their function, with
+:data:`RENAMED_ARG` as the default: a call that uses one raises
+:class:`RenamedArgumentError`, whose message gives the new name.
 """
 from __future__ import annotations
 
 import types
 from typing import Any, Callable, Dict
+
+from . import _state
 
 # old name -> new name; the same table as R's ?csotoolkit-defunct (R also
 # has dw_regions -> dw_aggregate_groupings, a name Python never had)
@@ -45,10 +51,19 @@ RENAMED: Dict[str, str] = {
     "dw_review_profile": "dw_profile_review",
     "dw_read_provenance": "dw_provenance_read",
     "dw_diff_profile": "dw_profile_diff",
+    "dw_api_cached": "dw_api_fetch",
 }
 
-# The release that removed them.
+# The release that removed them, and the one that removed those not listed there.
 REMOVED_IN = "v0.20.0"
+_REMOVED_LATER = {"dw_api_cached": "v0.21.0"}
+
+# The advice for a name whose replacement is another function, not the same
+# one renamed.
+_OTHER_FUNCTION = {
+    "dw_api_cached": "call dw_api_fetch() with the same api and key: it reads the frozen copy, "
+                     "and in a reviewer session it never calls the API.",
+}
 
 
 class RemovedNameError(ImportError):
@@ -63,9 +78,49 @@ class RemovedNameError(ImportError):
 def removed_message(old: str) -> str:
     """The message for a removed old name, as R's stub words it."""
     new = RENAMED[old]
-    return (f"[cso_toolkit.{old}] {old}() was removed in {REMOVED_IN}; use {new}(), "
+    since = _REMOVED_LATER.get(old, REMOVED_IN)
+    if old in _OTHER_FUNCTION:
+        return (f"[cso_toolkit.{old}] {old}() was removed in {since}; use {new}().\n"
+                f"  Fix: {_OTHER_FUNCTION[old]}")
+    return (f"[cso_toolkit.{old}] {old}() was removed in {since}; use {new}(), "
             f"the same function under its new name.\n"
             f"  Fix: rename the call to {new}().")
+
+
+class _NotGiven:
+    """The default of an argument's old name: the call did not use it."""
+
+    def __repr__(self) -> str:
+        return "<renamed>"
+
+
+RENAMED_ARG: Any = _NotGiven()
+
+
+class RenamedArgumentError(TypeError):
+    """A call used an argument's old name; the message gives the new one."""
+
+
+def args_renamed(fn: str, renamed: Dict[str, str], given: Dict[str, Any]) -> None:
+    """Raise when a call used an argument's old name, as R's
+    ``.dw_args_renamed()``. ``renamed`` maps old names to new ones; ``given``
+    holds the values the call passed under the old names."""
+    used = [(old, new) for old, new in renamed.items() if given.get(old, RENAMED_ARG) is not RENAMED_ARG]
+    if used:
+        raise RenamedArgumentError(
+            f"[cso_toolkit.{fn}] " + " and ".join(f"`{o}` was renamed `{n}`" for o, n in used)
+            + " in v0.21.0.\n  Fix: write "
+            + " and ".join(f"`{n}=` in place of `{o}=`" for o, n in used) + ".")
+
+
+def reviewer_no_overwrite(fn: str, what: str, overwrite: Any = True) -> None:
+    """Raise when a reviewer session asks to replace data: only a producer
+    replaces it (#307, #615). As R's ``.dw_reviewer_no_overwrite()``."""
+    if overwrite and _state._get("dw_mode") == "reviewer":
+        raise PermissionError(
+            f"[cso_toolkit.{fn}] A reviewer session does not replace {what}.\n"
+            "  Reason: `overwrite` is for the producer; a reviewer works from what the producer deposited.\n"
+            "  Fix: call without `overwrite`, or ask the producer to replace it.")
 
 
 class RemovedNameModule(types.ModuleType):

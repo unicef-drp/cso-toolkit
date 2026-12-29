@@ -107,6 +107,11 @@
 #'         when those columns are present in the input).
 #' }
 #'
+#' Below the title, a header says who produced the CSV and when, in which
+#' language and with which version of the toolkit, read from the record
+#' [dw_save()] writes beside the file (`not recorded` without one); in a
+#' reviewer's session, who reviewed it and when; and the mode.
+#'
 #' Columns that are not present are skipped silently — the preamble still
 #' renders.
 #'
@@ -133,6 +138,8 @@
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @param refresh Logical. `TRUE`, the default, writes the report again;
+#'   `FALSE` keeps a report that is there, and says so.
 #'
 #' @return Invisibly, `NULL`. Side effect: writes a `.md` file.
 #'
@@ -149,7 +156,7 @@
 #' @seealso [dw_process_all_csv_files()] to loop over a folder of CSVs.
 #' @family reporting
 #' @export
-dw_generate_markdown_report <- function(csv_file_path, country_column, year_column, indicator_column, value_column, output_path = NULL, verbose = NULL, debug = NULL) {
+dw_generate_markdown_report <- function(csv_file_path, country_column, year_column, indicator_column, value_column, output_path = NULL, verbose = NULL, debug = NULL, refresh = TRUE) {
 
   .cso_require(c("dplyr", "readr", "rlang"), where = "dw_generate_markdown_report")
 
@@ -162,6 +169,16 @@ dw_generate_markdown_report <- function(csv_file_path, country_column, year_colu
       "[cso_toolkit.dw_generate_markdown_report] Input CSV not found: %s\n  Fix: confirm the path; relative paths are resolved against the current working directory (%s).",
       csv_file_path, getwd()
     ), call. = FALSE)
+  }
+
+  .dw_report_refresh_ok("dw_generate_markdown_report", refresh)
+
+  # The output file: the CSV's name, in the output folder.
+  output_file <- paste0(tools::file_path_sans_ext(basename(csv_file_path)), ".md")
+  if (!is.null(output_path)) output_file <- file.path(output_path, output_file)
+  if (!refresh && file.exists(output_file)) {
+    .dw_msg("dw_generate_markdown_report", "`refresh` is FALSE: kept the report that was there: ", output_file, v = v)
+    return(invisible(NULL))
   }
 
   # Read the CSV file (generic helper accepting an arbitrary path; dw_use
@@ -257,81 +274,57 @@ dw_generate_markdown_report <- function(csv_file_path, country_column, year_colu
     NULL
   }
 
-  # Create Markdown content
-  markdown_content <- paste0(
-    "# Descriptive Statistics Report\n\n",
-
-    "## General Preamble\n\n",
-    "- **Filename**: ", filename, "\n",
-    "- **Date and Time**: ", format(time_date, "%Y-%m-%d %H:%M:%S"), "\n",
-    "- **User**: ", user, "\n",
-    "- **Number of Observations**: ", num_observations, "\n",
-    "- **Number of Unique Country Names**: ", ifelse(is.na(num_unique_countries), "N/A", num_unique_countries), "\n",
-    "- **Number of Unique Years**: ", ifelse(is.na(num_unique_years), "N/A", num_unique_years), "\n",
-    "- **Number of Unique Indicators**: ", ifelse(is.na(num_unique_indicators), "N/A", num_unique_indicators), "\n",
-    "- **Number of Variables in the Database**: ", num_variables, "\n\n",
-
-    "## Variable Details Preamble\n\n",
-    "| Variable Name | Type | Unique Cases | Mean | SD | Min | Max |\n",
-    "|---------------|------|--------------|------|----|-----|-----|\n",
-    paste(
-      apply(variable_details, 1, function(row) paste("|", paste(row, collapse = " | "), "|")),
-      collapse = "\n"
-    ), "\n\n"
-  )
-
-  # Add summaries only if they are available
-  if (!is.null(summary_by_country)) {
-    markdown_content <- paste0(markdown_content,
-                               "## Summary by Country\n\n",
-                               "| ", country_column, " | N | Mean | SD | Min | Max |\n",
-                               "|----------------|---------|------|------|-----|-----|\n",
-                               paste(
-                                 apply(summary_by_country, 1, function(row) paste("|", paste(row, collapse = " | "), "|")),
-                                 collapse = "\n"
-                               ), "\n\n"
-    )
+  # The report, line by line: the same bytes as Python's and Stata's below
+  # the header, for the same data, but for the date and the user (#615).
+  row <- function(x) paste0("| ", paste(x, collapse = " | "), " |")
+  # Each cell by itself: a column of 1 and 2.5 prints as 1 and 2.5; a missing
+  # key is blank.
+  cells <- function(col) {
+    out <- if (is.numeric(col)) vapply(as.numeric(col), format, character(1), scientific = FALSE, digits = 15) else as.character(col)
+    ifelse(is.na(col), "", out)
   }
-
-  if (!is.null(summary_by_year)) {
-    markdown_content <- paste0(markdown_content,
-                               "## Summary by Year\n\n",
-                               "| ", year_column, " | N | Mean | SD | Min | Max |\n",
-                               "|-------------|---------|------|------|-----|-----|\n",
-                               paste(
-                                 apply(summary_by_year, 1, function(row) paste("|", paste(row, collapse = " | "), "|")),
-                                 collapse = "\n"
-                               ), "\n\n"
-    )
+  table <- function(x) {
+    # A CSV with no columns or no rows has no table, as in Python.
+    if (!nrow(x)) return(c("", ""))
+    m <- do.call(cbind, lapply(x, cells))
+    c(row(names(x)), paste0("|", strrep("---|", ncol(x))), apply(m, 1, row), "")
   }
+  or_na <- function(n) if (is.na(n)) "N/A" else n
+  lines <- c(
+    "# Descriptive Statistics Report", "",
+    .dw_report_header(csv_file_path), "",
+    "## General Preamble", "",
+    paste0("- **Filename**: ", filename),
+    paste0("- **Date and Time**: ", format(time_date, "%Y-%m-%d %H:%M:%S")),
+    paste0("- **User**: ", user),
+    paste0("- **Number of Observations**: ", num_observations),
+    paste0("- **Number of Unique Country Names**: ", or_na(num_unique_countries)),
+    paste0("- **Number of Unique Years**: ", or_na(num_unique_years)),
+    paste0("- **Number of Unique Indicators**: ", or_na(num_unique_indicators)),
+    paste0("- **Number of Variables in the Database**: ", num_variables), "",
+    "## Variable Details Preamble", "", table(variable_details),
+    if (!is.null(summary_by_country)) c("## Summary by Country", "", table(summary_by_country)),
+    if (!is.null(summary_by_year)) c("## Summary by Year", "", table(summary_by_year)),
+    if (!is.null(summary_by_indicator)) c("## Summary by Indicator", "", table(summary_by_indicator)))
 
-  if (!is.null(summary_by_indicator)) {
-    markdown_content <- paste0(markdown_content,
-                               "## Summary by Indicator\n\n",
-                               "| ", indicator_column, " | N | Mean | SD | Min | Max |\n",
-                               "|----------------|---------|------|------|-----|-----|\n",
-                               paste(
-                                 apply(summary_by_indicator, 1, function(row) paste("|", paste(row, collapse = " | "), "|")),
-                                 collapse = "\n"
-                               ), "\n"
-    )
-  }
-
-  # Generate output file name based on CSV file name
-  output_file_name <- paste0(tools::file_path_sans_ext(basename(csv_file_path)), ".md")
-
-  # Determine the full output file path
-  if (!is.null(output_path)) {
-    # Create a missing output folder, as Python does.
-    dir.create(output_path, recursive = TRUE, showWarnings = FALSE)
-    output_file <- file.path(output_path, output_file_name)
-  } else {
-    output_file <- output_file_name
-  }
-
-  # Save the markdown content to the output file
-  writeLines(markdown_content, con = output_file)
+  # Create a missing output folder, as Python does.
+  if (!is.null(output_path)) dir.create(output_path, recursive = TRUE, showWarnings = FALSE)
+  # The same bytes on every system: UTF-8, line feeds.
+  con <- file(output_file, open = "wb")
+  on.exit(close(con), add = TRUE)
+  cat(enc2utf8(paste(lines, collapse = "\n")), file = con, sep = "")
   .dw_msg("dw_generate_markdown_report", "report saved to ", output_file, v = v)
+  invisible(NULL)
+}
+
+#' Stop unless `refresh` is one `TRUE` or `FALSE`
+#' @keywords internal
+#' @noRd
+.dw_report_refresh_ok <- function(fn, refresh) {
+  if (isTRUE(refresh) || identical(refresh, FALSE)) return(invisible(TRUE))
+  stop(sprintf(paste0("[cso_toolkit.%s] `refresh` must be `TRUE` or `FALSE`.\n",
+                      "  Why: it says whether a report that exists is written again.\n",
+                      "  Fix: leave it out to write the report again, or pass `refresh = FALSE` to keep it."), fn), call. = FALSE)
 }
 
 #' Generate descriptive-statistics Markdown reports for every CSV in a folder
@@ -351,6 +344,8 @@ dw_generate_markdown_report <- function(csv_file_path, country_column, year_colu
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
+#' @param refresh Logical. `TRUE`, the default, writes the report again;
+#'   `FALSE` keeps a report that is there, and says so.
 #'
 #' @return Invisibly, `NULL`.
 #'
@@ -368,7 +363,8 @@ dw_generate_markdown_report <- function(csv_file_path, country_column, year_colu
 #' @seealso [dw_generate_markdown_report()] (single-file engine).
 #' @family reporting
 #' @export
-dw_process_all_csv_files <- function(folder_path, country_column, year_column, indicator_column, value_column, output_path = NULL, verbose = NULL, debug = NULL) {
+dw_process_all_csv_files <- function(folder_path, country_column, year_column, indicator_column, value_column, output_path = NULL, verbose = NULL, debug = NULL, refresh = TRUE) {
+  .dw_report_refresh_ok("dw_process_all_csv_files", refresh)
   # List all CSV files in the folder
   csv_files <- list.files(path = folder_path, pattern = "\\.csv$", full.names = TRUE)
 
@@ -379,7 +375,7 @@ dw_process_all_csv_files <- function(folder_path, country_column, year_column, i
 
   for (csv_file in csv_files) {
     .dw_msg("dw_process_all_csv_files", "processing ", csv_file, v = v)
-    dw_generate_markdown_report(csv_file, country_column, year_column, indicator_column, value_column, output_path, verbose = v, debug = d)
+    dw_generate_markdown_report(csv_file, country_column, year_column, indicator_column, value_column, output_path, refresh = refresh, verbose = v, debug = d)
   }
 }
 
@@ -395,12 +391,12 @@ dw_process_all_csv_files <- function(folder_path, country_column, year_column, i
 # dw_io.R or another such file was loaded first, these lines change
 # nothing. A test checks that the copies match dw_io.R.
 if (!exists(".dw_defunct", mode = "function", inherits = FALSE)) {
-	.dw_defunct <- function(old, new, fix = NULL) {
+	.dw_defunct <- function(old, new, fix = NULL, since = "v0.20.0", same = TRUE) {
 		if (is.null(fix)) fix <- sprintf("rename the call to %s().", new)
 		stop(structure(class = c("defunctError", "error", "condition"), list(
-			message = sprintf("[cso_toolkit.%s] %s() was removed in v0.20.0; use %s(), the same function under its new name.
+			message = sprintf("[cso_toolkit.%s] %s() was removed in %s; use %s()%s.
   Fix: %s",
-			                  old, old, new, fix),
+			                  old, old, since, new, if (same) ", the same function under its new name" else "", fix),
 			call = NULL)))
 	}
 }

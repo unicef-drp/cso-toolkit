@@ -1,4 +1,4 @@
-*! version 1.0 14DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_profile_create -- write a project profile do-file for a CSO pipeline.
@@ -15,26 +15,23 @@
 * $profile_<repo> (runs of - and . in <repo> become _).
 *
 *   dw_profile_create <repo> [, title() outputpath() nodwmode zdrivecheck
-*       author() replace]
+*       author() overwrite]
 *
 * dw_load_config always resolves dw_mode, so nodwmode leaves out only the
 * producer / reviewer block. An existing file stops with error 602 unless
-* replace is given. Returns r(path), the file written.
+* overwrite is given (replace before v0.21.0; it stops). Returns r(path), the file written.
 
 cap program drop dw_profile_create
 program define   dw_profile_create, rclass
     version 16
     syntax anything(name=repo id="repository name") [, TItle(string) OUTputpath(string) ///
-        noDWmode ZDRIVEcheck AUTHor(string) REPLACE]
+        noDWmode ZDRIVEcheck AUTHor(string) OVERWRITE REPLACE]
+    if "`replace'" != "" _dw_args renamed dw_profile_create replace overwrite
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
     local repo `repo'
     if `"`title'"' == "" local title `"`repo'"'
     if `"`author'"' == "" {
-        local author : env USERNAME
-        foreach v in LOGNAME USER LNAME {
-            if `"`author'"' == "" local author : env `v'
-        }
-        if `"`author'"' == "" local author `"`c(username)'"'
+        _dw_current_user author
     }
     if `"`outputpath'"' == "" local outputpath "."
     local outputpath = subinstr(`"`outputpath'"', "\", "/", .)
@@ -50,9 +47,9 @@ program define   dw_profile_create, rclass
     }
     local path `"`outputpath'/profile_`repo'.do"'
     capture confirm file `"`path'"'
-    if !_rc & "`replace'" == "" {
+    if !_rc & "`overwrite'" == "" {
         noi di as error `"{phang}[cso_toolkit.dw_profile_create] File already exists: `path'{p_end}"'
-        noi di as error "{phang}  Fix: pass replace to overwrite it, or delete the existing profile first.{p_end}"
+        noi di as error "{phang}  Fix: pass overwrite to replace it, or delete the existing profile first.{p_end}"
         error 602
     }
     local sentinel = "profile_" + ustrregexra(`"`repo'"', "[-.]+", "_")
@@ -179,7 +176,7 @@ void _dwpc_write(string scalar path, string scalar repo, string scalar title,
     L = L \ "* dw_mode above is per person; how many people may PRODUCE is a project"
     L = L \ "* property set in cso_project.yml at the repository root (no file ="
     L = L \ "* single-producer). Resolve it once per session and show it."
-    L = L \ ("dw_collaboration, root(" + b + q + "" + char(36) + "rootFolder" + q + "') refresh")
+    L = L \ ("dw_collaboration, root(" + b + q + "" + char(36) + "rootFolder" + q + "') reload")
     L = L \ ("di as text " + q + "[OK] Collaboration model: " + b + "r(model)'" + q)
     L = L \ ""
     L = L \ "* ----------------------------------------"

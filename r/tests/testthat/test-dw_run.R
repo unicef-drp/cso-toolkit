@@ -958,6 +958,16 @@ test_that("report: true writes the detailed report beside the run log, under the
 	expect_equal(normalizePath(rec$report, winslash = "/"), normalizePath(md, winslash = "/"))
 	expect_match(res$messages, "report: ", all = FALSE, fixed = TRUE)
 
+	# refresh: false keeps the report that is there; without it each run writes it again (#615)
+	writeLines("kept", md)
+	writeLines(sub("report: true,", "report: true, refresh: false,", plan, fixed = TRUE), file.path(root, "run_plan.yml"))
+	res <- run(sector = "gn")
+	expect_identical(readLines(md), "kept")
+	expect_match(res$messages, "kept: `refresh` is FALSE", all = FALSE, fixed = TRUE)
+	writeLines(plan, file.path(root, "run_plan.yml"))
+	run(sector = "gn")
+	expect_true("# Comparison report: dw_gn.csv" %in% readLines(md))
+
 	# with a run log of one's own, the reports go beside it
 	res <- run(sector = "gn", log_file = "out/run.txt")
 	expect_true(file.exists(file.path(root, "out", "compare", "gn", "dw_gn.csv_compare.md")))
@@ -1008,6 +1018,8 @@ test_that("report: true writes the detailed report beside the run log, under the
 	bad("report: true, unit_col: REF_AREA, base_units_pattern: \"(\"", "`base_units_pattern` must be one regular expression")
 	bad("report: true, unit_col: REF_AREA, level_names: [a, a]", "`level_names` must be two different names")
 	bad("report: true, unit_col: REF_AREA, max_lines: 0", "gn: compare[1]: `max_lines` must be one whole number, 1 or more")
+	bad("report: true, refresh: sometimes", "gn: compare[1]: `refresh` must be true or false")
+	bad("refresh: false", "gn: compare[1]: has settings of the report (refresh) but no `report: true`")
 	bad("report: true, columns: [x]", "gn: compare[1]: unknown key \"columns\"")
 })
 
@@ -1753,4 +1765,27 @@ test_that("in producer mode, a code whose node the register found is refused, as
 	run(indicator = "A")
 	expect_equal(ran(), c("cpd/setup", "cm/setup", "cm/A"))
 	expect_equal(readLines(dep), before)
+})
+
+test_that("a run keeps its coded warnings in its folder and counts them in the summary", {
+	skip_if_not_installed("jsonlite")
+	root <- local_project(mode = "producer")
+	assign("dw_records_dir", "work/records", envir = globalenv())
+	assign("dw_records_mirror", "off", envir = globalenv())
+	withr::local_envvar(CSO_RUN_DIR = NA)
+	raise <- function(code) sprintf('%s("%s", "dw_api_fetch", "A finding.", why = "w", fix = "f")',
+	                                "get('.dw_warn', envir = asNamespace('csotoolkit'))", code)
+	put_script(root, "gn/01.R", .step("gn/01", extra = c(raise("FETCH_NO_RECORD"), raise("FETCH_NEW"), raise("FETCH_NO_RECORD"))))
+	res <- run(sector = "gn", log_file = NULL)
+	dir <- dirname(res$value$log_file)
+	lines <- lapply(readLines(file.path(dir, "warnings.jsonl")), jsonlite::fromJSON)
+	expect_identical(vapply(lines, `[[`, "", "code"), c("FETCH_NO_RECORD", "FETCH_NEW", "FETCH_NO_RECORD"))
+	expect_match(res$messages, "Warnings with a code: FETCH_NO_RECORD 2", all = FALSE, fixed = TRUE)
+	expect_match(res$messages, "Notes with a code: FETCH_NEW 1", all = FALSE, fixed = TRUE)
+	files <- vapply(jsonlite::read_json(file.path(dir, "run.json"))$files, `[[`, "", "file")
+	expect_true("warnings.jsonl" %in% files)
+	expect_identical(Sys.getenv("CSO_RUN_DIR", unset = NA), NA_character_)
+	# the next run counts its own only
+	put_script(root, "gn/01.R", .step("gn/01"))
+	expect_false(any(grepl("with a code", run(sector = "gn", log_file = NULL)$messages, fixed = TRUE)))
 })

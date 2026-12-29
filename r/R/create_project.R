@@ -52,7 +52,7 @@
 	)
 )
 
-# tools/check.R needs these three in 00_functions/ (contract-audit, vintage).
+# tools/check.R needs these three in TOOLKIT_DIR (contract-audit, vintage).
 .CSO_VENDOR_REQUIRED <- c("dw_io.R", "cso_toolkit_sync.R", "test_scripts.R")
 
 # Exact lines of the shipped templates that the scaffolders edit. If a
@@ -60,7 +60,7 @@
 # file it did not mean to (the tests catch it first).
 .CSO_CHECKS_LINE <- '  CHECKS      = "tracked-data large-files secret-scan sidecars contract-audit vintage tests",'
 .CSO_CHECKS_UNVENDORED <- paste0(
-	"  # contract-audit and vintage need the vendored toolkit in 00_functions/:\n",
+	"  # contract-audit and vintage need the vendored toolkit (TOOLKIT_DIR):\n",
 	"  # add them back here once it is vendored (see 00_functions/README.md).\n",
 	'  CHECKS      = "tracked-data large-files secret-scan sidecars tests",')
 .CSO_OUTPUT_DIRS_LINE <- '  OUTPUT_DIRS = "",'
@@ -72,6 +72,13 @@
 .CSO_SOURCE_DIRS <- 'SOURCE_DIRS <- c("R")'
 .CSO_MEMBERS_EXAMPLE <- "# members:\n#   - jdoe\n#   - kbarnes\n"
 .CSO_DEPOSIT_BLOCK <- "{{deposit_block}}\n"
+# The templates have one folder per language; vendor_layout = "flat" edits
+# these three lines (#454).
+.CSO_LAYOUT_LINES <- list(
+	check = c('  TOOLKIT_DIR = "00_functions/R",', '  TOOLKIT_DIR = "00_functions",'),
+	tests = c('TOOLKIT_DIR <- "00_functions/R" #', 'TOOLKIT_DIR <- "00_functions"   #'),
+	profile = c('dwFunct <- file.path(rootFolder, "00_functions/R")   #',
+	            'dwFunct <- file.path(rootFolder, "00_functions")     #'))
 
 # The git and release-tag helpers (.cso_bytes(), .cso_toolkit_source(),
 # .cso_git_out(), .cso_resolve_tag(), .cso_git_blob(), .cso_user()) live in
@@ -121,7 +128,14 @@
 #' @keywords internal
 #' @noRd
 .cso_project_files <- function(kind, project_name, title, collaboration, members,
-                               vendored, tpl, workflows, fn) {
+                               vendored, tpl, workflows, vendor_layout, fn) {
+	flat <- identical(vendor_layout, "flat")
+	vdir <- if (flat) "00_functions" else "00_functions/R"
+	# The one line of a template that names the vendored folder.
+	layout_line <- function(data, which, what) {
+		l <- .CSO_LAYOUT_LINES[[which]]
+		.cso_edit(data, l[1], l[if (flat) 2 else 1], what, fn)
+	}
 	vendor_files <- names(vendored$files)
 	k <- .CSO_PROJECT_KINDS[[kind]]
 	today <- format(Sys.Date(), "%Y-%m-%d")
@@ -144,6 +158,7 @@
 	prof <- .cso_edit(.cso_bytes(file.path(tpl, "profile", "profile.R")), .CSO_DEPOSIT_BLOCK,
 	                  if (isTRUE(k$deposit)) rawToChar(.cso_bytes(file.path(tpl, "profile", "deposit.R"))) else "",
 	                  "profile/profile.R", fn)
+	prof <- layout_line(prof, "profile", "profile/profile.R")
 	files[[paste0("profile_", project_name, ".R")]] <- .cso_fill(prof, vars)
 
 	files[[".gitignore"]] <- .cso_bytes(file.path(tpl, "gitignore", k$gitignore))
@@ -182,11 +197,12 @@
 	if (!length(vendor_files)) {
 		chk <- .cso_edit(chk, .CSO_CHECKS_LINE, .CSO_CHECKS_UNVENDORED, "tools/check.R", fn)
 	}
-	files[["tools/check.R"]] <- chk
+	files[["tools/check.R"]] <- layout_line(chk, "check", "tools/check.R")
 
-	files[["tests/testthat.R"]] <- .cso_edit(
+	files[["tests/testthat.R"]] <- layout_line(.cso_edit(
 		.cso_bytes(file.path(tpl, "testthat", "tests", "testthat.R")),
-		.CSO_SOURCE_DIRS, k$source_dirs, "testthat/tests/testthat.R", fn)
+		.CSO_SOURCE_DIRS, k$source_dirs, "testthat/tests/testthat.R", fn),
+		"tests", "testthat/tests/testthat.R")
 	files[["tests/testthat/helper-project.R"]] <-
 		.cso_bytes(file.path(tpl, "testthat", "tests", "testthat", "helper-project.R"))
 
@@ -214,7 +230,7 @@
 
 	if (length(vendor_files)) {
 		for (f in vendor_files) {
-			files[[file.path("00_functions", f)]] <- vendored$files[[f]]
+			files[[file.path(vdir, f)]] <- vendored$files[[f]]
 		}
 		manifest <- c(
 			"# .toolkit_manifest.yml -- the cso-toolkit vintage this repository vendors.",
@@ -227,13 +243,13 @@
 			sprintf('pulled_by: "%s"', .cso_user()),
 			sprintf('# target_version: "%s"   # optional: warn when pulled_version is behind', vendored$tag),
 			"",
-			"# Files vendored from cso-toolkit/r/R/ at pulled_version into 00_functions/",
+			sprintf("# Files vendored from cso-toolkit/r/R/ at pulled_version into %s/", vdir),
 			"vendored:",
 			paste0("  - ", vendor_files),
 			"",
 			"# Vendored files edited locally (cso_toolkit_pull() skips them).",
 			"local_edits: []")
-		files[["00_functions/.toolkit_manifest.yml"]] <- charToRaw(paste0(paste(manifest, collapse = "\n"), "\n"))
+		files[[file.path(vdir, ".toolkit_manifest.yml")]] <- charToRaw(paste0(paste(manifest, collapse = "\n"), "\n"))
 	}
 	files[sort(names(files), method = "radix")]
 }
@@ -243,10 +259,16 @@
 #' @noRd
 .cso_create_project <- function(kind, path, collaboration, members, title, vendor,
                                 toolkit_source, toolkit_version, workflows, git,
-                                overwrite, verbose, debug) {
+                                overwrite, verbose, debug, vendor_layout) {
 	k <- .CSO_PROJECT_KINDS[[kind]]
 	fn <- k$fn
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
+	if (!(is.character(vendor_layout) && length(vendor_layout) == 1 &&
+	      vendor_layout %in% c("language", "flat"))) {
+		stop(sprintf(
+			"[cso_toolkit.%s] `vendor_layout` must be \"language\" or \"flat\".\n Fix: \"language\" (the default) puts the R helpers in 00_functions/R/, so that Python and Stata copies can have their own folders beside it; \"flat\" puts them in 00_functions/.",
+			fn), call. = FALSE)
+	}
 
 	if (!(is.character(path) && length(path) == 1 && nzchar(path))) {
 		stop(sprintf("[cso_toolkit.%s] `path` must be one folder path.\n Fix: pass the folder of the new repository, e.g. \"C:/GitHub/my-paper\".", fn),
@@ -312,7 +334,7 @@
 	        if (!is.null(vendored$tag)) paste0(" at ", vendored$tag, " (", vendored$sha, ")"), d = d)
 
 	files <- .cso_project_files(kind, project_name, title, collaboration, members,
-	                            vendored, tpl, workflows, fn)
+	                            vendored, tpl, workflows, vendor_layout, fn)
 
 	# Decide every file before writing any: never a half-written project.
 	targets <- file.path(path, names(files))
@@ -357,7 +379,8 @@
 	.dw_msg(fn, "check records: run `sh tools/check --record` before each push; on GitHub require the ",
 	        "status `check-record` and up-to-date branches for develop and main (handbook chapter 'Checks and CI')", v = v)
 	.dw_msg(fn, "next: README.md > Quick start", if (!length(vendor_files))
-		"; vendor the toolkit into 00_functions/ (00_functions/README.md)", v = v)
+		sprintf("; vendor the toolkit into 00_functions/%s (00_functions/README.md)",
+		        if (vendor_layout == "flat") "" else "R/"), v = v)
 	invisible(out)
 }
 
@@ -408,7 +431,7 @@
 #' .githooks/pre-push       requires a check record before every push
 #' cso_project.yml          collaboration model (committed)
 #' README.md, CONTRIBUTING.md
-#' 00_functions/README.md   (+ helpers and .toolkit_manifest.yml if vendored)
+#' 00_functions/README.md   (+ R/: helpers, .toolkit_manifest.yml if vendored)
 #' R/README.md              numbered analysis scripts; R/functions/ for tests
 #' data/README.md, data/input_manifest.csv, data/provenance/README.md
 #' output/README.md         tables and figures, with sidecars
@@ -433,7 +456,7 @@
 #' it reads the user's block of `~/.config/user_config.yml` (top-level keys
 #' as a fallback), resolves `dw_mode` as `dw_mode_by_project[[<project>]]`
 #' then `dw_mode` and stops, showing the YAML to add, when neither is set;
-#' sources the vendored helpers from `00_functions/` (`zzz.R` first); never
+#' sources the vendored helpers from `00_functions/R/` (`zzz.R` first); never
 #' installs packages; and sets the sentinel `profile_<project> <- TRUE`.
 #' [dw_profile_review()] passes it. The official-statistics profile also
 #' derives the deposit paths from `dw_mode` and checks the Z: mirror.
@@ -451,7 +474,7 @@
 #' @param vendor `FALSE` (default), `TRUE`, or a character vector of file
 #'   names. `TRUE` copies the default helper set, as it is at the release
 #'   tag `toolkit_version`, from a cso-toolkit clone's `r/R/` into
-#'   `00_functions/` and writes `00_functions/.toolkit_manifest.yml`
+#'   `00_functions/R/` and writes `00_functions/R/.toolkit_manifest.yml`
 #'   (`pulled_version` = the tag, `pulled_commit` = the commit it points
 #'   to). Helpers of the default set that the tag does not have yet are
 #'   skipped and named in a message. A character vector names the files,
@@ -490,6 +513,12 @@
 #' @param debug Logical or `NULL`. Show internal troubleshooting detail.
 #'   `NULL` (default) inherits `getOption("dw.debug", FALSE)`; implies
 #'   `verbose`. See [dw_verbosity()].
+#' @param vendor_layout `"language"` (default) or `"flat"`. `"language"`:
+#'   one folder per language, the R helpers and their manifest in
+#'   `00_functions/R/`, with room for `python/` and `stata/` beside it.
+#'   `"flat"`: in `00_functions/` itself, the only layout before v0.21.0.
+#'   The profile (`dwFunct`), `tools/check.R` and `tests/testthat.R`
+#'   (`TOOLKIT_DIR`) name the same folder, vendored or not.
 #'
 #' @return Invisibly, a data frame with one row per file: `path` (relative
 #'   to `path`) and `status` (`"written"`, `"overwritten"` or
@@ -527,11 +556,11 @@ create_research_project <- function(path, collaboration, members = NULL,
                                     toolkit_source = NULL, toolkit_version = NULL,
                                     workflows = FALSE, git = FALSE,
                                     overwrite = FALSE, verbose = NULL,
-                                    debug = NULL) {
+                                    debug = NULL, vendor_layout = "language") {
 	if (missing(collaboration)) collaboration <- NULL
 	.cso_create_project("research", path, collaboration, members, title, vendor,
 	                    toolkit_source, toolkit_version, workflows, git, overwrite,
-	                    verbose, debug)
+	                    verbose, debug, vendor_layout)
 }
 
 #' Create a new official-statistics repository (production pipeline)
@@ -561,7 +590,7 @@ create_research_project <- function(path, collaboration, members = NULL,
 #' README.md, CONTRIBUTING.md
 #' _config_template/user_config.yml   placeholder per-person configuration
 #' 00_documentation/README.md
-#' 00_functions/README.md    (+ helpers and .toolkit_manifest.yml if vendored)
+#' 00_functions/README.md    (+ R/: helpers, .toolkit_manifest.yml if vendored)
 #' 01_dw_prep/README.md      the stages: what each holds, what reaches git
 #' 01_dw_prep/010_metadata/README.md   reference metadata, committed
 #' 01_dw_prep/011_rawdata/README.md    local raw inputs: ignored, sidecars kept
@@ -612,9 +641,9 @@ create_official_stats_project <- function(path, collaboration, members = NULL,
                                           toolkit_version = NULL,
                                           workflows = FALSE, git = FALSE,
                                           overwrite = FALSE, verbose = NULL,
-                                          debug = NULL) {
+                                          debug = NULL, vendor_layout = "language") {
 	if (missing(collaboration)) collaboration <- NULL
 	.cso_create_project("official-stats", path, collaboration, members, title, vendor,
 	                    toolkit_source, toolkit_version, workflows, git, overwrite,
-	                    verbose, debug)
+	                    verbose, debug, vendor_layout)
 }

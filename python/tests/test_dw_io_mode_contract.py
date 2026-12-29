@@ -144,10 +144,45 @@ def test_overwrite_gate_refuses_when_any_copy_exists_and_touches_none(producer_r
     assert not primary.exists()
     assert teams.read_bytes() == before[1]
 
-    # overwrite=True replaces every copy.
-    m.dw_save(second, str(primary), isid=["REF_AREA"], overwrite=True)
+    # overwrite=True alone stops too: nobody can answer a prompt here (#614).
+    with pytest.raises(FileExistsError) as err:
+        m.dw_save(second, str(primary), isid=["REF_AREA"], overwrite=True)
+    msg = _envelope(err.value)
+    assert "non-interactively" in msg and "force=True" in msg and "wrk-canon" in msg
+    assert not primary.exists() and teams.read_bytes() == before[1]
+
+    # overwrite=True and force=True replace every copy.
+    m.dw_save(second, str(primary), isid=["REF_AREA"], overwrite=True, force=True)
     for p in (primary, teams, z):
         assert pd.read_csv(p)["REF_AREA"].tolist() == ["BFA"], p
+
+
+@pytest.mark.parametrize("answer, replaced", [("y", True), (" YES ", True), ("", False), ("n", False)])
+def test_an_interactive_producer_is_asked(producer_roots, monkeypatch, answer, replaced):
+    p = producer_roots["wrk-local"] / "sec" / "x.csv"
+    m.dw_save(pd.DataFrame({"a": [1]}), str(p))
+    monkeypatch.setattr(m.dw_io, "_interactive", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt="": answer)
+    if replaced:
+        m.dw_save(pd.DataFrame({"a": [2]}), str(p), overwrite=True)
+    else:
+        with pytest.raises(FileExistsError, match="declined at the prompt"):
+            m.dw_save(pd.DataFrame({"a": [2]}), str(p), overwrite=True)
+    assert pd.read_csv(p)["a"].tolist() == [2 if replaced else 1]
+
+
+def test_a_prompt_nobody_can_answer_stops(producer_roots, monkeypatch):
+    p = producer_roots["wrk-local"] / "sec" / "x.csv"
+    m.dw_save(pd.DataFrame({"a": [1]}), str(p))
+
+    def no_stdin(prompt=""):
+        raise EOFError
+
+    monkeypatch.setattr(m.dw_io, "_interactive", lambda: True)
+    monkeypatch.setattr("builtins.input", no_stdin)
+    with pytest.raises(FileExistsError, match="non-interactively"):
+        m.dw_save(pd.DataFrame({"a": [2]}), str(p), overwrite=True)
+    assert pd.read_csv(p)["a"].tolist() == [1]
 
 
 def test_reviewer_resave_replaces_the_sandbox_file_by_default(tmp_path):

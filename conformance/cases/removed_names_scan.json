@@ -15,7 +15,7 @@
   "gaps": {
     "stata": {
       "issue": "#363",
-      "reason": "The scan reads R and Python code: the removed names were R and Python functions, and Stata never had them."
+      "reason": "The scan reads R and Python code. The one command removed from Stata, dw_api_cached, stays as a stub that stops and names dw_api_fetch."
     }
   },
   "input": {

@@ -26,7 +26,7 @@ git <- function(...) system2("git", c("-C", project, "-c", "user.name=example",
                                       "-c", "core.autocrlf=false", ...))
 git("add", "-A")
 git("commit", "--quiet", "-m", shQuote("Start the project"))
-dwFunct <- file.path(project, "00_functions")
+dwFunct <- file.path(project, "00_functions/R")
 # Updating the vendored copy is a producer's decision: what a producer's
 # profile sets
 dw_mode <- "producer"

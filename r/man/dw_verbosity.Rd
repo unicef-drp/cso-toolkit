@@ -36,6 +36,7 @@ dw_verbosity(verbose = old$verbose, debug = old$debug)
 Other io: 
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
+\code{\link{dw_current_user}()},
 \code{\link{dw_default_unicef_allowlist}()},
 \code{\link{dw_download_files}()},
 \code{\link{dw_download_raw}()},
@@ -56,6 +57,7 @@ Other io:
 \code{\link{dw_stage}()},
 \code{\link{dw_toolkit_version}()},
 \code{\link{dw_use}()},
-\code{\link{dw_verify_z}()}
+\code{\link{dw_verify_z}()},
+\code{\link{dw_warnings}()}
 }
 \concept{io}

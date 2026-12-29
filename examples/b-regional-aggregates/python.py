@@ -1,13 +1,13 @@
 """Use case B: regional and global aggregates.
 
 From national values to regional and world aggregates: the latest value
-per country inside a time window, population weights from the cached
+per country inside a time window, population weights from the frozen
 World Bank series, the regions from the pinned grouping release, the
 weighted means with their coverage, the footnote that goes with them, and
 the saved result. The same aggregates come from dw_aggregate_groupings()
 in one call, which the script checks.
 
-The release, the population cache and the national values are made-up
+The release, the frozen population and the national values are made-up
 files from conformance/fixtures/use_cases/, set up in a temporary folder,
 so the script runs offline anywhere. Run it from the repository root, with
 the package installed:
@@ -31,20 +31,22 @@ from cso_toolkit import (_state, dw_aggregate_data, dw_aggregate_data_v2, dw_app
 fixtures = Path(os.environ.get("CSO_FIXTURES", "conformance/fixtures")) / "use_cases"
 
 # 1. The session: a producer, quiet, offline, with every root in a temporary
-#    folder; the population cache and a frozen grouping release are put there
+#    folder; the frozen population and a frozen grouping release are put
+#    there, each with the record of what it holds
 dw_verbosity(verbose=False)
 root = Path(tempfile.mkdtemp(prefix="use_case_b_"))
 (root / "raw" / "_apis" / "wb").mkdir(parents=True)
-shutil.copy(fixtures / "population.csv",
-            root / "raw" / "_apis" / "wb" / "wb_population_sp_pop_totl.csv")
+population = root / "raw" / "_apis" / "wb" / "wb_population_sp_pop_totl.csv"
+shutil.copy(fixtures / "population.csv", population)
 
 ref = "a" * 40  # the release's commit; a real one is a git hash
 release = (root / "frozen" / "raw.githubusercontent.com" / "unicef-drp"
            / "Country-and-Region-Metadata-API-DB" / ref / "country_region.csv")
 release.parent.mkdir(parents=True)
 shutil.copy(fixtures / "groupings_release.csv", release)
-sha = hashlib.sha256(release.read_bytes()).hexdigest()
-Path(str(release) + ".provenance.json").write_text(json.dumps({"sha256": sha}))
+for f in (population, release):
+    sha = hashlib.sha256(f.read_bytes()).hexdigest()
+    Path(str(f) + ".provenance.json").write_text(json.dumps({"sha256": sha}))
 _state.configure(
     teamsRawData=str(root / "raw"), teamsRawDataCanonical=str(root / "raw"),
     teamsWrkData=str(root / "wrk"), teamsWrkDataCanonical=str(root / "wrk"),
@@ -79,7 +81,7 @@ agg = dw_aggregate_data_v2(frame, value="OBS_VALUE", weight="population", by=["r
 first = dw_aggregate_data(frame, value="OBS_VALUE", weight="population", by=["region"],
                        method="weighted_mean")
 
-# 6. The same regional means in one call, from the release and the cached
+# 6. The same regional means in one call, from the release and the frozen
 #    population
 one_call = dw_aggregate_groupings(latest, value="OBS_VALUE", groupings="MY_REGIONS")
 

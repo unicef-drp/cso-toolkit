@@ -85,7 +85,10 @@
   "dw_provenance.R" = quote(dw_provenance_read(file.path(W, "obs.csv"), verbose = FALSE)),
   "dw_publish.R" = quote(dw_publish(path = file.path(W, "obs.csv"), indicator = "X", vintage = "2025",
                                     sector = "tst", dry_run = TRUE, verbose = FALSE)),
-  "dw_require_no_api.R" = quote(dw_require_no_api(context = "a test")),
+  "dw_require_no_api.R" = quote({
+    dw_apis_allowed <<- TRUE
+    dw_require_no_api(context = "a test")
+  }),
   # A reviewer's sandbox beside the deposit, the same file in each: the
   # check finds the deposited file the same and writes the review file.
   "dw_review.R" = quote({

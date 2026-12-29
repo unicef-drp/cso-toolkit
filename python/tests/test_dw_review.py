@@ -51,7 +51,8 @@ class Project:
         mode, name = _state.dw_mode, os.environ.get("USERNAME")
         _state.dw_mode, os.environ["USERNAME"] = "producer", user
         try:
-            m.dw_save(x, str(tmp), isid=isid, overwrite=True, allow_canonical_write=True)
+            m.dw_save(x, str(tmp), isid=isid, overwrite=True, force=True,
+                      allow_canonical_write=True)
         finally:
             _state.dw_mode = mode
             os.environ["USERNAME"] = name

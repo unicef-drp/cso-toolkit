@@ -502,7 +502,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>Most toolkit errors are <em>deliberate stops that protect reproducibility</em>, not bugs. A reviewer-mode write refusal, an <code>isid</code> failure, or a “cache missing” stop is the contract doing its job. The fix is almost never “make the toolkit stop complaining” — it is “satisfy the contract.”</p>
+<p>Most toolkit errors are <em>deliberate stops that protect reproducibility</em>, not bugs. A reviewer-mode write refusal, an <code>isid</code> failure, or a “no frozen copy” stop is the contract doing its job. The fix is almost never “make the toolkit stop complaining” — it is “satisfy the contract.”</p>
 </div>
 </div>
 </div>
@@ -539,7 +539,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>API failure / blocked</td>
 <td><code>[cso_toolkit.dw_api]</code></td>
-<td>Reviewer-mode lockout with no cache, or a live HTTP failure (timeout, connection, non-2xx status).</td>
+<td>Reviewer-mode lockout with no frozen copy, or a live HTTP failure (timeout, connection, non-2xx status).</td>
 <td>External-API contract</td>
 </tr>
 <tr class="even">
@@ -571,7 +571,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
        point there in reviewer mode), OR
     2. If this is a deliberate Database Manager bootstrap, pass
        `allow_canonical_write = TRUE`.</code></pre>
-<p>The Z: branch of this check arrived in v0.4.0 (issue #14); v0.3.0 refused only Teams-canonical writes. The fix is to point the write at your sandbox — in reviewer mode the profile’s <code>teamsWrkData</code> should already resolve there, so the artefact lands outside the deposit. The escape hatch exists for one case only: you genuinely are the Database Manager seeding a one-time cache into the canonical store. Then pass the explicit flag:</p>
+<p>The Z: branch of this check arrived in v0.4.0 (issue #14); v0.3.0 refused only Teams-canonical writes. The fix is to point the write at your sandbox — in reviewer mode the profile’s <code>teamsWrkData</code> should already resolve there, so the artefact lands outside the deposit. The escape hatch exists for one case only: you genuinely are the Database Manager seeding a one-time file into the canonical store. Then pass the explicit flag:</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-1-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-1" role="tab" aria-controls="tabset-1-1" aria-selected="true" href="" aria-current="page">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-1-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-2" role="tab" aria-controls="tabset-1-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-1-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-3" role="tab" aria-controls="tabset-1-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
@@ -606,24 +606,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="reviewer-reaching-a-live-api" class="level3" data-number="C.2.3">
 <h3 data-number="C.2.3" class="anchored" data-anchor-id="reviewer-reaching-a-live-api"><span class="header-section-number">C.2.3</span> Reviewer reaching a live API</h3>
-<p>The external-API wrapper carries the same lock. When <code>dw_apis_allowed</code> is false and the requested cache is absent, <code>dw_api_fetch()</code> stops. In Python it raises a <code>PermissionError</code> with the full envelope:</p>
+<p>The external-API wrapper carries the same lock. When the session is not a producer’s, or <code>dw_apis_allowed</code> is not true, and there is no frozen copy, <code>dw_api_fetch()</code> stops. In Python it raises a <code>PermissionError</code> with the full envelope:</p>
 <pre class="text"><code>[cso_toolkit.dw_api] Reviewer mode forbids live API calls.
-  Call:   dw_api_fetch('sdmx_codelist', cache_key='sdmx_codelist_UNICEF_CL_RESIDENCE_1_0')
-  Reason: cache missing at /data/raw-canonical/_apis/sdmx_codelist/sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv
+  Call:   dw_api_fetch('sdmx_codelist', fetch_key='sdmx_codelist_UNICEF_CL_RESIDENCE_1_0')
+  Reason: no frozen copy at /data/raw-canonical/_apis/sdmx_codelist/sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv
   Fix:
-    1. The expected workflow is that a Database Manager has already populated
-       the cache under teamsRawDataCanonical/_apis/. Verify the cache file exists at the path above.
+    1. The expected workflow is that a Database Manager has already frozen the
+       answer under teamsRawDataCanonical/_apis/. Verify the file exists at the path above.
     2. If you ARE the producer, switch modes:
        from cso_toolkit import _state
        _state.configure(dw_mode="producer", dw_apis_allowed=True)</code></pre>
-<p>The fix for a reviewer is to confirm the producer has deposited the cache — most often, nobody populated it. The cross-language way to assert the mode you expect appears in the external-API contract chapter; do it once at profile-load time, never per call.</p>
+<p>The fix for a reviewer is to confirm the producer has deposited the frozen copy — most often, nobody has fetched it yet. The cross-language way to assert the mode you expect appears in the external-API contract chapter; do it once at profile-load time, never per call.</p>
 <div class="callout callout-style-simple callout-warning">
 <div class="callout-body d-flex">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>The <code>Fix:</code> block here is genuinely the <em>expected</em> remedy for a reviewer: <strong>verify the cache exists</strong>, not “switch to producer.” Switching modes is the producer’s path. A reviewer who flips <code>dw_apis_allowed = TRUE</code> to make this stop go away has silently left the reproducibility floor.</p>
+<p>The <code>Fix:</code> block here is genuinely the <em>expected</em> remedy for a reviewer: <strong>verify the frozen copy exists</strong>, not “switch to producer.” Switching modes is the producer’s path. A reviewer who flips <code>dw_apis_allowed = TRUE</code> to make this stop go away has silently left the reproducibility floor.</p>
 </div>
 </div>
 </div>
@@ -638,7 +638,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <i class="callout-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>Stata’s <code>dw_api_fetch</code> fetches only <code>csv</code> and <code>github_raw</code> itself. For any other source, a producer session stops with error 198 and <code>[cso_toolkit.dw_api_fetch] Stata fetches from csv and github_raw only</code>; the fix is to fetch with R or Python, then read the cache in Stata. See the coverage matrix appendix.</p>
+<p>Stata’s <code>dw_api_fetch</code> fetches only <code>csv</code> and <code>github_raw</code> itself. For any other source, a producer session stops with error 198 and <code>[cso_toolkit.dw_api_fetch] Stata fetches from csv and github_raw only</code>; the fix is to fetch with R or Python, then read the frozen copy in Stata. See the coverage matrix appendix.</p>
 </div>
 </div>
 </div>
@@ -650,12 +650,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <pre class="text"><code>[cso_toolkit.dw_save] Unsupported file extension '&lt;ext&gt;' (path: &lt;path&gt;).
   Supported extensions: csv, tsv, txt, xlsx, rds, RData, rda, dta, parquet, json, yml, yaml
   Fix: rename the output so it has one of the supported extensions.</code></pre>
-<p>In Python the list reads <code>csv, tsv, txt, xlsx, pkl, dta, parquet, json, yml, yaml</code>, and <code>dw_save</code>’s fix adds “or extend dw_save’s dispatch table.”</p>
+<p>In Python the list reads <code>csv, tsv, txt, xlsx, pkl, dta, parquet, json, yml, yaml</code>, and <code>dw_save</code>’s fix adds “or extend dw_save’s dispatch table.” The lists of <code>dw_use()</code> also hold <code>xlsm</code>, which is read and not written: <code>dw_save()</code> stops with “A workbook with macros (.xlsm) is not written”.</p>
 <p>The real gap, though, is <strong>coverage asymmetry across siblings</strong> (see the coverage matrix appendix). The format you can write in R is not always the format you can write in Stata or Python:</p>
 <ul>
 <li><strong>Stata <code>dw_save</code> never raises the unsupported-extension envelope.</strong> It writes <code>.csv</code>, <code>.tsv</code>, <code>.csv.gz</code> and <code>.tsv.gz</code> by the extension and saves any other name as a <code>.dta</code>, adding <code>.dta</code> when it is missing (<code>out.parquet</code> becomes <code>out.parquet.dta</code>). Pipelines that need Parquet or RDS produce them in R or Python.</li>
-<li><strong>Stata <code>dw_use</code> stops with error 198</strong> and <code>[cso_toolkit.dw_use] Unsupported file extension</code> for anything but <code>.dta</code>, <code>.csv</code>, <code>.tsv</code>, <code>.csv.gz</code>, <code>.tsv.gz</code> and <code>.xlsx</code>; route Parquet, RDS and RData reads through R or Python.</li>
-<li><strong>A name that exists in R but not in Stata</strong> (<code>dw_run</code>, for example) fails as an <em>unknown command</em>, not as a toolkit envelope — so a “command not found” from Stata is itself a coverage signal, not a bug.</li>
+<li><strong>Stata <code>dw_use</code> stops with error 198</strong> and <code>[cso_toolkit.dw_use] Unsupported file extension</code> for anything but <code>.dta</code>, <code>.csv</code>, <code>.tsv</code>, <code>.csv.gz</code>, <code>.tsv.gz</code>, <code>.xlsx</code> and <code>.xlsm</code>; route Parquet, RDS and RData reads through R or Python.</li>
+<li><strong>A name that exists in R but not in Stata</strong> (<code>dw_log_compare</code>, for example) fails as an <em>unknown command</em>, not as a toolkit envelope — so a “command not found” from Stata is itself a coverage signal, not a bug.</li>
 <li><strong><code>dw_fetch_inputs</code>, <code>dw_check_deposit</code> and <code>dw_stage</code></strong> raise the same envelopes in each language. Python raises <code>FileNotFoundError</code> (no deposit reachable, no input anywhere), <code>ValueError</code> (a path outside <code>local_root</code>, a failed check, Teams and Z: disagreeing), and <code>OSError</code> (a copy that cannot be verified). Stata stops with error 601, 198, 459 and 693 for the same cases.</li>
 <li><strong><code>dw_provenance_read</code> and <code>dw_provenance_diff</code></strong> stop on an invalid sidecar and, for <code>dw_provenance_diff</code>, on a current output without one; <code>output_changed</code> warns. Python raises <code>FileNotFoundError</code> (no current sidecar) and <code>ValueError</code> (an invalid sidecar), with a <code>UserWarning</code> for <code>output_changed</code>. Stata stops with error 601 (no current sidecar) or 610 (an invalid sidecar), with the same envelopes, and prints the <code>output_changed</code> warning unless <code>nowarn</code>.</li>
 <li><strong><code>.RData</code> / <code>.rda</code> writes skip the provenance sidecar</strong> — not an error, but expect it: the write succeeds silently, with no <code>.provenance.json</code> companion.</li>
@@ -665,8 +665,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="api-failure-blocked" class="level2" data-number="C.4">
 <h2 data-number="C.4" class="anchored" data-anchor-id="api-failure-blocked"><span class="header-section-number">C.4</span> 3. API failure / blocked</h2>
 <p>Two distinct failure modes wear the <code>[cso_toolkit.dw_api]</code> prefix; separate them when debugging.</p>
-<p><strong>Blocked (policy):</strong> the reviewer-mode lockout from category 1. The network was never attempted; the toolkit refused on principle. The <code>Reason</code> line will say <code>cache missing</code>.</p>
-<p><strong>Failed (transport):</strong> a live call was attempted (you are in producer mode, the cache absent or <code>refresh = TRUE</code>) and the upstream HTTP call itself failed. In Python, the fetchers that make their own requests (<code>uis</code>, <code>sdmx_codelist</code>, <code>unsd_sdg</code>, <code>github_raw</code>, <code>http</code>, <code>json_get</code>, <code>csv</code>) route through one internal HTTP layer (<code>_http_call</code>). It translates timeouts, connection errors and non-2xx statuses into the same three-part envelope, annotated with the method, URL, status code, a truncated body snippet and a fix hint:</p>
+<p><strong>Blocked (policy):</strong> the reviewer-mode lockout from category 1. The network was never attempted; the toolkit refused on principle. The <code>Reason</code> line will say <code>no frozen copy</code>. <code>overwrite = TRUE</code> in a reviewer session stops with its own message: <code>A reviewer session does not replace a frozen fetch.</code></p>
+<p><strong>Failed (transport):</strong> a live call was attempted (you are in producer mode, with no frozen copy or with <code>overwrite = TRUE</code>) and the upstream HTTP call itself failed. In Python, the fetchers that make their own requests (<code>uis</code>, <code>sdmx_codelist</code>, <code>unsd_sdg</code>, <code>github_raw</code>, <code>http</code>, <code>json_get</code>, <code>csv</code>) route through one internal HTTP layer (<code>_http_call</code>). It translates timeouts, connection errors and non-2xx statuses into the same three-part envelope, annotated with the method, URL, status code, a truncated body snippet and a fix hint:</p>
 <pre class="text"><code>[cso_toolkit.dw_api] HTTP GET &lt;url&gt; returned status 403.
   Body (truncated): '...'
   Fix: check the API's docs for that status code; common causes are bad
@@ -679,11 +679,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="callout-body-container">
 <p>R’s HTTP helper gives the same three messages, with the same prefix, method and URL, for the same fetchers, so the prefix <code>[cso_toolkit.dw_api] HTTP</code> can be matched in both languages. R raises plain errors where Python raises <code>TimeoutError</code>, <code>ConnectionError</code> and <code>RuntimeError</code>; it prints the body snippet without quotes; its timeout fix names <code>config = httr::timeout(600)</code> where Python’s names <code>timeout=600</code>; and its 404 cause reads “a wrong path or cache_key”.</p>
-<p>The <code>sdmx</code>, <code>ilo</code>, <code>wb</code> and <code>wb_indicators</code> fetchers call client packages (<code>rsdmx</code> and <code>wbstats</code> in R, <code>sdmx1</code> and <code>wbgapi</code> in Python) that make their own requests. Their transport errors are those packages’ messages, without the prefix.</p>
+<p>The <code>sdmx</code>, <code>ilo</code> and <code>wb</code> fetchers call client packages (<code>rsdmx</code> and <code>wbstats</code> in R, <code>sdmx1</code> and <code>wbgapi</code> in Python) that make their own requests. Their transport errors are those packages’ messages, without the prefix.</p>
 </div>
 </div>
 </div>
-<p>Which path you are on depends on your role and the cache state:</p>
+<p>Which path you are on depends on your role and on whether there is a frozen copy:</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -700,38 +700,38 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>Producer</td>
-<td>cache present, <code>refresh = FALSE</code></td>
-<td>reads cache</td>
+<td>frozen copy present, <code>overwrite = FALSE</code></td>
+<td>reads the frozen copy</td>
 </tr>
 <tr class="even">
 <td>Producer</td>
-<td>cache missing OR <code>refresh = TRUE</code></td>
-<td>hits live API, writes cache, returns</td>
+<td>no frozen copy, or <code>overwrite = TRUE</code></td>
+<td>hits live API, freezes the answer, returns</td>
 </tr>
 <tr class="odd">
 <td>Reviewer</td>
-<td>cache present</td>
-<td>reads cache</td>
+<td>frozen copy present</td>
+<td>reads the frozen copy</td>
 </tr>
 <tr class="even">
 <td>Reviewer</td>
-<td>cache missing</td>
+<td>no frozen copy</td>
 <td><strong>STOPS</strong> (blocked — category 1)</td>
 </tr>
 </tbody>
 </table>
-<p>So if you see a transport failure at all, you are necessarily a producer: a reviewer never reaches the transport layer. The toolkit cannot retry upstream availability for you. Re-run once the source is reachable; the producer-side cache then absorbs the result so the reviewer never depends on upstream uptime. (UNICEF SDMX, in particular, is prone to multi-hour 403 bursts — the cache is exactly the buffer that decouples reviewers from those bursts.) Use <code>dw_api_inventory()</code> to confirm what is already cached before re-fetching:</p>
+<p>So if you see a transport failure at all, you are necessarily a producer: a reviewer never reaches the transport layer. The toolkit cannot retry upstream availability for you. Re-run once the source is reachable; the producer-side frozen copy then absorbs the result so the reviewer never depends on upstream uptime. (UNICEF SDMX, in particular, is prone to multi-hour 403 bursts — the frozen copy is exactly the buffer that decouples reviewers from those bursts.) Use <code>dw_api_inventory()</code> to confirm what is already frozen before re-fetching:</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-2-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-1" role="tab" aria-controls="tabset-2-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-2" role="tab" aria-controls="tabset-2-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-2-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-2-3" role="tab" aria-controls="tabset-2-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-2-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-2-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_api_inventory</span>(<span class="st">"wb"</span>)    <span class="co"># what's cached for the World Bank source?</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_api_inventory</span>(<span class="st">"wb"</span>)    <span class="co"># what's frozen for the World Bank source?</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>dw_api_inventory(<span class="st">"wb"</span>)    <span class="co"># DataFrame: api / cache_key / ext / size_bytes / mtime / fetched_at</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>dw_api_inventory(<span class="st">"wb"</span>)    <span class="co"># DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>dw_api_inventory wb    <span class="co">// replaces the data in memory: one row per cache file</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>dw_api_inventory wb    <span class="co">// replaces the data in memory: one row per frozen copy</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -855,8 +855,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 data-number="C.5.7" class="anchored" data-anchor-id="downloaded-source-files-dw_download_raw-dw_download_files"><span class="header-section-number">C.5.7</span> Downloaded source files (<code>dw_download_raw</code>, <code>dw_download_files</code>)</h3>
 <p>A file a source publishes is saved only when it is whole, and a file that is already there is never replaced by a different one unless asked. The stops:</p>
 <ul>
-<li><code>[cso_toolkit.dw_download_raw] &lt;file&gt;: the gzip file cannot be read to its end. Nothing was saved.</code> The download stopped part way, or the file has more than one gzip member. The same line reports <code>what the server sent is not a gzip file</code> (often a sign-in or error page saved under the file’s name), <code>the zip file cannot be opened</code>, <code>what the server sent is not an Excel file</code>, <code>the download is incomplete</code> and <code>the download is damaged</code>. Fix: call again; if it happens again, open the address in a browser to see what the site sends.</li>
-<li><code>[cso_toolkit.dw_download_raw] &lt;file&gt; is different from the file already in the raw data folder.</code> Nothing was saved. The source corrected the file, or the address now points to another edition. Fix: find out which, then call again with <code>replace = TRUE</code> (Stata: <code>replace</code>; in a list, <code>replace</code> with the file’s key).</li>
+<li><code>[cso_toolkit.dw_download_raw] &lt;file&gt;: the gzip file cannot be read to its end. Nothing was saved.</code> The download stopped part way. The same line reports <code>what the server sent is not a gzip file</code> (often a sign-in or error page saved under the file’s name), <code>the zip file cannot be opened</code>, <code>what the server sent is not an Excel file</code>, <code>the download is incomplete</code> and <code>the download is damaged</code>. Fix: call again; if it happens again, open the address in a browser to see what the site sends.</li>
+<li><code>[cso_toolkit.dw_download_raw] &lt;file&gt; is different from the file already in the raw data folder.</code> Nothing was saved. The source corrected the file, or the address now points to another edition. Fix: find out which, then, in a producer session, call again with <code>overwrite = TRUE</code> (Stata: <code>overwrite</code>; in a list, <code>overwrite</code> with the file’s key).</li>
 <li><code>[cso_toolkit.dw_download_raw] This address is not in dw_url_allowlist.</code> Fix: add the site to the list in the project profile.</li>
 <li><code>[cso_toolkit.dw_download_raw] A reviewer session does not download into the deposit.</code> A mode-contract stop (category 1): in reviewer mode the raw data folder must be the sandbox.</li>
 <li><code>[cso_toolkit.dw_download_raw] The provenance file cannot be read.</code> The record beside the file holds the earlier downloads, and a new record would replace it. Fix: repair it or move it away, then call again.</li>

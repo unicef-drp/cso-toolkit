@@ -1,4 +1,4 @@
-*! version 1.0 28DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * dw_download_raw -- download an original source file into the raw data folder.
@@ -10,14 +10,15 @@
 * office's bulk files. It is called by hand when there is a new edition,
 * never by a pipeline run.
 *
-*   dw_download_raw "url" , to(rel_path) [vintage(string) replace]
+*   dw_download_raw "url" , to(rel_path) [vintage(string) overwrite]
 *
 * The download goes to a temporary file first and is checked there: its
 * size and checksum, when the server gives them, and its content (a gzip
 * file must read to its end; a zip or Excel file must list its contents).
 * A file that is already there with the same content is kept, and the
 * download is added to its record; one with a different content stops the
-* command, unless replace is given. Only an address that matches
+* command, unless overwrite is given, which only a producer may do
+* (replace before v0.21.0; that name stops). Only an address that matches
 * $dw_url_allowlist is downloaded.
 *
 * Mode contract: in a producer session the file is saved in the deposit and
@@ -32,8 +33,10 @@
 cap program drop dw_download_raw
 program define   dw_download_raw, rclass
     version 16
-    syntax [anything(name=url id="address" everything)] , [ TO(string) VINtage(string) REPLACE ]
-    _dw_download `url' , to(`"`to'"') vintage(`"`vintage'"') `replace'
+    syntax [anything(name=url id="address" everything)] , [ TO(string) VINtage(string) OVERWRITE REPLACE ]
+    if "`replace'" != "" _dw_args renamed dw_download_raw replace overwrite
+    if "`overwrite'" != "" _dw_args producer dw_download_raw "a downloaded file"
+    _dw_download `url' , to(`"`to'"') vintage(`"`vintage'"') `overwrite'
     if !r(ok) {
         local rc = r(rc)
         noi di as error `"{phang}[cso_toolkit.dw_download_raw] `r(what)'{p_end}"'

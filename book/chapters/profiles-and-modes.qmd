@@ -11,7 +11,7 @@ The idea that holds it together is *single-switch routing*. You set `dw_mode` on
 
 ## The switch: `dw_mode` in `user_config.yml`
 
-Each person keeps a configuration file at `~/.config/user_config.yml` (on Windows, `%USERPROFILE%/.config/user_config.yml`). It is per machine and per user and is never committed. One file serves every CSO project on the machine. Following DW-Production's template (`_config_template/user_config.yml`, which `create_official_stats_project()` also writes), your settings sit in a block named after your user name: `USERNAME`, then `LOGNAME`, `USER` and `LNAME`, then the operating system's user. That is the name the toolkit records in sidecars, in all three languages.
+Each person keeps a configuration file at `~/.config/user_config.yml` (on Windows, `%USERPROFILE%/.config/user_config.yml`). It is per machine and per user and is never committed. One file serves every CSO project on the machine. Following DW-Production's template (`_config_template/user_config.yml`, which `create_official_stats_project()` also writes), your settings sit in a block named after your user name: `USERNAME`, then `LOGNAME`, `USER` and `LNAME`, then the operating system's user. The toolkit also records that name in the files it writes, unless you choose another one with `dw_user_id` ([below](#sec-recorded-name)).
 
 ```yaml
 jdoe:
@@ -21,6 +21,7 @@ jdoe:
   sandboxRoot: "C:/Users/jdoe/dw-repro"         # used only when dw_mode = reviewer
   dw_mode_by_project:                                # optional, per repository
     learning-mobility: "producer"
+  dw_user_id: "Data team"                            # optional; the name to record in place of jdoe
 ```
 
 ### Precedence
@@ -31,6 +32,17 @@ The profile reads each setting from your block first and from top-level keys onl
 2. `dw_mode`.
 
 `dw_mode_by_project` wins over `dw_mode` the way DW-Production's `dw_mode_by_sector` wins for the active sector (that sector map stays a DW-Production extension, ahead of both). It must be a map from project names to modes: a single value such as `dw_mode_by_project: producer` stops the profile with an error saying so.
+
+### The name that is recorded {#sec-recorded-name}
+
+The toolkit writes a name into its files: the `user` of every sidecar, `fetched_by`, `pulled_by`, the records of a run, and report and script headers. By default it is your login, and a login such as `jdoe` may mean little to a reader, or be something you do not want to publish.
+
+To record another name, set `dw_user_id` in your block of `user_config.yml`. The profile copies it into the environment variable `CSO_USER_ID` (in Stata, into the global of that name). A value you set yourself wins. An empty value counts as not set. `dw_current_user()` gives the name in use.
+
+- **Only the recorded name changes.** Your login still selects your block and builds the paths. A path in a record can therefore still contain your login, as in `C:/Users/jdoe/...`.
+- **Top-level `dw_user_id` is not read.** It must be in a person's block, so that a file shared by several people does not give them all one name.
+- **A profile generated before v0.21.0 does not copy it.** Generate the profile again, or set `CSO_USER_ID` yourself. Stata's `dw_load_config` copies it in every profile that calls it.
+- **Files you saved before keep your login.** In a multi-producer project the guards then see another producer. If a save stops for that reason, check that the file is yours and save once with `takeover` ([Roles and the mode contract](21-roles-and-modes.qmd)).
 
 ### No default
 
@@ -109,7 +121,7 @@ dw_load_config, filepath("`c(tmpdir)'/dw_test_config.yml") user(tester) project(
 
 The parser handles the subset the schema needs: `key: value` lines, nesting by indentation two levels deep (the user block, then `dw_mode_by_project`), optional single or double quotes, blank lines, `#` comments and trailing inline comments. It does not handle lists, anchors or multi-line strings. Any other block, such as a `datalib:` block another tool reads, is skipped whole, so its keys never become toolkit globals. Unknown keys are ignored.
 
-It recognises `dw_mode`, `dw_mode_by_project`, `teamsWrkData`, `teamsRawData`, `teamsWrkDataCanonical`, `teamsRawDataCanonical`, `teamsFolderCanonical`, `dwZDrive`, `dwZDriveUNC` (read by `dw_map_drive`) and `sandboxRoot`. Each key found is set as a matching `$`-global and returned in `r()`, along with `r(filepath)`, `r(user)`, `r(project)` and `r(dw_mode_source)` (which key the mode came from). A missing file stops with error 601; a missing or invalid `dw_mode`, or a scalar `dw_mode_by_project`, stops with error 459 and the YAML to add.
+It recognises `dw_mode`, `dw_mode_by_project`, `teamsWrkData`, `teamsRawData`, `teamsWrkDataCanonical`, `teamsRawDataCanonical`, `teamsFolderCanonical`, `dwZDrive`, `dwZDriveUNC` (read by `dw_map_drive`), `sandboxRoot` and, in the user block only, `dw_user_id`. Except `dw_user_id`, which sets `$CSO_USER_ID`, each key found is set as a matching `$`-global and returned in `r()`, along with `r(filepath)`, `r(user)`, `r(project)` and `r(dw_mode_source)` (which key the mode came from). A missing file stops with error 601; a missing or invalid `dw_mode`, or a scalar `dw_mode_by_project`, stops with error 459 and the YAML to add.
 
 `dw_load_config` sets exactly the keys the YAML provides. It does not derive mode-aware paths (next section); the profile do-file does that itself after the loader returns.
 
@@ -224,41 +236,37 @@ and ends with a summary line: `[OK] profile_<project>.R loaded: user <name>, dw_
 
 {{< include ../_generated/badges/dw_require_no_api.md >}}
 
-The second half of the contract is that reviewer sessions never make live API calls: every upstream input must already be frozen in a producer's cache. The profile settles the mode at load time, and each network entry point checks again at the call site. The redundancy is deliberate. A check in the profile alone could be bypassed by a script that calls `httr::GET` directly, so the guard is called wherever a live call could start.
+The second half of the contract is that reviewer sessions never make live API calls: every upstream input must already be frozen in the producer's deposit. The profile settles the mode at load time, and each network entry point checks again at the call site. The redundancy is deliberate. A check in the profile alone could be bypassed by a script that calls `httr::GET` directly, so the guard is called wherever a live call could start.
 
-In R and Python the guard is not exported by the package: the profile defines it (when `include_dw_mode` is on). In Stata it ships as `dw_require_no_api.ado`.
+The toolkit has the guard in R, Python and Stata:
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 ```r
-dw_require_no_api <- function(context = NULL) {
-  if (identical(dw_mode, "reviewer")) {
-    msg <- "[X] External API access is forbidden in reviewer mode."
-    if (!is.null(context)) msg <- paste0(msg, " Context: ", context)
-    stop(msg, call. = FALSE)
-  }
-}
+dw_require_no_api(context = "ed/06_pull_uis")
 ```
 
 #### Python {.unnumbered .unlisted}
 ```python
-def dw_require_no_api(context: str | None = None) -> None:
-    if dw_mode == "reviewer":
-        msg = "[X] External API access is forbidden in reviewer mode."
-        if context:
-            msg += f" Context: {context}"
-        raise PermissionError(msg)
+dw_require_no_api(context="ed/06_pull_uis")
 ```
 
 #### Stata {.unnumbered .unlisted}
 ```stata
 dw_require_no_api , context("ed/06_pull_uis")
-* With $dw_mode == "reviewer" this stops with error 459; any other
-* value passes silently.
 ```
 :::
 
-All three block only in reviewer mode and pass silently for a producer. Call the guard at the top of any script that reaches a remote outside `dw_api_fetch`. The toolkit's `dw_api_fetch` carries its own stricter check against `dw_apis_allowed`, made after the cache lookup and before any HTTP request. Its message, the Stata guard's message, and the gotcha that an unset Stata mode passes are in [Roles and the mode contract](21-roles-and-modes.qmd); the fetch helper is in [The external-API contract](32-external-api.qmd).
+It returns, and the script goes on, only when `dw_mode` is `producer` **and** `dw_apis_allowed` is true. The profile sets both. It stops:
+
+- in a reviewer's session, whatever `dw_apis_allowed` says;
+- in a session with no mode, such as one where no profile ran;
+- in a producer's session where a script switched live calls off with `dw_apis_allowed <- FALSE`;
+- when `dw_mode` is a word it does not know.
+
+Call the guard at the top of any script that reaches a remote outside `dw_api_fetch`. `dw_api_fetch` follows the same rule, after it has looked for a frozen copy and before any HTTP request. The messages are in [Roles and the mode contract](21-roles-and-modes.qmd); the fetch helper is in [The external-API contract](32-external-api.qmd).
+
+A profile from `dw_profile_create()` also defines a function of this name (when `include_dw_mode` is on), for sessions that do not load the toolkit. It stops a reviewer's session with a one-line `[X]` message.
 
 ## The conductor shadow pattern
 
@@ -370,7 +378,7 @@ dw_profile_create DW-Production, title("UNICEF DW Production") ///
 ```
 :::
 
-Stata's `dw_profile_create` writes `profile_<repo>.do` and returns its path in `r(path)`. Its options are the arguments below under Stata names: `title()`, `outputpath()`, `nodwmode` (for `include_dw_mode = FALSE`), `zdrivecheck`, `author()` and `replace`; an existing file without `replace` stops with error 602.
+Stata's `dw_profile_create` writes `profile_<repo>.do` and returns its path in `r(path)`. Its options are the arguments below under Stata names: `title()`, `outputpath()`, `nodwmode` (for `include_dw_mode = FALSE`), `zdrivecheck`, `author()` and `overwrite`; an existing file without `overwrite` stops with error 602.
 
 | Argument | Default | Purpose |
 |---|---|---|
@@ -390,13 +398,13 @@ The generated profile opens with a header (title, filename, author, timestamp, a
 2. **Flags and controls**, such as `create_missing_folders <- FALSE`.
 3. **Repository name and root**: the literal `repo_name <- "DW-Production"`, then `rootFolder` (the working directory, unless you set `rootFolder` before sourcing the profile) and `projectFolder <- rootFolder`, the folder that sector scripts build their paths from.
 4. **Z: drive advisory** (only with `include_z_drive_check`). Non-blocking, with the three-second `vol` probe described above.
-5. **Config load.** Reads `~/.config/user_config.yml` with `yaml::read_yaml()` / `yaml.safe_load()` and stops if the file is missing (the R profile first checks that the `yaml` package is installed). Defines `user_block` and `user_setting()`: your block first, then top-level keys.
+5. **Config load.** Reads `~/.config/user_config.yml` with `yaml::read_yaml()` / `yaml.safe_load()` and stops if the file is missing (the R profile first checks that the `yaml` package is installed). Defines `user_block` and `user_setting()`: your block first, then top-level keys. Copies `dw_user_id` from your block into `CSO_USER_ID` when that is not set.
 6. **Producer/reviewer mode** (only with `include_dw_mode`). Resolves `dw_mode` as above, rejects a scalar `dw_mode_by_project`, sets `dw_apis_allowed`, prints the agent notice, and defines `dw_require_no_api()`.
-7. **Collaboration model.** Calls `dw_collaboration(refresh = TRUE)` when the toolkit is loaded and prints the model read from `cso_project.yml`; otherwise it says the model is resolved on the first `dw_save()`.
+7. **Collaboration model.** Calls `dw_collaboration(reload = TRUE)` when the toolkit is loaded and prints the model read from `cso_project.yml`; otherwise it says the model is resolved on the first `dw_save()`.
 8. **Packages / imports.** The R block lists `dplyr`, `tidyr`, `readr` and `yaml` for you to edit, and never installs anything: a missing package stops the session with the list and the `install.packages()` call to run once. The Python block imports `pandas`.
 9. **Profile sentinel.** Sets `profile_<repo> <- TRUE` (R) or `profile_<repo> = True` (Python) and prints a confirmation. Sector scripts can refuse to run without it.
 
-The Stata profile has the same blocks in do-file form. It sets `version 16`, `set varabbrev off` and `set seed 12345`; reads the user from the environment into `$USERNAME`; sets `$repo_name`, `$rootFolder` (unless already set) and `$projectFolder`; with `zdrivecheck`, sets `$dw_z_available`; and reads the config with `dw_load_config, project("<repo>")`, which resolves your block and `dw_mode` (no YAML read in the profile itself). Unless `nodwmode`, it sets `$dw_apis_allowed` from the mode and prints the agent notice; the guard is the shipped `dw_require_no_api` command, which scripts call with `context()`. It then calls `dw_collaboration, refresh`, stops with error 199 if the toolkit's commands are not installed (`which dw_save`), and sets the sentinel `global profile_<repo> 1`.
+The Stata profile has the same blocks in do-file form. It sets `version 16`, `set varabbrev off` and `set seed 12345`; reads the user from the environment into `$USERNAME`; sets `$repo_name`, `$rootFolder` (unless already set) and `$projectFolder`; with `zdrivecheck`, sets `$dw_z_available`; and reads the config with `dw_load_config, project("<repo>")`, which resolves your block and `dw_mode` (no YAML read in the profile itself). Unless `nodwmode`, it sets `$dw_apis_allowed` from the mode and prints the agent notice; the guard is the shipped `dw_require_no_api` command, which scripts call with `context()`. It then calls `dw_collaboration, reload`, stops with error 199 if the toolkit's commands are not installed (`which dw_save`), and sets the sentinel `global profile_<repo> 1`.
 
 Block 6 hides a real difference between the languages. The Python profile imports `cso_toolkit._state` and calls `_cso_state.configure(dw_mode=..., dw_apis_allowed=(dw_mode == "producer"))`, so `dw_save`, `dw_use` and `dw_api_fetch` route by mode. The R profile needs no such call: sourced into the global environment, its `dw_mode` and `dw_apis_allowed` *are* the globals the R helpers read. Block 9 differs too: the Python profile also defines a `log_message()` there, for sector scripts to import.
 
@@ -408,7 +416,7 @@ The YAML load in block 5 is the one place a profile *must* read a file directly:
 
 ### The project profile template
 
-`create_research_project()` and `create_official_stats_project()` do not call `dw_profile_create()`. They write `profile_<project>.R` from `templates/profile/profile.R`, and the official-statistics kind splices in `templates/profile/deposit.R`, the deposit block described above. [Starting a repository](40-new-repository.qmd) covers what each kind writes. Compared with `dw_profile_create()` output, this template finds the repository root (the folder holding `cso_project.yml`) and sets `rootFolder` and `projectFolder` from it. It sources the vendored helpers from `00_functions/` (`zzz.R` first) and reports the vendored version from `.toolkit_manifest.yml`. And it checks packages through a `require_packages()` function that scripts can also call. Its sentinel replaces each run of characters outside `A-Za-z0-9_` with `_`. Both templates follow the same conventions: no default for `dw_mode`, no package installs, sentinel last.
+`create_research_project()` and `create_official_stats_project()` do not call `dw_profile_create()`. They write `profile_<project>.R` from `templates/profile/profile.R`, and the official-statistics kind splices in `templates/profile/deposit.R`, the deposit block described above. [Starting a repository](40-new-repository.qmd) covers what each kind writes. Compared with `dw_profile_create()` output, this template finds the repository root (the folder holding `cso_project.yml`) and sets `rootFolder` and `projectFolder` from it. It sources the vendored helpers from `00_functions/R/` (`zzz.R` first) and reports the vendored version from `.toolkit_manifest.yml`. And it checks packages through a `require_packages()` function that scripts can also call. Its sentinel replaces each run of characters outside `A-Za-z0-9_` with `_`. Both templates follow the same conventions: no default for `dw_mode`, no package installs, sentinel last.
 
 ## Scaffolding sector conductors: `dw_create_sector_script()`
 
@@ -674,9 +682,9 @@ In R these are variables in the global environment; in Python, keys of `cso_tool
 | `teamsFolderCanonical`, `teamsRawDataCanonical`, `teamsWrkDataCanonical` | the deposit block: always the deposit | the canonical-write guard, reviewer read fallback, Z: mirror paths | yes |
 | `dwMetaData` | the deposit block | `dw_save` / `dw_use` with `name =` and `kind = "meta"` | `$dwMetaData` (`dw_root`, `dw_resolve_path`) |
 | `dwZDrive`, `dw_z_available` | the deposit block's Z: probe; see the note below | the Z: mirror, `dw_verify_z`, `dw_use`'s integrity check, `dw_deposit` | yes; `dw_load_config` sets only `$dwZDrive`, from the YAML |
-| `dwFunct` | the profile: `<rootFolder>/00_functions` | `cso_toolkit_check`, `_diff`, `_pull`, `_sync` (where the vendored copy and its manifest live); R reads it from the global environment only, never from the caller | `$dwFunct` |
+| `dwFunct` | the profile: `<rootFolder>/00_functions/R` in R, `…/python` or `…/stata` in the others; `<rootFolder>/00_functions` in a flat layout ([One folder per language](vendoring-and-updates.qmd#one-folder-per-language)) | `cso_toolkit_check`, `_diff`, `_pull`, `_sync` (where the vendored copy and its manifest live); R reads it from the global environment only, never from the caller | `$dwFunct` |
 | `rootFolder` | the profile | `dw_collaboration` (where the upward search for `cso_project.yml` starts); `dw_set_collaboration` (writes `<rootFolder>/cso_project.yml` directly, with no search, so `rootFolder` must be the repository root) | `dw_set_collaboration` only: pass `root()` to `dw_collaboration` |
-| `githubFolder` | not the toolkit's templates; DW-Production's profile sets it from `user_config.yml` | `dw_use`'s frozen-cache root, after `dw_frozen_root` | yes |
+| `githubFolder` | not the toolkit's templates; DW-Production's profile sets it from `user_config.yml` | `dw_use`'s frozen-copy root, after `dw_frozen_root` | yes |
 | `dw_frozen_root`, `dw_url_allowlist` | the profile, when it reads URLs | `dw_use` with an `http(s)` URL | yes |
 | `dw_autostage` | the profile, optional | `dw_use`: stage every canonical read ([`dw_stage`](31-io.qmd)) | no |
 | `dw_collaboration_model`, `dw_project_file`, `dw_session_start` | `dw_collaboration()`; never set them by hand | `dw_save`'s multi-producer guards ([Roles and the mode contract](21-roles-and-modes.qmd#modes-are-per-session-the-collaboration-model-is-per-project)) | yes, set by `dw_collaboration` |
@@ -710,7 +718,9 @@ The sync helpers, the contract auditor and the report functions keep their own `
 
 | Variable | Read by | Effect |
 |---|---|---|
-| `USERNAME`, then `LOGNAME`, `USER`, `LNAME` | the profiles, `dw_save`, `dw_load_config` | Your user name, in this order and then the operating system's user: the block read from `user_config.yml`, the `user` in every sidecar, the identity the multi-producer guards compare, `pulled_by`, and the user in report preambles and generated headers. |
+| `USERNAME`, then `LOGNAME`, `USER`, `LNAME` | the profiles, `dw_save`, `dw_load_config` | Your user name, in this order and then the operating system's user: the block read from `user_config.yml` and, when `CSO_USER_ID` is not set, the name the toolkit records. |
+| `CSO_USER_ID` | every function that records a name | The name to record in place of your login: the `user` in every sidecar, which the multi-producer guards compare, `fetched_by`, `pulled_by`, the records of a run, and the user in report preambles and generated headers. The profile sets it from `dw_user_id` ([The name that is recorded](#sec-recorded-name)). In Stata a global of the same name comes first. |
+| `CSO_RUN_DIR` | the warnings with a code | The folder of the run that is on; `dw_run()` sets it and puts it back. `warnings.jsonl` there gets one line for each warning or note ([Warnings a program can read](32-external-api.qmd#sec-warning-codes)). In Stata it is a global. |
 | `USERPROFILE`, `HOME` | the profiles, `dw_load_config` | Where `~/.config/user_config.yml` is. R and Python try `USERPROFILE` first, Stata `HOME` first (see above). |
 | `CSO_GIT_TIMEOUT` | `dw_save` in R and Python | Seconds each git call may take in a multi-producer project; default 60, fractions round up to a whole second ([Roles and the mode contract](21-roles-and-modes.qmd)). Stata has no timeout: its git calls go through `shell`, which waits, but they are local and cannot wait on a prompt or a lock. |
 | `CSO_TOOLKIT_ROOT` | `cso_toolkit_check`, `_diff`, `_pull`, `_sync`, `create_*_project(vendor = TRUE)` | A local cso-toolkit clone to read release tags from, when `toolkit_source` is not passed ([Vendoring and updates](vendoring-and-updates.qmd)). |

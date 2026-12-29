@@ -143,6 +143,7 @@ if "`c(os)'" == "Windows" {
 * DOC-10. dw_require_no_api: a producer session passes
 * dw_require_no_api: passes in a producer session
 global dw_mode "producer"
+global dw_apis_allowed "true"
 dw_require_no_api , context("ed/06_pull_uis")
 local cache_path "`d'/raw/_apis/uis/missing.csv"
 local sector "ed"
@@ -163,7 +164,7 @@ global dw_mode "producer"
 * dw_save: the same data as CSV, replacing an earlier run's file
 use "$teamsWrkData/ws/dw_ws_water.dta", clear
 dw_save, filename(dw_ws_water.csv) path("$teamsWrkData/ws") idvars(REF_AREA INDICATOR TIME_PERIOD) overwrite
-dw_save, filename(dw_ws_water.csv) path("$teamsWrkData/ws") idvars(REF_AREA INDICATOR TIME_PERIOD) overwrite
+dw_save, filename(dw_ws_water.csv) path("$teamsWrkData/ws") idvars(REF_AREA INDICATOR TIME_PERIOD) overwrite force
 assert "`r(format)'" == "csv"
 
 * DOC-12. dw_verbosity: each switch sets r(verbose) and r(debug)
@@ -370,7 +371,7 @@ dw_provenance_read "$teamsWrkData/ed/dw_ed_edu.csv", saving("`c(tmpdir)'/previou
 local out "$teamsWrkData/ed/dw_ed_edu.csv"
 dw_provenance_read "`out'", saving("`c(tmpdir)'/previous") replace
 * ... the pipeline runs and saves `out' again with dw_save, inputs() ...
-dw_save, filename(dw_ed_edu.csv) path("$teamsWrkData/ed") idvars(REF_AREA INDICATOR) inputs(a.csv aaa2) overwrite
+dw_save, filename(dw_ed_edu.csv) path("$teamsWrkData/ed") idvars(REF_AREA INDICATOR) inputs(a.csv aaa2) overwrite force
 dw_provenance_diff, previous("`c(tmpdir)'/previous") current("`out'")
 if "`r(status)'" == "inputs_changed" display "changed: `r(inputs_changed)'"
 assert "`r(status)'" == "inputs_changed" & "`r(inputs_changed)'" == "a.csv"
@@ -440,8 +441,8 @@ global rootFolder ""
 global dw_collaboration_model ""
 global dw_project_file ""
 
-* DOC-31. dw_api_cached, dw_api_inventory and dw_pop: the cache is read, listed and filtered
-* dw_api_cached, dw_api_inventory, dw_pop: a cache written here, as a
+* DOC-31. dw_api_fetch, dw_api_inventory and dw_pop: the frozen copy is read, listed and filtered
+* dw_api_fetch, dw_api_inventory, dw_pop: a copy written here, as a
 * producer's dw_api_fetch would
 _dw_files mkdir "$teamsRawDataCanonical/_apis/wb"
 _dw_files mkdir "$teamsRawDataCanonical/_apis/un"
@@ -456,15 +457,15 @@ quietly set obs 1
 gen str3 REF_AREA = "AFG"
 gen double rate = 0.5
 quietly export delimited using "$teamsRawDataCanonical/_apis/un/rates.tsv", delimiter(tab) replace
-dw_api_cached wb wb_population_sp_pop_totl
+dw_api_fetch wb, fetchkey(wb_population_sp_pop_totl)
 assert r(N) == 8
-dw_api_cached un rates, ext(tsv)
+dw_api_fetch un, fetchkey(rates) ext(tsv)
 assert r(N) == 1 & rate == 0.5
 dw_api_inventory
-* bootstrap/seed (dw_save, above), un/rates and the wb cache
+* bootstrap/seed (dw_save, above), un/rates and the wb copy
 assert r(N) == 3
 dw_api_inventory wb
-assert r(N) == 1 & cache_key == "wb_population_sp_pop_totl"
+assert r(N) == 1 & fetch_key == "wb_population_sp_pop_totl"
 dw_pop
 assert _N == 2 & TIME_PERIOD == 2022
 dw_pop, year(2019 2022)
@@ -472,17 +473,22 @@ assert _N == 4
 dw_pop, countries(AFG BGD) year(2020)
 assert _N == 2 & OBS_VALUE[2] == 6000
 
-* DOC-32. dw_api_fetch, dw_publish and dw_default_unicef_allowlist: a cache hit, a fetch, a dry run and an added pattern
+* DOC-32. dw_api_fetch, dw_publish and dw_default_unicef_allowlist: a copy read, a fetch, a dry run and an added pattern
 * dw_api_fetch, dw_publish, dw_default_unicef_allowlist
-dw_api_fetch wb, cachekey(wb_population_sp_pop_totl)
+dw_api_fetch wb, fetchkey(wb_population_sp_pop_totl)
 assert "`r(status)'" == "cache" & r(N) == 8
 clear
 quietly set obs 2
 gen str3 REF_AREA = cond(_n == 1, "AAA", "BBB")
 gen double target = _n
 quietly export delimited using "$teamsWrkData/targets.csv", replace
-dw_api_fetch csv, cachekey(targets) url("$teamsWrkData/targets.csv")
+local mode_was "$dw_mode"
+global dw_mode "producer"
+global dw_apis_allowed "true"
+dw_api_fetch csv, fetchkey(targets) url("$teamsWrkData/targets.csv")
 assert "`r(status)'" == "fetched" & r(N) == 2
+global dw_mode "`mode_was'"
+global dw_apis_allowed ""
 _dw_files mkdir "$teamsWrkData/hva"
 quietly export delimited using "$teamsWrkData/hva/dw_hva_u5mr.csv", replace
 dw_publish "$teamsWrkData/hva/dw_hva_u5mr.csv", indicator(U5MR) vintage(2025) sector(hva)
@@ -565,7 +571,7 @@ _dw_files mkdir "$tempdir/review/data"
 _dw_files mkdir "$tempdir/review/scripts"
 dw_profile_create My-Sector-Project, title("My Sector Project") outputpath("$tempdir/review")
 confirm file "$tempdir/review/profile_My-Sector-Project.do"
-dw_profile_create DW-Production, title("UNICEF DW Production") zdrivecheck outputpath("$tempdir/review") replace
+dw_profile_create DW-Production, title("UNICEF DW Production") zdrivecheck outputpath("$tempdir/review") overwrite
 dw_profile_review "$tempdir/review/profile_My-Sector-Project.do"
 assert r(nfail) == 0
 dw_profile_review "$tempdir/review/profile_My-Sector-Project.do", norequiredwmode requirezdrive

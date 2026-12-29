@@ -1,6 +1,6 @@
 #-------------------------------------------------------------------
 # 00_functions/dw_io.R
-# Toolkit version: 0.20.2
+# Toolkit version: 0.21.0
 # Purpose: Uniform read/write helpers for DW-Production R scripts.
 # Auto-dispatch by file extension; supports every IO form the
 # sector scripts currently use; enforces the reviewer/producer
@@ -133,7 +133,7 @@
 .dw_dbg <- function(fn, ..., d = FALSE)
 	if (isTRUE(d)) message("[cso_toolkit.", fn, ":debug] ", ...)
 
-#' Old names of renamed functions, removed in v0.20.0
+#' Old names of functions, removed in v0.20.0 and v0.21.0
 #'
 #' Up to v0.15.0 these functions had other names, and up to v0.14.0
 #' \code{dw_aggregate_groupings()} was \code{dw_regions()}. They were renamed so that
@@ -146,6 +146,10 @@
 #' does. Rename the call: the new name takes the same arguments, except that
 #' \code{dw_aggregate_groupings()} takes \code{groupings} where
 #' \code{dw_regions()} took \code{taxonomy}.
+#'
+#' \code{dw_api_cached()} was removed in v0.21.0. \code{\link[=dw_api_fetch]{dw_api_fetch()}} reads the
+#' frozen copy with the same api and key, and in a reviewer session it never
+#' calls the API.
 #'
 #' \tabular{ll}{
 #'    Old name \tab New name \cr
@@ -164,11 +168,88 @@
 #'    \code{dw_review_profile()} \tab \code{\link[=dw_profile_review]{dw_profile_review()}} \cr
 #'    \code{dw_read_provenance()} \tab \code{\link[=dw_provenance_read]{dw_provenance_read()}} \cr
 #'    \code{dw_diff_profile()} \tab \code{\link[=dw_profile_diff]{dw_profile_diff()}} \cr
+#'    \code{dw_api_cached()} \tab \code{\link[=dw_api_fetch]{dw_api_fetch()}} \cr
 #' }
 #'
 #' @name csotoolkit-defunct
 #' @keywords internal
 NULL
+
+#' Stop when an argument in `...` has no name
+#'
+#' In the functions that take `...`, it comes straight after the arguments
+#' that are read by position, so R takes the optional ones only when they are
+#' named in full (#606, #610). An argument with no name after those was meant
+#' for an optional one by position, and would otherwise go unnoticed to
+#' whatever `...` is passed on to.
+#'
+#' @param fn Character. The calling function, for the message.
+#' @param dots The caller's `substitute(list(...))`: the names are read
+#'   without evaluating the arguments.
+#' @param example Character. An optional argument, named, for the message.
+#' @return Invisibly `NULL`; stops when an argument has no name.
+#' @keywords internal
+#' @noRd
+.dw_dots_named <- function(fn, dots, example) {
+	n <- length(dots) - 1L
+	if (n < 1L) return(invisible(NULL))
+	nms <- names(dots)[-1L]
+	unnamed <- if (is.null(nms)) n else sum(!nzchar(nms))
+	if (unnamed == 0L) return(invisible(NULL))
+	# The caller's own arguments: those ahead of `...` are read by position.
+	all <- names(formals(sys.function(sys.parent())))
+	at <- match("...", all)
+	read <- paste0("`", all[seq_len(at - 1L)], "`")
+	named <- paste0("`", all[-seq_len(at)], "`")
+	k <- length(read)
+	stop(sprintf(
+		"[cso_toolkit.%s] %d argument(s) after %s have no name.\n  Reason: only %s %s read by position. The others (%s) and the arguments passed on must be named in full.\n  Fix: name each one, for example `%s`.",
+		fn, unnamed, read[k],
+		if (k > 1L) paste(paste(read[-k], collapse = ", "), "and", read[k]) else read,
+		if (k > 1L) "are" else "is",
+		paste(c(named[seq_len(min(6L, length(named)))], if (length(named) > 6L) "..."), collapse = ", "),
+		example
+	), call. = FALSE)
+}
+
+#' Stop when a call uses an argument's old name (renamed in v0.21.0)
+#'
+#' The old names stay at the end of the argument list, without a default, so
+#' that a call that uses one stops with the new name and not with R's
+#' "unused argument" (#307, #615).
+#'
+#' @param fn Character. The calling function, for the message.
+#' @param renamed Named character vector: the new name, named by the old one.
+#' @param given Logical vector, one per name: whether the call used it.
+#' @return Invisibly `NULL`; stops when an old name was used.
+#' @keywords internal
+#' @noRd
+.dw_args_renamed <- function(fn, renamed, given) {
+	if (!any(given)) return(invisible(NULL))
+	used <- renamed[given]
+	stop(structure(class = c("defunctError", "error", "condition"), list(
+		message = sprintf("[cso_toolkit.%s] %s in v0.21.0.\n  Fix: write %s.", fn,
+		                  paste(sprintf("`%s` was renamed `%s`", names(used), used), collapse = " and "),
+		                  paste(sprintf("`%s =` in place of `%s =`", used, names(used)), collapse = " and ")),
+		call = NULL)))
+}
+
+#' Stop when a reviewer session asks to replace data
+#'
+#' Only a producer replaces data; `overwrite = TRUE` in a reviewer session is
+#' code meant for the producer (#307, #615).
+#' @param fn Character. The calling function, for the message.
+#' @param what Character. What would be replaced.
+#' @param overwrite Logical. Whether the call asks to replace it.
+#' @return Invisibly `NULL`; stops in a reviewer session.
+#' @keywords internal
+#' @noRd
+.dw_reviewer_no_overwrite <- function(fn, what, overwrite = TRUE) {
+	if (!isTRUE(overwrite) || !isTRUE(.try_get("dw_mode") == "reviewer")) return(invisible(NULL))
+	stop(sprintf(
+		"[cso_toolkit.%s] A reviewer session does not replace %s.\n  Reason: `overwrite` is for the producer; a reviewer works from what the producer deposited.\n  Fix: call without `overwrite`, or ask the producer to replace it.",
+		fn, what), call. = FALSE)
+}
 
 #' Stop: a function's old name was removed in v0.20.0
 #'
@@ -182,14 +263,16 @@ NULL
 #' @param old,new The old and the new name, without parentheses.
 #' @param fix The text after "Fix:", or \code{NULL} for "rename the call to
 #'   <new>()".
+#' @param since The release that removed it.
+#' @param same Whether the new name is the same function.
 #' @return Does not return: signals an error of class \code{defunctError}.
 #' @keywords internal
 #' @noRd
-.dw_defunct <- function(old, new, fix = NULL) {
+.dw_defunct <- function(old, new, fix = NULL, since = "v0.20.0", same = TRUE) {
 	if (is.null(fix)) fix <- sprintf("rename the call to %s().", new)
 	stop(structure(class = c("defunctError", "error", "condition"), list(
-		message = sprintf("[cso_toolkit.%s] %s() was removed in v0.20.0; use %s(), the same function under its new name.\n  Fix: %s",
-		                  old, old, new, fix),
+		message = sprintf("[cso_toolkit.%s] %s() was removed in %s; use %s()%s.\n  Fix: %s",
+		                  old, old, since, new, if (same) ", the same function under its new name" else "", fix),
 		call = NULL)))
 }
 
@@ -555,7 +638,7 @@ dw_is_canonical <- function(path, debug = NULL) {
 #' rely on a v0.4.0+ contract (e.g. network-first reviewer reads,
 #' mirror-to-both producer writes).
 #'
-#' @return Character. Currently `"0.20.2"`.
+#' @return Character. Currently `"0.21.0"`.
 #'
 #' @examples
 #' if (utils::compareVersion(dw_toolkit_version(), "0.4.0") < 0) {
@@ -570,8 +653,8 @@ dw_is_canonical <- function(path, debug = NULL) {
 #'   See [dw_verbosity()].
 #' @export
 dw_toolkit_version <- function(debug = NULL) {
-	.dw_dbg("dw_toolkit_version", "vendored tag = 0.20.2", d = .dw_d(debug))
-	"0.20.2"
+	.dw_dbg("dw_toolkit_version", "vendored tag = 0.21.0", d = .dw_d(debug))
+	"0.21.0"
 }
 
 # ============================================================================
@@ -1099,8 +1182,7 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' deposit requires confirmation: interactively `dw_save()` prompts `[y/N]`;
 #' non-interactively it stops. Pass `force = TRUE` to skip the prompt for a
 #' deliberate automated re-deposit. Reviewer-mode sandbox writes are unaffected.
-#' R only: Python and Stata replace on `overwrite` alone (a recorded
-#' divergence, docs/qa-audit-2026-12-05/decisions.md).
+#' The rule is the same in Python and Stata.
 #' @param provenance Logical. Whether to write the `.provenance.json`
 #' sidecar. Default `TRUE` (skipped for `.RData` / `.rda`).
 #' @param vintage Character. Optional vintage tag (e.g. `"2026-05"`)
@@ -1120,7 +1202,9 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' section "The reviewer's check"). `FALSE` skips the check. Ignored in
 #' producer mode, where the file written is the deposit.
 #' @param ... Format-specific arguments passed through to the underlying
-#' writer (`fwrite`, `write_xlsx`, `saveRDS`, ...). The legacy
+#' writer (`fwrite`, `write_xlsx`, `saveRDS`, ...), for example `na = "NA"`
+#' for a `.csv`. Name them in full: only `x` and `path` are read by
+#' position, and an argument with no name after them stops. The legacy
 #' `mirror_to_z` keyword (v0.3.0) is silently dropped with a
 #' deprecation warning -- Z: mirror is now automatic and paired with
 #' the Teams mirror.
@@ -1202,6 +1286,7 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' @export
 dw_save <- function(x,
  path = NULL,
+ ...,
  name = NULL, sector = NULL,
  kind = c("wrk", "raw", "meta"),
  isid = NULL,
@@ -1216,9 +1301,9 @@ dw_save <- function(x,
  takeover = FALSE,
  review = TRUE,
  verbose = NULL,
- debug = NULL,
- ...) {
+ debug = NULL) {
 
+	.dw_dots_named("dw_save", substitute(list(...)), 'name = "file.csv"')
 	kind <- match.arg(kind)
 	dialect <- match.arg(dialect)
 	dots <- list(...)
@@ -1410,7 +1495,10 @@ dw_save <- function(x,
 
 	fmt_for_dispatch <- tolower(tools::file_ext(sub("\\.gz$", "", path,
 	 ignore.case = TRUE)))
-	switch(fmt_for_dispatch,
+	if (inherits(x, "dw_frozen_text")) {
+		# The text of a frozen fetch, kept as it was sent (dw_api.R).
+		writeBin(charToRaw(enc2utf8(x$text)), tmp_path)
+	} else switch(fmt_for_dispatch,
 		csv = .write_csv(x, tmp_path, sep = ",",  compress = compress,
 		                 dialect = dialect, ...),
 		tsv = .write_csv(x, tmp_path, sep = "\t", compress = compress,
@@ -1418,6 +1506,10 @@ dw_save <- function(x,
 		txt = .write_csv(x, tmp_path, sep = "\t", compress = compress,
 		                 dialect = dialect, ...),
 		xlsx = .write_xlsx(x, tmp_path, ...),
+		xlsm = stop(sprintf(
+			"[cso_toolkit.dw_save] A workbook with macros (.xlsm) is not written (path: %s).\n Why: the writer would drop the macros, and the file would say it has them.\n Fix: save as .xlsx.",
+			path
+		), call. = FALSE),
 		rds = saveRDS(x, file = tmp_path, ...),
 		rdata = .write_rdata(x, tmp_path, ...),
 		"rda" = .write_rdata(x, tmp_path, ...),
@@ -1434,35 +1526,11 @@ dw_save <- function(x,
 		), call. = FALSE)
 	)
 
-	# Primary atomic rename (overwrite gate already enforced above across
-	# primary + Teams + Z: destinations). Retry with exponential backoff: on
-	# Windows the same-dir rename can fail transiently while OneDrive sync or an
-	# AV scan briefly holds the destination locked.
-	rename_max_attempts <- 5L
-	rename_base_delay   <- 0.25   # seconds; delay = base * 2^(attempt-1): 0.25, 0.5, 1, 2 s
-	ok_rename <- FALSE
-	for (attempt in seq_len(rename_max_attempts)) {
-		ok_rename <- tryCatch(file.rename(tmp_path, path),
-		 warning = function(w) FALSE,
-		 error = function(e) FALSE)
-		if (isTRUE(ok_rename)) break
-		if (attempt < rename_max_attempts) Sys.sleep(rename_base_delay * 2^(attempt - 1))
-	}
-	if (!isTRUE(ok_rename)) {
-		file.remove(tmp_path)
-		stop(sprintf(
-			"[cso_toolkit.dw_save] Atomic rename %s -> %s failed after %d attempts.\n Fix: make sure the destination is not open in another process (Excel locks .xlsx files), then retry.",
-			tmp_path, path, rename_max_attempts
-		), call. = FALSE)
-	}
-
-	# Provenance sidecar
-	prov_sha <- NULL
-	if (isTRUE(provenance) && !fmt_for_dispatch %in% c("rdata", "rda")) {
-		prov_sha <- .write_provenance(path, x, fmt = fmt_for_dispatch,
-		 vintage = vintage, metadata = metadata, isid = isid,
-		 lineage = lineage)
-	}
+	# The record first, then the file's final name.
+	prov_sha <- .dw_commit(tmp_path, path, record = if (isTRUE(provenance) && !fmt_for_dispatch %in% c("rdata", "rda")) {
+		function() .write_provenance(path, x, fmt = fmt_for_dispatch, vintage = vintage, metadata = metadata,
+		                             isid = isid, lineage = lineage, file = tmp_path)
+	})
 
 	# === The reviewer's check against the deposit (dw_review.R) ===
 	# A sandbox write only: with allow_canonical_write the file written is
@@ -1516,6 +1584,51 @@ dw_save <- function(x,
 	}
 
 	invisible(path)
+}
+
+#' Write a file's record, then give the file its final name
+#'
+#' The record goes first, so that a write cut short never leaves a file
+#' without one (#607): what is left is a file that does not match its record,
+#' which every check reports. If the file cannot take its name, the record
+#' that was there before is put back.
+#'
+#' The rename is retried: on Windows it can fail for a moment while OneDrive
+#' or a virus scan holds the destination.
+#' @param tmp_path,path The file as written, and its final name.
+#' @param record Function that writes the record and returns the file's
+#'   SHA-256, or `NULL` for no record.
+#' @return What `record()` returned, invisibly.
+#' @keywords internal
+#' @noRd
+.dw_commit <- function(tmp_path, path, record = NULL) {
+	sidecar <- paste0(path, ".provenance.json")
+	had <- file.exists(sidecar)
+	before <- if (!is.null(record) && had) {
+		tryCatch(readBin(sidecar, "raw", n = file.size(sidecar)), error = function(e) NULL)
+	}
+	undo <- function() {
+		if (file.exists(tmp_path)) file.remove(tmp_path)
+		if (!is.null(before)) writeBin(before, sidecar)
+		else if (!is.null(record) && !had && file.exists(sidecar)) file.remove(sidecar)
+	}
+	sha <- if (is.null(record)) NULL else tryCatch(record(), error = function(e) { undo(); stop(e) })
+
+	max_attempts <- 5L
+	ok <- FALSE
+	for (attempt in seq_len(max_attempts)) {
+		ok <- tryCatch(file.rename(tmp_path, path), warning = function(w) FALSE, error = function(e) FALSE)
+		if (isTRUE(ok)) break
+		if (attempt < max_attempts) Sys.sleep(0.25 * 2^(attempt - 1))   # 0.25, 0.5, 1, 2 s
+	}
+	if (!isTRUE(ok)) {
+		undo()
+		stop(sprintf(
+			"[cso_toolkit.dw_save] Atomic rename %s -> %s failed after %d attempts.\n Fix: make sure the destination is not open in another process (Excel locks .xlsx files), then retry.",
+			tmp_path, path, max_attempts
+		), call. = FALSE)
+	}
+	invisible(sha)
 }
 
 # ---- internal writers ------------------------------------------------------
@@ -1680,7 +1793,7 @@ dw_save <- function(x,
 #' schema (rows, cols, columns) for data frames, and any caller-supplied
 #' metadata.
 #'
-#' @param path Character. Path of the file just written.
+#' @param path Character. Final path of the file.
 #' @param x The object that was written.
 #' @param fmt Character. Format key (`"csv"`, `"rds"`, `"parquet"`, ...).
 #' @param vintage Character. Optional vintage tag.
@@ -1688,16 +1801,18 @@ dw_save <- function(x,
 #' @param isid Character vector of key columns used (if any).
 #' @param lineage Named list of multi-producer lineage fields from
 #' `.dw_collab_preflight()`, or `NULL` (single-producer: nothing added).
+#' @param file The file to hash: `path`, or the temporary file that is about
+#' to take that name.
 #'
-#' @return Invisibly, `NULL`.
+#' @return Invisibly, the SHA-256.
 #'
 #' @keywords internal
 #' @noRd
 .write_provenance <- function(path, x, fmt, vintage = NULL,
- metadata = NULL, isid = NULL, lineage = NULL) {
+ metadata = NULL, isid = NULL, lineage = NULL, file = path) {
 	if (!requireNamespace("jsonlite", quietly = TRUE)) return(invisible(NULL))
 	sha <- if (requireNamespace("digest", quietly = TRUE)) {
-		.dw_sha256_file(path)
+		.dw_sha256_file(file)
 	} else NA_character_
 	schema <- if (is.data.frame(x)) {
 		list(rows = nrow(x), cols = ncol(x), columns = names(x))
@@ -1706,9 +1821,10 @@ dw_save <- function(x,
 		list(
 			path = path,
 			format = fmt,
-			written_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z", tz = "UTC"),
+			written_at = .dw_now_iso(),
 			user = .dw_current_user(),
 			dw_mode = .try_get("dw_mode"),
+			written_with = .dw_written_with(),
 			vintage = vintage,
 			sha256 = sha,
 			# I(): a one-column key stays a JSON array under auto_unbox, as
@@ -1774,16 +1890,16 @@ dw_save <- function(x,
 #' @param sector Character. Sector folder (e.g. `"ed"`, `"nt"`).
 #' @param kind Character. One of `"wrk"`, `"raw"`, `"meta"`. Default `"wrk"`.
 #' @param cols Character vector. Optional column subset (for `.csv`, `.tsv`,
-#' `.xlsx`, `.dta`, `.parquet`).
+#' `.xlsx`, `.xlsm`, `.dta`, `.parquet`).
 #' @param cols_lenient Logical. Default `FALSE`. When `TRUE` and `cols` is a
 #' non-NULL character vector, dw_use introspects the file schema cheaply
-#' (parquet metadata, dta header, csv / tsv / xlsx zero-row read) and
+#' (parquet metadata, dta header, csv / tsv / xlsx / xlsm zero-row read) and
 #' intersects `cols` with the file's actual columns before the data read.
 #' Use this to replicate the `dplyr::any_of()` "only-if-present" intent
 #' without calling `any_of()` outside a tidyselect context (which errors
 #' fatally in tidyselect >= 1.2.0). When the intersection is empty, dw_use
 #' falls back to reading all columns and emits a warning. Supported
-#' formats: `csv`, `tsv`, `txt`, `xlsx`, `dta`, `parquet`.
+#' formats: `csv`, `tsv`, `txt`, `xlsx`, `xlsm`, `dta`, `parquet`.
 #' @param as Character. Return type: `"tibble"` (default), `"data.frame"`,
 #' or `"data.table"`.
 #' @param fallback_canonical Logical. Default `TRUE`.
@@ -1809,12 +1925,16 @@ dw_save <- function(x,
 #' canonical source and re-archives the hash sidecar. No effect when
 #' `stage` is not active.
 #' @param ... Format-specific arguments passed through to the underlying
-#' reader. For `.csv`, `.tsv` and `.txt` that is `data.table::fread()`; a
+#' reader, for example `na = "N/A"` for an `.xlsx`. Name them in full: only
+#' `path` is read by position, and an argument with no name after it stops.
+#' For `.csv`, `.tsv` and `.txt` the reader is `data.table::fread()`; a
 #' blank cell (`,,` or `,"",`) and a cell of whitespace only (spaces, tabs,
 #' a no-break space or any other Unicode space, quoted or not) read as
 #' `NA`, as in Python and Stata, and a number column with such a cell stays
 #' a number column (#320). Pass `na.strings` to choose the missing strings
-#' yourself: `na.strings = NULL` keeps a blank as `""`.
+#' yourself: `na.strings = NULL` keeps a blank as `""`. In an `.xlsx` or
+#' `.xlsm` the rule is the same, and a cell that is exactly `NA` is missing
+#' too (#605); pass `na = ""` to keep it as text.
 #'
 #' @return The loaded object. Tabular formats are coerced to the requested
 #' `as` shape.
@@ -1847,6 +1967,7 @@ dw_save <- function(x,
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
 #' @export
 dw_use <- function(path = NULL,
+ ...,
  name = NULL, sector = NULL,
  kind = c("wrk", "raw", "meta"),
  cols = NULL,
@@ -1857,8 +1978,8 @@ dw_use <- function(path = NULL,
  stage = NULL,
  overwrite = FALSE,
  verbose = NULL,
- debug = NULL,
- ...) {
+ debug = NULL) {
+	.dw_dots_named("dw_use", substitute(list(...)), 'name = "file.csv"')
 	kind <- match.arg(kind)
 	as <- match.arg(as)
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
@@ -1922,7 +2043,8 @@ dw_use <- function(path = NULL,
 		csv = .read_csv(resolved, sep = ",", cols = cols, ...),
 		tsv = .read_csv(resolved, sep = "\t", cols = cols, ...),
 		txt = .read_csv(resolved, sep = "\t", cols = cols, ...),
-		xlsx = .read_xlsx(resolved, cols = cols, ...),
+		xlsx = ,
+		xlsm = .read_xlsx(resolved, cols = cols, ...),
 		rds = readRDS(resolved, ...),
 		rdata = .read_rdata(resolved, ...),
 		"rda" = .read_rdata(resolved, ...),
@@ -1940,12 +2062,12 @@ dw_use <- function(path = NULL,
 		yml = { .require("yaml"); yaml::read_yaml(resolved, ...) },
 		yaml = { .require("yaml"); yaml::read_yaml(resolved, ...) },
 		stop(sprintf(
-			"[cso_toolkit.dw_use] Unsupported file extension '%s' (path: %s).\n Supported extensions: csv, tsv, txt, xlsx, rds, RData, rda, dta, parquet, json, yml, yaml\n Fix: ensure the file has one of the supported extensions.",
+			"[cso_toolkit.dw_use] Unsupported file extension '%s' (path: %s).\n Supported extensions: csv, tsv, txt, xlsx, xlsm, rds, RData, rda, dta, parquet, json, yml, yaml\n Fix: ensure the file has one of the supported extensions.",
 			fmt, resolved
 		), call. = FALSE)
 	)
 
-	if (fmt %in% c("csv", "tsv", "txt", "xlsx", "dta", "parquet")) {
+	if (fmt %in% c("csv", "tsv", "txt", "xlsx", "xlsm", "dta", "parquet")) {
 		# Resolve the coercion once -- run .require() a single time, not once
 		# per sheet when read-all-sheets returns a list of frames.
 		.coerce_as <- switch(as,
@@ -2183,8 +2305,8 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 			source_root        = unname(src$root),
 			sha256             = unname(src_sha),
 			size               = unname(file.size(src$path)),
-			mtime              = format(file.mtime(src$path), "%Y-%m-%dT%H:%M:%S%z"),
-			staged_at          = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
+			mtime              = .dw_iso(file.mtime(src$path)),
+			staged_at          = .dw_now_iso(),
 			dw_toolkit_version = tryCatch(dw_toolkit_version(), error = function(e) NA_character_)
 		), path = sidecar, auto_unbox = TRUE, pretty = TRUE, na = "null")
 		message(sprintf("[dw_stage] %s staged from %s + copy verified (sha256 %s)",
@@ -2218,14 +2340,12 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 			basename(sandbox_path), short(sc$sha256 %||% NA), short(live)), call. = FALSE)
 	}
 	# optional upstream-drift check (size+mtime fast-path; sha256 only on change).
-	# `sc$mtime` is the ISO-8601 string written by jsonlite above, so format
-	# the live source's mtime the same way before comparing -- otherwise
-	# every read tries to compute sha256, defeating the fast-path.
+	# The times are compared as times, to the second: a sidecar written before
+	# v0.21.0 has the mtime in local time with its offset.
 	src <- first_src()
 	if (!is.null(src)) {
-		live_mtime_iso <- format(file.mtime(src$path), "%Y-%m-%dT%H:%M:%S%z")
-		if (file.size(src$path) != (sc$size %||% -1) ||
-		 live_mtime_iso != (sc$mtime %||% "")) {
+		same_time <- identical(as.numeric(.dw_parse_iso(sc$mtime)), floor(as.numeric(file.mtime(src$path))))
+		if (file.size(src$path) != (sc$size %||% -1) || !same_time) {
 			if (!identical(sha(src$path), sc$sha256)) {
 				warning(sprintf(
 					"[cso_toolkit.dw_stage] UPSTREAM CHANGED: '%s' on %s differs from the staged copy.\n Fix: re-stage with overwrite = TRUE to refresh the sandbox to the new canonical bytes -- auto-refresh is intentionally not performed so the reviewer keeps explicit control of when canonical inputs roll forward.",
@@ -2397,7 +2517,7 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #'   \item `parquet`: `arrow::open_dataset(path)$schema$names` (metadata-only; avoids loading the data payload)
 #'   \item `csv` / `tsv` / `txt`: `data.table::fread(path, nrows = 0)` header read
 #'   \item `dta`: `haven::read_dta(path, n_max = 0)` header read
-#'   \item `xlsx`: `readxl::read_xlsx(path, n_max = 0)` header read
+#'   \item `xlsx`, `xlsm`: `readxl::read_xlsx(path, n_max = 0)` header read
 #'   \item other: `NULL` (no introspection)
 #' }
 #'
@@ -2424,7 +2544,8 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 				.require("haven")
 				names(haven::read_dta(path, n_max = 0))
 			},
-			xlsx = {
+			xlsx = ,
+			xlsm = {
 				.require("readxl")
 				names(readxl::read_xlsx(path, n_max = 0))
 			},
@@ -2440,7 +2561,13 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	)
 }
 
-#' XLSX reader (readxl::read_xlsx wrapper)
+#' XLSX and XLSM reader (readxl::read_xlsx wrapper)
+#'
+#' A blank cell, a cell that is exactly `NA` and a cell of whitespace only
+#' (`.DW_WS_CLASS`) read as `NA`, as in a CSV and as in Python and Stata, and a
+#' number column with such a cell stays a number column (#605). `readxl`
+#' trims spaces but not a no-break space, so a sheet with such a cell is read
+#' again with it named as missing. Skipped when the caller passes `na`.
 #'
 #' @param path Character. Input path.
 #' @param sheet Sheet name or index (default `1`), or `NULL` to read **all**
@@ -2454,8 +2581,16 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #' @noRd
 .read_xlsx <- function(path, sheet = 1, cols = NULL, ...) {
 	.require("readxl")
+	own_na <- "na" %in% names(list(...))
 	read_one <- function(sh) {
-		x <- readxl::read_xlsx(path, sheet = sh, ...)
+		if (own_na) {
+			x <- readxl::read_xlsx(path, sheet = sh, ...)
+		} else {
+			x <- readxl::read_xlsx(path, sheet = sh, na = c("", "NA"), ...)
+			text <- unlist(lapply(x[vapply(x, is.character, logical(1))], unique), use.names = FALSE)
+			blank <- text[.dw_is_blank(text)]
+			if (length(blank)) x <- readxl::read_xlsx(path, sheet = sh, na = c("", "NA", unique(blank)), ...)
+		}
 		if (!is.null(cols)) x <- x[, intersect(names(x), cols), drop = FALSE]
 		x
 	}
@@ -2661,9 +2796,10 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 		url = url,
 		sha256 = .dw_sha256_file(frozen_path),
 		bytes = unname(file.size(frozen_path)),
-		fetched_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
+		fetched_at = .dw_now_iso(),
 		fetched_by = .dw_current_user(),
-		dw_mode = .try_get("dw_mode") %||% "unknown"
+		dw_mode = .try_get("dw_mode") %||% "unknown",
+		written_with = .dw_written_with()
 	)
 	if (length(extra) > 0) prov <- append(prov, extra, after = 2L)
 	sidecar <- paste0(frozen_path, ".provenance.json")
@@ -3075,6 +3211,10 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #'   others. Default `c("units", "aggregates")`.
 #' @param max_lines Number. The most lines a table by unit shows in the
 #'   report; `report$cells` and the CSV file keep every line. Default 1000.
+#' @param refresh Logical. With `report` and `write_report_to`, `TRUE`, the
+#'   default, writes the report again; `FALSE` keeps a report that is there,
+#'   and the files beside it, and says so. The comparison is made and
+#'   returned either way.
 #'
 #' @return A list with `summary` (one-row tibble) and `added`, `removed`,
 #' `changed` data frames; with `diagnose = TRUE` also `profile`; with
@@ -3091,8 +3231,12 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #' two decimals below 10%, one below 100%, none above, and `<0.01%` for a
 #' change that would print as 0.00%. Units, statuses (changed, added,
 #' removed) and groups are listed in that order, the codes by their bytes.
-#' The report holds no date, path or user name, so the same data give the
-#' same file.
+#' `text` holds no date, path or user name, so the same data give the same
+#' lines. The file has, below its title, a header that `text` leaves out:
+#' who produced the reference and when, in which language and with which
+#' version of the toolkit, read from the record beside the file (`not
+#' recorded` when `reference` is a data frame or has no record); in a
+#' reviewer's session, who reviewed it and when; and the mode.
 #'
 #' @section Errors:
 #' When `current` and `reference` are both paths that resolve to the same
@@ -3152,6 +3296,7 @@ dw_compare <- function(current, reference,
  group_col = NULL,
  level_names = c("units", "aggregates"),
  max_lines = 1000L,
+ refresh = TRUE,
  verbose = NULL,
  debug = NULL) {
 
@@ -3180,6 +3325,15 @@ dw_compare <- function(current, reference,
 	if (is.character(current) && length(current) == 1) {
 		current <- dw_use(current, verbose = v, debug = d)
 		.dw_compare_check_utf8(current, "current", NULL)
+	}
+	# The file the reference comes from, whose record names the producer in the
+	# report. dw_log_compare() reads the reference first and leaves the path
+	# in an attribute.
+	ref_file <- if (is.data.frame(reference)) attr(reference, "dw_source", exact = TRUE) else reference
+	if (is.data.frame(reference)) attr(reference, "dw_source") <- NULL
+	ref_file <- if (isTRUE(report) && !is.null(write_report_to) && is.character(ref_file) && length(ref_file) == 1) {
+		tryCatch(suppressWarnings(suppressMessages(
+			.resolve_for_read(ref_file, fallback_canonical = TRUE))), error = function(e) NULL)
 	}
 	# The reference (deposited "old" side) is absent on a first producer run:
 	# a missing file becomes NULL, warned below as a first deposit. A file
@@ -3256,7 +3410,7 @@ dw_compare <- function(current, reference,
 	value_cols <- if (is.null(value_cols)) setdiff(common, by) else value_cols[value_cols %in% common]
 	numeric_value_cols <- intersect(numeric_value_cols, value_cols)
 	# The report's settings, checked before the comparison is made.
-	rp <- .dw_compare_report_problem(isTRUE(report), by, unit_col, base_units, group_col, level_names, max_lines)
+	rp <- .dw_compare_report_problem(isTRUE(report), by, unit_col, base_units, group_col, level_names, max_lines, refresh)
 	if (!is.null(rp)) {
 		stop(sprintf("[cso_toolkit.dw_compare] %s\n Why: %s\n Fix: %s", rp$what, rp$why, rp$fix), call. = FALSE)
 	}
@@ -3316,6 +3470,15 @@ dw_compare <- function(current, reference,
 	 "%s: added=%d | removed=%d | changed=%d | row delta %+d",
 	 label, nrow(added), nrow(removed), nrow(changed), nrow(current) - nrow(reference)), v = v)
 
+	# With refresh = FALSE a report that exists is kept, and with it the files
+	# written beside it, which belong to the same comparison (#615).
+	if (!is.null(write_report_to) && isTRUE(report) && !refresh) {
+		kept <- file.path(write_report_to, paste0(label, "_compare.md"))
+		if (file.exists(kept)) {
+			.dw_msg("dw_compare", "`refresh` is FALSE: kept the report that was there, and the files beside it: ", kept, v = v)
+			write_report_to <- NULL
+		}
+	}
 	if (!is.null(write_report_to)) {
 		dir.create(write_report_to, recursive = TRUE, showWarnings = FALSE)
 		prefix <- file.path(write_report_to, label)
@@ -3343,7 +3506,9 @@ dw_compare <- function(current, reference,
 		if (!is.null(write_report_to)) {
 			# The same bytes on every system: UTF-8, line feeds.
 			con <- file(file.path(write_report_to, paste0(label, "_compare.md")), open = "wb")
-			writeLines(enc2utf8(out$report$text), con, sep = "\n", useBytes = TRUE)
+			# The header goes below the title, in the file only.
+			text <- append(out$report$text, c(.dw_report_header(ref_file), ""), after = 2L)
+			writeLines(enc2utf8(text), con, sep = "\n", useBytes = TRUE)
 			close(con)
 			if (is.data.frame(out$report$cells) && nrow(out$report$cells)) {
 				data.table::fwrite(out$report$cells, file.path(write_report_to, paste0(label, "_by_unit.csv")))
@@ -3490,9 +3655,20 @@ dw_profile_diff <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 #' What is wrong with the settings of dw_compare()'s report, or `NULL`
 #' @keywords internal
 #' @noRd
-.dw_compare_report_problem <- function(report, by, unit_col, base_units, group_col, level_names, max_lines) {
+.dw_compare_report_problem <- function(report, by, unit_col, base_units, group_col, level_names, max_lines,
+                                       refresh = TRUE) {
 	one <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+	if (!isTRUE(refresh) && !identical(refresh, FALSE)) {
+		return(list(what = "`refresh` must be `TRUE` or `FALSE`.",
+		            why = "it says whether a report that exists is written again.",
+		            fix = "leave it out to write the report again, or pass `refresh = FALSE` to keep it."))
+	}
 	if (!report) {
+		if (!refresh) {
+			return(list(what = "`refresh` is about the report, and `report` is not `TRUE`.",
+			            why = "without the report it would be ignored without a message.",
+			            fix = "add `report = TRUE`, or leave it out."))
+		}
 		if (is.null(unit_col) && is.null(base_units) && is.null(group_col)) return(NULL)
 		return(list(what = "`unit_col`, `base_units` and `group_col` describe the report, and `report` is not `TRUE`.",
 		            why = "without the report they would be ignored without a message.",
@@ -3760,11 +3936,14 @@ dw_profile_diff <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 #' @param by Character vector of join keys.
 #' @param how Character. One of `"m:1"`, `"1:1"`, `"1:m"`, `"m:m"`.
 #' Default `"m:1"`.
-#' @param ... Passed to `dplyr::left_join`.
+#' @param ... Passed to `dplyr::left_join`. Name them in full: only `x`,
+#' `using` and `by` are read by position, and an argument with no name after
+#' them stops.
 #'
 #' @return The joined data frame. A column in both sides that is not a key
-#' gets dplyr's `.x` / `.y` suffixes; Python's `dw_merge()` gives `_x` /
-#' `_y` (a recorded divergence, docs/qa-audit-2026-12-05/decisions.md).
+#' comes back twice, with the suffixes `_x` (from `x`) and `_y` (from
+#' `using`), as in Python and Stata; before v0.21.0 they were dplyr's `.x`
+#' and `.y`. Pass `suffix` to choose others.
 #'
 #' @seealso [dw_use()] (used to materialise `using` when a path is
 #' supplied); [dw_compare()] for a row-level diff.
@@ -3785,7 +3964,8 @@ dw_profile_diff <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 #' # Many observations per country, one region per country
 #' dw_merge(obs, regions, by = "REF_AREA", how = "m:1")
 #' @export
-dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose = NULL, debug = NULL, ...) {
+dw_merge <- function(x, using, by, ..., how = c("m:1", "1:1", "1:m", "m:m"), verbose = NULL, debug = NULL) {
+	.dw_dots_named("dw_merge", substitute(list(...)), 'how = "m:1"')
 	how <- match.arg(how)
 	.require("dplyr")
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
@@ -3803,7 +3983,8 @@ dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose 
 		warning("dw_merge: right-side duplicates on `by` (",
 		 paste(by, collapse = ","), ") do not match how='", how, "'")
 	}
-	out <- dplyr::left_join(x, y, by = by, ...)
+	out <- if ("suffix" %in% names(substitute(list(...)))) dplyr::left_join(x, y, by = by, ...)
+	       else dplyr::left_join(x, y, by = by, suffix = c("_x", "_y"), ...)
 	.dw_msg("dw_merge", "result ", nrow(out), " x ", ncol(out), v = v)
 	.dw_dbg("dw_merge", "x rows=", nrow(x), " y rows=", nrow(y), d = d)
 	out
@@ -3886,39 +4067,333 @@ dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose 
 .DW_PROJECT_FILE <- "cso_project.yml"
 .DW_PROJECT_SCHEMA <- "cso_project/1"
 
-#' Current time as ISO-8601 UTC (the sidecar `written_at` format)
+#' A time as every record writes it since v0.21.0 (#614): `YYYY-MM-DDTHH:MM:SSZ`
 #' @keywords internal
 #' @noRd
-.dw_now_iso <- function() format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z", tz = "UTC")
+.dw_iso <- function(t) format(t, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
 
-#' Parse a sidecar timestamp (`YYYY-MM-DDTHH:MM:SS+0000`); NA when unparseable
+#' The current time, as a record writes it
+#' @keywords internal
+#' @noRd
+.dw_now_iso <- function() .dw_iso(Sys.time())
+
+#' Parse a record's time; `NA` when it does not parse
+#'
+#' `YYYY-MM-DDTHH:MM:SS` followed by `Z`, or by the offset records had before
+#' v0.21.0 (`+0000`, or a local one).
 #' @keywords internal
 #' @noRd
 .dw_parse_iso <- function(x) {
 	if (is.null(x) || length(x) != 1 || is.na(x) || !is.character(x) || !nzchar(x)) {
 		return(as.POSIXct(NA))
 	}
-	as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%S%z", tz = "UTC")
+	as.POSIXct(sub("Z$", "+0000", x), format = "%Y-%m-%dT%H:%M:%S%z", tz = "UTC")
 }
 
-#' The current user, wherever the toolkit records or looks up one
+#' The login name: the key of a user's block in `user_config.yml`
 #'
 #' `USERNAME` (Windows), then `LOGNAME`, `USER`, `LNAME` (macOS, Linux), then
 #' the operating system's user: the order of Python's
-#' `os.environ.get("USERNAME") or getpass.getuser()`, so R and Python record
-#' the same name on every platform (#178). Sidecars, the multi-producer
-#' guards, the pull record, publish payloads, report preambles and generated
-#' headers all use it, and the generated profiles and Stata follow the same
-#' order (step 4, decision 3). `""` only when nothing is set.
+#' `os.environ.get("USERNAME") or getpass.getuser()`, so R and Python find
+#' the same name on every platform (#178); the generated profiles and Stata
+#' follow the same order (step 4, decision 3). `""` only when nothing is set.
 #' @keywords internal
 #' @noRd
-.dw_current_user <- function() {
+.dw_login <- function() {
 	for (var in c("USERNAME", "LOGNAME", "USER", "LNAME")) {
 		u <- Sys.getenv(var, unset = "")
 		if (nzchar(u)) return(u)
 	}
 	u <- tryCatch(Sys.info()[["user"]], error = function(e) "")
 	if (is.character(u) && length(u) == 1 && !is.na(u) && nzchar(u) && u != "unknown") u else ""
+}
+
+#' The identity a user chose to have recorded (#261), or `""`
+#'
+#' The environment variable `CSO_USER_ID`, trimmed. The generated profile
+#' sets it from `dw_user_id` in the user's block of `user_config.yml`.
+#' @keywords internal
+#' @noRd
+.dw_identity <- function() trimws(Sys.getenv("CSO_USER_ID", unset = ""))
+
+#' The name recorded in every file the toolkit writes
+#'
+#' The identity when one is set, else the login. Sidecars, the
+#' multi-producer guards, the pull record, publish payloads, report
+#' preambles and generated headers all use it. What selects a user's block
+#' or builds a path uses the login (`.dw_login()`).
+#' @keywords internal
+#' @noRd
+.dw_current_user <- function() {
+	id <- .dw_identity()
+	if (nzchar(id)) id else .dw_login()
+}
+
+#' The name the toolkit records for you
+#'
+#' The toolkit writes a name into the files it makes: the provenance record
+#' of each output, the record of a download, the records of a run, the
+#' toolkit manifest, reports and generated scripts. That name is your login
+#' unless you choose another one.
+#'
+#' To choose one, add `dw_user_id` to your block of
+#' `~/.config/user_config.yml`; the project profile copies it into the
+#' environment variable `CSO_USER_ID`. Or set `CSO_USER_ID` yourself, which
+#' wins. Spaces around the value are dropped, and an empty value counts as
+#' not set. Your login still selects your block in `user_config.yml` and
+#' builds the paths.
+#'
+#' Use this function in a script that writes its own records, so that they
+#' carry the same name.
+#'
+#' In a multi-producer project the guards of [dw_save()] compare this name.
+#' After you set or change it, the first save over a file of yours may stop,
+#' because the record holds your former name: check that the file is yours
+#' and save once with `takeover = TRUE`.
+#'
+#' @return Character scalar; `""` when neither an identity nor a login can
+#'   be found.
+#' @examples
+#' old <- Sys.getenv("CSO_USER_ID", unset = NA)
+#' Sys.setenv(CSO_USER_ID = "Data team")
+#' dw_current_user()
+#' if (is.na(old)) Sys.unsetenv("CSO_USER_ID") else Sys.setenv(CSO_USER_ID = old)
+#' @seealso [dw_save()], [dw_profile_create()]
+#' @family io
+#' @export
+dw_current_user <- function() .dw_current_user()
+
+#' What wrote a file: the language, its version and the toolkit's (#600)
+#'
+#' The `written_with` field of every sidecar.
+#' @keywords internal
+#' @noRd
+.dw_written_with <- function() {
+	list(language = "R",
+	     version = paste(R.version$major, R.version$minor, sep = "."),
+	     toolkit = dw_toolkit_version(debug = FALSE))
+}
+
+#' The header of a Markdown report: who produced the data, who reviewed it (#615)
+#'
+#' The producer comes from the record of the file the report is about, the
+#' reviewer from the session. The lines go in a quote below the title, so
+#' that they stay apart from the list that may follow, and so that a check
+#' can take them out: the rest of the report is the same for the same data.
+#' @param path The file, or `NULL` when it is not known.
+#' @return Character vector, one element for each line.
+#' @keywords internal
+#' @noRd
+.dw_report_header <- function(path = NULL) {
+	rec <- if (is.null(path)) NULL else tryCatch(
+		jsonlite::read_json(paste0(path, ".provenance.json")),
+		error = function(e) NULL, warning = function(w) NULL)
+	if (!is.list(rec)) rec <- list()
+	with <- if (is.list(rec$written_with)) rec$written_with else list()
+	at <- .dw_str1(rec$written_at)
+	t <- .dw_parse_iso(at)
+	lang <- c(.dw_str1(with$language), .dw_str1(with$version))
+	kit <- .dw_str1(with$toolkit)
+	who <- c(.dw_str1(rec$user), if (is.na(t)) at else .dw_iso(t),
+	         if (is.na(lang[1])) NA_character_ else paste(lang[!is.na(lang)], collapse = " "),
+	         if (is.na(kit)) NA_character_ else paste("cso-toolkit", kit))
+	who <- who[!is.na(who)]
+	produced <- if (length(who)) paste(who, collapse = ", ") else "not recorded"
+	sha <- .dw_str1(rec$sha256)
+	if (length(who) && !is.na(sha)) {
+		now <- tryCatch(.dw_sha256_file(path), error = function(e) NA_character_)
+		if (!is.na(now) && !identical(tolower(now), tolower(sha))) {
+			produced <- paste(produced, "(the file has changed since this record)")
+		}
+	}
+	mode <- .dw_str1(.try_get("dw_mode"))
+	c(paste("> - **Produced by:**", produced),
+	  if (identical(mode, "reviewer")) paste0("> - **Reviewed by:** ", .dw_current_user(), ", ", .dw_now_iso()),
+	  paste("> - **Mode:**", if (is.na(mode)) "not set" else mode))
+}
+
+# ============================================================================
+# The network gate (#607)
+# ============================================================================
+
+#' Why this session may not call an API, or `NULL` when it may
+#'
+#' A live call needs both: `dw_mode` is `producer`, and `dw_apis_allowed` is
+#' `TRUE` (#607). The flag alone let a reviewer's session reach the network.
+#' [dw_api_fetch()] and [dw_require_no_api()] ask here.
+#' @keywords internal
+#' @noRd
+.dw_live_refusal <- function() {
+	mode <- .dw_str1(.try_get("dw_mode"))
+	if (!is.na(mode) && !mode %in% c("producer", "reviewer")) {
+		stop(sprintf("[cso_toolkit.dw_api] Unknown dw_mode \"%s\".\n  Fix: set dw_mode to producer or reviewer.", mode), call. = FALSE)
+	}
+	if (identical(mode, "reviewer")) return("Reviewer mode")
+	if (is.na(mode)) return("A session without dw_mode")
+	if (!isTRUE(.try_get("dw_apis_allowed"))) return("A session where dw_apis_allowed is not TRUE")
+	NULL
+}
+
+# ============================================================================
+# Warnings a program can read (#602)
+# ============================================================================
+
+# Every code, with its level in a producer's and in a reviewer's session, and
+# whether the finding is about a file. The list, with the meaning of each code,
+# is conformance/warning_codes.json; Python and Stata have the same table, and
+# conformance/tests/test_warning_codes.py compares the four.
+.dw_warning_codes <- list(
+	FETCH_COPY_CHANGED         = list(producer = "stop",    reviewer = "stop",    file = TRUE),
+	FETCH_NEW                  = list(producer = "note",    reviewer = "warning", file = TRUE),
+	FETCH_NOT_DEPOSITED        = list(producer = "warning", reviewer = "warning", file = TRUE),
+	FETCH_NO_RECORD            = list(producer = "warning", reviewer = "warning", file = TRUE),
+	FETCH_OLD_FORMAT           = list(producer = "note",    reviewer = "warning", file = TRUE),
+	FETCH_REPLACED             = list(producer = "note",    reviewer = "note",    file = TRUE),
+	FETCH_REQUEST_DIFFERS      = list(producer = "stop",    reviewer = "stop",    file = TRUE),
+	FETCH_REQUEST_NOT_COMPARED = list(producer = "note",    reviewer = "warning", file = TRUE)
+)
+
+.dw_warning_fields <- c("code", "level", "function", "mode", "user", "language", "toolkit_version", "at",
+                        "message", "why", "fix", "path", "sha256", "fetched_at", "fetched_by", "fetched_with")
+
+# The session's warnings. The guard keeps them when this file is sourced
+# again, as a step of a run may do (see .dw_run_state in dw_log.R).
+if (!exists(".dw_warn_state", inherits = FALSE)) .dw_warn_state <- new.env(parent = emptyenv())
+
+#' What a warning says about a file: its hash, and who fetched or wrote it
+#'
+#' Read from the file's record. Without one, only the path and the hash; the
+#' language is still known for `.rds` (R) and `.pkl` (Python).
+#' @keywords internal
+#' @noRd
+.dw_warn_file <- function(path) {
+	rec <- tryCatch(jsonlite::read_json(paste0(path, ".provenance.json")),
+	                error = function(e) NULL, warning = function(w) NULL)
+	if (!is.list(rec)) rec <- list()
+	meta <- if (is.list(rec$metadata)) rec$metadata else list()
+	at <- .dw_str1(meta$fetched_at)
+	# A copy converted to an open format (dw_api.R) was fetched by whoever
+	# wrote the old one.
+	from <- if (is.list(meta$converted_from)) .dw_str1(meta$converted_from$user) else NA_character_
+	lang <- if (is.list(rec$written_with)) .dw_str1(rec$written_with$language) else NA_character_
+	if (is.na(lang)) lang <- switch(tolower(tools::file_ext(path)), rds = "R", pkl = "Python", NA_character_)
+	list(path = path,
+	     sha256 = tryCatch(tolower(.dw_sha256_file(path)), error = function(e) NA_character_),
+	     fetched_at = if (is.na(at)) .dw_str1(rec$written_at) else at,
+	     fetched_by = if (is.na(from)) .dw_str1(rec$user) else from,
+	     fetched_with = lang)
+}
+
+#' Raise a warning, or a note, that carries a code
+#'
+#' Shows it at once, whatever `verbose` is, keeps it for [dw_warnings()], and,
+#' inside a run that keeps records, adds it to `warnings.jsonl` in the run's
+#' folder. A warning is an R condition of class `dw_warning` and of the code's
+#' own class; a note is a message of class `dw_note`; a stop is an error of
+#' class `dw_error`. The fields are in the condition's `dw` element.
+#' @param code One of `names(.dw_warning_codes)`.
+#' @param fn The function that raises it.
+#' @param message One sentence: what was found.
+#' @param why,fix The "Why" and "Fix" lines.
+#' @param path The file the finding is about, for a code about a file.
+#' @return The fields, invisibly.
+#' @keywords internal
+#' @noRd
+.dw_warn <- function(code, fn, message, why, fix, path = NULL) {
+	def <- .dw_warning_codes[[code]]
+	if (is.null(def)) stop(sprintf("[cso_toolkit.%s] Unknown warning code %s.", fn, code), call. = FALSE)
+	mode <- .dw_str1(.try_get("dw_mode"))
+	rec <- list(code = code, level = if (identical(mode, "reviewer")) def$reviewer else def$producer,
+	            "function" = fn, mode = mode, user = .dw_current_user(),
+	            language = "R", toolkit_version = dw_toolkit_version(debug = FALSE),
+	            at = .dw_now_iso(),
+	            message = message, why = why, fix = fix)
+	about <- if (is.null(path)) list() else .dw_warn_file(path)
+	for (k in .dw_warning_fields[12:16]) rec[[k]] <- if (is.null(about[[k]])) NA_character_ else about[[k]]
+	.dw_warn_state$log <- c(.dw_warn_state$log, list(rec))
+
+	run_dir <- Sys.getenv("CSO_RUN_DIR", unset = "")
+	if (nzchar(run_dir) && dir.exists(run_dir)) tryCatch({
+		con <- file(file.path(run_dir, "warnings.jsonl"), open = "ab")
+		on.exit(close(con), add = TRUE)
+		writeLines(enc2utf8(as.character(jsonlite::toJSON(rec, auto_unbox = TRUE, na = "null"))), con, sep = "\n", useBytes = TRUE)
+	}, error = function(e) NULL)
+
+	known <- c(if (!is.na(rec$fetched_at)) rec$fetched_at,
+	           if (!is.na(rec$fetched_by)) paste("by", rec$fetched_by),
+	           if (!is.na(rec$fetched_with)) paste("with", rec$fetched_with))
+	text <- paste0("[cso_toolkit.", fn, "] ", code, if (rec$level == "note") " (note)", ": ", message,
+	               if (!is.na(rec$path)) paste0("\n  File: ", rec$path),
+	               if (length(known)) paste0("\n  Fetched: ", paste(known, collapse = " ")),
+	               "\n  Why: ", why, "\n  Fix: ", fix)
+	if (rec$level == "stop") {
+		stop(structure(class = c(code, "dw_error", "error", "condition"),
+		               list(message = text, call = NULL, dw = rec)))
+	} else if (rec$level == "note") {
+		message(structure(class = c(code, "dw_note", "message", "condition"),
+		                  list(message = paste0(text, "\n"), call = NULL, dw = rec)))
+	} else {
+		# R holds a warning back until the outermost call returns; warn = 1
+		# shows it now. A session that turned warnings off, or into errors,
+		# keeps its choice.
+		if (getOption("warn") == 0) {
+			old <- options(warn = 1)
+			on.exit(options(old), add = TRUE)
+		}
+		warning(structure(class = c(code, "dw_warning", "warning", "condition"),
+		                  list(message = text, call = NULL, dw = rec)))
+	}
+	invisible(rec)
+}
+
+#' Count warnings and notes by code: `"FETCH_NO_RECORD 2"`
+#' @param from Count what came after this many entries of the session.
+#' @keywords internal
+#' @noRd
+.dw_warn_counts <- function(level, from = 0L) {
+	x <- .dw_warn_state$log
+	x <- x[seq_along(x) > from]
+	codes <- vapply(Filter(function(r) identical(r$level, level), x), `[[`, "", "code")
+	n <- table(factor(codes, levels = sort(unique(codes), method = "radix")))
+	stats::setNames(as.integer(n), names(n))
+}
+
+#' The warnings and notes of this session, as a table
+#'
+#' Some of the toolkit's warnings carry a code, so that a script, a check or a
+#' language model can act on them without reading the sentence. The codes are
+#' the same in R, Python and Stata. Each one is shown when it happens, whatever
+#' `verbose` is, and kept; this function returns those kept.
+#'
+#' A finding is a warning, a note or a stop. A note is shown and kept but is
+#' not a warning: a producer who fetches a new series sees `FETCH_NEW` as a
+#' note. A stop is an error, of class `dw_error` and of its code's own class.
+#'
+#' To act on one as it happens, catch it by its code:
+#' `tryCatch(dw_api_fetch(...), FETCH_NO_RECORD = function(w) w$dw$path)`.
+#'
+#' In a run of [dw_run()] that keeps records, the run's folder also has
+#' `warnings.jsonl`, with one line of JSON for each warning or note.
+#'
+#' @param clear Logical. `TRUE` also forgets them, so that the next call
+#'   returns only what came after.
+#' @return A data frame, one row per warning or note in the order they came,
+#'   with no row when there are none. Columns: `code`, `level` (`"warning"`,
+#'   `"note"` or `"stop"`), `function`, `mode`, `user`, `language`, `toolkit_version`,
+#'   `at` (UTC), `message`, `why`, `fix`, and, when it is about a file, `path`,
+#'   `sha256`, `fetched_at`, `fetched_by` and `fetched_with` (the language);
+#'   `NA` where a value is not known.
+#' @examples
+#' dw_warnings()
+#' @seealso [dw_api_fetch()], [dw_verbosity()]
+#' @family io
+#' @export
+dw_warnings <- function(clear = FALSE) {
+	x <- .dw_warn_state$log
+	out <- lapply(.dw_warning_fields, function(k) vapply(x, function(r) as.character(r[[k]]), "", USE.NAMES = FALSE))
+	names(out) <- .dw_warning_fields
+	if (isTRUE(clear)) .dw_warn_state$log <- NULL
+	as.data.frame(out, stringsAsFactors = FALSE, optional = TRUE)
 }
 
 #' A non-empty character scalar, or NA_character_ (for sidecar fields that
@@ -4015,9 +4490,10 @@ dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose 
 #' holding `.git`).
 #'
 #' @param root Character or `NULL`. Folder to start the search from.
-#'   Passing it (or `refresh = TRUE`) re-resolves and re-caches the model.
-#' @param refresh Logical. Ignore the cached value and read the file again.
+#'   Passing it (or `reload = TRUE`) re-resolves and re-caches the model.
+#' @param reload Logical. Ignore the cached value and read the file again.
 #'   Default `FALSE`.
+#' @param refresh Renamed `reload` in v0.21.0; a call that uses it stops.
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 #'   set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].
@@ -4042,10 +4518,11 @@ dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose 
 #' \dontrun{
 #' dw_collaboration(root = rootFolder)    # what a generated profile calls
 #' }
-dw_collaboration <- function(root = NULL, refresh = FALSE, verbose = NULL, debug = NULL) {
+dw_collaboration <- function(root = NULL, reload = FALSE, verbose = NULL, debug = NULL, refresh) {
+	.dw_args_renamed("dw_collaboration", c(refresh = "reload"), !missing(refresh))
 	vd <- .dw_vd(verbose, debug); d <- vd$d
 	cached <- .try_get("dw_collaboration_model")
-	if (is.null(root) && !isTRUE(refresh) && is.character(cached) &&
+	if (is.null(root) && !isTRUE(reload) && is.character(cached) &&
 	    length(cached) == 1 && cached %in% .DW_COLLAB_MODELS) {
 		return(cached)
 	}

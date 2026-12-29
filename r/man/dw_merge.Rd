@@ -8,10 +8,10 @@ dw_merge(
   x,
   using,
   by,
+  ...,
   how = c("m:1", "1:1", "1:m", "m:m"),
   verbose = NULL,
-  debug = NULL,
-  ...
+  debug = NULL
 )
 }
 \arguments{
@@ -21,6 +21,10 @@ dw_merge(
 [dw_use()].}
 
 \item{by}{Character vector of join keys.}
+
+\item{...}{Passed to `dplyr::left_join`. Name them in full: only `x`,
+`using` and `by` are read by position, and an argument with no name after
+them stops.}
 
 \item{how}{Character. One of `"m:1"`, `"1:1"`, `"1:m"`, `"m:m"`.
 Default `"m:1"`.}
@@ -32,13 +36,12 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
-
-\item{...}{Passed to `dplyr::left_join`.}
 }
 \value{
 The joined data frame. A column in both sides that is not a key
-gets dplyr's \code{.x} / \code{.y} suffixes; Python's \code{dw_merge()} gives \code{_x} /
-\code{_y} (a recorded divergence, docs/qa-audit-2026-12-05/decisions.md).
+comes back twice, with the suffixes \verb{_x} (from \code{x}) and \verb{_y} (from
+\code{using}), as in Python and Stata; before v0.21.0 they were dplyr's \code{.x}
+and \code{.y}. Pass \code{suffix} to choose others.
 }
 \description{
 Thin wrapper around `dplyr::left_join` that warns when the actual
@@ -62,6 +65,7 @@ supplied); [dw_compare()] for a row-level diff.
 Other io: 
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
+\code{\link{dw_current_user}()},
 \code{\link{dw_default_unicef_allowlist}()},
 \code{\link{dw_download_files}()},
 \code{\link{dw_download_raw}()},
@@ -82,6 +86,7 @@ Other io:
 \code{\link{dw_toolkit_version}()},
 \code{\link{dw_use}()},
 \code{\link{dw_verbosity}()},
-\code{\link{dw_verify_z}()}
+\code{\link{dw_verify_z}()},
+\code{\link{dw_warnings}()}
 }
 \concept{io}

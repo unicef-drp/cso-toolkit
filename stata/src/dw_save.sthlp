@@ -23,7 +23,7 @@
 {cmd:dw_save} {cmd:,} {cmdab:file:name(}{it:string}{cmd:)} {cmdab:p:ath(}{it:string}{cmd:)} {cmdab:id:vars(}{it:string}{cmd:)}
 {break}    [ {cmdab:meta:data(}{it:string asis}{cmd:)} {cmdab:inp:uts(}{it:file sha256} [{it:file sha256} ...]{cmd:)} {cmdab:ti:tle(}{it:string asis}{cmd:)} {cmdab:pro:ducer(}{it:string asis}{cmd:)}
 {break}      {cmdab:so:urces(}{it:string asis}{cmd:)} {cmdab:con:tact(}{it:string}{cmd:)} {cmdab:vi:ntage(}{it:string}{cmd:)}
-{break}      {cmdab:over:write}|{cmd:nooverwrite} {cmd:allow_canonical_write} {cmd:nocompress} {cmd:nosidecar} {cmdab:take:over} {cmd:noreview} ]
+{break}      {cmdab:over:write}|{cmd:nooverwrite} {cmd:force} {cmd:allow_canonical_write} {cmd:nocompress} {cmd:nosidecar} {cmdab:take:over} {cmd:noreview} ]
 
 {marker description}{...}
 {title:Description}
@@ -81,6 +81,12 @@ and any caller-supplied metadata. It records Stata's native
 {help shell} can run, the file's SHA-256 ({bf:sha256}), the key R and
 Python compare.{p_end}
 
+{pstd}
+The sidecar is written before the file takes its final name: {cmd:dw_save}
+writes the file to Stata's temporary folder first, and copies it into place
+last. A save that is cut short can leave a sidecar that does not match the
+file, which every check reports, but never a new file without one.{p_end}
+
 {marker options}{...}
 {title:Options}
 
@@ -93,6 +99,10 @@ otherwise as {bf:.dta}, the extension added if omitted.{p_end}
 {cmdab:overwrite} and {cmd:nooverwrite} — replace an existing file, or
 refuse to. With neither, the default of R and Python applies (see
 {help dw_save##overwrite:Overwrite}).{p_end}
+
+{phang}
+{cmd:force} — with {cmd:overwrite}, replace a producer's deposit without
+asking. A do-file that re-deposits on purpose passes both.{p_end}
 
 {phang}
 {cmdab:path(}{it:string}{cmd:)} — target directory (must exist).{p_end}
@@ -169,9 +179,14 @@ with {cmd:allow_canonical_write}. A refusal is error 602 with the
 {pstd}
 {bf:Changed in v1.8} (cso-toolkit 0.16.0): {cmd:dw_save} used to replace
 every existing file. A script that re-runs a producer save, or runs without
-{bf:$dw_mode}, now passes {cmd:overwrite}. R alone also asks a producer to
-confirm before it replaces a deposit; Python and Stata replace on
-{cmd:overwrite} alone.{p_end}
+{bf:$dw_mode}, now passes {cmd:overwrite}.{p_end}
+
+{pstd}
+{bf:Changed in v1.12} (cso-toolkit 0.21.0): in producer mode
+{cmd:overwrite} alone no longer replaces a deposit. An interactive Stata
+asks at the prompt; batch or console Stata stops with error 602. Pass
+{cmd:force} as well to replace it without the question. The rule is the
+same in R and Python.{p_end}
 
 {pstd}
 {bf:Shell.} The multi-producer guards, the sidecar's {bf:sha256} and its
@@ -221,7 +236,7 @@ Producer-mode save with full metadata:{p_end}
 {phang}
 The same data as CSV, replacing an earlier run's file:{p_end}
 {phang2}
-{cmd:. dw_save, filename(dw_ws_water.csv) path("$teamsWrkData/ws") idvars(REF_AREA INDICATOR TIME_PERIOD) overwrite}
+{cmd:. dw_save, filename(dw_ws_water.csv) path("$teamsWrkData/ws") idvars(REF_AREA INDICATOR TIME_PERIOD) overwrite force}
 {p_end}
 
 {phang}

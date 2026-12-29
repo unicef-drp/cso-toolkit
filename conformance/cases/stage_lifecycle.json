@@ -25,6 +25,7 @@
     "second_call_copied": false,
     "drift_stops": true,
     "overwrite_restores": true,
+    "old_mtime_accepted": true,
     "upstream_warns": true,
     "upstream_recopied": false,
     "mirrors_disagree_stops": true,
@@ -35,7 +36,7 @@
     "python",
     "stata"
   ],
-  "notes": "The sidecar keys and the mtime format are part of the contract: a file staged in one language must verify in the others.",
+  "notes": "The sidecar keys and the mtime format are part of the contract: a file staged in one language must verify in the others. old_mtime_accepted: a sidecar from before v0.21.0, whose mtime ends in +0000, still tells that the source is unchanged by its size and time alone; the source's text is altered, so a second hash would warn.",
   "gaps": {},
   "divergences": {}
 }

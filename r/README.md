@@ -10,7 +10,7 @@ functions each language has.
 Defined in [`DESCRIPTION`](DESCRIPTION):
 
 - **Name** — `csotoolkit`
-- **Version** — `0.20.2` (`Version` in `DESCRIPTION`;
+- **Version** — `0.21.0` (`Version` in `DESCRIPTION`;
   `dw_toolkit_version()` at run time)
 - **License** — MIT + file [`LICENSE`](LICENSE)
 - **Authors** — Joao Pedro Azevedo (cre, aut); UNICEF Data & Analytics
@@ -24,22 +24,22 @@ The help pages are in [`man/`](man/) (`?dw_save`).
 ## Installation
 
 Vendoring is the **production model** (`source()` the helpers from a
-consumer repo's `00_functions/`). Native R-package installation is
+consumer repo's `00_functions/R/`). Native R-package installation is
 supported for development and CI only.
 
 ### Option A — vendor into a consumer repo (production)
 
-Drop the helpers you need into the consumer's `00_functions/` and pin
+Drop the helpers you need into the consumer's `00_functions/R/` and pin
 the version in `.toolkit_manifest.yml`:
 
 ```r
-source(file.path(rootFolder, "00_functions", "dw_io.R"))
-source(file.path(rootFolder, "00_functions", "dw_api.R"))
-source(file.path(rootFolder, "00_functions", "cso_toolkit_sync.R"))
+source(file.path(rootFolder, "00_functions/R", "dw_io.R"))
+source(file.path(rootFolder, "00_functions/R", "dw_api.R"))
+source(file.path(rootFolder, "00_functions/R", "cso_toolkit_sync.R"))
 ```
 
 ```yaml
-# 00_functions/.toolkit_manifest.yml
+# 00_functions/R/.toolkit_manifest.yml
 source: "unicef-drp/cso-toolkit"
 pulled_version: "vX.Y.Z"
 pulled_date: "YYYY-MM-DD"
@@ -84,7 +84,7 @@ r/
 │   ├── dw_deposit.R    # dw_fetch_inputs, dw_check_deposit
 │   ├── dw_provenance.R # dw_provenance_read, dw_provenance_diff
 │   ├── dw_project.R    # dw_set_collaboration (cso_project.yml)
-│   ├── dw_api.R        # cached external API
+│   ├── dw_api.R        # frozen external API
 │   ├── dw_pop.R        # World Bank population through dw_api_fetch
 │   ├── dw_groupings.R  # the map of groups and member countries
 │   ├── dw_aggregate_groupings.R  # group aggregates; dw_regions (removed: stops)
@@ -165,7 +165,7 @@ message naming `dw_aggregate_groupings()`.
 
 Both exist in R, Python and Stata. Stata's `dw_groupings` reads only
 the frozen release file and never fetches it, and its
-`weight(population)` reads the cached World Bank population with
+`weight(population)` reads the frozen World Bank population with
 `dw_pop`.
 
 ## Mode contract (R side)
@@ -173,7 +173,7 @@ the frozen release file and never fetches it, and its
 `dw_save` raises `stop()` when reviewer-session writes would land under
 canonical, unless `allow_canonical_write = TRUE` is passed. `dw_api_fetch`
 similarly refuses live API calls in reviewer sessions and reads the
-cached deposit instead. The full contract is documented in
+frozen deposit instead. The full contract is documented in
 [`docs/mode_contract_integration.md`](../docs/mode_contract_integration.md)
 and [`docs/roles_and_workflow.md`](../docs/roles_and_workflow.md).
 

@@ -52,9 +52,9 @@ This pattern was chosen over `devtools::install_github("unicef-drp/cso-toolkit")
 1. **Reproducibility**: every consuming repo's git history shows exactly which helper code was in effect at any commit. No "the repo's pinned version was X but the running R session installed Y".
 2. **Producer-controlled refresh**: cso-toolkit updates are not automatically pulled. The producer reviews release notes, decides if the new vintage is appropriate, and explicitly refreshes.
 3. **Reviewer offline reproducibility**: A reviewer with no network access can still re-run the full pipeline because the vendored helpers are right there in the repo.
-4. **Cross-language symmetry**: Stata equivalents follow the same model (the `cso-toolkit/stata/src/` ado-files get copied into the project's `ado/` folder, or the PERSONAL adopath). A package model wouldn't fit Stata well.
+4. **Cross-language symmetry**: Stata equivalents follow the same model (the `cso-toolkit/stata/src/` ado-files get copied into the project's `00_functions/stata/` folder). A package model wouldn't fit Stata well.
 
-The `00_functions/.toolkit_manifest.yml` file records the vendored vintage. `00_functions/cso_toolkit_sync.R` provides the check / diff / pull / sync / update workflow.
+The `.toolkit_manifest.yml` in each language's folder records the vendored vintage. `00_functions/R/cso_toolkit_sync.R` provides the check / diff / pull / sync / update workflow.
 
 ## Workflow when cso-toolkit updates
 

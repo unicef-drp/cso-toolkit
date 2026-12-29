@@ -42,9 +42,11 @@
 #' Locate the toolkit manifest next to vendored helpers
 #'
 #' Internal. Looks for `.toolkit_manifest.yml` in the same directory as the
-#' vendored helpers -- typically `<repo>/00_functions/`. Resolves the
-#' directory via the `dwFunct` global when set by the profile, otherwise
-#' falls back to `<getwd()>/00_functions`.
+#' vendored helpers -- typically `<repo>/00_functions/R/`, or
+#' `<repo>/00_functions/` in a flat layout. Resolves the directory via the
+#' `dwFunct` global when set by the profile, otherwise falls back to
+#' `<getwd()>/00_functions`. When that folder has no manifest, its `R/`
+#' folder is tried: the flat layout first, then one folder per language.
 #'
 #' @return Character. Absolute or relative path to
 #'   `.toolkit_manifest.yml` (may not exist).
@@ -61,7 +63,55 @@
 	} else {
 		file.path(getwd(), "00_functions")
 	}
-	file.path(root, ".toolkit_manifest.yml")
+	flat <- file.path(root, ".toolkit_manifest.yml")
+	own <- file.path(root, "R", ".toolkit_manifest.yml")
+	if (!file.exists(flat) && file.exists(own)) own else flat
+}
+
+# The folder of each language's vendored copy, in a one-folder-per-language
+# layout (<repo>/00_functions/R/, python/, stata/).
+.CSO_LANG_DIRS <- c("R", "python", "stata")
+
+#' The other languages' vendored folders beside this one
+#'
+#' Internal. Empty unless `mdir` is itself a language folder (`R`, `python`
+#' or `stata`), so a flat layout has none.
+#'
+#' @param mdir Folder of the manifest in use.
+#' @return Character vector of folders that hold a manifest.
+#' @keywords internal
+#' @noRd
+.cso_sibling_dirs <- function(mdir) {
+	mdir <- normalizePath(mdir, winslash = "/", mustWork = FALSE)
+	if (!basename(mdir) %in% .CSO_LANG_DIRS) return(character(0))
+	d <- file.path(dirname(mdir), setdiff(.CSO_LANG_DIRS, basename(mdir)))
+	d[file.exists(file.path(d, ".toolkit_manifest.yml"))]
+}
+
+#' Warn when the languages' vendored copies are pinned to different releases
+#'
+#' Internal, for [cso_toolkit_check()]. Offline. A sibling manifest that
+#' cannot be read, or whose `pulled_version` is not a version (`inrepo`), is
+#' left out.
+#'
+#' @keywords internal
+#' @noRd
+.cso_warn_pins <- function(mdir, pinned) {
+	pins <- c(pinned)
+	names(pins) <- basename(normalizePath(mdir, winslash = "/", mustWork = FALSE))
+	for (s in .cso_sibling_dirs(mdir)) {
+		p <- tryCatch(yaml::read_yaml(file.path(s, ".toolkit_manifest.yml"))$pulled_version,
+		              error = function(e) NULL)
+		if (!is.null(p) && nzchar(p)) pins[basename(s)] <- as.character(p)
+	}
+	pins <- pins[intersect(.CSO_LANG_DIRS, names(pins))]
+	pins <- pins[!is.na(vapply(pins, .cso_version_norm, character(1)))]   # "inrepo"
+	if (length(unique(vapply(pins, .cso_tag, character(1)))) < 2L) return(invisible(FALSE))
+	warning(sprintf(
+		"[cso_toolkit.cso_toolkit_check] The languages' vendored copies are pinned to different cso-toolkit releases: %s.\n Why: the toolkit behaves the same in R, Python and Stata only within one release.\n Fix: in producer mode, update the older copies to the same release (the handbook, \"Vendoring and updates\", One folder per language).",
+		paste(sprintf("%s/ %s", names(pins), vapply(pins, .cso_tag, character(1))), collapse = ", ")),
+		call. = FALSE)
+	invisible(TRUE)
 }
 
 #' Read the toolkit manifest into a named list
@@ -1559,7 +1609,11 @@ cso_toolkit_sync <- function(target_version = NULL,
 		rel <- if (identical(md, root)) "." else if (startsWith(md, paste0(root, "/")))
 			substring(md, nchar(root) + 2L) else NA_character_
 	}
-	exclude <- if (is.na(rel)) character(0) else if (identical(rel, ".")) as.character(unlist(m$vendored)) else rel
+	exclude <- if (is.na(rel)) character(0) else if (identical(rel, ".")) as.character(unlist(m$vendored)) else {
+		# One folder per language: the other languages' copies are vendored too.
+		c(rel, if (length(sib <- .cso_sibling_dirs(mdir)))
+			sub("^\\./", "", file.path(dirname(rel), basename(sib))))
+	}
 	list(root = root, exclude = exclude)
 }
 
@@ -2230,6 +2284,11 @@ cso_toolkit_update <- function(target_version,
 #' Versions are compared numerically (`0.10.0` is newer than `0.9.1`); a
 #' `pulled_version` of `"inrepo"` is never reported as behind.
 #'
+#' A repository can keep one folder per language (`00_functions/R/`,
+#' `python/`, `stata/`), each with its own manifest. The check then also
+#' compares their pins, offline and in both modes, and warns when they are
+#' different releases: the languages behave the same only within one release.
+#'
 #' Returns `NULL` (invisibly) when the manifest is missing, and in reviewer
 #' mode when no target version is set (nothing can be checked offline).
 #'
@@ -2263,7 +2322,8 @@ cso_toolkit_update <- function(target_version,
 #'
 #' @section Warnings:
 #' `[cso_toolkit.cso_toolkit_check]` when the vendored copy is behind the
-#' target version, with the `cso_toolkit_sync()` command in its `Fix:`.
+#' target version, with the `cso_toolkit_sync()` command in its `Fix:`, and
+#' when the languages' copies are pinned to different releases.
 #'
 #' @examples
 #' # Outside a project with a vendor manifest there is nothing to check
@@ -2293,6 +2353,7 @@ cso_toolkit_check <- function(quiet = TRUE, target_version = NULL,
 	if (is.null(m)) return(invisible(NULL))
 
 	pinned <- m$pulled_version %||% "0.0.0"
+	.cso_warn_pins(dirname(.cso_manifest_path()), pinned)
 	target <- target_version %||% m$target_version
 	target_source <- if (!is.null(target_version)) "argument" else
 		if (!is.null(m$target_version)) "manifest" else NA_character_

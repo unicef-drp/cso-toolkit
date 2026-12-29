@@ -33,7 +33,7 @@ git <- function(...) system2("git", c("-C", project, "-c", "user.name=example",
                                       "-c", "core.autocrlf=false", ...))
 git("add", "-A")
 git("commit", "--quiet", "-m", shQuote("Start the project"))
-dwFunct <- file.path(project, "00_functions")
+dwFunct <- file.path(project, "00_functions/R")
 # Updating the vendored copy is a producer's decision: what a producer's
 # profile sets
 dw_mode <- "producer"
@@ -121,7 +121,7 @@ git("add", "-A")
 git("commit", "--quiet", "-m", "Start the project")
 # Updating the vendored copy is a producer's decision: what a producer's
 # profile sets
-_state.configure(dwFunct=str(project / "00_functions"), dw_mode="producer",
+_state.configure(dwFunct=str(project / "00_functions" / "R"), dw_mode="producer",
                  dw_apis_allowed=True)
 
 # 2. Which release is the copy, and is it behind v0.15.0?

@@ -28,11 +28,13 @@
         "dw_provenance_diff",
         "dw_collaboration",
         "dw_set_collaboration",
+        "dw_current_user",
         "dw_save_guards",
         "dw_root",
         "dw_resolve_path",
         "dw_is_canonical",
         "dw_mkdir",
+        "dw_warnings",
         "dw_verbosity",
         "dw_toolkit_version",
         "dw_default_unicef_allowlist",
@@ -45,7 +47,6 @@
       "title": "External-API contract",
       "rows": [
         "dw_api_fetch",
-        "dw_api_cached",
         "dw_api_inventory",
         "dw_require_no_api",
         "dw_publish"
@@ -102,7 +103,7 @@
       "stata": "Yes; writes `.dta`, `.csv`, `.tsv`, `.csv.gz` and `.tsv.gz`. `.parquet` and `.rds` are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334)"
     },
     "dw_use": {
-      "stata": "Yes; reads `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)"
+      "stata": "Yes; reads `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz`, `.xlsx` and `.xlsm`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334)"
     },
     "dw_profile_diff": {
       "label": "`dw_profile_diff` / `dw_compare(diagnose = TRUE)`",
@@ -179,6 +180,10 @@
       "stata": "Yes: `dw_set_collaboration multi-producer, root() members()`; results in `r()`",
       "chapter": "21-roles-and-modes"
     },
+    "dw_current_user": {
+      "stata": "Yes: `dw_current_user`; the name is in `r(user)`",
+      "chapter": "profiles-and-modes"
+    },
     "dw_root": {},
     "dw_resolve_path": {},
     "dw_is_canonical": {},
@@ -186,6 +191,10 @@
       "r": "Yes (folders under an existing parent, as Stata's)",
       "python": "Yes (folders under an existing parent, as Stata's)",
       "stata": "Yes (`dw_mkdir.ado`: Stata's built-in cannot nest)"
+    },
+    "dw_warnings": {
+      "stata": "Yes: `dw_warnings`; each warning and note is in `r()`",
+      "chapter": "32-external-api"
     },
     "dw_verbosity": {
       "r": "Yes (session verbose/debug switch)",
@@ -208,9 +217,6 @@
     },
     "dw_api_fetch": {
       "stata": "Yes: reads any api's CSV cache; fetches `csv` and `github_raw` itself (the other sources route via R or Python)"
-    },
-    "dw_api_cached": {
-      "stata": "Yes: `dw_api_cached api key [, ext()]` reads the cache file into memory (no fetch)"
     },
     "dw_api_inventory": {
       "stata": "Yes: replaces the data in memory with one row per cache file"
@@ -318,7 +324,6 @@
     "sdmx": "Generic SDMX data, any provider and flow",
     "sdmx_codelist": "UNICEF SDMX codelist as `(code, name, description)`",
     "wb": "World Bank WDI indicators",
-    "wb_indicators": "World Bank indicator catalogue",
     "ilo": "ILO SDMX",
     "unsd_sdg": "UNSD SDG API (form-encoded POST of series codes)",
     "github_raw": "Pinned-commit `raw.githubusercontent.com` file",

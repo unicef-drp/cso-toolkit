@@ -3,7 +3,7 @@
 # Script : profile_{{project_name}}.R
 # Purpose: Sets up every R session in this repository: who is running,
 #          their user_config.yml and dw_mode, the collaboration model,
-#          and the vendored cso-toolkit helpers (00_functions/).
+#          and the vendored cso-toolkit helpers (dwFunct, below).
 # Usage  : source("profile_{{project_name}}.R") from the repository root,
 #          first thing in every script and interactive session.
 # Created: {{date}} by cso-toolkit's {{fn}}() (The CSO Handbook,
@@ -59,7 +59,7 @@ if (!exists("rootFolder") || !is.character(rootFolder) || !nzchar(rootFolder)) {
 }
 rootFolder <- normalizePath(rootFolder, winslash = "/")
 projectFolder <- rootFolder                          # sector scripts build paths from it
-dwFunct <- file.path(rootFolder, "00_functions")     # the vendored cso-toolkit helpers
+dwFunct <- file.path(rootFolder, "00_functions/R")   # the vendored cso-toolkit helpers
 
 #----------------------------------------
 # 3. Packages (never installed automatically)
@@ -88,6 +88,7 @@ require_packages(c("yaml"))
 #     dw_mode: "reviewer"           # default for every project
 #     dw_mode_by_project:           # optional, per repository
 #       {{project_name}}: "producer"
+#     dw_user_id: "Data team"       # optional: recorded in place of <username>
 config_path <- file.path(USERPROFILE, ".config", "user_config.yml")
 config_hint <- sprintf(paste0(
   "    In %s, inside your user block:\n",
@@ -104,6 +105,11 @@ if (!is.list(user_config)) user_config <- list()
 user_block <- if (is.list(user_config[[USERNAME]])) user_config[[USERNAME]] else list()
 user_setting <- function(key) {
   if (!is.null(user_block[[key]])) user_block[[key]] else user_config[[key]]
+}
+# The name the toolkit records in the files it writes: your user name, or
+# dw_user_id from your user block. CSO_USER_ID wins when it is already set.
+if (!nzchar(trimws(Sys.getenv("CSO_USER_ID"))) && !is.null(user_block[["dw_user_id"]])) {
+  Sys.setenv(CSO_USER_ID = trimws(as.character(user_block[["dw_user_id"]])[1]))
 }
 
 #----------------------------------------
@@ -148,7 +154,7 @@ dw_require_no_api <- function(context = NULL) {
 
 {{deposit_block}}
 #----------------------------------------
-# Vendored cso-toolkit helpers (00_functions/)
+# Vendored cso-toolkit helpers (dwFunct)
 #----------------------------------------
 # zzz.R first: it defines the internals the other helpers call.
 if (length(list.files(dwFunct, pattern = "\\.R$"))) {
@@ -159,7 +165,7 @@ if (length(list.files(dwFunct, pattern = "\\.R$"))) {
     }
   })
 } else {
-  message("[!] profile: no helpers in 00_functions/ yet; vendor them (00_functions/README.md).")
+  message("[!] profile: no helpers in ", dwFunct, " yet; vendor them (00_functions/README.md).")
 }
 cso_toolkit_version <- tryCatch(
   yaml::read_yaml(file.path(dwFunct, ".toolkit_manifest.yml"))$pulled_version,  # cso-allow: io-yaml
@@ -172,7 +178,7 @@ if (is.null(cso_toolkit_version)) cso_toolkit_version <- "not vendored"
 # dw_mode above is per person; how many people may PRODUCE results is the
 # project's, the same for everyone.
 if (exists("dw_collaboration", mode = "function")) {
-  dw_collaboration_model <- dw_collaboration(root = rootFolder, refresh = TRUE)
+  dw_collaboration_model <- dw_collaboration(root = rootFolder, reload = TRUE)
 } else {
   dw_collaboration_model <- tryCatch(
     yaml::read_yaml(file.path(rootFolder, "cso_project.yml"))$collaboration,  # cso-allow: io-yaml

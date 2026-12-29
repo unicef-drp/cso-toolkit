@@ -29,7 +29,8 @@ counterpart.
 | `dw_provenance_diff`  | Compares the sidecars of two runs and returns a `status`; writes nothing                    | Same                                                                                              |
 | `dw_collaboration`    | Returns `"single-producer"` or `"multi-producer"` from `cso_project.yml` (no file: single-producer); cached for the session | Same                                                 |
 | `dw_set_collaboration`| Writes `cso_project.yml` and, with `baseline=True`, adds a `baseline` object to existing sidecars | Raises `PermissionError`: the call writes                                                   |
-| `dw_toolkit_version`  | Returns the toolkit version, `"0.20.2"` in this release                                    | Same                                                                                              |
+| `dw_current_user`     | Returns the name recorded in the files the toolkit writes: `CSO_USER_ID`, else the login    | Same                                                                                              |
+| `dw_toolkit_version`  | Returns the toolkit version, `"0.21.0"` in this release                                    | Same                                                                                              |
 
 The package exports more than this file covers (`__all__` in
 [`python/src/__init__.py`](../python/src/__init__.py)); the API functions
@@ -42,6 +43,7 @@ are in [`dw_api_python_reference.md`](dw_api_python_reference.md).
 | `.csv` / `.tsv` / `.txt`    | `pandas.DataFrame.to_csv`           | `pandas.read_csv`               | Defaults: `na_rep=""`, `index=False`        |
 | `.csv.gz` / `.tsv.gz`       | `to_csv` into `gzip.GzipFile(mtime=0)` (same bytes every run) | `pandas.read_csv` (auto-detect) | Set `compress=True` to add `.gz` suffix     |
 | `.xlsx`                     | `openpyxl` (`pd.ExcelWriter`)       | `pd.read_excel(engine="openpyxl")` | DF, dict-of-DF, or `openpyxl.Workbook`     |
+| `.xlsm`                     | not written (the macros would be lost) | `pd.read_excel(engine="openpyxl")` | Read like `.xlsx`; the macros are ignored |
 | `.pkl` / `.pickle`          | `pickle.dump`                       | `pickle.load`                   | Python analogue of R's `.rds`               |
 | `.dta`                      | `pandas.DataFrame.to_stata`         | `pandas.read_stata`             | For Stata interchange                       |
 | `.parquet`                  | `pandas.DataFrame.to_parquet`       | `pandas.read_parquet`           | Requires `pyarrow`                          |
@@ -111,9 +113,10 @@ Every `dw_save` emits `<path>.provenance.json`, unless
 {
   "path": "...",
   "format": "csv",
-  "written_at": "2026-05-25T14:23:11+0000",
-  "user": "jpazvd",
+  "written_at": "2026-05-25T14:23:11Z",
+  "user": "jdoe",
   "dw_mode": "producer",
+  "written_with": {"language": "Python", "version": "3.14.0", "toolkit": "0.21.0"},
   "vintage": "2026-05",
   "sha256": "...",
   "isid": ["DATAFLOW", "REF_AREA", ...],
@@ -135,7 +138,7 @@ In a multi-producer project (`cso_project.yml` sets
   "collaboration": "multi-producer",
   "previous_sha256": "...",
   "previous_user": "...",
-  "previous_written_at": "2026-05-24T09:10:11+0000",
+  "previous_written_at": "2026-05-24T09:10:11Z",
   "git_branch": "...",
   "git_commit": "...",
   "takeover": {"user": "...", "at": "...", "overrode": ["out_of_band"]}

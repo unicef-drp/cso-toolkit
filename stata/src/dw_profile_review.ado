@@ -51,7 +51,7 @@ program define   dw_profile_review, rclass
     local g1 `"$dw_collaboration_model"'
     local g2 `"$dw_project_file"'
     local g3 `"$dw_session_start"'
-    capture quietly dw_collaboration, root(`"`folder'"') refresh
+    capture quietly dw_collaboration, root(`"`folder'"') reload
     if _rc local model "invalid"
     else {
         local model `"`r(model)'"'

@@ -1,4 +1,4 @@
-"""The old names of renamed functions were removed in v0.20.0 (#363).
+"""The old names of functions were removed in v0.20.0 (#363) and v0.21.0 (#307).
 
 The package keeps none of them. Asking the package, or the module where an
 old name lived up to v0.15.0, for one raises ``RemovedNameError`` (an
@@ -29,13 +29,17 @@ MODULE_NAMES = {"aggregate_data", "create_sector_script", "generate_markdown_rep
 
 def _message(old: str) -> str:
     new = RENAMED[old]
+    if old == "dw_api_cached":   # another function, not the same one renamed
+        return ("[cso_toolkit.dw_api_cached] dw_api_cached() was removed in v0.21.0; use dw_api_fetch().\n"
+                "  Fix: call dw_api_fetch() with the same api and key: it reads the frozen copy, "
+                "and in a reviewer session it never calls the API.")
     return (f"[cso_toolkit.{old}] {old}() was removed in v0.20.0; use {new}(), "
             f"the same function under its new name.\n"
             f"  Fix: rename the call to {new}().")
 
 
-def test_the_table_lists_fourteen_old_names_each_with_an_exported_new_name():
-    assert len(RENAMED) == 14
+def test_the_table_lists_fifteen_old_names_each_with_an_exported_new_name():
+    assert len(RENAMED) == 15
     for old, new in RENAMED.items():
         assert new in m.__all__ and callable(getattr(m, new)), new
         assert old not in m.__all__, old
@@ -115,6 +119,6 @@ def test_the_table_follows_conformance_removed_names_json():
     rows = json.loads(path.read_text(encoding="utf-8"))["removed"]
     py_rows = [r for r in rows if "python" in r["languages"]]
     assert {r["name"]: r["replacement"] for r in py_rows} == RENAMED
-    assert all(r["removed_in"] == "0.20.0" for r in py_rows)
+    assert {r["name"]: r["removed_in"] for r in py_rows if r["removed_in"] != "0.20.0"} == {"dw_api_cached": "0.21.0"}
     # R has one more, a name Python never had.
     assert sorted(r["name"] for r in rows if "python" not in r["languages"]) == ["dw_regions"]

@@ -35,7 +35,8 @@ Z: drive integrity check on canonical reads.{p_end}
 {pstd}
 Supported extensions on the Stata side: {bf:.dta}, {bf:.csv},
 {bf:.tsv}, {bf:.csv.gz} and {bf:.tsv.gz} (decompressed with Java, Stata 17
-or later; {help dw_save} writes all four), and {bf:.xlsx}. For {bf:.parquet} / {bf:.rds} route the producer pipeline
+or later; {help dw_save} writes all four), {bf:.xlsx} and {bf:.xlsm} (the
+first sheet; macros are ignored). For {bf:.parquet} / {bf:.rds} route the producer pipeline
 through R or Python and {bf:dw_save()} the result to {bf:.dta} before
 calling {cmd:dw_use} from Stata.{p_end}
 
@@ -45,6 +46,13 @@ Python read it. So is a cell of whitespace only, quoted or not: spaces,
 tabs, a no-break space or any other Unicode space (#320). Each column that
 is then wholly numeric becomes numeric. A CSV or TSV is read as UTF-8, as
 R and Python read it and {help dw_save:dw_save} writes it.{p_end}
+
+{pstd}
+In an {bf:.xlsx} or {bf:.xlsm} the same cells are missing: a blank, a cell
+that is exactly {bf:NA} and a cell of whitespace only (#605). A column of
+numbers or dates with such a cell is one of numbers or dates; a column that
+holds any other text stays text. No other spelling is missing: {bf:None},
+{bf:NULL}, {bf:nan} or {bf:N/A} is text, in every file type.{p_end}
 
 {marker mode}{...}
 {title:Mode contract (v0.4.0)}

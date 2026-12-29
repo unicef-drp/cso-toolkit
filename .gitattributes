@@ -45,6 +45,7 @@ stata/qa/test_history.txt merge=union
 *.sav     binary
 *.parquet binary
 *.xlsx    binary
+*.xlsm    binary
 *.xls     binary
 *.zip     binary
 *.gz      binary

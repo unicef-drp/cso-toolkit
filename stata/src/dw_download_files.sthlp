@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 28DEC2026}{...}
+{* *! version 1.0 29DEC2026}{...}
 {viewerjumpto "Syntax" "dw_download_files##syntax"}{...}
 {viewerjumpto "Description" "dw_download_files##description"}{...}
 {viewerjumpto "Options" "dw_download_files##options"}{...}
@@ -18,7 +18,7 @@
 
 {p 8 17 2}
 {cmd:dw_download_files} [{cmd:using} {it:list.csv}] {cmd:,} {cmdab:sec:tor(}{it:name}{cmd:)}
-[{cmdab:vin:tage(}{it:string}{cmd:)} {cmd:replace(}{it:keys}{cmd:)} {cmd:frame(}{it:name}{cmd:)}]
+[{cmdab:vin:tage(}{it:string}{cmd:)} {cmd:overwrite(}{it:keys}{cmd:)} {cmd:frame(}{it:name}{cmd:)}]
 
 {marker description}{...}
 {title:Description}
@@ -48,8 +48,10 @@ to its folder of the records. One name, of letters, digits, dots, dashes
 and underscores.{p_end}
 {phang}{cmd:vintage()} is the edition, written to each file's record and
 to the manifest.{p_end}
-{phang}{cmd:replace(}{it:keys}{cmd:)} names, by their key, the files that
-may replace a file with a different content. None by default.{p_end}
+{phang}{cmd:overwrite(}{it:keys}{cmd:)} names, by their key, the files that
+may replace a file with a different content. None by default; only a
+producer may use it. It was {cmd:replace()} before v0.21.0; that name stops
+with error 198.{p_end}
 {phang}{cmd:frame(}{it:name}{cmd:)} puts the files that were downloaded in
 a frame: {bf:key}, {bf:file}, {bf:status}, {bf:bytes}, {bf:sha256},
 {bf:last_modified}, {bf:same_as_deposit}.{p_end}

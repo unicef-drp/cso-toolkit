@@ -41,45 +41,53 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 from . import _state
+from ._deprecation import RENAMED_ARG, args_renamed
 
 _log = logging.getLogger(__name__)
 
 _COLLAB_MODELS = ("single-producer", "multi-producer")
 _PROJECT_FILE = "cso_project.yml"
 _PROJECT_SCHEMA = "cso_project/1"
-_TS_FORMAT = "%Y-%m-%dT%H:%M:%S%z"
+# A time as every record writes it since v0.21.0 (#614).
+_TS_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
 
 # ---------------------------------------------------------------------------
 # Small helpers
 # ---------------------------------------------------------------------------
 
+def _iso(t: _dt.datetime) -> str:
+    """A time with its zone, as a record writes it: ``YYYY-MM-DDTHH:MM:SSZ``."""
+    return t.astimezone(_dt.timezone.utc).strftime(_TS_FORMAT)
+
+
 def _now_iso() -> str:
-    """Current UTC time in the sidecar ``written_at`` format."""
-    return _dt.datetime.now(_dt.timezone.utc).strftime(_TS_FORMAT)
+    """The current time as a record writes it."""
+    return _iso(_dt.datetime.now(_dt.timezone.utc))
 
 
 def _parse_iso(value: Any) -> Optional[_dt.datetime]:
-    """Parse a sidecar timestamp (``YYYY-MM-DDTHH:MM:SS+0000``); None if not."""
+    """Parse a record's time; None when it does not parse.
+
+    ``YYYY-MM-DDTHH:MM:SS`` followed by ``Z``, or by the offset records had
+    before v0.21.0 (``+0000``, or a local one).
+    """
     if not isinstance(value, str) or not value:
         return None
     try:
-        return _dt.datetime.strptime(value, _TS_FORMAT)
+        return _dt.datetime.strptime(value, "%Y-%m-%dT%H:%M:%S%z")
     except ValueError:
         return None
 
 
-def _current_user() -> str:
-    """The current user, wherever the toolkit records or looks up one.
-
-    Sidecars, the multi-producer guards, the pull record, report preambles
-    and generated headers all use it; the generated profiles and Stata
-    follow the same order (step 4, decision 3).
+def _login() -> str:
+    """The login name: the key of a user's block in ``user_config.yml``.
 
     ``USERNAME`` (Windows), then :func:`getpass.getuser` (``LOGNAME``,
     ``USER``, ``LNAME``, then the password database), then
-    :func:`os.getlogin`: the same order as R's ``.dw_current_user()``
-    (#178). ``""`` only when nothing answers.
+    :func:`os.getlogin`: the same order as R's ``.dw_login()`` (#178); the
+    generated profiles and Stata follow it too (step 4, decision 3). ``""``
+    only when nothing answers.
     """
     user = os.environ.get("USERNAME")
     if user:
@@ -97,6 +105,108 @@ def _current_user() -> str:
         return os.getlogin() or ""
     except OSError:
         return ""
+
+
+def _identity() -> str:
+    """The identity a user chose to have recorded (#261), or ``""``.
+
+    The environment variable ``CSO_USER_ID``, trimmed. The generated profile
+    sets it from ``dw_user_id`` in the user's block of ``user_config.yml``.
+    """
+    return os.environ.get("CSO_USER_ID", "").strip()
+
+
+def _current_user() -> str:
+    """The name recorded in every file the toolkit writes.
+
+    The identity when one is set, else the login. Sidecars, the
+    multi-producer guards, the pull record, publish payloads, report
+    preambles and generated headers all use it. What selects a user's block
+    or builds a path uses the login (:func:`_login`).
+    """
+    return _identity() or _login()
+
+
+def _report_header(path: Union[str, os.PathLike, None]) -> List[str]:
+    """The header of a Markdown report: who produced the data, who reviewed it (#615).
+
+    The producer comes from the record of the file the report is about, the
+    reviewer from the session. The lines go in a quote below the title, so
+    that they stay apart from the list that may follow, and so that a check
+    can take them out: the rest of the report is the same for the same data.
+    """
+    rec: Any = None
+    if path is not None:
+        try:
+            with open(f"{path}.provenance.json", encoding="utf-8") as f:
+                rec = json.load(f)
+        except (OSError, ValueError):
+            rec = None
+    rec = rec if isinstance(rec, dict) else {}
+
+    def text(d: Any, k: str) -> Optional[str]:
+        x = d.get(k) if isinstance(d, dict) else None
+        return x if isinstance(x, str) and x != "" else None
+
+    written_with = rec.get("written_with")
+    at = text(rec, "written_at")
+    t = _parse_iso(at)
+    language, version = text(written_with, "language"), text(written_with, "version")
+    kit = text(written_with, "toolkit")
+    who = [text(rec, "user"), at if t is None else _iso(t),
+           " ".join(x for x in (language, version) if x) if language else None,
+           f"cso-toolkit {kit}" if kit else None]
+    produced = ", ".join(x for x in who if x) or "not recorded"
+    sha = text(rec, "sha256")
+    if sha and any(who):
+        try:
+            if _sha256_file(str(path)).lower() != sha.lower():
+                produced += " (the file has changed since this record)"
+        except OSError:
+            pass
+    mode = _state._get("dw_mode") or None
+    return ([f"> - **Produced by:** {produced}"]
+            + ([f"> - **Reviewed by:** {_current_user()}, {_now_iso()}"] if mode == "reviewer" else [])
+            + [f"> - **Mode:** {mode or 'not set'}"])
+
+
+def dw_current_user() -> str:
+    """The name the toolkit records for you.
+
+    The toolkit writes a name into the files it makes: the provenance record
+    of each output, the record of a download, the toolkit manifest, reports
+    and generated scripts. That name is your login unless you choose another
+    one.
+
+    To choose one, add ``dw_user_id`` to your block of
+    ``~/.config/user_config.yml``; the project profile copies it into the
+    environment variable ``CSO_USER_ID``. Or set ``CSO_USER_ID`` yourself,
+    which wins. Spaces around the value are dropped, and an empty value
+    counts as not set. Your login still selects your block in
+    ``user_config.yml`` and builds the paths.
+
+    Use this function in a script that writes its own records, so that they
+    carry the same name.
+
+    In a multi-producer project the guards of :func:`dw_save` compare this
+    name. After you set or change it, the first save over a file of yours may
+    stop, because the record holds your former name: check that the file is
+    yours and save once with ``takeover=True``.
+
+    Returns
+    -------
+    str
+        ``""`` when neither an identity nor a login can be found.
+
+    Examples
+    --------
+    >>> import os
+    >>> os.environ["CSO_USER_ID"] = "Data team"
+    >>> dw_current_user()
+    'Data team'
+    >>> del os.environ["CSO_USER_ID"]
+    """
+    return _current_user()
 
 
 def _str1(value: Any) -> Optional[str]:
@@ -218,7 +328,7 @@ def _read_project(file: Union[str, Path]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def dw_collaboration(root: Optional[Union[str, Path]] = None,
-                     refresh: bool = False) -> str:
+                     reload: bool = False, *, refresh: Any = RENAMED_ARG) -> str:
     """Resolve the collaboration model of the current project.
 
     Returns ``"single-producer"`` or ``"multi-producer"``.  The model is a
@@ -240,10 +350,12 @@ def dw_collaboration(root: Optional[Union[str, Path]] = None,
     Parameters
     ----------
     root
-        Folder to start the search from.  Passing it (or ``refresh=True``)
+        Folder to start the search from.  Passing it (or ``reload=True``)
         re-resolves and re-caches the model.
-    refresh
+    reload
         Ignore the cached value and read the file again.
+    refresh
+        Renamed ``reload`` in v0.21.0; using it raises an error.
 
     Returns
     -------
@@ -264,8 +376,9 @@ def dw_collaboration(root: Optional[Union[str, Path]] = None,
     >>> dw_collaboration(root=tempfile.mkdtemp())
     'single-producer'
     """
+    args_renamed("dw_collaboration", {"refresh": "reload"}, {"refresh": refresh})
     cached = _state._get("dw_collaboration_model")
-    if root is None and not refresh and cached in _COLLAB_MODELS:
+    if root is None and not reload and cached in _COLLAB_MODELS:
         return cached
     start = root or _state._get("rootFolder") or os.getcwd()
     file = _find_project_file(start)
@@ -605,7 +718,7 @@ def dw_set_collaboration(
     >>> res = dw_set_collaboration("multi-producer", root=root, members=["alice", "bob"])
     >>> res["collaboration"], res["project_file_changed"]
     ('multi-producer', True)
-    >>> dw_collaboration(root=root, refresh=True)
+    >>> dw_collaboration(root=root, reload=True)
     'multi-producer'
     """
     if model not in _COLLAB_MODELS:

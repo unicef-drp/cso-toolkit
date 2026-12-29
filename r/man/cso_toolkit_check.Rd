@@ -62,6 +62,11 @@ Compares the version recorded in the consumer's
 Versions are compared numerically (`0.10.0` is newer than `0.9.1`); a
 `pulled_version` of `"inrepo"` is never reported as behind.
 
+A repository can keep one folder per language (`00_functions/R/`,
+`python/`, `stata/`), each with its own manifest. The check then also
+compares their pins, offline and in both modes, and warns when they are
+different releases: the languages behave the same only within one release.
+
 Returns `NULL` (invisibly) when the manifest is missing, and in reviewer
 mode when no target version is set (nothing can be checked offline).
 
@@ -75,7 +80,8 @@ mode skips the scan, and so does `quiet = TRUE`.
 \section{Warnings}{
 
 `[cso_toolkit.cso_toolkit_check]` when the vendored copy is behind the
-target version, with the `cso_toolkit_sync()` command in its `Fix:`.
+target version, with the `cso_toolkit_sync()` command in its `Fix:`, and
+when the languages' copies are pinned to different releases.
 }
 
 \examples{

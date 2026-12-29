@@ -2,9 +2,9 @@
 
 | Function | R | Python | Stata |
 |---|---|---|---|
-| `dw_save` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default` |
-| `dw_use` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell`, `use_region_release_url`, `use_whitespace_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell`, `use_region_release_url`, `use_whitespace_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell`, `use_region_release_url`, `use_whitespace_cell` |
-| `dw_compare` | `compare_bad_keys`, `compare_counts`, `compare_diagnose`, `compare_float_text`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file` | `compare_bad_keys`, `compare_counts`, `compare_diagnose`, `compare_float_text`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file` | `compare_bad_keys`, `compare_counts`, `compare_diagnose`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file`; gap: `compare_float_text` |
+| `dw_save` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `recorded_identity`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default`, `save_replace_producer` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `recorded_identity`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default`, `save_replace_producer` | `collab_out_of_band`, `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `provenance_sidecar`, `recorded_identity`, `review_file`, `save_isid_duplicate`, `save_isid_missing_key`, `save_line_endings`, `save_overwrite_default`, `save_replace_producer` |
+| `dw_use` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell`, `use_excel_missing`, `use_na_spellings`, `use_region_release_url`, `use_whitespace_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell`, `use_excel_missing`, `use_na_spellings`, `use_region_release_url`, `use_whitespace_cell` | `io_edge_values`, `io_roundtrip_csv`, `io_roundtrip_dta`, `save_line_endings`, `use_blank_text_cell`, `use_excel_missing`, `use_na_spellings`, `use_region_release_url`, `use_whitespace_cell` |
+| `dw_compare` | `compare_bad_keys`, `compare_counts`, `compare_default_tolerance`, `compare_diagnose`, `compare_float_text`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file`, `report_header` | `compare_bad_keys`, `compare_counts`, `compare_default_tolerance`, `compare_diagnose`, `compare_float_text`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file`, `report_header` | `compare_bad_keys`, `compare_counts`, `compare_default_tolerance`, `compare_diagnose`, `compare_fold_spaces`, `compare_fold_strings`, `compare_missing_key`, `compare_ref_unreadable`, `compare_report`, `compare_same_file`, `report_header`; gap: `compare_float_text` |
 | `dw_profile_diff` | `compare_diagnose` | `compare_diagnose` | `compare_diagnose` |
 | `dw_log_output` | `log_records` | — | — |
 | `dw_log_compare` | `log_records` | — | — |
@@ -13,7 +13,7 @@
 | `dw_run_scope` | `run_plan_levels` | — | `run_plan_levels` |
 | `dw_indicator_register` | `indicator_register` | — | — |
 | `dw_indicator_register_seed` | `indicator_register_seed` | — | — |
-| `dw_merge` | `merge_cardinality` | `merge_cardinality` | `merge_cardinality` |
+| `dw_merge` | `merge_cardinality`, `merge_shared_column` | `merge_cardinality`, `merge_shared_column` | `merge_cardinality`, `merge_shared_column` |
 | `dw_isid` | `isid_keys` | `isid_keys` | `isid_keys` |
 | `dw_verify_z` | `verify_z_mirror` | `verify_z_mirror` | `verify_z_mirror` |
 | `dw_stage` | `stage_canonical_target`, `stage_lifecycle` | `stage_canonical_target`, `stage_lifecycle` | `stage_canonical_target`, `stage_lifecycle` |
@@ -25,17 +25,18 @@
 | `dw_provenance_diff` | `provenance_diff_status` | `provenance_diff_status` | `provenance_diff_status` |
 | `dw_collaboration` | `collab_project_file` | `collab_project_file` | `collab_out_of_band`, `collab_project_file` |
 | `dw_set_collaboration` | `collab_project_file` | `collab_project_file` | `collab_project_file` |
+| `dw_current_user` | `recorded_identity` | `recorded_identity` | `recorded_identity` |
 | `dw_root` | `root_resolve_paths` | `root_resolve_paths` | `root_resolve_paths` |
 | `dw_resolve_path` | `root_resolve_paths` | `root_resolve_paths` | `root_resolve_paths` |
 | `dw_is_canonical` | `canonical_paths` | `canonical_paths` | `canonical_paths` |
 | `dw_mkdir` | `mkdir_nested` | `mkdir_nested` | `mkdir_nested` |
+| `dw_warnings` | `warning_codes` | `warning_codes` | `warning_codes` |
 | `dw_verbosity` | `verbosity_options` | `verbosity_options` | `verbosity_options` |
 | `dw_toolkit_version` | `toolkit_version_stamp` | `toolkit_version_stamp` | `toolkit_version_stamp` |
 | `dw_default_unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` | `unicef_allowlist` |
 | `dw_map_drive` | `map_drive_dryrun` | `map_drive_dryrun` | `map_drive_dryrun` |
-| `dw_api_fetch` | `reviewer_refuses_api` | `reviewer_refuses_api` | `reviewer_refuses_api` |
-| `dw_api_cached` | `api_cached_read` | `api_cached_read` | `api_cached_read` |
-| `dw_api_inventory` | `api_inventory` | `api_inventory` | `api_inventory` |
+| `dw_api_fetch` | `api_cached_read`, `fetch_frozen`, `fetch_kept`, `fetch_text_copy`, `reviewer_refuses_api`, `warning_codes` | `api_cached_read`, `fetch_frozen`, `fetch_kept`, `fetch_text_copy`, `reviewer_refuses_api`, `warning_codes` | `api_cached_read`, `fetch_frozen`, `fetch_kept`, `reviewer_refuses_api`, `warning_codes`; gap: `fetch_text_copy` |
+| `dw_api_inventory` | `api_inventory`, `fetch_kept` | `api_inventory`, `fetch_kept` | `api_inventory`, `fetch_kept` |
 | `dw_require_no_api` | `reviewer_guard_refuses` | `reviewer_guard_refuses` | `reviewer_guard_refuses` |
 | `dw_publish` | `publish_dry_run` | `publish_dry_run` | `publish_dry_run` |
 | `dw_aggregate_data` | `aggregate_v1` | `aggregate_v1` | `aggregate_v1` |
@@ -46,7 +47,7 @@
 | `dw_pop` | `pop_from_cache` | `pop_from_cache` | `pop_from_cache` |
 | `dw_groupings` | `region_fetch_commit_check`, `region_map`, `region_map_live` | `region_fetch_commit_check`, `region_map`, `region_map_live` | `region_map`, `region_map_live`; gap: `region_fetch_commit_check` |
 | `dw_aggregate_groupings` | `regions_append`, `regions_not_a_frame` | `regions_append`, `regions_not_a_frame` | `regions_append`; gap: `regions_not_a_frame` |
-| `cso_toolkit_check` | `removed_names_scan`, `vendor_check_target` | `removed_names_scan`, `vendor_check_target` | `vendor_check_target`; gap: `removed_names_scan` |
+| `cso_toolkit_check` | `removed_names_scan`, `vendor_check_target`, `vendor_language_folders` | `removed_names_scan`, `vendor_check_target`, `vendor_language_folders` | `vendor_check_target`, `vendor_language_folders`; gap: `removed_names_scan` |
 | `cso_toolkit_diff` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` |
 | `cso_toolkit_pull` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` |
 | `cso_toolkit_sync` | `vendor_update_path` | `vendor_update_path` | `vendor_update_path` |
@@ -57,13 +58,13 @@
 | `create_dw_sector_script` | `sector_scripts` | `sector_scripts` | `sector_scripts` |
 | `create_research_project` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` |
 | `create_official_stats_project` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` | `project_scaffold`, `project_scaffold_guards` |
-| `dw_generate_markdown_report` | `markdown_report`, `markdown_report_noise` | `markdown_report`, `markdown_report_noise` | `markdown_report`, `markdown_report_noise` |
-| `dw_process_all_csv_files` | `markdown_report` | `markdown_report` | `markdown_report` |
+| `dw_generate_markdown_report` | `markdown_report`, `markdown_report_noise`, `report_header` | `markdown_report`, `markdown_report_noise`, `report_header` | `markdown_report`, `markdown_report_noise`, `report_header` |
+| `dw_process_all_csv_files` | `markdown_report`, `report_header` | `markdown_report`, `report_header` | `markdown_report`, `report_header` |
 | `dw_test_scripts` | `script_rules` | `script_rules` | `script_rules` |
 | `dw_load_config` | — | — | `config_user_block` |
 
-Functions with at least one case: R 58 of 58; Python 51 of 51; Stata 55 of 55. A dash means the language does not have the function. A cell with neither a case nor a gap would read **none**; the table is not built while one remains.
+Functions with at least one case: R 59 of 59; Python 52 of 52; Stata 56 of 56. A dash means the language does not have the function. A cell with neither a case nor a gap would read **none**; the table is not built while one remains.
 
 Cases that test an internal helper rather than a public function: `file_sha256` (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); `version_compare` (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).
 
-Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_cso_toolkit_vendoring`, `test_dw_api_cache`, `test_dw_api_fetch_publish`, `test_dw_compare`, `test_dw_compare_report`, `test_dw_deposit`, `test_dw_download`, `test_dw_map_drive`, `test_dw_provenance`, `test_dw_require_no_api`, `test_dw_review`, `test_dw_review_reports`, `test_dw_run`, `test_dw_save_contract`, `test_dw_set_collaboration`, `test_dw_use_guards`, `test_examples`, `test_indent_guard`, `test_native_helpers`, `test_project_scaffold`, `test_reviewer_guard`, `test_stata_aggregation`, `test_stata_core`, `test_use_cases`), and each language's unit tests.
+Not counted here: Stata's own suites in `stata/tests/`, which the certificate also runs (`test_collab_guards`, `test_config_user_block`, `test_cso_toolkit_vendoring`, `test_dw_api_cache`, `test_dw_api_fetch_publish`, `test_dw_api_frozen`, `test_dw_api_kept`, `test_dw_compare`, `test_dw_compare_report`, `test_dw_deposit`, `test_dw_download`, `test_dw_map_drive`, `test_dw_provenance`, `test_dw_require_no_api`, `test_dw_review`, `test_dw_review_reports`, `test_dw_run`, `test_dw_save_contract`, `test_dw_set_collaboration`, `test_dw_use_guards`, `test_dw_warnings`, `test_examples`, `test_indent_guard`, `test_native_helpers`, `test_project_scaffold`, `test_recorded_identity`, `test_reviewer_guard`, `test_stata_aggregation`, `test_stata_core`, `test_use_cases`), and each language's unit tests.

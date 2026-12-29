@@ -15,7 +15,7 @@ The diagram below shows who reads, who writes, who pulls from external APIs, and
 ```mermaid
 flowchart TD
     APIs[External APIs<br/>UIS · SDMX · WB · ILO · UNSD]
-    Cache[(API cache<br/>060.DW-MASTER/01_dw_prep/<br/>011_rawdata/_apis)]
+    Frozen[(Frozen API fetches<br/>060.DW-MASTER/01_dw_prep/<br/>011_rawdata/_apis)]
     Pipeline[Sector pipeline]
     Canonical[(Canonical deposit<br/>060.DW-MASTER/01_dw_prep/<br/>013_wrkdata)]
     Zmirror[(Z: mirror<br/>integrity check)]
@@ -29,8 +29,8 @@ flowchart TD
     Portal[data.unicef.org]
     SoWC[SoWC / SI tables]
 
-    APIs -->|PRODUCER<br/>dw_api_fetch refresh=TRUE| Cache
-    Cache --> Pipeline
+    APIs -->|PRODUCER<br/>dw_api_fetch overwrite=TRUE| Frozen
+    Frozen --> Pipeline
     Pipeline -->|PRODUCER<br/>dw_save isid=...| Canonical
     Canonical -->|carbon copy| Zmirror
 
@@ -51,7 +51,7 @@ flowchart TD
     classDef downstream fill:#d4edda,stroke:#155724
 
     class APIs external
-    class Cache,Canonical,Zmirror canonical
+    class Frozen,Canonical,Zmirror canonical
     class Sandbox sandbox
     class Helix,SDMXout,Portal,SoWC downstream
 ```
@@ -89,7 +89,7 @@ flowchart TD
 
 | Role | Reads from | Writes to | API calls | Owns |
 |---|---|---|---|---|
-| **PRODUCER** (Database Manager — DBM) | upstream APIs + `060.DW-MASTER` | `060.DW-MASTER` (Teams + Z: mirror) | YES | refreshing cached upstream data; producing the deposited indicator outputs |
+| **PRODUCER** (Database Manager — DBM) | upstream APIs + `060.DW-MASTER` | `060.DW-MASTER` (Teams + Z: mirror) | YES | refreshing frozen upstream data; producing the deposited indicator outputs |
 | **REVIEWER** (auditor / sector-lead validation — DBR) | `060.DW-MASTER` (read-only) + sandbox | sandbox only (`sandboxRoot` per user) | NO — forbidden by `dw_require_no_api()` | reproducibility validation; sector-lead sign-off; finding bugs |
 | **PUBLISHER** (warehouse publication — DBP) | `060.DW-MASTER/013_wrkdata` (PRODUCER-blessed outputs) | data warehouse: Helix, SDMX endpoints, data.unicef.org, SoWC tables | reads warehouse-publication endpoints only | publication into the canonical UNICEF data warehouse and downstream surfaces |
 
@@ -110,7 +110,7 @@ The session-level `dw_mode` setting in `~/.config/user_config.yml` controls the 
 │   │   │   ├── branches/<slug>/final/...        ← PRODUCER: branch-isolated runs (auto via nt-pattern conductor)
 │   │   │   └── temp/<sector>_compare_*          ← compare reports (REVIEWER + PRODUCER read; PRODUCER writes from pipeline run)
 │   │   ├── hosted_in_repo/<sector>/             ← runtime-derived precondition inputs (see ed/README.md)
-│   │   └── _apis/<api>/<cache_key>.<ext>        ← PRODUCER: API caches; REVIEWER reads
+│   │   └── _apis/<api>/<fetch_key>.<ext>        ← PRODUCER: frozen API fetches; REVIEWER reads
 │   └── 013_wrkdata/dw_<sector>.csv              ← PRODUCER: promoted from _tocopy; PUBLISHER's input
 
 sandboxRoot/                                     ← REVIEWER writes; per-user; sandboxed
@@ -133,9 +133,8 @@ The `00_functions/` helpers (`dw_io.R`, `dw_api.R`) are shared. Each role uses a
 |---|---|---|---|
 | `dw_save(x, ..., allow_canonical_write)` | writes to 060 (Z: mirror automatic) | sandbox writes only; canonical writes hard-fail | reads only |
 | `dw_use(...)` | reads anywhere | reads from sandbox + canonical fallback; Z: integrity check | reads `013_wrkdata` |
-| `dw_api_fetch(api, ..., refresh)` | fetches live + caches in 060 | reads cache or stops via `dw_require_no_api` | n/a |
-| `dw_api_cached(api, cache_key)` | reads cache | reads cache | n/a |
-| `dw_api_inventory(api = NULL)` | audits cache freshness | audits what's available | audits provenance pre-publication |
+| `dw_api_fetch(api, fetch_key, ..., overwrite)` | reads the frozen copy, or fetches live + freezes in 060 | reads the frozen copy or stops | n/a |
+| `dw_api_inventory(api = NULL)` | audits how old the frozen copies are | audits what's available | audits provenance pre-publication |
 | `dw_compare(current, reference, ...)` | runs on every production run | runs on every reviewer run | reads compare reports as a publication gate |
 | `dw_verify_z(path)` | runs after canonical write to verify mirror landed | runs on canonical reads to verify integrity | runs as a final pre-publication check |
 | `dw_isid(df, keys)` | enforces row uniqueness pre-write | spot-checks reproduced data | optional spot-check |
@@ -150,17 +149,17 @@ The `00_functions/` helpers (`dw_io.R`, `dw_api.R`) are shared. Each role uses a
 The Database Manager. Owns the deposit.
 
 1. **Set mode**: `dw_mode: "producer"` in `~/.config/user_config.yml`.
-2. **Refresh upstream caches** (per source cadence):
+2. **Refresh the frozen API fetches** (per source cadence):
    - UNESCO UIS: per UIS publication calendar
    - World Bank: typically annual (May/June)
    - UNICEF SDMX: per UNPD-Production refresh
    - ILO: per ILOSTAT publication
    - UNSD SDG: per SDG cadence
    - GitHub regional metadata: per pin in `_apis/github_raw/`
-   - Use `dw_api_fetch(refresh = TRUE)` for each cache; verify `.provenance.json` records the new vintage.
+   - Use `dw_api_fetch(overwrite = TRUE)` for each frozen copy; verify `.provenance.json` records the new vintage.
 3. **Run sector conductors** in producer mode (`make run-<sector>` or `source(<sector>/0_execute_conductor.R)`). Each conductor:
    - Reads inputs from `060/011_rawdata/<sector>/input/`
-   - Reads cached upstream from `060/.../_apis/`
+   - Reads frozen upstream from `060/.../_apis/`
    - Writes staging to `060/011_rawdata/<sector>/output/final/<sector>_tocopy.<ext>`
    - On non-stable branch: writes to `branches/<slug>/`
 4. **Run compare-vs-prior-vintage**: `dw_compare(current = tocopy, reference = teamsWrkData/dw_<sector>.csv, ...)`.
@@ -181,7 +180,7 @@ Anyone reproducing or validating. The audit / QA role.
    - data drift (the deposit changed since last reviewer run)
    - methodology drift (the code changed but deposit hasn't been refreshed)
    - reproduction bug (the code path differs from the producer's run)
-   - cache miss (a required upstream cache isn't in 060)
+   - a missing frozen copy (a required upstream fetch is not in 060)
 6. **File issues** against the relevant sector lead or DBM with the structured finding.
 7. **MUST NOT** write to canonical paths. The mode contract enforces this via `dw_save`'s call-site check; bypassing requires `allow_canonical_write = TRUE` (intended for DBM bootstraps only).
 8. **MUST NOT** call external APIs. The mode contract enforces this via `dw_api_fetch`'s reviewer-mode branch + `dw_require_no_api()` helper.
@@ -214,7 +213,7 @@ This role is only partly codified: `dw_publish()` exists as a dry-run stub in R,
 | Role | Forbidden |
 |---|---|
 | **PRODUCER** | skip the pre-deposit checklist; deposit without a compare-vs-prior-vintage report; deposit without sector-lead sign-off on non-trivial deltas |
-| **REVIEWER** | write to canonical paths; call external APIs; modify caches in 060 |
+| **REVIEWER** | write to canonical paths; call external APIs; modify frozen copies in 060 |
 | **PUBLISHER** | promote outputs that haven't passed PRODUCER's checklist + REVIEWER's compare; publish without provenance chain back to original API fetches; rollback without amending the source |
 
 ## See also

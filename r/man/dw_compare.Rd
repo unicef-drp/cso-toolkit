@@ -20,6 +20,7 @@ dw_compare(
   group_col = NULL,
   level_names = c("units", "aggregates"),
   max_lines = 1000L,
+  refresh = TRUE,
   verbose = NULL,
   debug = NULL
 )
@@ -91,6 +92,11 @@ others. Default `c("units", "aggregates")`.}
 \item{max_lines}{Number. The most lines a table by unit shows in the
 report; `report$cells` and the CSV file keep every line. Default 1000.}
 
+\item{refresh}{Logical. With `report` and `write_report_to`, `TRUE`, the
+default, writes the report again; `FALSE` keeps a report that is there,
+and the files beside it, and says so. The comparison is made and
+returned either way.}
+
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
 set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
@@ -125,8 +131,12 @@ Each size band holds its lower limit. A percentage is rounded half up:
 two decimals below 10\%, one below 100\%, none above, and `<0.01\%` for a
 change that would print as 0.00\%. Units, statuses (changed, added,
 removed) and groups are listed in that order, the codes by their bytes.
-The report holds no date, path or user name, so the same data give the
-same file.
+`text` holds no date, path or user name, so the same data give the same
+lines. The file has, below its title, a header that `text` leaves out:
+who produced the reference and when, in which language and with which
+version of the toolkit, read from the record beside the file (`not
+recorded` when `reference` is a data frame or has no record); in a
+reviewer's session, who reviewed it and when; and the mode.
 }
 
 \section{Errors}{
@@ -172,6 +182,7 @@ assertion.
 
 Other io: 
 \code{\link{dw_check_deposit}()},
+\code{\link{dw_current_user}()},
 \code{\link{dw_default_unicef_allowlist}()},
 \code{\link{dw_download_files}()},
 \code{\link{dw_download_raw}()},
@@ -193,6 +204,7 @@ Other io:
 \code{\link{dw_toolkit_version}()},
 \code{\link{dw_use}()},
 \code{\link{dw_verbosity}()},
-\code{\link{dw_verify_z}()}
+\code{\link{dw_verify_z}()},
+\code{\link{dw_warnings}()}
 }
 \concept{io}

@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0 14DEC2026}{...}
+{* *! version 1.0 29DEC2026}{...}
 {viewerjumpto "Syntax" "dw_profile_create##syntax"}{...}
 {viewerjumpto "Description" "dw_profile_create##description"}{...}
 {viewerjumpto "Options" "dw_profile_create##options"}{...}
@@ -17,7 +17,7 @@
 
 {p 8 17 2}
 {cmd:dw_profile_create} {it:repo} [{cmd:,} {opt ti:tle(string)} {opt out:putpath(folder)}
-{opt nodw:mode} {opt zdrive:check} {opt auth:or(string)} {opt replace}]
+{opt nodw:mode} {opt zdrive:check} {opt auth:or(string)} {opt overwrite}]
 
 {marker description}{...}
 {title:Description}
@@ -75,14 +75,15 @@ file-share mirror of the deposit.{p_end}
 user.{p_end}
 
 {phang}
-{opt replace} overwrites an existing profile; without it an existing file
-stops with error 602.{p_end}
+{opt overwrite} replaces an existing profile; without it an existing file
+stops with error 602. It was {opt replace} before v0.21.0; that name stops
+with error 198.{p_end}
 
 {marker examples}{...}
 {title:Examples}
 
 {phang}{cmd:. dw_profile_create My-Sector-Project, title("My Sector Project") outputpath("$tempdir/review")}{p_end}
-{phang}{cmd:. dw_profile_create DW-Production, title("UNICEF DW Production") zdrivecheck outputpath("$tempdir/review") replace}{p_end}
+{phang}{cmd:. dw_profile_create DW-Production, title("UNICEF DW Production") zdrivecheck outputpath("$tempdir/review") overwrite}{p_end}
 
 {marker stored_results}{...}
 {title:Stored results}

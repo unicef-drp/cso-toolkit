@@ -40,9 +40,10 @@ The following fields appear in every sidecar. The table gives the JSON key, its 
 |---|---|---|---|
 | `path` | string | Absolute path of the primary file the sidecar describes. | R / Py / Stata |
 | `format` | string | In R/Python, the dispatch format of the primary file (`"csv"`, `"parquet"`, `"dta"`, …). In Stata, a literal schema-version tag `"dw_save.provenance/1"`. | R / Py / Stata (different meaning — see below) |
-| `written_at` | string | Write timestamp: ISO-8601 UTC, `YYYY-MM-DDTHH:MM:SS+0000`. Stata reads the UTC offset from the operating system through `shell` (#334); when `shell` cannot run, it writes its local `c(current_date) c(current_time)`, e.g. `28 Jun 2026 14:03:51`, which the concurrent-write guard cannot compare. | R / Py / Stata |
-| `user` | string | The writing user: `USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the operating system's user, in all three languages (Python: `USERNAME`, then `getpass.getuser()`, the same order). | R / Py / Stata |
+| `written_at` | string | Write timestamp: ISO-8601 UTC, `YYYY-MM-DDTHH:MM:SSZ`, as every time in a record since v0.21.0; older records end in `+0000`, and both are read. Stata reads the UTC offset from the operating system through `shell` (#334); when `shell` cannot run, it writes its local `c(current_date) c(current_time)`, e.g. `28 Jun 2026 14:03:51`, which the concurrent-write guard cannot compare. | R / Py / Stata |
+| `user` | string | Who wrote the file: `CSO_USER_ID`, which the profile sets from `dw_user_id`; without one, the login (`USERNAME`, then `LOGNAME`, `USER`, `LNAME`, then the operating system's user). | R / Py / Stata |
 | `dw_mode` | string | The session mode at write time (`"producer"`, `"reviewer"`, or unset). A session property, never a per-call argument — see the roles and mode-contract chapter. | R / Py / Stata |
+| `written_with` | object | What wrote the file: `language` (`"R"`, `"Python"` or `"Stata"`), its `version`, and `toolkit`, the toolkit's version. A sidecar written before v0.21.0 has none. | R / Py / Stata |
 | `sha256` | string \| null | Hex SHA-256 of the primary file's bytes, computed after the file is written. In R it is `null` when the optional `digest` package is not installed; Stata writes it with the operating system's hasher through `shell` (#334), or, when the hasher fails, with Stata's own Java (Stata 17 or later) or in Mata for a file up to 1 MB, and omits the key when none of the three gives a hash (#191). | R / Py / Stata |
 | `datasignature` | string | Stata's native `datasignature` content hash (a checksum of variable names and values), written alongside `sha256`. **Stata only.** | Stata |
 | `vintage` | string \| null | Optional vintage tag (e.g. `"2026-05"`), echoed from the `vintage` argument; `null` when not supplied (Python); R writes `{}`. **R/Python only** (Stata records vintage inside `metadata`, see below). | R / Py |
@@ -116,9 +117,10 @@ produces a sidecar of this shape:
 {
   "path": "C:/Users/.../teamsWrkData/ed/dw_ed_edu.csv",
   "format": "csv",
-  "written_at": "2026-06-28T14:03:51+0000",
+  "written_at": "2026-06-28T14:03:51Z",
   "user": "jdoe",
   "dw_mode": "producer",
+  "written_with": {"language": "R", "version": "4.6.1", "toolkit": "0.21.0"},
   "vintage": "2026-05",
   "sha256": "9f2c1a7b4e0d8c5f3a6b2e1d9c0f4a7b8e3d2c1f0a9b8c7d6e5f4a3b2c1d0e9f",
   "isid": ["DATAFLOW", "REF_AREA", "INDICATOR", "TIME_PERIOD"],
@@ -156,7 +158,7 @@ In a project whose `cso_project.yml` sets `collaboration: multi-producer` (see t
 
 `previous_sha256` chains the sidecars: each one names the bytes its write replaced, so the history of an output can be walked back without the earlier files. The guards in `dw_save()` read the same sidecar: a file whose bytes no longer match its sidecar's `sha256` was changed outside `dw_save()`, and a sidecar whose `written_at` is later than the session start and whose `user` is someone else records a concurrent write.
 
-An API-cache write made with `refresh = TRUE` over a cache fetched by another user also records `metadata.previous_fetch` (`sha256`, `user`, `fetched_at` of the replaced fetch).
+A frozen fetch written with `overwrite = TRUE` over an earlier one also records `metadata.previous_fetch`: the `sha256`, `user` and `fetched_at` of the copy it replaced, and `kept_as`, where that copy [is kept](../chapters/32-external-api.qmd#sec-kept-copies) in the source's folder. When its `sha256` is the one of the new file, the answer had not changed, and only the earlier record is kept.
 
 ### The `baseline` object
 
@@ -165,7 +167,7 @@ An API-cache write made with `refresh = TRUE` over a cache fetched by another us
 ```json
 "baseline": {
   "collaboration": "multi-producer",
-  "at": "2026-11-20T10:02:17+0000",
+  "at": "2026-11-20T10:02:17Z",
   "by": "jdoe"
 }
 ```
@@ -186,9 +188,10 @@ Stata emits a sidecar built to interoperate with the R and Python siblings — t
 {
   "format": "dw_save.provenance/1",
   "path": "C:\\Users\\...\\teamsWrkData\\ed\\dw_ed_edu.dta",
-  "written_at": "2026-06-28T14:03:51+0000",
+  "written_at": "2026-06-28T14:03:51Z",
   "user": "jdoe",
   "dw_mode": "producer",
+  "written_with": {"language": "Stata", "version": "17", "toolkit": "0.21.0"},
   "datasignature": "9:9(12345):1234567890:0987654321",
   "sha256": "4b7e0c9d2a…",
   "schema": { "rows": 48213, "cols": 9 },
@@ -212,7 +215,7 @@ A Stata sidecar records the file's `sha256` — a hash of the file's *bytes* —
 
 The other differences are smaller but worth cataloguing:
 
-- **`written_at` format.** R/Python emit ISO-8601 UTC (`2026-06-28T14:03:51+0000`). Stata emits the same when `shell` can run (#334); when it cannot, its local human-readable clock (`28 Jun 2026 14:03:51`). A parser that wants a single timestamp type must normalise.
+- **`written_at` format.** R/Python emit ISO-8601 UTC (`2026-06-28T14:03:51Z`). Stata emits the same when `shell` can run (#334); when it cannot, its local human-readable clock (`28 Jun 2026 14:03:51`). A parser that wants a single timestamp type must normalise.
 - **The uniqueness columns.** All three write `isid`, an array of column names. Stata also writes `idvars`, the `idvars()` string as passed (it wrote only `idvars` before step 4, decision 8).
 - **`format` field meaning.** In R/Python `format` is the file's dispatch format (`"csv"`, `"parquet"`, …). In Stata `format` is a literal schema-version tag, `"dw_save.provenance/1"`. The same key carries different semantics — do not assume `format` tells you the file type across all three languages.
 - **`schema.columns`.** Present in R/Python, absent in Stata (which records only `rows` and `cols`).
@@ -221,7 +224,7 @@ The other differences are smaller but worth cataloguing:
 
 ## A note on the remote-URL freeze sidecar
 
-`dw_save()` is not the only producer of `.provenance.json` files. `dw_use()` called with an allowlisted `http(s)` URL (the remote-URL freeze) downloads the file once and writes its own sidecar with a *different* shape — `url`, `sha256`, `bytes`, `fetched_at`, `fetched_by`, `dw_mode` (which falls back to the literal `"unknown"` when no mode is set). API caches written by `dw_api_fetch()` are not of this kind: they go through `dw_save()` and carry the standard write sidecar, with the fetch details in its `metadata` block. The remote-URL variant records the provenance of a network fetch rather than a local write. It shares the `.provenance.json` extension and the `dw_mode` / hashing conventions, but its key set is distinct; do not parse it with the same reader you use for the write sidecar. This appendix documents only the `dw_save()` write sidecar. Its `fetched_at` is UTC in each language but spelled differently: R writes `2026-11-24T13:34:49Z`, Python and Stata `2026-11-24T13:34:49+0000`; a reader comparing the two should parse the timestamp rather than compare strings.
+`dw_save()` is not the only producer of `.provenance.json` files. `dw_use()` called with an allowlisted `http(s)` URL (the remote-URL freeze) downloads the file once and writes its own sidecar with a *different* shape — `url`, `sha256`, `bytes`, `fetched_at`, `fetched_by` (the same name as `user` above), `dw_mode` (which falls back to the literal `"unknown"` when no mode is set) and `written_with`. API caches written by `dw_api_fetch()` are not of this kind: they go through `dw_save()` and carry the standard write sidecar, with the fetch details in its `metadata` block. The remote-URL variant records the provenance of a network fetch rather than a local write. It shares the `.provenance.json` extension and the `dw_mode` / hashing conventions, but its key set is distinct; do not parse it with the same reader you use for the write sidecar. This appendix documents only the `dw_save()` write sidecar. Its `fetched_at` is UTC in each language but spelled differently: R writes `2026-11-24T13:34:49Z`, Python and Stata `2026-11-24T13:34:49+0000`; a reader comparing the two should parse the timestamp rather than compare strings.
 
 ## The record of a downloaded source file
 
@@ -231,6 +234,7 @@ The other differences are smaller but worth cataloguing:
 |---|---|---|
 | `path`, `format`, `sha256` | string | Where the file is, its type (`gz`, `zip`, `xlsx`) and the SHA-256 of the file as published. |
 | `written_at`, `user`, `dw_mode` | string or null | Who saved the file that is there now, when and in which mode. Null for a file that was placed by hand and only found by a download. |
+| `written_with` | object or null | What saved the file that is there now: `language`, `version`, `toolkit`. Null when that is not known. |
 | `vintage` | string or null | The edition, when the call gave one. |
 | `metadata.url` | string | The address of the last download. |
 | `metadata.bytes` | number | The size of the file. |

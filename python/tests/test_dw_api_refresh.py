@@ -1,4 +1,4 @@
-"""dw_api_fetch(refresh=True) replaces an existing cache (producer mode).
+"""dw_api_fetch(overwrite=True) replaces an existing cache (producer mode).
 
 Before the fix the refresh reached dw_save() with the default
 ``overwrite=False`` and stopped with FileExistsError, so the documented
@@ -42,7 +42,7 @@ def producer_raw(tmp_path, monkeypatch):
 def _fetch(**kw):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
-        return m.dw_api_fetch("fake", cache_key="k", **kw)
+        return m.dw_api_fetch("fake", fetch_key="k", **kw)
 
 
 def test_refresh_replaces_existing_cache(producer_raw):
@@ -50,7 +50,7 @@ def test_refresh_replaces_existing_cache(producer_raw):
     assert first["a"].tolist() == [1]
     # Without refresh the existing cache is a hit: never replaced.
     assert _fetch()["a"].tolist() == [1]
-    out = _fetch(refresh=True)
+    out = _fetch(overwrite=True)
     assert out["a"].tolist() == [2]
     reread = m.dw_use(str(producer_raw / "_apis" / "fake" / "k.csv"))
     assert reread["a"].tolist() == [2]

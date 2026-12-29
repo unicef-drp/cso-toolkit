@@ -8,6 +8,7 @@
 | `api-httpx` | api | — | Yes | — | Direct HTTP call via httpx. |
 | `api-httr` | api | Yes | — | — | Direct HTTP call via httr / httr2. |
 | `api-ilostat` | api | Yes | — | — | Direct Rilostat::get_ilostat call. |
+| `api-mode` | api | Yes | Yes | Yes | A script sets the session's mode, or switches live API calls on. |
 | `api-requests` | api | — | Yes | — | Direct HTTP call via requests. |
 | `api-sdmx` | api | Yes | Yes | Yes | R: Direct rsdmx::readSDMX call. Python: Direct sdmx.Client call. Stata: Direct sdmxuse call. |
 | `api-url-read` | api | — | — | Yes | File read from a URL bypasses the frozen copy. |
@@ -17,24 +18,32 @@
 | `api-wbgapi` | api | — | Yes | — | Direct wbgapi call. |
 | `api-wbopendata` | api | — | — | Yes | Direct wbopendata call. |
 | `api-wbstats` | api | Yes | — | — | Direct wbstats call. |
+| `io-append` | io | — | — | Yes | Direct read of the file to append. |
 | `io-dta` | io | Yes | — | — | Direct Stata .dta read / write. |
 | `io-export-delimited` | io | — | — | Yes | Direct CSV write. |
+| `io-file-open` | io | — | — | Yes | Raw file open. |
 | `io-fread` | io | Yes | — | — | Direct data.table fread / fwrite. |
 | `io-import-delimited` | io | — | — | Yes | Direct CSV read. |
+| `io-import-other` | io | — | — | Yes | Direct read / write of a SAS, SPSS, dBase or fixed-format file. |
 | `io-json` | io | — | Yes | — | Direct JSON dump / load on a file handle. |
 | `io-json-file` | io | Yes | — | — | Direct JSON file read / write. |
+| `io-lines` | io | Yes | — | — | Direct read / write of a file's lines. |
 | `io-load-save` | io | Yes | — | — | Direct save() / load() for .RData. |
+| `io-merge` | io | — | — | Yes | Direct read of the other file of a merge. |
 | `io-open` | io | — | Yes | — | Raw open(...) for IO. |
 | `io-parquet` | io | Yes | — | — | Direct Parquet read / write. |
 | `io-pickle` | io | — | Yes | — | Direct pickle dump / load. |
 | `io-rds` | io | Yes | — | — | Direct RDS read / write. |
 | `io-read-csv` | io | Yes | Yes | — | R: Direct CSV read. Python: Direct CSV read via pandas. |
 | `io-read-excel` | io | — | Yes | — | Direct Excel read. |
+| `io-read-other` | io | — | Yes | — | Direct read via pandas. |
 | `io-read-parquet` | io | — | Yes | — | Direct Parquet read. |
 | `io-read-stata` | io | — | Yes | — | Direct Stata .dta read. |
 | `io-save` | io | — | — | Yes | Direct .dta write. |
+| `io-table` | io | Yes | — | — | Direct text-table read / write. |
 | `io-to-csv` | io | — | Yes | — | Direct CSV write via pandas .to_csv(). |
 | `io-to-excel` | io | — | Yes | — | Direct Excel write. |
+| `io-to-other` | io | — | Yes | — | Direct write via a pandas .to_*() method. |
 | `io-to-parquet` | io | — | Yes | — | Direct Parquet write. |
 | `io-to-stata` | io | — | Yes | — | Direct Stata .dta write. |
 | `io-use` | io | — | — | Yes | Direct .dta read. |
@@ -42,4 +51,4 @@
 | `io-xlsx` | io | Yes | — | Yes | R: Direct Excel read / write / sheet-enumeration. Stata: Direct Excel read / write. |
 | `io-yaml` | io | Yes | Yes | Yes | Direct YAML read / write. |
 
-R has 16 rules, Python 19 and Stata 11; ids are shared where the call is the same in spirit, so a `cso-allow:` directive reads the same in each (`#` in R and Python, `//` or `*` in Stata).
+R has 19 rules, Python 22 and Stata 16; ids are shared where the call is the same in spirit, so a `cso-allow:` directive reads the same in each (`#` in R and Python, `//` or `*` in Stata).

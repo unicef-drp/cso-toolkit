@@ -1,0 +1,45 @@
+{
+  "id": "fetch_kept",
+  "title": "An overwrite of dw_api_fetch keeps the copy it replaces and its record, the new record names it, and the copy reads back by its fetch time",
+  "surface": [
+    "dw_api_fetch",
+    "dw_api_inventory"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "code": "FETCH_REPLACED",
+    "kept": [
+      "k__20261201T053100Z__dd6f9e5b.csv",
+      "k__20261201T053100Z__dd6f9e5b.csv.provenance.json"
+    ],
+    "same_bytes": true,
+    "previous_names_it": true,
+    "current": 9,
+    "earlier": 1,
+    "earlier_by_day": 1,
+    "wrong_time": "refused",
+    "not_a_time": "refused",
+    "with_overwrite": "refused",
+    "same_answer_code": "FETCH_REPLACED",
+    "data_files": 1,
+    "records": 2,
+    "listed": 1,
+    "history": 3,
+    "history_current": [
+      false,
+      false,
+      true
+    ],
+    "history_first_at": "2026-12-01T05:31:00Z",
+    "history_first_by": "ana"
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The driver writes a frozen copy of the csv source, value 1, with a record that says ana fetched it on 1 December 2026, and overwrites it from a local file with value 9 (#601). kept lists _superseded/; previous_names_it checks metadata.previous_fetch (sha256, user, fetched_at, kept_as). The copy is then read by its fetch time, in full and by its day. A second overwrite brings the same bytes, so only the record of the first is kept: data_files and records count what _superseded/ then holds. listed and history are the rows of dw_api_inventory without and with its history option.",
+  "gaps": {},
+  "divergences": {}
+}

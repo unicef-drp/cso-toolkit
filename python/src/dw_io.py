@@ -1,6 +1,6 @@
 """Uniform read/write helpers for DW-Production Python pipelines.
 
-Toolkit version: 0.20.2
+Toolkit version: 0.21.0
 
 Python port of ``r/R/dw_io.R``.  Auto-dispatch by file extension; same
 mode contract (reviewer sessions cannot write to canonical without an
@@ -41,7 +41,7 @@ Public entry points:
 * :func:`dw_verify_z` — Teams vs Z: integrity check
 * :func:`dw_stage` — reviewer copy of a canonical input, hash-guarded
 * :func:`dw_isid` — Stata-style uniqueness check
-* :func:`dw_toolkit_version` — return the version stamp ("0.20.2")
+* :func:`dw_toolkit_version` — return the version stamp ("0.21.0")
 """
 
 from __future__ import annotations
@@ -54,16 +54,20 @@ import json
 import logging
 import math
 import os
+import platform
 import re
 import shutil
+import sys
 import warnings
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Optional, Sequence, Union
+from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Sequence, Union
 
+import numpy as np
 import pandas as pd
 
 from . import _state
-from .dw_project import _collab_preflight, _current_user, _sha256_file
+from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _parse_iso,
+                         _report_header, _sha256_file)
 
 _log = logging.getLogger(__name__)
 
@@ -76,12 +80,7 @@ _KINDS = ("wrk", "raw", "meta")
 
 #: Tabular formats — :func:`dw_use` coerces these to the requested ``as_``
 #: return type.
-_TABULAR = ("csv", "tsv", "txt", "xlsx", "dta", "parquet")
-
-
-def _utc_now_iso() -> str:
-    """Return the current UTC time in ISO-8601 form (``YYYY-MM-DDTHH:MM:SS+0000``)."""
-    return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S%z")
+_TABULAR = ("csv", "tsv", "txt", "xlsx", "xlsm", "dta", "parquet")
 
 
 def _normalize(p: Union[str, Path]) -> str:
@@ -115,7 +114,7 @@ def _dw_root_for(kind: str) -> Optional[str]:
 #: both to ``0.4.0``).  Exposed publicly via :func:`dw_toolkit_version`
 #: so callers can stamp logs / provenance and assert minimum-contract
 #: requirements in profile scripts.
-_TOOLKIT_VERSION = "0.20.2"
+_TOOLKIT_VERSION = "0.21.0"
 
 
 def dw_toolkit_version() -> str:
@@ -124,15 +123,20 @@ def dw_toolkit_version() -> str:
     Returns
     -------
     str
-        Semver string (``"0.20.2"``).
+        Semver string (``"0.21.0"``).
 
     Examples
     --------
     >>> from cso_toolkit import dw_toolkit_version
     >>> dw_toolkit_version()
-    '0.20.2'
+    '0.21.0'
     """
     return _TOOLKIT_VERSION
+
+
+def _written_with() -> dict:
+    """What wrote a file: the ``written_with`` field of every sidecar (#600)."""
+    return {"language": "Python", "version": platform.python_version(), "toolkit": _TOOLKIT_VERSION}
 
 
 def dw_verbosity(verbose: Optional[bool] = None, debug: Optional[bool] = None) -> dict:
@@ -781,7 +785,10 @@ def _write_csv(x: pd.DataFrame, path: str, sep: str = ",",
 
 def _write_xlsx(x: Any, path: str, sheet: str = "Sheet1", **kwargs: Any) -> None:
     """XLSX writer.  Handles single data frame, named-dict-of-frames, or
-    a pre-built ``openpyxl.Workbook`` instance."""
+    a pre-built ``openpyxl.Workbook`` instance.
+
+    pandas gets an open file: it refuses a path that does not end in .xlsx,
+    and dw_save writes to a temporary name first."""
     try:
         from openpyxl import Workbook as _OpenpyxlWorkbook
     except ImportError as exc:  # pragma: no cover
@@ -795,12 +802,12 @@ def _write_xlsx(x: Any, path: str, sheet: str = "Sheet1", **kwargs: Any) -> None
         x.save(path)
         return
     if isinstance(x, dict) and all(isinstance(v, pd.DataFrame) for v in x.values()):
-        with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        with open(path, "wb") as fh, pd.ExcelWriter(fh, engine="openpyxl") as writer:
             for nm, df in x.items():
                 df.to_excel(writer, sheet_name=str(nm)[:31], index=False, **kwargs)
         return
     if isinstance(x, pd.DataFrame):
-        with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        with open(path, "wb") as fh, pd.ExcelWriter(fh, engine="openpyxl") as writer:
             x.to_excel(writer, sheet_name=sheet, index=False, **kwargs)
         return
     raise TypeError(
@@ -866,6 +873,8 @@ def _json_ready(x: Any) -> Any:
         return {k: _json_ready(v) for k, v in x.items()}
     if isinstance(x, (list, tuple)):
         return [_json_ready(v) for v in x]
+    if isinstance(x, np.ndarray) and x.ndim or isinstance(x, (pd.Index, pd.api.extensions.ExtensionArray)):
+        return [_json_ready(v) for v in x.tolist()]
     if hasattr(x, "item") and callable(getattr(x, "item")) and type(x).__module__ == "numpy":
         return x.item()
     try:
@@ -876,13 +885,70 @@ def _json_ready(x: Any) -> Any:
     return x
 
 
+class _FrozenText:
+    """The text of a frozen fetch, for :func:`dw_save` to keep as it was sent
+    (dw_api.py)."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    def write(self, path: str) -> None:
+        Path(path).write_bytes(self.text.encode("utf-8"))
+
+
+def _commit(tmp_path: str, path: str, record: Optional[Callable[[], Optional[str]]] = None) -> Optional[str]:
+    """Write a file's record, then give the file its final name.
+
+    The record goes first, so that a write cut short never leaves a file
+    without one (#607): what is left is a file that does not match its
+    record, which every check reports.  If the file cannot take its name, the
+    record that was there before is put back.  Returns what ``record()``
+    returned.
+    """
+    sidecar = Path(f"{path}.provenance.json")
+    had, before = record is not None and sidecar.exists(), None
+    if had:
+        try:
+            before = sidecar.read_bytes()
+        except OSError:   # something is there that cannot be read: leave it
+            pass
+
+    def undo() -> None:
+        Path(tmp_path).unlink(missing_ok=True)
+        if before is not None:
+            sidecar.write_bytes(before)
+        elif record is not None and not had:
+            sidecar.unlink(missing_ok=True)
+
+    try:
+        sha = record() if record is not None else None
+    except Exception:
+        undo()
+        raise
+    try:
+        Path(tmp_path).replace(path)
+    except OSError as exc:
+        undo()
+        raise OSError(
+            f"[cso_toolkit.dw_save] Atomic rename {tmp_path} -> {path} failed.\n"
+            f"  Underlying error: {exc.strerror or exc}\n"
+            "  Fix: make sure the destination is not open in another "
+            "process (Excel locks .xlsx files), then retry."
+        ) from exc
+    return sha
+
+
 def _write_provenance(
     path: str, x: Any, fmt: str,
     vintage: Optional[str], metadata: Optional[Mapping[str, Any]],
     isid: Optional[Sequence[str]],
     lineage: Optional[Mapping[str, Any]] = None,
+    file: Optional[str] = None,
 ) -> Optional[str]:
-    """Emit a ``.provenance.json`` sidecar alongside a saved file.
+    """Emit a ``.provenance.json`` sidecar for a saved file.
+
+    ``path`` is the file's final path; ``file`` the one to hash, when the
+    file is still a temporary one about to take that name.
 
     ``lineage`` carries the multi-producer fields from
     :func:`cso_toolkit.dw_project._collab_preflight`; ``None`` (single-producer)
@@ -892,13 +958,14 @@ def _write_provenance(
     if isinstance(x, pd.DataFrame):
         schema = {"rows": int(len(x)), "cols": int(len(x.columns)),
                   "columns": list(x.columns)}
-    sha = _sha256_file(path)
+    sha = _sha256_file(file or path)
     prov = {
         "path": path,
         "format": fmt,
-        "written_at": _utc_now_iso(),
+        "written_at": _now_iso(),
         "user": _current_user(),
         "dw_mode": _state._get("dw_mode"),
+        "written_with": _written_with(),
         "vintage": vintage,
         "sha256": sha,
         "isid": list(isid) if isid else None,
@@ -941,6 +1008,7 @@ def dw_save(
     metadata: Optional[Mapping[str, Any]] = None,
     compress: bool = False,
     overwrite: Optional[bool] = None,
+    force: bool = False,
     provenance: bool = True,
     vintage: Optional[str] = None,
     allow_canonical_write: bool = False,
@@ -986,7 +1054,9 @@ def dw_save(
     ``allow_canonical_write=True``), as in R.  When the gate is on, the check
     examines every destination that will be written (primary, Teams
     mirror, Z: mirror) — :func:`dw_save` raises ``FileExistsError`` if
-    ANY of them exists.  Pass ``overwrite=True`` to replace.
+    ANY of them exists.  Pass ``overwrite=True`` to replace; in producer
+    mode a script also passes ``force=True``, because an existing deposit is
+    replaced only after a yes at the prompt or with ``force``.
 
     Quality contract: ``isid=("col1", "col2", ...)`` runs :func:`dw_isid`
     before writing.
@@ -1029,6 +1099,12 @@ def dw_save(
         ``False`` in producer mode or with no mode set.  When ``False``,
         raise if ANY destination that will be written already exists.
         Set ``True`` to replace.
+    force
+        Replacing a producer's deposit needs a yes: an interactive session
+        asks at the prompt, and any other stops.  ``True`` replaces it
+        without asking, for a pipeline that does so on purpose.  A
+        reviewer's sandbox files are not affected.  The rule is the same in
+        R and Stata.
     provenance
         Whether to write the ``.provenance.json`` sidecar.
     vintage
@@ -1078,7 +1154,9 @@ def dw_save(
         extension is not in the supported set.
     FileExistsError
         When the target file exists and ``overwrite`` is ``False``
-        (given, or resolved from ``None`` outside reviewer mode).
+        (given, or resolved from ``None`` outside reviewer mode), or when a
+        producer replaces a deposit without a yes at the prompt or
+        ``force=True``.
     OSError
         When the atomic rename of the tmp file to the final path fails
         (commonly because the destination is open in another process —
@@ -1199,6 +1277,14 @@ def dw_save(
         lineage = _collab_preflight(path, takeover=takeover,
                                     is_reviewer=is_reviewer)
 
+    # Replacing a producer's deposit needs a yes at the prompt, or force=True
+    # (R's rule, in the three languages since v0.21.0; #614).
+    if overwrite and is_producer and not force:
+        there = [str(p) for p in dict.fromkeys((path, teams_mirror, z_mirror))
+                 if p is not None and Path(p).exists()]
+        if there:
+            _confirm_overwrite(there)
+
     try:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
     except PermissionError as exc:
@@ -1218,7 +1304,9 @@ def dw_save(
     # Strip .gz for dispatch
     fmt_dispatch = Path(path.removesuffix(".gz")).suffix.lower().lstrip(".")
 
-    if fmt_dispatch == "csv":
+    if isinstance(x, _FrozenText):
+        x.write(tmp_path)
+    elif fmt_dispatch == "csv":
         _write_csv(x, tmp_path, sep=",", compress=compress, **kwargs)
     elif fmt_dispatch == "tsv":
         _write_csv(x, tmp_path, sep="\t", compress=compress, **kwargs)
@@ -1236,6 +1324,13 @@ def dw_save(
         _write_json(x, tmp_path, **kwargs)
     elif fmt_dispatch in ("yml", "yaml"):
         _write_yaml(x, tmp_path, **kwargs)
+    elif fmt_dispatch == "xlsm":
+        Path(tmp_path).unlink(missing_ok=True)
+        raise ValueError(
+            f"[cso_toolkit.dw_save] A workbook with macros (.xlsm) is not written (path: {path}).\n"
+            "  Why: the writer would drop the macros, and the file would say it has them.\n"
+            "  Fix: save as .xlsx."
+        )
     else:
         Path(tmp_path).unlink(missing_ok=True)
         supported = "csv, tsv, txt, xlsx, pkl, dta, parquet, json, yml, yaml"
@@ -1273,22 +1368,10 @@ def dw_save(
                 "  Fix: pass overwrite=True to replace the deposit, or "
                 "write to a different path / vintage."
             )
-    try:
-        Path(tmp_path).replace(path)
-    except OSError as exc:
-        Path(tmp_path).unlink(missing_ok=True)
-        raise OSError(
-            f"[cso_toolkit.dw_save] Atomic rename {tmp_path} -> {path} failed.\n"
-            f"  Underlying error: {exc.strerror or exc}\n"
-            "  Fix: make sure the destination is not open in another "
-            "process (Excel locks .xlsx files), then retry."
-        ) from exc
-
-    psha = None
-    if provenance and fmt_dispatch not in ("",):
-        psha = _write_provenance(path, x, fmt=fmt_dispatch,
-                          vintage=vintage, metadata=metadata, isid=isid,
-                          lineage=lineage)
+    # The record first, then the file's final name.
+    psha = _commit(tmp_path, path, record=(lambda: _write_provenance(
+        path, x, fmt=fmt_dispatch, vintage=vintage, metadata=metadata,
+        isid=isid, lineage=lineage, file=tmp_path)) if provenance else None)
 
     # --- The reviewer's check against the deposit (dw_review.py) ---
     # A sandbox write only: with allow_canonical_write the file written is
@@ -1355,6 +1438,36 @@ def dw_save(
     return path
 
 
+def _interactive() -> bool:
+    """Whether somebody is at a prompt: the Python shell, IPython or a notebook."""
+    return hasattr(sys, "ps1") or bool(sys.flags.interactive)
+
+
+def _confirm_overwrite(paths: Sequence[str]) -> None:
+    """Ask before a producer's deposit is replaced; stop when nobody can answer."""
+    where = "\n    ".join(paths)
+    if _interactive():
+        print(f"[cso_toolkit.dw_save] About to OVERWRITE existing deposit(s):\n    {where}", file=sys.stderr)
+        try:
+            answer = input("  Overwrite? [y/N]: ").strip().lower()
+        except (EOFError, RuntimeError):  # a notebook run by a program has no prompt
+            answer = None
+        if answer in ("y", "yes"):
+            return
+        if answer is not None:
+            raise FileExistsError(
+                "[cso_toolkit.dw_save] Overwrite declined at the prompt -- nothing written.\n"
+                "  Fix: run it again and answer 'y' to overwrite, or write to a different path."
+            )
+    raise FileExistsError(
+        "[cso_toolkit.dw_save] Refusing to overwrite an existing producer deposit "
+        f"non-interactively:\n    {where}\n"
+        "  Why: overwrite=True alone replaces a deposit only after a yes at the prompt.\n"
+        "  Fix: pass force=True to replace it on purpose in a script, or run it in an "
+        "interactive session."
+    )
+
+
 # ---------------------------------------------------------------------------
 # dw_use — uniform read
 # ---------------------------------------------------------------------------
@@ -1380,34 +1493,71 @@ def _read_csv(path: str, sep: str, cols: Optional[Sequence[str]] = None,
               **kwargs: Any) -> pd.DataFrame:
     """CSV/TSV/TXT reader (pandas wrapper).
 
+    A blank cell, an empty quoted field and a cell that is exactly ``NA``
+    read as ``NaN``, and no other spelling does: pandas' own list, with
+    ``None``, ``NULL``, ``nan``, ``N/A`` and a dozen more, is turned off, as
+    R and Stata read those as text (#605).
+
     A cell of whitespace only, quoted or not (spaces, tabs, a no-break space
     or any other character of ``_WS_CHARS``), reads as ``NaN``, as a blank
     cell does, in every column (#320). pandas keeps it as text and then
     reads a number column holding one as text, so the file is read again
     with those strings as ``na_values``: the column gets the type it would
-    have had without them. Skipped when the caller passes ``na_values``,
-    ``keep_default_na``, ``na_filter``, ``dtype`` or ``converters``, or reads
-    in chunks.
+    have had without them. Skipped when the caller passes ``dtype`` or
+    ``converters``, or reads in chunks. A caller who passes ``na_values``,
+    ``keep_default_na`` or ``na_filter`` gets pandas' own rules.
     """
     usecols = list(cols) if cols else None
-    df = pd.read_csv(path, sep=sep, usecols=usecols, **kwargs)
-    own = ("na_values", "keep_default_na", "na_filter", "dtype", "converters")
-    if not isinstance(df, pd.DataFrame) or any(k in kwargs for k in own):
-        return df
-    blanks: set = set()
-    for c in df.columns:
-        col = df[c]
-        if col.dtype == object or pd.api.types.is_string_dtype(col):
-            blanks.update(v for v in pd.unique(col.dropna()) if _is_blank_str(v))
+
+    def read(**na: Any) -> Any:
+        return pd.read_csv(path, sep=sep, usecols=usecols, **na, **kwargs)
+
+    return _read_with_na(read, kwargs)
+
+
+# What a cell must hold to be missing, in a text file and in an Excel file
+# (#605). A cell of whitespace only is missing too: see _read_with_na.
+_NA_CELLS = ("", "NA")
+
+
+def _blank_strings(x: Any) -> set:
+    """The strings of whitespace only in a table, or in a dict of tables."""
+    out: set = set()
+    for df in x.values() if isinstance(x, dict) else [x]:
+        for i in range(df.shape[1]):
+            col = df.iloc[:, i]
+            if col.dtype == object or pd.api.types.is_string_dtype(col):
+                out.update(v for v in pd.unique(col.dropna()) if _is_blank_str(v))
+    return out
+
+
+def _read_with_na(read: Any, kwargs: Dict[str, Any]) -> Any:
+    """Call a pandas reader with the toolkit's rule for missing cells.
+
+    ``read`` takes the ``na_values`` and ``keep_default_na`` to pass on;
+    ``kwargs`` are the caller's own arguments, which win.
+    """
+    if any(k in kwargs for k in ("na_values", "keep_default_na", "na_filter")):
+        return read()
+    x = read(na_values=list(_NA_CELLS), keep_default_na=False)
+    if not isinstance(x, (pd.DataFrame, dict)) or any(k in kwargs for k in ("dtype", "converters")):
+        return x
+    blanks = _blank_strings(x)
     if not blanks:
-        return df
-    return pd.read_csv(path, sep=sep, usecols=usecols, na_values=sorted(blanks), **kwargs)
+        return x
+    return read(na_values=[*_NA_CELLS, *sorted(blanks)], keep_default_na=False)
 
 
 def _read_xlsx(path: str, sheet: Union[str, int] = 0,
                cols: Optional[Sequence[str]] = None, **kwargs: Any) -> pd.DataFrame:
-    """XLSX reader (pandas → openpyxl)."""
-    x = pd.read_excel(path, sheet_name=sheet, engine="openpyxl", **kwargs)
+    """XLSX and XLSM reader (pandas → openpyxl).
+
+    The rule for missing cells is the one of :func:`_read_csv` (#605).
+    """
+    def read(**na: Any) -> Any:
+        return pd.read_excel(path, sheet_name=sheet, engine="openpyxl", **na, **kwargs)
+
+    x = _read_with_na(read, kwargs)
     if cols is not None:
         keep = [c for c in cols if c in x.columns]
         x = x[keep]
@@ -1484,9 +1634,10 @@ def _write_remote_provenance(url: str, frozen_path: str, extra: Optional[dict] =
         "sha256": _sha256_file(frozen_path),
         **(extra or {}),
         "bytes": Path(frozen_path).stat().st_size,
-        "fetched_at": _utc_now_iso(),
+        "fetched_at": _now_iso(),
         "fetched_by": _current_user(),
         "dw_mode": _state._get("dw_mode") or "unknown",
+        "written_with": _written_with(),
     }
     sidecar = f"{frozen_path}.provenance.json"
     try:
@@ -1765,7 +1916,7 @@ def dw_use(
     sector, kind
         Forwarded to :func:`dw_resolve_path`.
     cols
-        Optional column subset (for ``.csv`` / ``.tsv`` / ``.xlsx`` /
+        Optional column subset (for ``.csv`` / ``.tsv`` / ``.xlsx`` / ``.xlsm`` /
         ``.parquet``).
     as_
         Return type for tabular formats.  Currently ``"dataframe"`` is
@@ -1787,12 +1938,17 @@ def dw_use(
         canonical source even when a staged copy exists.
     **kwargs
         Format-specific arguments passed through to the underlying reader.
-        For ``.csv``, ``.tsv`` and ``.txt`` that is ``pandas.read_csv``; a
-        blank cell and a cell of whitespace only (spaces, tabs, a no-break
-        space or any other Unicode space, quoted or not) read as ``NaN``, as
-        in R and Stata, and a number column with such a cell stays numeric
-        (#320). Passing ``na_values``, ``keep_default_na``, ``na_filter``,
-        ``dtype`` or ``converters`` leaves the whitespace cells to pandas.
+        For ``.csv``, ``.tsv`` and ``.txt`` that is ``pandas.read_csv``, and
+        for ``.xlsx`` and ``.xlsm`` ``pandas.read_excel``. In both, a blank
+        cell, a cell that is exactly ``NA`` and a cell of whitespace only
+        (spaces, tabs, a no-break space or any other Unicode space, quoted
+        or not) read as ``NaN``, as in R and Stata, and a number column with
+        such a cell stays numeric (#320). No other spelling is missing:
+        ``None``, ``NULL``, ``nan`` or ``N/A`` is text (#605). Passing
+        ``na_values``, ``keep_default_na`` or ``na_filter`` brings back
+        pandas' own rules; ``keep_default_na=True`` alone is its default
+        list. Passing ``dtype`` or ``converters`` leaves the whitespace
+        cells as text.
 
     Returns
     -------
@@ -1861,7 +2017,7 @@ def dw_use(
         x = _read_csv(resolved, sep="\t", cols=cols, **kwargs)
     elif fmt == "txt":
         x = _read_csv(resolved, sep="\t", cols=cols, **kwargs)
-    elif fmt == "xlsx":
+    elif fmt in ("xlsx", "xlsm"):
         x = _read_xlsx(resolved, cols=cols, **kwargs)
     elif fmt in ("pkl", "pickle"):
         x = _read_pickle(resolved, **kwargs)
@@ -1874,7 +2030,7 @@ def dw_use(
     elif fmt in ("yml", "yaml"):
         x = _read_yaml(resolved, **kwargs)
     else:
-        supported = "csv, tsv, txt, xlsx, pkl, dta, parquet, json, yml, yaml"
+        supported = "csv, tsv, txt, xlsx, xlsm, pkl, dta, parquet, json, yml, yaml"
         raise ValueError(
             f"[cso_toolkit.dw_use] Unsupported file extension {fmt!r} "
             f"(path: {resolved}).\n"
@@ -1890,14 +2046,9 @@ def dw_use(
 # ---------------------------------------------------------------------------
 
 def _stage_mtime_iso(path: Union[str, Path]) -> str:
-    """File mtime as R's ``format(file.mtime(p), "%Y-%m-%dT%H:%M:%S%z")``.
-
-    Local time with a ``+HHMM`` offset, whole seconds.  Must match R byte
-    for byte: the upstream-changed check compares this string with the
-    sidecar's, and a mismatch would make every read hash the source.
-    """
-    ts = Path(path).stat().st_mtime
-    return _dt.datetime.fromtimestamp(ts).astimezone().strftime("%Y-%m-%dT%H:%M:%S%z")
+    """File mtime as a record writes it: UTC, whole seconds, ending in ``Z``."""
+    ts = int(Path(path).stat().st_mtime // 1)
+    return _iso(_dt.datetime.fromtimestamp(ts, _dt.timezone.utc))
 
 
 def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
@@ -2095,7 +2246,7 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
             "sha256": src_sha,
             "size": Path(src_path).stat().st_size,
             "mtime": _stage_mtime_iso(src_path),
-            "staged_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "staged_at": _now_iso(),
             "dw_toolkit_version": version,
         }
         Path(sidecar).write_text(json.dumps(record, indent=2), encoding="utf-8")
@@ -2141,7 +2292,9 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
     if src is not None:
         src_path, src_root = src
         st_size = Path(src_path).stat().st_size
-        if st_size != sc.get("size", -1) or _stage_mtime_iso(src_path) != (sc.get("mtime") or ""):
+        # Compared as times: a sidecar written before v0.21.0 has the mtime in
+        # local time with its offset.
+        if st_size != sc.get("size", -1) or _parse_iso(sc.get("mtime")) != _parse_iso(_stage_mtime_iso(src_path)):
             if sha(src_path) != sc.get("sha256"):
                 warnings.warn(
                     f"[cso_toolkit.dw_stage] UPSTREAM CHANGED: '{name}' on "
@@ -2244,6 +2397,7 @@ def dw_compare(
     group_col: Optional[str] = None,
     level_names: Sequence[str] = ("units", "aggregates"),
     max_lines: int = 1000,
+    refresh: bool = True,
 ) -> dict:
     """Compare a current dataset against a reference.
 
@@ -2318,6 +2472,11 @@ def dw_compare(
     max_lines
         The most lines a table by unit shows in the report;
         ``report["cells"]`` and the CSV file keep every line. Default 1000.
+    refresh
+        With ``report`` and ``write_report_to``, ``True``, the default,
+        writes the report again; ``False`` keeps a report that is there, and
+        the files beside it, and says so. The comparison is made and
+        returned either way.
 
     Returns
     -------
@@ -2339,9 +2498,13 @@ def dw_compare(
     holds its lower limit. A percentage is rounded half up: two decimals
     below 10%, one below 100%, none above, and ``<0.01%`` for a change that
     would print as 0.00%. Units, statuses (changed, added, removed) and
-    groups are listed in that order, the codes by their code points. The
-    report holds no date, path or user name, so the same data give the
-    same file.
+    groups are listed in that order, the codes by their code points.
+    ``text`` holds no date, path or user name, so the same data give the
+    same lines. The file has, below its title, a header that ``text`` leaves
+    out: who produced the reference and when, in which language and with
+    which version of the toolkit, read from the record beside the file
+    (``not recorded`` when ``reference`` is a DataFrame or has no record);
+    in a reviewer's session, who reviewed it and when; and the mode.
 
     Raises
     ------
@@ -2398,6 +2561,16 @@ def dw_compare(
             )
     if current is not None and not isinstance(current, pd.DataFrame):
         current = dw_use(current)
+    # The file the reference comes from, whose record names the producer in
+    # the report.
+    ref_file = None
+    if report and write_report_to is not None and isinstance(reference, (str, Path)):
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                ref_file = _resolve_for_read(str(reference), True)
+        except Exception:  # noqa: BLE001 -- missing or unreadable: said below
+            ref_file = None
     # The reference (the deposited "old" side) is absent on a first producer
     # run: a missing file becomes None, warned below as a first deposit, as
     # in R (step 4, decision 6). A file that is there but cannot be read
@@ -2505,7 +2678,8 @@ def dw_compare(
     level_names = list(level_names) if level_names is not None else []
     if base_units is not None and not isinstance(base_units, str):
         base_units = list(base_units)
-    rp = _dw_compare_report_problem(bool(report), by, unit_col, base_units, group_col, level_names, max_lines)
+    rp = _dw_compare_report_problem(bool(report), by, unit_col, base_units, group_col, level_names, max_lines,
+                                    refresh)
     if rp is not None:
         raise ValueError(f"[cso_toolkit.dw_compare] {rp['what']}\n  Why: {rp['why']}\n  Fix: {rp['fix']}")
 
@@ -2562,6 +2736,14 @@ def dw_compare(
         "completed_at": _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }])
 
+    # With refresh=False a report that exists is kept, and with it the files
+    # written beside it, which belong to the same comparison (#615).
+    if write_report_to is not None and report and not refresh:
+        kept = Path(write_report_to) / f"{label}_compare.md"
+        if kept.is_file():
+            print(f"[cso_toolkit.dw_compare] `refresh` is False: kept the report that was there, "
+                  f"and the files beside it: {kept}")
+            write_report_to = None
     if write_report_to is not None:
         out = Path(write_report_to)
         out.mkdir(parents=True, exist_ok=True)
@@ -2583,8 +2765,11 @@ def dw_compare(
             unit_col, base_units, group_col, level_names, int(max_lines))
         if write_report_to is not None:
             # The same bytes on every system: UTF-8, line feeds.
+            # The header goes below the title, in the file only.
+            text = result["report"]["text"]
+            text = [*text[:2], *_report_header(ref_file), "", *text[2:]]
             (Path(write_report_to) / f"{label}_compare.md").write_bytes(
-                ("\n".join(result["report"]["text"]) + "\n").encode("utf-8"))
+                ("\n".join(text) + "\n").encode("utf-8"))
             cells = result["report"]["cells"]
             if cells is not None and len(cells):
                 cells.to_csv(Path(write_report_to) / f"{label}_by_unit.csv", index=False)
@@ -2593,12 +2778,20 @@ def dw_compare(
 
 def _dw_compare_report_problem(report: bool, by: Sequence[str], unit_col: Any, base_units: Any,
                                group_col: Any, level_names: Sequence[Any],
-                               max_lines: Any) -> Optional[dict]:
+                               max_lines: Any, refresh: Any = True) -> Optional[dict]:
     """What is wrong with the settings of dw_compare()'s report, or ``None``."""
     def one(x: Any) -> bool:
         return isinstance(x, str) and x != ""
 
+    if not isinstance(refresh, bool):
+        return {"what": "`refresh` must be `True` or `False`.",
+                "why": "it says whether a report that exists is written again.",
+                "fix": "leave it out to write the report again, or pass `refresh=False` to keep it."}
     if not report:
+        if not refresh:
+            return {"what": "`refresh` is about the report, and `report` is not `True`.",
+                    "why": "without the report it would be ignored without a message.",
+                    "fix": "add `report=True`, or leave it out."}
         if unit_col is None and base_units is None and group_col is None:
             return None
         return {"what": "`unit_col`, `base_units` and `group_col` describe the report, and `report` is not `True`.",
@@ -3028,9 +3221,9 @@ def dw_merge(
     Returns
     -------
     pd.DataFrame
-        A column in both sides that is not a key gets pandas' ``_x`` /
-        ``_y`` suffixes; R's ``dw_merge()`` gives ``.x`` / ``.y`` (a recorded
-        divergence, docs/qa-audit-2026-12-05/decisions.md).
+        A column in both sides that is not a key comes back twice, with the
+        suffixes ``_x`` (from ``x``) and ``_y`` (from ``using``), as in R and
+        Stata.  Pass ``suffixes`` to choose others.
 
     Warns
     -----

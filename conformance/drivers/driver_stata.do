@@ -132,6 +132,60 @@ program define case_use_whitespace_cell
     _cert_json, id(`id') body(`"{"s_missing": [`sm'], "n_numeric": `num', "n_missing": [`nm'], "rows": `=_N'}"')
 end
 
+* missing() of a variable by row, as a JSON array's body; and its text cells.
+program define _cert_missing, rclass
+    args v
+    local out
+    local kept
+    forvalues i = 1/`=_N' {
+        local out "`out'`=cond(`i' > 1, ", ", "")'`=cond(missing(`v'[`i']), "true", "false")'"
+        capture confirm string variable `v'
+        if _rc == 0 {
+            if `v'[`i'] != "" local kept "`kept' `=`v'[`i']'"
+        }
+    }
+    return local kept = strtrim("`kept'")
+    return local missing "`out'"
+end
+
+* Only NA is missing: None, NULL, N/A, nan and the like are text (#605).
+program define case_use_na_spellings
+    local id use_na_spellings
+    dw_use, filename(na_spellings.csv) path("$CERT_FIX")
+    sort id
+    _cert_missing s
+    local sm "`r(missing)'"
+    local kept "`r(kept)'"
+    local num
+    foreach v in none null slash {
+        capture confirm numeric variable `v'
+        local num "`num'`=cond("`num'" == "", "", ", ")'`=cond(_rc == 0, "true", "false")'"
+    }
+    _cert_json, id(`id') body(`"{"s_missing": [`sm'], "s_kept": "`kept'", "numeric": [`num'], "rows": `=_N'}"')
+end
+
+* The same rule in an Excel file, .xlsx and .xlsm (#605, #358).
+program define case_use_excel_missing
+    local id use_excel_missing
+    foreach ext in xlsx xlsm {
+        dw_use, filename(excel_missing.`ext') path("$CERT_FIX")
+        sort id
+        foreach v in s n d {
+            _cert_missing `v'
+            local m_`v' "`r(missing)'"
+        }
+        foreach v in n none {
+            capture confirm numeric variable `v'
+            local num_`v' = cond(_rc == 0, "true", "false")
+        }
+        quietly count if missing(none)
+        local none_missing = r(N)
+        _cert_missing null
+        local b_`ext' `""s_missing": [`m_s'], "n_numeric": `num_n', "n_missing": [`m_n'], "none_numeric": `num_none', "none_missing": `none_missing', "null_kept": "`r(kept)'", "d_missing": [`m_d'], "d_first": "`=string(d[1], "%tdCCYY-NN-DD")'""'
+    }
+    _cert_json, id(`id') body(`"{"xlsx": {`b_xlsx'}, "xlsm": {`b_xlsm'}}"')
+end
+
 * The fold, one key at a time: dw_compare returns counts, not the changed
 * keys, so each key is compared on its own (#320).
 program define case_compare_fold_spaces
@@ -255,7 +309,7 @@ program define case_reviewer_refuses_api
     global dw_apis_allowed "FALSE"
     global teamsRawData "`d'"
     global teamsRawDataCanonical "`d'"
-    _cert_try, id(`id') cmd(dw_api_fetch csv, cachekey(never_cached) url("https://example.org/x.csv"))
+    _cert_try, id(`id') cmd(dw_api_fetch csv, fetchkey(never_cached) url("https://example.org/x.csv"))
     local refused = r(rc) != 0
     local env = r(rc) != 0 & r(envelope)
     _cert_unset dw_mode dw_apis_allowed teamsRawData teamsRawDataCanonical
@@ -272,17 +326,23 @@ program define case_reviewer_guard_refuses
     _cert_try, id(`id') cmd(dw_require_no_api, context(certify))
     local refused = r(rc) != 0
     local env = r(rc) != 0 & r(envelope)
-    global dw_mode "producer"
-    capture dw_require_no_api, context(certify)
-    local passes = _rc == 0
+    local i 0
+    foreach state in "producer true" "reviewer true" "producer false" ". true" {
+        local ++i
+        global dw_mode : word 1 of `state'
+        if "$dw_mode" == "." global dw_mode ""
+        global dw_apis_allowed : word 2 of `state'
+        capture dw_require_no_api, context(certify)
+        _cert_bool `=cond(`i' == 1, _rc == 0, _rc != 0)'
+        local s`i' `r(s)'
+    }
     global dw_mode ""
+    global dw_apis_allowed ""
     _cert_bool `refused'
     local s_ref `r(s)'
     _cert_bool `env'
     local s_env `r(s)'
-    _cert_bool `passes'
-    local s_pass `r(s)'
-    _cert_json, id(`id') body(`"{"refused": `s_ref', "envelope": `s_env', "producer_passes": `s_pass'}"')
+    _cert_json, id(`id') body(`"{"refused": `s_ref', "envelope": `s_env', "producer_passes": `s1', "reviewer_with_flag_refused": `s2', "producer_without_flag_refused": `s3', "no_mode_refused": `s4'}"')
 end
 
 program define case_provenance_sidecar
@@ -301,7 +361,7 @@ program define case_provenance_sidecar
         file open `fh' using "`sc'", read text
         file read `fh' line
         while r(eof) == 0 {
-            foreach k in path written_at user dw_mode sha256 schema isid {
+            foreach k in path written_at user dw_mode written_with sha256 schema isid {
                 if strpos(`"`macval(line)'"', `""`k'":"') local found `found' `k'
             }
             if ustrregexm(`"`macval(line)'"', `""rows": *([0-9]+)"') local rows = ustrregexs(1)
@@ -311,7 +371,7 @@ program define case_provenance_sidecar
         file close `fh'
     }
     local missing ""
-    foreach k in path written_at user dw_mode sha256 schema isid {
+    foreach k in path written_at user dw_mode written_with sha256 schema isid {
         local in : list k in found
         if !`in' {
             if `"`missing'"' != "" local missing `"`missing', "'
@@ -403,6 +463,7 @@ end
 * The detailed report of dw_compare, written to a file: whether its bytes
 * are those of expected/compare_report.md, and its size.
 capture mata: mata drop _cert_wholefile()
+capture mata: mata drop _cert_nohead()
 mata:
 string scalar _cert_wholefile(string scalar path)
 {
@@ -414,6 +475,16 @@ string scalar _cert_wholefile(string scalar path)
     while ((b = fread(fh, 65536)) != J(0, 0, "")) s = s + b
     fclose(fh)
     return(s)
+}
+// A report without its header: the lines that start with ">" and the empty
+// line after them.
+string scalar _cert_nohead(string scalar s)
+{
+    real scalar a, b
+    a = strpos(s, char(10) + "> ")
+    if (!a) return(s)
+    b = strpos(substr(s, a + 1, .), char(10) + char(10))
+    return(substr(s, 1, a) + substr(s, a + b + 2, .))
 }
 end
 program define case_compare_report
@@ -429,10 +500,76 @@ program define case_compare_report
     local chg = r(n_changed_rows)
     local add = r(n_added)
     local rem = r(n_removed)
-    mata: st_local("same", _cert_wholefile(st_local("md")) == _cert_wholefile("$CERT_FIX/expected/compare_report.md") ? "true" : "false")
-    mata: st_local("bytes", strofreal(strlen(_cert_wholefile(st_local("md")))))
-    mata: st_local("lines", strofreal(rows(cat(st_local("md")))))
+    * The file without its header: the same bytes for the same data.
+    mata: _cert_md = _cert_nohead(_cert_wholefile(st_local("md")))
+    mata: st_local("same", _cert_md == _cert_wholefile("$CERT_FIX/expected/compare_report.md") ? "true" : "false")
+    mata: st_local("bytes", strofreal(strlen(_cert_md)))
+    mata: st_local("lines", strofreal(strlen(_cert_md) - strlen(subinstr(_cert_md, char(10), ""))))
     _cert_json, id(`id') body(`"{"identical": `same', "bytes": `bytes', "lines": `lines', "changed": `chg', "added": `add', "removed": `rem'}"')
+end
+
+* The header of the two Markdown reports, and refresh.
+program define case_report_header
+    local id report_header
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree(st_local("d")); _cert_rmkdirs(st_local("d"))
+    local nl = char(10)
+    local dep "k,v`nl'x,1`nl'y,2`nl'"
+    local smry "REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE`nl'AAA,2020,X,1`nl'AAA,2021,X,2.5`nl',2020,X,3`nl'"
+    mata: _cert_put("`d'/deposit.csv", st_local("dep")); _cert_put("`d'/bare.csv", st_local("dep")); _cert_put("`d'/changed.csv", st_local("dep") + "z,3" + char(10)); _cert_put("`d'/summary.csv", st_local("smry"))
+    foreach f in deposit summary changed {
+        if "`f'" != "changed" quietly _dw_sha256 using "`d'/`f'.csv"
+        if "`f'" != "changed" local sha_`f' "`r(sha256)'"
+        local sha = cond("`f'" == "summary", "`sha_summary'", "`sha_deposit'")
+        local j `"{"user": "Data team", "written_at": "2026-12-01T10:20:30+0200", "written_with": {"language": "Python", "version": "3.11.9", "toolkit": "0.21.0"}, "sha256": "`sha'"}"'
+        mata: _cert_put("`d'/`f'.csv.provenance.json", st_local("j") + char(10))
+    }
+    clear
+    quietly set obs 2
+    quietly gen str1 k = cond(_n == 1, "x", "y")
+    quietly gen double v = _n
+    quietly save "`d'/ref.dta", replace
+    quietly replace v = 3 in 2
+    quietly save "`d'/cur.dta", replace
+    global CSO_USER_ID "Reviewer One"
+    local md "`d'/c_compare.md"
+    local sm "`d'/summary.md"
+    local cmp `"quietly dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(k) label(c) report("`md'")"'
+    local cols country(REF_AREA) year(TIME_PERIOD) indicator(INDICATOR) value(OBS_VALUE)
+    local sum `"quietly dw_generate_markdown_report "`d'/summary.csv", `cols' outputpath("`d'")"'
+    global dw_mode "producer"
+    `cmp' refsource("`d'/deposit.csv")
+    mata: st_local("j1", _cert_vstrs(_cert_head("`md'")))
+    mata: _cert_l = cat("`md'"); st_local("below", substr(_cert_l[1], 1, 2) == "# " & _cert_l[2] == "" & substr(_cert_l[3], 1, 2) == "> " & _cert_l[5] == "" ? "true" : "false")
+    `cmp' refsource("`d'/changed.csv")
+    mata: st_local("j2", _cert_vjs(_cert_head("`md'")[1]))
+    `cmp' refsource("`d'/bare.csv")
+    mata: st_local("j3", _cert_vjs(_cert_head("`md'")[1]))
+    global dw_mode "reviewer"
+    `cmp' refsource("`d'/deposit.csv")
+    mata: st_local("j4", _cert_vstrs(_cert_head("`md'")))
+    mata: _cert_put("`md'", "kept" + char(10))
+    `cmp' refsource("`d'/deposit.csv") norefresh
+    mata: st_local("k1", _cert_wholefile("`md'") == "kept" + char(10) ? "true" : "false")
+    `cmp' refsource("`d'/deposit.csv")
+    mata: st_local("k2", substr(_cert_wholefile("`md'"), 1, 2) == "# " ? "true" : "false")
+    global dw_mode "producer"
+    `sum'
+    mata: st_local("j5", _cert_vstrs(_cert_head("`sm'")))
+    global dw_mode "reviewer"
+    `sum'
+    mata: st_local("j6", _cert_vstrs(_cert_head("`sm'")))
+    mata: st_local("j7", _cert_vstrs(_cert_sumbody("`sm'")))
+    mata: _cert_put("`sm'", "kept" + char(10))
+    `sum' norefresh
+    mata: st_local("k3", _cert_wholefile("`sm'") == "kept" + char(10) ? "true" : "false")
+    quietly dw_process_all_csv_files "`d'", `cols' outputpath("`d'") norefresh
+    mata: st_local("k4", _cert_wholefile("`sm'") == "kept" + char(10) ? "true" : "false")
+    `sum'
+    mata: st_local("k5", substr(_cert_wholefile("`sm'"), 1, 2) == "# " ? "true" : "false")
+    _cert_unset dw_mode CSO_USER_ID
+    _cert_json, id(`id') body(`"{"compare_producer": `j1', "compare_below_title": `below', "compare_changed_file": `j2', "compare_no_record": `j3', "compare_reviewer": `j4', "compare_kept": `k1', "compare_written_again": `k2', "summary_producer": `j5', "summary_reviewer": `j6', "summary_body": `j7', "summary_kept": `k3', "folder_kept": `k4', "summary_written_again": `k5'}"')
 end
 
 * Five runs of one output with dw_save: first run, reproduced, output
@@ -511,7 +648,7 @@ program define case_collab_out_of_band
     file open `fh' using "`d'/cso_project.yml", write text replace
     file write `fh' "schema: cso_project/1" _n "collaboration: multi-producer" _n
     file close `fh'
-    dw_collaboration, root("`d'") refresh
+    dw_collaboration, root("`d'") reload
     global dw_session_start "2999-01-01T00:00:00+0000"
     capture erase "`d'/x.dta"
     capture erase "`d'/x.dta.provenance.json"
@@ -541,6 +678,74 @@ program define case_collab_out_of_band
     _cert_bool `ok'
     local s_ok `r(s)'
     _cert_json, id(`id') body(`"{"blocked": `s_b', "envelope": `s_e', "takeover_written": `s_ok'}"')
+end
+
+* The recorded name (#261) and written_with (#600). certify.py runs Stata with
+* USERNAME=certify; the identity is the global, as Stata sets no variable.
+program define case_recorded_identity
+    local id recorded_identity
+    local d "$CERT_WORK/`id'"
+    capture mkdir "`d'"
+    capture mkdir "`d'/.git"
+    tempname fh
+    file open `fh' using "`d'/cso_project.yml", write text replace
+    file write `fh' "schema: cso_project/1" _n "collaboration: multi-producer" _n
+    file close `fh'
+    global CSO_USER_ID ""
+    dw_current_user
+    local unset "`r(user)'"
+    global CSO_USER_ID "  Data team  "
+    dw_current_user
+    local set "`r(user)'"
+    global CSO_USER_ID "   "
+    dw_current_user
+    local blank "`r(user)'"
+    dw_collaboration, root("`d'") reload
+    global dw_session_start "2000-01-01T00:00:00+0000"
+    capture erase "`d'/x.dta"
+    capture erase "`d'/x.dta.provenance.json"
+    clear
+    set obs 1
+    gen a = 1
+    dw_save, filename(x) path("`d'") idvars(a) overwrite        // under the login
+    global CSO_USER_ID "  Data team  "
+    replace a = 2
+    _cert_try, id(`id') cmd(dw_save, filename(x) path("`d'") idvars(a) overwrite) find(takeover)
+    _cert_bool `=(r(rc) != 0 & r(envelope))'
+    local s_first `r(s)'
+    _cert_try, id(`id'_b) cmd(dw_save, filename(x) path("`d'") idvars(a) overwrite) find(takeover)
+    _cert_bool `r(found)'
+    local s_names `r(s)'
+    capture noisily dw_save, filename(x) path("`d'") idvars(a) overwrite takeover
+    _cert_bool `=(_rc == 0)'
+    local s_taken `r(s)'
+    replace a = 3
+    capture noisily dw_save, filename(x) path("`d'") idvars(a) overwrite
+    _cert_bool `=(_rc == 0)'
+    local s_next `r(s)'
+    local sc "`d'/x.dta.provenance.json"
+    quietly _dw_json using "`sc'", keys(user written_with written_with.language written_with.version written_with.toolkit)
+    local user "`r(v1)'"
+    local nkeys "`r(v2)'"
+    local lang "`r(v3)'"
+    local vers "`r(v4)'"
+    local tk "`r(v5)'"
+    quietly dw_toolkit_version
+    _cert_bool `=("`tk'" == "`r(version)'")'
+    local s_tk `r(s)'
+    _cert_bool `=("`lang'" == "Stata")'
+    local s_lang `r(s)'
+    mata: st_local("login", strofreal(strpos(invtokens(cat(st_local("sc"))'), char(34) + "certify" + char(34)) > 0))
+    _cert_bool `login'
+    local s_login `r(s)'
+    local ww "[]"
+    if "`lang'" != "" & "`vers'" != "" & "`tk'" != "" local ww `"["language", "version", "toolkit"]"'
+    * Back to the plain session the other cases expect.
+    global CSO_USER_ID ""
+    global dw_collaboration_model "single-producer"
+    global dw_project_file ""
+    global dw_session_start ""
+    _cert_json, id(`id') body(`"{"unset": "`unset'", "set": "`set'", "blank": "`blank'", "sidecar_user": "`user'", "login_in_sidecar": `s_login', "written_with": `ww', "language_is_own": `s_lang', "toolkit_is_own": `s_tk', "first_save_stops": `s_first', "names_takeover": `s_names', "takeover_passes": `s_taken', "next_save_passes": `s_next'}"')
 end
 
 * dw_compare refuses a missing id variable and repeated ids on either side (#455).
@@ -922,6 +1127,114 @@ program define case_isid_keys
     _cert_flags unique_ok `u' dup_refused `d_r' dup_envelope `d_e' missing_key_refused `m_r' ///
         missing_key_envelope `m_e' empty_ok `empty' na_keys_are_duplicates `na'
     _cert_json, id(`id') body(`"{`r(s)'}"')
+end
+
+program define case_merge_shared_column
+    local id merge_shared_column
+    clear
+    quietly set obs 2
+    gen str3 REF_AREA = cond(_n == 1, "AAA", "CCC")
+    gen v = cond(_n == 1, 10, 30)
+    gen str1 name = cond(_n == 1, "a", "c")
+    quietly save "$CERT_WORK/`id'_right.dta", replace
+    drop name
+    quietly replace REF_AREA = "BBB" in 2
+    quietly replace v = _n
+    dw_merge 1:1 REF_AREA using "$CERT_WORK/`id'_right.dta"
+    quietly describe, varlist
+    local cols ""
+    foreach c in `r(varlist)' {
+        local cols = cond(`"`cols'"' == "", `""`c'""', `"`cols', "`c'""')
+    }
+    foreach c in v_x v_y {
+        local `c' ""
+        forvalues i = 1/`=_N' {
+            local one = cond(missing(`c'[`i']), "null", string(`c'[`i']))
+            local `c' = cond(`i' == 1, "`one'", "``c'', `one'")
+        }
+    }
+    _cert_json, id(`id') body(`"{"columns": [`cols'], "v_x": [`v_x'], "v_y": [`v_y']}"')
+end
+
+program define case_compare_default_tolerance
+    local id compare_default_tolerance
+    clear
+    quietly set obs 3
+    gen str1 k = char(96 + _n)
+    gen double v = 1
+    quietly save "$CERT_WORK/`id'_ref.dta", replace
+    quietly replace v = 1.000005 in 2
+    quietly replace v = 1.00002 in 3
+    quietly save "$CERT_WORK/`id'_cur.dta", replace
+    tempname ch
+    dw_compare, current("$CERT_WORK/`id'_cur.dta") reference("$CERT_WORK/`id'_ref.dta") idvars(k) valuevars(v)
+    local n = r(n_changed_rows)
+    * The changed key: the comparison again, one row at a time.
+    local keys ""
+    foreach k in a b c {
+        foreach f in cur ref {
+            use "$CERT_WORK/`id'_`f'.dta", clear
+            quietly keep if k == "`k'"
+            quietly save "$CERT_WORK/`id'_`f'1.dta", replace
+        }
+        quietly dw_compare, current("$CERT_WORK/`id'_cur1.dta") reference("$CERT_WORK/`id'_ref1.dta") idvars(k) valuevars(v)
+        if r(n_changed_rows) local keys = cond(`"`keys'"' == "", `""`k'""', `"`keys', "`k'""')
+    }
+    _cert_json, id(`id') body(`"{"changed": `n', "changed_keys": [`keys']}"')
+end
+
+program define case_save_replace_producer
+    local id save_replace_producer
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    capture mkdir "`d'"
+    global dw_mode "producer"
+    global teamsFolder "`d'"
+    global teamsFolderCanonical "`d'"
+    local save dw_save, filename(x.csv) path("`d'") idvars(a)
+    clear
+    quietly set obs 1
+    gen a = 1
+    quietly `save'
+    quietly replace a = 2
+    _cert_try, id(`id') cmd(`save' overwrite) find(force)
+    local stops = r(rc) != 0
+    local env = r(rc) != 0 & r(envelope)
+    local names = r(found)
+    _cert_a `d'
+    local kept = r(a) == 1
+    quietly replace a = 3
+    capture `save' nooverwrite force
+    local fonly = _rc != 0
+    quietly replace a = 4
+    quietly `save' overwrite force
+    _cert_a `d'
+    local forced = r(a) == 4
+    global dw_mode ""
+    quietly replace a = 5
+    quietly `save' overwrite
+    _cert_a `d'
+    local nomode = r(a) == 5
+    global dw_mode "reviewer"
+    global teamsWrkData "`d'"
+    global teamsFolderCanonical ""
+    quietly replace a = 6
+    quietly `save'
+    _cert_a `d'
+    local rev = r(a) == 6
+    _cert_unset dw_mode teamsFolder teamsWrkData teamsFolderCanonical
+    _cert_flags overwrite_alone_stops `stops' envelope `env' names_force `names' file_kept `kept' force_replaces `forced' force_without_overwrite_stops `fonly' no_mode_overwrite_replaces `nomode' reviewer_replaces `rev'
+    _cert_json, id(`id') body(`"{`r(s)'}"')
+end
+
+* The one value of x.csv in a folder, the data in memory untouched.
+program define _cert_a, rclass
+    args d
+    preserve
+    quietly import delimited using "`d'/x.csv", clear
+    return scalar a = a[1]
+    restore
 end
 
 program define case_merge_cardinality
@@ -1668,7 +1981,7 @@ program define case_stage_lifecycle
     local sc_mt "`r(v4)'"
     quietly _dw_sha256 using "`d'/z/nt/regions.csv"
     local sha_ok = "`sc_sha'" == "`r(sha256)'"
-    local mt_ok = ustrregexm("`sc_mt'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9][+-][0-9][0-9][0-9][0-9]$")
+    local mt_ok = ustrregexm("`sc_mt'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$")
     * A second call verifies and does not copy.
     _dw_files mtime "`sbp'"
     local mt1 "`r(mtime)'"
@@ -1695,6 +2008,14 @@ program define case_stage_lifecycle
     local s_sb "`r(sha256)'"
     quietly _dw_sha256 using "`d'/teams/nt/regions.csv"
     local recop = "`s_sb'" == "`r(sha256)'"
+    * A sidecar from before v0.21.0, with the altered source's own time.
+    quietly _dw_json using "`scp'", keys(mtime)
+    local was "`r(v1)'"
+    _dw_files mtime "`d'/z/nt/regions.csv"
+    local now = subinstr("`r(mtime)'", "Z", "+0000", 1)
+    mata: _cert_put("`scp'", subinstr(_cert_bytes("`scp'"), "`was'", "`now'"))
+    _cert_try, id(`id'_old) cmd(dw_stage "`sbp'") find(UPSTREAM CHANGED)
+    local oldok = r(rc) == 0 & !r(found)
     * Teams and Z: disagree: stop.
     mata: _cert_put("`d'/teams/nt/other.csv", "id`nl'A`nl'"); _cert_put("`d'/z/nt/other.csv", "id`nl'B`nl'")
     _cert_try, id(`id'_mirror) cmd(dw_stage "`d'/sandbox/nt/other.csv") find(CANONICAL INTEGRITY)
@@ -1702,7 +2023,7 @@ program define case_stage_lifecycle
     _cert_unset dw_mode teamsRawData teamsWrkData teamsFolder teamsRawDataCanonical teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available
     _cert_flags returns_sandbox `ret'
     local f1 `"`r(s)'"'
-    _cert_flags sidecar_sha_matches `sha_ok' mtime_format_ok `mt_ok' second_call_copied `copied2' drift_stops `drift' overwrite_restores `restored' upstream_warns `upw' upstream_recopied `recop' mirrors_disagree_stops `mirr' envelope `env'
+    _cert_flags sidecar_sha_matches `sha_ok' mtime_format_ok `mt_ok' second_call_copied `copied2' drift_stops `drift' overwrite_restores `restored' old_mtime_accepted `oldok' upstream_warns `upw' upstream_recopied `recop' mirrors_disagree_stops `mirr' envelope `env'
     _cert_json, id(`id') body(`"{`f1', "sidecar_keys": [`keys'], "sidecar_type": "`sc_type'", "source_root": "`sc_root'", `r(s)'}"')
 end
 
@@ -1861,7 +2182,7 @@ program define case_collab_project_file
     local sha "`r(v1)'"
     local blc "`r(v2)'"
     local blb "`r(v3)'"
-    local at_ok = ustrregexm("`r(v4)'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9][+-][0-9][0-9][0-9][0-9]$")
+    local at_ok = ustrregexm("`r(v4)'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$")
     _cert_try, id(`id'_model) cmd(dw_set_collaboration solo, root("`repo'"))
     local bm_r = r(rc) != 0
     local bm_e = r(rc) != 0 & r(envelope)
@@ -1896,12 +2217,14 @@ program define case_api_cached_read
     _cert_mkdirs "`d'/_apis/wb"
     local nl = char(10)
     mata: _cert_put("`d'/_apis/wb/pop.csv", "REF_AREA,value`nl'AAA,1`nl'BBB,2`nl'")
-    _cert_unset dw_mode teamsRawDataCanonical dw_apis_allowed
-    _cert_try, id(`id'_unset) cmd(dw_api_cached wb pop)
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed
+    _cert_try, id(`id'_unset) cmd(dw_api_fetch wb, fetchkey(pop))
     local un_r = r(rc) != 0
     local un_e = r(rc) != 0 & r(envelope)
+    * An empty sandbox: the copy is found in the deposit.
+    global teamsRawData "`d'/sandbox"
     global teamsRawDataCanonical "`d'"
-    dw_api_cached wb pop
+    dw_api_fetch wb, fetchkey(pop)
     local rows = _N
     quietly ds
     local cols ""
@@ -1912,20 +2235,249 @@ program define case_api_cached_read
     forvalues i = 1/`=_N' {
         local vals = cond("`vals'" == "", "`=value[`i']'", "`vals', `=value[`i']'")
     }
-    _cert_try, id(`id'_missing) cmd(dw_api_cached wb absent)
-    local mi_r = r(rc) != 0
-    local mi_e = r(rc) != 0 & r(envelope)
-    _cert_try, id(`id'_ext) cmd(dw_api_cached wb pop, ext(parquet))
-    local we_r = r(rc) != 0
     global dw_mode "reviewer"
     global dw_apis_allowed "FALSE"
+    _cert_try, id(`id'_missing) cmd(dw_api_fetch wb, fetchkey(absent))
+    local mi_r = r(rc) != 0
+    local mi_e = r(rc) != 0 & r(envelope)
+    _cert_try, id(`id'_ext) cmd(dw_api_fetch wb, fetchkey(pop) ext(parquet))
+    local we_r = r(rc) != 0
     clear
-    dw_api_cached wb pop
+    dw_api_fetch wb, fetchkey(pop)
     local rv = _N == 2
-    _cert_unset dw_mode teamsRawDataCanonical dw_apis_allowed
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed
     _cert_flags reviewer_reads `rv' missing_refused `mi_r' missing_envelope `mi_e' wrong_ext_refused `we_r' ///
         unset_root_refused `un_r' unset_root_envelope `un_e'
     _cert_json, id(`id') body(`"{"rows": `rows', "columns": [`cols'], "value": [`vals'], `r(s)'}"')
+end
+
+* A frozen copy against its record and the call (#307, #607): see the case's
+* notes. <meta> is JSON with ' for a double quote.
+program define _cert_frozen_put
+    args api key meta text
+    local f "$teamsRawData/_apis/`api'/`key'.csv"
+    local body "id,v|004,1|005,2.5|"
+    _cert_mkdirs "$teamsRawData/_apis/`api'"
+    mata: _cert_put(st_local("f"), subinstr(st_local("body"), "|", char(10)))
+    quietly _dw_sha256 using "`f'"
+    local sha "`r(sha256)'"
+    if "`text'" == "crlf" mata: _cert_put(st_local("f"), subinstr(st_local("body"), "|", char(13) + char(10)))
+    if "`text'" == "edited" mata: _cert_put(st_local("f"), subinstr(subinstr(st_local("body"), "2.5", "9.5"), "|", char(10)))
+    mata: _cert_put(st_local("f") + ".provenance.json", subinstr("{'sha256': '`sha'', 'metadata': {" + st_local("meta") + "}}", "'", char(34)))
+end
+program define _cert_frozen_step
+    gettoken name 0 : 0
+    quietly dw_warnings, clear
+    capture noisily dw_api_fetch `0'
+    local rc = _rc
+    local got = cond(`rc', "refused", "silent")
+    if 0$DW_WARN_N > 0 local got "${DW_WARN${DW_WARN_N}_code}"
+    global CERT_FROZEN `"$CERT_FROZEN"`name'": "`got'", "'
+end
+program define case_fetch_frozen
+    local id fetch_frozen
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'"
+    global CERT_FROZEN ""
+    local src "`d'/src.csv"
+    mata: _cert_put("`src'", subinstr("id,v|004,1.0|005,2.5|", "|", char(10)))
+    local a "https://x.org/a.csv"
+    local b "https://x.org/b.csv"
+    global teamsRawData "`d'"
+    global teamsRawDataCanonical "`d'"
+    global dw_mode "producer"
+    global dw_apis_allowed "true"
+    _cert_frozen_step first csv, fetchkey(live) url("`src'")
+    _cert_frozen_step again csv, fetchkey(live) url("`src'")
+    _cert_frozen_put csv c "'request': {'url': '`a''}"
+    _cert_frozen_step other_url csv, fetchkey(c) url("`b'")
+    _cert_frozen_step ignored csv, fetchkey(c) url("`b'") ignoreargs(url)
+    _cert_frozen_step nothing_asked csv, fetchkey(c)
+    _cert_frozen_put csv s "'request': {'url': '`a'?api_key=<redacted>&y=1'}"
+    _cert_frozen_step new_secret csv, fetchkey(s) url("`a'?api_key=other&y=1")
+    _cert_frozen_put github_raw g "'request': {'owner_repo': 'o/r', 'path': 'a.csv', 'ref': 'v1'}"
+    _cert_frozen_step default_ref github_raw, fetchkey(g) ownerrepo(o/r) path(a.csv)
+    _cert_frozen_put csv o "'fetch_args': 'url=`a''"
+    _cert_frozen_step old_text_same csv, fetchkey(o) url("`a'")
+    _cert_frozen_step old_text_other csv, fetchkey(o) url("`b'")
+    _cert_frozen_put csv o "'fetch_args': {'url': '`a''}"
+    _cert_frozen_step old_object_same csv, fetchkey(o) url("`a'")
+    _cert_frozen_put csv n "'api': 'csv'"
+    _cert_frozen_step no_arguments csv, fetchkey(n) url("`a'")
+    _cert_frozen_put csv e "'request': {'url': '`a''}" crlf
+    _cert_frozen_step line_endings csv, fetchkey(e) url("`a'")
+    _cert_frozen_put csv e "'request': {'url': '`a''}" edited
+    _cert_frozen_step edited csv, fetchkey(e) url("`a'")
+    global dw_apis_allowed ""
+    _cert_frozen_step no_flag csv, fetchkey(absent) url("`a'")
+    global dw_mode "producr"
+    global dw_apis_allowed "true"
+    _cert_frozen_step unknown_mode csv, fetchkey(absent) url("`a'")
+    quietly _dw_json using "`d'/_apis/csv/live.csv.provenance.json", keys(metadata.request.url metadata.request_sha256) under(metadata)
+    local same = `"`r(v1)'"' == `"`src'"'
+    local sha "`r(v2)'"
+    * _end is how dw_save closes the block.
+    local keys `"`r(under)'"'
+    local out _end
+    local keys : list keys - out
+    local kj ""
+    foreach k of local keys {
+        local kj `"`kj', "`k'""'
+    }
+    local kj = substr(`"`kj'"', 3, .)
+    mata: _cert_put("`d'/request.txt", "url" + char(9) + st_local("src") + char(10))
+    quietly _dw_sha256 using "`d'/request.txt"
+    local hash = "`r(sha256)'" == "`sha'"
+    quietly dw_warnings, clear
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed
+    _cert_flags request_is_url `same' request_hash `hash'
+    local flags `"`r(s)'"'
+    _cert_json, id(`id') body(`"{$CERT_FROZEN"record_keys": [`kj'], `flags'}"')
+    global CERT_FROZEN ""
+end
+
+* An overwrite keeps the copy it replaces (#601): see the case's notes.
+program define _cert_kept_step, rclass
+    quietly dw_warnings, clear
+    capture noisily dw_api_fetch csv, fetchkey(k) `0'
+    if _rc {
+        return local value `""refused""'
+        return local code "refused"
+        exit
+    }
+    return local value = v[1]
+    return local code = cond(0$DW_WARN_N > 0, "${DW_WARN${DW_WARN_N}_code}", "silent")
+end
+program define case_fetch_kept
+    local id fetch_kept
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'/_apis/csv"
+    local src "`d'/src.csv"
+    local f "`d'/_apis/csv/k.csv"
+    local kept "`d'/_apis/csv/_superseded"
+    local at "2026-12-01T05:31:00Z"
+    local nl = char(10)
+    mata: _cert_put("`src'", "id,v`nl'a,9`nl'")
+    mata: _cert_put("`f'", "id,v`nl'a,1`nl'")
+    quietly _dw_sha256 using "`f'"
+    local sha "`r(sha256)'"
+    mata: _cert_put("`f'.provenance.json", subinstr("{'sha256': '`sha'', 'user': 'ana', 'metadata': {'fetched_at': '`at'', 'request': {'url': '`src''}}}", "'", char(34)))
+    global teamsRawData "`d'"
+    global teamsRawDataCanonical "`d'"
+    global dw_mode "producer"
+    global dw_apis_allowed "true"
+    _cert_kept_step url("`src'") overwrite
+    local code "`r(code)'"
+    local current `"`r(value)'"'
+    local names : dir "`kept'" files "*", respectcase
+    local names : list sort names
+    local first : word 1 of `names'
+    local nj ""
+    foreach n of local names {
+        local nj `"`nj', "`n'""'
+    }
+    local nj = substr(`"`nj'"', 3, .)
+    quietly _dw_sha256 using "`kept'/`first'"
+    local bytes = "`r(sha256)'" == "`sha'"
+    quietly _dw_json using "`f'.provenance.json", keys(metadata.previous_fetch.sha256 metadata.previous_fetch.user metadata.previous_fetch.fetched_at metadata.previous_fetch.kept_as)
+    local prev = "`r(v1)'" == "`sha'" & "`r(v2)'" == "ana" & "`r(v3)'" == "`at'" & "`r(v4)'" == "_superseded/`first'"
+    local i 0
+    foreach o in "fetchedat(`at')" "fetchedat(2026-12-01)" "fetchedat(2025-01-01)" "fetchedat(yesterday)" "fetchedat(`at') overwrite" {
+        local ++i
+        _cert_kept_step `o'
+        local v`i' `"`r(value)'"'
+    }
+    sleep 1100
+    _cert_kept_step url("`src'") overwrite
+    local again "`r(code)'"
+    local data : dir "`kept'" files "*.csv", respectcase
+    local recs : dir "`kept'" files "*.json", respectcase
+    quietly dw_api_inventory
+    local listed = r(N)
+    quietly dw_api_inventory, history
+    local history = r(N)
+    local cur ""
+    forvalues i = 1/`history' {
+        local cur = "`cur', " + cond(current[`i'], "true", "false")
+    }
+    local cur = substr("`cur'", 3, .)
+    local h_at = fetched_at[1]
+    local h_by = fetched_by[1]
+    quietly dw_warnings, clear
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed
+    _cert_flags same_bytes `bytes' previous_names_it `prev'
+    local flags `"`r(s)'"'
+    _cert_json, id(`id') body(`"{"code": "`code'", "kept": [`nj'], `flags', "current": `current', "earlier": `v1', "earlier_by_day": `v2', "wrong_time": `v3', "not_a_time": `v4', "with_overwrite": `v5', "same_answer_code": "`again'", "data_files": `: word count `data'', "records": `: word count `recs'', "listed": `listed', "history": `history', "history_current": [`cur'], "history_first_at": "`h_at'", "history_first_by": "`h_by'"}"')
+end
+
+* Warnings with a code (#602): see the case's notes.
+program define case_warning_codes
+    local id warning_codes
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    _cert_mkdirs "`d'/_apis/csv"
+    _cert_mkdirs "`d'/run"
+    local nl = char(10)
+    mata: _cert_put("`d'/_apis/csv/bare.csv", "a`nl'1`nl'")
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed
+    clear
+    quietly set obs 1
+    gen byte a = 1
+    quietly dw_save, filename(kept.csv) path("`d'/_apis/csv") idvars(a)
+    global CSO_RUN_DIR "`d'/run"
+    quietly dw_warnings, clear
+    global teamsRawData "`d'"
+    global teamsRawDataCanonical "`d'"
+    global dw_mode "reviewer"
+    global dw_apis_allowed "FALSE"
+    dw_api_fetch csv, fetchkey(bare)
+    local empty = `"`r(warning1_fetched_at)'`r(warning1_fetched_by)'`r(warning1_fetched_with)'"' == "" & r(n_warnings) == 1
+    dw_api_fetch csv, fetchkey(kept)
+    local silent = r(n_warnings) == 0 & r(n_notes) == 0
+    foreach m in producer reviewer {
+        global dw_mode "`m'"
+        _dw_warn FETCH_NEW, fn(dw_api_fetch) message("New.") why("w") fix("f") path("`d'/_apis/csv/kept.csv")
+    }
+    quietly _dw_sha256 using "`d'/_apis/csv/kept.csv"
+    local sha "`r(sha256)'"
+    * In the order they came: a warning, a note, a warning.
+    foreach k in code level mode language {
+        local s_`k' `""${DW_WARN1_`k'}", "${DW_WARN2_`k'}", "${DW_WARN3_`k'}""'
+    }
+    dw_warnings, clear
+    local by "`r(note1_fetched_by)'"
+    local with = "`r(note1_fetched_with)'" == "Stata"
+    local hash = "`r(note1_sha256)'" == "`sha'" & "`sha'" != ""
+    local own = "`r(warning1_language)'`r(note1_language)'`r(warning2_language)'" == "StataStataStata"
+    dw_warnings
+    local left = r(n_warnings) + r(n_notes)
+    local fields ""
+    mata: st_local("nl", strofreal(rows(cat("`d'/run/warnings.jsonl"))))
+    mata: st_local("fields", _cert_keys(cat("`d'/run/warnings.jsonl")[1]))
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed CSO_RUN_DIR
+    _cert_flags no_record_who_empty `empty' recorded_with_is_own `with' hash_matches `hash' language_is_own `own' with_record_silent `silent'
+    _cert_json, id(`id') body(`"{"codes": [`s_code'], "levels": [`s_level'], "modes": [`s_mode'], "recorded_by": "`by'", `r(s)', "file_lines": `nl', "file_fields": [`fields'], "after_clear": `left'}"')
+end
+
+* The keys of a flat JSON object written on one line, as a JSON array's body.
+mata:
+string scalar _cert_keys(string scalar line)
+{
+    string scalar s, out, q
+    q = char(34)
+    s = line
+    out = ""
+    while (ustrregexm(s, "[{,]" + q + "([a-z0-9_]+)" + q + ":(null|" + q + "([^" + q + "\\\\]|\\\\.)*" + q + ")")) {
+        out = out + (out == "" ? "" : ", ") + q + ustrregexs(1) + q
+        s = usubstr(s, ustrpos(s, ustrregexs(0)) + ustrlen(ustrregexs(0)), .)
+    }
+    return(out)
+}
 end
 
 program define case_api_inventory
@@ -1959,20 +2511,20 @@ program define case_api_inventory
     forvalues i = 1/`n' {
         use `inv' in `i', clear
         local a = api[1]
-        local k = cache_key[1]
+        local k = fetch_key[1]
         local e = ext[1]
         local s = size_bytes[1]
         local f = fetched_at[1]
         local fj = cond(`"`f'"' == "", "null", `""`f'""')
-        quietly dw_api_cached `a' `k', ext(`e')
+        quietly dw_api_fetch `a', fetchkey(`k') ext(`e')
         local rb = cond(_N == 1, "true", "false")
-        local row `"{"api": "`a'", "cache_key": "`k'", "ext": "`e'", "size_bytes": `s', "fetched_at": `fj', "reads_back": `rb'}"'
+        local row `"{"api": "`a'", "fetch_key": "`k'", "ext": "`e'", "size_bytes": `s', "fetched_at": `fj', "reads_back": `rb'}"'
         local all = cond(`"`all'"' == "", `"`row'"', `"`all', `row'"')
     }
     dw_api_inventory wb
     local wb ""
     forvalues i = 1/`=_N' {
-        local wb = cond(`"`wb'"' == "", `""`=cache_key[`i']'""', `"`wb', "`=cache_key[`i']'""')
+        local wb = cond(`"`wb'"' == "", `""`=fetch_key[`i']'""', `"`wb', "`=fetch_key[`i']'""')
     }
     dw_api_inventory absent
     local unk = _N
@@ -2061,7 +2613,7 @@ program define case_publish_dry_run
     local ep "`r(v5)'"
     local sha "`r(v6)'"
     local by "`r(v7)'"
-    local utc = ustrregexm("`r(v8)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
+    local utc = ustrregexm("`r(v8)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
     local tkb "`r(v9)'"
     dw_toolkit_version
     local tkv = "`tkb'" == "`r(version)'" & "`tkb'" != ""
@@ -2247,6 +2799,30 @@ string scalar _cert_vdict(string vector k, string vector v)
 string scalar _cert_vlist(string vector v)
 {
     return("[" + _cert_vjoin(v, ", ") + "]")
+}
+// The header of a report, the time of the review as <time>.
+string rowvector _cert_head(string scalar f)
+{
+    string colvector L
+    real scalar i
+    L = cat(f)
+    L = select(L, substr(L, 1, 2) :== "> ")
+    for (i = 1; i <= rows(L); i++) {
+        if (strpos(L[i], "Reviewed by")) L[i] = ustrregexra(L[i], ", [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$", ", <time>")
+    }
+    return(L')
+}
+// The summary report without its header, its date and its user.
+string rowvector _cert_sumbody(string scalar f)
+{
+    string scalar s
+    string rowvector L
+    s = subinstr(_cert_nohead(_cert_wholefile(f)), char(10) + char(10), char(10) + char(1) + char(10))
+    s = subinstr(s, char(10) + char(10), char(10) + char(1) + char(10))
+    L = tokens(s, char(10))
+    L = select(L, L :!= char(10))
+    L = subinstr(L, char(1), "")
+    return(select(L, (substr(L, 1, 19) :!= "- **Date and Time**") :& (substr(L, 1, 10) :!= "- **User**")))
 }
 string scalar _cert_vstrs(string vector v)
 {
@@ -2683,6 +3259,66 @@ program define case_vendor_check_target
     local r8 `"`r(s)'"'
     _cert_unset dw_mode dw_apis_allowed dwFunct dw_verbose
     _cert_json, id(`id') body(`"{"no_manifest": `r1', "reviewer_no_target": `r2', "behind_argument": `r3', "at_target": `r4', "ahead_of_target": `r5', "behind_manifest": `r6', "argument_overrides_manifest": `r7', "inrepo": `r8'}"')
+end
+
+* One manifest per folder: _cert_vfolders <root> <folder>=<pin> ...
+program define _cert_vfolders
+    gettoken root 0 : 0
+    local nl = char(10)
+    foreach p of local 0 {
+        gettoken sub pin : p, parse("=")
+        local pin = substr("`pin'", 2, .)
+        local fd "`root'/`sub'"
+        if "`sub'" == "flat" local fd "`root'"
+        _cert_mkdirs "`fd'"
+        local m `"source: "unicef-drp/cso-toolkit"`nl'pulled_version: "`pin'"`nl'vendored:`nl'  - a.R`nl'"'
+        mata: _cert_put("`fd'/.toolkit_manifest.yml", st_local("m"))
+    }
+    global dwFunct "`root'"
+end
+
+* cso_toolkit_check [tag]: r(pins), the list the pins warning names, as JSON;
+* r(s), the result as in vendor_check_target.
+program define _cert_vpins, rclass
+    args tag
+    quietly cso_toolkit_check `tag'
+    local pins "null"
+    forvalues i = 1/9 {
+        local w `"`r(warning`i')'"'
+        if ustrregexm(`"`w'"', "different cso-toolkit releases: ([^\n]*)\.\n") local pins = `"""' + ustrregexs(1) + `"""'
+    }
+    mata: st_local("s", _cert_vcheck_json())
+    return local s `"`s'"'
+    return local pins `"`pins'"'
+end
+
+program define case_vendor_language_folders
+    local id vendor_language_folders
+    _cert_vfresh `id'
+    local d "`r(d)'"
+    global dw_mode "reviewer"
+    global dw_apis_allowed "false"
+    _cert_vfolders "`d'/own" R=v0.9.1 python=v0.9.1 stata=v0.9.1
+    _cert_vpins v0.9.1
+    local r1 `"`r(s)'"'
+    local p1 `"`r(pins)'"'
+    _cert_vfolders "`d'/flat" flat=v0.10.0 R=v0.9.1 python=v0.9.1 stata=v0.9.1
+    _cert_vpins v0.10.0
+    local r2 `"`r(s)'"'
+    local p2 `"`r(pins)'"'
+    _cert_vfolders "`d'/differ" R=v0.9.1 python=v0.10.0 stata=v0.9.1
+    _cert_vpins
+    local p3 `"`r(pins)'"'
+    _cert_vfolders "`d'/inrepo" R=inrepo python=v0.10.0 stata=inrepo
+    _cert_vpins
+    local p4 `"`r(pins)'"'
+    * The result alone, without the warned keys of vendor_check_target.
+    foreach k in 1 2 {
+        mata: st_local("r`k'", ustrregexra(st_local("r`k'"), ", .warned.*$", ""))
+        mata: st_local("r`k'", substr(st_local("r`k'"), 2, .))
+    }
+    _cert_unset dw_mode dw_apis_allowed dwFunct dw_verbose
+    _cert_json, id(`id') body(`"{"own_folder": {`r1', "pins_warning": `p1'}, "flat_first": {`r2', "pins_warning": `p2'}, "pins_differ": {"pins_warning": `p3'}, "inrepo_left_out": {"pins_warning": `p4'}}"')
 end
 
 program define case_vendor_package_folder
@@ -3208,6 +3844,8 @@ program define case_script_rules
     mata: st_local("j_style", _cert_srows(st_local("d"), 0))
     _cert_vref, id(`id'_fail) cmd(dw_test_scripts "`d'", erroronviolation)
     local fail `""audit_fails": `r(refused)', "audit_fails_envelope": `r(envelope)'"'
+    _cert_vref, id(`id'_counts) cmd(dw_test_scripts "`d'", customrules(`cr') erroronviolation)
+    mata: st_local("j_counts", ustrregexm(ustrregexra(_cert_bytes("$CERT_WORK/script_rules_counts_try.log"), "\s+", " "), "([0-9]+) io/api violation\(s\) across ([0-9]+) file\(s\)") ? "[" + ustrregexs(1) + ", " + ustrregexs(2) + "]" : "[]")
     _cert_vref, id(`id'_missing) cmd(dw_test_scripts "`d'/absent")
     local miss `""missing_refused": `r(refused)', "missing_envelope": `r(envelope)'"'
     preserve
@@ -3217,7 +3855,7 @@ program define case_script_rules
     mata: _cert_rc = tokens(st_global("r(varlist)")); for (_cert_ri = 1; _cert_ri <= cols(_cert_rc); _cert_ri++) _cert_rc[_cert_ri] = _cert_vjs(_cert_rc[_cert_ri]); st_local("j_cols", _cert_vlist(_cert_rc))
     restore
     _cert_unset dw_verbose
-    _cert_json, id(`id') body(`"{"all": `j_all', "not_recursive": `j_nr', "one_file": `j_one', "custom": `j_custom', "style_only_passes": `j_style', `fail', `miss', "clean_rows": `nclean', "columns": `j_cols'}"')
+    _cert_json, id(`id') body(`"{"all": `j_all', "not_recursive": `j_nr', "one_file": `j_one', "custom": `j_custom', "style_only_passes": `j_style', `fail', "audit_counts": `j_counts', `miss', "clean_rows": `nclean', "columns": `j_cols'}"')
 end
 
 * ---- Project and sector-script generators -----------------------------------
@@ -3663,7 +4301,7 @@ program define case_download_raw
     local nl = char(10)
     mata: _cert_put("`d'/list.csv", "key,url,rel_path`nl'population,`site'/population_corrected.csv.gz,`rel'`nl'codes,`site'/codes.zip,census/2024/codes.zip`nl'")
     capture frame drop _certgot
-    quietly dw_download_files using "`d'/list.csv", sector(census) vintage(2024) replace(population) frame(_certgot)
+    quietly dw_download_files using "`d'/list.csv", sector(census) vintage(2024) overwrite(population) frame(_certgot)
     frame _certgot: local ng = _N
     forvalues i = 1/`ng' {
         frame _certgot {

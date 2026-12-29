@@ -1,12 +1,12 @@
 # Use case G: describe and publish outputs.
 #
 # Before outputs leave the project: a markdown report for each output file
-# (its countries, years and values), a list of the API caches the outputs
+# (its countries, years and values), a list of the API fetches the outputs
 # were built from, a check that a remote input's address is on the
 # allowlist, and a dry run of the publication, which checks the file and
 # returns the submission it would send without contacting anything.
 #
-# The outputs and caches are made-up files in a temporary folder, so the
+# The outputs and fetches are made-up files in a temporary folder, so the
 # script runs offline anywhere. Run it from the repository root:
 #     Rscript examples/g-describe-and-publish/r.R
 # Twin: python.py in this folder. There is no Stata twin yet.
@@ -15,7 +15,7 @@ library(csotoolkit)
 fixtures <- Sys.getenv("CSO_FIXTURES", "conformance/fixtures")
 dw_verbosity(verbose = FALSE)
 
-# 1. A producer session with two outputs and two API caches
+# 1. A producer session with two outputs and two frozen API fetches
 root <- tempfile("use_case_g_")
 outputs <- file.path(root, "outputs")
 dir.create(outputs, recursive = TRUE)
@@ -40,7 +40,7 @@ dw_process_all_csv_files(outputs, country_column = "REF_AREA", year_column = "TI
                       output_path = file.path(root, "reports"))
 reports <- sort(list.files(file.path(root, "reports"), pattern = "\\.md$"))
 
-# 3. The API caches the outputs were built from
+# 3. The API fetches the outputs were built from
 caches <- dw_api_inventory()
 
 # 4. Remote inputs are read only from allowed addresses

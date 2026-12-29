@@ -5,14 +5,14 @@ reading, writing and comparing files, paths and keys, the collaboration
 model, the reviewer no-API gate, config loading, and aggregation with the
 map of country groups. It is a scoped subset of the
 [R](../r/) and [Python](../python/) siblings. Stata reads any API
-cache stored as CSV (or another format `dw_use` reads) but fetches only the `csv` and `github_raw` sources itself (so
+frozen copy stored as CSV (or another format `dw_use` reads) but fetches only the `csv` and `github_raw` sources itself (so
 `dw_pop` reads the World Bank population a producer fetched with R or
 Python), and has no Parquet or RDS formats.
 
 ## Status
 
 - **First Stata release** — `v0.2.0` (2026-05-24).
-- **Current release** — `v0.20.2`.
+- **Current release** — `v0.21.0`.
 - **Public commands** — the 53 `.ado` files in [`src/`](src/) whose
   names do not start with `_`, each with a `.sthlp` help file.
   [`src/README.md`](src/README.md) describes each one.
@@ -27,8 +27,7 @@ Python), and has no Parquet or RDS formats.
   - Provenance and the deposit: `dw_provenance_read`,
     `dw_provenance_diff`, `dw_profile_diff`, `dw_fetch_inputs`,
     `dw_check_deposit`, `dw_stage`.
-  - API caches, fetches and publishing: `dw_api_cached`,
-    `dw_api_inventory`, `dw_api_fetch`, `dw_default_unicef_allowlist`,
+  - Frozen API fetches and publishing: `dw_api_inventory`, `dw_api_fetch`, `dw_default_unicef_allowlist`,
     `dw_publish` (dry run).
   - Aggregation and groupings: `dw_aggregate_data_v2`,
     `dw_aggregate_data`, `dw_apply_time_window`,
@@ -76,22 +75,34 @@ adopath ++ "C:/Github/myados/cso-toolkit/stata/src"
 which dw_save
 ```
 
-### Option B — copy into the project's personal adopath (production)
+### Option B — vendor into the project (production)
 
-Copy the contents of [`src/`](src/) into the consumer's `ado/` (or
-`PERSONAL` adopath). Stata picks them up automatically; pin the vintage
-in `.toolkit_manifest.yml`:
+Copy the `.ado` and `.sthlp` files of [`src/`](src/) into the consumer's
+`00_functions/stata/`, and put that folder on the adopath in the do-file
+every session runs first:
+
+```stata
+adopath ++ "$rootFolder/00_functions/stata"
+```
+
+Pin the vintage in `00_functions/stata/.toolkit_manifest.yml`. A repository
+that also runs R or Python has a folder and a manifest for each, at the same
+release:
 
 ```yaml
 source: "unicef-drp/cso-toolkit"
 pulled_version: "vX.Y.Z"
 pulled_date: "YYYY-MM-DD"
+vendored: []              # the .ado files are copied by hand
 ```
 
-To update, `cso_toolkit_check` compares the pin with the latest release,
-and `cso_toolkit_update` (or `cso_toolkit_pull`) rewrites the vendored
-files and the pin from a local clone of the toolkit, as the R and Python
-sync helpers do. A write by `cso_toolkit_pull` or `cso_toolkit_sync`
+`cso_toolkit_check` compares the pin with the latest release and with the
+pins of the other languages' folders. To update, copy the `.ado` and
+`.sthlp` files of the new release again and edit the pin.
+`cso_toolkit_update` (or `cso_toolkit_pull`) does this for a vendored R or
+Python copy only: with `$dwFunct` set to its folder, it rewrites the files
+and the pin from a local clone of the toolkit, as the R and Python sync
+helpers do. A write by `cso_toolkit_pull` or `cso_toolkit_sync`
 needs `noconfirm`; `cso_toolkit_update` writes, and makes the commit,
 without it.
 
@@ -136,7 +147,7 @@ adopath ++ "C:/Github/myados/cso-toolkit/stata/src"
 dw_load_config                                          // reads ~/.config/user_config.yml
                                                         // -> sets $dw_mode + team* globals
 
-* 2. (optional) Refuse live API calls in reviewer mode
+* 2. (optional) Before a network call of your own: only a producer's session goes on
 dw_require_no_api , context("ed/06_pull_uis")
 
 * 3. Read with the mode-branched resolver
@@ -215,11 +226,11 @@ and `dw_load_config.ado` are cso-toolkit-native (no upstream port). The
 ## Known limitations
 
 - **Stata fetches only the `csv` and `github_raw` sources.**
-  `dw_api_fetch` reads any source's CSV cache, but the other sources (UIS,
+  `dw_api_fetch` reads any source's frozen table, but the other sources (UIS,
   the World Bank, SDMX and the rest) are fetched with R or Python, which
-  write the cache that Stata reads. `dw_require_no_api` refuses a live
-  fetch in reviewer sessions.
-- **`dw_pop` and `dw_groupings` never fetch.** `dw_pop` reads the cached
+  freeze the table that Stata reads. `dw_require_no_api` stops a
+  live call of your own outside a producer's session.
+- **`dw_pop` and `dw_groupings` never fetch.** `dw_pop` reads the frozen
   World Bank population, which `dw_aggregate_groupings` uses as its
   default weight, and `dw_groupings` reads the frozen release file. A
   producer fetches both with R or Python; when a file is missing the

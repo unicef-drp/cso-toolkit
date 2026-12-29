@@ -1,4 +1,8 @@
-*! version 1.9 26DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.10 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! v1.10: the report has a header below its title: who produced the
+*!       reference, from the record beside it (or beside refsource()), and
+*!       in a reviewer's session who reviewed it. norefresh keeps a report
+*!       that is there (#615).
 *! v1.9: report() writes the detailed report R's and Python's
 *!       dw_compare(report = TRUE) write, byte for byte: the counts, the
 *!       columns that differ, the changes of each numeric column by size
@@ -63,10 +67,10 @@ cap program drop dw_compare
 program define   dw_compare, rclass
 
     syntax , CURrent(string) REFerence(string) IDvars(string) ///
-        [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) ///
+        [ VALuevars(string) TOL(real 1e-5) REPort(string) LABel(string) ///
           DIAGnose NUMericvars(string) TOP(integer 5) ///
           UNITvar(string) BASEunits(string) GROUPvar(string) ///
-          LEVELnames(string) MAXLines(integer 1000) ]
+          LEVELnames(string) MAXLines(integer 1000) noREFResh REFSource(string) ]
     if `top' < 1 {
         noi di as error "{phang}[cso_toolkit.dw_compare] top() must be 1 or more; it was `top'.{p_end}"
         noi di as error "{phang}  Fix: pass top(5), the default, or another positive number.{p_end}"
@@ -76,6 +80,12 @@ program define   dw_compare, rclass
     * The settings of the report, as R and Python check them.
     if "`report'" == "" & `"`unitvar'`baseunits'`groupvar'"' != "" {
         noi di as error "{phang}[cso_toolkit.dw_compare] unitvar(), baseunits() and groupvar() describe the report, and report() was not given.{p_end}"
+        noi di as error "{phang}  Why: without the report they would be ignored without a message.{p_end}"
+        noi di as error "{phang}  Fix: add report(), or leave them out.{p_end}"
+        error 198
+    }
+    if `"`report'"' == "" & `"`refresh'`refsource'"' != "" {
+        noi di as error "{phang}[cso_toolkit.dw_compare] norefresh and refsource() are about the report, and report() was not given.{p_end}"
         noi di as error "{phang}  Why: without the report they would be ignored without a message.{p_end}"
         noi di as error "{phang}  Fix: add report(), or leave them out.{p_end}"
         error 198
@@ -432,11 +442,23 @@ program define   dw_compare, rclass
     *----------------------------------------------------------
     * 6. Optional Markdown report (the detailed report)
     *----------------------------------------------------------
-    if "`report'" != "" {
+    * With norefresh a report that exists is kept, and the profile beside
+    * it, which belongs to the same comparison (#615).
+    local keep 0
+    if "`refresh'" != "" mata: st_local("keep", strofreal(fileexists(st_local("report"))))
+    if `keep' noi di as txt `"  norefresh: kept the report that was there -> `report'"'
+    if `"`report'"' != "" & !`keep' {
+        * Who produced the reference and who reviewed it, below the title.
+        if `"`refsource'"' == "" local refsource `"`reference_path'"'
+        _dw_report_header `"`refsource'"'
+        local hdr1 `"`r(produced)'"'
+        local hdr2 `"`r(reviewed)'"'
+        local hdr3 `"`r(mode)'"'
         * The same file as R's and Python's dw_compare(report = TRUE).
         mata: _dwcmp_report(st_local("report"), st_local("label"), "`idvars'", ///
             "`valuevars'", "`cdvars'", `tol', "`row_changed'", "`unitvar'", ///
-            st_local("baseunits"), "`groupvar'", st_local("levelnames"), `maxlines')
+            st_local("baseunits"), "`groupvar'", st_local("levelnames"), `maxlines', ///
+            (st_local("hdr1") \ st_local("hdr2") \ st_local("hdr3")))
         noi di as txt "  report written -> `report'"
         if "`diagnose'" != "" {
             * The profile goes beside the report, as R and Python write
@@ -806,11 +828,12 @@ string colvector _dwcmp_table(string matrix K, real colvector rel, real scalar w
 }
 
 /* The detailed report: the lines R's and Python's dw_compare(report = TRUE)
-   write, byte for byte, from the merged data in memory. */
+   write, byte for byte, from the merged data in memory, with the header hdr
+   below the title. */
 void _dwcmp_report(string scalar path, string scalar label, string scalar idvars,
     string scalar valuevars, string scalar cdvars, real scalar tol, string scalar rowchg,
     string scalar unitvar, string scalar baseunits, string scalar groupvar,
-    string scalar levelnames, real scalar maxlines)
+    string scalar levelnames, real scalar maxlines, string colvector hdr)
 {
     string rowvector vv, cd, ids, lv, base, bandnames, countnames, numv
     string colvector L, unit, grp, allu, ulev, names, key, t, onlycur, onlyref, differs
@@ -1012,6 +1035,9 @@ void _dwcmp_report(string scalar path, string scalar label, string scalar idvars
             }
         }
     }
+
+    /* The header, below the title. */
+    L = L[|1 \ 2|] \ select(hdr, hdr :!= "") \ "" \ L[|3 \ rows(L)|]
 
     /* The same bytes on every system: UTF-8 and line feeds. */
     if (fileexists(path)) unlink(path)

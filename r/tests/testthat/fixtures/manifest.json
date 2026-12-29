@@ -141,6 +141,16 @@
       "sha256": "84f5361453e53d6fb100a4bddcee5b1ecc3ed9dbd09d613b0c0e0a8c1b11e72e",
       "about": "Quotes, commas, very small and very large numbers: the CSV round trip keeps them."
     },
+    "excel_missing.xlsm": {
+      "bytes": 2356,
+      "sha256": "f29367d490a67a3a62b62898b25686a402abcbdc85d03c0881f12174dbcb108e",
+      "about": "The sheet of excel_missing.xlsx in a workbook that may hold macros; it has none (#358)."
+    },
+    "excel_missing.xlsx": {
+      "bytes": 2341,
+      "sha256": "71d3ea1f220c3ada8aba305e26e6ea7df85e37e2feffbda35d66bc80caa3689a",
+      "about": "An Excel sheet of missing cells. Rows 2 to 5 of a text, a number and a date column hold nothing, NA, spaces and a no-break space: missing. Two more columns hold None, NULL, nan and N/A: text (#605)."
+    },
     "expected/aggregate_total.csv": {
       "bytes": 102,
       "sha256": "fa19291805f149a0da008ffdb2dff3c2102f95d5833b275af006a0cd4e1c38e3",
@@ -157,8 +167,8 @@
       "about": "Golden output of the parity case aggregate_weighted_mean: weighted regional and world means."
     },
     "expected/api_surface.json": {
-      "bytes": 29201,
-      "sha256": "cfba3a40ddd637d1161bd20f3ddb7e3957bb692b9012bad122974352978c0df7",
+      "bytes": 30392,
+      "sha256": "3f21ef9165a15e005de5becd0466717eb8098f7f27160ba933c40ce3b42c5341",
       "about": "The API-surface lock: every exported function's arguments and defaults in R, Python and Stata (tools/api_surface.py --write)."
     },
     "expected/compare_report.md": {
@@ -305,6 +315,11 @@
       "bytes": 58,
       "sha256": "f3b061a4cbeee8280f5096bc45d64301adaa4abcf65746d9fe811d96a6c1f3c7",
       "about": "Two rows with the same missing key: duplicates, refused by dw_save and dw_compare in every language (#512)."
+    },
+    "na_spellings.csv": {
+      "bytes": 173,
+      "sha256": "f78a23ca082eea58a255a6956cea8158b6675a65135850cbd599ed60af54be4d",
+      "about": "Ten spellings of a missing value that read as text, and NA, in a text column; None, NULL and N/A in columns of numbers, which are text (#605)."
     },
     "nestweight_input.csv": {
       "bytes": 124,

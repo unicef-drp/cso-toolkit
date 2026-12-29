@@ -1,0 +1,33 @@
+{
+  "id": "merge_shared_column",
+  "title": "dw_merge keeps both copies of a column that is in both sides and not a key, as _x and _y",
+  "surface": [
+    "dw_merge"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "columns": [
+      "REF_AREA",
+      "v_x",
+      "v_y",
+      "name"
+    ],
+    "v_x": [
+      1,
+      2
+    ],
+    "v_y": [
+      10,
+      null
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Until v0.21.0 R gave .x and .y, and Stata kept only the value in memory (#614).",
+  "gaps": {},
+  "divergences": {}
+}

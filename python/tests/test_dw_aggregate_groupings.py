@@ -8,7 +8,9 @@ dw_regions(), removed in v0.20.0, was R's only: test-defunct_names.R.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib
+import json
 import warnings
 
 import pandas as pd
@@ -55,7 +57,10 @@ def seeded(tmp_path):
     def setup(groupings: dict | None = None, raw: pd.DataFrame | None = None):
         wb = tmp_path / "_apis" / "wb"
         wb.mkdir(parents=True, exist_ok=True)
-        pop_fixture().to_csv(wb / "wb_population_sp_pop_totl.csv", index=False)
+        pop = wb / "wb_population_sp_pop_totl.csv"
+        pop_fixture().to_csv(pop, index=False)
+        (wb / f"{pop.name}.provenance.json").write_text(
+            json.dumps({"sha256": hashlib.sha256(pop.read_bytes()).hexdigest()}))
         write_region_release(tmp_path, region_release_frame(**(groupings or taxonomy_fixture())))
         if raw is not None:
             write_region_release(tmp_path, raw=raw)
@@ -321,14 +326,14 @@ def test_groupings_is_validated_under_its_own_name(seeded, bad):
 
 
 @pytest.mark.parametrize("bad", [1, "yes", None, 0])
-def test_refresh_metadata_is_validated_under_its_own_name(seeded, bad):
+def test_overwrite_is_validated_under_its_own_name(seeded, bad):
     seeded()
     with pytest.raises(ValueError) as e:
-        q(national(), value="OBS_VALUE", refresh_metadata=bad)
-    assert "`refresh_metadata` must be True or False" in assert_envelope(e.value, "dw_aggregate_groupings")
+        q(national(), value="OBS_VALUE", overwrite=bad)
+    assert "`overwrite` must be True or False" in assert_envelope(e.value, "dw_aggregate_groupings")
 
 
-def test_refresh_metadata_fetches_the_release_again_in_producer_mode_and_only_then(seeded, monkeypatch):
+def test_overwrite_fetches_the_release_again_in_producer_mode_and_only_then(seeded, monkeypatch):
     d = seeded()
     _state.configure(dw_mode="producer", dw_frozen_root=str(d / "_frozen"))
     calls: list = []
@@ -337,7 +342,7 @@ def test_refresh_metadata_fetches_the_release_again_in_producer_mode_and_only_th
     assert calls == []                      # the frozen copy is read
     assert "WCA" in set(out["REF_AREA"])
     with pytest.warns(UserWarning, match=r"3 country code\(s\) in no group of any grouping"):
-        out = q(national(), value="OBS_VALUE", refresh_metadata=True)
+        out = q(national(), value="OBS_VALUE", overwrite=True)
     assert len(calls) == 1
     assert new_areas(out) == {"FETCHED"}
 

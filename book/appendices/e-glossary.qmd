@@ -1,6 +1,6 @@
 # Glossary
 
-This glossary defines the terms the handbook uses with a precise meaning, as of `cso-toolkit` **v0.20.2** (2026-12-29). Some carry contractual weight: a *canonical deposit*, for instance, is a status that depends on which role is acting, not just a place on disk. Entries are alphabetical; each links to the chapter or appendix that owns the detail. Which languages implement what is in the [coverage matrix](a-coverage-matrix.qmd).
+This glossary defines the terms the handbook uses with a precise meaning, as of `cso-toolkit` **v0.21.0** (2026-12-29). Some carry contractual weight: a *canonical deposit*, for instance, is a status that depends on which role is acting, not just a place on disk. Entries are alphabetical; each links to the chapter or appendix that owns the detail. Which languages implement what is in the [coverage matrix](a-coverage-matrix.qmd).
 
 ------------------------------------------------------------------------
 
@@ -12,9 +12,9 @@ A harmonised derivative of a master vintage, built for one collection and named 
 
 The capability family that turns country-level observations into regional and global figures while accounting for the share of population the data cover. Its core is `dw_aggregate_data_v2()`, with helpers for time windows, coverage footnotes and survey weights. See [Aggregation](../chapters/33-aggregation.qmd).
 
-## Cache key
+## Fetch key
 
-The short snake_case name under which `dw_api_fetch()` stores a response, chosen to encode what makes it distinct; it becomes the file name `<cache_key>.<ext>` in the frozen cache, so a reviewer can find the exact response a producer fetched. See [The external-API contract](../chapters/32-external-api.qmd).
+The short snake_case name under which `dw_api_fetch()` stores a response, chosen to encode what makes it distinct; it becomes the file name `<fetch_key>.<ext>` under `_apis/`, so a reviewer can find the exact response a producer fetched. See [The external-API contract](../chapters/32-external-api.qmd).
 
 ## Canonical deposit
 
@@ -62,7 +62,7 @@ A thematic grouping of microdata holdings, each shelved under its own library ro
 
 ## `dw_apis_allowed`
 
-The session flag that gates external network calls: `TRUE` in producer mode, `FALSE` in reviewer mode, derived from `dw_mode` when the profile loads. When `dw_api_fetch()` finds no cached response and the flag is not `TRUE`, it stops before any request. See [Profiles and the mode switch](../chapters/profiles-and-modes.qmd).
+The session flag that gates external network calls: `TRUE` in producer mode, `FALSE` in reviewer mode, derived from `dw_mode` when the profile loads. When `dw_api_fetch()` finds no frozen response and the flag is not `TRUE`, it stops before any request. See [Profiles and the mode switch](../chapters/profiles-and-modes.qmd).
 
 ## `dw_mode`
 
@@ -74,15 +74,15 @@ The shape of every deliberate error and warning in the toolkit: a `[cso_toolkit.
 
 ## External-API contract
 
-The capability family that puts external data sources behind one mode-aware function, `dw_api_fetch()`, with the source chosen by `api =`. A producer fetches live and caches the response; a reviewer reads only the cache. See [The external-API contract](../chapters/32-external-api.qmd).
+The capability family that puts external data sources behind one mode-aware function, `dw_api_fetch()`, with the source chosen by `api =`. A producer fetches live and freezes the response; a reviewer reads only the frozen copy. See [The external-API contract](../chapters/32-external-api.qmd).
 
-## Frozen cache
+## Frozen copy
 
-The store of upstream API responses, `<rawdata>/_apis/<api>/<cache_key>.<ext>` with a sidecar each, that a reviewer re-runs against without the network; a missing response stops a reviewer's call. "Frozen" means the response does not change under the reviewer, so a published figure can be reproduced later. See [The external-API contract](../chapters/32-external-api.qmd).
+A response of an upstream API as a producer fetched it, kept at `<rawdata>/_apis/<api>/<fetch_key>.<ext>` with a sidecar. Every later run reads it instead of calling the API, after checking that it is unchanged and that it answers the same request; a reviewer never calls the API, so a missing copy stops the call. "Frozen" means the response does not change under the reviewer, so a published figure can be reproduced later. See [The external-API contract](../chapters/32-external-api.qmd).
 
 ## HTTPS-URL freeze
 
-`dw_use()` accepting an HTTPS URL in place of a path: a producer's first read saves the file as `<host>/<path>` under the frozen-cache root, with a sidecar, and later reads use that copy. Only URLs matching the profile's `dw_url_allowlist` (empty by default) are accepted; a reviewer never downloads. The region release file is refused: `dw_groupings()` reads it. See [The IO contract](../chapters/31-io.qmd).
+`dw_use()` accepting an HTTPS URL in place of a path: a producer's first read saves the file as `<host>/<path>` under the frozen-copy root, with a sidecar, and later reads use that copy. Only URLs matching the profile's `dw_url_allowlist` (empty by default) are accepted; a reviewer never downloads. The region release file is refused: `dw_groupings()` reads it. See [The IO contract](../chapters/31-io.qmd).
 
 ## IHSN convention
 
@@ -102,7 +102,7 @@ A uniqueness check named after the Stata command: it asserts that a set of colum
 
 ## Manifest (`.toolkit_manifest.yml`)
 
-The committed YAML file in `00_functions/` that records which toolkit release a repository has vendored: the upstream repository, the pinned tag and the copied files, among other fields. See [Vendoring and updates](../chapters/vendoring-and-updates.qmd#toolkit-manifest).
+The committed YAML file beside the vendored helpers, one per language folder of `00_functions/`, that records which toolkit release the repository has: the upstream repository, the pinned tag and the copied files, among other fields. See [Vendoring and updates](../chapters/vendoring-and-updates.qmd#toolkit-manifest).
 
 ## Master vintage
 
@@ -126,7 +126,7 @@ A single survey data file within a vintage (`household`, for example), stored un
 
 ## Producer
 
-The role (DBM) that owns the deposit: it refreshes API caches, runs the pipeline and writes the canonical outputs, and is the only role allowed live network access. Set with `dw_mode: producer`. See [Roles and the mode contract](../chapters/21-roles-and-modes.qmd).
+The role (DBM) that owns the deposit: it refreshes the frozen API fetches, runs the pipeline and writes the canonical outputs, and is the only role allowed live network access. Set with `dw_mode: producer`. See [Roles and the mode contract](../chapters/21-roles-and-modes.qmd).
 
 ## Provenance sidecar
 
@@ -142,7 +142,7 @@ The seven-item checklist a microdata deposit must pass before promotion from sta
 
 ## Reviewer
 
-The role (DBR) that re-runs the pipeline from the canonical deposit, writing only to its sandbox, and compares its outputs with the deposit. It cannot write canonical paths or call external APIs; the vendored helpers and the frozen cache let it work offline. Set with `dw_mode: reviewer` and a `sandboxRoot`. See [Roles and the mode contract](../chapters/21-roles-and-modes.qmd).
+The role (DBR) that re-runs the pipeline from the canonical deposit, writing only to its sandbox, and compares its outputs with the deposit. It cannot write canonical paths or call external APIs; the vendored helpers and the frozen copies let it work offline. Set with `dw_mode: reviewer` and a `sandboxRoot`. See [Roles and the mode contract](../chapters/21-roles-and-modes.qmd).
 
 ## Sandbox / `sandboxRoot`
 
@@ -170,7 +170,7 @@ The toolkit's production adoption model: a consumer repository copies the helper
 
 ## Vintage
 
-A dated snapshot of data or code: the **data vintage** in a deposit's provenance metadata, or the **toolkit vintage** pinned in the manifest. *Vintage permanence* is the guarantee that a published vintage never changes, which frozen caches and vendoring exist to keep. See [Why a toolkit, and how it fits together](../chapters/why-and-architecture.qmd).
+A dated snapshot of data or code: the **data vintage** in a deposit's provenance metadata, or the **toolkit vintage** pinned in the manifest. *Vintage permanence* is the guarantee that a published vintage never changes, which frozen copies and vendoring exist to keep. See [Why a toolkit, and how it fits together](../chapters/why-and-architecture.qmd).
 
 ## Vintage sync
 

@@ -7,6 +7,7 @@
 dw_save(
   x,
   path = NULL,
+  ...,
   name = NULL,
   sector = NULL,
   kind = c("wrk", "raw", "meta"),
@@ -22,8 +23,7 @@ dw_save(
   takeover = FALSE,
   review = TRUE,
   verbose = NULL,
-  debug = NULL,
-  ...
+  debug = NULL
 )
 }
 \arguments{
@@ -32,6 +32,14 @@ named list of data frames for `.xlsx`; any R object for `.rds`).}
 
 \item{path}{Character. Literal output path. Mutually exclusive with
 `name`.}
+
+\item{...}{Format-specific arguments passed through to the underlying
+writer (`fwrite`, `write_xlsx`, `saveRDS`, ...), for example `na = "NA"`
+for a `.csv`. Name them in full: only `x` and `path` are read by
+position, and an argument with no name after them stops. The legacy
+`mirror_to_z` keyword (v0.3.0) is silently dropped with a
+deprecation warning -- Z: mirror is now automatic and paired with
+the Teams mirror.}
 
 \item{name}{Character. File basename, resolved via [dw_resolve_path()]
 together with `sector` / `kind` / `vintage`.}
@@ -82,8 +90,7 @@ deposits.}
 deposit requires confirmation: interactively `dw_save()` prompts `[y/N]`;
 non-interactively it stops. Pass `force = TRUE` to skip the prompt for a
 deliberate automated re-deposit. Reviewer-mode sandbox writes are unaffected.
-R only: Python and Stata replace on \code{overwrite} alone (a recorded
-divergence, docs/qa-audit-2026-12-05/decisions.md).}
+The rule is the same in Python and Stata.}
 
 \item{provenance}{Logical. Whether to write the `.provenance.json`
 sidecar. Default `TRUE` (skipped for `.RData` / `.rda`).}
@@ -115,12 +122,6 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
-
-\item{...}{Format-specific arguments passed through to the underlying
-writer (`fwrite`, `write_xlsx`, `saveRDS`, ...). The legacy
-`mirror_to_z` keyword (v0.3.0) is silently dropped with a
-deprecation warning -- Z: mirror is now automatic and paired with
-the Teams mirror.}
 }
 \section{The reviewer's check}{
 
@@ -276,6 +277,7 @@ uniqueness check; [dw_verify_z()] for the Z: mirror integrity check;
 Other io: 
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
+\code{\link{dw_current_user}()},
 \code{\link{dw_default_unicef_allowlist}()},
 \code{\link{dw_download_files}()},
 \code{\link{dw_download_raw}()},
@@ -296,6 +298,7 @@ Other io:
 \code{\link{dw_toolkit_version}()},
 \code{\link{dw_use}()},
 \code{\link{dw_verbosity}()},
-\code{\link{dw_verify_z}()}
+\code{\link{dw_verify_z}()},
+\code{\link{dw_warnings}()}
 }
 \concept{io}

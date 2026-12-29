@@ -21,6 +21,7 @@ The same function names and the same behaviour hold across the languages, so a s
 | `.csv` / `.tsv` / `.txt` | `data.table::fwrite` / `fread` | `to_csv` / `read_csv` | `.csv` and `.tsv`, read and write |
 | `.csv.gz` / `.tsv.gz` | `fwrite(compress = "gzip")` | `to_csv(compression="gzip")` | read and write (Java, Stata 17 or later) |
 | `.xlsx` | `writexl` (or `openxlsx` for a `Workbook`) / `readxl` | `openpyxl` via pandas | read only |
+| `.xlsm` | read only (`readxl`) | read only (`openpyxl`) | read only |
 | `.dta` | `haven::write_dta` / `read_dta` | `to_stata` / `read_stata` | read and write |
 | `.rds` (R) / `.pkl`, `.pickle` (Python) | `saveRDS` / `readRDS` | `pickle.dump` / `load` | — |
 | `.RData` / `.rda` | `save()` / `load()` | — | — |
@@ -28,10 +29,10 @@ The same function names and the same behaviour hold across the languages, so a s
 | `.json` | `jsonlite` | `json` / `to_json` | — |
 | `.yml` / `.yaml` | `yaml` | `PyYAML` | — |
 
-R's `.rds` and Python's `.pkl` play the same role, a fast native object dump. An `.xlsx` write takes a data frame, a named list or dict of data frames (one sheet each) or a pre-built workbook; in R, `dw_use(..., sheet = NULL)` reads every sheet into a named list.
+R's `.rds` and Python's `.pkl` play the same role, a fast native object dump. An `.xlsx` write takes a data frame, a named list or dict of data frames (one sheet each) or a pre-built workbook; in R, `dw_use(..., sheet = NULL)` reads every sheet into a named list. An `.xlsm`, a workbook with macros, is read like an `.xlsx` and its macros are ignored. It is not written, because the writer would drop the macros: save as `.xlsx`.
 
 ::: {.callout-warning}
-## Stata reads and writes `.dta`, `.csv` and `.tsv`, and reads `.xlsx`
+## Stata reads and writes `.dta`, `.csv` and `.tsv`, and reads `.xlsx` and `.xlsm`
 Stata writes CSV and TSV, gzipped or not, with the bytes R and Python write: LF line endings on every system, a field quoted only when it needs it, numbers to 15 significant digits. Its CSV and TSV headers keep their case, as in R and Python (before v0.16.0, `dw_use` lower-cased them; `case(lower)` keeps that). Parquet, RDS and JSON do not dispatch on the Stata side. A pipeline that needs them routes that step through R or Python and hands Stata a `.dta` (or `.csv`). This is a recorded format gap, not a parity bug: Stata 17 has no reader for `.parquet` or `.rds`, and the `.ado` helpers install no third-party binaries, which AppLocker, the Windows policy on UNICEF laptops, would block. The only programs they run are signed operating-system tools and git, through `shell`, for the sidecar's hash, clock and git checks (#334).
 :::
 
@@ -192,7 +193,7 @@ Stata makes the same check and writes the same file (`_dw_review.ado`, called by
 
 When the gate is closed, it checks every destination the write will touch (the primary and, for a producer, the Teams and Z: mirrors) and stops if any already exists (Python raises `FileExistsError`). Pass `overwrite = TRUE` to replace.
 
-R adds one more stage. Overwriting an *existing producer deposit* counts as destructive even with `overwrite = TRUE`: interactively `dw_save` asks `[y/N]`; non-interactively it stops unless you also pass `force = TRUE` for a deliberate automated re-deposit.
+In producer mode there is one more step, the same in the three languages. Replacing an *existing deposit* needs a yes even with `overwrite = TRUE`: in an interactive session `dw_save` asks `Overwrite? [y/N]`, and in a script it stops unless you also pass `force = TRUE` (Stata: the option `force`), which says that the script re-deposits on purpose. `force` without `overwrite` replaces nothing, and a reviewer's sandbox file is replaced without either. Before v0.21.0 only R asked; Python and Stata replaced a deposit on `overwrite` alone. Parity case `save_replace_producer` checks the rule.
 
 ### Other writing behaviours
 
@@ -227,9 +228,26 @@ dw_use , filename("dw_ed_edu") path("$teamsWrkData/ed")
 
 In Stata a file name without an extension is read as `.dta`, and `path()` may be left out when `filename()` is a full path. Stata reads a `.csv` with every column as text and then converts each column that is wholly numeric, one column at a time, so one stray value leaves only its own column as a string.
 
-A blank cell in a text column of a `.csv`, `.tsv` or `.txt` file reads as missing in all three languages: `NA` in R, `NaN` in Python, and `""`, the missing string, in Stata. So do an empty quoted field (`""`) and a cell that is exactly `NA`. In R, passing `na.strings` hands the choice back to `fread`; `na.strings = NULL` keeps blanks as `""`. Parity case `use_blank_text_cell` checks that the three agree on all three: the blank, the empty quoted field and the `NA` cell. In Python the `NA` cell is pandas' default, and pandas also reads about a dozen other spellings as missing by default, such as `nan`, `None`, `NULL` and `N/A`; R and Stata read those as text.
+**Which cells are missing.** The rule is the same in R, Python and Stata, in text files (`.csv`, `.tsv`, `.txt`) and in Excel files (`.xlsx`, `.xlsm`). Four kinds of cell are missing, and nothing else is:
 
-A cell of whitespace only reads as missing too, in every column, quoted or not: spaces, a tab, a no-break space or any other Unicode space ([#320](https://github.com/unicef-drp/cso-toolkit/issues/320)). Whitespace means the characters of Unicode's White_Space property, written out in each language's code so that the three agree: tab to carriage return, space, next line, no-break space, ogham space mark, en quad to hair space, the line and paragraph separators, narrow no-break space, medium mathematical space and ideographic space. A zero-width space is not one. A number column with such a cell stays a number column: R and Python read the column again without those cells, by the reader's own typing rules, and Stata clears them before it converts the column. Before v0.20.0, R kept every whitespace cell but unquoted spaces, Python kept them all and read a number column holding one as text, and Stata kept them in text columns. In Python, passing `na_values`, `keep_default_na`, `na_filter`, `dtype` or `converters` keeps the whitespace cells as pandas reads them, as `na.strings` does in R. Stata reads a CSV or TSV as UTF-8, as R and Python do; before v0.20.0 `import delimited` guessed the encoding, and in some sessions read a no-break space as two Latin-1 characters. Parity case `use_whitespace_cell` checks the rule.
+- a blank cell;
+- an empty quoted field (`""`) in a text file;
+- a cell of whitespace only;
+- a cell that is exactly `NA`.
+
+They read as `NA` in R, `NaN` in Python and, in a text column, `""` in Stata. Any other spelling, such as `None`, `NULL`, `nan` or `N/A`, is text, so a column of numbers with such a cell is a column of text ([#605](https://github.com/unicef-drp/cso-toolkit/issues/605)). Before v0.21.0 Python read about a dozen such spellings as missing, and R and Stata read `NA` in an Excel file as text. A column of numbers or dates with a missing cell stays one of numbers or dates.
+
+A real value `NA`, such as Namibia's two-letter country code, is therefore missing too. To choose the missing cells yourself, pass the reader's own argument:
+
+| Language | Text file | Excel file |
+| --- | --- | --- |
+| R | `na.strings`; `na.strings = NULL` keeps blanks as `""` and `NA` as text | `na`; `na = ""` keeps `NA` as text |
+| Python | `na_values`, `keep_default_na` or `na_filter`; `keep_default_na=True` is pandas' own list | the same |
+| Stata | no option | no option |
+
+In R two spellings differ, because `fread` settles them itself. In a column of numbers, `NaN` and Excel's error values such as `#N/A` read as a missing number, where Python and Stata read the column as text. And a quoted `"NA"` in a text file stays text in R. Parity cases `use_blank_text_cell`, `use_na_spellings` and `use_excel_missing` check the rule.
+
+A cell of whitespace only means, quoted or not and in every column: spaces, a tab, a no-break space or any other Unicode space ([#320](https://github.com/unicef-drp/cso-toolkit/issues/320)). Whitespace means the characters of Unicode's White_Space property, written out in each language's code so that the three agree: tab to carriage return, space, next line, no-break space, ogham space mark, en quad to hair space, the line and paragraph separators, narrow no-break space, medium mathematical space and ideographic space. A zero-width space is not one. A number column with such a cell stays a number column: R and Python read the column again without those cells, by the reader's own typing rules, and Stata clears them before it converts the column. Before v0.20.0, R kept every whitespace cell but unquoted spaces, Python kept them all and read a number column holding one as text, and Stata kept them in text columns. In Python, passing `dtype` or `converters` also keeps the whitespace cells as pandas reads them. Stata reads a CSV or TSV as UTF-8, as R and Python do; before v0.20.0 `import delimited` guessed the encoding, and in some sessions read a no-break space as two Latin-1 characters. Parity case `use_whitespace_cell` checks the rule.
 
 ### Mode-aware read routing
 
@@ -283,9 +301,9 @@ dw_use, filename("https://raw.githubusercontent.com/unicef-drp/<repo>/main/codes
 | --- | --- | --- | --- |
 | `.parquet`, `.dta` | error | error | `.dta`: error |
 | `.csv` | warns and skips it | error | `cols()` ignored |
-| `.xlsx` | keeps the columns present | keeps the columns present | `cols()` ignored |
+| `.xlsx`, `.xlsm` | keeps the columns present | keeps the columns present | `cols()` ignored |
 
-R adds `cols_lenient = TRUE`, which means "select if present". It reads only the file's schema (parquet metadata, or a header-only read of `.dta`, `.csv` or `.xlsx`), keeps the requested columns that exist, and reads all columns with a warning if none do. This gives sector scripts the intent of `dplyr::any_of()` inside `dw_use`, where calling `any_of()` directly fails under tidyselect 1.2.0 and later.
+R adds `cols_lenient = TRUE`, which means "select if present". It reads only the file's schema (parquet metadata, or a header-only read of `.dta`, `.csv`, `.xlsx` or `.xlsm`), keeps the requested columns that exist, and reads all columns with a warning if none do. This gives sector scripts the intent of `dplyr::any_of()` inside `dw_use`, where calling `any_of()` directly fails under tidyselect 1.2.0 and later.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -471,7 +489,7 @@ Some inputs are files a source publishes at a web address, such as a statistical
 The download goes to a temporary file first and is checked there, so a download that fails never reaches the folder:
 
 - its size and checksum, when the server gives them;
-- its content: a gzip file must read to its end, and a zip or Excel file must list its contents. Only `.gz`, `.zip` and `.xlsx` files are downloaded, because only those can be checked. A gzip file of more than one member does not pass.
+- its content: a gzip file must read to its end, and a zip or Excel file must list its contents. Only `.gz`, `.zip` and `.xlsx` files are downloaded, because only those can be checked. A gzip file may have more than one member.
 
 What happens next depends on what is already there:
 
@@ -479,7 +497,7 @@ What happens next depends on what is already there:
 |---|---|---|
 | no file | the file is saved | `new` |
 | the same file | the file is kept, and the download is added to its record | `same` |
-| a different file | the call stops and nothing changes; with `replace = TRUE` the file is replaced | `replaced` |
+| a different file | the call stops and nothing changes; with `overwrite = TRUE`, in a producer session, the file is replaced | `replaced` |
 
 A different file is not an error of the download: the source may have corrected the file, or the address may now point to another edition. Find out which before replacing.
 
@@ -487,11 +505,11 @@ Only an address that matches a pattern in `dw_url_allowlist` is downloaded, the 
 
 **By mode.** In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session `teamsRawData` is the reviewer's sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher's, but never into the deposit. The result says, in `same_as_deposit`, whether the file equals the one at the same place in the deposit.
 
-**The record.** `<file>.provenance.json` has the fields `dw_save` writes (`path`, `format`, `written_at`, `user`, `dw_mode`, `vintage`, `sha256`), so `dw_provenance_read` reads it. Under `metadata` it has the address, the size, the time of the last download, and `downloads`: one entry for every completed download, oldest first, with its time, user, size, checksum, status, the date of the file on the server and, when the download replaced a file, the checksum of that file. [Appendix B](../appendices/b-provenance-schema.qmd) lists the fields.
+**The record.** `<file>.provenance.json` has the fields `dw_save` writes (`path`, `format`, `written_at`, `user`, `dw_mode`, `written_with`, `vintage`, `sha256`), so `dw_provenance_read` reads it. Under `metadata` it has the address, the size, the time of the last download, and `downloads`: one entry for every completed download, oldest first, with its time, user, size, checksum, status, the date of the file on the server and, when the download replaced a file, the checksum of that file. [Appendix B](../appendices/b-provenance-schema.qmd) lists the fields.
 
 {{< include ../_generated/badges/dw_download_files.md >}}
 
-`dw_download_files(files, sector)` downloads a list, such as the files of one edition: one row per file with a `key` (a short name), a `url` and a `rel_path`. A file that fails does not stop the others; the errors come together at the end, and the call then stops. `replace` names, by key, the files that may replace a different file.
+`dw_download_files(files, sector)` downloads a list, such as the files of one edition: one row per file with a `key` (a short name), a `url` and a `rel_path`. A file that fails does not stop the others; the errors come together at the end, and the call then stops. `overwrite` names, by key, the files that may replace a different file.
 
 When the profile sets `dw_records_dir`, the list leaves a manifest, `download.json`, in a folder of its own beside the folders of the runs: `<dw_records_dir>/<sector>/runs/<time>_<mode>_<user>/`. It says who downloaded, when, in which mode and from which commit, and has one entry for every file of the list, also for one that failed. It is written before the errors stop the call. A producer's manifest is copied to the shared stores, where it is added and never replaced; a reviewer's stays on the reviewer's computer.
 
@@ -579,7 +597,7 @@ dw_compare , current("dw_ed_edu.dta") reference("ref_dw_ed_edu.dta") ///
 The languages differ in four ways:
 
 - **Arguments.** R and Python take `value_cols` and `numeric_value_cols`; Stata takes `valuevars()` and decides numeric or string comparison from each variable's storage type.
-- **Tolerance.** The default is `1e-5` in R and Python and `1e-8` in Stata, so set `tol` explicitly when it matters. R and Python apply it only to the columns named in `numeric_value_cols` (the others are compared as strings), Stata to every numeric variable.
+- **Tolerance.** The default is `1e-5` in the three languages (Stata's was `1e-8` before v0.21.0; parity case `compare_default_tolerance`). R and Python apply it only to the columns named in `numeric_value_cols` (the others are compared as strings), Stata to every numeric variable.
 - **Key columns.** R and Python trim and fold the `by` columns as they do the value columns, so `" AGO"` and `"AGO"`, or `"NA"` and `""`, are one key. Stata merges on the `idvars()` values as stored, so the same pair is one added and one removed row. The uniqueness check follows the same rule: in R and Python, `" AGO"` and `"AGO"` in one file are a repeated key. Stata checks the stored values with `dw_isid`. All three accept one row with a missing key on each side and match the two; two rows with the same missing key are duplicates.
 - **Output.** R and Python return the added, removed and changed rows as data frames. Stata returns no rows: it prints a console summary and returns the counts in `r()`. Its `r(n_changed_rows)` is R's and Python's changed-row count; `r(n_changed)` counts the changed cells. The detailed report (below) is the same file in the three languages.
 
@@ -659,7 +677,17 @@ With `write_report_to`, R and Python write the report as `<label>_compare.md`, a
 | REG_ONE | changed | 3 | 4.00% | 10.0% |
 ```
 
-The three languages write the same file, byte for byte, for the same data (parity case `compare_report`). The file holds no date, path or user name, so two runs on the same data give the same file, and a difference between two reports is a difference in the data. The changes listed for a unit are those of the first numeric column. A table of units shows at most `max_lines` lines (Stata: `maxlines()`; 1,000 by default) and says so when it is cut; `report$cells` and the CSV file keep every line. The report describes a comparison: keep it with the run's other outputs, not in the repository.
+Below its title, the report says who made the data and who checked it, so that it can be read on its own, attached to a pull request or an email:
+
+```markdown
+> - **Produced by:** Data team, 2026-12-01T08:20:30Z, R 4.6.1, cso-toolkit 0.21.0
+> - **Reviewed by:** Reviewer One, 2026-12-15T09:12:44Z
+> - **Mode:** reviewer
+```
+
+The first line comes from the record beside the reference file: the name, the time it was written, the language and the toolkit version. It says `not recorded` when the file has no record or the reference was given as a data frame, and adds that the file has changed when its bytes no longer match the record. The second line, the name and the time of the session, is there only in a reviewer's session. When Stata compares a `.dta` copy of a deposit, `refsource()` names the file whose record to read.
+
+Under this header the three languages write the same bytes for the same data (parity case `compare_report`), with no date, path or user name, so a difference between two reports below the header is a difference in the data. `refresh = FALSE` (Stata: `norefresh`) keeps a report that is already there, and the files beside it, and says so; by default the report is written again, by a producer and by a reviewer alike. The changes listed for a unit are those of the first numeric column. A table of units shows at most `max_lines` lines (Stata: `maxlines()`; 1,000 by default) and says so when it is cut; `report$cells` and the CSV file keep every line. The report describes a comparison: keep it with the run's other outputs, not in the repository.
 
 **Never compare a file with itself.** In reviewer mode `dw_use` reads a sandbox path network-first from the canonical deposit, so `dw_compare(sandbox_path, canonical_path)` would read the deposit on both sides and report a false "0 changed". When both arguments resolve to the same file, `dw_compare` stops with an envelope (#111); Stata compares the literal paths. Pass the new output as an in-memory data frame instead.
 
@@ -712,6 +740,8 @@ Stata's `dw_save` writes the input record with `inputs()` (file and SHA-256 pair
 {{< include ../_generated/badges/dw_merge.md >}}
 
 `dw_merge` is a left join that *checks its cardinality*. You declare `how` as `m:1` (the default), `1:1`, `1:m` or `m:m`, and the helper warns when the duplication of the keys on either side differs from what you declared, in either direction. That catches the silent fan-out that turns a clean join into a row explosion. `using` can be a data frame or a path, which is read with `dw_use`.
+
+A column that is in both inputs and is not a key comes back twice, as `<name>_x` (from the left data) and `<name>_y` (from `using`), in the three languages. R and Python take other suffixes (`suffix = c("_l", "_r")`, `suffixes=("_l", "_r")`). Stata stops when one of the two names is taken or is longer than 32 characters. Before v0.21.0 R's suffixes were `.x` and `.y`, and Stata kept only the value in memory. Parity case `merge_shared_column` checks the rule.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}

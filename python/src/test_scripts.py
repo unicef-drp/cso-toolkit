@@ -9,12 +9,12 @@ The contract this enforces is:
   :func:`cso_toolkit.dw_use` / :func:`cso_toolkit.dw_compare` /
   :func:`cso_toolkit.dw_merge` — never ``pd.read_csv``, ``df.to_excel``,
   ``pickle.dump``, etc.
-* External APIs must go through :func:`cso_toolkit.dw_api_fetch` /
-  :func:`cso_toolkit.dw_api_cached` — never ``requests.get``,
+* External APIs must go through :func:`cso_toolkit.dw_api_fetch` — never ``requests.get``,
   ``httpx.get``, ``sdmx.Client``, ``wbgapi.data.fetch``, etc.
 
 Per-line escape hatch: append ``# cso-allow: <rule-id>`` to the offending
-line.  Multiple rules can be silenced as comma-separated ids.
+line.  Multiple rules can be silenced as comma-separated ids.  It counts in a
+comment only, not inside a string.
 """
 
 from __future__ import annotations
@@ -101,6 +101,22 @@ _BUILTIN_RULES: tuple[_Rule, ...] = (
         suggest="dw_save(df, name='...parquet', ...)",
     ),
     _Rule(
+        id="io-read-other", family="io",
+        pattern=(r"(?<![A-Za-z0-9_.])(?:pd\.|pandas\.)?read_(?:table|fwf|json|pickle|feather|orc|hdf|"
+                 r"xml|html|sas|spss)\s*\("),
+        message="Direct read via pandas.",
+        suggest="dw_use(...)",
+    ),
+    _Rule(
+        id="io-to-other", family="io",
+        # .to_json(), .to_html() and .to_xml() with no path return text: the
+        # first argument has to be positional, or the path by its name.
+        pattern=(r"\.to_(?:(?:pickle|feather|orc|hdf)\s*\(|"
+                 r"(?:json|html|xml)\s*\((?!\s*\))(?!\s*(?!path_or_buf\b|path_or_buffer\b|buf\b)\w+\s*=))"),
+        message="Direct write via a pandas .to_*() method.",
+        suggest="dw_save(df, name=..., ...)",
+    ),
+    _Rule(
         id="io-pickle", family="io",
         pattern=r"(?<![A-Za-z0-9_.])pickle\.(?:dump|load)\s*\(",
         message="Direct pickle dump / load.",
@@ -131,7 +147,8 @@ _BUILTIN_RULES: tuple[_Rule, ...] = (
         # flagged too, as the mode is not seen: hence "io-open", renamed
         # from "io-open-write" (step 4, decision 9); _RULE_ALIASES keeps the
         # old name working in # cso-allow:.
-        pattern=r"\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?\"\"",
+        # The left boundary leaves gzip.open() and a path's .open() alone.
+        pattern=r"(?<![A-Za-z0-9_.])(?:io\.|builtins\.)?open\s*\([^)]*,\s*(?:mode\s*=\s*)?\"\"",
         message="Raw open(...) for IO.",
         suggest=(
             "Prefer dw_save / dw_use for canonical paths; raw open() is "
@@ -144,43 +161,57 @@ _BUILTIN_RULES: tuple[_Rule, ...] = (
         id="api-requests", family="api",
         pattern=r"(?<![A-Za-z0-9_.])requests\.(?:get|post|put|patch|delete|request)\s*\(",
         message="Direct HTTP call via requests.",
-        suggest="dw_api_fetch(api='http' | 'json_get' | ..., cache_key=...)",
+        suggest="dw_api_fetch(api='http' | 'json_get' | ..., fetch_key=...)",
     ),
     _Rule(
         id="api-httpx", family="api",
         pattern=r"(?<![A-Za-z0-9_.])httpx\.(?:get|post|put|patch|delete|Client|AsyncClient)\s*\(",
         message="Direct HTTP call via httpx.",
-        suggest="dw_api_fetch(api='http' | 'json_get' | ..., cache_key=...)",
+        suggest="dw_api_fetch(api='http' | 'json_get' | ..., fetch_key=...)",
     ),
     _Rule(
         id="api-urllib", family="api",
         pattern=r"(?<![A-Za-z0-9_.])urllib\.request\.urlopen\s*\(",
         message="Direct HTTP call via urllib.",
-        suggest="dw_api_fetch(api='http', cache_key=...)",
+        suggest="dw_api_fetch(api='http', fetch_key=...)",
     ),
     _Rule(
         id="api-sdmx", family="api",
         pattern=r"(?<![A-Za-z0-9_.])sdmx\.Client\s*\(",
         message="Direct sdmx.Client call.",
-        suggest="dw_api_fetch(api='sdmx', providerId=..., flowRef=..., key=..., cache_key=...)",
+        suggest="dw_api_fetch(api='sdmx', providerId=..., flowRef=..., key=..., fetch_key=...)",
     ),
     _Rule(
         id="api-wbgapi", family="api",
         pattern=r"(?<![A-Za-z0-9_.])wbgapi\.(?:data|series|economy)\.",
         message="Direct wbgapi call.",
-        suggest="dw_api_fetch(api='wb' | 'wb_indicators', indicator=..., cache_key=...)",
+        suggest="dw_api_fetch(api='wb', indicator=..., fetch_key=...)",
     ),
     _Rule(
         id="api-wbdata", family="api",
         pattern=r"(?<![A-Za-z0-9_.])wbdata\.(?:get_data|get_dataframe|get_series)\s*\(",
         message="Direct wbdata call.",
-        suggest="dw_api_fetch(api='wb', indicator=..., cache_key=...)",
+        suggest="dw_api_fetch(api='wb', indicator=..., fetch_key=...)",
     ),
     _Rule(
         id="api-urlretrieve", family="api",
         pattern=r"(?<![A-Za-z0-9_.])urllib\.request\.urlretrieve\s*\(",
         message="Direct file download bypasses the cache.",
-        suggest="dw_api_fetch(api='http', cache_key=...) and pass the cached bytes to your reader.",
+        suggest="dw_api_fetch(api='http', fetch_key=...) and pass the cached bytes to your reader.",
+    ),
+    _Rule(
+        id="api-mode", family="api",
+        # dw_mode = ..., state.dw_mode = ... and configure(dw_mode=...), on
+        # the raw line for the values; the start of the second form steps over
+        # whole string literals. "reviewer" and False only take away, so they
+        # are not flagged; nor is a profile (_exempt).
+        pattern=(r"(?:^\s*(?:[A-Za-z_][A-Za-z0-9_]*\.)*|"
+                 r"^(?:[^\"']|\"[^\"]*\"|'[^']*')*?(?<![A-Za-z0-9_])configure\s*\("
+                 r"(?:(?:[^\"']|\"[^\"]*\"|'[^']*')*?[\s,(])?)"
+                 r"(?:dw_mode\s*=(?!=|\s*[\"']reviewer[\"'])|dw_apis_allowed\s*=(?!=|\s*False\b))"),
+        message="A script sets the session's mode, or switches live API calls on.",
+        suggest="leave both to the profile, which reads user_config.yml.",
+        raw=True,
     ),
 )
 
@@ -232,6 +263,11 @@ def _as_rule(r) -> _Rule:
 _RULE_ALIASES = {"io-open-write": "io-open"}
 
 
+def _exempt(rule: _Rule, file: Path) -> bool:
+    """The profile is where the session's mode is set."""
+    return rule.id == "api-mode" and file.name.lower().startswith("profile")
+
+
 def _allowed_ids(line: str) -> set[str]:
     m = _ALLOW_RE.search(line)
     if not m:
@@ -263,6 +299,7 @@ def dw_test_scripts(
     Recursively scans a directory of ``.py`` scripts and flags any line
     that calls a raw file-IO or external-API function that
     :mod:`cso_toolkit.dw_io` / :mod:`cso_toolkit.dw_api` is meant to wrap.
+    Files and folders whose name starts with a dot are not read.
 
     Parameters
     ----------
@@ -288,7 +325,8 @@ def dw_test_scripts(
         audit.
     error_on_violation
         If ``True``, raise after reporting when any ``family="io"`` or
-        ``"api"`` violation is found (useful in CI).
+        ``"api"`` violation is found (useful in CI). The message counts
+        those only.
     verbose
         Print a formatted summary.
         ``None`` (default) follows the session's setting, which
@@ -342,7 +380,10 @@ def dw_test_scripts(
                 continue
             # Folders below `path` only: matching every part of the full
             # path skipped a whole project that sits under, say, env/.
-            if any(part in ignore_dirs for part in f.relative_to(p).parts[:-1]):
+            below = f.relative_to(p).parts
+            if any(part in ignore_dirs for part in below[:-1]):
+                continue
+            if any(part.startswith(".") for part in below):   # hidden, as in R and Stata
                 continue
             files.append(f)
     else:
@@ -360,11 +401,11 @@ def dw_test_scripts(
             continue
         for i, raw in enumerate(lines, start=1):
             no_str = _strip_strings(raw)
-            allow = _allowed_ids(raw)
+            allow = _allowed_ids(no_str)     # in the comment, not in a string
             no_comment = _COMMENT_RE.sub("", no_str)
             raw_no_comment = _COMMENT_RE.sub("", raw)
             for rule, regex in compiled:
-                if rule.id in allow:
+                if rule.id in allow or _exempt(rule, f):
                     continue
                 if regex.search(raw_no_comment if rule.raw else no_comment):
                     violations.append({
@@ -399,15 +440,16 @@ def dw_test_scripts(
             print("[OK] Clean.")
         print("-" * 72)
 
-    if error_on_violation and ((out["family"].isin(["io", "api"])).any()
-                                if len(out) > 0 else False):
-        offenders = sorted(out["file"].unique())[:5]
-        more = f" (and {len(set(out['file'])) - 5} more)" if len(set(out["file"])) > 5 else ""
+    failing = [v for v in violations if v["family"] in ("io", "api")]   # an advisory rule does not count
+    if error_on_violation and failing:
+        in_files = sorted({v["file"] for v in failing})
+        offenders = in_files[:5]
+        more = f" (and {len(in_files) - 5} more)" if len(in_files) > 5 else ""
         offending_list = "\n    ".join(offenders)
         raise RuntimeError(
             f"[cso_toolkit.dw_test_scripts] Contract audit failed: "
-            f"{len(out)} violation(s) across "
-            f"{out['file'].nunique()} file(s).\n"
+            f"{len(failing)} io/api violation(s) across "
+            f"{len(in_files)} file(s).\n"
             f"  Offending files{more}:\n    {offending_list}\n"
             "  Fix: replace raw IO / HTTP calls with their cso-toolkit "
             "equivalents (`dw_save` / `dw_use` / `dw_api_fetch`). For "

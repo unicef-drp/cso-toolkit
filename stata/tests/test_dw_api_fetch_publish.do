@@ -6,7 +6,7 @@
 *   dw_api_fetch: the sandbox cache before the canonical one, the reviewer
 *     refusal (a miss, and a refresh over a cache), a fetch of a CSV given
 *     as a local path (the network path is the same copy), its sidecar
-*     metadata, refresh replacing the cache, and the apis Stata leaves to R
+*     metadata, overwrite replacing the cache, and the apis Stata leaves to R
 *     and Python;
 *   dw_publish: r() and the payload's JSON;
 *   the URL freeze in dw_use: a frozen copy read in either mode, the frozen
@@ -57,84 +57,129 @@ global teamsRawDataCanonical "`d'/canon"
 *------------------------------------------------------------------
 mata: _t_put("`d'/canon/_apis/wb/pop.csv", "REF_AREA,value`nl'AAA,1`nl'BBB,2`nl'")
 global dw_mode "reviewer"
-dw_api_fetch wb, cachekey(pop)
+dw_api_fetch wb, fetchkey(pop)
 assert "`r(status)'" == "cache" & r(N) == 2 & `"`r(path)'"' == "`d'/canon/_apis/wb/pop.csv"
 * A sandbox cache: a producer reads it first; a reviewer's dw_use reads
 * the canonical copy first, as in R and Python.
 mata: _t_put("`d'/sandbox/_apis/wb/pop.csv", "REF_AREA,value`nl'AAA,9`nl'")
-dw_api_fetch wb, cachekey(pop)
+dw_api_fetch wb, fetchkey(pop)
 assert r(N) == 2 & `"`r(path)'"' == "`d'/canon/_apis/wb/pop.csv"
 global dw_mode "producer"
-dw_api_fetch wb, cachekey(pop)
+dw_api_fetch wb, fetchkey(pop)
 assert r(N) == 1 & value[1] == 9 & `"`r(path)'"' == "`d'/sandbox/_apis/wb/pop.csv"
-* ERR-01. dw_api_fetch: a reviewer's cache miss or refresh, dw_apis_allowed FALSE, no api and no teamsRawData stop
+* ERR-01. dw_api_fetch: a reviewer's cache miss or overwrite, dw_apis_allowed FALSE, no api and no teamsRawData stop
 global dw_mode "reviewer"
-_run "`lf'" dw_api_fetch wb, cachekey(absent)
+_run "`lf'" dw_api_fetch wb, fetchkey(absent)
 assert r(rc) == 459
 _log_has "`lf'" "[cso_toolkit.dw_api] Reviewer mode forbids live API calls."
 assert r(found) == "1"
-_log_has "`lf'" "Reason: cache missing at"
+_log_has "`lf'" "Reason: no frozen copy at"
 assert r(found) == "1"
-_run "`lf'" dw_api_fetch wb, cachekey(pop) refresh
+_run "`lf'" dw_api_fetch wb, fetchkey(pop) overwrite
 assert r(rc) == 459
-_log_has "`lf'" "Reason: refresh requested; the cache at"
+_log_has "`lf'" "[cso_toolkit.dw_api_fetch] A reviewer session does not replace a frozen fetch."
 assert r(found) == "1"
-* dw_apis_allowed FALSE refuses even a producer.
+* No mode and no dw_apis_allowed: the cache is there, and overwrite would need a producer.
+global dw_mode ""
+_run "`lf'" dw_api_fetch wb, fetchkey(pop) overwrite
+assert r(rc) == 459
+_log_has "`lf'" "Reason: overwrite requested; the frozen copy at"
+assert r(found) == "1"
+* ERR-01b. dw_api_fetch: cachekey() and refresh stop with 198 and give the new name
+_run "`lf'" dw_api_fetch wb, cachekey(pop)
+assert r(rc) == 198
+_log_has "`lf'" "[cso_toolkit.dw_api_fetch] The option cachekey() was renamed fetchkey() in v0.21.0."
+assert r(found) == "1"
+_run "`lf'" dw_api_fetch wb, fetchkey(pop) refresh
+assert r(rc) == 198
+_log_has "`lf'" "Fix: write overwrite in place of refresh."
+assert r(found) == "1"
+* dw_apis_allowed FALSE, or not set, refuses even a producer.
 global dw_mode "producer"
-global dw_apis_allowed "FALSE"
-_run "`lf'" dw_api_fetch wb, cachekey(absent)
-assert r(rc) == 459
-global dw_apis_allowed ""
+foreach v in "FALSE" "" {
+    global dw_apis_allowed "`v'"
+    _run "`lf'" dw_api_fetch wb, fetchkey(absent)
+    assert r(rc) == 459
+    _log_has "`lf'" "A session where dw_apis_allowed is not true forbids live API calls."
+    assert r(found) == "1"
+}
+* An unknown mode is not taken for a producer's.
+global dw_mode "producr"
+global dw_apis_allowed "true"
+_run "`lf'" dw_api_fetch wb, fetchkey(absent)
+assert r(rc) == 198
+_log_has "`lf'" "Unknown dw_mode"
+assert r(found) == "1"
+global dw_mode "producer"
 * No api: Stata's own "api required" (100).
-_run "`lf'" dw_api_fetch, cachekey(pop)
+_run "`lf'" dw_api_fetch, fetchkey(pop)
 assert r(rc) == 100
 global teamsRawData ""
-_run "`lf'" dw_api_fetch wb, cachekey(pop)
+_run "`lf'" dw_api_fetch wb, fetchkey(pop)
 assert r(rc) == 198
 _log_has "`lf'" "[cso_toolkit.dw_api] teamsRawData global is not set."
 assert r(found) == "1"
 global teamsRawData "`d'/sandbox"
 
 *------------------------------------------------------------------
-* DET-02. dw_api_fetch: a producer fetch, its sidecar, refresh
+* DET-02. dw_api_fetch: a producer fetch, its sidecar, overwrite
 *------------------------------------------------------------------
 mata: _t_put("`d'/src/rates.csv", "REF_AREA,rate`nl'AAA,0.5`nl'BBB,0.25`nl'")
-dw_api_fetch csv, cachekey(rates) url("`d'/src/rates.csv")
+dw_api_fetch csv, fetchkey(rates) url("`d'/src/rates.csv")
+assert "`r(warning_codes)'" == "FETCH_NOT_DEPOSITED" & "`r(note_codes)'" == "FETCH_NEW" & "`r(note1_level)'" == "note" & "`r(note1_fetched_with)'" == "Stata"
 assert "`r(status)'" == "fetched" & r(N) == 2 & `"`r(path)'"' == "`d'/sandbox/_apis/csv/rates.csv"
 confirm file "`d'/sandbox/_apis/csv/rates.csv"
-quietly _dw_json using "`d'/sandbox/_apis/csv/rates.csv.provenance.json", keys(metadata.api metadata.cache_key metadata.fetched_at metadata.refresh_flag metadata.fetch_args)
+quietly _dw_json using "`d'/sandbox/_apis/csv/rates.csv.provenance.json", keys(metadata.api metadata.fetch_key metadata.fetched_at metadata.refresh_flag metadata.fetch_args.url metadata.request.url metadata.request_sha256 metadata.elapsed_secs)
 assert "`r(v1)'" == "csv" & "`r(v2)'" == "rates" & "`r(v4)'" == "false"
-assert ustrregexm("`r(v3)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
-assert `"`r(v5)'"' == "url=`d'/src/rates.csv"
-* A second call is a cache hit; refresh fetches again and replaces it.
-dw_api_fetch csv, cachekey(rates) url("`d'/src/rates.csv")
+assert ustrregexm("`r(v3)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+assert "`r(t4)'" == "false" & "`r(t8)'" == "number"
+assert `"`r(v5)'"' == "`d'/src/rates.csv" & `"`r(v6)'"' == "`d'/src/rates.csv"
+* The hash of the request: one line, name, tab, value.
+local got "`r(v7)'"
+mata: _t_put("`d'/request.txt", "url" + char(9) + "`d'/src/rates.csv" + char(10))
+_dw_sha256 using "`d'/request.txt"
+assert "`r(sha256)'" == "`got'"
+* A second call is a cache hit; overwrite fetches again and replaces it.
+dw_api_fetch csv, fetchkey(rates) url("`d'/src/rates.csv")
 assert "`r(status)'" == "cache"
 mata: _t_put("`d'/src/rates.csv", "REF_AREA,rate`nl'AAA,0.75`nl'")
-dw_api_fetch csv, cachekey(rates) url("`d'/src/rates.csv") refresh
-assert "`r(status)'" == "fetched" & r(N) == 1
+dw_api_fetch csv, fetchkey(rates) url("`d'/src/rates.csv") overwrite
+assert "`r(status)'" == "fetched" & r(N) == 1 & "`r(note_codes)'" == "FETCH_REPLACED"
 quietly _dw_json using "`d'/sandbox/_apis/csv/rates.csv.provenance.json", keys(metadata.refresh_flag)
 assert "`r(v1)'" == "true"
-* The refreshed cache is in the sandbox (dw_api_cached reads the canonical
-* root only).
+* The replaced cache is in the sandbox.
 clear
 dw_use, filename(rates.csv) path("`d'/sandbox/_apis/csv")
 assert _N == 1 & rate[1] == 0.75
 * ERR-02. dw_api_fetch: an api left to R and Python, an unknown api and missing arguments stop with 198
-* The apis Stata leaves to R and Python; an unknown api; missing arguments.
-_run "`lf'" dw_api_fetch sdmx, cachekey(flow1)
+* The apis Stata leaves to R and Python; an unknown api; missing arguments;
+* a format only one language reads; the source removed in v0.21.0; an option
+* of another source.
+_run "`lf'" dw_api_fetch sdmx, fetchkey(flow1)
 assert r(rc) == 198
 _log_has "`lf'" "Stata fetches from csv and github_raw only; api sdmx is fetched with R or Python."
 assert r(found) == "1"
-_run "`lf'" dw_api_fetch nosuch, cachekey(x)
+_run "`lf'" dw_api_fetch nosuch, fetchkey(x)
 assert r(rc) == 198
 _log_has "`lf'" "[cso_toolkit.dw_api_fetch] Unsupported api 'nosuch'."
 assert r(found) == "1"
-_run "`lf'" dw_api_fetch csv, cachekey(x)
+_run "`lf'" dw_api_fetch csv, fetchkey(x)
 assert r(rc) == 198
-_run "`lf'" dw_api_fetch github_raw, cachekey(x) ownerrepo(unicef-drp/x)
+_run "`lf'" dw_api_fetch github_raw, fetchkey(x) ownerrepo(unicef-drp/x)
 assert r(rc) == 198
-_run "`lf'" dw_api_fetch csv, cachekey(x) url("`d'/src/rates.csv") ext(pkl)
+_run "`lf'" dw_api_fetch csv, fetchkey(x) url("`d'/src/rates.csv") ext(pkl)
 assert r(rc) == 198
+_log_has "`lf'" "only one language can read it"
+assert r(found) == "1"
+_run "`lf'" dw_api_fetch wb_indicators, fetchkey(x)
+assert r(rc) == 198
+_log_has "`lf'" "was removed in v0.21.0"
+assert r(found) == "1"
+_run "`lf'" dw_api_fetch csv, fetchkey(rates) url("`d'/src/rates.csv") ref(main)
+assert r(rc) == 198
+_log_has "`lf'" "ref() is not an argument of csv."
+assert r(found) == "1"
+global dw_apis_allowed ""
 global dw_mode ""
 
 *------------------------------------------------------------------

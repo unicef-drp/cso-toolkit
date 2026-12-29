@@ -105,7 +105,7 @@
 
   <rect x="296" y="168" width="300" height="40" rx="4" fill="#ffffff" stroke="#1f2a37" stroke-width="0.8"/>
   <text x="308" y="184" class="sans name">External APIs, cached</text>
-  <text x="308" y="199" class="mono sub">dw_api_fetch · dw_api_cached</text>
+  <text x="308" y="199" class="mono sub">dw_api_fetch · dw_api_inventory</text>
 
   <rect x="296" y="216" width="300" height="40" rx="4" fill="#ffffff" stroke="#1f2a37" stroke-width="0.8"/>
   <text x="308" y="232" class="sans name">Aggregation and groupings</text>

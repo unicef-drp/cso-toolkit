@@ -4,13 +4,19 @@
 \alias{dw_collaboration}
 \title{Resolve the collaboration model of the current project}
 \usage{
-dw_collaboration(root = NULL, refresh = FALSE, verbose = NULL, debug = NULL)
+dw_collaboration(
+  root = NULL,
+  reload = FALSE,
+  verbose = NULL,
+  debug = NULL,
+  refresh
+)
 }
 \arguments{
 \item{root}{Character or `NULL`. Folder to start the search from.
-Passing it (or `refresh = TRUE`) re-resolves and re-caches the model.}
+Passing it (or `reload = TRUE`) re-resolves and re-caches the model.}
 
-\item{refresh}{Logical. Ignore the cached value and read the file again.
+\item{reload}{Logical. Ignore the cached value and read the file again.
 Default `FALSE`.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
@@ -20,6 +26,8 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
+
+\item{refresh}{Renamed `reload` in v0.21.0; a call that uses it stops.}
 }
 \value{
 Character: `"single-producer"` or `"multi-producer"`.

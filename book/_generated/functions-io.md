@@ -3,7 +3,7 @@
 | Function | R | Python | Stata |
 |---|---|---|---|
 | `dw_save` | Yes | Yes | Yes; writes `.dta`, `.csv`, `.tsv`, `.csv.gz` and `.tsv.gz`. `.parquet` and `.rds` are a recorded format gap: Stata 17 cannot write them, so that step runs in R or Python (#334) |
-| `dw_use` | Yes | Yes | Yes; reads `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz` and `.xlsx`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334) |
+| `dw_use` | Yes | Yes | Yes; reads `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz`, `.xlsx` and `.xlsm`. `.parquet` and `.rds` are a recorded format gap: Stata 17 has no reader for them, so that step runs in R or Python (#334) |
 | `dw_compare` | Yes | Yes | Yes |
 | `dw_profile_diff` / `dw_compare(diagnose = TRUE)` | Yes | Yes | Yes: `dw_compare, diagnose` (or `dw_profile_diff` on the same files) returns the profile in `r(diag_*)`; Stata's `dw_compare` returns no frames |
 | `dw_log_output` | Yes | Planned (#462): after the DW-Production pilot | Planned (#462): after Python |
@@ -25,11 +25,13 @@
 | `dw_provenance_diff` | Yes | Yes | Yes: `dw_provenance_diff, previous() current()`, the same five statuses; `dw_save`'s `inputs()` records the input files and their SHA-256 |
 | `dw_collaboration` | Yes | Yes | Yes (`dw_collaboration.ado`, #168) |
 | `dw_set_collaboration` | Yes | Yes | Yes: `dw_set_collaboration multi-producer, root() members()`; results in `r()` |
+| `dw_current_user` | Yes | Yes | Yes: `dw_current_user`; the name is in `r(user)` |
 | `dw_save` multi-producer guards + lineage fields (`takeover`) | Yes | Yes | Yes (#168), without Python since #334: the OS hasher, clock and git through `shell`; where `shell` cannot run a multi-producer write stops unless `takeover`. No git timeout (`CSO_GIT_TIMEOUT` is R and Python only) |
 | `dw_root` | Yes | Yes | Yes |
 | `dw_resolve_path` | Yes | Yes | Yes |
 | `dw_is_canonical` | Yes | Yes | Yes |
 | `dw_mkdir` | Yes (folders under an existing parent, as Stata's) | Yes (folders under an existing parent, as Stata's) | Yes (`dw_mkdir.ado`: Stata's built-in cannot nest) |
+| `dw_warnings` | Yes | Yes | Yes: `dw_warnings`; each warning and note is in `r()` |
 | `dw_verbosity` | Yes (session verbose/debug switch) | Yes (session verbose/debug switch in `_state`; also sets the `cso_toolkit` logger's level) | Yes (session switches `$dw_verbose` and `$dw_debug`; the `dw_*` commands follow them) |
 | `dw_toolkit_version` | Yes | Yes | Yes |
 | `dw_default_unicef_allowlist` | Yes (remote-URL freeze allowlist) | Yes | Yes: `dw_default_unicef_allowlist, set` puts the patterns in `$dw_url_allowlist`, which `dw_use` checks before it reads a URL |

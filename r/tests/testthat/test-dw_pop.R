@@ -84,7 +84,7 @@ test_that("dw_pop reviewer-mode with empty cache raises the envelope", {
               dw_mode = "reviewer")
 
   err <- tryCatch(
-    dw_pop(cache_key = "never_cached_pop_key"),
+    dw_pop(fetch_key = "never_cached_pop_key"),
     error = identity
   )
   expect_s3_class(err, "error")
@@ -132,7 +132,10 @@ test_that("dw_pop sorts output by REF_AREA + TIME_PERIOD ascending", {
 pop_cache <- function(text, env = parent.frame()) {
   d <- local_tempdir(.frame = env)
   dir.create(file.path(d, "_apis", "wb"), recursive = TRUE)
-  writeBin(charToRaw(text), file.path(d, "_apis", "wb", "wb_population_sp_pop_totl.csv"))
+  f <- file.path(d, "_apis", "wb", "wb_population_sp_pop_totl.csv")
+  writeBin(charToRaw(text), f)
+  jsonlite::write_json(list(sha256 = digest::digest(file = f, algo = "sha256")),
+                       paste0(f, ".provenance.json"), auto_unbox = TRUE)
   local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = FALSE,
               .frame = env)
   d
@@ -174,14 +177,14 @@ test_that("an unexpected cache shape is refused with the envelope", {
   expect_match(conditionMessage(err), "Got columns: a, b", fixed = TRUE)
 })
 
-test_that("refresh, indicator and cache_key reach dw_api_fetch", {
+test_that("overwrite, indicator and fetch_key reach dw_api_fetch", {
   seen <- NULL
   local_mocked_bindings(dw_api_fetch = function(...) {
     seen <<- list(...)
     data.frame(iso3c = "BFA", date = 2023, SP.DYN.LE00.IN = 61, check.names = FALSE)
   })
-  out <- dw_pop(indicator = "SP.DYN.LE00.IN", refresh = TRUE, cache_key = "k", verbose = FALSE)
-  expect_identical(seen[c("api", "cache_key", "refresh", "indicator")],
-                   list(api = "wb", cache_key = "k", refresh = TRUE, indicator = "SP.DYN.LE00.IN"))
+  out <- dw_pop(indicator = "SP.DYN.LE00.IN", overwrite = TRUE, fetch_key = "k", verbose = FALSE)
+  expect_identical(seen[c("api", "fetch_key", "overwrite", "indicator")],
+                   list(api = "wb", fetch_key = "k", overwrite = TRUE, indicator = "SP.DYN.LE00.IN"))
   expect_identical(out$OBS_VALUE, 61)
 })

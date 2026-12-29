@@ -6,6 +6,7 @@
 \usage{
 dw_use(
   path = NULL,
+  ...,
   name = NULL,
   sector = NULL,
   kind = c("wrk", "raw", "meta"),
@@ -17,12 +18,23 @@ dw_use(
   stage = NULL,
   overwrite = FALSE,
   verbose = NULL,
-  debug = NULL,
-  ...
+  debug = NULL
 )
 }
 \arguments{
 \item{path}{Character. Literal input path. Mutually exclusive with `name`.}
+
+\item{...}{Format-specific arguments passed through to the underlying
+reader, for example `na = "N/A"` for an `.xlsx`. Name them in full: only
+`path` is read by position, and an argument with no name after it stops.
+For `.csv`, `.tsv` and `.txt` the reader is `data.table::fread()`; a
+blank cell (`,,` or `,"",`) and a cell of whitespace only (spaces, tabs,
+a no-break space or any other Unicode space, quoted or not) read as
+`NA`, as in Python and Stata, and a number column with such a cell stays
+a number column (#320). Pass `na.strings` to choose the missing strings
+yourself: `na.strings = NULL` keeps a blank as `""`. In an `.xlsx` or
+`.xlsm` the rule is the same, and a cell that is exactly `NA` is missing
+too (#605); pass `na = ""` to keep it as text.}
 
 \item{name}{Character. File basename, resolved via [dw_resolve_path()].}
 
@@ -31,17 +43,17 @@ dw_use(
 \item{kind}{Character. One of `"wrk"`, `"raw"`, `"meta"`. Default `"wrk"`.}
 
 \item{cols}{Character vector. Optional column subset (for `.csv`, `.tsv`,
-`.xlsx`, `.dta`, `.parquet`).}
+`.xlsx`, `.xlsm`, `.dta`, `.parquet`).}
 
 \item{cols_lenient}{Logical. Default `FALSE`. When `TRUE` and `cols` is a
 non-NULL character vector, dw_use introspects the file schema cheaply
-(parquet metadata, dta header, csv / tsv / xlsx zero-row read) and
+(parquet metadata, dta header, csv / tsv / xlsx / xlsm zero-row read) and
 intersects `cols` with the file's actual columns before the data read.
 Use this to replicate the `dplyr::any_of()` "only-if-present" intent
 without calling `any_of()` outside a tidyselect context (which errors
 fatally in tidyselect >= 1.2.0). When the intersection is empty, dw_use
 falls back to reading all columns and emits a warning. Supported
-formats: `csv`, `tsv`, `txt`, `xlsx`, `dta`, `parquet`.}
+formats: `csv`, `tsv`, `txt`, `xlsx`, `xlsm`, `dta`, `parquet`.}
 
 \item{as}{Character. Return type: `"tibble"` (default), `"data.frame"`,
 or `"data.table"`.}
@@ -79,14 +91,6 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
-
-\item{...}{Format-specific arguments passed through to the underlying
-reader. For `.csv`, `.tsv` and `.txt` that is `data.table::fread()`; a
-blank cell (`,,` or `,"",`) and a cell of whitespace only (spaces, tabs,
-a no-break space or any other Unicode space, quoted or not) read as
-`NA`, as in Python and Stata, and a number column with such a cell stays
-a number column (#320). Pass `na.strings` to choose the missing strings
-yourself: `na.strings = NULL` keeps a blank as `""`.}
 }
 \value{
 The loaded object. Tabular formats are coerced to the requested
@@ -142,6 +146,7 @@ the underlying integrity check.
 Other io: 
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
+\code{\link{dw_current_user}()},
 \code{\link{dw_default_unicef_allowlist}()},
 \code{\link{dw_download_files}()},
 \code{\link{dw_download_raw}()},
@@ -162,6 +167,7 @@ Other io:
 \code{\link{dw_stage}()},
 \code{\link{dw_toolkit_version}()},
 \code{\link{dw_verbosity}()},
-\code{\link{dw_verify_z}()}
+\code{\link{dw_verify_z}()},
+\code{\link{dw_warnings}()}
 }
 \concept{io}

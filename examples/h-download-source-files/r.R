@@ -60,7 +60,7 @@ stopped <- tryCatch({
 }, error = function(e) grepl("is different from the file already in", conditionMessage(e)))
 kept <- unname(tools::md5sum(file.path(teamsRawData, "census/2024/population.csv.gz"))) ==
   unname(tools::md5sum(file.path(fixtures, "download", "population.csv.gz")))
-again <- dw_download_files(edition, sector = "census", vintage = "2024", replace = "population")
+again <- dw_download_files(edition, sector = "census", vintage = "2024", overwrite = "population")
 record <- dw_provenance_read(file.path(teamsRawData, "census/2024/population.csv.gz"))
 last <- utils::tail(record$metadata$downloads, 1)
 

@@ -8,6 +8,7 @@ dw_log_compare(
   current,
   reference,
   by,
+  ...,
   numeric_value_cols = NULL,
   value_cols = NULL,
   tol = 1e-05,
@@ -21,6 +22,7 @@ dw_log_compare(
   group_col = NULL,
   level_names = c("units", "aggregates"),
   max_lines = 1000L,
+  refresh = TRUE,
   verbose = NULL,
   debug = NULL
 )
@@ -33,6 +35,10 @@ frame.}
 a data frame.}
 
 \item{by}{Character. The columns that identify a row in both files.}
+
+\item{...}{Nothing is passed on. An argument after \code{by} is read only when
+it is named in full; one with no name, or with a name the function does
+not have, stops.}
 
 \item{numeric_value_cols}{Character or \code{NULL}. The value columns to compare
 as numbers, within \code{tol}. List every numeric value column: the others are
@@ -58,7 +64,9 @@ in both files. Default \code{"INDICATOR"}. Used only with \code{indicators}.}
 the comparison (\code{\link[=dw_compare]{dw_compare()}}'s \code{report = TRUE}): \verb{<label>_compare.md},
 with the rows that differ in CSV files beside it. It is written whether
 or not the files differ, so the folder never holds the report of an
-earlier run. \code{NULL}, the default, writes nothing.}
+earlier run, unless \code{refresh} is \code{FALSE}. The report names who produced
+the reference and, in a reviewer's session, who reviewed it. \code{NULL},
+the default, writes nothing.}
 
 \item{unit_col, group_col, level_names, max_lines}{With \code{report_to}, passed
 to \code{\link[=dw_compare]{dw_compare()}}: the key column that names the unit of a row (such as
@@ -74,6 +82,10 @@ aggregates).}
 place of \code{base_units}: the units whose code it matches, in either file,
 are the base units. \code{"^[A-Z]{3}$"} takes every code of three capital
 letters. Give one of the two, not both.}
+
+\item{refresh}{Logical. With \code{report_to}, \code{TRUE}, the default, writes the
+report again; \code{FALSE} keeps a report that is there, and the files beside
+it, and says so.}
 
 \item{verbose}{Logical or \code{NULL}. Show high-level progress and result
 messages. \code{NULL} (default) inherits \code{getOption("dw.verbose", TRUE)};
@@ -200,6 +212,7 @@ which finds where the differences are; \code{\link[=dw_log_output]{dw_log_output
 Other io:
 \code{\link[=dw_check_deposit]{dw_check_deposit()}},
 \code{\link[=dw_compare]{dw_compare()}},
+\code{\link[=dw_current_user]{dw_current_user()}},
 \code{\link[=dw_default_unicef_allowlist]{dw_default_unicef_allowlist()}},
 \code{\link[=dw_fetch_inputs]{dw_fetch_inputs()}},
 \code{\link[=dw_is_canonical]{dw_is_canonical()}},
@@ -218,6 +231,7 @@ Other io:
 \code{\link[=dw_toolkit_version]{dw_toolkit_version()}},
 \code{\link[=dw_use]{dw_use()}},
 \code{\link[=dw_verbosity]{dw_verbosity()}},
-\code{\link[=dw_verify_z]{dw_verify_z()}}
+\code{\link[=dw_verify_z]{dw_verify_z()}},
+\code{\link[=dw_warnings]{dw_warnings()}}
 }
 \concept{io}

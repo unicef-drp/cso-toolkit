@@ -263,13 +263,13 @@ def main() -> int:
                    for m in w), f"expected sidecar-failure warning, got {[str(m.message) for m in w]}"
         print("[dw_io] B3: provenance failure warns; primary file preserved OK")
 
-    # --- B4 regression: dw_api default extension for http/github_raw is pkl
-    from cso_toolkit.dw_api import _dw_api_default_ext as _ext
-    assert _ext("http") == "pkl"
-    assert _ext("github_raw") == "pkl"
-    assert _ext("wb_indicators") == "pkl"
-    assert _ext("uis") == "csv"
-    print("[dw_api] B4: http/github_raw default to pkl, others stay csv OK")
+    # --- a frozen fetch is a table (.csv) or the text that was sent (#307)
+    from cso_toolkit.dw_api import _fetch_exts as _ext
+    assert _ext("http", {}) == ("txt",)
+    assert _ext("json_get", {}) == ("json",)
+    assert _ext("github_raw", {"path": "a/b.tsv"}) == ("tsv",)
+    assert _ext("uis", {}) == ("csv",)
+    print("[dw_api] frozen fetches: open formats OK")
 
     # --- B1 regression: remote-URL freeze guards
     # No allowlist set => any URL refused
@@ -547,7 +547,7 @@ def main() -> int:
             dw_collaboration_model=None, dw_project_file=None,
             dw_session_start=None, rootFolder=tdir,
         )
-        assert cso_toolkit.dw_collaboration(refresh=True) == "single-producer"
+        assert cso_toolkit.dw_collaboration(reload=True) == "single-producer"
         out = root / "x.csv"
         cso_toolkit.dw_save(pd.DataFrame({"a": [1]}), path=str(out), overwrite=True)
         single = json.loads(Path(f"{out}.provenance.json").read_text(encoding="utf-8"))

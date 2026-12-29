@@ -101,14 +101,28 @@ def find_stata() -> str | None:
     return None
 
 
+# The first line of each do-file certify writes (see _run_on_hidden_desktop).
+# Where it cannot run (no CSO_CERT_CONSOLE, a Stata without Python), Stata goes
+# on as before, and each -shell- opens its own console.
+SHARE_CONSOLE = ('capture python: import ctypes, os; '
+                 'ctypes.windll.kernel32.AttachConsole(int(os.environ["CSO_CERT_CONSOLE"]))\n')
+
+
 def _run_on_hidden_desktop(cmd: list, cwd: Path, env: dict, fh, timeout: int):
     """Windows only: run cmd on a new, invisible desktop, at below-normal priority.
 
     Batch Stata opens a window, and each -shell- it runs (the hasher, the
     clock, git) flashes a console window; on their own desktop none of them
     reaches the user's screen or takes the focus. Child processes inherit the
-    desktop. Returns the exit code, 124 on timeout, or None when the desktop
-    or the process cannot be created (the caller then runs cmd as before).
+    desktop. Where Windows Terminal is the default terminal, Windows hands it
+    the console of each -shell-; a full run opens over a thousand, until
+    Terminal stops answering and the next -shell- waits for it for ever. So a
+    small process with a console and no window runs beside cmd, its id in
+    CSO_CERT_CONSOLE, and the do-files attach Stata to it (SHARE_CONSOLE): no
+    -shell- then opens a console. Both run in a job object, which ends whatever
+    is left when cmd ends, or when this process is itself stopped. Returns the
+    exit code, 124 on timeout, or None when the desktop or the process cannot
+    be created (the caller then runs cmd as before).
     """
     import ctypes
     import msvcrt
@@ -145,12 +159,23 @@ def _run_on_hidden_desktop(cmd: list, cwd: Path, env: dict, fh, timeout: int):
     k32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
     k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
     k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    k32.CreateJobObjectW.restype = wintypes.HANDLE
+    k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    k32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    k32.ResumeThread.argtypes = [wintypes.HANDLE]
 
     name = f"cso_certify_{os.getpid()}"
     hdesk = u32.CreateDesktopW(name, None, None, 0, 0x10000000, None)  # GENERIC_ALL
     if not hdesk:
         return None
+    console = None
     try:
+        console = subprocess.Popen([sys.executable, "-c", f"import time; time.sleep({timeout + 60})"],
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, creationflags=0x08000000)  # CREATE_NO_WINDOW
+        env = dict(env, CSO_CERT_CONSOLE=str(console.pid))
         out = msvcrt.get_osfhandle(fh.fileno())
         os.set_handle_inheritable(out, True)
         si = STARTUPINFOW()
@@ -162,10 +187,23 @@ def _run_on_hidden_desktop(cmd: list, cwd: Path, env: dict, fh, timeout: int):
         block = "".join(f"{k}={v}\0" for k, v in sorted(env.items(), key=lambda kv: kv[0].upper())) + "\0"
         envbuf = ctypes.create_unicode_buffer(block, len(block))
         line = ctypes.create_unicode_buffer(subprocess.list2cmdline([str(c) for c in cmd]))
-        flags = 0x00004000 | 0x00000400  # BELOW_NORMAL_PRIORITY_CLASS | CREATE_UNICODE_ENVIRONMENT
+        # BELOW_NORMAL_PRIORITY_CLASS | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED:
+        # suspended, so that it starts nothing before it is in the job.
+        flags = 0x00004000 | 0x00000400 | 0x00000004
         if not k32.CreateProcessW(None, line, None, None, True, flags, envbuf, str(cwd),
                                   ctypes.byref(si), ctypes.byref(pi)):
             return None
+        job = k32.CreateJobObjectW(None, None)
+        if job:
+            # JOBOBJECT_EXTENDED_LIMIT_INFORMATION (9), its LimitFlags at byte
+            # 16: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE. Windows closes the handle
+            # when this process ends, however it ends.
+            limits = ctypes.create_string_buffer(144 if ctypes.sizeof(ctypes.c_void_p) == 8 else 112)
+            limits[16:20] = (0x2000).to_bytes(4, "little")
+            k32.SetInformationJobObject(job, 9, limits, len(limits))
+            k32.AssignProcessToJobObject(job, int(console._handle))
+            k32.AssignProcessToJobObject(job, pi.hProcess)
+        k32.ResumeThread(pi.hThread)
         try:
             if k32.WaitForSingleObject(pi.hProcess, timeout * 1000) != 0:  # not WAIT_OBJECT_0
                 k32.TerminateProcess(pi.hProcess, 124)
@@ -175,9 +213,14 @@ def _run_on_hidden_desktop(cmd: list, cwd: Path, env: dict, fh, timeout: int):
             k32.GetExitCodeProcess(pi.hProcess, ctypes.byref(code))
             return int(code.value)
         finally:
+            if job:
+                k32.TerminateJobObject(job, 0)
+                k32.CloseHandle(job)
             k32.CloseHandle(pi.hProcess)
             k32.CloseHandle(pi.hThread)
     finally:
+        if console:
+            console.kill()
         u32.CloseDesktop(hdesk)
 
 
@@ -206,6 +249,7 @@ def run_drivers(repo: Path, cases: list, out: Path, langs: list) -> dict:
     fix = repo / "conformance" / "fixtures"
     drv = repo / "conformance" / "drivers"
     env = dict(os.environ, CERT_REPO=str(repo), PYTHONUTF8="1")
+    env.pop("CSO_USER_ID", None)      # the drivers' files record their own user (#261)
     status = {}
     for lang in langs:
         d = out / lang
@@ -231,7 +275,7 @@ def run_drivers(repo: Path, cases: list, out: Path, langs: list) -> dict:
                 status[lang] = "Stata not found (set STATA_EXE)"
                 continue
             do = d / "_run.do"
-            do.write_text("\n".join([
+            do.write_text(SHARE_CONSOLE + "\n".join([
                 f'global CERT_CASES "{" ".join(ids)}"',
                 f'global CERT_FIX "{fix.as_posix()}"',
                 f'global CERT_OUT "{d.as_posix()}"',
@@ -240,7 +284,7 @@ def run_drivers(repo: Path, cases: list, out: Path, langs: list) -> dict:
             flag = "/e" if os.name == "nt" else "-b"
             # The user the R and Python drivers set per case (USERNAME, USER):
             # Stata reads its environment once, at startup, so it is set here.
-            senv = dict(env, USERNAME="certify", USER="certify")
+            senv = dict(env, USERNAME="certify", USER="certify", STATATMP=stata_tmp(out))
             rc = run([st, flag, "do", str(do)], d, senv, out / "stata.console.log", quiet=True)
             if (d / "_run.log").exists():
                 shutil.copyfile(d / "_run.log", out / "stata.log")
@@ -317,6 +361,18 @@ def lint_suites(repo: Path) -> list:
     return errs
 
 
+def stata_tmp(out: Path) -> str:
+    """This run's own folder for Stata's temporary files (STATATMP).
+
+    Stata names a -tempfile- after its process number, and a session that is
+    stopped leaves its files behind. In the user's shared Temp folder a later
+    Stata with the same number then stops with r(602), file already exists.
+    """
+    d = out / "st"
+    d.mkdir(parents=True, exist_ok=True)
+    return str(d)
+
+
 def suite_env(stata: str) -> dict:
     """The suites' environment. STATA_EXE: a suite that starts a child Stata
     uses this one; CERT_SUITE: a skip for want of Stata is then a failure
@@ -328,13 +384,14 @@ def run_suites(repo: Path, out: Path, stata: str, env: dict) -> None:
     """Run every suite in its own batch Stata; each leaves <out>/stata_suites/<name>.result."""
     d = out / "stata_suites"
     d.mkdir(parents=True, exist_ok=True)
+    env = dict(env, STATATMP=stata_tmp(out))
     flag = "/e" if os.name == "nt" else "-b"
     for suite in stata_suites(repo):
         result = d / f"{suite.stem}.result"
         if result.exists():
             result.unlink()
         wrap = d / f"{suite.stem}.do"
-        wrap.write_text(suite_wrapper(repo, suite, result), encoding="utf-8")
+        wrap.write_text(SHARE_CONSOLE + suite_wrapper(repo, suite, result), encoding="utf-8")
         print(f"[certify] Stata suite {suite.name} ...", flush=True)
         run([stata, flag, "do", str(wrap)], d, env, d / f"{suite.stem}.console.log",
             timeout=SUITE_TIMEOUT, quiet=True)

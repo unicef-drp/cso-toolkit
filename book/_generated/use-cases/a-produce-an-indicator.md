@@ -7,7 +7,7 @@
 ```{.r filename="examples/a-produce-an-indicator/r.R"}
 # Use case A: produce an indicator file.
 #
-# A producer reads a cached API download and an earlier input, checks the
+# A producer reads a frozen API download and an earlier input, checks the
 # keys, joins them, saves the result to the canonical working-data folder
 # (which writes the provenance sidecar and copies the file to Z:), compares
 # it with the previous vintage and checks the Z: copy.
@@ -44,14 +44,15 @@ if (.Platform$OS.type == "windows") {
 stopifnot(dw_root("wrk") == teamsWrkData)
 out_path <- dw_resolve_path(name = "dw_xx_example.csv", sector = "xx", kind = "wrk")
 
-# 3. The inputs: an API download already in the cache (dw_api_fetch() put
+# 3. The inputs: an API download already frozen (dw_api_fetch() put
 #    it there, with its Z: copy), and a country list
 for (side in c(teamsFolder, dwZDrive)) {
   dw_mkdir(side, "raw/_apis/wb")
   file.copy(file.path(fixtures, "compare_current.csv"),
             file.path(side, "raw", "_apis", "wb", "wb_example.csv"))
 }
-obs <- dw_api_cached("wb", cache_key = "wb_example")
+obs <- suppressWarnings(dw_api_fetch("wb", fetch_key = "wb_example"))
+coded <- dw_warnings()$code   # this copy was put there by hand: it has no record
 names_tbl <- read.csv(file.path(fixtures, "merge_right.csv"))
 
 # 4. Check the keys, then join (one name per country)
@@ -74,12 +75,12 @@ z <- dw_verify_z(saved, compare = "sha256")
 
 result <- data.frame(
   step = c("saved_where_resolved", "canonical", "rows_saved", "sidecar",
-           "added", "removed", "changed", "z_status"),
+           "added", "removed", "changed", "z_status", "coded_warnings"),
   value = c(tolower(normalizePath(saved) == normalizePath(out_path)),
             tolower(dw_is_canonical(saved)), nrow(joined),
             tolower(file.exists(paste0(saved, ".provenance.json"))),
             cmp$summary$added, cmp$summary$removed, cmp$summary$changed,
-            z$status))
+            z$status, paste(coded, collapse = ",")))
 print(result)
 if (nzchar(Sys.getenv("CSO_EXAMPLE_RESULT"))) {
   write.csv(result, Sys.getenv("CSO_EXAMPLE_RESULT"), row.names = FALSE)
@@ -91,7 +92,7 @@ if (nzchar(Sys.getenv("CSO_EXAMPLE_RESULT"))) {
 ```{.python filename="examples/a-produce-an-indicator/python.py"}
 """Use case A: produce an indicator file.
 
-A producer reads a cached API download and an earlier input, checks the
+A producer reads a frozen API download and an earlier input, checks the
 keys, joins them, saves the result to the canonical working-data folder
 (which writes the provenance sidecar and copies the file to Z:), compares
 it with the previous vintage and checks the Z: copy.
@@ -107,13 +108,14 @@ import os
 import shutil
 import sys
 import tempfile
+import warnings
 from pathlib import Path
 
 import pandas as pd
 
-from cso_toolkit import (_state, dw_api_cached, dw_compare, dw_is_canonical, dw_isid,
+from cso_toolkit import (_state, dw_api_fetch, dw_compare, dw_is_canonical, dw_isid,
                          dw_map_drive, dw_merge, dw_mkdir, dw_resolve_path, dw_root, dw_save,
-                         dw_use, dw_verbosity, dw_verify_z)
+                         dw_use, dw_verbosity, dw_verify_z, dw_warnings)
 
 fixtures = Path(os.environ.get("CSO_FIXTURES", "conformance/fixtures"))
 
@@ -137,13 +139,16 @@ if sys.platform == "win32":
 assert Path(dw_root("wrk")) == teams / "wrk"
 out_path = dw_resolve_path(name="dw_xx_example.csv", sector="xx", kind="wrk")
 
-# 3. The inputs: an API download already in the cache (dw_api_fetch() put
+# 3. The inputs: an API download already frozen (dw_api_fetch() put
 #    it there, with its Z: copy), and a country list
 for side in (teams, z_drive):
     side.mkdir()
     dw_mkdir(side, "raw/_apis/wb")
     shutil.copy(fixtures / "compare_current.csv", side / "raw" / "_apis" / "wb" / "wb_example.csv")
-obs = dw_api_cached("wb", cache_key="wb_example")
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore")
+    obs = dw_api_fetch("wb", fetch_key="wb_example")
+coded = dw_warnings()["code"]  # this copy was put there by hand: it has no record
 names_tbl = pd.read_csv(fixtures / "merge_right.csv")
 
 # 4. Check the keys, then join (one name per country)
@@ -167,11 +172,12 @@ z = dw_verify_z(saved, compare="sha256")
 summary = cmp["summary"].iloc[0]
 result = pd.DataFrame({
     "step": ["saved_where_resolved", "canonical", "rows_saved", "sidecar",
-             "added", "removed", "changed", "z_status"],
+             "added", "removed", "changed", "z_status", "coded_warnings"],
     "value": [str(Path(saved).resolve() == Path(out_path).resolve()).lower(),
               str(dw_is_canonical(saved)).lower(), len(joined),
               str(Path(saved + ".provenance.json").exists()).lower(),
-              summary["added"], summary["removed"], summary["changed"], z["status"]]})
+              summary["added"], summary["removed"], summary["changed"], z["status"],
+              ",".join(coded)]})
 print(result.to_string(index=False))
 if os.environ.get("CSO_EXAMPLE_RESULT"):
     result.to_csv(os.environ["CSO_EXAMPLE_RESULT"], index=False)
@@ -185,8 +191,7 @@ if os.environ.get("CSO_EXAMPLE_RESULT"):
 * A producer reads an API download and a country list, checks the keys,
 * joins them, saves the result to the canonical working-data folder (which
 * writes the provenance sidecar) and compares it with the previous vintage.
-* In this twin the download is read with -import delimited- and the join is
-* -merge-, Stata's own commands; the keys are checked with -dw_isid-, as in
+* In this twin the join is -merge-, Stata's own command; the keys are checked with -dw_isid-, as in
 * R and Python (-isid- refuses a missing key, #512); it saves with -dw_save-
 * and compares with -dw_compare-. It makes no Z: copy.
 *
@@ -236,7 +241,9 @@ dw_mkdir, parent("$teamsFolder") newfolders("wrk/xx")
 import delimited using "`fixtures'/merge_right.csv", varnames(1) case(preserve) stringcols(_all) clear
 tempfile names
 save `names'
-import delimited using "`fixtures'/compare_current.csv", varnames(1) case(preserve) clear
+copy "`fixtures'/compare_current.csv" "$teamsRawData/_apis/wb/wb_example.csv"
+dw_api_fetch wb, fetchkey(wb_example)
+local coded_warnings "`r(warning_codes)'"    // copied by hand: it has no record
 
 * 3. Check the keys, then join (one name per country)
 dw_isid REF_AREA TIME_PERIOD, where("API download")
@@ -270,7 +277,7 @@ if "`out'" != "" {
     tempname fh
     file open `fh' using "`out'", write text replace
     file write `fh' `""step","value""' _n
-    foreach s in rows_saved sidecar added removed changed {
+    foreach s in rows_saved sidecar added removed changed coded_warnings {
         file write `fh' `""`s'","``s''""' _n
     }
     file close `fh'
@@ -289,5 +296,6 @@ if "`out'" != "" {
 | `removed` | 1 | yes |
 | `changed` | 1 | yes |
 | `z_status` | match_sha256 | |
+| `coded_warnings` | FETCH_NO_RECORD | yes |
 
 The result every version gives, from `examples/a-produce-an-indicator/expected.csv`; the Stata version reports the steps marked.

@@ -15,6 +15,7 @@
     {"name": "dw_review_profile", "replacement": "dw_profile_review", "removed_in": "0.20.0", "languages": ["r", "python"]},
     {"name": "dw_read_provenance", "replacement": "dw_provenance_read", "removed_in": "0.20.0", "languages": ["r", "python"]},
     {"name": "dw_diff_profile", "replacement": "dw_profile_diff", "removed_in": "0.20.0", "languages": ["r", "python"]},
-    {"name": "dw_regions", "replacement": "dw_aggregate_groupings", "removed_in": "0.20.0", "languages": ["r"], "note": "pass groupings where you passed taxonomy"}
+    {"name": "dw_regions", "replacement": "dw_aggregate_groupings", "removed_in": "0.20.0", "languages": ["r"], "note": "pass groupings where you passed taxonomy"},
+    {"name": "dw_api_cached", "replacement": "dw_api_fetch", "removed_in": "0.21.0", "languages": ["r", "python", "stata"], "note": "another function: same api and key; in a reviewer session it never calls the API"}
   ]
 }

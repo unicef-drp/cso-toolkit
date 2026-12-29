@@ -6,6 +6,11 @@ Vendored cso-toolkit helpers: pinned copies of files from
 exact helper code it ran with and a reviewer can re-run it offline (The CSO
 Handbook, chapter "Vendoring and updates").
 
+One folder per language, each with its own manifest: the R helpers are in
+`R/`; a project that also runs Python or Stata adds `python/` or `stata/`
+beside it, at the same release, and names the folder in `TOOLKIT_DIR` at the
+top of `tools/check.R`. (In a flat layout, the files are in this folder.)
+
 - **`.toolkit_manifest.yml`** records the toolkit release (`pulled_version`)
   and the files copied (`vendored:`). `tools/check.R` (check `vintage`)
   confirms every listed file is here, and `cso_toolkit_check()` warns when

@@ -68,11 +68,7 @@ program define   dw_set_collaboration, rclass
     }
     local file `"`root'/cso_project.yml"'
 
-    local me : env USERNAME
-    foreach v in LOGNAME USER LNAME {
-        if `"`me'"' == "" local me : env `v'
-    }
-    if `"`me'"' == "" local me `"`c(username)'"'
+    _dw_current_user me
     quietly _dw_utc
     local now "`r(now)'"
 

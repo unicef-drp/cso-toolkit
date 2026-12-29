@@ -41,12 +41,16 @@
 *!       sets $dw_records_dir, an entry in <dw_records_dir>/<folder>/review.yml
 *!       that names the producer and the reviewer. -noreview- skips the check.
 *!       Returns r(review) and r(review_file)
+*! v1.12: -force-: replacing a producer's deposit needs a yes at the prompt,
+*!       or -force- in a script, as in R and Python (#614). -overwrite- alone
+*!       replaced it before
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
 * Behaviour:
 *   1. Validate that the target directory exists.
-*   2. Refuse to replace an existing file unless overwrite applies (below).
+*   2. Refuse to replace an existing file unless overwrite applies (below);
+*      a producer's deposit also needs a yes at the prompt, or -force-.
 *   3. Enforce row uniqueness on `idvars()` via `dw_isid`, as R and Python
 *      do: one missing key is accepted, two are duplicates (#512).
 *   4. `compress` the dataset (.dta only).
@@ -113,6 +117,7 @@ program define   dw_save, rclass
     local 0 `"`zero'"'
     syntax , FILEname(string) Path(string) IDvars(string) ///
         [ METAdata(string asis)              ///
+          METAFile(string)                   ///
           INPuts(string asis)                ///
           TItle(string asis)                 ///
           PROducer(string asis)              ///
@@ -124,6 +129,7 @@ program define   dw_save, rclass
           NOSidecar                          ///
           TAKEover                           ///
           OVERwrite                          ///
+          FORCE                              ///
           noREView ]
     local ow_yes = ("`overwrite'" == "overwrite")
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
@@ -289,11 +295,7 @@ program define   dw_save, rclass
     * file cannot be hashed, or the UTC clock cannot be read, a
     * multi-producer write stops: it cannot be guarded.
     *----------------------------------------------------------
-    local me : env USERNAME
-    foreach v in LOGNAME USER LNAME {
-        if `"`me'"' == "" local me : env `v'
-    }
-    if `"`me'"' == "" local me `"`c(username)'"'
+    _dw_current_user me
     quietly _dw_shell, probe
     local sh = r(ok)
     quietly dw_collaboration
@@ -379,6 +381,31 @@ program define   dw_save, rclass
         }
     }
 
+    * 4c. Replacing a producer's deposit needs a yes at the prompt, or -force-
+    * (R's rule, in the three languages since v0.21.0; #614). Batch Stata, and
+    * Stata run by another program, cannot be asked, so they stop.
+    capture confirm file `"`fullpath'"'
+    if !_rc & "$dw_mode" == "producer" & "`force'" == "" {
+        if c(mode) != "batch" & "`c(console)'" == "" {
+            noi di as text `"{phang}[cso_toolkit.dw_save] About to OVERWRITE an existing deposit: `fullpath'{p_end}"'
+            global DW_SAVE_ANSWER ""
+            noi di as text "    Overwrite? [y/N]: " _request(DW_SAVE_ANSWER)
+            local answer = lower(strtrim(`"$DW_SAVE_ANSWER"'))
+            global DW_SAVE_ANSWER ""
+            if !inlist(`"`answer'"', "y", "yes") {
+                noi di as error "{phang}[cso_toolkit.dw_save] Overwrite declined at the prompt; nothing written.{p_end}"
+                noi di as error "{phang}  Fix: run it again and answer y to overwrite, or write to a different filename() or path().{p_end}"
+                error 602
+            }
+        }
+        else {
+            noi di as error `"{phang}[cso_toolkit.dw_save] Refusing to overwrite an existing producer deposit non-interactively: `fullpath'.{p_end}"'
+            noi di as error "{phang}  Why: -overwrite- alone replaces a deposit only after a yes at the prompt.{p_end}"
+            noi di as error "{phang}  Fix: pass -force- to replace it on purpose in a script, or run it in an interactive session.{p_end}"
+            error 602
+        }
+    }
+
     *----------------------------------------------------------
     * 5. Compress (unless suppressed)
     *----------------------------------------------------------
@@ -403,12 +430,22 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     * 7. Save
     *----------------------------------------------------------
-    if "`fmt'" == "dta" quietly save `"`fullpath'"', replace
+    * The record goes first, then the file takes its final name (#607): the
+    * file is written to a temporary one, hashed there, and copied over the
+    * final one once the record is in place. Cut short, the save leaves a
+    * record that does not match the file, which every check reports, and never
+    * a file without a record. Without a record there is nothing to order.
+    local target `"`fullpath'"'
+    if "`nosidecar'" == "" {
+        tempfile target before
+        capture erase `"`target'"'
+    }
+    if "`fmt'" == "dta" quietly save `"`target'"', replace
     else {
         local wopts = cond(substr("`fmt'", 1, 3) == "tsv", "tab", "") + cond(strpos("`fmt'", ".gz"), " gzip", "")
-        _dw_csv_write using `"`fullpath'"', `wopts'
+        _dw_csv_write using `"`target'"', `wopts'
     }
-    if `verbose' noi di as txt `"{pstd}dw_save: wrote `n_rows' x `n_cols' to `fullpath'{p_end}"'
+    if "`nosidecar'" != "" & `verbose' noi di as txt `"{pstd}dw_save: wrote `n_rows' x `n_cols' to `fullpath'{p_end}"'
 
     *----------------------------------------------------------
     * 8. Provenance sidecar (unless suppressed)
@@ -424,7 +461,7 @@ program define   dw_save, rclass
             * Antivirus or a sync client can hold a file just written: try
             * the hash again, four times in all, half a second apart.
             forvalues try = 1/4 {
-                capture quietly _dw_sha256 using `"`ospath'"'
+                capture quietly _dw_sha256 using `"`target'"', as(`"`fullpath'"')
                 local hrc = _rc
                 local sha ""
                 if `hrc' == 0 local sha "`r(sha256)'"
@@ -464,8 +501,10 @@ program define   dw_save, rclass
             local isid_json `"`isid_json'"`v'""'
         }
 
+        capture copy `"`sidecarpath'"' `"`before'"', replace
+        local had = (_rc == 0)
         tempname fh
-        file open `fh' using `"`sidecarpath'"', write text replace
+        quietly file open `fh' using `"`sidecarpath'"', write text replace
 
         file write `fh' "{" _n
         file write `fh' `"  "format": "dw_save.provenance/1","' _n
@@ -473,6 +512,8 @@ program define   dw_save, rclass
         file write `fh' `"  "written_at": "`esc_now'","' _n
         file write `fh' `"  "user": "`esc_user'","' _n
         file write `fh' `"  "dw_mode": "`esc_dwm'","' _n
+        _dw_written_with ww
+        file write `fh' `"  "written_with": `ww',"' _n
         file write `fh' `"  "datasignature": "`esc_datasig'","' _n
         if "`sha'" != "" file write `fh' `"  "sha256": "`sha'","' _n
         if `multi' {
@@ -564,11 +605,33 @@ program define   dw_save, rclass
             }
             file write `fh' `"    "inputs": [`recs'],"' _n
         }
+        * The part of the record a command of the toolkit writes itself.
+        if `"`metafile'"' != "" {
+            tempname fm
+            file open `fm' using `"`metafile'"', read text
+            file read `fm' line
+            while !r(eof) {
+                file write `fh' `"    `macval(line)',"' _n
+                file read `fm' line
+            }
+            file close `fm'
+        }
         file write `fh' `"    "_end": "true""' _n
         file write `fh' "  }" _n
         file write `fh' "}" _n
         file close `fh'
 
+        capture copy `"`target'"' `"`fullpath'"', replace
+        if _rc {
+            local rc = _rc
+            if `had' capture copy `"`before'"' `"`sidecarpath'"', replace
+            else capture erase `"`sidecarpath'"'
+            noi di as error `"{phang}[cso_toolkit.dw_save] Could not write `fullpath' (r(`rc')).{p_end}"'
+            noi di as error "{phang}  Fix: make sure the file is not open in another program (Excel locks .xlsx and .csv files), then run it again.{p_end}"
+            error `rc'
+        }
+        if "`fmt'" == "dta" global S_FN `"`fullpath'"'
+        if `verbose' noi di as txt `"{pstd}dw_save: wrote `n_rows' x `n_cols' to `fullpath'{p_end}"'
         if `verbose' noi di as txt `"{pstd}dw_save: wrote provenance sidecar -> `sidecarpath'{p_end}"'
 
         * The new file could not be hashed (decision 16,

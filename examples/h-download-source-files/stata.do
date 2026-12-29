@@ -85,7 +85,7 @@ quietly checksum "$teamsRawData/census/2024/population.csv.gz"
 local now = r(checksum)
 quietly checksum "`fixtures'/download/population.csv.gz"
 local file_kept = cond(`now' == r(checksum), "true", "false")
-dw_download_files using "`root'/census_2024.csv", sector(census) vintage(2024) replace(population)
+dw_download_files using "`root'/census_2024.csv", sector(census) vintage(2024) overwrite(population)
 local replaced_status = subinstr("`r(status)'", " ", ",", .)
 
 * 5. A reviewer checks the deposit against the source: the files go to the

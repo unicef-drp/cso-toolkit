@@ -42,8 +42,8 @@
 # beside it runs on the plan alone.
 #
 # Not here yet (#462): action = "check" and the findings only it, or the end
-# of an export, can make (deposit, after_export, script_scan; PR 5). R only
-# for now; Python and Stata follow the DW-Production pilot.
+# of an export, can make (deposit, after_export, script_scan; PR 5).
+# R and Stata (`dw_run.ado`) for now; Python follows.
 
 # ============================================================================
 # The run's context
@@ -64,7 +64,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 
 # What a plan's parts may hold.
 .dw_run_node_keys <- c("setup", "steps", "indicators", "finish", "compare", "selects")
-.dw_run_rep_keys <- c("unit_col", "base_units", "base_units_pattern", "group_col", "level_names", "max_lines")
+.dw_run_rep_keys <- c("unit_col", "base_units", "base_units_pattern", "group_col", "level_names", "max_lines", "refresh")
 .dw_run_ind_keys <- c("code", "script", "output", "needs", "reference", "by",
                       "numeric_value_cols", "value_cols", "tol", "indicator_col", "report", .dw_run_rep_keys)
 .dw_run_cmp_keys <- c("output", "reference", "by", "numeric_value_cols", "value_cols", "tol",
@@ -128,6 +128,17 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	s <- gsub("[^A-Za-z0-9._-]+", "-", s)
 	s <- gsub("^-+|-+$", "", s)
 	if (nzchar(s)) s else "unknown"
+}
+
+#' Who runs it: the identity when one is set (#261), else the profile's
+#' `USERNAME`, else the login
+#' @keywords internal
+#' @noRd
+.dw_run_user <- function() {
+	id <- .dw_identity()
+	if (nzchar(id)) return(id)
+	user <- .dw_run_global_str("USERNAME")
+	if (is.na(user)) .dw_login() else user
 }
 
 #' One global, read only when it is one non-empty string
@@ -353,12 +364,11 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 				file.copy(from, file.path(dir, "records", folder, f), overwrite = TRUE)
 			}
 		}
-		utc <- function(t) format(t, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
 		rows <- function(df, cols) {
 			if (!is.data.frame(df) || !nrow(df)) return(list())
 			lapply(seq_len(nrow(df)), function(i) as.list(df[i, intersect(cols, names(df)), drop = FALSE]))
 		}
-		out <- list(format = "dw_run.record/1", run = basename(dir), started = utc(rec$started), finished = utc(Sys.time()),
+		out <- list(format = "dw_run.record/1", run = basename(dir), started = .dw_iso(rec$started), finished = .dw_now_iso(),
 		            call = rec$call, nodes = as.list(rec$nodes), folders = as.list(rec$folders),
 		            mode = rec$mode, user = rec$user,
 		            branch = rec$branch, commit = rec$commit, toolkit = dw_toolkit_version(),
@@ -764,6 +774,11 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 				ml <- NULL
 			}
 			rs$max_lines <- ml
+		}
+		if (!is.null(e$refresh)) {
+			txt <- if (length(e$refresh) == 1L && (is.character(e$refresh) || is.logical(e$refresh))) tolower(as.character(e$refresh)) else NA
+			if (!(txt %in% c("true", "false"))) err(where, "`refresh` must be true or false")
+			rs$refresh <- !identical(txt, "false")
 		}
 		if (!report && length(given)) {
 			err(where, sprintf("has settings of the report (%s) but no `report: true`", paste(given, collapse = ", ")))
@@ -1607,6 +1622,12 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		            else sprintf("Register: %d warning(s) by kind: %s -- they do not change the verdict.",
 		                         sum(w), paste(sprintf("%s %d", names(w), w), collapse = ", ")), always = TRUE)
 	}
+	from <- .dw_run_ctx$warn_from
+	for (level in c("warning", "note")) {
+		w <- .dw_warn_counts(level, if (is.null(from)) 0L else from)
+		if (length(w)) .dw_run_say(sprintf("%s with a code: %s", if (level == "warning") "Warnings" else "Notes",
+		                                   paste(names(w), w, collapse = ", ")), always = TRUE)
+	}
 	for (i in seq_len(nrow(n))) {
 		.dw_run_say(sprintf("   %s: %s (%d output(s), %d comparison(s)%s%s)", n$node[i], n$verdict[i], n$outputs[i],
 		                    n$comparisons[i], if (nzchar(n$reason[i])) paste0("; ", n$reason[i]) else "",
@@ -1818,6 +1839,9 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		else rm(list = "log_message", envir = genv)
 	}
 	if (!is.null(ctx$log_con)) try(close(ctx$log_con), silent = TRUE)
+	if (!is.null(ctx$old_run_dir)) {
+		if (is.na(ctx$old_run_dir)) Sys.unsetenv("CSO_RUN_DIR") else Sys.setenv(CSO_RUN_DIR = ctx$old_run_dir)
+	}
 	# The run's folder is closed once its log is: run.json, then the copies.
 	if (!is.null(ctx$run_record)) .dw_run_records_finish(ctx$run_record, v = !isTRUE(ctx$quiet))
 	if (!is.null(ctx$old_wd)) try(setwd(ctx$old_wd), silent = TRUE)
@@ -1885,6 +1909,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		ctx$wrk <- wrk
 		ctx$root <- root
 		ctx$report_dir <- NULL
+		ctx$warn_from <- length(.dw_warn_state$log)
 		on.exit(.dw_run_cleanup(), add = TRUE)
 		.dw_run_state_activate()
 		ctx$old_wd <- setwd(root)
@@ -1895,8 +1920,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 			if (is.na(br)) br <- git$branch
 			if (is.na(cm) && !is.na(git$commit)) cm <- substr(git$commit, 1L, 7L)
 		}
-		user <- .dw_run_global_str("USERNAME")
-		if (is.na(user)) user <- .dw_current_user()
+		user <- .dw_run_user()
 		if (!isFALSE(log_file)) {
 			dated <- is.null(log_file) && !is.null(log_dir)
 			if (is.null(log_file)) {
@@ -1920,6 +1944,12 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 			ctx$log_file <- log_file
 			# A run with a folder of its own keeps its reports there: compare/.
 			if (dated) ctx$report_dir <- file.path(dirname(log_file), "compare")
+			# Warnings with a code are added to warnings.jsonl there (#602), by
+			# this session and by any program a step starts.
+			if (dated) {
+				ctx$old_run_dir <- Sys.getenv("CSO_RUN_DIR", unset = NA)
+				Sys.setenv(CSO_RUN_DIR = normalizePath(run_dir, winslash = "/"))
+			}
 		}
 		# The run's own log_message(), whatever is there: a project conductor's,
 		# left from a run that has ended, writes to a closed log, and R gives
@@ -2088,7 +2118,8 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #'   folder, with the rows that differ in CSV files beside it; `unit_col`,
 #'   `base_units` or `base_units_pattern`, `group_col`, `level_names` and
 #'   `max_lines` are its settings, as in [dw_log_compare()]. Each run
-#'   replaces those files, unless the profile's `dw_records_dir` gives each
+#'   replaces those files; `refresh: false` keeps a report that is there.
+#'   Nothing is replaced when the profile's `dw_records_dir` gives each
 #'   run a folder of its own (see `log_file`): the reports of a run are
 #'   then kept in that folder, in `compare/`.
 #'

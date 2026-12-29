@@ -12,7 +12,8 @@ dw_process_all_csv_files(
   value_column,
   output_path = NULL,
   verbose = NULL,
-  debug = NULL
+  debug = NULL,
+  refresh = TRUE
 )
 }
 \arguments{
@@ -31,6 +32,9 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
+
+\item{refresh}{Logical. `TRUE`, the default, writes the report again;
+`FALSE` keeps a report that is there, and says so.}
 }
 \value{
 Invisibly, `NULL`.

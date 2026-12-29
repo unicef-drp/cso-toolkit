@@ -5,10 +5,12 @@
 *
 * Stata sibling of R/Python dw_test_scripts(). Scans .do and .ado files for
 * direct calls to the raw file-IO and network commands the toolkit wraps
-* (use, save, import/export delimited, import/export excel, yaml read, copy
-* from a URL, a file read from a URL, sdmxuse, wbopendata, a shell download)
+* (use, save, merge, append, joinby, cross, import/export delimited,
+* import/export excel, other imports, infile, infix, file open, yaml read,
+* copy from a URL, a file read from a URL, sdmxuse, wbopendata, a shell
+* download), and for setting $dw_mode or switching live API calls on,
 * and reports one row per violation. Scripts should call dw_use / dw_save
-* for file IO and dw_api_fetch / dw_api_cached for external data.
+* for file IO and dw_api_fetch for external data.
 *
 *   dw_test_scripts <path> [, pattern() norecursive ignorefiles() ignoredirs()
 *       customrules() erroronviolation clear]
@@ -18,7 +20,9 @@
 * string literals ("..." and compound `"..."') are blanked to "" and its
 * comments (* at the start of a line, // and block comments) are removed, so a
 * string or a comment never matches; a rule marked raw sees the strings.
-* A line holding // cso-allow: <id>[, <id>] is not flagged for those rules.
+* A comment // cso-allow: <id>[, <id>] (or in /* */) on a line silences those
+* rules on it; in a string it does nothing. Files and folders whose name
+* starts with a dot are not read.
 * Only io and api violations fail the audit (erroronviolation, error 459).
 *
 * Returns r(N) (violations), r(nfiles) (files scanned) and the frame as
@@ -49,7 +53,7 @@ program define   dw_test_scripts, rclass
     if `"`pattern'"' == "" local pattern "\.(do|ado)$"
     if `"`ignorefiles'"' == "" {
         local ignorefiles dw_use.ado dw_save.ado dw_stage.ado dw_fetch_inputs.ado ///
-            dw_check_deposit.ado dw_api_fetch.ado dw_api_cached.ado dw_load_config.ado ///
+            dw_check_deposit.ado dw_api_fetch.ado dw_load_config.ado ///
             dw_test_scripts.ado dw_generate_markdown_report.ado dw_profile_create.ado ///
             dw_profile_review.ado _dw_url_freeze.ado _dw_csv_write.ado _cso_vendor.ado
     }
@@ -185,7 +189,7 @@ string scalar _dwts_smcl(string scalar s)
 // A command is the first word of a line, after quietly / noisily / capture.
 string matrix _dwts_rules()
 {
-    string scalar p
+    string scalar p, q
     string matrix R
     p = "^\s*(?:(?:quietly|quiet|qui|noisily|noi|capture|cap)\b\s*:?\s*)*"
     R = J(0, 6, "")
@@ -193,30 +197,49 @@ string matrix _dwts_rules()
         "Direct .dta read.", "dw_use, filename(...) path(...)", "")
     R = R \ ("io-save", "io", p + "(?:save|saveold)\b",
         "Direct .dta write.", "dw_save, filename(...) path(...) idvars(...)", "")
+    R = R \ ("io-merge", "io", p + "(?:mer(?:ge?)?|joinby|cross)\b",
+        "Direct read of the other file of a merge.",
+        "dw_merge, or dw_use the other file and merge from a tempfile with // cso-allow: io-merge.", "")
+    R = R \ ("io-append", "io", p + "app(?:e(?:nd?)?)?\b",
+        "Direct read of the file to append.",
+        "dw_use the other file, and append it from a tempfile with // cso-allow: io-append.", "")
     R = R \ ("io-import-delimited", "io", p + "(?:import\s+delim(?:ited)?|insheet)\b",
         "Direct CSV read.", "dw_use, filename(...) path(...)", "")
     R = R \ ("io-export-delimited", "io", p + "(?:export\s+delim(?:ited)?|outsheet)\b",
         "Direct CSV write.", "dw_save, filename(....csv) path(...) idvars(...)", "")
     R = R \ ("io-xlsx", "io", p + "(?:import|export)\s+exc(?:el)?\b",
         "Direct Excel read / write.", "dw_use / dw_save -- they dispatch on .xlsx.", "")
+    R = R \ ("io-import-other", "io",
+        p + "(?:(?:import|export)\s+(?:sas|sasxport5|sasxport8|spss|dbase)|infile|infix)\b",
+        "Direct read / write of a SAS, SPSS, dBase or fixed-format file.",
+        "dw_use on a .dta or .csv copy, or mark the import with // cso-allow: io-import-other.", "")
+    R = R \ ("io-file-open", "io", p + "file\s+open\b",
+        "Raw file open.",
+        "dw_use / dw_save for data; for a log or a scratch file, add // cso-allow: io-file-open.", "")
     R = R \ ("io-yaml", "io", "(?<![A-Za-z0-9_.])yaml\s+(?:read|write)\b",
         "Direct YAML read / write.",
         "dw_load_config for user_config.yml (a profile may add // cso-allow: io-yaml).", "")
     R = R \ ("api-copy-url", "api", p + "copy\s+[" + char(96) + char(34) + "']*(?:https?|ftp)://",
         "copy from a URL bypasses the cache.",
-        "dw_api_fetch <api>, cachekey(...) url(...), or dw_use on an allowlisted URL (frozen once).", "1")
+        "dw_api_fetch <api>, fetchkey(...) url(...), or dw_use on an allowlisted URL (frozen once).", "1")
     R = R \ ("api-url-read", "api",
         p + "(?:use|import\s+\w+|insheet|infile|infix)\b.*[" + char(96) + char(34) + "'](?:https?|ftp)://",
         "File read from a URL bypasses the frozen copy.",
         "dw_use on an allowlisted URL (dw_default_unicef_allowlist), or dw_api_fetch.", "1")
     R = R \ ("api-sdmx", "api", "(?<![A-Za-z0-9_.])sdmxuse\b",
-        "Direct sdmxuse call.", "dw_api_fetch in R or Python (api sdmx), then dw_api_cached.", "")
+        "Direct sdmxuse call.", "dw_api_fetch in R or Python (api sdmx); the same call then reads the cache here.", "")
     R = R \ ("api-wbopendata", "api", "(?<![A-Za-z0-9_.])wbopendata\b",
-        "Direct wbopendata call.", "dw_api_fetch in R or Python (api wb), then dw_api_cached.", "")
+        "Direct wbopendata call.", "dw_api_fetch in R or Python (api wb); the same call then reads the cache here.", "")
     R = R \ ("api-download", "api",
         p + "(?:shell|winexec|!)\s*.*\b(?:curl|wget|Invoke-WebRequest|iwr)\b",
         "A shell download bypasses the cache.",
-        "dw_api_fetch csv, cachekey(...) url(...), and read the cached file.", "")
+        "dw_api_fetch csv, fetchkey(...) url(...), and read the cached file.", "")
+    // $dw_mode and $dw_apis_allowed; "reviewer" and false only take away.
+    q = "\s*=?\s*[" + char(96) + char(34) + "]*"
+    R = R \ ("api-mode", "api",
+        p + "gl(?:o(?:b(?:al?)?)?)?\s+(?:dw_mode\b(?!" + q + "reviewer\b)|dw_apis_allowed\b(?!\s*$|" + q + "(?:false|0)\b))",
+        "A script sets the session's mode, or switches live API calls on.",
+        "leave both to the profile, which reads user_config.yml.", "1")
     return(R)
 }
 
@@ -314,9 +337,10 @@ string colvector _dwts_lines(string scalar f)
     return(L)
 }
 
-// The code of a line with its comments removed (strings intact); inblock
-// carries an open block comment (Stata nests them) to the next line.
-string scalar _dwts_code(string scalar line, real scalar inblock)
+// The code of a line with its comments removed (strings intact), and the
+// comments in com; inblock carries an open block comment (Stata nests them)
+// to the next line.
+string scalar _dwts_code(string scalar line, real scalar inblock, string scalar com)
 {
     string scalar out, c, c2
     real scalar i, n, st, cq
@@ -325,13 +349,15 @@ string scalar _dwts_code(string scalar line, real scalar inblock)
     i = 1
     st = 0                      // 0 code, 1 "...", 2 `"..."' (depth in cq)
     cq = 0
+    com = ""
     if (!inblock & ustrregexm(line, "^\s*\*")) return("")
     while (i <= n) {
         c = substr(line, i, 1)
         c2 = substr(line, i, 2)
         if (inblock) {
-            if (c2 == "/" + "*") { inblock++; i = i + 2; continue; }
-            if (c2 == "*" + "/") { inblock--; i = i + 2; continue; }
+            if (c2 == "/" + "*") { inblock++; com = com + c2; i = i + 2; continue; }
+            if (c2 == "*" + "/") { inblock--; com = com + c2; i = i + 2; continue; }
+            com = com + c
             i++
             continue
         }
@@ -356,8 +382,11 @@ string scalar _dwts_code(string scalar line, real scalar inblock)
         }
         if (c2 == char(96) + char(34)) { st = 2; cq = 1; out = out + c2; i = i + 2; continue; }
         if (c == char(34)) { st = 1; out = out + c; i++; continue; }
-        if (c2 == "/" + "*") { inblock = 1; i = i + 2; continue; }
-        if (c2 == "//" & (i == 1 | anyof((" ", char(9)), substr(line, i - 1, 1)))) break
+        if (c2 == "/" + "*") { inblock = 1; com = com + c2; i = i + 2; continue; }
+        if (c2 == "//" & (i == 1 | anyof((" ", char(9)), substr(line, i - 1, 1)))) {
+            com = com + substr(line, i, .)
+            break
+        }
         out = out + c
         i++
     }
@@ -403,7 +432,7 @@ void _dwts_run(real scalar nf, string scalar custom)
 {
     string matrix R, C
     string colvector L
-    string scalar f, raw, code, blank, target, allow, snip
+    string scalar f, raw, code, com, blank, target, allow, snip
     string rowvector ids, failfiles, vfiles
     real scalar k, i, j, n, inblock, nfail, m
     R = _dwts_rules()
@@ -426,14 +455,16 @@ void _dwts_run(real scalar nf, string scalar custom)
         for (i = 1; i <= rows(L); i++) {
             raw = L[i]
             ids = J(1, 0, "")
-            if (ustrregexm(raw, "(?://|\*|/[*])\s*cso-allow:\s*([A-Za-z0-9_-]+(?:\s*,\s*[A-Za-z0-9_-]+)*)")) {
+            code = _dwts_code(raw, inblock, com)
+            if (ustrregexm(com, "(?://|/[*])\s*cso-allow:\s*([A-Za-z0-9_-]+(?:\s*,\s*[A-Za-z0-9_-]+)*)")) {
                 allow = ustrregexs(1)
                 ids = tokens(subinstr(allow, ",", " "))
             }
-            code = _dwts_code(raw, inblock)
             blank = _dwts_blank(code)
             for (j = 1; j <= rows(R); j++) {
                 if (cols(ids) & anyof(ids, R[j, 1])) continue
+                // The profile is where the session's mode is set.
+                if (R[j, 1] == "api-mode" & ustrregexm(f, "(?i)(?:^|/)profile[^/]*$")) continue
                 target = (R[j, 6] == "1" ? code : blank)
                 if (!ustrregexm(target, R[j, 3])) continue
                 n++

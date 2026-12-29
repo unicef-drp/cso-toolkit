@@ -27,10 +27,12 @@
 | `dw_provenance_diff` | Compare the provenance of two runs of the same output | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_collaboration` | Resolve the collaboration model of the current project | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
 | `dw_set_collaboration` | Set the project's collaboration model (cso_project.yml) | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
+| `dw_current_user` | The name the toolkit records for you | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `dw_root` | Resolve the mode-aware repo / canonical root for a vendored kind | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_resolve_path` | Resolve a logical DW path to a filesystem path | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_is_canonical` | Test whether a path lives under a canonical deposit root | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
 | `dw_mkdir` | Create nested folders under an existing parent | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
+| `dw_warnings` | The warnings and notes of this session, as a table | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
 | `dw_verbosity` | Set toolkit verbosity for the session | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `dw_toolkit_version` | Toolkit version that this `dw_io.R` was vendored from | ✓ | ✓ | ✓ | [Vendoring and updates](../chapters/vendoring-and-updates.qmd) |
 | `dw_default_unicef_allowlist` | Standard URL-allowlist patterns for UNICEF-owned reference data | ✓ | ✓ | ✓ | [The IO contract](../chapters/31-io.qmd) |
@@ -40,10 +42,9 @@
 
 | Function | What it does | R | Python | Stata | Documented in |
 |---|---|---|---|---|---|
-| `dw_api_fetch` | Fetch from an external API, mode-aware, with deposit cache | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
-| `dw_api_cached` | Read an API cache without fetching | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
-| `dw_api_inventory` | List all cached API fetches under the canonical root | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
-| `dw_require_no_api` | Stop a reviewer session before a live API call | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
+| `dw_api_fetch` | Fetch from an external API once, and read the frozen copy from then on | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
+| `dw_api_inventory` | List all frozen API fetches under the canonical root | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
+| `dw_require_no_api` | Stop before a live API call unless this is a producer's session | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `dw_publish` | Submit a warehouse artifact to the UNICEF Helix data platform (STUB) | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
 
 ### Aggregation and survey weights

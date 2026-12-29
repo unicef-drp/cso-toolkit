@@ -146,7 +146,7 @@ assert r(nwritten) == r(n) & r(noverwritten) == 0 & r(nunchanged) == 0
 assert "`r(project)'" == "dw-nutrition"
 assert "`r(pulled_version)'" == ""
 mata: st_local("chk", _t_get("`os'/tools/check.R"))
-mata: st_local("ok", strofreal(strpos(st_local("chk"), "  # contract-audit and vintage need the vendored toolkit in 00_functions/:") > 0))
+mata: st_local("ok", strofreal(strpos(st_local("chk"), "  # contract-audit and vintage need the vendored toolkit (TOOLKIT_DIR):") > 0))
 assert `ok'
 foreach line in `"  OUTPUT_DIRS = "output outputs results wrk 013_wrkdata","' ///
     `"  DATA_DIRS   = "data inputs _apis _frozen 011_rawdata","' ///
@@ -203,9 +203,9 @@ assert `ok'
 * EDGE-01. dw_collaboration reads the project file the scaffold writes, backticks in its comments included
 * Stata reads the project file it writes: the template's comments hold
 * backticks, which once stopped dw_collaboration (and so dw_save) with r(198).
-dw_collaboration, root("`rs'") refresh
+dw_collaboration, root("`rs'") reload
 assert "`r(model)'" == "multi-producer"
-dw_collaboration, root("`os'") refresh
+dw_collaboration, root("`os'") reload
 assert "`r(model)'" == "single-producer"
 * DET-05. with workflows: the lintr job runs the local lint check (#571)
 local wfp "`d'/paper_wf"
@@ -249,10 +249,10 @@ assert `bad' == 0
 local vf "`d'/vf"
 create_research_project "`vf'", collaboration(single-producer) vendorfiles(dw_api.R zzz.R) toolkitsource("`tk'") toolkitversion(0.2.0)
 assert "`r(pulled_version)'" == "v0.2.0" & "`r(pulled_commit)'" == "`sha2'" & r(nvendored) == 5
-mata: st_local("m", _t_get("`vf'/00_functions/.toolkit_manifest.yml"))
+mata: st_local("m", _t_get("`vf'/00_functions/R/.toolkit_manifest.yml"))
 mata: st_local("ok", strofreal(strpos(st_local("m"), "vendored:`nl'  - dw_io.R`nl'  - cso_toolkit_sync.R`nl'  - test_scripts.R`nl'  - dw_api.R`nl'  - zzz.R`nl'`nl'") > 0))
 assert `ok'
-mata: st_local("ok", strofreal(_t_get("`vf'/00_functions/zzz.R") == "# zzz.R at v0.2.0`nl'"))
+mata: st_local("ok", strofreal(_t_get("`vf'/00_functions/R/zzz.R") == "# zzz.R at v0.2.0`nl'"))
 assert `ok'
 mata: st_local("ok", strofreal(strpos(_t_get("`vf'/tools/check.R"), "contract-audit vintage tests") > 0))
 assert `ok'
@@ -273,13 +273,27 @@ assert r(rc) == 0
 * (the log wraps the list of names mid-word: the manifest says which ones)
 _log_has "`lf'" "so not vendored:"
 assert r(found) == "1"
-mata: st_local("m", _t_get("`d'/old/00_functions/.toolkit_manifest.yml"))
+mata: st_local("m", _t_get("`d'/old/00_functions/R/.toolkit_manifest.yml"))
 mata: st_local("ok", strofreal(strpos(st_local("m"), `"pulled_commit: ""' + st_local("sha1") + `"""') > 0 & strpos(st_local("m"), "vendored:`nl'  - dw_io.R`nl'  - cso_toolkit_sync.R`nl'  - test_scripts.R`nl'`nl'") > 0))
 assert `ok'
 * SYNC-03. no tag given: the latest release of the clone is vendored
 * No tag given: the clone's latest release.
 create_research_project "`d'/latest", collaboration(single-producer) vendor toolkitsource("`tk'")
 assert "`r(pulled_version)'" == "v0.2.0" & r(nvendored) == 8
+
+* SYNC-04. vendorlayout(flat): the helpers and their manifest go to 00_functions/ itself, and the three files that name the folder say so
+create_research_project "`d'/flat", collaboration(single-producer) vendorfiles(zzz.R) toolkitsource("`tk'") vendorlayout(flat)
+mata: st_local("ok", strofreal(fileexists("`d'/flat/00_functions/zzz.R") & fileexists("`d'/flat/00_functions/.toolkit_manifest.yml") & !direxists("`d'/flat/00_functions/R")))
+assert `ok'
+mata: st_local("ok", strofreal(strpos(_t_get("`d'/flat/tools/check.R"), `"  TOOLKIT_DIR = "00_functions","') > 0 & strpos(_t_get("`d'/flat/tests/testthat.R"), `"TOOLKIT_DIR <- "00_functions"   #"') > 0 & strpos(_t_get("`d'/flat/profile_flat.R"), `"dwFunct <- file.path(rootFolder, "00_functions")     #"') > 0))
+assert `ok'
+mata: st_local("ok", strofreal(strpos(_t_get("`vf'/tools/check.R"), `"  TOOLKIT_DIR = "00_functions/R","') > 0 & strpos(_t_get("`vf'/tests/testthat.R"), `"TOOLKIT_DIR <- "00_functions/R" #"') > 0 & strpos(_t_get("`vf'/profile_vf.R"), `"dwFunct <- file.path(rootFolder, "00_functions/R")   #"') > 0))
+assert `ok'
+* ERR-02. vendorlayout() with another word stops with 198 and writes nothing
+_run "`lf'" create_research_project "`d'/badlayout", collaboration(single-producer) vendorlayout(both)
+assert r(rc) == 198
+mata: st_local("ok", strofreal(!direxists("`d'/badlayout")))
+assert `ok'
 
 *------------------------------------------------------------------
 * git: develop first, the hook path, the hook and the wrapper executable.
@@ -298,7 +312,7 @@ assert `ok'
 *------------------------------------------------------------------
 * Refusals before writing.
 *------------------------------------------------------------------
-* ERR-02. refused before anything is written: a path that is a file, a folder where a file belongs, a bad member handle, no path
+* ERR-03. refused before anything is written: a path that is a file, a folder where a file belongs, a bad member handle, no path
 mata: _t_put("`d'/afile", "x")
 _run "`lf'" create_research_project "`d'/afile", collaboration(single-producer)
 assert r(rc) == 602
@@ -356,7 +370,7 @@ assert r(rc) == 198
 _log_has "`lf'" `"("myProfile" is not set)"'
 assert r(found) == "1"
 capture program drop log_message
-* ERR-03. dw_create_sector_script: a missing sector code stops with 198, an existing file with 602
+* ERR-04. dw_create_sector_script: a missing sector code stops with 198, an existing file with 602
 * The sector's name and code are both needed.
 _run "`lf'" dw_create_sector_script "Health", basedir("`d'/gen")
 assert r(rc) == 198

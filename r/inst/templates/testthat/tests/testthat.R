@@ -23,7 +23,7 @@
 # ---------------------------------------------------------------------------
 
 # ---- Edit for your repo ----------------------------------------------------
-TOOLKIT_DIR <- "00_functions"   # vendored cso-toolkit helpers
+TOOLKIT_DIR <- "00_functions/R" # vendored cso-toolkit helpers
 SOURCE_DIRS <- c("R")           # files that DEFINE functions; never scripts
                                 # that run an analysis or read data on source
 # ---------------------------------------------------------------------------

@@ -17,7 +17,7 @@ This appendix is a debugging quick-reference. It groups the toolkit's errors int
 Two terms anchor everything that follows. An **error envelope** is the three-part message above. A session's **role** is one of three: a *producer* may write canonical data and reach the network; a *reviewer* is read-only and offline; a *publisher* submits to the upstream warehouse. The roles and mode-contract chapter is the full treatment; this appendix leans only on the producer-versus-reviewer split.
 
 ::: {.callout-note}
-Most toolkit errors are *deliberate stops that protect reproducibility*, not bugs. A reviewer-mode write refusal, an `isid` failure, or a "cache missing" stop is the contract doing its job. The fix is almost never "make the toolkit stop complaining" — it is "satisfy the contract."
+Most toolkit errors are *deliberate stops that protect reproducibility*, not bugs. A reviewer-mode write refusal, an `isid` failure, or a "no frozen copy" stop is the contract doing its job. The fix is almost never "make the toolkit stop complaining" — it is "satisfy the contract."
 :::
 
 ## The five categories at a glance
@@ -26,7 +26,7 @@ Most toolkit errors are *deliberate stops that protect reproducibility*, not bug
 |---|---|---|---|
 | Mode-contract violation | `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_use:remote]`, `[cso_toolkit.dw_api]`, `[cso_toolkit.dw_set_collaboration]`, `[cso_toolkit.dw_collaboration]` | A session in the wrong role tried a forbidden action (reviewer writing canonical, reviewer reaching the network, reviewer changing the collaboration model), or, in a multi-producer project, a write would replace an output changed outside `dw_save()` or written by another user during the session (fix: reconcile, or `takeover = TRUE`). | IO contract, external-API contract, roles and modes (collaboration model) |
 | Unsupported / mismatched format | `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_use]` | A file extension the toolkit does not dispatch, or a format unavailable in the language sibling you are using. | IO contract |
-| API failure / blocked | `[cso_toolkit.dw_api]` | Reviewer-mode lockout with no cache, or a live HTTP failure (timeout, connection, non-2xx status). | External-API contract |
+| API failure / blocked | `[cso_toolkit.dw_api]` | Reviewer-mode lockout with no frozen copy, or a live HTTP failure (timeout, connection, non-2xx status). | External-API contract |
 | Integrity / `isid` failure | `[cso_toolkit.dw_isid]`, `[cso_toolkit.dw_save]`, `[cso_toolkit.dw_compare]`, `[cso_toolkit.dw_stage]`, `[cso_toolkit.dw_verify_z]`, `[cso_toolkit.dw_fetch_inputs]`, `[cso_toolkit.dw_check_deposit]`, `[cso_toolkit.dw_provenance_read]`, `[cso_toolkit.dw_provenance_diff]` | Declared keys are not unique or, in a comparison, not in both files, two copies of a "frozen" artefact disagree by hash, a local input is missing from or differs from the deposit, or a provenance sidecar is missing or unreadable. | IO contract, staging, input deposit, run comparison |
 | Vendor drift | `[cso-toolkit]` (sync log), `[cso_toolkit.cso_toolkit_pull]` | The vendored helper version trails the upstream tag pinned in the manifest. | Vintage-sync contract |
 
@@ -49,7 +49,7 @@ This is the canonical example of the whole envelope convention. A `dw_save()` wh
        `allow_canonical_write = TRUE`.
 ```
 
-The Z: branch of this check arrived in v0.4.0 (issue #14); v0.3.0 refused only Teams-canonical writes. The fix is to point the write at your sandbox — in reviewer mode the profile's `teamsWrkData` should already resolve there, so the artefact lands outside the deposit. The escape hatch exists for one case only: you genuinely are the Database Manager seeding a one-time cache into the canonical store. Then pass the explicit flag:
+The Z: branch of this check arrived in v0.4.0 (issue #14); v0.3.0 refused only Teams-canonical writes. The fix is to point the write at your sandbox — in reviewer mode the profile's `teamsWrkData` should already resolve there, so the artefact lands outside the deposit. The escape hatch exists for one case only: you genuinely are the Database Manager seeding a one-time file into the canonical store. Then pass the explicit flag:
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
@@ -94,24 +94,24 @@ The tier line was added after a costly miss: a reviewer-mode audit spent three r
 
 ### Reviewer reaching a live API
 
-The external-API wrapper carries the same lock. When `dw_apis_allowed` is false and the requested cache is absent, `dw_api_fetch()` stops. In Python it raises a `PermissionError` with the full envelope:
+The external-API wrapper carries the same lock. When the session is not a producer's, or `dw_apis_allowed` is not true, and there is no frozen copy, `dw_api_fetch()` stops. In Python it raises a `PermissionError` with the full envelope:
 
 ```text
 [cso_toolkit.dw_api] Reviewer mode forbids live API calls.
-  Call:   dw_api_fetch('sdmx_codelist', cache_key='sdmx_codelist_UNICEF_CL_RESIDENCE_1_0')
-  Reason: cache missing at /data/raw-canonical/_apis/sdmx_codelist/sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv
+  Call:   dw_api_fetch('sdmx_codelist', fetch_key='sdmx_codelist_UNICEF_CL_RESIDENCE_1_0')
+  Reason: no frozen copy at /data/raw-canonical/_apis/sdmx_codelist/sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv
   Fix:
-    1. The expected workflow is that a Database Manager has already populated
-       the cache under teamsRawDataCanonical/_apis/. Verify the cache file exists at the path above.
+    1. The expected workflow is that a Database Manager has already frozen the
+       answer under teamsRawDataCanonical/_apis/. Verify the file exists at the path above.
     2. If you ARE the producer, switch modes:
        from cso_toolkit import _state
        _state.configure(dw_mode="producer", dw_apis_allowed=True)
 ```
 
-The fix for a reviewer is to confirm the producer has deposited the cache — most often, nobody populated it. The cross-language way to assert the mode you expect appears in the external-API contract chapter; do it once at profile-load time, never per call.
+The fix for a reviewer is to confirm the producer has deposited the frozen copy — most often, nobody has fetched it yet. The cross-language way to assert the mode you expect appears in the external-API contract chapter; do it once at profile-load time, never per call.
 
 ::: {.callout-warning}
-The `Fix:` block here is genuinely the *expected* remedy for a reviewer: **verify the cache exists**, not "switch to producer." Switching modes is the producer's path. A reviewer who flips `dw_apis_allowed = TRUE` to make this stop go away has silently left the reproducibility floor.
+The `Fix:` block here is genuinely the *expected* remedy for a reviewer: **verify the frozen copy exists**, not "switch to producer." Switching modes is the producer's path. A reviewer who flips `dw_apis_allowed = TRUE` to make this stop go away has silently left the reproducibility floor.
 :::
 
 R and Stata raise the same `[cso_toolkit.dw_api]` envelope from `dw_api_fetch` (their fix step 2 says to set `dw_mode: producer` in `user_config.yml` and re-run the profile); Stata stops with error 459. For a script that reaches a live API by other means, the `dw_require_no_api` guard aborts with Stata error 459 and its own prefix:
@@ -125,7 +125,7 @@ R and Stata raise the same `[cso_toolkit.dw_api]` envelope from `dw_api_fetch` (
 A repo profile may also define its own `dw_require_no_api()` for scripts that call the network directly; its exact text depends on that profile, so match on the `dw_require_no_api` token rather than on a fixed string.
 
 ::: {.callout-note}
-Stata's `dw_api_fetch` fetches only `csv` and `github_raw` itself. For any other source, a producer session stops with error 198 and `[cso_toolkit.dw_api_fetch] Stata fetches from csv and github_raw only`; the fix is to fetch with R or Python, then read the cache in Stata. See the coverage matrix appendix.
+Stata's `dw_api_fetch` fetches only `csv` and `github_raw` itself. For any other source, a producer session stops with error 198 and `[cso_toolkit.dw_api_fetch] Stata fetches from csv and github_raw only`; the fix is to fetch with R or Python, then read the frozen copy in Stata. See the coverage matrix appendix.
 :::
 
 ## 2. Unsupported / mismatched format
@@ -138,13 +138,13 @@ The R and Python IO helpers auto-dispatch on the file extension, covering CSV / 
   Fix: rename the output so it has one of the supported extensions.
 ```
 
-In Python the list reads `csv, tsv, txt, xlsx, pkl, dta, parquet, json, yml, yaml`, and `dw_save`'s fix adds "or extend dw_save's dispatch table."
+In Python the list reads `csv, tsv, txt, xlsx, pkl, dta, parquet, json, yml, yaml`, and `dw_save`'s fix adds "or extend dw_save's dispatch table." The lists of `dw_use()` also hold `xlsm`, which is read and not written: `dw_save()` stops with "A workbook with macros (.xlsm) is not written".
 
 The real gap, though, is **coverage asymmetry across siblings** (see the coverage matrix appendix). The format you can write in R is not always the format you can write in Stata or Python:
 
 - **Stata `dw_save` never raises the unsupported-extension envelope.** It writes `.csv`, `.tsv`, `.csv.gz` and `.tsv.gz` by the extension and saves any other name as a `.dta`, adding `.dta` when it is missing (`out.parquet` becomes `out.parquet.dta`). Pipelines that need Parquet or RDS produce them in R or Python.
-- **Stata `dw_use` stops with error 198** and `[cso_toolkit.dw_use] Unsupported file extension` for anything but `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz` and `.xlsx`; route Parquet, RDS and RData reads through R or Python.
-- **A name that exists in R but not in Stata** (`dw_run`, for example) fails as an *unknown command*, not as a toolkit envelope — so a "command not found" from Stata is itself a coverage signal, not a bug.
+- **Stata `dw_use` stops with error 198** and `[cso_toolkit.dw_use] Unsupported file extension` for anything but `.dta`, `.csv`, `.tsv`, `.csv.gz`, `.tsv.gz`, `.xlsx` and `.xlsm`; route Parquet, RDS and RData reads through R or Python.
+- **A name that exists in R but not in Stata** (`dw_log_compare`, for example) fails as an *unknown command*, not as a toolkit envelope — so a "command not found" from Stata is itself a coverage signal, not a bug.
 - **`dw_fetch_inputs`, `dw_check_deposit` and `dw_stage`** raise the same envelopes in each language. Python raises `FileNotFoundError` (no deposit reachable, no input anywhere), `ValueError` (a path outside `local_root`, a failed check, Teams and Z: disagreeing), and `OSError` (a copy that cannot be verified). Stata stops with error 601, 198, 459 and 693 for the same cases.
 - **`dw_provenance_read` and `dw_provenance_diff`** stop on an invalid sidecar and, for `dw_provenance_diff`, on a current output without one; `output_changed` warns. Python raises `FileNotFoundError` (no current sidecar) and `ValueError` (an invalid sidecar), with a `UserWarning` for `output_changed`. Stata stops with error 601 (no current sidecar) or 610 (an invalid sidecar), with the same envelopes, and prints the `output_changed` warning unless `nowarn`.
 - **`.RData` / `.rda` writes skip the provenance sidecar** — not an error, but expect it: the write succeeds silently, with no `.provenance.json` companion.
@@ -155,9 +155,9 @@ The fix is to choose an extension the target sibling supports, or move the step 
 
 Two distinct failure modes wear the `[cso_toolkit.dw_api]` prefix; separate them when debugging.
 
-**Blocked (policy):** the reviewer-mode lockout from category 1. The network was never attempted; the toolkit refused on principle. The `Reason` line will say `cache missing`.
+**Blocked (policy):** the reviewer-mode lockout from category 1. The network was never attempted; the toolkit refused on principle. The `Reason` line will say `no frozen copy`. `overwrite = TRUE` in a reviewer session stops with its own message: `A reviewer session does not replace a frozen fetch.`
 
-**Failed (transport):** a live call was attempted (you are in producer mode, the cache absent or `refresh = TRUE`) and the upstream HTTP call itself failed. In Python, the fetchers that make their own requests (`uis`, `sdmx_codelist`, `unsd_sdg`, `github_raw`, `http`, `json_get`, `csv`) route through one internal HTTP layer (`_http_call`). It translates timeouts, connection errors and non-2xx statuses into the same three-part envelope, annotated with the method, URL, status code, a truncated body snippet and a fix hint:
+**Failed (transport):** a live call was attempted (you are in producer mode, with no frozen copy or with `overwrite = TRUE`) and the upstream HTTP call itself failed. In Python, the fetchers that make their own requests (`uis`, `sdmx_codelist`, `unsd_sdg`, `github_raw`, `http`, `json_get`, `csv`) route through one internal HTTP layer (`_http_call`). It translates timeouts, connection errors and non-2xx statuses into the same three-part envelope, annotated with the method, URL, status code, a truncated body snippet and a fix hint:
 
 ```text
 [cso_toolkit.dw_api] HTTP GET <url> returned status 403.
@@ -170,37 +170,37 @@ Two distinct failure modes wear the `[cso_toolkit.dw_api]` prefix; separate them
 ::: {.callout-note}
 R's HTTP helper gives the same three messages, with the same prefix, method and URL, for the same fetchers, so the prefix `[cso_toolkit.dw_api] HTTP` can be matched in both languages. R raises plain errors where Python raises `TimeoutError`, `ConnectionError` and `RuntimeError`; it prints the body snippet without quotes; its timeout fix names `config = httr::timeout(600)` where Python's names `timeout=600`; and its 404 cause reads "a wrong path or cache_key".
 
-The `sdmx`, `ilo`, `wb` and `wb_indicators` fetchers call client packages (`rsdmx` and `wbstats` in R, `sdmx1` and `wbgapi` in Python) that make their own requests. Their transport errors are those packages' messages, without the prefix.
+The `sdmx`, `ilo` and `wb` fetchers call client packages (`rsdmx` and `wbstats` in R, `sdmx1` and `wbgapi` in Python) that make their own requests. Their transport errors are those packages' messages, without the prefix.
 :::
 
-Which path you are on depends on your role and the cache state:
+Which path you are on depends on your role and on whether there is a frozen copy:
 
 | Session | Cache state | Action |
 |---|---|---|
-| Producer | cache present, `refresh = FALSE` | reads cache |
-| Producer | cache missing OR `refresh = TRUE` | hits live API, writes cache, returns |
-| Reviewer | cache present | reads cache |
-| Reviewer | cache missing | **STOPS** (blocked — category 1) |
+| Producer | frozen copy present, `overwrite = FALSE` | reads the frozen copy |
+| Producer | no frozen copy, or `overwrite = TRUE` | hits live API, freezes the answer, returns |
+| Reviewer | frozen copy present | reads the frozen copy |
+| Reviewer | no frozen copy | **STOPS** (blocked — category 1) |
 
-So if you see a transport failure at all, you are necessarily a producer: a reviewer never reaches the transport layer. The toolkit cannot retry upstream availability for you. Re-run once the source is reachable; the producer-side cache then absorbs the result so the reviewer never depends on upstream uptime. (UNICEF SDMX, in particular, is prone to multi-hour 403 bursts — the cache is exactly the buffer that decouples reviewers from those bursts.) Use `dw_api_inventory()` to confirm what is already cached before re-fetching:
+So if you see a transport failure at all, you are necessarily a producer: a reviewer never reaches the transport layer. The toolkit cannot retry upstream availability for you. Re-run once the source is reachable; the producer-side frozen copy then absorbs the result so the reviewer never depends on upstream uptime. (UNICEF SDMX, in particular, is prone to multi-hour 403 bursts — the frozen copy is exactly the buffer that decouples reviewers from those bursts.) Use `dw_api_inventory()` to confirm what is already frozen before re-fetching:
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}
 
 ```r
-dw_api_inventory("wb")    # what's cached for the World Bank source?
+dw_api_inventory("wb")    # what's frozen for the World Bank source?
 ```
 
 #### Python {.unnumbered .unlisted}
 
 ```python
-dw_api_inventory("wb")    # DataFrame: api / cache_key / ext / size_bytes / mtime / fetched_at
+dw_api_inventory("wb")    # DataFrame: api / fetch_key / ext / size_bytes / mtime / fetched_at
 ```
 
 #### Stata {.unnumbered .unlisted}
 
 ```stata
-dw_api_inventory wb    // replaces the data in memory: one row per cache file
+dw_api_inventory wb    // replaces the data in memory: one row per frozen copy
 ```
 :::
 
@@ -348,8 +348,8 @@ For pipelines whose inputs are kept out of Git, the deposit on Teams / Z: is the
 
 A file a source publishes is saved only when it is whole, and a file that is already there is never replaced by a different one unless asked. The stops:
 
-- `[cso_toolkit.dw_download_raw] <file>: the gzip file cannot be read to its end. Nothing was saved.` The download stopped part way, or the file has more than one gzip member. The same line reports `what the server sent is not a gzip file` (often a sign-in or error page saved under the file's name), `the zip file cannot be opened`, `what the server sent is not an Excel file`, `the download is incomplete` and `the download is damaged`. Fix: call again; if it happens again, open the address in a browser to see what the site sends.
-- `[cso_toolkit.dw_download_raw] <file> is different from the file already in the raw data folder.` Nothing was saved. The source corrected the file, or the address now points to another edition. Fix: find out which, then call again with `replace = TRUE` (Stata: `replace`; in a list, `replace` with the file's key).
+- `[cso_toolkit.dw_download_raw] <file>: the gzip file cannot be read to its end. Nothing was saved.` The download stopped part way. The same line reports `what the server sent is not a gzip file` (often a sign-in or error page saved under the file's name), `the zip file cannot be opened`, `what the server sent is not an Excel file`, `the download is incomplete` and `the download is damaged`. Fix: call again; if it happens again, open the address in a browser to see what the site sends.
+- `[cso_toolkit.dw_download_raw] <file> is different from the file already in the raw data folder.` Nothing was saved. The source corrected the file, or the address now points to another edition. Fix: find out which, then, in a producer session, call again with `overwrite = TRUE` (Stata: `overwrite`; in a list, `overwrite` with the file's key).
 - `[cso_toolkit.dw_download_raw] This address is not in dw_url_allowlist.` Fix: add the site to the list in the project profile.
 - `[cso_toolkit.dw_download_raw] A reviewer session does not download into the deposit.` A mode-contract stop (category 1): in reviewer mode the raw data folder must be the sandbox.
 - `[cso_toolkit.dw_download_raw] The provenance file cannot be read.` The record beside the file holds the earlier downloads, and a new record would replace it. Fix: repair it or move it away, then call again.
