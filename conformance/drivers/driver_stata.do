@@ -2666,6 +2666,132 @@ program define case_fetch_frozen
 end
 
 * An overwrite keeps the copy it replaces (#601): see the case's notes.
+* A producer's save reaches the deposit and Z:, nobody else's does.
+* One save of one row: r(codes), sorted, each once; refused without a code.
+program define _cert_save_step, rclass
+    args dir name value opts
+    clear
+    quietly set obs 1
+    generate str1 id = "a"
+    generate int v = `value'
+    quietly dw_warnings, clear
+    capture noisily dw_save, filename(`name'.csv) path("`dir'") idvars(id) `opts'
+    local rc = _rc
+    quietly dw_warnings
+    local codes "`r(warning_codes)' `r(note_codes)' `r(stop_codes)'"
+    local codes : list uniq codes
+    local codes : list sort codes
+    if `rc' & "`codes'" == "" local codes "refused"
+    return local codes "`codes'"
+end
+* The values of a file in the three places, those that have it; r(n) files
+* with records; r(same) whether they are the same.
+program define _cert_save_look, rclass
+    args w name
+    local values ""
+    local n 0
+    local same 1
+    foreach p in sandbox teams/wrk z/wrk {
+        local f "`w'/`p'/ed/`name'.csv"
+        foreach x in "" .provenance.json {
+            local i = cond("`x'" == "", 1, 2)
+            capture confirm file "`f'`x'"
+            if _rc continue
+            local ++n
+            quietly _dw_sha256 using "`f'`x'"
+            if "`sha`i''" == "" local sha`i' "`r(sha256)'"
+            else if "`sha`i''" != "`r(sha256)'" local same 0
+        }
+        capture confirm file "`f'"
+        if _rc continue
+        quietly import delimited using "`f'", clear varnames(1)
+        local values "`values' `=v[1]'"
+    }
+    return local values = strtrim("`values'")
+    return scalar n = `n'
+    return scalar same = `same' & `n' == 6
+end
+program define _cert_save_drop
+    args f
+    capture erase "`f'"
+    capture erase "`f'.provenance.json"
+end
+program define case_save_places
+    local id save_places
+    _cert_fresh `id'
+    local w "`r(d)'"
+    mata: _cert_rmtree("`w'")
+    foreach p in sandbox teams/wrk z/wrk {
+        _cert_mkdirs "`w'/`p'/ed"
+    }
+    _cert_mkdirs "`w'/scratch"
+    _cert_mkdirs "`w'/z2"
+    global teamsWrkData "`w'/sandbox"
+    global teamsWrkDataCanonical "`w'/teams/wrk"
+    global teamsFolderCanonical "`w'/teams"
+    global dwZDrive "`w'/z"
+    global dw_z_available "1"
+    global dw_mode "producer"
+    local box "`w'/sandbox/ed"
+    _cert_save_step "`box'" k 1
+    _cert_save_look "`w'" k
+    local n = r(n)
+    local same1 = r(same)
+    _cert_save_step "`box'" k 2
+    local second "`r(codes)'"
+    _cert_save_drop "`box'/k.csv"
+    foreach x in "" .provenance.json {
+        copy "`w'/z/wrk/ed/k.csv`x'" "`w'/held`x'", replace
+    }
+    _cert_save_drop "`w'/z/wrk/ed/k.csv"
+    _cert_save_step "`box'" k 2
+    local dep "`r(codes)'"
+    _cert_save_drop "`w'/teams/wrk/ed/k.csv"
+    foreach x in "" .provenance.json {
+        copy "`w'/held`x'" "`w'/z/wrk/ed/k.csv`x'"
+    }
+    _cert_save_step "`box'" k 2
+    local zonly "`r(codes)'"
+    _cert_save_step "`box'" k 2 overwrite
+    local noforce "`r(codes)'"
+    _cert_save_look "`w'" k
+    local left "`r(values)'"
+    _cert_save_step "`box'" k 2 "overwrite force"
+    local forced "`r(codes)'"
+    _cert_save_look "`w'" k
+    local fvalues "`r(values)'"
+    local same2 = r(same)
+    mata: _cert_put(st_local("w") + "/z2/wrk", "a file")
+    global dwZDrive "`w'/z2"
+    _cert_save_step "`box'" f 1
+    local fails "`r(codes)'"
+    global dwZDrive "`w'/z"
+    local there 1
+    foreach x in "" .provenance.json {
+        capture confirm file "`w'/teams/wrk/ed/f.csv`x'"
+        if _rc local there 0
+    }
+    _cert_save_step "`w'/scratch" s 1
+    local scratch "`r(codes)'"
+    local ls : dir "`w'/scratch" files "*"
+    local wrote : word count `ls'
+    _cert_save_step "`w'/teams/wrk/ed" dep 5
+    _cert_save_look "`w'" dep
+    local allow "`r(values)'"
+    global dw_mode "reviewer"
+    _cert_save_step "`box'" k 3
+    _cert_save_look "`w'" k
+    local reviewer "`r(values)'"
+    global dw_mode ""
+    _cert_save_step "`box'" n 4
+    _cert_save_look "`w'" n
+    local nomode "`r(values)'"
+    quietly dw_warnings, clear
+    _cert_unset dw_mode teamsWrkData teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available
+    _cert_flags first_same `same1' forced_same `same2' z_fails_deposited `there'
+    _cert_json, id(`id') body(`"{"first_files": `n', "second": "`second'", "deposit_only": "`dep'", "z_only": "`zonly'", "overwrite_no_force": "`noforce'", "left": "`left'", "forced": "`forced'", "forced_values": "`fvalues'", "z_fails": "`fails'", "scratch": "`scratch'", "scratch_wrote": `wrote', "reviewer": "`reviewer'", "no_mode": "`nomode'", "allow": "`allow'", `r(s)'}"')
+end
+
 * A producer's fetch reaches the deposit and Z:, a reviewer's does not.
 * One call; r(value) is what it read and r(codes) its codes, sorted, each once.
 program define _cert_place_step, rclass

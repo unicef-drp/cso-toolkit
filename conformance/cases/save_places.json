@@ -1,0 +1,36 @@
+{
+  "id": "save_places",
+  "title": "A producer's dw_save writes the file and its record in the working folder, in the deposit and on Z:, asks about a copy in any of them, and nobody else's save leaves the working folder",
+  "surface": [
+    "dw_save"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "first_files": 6,
+    "first_same": true,
+    "second": "FILE_EXISTS",
+    "deposit_only": "FILE_EXISTS",
+    "z_only": "FILE_EXISTS",
+    "overwrite_no_force": "FILE_EXISTS",
+    "left": "1",
+    "forced": "",
+    "forced_values": "2 2 2",
+    "forced_same": true,
+    "z_fails": "SAVE_MIRROR_FAILED",
+    "z_fails_deposited": true,
+    "scratch": "refused",
+    "scratch_wrote": 0,
+    "reviewer": "3 2 2",
+    "no_mode": "4",
+    "allow": "5 5"
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "sandbox is teamsWrkData, teams/wrk the deposit's and z the root of Z:. Every call gives only the data and the path (in Stata also idvars, which it requires), or adds overwrite and force where the name says so. Each value is the codes of the call, sorted, each once; refused is a stop without a code. deposit_only and z_only save again after the copies in the other places are removed, and overwrite_no_force adds overwrite there; left is the value of the one copy, on Z:, after the three. For z_fails, a file is where a folder of Z: should be. scratch saves in a folder that has no place in the deposit or on Z:, which stops a producer. reviewer lists the values in the three places after a reviewer's save of 3, and no_mode those of a new file saved without a mode. allow is a producer's save into the deposit itself: the values there and on Z:.",
+  "gaps": {},
+  "divergences": {}
+}

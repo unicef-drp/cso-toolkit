@@ -1736,6 +1736,81 @@ def fetch_frozen(cid: str) -> None:
         plain()
 
 
+def save_places(cid: str) -> None:
+    """A producer's save reaches the deposit and Z:, nobody else's does."""
+    w = _fresh(cid).resolve()
+    roots = [w / "sandbox", w / "teams" / "wrk", w / "z" / "wrk"]
+    for p in roots:
+        (p / "ed").mkdir(parents=True)
+    (w / "scratch").mkdir()
+
+    def at(i: int, name: str) -> Path:
+        return roots[i] / "ed" / f"{name}.csv"
+
+    def step(path: Path, value: int, **kw) -> str:
+        m.dw_warnings(clear=True)
+        try:
+            m.dw_save(pd.DataFrame({"id": ["a"], "v": [value]}), str(path), **kw)
+        except Exception:  # noqa: BLE001
+            return " ".join(sorted(set(m.dw_warnings(clear=True)["code"]))) or "refused"
+        return " ".join(sorted(set(m.dw_warnings(clear=True)["code"])))
+
+    def values(name: str) -> str:
+        fs = [at(i, name) for i in range(3)]
+        return " ".join(f.read_text(encoding="utf-8").split("a,")[1].strip() for f in fs if f.exists())
+
+    def same(name: str) -> bool:
+        return all(len({Path(f"{at(i, name)}{x}").read_bytes() for i in range(3)}) == 1 for x in ("", ".provenance.json"))
+
+    def drop(name: str, places) -> None:
+        for i in places:
+            for x in ("", ".provenance.json"):
+                Path(f"{at(i, name)}{x}").unlink(missing_ok=True)
+
+    plain()
+    keys = ("teamsWrkData", "teamsWrkDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available", "dw_mode")
+    was = {k: getattr(state, k) for k in keys}
+    state.configure(teamsWrkData=str(roots[0]), teamsWrkDataCanonical=str(roots[1]), teamsFolderCanonical=str(w / "teams"),
+                    dwZDrive=str(w / "z"), dw_z_available=True, dw_mode="producer")
+    try:
+        k = at(0, "k")
+        step(k, 1)
+        res = {"first_files": sum(p.is_file() for p in w.rglob("*")), "first_same": same("k"), "second": step(k, 2)}
+        drop("k", (0,))
+        z = [Path(f"{at(2, 'k')}{x}").read_bytes() for x in ("", ".provenance.json")]
+        drop("k", (2,))
+        res["deposit_only"] = step(k, 2)
+        drop("k", (1,))
+        for x, b in zip(("", ".provenance.json"), z):
+            Path(f"{at(2, 'k')}{x}").write_bytes(b)
+        res["z_only"] = step(k, 2)
+        res["overwrite_no_force"] = step(k, 2, overwrite=True)
+        res["left"] = values("k")
+        res["forced"] = step(k, 2, overwrite=True, force=True)
+        res["forced_values"] = values("k")
+        res["forced_same"] = same("k")
+        (w / "z2").mkdir()
+        (w / "z2" / "wrk").write_bytes(b"a file")
+        state.configure(dwZDrive=str(w / "z2"))
+        res["z_fails"] = step(at(0, "f"), 1)
+        res["z_fails_deposited"] = at(1, "f").exists() and Path(f"{at(1, 'f')}.provenance.json").exists()
+        state.configure(dwZDrive=str(w / "z"))
+        res["scratch"] = step(w / "scratch" / "s.csv", 1)
+        res["scratch_wrote"] = len(list((w / "scratch").iterdir()))
+        step(at(1, "dep"), 5)
+        res["allow"] = values("dep")
+        state.configure(dw_mode="reviewer")
+        step(k, 3)
+        res["reviewer"] = values("k")
+        state.configure(dw_mode=None)
+        step(at(0, "n"), 4)
+        res["no_mode"] = values("n")
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
+
+
 def fetch_places(cid: str) -> None:
     """A producer's fetch reaches the deposit and Z:, a reviewer's does not."""
     w = _fresh(cid).resolve()
@@ -3364,6 +3439,7 @@ CASES = {
     "io_warning_codes": io_warning_codes,
     "stop_codes": stop_codes,
     "fetch_frozen": fetch_frozen,
+    "save_places": save_places,
     "fetch_places": fetch_places,
     "fetch_kept": fetch_kept,
     "fetch_text_copy": fetch_text_copy,
