@@ -4728,6 +4728,7 @@ dw_current_user <- function() .dw_current_user()
 	PUBLISH_COPIES_DIFFER       = list(producer = "warning", reviewer = "stop",    file = TRUE),
 	PUBLISH_FILE_MISSING        = list(producer = "warning", reviewer = "stop",    file = TRUE),
 	PUBLISH_NOT_CHECKED         = list(producer = "warning", reviewer = "stop",    file = TRUE),
+	PUBLISH_RECORD_DIFFERS      = list(producer = "warning", reviewer = "stop",    file = TRUE),
 	PUBLISH_RECORD_MISSING      = list(producer = "warning", reviewer = "stop",    file = TRUE),
 	RECORD_NOT_READABLE         = list(producer = "stop",    reviewer = "stop",    file = TRUE),
 	REGISTER_FINDINGS           = list(producer = "warning", reviewer = "warning", file = FALSE),

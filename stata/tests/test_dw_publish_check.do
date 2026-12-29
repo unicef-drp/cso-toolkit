@@ -234,8 +234,7 @@ dw_publish "$X", indicator(U5MR) vintage(2025) sector(hva)
 _line - sub a/x.csv: same, by `me'
 mata: _t_put(st_global("X"), "id,v" + char(10) + "a,9" + char(10))
 mata: _t_put(st_global("Z"), "id,v" + char(10) + "a,9" + char(10))
-dw_publish "$X", indicator(U5MR) vintage(2025) sector(hva)
-assert "`r(decision)'" == "ready"
+_stopped PUBLISH_RECORD_DIFFERS "s1/sub a/x.csv is not the file its record describes"
 _line - sub a/x.csv: of another version, by `me'
 _line ## Records that do not describe their file
 di as result "PUB-06 PASS"

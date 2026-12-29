@@ -9,8 +9,8 @@
 * A file may be published when the deposit and Z: both have it and its record
 * (<file>.provenance.json), and the two copies are the same: the files byte
 * for byte, the records apart from the mark of a copy that a review added to
-* Z: (z_copy). The script that made the file is not run again. Nothing is
-* copied. In a publisher's session each check is kept in
+* Z: (z_copy). The record must be the file's own: the same SHA-256. The script
+* that made the file is not run again. Nothing is copied. In a publisher's session each check is kept in
 * <dw_records_dir>/<folder>/publish/<file>.json, also when it stops, and
 * <dw_records_dir>/<folder>/report_publisher.md is made from those files.
 *
@@ -160,6 +160,10 @@ program define   _dw_publish_check, rclass
         }
     }
     local describes = cond("`sha'" == "" | "`rec_sha'" == "", "not known", cond("`sha'" == "`rec_sha'", "yes", "no"))
+    if "`describes'" == "no" {
+        local ++np
+        local p`np' `"PUBLISH_RECORD_DIFFERS|`file' is not the file its record describes: the record has another SHA-256|`producer'"'
+    }
 
     local rdir = strtrim(`"$dw_records_dir"')
     if `"`rdir'"' != "" {
@@ -180,7 +184,7 @@ program define   _dw_publish_check, rclass
 
     * The codes, in the order they stop: each once.
     local codes ""
-    foreach c in PUBLISH_NOT_CHECKED PUBLISH_FILE_MISSING PUBLISH_RECORD_MISSING PUBLISH_COPIES_DIFFER {
+    foreach c in PUBLISH_NOT_CHECKED PUBLISH_FILE_MISSING PUBLISH_RECORD_MISSING PUBLISH_COPIES_DIFFER PUBLISH_RECORD_DIFFERS {
         forvalues i = 1/`np' {
             if strpos(`"`p`i''"', "`c'|") == 1 & !`: list c in codes' local codes "`codes' `c'"
         }
@@ -237,7 +241,7 @@ program define   _dw_publish_check, rclass
         local tail ""
         if `"`report'"' != "" local tail `" The report is `report'."'
         _dw_warn `c', fn(dw_publish) `=cond(`publisher', "rc(459)", "")' path(`"`path'"') message(`"`lead' `text'."') ///
-            why("a file is published only when the deposit and Z: hold the same file and the same record.") ///
+            why("a file is published only when the deposit and Z: hold the same file and the same record, and the record is that file's.") ///
             fix(`"`who' can settle it.`tail'"')
     }
     return local report `"`report'"'
@@ -495,7 +499,7 @@ void _dwpc_report(string scalar file, string scalar folder, string matrix R, str
     real scalar i, any
 
     all = invtokens(R[., 23]')
-    order = ("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER")
+    order = ("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER", "PUBLISH_RECORD_DIFFERS")
     stopped = ""
     for (i = 1; i <= cols(order); i++) {
         if (strpos(all, order[i])) stopped = stopped + (stopped == "" ? "" : ", ") + order[i]

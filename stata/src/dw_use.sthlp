@@ -74,12 +74,14 @@ The read resolution order depends on {bf:$dw_mode}.{p_end}
 {bf:Producer / unknown mode (v0.3.0 preserved).} Local-first: try the
 literal path first; if missing and {bf:nofallback_canonical} is not
 set, retry under the canonical equivalent
-({bf:$teamsWrkDataCanonical} / {bf:$teamsRawDataCanonical}).{p_end}
+({bf:$teamsRawDataCanonical}, {bf:$teamsWrkDataCanonical} or
+{bf:$teamsFolderCanonical}).{p_end}
 
 {phang}
 {bf:Reviewer mode.} Network-first: try the Teams canonical equivalent
-first, then the Z: drive mirror (when {bf:$dwZDrive} and
-{bf:$teamsFolderCanonical} are set), then fall back to the repo-local
+first, then the Z: drive mirror (when {bf:$dw_z_available} is 1 or TRUE, and
+{bf:$dwZDrive} and {bf:$teamsFolderCanonical} are set), also for a file asked
+for by its path in the deposit, then fall back to the repo-local
 literal path with an envelope-shaped provenance warning. If all four
 miss, the helper aborts with the "contact the sector producer"
 envelope (Stata error 601).{p_end}
@@ -88,9 +90,9 @@ envelope (Stata error 601).{p_end}
 {title:Z: drive integrity check}
 
 {pstd}
-For canonical reads (path under {bf:$teamsFolderCanonical}) the helper
-optionally compares the Teams primary against the Z: mirror. Cheap
-default {bf:verify_z(size)} compares byte counts; {bf:verify_z(sha256)}
+For canonical reads (path under {bf:$teamsFolderCanonical}), when
+{bf:$dw_z_available} is 1 or TRUE, the helper optionally compares the Teams
+primary against the Z: mirror. Cheap default {bf:verify_z(size)} compares byte counts; {bf:verify_z(sha256)}
 loads both sides in turn and compares Stata-native {bf:datasignature}
 content hashes; {bf:verify_z(off)} disables the check. Failures emit a
 warning but do NOT abort the read -- the integrity status is surfaced

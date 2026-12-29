@@ -142,37 +142,21 @@ program define   dw_use, rclass
         * skip the prefix-swap and accept the literal first so a
         * caller doing `dw_use, filename("...", path("$teamsWrkDataCanonical/..."))`
         * does not falsely hard-stop with `nofallback_canonical`.
-        local is_already_canon 0
-        foreach g in teamsWrkDataCanonical teamsRawDataCanonical teamsFolderCanonical {
-            _dw_swap_root `"`fullpath'"' `"${`g'}"'
-            if r(under) local is_already_canon 1
-        }
-        _dw_swap_root `"`fullpath'"' `"$dwZDrive"'
-        local is_already_z = r(under)
-
-        if `is_already_canon' {
+        quietly dw_is_canonical `"`fullpath'"'
+        if r(canonical) {
+            local where = cond(`"`r(where)'"' == "Z: drive", "z_mirror", "teams_canonical")
             capture confirm file `"`fullpath'"'
             if _rc == 0 {
                 local resolved `"`fullpath'"'
-                local resolution "teams_canonical"
-            }
-        }
-        else if `is_already_z' {
-            capture confirm file `"`fullpath'"'
-            if _rc == 0 {
-                local resolved `"`fullpath'"'
-                local resolution "z_mirror"
+                local resolution "`where'"
             }
         }
 
-        local teams_alt ""
-        if "`resolved'" == "" {
-            foreach k in Wrk Raw {
-                if `"`teams_alt'"' != "" continue
-                _dw_swap_root `"`fullpath'"' `"${teams`k'Data}"' `"${teams`k'DataCanonical}"'
-                local teams_alt `"`r(path)'"'
-            }
-        }
+        * The file's places in the deposit and on Z:, as dw_save finds them:
+        * r(z) is empty when $dw_z_available is not set.
+        _dw_places `"`fullpath'"'
+        local teams_alt `"`r(teams)'"'
+        local z_alt `"`r(z)'"'
 
         * 2a. Try Teams canonical
         if "`resolved'" == "" & `"`teams_alt'"' != "" {
@@ -184,15 +168,11 @@ program define   dw_use, rclass
         }
 
         * 2b. Try Z: drive mirror (derived from Teams canonical)
-        if "`resolved'" == "" {
-            _dw_swap_root `"`teams_alt'"' `"$teamsFolderCanonical"' `"$dwZDrive"'
-            local z_alt `"`r(path)'"'
-            if `"`z_alt'"' != "" {
-                capture confirm file `"`z_alt'"'
-                if _rc == 0 {
-                    local resolved `"`z_alt'"'
-                    local resolution "z_mirror"
-                }
+        if "`resolved'" == "" & `"`z_alt'"' != "" {
+            capture confirm file `"`z_alt'"'
+            if _rc == 0 {
+                local resolved `"`z_alt'"'
+                local resolution "z_mirror"
             }
         }
 
@@ -225,9 +205,9 @@ program define   dw_use, rclass
         }
         else if `fb' == 1 {
             * Try canonical equivalents
-            foreach k in Wrk Raw {
+            foreach k in RawData WrkData Folder {
                 if `"`resolved'"' != "" continue
-                _dw_swap_root `"`fullpath'"' `"${teams`k'Data}"' `"${teams`k'DataCanonical}"'
+                _dw_swap_root `"`fullpath'"' `"${teams`k'}"' `"${teams`k'Canonical}"'
                 local alt `"`r(path)'"'
                 if `"`alt'"' == "" continue
                 capture confirm file `"`alt'"'
@@ -409,7 +389,8 @@ program define   dw_use, rclass
     * 6. Z: integrity check (non-blocking)
     *---------------------------------------------------------------
     local z_status "skipped"
-    if "`verify_z'" != "off" & "$dwZDrive" != "" & "$teamsFolderCanonical" != "" {
+    local z_here = inlist(lower(strtrim("$dw_z_available")), "1", "true", "yes", "on", "t")
+    if "`verify_z'" != "off" & `z_here' & "$dwZDrive" != "" & "$teamsFolderCanonical" != "" {
         _dw_swap_root `"`resolved'"' `"$teamsFolderCanonical"' `"$dwZDrive"'
         local z_path `"`r(path)'"'
         if `"`z_path'"' != "" {

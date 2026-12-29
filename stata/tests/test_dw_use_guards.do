@@ -59,6 +59,7 @@ global teamsFolderCanonical  "`d'/can"
 global teamsRawData          ""
 global teamsRawDataCanonical ""
 global dwZDrive              "`d'/z"
+global dw_z_available        "1"
 
 * local copy v = 99, Teams canonical v = 42, Z: copy v = 7 (same size)
 _mk 99 2 "`d'/wrk/f.dta"
@@ -186,7 +187,41 @@ _run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk")
 assert r(rc) == 0 & "`r(z_status)'" == "z_missing"
 assert v[1] == 42
 
+* DET-05. a session without Z: reads the deposit with no word on Z:, and takes
+* nothing from the Z: folder. The parity case is use_places.
+global dw_z_available "0"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk")
+assert r(rc) == 0 & "`r(z_status)'" == "skipped"
+_log_has "`lf'" "USE_COPIES_DIFFER"
+assert "`r(found)'" == "0"
+erase "`d'/can/wrk/f.dta"
+_mk 7 2 "`d'/z/wrk/f.dta"
+global dw_mode "reviewer"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/wrk")
+assert r(rc) == 601
+
+* DET-05b. with Z:, a reviewer who gives the path in the deposit gets the Z: copy
+global dw_z_available "TRUE"
+_run "`lf'" dw_use, filename(f.dta) path("`d'/can/wrk")
+assert r(rc) == 0 & "`r(resolution)'" == "z_mirror"
+assert v[1] == 7
+
+* DET-05c. a producer's file outside the raw and the working data
+capture mkdir "`d'/own"
+capture mkdir "`d'/own/other"
+capture mkdir "`d'/can/other"
+global teamsFolder "`d'/own"
+global dw_mode "producer"
+_mk 5 2 "`d'/can/other/g.dta"
+_run "`lf'" dw_use, filename(g.dta) path("`d'/own/other") verify_z(off)
+assert r(rc) == 0 & "`r(resolution)'" == "teams_canonical"
+assert v[1] == 5
+_run "`lf'" dw_use, filename(g.dta) path("`d'/own/other") verify_z(off) nofallback_canonical
+assert r(rc) == 601
+
 global dw_mode ""
+global teamsFolder           ""
+global dw_z_available        ""
 global teamsWrkData          ""
 global teamsWrkDataCanonical ""
 global teamsFolderCanonical  ""

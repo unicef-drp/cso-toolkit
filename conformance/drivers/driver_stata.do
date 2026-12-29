@@ -3011,7 +3011,7 @@ program define case_publish_check
     local nl = char(10)
     local body ""
     foreach s in ready by_z_path by_project_path file_not_on_z file_not_in_deposit record_not_on_z ///
-        record_not_in_deposit files_differ records_differ two_problems z_away no_z no_place no_file {
+        record_not_in_deposit files_differ records_differ two_problems record_of_another_file z_away no_z no_place no_file {
         _cert_pub_project "`w'"
         local f "`a'"
         if "`s'" == "by_z_path" local f "`z'"
@@ -3029,6 +3029,7 @@ program define case_publish_check
             mata: _cert_put("`z'.provenance.json", st_local("t") + char(10))
         }
         if "`s'" == "two_problems" local f "`w'/teams/wrk/s1/b.csv"
+        if "`s'" == "record_of_another_file" local f "`w'/teams/wrk/s1/sub/c.csv"
         if "`s'" == "z_away" global dw_z_available "0"
         if "`s'" == "no_z" _cert_unset dwZDrive dw_z_available
         if "`s'" == "no_place" {
@@ -3069,6 +3070,45 @@ program define case_publish_check
     quietly dw_warnings, clear
     _cert_unset dw_mode teamsWrkData teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available dw_records_dir
     _cert_json, id(`id') body(`"{`body'"kept_by_publisher": [`files'], "save": "`save'", "saved": `saved'}"')
+end
+
+* Where dw_use finds a file: one read a step, and its codes.
+program define case_use_places
+    local id use_places
+    _cert_fresh `id'
+    local w "`r(d)'/p"
+    local nl = char(10)
+    foreach p in box/wrk box/other teams/wrk teams/other z/wrk z/other {
+        _cert_mkdirs "`w'/`p'"
+    }
+    foreach f in teams/wrk/t.csv z/wrk/z.csv teams/other/o.csv z/other/o.csv {
+        mata: _cert_put("`w'/`f'", "id,v`nl'a,1`nl'")
+    }
+    global teamsFolder "`w'/box"
+    global teamsFolderCanonical "`w'/teams"
+    global teamsWrkData "`w'/box/wrk"
+    global teamsWrkDataCanonical "`w'/teams/wrk"
+    global teamsRawData ""
+    global teamsRawDataCanonical ""
+    global dwZDrive "`w'/z"
+    local body ""
+    foreach s in "z_away_in_deposit reviewer 0 box/wrk/t.csv" "z_away_only_on_z reviewer 0 box/wrk/z.csv" ///
+        "z_here_not_on_z reviewer 1 box/wrk/t.csv" "deposit_path_only_on_z reviewer 1 teams/wrk/z.csv" ///
+        "own_path_only_on_z reviewer 1 box/wrk/z.csv" "producer_own_folder producer 1 box/other/o.csv" ///
+        "producer_no_fallback producer 1 box/other/o.csv nofallback_canonical" "reviewer_own_folder reviewer 1 box/other/o.csv" {
+        tokenize "`s'"
+        global dw_mode "`2'"
+        global dw_z_available "`3'"
+        quietly dw_warnings, clear
+        capture noisily dw_use, filename("`w'/`4'") `5'
+        local rc = _rc
+        quietly dw_warnings
+        local codes = strtrim("`r(warning_codes)' `r(note_codes)' `r(stop_codes)'")
+        if "`codes'" == "" local codes = cond(`rc', "refused", "ok")
+        local body `"`body'`=cond(`"`body'"' == "", "", ", ")'"`1'": "`codes'""'
+    }
+    _cert_unset dw_mode teamsFolder teamsFolderCanonical teamsWrkData teamsWrkDataCanonical teamsRawData teamsRawDataCanonical dwZDrive dw_z_available
+    _cert_json, id(`id') body(`"{`body'}"')
 end
 
 * The publisher's report, and the record it is made from (#604).

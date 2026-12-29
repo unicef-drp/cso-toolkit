@@ -217,7 +217,8 @@ A file is ready to be published when all of this holds:
 
 - the deposit (Teams) has the file and its record, `<file>.provenance.json`;
 - Z: has both too;
-- the two copies are the same: the files byte for byte, the records apart from `z_copy`, the mark of a copy that a review added to Z:.
+- the two copies are the same: the files byte for byte, the records apart from `z_copy`, the mark of a copy that a review added to Z:;
+- the record is the file's own: it holds the file's SHA-256. A file that was changed after it was saved fails here, also when both places have the same changed file.
 
 The script that made the file is not run again: the reviewer did that. Nothing is copied or repaired either. A publisher who finds something missing sends it back to the person the message names.
 
@@ -227,6 +228,7 @@ The script that made the file is not run again: the reviewer did that. Nothing i
 | `PUBLISH_FILE_MISSING` | the file is not in the deposit, or not on Z: | the producer; for Z:, a reviewer's run too |
 | `PUBLISH_RECORD_MISSING` | the file is there and its record is not | the producer |
 | `PUBLISH_COPIES_DIFFER` | the two places hold different versions of the file or of its record | the producer |
+| `PUBLISH_RECORD_DIFFERS` | the file is not the one its record describes: the record has another SHA-256 | the producer |
 
 A project whose profile names no Z: is checked in the deposit only, and the report says so. A file that nobody reviewed can be published; the report then says "no review found".
 

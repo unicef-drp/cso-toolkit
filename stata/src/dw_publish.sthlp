@@ -56,8 +56,10 @@ files byte for byte, the records apart from the mark of a copy that a review
 added to Z: ({bf:z_copy}). The script that made the file is not run again, and
 nothing is copied. A project whose profile names no Z: is checked in the
 deposit only, and the report says so. The codes are {bf:PUBLISH_NOT_CHECKED},
-{bf:PUBLISH_FILE_MISSING}, {bf:PUBLISH_RECORD_MISSING} and
-{bf:PUBLISH_COPIES_DIFFER}; see {helpb dw_warnings}.{p_end}
+{bf:PUBLISH_FILE_MISSING}, {bf:PUBLISH_RECORD_MISSING},
+{bf:PUBLISH_COPIES_DIFFER} and {bf:PUBLISH_RECORD_DIFFERS} (the record has
+another SHA-256 than the file, so the file was changed after it was saved);
+see {helpb dw_warnings}.{p_end}
 
 {phang2}- {bf:A publisher's session} ({bf:$dw_mode} is {bf:publisher}): a
 problem stops with error 459. When {cmd:$dw_records_dir} is set, each check is

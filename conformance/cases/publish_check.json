@@ -48,6 +48,10 @@
       "PUBLISH_RECORD_MISSING",
       "PUBLISH_COPIES_DIFFER PUBLISH_RECORD_MISSING"
     ],
+    "record_of_another_file": [
+      "PUBLISH_RECORD_DIFFERS",
+      "PUBLISH_RECORD_DIFFERS"
+    ],
     "z_away": [
       "PUBLISH_NOT_CHECKED",
       "PUBLISH_NOT_CHECKED"

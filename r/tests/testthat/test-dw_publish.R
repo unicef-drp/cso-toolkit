@@ -243,12 +243,11 @@ test_that("the report names the review of this version of the file", {
 	expect_true("- sub/x.csv: of another version, by r" %in% readLines(publish_as(x)$report))
 })
 
-test_that("a record that does not describe its file is said in the report", {
+test_that("a file that is not the one its record describes stops, also when both places have it", {
 	x <- publish_project()
 	for (f in c(x$teams, x$z)) writeLines(c("v", "9"), f)
-	out <- publish_as(x)
-	expect_identical(out$decision, "ready")
-	expect_true("## Records that do not describe their file" %in% readLines(out$report))
+	stopped(x, "PUBLISH_RECORD_DIFFERS", "s1/sub/x.csv is not the file its record describes")
+	expect_true("## Records that do not describe their file" %in% readLines(x$report))
 })
 
 test_that("a publisher writes no data and reaches no network, and an unknown mode stops", {

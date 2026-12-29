@@ -67,6 +67,7 @@ _CODES = {
     "PUBLISH_COPIES_DIFFER": ("warning", "stop", True),
     "PUBLISH_FILE_MISSING": ("warning", "stop", True),
     "PUBLISH_NOT_CHECKED": ("warning", "stop", True),
+    "PUBLISH_RECORD_DIFFERS": ("warning", "stop", True),
     "PUBLISH_RECORD_MISSING": ("warning", "stop", True),
     "RECORD_NOT_READABLE": ("stop", "stop", True),
     "REGISTER_FINDINGS": ("warning", "warning", False),

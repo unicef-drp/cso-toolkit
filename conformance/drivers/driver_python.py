@@ -1836,6 +1836,7 @@ def publish_check(cid: str) -> None:
         both("files_differ", lambda p: p["put"](p["z"] / "a.csv", "id,v\na,9\n"))
         both("records_differ", lambda p: p["put"](p["z"] / "a.csv.provenance.json", '{"user": "x"}\n'))
         both("two_problems", path=w / "teams/wrk/s1/b.csv")
+        both("record_of_another_file", path=w / "teams/wrk/s1/sub/c.csv")
         both("z_away", lambda p: state.configure(dw_z_available=False))
         both("no_z", lambda p: state.configure(dwZDrive=None, dw_z_available=None))
         both("no_place", lambda p: p["put"](w / "alone.csv", "a\n"), path=w / "alone.csv")
@@ -1857,6 +1858,47 @@ def publish_check(cid: str) -> None:
             pass
         res["save"] = " ".join(m.dw_warnings(clear=True)["code"])
         res["saved"] = (p["teams"] / "n.csv").exists()
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
+
+
+def use_places(cid: str) -> None:
+    """Where dw_use finds a file: one read a step, and its codes."""
+    w = _fresh(cid).resolve() / "p"
+    plain()
+    keys = ("teamsFolder", "teamsFolderCanonical", "teamsWrkData", "teamsWrkDataCanonical", "teamsRawData",
+            "teamsRawDataCanonical", "dwZDrive", "dw_z_available", "dw_mode")
+    was = {k: getattr(state, k) for k in keys}
+    for d in ("box/wrk", "box/other", "teams/wrk", "teams/other", "z/wrk", "z/other"):
+        (w / d).mkdir(parents=True)
+    for f in ("teams/wrk/t.csv", "z/wrk/z.csv", "teams/other/o.csv", "z/other/o.csv"):
+        (w / f).write_bytes(b"id,v\na,1\n")
+    res: dict = {}
+
+    def step(name: str, mode: str, z: bool, path: str, **kw) -> None:
+        state.configure(dw_mode=mode, dw_z_available=z)
+        m.dw_warnings(clear=True)
+        ok = True
+        try:
+            m.dw_use(str(w / path), **kw)
+        except Exception:  # noqa: BLE001
+            ok = False
+        res[name] = " ".join(m.dw_warnings(clear=True)["code"]) or ("ok" if ok else "refused")
+
+    try:
+        state.configure(teamsFolder=str(w / "box"), teamsFolderCanonical=str(w / "teams"),
+                        teamsWrkData=str(w / "box/wrk"), teamsWrkDataCanonical=str(w / "teams/wrk"),
+                        teamsRawData=None, teamsRawDataCanonical=None, dwZDrive=str(w / "z"))
+        step("z_away_in_deposit", "reviewer", False, "box/wrk/t.csv")
+        step("z_away_only_on_z", "reviewer", False, "box/wrk/z.csv")
+        step("z_here_not_on_z", "reviewer", True, "box/wrk/t.csv")
+        step("deposit_path_only_on_z", "reviewer", True, "teams/wrk/z.csv")
+        step("own_path_only_on_z", "reviewer", True, "box/wrk/z.csv")
+        step("producer_own_folder", "producer", True, "box/other/o.csv")
+        step("producer_no_fallback", "producer", True, "box/other/o.csv", fallback_canonical=False)
+        step("reviewer_own_folder", "reviewer", True, "box/other/o.csv")
     finally:
         state.configure(**was)
         plain()
@@ -3817,6 +3859,7 @@ CASES = {
     "fetch_frozen": fetch_frozen,
     "publish_check": publish_check,
     "publish_report": publish_report,
+    "use_places": use_places,
     "produced_report": produced_report,
     "save_places": save_places,
     "fetch_places": fetch_places,
