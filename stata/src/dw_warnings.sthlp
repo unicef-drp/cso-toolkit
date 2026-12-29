@@ -1,0 +1,93 @@
+{smcl}
+{* *! version 1.0 29DEC2026}{...}
+{viewerjumpto "Syntax" "dw_warnings##syntax"}{...}
+{viewerjumpto "Description" "dw_warnings##description"}{...}
+{viewerjumpto "Options" "dw_warnings##options"}{...}
+{viewerjumpto "Codes" "dw_warnings##codes"}{...}
+{viewerjumpto "Examples" "dw_warnings##examples"}{...}
+{viewerjumpto "Stored results" "dw_warnings##stored_results"}{...}
+
+{title:Title}
+
+{phang}
+{bf:dw_warnings} {hline 2} The warnings and notes of this session that carry a code.
+
+{marker syntax}{...}
+{title:Syntax}
+
+{p 8 16 2}
+{cmd:dw_warnings} [{cmd:,} {opt clear} {opt from(#)}]
+
+{marker description}{...}
+{title:Description}
+
+{pstd}
+Some of the toolkit's warnings carry a code, so that a do-file, a check or a
+language model can act on them without reading the sentence. The codes are the
+same in R, Python and Stata. Each one is shown when it happens, whatever
+{cmd:$dw_verbose} is, and kept; {cmd:dw_warnings} lists those kept and returns
+them in {cmd:r()}.{p_end}
+
+{pstd}
+A finding is a warning or a note. A note is shown and kept but is not a
+warning: a producer who fetches a new series sees {cmd:FETCH_NEW} as a
+note.{p_end}
+
+{pstd}
+{helpb dw_api_fetch} also returns, in the same names, what it raised itself.
+In a run of {helpb dw_run} that keeps records, the run's folder has
+{bf:warnings.jsonl}, with one line of JSON for each warning or note.{p_end}
+
+{marker options}{...}
+{title:Options}
+
+{phang}
+{opt clear} also forgets them, so that the next call returns only what came
+after.{p_end}
+
+{phang}
+{opt from(#)} leaves out the first {it:#} of the session.{p_end}
+
+{marker codes}{...}
+{title:Codes}
+
+{phang}
+{cmd:FETCH_NEW} {hline 2} No frozen copy existed: the call reached the API and
+froze the answer. A note for a producer.{p_end}
+
+{phang}
+{cmd:FETCH_NO_RECORD} {hline 2} The frozen copy has no provenance record, so
+nothing says who fetched it, when, or whether it has changed since.{p_end}
+
+{marker examples}{...}
+{title:Examples}
+
+{phang}{cmd:. dw_warnings}{p_end}
+{phang}{cmd:. if r(n_warnings) > 0 display "`r(warning_codes)'"}{p_end}
+{phang}{cmd:. dw_warnings, clear}{p_end}
+
+{marker stored_results}{...}
+{title:Stored results}
+
+{synoptset 22 tabbed}{...}
+{p2col 5 22 26 2: Scalars}{p_end}
+{synopt:{cmd:r(n_warnings)}}the number of warnings{p_end}
+{synopt:{cmd:r(n_notes)}}the number of notes{p_end}
+
+{p2col 5 22 26 2: Macros}{p_end}
+{synopt:{cmd:r(warning_codes)}}the code of each warning, in the order they came{p_end}
+{synopt:{cmd:r(note_codes)}}the code of each note{p_end}
+{synopt:{cmd:r(warning}{it:#}{cmd:_}{it:field}{cmd:)}}a field of warning {it:#}{p_end}
+{synopt:{cmd:r(note}{it:#}{cmd:_}{it:field}{cmd:)}}a field of note {it:#}{p_end}
+
+{pstd}
+The fields are {cmd:code}, {cmd:level}, {cmd:function}, {cmd:mode},
+{cmd:user}, {cmd:language}, {cmd:toolkit_version}, {cmd:at} (UTC),
+{cmd:message}, {cmd:why}, {cmd:fix} and, when the finding is about a file,
+{cmd:path}, {cmd:sha256}, {cmd:fetched_at}, {cmd:fetched_by} and
+{cmd:fetched_with} (the language). A field that is not known is empty.{p_end}
+
+{title:Author}
+
+{pstd}
+João Pedro Azevedo (UNICEF Chief Statistician Office).{p_end}

@@ -1618,6 +1618,12 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		            else sprintf("Register: %d warning(s) by kind: %s -- they do not change the verdict.",
 		                         sum(w), paste(sprintf("%s %d", names(w), w), collapse = ", ")), always = TRUE)
 	}
+	from <- .dw_run_ctx$warn_from
+	for (level in c("warning", "note")) {
+		w <- .dw_warn_counts(level, if (is.null(from)) 0L else from)
+		if (length(w)) .dw_run_say(sprintf("%s with a code: %s", if (level == "warning") "Warnings" else "Notes",
+		                                   paste(names(w), w, collapse = ", ")), always = TRUE)
+	}
 	for (i in seq_len(nrow(n))) {
 		.dw_run_say(sprintf("   %s: %s (%d output(s), %d comparison(s)%s%s)", n$node[i], n$verdict[i], n$outputs[i],
 		                    n$comparisons[i], if (nzchar(n$reason[i])) paste0("; ", n$reason[i]) else "",
@@ -1829,6 +1835,9 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		else rm(list = "log_message", envir = genv)
 	}
 	if (!is.null(ctx$log_con)) try(close(ctx$log_con), silent = TRUE)
+	if (!is.null(ctx$old_run_dir)) {
+		if (is.na(ctx$old_run_dir)) Sys.unsetenv("CSO_RUN_DIR") else Sys.setenv(CSO_RUN_DIR = ctx$old_run_dir)
+	}
 	# The run's folder is closed once its log is: run.json, then the copies.
 	if (!is.null(ctx$run_record)) .dw_run_records_finish(ctx$run_record, v = !isTRUE(ctx$quiet))
 	if (!is.null(ctx$old_wd)) try(setwd(ctx$old_wd), silent = TRUE)
@@ -1896,6 +1905,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 		ctx$wrk <- wrk
 		ctx$root <- root
 		ctx$report_dir <- NULL
+		ctx$warn_from <- length(.dw_warn_state$log)
 		on.exit(.dw_run_cleanup(), add = TRUE)
 		.dw_run_state_activate()
 		ctx$old_wd <- setwd(root)
@@ -1930,6 +1940,12 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 			ctx$log_file <- log_file
 			# A run with a folder of its own keeps its reports there: compare/.
 			if (dated) ctx$report_dir <- file.path(dirname(log_file), "compare")
+			# Warnings with a code are added to warnings.jsonl there (#602), by
+			# this session and by any program a step starts.
+			if (dated) {
+				ctx$old_run_dir <- Sys.getenv("CSO_RUN_DIR", unset = NA)
+				Sys.setenv(CSO_RUN_DIR = normalizePath(run_dir, winslash = "/"))
+			}
 		}
 		# The run's own log_message(), whatever is there: a project conductor's,
 		# left from a run that has ended, writes to a closed log, and R gives

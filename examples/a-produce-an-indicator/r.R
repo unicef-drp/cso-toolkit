@@ -44,7 +44,8 @@ for (side in c(teamsFolder, dwZDrive)) {
   file.copy(file.path(fixtures, "compare_current.csv"),
             file.path(side, "raw", "_apis", "wb", "wb_example.csv"))
 }
-obs <- dw_api_fetch("wb", fetch_key = "wb_example")
+obs <- suppressWarnings(dw_api_fetch("wb", fetch_key = "wb_example"))
+coded <- dw_warnings()$code   # this copy was put there by hand: it has no record
 names_tbl <- read.csv(file.path(fixtures, "merge_right.csv"))
 
 # 4. Check the keys, then join (one name per country)
@@ -67,12 +68,12 @@ z <- dw_verify_z(saved, compare = "sha256")
 
 result <- data.frame(
   step = c("saved_where_resolved", "canonical", "rows_saved", "sidecar",
-           "added", "removed", "changed", "z_status"),
+           "added", "removed", "changed", "z_status", "coded_warnings"),
   value = c(tolower(normalizePath(saved) == normalizePath(out_path)),
             tolower(dw_is_canonical(saved)), nrow(joined),
             tolower(file.exists(paste0(saved, ".provenance.json"))),
             cmp$summary$added, cmp$summary$removed, cmp$summary$changed,
-            z$status))
+            z$status, paste(coded, collapse = ",")))
 print(result)
 if (nzchar(Sys.getenv("CSO_EXAMPLE_RESULT"))) {
   write.csv(result, Sys.getenv("CSO_EXAMPLE_RESULT"), row.names = FALSE)

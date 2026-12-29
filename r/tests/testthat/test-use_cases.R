@@ -39,6 +39,7 @@
   before <- ls(globalenv(), all.names = TRUE)
   saved <- mget(before, envir = globalenv())
   old_opts <- options()
+  dw_warnings(clear = TRUE)  # a use case starts in a new session
   on.exit({
     rm(list = setdiff(ls(globalenv(), all.names = TRUE), before), envir = globalenv())
     for (n in before) assign(n, saved[[n]], envir = globalenv())

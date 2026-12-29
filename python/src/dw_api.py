@@ -53,6 +53,7 @@ from . import _state
 from ._deprecation import args_renamed, reviewer_no_overwrite
 from .dw_io import dw_save, dw_use
 from .dw_project import _current_user, _str1, dw_collaboration
+from .dw_warnings import _warn
 
 _log = logging.getLogger(__name__)
 
@@ -321,6 +322,16 @@ def dw_api_fetch(
             hit = canonical_cache_path
         if hit is not None:
             _log.info("[dw_api/%s/%s] cache hit: %s", api, fetch_key, hit)
+            # dw_use reads the deposit's copy first in a reviewer session.
+            read_path = hit
+            if _state._get("dw_mode") == "reviewer" and Path(canonical_cache_path).exists():
+                read_path = canonical_cache_path
+            if not Path(f"{read_path}.provenance.json").exists():
+                _warn("FETCH_NO_RECORD", "dw_api_fetch",
+                      f"The frozen copy of {api}/{fetch_key} has no provenance record.",
+                      why="nothing says who fetched it, when, or whether it has changed since.",
+                      fix="ask the producer to fetch it again with overwrite=True, which writes the record.",
+                      path=str(read_path))
             return dw_use(hit)
 
     if not _state._get("dw_apis_allowed"):
@@ -409,6 +420,12 @@ def dw_api_fetch(
 
     dw_save(result, path=cache_path, metadata=api_metadata,
             overwrite=replacing, takeover=takeover)
+    if not overwrite:
+        _warn("FETCH_NEW", "dw_api_fetch",
+              f"{api}/{fetch_key} had no frozen copy, so the API was called and the answer frozen.",
+              why="a new source, a new key and a mistyped key all look the same here.",
+              fix="nothing, if the key is new; if not, correct fetch_key and delete the new copy.",
+              path=str(cache_path))
     return result
 
 

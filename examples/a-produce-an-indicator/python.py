@@ -16,13 +16,14 @@ import os
 import shutil
 import sys
 import tempfile
+import warnings
 from pathlib import Path
 
 import pandas as pd
 
 from cso_toolkit import (_state, dw_api_fetch, dw_compare, dw_is_canonical, dw_isid,
                          dw_map_drive, dw_merge, dw_mkdir, dw_resolve_path, dw_root, dw_save,
-                         dw_use, dw_verbosity, dw_verify_z)
+                         dw_use, dw_verbosity, dw_verify_z, dw_warnings)
 
 fixtures = Path(os.environ.get("CSO_FIXTURES", "conformance/fixtures"))
 
@@ -52,7 +53,10 @@ for side in (teams, z_drive):
     side.mkdir()
     dw_mkdir(side, "raw/_apis/wb")
     shutil.copy(fixtures / "compare_current.csv", side / "raw" / "_apis" / "wb" / "wb_example.csv")
-obs = dw_api_fetch("wb", fetch_key="wb_example")
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore")
+    obs = dw_api_fetch("wb", fetch_key="wb_example")
+coded = dw_warnings()["code"]  # this copy was put there by hand: it has no record
 names_tbl = pd.read_csv(fixtures / "merge_right.csv")
 
 # 4. Check the keys, then join (one name per country)
@@ -76,11 +80,12 @@ z = dw_verify_z(saved, compare="sha256")
 summary = cmp["summary"].iloc[0]
 result = pd.DataFrame({
     "step": ["saved_where_resolved", "canonical", "rows_saved", "sidecar",
-             "added", "removed", "changed", "z_status"],
+             "added", "removed", "changed", "z_status", "coded_warnings"],
     "value": [str(Path(saved).resolve() == Path(out_path).resolve()).lower(),
               str(dw_is_canonical(saved)).lower(), len(joined),
               str(Path(saved + ".provenance.json").exists()).lower(),
-              summary["added"], summary["removed"], summary["changed"], z["status"]]})
+              summary["added"], summary["removed"], summary["changed"], z["status"],
+              ",".join(coded)]})
 print(result.to_string(index=False))
 if os.environ.get("CSO_EXAMPLE_RESULT"):
     result.to_csv(os.environ["CSO_EXAMPLE_RESULT"], index=False)

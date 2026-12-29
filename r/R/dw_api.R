@@ -337,6 +337,16 @@ dw_api_fetch <- function(api,
 		            else NA_character_
 		if (!is.na(hit_path)) {
 			.dw_msg("dw_api_fetch", api, "/", fetch_key, " cache hit: ", hit_path, v = v)
+			# dw_use() reads the deposit's copy first in a reviewer session.
+			read_path <- if (identical(.try_get("dw_mode"), "reviewer") && file.exists(canonical_cache_path))
+				canonical_cache_path else hit_path
+			if (!file.exists(paste0(read_path, ".provenance.json"))) {
+				.dw_warn("FETCH_NO_RECORD", "dw_api_fetch",
+				         sprintf("The frozen copy of %s/%s has no provenance record.", api, fetch_key),
+				         why = "nothing says who fetched it, when, or whether it has changed since.",
+				         fix = "ask the producer to fetch it again with overwrite = TRUE, which writes the record.",
+				         path = read_path)
+			}
 			return(dw_use(hit_path, verbose = FALSE, debug = d))
 		}
 	}
@@ -425,6 +435,13 @@ dw_api_fetch <- function(api,
 	        overwrite = if (replacing) TRUE else NULL, force = replacing,
 	        takeover = takeover, verbose = v, debug = d)
 
+	if (!isTRUE(overwrite)) {
+		.dw_warn("FETCH_NEW", "dw_api_fetch",
+		         sprintf("%s/%s had no frozen copy, so the API was called and the answer frozen.", api, fetch_key),
+		         why = "a new source, a new key and a mistyped key all look the same here.",
+		         fix = "nothing, if the key is new; if not, correct fetch_key and delete the new copy.",
+		         path = cache_path)
+	}
 	.dw_msg("dw_api_fetch", "done: ", api, "/", fetch_key, " (", if (is.data.frame(result)) paste0(nrow(result), " rows") else class(result)[1], ")", v = v)
 	result
 }

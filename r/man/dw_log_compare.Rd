@@ -219,6 +219,7 @@ Other io:
 \code{\link[=dw_toolkit_version]{dw_toolkit_version()}},
 \code{\link[=dw_use]{dw_use()}},
 \code{\link[=dw_verbosity]{dw_verbosity()}},
-\code{\link[=dw_verify_z]{dw_verify_z()}}
+\code{\link[=dw_verify_z]{dw_verify_z()}},
+\code{\link[=dw_warnings]{dw_warnings()}}
 }
 \concept{io}

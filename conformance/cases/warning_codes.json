@@ -1,0 +1,61 @@
+{
+  "id": "warning_codes",
+  "title": "Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file",
+  "surface": [
+    "dw_warnings",
+    "dw_api_fetch"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "codes": [
+      "FETCH_NO_RECORD",
+      "FETCH_NEW",
+      "FETCH_NEW"
+    ],
+    "levels": [
+      "warning",
+      "note",
+      "warning"
+    ],
+    "modes": [
+      "reviewer",
+      "producer",
+      "reviewer"
+    ],
+    "no_record_who_empty": true,
+    "recorded_by": "certify",
+    "recorded_with_is_own": true,
+    "hash_matches": true,
+    "language_is_own": true,
+    "with_record_silent": true,
+    "file_lines": 3,
+    "file_fields": [
+      "code",
+      "level",
+      "function",
+      "mode",
+      "user",
+      "language",
+      "toolkit_version",
+      "at",
+      "message",
+      "why",
+      "fix",
+      "path",
+      "sha256",
+      "fetched_at",
+      "fetched_by",
+      "fetched_with"
+    ],
+    "after_clear": 0
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "A reviewer reads a frozen copy with no record (FETCH_NO_RECORD), then one that dw_save() wrote, which raises nothing. FETCH_NEW needs a live call, so the case raises it through the internal function, on the recorded copy, in a producer's and in a reviewer's session; each language's own tests raise it through dw_api_fetch(). CSO_RUN_DIR (in Stata a global) names a folder, whose warnings.jsonl gets one line for each (#602).",
+  "gaps": {},
+  "divergences": {}
+}

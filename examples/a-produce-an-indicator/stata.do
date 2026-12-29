@@ -3,8 +3,7 @@
 * A producer reads an API download and a country list, checks the keys,
 * joins them, saves the result to the canonical working-data folder (which
 * writes the provenance sidecar) and compares it with the previous vintage.
-* In this twin the download is read with -import delimited- and the join is
-* -merge-, Stata's own commands; the keys are checked with -dw_isid-, as in
+* In this twin the join is -merge-, Stata's own command; the keys are checked with -dw_isid-, as in
 * R and Python (-isid- refuses a missing key, #512); it saves with -dw_save-
 * and compares with -dw_compare-. It makes no Z: copy.
 *
@@ -54,7 +53,9 @@ dw_mkdir, parent("$teamsFolder") newfolders("wrk/xx")
 import delimited using "`fixtures'/merge_right.csv", varnames(1) case(preserve) stringcols(_all) clear
 tempfile names
 save `names'
-import delimited using "`fixtures'/compare_current.csv", varnames(1) case(preserve) clear
+copy "`fixtures'/compare_current.csv" "$teamsRawData/_apis/wb/wb_example.csv"
+dw_api_fetch wb, fetchkey(wb_example)
+local coded_warnings "`r(warning_codes)'"    // copied by hand: it has no record
 
 * 3. Check the keys, then join (one name per country)
 dw_isid REF_AREA TIME_PERIOD, where("API download")
@@ -88,7 +89,7 @@ if "`out'" != "" {
     tempname fh
     file open `fh' using "`out'", write text replace
     file write `fh' `""step","value""' _n
-    foreach s in rows_saved sidecar added removed changed {
+    foreach s in rows_saved sidecar added removed changed coded_warnings {
         file write `fh' `""`s'","``s''""' _n
     }
     file close `fh'

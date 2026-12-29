@@ -309,6 +309,7 @@ project (see [Three roles, one contract](#three-roles-one-contract)).
 | `dw_is_canonical` | Whether a path lies under a canonical deposit root | ✅ | ✅ | ✅ |
 | `dw_mkdir` | Create nested folders under an existing parent | ✅ | ✅ | ✅ |
 | `dw_map_drive` | Map the team network drive from the user config (Windows) | ✅ | ✅ | ✅ |
+| `dw_warnings` | The session's warnings that carry a code, as a table a program can read | ✅ | ✅ | ✅ |
 | `dw_verbosity` | Set how much the toolkit prints in this session | ✅ | ✅ | ✅ |
 | `dw_toolkit_version` | The toolkit version the vendored copy came from | ✅ | ✅ | ✅ |
 | `dw_default_unicef_allowlist` | The standard UNICEF-owned URLs that `dw_use()` may freeze | ✅ | ✅ | ✅ |

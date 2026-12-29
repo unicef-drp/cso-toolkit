@@ -22,6 +22,7 @@ Writes, under book/_generated/ (included by the handbook, never edited by hand):
 - api-keys.md              the api= keys, per language, with cache format;
 - audit-rules.md           the contract auditor's rules, per language;
 - parity-cases.md          the parity certificate's cases;
+- warning-codes.md         the codes a warning can carry;
 - parity-functions.md      for each public function, the cases that check it in
                            each language (from each case's `surface`, which
                            must name exported functions only);
@@ -431,6 +432,15 @@ def render_cases(cs: list) -> str:
     return "\n".join(lines) + "\n"
 
 
+def render_warning_codes() -> str:
+    """The codes a warning or a note can carry (conformance/warning_codes.json)."""
+    codes = json.loads((REPO / "conformance" / "warning_codes.json").read_text(encoding="utf-8"))["codes"]
+    lines = [HEADER, "| Code | Meaning | Producer | Reviewer |", "|---|---|---|---|"]
+    lines += [f"| `{c['code']}` | {md_escape(c['meaning'])} | {c['level']['producer']} | {c['level']['reviewer']} |"
+              for c in codes]
+    return "\n".join(lines) + "\n"
+
+
 def case_surface(c: dict) -> dict:
     """{language: [function, ...]} for each language a case checks or lists as a gap.
 
@@ -631,6 +641,7 @@ def build() -> tuple:
     files["api-keys.md"] = render_api(api_keys(), notes, errors)
     files["audit-rules.md"] = render_rules(audit_rules())
     files["parity-cases.md"] = render_cases(cs)
+    files["warning-codes.md"] = render_warning_codes()
     files.update(render_use_cases())
     return files, errors
 

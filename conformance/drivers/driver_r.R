@@ -2373,6 +2373,44 @@ cases <- list(
 		              unset_root_refused = unset$refused, unset_root_envelope = unset$envelope), id)
 	},
 
+	# Warnings with a code (#602): see the case's notes.
+	warning_codes = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		apis <- file.path(d, "_apis", "csv")
+		dir.create(apis, recursive = TRUE); dir.create(file.path(d, "run"))
+		writeBin(charToRaw("a\n1\n"), file.path(apis, "bare.csv"))
+		old <- Sys.getenv(c("USERNAME", "CSO_RUN_DIR"), unset = NA)
+		plain()
+		on.exit({
+			for (k in names(old)) if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, stats::setNames(list(old[[k]]), k))
+			set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL); plain()
+		})
+		Sys.setenv(USERNAME = "certify", CSO_RUN_DIR = file.path(d, "run"))
+		kept <- file.path(apis, "kept.csv")
+		dw_save(data.frame(a = 1L), path = kept)
+		dw_warnings(clear = TRUE)
+		new <- function() suppressWarnings(suppressMessages(
+			.dw_warn("FETCH_NEW", "dw_api_fetch", "New.", why = "w", fix = "f", path = kept)))
+		set_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "reviewer", dw_apis_allowed = FALSE)
+		suppressWarnings(dw_api_fetch("csv", "bare"))
+		n1 <- nrow(dw_warnings())
+		dw_api_fetch("csv", "kept")
+		silent <- nrow(dw_warnings()) == n1
+		set_state(dw_mode = "producer"); new()
+		set_state(dw_mode = "reviewer"); new()
+		w <- dw_warnings(clear = TRUE)
+		lines <- readLines(file.path(d, "run", "warnings.jsonl"), encoding = "UTF-8")
+		out_json(list(
+			codes = I(w$code), levels = I(w$level), modes = I(w$mode),
+			no_record_who_empty = is.na(w$fetched_at[1]) && is.na(w$fetched_by[1]) && is.na(w$fetched_with[1]),
+			recorded_by = w$fetched_by[2], recorded_with_is_own = identical(w$fetched_with[2], "R"),
+			hash_matches = identical(w$sha256[2], digest::digest(file = kept, algo = "sha256")),
+			language_is_own = all(w$language == "R"), with_record_silent = silent,
+			file_lines = length(lines), file_fields = I(names(jsonlite::fromJSON(lines[1]))),
+			after_clear = nrow(dw_warnings())), id)
+	},
+
 	# The files of fixtures/download, read through file:// addresses: a first
 	# download, the same again, a corrected file without and with replace, a
 	# file cut short, a file of two gzip members and the same cut short, and

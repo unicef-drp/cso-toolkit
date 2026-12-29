@@ -115,6 +115,7 @@ global teamsRawData "`d'/sandbox"
 *------------------------------------------------------------------
 mata: _t_put("`d'/src/rates.csv", "REF_AREA,rate`nl'AAA,0.5`nl'BBB,0.25`nl'")
 dw_api_fetch csv, fetchkey(rates) url("`d'/src/rates.csv")
+assert r(n_warnings) == 0 & "`r(note_codes)'" == "FETCH_NEW" & "`r(note1_level)'" == "note" & "`r(note1_fetched_with)'" == "Stata"
 assert "`r(status)'" == "fetched" & r(N) == 2 & `"`r(path)'"' == "`d'/sandbox/_apis/csv/rates.csv"
 confirm file "`d'/sandbox/_apis/csv/rates.csv"
 quietly _dw_json using "`d'/sandbox/_apis/csv/rates.csv.provenance.json", keys(metadata.api metadata.fetch_key metadata.fetched_at metadata.refresh_flag metadata.fetch_args)
@@ -126,7 +127,7 @@ dw_api_fetch csv, fetchkey(rates) url("`d'/src/rates.csv")
 assert "`r(status)'" == "cache"
 mata: _t_put("`d'/src/rates.csv", "REF_AREA,rate`nl'AAA,0.75`nl'")
 dw_api_fetch csv, fetchkey(rates) url("`d'/src/rates.csv") overwrite
-assert "`r(status)'" == "fetched" & r(N) == 1
+assert "`r(status)'" == "fetched" & r(N) == 1 & r(n_notes) == 0
 quietly _dw_json using "`d'/sandbox/_apis/csv/rates.csv.provenance.json", keys(metadata.refresh_flag)
 assert "`r(v1)'" == "true"
 * The replaced cache is in the sandbox.

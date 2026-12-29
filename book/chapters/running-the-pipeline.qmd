@@ -247,6 +247,7 @@ records/
       20261226T152937Z_reviewer_alice/
         run.json                         who, when, which commit, the verdict, the files
         log.txt
+        warnings.jsonl                   the warnings and notes with a code, if any
         compare/                         the reports of the run's comparisons
         records/<folder>/                manifest.yml and review.yml as the run left them
   _all/runs/<run>/                       a run of more than one sector

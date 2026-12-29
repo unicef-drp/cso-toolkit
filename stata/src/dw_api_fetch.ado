@@ -39,7 +39,8 @@
 * v0.21.0, stop with a message.
 *
 * Returns r(status) (cache, fetched), r(path) (the file read or written),
-* r(api), r(fetch_key), r(N).
+* r(api), r(fetch_key), r(N); and the warnings and notes it raised, as
+* dw_warnings returns them: r(n_warnings), r(warning_codes), r(warning1_code)...
 
 cap program drop dw_api_fetch
 program define   dw_api_fetch, rclass
@@ -95,6 +96,14 @@ program define   dw_api_fetch, rclass
             * copy first, as in R and Python. r(path) is the file read.
             _dwaf_read `"`hit'"'
             local hit `"`r(resolved)'"'
+            local n_before = 0$DW_WARN_N
+            capture confirm file `"`hit'.provenance.json"'
+            if _rc _dw_warn FETCH_NO_RECORD, fn(dw_api_fetch) path(`"`hit'"') ///
+                message("The frozen copy of `api'/`fetchkey' has no provenance record.") ///
+                why("nothing says who fetched it, when, or whether it has changed since.") ///
+                fix("ask the producer to fetch it again with overwrite, which writes the record.")
+            quietly dw_warnings, from(`n_before')
+            return add
             return scalar N = _N
             return local fetch_key "`fetchkey'"
             return local api "`api'"
@@ -195,6 +204,13 @@ program define   dw_api_fetch, rclass
     local ow = cond(`replacing', "overwrite", "")
     quietly dw_save, filename("`fetchkey'.`ext'") path(`"`dir'"') idvars(`idvars') ///
         metadata(`"`meta'"') `ow' `takeover'
+    local n_before = 0$DW_WARN_N
+    if "`overwrite'" == "" _dw_warn FETCH_NEW, fn(dw_api_fetch) path(`"`cache_path'"') ///
+        message("`api'/`fetchkey' had no frozen copy, so the API was called and the answer frozen.") ///
+        why("a new source, a new key and a mistyped key all look the same here.") ///
+        fix("nothing, if the key is new; if not, correct fetchkey() and delete the new copy.")
+    quietly dw_warnings, from(`n_before')
+    return add
     return scalar N = _N
     return local fetch_key "`fetchkey'"
     return local api "`api'"

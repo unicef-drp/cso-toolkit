@@ -1169,6 +1169,24 @@ _has "`rd'/run.json" `""CPD","'
 local kept : dir "`rd'/records" dirs "*", respectcase
 assert `: word count `kept'' == 1 & `kept' == "CPD"
 
+* META-04b. Does a run keep its coded warnings in its folder, and count them in the summary?
+_settings
+global dw_mode "producer"
+global dw_records_dir "work/records_coded"
+global dw_records_mirror "off"
+global CSO_RUN_DIR ""
+quietly dw_warnings, clear
+_put "$P/code/gn/warn.do" `"_dw_warn FETCH_NO_RECORD, fn(x) message("A finding.") why("w") fix("f")"' ///
+    `"_dw_warn FETCH_NEW, fn(x) message("A finding.") why("w") fix("f")"'
+_put "$P/p_warn.yml" "code_root: code" "sectors:" "  gn:" "    selects: indicators" "    steps: [gn/warn.do, gn/warn.do]"
+_said "Warnings with a code: FETCH_NO_RECORD 2" dw_run, sector(gn) plan(p_warn.yml)
+_in_log "Notes with a code: FETCH_NEW 2"
+dw_run, sector(gn) plan(p_warn.yml)
+_has "`r(run_dir)'/warnings.jsonl" `"{"code":"FETCH_NO_RECORD","level":"warning","function":"x""'
+_has "`r(run_dir)'/run.json" `""file": "warnings.jsonl""'
+assert "$CSO_RUN_DIR" == ""
+quietly dw_warnings, clear
+
 * META-05a. Is a producer's run folder copied to the shared stores, and is a store brought up to date with the runs it lacks?
 _settings
 global dw_records_dir "work/records"

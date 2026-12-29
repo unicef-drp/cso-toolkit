@@ -72,6 +72,19 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **Warnings a program can read** (R, Python and Stata; the first phase of
+  #602). A finding with a code is shown when it happens, whatever `verbose`
+  is, kept for the session, and returned by the new **`dw_warnings()`** as a
+  table (in Stata, in `r()`). In R and Python it is also a warning of its
+  own class, so a script can catch it by its code. A run that keeps records
+  writes them to `warnings.jsonl` in its folder and counts them in its
+  summary. The list is `conformance/warning_codes.json`. The first two, both
+  from `dw_api_fetch()`:
+  - `FETCH_NO_RECORD`, a warning: the frozen copy has no provenance record.
+    Reading such a copy was silent before. Fetching it again with
+    `overwrite` writes the record.
+  - `FETCH_NEW`, a note for a producer: there was no frozen copy, so the API
+    was called.
 - **You can choose the name the toolkit records for you** (R, Python and
   Stata; #261). Set `dw_user_id` in your block of `user_config.yml`, or the
   environment variable `CSO_USER_ID` (in Stata also a global of that name).
