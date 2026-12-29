@@ -35,7 +35,7 @@
 *      Python write (api, fetch_key, fetched_at, elapsed_secs, refresh_flag,
 *      fetch_args, request, request_sha256), and the frozen copy is read
 *      back: the first run and every later one compute from the same data.
-*      The copy and its record then go to the deposit and to Z: (_dw_mirror);
+*      The copy and its record then go to the deposit and to Z: (dw_save);
 *      a place that cannot be written warns (SAVE_MIRROR_FAILED).
 *      overwrite replaces an existing copy (dw_save, overwrite), and keeps it
 *      with its record in _superseded/, beside it, in each place (#601). A
@@ -322,10 +322,7 @@ program define   dw_api_fetch, rclass
 
     * The places this fetch writes to that have a copy now: the deposit's
     * first, then the sandbox's and the one on Z:. Each place once.
-    local replacing 0
     local dir = substr(`"`cache_path'"', 1, strrpos(`"`cache_path'"', "/") - 1)
-    capture confirm file `"`cache_path'"'
-    if !_rc & "`overwrite'" != "" local replacing 1
     _dw_places `"`cache_path'"'
     local place1 `"`canon_path'"'
     local place2 `"`cache_path'"'
@@ -442,10 +439,11 @@ program define   dw_api_fetch, rclass
         }
     }
     quietly _dw_files mkdir `"`dir'"'
-    local ow = cond(`replacing', "overwrite force", "")
+    * The copy replaced can be in the deposit or on Z: only, and dw_save asks
+    * there too. It writes to both, as every producer's save.
+    local ow = cond(`n_places' > 0, "overwrite force", "")
     quietly dw_save, filename("`fetchkey'.`ext'") path(`"`dir'"') idvars(`idvars') ///
         metadata(`"`metadata'"') metafile(`"`metafile'"') `ow' `takeover'
-    _dw_mirror `"`cache_path'"'
     * A place that has the same bytes again: the record is kept, a second copy
     * of the data is not. Without a record, the copy itself stays.
     if "`overwrite'" != "" {

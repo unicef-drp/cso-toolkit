@@ -1,4 +1,4 @@
-*! version 1.11 26DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.13 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo (port); original by Diana Goldemberg
 *! v1.1 (v0.4.0): reviewer-mode guard broadened to canonical OR Z: drive
 *! v1.2: the sidecar's JSON escaping no longer stops with invalid syntax
@@ -44,6 +44,10 @@
 *! v1.12: -force-: replacing a producer's deposit needs a yes at the prompt,
 *!       or -force- in a script, as in R and Python (#614). -overwrite- alone
 *!       replaced it before
+*! v1.13: in producer mode the file and its record are copied to the deposit
+*!       and to Z:, as in R and Python; before, they stayed in path(). A copy
+*!       in one of those places counts for -overwrite- and -force- too, and a
+*!       producer's save with neither place set stops
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
@@ -59,14 +63,19 @@
 *   6. Write a sibling .provenance.json sidecar with the same shape the
 *      R helpers emit, so reviewer-mode integrity checks work across
 *      both languages.
-*   7. In reviewer mode, check the file against the deposit and keep the
+*   7. In producer mode, copy both files to the deposit and to Z:
+*      (_dw_mirror), whichever the profile sets. A copy that fails warns
+*      (SAVE_MIRROR_FAILED). With neither place set the save stops before it
+*      writes. In any other mode nothing is copied.
+*   8. In reviewer mode, check the file against the deposit and keep the
 *      review file (_dw_review), as R and Python do; -noreview- skips it.
 *
 * Overwrite (R and Python's rule, step 4 decision 1): -overwrite- replaces
 * an existing file and -nooverwrite- refuses to. With neither, a reviewer's
 * write to the sandbox replaces the file, and every other write (producer
 * mode, no dw_mode, a canonical target even with -allow_canonical_write-)
-* refuses to replace one.
+* refuses to replace one. For a producer an existing file is also a copy in
+* the deposit or on Z:.
 *
 * Mode contract: if `$dw_mode == "reviewer"` and the target path lies under
 * a canonical root ($teamsWrkDataCanonical / $teamsRawDataCanonical /
@@ -235,10 +244,34 @@ program define   dw_save, rclass
     if `ow_yes' local ow 1
     else if `ow_no' local ow 0
     else local ow = ("$dw_mode" == "reviewer" & !`is_canon')
-    capture confirm file `"`fullpath'"'
-    if !_rc & !`ow' {
+    * A producer's save also writes to the deposit and to Z:. A file that is
+    * in neither, and can go to neither, would stay on this computer only.
+    local is_prod = "$dw_mode" == "producer"
+    local m_teams ""
+    local m_z ""
+    if `is_prod' {
+        _dw_places `"`fullpath'"'
+        local m_teams `"`r(teams)'"'
+        local m_z `"`r(z)'"'
+        if `"`m_teams'`m_z'"' == "" & !`is_canon' & "`allow_canonical_write'" == "" {
+            noi di as error `"{phang}[cso_toolkit.dw_save] A producer's file must also go to the deposit (Teams) or to Z:, and neither has a place for `fullpath'.{p_end}"'
+            noi di as error "{phang}  Why: a producer's output that is only on one computer cannot be reviewed or recovered.{p_end}"
+            noi di as error "{phang}  Fix: write under teamsWrkData or teamsRawData, with teamsWrkDataCanonical or teamsRawDataCanonical set, and dwZDrive with dw_z_available for Z:. For a scratch file, use Stata's save.{p_end}"
+            error 459
+        }
+    }
+    local there ""
+    local n_there 0
+    foreach k in fullpath m_teams m_z {
+        if `"``k''"' == "" continue
+        capture confirm file `"``k''"'
+        if _rc continue
+        local there `"`there'`=cond(`n_there', ", ", "")'``k''"'
+        local ++n_there
+    }
+    if `n_there' & !`ow' {
         _dw_warn FILE_EXISTS, fn(dw_save) rc(602) path(`"`fullpath'"') ///
-            message(`"File exists and overwrite does not apply: `fullpath'."') ///
+            message(`"File exists and overwrite does not apply: `there'."') ///
             why("dw_save replaces a file only when asked (-overwrite-), or by default for a reviewer's write to the sandbox; a producer deposit, a canonical target and a session without dw_mode need the explicit option.") ///
             fix("pass -overwrite- to replace it on purpose, or write to a different filename() or path().")
     }
@@ -382,10 +415,9 @@ program define   dw_save, rclass
     * 4c. Replacing a producer's deposit needs a yes at the prompt, or -force-
     * (R's rule, in the three languages since v0.21.0; #614). Batch Stata, and
     * Stata run by another program, cannot be asked, so they stop.
-    capture confirm file `"`fullpath'"'
-    if !_rc & "$dw_mode" == "producer" & "`force'" == "" {
+    if `n_there' & `is_prod' & "`force'" == "" {
         if c(mode) != "batch" & "`c(console)'" == "" {
-            noi di as text `"{phang}[cso_toolkit.dw_save] About to OVERWRITE an existing deposit: `fullpath'{p_end}"'
+            noi di as text `"{phang}[cso_toolkit.dw_save] About to OVERWRITE an existing deposit: `there'{p_end}"'
             global DW_SAVE_ANSWER ""
             noi di as text "    Overwrite? [y/N]: " _request(DW_SAVE_ANSWER)
             local answer = lower(strtrim(`"$DW_SAVE_ANSWER"'))
@@ -398,7 +430,7 @@ program define   dw_save, rclass
         }
         else {
             _dw_warn FILE_EXISTS, fn(dw_save) rc(602) path(`"`fullpath'"') ///
-                message(`"Refusing to overwrite an existing producer deposit non-interactively: `fullpath'."') ///
+                message(`"Refusing to overwrite an existing producer deposit non-interactively: `there'."') ///
                 why("-overwrite- alone replaces a deposit only after a yes at the prompt.") ///
                 fix("pass -force- to replace it on purpose in a script, or run it in an interactive session.")
         }
@@ -650,6 +682,11 @@ program define   dw_save, rclass
                 fix("once the file is free, save it again with overwrite.")
         }
     }
+
+    *----------------------------------------------------------
+    * 8a. A producer's copies in the deposit and on Z: (_dw_mirror)
+    *----------------------------------------------------------
+    if `is_prod' _dw_mirror `"`fullpath'"'
 
     *----------------------------------------------------------
     * 8b. The reviewer's check against the deposit (_dw_review)

@@ -2792,6 +2792,72 @@ cases <- list(
 	},
 
 	# An overwrite keeps the copy it replaces (#601): see the case's notes.
+	# A producer's save reaches the deposit and Z:, nobody else's does.
+	save_places = function(id) {
+		w <- file.path(work, id)
+		unlink(w, recursive = TRUE)
+		dir.create(file.path(w, "scratch"), recursive = TRUE)
+		w <- normalizePath(w, winslash = "/")
+		roots <- file.path(w, c("sandbox", "teams/wrk", "z/wrk"))
+		for (p in roots) dir.create(file.path(p, "ed"), recursive = TRUE)
+		at <- function(i, name) file.path(roots[i], "ed", paste0(name, ".csv"))
+		both <- function(f) paste0(f, c("", ".provenance.json"))
+		step <- function(path, value, ...) {
+			dw_warnings(clear = TRUE)
+			ok <- tryCatch({
+				suppressWarnings(suppressMessages(dw_save(data.frame(id = "a", v = value), path, ...)))
+				TRUE
+			}, error = function(e) FALSE)
+			codes <- paste(sort(unique(dw_warnings(clear = TRUE)$code), method = "radix"), collapse = " ")
+			if (!ok && !nzchar(codes)) "refused" else codes
+		}
+		values <- function(name) {
+			fs <- Filter(file.exists, vapply(1:3, at, "", name = name))
+			paste(vapply(fs, function(f) as.integer(utils::read.csv(f)$v[1]), 1L), collapse = " ")
+		}
+		bytes <- function(f) paste(as.character(readBin(f, "raw", file.size(f))), collapse = "")
+		same <- function(name) all(vapply(1:2, function(x)
+			length(unique(vapply(1:3, function(i) bytes(both(at(i, name))[x]), ""))) == 1L, NA))
+		drop <- function(name, places) for (i in places) unlink(both(at(i, name)))
+		plain()
+		keys <- c("teamsWrkData", "teamsWrkDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available", "dw_mode")
+		on.exit({do.call(set_state, stats::setNames(rep(list(NULL), length(keys)), keys)); plain()}, add = TRUE)
+		set_state(teamsWrkData = roots[1], teamsWrkDataCanonical = roots[2], teamsFolderCanonical = file.path(w, "teams"),
+		          dwZDrive = file.path(w, "z"), dw_z_available = TRUE, dw_mode = "producer")
+		k <- at(1, "k")
+		step(k, 1L)
+		res <- list(first_files = length(list.files(w, recursive = TRUE, all.files = TRUE)), first_same = same("k"),
+		            second = step(k, 2L))
+		drop("k", 1)
+		file.rename(both(at(3, "k")), file.path(w, c("held", "held.json")))
+		res$deposit_only <- step(k, 2L)
+		drop("k", 2)
+		file.rename(file.path(w, c("held", "held.json")), both(at(3, "k")))
+		res$z_only <- step(k, 2L)
+		res$overwrite_no_force <- step(k, 2L, overwrite = TRUE)
+		res$left <- values("k")
+		res$forced <- step(k, 2L, overwrite = TRUE, force = TRUE)
+		res$forced_values <- values("k")
+		res$forced_same <- same("k")
+		dir.create(file.path(w, "z2"))
+		writeBin(charToRaw("a file"), file.path(w, "z2", "wrk"))
+		set_state(dwZDrive = file.path(w, "z2"))
+		res$z_fails <- step(at(1, "f"), 1L)
+		res$z_fails_deposited <- all(file.exists(both(at(2, "f"))))
+		set_state(dwZDrive = file.path(w, "z"))
+		res$scratch <- step(file.path(w, "scratch", "s.csv"), 1L)
+		res$scratch_wrote <- length(list.files(file.path(w, "scratch")))
+		step(at(2, "dep"), 5L)
+		res$allow <- values("dep")
+		set_state(dw_mode = "reviewer")
+		step(k, 3L)
+		res$reviewer <- values("k")
+		set_state(dw_mode = NULL)
+		step(at(1, "n"), 4L)
+		res$no_mode <- values("n")
+		out_json(res, id)
+	},
+
 	# A producer's fetch reaches the deposit and Z:, a reviewer's does not.
 	fetch_places = function(id) {
 		w <- file.path(work, id)

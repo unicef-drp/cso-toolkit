@@ -74,6 +74,9 @@ dw_save, filename(dw_ws_water) path("$teamsWrkData/ws") idvars(REF_AREA INDICATO
     vintage("2026-05")
 confirm file "$teamsWrkData/ws/dw_ws_water.dta"
 confirm file "$teamsWrkData/ws/dw_ws_water.dta.provenance.json"
+* ... and in the deposit
+confirm file "$teamsWrkDataCanonical/ws/dw_ws_water.dta"
+confirm file "$teamsWrkDataCanonical/ws/dw_ws_water.dta.provenance.json"
 
 * DOC-05. dw_save in reviewer mode: allow_canonical_write writes into a canonical root
 * dw_save: reviewer-mode bootstrap into a canonical root

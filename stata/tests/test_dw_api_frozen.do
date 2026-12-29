@@ -315,6 +315,8 @@ assert "`r(v1)'" == "hello there" & "`r(v2)'" == "csv" & `"`r(under)'"' == `""ur
 clear
 quietly set obs 2
 gen id = _n
+* src has no place in the deposit, which stops a producer's save.
+global dw_mode ""
 quietly dw_save, filename(s.dta) path("`d'/src") idvars(id)
 assert "`c(filename)'" == "`d'/src/s.dta" & c(changed) == 0
 quietly dw_save, filename(s.csv) path("`d'/src") idvars(id)

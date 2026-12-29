@@ -163,7 +163,9 @@ assert "`r(to_at)'" == "`r(written_at)'"
 assert "`r(prev_sha)'" == "`oob_sha'"
 
 * ERR-01b. The guards apply in producer mode set explicitly, not only with no mode.
+* The folder is the deposit: a producer's save anywhere else needs a place there.
 global dw_mode "producer"
+global teamsWrkDataCanonical "`d'"
 _data 5
 quietly save "`d'/x.dta", replace                   // changed without dw_save again
 _data 2
@@ -172,6 +174,7 @@ assert r(rc) == 459
 _log_has "`root'/prod.log" "Why (out-of-band change)"
 assert "`r(found)'" == "1"
 global dw_mode ""
+global teamsWrkDataCanonical ""
 
 * ERR-02. Concurrent write: someone else wrote it after this session started.
 local d "`root'/conc"
