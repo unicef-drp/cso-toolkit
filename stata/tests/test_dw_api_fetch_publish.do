@@ -144,7 +144,7 @@ dw_api_fetch csv, fetchkey(rates) url("`d'/src/rates.csv")
 assert "`r(status)'" == "cache"
 mata: _t_put("`d'/src/rates.csv", "REF_AREA,rate`nl'AAA,0.75`nl'")
 dw_api_fetch csv, fetchkey(rates) url("`d'/src/rates.csv") overwrite
-assert "`r(status)'" == "fetched" & r(N) == 1 & r(n_notes) == 0
+assert "`r(status)'" == "fetched" & r(N) == 1 & "`r(note_codes)'" == "FETCH_REPLACED"
 quietly _dw_json using "`d'/sandbox/_apis/csv/rates.csv.provenance.json", keys(metadata.refresh_flag)
 assert "`r(v1)'" == "true"
 * The replaced cache is in the sandbox.
