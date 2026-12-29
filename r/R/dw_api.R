@@ -4,34 +4,38 @@
 #          Companion to dw_io.R. Sector scripts call dw_api_fetch()
 #          instead of fromJSON / readSDMX / wbstats::wb_data / httr::GET /
 #          httr::POST directly. The wrapper:
-#            - Producer session: hit the live API, cache to deposit
-#              (via dw_save -> Z: mirror + provenance sidecar), return
-#            - Reviewer session: read from deposit cache; if missing, stop
-#              with the standard provenance-contract message
+#            - Producer session: call the API once and freeze the answer in
+#              the deposit (via dw_save -> Z: mirror + provenance sidecar)
+#            - Every session: read the frozen copy, after checking that it is
+#              the file its record describes and that it answers this request
+#            - Reviewer session: never call the API; without a copy, stop
 #              (via .dw_require_no_api())
-#            - Records every fetch in the cache's .provenance.json sidecar
-#              (endpoint, params, fetched_at, user, mode, sha256)
 #
-# Cache layout in the deposit:
+# A frozen fetch is a dated input, kept so that a result can be reproduced.
+# It is not a cache kept for speed.
+#
+# Layout in the deposit:
 #   teamsRawData/_apis/<api>/<fetch_key>.<ext>
 #   teamsRawData/_apis/<api>/<fetch_key>.<ext>.provenance.json
 #
-# Cache freshness: never expires. Only a producer's `overwrite = TRUE`
-# replaces a cache; the Database Manager decides when.
+# <ext> is a format R, Python and Stata share: .csv or .tsv for a table;
+# .json or .txt, the text as the source sent it, for the rest.
+#
+# A frozen fetch never expires. Only a producer's `overwrite = TRUE` replaces
+# one; the Database Manager decides when.
 #
 # Mode is a SESSION property (set in user_config.yml -> dw_mode, read by
 # profile_DW-Production.R). dw_api_fetch has no `mode` argument.
 #
 # Public entry points:
 #   dw_api_fetch(api, fetch_key, ..., overwrite = FALSE)
-#   dw_api_inventory(api = NULL)          # list cached fetches for an api
+#   dw_api_inventory(api = NULL)          # list the frozen fetches of an api
 #
 # Supported `api` values (from cross-sector audit 2026-05-23):
 #   "uis"            UNESCO UIS indicators / generic JSON endpoints
 #   "sdmx"           SDMX data fetch via rsdmx (any provider + flowRef)
 #   "sdmx_codelist"  SDMX codelist GET + JSON parse to (code, name, description)
 #   "wb"             World Bank wbstats::wb_data
-#   "wb_indicators"  World Bank indicator catalogue (wbstats::wb_indicators)
 #   "ilo"            ILO SDMX via rsdmx (provider = "ILO")
 #   "unsd_sdg"       UNSD SDG API: httr::POST with form-encoded seriesCodes
 #   "github_raw"     Pinned-commit raw.githubusercontent.com fetch
@@ -73,24 +77,54 @@
                            "api_key", "apikey", "client_secret", "headers", "cookie",
                            "bearer", "private")
 
+#' A URL without the credentials in it
+#'
+#' `user:password@` and the value of a query item that names a key, a
+#' signature or another credential become `<redacted>`. Text that is not a
+#' URL is returned as it is.
+#' @keywords internal
+#' @noRd
+.dw_redact_url <- function(s) {
+	url <- !is.na(s) & grepl("^[A-Za-z][A-Za-z0-9+.-]*://", s)
+	for (i in which(url)) {
+		u <- sub("^([^/]*://)[^/@?#]*@", "\\1<redacted>@", s[[i]])
+		at <- regexpr("?", u, fixed = TRUE)
+		if (at > 0) {
+			query <- substring(u, at + 1L)
+			hash <- regexpr("#", query, fixed = TRUE)
+			tail <- if (hash > 0) substring(query, hash) else ""
+			if (hash > 0) query <- substr(query, 1L, hash - 1L)
+			items <- strsplit(query, "&", fixed = TRUE)[[1]]
+			key <- sub("=.*$", "", items)
+			hit <- grepl("=", items, fixed = TRUE) &
+				(.dw_redact_hit(key) | tolower(key) %in% c("key", "sig", "signature", "pwd"))
+			items[hit] <- paste0(key[hit], "=<redacted>")
+			u <- paste0(substr(u, 1L, at), paste(items, collapse = "&"), tail)
+		}
+		s[[i]] <- u
+	}
+	s
+}
+
 #' Replace credential values with "<redacted>"
 #'
 #' Internal. The fetch arguments go into the cache's provenance sidecar;
 #' a value whose name (case-insensitive) contains one of
-#' `.DW_REDACT_SUBSTRINGS` is replaced with `"<redacted>"`, at any depth.
+#' `.DW_REDACT_SUBSTRINGS` is replaced with `"<redacted>"`, at any depth, and
+#' so is a credential inside a URL.
 #' The R counterpart of Python's `_redact_sensitive()`. A named atomic
-#' vector holding such a name becomes a list, so the other values keep
-#' their names.
+#' vector becomes a list, so that the record keeps the names; an object that
+#' has no form in JSON is kept as its class.
 #'
 #' @param x Usually the list of fetch arguments.
 #' @return `x` with credential values replaced.
 #' @keywords internal
 #' @noRd
 .dw_redact_sensitive <- function(x) {
-	if (is.atomic(x) && !is.null(names(x)) && length(x) > 0) {
-		if (!any(.dw_redact_hit(names(x)))) return(x)
-		x <- as.list(x)
-	}
+	if (is.null(x)) return(x)
+	if (!is.atomic(x) && (!is.list(x) || is.object(x))) return(paste0("<", class(x)[[1]], ">"))
+	if (is.atomic(x) && !is.null(names(x)) && length(x) > 0) x <- as.list(x)
+	if (is.character(x)) return(.dw_redact_url(x))
 	if (!is.list(x) || length(x) == 0) return(x)
 	nm <- names(x)
 	for (i in seq_along(x)) {
@@ -107,38 +141,15 @@
 #'
 #' @param keys Character vector of argument or list names.
 #' @return Logical, one per name: `TRUE` when the name, lower-cased, contains
-#'   one of `.DW_REDACT_SUBSTRINGS`. `NA` names give `FALSE`.
+#'   one of `.DW_REDACT_SUBSTRINGS`, or ends in `_key`; a hyphen counts as an
+#'   underscore, and "author" is not "auth". `NA` names give `FALSE`.
 #' @keywords internal
 #' @noRd
 .dw_redact_hit <- function(keys) {
-	k <- tolower(keys)
-	vapply(k, function(s) !is.na(s) && any(vapply(.DW_REDACT_SUBSTRINGS, grepl, logical(1),
-	                                              x = s, fixed = TRUE)),
+	k <- gsub("author(?!i[sz])", "", gsub("-", "_", tolower(keys), fixed = TRUE), perl = TRUE)
+	vapply(k, function(s) !is.na(s) && (endsWith(s, "_key") ||
+	                                    any(vapply(.DW_REDACT_SUBSTRINGS, grepl, logical(1), x = s, fixed = TRUE))),
 	       logical(1), USE.NAMES = FALSE)
-}
-
-#' Per-API default cache extension
-#'
-#' Internal. Some APIs return data shapes that don't serialise cleanly to
-#' CSV (e.g. `wbstats::wb_indicators` has list-columns), so they default to
-#' RDS. Callers can still override via the `ext =` argument to
-#' [dw_api_fetch()].
-#'
-#' @param api Character. API identifier.
-#'
-#' @return Character. Default extension (`"csv"`, `"rds"`, ...).
-#'
-#' @keywords internal
-#' @noRd
-.dw_api_default_ext <- function(api) {
-	switch(api,
-		"wb_indicators" = "rds",
-		"json_get"      = "rds",   # returns nested lists
-		"http"          = "rds",   # plain text; CSV would mis-shape
-		"github_raw"    = "rds",   # arbitrary text / binary by ref
-		# everything else flat-tabular -> csv
-		"csv"
-	)
 }
 
 #' Canonical cache path for an API fetch
@@ -163,24 +174,483 @@
 	file.path(root, "_apis", api, paste0(fetch_key, ".", ext))
 }
 
-#' Stop with the reviewer-mode lockout envelope
+#' Stop: this session may not call the API
 #'
 #' Internal. R analogue of Python's `_dw_require_no_api()`. It used to call
 #' `dw_require_no_api(api_name =, reason =)`, which only a profile defines,
 #' and as `function(context = NULL)`: without a profile the stop said
 #' "could not find function", with one "unused arguments" (#190).
 #'
+#' @param why What the session lacks, from `.dw_live_refusal()`.
 #' @keywords internal
 #' @noRd
-.dw_require_no_api <- function(api_name, reason) {
+.dw_require_no_api <- function(api_name, reason, why = "Reviewer mode") {
 	stop(paste0(
-		"[cso_toolkit.dw_api] Reviewer mode forbids live API calls.\n",
+		"[cso_toolkit.dw_api] ", why, " forbids live API calls.\n",
 		"  Call:   ", api_name, "\n",
 		"  Reason: ", reason, "\n",
 		"  Fix:\n",
-		"    1. The expected workflow is that a Database Manager has already populated the cache under teamsRawDataCanonical/_apis/. Verify the cache file exists at the path above.\n",
-		"    2. If you ARE the producer, switch modes: set dw_mode: producer in user_config.yml and re-source the profile."),
+		"    1. The expected workflow is that a Database Manager has already frozen the answer under teamsRawDataCanonical/_apis/. Verify the file exists at the path above.\n",
+		"    2. If you ARE the producer, set dw_mode: producer in user_config.yml and re-source the profile, which also sets dw_apis_allowed."),
 		call. = FALSE)
+}
+
+#' Why this session may not call an API, or `NULL` when it may
+#'
+#' A live call needs both: `dw_mode` is `producer`, and `dw_apis_allowed` is
+#' `TRUE` (#607). The flag alone let a reviewer's session reach the network.
+#' @keywords internal
+#' @noRd
+.dw_live_refusal <- function() {
+	mode <- .dw_str1(.try_get("dw_mode"))
+	if (!is.na(mode) && !mode %in% c("producer", "reviewer")) {
+		stop(sprintf("[cso_toolkit.dw_api] Unknown dw_mode \"%s\".\n  Fix: set dw_mode to producer or reviewer.", mode), call. = FALSE)
+	}
+	if (identical(mode, "reviewer")) return("Reviewer mode")
+	if (is.na(mode)) return("A session without dw_mode")
+	if (!isTRUE(.try_get("dw_apis_allowed"))) return("A session where dw_apis_allowed is not TRUE")
+	NULL
+}
+
+# ============================================================================
+# What each source is asked for (#307, #607)
+# ============================================================================
+
+# The arguments of each source that say what is asked for, with the default
+# the fetcher uses when the call leaves one out: NA for none, "<default>" for
+# one worked out from today's date. Python and Stata have the same table; the
+# list is conformance/fetch_arguments.json, and
+# conformance/tests/test_fetch_arguments.py compares them.
+.dw_fetch_args <- list(
+	uis           = c(endpoint = "indicators", params = NA),
+	sdmx          = c(providerId = NA, flowRef = NA, key = NA, version = NA, start = NA, end = NA),
+	sdmx_codelist = c(agency = NA, codelist = NA, version = "1.0"),
+	wb            = c(indicator = NA, start_date = "2000", end_date = "<default>"),
+	ilo           = c(flowRef = NA, key = NA, version = "1.0", start = NA, end = NA),
+	unsd_sdg      = c(series_codes = NA, endpoint = "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV"),
+	github_raw    = c(owner_repo = NA, ref = "main", path = NA),
+	http          = c(url = NA),
+	json_get      = c(url = NA),
+	csv           = c(url = NA)
+)
+
+# How the request travels, not what is asked for.
+.dw_fetch_transport <- c("timeout", "config", "headers")
+
+#' A value of a request as text
+#'
+#' The rule is the same in Python: text as it is, `true` and `false`, numbers
+#' with up to 15 digits, dates in ISO 8601, and the class of anything else in
+#' angle brackets.
+#' @return Character vector, one per element.
+#' @keywords internal
+#' @noRd
+.dw_request_text <- function(x) {
+	out <- if (inherits(x, "Date")) format(x, "%Y-%m-%d")
+	       else if (inherits(x, "POSIXt")) .dw_iso(x)
+	       else if (is.factor(x) || inherits(x, "integer64")) as.character(x)
+	       else if (is.logical(x)) c("false", "true")[x + 1L]
+	       else if (is.numeric(x)) sprintf("%.15g", x)
+	       else if (is.character(x)) .dw_redact_url(enc2utf8(as.character(x)))
+	       else return(paste0("<", class(x)[[1]], ">"))
+	out[is.na(x)] <- "NA"
+	out
+}
+
+#' One argument as named entries of text
+#'
+#' A named list or vector gives one entry per name (`params.indicator`), an
+#' unnamed one gives its values in order under the argument's own name. A
+#' credential, by its name, gives none.
+#' @return Named list of character vectors.
+#' @keywords internal
+#' @noRd
+.dw_request_flatten <- function(x, name) {
+	if (is.null(x) || !length(x)) return(list())
+	plain <- is.atomic(x) || (is.list(x) && !is.object(x))
+	if (!plain) return(stats::setNames(list(paste0("<", class(x)[[1]], ">")), name))
+	nm <- names(x)
+	if (is.atomic(x) && is.null(nm)) return(stats::setNames(list(.dw_request_text(x)), name))
+	out <- list()
+	for (i in seq_along(x)) {
+		el <- x[[i]]
+		named <- !is.null(nm) && !is.na(nm[[i]]) && nzchar(nm[[i]])
+		if (named && .dw_redact_hit(nm[[i]])) next
+		sub <- if (named) .dw_request_flatten(el, paste0(name, ".", nm[[i]]))
+		       else if (is.atomic(el) && is.null(names(el))) .dw_request_flatten(el, name)
+		       else .dw_request_flatten(el, paste0(name, ".", i))
+		for (k in names(sub)) out[[k]] <- c(out[[k]], sub[[k]])
+	}
+	out
+}
+
+#' Is this source's copy text, kept as it was sent?
+#' @keywords internal
+#' @noRd
+.dw_fetch_is_text <- function(api, ext) {
+	api %in% c("http", "json_get") | (identical(api, "github_raw") & ext %in% c("json", "txt"))
+}
+
+#' The arguments of a call that are neither part of the request nor of how it
+#' travels: options for the library that reads the answer
+#' @keywords internal
+#' @noRd
+.dw_fetch_extra <- function(api, args) {
+	args[!names(args) %in% c(names(.dw_fetch_args[[api]]), .dw_fetch_transport) & !.dw_redact_hit(names(args))]
+}
+
+#' The request of a call, in the form the three languages share
+#'
+#' @param api,args The source, and the arguments the call passed to it.
+#' @param text Logical. The copy is text: its reading options apply on every
+#'   read, so they are not part of the request.
+#' @param lang `"r"`, or the language of the record the arguments come from.
+#'   An option of a language's own library is kept under `r:<name>`.
+#' @return Named list of character vectors, in byte order of the names.
+#' @keywords internal
+#' @noRd
+.dw_fetch_request <- function(api, args, text = FALSE, lang = "r") {
+	spec <- .dw_fetch_args[[api]]
+	out <- list()
+	for (k in names(spec)) {
+		got <- .dw_request_flatten(args[[k]], k)
+		if (!length(got) && !is.na(spec[[k]])) got <- stats::setNames(list(unname(spec[[k]])), k)
+		out <- c(out, got)
+	}
+	if (!text) {
+		extra <- .dw_fetch_extra(api, args)
+		for (k in names(extra)) out <- c(out, .dw_request_flatten(extra[[k]], paste0(lang, ":", k)))
+	}
+	out[order(names(out), method = "radix")]
+}
+
+#' SHA-256 of a request: one line `name<TAB>value` for each value
+#' @keywords internal
+#' @noRd
+.dw_request_sha256 <- function(request) {
+	esc <- function(s) gsub("\n", "\\n", gsub("\t", "\\t", gsub("\\", "\\\\", s, fixed = TRUE), fixed = TRUE), fixed = TRUE)
+	lines <- unlist(lapply(names(request), function(k) paste0(esc(k), "\t", esc(request[[k]]), "\n")))
+	digest::digest(charToRaw(enc2utf8(paste(lines, collapse = ""))), algo = "sha256", serialize = FALSE)
+}
+
+#' The request in a record, in the shared form
+#'
+#' A record written before v0.21.0 has the arguments (`fetch_args`) and not
+#' the request, so the request is worked out from them. Before v0.21.0 a
+#' record did not say which language wrote it, so an option of a library
+#' cannot be told apart: it goes under `?:<name>`.
+#' @return Named list, or `NULL` when the record does not hold the request.
+#' @keywords internal
+#' @noRd
+.dw_record_request <- function(rec, api, text = FALSE) {
+	meta <- if (is.list(rec$metadata)) rec$metadata else list()
+	if (is.list(meta$request) && !is.null(names(meta$request))) {
+		return(lapply(meta$request, function(v) as.character(unlist(v))))
+	}
+	args <- meta$fetch_args
+	if (is.character(args) && length(args) == 1L) {
+		# Stata before v0.21.0: one line of text.
+		m <- if (identical(api, "github_raw")) regmatches(args, regexec("^owner_repo=(.*), ref=(.*), path=(.*)$", args))[[1]]
+		     else if (identical(api, "csv")) regmatches(args, regexec("^url=(.*)$", args))[[1]]
+		     else character(0)
+		if (length(m) < 2L) return(NULL)
+		args <- as.list(stats::setNames(m[-1], if (identical(api, "csv")) "url" else c("owner_repo", "ref", "path")))
+	}
+	if (!is.list(args) || is.null(names(args)) || is.null(.dw_fetch_args[[api]])) return(NULL)
+	lang <- if (is.list(rec$written_with)) tolower(.dw_str1(rec$written_with$language)) else NA
+	.dw_fetch_request(api, args, text, lang = if (is.na(lang)) "?" else lang)
+}
+
+#' Compare a call with the record of the frozen copy it reads
+#'
+#' Stops when the copy is not the file its record describes, or when the call
+#' asks for something other than what was frozen.
+#' @param path The copy that will be read.
+#' @param ignore Names of arguments to leave out of the comparison.
+#' @return The record, invisibly; `NULL` without one.
+#' @keywords internal
+#' @noRd
+.dw_fetch_check <- function(api, fetch_key, path, args, ignore = NULL, text = FALSE) {
+	what <- paste0(api, "/", fetch_key)
+	sidecar <- paste0(path, ".provenance.json")
+	rec <- if (file.exists(sidecar)) tryCatch(jsonlite::read_json(sidecar), error = function(e) NULL)
+	if (!is.list(rec) || !length(rec)) {
+		.dw_warn("FETCH_NO_RECORD", "dw_api_fetch",
+		         sprintf("The frozen copy of %s has no provenance record%s.", what,
+		                 if (file.exists(sidecar)) " that can be read" else ""),
+		         why = "nothing says who fetched it, when, or whether it has changed since.",
+		         fix = "ask the producer to fetch it again with overwrite = TRUE, which writes the record.",
+		         path = path)
+		return(invisible(NULL))
+	}
+	sha <- tolower(.dw_str1(rec$sha256))
+	if (!is.na(sha) && !identical(tolower(.dw_sha256_file(path)), sha) && !sha %in% .dw_sha256_eol_variants(path)) {
+		.dw_warn("FETCH_COPY_CHANGED", "dw_api_fetch",
+		         sprintf("The frozen copy of %s is not the file its record describes: the SHA-256 differs.", what),
+		         why = "the file was edited by hand, damaged, or written only in part, so it is no longer what the source sent.",
+		         fix = "put the original file back, or, as the producer, fetch it again with overwrite = TRUE.",
+		         path = path)
+	}
+
+	extra <- .dw_fetch_extra(api, args)
+	asks <- args[names(args) %in% names(.dw_fetch_args[[api]])]
+	if (!text) asks <- c(asks, extra)
+	if (!any(lengths(asks) > 0L)) return(invisible(rec))
+
+	frozen <- .dw_record_request(rec, api, text)
+	if (is.null(frozen)) {
+		.dw_warn("FETCH_REQUEST_NOT_COMPARED", "dw_api_fetch",
+		         sprintf("The record of %s does not hold the request in a form that can be compared, so the copy is read without the check.", what),
+		         why = "if this call asks for something else than what was frozen, nothing says so.",
+		         fix = "check the record's metadata by eye; a copy fetched with v0.21.0 or later holds the request.",
+		         path = path)
+		return(invisible(rec))
+	}
+	asked <- .dw_fetch_request(api, args, text)
+
+	# An option of a library is compared only with one of the same language.
+	other <- function(x) names(x)[grepl("^[a-z?]+:", names(x)) & !startsWith(names(x), "r:")]
+	skipped <- other(frozen)
+	mine <- if (is.list(rec$written_with)) identical(.dw_str1(rec$written_with$language), "R") else FALSE
+	if (!mine) skipped <- c(skipped, names(asked)[startsWith(names(asked), "r:")])
+	# Before v0.21.0 a record kept the values of a named vector and not the
+	# names.
+	for (k in names(.dw_fetch_args[[api]])) {
+		if (k %in% names(frozen) && any(startsWith(names(asked), paste0(k, ".")))) {
+			skipped <- c(skipped, k, names(asked)[startsWith(names(asked), paste0(k, "."))])
+		}
+	}
+	base <- function(n) sub("\\..*$", "", sub("^[a-z?]+:", "", n))
+	left_out <- function(n) n %in% ignore | base(n) %in% ignore
+	keys <- sort(setdiff(union(names(frozen), names(asked)), skipped), method = "radix")
+	keys <- keys[!left_out(keys)]
+	differ <- keys[!vapply(keys, function(k) identical(as.character(frozen[[k]]), as.character(asked[[k]])), NA)]
+	if (length(differ)) {
+		show <- function(v) {
+			if (!length(v)) return("(not given)")
+			if (identical(v, "<default>")) return("(left to its default)")
+			s <- paste(v, collapse = ", ")
+			if (nchar(s) > 80) paste0(substr(s, 1, 77), "...") else s
+		}
+		said <- vapply(differ, function(k) sprintf("%s: frozen %s, asked %s", sub("^r:", "", k),
+		                                           show(frozen[[k]]), show(asked[[k]])), "")
+		.dw_warn("FETCH_REQUEST_DIFFERS", "dw_api_fetch",
+		         sprintf("The call asks %s for something other than what is frozen under the key %s. %s.",
+		                 api, fetch_key, paste(said, collapse = "; ")),
+		         why = "the copy answers the request it was made with, so reading it here would give the wrong data without a word.",
+		         fix = sprintf("give the new request a new fetch_key; or, as the producer, replace the copy with overwrite = TRUE. An argument that is meant to change from run to run can be left out of the check: ignore_args = \"%s\".",
+		                       base(differ[[1]])),
+		         path = path)
+	}
+	skipped <- unique(skipped[!left_out(skipped)])
+	if (length(skipped)) {
+		.dw_warn("FETCH_REQUEST_NOT_COMPARED", "dw_api_fetch",
+		         sprintf("Part of the request of %s was not compared with this call: %s.", what,
+		                 paste(unique(sub("^[a-z?]+:", "", skipped)), collapse = ", ")),
+		         why = "another language, or a version before v0.21.0, wrote the record, and its options do not have the same names here.",
+		         fix = "check them by eye in the record's metadata.",
+		         path = path)
+	}
+	invisible(rec)
+}
+
+# ============================================================================
+# The copy on disk
+# ============================================================================
+
+# A copy in one of these was readable in one language only (before v0.21.0).
+.dw_fetch_closed_ext <- c("rds", "rdata", "rda", "pkl", "pickle")
+
+#' The extensions a source's copy can have, the first being the usual one
+#'
+#' `github_raw` goes by the file asked for; a call that does not name it can
+#' find any of the four.
+#' @keywords internal
+#' @noRd
+.dw_fetch_exts <- function(api, args = list()) {
+	if (identical(api, "github_raw")) {
+		path <- args$path
+		if (is.null(path)) return(c("csv", "tsv", "json", "txt"))
+		ext <- tolower(tools::file_ext(as.character(path)[[1]]))
+		return(if (ext %in% c("csv", "tsv", "json")) ext else "txt")
+	}
+	switch(api, http = "txt", json_get = "json", "csv")
+}
+
+#' Check `ext`, or work it out
+#' @keywords internal
+#' @noRd
+.dw_fetch_ext <- function(api, ext, args) {
+	usual <- .dw_fetch_exts(api, args)
+	if (is.null(ext)) return(usual)
+	ext <- sub("^\\.", "", tolower(ext))
+	if (ext %in% .dw_fetch_closed_ext) {
+		stop(sprintf(
+			"[cso_toolkit.dw_api_fetch] ext = \"%s\" is not used for a frozen fetch.\n  Why: only one language can read it, and a frozen fetch is for R, Python and Stata alike.\n  Fix: drop ext; %s is kept as .%s.",
+			ext, api, paste(usual, collapse = ", .")), call. = FALSE)
+	}
+	as_text <- function(e) .dw_fetch_is_text(api, e)
+	if (!ext %in% usual && (as_text(ext) || all(as_text(usual)))) {
+		stop(sprintf(
+			"[cso_toolkit.dw_api_fetch] ext = \"%s\": what this call asks %s for is kept as .%s.\n  Fix: drop ext.",
+			ext, api, paste(usual, collapse = ", .")), call. = FALSE)
+	}
+	ext
+}
+
+#' Text of a frozen fetch, for dw_save()
+#' @keywords internal
+#' @noRd
+.dw_frozen_text <- function(text) structure(list(text = text), class = "dw_frozen_text")
+
+#' What a text copy gives: a string, the parsed JSON, or the lines
+#' @param extra Options for the reader, from the call.
+#' @keywords internal
+#' @noRd
+.dw_fetch_parse <- function(text, api, ext, extra = list()) {
+	if (identical(api, "http")) return(text)
+	if (identical(ext, "json")) {
+		.require("jsonlite")
+		return(do.call(jsonlite::fromJSON, c(list(text), extra)))
+	}
+	.require("readr")
+	do.call(readr::read_lines, c(list(I(text)), extra))
+}
+
+#' Read a frozen copy
+#'
+#' @param path As [dw_use()] takes it: a reviewer's session reads the
+#'   deposit's copy.
+#' @keywords internal
+#' @noRd
+.dw_fetch_read <- function(path, api, args, d = FALSE) {
+	ext <- tolower(tools::file_ext(path))
+	if (!.dw_fetch_is_text(api, ext)) return(dw_use(path, verbose = FALSE, debug = d))
+	stage <- isTRUE(.try_get("dw_autostage")) && identical(.try_get("dw_mode"), "reviewer")
+	path <- if (stage) dw_stage(path, verbose = FALSE, debug = d) else .resolve_for_read(path, fallback_canonical = TRUE)
+	text <- rawToChar(readBin(path, "raw", n = file.size(path)))
+	Encoding(text) <- "UTF-8"
+	.dw_fetch_parse(text, api, ext, .dw_fetch_extra(api, args))
+}
+
+#' The file a session would read, without the messages of reading it
+#' @keywords internal
+#' @noRd
+.dw_fetch_resolved <- function(path) {
+	suppressWarnings(suppressMessages(.resolve_for_read(path, fallback_canonical = TRUE)))
+}
+
+#' Find the frozen copy: the sandbox first, then the deposit
+#' @return Path, or `NA`.
+#' @keywords internal
+#' @noRd
+.dw_fetch_find <- function(api, fetch_key, exts) {
+	for (place in list(.dw_api_cache_path, .dw_api_canonical_cache_path)) {
+		here <- vapply(exts, function(e) place(api, fetch_key, e), "")
+		here <- here[file.exists(here)]
+		if (length(here) > 1L) {
+			stop(sprintf(
+				"[cso_toolkit.dw_api_fetch] %s/%s has more than one frozen copy: %s.\n  Fix: say which, with ext = \"%s\", or give the path argument the copy was fetched with.",
+				api, fetch_key, paste(basename(here), collapse = ", "), names(here)[[1]]), call. = FALSE)
+		}
+		if (length(here)) return(unname(here))
+	}
+	NA_character_
+}
+
+#' Do two results hold the same content?
+#'
+#' Tables by name and value, whatever the class; anything else with
+#' [all.equal()].
+#' @keywords internal
+#' @noRd
+.dw_same_content <- function(a, b) {
+	if (!is.data.frame(a) || !is.data.frame(b)) return(isTRUE(all.equal(a, b, check.attributes = FALSE)))
+	if (!identical(names(a), names(b)) || nrow(a) != nrow(b)) return(FALSE)
+	txt <- function(v) { v <- as.character(v); v[is.na(v)] <- ""; v }
+	all(vapply(seq_along(a), function(i) {
+		x <- a[[i]]; y <- b[[i]]
+		if (is.list(x) || is.list(y)) return(FALSE)
+		if (is.numeric(x) && is.numeric(y) && !is.object(x) && !is.object(y)) {
+			identical(is.na(x), is.na(y)) && isTRUE(all.equal(as.numeric(x), as.numeric(y), tolerance = 1e-12))
+		} else identical(txt(x), txt(y))
+	}, NA))
+}
+
+#' Read a copy from before v0.21.0, and convert it in a producer's session
+#'
+#' The `.rds` is read. A producer's session also writes it in the open format
+#' of its source, in the producer's own folder and in no mirror, with the
+#' original fetch time and request in the record. The old file is kept. If
+#' the new file does not read back the same, it is removed, and the old one
+#' goes on being read.
+#' @param old Path of the `.rds`.
+#' @return The content.
+#' @keywords internal
+#' @noRd
+.dw_fetch_old <- function(old, api, fetch_key, exts, args, ignore = NULL, d = FALSE) {
+	path <- .dw_fetch_resolved(old)
+	old_text <- length(exts) == 1L && .dw_fetch_is_text(api, exts)
+	rec <- .dw_fetch_check(api, fetch_key, path, args, ignore = ignore, text = old_text)
+	x <- dw_use(old, verbose = FALSE, debug = d)
+	what <- sprintf("The frozen copy of %s/%s is an .rds, the format used before v0.21.0", api, fetch_key)
+	if (!identical(.try_get("dw_mode"), "producer")) {
+		.dw_warn("FETCH_OLD_FORMAT", "dw_api_fetch", paste0(what, "; it is read as it is."),
+		         why = "only R can read it.",
+		         fix = "ask the producer to call dw_api_fetch() for it once in R, which writes the copy in an open format.",
+		         path = path)
+		return(x)
+	}
+
+	# github_raw without a path: the format follows from what the .rds holds.
+	ext <- if (length(exts) == 1L) exts else if (is.data.frame(x)) "csv" else if (is.character(x)) "txt" else "json"
+	new <- .dw_api_cache_path(api, fetch_key, ext)
+	why_not <- tryCatch({
+		out <- if (is.data.frame(x) && !.dw_fetch_is_text(api, ext)) x
+		       else if (identical(ext, "json")) .dw_frozen_text(as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA, null = "null", na = "null")))
+		       else .dw_frozen_text(if (identical(api, "http")) x else paste0(x, "\n", collapse = ""))
+		meta <- if (is.list(rec$metadata)) rec$metadata else list()
+		names(meta)[names(meta) == "cache_key"] <- "fetch_key"
+		if (is.na(.dw_str1(meta$fetched_at))) meta$fetched_at <- .dw_str1(rec$written_at)
+		request <- if (is.list(rec)) .dw_record_request(rec, api, .dw_fetch_is_text(api, ext))
+		if (length(request) && is.null(meta$request) && !any(grepl(":", names(request), fixed = TRUE))) {
+			meta <- c(meta, .dw_request_fields(request))
+		}
+		meta$converted_from <- list(file = basename(path), sha256 = .dw_sha256_file(path),
+		                            user = .dw_str1(rec$user), written_at = .dw_str1(rec$written_at))
+		meta$converted_at <- .dw_now_iso()
+		dir.create(dirname(new), recursive = TRUE, showWarnings = FALSE)
+		tmp <- paste0(new, ".tmp")
+		if (inherits(out, "dw_frozen_text")) writeBin(charToRaw(enc2utf8(out$text)), tmp)
+		else .write_csv(out, tmp, sep = if (identical(ext, "tsv")) "\t" else ",", compress = FALSE, dialect = "fwrite")
+		.dw_commit(tmp, new, record = function() .write_provenance(new, out, fmt = ext, metadata = meta, file = tmp))
+		back <- .dw_fetch_read(new, api, args, d)
+		if (.dw_same_content(x, back)) NULL else "the new file does not read back the same as the old one"
+	}, error = function(e) conditionMessage(e))
+	if (is.null(why_not)) {
+		.dw_warn("FETCH_OLD_FORMAT", "dw_api_fetch",
+		         sprintf("%s; it is now also kept as %s, with its original fetch time.", what, basename(new)),
+		         why = "only R can read an .rds. The old file is kept.",
+		         fix = "nothing in this session; deposit the new file and its record beside the old one, for the reviewers.",
+		         path = new)
+		return(back)
+	}
+	unlink(c(new, paste0(new, c(".tmp", ".provenance.json"))))
+	.dw_warn("FETCH_OLD_FORMAT", "dw_api_fetch",
+	         sprintf("%s, and could not be converted (%s); it is read as it is.", what, why_not),
+	         why = "only R can read it.",
+	         fix = "go on using it in R; or fetch the data again with overwrite = TRUE, which brings today's data.",
+	         path = path)
+	x
+}
+
+#' The request, as the two fields of a record
+#' @keywords internal
+#' @noRd
+.dw_request_fields <- function(request) {
+	list(request = if (length(request)) lapply(request, function(v) if (length(v) == 1L) v else I(v))
+	               else structure(list(), names = character(0)),
+	     request_sha256 = .dw_request_sha256(request))
 }
 
 # ============================================================================
@@ -191,7 +661,8 @@
 # replace them (step 4, decision 4, docs/qa-audit-2026-12-05/decisions.md).
 # `cache_key` is the name of `fetch_key` in a record written before v0.21.0.
 .dw_api_reserved_keys <- c("api", "fetch_key", "cache_key", "fetched_at", "elapsed_secs",
-                           "refresh_flag", "fetch_args", "previous_fetch")
+                           "refresh_flag", "fetch_args", "request", "request_sha256",
+                           "previous_fetch", "converted_from", "converted_at")
 
 #' The caller's metadata= without the keys the toolkit sets, with a warning
 #' naming any that were dropped
@@ -221,42 +692,76 @@
 	metadata[!names(metadata) %in% .dw_api_reserved_keys]
 }
 
-#' Fetch from an external API, mode-aware, with deposit cache
+#' Fetch from an external API once, and read the frozen copy from then on
 #'
-#' Behaviour by session mode:
+#' An API returns today's data. `dw_api_fetch()` keeps the answer a result was
+#' made from: a **frozen fetch**, a dated file in the deposit with a record of
+#' the request, who made it, when, and the file's SHA-256. It never expires.
+#'
+#' What the call may do follows from the session's mode:
 #' \itemize{
-#'   \item **Producer**, cache present, `overwrite = FALSE` — reads the cache.
-#'   \item **Producer**, `overwrite = TRUE` OR cache missing — hits the live
-#'         API, writes the cache via [dw_save()] (which mirrors to Z: when
-#'         mapped and emits a `.provenance.json` sidecar), and returns the
-#'         result.
-#'   \item **Reviewer** — reads the cache from the canonical deposit; if
-#'         missing, stops via `.dw_require_no_api()` (the reviewer-mode envelope).
-#'         `overwrite = TRUE` stops too: only a producer replaces a cache.
+#'   \item **A copy exists**: it is read, in any mode.
+#'   \item **No copy, producer**: the API is called, the answer is frozen with
+#'         [dw_save()], and the frozen copy is read back and returned, so the
+#'         first run and every later run compute from the same object.
+#'   \item **No copy, reviewer**: stops. A live call needs `dw_mode` to be
+#'         `producer` and `dw_apis_allowed` to be `TRUE`.
+#'   \item **`overwrite = TRUE`**: a producer calls the API and replaces the
+#'         copy; a reviewer's session stops.
 #' }
 #'
-#' Cache layout: `teamsRawData/_apis/<api>/<fetch_key>.<ext>` with a
-#' sibling `.provenance.json` recording endpoint, params, `fetched_at`,
-#' user, mode, and sha256.
+#' @section What is checked on every read:
+#' \itemize{
+#'   \item The copy must be the file its record describes. When the SHA-256
+#'         differs the call stops with the code `FETCH_COPY_CHANGED`.
+#'   \item The copy must answer this request. The arguments of the call are
+#'         compared with the request in the record, and when they differ the
+#'         call stops with `FETCH_REQUEST_DIFFERS` and names them. Give a new
+#'         request a new `fetch_key`. A call without request arguments has
+#'         nothing to compare and reads the copy. Credentials are never
+#'         recorded, so they are never compared.
+#'   \item A copy with no record is read, with the warning `FETCH_NO_RECORD`.
+#' }
+#' See [dw_warnings()] for the codes.
+#'
+#' @section Formats:
+#' A copy is in a format R, Python and Stata share. A table is a `.csv` (or
+#' `.tsv`, for a `github_raw` file that is one). `json_get` keeps the JSON text
+#' as it was sent, in a `.json`, and `http` the body, in a `.txt`; so does
+#' `github_raw` for any other file. Read these with `dw_api_fetch()`, not
+#' with [dw_use()], which takes a `.txt` for a table.
+#'
+#' A copy from before v0.21.0 can be an `.rds`, which only R reads. A
+#' producer's first read also writes it in the open format, with its original
+#' fetch time, and keeps the old file (`FETCH_OLD_FORMAT`).
+#'
+#' Layout: `teamsRawData/_apis/<api>/<fetch_key>.<ext>` with a sibling
+#' `.provenance.json`.
 #'
 #' @param api Character. API identifier. One of `"uis"`, `"sdmx"`,
-#'   `"sdmx_codelist"`, `"wb"`, `"wb_indicators"`, `"ilo"`, `"unsd_sdg"`,
-#'   `"github_raw"`, `"http"`, `"json_get"`, `"csv"`. See file header for details.
+#'   `"sdmx_codelist"`, `"wb"`, `"ilo"`, `"unsd_sdg"`, `"github_raw"`,
+#'   `"http"`, `"json_get"`, `"csv"`. See file header for details.
+#'   `"wb_indicators"` was removed in v0.21.0 and stops with a message.
 #' @param fetch_key Character. Short snake_case identifier used as the
-#'   cache filename basename.
-#' @param overwrite Logical. If `TRUE`, hit the API even when a cache exists
-#'   and replace that cache (producer only). Default `FALSE`: an existing
-#'   cache is read and never replaced.
-#' @param ext Character. Cache file extension. Default `NULL` (= per-API
-#'   default via `.dw_api_default_ext`).
-#' @param metadata Named list merged into the cache's
+#'   file's basename. One key stands for one request.
+#' @param overwrite Logical. If `TRUE`, call the API even when a copy exists
+#'   and replace that copy (producer only). Default `FALSE`: an existing
+#'   copy is read and never replaced.
+#' @param ext Character. File extension of the copy. Default `NULL`: the
+#'   source's own format (see Formats). `"rds"` is refused.
+#' @param ignore_args Character. Names of request arguments to leave out of
+#'   the comparison with the record, for a value that changes from run to run,
+#'   such as `ignore_args = "end_date"`. A default the fetcher works out from
+#'   today's date never needs this.
+#' @param metadata Named list merged into the copy's
 #'   `.provenance.json` sidecar. A key the toolkit sets itself (`api`,
 #'   `fetch_key`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`, `fetch_args`,
-#'   `previous_fetch`) keeps the toolkit's value, with a warning.
+#'   `request`, `request_sha256`, `previous_fetch`, `converted_from`,
+#'   `converted_at`) keeps the toolkit's value, with a warning.
 #' @param takeover Logical. Multi-producer projects only: forwarded to
-#'   [dw_save()] to replace a cache that was changed outside `dw_save()` or
+#'   [dw_save()] to replace a copy that was changed outside `dw_save()` or
 #'   fetched by another user after this session started. Default `FALSE`.
-#'   In a multi-producer project a cache fetched by another user is only
+#'   In a multi-producer project a copy fetched by another user is only
 #'   ever replaced through `overwrite = TRUE`; the new provenance keeps the
 #'   previous fetch (`metadata$previous_fetch`: sha256, user, fetched_at).
 #' @param ... API-specific arguments — see the per-API helpers
@@ -270,22 +775,23 @@
 #'   `cache_key` and `refresh`, the names of `fetch_key` and `overwrite`
 #'   before v0.21.0, stop with a message.
 #'
-#' @return The fetched (or cached) object, typed per the API's shape
-#'   (tibble / data frame / list).
+#' @return The content of the frozen copy: a tibble for a table, a string for
+#'   `http`, the parsed object for JSON, and one element per line for any
+#'   other `github_raw` file.
 #'
 #' @examples
-#' # A cached response is read without the network; here the cache is
-#' # written by hand in a temporary root
+#' # A frozen copy is read without the network; here it is written by hand
+#' # in a temporary root, so it has no record and the call says so
 #' root <- tempfile("apis_")
 #' dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
 #' write.csv(data.frame(iso3c = "BFA", date = 2022, value = 22e6),
 #'           file.path(root, "_apis", "wb", "wb_population.csv"), row.names = FALSE)
 #' teamsRawData <- root; teamsRawDataCanonical <- root; dw_apis_allowed <- FALSE
-#' dw_api_fetch(api = "wb", fetch_key = "wb_population", verbose = FALSE)
+#' suppressWarnings(dw_api_fetch(api = "wb", fetch_key = "wb_population", verbose = FALSE))
 #' rm(teamsRawData, teamsRawDataCanonical, dw_apis_allowed)
 #'
 #' \dontrun{
-#' # A first fetch needs a producer session with dw_apis_allowed (network)
+#' # A first fetch needs a producer's session (network)
 #' entrance_age_primary <- dw_api_fetch(
 #'   api      = "uis",
 #'   endpoint = "indicators",
@@ -293,8 +799,8 @@
 #'   fetch_key = "uis_entrance_age_primary"
 #' )
 #' }
-#' @seealso [dw_api_inventory()] to list existing caches; [dw_save()] (used to write the cache);
-#'   [dw_use()] (used to read it back).
+#' @seealso [dw_api_inventory()] to list the frozen fetches; [dw_warnings()] for the codes;
+#'   [dw_save()] (used to write a copy) and [dw_use()] (used to read a table back).
 #' @family api
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -308,6 +814,7 @@ dw_api_fetch <- function(api,
                          ...,
                          overwrite = FALSE,
                          ext = NULL,
+                         ignore_args = NULL,
                          metadata = NULL,
                          takeover = FALSE,
                          verbose = NULL,
@@ -322,45 +829,45 @@ dw_api_fetch <- function(api,
 	.dw_args_renamed("dw_api_fetch", renamed, names(renamed) %in% names(args))
 	.dw_reviewer_no_overwrite("dw_api_fetch", "a frozen fetch", overwrite)
 
-	# Resolve per-api default extension if caller didn't override.
-	if (is.null(ext)) ext <- .dw_api_default_ext(api)
+	if (identical(api, "wb_indicators")) .dw_wb_indicators_removed(fetch_key)
+	.dw_check_ignore_args(ignore_args, api, args)
 
-	cache_path           <- .dw_api_cache_path(api, fetch_key, ext)
-	canonical_cache_path <- .dw_api_canonical_cache_path(api, fetch_key, ext)
+	exts <- .dw_fetch_ext(api, ext, args)
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
-	.dw_dbg("dw_api_fetch", "api=", api, " fetch_key=", fetch_key, " overwrite=", overwrite, " ext=", ext, d = d)
+	.dw_dbg("dw_api_fetch", "api=", api, " fetch_key=", fetch_key, " overwrite=", overwrite, " ext=", paste(exts, collapse = "|"), d = d)
+	hit <- .dw_fetch_find(api, fetch_key, exts)
+	hit_old <- if (is.na(hit)) .dw_fetch_find(api, fetch_key, "rds") else NA_character_
 
-	# Try cache first (sandbox or canonical fallback) unless `overwrite`.
 	if (!isTRUE(overwrite)) {
-		hit_path <- if (file.exists(cache_path)) cache_path
-		            else if (file.exists(canonical_cache_path)) canonical_cache_path
-		            else NA_character_
-		if (!is.na(hit_path)) {
-			.dw_msg("dw_api_fetch", api, "/", fetch_key, " cache hit: ", hit_path, v = v)
-			# dw_use() reads the deposit's copy first in a reviewer session.
-			read_path <- if (identical(.try_get("dw_mode"), "reviewer") && file.exists(canonical_cache_path))
-				canonical_cache_path else hit_path
-			if (!file.exists(paste0(read_path, ".provenance.json"))) {
-				.dw_warn("FETCH_NO_RECORD", "dw_api_fetch",
-				         sprintf("The frozen copy of %s/%s has no provenance record.", api, fetch_key),
-				         why = "nothing says who fetched it, when, or whether it has changed since.",
-				         fix = "ask the producer to fetch it again with overwrite = TRUE, which writes the record.",
-				         path = read_path)
-			}
-			return(dw_use(hit_path, verbose = FALSE, debug = d))
+		if (!is.na(hit)) {
+			.dw_msg("dw_api_fetch", api, "/", fetch_key, " frozen copy: ", hit, v = v)
+			text <- .dw_fetch_is_text(api, tolower(tools::file_ext(hit)))
+			.dw_fetch_check(api, fetch_key, .dw_fetch_resolved(hit), args, ignore_args, text)
+			return(.dw_fetch_read(hit, api, args, d))
+		}
+		if (!is.na(hit_old)) return(.dw_fetch_old(hit_old, api, fetch_key, exts, args, ignore_args, d))
+		python <- .dw_fetch_find(api, fetch_key, "pkl")
+		if (!is.na(python)) {
+			stop(sprintf(
+				"[cso_toolkit.dw_api_fetch] The frozen copy of %s/%s is a .pkl, the format Python used before v0.21.0, and R cannot read it.\n  File: %s\n  Fix: call dw_api_fetch() for it once in Python, in a producer's session. That writes the copy in an open format, with its original fetch time.",
+				api, fetch_key, python), call. = FALSE)
 		}
 	}
 
-	# No cache hit (or `overwrite`). Producer mode required to fetch.
-	if (!isTRUE(.try_get("dw_apis_allowed"))) {
-		cached <- file.exists(cache_path) || file.exists(canonical_cache_path)
+	# No copy (or `overwrite`): only a producer may call the API.
+	if (length(exts) > 1L) exts <- "csv"   # github_raw without a path: its fetcher stops
+	cache_path           <- .dw_api_cache_path(api, fetch_key, exts)
+	canonical_cache_path <- .dw_api_canonical_cache_path(api, fetch_key, exts)
+	refusal <- .dw_live_refusal()
+	if (!is.null(refusal)) {
+		cached <- !is.na(hit) || !is.na(hit_old)
 		.dw_require_no_api(
 			api_name = sprintf("dw_api_fetch('%s', fetch_key='%s')", api, fetch_key),
 			reason = if (isTRUE(overwrite) && cached)
-				sprintf("overwrite requested; the cache at %s is read without it", canonical_cache_path)
-			else sprintf("cache missing at %s", canonical_cache_path)
+				sprintf("overwrite requested; the frozen copy at %s is read without it", if (is.na(hit)) hit_old else hit)
+			else sprintf("no frozen copy at %s", canonical_cache_path),
+			why = refusal
 		)
-		return(invisible(NULL))  # defensive; .dw_require_no_api already stop()'d
 	}
 
 	# Producer mode: dispatch on api
@@ -371,7 +878,6 @@ dw_api_fetch <- function(api,
 		"sdmx"           = do.call(.api_fetch_sdmx,           args),
 		"sdmx_codelist"  = do.call(.api_fetch_sdmx_codelist,  args),
 		"wb"             = do.call(.api_fetch_wb,             args),
-		"wb_indicators"  = do.call(.api_fetch_wb_indicators,  args),
 		"ilo"            = do.call(.api_fetch_ilo,            args),
 		"unsd_sdg"       = do.call(.api_fetch_unsd_sdg,       args),
 		"github_raw"     = do.call(.api_fetch_github_raw,     args),
@@ -379,17 +885,17 @@ dw_api_fetch <- function(api,
 		"json_get"       = do.call(.api_fetch_json_get,       args),
 		"csv"            = do.call(.api_fetch_csv,            args),
 		stop(sprintf(
-			"[cso_toolkit.dw_api_fetch] Unsupported api '%s'.\n  Supported: uis, sdmx, sdmx_codelist, wb, wb_indicators, ilo, unsd_sdg, github_raw, http, json_get, csv\n  Fix: pass one of the supported strings as `api =`, or add a new branch to the switch() in dw_api.R.",
+			"[cso_toolkit.dw_api_fetch] Unsupported api '%s'.\n  Supported: uis, sdmx, sdmx_codelist, wb, ilo, unsd_sdg, github_raw, http, json_get, csv\n  Fix: pass one of the supported strings as `api =`, or add a new branch to the switch() in dw_api.R.",
 			api
 		), call. = FALSE)
 	)
 	elapsed <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
 	.dw_dbg("dw_api_fetch", "fetched in ", round(elapsed, 2), "s; rows=", if (is.data.frame(result)) nrow(result) else NA, d = d)
 
-	# `overwrite = TRUE` over an existing cache is the explicit confirmation to
+	# `overwrite = TRUE` over an existing copy is the explicit confirmation to
 	# replace it: pass overwrite + force so dw_save()'s producer overwrite gate
 	# (overwrite = NULL -> FALSE in producer mode) does not refuse the
-	# documented replacement. Without it an existing cache is a hit (above)
+	# documented replacement. Without it an existing copy is read (above)
 	# and is never replaced.
 	replacing <- isTRUE(overwrite) && file.exists(cache_path)
 
@@ -415,7 +921,7 @@ dw_api_fetch <- function(api,
 		}
 	}
 
-	# Cache to deposit (writes via dw_save -> mode-aware path + Z: mirror +
+	# Freeze it (writes via dw_save -> mode-aware path + Z: mirror +
 	# provenance sidecar).
 	api_metadata <- c(
 		list(
@@ -428,6 +934,7 @@ dw_api_fetch <- function(api,
 			# never reach the sidecar, as in Python.
 			fetch_args    = .dw_redact_sensitive(args)
 		),
+		.dw_request_fields(.dw_fetch_request(api, args, .dw_fetch_is_text(api, exts))),
 		if (!is.null(previous_fetch)) list(previous_fetch = previous_fetch)
 	)
 	api_metadata <- c(api_metadata, .dw_api_caller_metadata(metadata))
@@ -442,8 +949,37 @@ dw_api_fetch <- function(api,
 		         fix = "nothing, if the key is new; if not, correct fetch_key and delete the new copy.",
 		         path = cache_path)
 	}
+	# The copy, not the answer: the first run and every later one compute from
+	# the same object (#607).
+	result <- .dw_fetch_read(cache_path, api, args, d)
 	.dw_msg("dw_api_fetch", "done: ", api, "/", fetch_key, " (", if (is.data.frame(result)) paste0(nrow(result), " rows") else class(result)[1], ")", v = v)
 	result
+}
+
+#' Stop: the World Bank's list of indicators is no longer a source (#616)
+#' @keywords internal
+#' @noRd
+.dw_wb_indicators_removed <- function(fetch_key) {
+	old <- tryCatch(.dw_fetch_find("wb_indicators", fetch_key, "rds"), error = function(e) NA_character_)
+	stop(paste0(
+		"[cso_toolkit.dw_api_fetch] The source \"wb_indicators\" was removed in v0.21.0.\n",
+		"  Why: R and Python fetched different lists under the same key.\n",
+		"  Fix: read the list with wbstats::wb_indicators() (wbgapi in Python) and keep it with dw_save(). api = \"wb\", the data of an indicator, is not affected.",
+		if (!is.na(old)) paste0("\n  The copy frozen before v0.21.0 is still at ", old, "; read it with dw_use().")), call. = FALSE)
+}
+
+#' Stop when `ignore_args` names something the call does not have
+#' @keywords internal
+#' @noRd
+.dw_check_ignore_args <- function(ignore, api, args) {
+	if (is.null(ignore)) return(invisible())
+	known <- union(names(.dw_fetch_args[[api]]), names(args))
+	bad <- if (is.character(ignore)) setdiff(sub("\\..*$", "", ignore), known) else "(not text)"
+	if (length(bad)) {
+		stop(sprintf(
+			"[cso_toolkit.dw_api_fetch] ignore_args names %s, which is not an argument of %s.\n  Fix: use the names of request arguments: %s.",
+			paste(bad, collapse = ", "), api, paste(known, collapse = ", ")), call. = FALSE)
+	}
 }
 
 # ============================================================================
@@ -644,13 +1180,17 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #'
 #' @param endpoint Character. UIS endpoint (e.g. `"indicators"`).
 #' @param params Named list. Query parameters.
-#' @param ... Reserved for forward compatibility.
+#' @param ... Refused: the source takes no other argument.
 #'
 #' @return Data frame.
 #'
 #' @keywords internal
 #' @noRd
-.api_fetch_uis <- function(endpoint = "indicators", params = list(), ...) {
+.api_fetch_uis <- function(..., endpoint = "indicators", params = list()) {
+	if (...length()) {
+		stop(sprintf("[cso_toolkit.dw_api/_fetch_uis] uis takes endpoint and params; got %s.\n  Fix: put a query parameter in params, e.g. params = list(indicator = \"299905\").",
+		             paste(...names(), collapse = ", ")), call. = FALSE)
+	}
 	.require("jsonlite")
 	.require("httr")
 	base <- "https://api.uis.unesco.org/api/public/data/"
@@ -697,7 +1237,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	}
 	if (!is.null(frame)) return(frame)
 	stop(sprintf(
-		"[cso_toolkit.dw_api/_fetch_uis] UIS endpoint '%s' returned a non-tabular response (top-level type %s).\n  Fix: fetch it with api=\"json_get\" and the full URL (cached as .rds), then build the frame from the parsed body. A different ext= does not help here: this fetcher only returns frames.",
+		"[cso_toolkit.dw_api/_fetch_uis] UIS endpoint '%s' returned a non-tabular response (top-level type %s).\n  Fix: fetch it with api=\"json_get\" and the full URL (frozen as .json), then build the frame from the parsed body. A different ext= does not help here: this fetcher only returns frames.",
 		endpoint, if (is.list(body)) "object" else class(body)[[1]]), call. = FALSE)
 }
 
@@ -729,7 +1269,9 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #'   `"OECD"`).
 #' @param flowRef Character. Dataflow reference.
 #' @param key Character. SDMX key (slash-separated dimension values).
-#' @param version Character. SDMX version. Default `"1.0"`.
+#' @param version Character. Not sent on its own: `rsdmx` leaves it out of a
+#'   data request, and `sdmx1`, in Python, takes it only inside `flowRef`
+#'   (`"AGENCY,FLOW,VERSION"`). Given here, it raises a warning that says so.
 #' @param start,end Character. Optional time bounds.
 #' @param ... Passed to `rsdmx::readSDMX`.
 #'
@@ -737,11 +1279,16 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #'
 #' @keywords internal
 #' @noRd
-.api_fetch_sdmx <- function(providerId, flowRef, key,
-                            version = "1.0", start = NULL, end = NULL, ...) {
+.api_fetch_sdmx <- function(providerId, flowRef, key, ...,
+                            version = NULL, start = NULL, end = NULL) {
 	.require("rsdmx")
+	if (!is.null(version) && !grepl(",", flowRef, fixed = TRUE)) {
+		warning(sprintf(
+			"[cso_toolkit.dw_api] sdmx: `version` is not sent on its own.\n  Fix: put it in flowRef as 'AGENCY,FLOW,VERSION' (e.g. '%s,%s,%s'), or omit `version`.",
+			providerId, flowRef, version), call. = FALSE)
+	}
 	as.data.frame(rsdmx::readSDMX(providerId = providerId, resource = "data",
-	                              flowRef = flowRef, version = version,
+	                              flowRef = flowRef,
 	                              key = key, start = start, end = end,
 	                              verbose = FALSE, ...))
 }
@@ -761,7 +1308,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #'
 #' @keywords internal
 #' @noRd
-.api_fetch_sdmx_codelist <- function(agency, codelist, version = "1.0", ...) {
+.api_fetch_sdmx_codelist <- function(agency, codelist, ..., version = "1.0") {
 	.require("httr")
 	.require("tibble")
 	url <- sprintf(
@@ -803,31 +1350,20 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #'
 #' @keywords internal
 #' @noRd
-.api_fetch_wb <- function(indicator, start_date = 2000,
-                          end_date = as.numeric(format(Sys.Date(), "%Y")), ...) {
+.api_fetch_wb <- function(indicator, ..., start_date = 2000,
+                          end_date = as.numeric(format(Sys.Date(), "%Y"))) {
 	.require("wbstats")
 	wbstats::wb_data(indicator = indicator,
 	                 start_date = start_date, end_date = end_date, ...)
 }
 
-#' World Bank indicator catalogue fetcher (wbstats::wb_indicators)
-#'
-#' Internal.
-#'
-#' @param ... Passed to `wbstats::wb_indicators`.
-#'
-#' @return Tibble of indicator metadata.
-#'
-#' @keywords internal
-#' @noRd
-.api_fetch_wb_indicators <- function(...) {
-	.require("wbstats")
-	wbstats::wb_indicators(...)
-}
-
 #' ILO SDMX fetcher
 #'
 #' Internal. Thin wrapper around `rsdmx::readSDMX(providerId = "ILO")`.
+#' `rsdmx` leaves `version` out of a data request, so it goes inside
+#' `flowRef`, as Python sends it: `"ILO,<flowRef>,<version>"`. A `flowRef` with
+#' commas is sent as given, and `version = NULL` sends none, so ILO serves its
+#' latest.
 #'
 #' @param flowRef Character. ILO dataflow reference.
 #' @param key Character. SDMX key.
@@ -840,10 +1376,11 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #'
 #' @keywords internal
 #' @noRd
-.api_fetch_ilo <- function(flowRef, key, version = "1.0", start = NULL, end = NULL, ...) {
+.api_fetch_ilo <- function(flowRef, key, ..., version = "1.0", start = NULL, end = NULL) {
 	.require("rsdmx")
+	if (!is.null(version) && !grepl(",", flowRef, fixed = TRUE)) flowRef <- paste("ILO", flowRef, version, sep = ",")
 	as.data.frame(rsdmx::readSDMX(providerId = "ILO", resource = "data",
-	                              flowRef = flowRef, version = version,
+	                              flowRef = flowRef,
 	                              key = key, start = start, end = end,
 	                              verbose = FALSE, ...))
 }
@@ -863,9 +1400,8 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #'
 #' @keywords internal
 #' @noRd
-.api_fetch_unsd_sdg <- function(series_codes,
-                                endpoint = "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV",
-                                ...) {
+.api_fetch_unsd_sdg <- function(series_codes, ...,
+                                endpoint = "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV") {
 	.require("httr")
 	.require("readr")
 	if (length(series_codes) == 0) {
@@ -886,19 +1422,20 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #' Pinned-commit GitHub raw fetcher
 #'
 #' Internal. Fetches `https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>`
-#' and parses based on the file extension (`.csv` -> `read_csv`, `.tsv` ->
-#' `read_tsv`, `.json` -> `fromJSON`, otherwise `read_lines`).
+#' and goes by the file extension: a `.csv` or `.tsv` is parsed into a table;
+#' anything else is returned as text, to be kept as it was sent.
 #'
 #' @param owner_repo Character. `"owner/repo"` slug.
 #' @param ref Character. Branch name, tag, or commit sha. Default `"main"`.
 #' @param path Character. File path within the repo.
-#' @param ... Passed to the underlying reader.
+#' @param ... Passed to the reader of a table. For any other file they are
+#'   options of the reader that opens the frozen copy.
 #'
-#' @return Tibble / list / character vector depending on file extension.
+#' @return Tibble, or the text (`dw_frozen_text`).
 #'
 #' @keywords internal
 #' @noRd
-.api_fetch_github_raw <- function(owner_repo, ref = "main", path = NULL, ...) {
+.api_fetch_github_raw <- function(owner_repo, ..., ref = "main", path = NULL) {
 	if (is.null(path)) {
 		stop("[cso_toolkit.dw_api/_fetch_github_raw] `path` is required.\n  Fix: pass path = \"AU.csv\" (or similar) -- the file path within the repo at the pinned ref.",
 		     call. = FALSE)
@@ -911,9 +1448,8 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	switch(ext,
 		csv  = readr::read_csv(I(txt), show_col_types = FALSE, ...),
 		tsv  = readr::read_tsv(I(txt), show_col_types = FALSE, ...),
-		json = { .require("jsonlite"); jsonlite::fromJSON(txt, ...) },
-		# default: the text, one element per line
-		readr::read_lines(I(txt), ...)
+		json = .dw_json_text(txt, url, "github_raw"),
+		.dw_frozen_text(txt)
 	)
 }
 
@@ -925,23 +1461,37 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #' @param headers Named list. HTTP headers.
 #' @param ... Passed to `httr::GET`.
 #'
-#' @return Character. Response body decoded as UTF-8 text.
+#' @return The body, decoded as UTF-8 text (`dw_frozen_text`).
 #'
 #' @keywords internal
 #' @noRd
-.api_fetch_http <- function(url, headers = list(), ...) {
+.api_fetch_http <- function(url, ..., headers = list()) {
 	.require("httr")
-	.dw_http_text(.dw_http_call("GET", url, do.call(httr::add_headers, headers), ...))
+	.dw_frozen_text(.dw_http_text(.dw_http_call("GET", url, do.call(httr::add_headers, headers), ...)))
 }
 
-#' Generic JSON GET returning a parsed object
+#' The body as text to freeze, once it is known to be JSON
+#' @keywords internal
+#' @noRd
+.dw_json_text <- function(txt, url, source) {
+	.require("jsonlite")
+	tryCatch(jsonlite::parse_json(txt), error = function(e) {
+		stop(sprintf(
+			"[cso_toolkit.dw_api/_fetch_%s] Could not read JSON from %s.\n  Underlying error: %s\n  Fix: verify the URL and that it returns JSON; some endpoints redirect to HTML when bad parameters are sent.",
+			source, url, conditionMessage(e)
+		), call. = FALSE)
+	})
+	.dw_frozen_text(txt)
+}
+
+#' Generic JSON GET returning the text it was sent
 #'
 #' Internal.
 #'
 #' @param url Character. URL to GET.
-#' @param ... Passed to `jsonlite::fromJSON`.
+#' @param ... Options of `jsonlite::fromJSON`, which reads the frozen copy.
 #'
-#' @return Parsed JSON (list, data frame, ...).
+#' @return The text (`dw_frozen_text`); the caller gets it parsed.
 #'
 #' @keywords internal
 #' @noRd
@@ -949,24 +1499,18 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	.require("jsonlite")
 	if (!grepl("^https?://", url, ignore.case = TRUE)) {
 		stop(sprintf(
-			"[cso_toolkit.dw_api/_fetch_json_get] json_get reads an http(s) URL; got '%s'.\n  Fix: read a local JSON file with jsonlite::fromJSON() (or dw_use() for a cached .rds); json_get, as in Python, only fetches over HTTP.",
+			"[cso_toolkit.dw_api/_fetch_json_get] json_get reads an http(s) URL; got '%s'.\n  Fix: read a local JSON file with jsonlite::fromJSON() (or dw_use()); json_get, as in Python, only fetches over HTTP.",
 			url), call. = FALSE)
 	}
-	txt <- .dw_http_text(.dw_http_call("GET", url))
-	tryCatch(jsonlite::fromJSON(txt, ...), error = function(e) {
-		stop(sprintf(
-			"[cso_toolkit.dw_api/_fetch_json_get] Could not read JSON from %s.\n  Underlying error: %s\n  Fix: verify the URL and that it returns JSON; some endpoints redirect to HTML when bad parameters are sent.",
-			url, conditionMessage(e)
-		), call. = FALSE)
-	})
+	.dw_json_text(.dw_http_text(.dw_http_call("GET", url)), url, "json_get")
 }
 
 #' Generic CSV-at-a-URL GET returning a parsed data frame
 #'
 #' Internal. For flat CSV endpoints that `github_raw` (GitHub-only) and
-#' `http` (raw text, no round-trip) do not cover -- SDMX REST-CSV, World
-#' Bank Data360 file URLs, ILOSTAT rplumber `format=.csv`. Caches as a
-#' parsed frame (`.dw_api_default_ext("csv") == "csv"`).
+#' `http` (the text) do not cover -- SDMX REST-CSV, World
+#' Bank Data360 file URLs, ILOSTAT rplumber `format=.csv`. The parsed table
+#' is frozen.
 #'
 #' @param url Character. URL returning CSV.
 #' @param ... Passed to `readr::read_csv`.
