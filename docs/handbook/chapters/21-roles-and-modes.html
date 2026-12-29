@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -911,7 +911,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <p>Both guards read the existing output’s sidecar, so they are only as good as it is. Each case below switches off one check or both; when every check that could have fired is off, <code>dw_save()</code> writes without a word.</p>
 <ul>
 <li><strong>There is no usable sidecar</strong> (both checks off). An existing output without a sidecar, or with one that is not valid JSON, has nothing to be checked against; a reviewer session skips the checks too. This is the usual state of an output that has only ever been written without a sidecar: R’s <code>.RData</code> / <code>.rda</code> outputs, which never get one, and writes with <code>provenance = FALSE</code> (Stata: <code>nosidecar</code>). Those options only stop the <em>new</em> sidecar being written; the checks still run against an existing one.</li>
-<li><strong>A field is missing or unreadable</strong> (one check off). Without <code>sha256</code> the out-of-band check is skipped; without <code>user</code>, or with a <code>written_at</code> that does not parse as <code>YYYY-MM-DDTHH:MM:SS+0000</code>, the concurrent-write check is skipped.</li>
+<li><strong>A field is missing or unreadable</strong> (one check off). Without <code>sha256</code> the out-of-band check is skipped; without <code>user</code>, or with a <code>written_at</code> that does not parse as <code>YYYY-MM-DDTHH:MM:SSZ</code> (or <code>+0000</code>, as records had it before v0.21.0), the concurrent-write check is skipped.</li>
 <li><strong>The other producer has your recorded name</strong> (concurrent-write check off). The guards tell producers apart by the name in the sidecar: <code>dw_user_id</code> when it is set, else the login (<a href="../chapters/profiles-and-modes.html#sec-recorded-name">The name that is recorded</a>). The same person on two machines, or two people with one name, count as one producer, so their concurrent writes are not caught; an out-of-band change still stops the write.</li>
 <li><strong>The clocks disagree</strong> (concurrent-write check off). <code>written_at</code> comes from the writer’s clock and the session start from yours. A writer whose clock runs behind can produce a <code>written_at</code> earlier than your session start, and the concurrent-write check misses it.</li>
 <li><strong>The copy is a mirror</strong> (both checks off for it). Only the file at <code>path</code> and its sidecar are checked, not the Teams and Z: mirror copies that a producer write fans out to.</li>
@@ -943,21 +943,21 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>dw_collaboration()</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co"># 'multi-producer'</span></span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>dw_save(df, path<span class="op">=</span><span class="st">"outputs/table2.csv"</span>, overwrite<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>dw_save(df, path<span class="op">=</span><span class="st">"outputs/table2.csv"</span>, overwrite<span class="op">=</span><span class="va">True</span>, force<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="co"># PermissionError: [cso_toolkit.dw_save] Multi-producer project: refusing to</span></span>
 <span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co">#   replace outputs/table2.csv.</span></span>
 <span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   Why (out-of-band change): ...</span></span>
 <span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co">#   Fix: ... pass `takeover=True`; the takeover is recorded in the new sidecar.</span></span>
 <span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>dw_save(df, path<span class="op">=</span><span class="st">"outputs/table2.csv"</span>, overwrite<span class="op">=</span><span class="va">True</span>, takeover<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>dw_save(df, path<span class="op">=</span><span class="st">"outputs/table2.csv"</span>, overwrite<span class="op">=</span><span class="va">True</span>, force<span class="op">=</span><span class="va">True</span>, takeover<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-3-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-3-3-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>* The same guards (the OS hasher and git through -shell-, #334):</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>dw_collaboration                       <span class="co">// $dw_collaboration_model, once per session</span></span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>dw_save, filename(table2) path(<span class="st">"outputs"</span>) idvars(iso3 <span class="fu">year</span>) overwrite</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>dw_save, filename(table2) path(<span class="st">"outputs"</span>) idvars(iso3 <span class="fu">year</span>) overwrite <span class="kw">force</span></span>
 <span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>* [cso_toolkit.dw_save] Multi-producer project: refusing to <span class="kw">replace</span> ...</span>
 <span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>*   Fix: ... pass -takeover-; the takeover is recorded <span class="kw">in</span> the <span class="kw">new</span> sidecar.</span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>dw_save, filename(table2) path(<span class="st">"outputs"</span>) idvars(iso3 <span class="fu">year</span>) overwrite takeover</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>dw_save, filename(table2) path(<span class="st">"outputs"</span>) idvars(iso3 <span class="fu">year</span>) overwrite <span class="kw">force</span> takeover</span>
 <span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>* Where -shell- cannot <span class="kw">run</span>, a multi-producer write stops unless -takeover-.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
