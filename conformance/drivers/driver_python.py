@@ -880,6 +880,78 @@ def use_na_spellings(cid: str) -> None:
               "rows": len(x)}, cid)
 
 
+def _cells(x: pd.DataFrame) -> dict:
+    """A table as text, the same in the three drivers: for each column n for
+    numbers, t for text and e for one with no value; and the cells of each row."""
+    def text(v):
+        return "" if pd.isna(v) else v if isinstance(v, str) else f"{v:.15g}"
+    kinds = ["e" if x[c].isna().all() else "n" if pd.api.types.is_numeric_dtype(x[c]) else "t" for c in x]
+    return {"names": [str(c) for c in x], "types": " ".join(kinds),
+            "rows": ["|".join(text(v) for v in row) for row in x.astype(object).itertuples(index=False, name=None)]}
+
+
+def use_number_spellings(cid: str) -> None:
+    plain()
+    m.dw_warnings(clear=True)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        x = m.dw_use(fx("number_spellings.csv"))
+        codes = list(m.dw_warnings(clear=True)["code"])
+        m.dw_use(fx("na_spellings.csv"))
+    out_json({"cells": _cells(x), "codes": codes, "clean_file_codes": len(m.dw_warnings(clear=True))}, cid)
+
+
+def use_excel_codes(cid: str) -> None:
+    plain()
+    late = m.dw_use(fx("excel_late_text.xlsx"))["late"]
+    out_json({"cells": _cells(m.dw_use(fx("excel_codes.xlsx"))),
+              "late": {"text": all(isinstance(v, str) for v in late.dropna()), "missing": int(late.isna().sum()),
+                       "first": str(late.iloc[0]), "last": str(late.iloc[-1])}}, cid)
+
+
+def fetch_csv_cells(cid: str) -> None:
+    d = _fresh(cid)
+    plain()
+    try:
+        state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d), dw_mode="producer", dw_apis_allowed=True)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            got = [_cells(m.dw_api_fetch("csv", "k", url=str(fx("fetched.csv")))) for _ in range(2)]
+        frozen = (d / "_apis" / "csv" / "k.csv").read_text(encoding="utf-8").replace('"', "").splitlines()
+        out_json({"first": got[0], "again": got[1], "frozen": frozen}, cid)
+    finally:
+        m.dw_warnings(clear=True)
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None)
+        plain()
+
+
+def fetch_wb_defaults(cid: str) -> None:
+    from types import SimpleNamespace
+    from unittest import mock
+    from cso_toolkit import dw_api
+    d = _fresh(cid)
+    answers = json.loads(Path(fx("wb_answer.json")).read_text(encoding="utf-8"))
+
+    def call(method, url, **kw):
+        return SimpleNamespace(json=lambda: answers[url.rsplit("/", 1)[1]])
+
+    def get(key, indicator, **kw):
+        return _cells(m.dw_api_fetch("wb", key, indicator=indicator, start_date=2020, end_date=2021, **kw))
+    plain()
+    try:
+        state.configure(teamsRawData=str(d), teamsRawDataCanonical=str(d), dw_mode="producer", dw_apis_allowed=True)
+        with mock.patch.object(dw_api, "_http_call", call), warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            out = {"default": get("one", "SP.POP.TOTL"), "all": get("all", "SP.POP.TOTL", country="all"),
+                   "two": get("two", ["SP.POP.TOTL", "SP.DYN.IMRT.IN"])}
+        rec = json.loads((d / "_apis" / "wb" / "all.csv.provenance.json").read_text(encoding="utf-8"))
+        out_json({**out, "same_request": rec["metadata"]["request"].get("country") == "all"}, cid)
+    finally:
+        m.dw_warnings(clear=True)
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None)
+        plain()
+
+
 def use_excel_missing(cid: str) -> None:
     plain()
     out = {}
@@ -3109,6 +3181,10 @@ CASES = {
     "use_whitespace_cell": use_whitespace_cell,
     "use_na_spellings": use_na_spellings,
     "use_excel_missing": use_excel_missing,
+    "use_number_spellings": use_number_spellings,
+    "use_excel_codes": use_excel_codes,
+    "fetch_csv_cells": fetch_csv_cells,
+    "fetch_wb_defaults": fetch_wb_defaults,
     "compare_fold_spaces": compare_fold_spaces,
     "compare_ref_unreadable": compare_ref_unreadable,
     "review_file": review_file,

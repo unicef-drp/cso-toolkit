@@ -1,5 +1,7 @@
-*! version 1.0 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.1 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
+*! v1.1: a CSV or TSV is frozen with its cells as the source sent them, as in R
+*!       and Python; it was frozen as dw_use had read it, so 01 became 1
 
 * dw_api_fetch -- fetch from an API once (producer), and read the frozen copy
 * from then on.
@@ -343,7 +345,7 @@ program define   dw_api_fetch, rclass
             message(`"HTTP GET could not reach: `macval(shown)' (r(`rc'))."') ///
             fix("check the URL and the network (a proxy may need Stata's set httpproxy).")
     }
-    capture noisily _dwaf_read `"`tmp'"'
+    capture noisily _dwaf_sent `"`tmp'"' `ext'
     if _rc {
         local rc = _rc
         capture erase `"`tmp'"'
@@ -471,7 +473,7 @@ program define _dwaf_args, rclass
     local uis "endpoint=indicators params"
     local sdmx "providerId flowRef key version start end"
     local sdmx_codelist "agency codelist version=1.0"
-    local wb "indicator start_date=2000 end_date=<default>"
+    local wb "indicator start_date=2000 end_date=<default> country"
     local ilo "flowRef key version=1.0 start end"
     local unsd_sdg "series_codes endpoint=https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV"
     local github_raw "owner_repo ref=main path"
@@ -920,6 +922,20 @@ program define _dwaf_check
         message("Part of the request of `what' was not compared with this call: `=substr("`skipped'", 3, .)'.") ///
         why("an option in a record that another language, or a version before v0.21.0, wrote cannot be compared here.") ///
         fix("check them by eye in the record's metadata; ignoreargs() leaves them out of the check, and this message with them.")
+end
+
+* _dwaf_sent <file> <ext>: a fetched CSV or TSV with its cells as they were
+* sent. What is frozen is then the source's own text, as in R and Python, and
+* the rules of dw_use for types and missing cells apply when the copy is read.
+cap program drop _dwaf_sent
+program define _dwaf_sent
+    args f ext
+    if !inlist("`ext'", "csv", "tsv") {
+        _dwaf_read `"`f'"'
+        exit
+    }
+    if "`ext'" == "tsv" local delim "delimiters(tab)"
+    quietly import delimited `"`f'"', clear varnames(1) bindquote(strict) stringcols(_all) case(preserve) encoding(utf-8) `delim'
 end
 
 * Read a copy or a fetched file with dw_use, which dispatches on the

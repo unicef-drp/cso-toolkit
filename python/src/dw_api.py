@@ -33,7 +33,7 @@ Supported ``api`` values:
 * ``"uis"`` — UNESCO UIS indicators / generic JSON endpoints
 * ``"sdmx"`` — SDMX data fetch (any provider + flowRef)
 * ``"sdmx_codelist"`` — SDMX codelist GET + JSON parse
-* ``"wb"`` — World Bank ``wbgapi.data.DataFrame``
+* ``"wb"`` — World Bank API, as R's ``wbstats::wb_data()``
 * ``"ilo"`` — ILO SDMX
 * ``"unsd_sdg"`` — UNSD SDG API: POST with form-encoded seriesCodes
 * ``"github_raw"`` — pinned-commit raw.githubusercontent.com fetch
@@ -228,7 +228,7 @@ _FETCH_ARGS: Dict[str, Dict[str, Optional[str]]] = {
     "sdmx": {"providerId": None, "flowRef": None, "key": None, "version": None,
              "start": None, "end": None},
     "sdmx_codelist": {"agency": None, "codelist": None, "version": "1.0"},
-    "wb": {"indicator": None, "start_date": "2000", "end_date": "<default>"},
+    "wb": {"indicator": None, "start_date": "2000", "end_date": "<default>", "country": None},
     "ilo": {"flowRef": None, "key": None, "version": "1.0", "start": None, "end": None},
     "unsd_sdg": {"series_codes": None,
                  "endpoint": "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV"},
@@ -394,8 +394,12 @@ def _record_request(rec: Mapping[str, Any], api: str, text: bool = False) -> Opt
     """
     meta = rec.get("metadata") if isinstance(rec.get("metadata"), dict) else {}
     if isinstance(meta.get("request"), dict):
-        return {k: [str(x) for x in (v if isinstance(v, list) else [v])]
-                for k, v in meta["request"].items()}
+        out = {k: [str(x) for x in (v if isinstance(v, list) else [v])]
+               for k, v in meta["request"].items()}
+        # Before v0.22.0 ``country`` was an option of R's library.
+        if api == "wb" and "country" not in out and "r:country" in out:
+            out["country"] = out.pop("r:country")
+        return {k: out[k] for k in sorted(out)}
     args = meta.get("fetch_args")
     if isinstance(args, str):
         # Stata before v0.21.0: one line of text.
@@ -1765,41 +1769,126 @@ def _fetch_sdmx_codelist(agency: str, codelist: str, version: str = "1.0",
         ) from exc
 
 
+#: The World Bank API ``wbstats`` calls in R.
+_WB_API = "https://api.worldbank.org/v2/en"
+
+#: ``country`` in place of a list of countries, as in ``wbstats::wb_data()``.
+_WB_COUNTRY_WORDS = {
+    "all": "all",
+    "countries": "countries", "countries_only": "countries", "countries only": "countries",
+    "aggregates": "aggregates", "aggregates_only": "aggregates", "aggregates only": "aggregates",
+}
+
+
 def _fetch_wb(indicator: Union[str, Sequence[str]],
               start_date: Union[int, str] = 2000,
-              end_date: Union[int, str, None] = None) -> pd.DataFrame:
-    """World Bank data fetcher via the ``wbgapi`` package.
+              end_date: Union[int, str, None] = None,
+              country: Union[str, Sequence[str]] = "countries_only",
+              timeout: Optional[float] = None) -> pd.DataFrame:
+    """World Bank data fetcher, with the result of R's ``wbstats::wb_data()``.
 
-    Returns the long layout R's ``wbstats::wb_data`` gives: one row per
-    country and year, columns ``iso3c``, ``country``, ``date`` and one
-    column per indicator, so a copy written here reads in ``dw_pop``
-    and in R (#240; the default wide frame has a ``YR<year>`` column per
-    year, which neither can read).
+    One row per country and year, in the order of ``iso3c`` and ``date``.
+    The columns are ``iso2c``, ``iso3c``, ``country``, ``date`` and one per
+    indicator, in alphabetical order; a call for one indicator also has
+    ``unit``, ``obs_status``, ``footnote`` and ``last_updated``.
+
+    ``country`` is ``"countries_only"`` (the default), ``"aggregates_only"``,
+    ``"all"`` for both, or the codes or names of countries and aggregates.
+    The World Bank sends no ``iso3c`` for its income groups: ``iso2c`` and
+    ``country`` say which one a row is.
     """
-    wb = _require("wbgapi")
+    codes = [indicator] if isinstance(indicator, str) else list(indicator)
+    if not codes:
+        raise ValueError(
+            "[cso_toolkit.dw_api/_fetch_wb] `indicator` is empty.\n"
+            "  Fix: pass at least one World Bank indicator code, e.g. indicator=\"SP.POP.TOTL\".")
     end_date = end_date or _dt.date.today().year
-    raw = wb.data.DataFrame(
-        indicator,
-        time=range(int(start_date), int(end_date) + 1),
-        labels=True,
-        columns="series",
-    ).reset_index()
-    return _wb_long(raw)
+    asked = [str(c) for c in ([country] if isinstance(country, str) else country)]
+    word = next((_WB_COUNTRY_WORDS[c.lower()] for c in asked if c.lower() in _WB_COUNTRY_WORDS), None)
+    path, keep = "all", None
+    if word != "all":
+        units, _ = _wb_get("country", {}, timeout)
+        if word:
+            keep = {u["id"] for u in units if (u["region"]["value"] == "Aggregates") == (word == "aggregates")}
+            if word == "aggregates":
+                path, keep = ";".join(sorted(keep)), None
+        else:
+            path = _wb_countries(asked, units)
+    rows: List[Dict[str, Any]] = []
+    for code in dict.fromkeys(codes):
+        got, updated = _wb_get(f"country/{path}/indicator/{code}",
+                               {"date": f"{start_date}:{end_date}", "footnote": "y", "cntrycode": "y"}, timeout)
+        rows += [{**r, "last_updated": updated} for r in got]
+    return _wb_long([r for r in rows if keep is None or r["countryiso3code"] in keep])
 
 
-def _wb_long(raw: pd.DataFrame) -> pd.DataFrame:
-    """Rename wbgapi's series-column frame to the wbstats long layout."""
-    out = raw.rename(columns={"economy": "iso3c", "Country": "country"})
-    if "Time" in out.columns:
-        out["date"] = pd.to_numeric(out["Time"], errors="coerce").astype("Int64")
-    elif "time" in out.columns:
-        out["date"] = pd.to_numeric(
-            out["time"].astype(str).str.replace("YR", "", regex=False),
-            errors="coerce").astype("Int64")
-    out = out.drop(columns=[c for c in ("time", "Time") if c in out.columns])
-    first = [c for c in ("iso3c", "country", "date") if c in out.columns]
-    out = out[first + [c for c in out.columns if c not in first]]
-    return out.sort_values(["iso3c", "date"]).reset_index(drop=True)
+def _wb_get(path: str, params: Mapping[str, str],
+            timeout: Optional[float]) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+    """Every page of one World Bank address: its rows, and when the source
+    was last updated."""
+    url = f"{_WB_API}/{path}"
+    rows: List[Dict[str, Any]] = []
+    page = pages = 1
+    updated = None
+    while page <= pages:
+        query = {**params, "per_page": "20000", "format": "json", **({"page": str(page)} if page > 1 else {})}
+        body = _http_call("get", url, params=query, timeout=timeout or 120).json()
+        head = body[0] if isinstance(body, list) and body and isinstance(body[0], dict) else {}
+        if "pages" not in head:
+            # The World Bank refuses a request with status 200 and a message.
+            said = "; ".join(str(m.get("value")) for m in head.get("message", []) if isinstance(m, dict))
+            raise _stop("SOURCE_REFUSED", RuntimeError,
+                f"[cso_toolkit.dw_api] The World Bank refused {url}.\n"
+                f"  Its answer: {said or repr(body)[:300]}\n"
+                "  Fix: check the indicator code, the countries and the years; "
+                "https://data.worldbank.org/indicator lists the codes.")
+        pages, updated = int(head["pages"]), head.get("lastupdated")
+        rows += (body[1] if len(body) > 1 else None) or []
+        page += 1
+    return rows, updated
+
+
+def _wb_countries(asked: Sequence[str], units: Sequence[Mapping[str, Any]]) -> str:
+    """The codes to ask the World Bank for, from codes or names, in any case."""
+    by = {str(u[k]).lower(): u["id"] for k in ("name", "iso2Code", "id") for u in units}
+    bad = [c for c in asked if c.lower() not in by]
+    if bad or not asked:
+        raise ValueError(
+            f"[cso_toolkit.dw_api/_fetch_wb] Not a World Bank country or aggregate: {', '.join(bad) or '(none given)'}.\n"
+            "  Fix: pass ISO codes or the World Bank's names, or \"countries_only\", \"aggregates_only\" or \"all\".")
+    return ";".join(sorted({by[c.lower()] for c in asked}))
+
+
+def _wb_long(rows: Sequence[Mapping[str, Any]]) -> pd.DataFrame:
+    """The World Bank's rows in the layout of ``wbstats::wb_data()``."""
+    unit = ["iso2c", "iso3c", "country", "date"]
+    about = ["unit", "obs_status", "footnote", "last_updated"]
+    if not rows:
+        return pd.DataFrame(columns=unit)
+
+    def text(v: Any) -> Any:
+        return None if v in (None, "", "NA") else v
+
+    long = pd.DataFrame({
+        "iso2c": [text(r["country"]["id"]) for r in rows],      # Namibia's NA is missing, as in R
+        "iso3c": [r["countryiso3code"] or "" for r in rows],
+        "country": [r["country"]["value"] for r in rows],
+        "date": [r["date"] for r in rows],
+        "indicator": [r["indicator"]["id"] for r in rows],
+        "value": pd.to_numeric(pd.Series([r["value"] for r in rows], dtype=object)),
+        **{c: [text(r.get(c)) for r in rows] for c in about},
+    })
+    if long["date"].str.fullmatch(r"\d+").all():
+        long["date"] = long["date"].astype("int64")
+    indicators = sorted(long["indicator"].unique())
+    if len(indicators) == 1:
+        out = long.rename(columns={"value": indicators[0]})[[*unit, indicators[0], *about]]
+    else:
+        out = long[unit].drop_duplicates()
+        for code in indicators:
+            one = long.loc[long["indicator"] == code, [*unit, "value"]].rename(columns={"value": code})
+            out = out.merge(one, on=unit, how="left")
+    return out.sort_values(["iso3c", "date", "iso2c"], kind="stable").reset_index(drop=True)
 
 
 def _fetch_ilo(flowRef: str, key: str, version: Optional[str] = "1.0",
@@ -1816,6 +1905,26 @@ def _fetch_ilo(flowRef: str, key: str, version: Optional[str] = "1.0",
         flowRef = f"ILO,{flowRef},{version}"
     return _fetch_sdmx(providerId="ILO", flowRef=flowRef, key=key,
                        start=start, end=end)
+
+
+#: Options of ``pandas.read_csv`` that say how a file is laid out, not what
+#: its cells mean.
+_CSV_LAYOUT = ("sep", "delimiter", "header", "names", "usecols", "skiprows", "skipfooter", "nrows", "engine",
+               "quotechar", "quoting", "doublequote", "escapechar", "comment", "encoding", "lineterminator")
+
+
+def _cells_as_sent(source: Any, options: Mapping[str, Any], sep: str = ",") -> pd.DataFrame:
+    """Read a fetched CSV or TSV with its cells as they were sent.
+
+    What is frozen is then the source's own text, as in R and Stata, and the
+    rules of ``dw_use`` for types and missing cells apply when the copy is
+    read.  A caller who passes an option of ``pandas.read_csv`` about types or
+    missing cells gets the rules of ``pandas``.
+    """
+    how: Dict[str, Any] = {} if "delimiter" in options else {"sep": sep}
+    if all(k in _CSV_LAYOUT for k in options):
+        how.update(dtype=str, keep_default_na=False, na_filter=False)
+    return pd.read_csv(source, **{**how, **options})
 
 
 def _fetch_unsd_sdg(series_codes: Sequence[str],
@@ -1842,7 +1951,7 @@ def _fetch_unsd_sdg(series_codes: Sequence[str],
     )
     text = _http_text(resp)
     try:
-        return pd.read_csv(io.StringIO(text))
+        return _cells_as_sent(io.StringIO(text), {})
     except pd.errors.ParserError as exc:
         raise RuntimeError(
             "[cso_toolkit.dw_api/_fetch_unsd_sdg] UNSD SDG API returned "
@@ -1881,7 +1990,7 @@ def _fetch_github_raw(owner_repo: str, ref: str = "main",
             raise TypeError(f"a .{ext or 'txt'} file takes no reading option; got {', '.join(kwargs)}")
         return _FrozenText(text)
     try:
-        return pd.read_csv(io.StringIO(text), **{"sep": "\t" if ext == "tsv" else ",", **kwargs})
+        return _cells_as_sent(io.StringIO(text), kwargs, sep="\t" if ext == "tsv" else ",")
     except (pd.errors.ParserError, ValueError) as exc:
         raise RuntimeError(
             "[cso_toolkit.dw_api/_fetch_github_raw] Could not parse the "
@@ -1916,7 +2025,7 @@ def _fetch_csv(url: str, timeout: Optional[float] = None, **kwargs: Any) -> pd.D
     else:
         source = url
     try:
-        return pd.read_csv(source, **kwargs)
+        return _cells_as_sent(source, kwargs)
     except (ValueError, pd.errors.ParserError) as exc:
         raise RuntimeError(
             f"[cso_toolkit.dw_api/_fetch_csv] Could not parse {_redact_url(str(url))} as CSV.\n"

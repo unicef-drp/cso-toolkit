@@ -306,6 +306,11 @@ repository come from different releases of the toolkit. A warning.{p_end}
 to another commit. A warning.{p_end}
 
 {phang}
+{cmd:USE_CELLS_AS_MISSING} {hline 2} In a text file, a column of numbers held
+cells such as {cmd:NaN} or {cmd:#N/A}, which are read as missing. A
+warning.{p_end}
+
+{phang}
 {cmd:USE_COLS_NOT_MATCHED} {hline 2} With {cmd:cols_lenient}, none of the
 columns asked for is in the file, or the file's columns could not be listed
 first. A warning. R only.{p_end}

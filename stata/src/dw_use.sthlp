@@ -51,8 +51,18 @@ R and Python read it and {help dw_save:dw_save} writes it.{p_end}
 In an {bf:.xlsx} or {bf:.xlsm} the same cells are missing: a blank, a cell
 that is exactly {bf:NA} and a cell of whitespace only (#605). A column of
 numbers or dates with such a cell is one of numbers or dates; a column that
-holds any other text stays text. No other spelling is missing: {bf:None},
-{bf:NULL}, {bf:nan} or {bf:N/A} is text, in every file type.{p_end}
+holds any other text stays text. In such a column a number is written as
+{bf:0.5}, a logical value as {bf:TRUE} or {bf:FALSE}, and a date as the
+number Excel holds for it (43832 for 2 January 2020), as in R and Python. No
+other spelling is missing: {bf:None}, {bf:NULL} or {bf:N/A} is text, in every
+file type.{p_end}
+
+{pstd}
+In a CSV or TSV, a column whose other cells are all numbers has one more rule:
+{bf:NaN}, {bf:nan}, {bf:NAN} and Excel's error values in capitals, such as
+{bf:#N/A} and {bf:#DIV/0!}, are missing, as in R and Python. The warning
+{bf:USE_CELLS_AS_MISSING} gives the columns, the spellings and how many cells
+there are. In a column of text they are text.{p_end}
 
 {marker mode}{...}
 {title:Mode contract (v0.4.0)}

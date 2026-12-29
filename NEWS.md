@@ -62,6 +62,27 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Fixed
 
+- **The World Bank source gives the same table in Python as in R.** By default
+  `dw_api_fetch("wb", ...)` returns countries only in Python too, with the
+  columns `iso2c`, `unit`, `obs_status`, `footnote` and `last_updated` that R
+  has; `country = "all"` adds the aggregates. **A Python script that used the
+  aggregates must now pass `country="all"`.** A frozen copy keeps its rows until
+  a producer fetches it again. Python asks the World Bank itself, so `wbgapi`
+  is no longer needed.
+- **An Excel column with a text cell is text in Python too.** `dw_use()` read
+  the codes `01` and `02` as the numbers 1 and 2. In R, a column whose first
+  1,000 rows are numbers lost the text further down, which became `NA`: every
+  row is now looked at. In the three languages the numbers, dates and logical
+  values of a text column are written in the same way.
+- **`NaN`, `#N/A` and the like are a missing number in the three languages.** In
+  a text file, in a column whose other cells are all numbers, Python and Stata
+  read the whole column as text. They now read what R's `fread()` reads as
+  missing, and all three say so with the new code `USE_CELLS_AS_MISSING`.
+- **A fetched CSV is frozen with its cells as the source sent them (R, Python,
+  Stata).** Python read `None`, `N/A` and `null` as missing before it froze
+  them, and Stata froze `01` as `1`. The first `overwrite` of an older copy can
+  therefore say that the data differ when only the way the cells are written
+  does.
 - **R's `dw_save(..., mirror_to_z = TRUE)` saves the file again.** The
   argument has had no effect since v0.4.0 and is documented as ignored with a
   warning. In R it was still passed on to the function that writes the file,

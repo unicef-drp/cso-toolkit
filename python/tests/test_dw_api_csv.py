@@ -69,14 +69,16 @@ def test_fetcher_parses_a_csv_source(tmp_path):
     out = dw_api._fetch_csv(str(src))
     assert isinstance(out, pd.DataFrame)
     assert list(out.columns) == ["a", "b"]
-    assert out["a"].tolist() == [1, 2]
+    assert out["a"].tolist() == ["1", "2"]     # as sent; the frozen copy is typed when it is read
 
 
 def test_fetcher_passes_read_csv_options(tmp_path):
     src = tmp_path / "src.csv"
-    src.write_text("a;b\n1;x\n", encoding="utf-8")
-    out = dw_api._fetch_csv(str(src), sep=";")
-    assert list(out.columns) == ["a", "b"]
+    src.write_text("a;b\n01;None\n", encoding="utf-8")
+    # An option of the layout keeps the cells as sent; one about types gives pandas' rules.
+    assert dw_api._fetch_csv(str(src), sep=";").iloc[0].tolist() == ["01", "None"]
+    typed = dw_api._fetch_csv(str(src), delimiter=";", na_values=["-"])
+    assert typed["a"].tolist() == [1] and typed["b"].isna().all()
 
 
 def test_producer_caches_and_refresh_replaces(producer, tmp_path):

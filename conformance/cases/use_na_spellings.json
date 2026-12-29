@@ -35,7 +35,7 @@
     "python",
     "stata"
   ],
-  "notes": "na_spellings.csv: the text column s holds ten spellings that pandas reads as missing by default, then NA; the columns none, null and slash hold numbers and one cell None, NULL or N/A, so they are text. Python read all of them as missing, and the three columns as numbers, until v0.21.0 (#605). A cell nan or #N/A in a column of numbers is not covered: R's fread() reads those as a missing number, which the handbook says.",
+  "notes": "na_spellings.csv: the text column s holds ten spellings that pandas reads as missing by default, then NA; the columns none, null and slash hold numbers and one cell None, NULL or N/A, so they are text. Python read all of them as missing, and the three columns as numbers, until v0.21.0 (#605). The case use_number_spellings covers nan and #N/A in a column of numbers.",
   "gaps": {},
   "divergences": {}
 }

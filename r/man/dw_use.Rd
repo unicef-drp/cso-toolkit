@@ -34,7 +34,12 @@ a no-break space or any other Unicode space, quoted or not) read as
 a number column (#320). Pass `na.strings` to choose the missing strings
 yourself: `na.strings = NULL` keeps a blank as `""`. In an `.xlsx` or
 `.xlsm` the rule is the same, and a cell that is exactly `NA` is missing
-too (#605); pass `na = ""` to keep it as text.}
+too (#605); pass `na = ""` to keep it as text. A column with a text cell
+anywhere is text, so a code such as `01` stays `01`.
+
+In a text file, `NaN` and Excel's error values such as `#N/A` are missing in
+a column whose other cells are all numbers, and the read warns with the code
+`USE_CELLS_AS_MISSING`; in a column of text they are text.}
 
 \item{name}{Character. File basename, resolved via [dw_resolve_path()].}
 

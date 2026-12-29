@@ -223,7 +223,7 @@ Two distinct failure modes wear the `[cso_toolkit.dw_api]` prefix; separate them
 ::: {.callout-note}
 R's HTTP helper gives the same three messages, with the same prefix, method and URL, for the same fetchers, so the prefix `[cso_toolkit.dw_api] HTTP` can be matched in both languages. R raises plain errors where Python raises `TimeoutError`, `ConnectionError` and `RuntimeError`; it prints the body snippet without quotes; its timeout fix names `config = httr::timeout(600)` where Python's names `timeout=600`; and its 404 cause reads "a wrong path or cache_key".
 
-The `sdmx`, `ilo` and `wb` fetchers call client packages (`rsdmx` and `wbstats` in R, `sdmx1` and `wbgapi` in Python) that make their own requests. Their transport errors are those packages' messages, without the prefix.
+The `sdmx` and `ilo` fetchers, and `wb` in R, call client packages (`rsdmx` and `wbstats` in R, `sdmx1` in Python) that make their own requests. Their transport errors are those packages' messages, without the prefix.
 :::
 
 Which path you are on depends on your role and on whether there is a frozen copy:
@@ -492,7 +492,7 @@ When you hit a `[cso_toolkit.*]` stop and are not sure which category it is:
 1. **Read the `<func>` token** — it tells you the contract layer: `dw_save` / `dw_use` (IO), `dw_api` / `dw_require_no_api` (external API), `dw_isid` / `dw_stage` / `dw_verify_z` (integrity), `cso_toolkit_pull` / `cso_toolkit_sync` / `cso_toolkit_update` (drift).
 2. **Read the second word of the `WHAT` line.** `Reviewer mode forbids` → category 1. `COPY INTEGRITY` / `SANDBOX DRIFT` / `CANONICAL INTEGRITY` → category 4. `duplicate row(s)`, or in Stata `duplicate observation(s)` → category 4 (`isid`). `HTTP ... returned status` → category 3. `is behind its target version` (a warning), or the informational notice `A newer cso-toolkit release is available` → category 5.
 3. **Check your `dw_mode` first.** A large share of these stops dissolve once you confirm whether the session is a producer or a reviewer and whether that role is *correct* for the step you are running.
-4. **Grep the consumer project for the prefix** (for example `[cso_toolkit.dw_save]`) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember that the transport errors of the client packages (category 3: `rsdmx`, `wbstats`, `sdmx1`, `wbgapi`) do *not* carry the prefix.
+4. **Grep the consumer project for the prefix** (for example `[cso_toolkit.dw_save]`) to find every other site that can hit the same class — useful when one fix should be applied repo-wide. Remember that the transport errors of the client packages (category 3: `rsdmx`, `wbstats`, `sdmx1`) do *not* carry the prefix.
 5. **Do what the `Fix:` block says, in order.** The numbered options are ranked: option 1 is the expected remedy; option 2 is usually the deliberate escape hatch reserved for the Database Manager.
 
 For the precise arguments and return values behind each helper named above, see the function reference appendix; for the sidecar fields the integrity checks compare, see the provenance sidecar schema appendix.

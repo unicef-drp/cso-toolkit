@@ -1,4 +1,4 @@
-*! version 1.6 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.7 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 *! v1.1: the Z: size check reads sizes with -checksum- (it called a
 *!       filesize() function Stata does not have, and stopped the read)
@@ -21,6 +21,10 @@
 *!       and a cell of whitespace only are missing, as in a CSV and as in R
 *!       and Python, and a column of numbers or dates with such a cell is
 *!       still one of numbers or dates (#605)
+*! v1.7: in a CSV or TSV, NaN and Excel's error values such as #N/A are missing
+*!       in a column whose other cells are all numbers, with a warning, as in R
+*!       and Python. In an .xlsx or .xlsm, the numbers, dates and logical values
+*!       of a text column are written as in R and Python
 
 * dw_use -- Stata sibling of the R / Python dw_use() helper.
 *
@@ -362,6 +366,7 @@ program define   dw_use, rclass
         * numeric pass, so a numeric column with such a cell still becomes
         * numeric.
         _dwu_clear_missing
+        _dwu_no_number `"`resolved'"'
         quietly describe, varlist
         foreach v of varlist `r(varlist)' {
             capture quietly destring `v', replace
@@ -371,6 +376,7 @@ program define   dw_use, rclass
         quietly import excel `"`resolved'"', firstrow clear
         _dwu_clear_missing
         if "`r(cleared)'" != "" _dwu_excel_types `"`resolved'"' `r(cleared)'
+        _dwu_excel_text `"`resolved'"'
     }
     else {
         _dw_warn FORMAT_NOT_SUPPORTED, fn(dw_use) rc(198) path(`"`resolved'"') ///
@@ -533,6 +539,44 @@ program define   _dwu_clear_missing, rclass
     return local cleared `cleared'
 end
 
+* _dwu_no_number <file>: in a column whose other cells are all numbers, NaN,
+* #N/A and the like are missing, as R's fread() reads them, with a warning. The
+* list is the one of R (.DW_NO_NUMBER) and Python (_NO_NUMBER). In a text
+* column they are text.
+cap program drop _dwu_no_number
+program define   _dwu_no_number
+    gettoken file : 0
+    local none "^[ \t]*[+-]?(NaN|nan|NAN|NaNQ|NaN%|qNaN|sNaN|1\.#(IND|QNAN|SNAN)|#(N/A|VALUE!|REF!|NUM!|NAME\?|NULL!|DIV/0!))[ \t]*$"
+    local n 0
+    local cols
+    local said
+    tempvar hit
+    quietly ds, has(type string)
+    foreach v in `r(varlist)' {
+        capture drop `hit'
+        quietly gen byte `hit' = ustrregexm(`v', "`none'")
+        quietly count if `hit'
+        local k = r(N)
+        if `k' == 0 continue
+        quietly count if !`hit' & `v' != "" & missing(real(`v'))
+        if r(N) > 0 continue
+        quietly levelsof `v' if `hit', local(these) clean
+        local said : list said | these
+        quietly replace `v' = "" if `hit'
+        local n = `n' + `k'
+        local cols `cols' `v'
+    }
+    if `n' == 0 exit
+    capture drop `hit'
+    local said : list sort said
+    local cols : subinstr local cols " " ", ", all
+    local said : subinstr local said " " ", ", all
+    _dw_warn USE_CELLS_AS_MISSING, fn(dw_use) path(`"`file'"') ///
+        message("`n' cell(s) read as missing in the number column(s) `cols': `said'.") ///
+        why("the other cells of each column are numbers, and these spellings, such as NaN and Excel's error values, stand for no number.") ///
+        fix("nothing, if no value is what they mean; otherwise correct them in the file or where it comes from.")
+end
+
 * _dwu_excel_types <file> <varlist>: import excel reads a column of numbers or
 * dates as text when one cell is text. For the variables whose text cells were
 * just cleared, ask the workbook what the other cells are, and give a column
@@ -591,6 +635,35 @@ program define   _dwu_excel_types
     capture erase "`book'"
 end
 
+* _dwu_excel_text <file>: a column with a text cell is text, and import excel
+* writes its other cells in Stata's own way: .5, 02jan2020, and 1 for TRUE. They
+* are written as R and Python give them: 0.5, the number Excel holds for the
+* date (43832), TRUE. A text cell stays as it is.
+cap program drop _dwu_excel_text
+program define   _dwu_excel_text
+    gettoken file : 0
+    quietly ds
+    local all `r(varlist)'
+    local look
+    quietly ds, has(type string)
+    foreach v in `r(varlist)' {
+        quietly count if regexm(`v', "^-?[0-9]*[.][0-9]|^[01]$|e[+-][0-9]+$|^[0-9][0-9][a-z][a-z][a-z][0-9][0-9][0-9][0-9]|^[0-9]+[/:][0-9]+[/:][0-9]+|^[0-9]+$")
+        if r(N) > 0 local look `look' `v'
+    }
+    if "`look'" == "" exit
+    quietly import excel using `"`file'"', describe
+    local sheet `"`r(worksheet_1)'"'
+    local range "`r(range_1)'"
+    tempfile stub
+    local book "`stub'.xlsx"
+    quietly copy `"`file'"' "`book'"
+    foreach v of local look {
+        local j : list posof "`v'" in all
+        capture mata: _dwu_excel_retext(st_local("book"), st_local("sheet"), st_local("range"), `j', "`v'")
+    }
+    capture erase "`book'"
+end
+
 version 16
 mata:
 // Local ok is 1, and the variable num holds the numbers, when every cell of
@@ -623,5 +696,61 @@ void _dwu_excel_column(string scalar file, string scalar sheet, string scalar ra
         st_local("ok", "1")
     }
     b.close_book()
+}
+
+// Column j of the sheet is the string variable v: write its cells that are
+// not text in the form R's readxl gives.
+void _dwu_excel_retext(string scalar file, string scalar sheet, string scalar range,
+                       real scalar j, string scalar v)
+{
+    class xl scalar b
+    string scalar col
+    string colvector type, text
+    real colvector num
+    real scalar i, c, r
+    if (!regexm(range, "^([A-Z]+)([0-9]+):")) return
+    col = regexs(1)
+    r = strtoreal(regexs(2))
+    c = 0
+    for (i = 1; i <= strlen(col); i++) c = c * 26 + ascii(substr(col, i, 1)) - 64
+    text = st_sdata(., v)
+    b = xl()
+    b.load_book(file)
+    b.set_sheet(sheet)
+    b.set_mode("open")
+    type = b.get_cell_type((r + 1, r + st_nobs()), c + j - 1)
+    num = b.get_number((r + 1, r + st_nobs()), c + j - 1)
+    b.close_book()
+    for (i = 1; i <= rows(text); i++) {
+        if (text[i] == "") continue
+        // A logical cell has the type blank, and the text 1 or 0.
+        if (type[i] == "blank") {
+            if (text[i] == "1") text[i] = "TRUE"
+            else if (text[i] == "0") text[i] = "FALSE"
+        }
+        else if ((type[i] == "numeric" | strpos(type[i], "date") > 0) & num[i] < .) text[i] = _dwu_g16(num[i])
+    }
+    if (max(strlen(text)) <= 2045) stata("quietly recast str" + strofreal(max(strlen(text) \ 1)) + " " + v + ", force")
+    st_sstore(., v, text)
+}
+
+// A number as C's %.16g writes it: 0.5, 100000, 1e+20.
+string scalar _dwu_g16(real scalar x)
+{
+    string scalar t, d, sign
+    real scalar e
+    if (x == 0) return("0")
+    sign = x < 0 ? "-" : ""
+    t = strtrim(strofreal(abs(x), "%24.15e"))
+    e = strtoreal(substr(t, strpos(t, "e") + 1, .))
+    d = subinstr(substr(t, 1, strpos(t, "e") - 1), ".", "")
+    while (strlen(d) > 1 & substr(d, -1, 1) == "0") d = substr(d, 1, strlen(d) - 1)
+    if (e < -4 | e >= 16) {
+        return(sign + substr(d, 1, 1) + (strlen(d) > 1 ? "." + substr(d, 2, .) : "") +
+               "e" + (e < 0 ? "-" : "+") + (abs(e) < 10 ? "0" : "") + strofreal(abs(e)))
+    }
+    if (e < 0) return(sign + "0." + (-e - 1) * "0" + d)
+    if (strlen(d) <= e + 1) return(sign + d + (e + 1 - strlen(d)) * "0")
+    return(sign + substr(d, 1, e + 1) + "." + substr(d, e + 2, .))
 }
 end

@@ -1,0 +1,348 @@
+{
+ "country": [
+  {
+   "page": 1,
+   "pages": 1,
+   "per_page": "20000",
+   "total": 4
+  },
+  [
+   {
+    "id": "BRA",
+    "iso2Code": "BR",
+    "name": "Brazil",
+    "region": {
+     "id": "XX",
+     "iso2code": "",
+     "value": "Latin America & Caribbean"
+    }
+   },
+   {
+    "id": "LIC",
+    "iso2Code": "XM",
+    "name": "Low income",
+    "region": {
+     "id": "NA",
+     "iso2code": "",
+     "value": "Aggregates"
+    }
+   },
+   {
+    "id": "NAM",
+    "iso2Code": "NA",
+    "name": "Namibia",
+    "region": {
+     "id": "XX",
+     "iso2code": "",
+     "value": "Sub-Saharan Africa"
+    }
+   },
+   {
+    "id": "WLD",
+    "iso2Code": "1W",
+    "name": "World",
+    "region": {
+     "id": "NA",
+     "iso2code": "",
+     "value": "Aggregates"
+    }
+   }
+  ]
+ ],
+ "SP.POP.TOTL": [
+  {
+   "page": 1,
+   "pages": 1,
+   "per_page": 20000,
+   "total": 8,
+   "sourceid": "2",
+   "lastupdated": "2026-01-02"
+  },
+  [
+   {
+    "indicator": {
+     "id": "SP.POP.TOTL",
+     "value": "Population, total"
+    },
+    "country": {
+     "id": "NA",
+     "value": "Namibia"
+    },
+    "countryiso3code": "NAM",
+    "date": "2021",
+    "value": 21,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": ""
+   },
+   {
+    "indicator": {
+     "id": "SP.POP.TOTL",
+     "value": "Population, total"
+    },
+    "country": {
+     "id": "NA",
+     "value": "Namibia"
+    },
+    "countryiso3code": "NAM",
+    "date": "2020",
+    "value": 20,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": "Made up."
+   },
+   {
+    "indicator": {
+     "id": "SP.POP.TOTL",
+     "value": "Population, total"
+    },
+    "country": {
+     "id": "BR",
+     "value": "Brazil"
+    },
+    "countryiso3code": "BRA",
+    "date": "2021",
+    "value": 211,
+    "unit": "",
+    "obs_status": "E",
+    "decimal": 0,
+    "footnote": ""
+   },
+   {
+    "indicator": {
+     "id": "SP.POP.TOTL",
+     "value": "Population, total"
+    },
+    "country": {
+     "id": "BR",
+     "value": "Brazil"
+    },
+    "countryiso3code": "BRA",
+    "date": "2020",
+    "value": 210,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": ""
+   },
+   {
+    "indicator": {
+     "id": "SP.POP.TOTL",
+     "value": "Population, total"
+    },
+    "country": {
+     "id": "1W",
+     "value": "World"
+    },
+    "countryiso3code": "WLD",
+    "date": "2021",
+    "value": 7001,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": ""
+   },
+   {
+    "indicator": {
+     "id": "SP.POP.TOTL",
+     "value": "Population, total"
+    },
+    "country": {
+     "id": "1W",
+     "value": "World"
+    },
+    "countryiso3code": "WLD",
+    "date": "2020",
+    "value": 7000,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": ""
+   },
+   {
+    "indicator": {
+     "id": "SP.POP.TOTL",
+     "value": "Population, total"
+    },
+    "country": {
+     "id": "XM",
+     "value": "Low income"
+    },
+    "countryiso3code": "",
+    "date": "2021",
+    "value": 601,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": ""
+   },
+   {
+    "indicator": {
+     "id": "SP.POP.TOTL",
+     "value": "Population, total"
+    },
+    "country": {
+     "id": "XM",
+     "value": "Low income"
+    },
+    "countryiso3code": "",
+    "date": "2020",
+    "value": 600,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": ""
+   }
+  ]
+ ],
+ "SP.DYN.IMRT.IN": [
+  {
+   "page": 1,
+   "pages": 1,
+   "per_page": 20000,
+   "total": 8,
+   "sourceid": "2",
+   "lastupdated": "2026-01-02"
+  },
+  [
+   {
+    "indicator": {
+     "id": "SP.DYN.IMRT.IN",
+     "value": "Mortality rate, infant"
+    },
+    "country": {
+     "id": "NA",
+     "value": "Namibia"
+    },
+    "countryiso3code": "NAM",
+    "date": "2021",
+    "value": 30.5,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": ""
+   },
+   {
+    "indicator": {
+     "id": "SP.DYN.IMRT.IN",
+     "value": "Mortality rate, infant"
+    },
+    "country": {
+     "id": "NA",
+     "value": "Namibia"
+    },
+    "countryiso3code": "NAM",
+    "date": "2020",
+    "value": null,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": ""
+   },
+   {
+    "indicator": {
+     "id": "SP.DYN.IMRT.IN",
+     "value": "Mortality rate, infant"
+    },
+    "country": {
+     "id": "BR",
+     "value": "Brazil"
+    },
+    "countryiso3code": "BRA",
+    "date": "2021",
+    "value": 12.25,
+    "unit": "",
+    "obs_status": "E",
+    "decimal": 0,
+    "footnote": ""
+   },
+   {
+    "indicator": {
+     "id": "SP.DYN.IMRT.IN",
+     "value": "Mortality rate, infant"
+    },
+    "country": {
+     "id": "BR",
+     "value": "Brazil"
+    },
+    "countryiso3code": "BRA",
+    "date": "2020",
+    "value": 13,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": ""
+   },
+   {
+    "indicator": {
+     "id": "SP.DYN.IMRT.IN",
+     "value": "Mortality rate, infant"
+    },
+    "country": {
+     "id": "1W",
+     "value": "World"
+    },
+    "countryiso3code": "WLD",
+    "date": "2021",
+    "value": 27,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": ""
+   },
+   {
+    "indicator": {
+     "id": "SP.DYN.IMRT.IN",
+     "value": "Mortality rate, infant"
+    },
+    "country": {
+     "id": "1W",
+     "value": "World"
+    },
+    "countryiso3code": "WLD",
+    "date": "2020",
+    "value": 28,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": ""
+   },
+   {
+    "indicator": {
+     "id": "SP.DYN.IMRT.IN",
+     "value": "Mortality rate, infant"
+    },
+    "country": {
+     "id": "XM",
+     "value": "Low income"
+    },
+    "countryiso3code": "",
+    "date": "2021",
+    "value": 44,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": ""
+   },
+   {
+    "indicator": {
+     "id": "SP.DYN.IMRT.IN",
+     "value": "Mortality rate, infant"
+    },
+    "country": {
+     "id": "XM",
+     "value": "Low income"
+    },
+    "countryiso3code": "",
+    "date": "2020",
+    "value": 45,
+    "unit": "",
+    "obs_status": "",
+    "decimal": 0,
+    "footnote": ""
+   }
+  ]
+ ]
+}

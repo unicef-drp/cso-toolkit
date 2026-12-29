@@ -88,7 +88,7 @@ test_that("unsd_sdg posts a form body and parses the CSV; empty series_codes ref
   expect_identical(seen$url, "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV")
   expect_identical(seen$body, "seriesCodes=SL_DOM_TSPD&seriesCodes=SG_LGL_GENEQEMP")
   expect_identical(unname(seen$headers[["Content-Type"]]), "application/x-www-form-urlencoded")
-  expect_identical(out$Value, 1.5)
+  expect_identical(out$Value, "1.5")  # as sent
   seen <- NULL
   err <- tryCatch(.api_fetch_unsd_sdg(character(0)), error = identity)
   expect_envelope(err, "dw_api/_fetch_unsd_sdg")
@@ -137,8 +137,30 @@ test_that("csv parses the body as CSV", {
   local_mocked_bindings(GET = function(url, ...) ok_response(),
                         content = function(x, as = NULL, ...) mock_content_value("a,b\n1,x\n2,y\n", as), .package = "httr")
   out <- .api_fetch_csv("https://example.org/x.csv")
-  expect_identical(out$a, c(1, 2))
+  expect_identical(out$a, c("1", "2"))  # as sent; the frozen copy is typed when it is read
   expect_identical(out$b, c("x", "y"))
+})
+
+test_that("a fetched CSV keeps its cells as sent, unless the caller passes an option about types", {
+  skip_if_not_installed("readr")
+  p <- file.path(local_tempdir(), "s.csv")
+  writeLines(c("note", "a,b", "01,None", " x,NA"), p)
+  expect_identical(.api_fetch_csv(p, skip = 1), data.frame(a = c("01", " x"), b = c("None", "NA")))
+  expect_identical(is.na(.api_fetch_csv(p, skip = 1, na = "None")$b), c(TRUE, FALSE))
+})
+
+test_that("wb asks for countries only by default, and its country is part of the request", {
+  skip_if_not_installed("wbstats")
+  seen <- NULL
+  local_mocked_bindings(wb_data = function(...) { seen <<- list(...); data.frame(x = 1) }, .package = "wbstats")
+  .api_fetch_wb("X")
+  expect_identical(seen$country, "countries_only")
+  .api_fetch_wb("X", country = "all")
+  expect_identical(seen$country, "all")
+  expect_identical(.dw_fetch_request("wb", list(indicator = "X", country = "all"))$country, "all")
+  # Before v0.22.0 the record had it as an option of R's library.
+  old <- list(metadata = list(request = list(indicator = "X", `r:country` = "all")))
+  expect_identical(.dw_record_request(old, "wb"), list(country = "all", indicator = "X"))
 })
 
 sdmx_request <- function(code) {

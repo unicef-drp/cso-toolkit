@@ -191,6 +191,44 @@ global teamsWrkData          ""
 global teamsWrkDataCanonical ""
 global teamsFolderCanonical  ""
 global dwZDrive              ""
+
+* NA-01. a spelling of no number is missing in a number column, with a warning;
+* in a text column it is text. The parity case is use_number_spellings.
+tempname fh
+file open `fh' using "`d'/n.csv", write text replace
+foreach line in "id,n,s,near" "1,1.5,a,1" "2,NaN,NaN,nAn" "3, #N/A ,b,3" "4,  ,c,4" {
+    file write `fh' "`line'" _n
+}
+file close `fh'
+_run "`lf'" dw_use, filename(n.csv) path("`d'")
+assert r(rc) == 0
+_log_has "`lf'" "USE_CELLS_AS_MISSING: 2 cell(s) read as missing"
+assert r(found) == "1"
+confirm numeric variable n
+assert n[1] == 1.5 & missing(n[2]) & missing(n[3]) & missing(n[4])
+assert s[2] == "NaN" & near[2] == "nAn"
+
+* XL-01. an Excel column with a text cell is text, and its other cells are
+* written as in R and Python. The parity case is use_excel_codes.
+dw_use, filename(excel_codes.xlsx) path("`repo'/conformance/fixtures")
+assert code[1] == "01" & code[3] == "010"
+assert mixed[1] == "1" & mixed[3] == "0.5" & mixed[4] == "100000"
+assert with_date[1] == "43832" & with_date[2] == "n/a" & with_date[4] == "1.5"
+assert with_flag[1] == "TRUE" & with_flag[2] == "yes" & with_flag[3] == "FALSE"
+confirm numeric variable number number_blank error
+
+* XL-02. how a number of a text column is written
+local nums ".5 -.25 0 100000 1e20 1e-7 .0001 .000015 1234567.891"
+local want "0.5 -0.25 0 100000 1e+20 1e-07 0.0001 1.5e-05 1234567.891"
+quietly putexcel set "`d'/nums.xlsx", replace
+quietly putexcel A1 = "v" A2 = "text"
+forvalues i = 1/9 {
+    quietly putexcel A`=`i' + 2' = `: word `i' of `nums''
+}
+dw_use, filename(nums.xlsx) path("`d'")
+forvalues i = 1/9 {
+    assert v[`i' + 1] == "`: word `i' of `want''"
+}
 display as result "PASS: dw_use reads in the documented order, honours nofallback_canonical, and reports the Z: check."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

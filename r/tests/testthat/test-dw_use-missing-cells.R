@@ -43,3 +43,49 @@ test_that("an .xlsm is read with cols, and is not written", {
   expect_match(conditionMessage(err), "Fix: save as .xlsx", fixed = TRUE)
   expect_identical(list.files(dirname(p)), character())
 })
+
+# ---- a column of numbers, and a column of codes (v0.22.0) ------------------
+# The parity cases are use_number_spellings and use_excel_codes.
+
+test_that("a spelling of no number is missing in a number column, with a warning", {
+  p <- file.path(local_tempdir(), "n.csv")
+  writeLines(c("id,n,s,near", "1,1.5,a,1", "2,NaN,NaN,nAn", "3, #N/A ,b,3", "4,  ,c,4"), p)
+  w <- expect_warning(x <- dw_use(p, verbose = FALSE), "USE_CELLS_AS_MISSING: 2 cell(s)", fixed = TRUE)
+  expect_match(conditionMessage(w), "column(s) n: #N/A, NaN.", fixed = TRUE)
+  expect_identical(is.na(x$n), c(FALSE, TRUE, TRUE, TRUE))
+  expect_identical(x$s, c("a", "NaN", "b", "c"))
+  expect_identical(x$near, c("1", "nAn", "3", "4"))
+})
+
+test_that("a missing number without such a cell, or a caller's own types, give no warning", {
+  p <- file.path(local_tempdir(), "n.csv")
+  writeLines(c("n,s", "1,NaN", ",b", "3,c"), p)
+  expect_no_warning(x <- dw_use(p, verbose = FALSE))
+  expect_identical(is.na(x$n), c(FALSE, TRUE, FALSE))
+  writeLines(c("n", "1", "NaN"), p)
+  expect_no_warning(x <- dw_use(p, colClasses = "character", verbose = FALSE))
+  expect_identical(x$n, c("1", "NaN"))
+})
+
+test_that("a spelling is found in a compressed file, and across two blocks of it", {
+  skip_if_not_installed("R.utils")
+  p <- file.path(local_tempdir(), "n.csv.gz")
+  con <- gzfile(p, "wb"); writeLines(c("n", "1", "#DIV/0!"), con); close(con)
+  expect_warning(dw_use(p, verbose = FALSE), "USE_CELLS_AS_MISSING", fixed = TRUE)
+  q <- file.path(dirname(p), "big.bin")
+  writeBin(c(rep(as.raw(65), 16777216L - 3L), charToRaw("#DIV/0!")), q)
+  expect_true(.dw_file_has(q, "#DIV/0!"))
+  expect_false(.dw_file_has(q, "#N/A"))
+})
+
+test_that("an Excel column with a text cell is text, wherever the text is", {
+  skip_if_not_installed("readxl")
+  x <- dw_use(test_path("fixtures", "excel_codes.xlsx"), verbose = FALSE)
+  expect_identical(x$code, c("01", "02", "010", "99"))
+  expect_identical(x$mixed, c("1", "x", "0.5", "100000"))
+  late <- test_path("fixtures", "excel_late_text.xlsx")
+  expect_no_warning(y <- dw_use(late, verbose = FALSE)$late)
+  expect_identical(c(sum(is.na(y)), y[1201]), c("0", "x1201"))
+  # The caller can go by the first rows again.
+  expect_true(is.numeric(suppressWarnings(dw_use(late, guess_max = 1000, verbose = FALSE))$late))
+})

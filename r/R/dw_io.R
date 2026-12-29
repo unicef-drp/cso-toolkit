@@ -1932,7 +1932,12 @@ dw_save <- function(x,
 #' a number column (#320). Pass `na.strings` to choose the missing strings
 #' yourself: `na.strings = NULL` keeps a blank as `""`. In an `.xlsx` or
 #' `.xlsm` the rule is the same, and a cell that is exactly `NA` is missing
-#' too (#605); pass `na = ""` to keep it as text.
+#' too (#605); pass `na = ""` to keep it as text. A column with a text cell
+#' anywhere is text, so a code such as `01` stays `01`.
+#'
+#' In a text file, `NaN` and Excel's error values such as `#N/A` are missing in
+#' a column whose other cells are all numbers, and the read warns with the code
+#' `USE_CELLS_AS_MISSING`; in a column of text they are text.
 #'
 #' @return The loaded object. Tabular formats are coerced to the requested
 #' `as` shape.
@@ -2397,6 +2402,7 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	unescape <- !identical(dots$quote, "")
 	blank_na <- !("na.strings" %in% names(dots))
 	retype <- blank_na && !any(c("colClasses", "keepLeadingZeros") %in% names(dots))
+	if (blank_na && !("colClasses" %in% names(dots))) .dw_say_missing_spellings(path, sep, dt, dots)
 	if (!unescape && !blank_na) return(dt)
 	for (j in which(vapply(dt, is.character, logical(1)))) {
 		x <- dt[[j]]
@@ -2434,6 +2440,58 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 		}
 	}
 	dt
+}
+
+# The spellings of no number that `fread()` reads as missing in a column of
+# numbers. Python (_NO_NUMBER) and Stata (dw_use) have the same list.
+.DW_NO_NUMBER <- "[+-]?(NaN|nan|NAN|NaNQ|NaN%|qNaN|sNaN|1\\.#(IND|QNAN|SNAN)|#(N/A|VALUE!|REF!|NUM!|NAME\\?|NULL!|DIV/0!))"
+
+#' Say which cells of number columns `fread()` read as missing
+#'
+#' `fread()` reads `NaN`, `#N/A` and the like as missing in a column of numbers
+#' without a word. The file is read again, as text and only the columns
+#' concerned, when a number column has a missing value and the file holds one
+#' of the spellings.
+#'
+#' @param path,sep As in `.read_csv()`.
+#' @param dt What `fread()` read.
+#' @param dots The arguments the caller passed to `fread()`.
+#' @return Nothing; warns with `USE_CELLS_AS_MISSING`.
+#' @keywords internal
+#' @noRd
+.dw_say_missing_spellings <- function(path, sep, dt, dots) {
+	some <- names(dt)[vapply(dt, function(x) (is.numeric(x) || is.logical(x)) && anyNA(x), logical(1))]
+	some <- setdiff(some, names(dt)[duplicated(names(dt))])
+	if (!length(some) || !.dw_file_has(path, c("NaN", "nan", "NAN", "1.#", "#N/A", "#VALUE!", "#REF!", "#NUM!", "#NAME?", "#NULL!", "#DIV/0!"))) return(invisible())
+	args <- c(list(input = path, sep = sep, select = some, colClasses = "character", na.strings = NULL, showProgress = FALSE),
+	          dots[!names(dots) %in% c("na.strings", "colClasses", "select", "drop", "col.names", "stringsAsFactors", "key")])
+	raw <- tryCatch(do.call(data.table::fread, args), error = function(e) NULL)
+	if (is.null(raw)) return(invisible())
+	hits <- lapply(raw, function(x) grep(paste0("^\\s*", .DW_NO_NUMBER, "\\s*$"), x, value = TRUE, perl = TRUE, useBytes = TRUE))
+	hits <- hits[lengths(hits) > 0L]
+	if (!length(hits)) return(invisible())
+	.dw_warn("USE_CELLS_AS_MISSING", "dw_use", path = path,
+		message = sprintf("%d cell(s) read as missing in the number column(s) %s: %s.", sum(lengths(hits)), paste(names(hits), collapse = ", "),
+			paste(sort(unique(trimws(unlist(hits))), method = "radix"), collapse = ", ")),
+		why = "the other cells of each column are numbers, and these spellings, such as NaN and Excel's error values, stand for no number.",
+		fix = "nothing, if no value is what they mean; otherwise correct them in the file or where it comes from.")
+	invisible()
+}
+
+#' Does a file, compressed with gzip or not, hold one of these ASCII strings?
+#' @keywords internal
+#' @noRd
+.dw_file_has <- function(path, strings) {
+	con <- gzfile(path, "rb")
+	on.exit(close(con))
+	tail <- raw(0)
+	repeat {
+		block <- readBin(con, "raw", 16777216L)
+		if (!length(block)) return(FALSE)
+		block <- c(tail, block)
+		if (any(vapply(strings, function(s) length(grepRaw(s, block, fixed = TRUE)) > 0L, logical(1)))) return(TRUE)
+		tail <- utils::tail(block, 8L)
+	}
 }
 
 # The Unicode White_Space characters, as a regular-expression class for
@@ -2570,6 +2628,10 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #' trims spaces but not a no-break space, so a sheet with such a cell is read
 #' again with it named as missing. Skipped when the caller passes `na`.
 #'
+#' A column with a text cell anywhere is text, as in Python and Stata. Left to
+#' itself, `readxl` goes by the first 1,000 rows and turns text further down
+#' into `NA`, so every row is looked at unless the caller passes `guess_max`.
+#'
 #' @param path Character. Input path.
 #' @param sheet Sheet name or index (default `1`), or `NULL` to read **all**
 #'   sheets into a named list of tibbles (one per sheet).
@@ -2583,14 +2645,16 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 .read_xlsx <- function(path, sheet = 1, cols = NULL, ...) {
 	.require("readxl")
 	own_na <- "na" %in% names(list(...))
+	# An Excel sheet has at most 1,048,576 rows.
+	read <- function(..., guess_max = 1048576) readxl::read_xlsx(path, ..., guess_max = guess_max)
 	read_one <- function(sh) {
 		if (own_na) {
-			x <- readxl::read_xlsx(path, sheet = sh, ...)
+			x <- read(sheet = sh, ...)
 		} else {
-			x <- readxl::read_xlsx(path, sheet = sh, na = c("", "NA"), ...)
+			x <- read(sheet = sh, na = c("", "NA"), ...)
 			text <- unlist(lapply(x[vapply(x, is.character, logical(1))], unique), use.names = FALSE)
 			blank <- text[.dw_is_blank(text)]
-			if (length(blank)) x <- readxl::read_xlsx(path, sheet = sh, na = c("", "NA", unique(blank)), ...)
+			if (length(blank)) x <- read(sheet = sh, na = c("", "NA", unique(blank)), ...)
 		}
 		if (!is.null(cols)) x <- x[, intersect(names(x), cols), drop = FALSE]
 		x
@@ -4408,6 +4472,7 @@ dw_current_user <- function() .dw_current_user()
 	SYNC_NO_YAML                = list(producer = "warning", reviewer = "warning", file = FALSE),
 	SYNC_PINS_DIFFER            = list(producer = "warning", reviewer = "warning", file = FALSE),
 	SYNC_TAG_MOVED              = list(producer = "warning", reviewer = "warning", file = FALSE),
+	USE_CELLS_AS_MISSING        = list(producer = "warning", reviewer = "warning", file = TRUE),
 	USE_COLS_NOT_MATCHED        = list(producer = "warning", reviewer = "warning", file = TRUE),
 	USE_COPIES_DIFFER           = list(producer = "warning", reviewer = "warning", file = TRUE),
 	USE_FILE_CHANGED            = list(producer = "warning", reviewer = "warning", file = TRUE),

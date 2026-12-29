@@ -1,0 +1,63 @@
+{
+  "id": "fetch_csv_cells",
+  "title": "dw_api_fetch by default freezes the cells of a CSV as they were sent, and gives what dw_use reads from the copy",
+  "surface": [
+    "dw_api_fetch"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "fetched.csv"
+  ],
+  "expect": {
+    "first": {
+      "names": [
+        "id",
+        "code",
+        "word",
+        "number",
+        "mixed"
+      ],
+      "types": "n n t n t",
+      "rows": [
+        "1|1|None|1.5|1",
+        "2|2|N/A||x",
+        "3|10|null|3|",
+        "4|99|||02",
+        "5|100||5|#N/A"
+      ]
+    },
+    "again": {
+      "names": [
+        "id",
+        "code",
+        "word",
+        "number",
+        "mixed"
+      ],
+      "types": "n n t n t",
+      "rows": [
+        "1|1|None|1.5|1",
+        "2|2|N/A||x",
+        "3|10|null|3|",
+        "4|99|||02",
+        "5|100||5|#N/A"
+      ]
+    },
+    "frozen": [
+      "id,code,word,number,mixed",
+      "1,01,None,1.50,1",
+      "2,02,N/A,NaN,x",
+      "3,010,null,3,",
+      "4,99,NA,#N/A,02",
+      "5,100,,5,#N/A"
+    ]
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "A producer's first call, and a second one that reads the frozen copy. Until v0.22.0 Python read None, N/A and null as missing before it froze them. The frozen file is compared without quotes.",
+  "gaps": {},
+  "divergences": {}
+}

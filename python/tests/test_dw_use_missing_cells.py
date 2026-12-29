@@ -48,7 +48,7 @@ def test_an_excel_file_follows_the_rule_of_text_files(ext):
         assert x[c].isna().tolist() == gone, c
     assert x["n"].dtype == "float64"
     assert pd.api.types.is_datetime64_any_dtype(x["d"])
-    assert x["none"].tolist() == [1, 2, "None", 4, 5, 6]
+    assert x["none"].tolist() == ["1", "2", "None", "4", "5", "6"]
     assert x["null"].tolist() == ["a", "b", "NULL", "nan", "N/A", "c"]
 
 
@@ -66,3 +66,35 @@ def test_an_xlsm_is_not_written(tmp_path):
         m.dw_save(pd.DataFrame({"a": [1]}), tmp_path / "out.xlsm")
     assert "Fix: save as .xlsx" in str(err.value)
     assert list(tmp_path.iterdir()) == []
+
+
+# ---- a column of numbers, and a column of codes (v0.22.0) ------------------
+# The parity cases are use_number_spellings and use_excel_codes.
+
+def test_a_spelling_of_no_number_is_missing_in_a_number_column_with_a_warning(tmp_path):
+    p = tmp_path / "n.csv"
+    p.write_text("id,n,s,near\n1,1.5,a,1\n2,NaN,NaN,nAn\n3, #N/A ,b,3\n4,  ,c,4\n", encoding="utf-8")
+    with pytest.warns(UserWarning, match=r"USE_CELLS_AS_MISSING: 2 cell\(s\)(?s:.*)column\(s\) n: #N/A, NaN\.") as w:
+        x = m.dw_use(p)
+    assert len(w) == 1
+    assert x["n"].dtype == "float64" and x["n"].isna().tolist() == [False, True, True, True]
+    assert x["s"].tolist() == ["a", "NaN", "b", "c"]
+    assert x["near"].tolist() == ["1", "nAn", "3", "4"]
+
+
+@pytest.mark.filterwarnings("error")
+def test_a_callers_dtype_keeps_the_spelling(tmp_path):
+    p = tmp_path / "n.csv"
+    p.write_text("n\n1\nNaN\n", encoding="utf-8")
+    assert m.dw_use(p, dtype=str)["n"].tolist() == ["1", "NaN"]
+
+
+def test_an_excel_column_with_a_text_cell_is_text():
+    x = m.dw_use(FIX / "excel_codes.xlsx")
+    assert x["code"].tolist() == ["01", "02", "010", "99"]
+    assert x["mixed"].tolist() == ["1", "x", "0.5", "100000"]
+    assert x["with_date"].tolist() == ["43832", "n/a", "3", "1.5"]
+    assert x["with_flag"].tolist() == ["TRUE", "yes", "FALSE", "no"]
+    assert x["error"].isna().tolist() == [False, True, False, False]
+    # An argument about types gives pandas' own rules back.
+    assert m.dw_use(FIX / "excel_codes.xlsx", dtype={"code": int})["code"].tolist() == [1, 2, 10, 99]
