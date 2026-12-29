@@ -10,7 +10,7 @@ fake_drives <- function(drives = list(), calls = new.env()) {
   calls$args <- list()
   local_mocked_bindings(
     .dw_is_windows = function() TRUE,
-    .dw_drive_available = function(letter) letter %in% names(drives),
+    .dw_drive_available = function(root, timeout = 3) root %in% names(drives),
     .dw_net_use = function(args) {
       calls$args[[length(calls$args) + 1L]] <- args
       share <- drives[[args[[1L]]]]
@@ -100,12 +100,12 @@ test_that("a real run maps, or warns with what net use said", {
   calls <- new.env()
   local_mocked_bindings(
     .dw_is_windows = function() TRUE,
-    .dw_drive_available = function(letter) length(calls$mapped) > 0,
+    .dw_drive_available = function(root, timeout = 3) length(calls$mapped) > 0,
     .dw_net_use = function(args) { if (length(args) == 3L) calls$mapped <- TRUE; "ok" }
   )
   calls$mapped <- NULL
   expect_identical(dw_map_drive(letter = "y", unc = "\\\\h\\s", verbose = FALSE)$status, "mapped")
-  local_mocked_bindings(.dw_drive_available = function(letter) FALSE,
+  local_mocked_bindings(.dw_drive_available = function(root, timeout = 3) FALSE,
                         .dw_net_use = function(args) "System error 53 has occurred.")
   w <- expect_warning(res <- dw_map_drive(letter = "y", unc = "\\\\h\\s", verbose = FALSE))
   expect_identical(res$status, "failed")
@@ -118,4 +118,30 @@ test_that("off Windows it refuses with the envelope", {
   e <- expect_error(dw_map_drive(letter = "y", unc = "\\\\h\\s", dryrun = TRUE))
   expect_envelope(e, "dw_map_drive")
   expect_match(conditionMessage(e), "Windows", fixed = TRUE)
+})
+
+test_that("the drive check has a time limit, and no answer in time counts as no drive (#617)", {
+  skip_on_os(c("mac", "linux", "solaris"))
+  expect_true(.dw_drive_available(substr(normalizePath(tempdir()), 1, 2)))
+  # A command that never answers stands for a share that cannot be reached
+  slow <- .dw_drive_available
+  body(slow) <- do.call(substitute, list(body(slow), list(system2 = quote(function(command, args, ...) {
+    base::system2("ping", c("-n", "30", "127.0.0.1"), ...)
+  }))))
+  took <- system.time(there <- slow("Q:", timeout = 1))[["elapsed"]]
+  expect_false(there)
+  expect_lt(took, 10)
+})
+
+test_that("the profile template holds the same drive check as the toolkit (#617)", {
+  # Coverage adds its counters to the toolkit's copy, so the two differ there
+  skip_on_covr()
+  template <- system.file("templates", "profile", "deposit.R", package = "csotoolkit")
+  skip_if(!nzchar(template), "the templates are not installed")
+  probe <- Filter(function(e) is.call(e) && identical(e[[1]], as.name("<-")) &&
+                    identical(e[[2]], as.name(".dw_drive_available")), as.list(parse(template, keep.source = FALSE)))
+  expect_length(probe, 1L)
+  copy <- eval(probe[[1L]][[3L]])
+  expect_identical(formals(copy), formals(.dw_drive_available))
+  expect_identical(deparse(body(copy)), deparse(body(.dw_drive_available)))
 })
