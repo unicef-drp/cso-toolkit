@@ -433,9 +433,13 @@ def render_cases(cs: list) -> str:
 def render_warning_codes() -> str:
     """The codes a warning, a note or a stop can carry (conformance/warning_codes.json)."""
     codes = json.loads((REPO / "conformance" / "warning_codes.json").read_text(encoding="utf-8"))["codes"]
-    lines = [HEADER, "| Code | Meaning | Producer | Reviewer |", "|---|---|---|---|"]
-    lines += [f"| `{c['code']}` | {md_escape(c['meaning'])} | {c['level']['producer']} | {c['level']['reviewer']} |"
-              for c in codes]
+    lines = [HEADER, "| Code | Level | Meaning | What to do |", "|---|---|---|---|"]
+    for c in codes:
+        producer, reviewer = c["level"]["producer"], c["level"]["reviewer"]
+        level = producer if producer == reviewer else f"{producer}; {reviewer} for a reviewer"
+        missing = [LANG_NAME[lg] for lg in LANGS if lg not in c["languages"]]
+        meaning = c["meaning"] + (f" Not raised in {' or '.join(missing)}." if missing else "")
+        lines.append(f"| `{c['code']}` | {level} | {md_escape(meaning)} | {md_escape(c['fix'])} |")
     return "\n".join(lines) + "\n"
 
 

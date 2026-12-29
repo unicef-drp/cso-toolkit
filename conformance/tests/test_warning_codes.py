@@ -47,7 +47,8 @@ def test_the_list_is_sorted_and_complete():
     codes = [c["code"] for c in LIST["codes"]]
     assert codes == sorted(set(codes))
     for c in LIST["codes"]:
-        assert set(c) == {"code", "meaning", "level", "file", "languages"}
+        assert set(c) == {"code", "meaning", "fix", "level", "file", "languages"}
+        assert c["meaning"].endswith(".") and c["fix"].endswith(".")
         assert set(c["level"].values()) <= {"note", "warning", "stop"}
         assert set(c["languages"]) <= set(SOURCES) and c["languages"]
 
@@ -71,3 +72,11 @@ def test_the_fields_are_the_same():
     for f in ("_dw_warn", "dw_warnings"):
         st = re.search(r"^    local fields (.*)$", read(f"stata/src/{f}.ado"), re.M)
         assert st and st.group(1).split() == want
+
+
+def test_the_handbook_explains_each_stata_error_number():
+    """Appendix C says what each number that a command stops with means here."""
+    used = {n for p in (ROOT / "stata" / "src").glob("*.ado") for line in p.read_text(encoding="utf-8").splitlines()
+            if not line.lstrip().startswith("*") for n in re.findall(r"\b(?:exit|error|_dwdl_stop) (\d+)\b", line)}
+    page = read("book/appendices/c-error-taxonomy.qmd").split("{#sec-stata-numbers}", 1)[1].split("\n## ", 1)[0]
+    assert set(re.findall(r"^\| (\d+) \|", page, re.M)) == used - {"0"}

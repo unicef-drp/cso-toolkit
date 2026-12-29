@@ -1,4 +1,6 @@
-# Error taxonomy
+# Errors, warnings and their codes {#sec-errors-and-codes}
+
+This appendix has three parts: the [codes](#sec-codes) that a warning, a note or a stop can carry; [Stata's error numbers](#sec-stata-numbers); and, from [The five categories](#sec-error-categories) on, the errors by cause, with the text of each and how to fix it.
 
 Every error the toolkit raises shares one shape. Wherever a `dw_*` helper calls `stop()` (R), `raise` (Python), or aborts a Stata command, the message follows a three-part **error envelope**: a `WHAT` line, a `Why` line, and a numbered `Fix:` block.
 
@@ -12,7 +14,7 @@ Every error the toolkit raises shares one shape. Wherever a `dw_*` helper calls 
 
 The leading `[cso_toolkit.<func>]` prefix is the load-bearing convention. It separates library messages from your own code's errors, and — because it is a stable literal — it lets you grep a whole consumer project for every site that hits a given error class. The R `testthat` suite holds raises to this shape through a custom `expect_envelope()` matcher (it asserts the `^[cso_toolkit.<func>]` prefix on the raised condition), and a manual Python script, `python/tests/manual/error_envelope_test.py` (run by hand, not in CI), checks 33 raise-paths. The `WHAT` / `Why` / `Fix` structure is therefore a tested invariant, not a stylistic suggestion.
 
-This appendix is a debugging quick-reference. It groups the toolkit's errors into five categories, gives the actual envelope text for each, explains the contract the envelope defends, and tells you how to fix it. For the full per-function reference see the function reference appendix and the IO and external-API contract chapters; for the sidecar fields named below, see the provenance sidecar schema appendix.
+The categories are a debugging quick-reference. They group the toolkit's errors into five kinds, give the actual envelope text for each, explain the contract the envelope defends, and tell you how to fix it. For the full per-function reference see the function reference appendix and the IO and external-API contract chapters; for the sidecar fields named below, see the provenance sidecar schema appendix.
 
 Two terms anchor everything that follows. An **error envelope** is the three-part message above. A session's **role** is one of three: a *producer* may write canonical data and reach the network; a *reviewer* is read-only and offline; a *publisher* submits to the upstream warehouse. The roles and mode-contract chapter is the full treatment; this appendix leans only on the producer-versus-reviewer split.
 
@@ -20,7 +22,54 @@ Two terms anchor everything that follows. An **error envelope** is the three-par
 Most toolkit errors are *deliberate stops that protect reproducibility*, not bugs. A reviewer-mode write refusal, an `isid` failure, or a "no frozen copy" stop is the contract doing its job. The fix is almost never "make the toolkit stop complaining" — it is "satisfy the contract."
 :::
 
-## The five categories at a glance
+## The codes {#sec-codes}
+
+A code is a fixed name for one finding, the same in R, Python and Stata, so that a script, a check in CI or a language model can act on it without reading the sentence. The level is what the finding does: a **warning** is shown, and the call goes on; a **note** is shown, but nothing is wrong; a **stop** ends the call with an error. Where one level is given, it holds for every session.
+
+{{< include ../_generated/warning-codes.md >}}
+
+A message with a code has it after the function's name:
+
+```text
+[cso_toolkit.dw_api_fetch] FETCH_NO_RECORD: The frozen copy of wb/wb_population has no provenance record.
+```
+
+To read the codes from a program:
+
+| | Every finding of the session | One finding, as it happens |
+|---|---|---|
+| R | `dw_warnings()`, a data frame | `tryCatch(..., FETCH_NO_RECORD = function(w) w$dw)` |
+| Python | `dw_warnings()`, a data frame | `except DwError as e: e.code`; for a warning, `w.message.code` in `warnings.catch_warnings(record=True)` |
+| Stata | `dw_warnings`, then `r(warning_codes)`, `r(note_codes)` and `r(stop_codes)` | `r(warning_codes)` after `dw_api_fetch`; for a stop, `capture`, then `dw_warnings` |
+
+[Warnings a program can read](../chapters/32-external-api.qmd#sec-warning-codes) has an example in each language and the fields that come with a code.
+
+An error or a warning that is not in the table has no code. It still has the `[cso_toolkit.<func>]` prefix and a sentence, and an error has its type: a class in Python, a number in Stata.
+
+## Stata's error numbers {#sec-stata-numbers}
+
+A Stata command of the toolkit that stops leaves one of these numbers in `_rc`. They are Stata's own numbers, used here with these meanings:
+
+| Number | Meaning in the toolkit |
+|---|---|
+| 1 | You pressed Break. |
+| 109 | A column that must hold numbers holds text. |
+| 110 | A variable cannot take the name it needs, because the name is taken or too long (`dw_merge`). |
+| 111 | A column that the call names is not in the data. |
+| 198 | The call is wrong: a missing, unknown, renamed or contradictory option, a value that is not allowed, a setting the profile lacks, or a format or source that Stata does not handle. |
+| 199 | The command was removed; the message names the one to use. |
+| 459 | A rule of the toolkit stopped the call: a reviewer may not do this, keys are not unique, two copies differ, or a file is not what its record says. A stop with a code ends with this number too. |
+| 498 | Not available yet: live submission (`dw_publish`). |
+| 601 | A file or a folder was not found. |
+| 602 | The file exists, and the call may not replace it. |
+| 603 | A file or a folder could not be opened, made or written. |
+| 610 | The file is not in the format it should have: a record that is not JSON, or a profile that is not UTF-8. |
+| 631 | The address could not be reached, or the source refused the request. |
+| 693 | A file could not be hashed, copied intact, compressed or decompressed, or the command needs Stata 17 or later. |
+
+A number that is not in the table comes from Stata itself, or from a do-file that `dw_run` ran: the toolkit passes it on.
+
+## The five categories at a glance {#sec-error-categories}
 
 | Category | Typical prefix | Root cause | Where it is raised |
 |---|---|---|---|

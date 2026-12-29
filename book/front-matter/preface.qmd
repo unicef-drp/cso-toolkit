@@ -45,7 +45,7 @@ The handbook is organised into six parts and a set of appendices.
 - **Part III — Setting Up and Running a Repository** is for adopters: starting a repository or adopting the toolkit in an existing one, profiles and the mode switch, vendoring and updates, checks and CI, and working with AI coding agents.
 - **Part IV — Maintaining the Toolkit** is for the toolkit's maintainers and contributors: versioning and the release discipline, how the three languages are certified to agree, and how to contribute a change.
 - **Parts V and VI** document the microdata archive (datalib) and the wider ecosystem of shared code.
-- **Appendices** collect the dense reference material: the coverage matrix (A), the provenance sidecar schema (B), the error taxonomy (C), a function reference (D), a glossary (E), and curated third-party functions (F).
+- **Appendices** collect the dense reference material: the coverage matrix (A), the provenance sidecar schema (B), the errors, warnings and their codes (C), a function reference (D), a glossary (E), and curated third-party functions (F).
 
 If you are new, read the architecture and roles chapters in Part I, then the reading-and-writing chapter in Part II. Those three give you enough to use the toolkit safely. If you are here to start a repository or adopt the toolkit in an existing one, begin with "Starting a repository" in Part III, keeping the roles chapter to hand.
 
