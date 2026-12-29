@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -912,7 +912,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <ul>
 <li><strong>There is no usable sidecar</strong> (both checks off). An existing output without a sidecar, or with one that is not valid JSON, has nothing to be checked against; a reviewer session skips the checks too. This is the usual state of an output that has only ever been written without a sidecar: R’s <code>.RData</code> / <code>.rda</code> outputs, which never get one, and writes with <code>provenance = FALSE</code> (Stata: <code>nosidecar</code>). Those options only stop the <em>new</em> sidecar being written; the checks still run against an existing one.</li>
 <li><strong>A field is missing or unreadable</strong> (one check off). Without <code>sha256</code> the out-of-band check is skipped; without <code>user</code>, or with a <code>written_at</code> that does not parse as <code>YYYY-MM-DDTHH:MM:SS+0000</code>, the concurrent-write check is skipped.</li>
-<li><strong>The other producer has your user name</strong> (concurrent-write check off). The guards tell producers apart by the operating-system user name (<code>USERNAME</code>, then <code>LOGNAME</code>, <code>USER</code>, <code>LNAME</code>). The same person on two machines, or two people sharing an account name, count as one producer, so their concurrent writes are not caught; an out-of-band change still stops the write.</li>
+<li><strong>The other producer has your recorded name</strong> (concurrent-write check off). The guards tell producers apart by the name in the sidecar: <code>dw_user_id</code> when it is set, else the login (<a href="../chapters/profiles-and-modes.html#sec-recorded-name">The name that is recorded</a>). The same person on two machines, or two people with one name, count as one producer, so their concurrent writes are not caught; an out-of-band change still stops the write.</li>
 <li><strong>The clocks disagree</strong> (concurrent-write check off). <code>written_at</code> comes from the writer’s clock and the session start from yours. A writer whose clock runs behind can produce a <code>written_at</code> earlier than your session start, and the concurrent-write check misses it.</li>
 <li><strong>The copy is a mirror</strong> (both checks off for it). Only the file at <code>path</code> and its sidecar are checked, not the Teams and Z: mirror copies that a producer write fans out to.</li>
 </ul>
