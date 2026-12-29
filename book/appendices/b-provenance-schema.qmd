@@ -180,6 +180,30 @@ A frozen fetch written with `overwrite = TRUE` over an earlier one also records 
 
 The object is inserted as text, before the sidecar's closing brace, so `sha256` and every other field keep their bytes and the out-of-band check still holds. It marks the artefact as project-owned: the first multi-producer write over it does not report a change of producer, and that write's `previous_sha256` is the baselined hash, so the lineage chain starts from the last single-producer state. Sidecars that already carry a `baseline`, or that were written under the multi-producer rules (they have `collaboration`), are left alone, which is what makes the call idempotent. A new multi-producer sidecar never carries a `baseline`. Stata sidecars receive the object too, since it is added to every `*.provenance.json`. Stata writes the lineage fields too and runs the guards (#168), without Python since #334 (the operating system's hasher and git through `shell`); where `shell` cannot run, a multi-producer Stata write stops unless `takeover` is passed, and its `takeover.overrode` is then `["unguarded"]`.
 
+### The `z_copy` object {#sec-z-copy}
+
+From v0.22.0. Only a record on Z: can have it: a reviewer's run found the deposit's file, or only its record, missing on Z: and [added it](../chapters/31-io.qmd#sec-review-z). The rest of the record is the producer's, byte for byte, so the two records still count as the same.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `what` | string | `copied to Z: by a reviewer` |
+| `reason` | string | `not found on Z:`, or `record not found on Z:` when the file was there |
+| `copied_by` | string | the user of the session |
+| `copied_at` | string | when, in UTC |
+| `dw_mode` | string | the session's mode: `reviewer` |
+| `agent` | boolean | `true` when the session ran under an AI coding agent that says so |
+| `copied_from` | string | `Teams folder`: the copy is the deposit's file, not the reviewer's |
+| `file` | string | the file's path below the deposit's folder |
+| `sha256` | string | the checksum of the copied file |
+| `review` | string | what the check found: `same` or `same rows` |
+| `reviewed_sha256` | string | the checksum of the reviewer's own file |
+| `code_commit` | string or null | the commit of the project's code |
+| `run` | string or null | the name of the run's folder, when the file was saved in a `dw_run` that keeps one |
+| `method` | string | the function that made the check: `dw_save` or `dw_download_raw` |
+| `written_with` | object | the language, its version and the toolkit's |
+
+When neither place had a record, the record on Z: holds this block only. When the producer saves the file again, both places are written and the block goes.
+
 ## The Stata sidecar: same shape, one difference that matters
 
 Stata emits a sidecar built to interoperate with the R and Python siblings — the comment in `dw_save.ado` states the intent plainly: "Write a sibling .provenance.json sidecar with the same shape the R helpers emit, so reviewer-mode integrity checks work across both languages." Two fields nonetheless cannot be identical, for reasons rooted in the Stata environment:
