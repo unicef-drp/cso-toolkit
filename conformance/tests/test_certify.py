@@ -375,3 +375,20 @@ def test_a_quiet_run_ends_what_it_left_behind_and_keeps_the_exit_code(tmp_path):
         time.sleep(0.1)
     subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True)
     raise AssertionError(f"the child {pid} was still running")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="consoles of their own are Windows only")
+def test_a_quiet_run_offers_a_console_without_a_window_and_ends_it(tmp_path):
+    # What SHARE_CONSOLE does in Stata; a program without a console shares it,
+    # and so does each program that starts from it.
+    code = ("import ctypes, os; from pathlib import Path; k = ctypes.windll.kernel32; k.FreeConsole(); "
+            "pid = os.environ['CSO_CERT_CONSOLE']; ok = k.AttachConsole(int(pid)); "
+            "Path('pid.txt').write_text(pid); os._exit(4 if ok else 1)")
+    rc = certify.run([sys.executable, "-c", code], tmp_path, dict(os.environ), tmp_path / "log.txt",
+                     timeout=30, quiet=True)
+    assert rc == 4
+    pid = (tmp_path / "pid.txt").read_text()
+    seen = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"],
+                          capture_output=True, text=True).stdout
+    assert f'"{pid}"' not in seen
+    assert "AttachConsole" in certify.SHARE_CONSOLE and "CSO_CERT_CONSOLE" in certify.SHARE_CONSOLE

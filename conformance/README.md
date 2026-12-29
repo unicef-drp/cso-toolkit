@@ -19,8 +19,11 @@ each in its own batch Stata; a wrapper writes each suite's return code to a
 result file, and a missing file is a failure. `stata/tests` is a certified path.
 On Windows, the Stata driver and the suites run on an invisible desktop at
 below-normal priority, so Stata's window and the console windows its `shell`
-opens stay off your screen; set `CSO_CERT_VISIBLE=1` to see them. Whatever a
-run leaves behind, such as the console of a `shell`, ends with it.
+opens stay off your screen; set `CSO_CERT_VISIBLE=1` to see them. The
+`shell` commands share one console that has no window, so none of them opens
+Windows Terminal; this needs Stata's Python (`python query`). Without it, set
+the default terminal to "Windows Console Host" in the Windows settings before a
+full run. Whatever a run leaves behind ends with it.
 
 - `CSO_PYTHON`: a Python with the toolkit's dependencies, for the Python driver.
 - `CSO_RSCRIPT`, `STATA_EXE`: override where R and Stata are found.
