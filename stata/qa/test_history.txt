@@ -336,3 +336,49 @@ Asserts:   1369
 Result:    GATE GREEN
 Logs:      stata/qa/logs/test_<suite>.log
 ==============================================================================
+
+==============================================================================
+Test Run:  29 Dec 2026
+Started:   04:49:04
+Ended:     05:06:31
+Duration:  17m 27s
+Branch:    feat/261-600-recorded-identity
+Commit:    8acaf1cd7d36f246dedae9b8b11a9aaee50ed2d3
+Dirty:     no
+Version:   0.20.2
+Stata:     17 MP (Windows)
+Suites:    27 run, 22 green, 5 red
+Checks:    263 of 398
+Families:  ENV 5, SMOKE 5, DET 104, REGR 1, ERR 119, EDGE 36, DATA 6, TRANS 6, META 48, DISC 2, SYNC 9, INT 9, DOC 43, XPLAT 5
+Asserts:   1065
+  - collab_guards              failed      15 checks   89 asserts    5s
+  - config_user_block          passed      9 checks    20 asserts    9s
+  - cso_toolkit_vendoring      passed      10 checks   43 asserts    63s
+  - dw_api_cache               passed      6 checks    25 asserts    7s
+  - dw_api_fetch_publish       passed      11 checks   60 asserts    7s
+  - dw_compare                 passed      20 checks   70 asserts    5s
+  - dw_compare_report          passed      17 checks   33 asserts    3s
+  - dw_deposit                 passed      8 checks    37 asserts    36s
+  - dw_download                passed      32 checks   142 asserts   156s
+  - dw_map_drive               failed      5 checks    11 asserts    8s
+  - dw_provenance              passed      7 checks    75 asserts    11s
+  - dw_require_no_api          passed      4 checks    13 asserts    4s
+  - dw_review                  passed      13 checks   60 asserts    95s
+  - dw_review_reports          passed      8 checks    51 asserts    8s
+  - dw_run                     no-result   102 checks  200 asserts   57s
+  - dw_save_contract           passed      10 checks   25 asserts    291s
+  - dw_set_collaboration       passed      5 checks    28 asserts    4s
+  - dw_use_guards              passed      15 checks   41 asserts    4s
+  - examples                   passed      39 checks   80 asserts    88s
+  - indent_guard               failed      1 checks    4 asserts     3s
+  - native_helpers             passed      6 checks    126 asserts   67s
+  - project_scaffold           passed      15 checks   59 asserts    37s
+  - recorded_identity          passed      5 checks    18 asserts    6s
+  - reviewer_guard             passed      9 checks    2 asserts     4s
+  - stata_aggregation          failed      12 checks   48 asserts    5s
+  - stata_core                 passed      13 checks   53 asserts    11s
+  - use_cases                  passed      1 checks    4 asserts     48s
+Result:    GATE RED
+Failed:    collab_guards(rc9 at META-01) dw_map_drive(rc198 at DET-01) dw_run(no-result at DET-10) indent_guard(rc199 at EDGE-01) stata_aggregation(rc9 at XPLAT-01)
+Logs:      stata/qa/logs/test_<suite>.log
+==============================================================================
