@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -406,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../appendices/c-error-taxonomy.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Error taxonomy</span></span></a>
+ <span class="menu-text"><span class="chapter-number">C</span>&nbsp; <span class="chapter-title">Errors, warnings and their codes</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -1163,7 +1163,7 @@ flagged:
 <p>It returns the diff table with an <code>action</code> column: <code>updated</code>, <code>added</code>, <code>skipped</code> (declined at the prompt), <code>skipped_local_edit</code>, <code>kept</code> (missing upstream), <code>none</code>, or with <code>dry_run</code> <code>would_update</code> and <code>would_add</code>. It ends with the next steps:</p>
 <pre class="text"><code>[cso_toolkit.cso_toolkit_pull] v0.11.1 -&gt; v0.12.0 (5f0ee3c): updated 2 (dw_io.R, cso_toolkit_sync.R), added 0; skipped 0 local edit(s); kept 0 missing upstream; manifest re-pinned.
 [cso_toolkit.cso_toolkit_pull] next: read NEWS, run tools/check.R and the tests, commit 00_functions/ in one commit naming old and new tags ("Update cso-toolkit v0.11.1 -&gt; v0.12.0").</code></pre>
-<p>Every error follows the toolkit’s envelope: a <code>[cso_toolkit.&lt;function&gt;]</code> prefix, why, and a <code>Fix:</code> (<a href="../appendices/c-error-taxonomy.html">Error taxonomy</a>). Python raises <code>PermissionError</code> in reviewer mode, <code>FileNotFoundError</code> without a manifest, <code>ValueError</code> for a malformed tag, a pull without one, a missing <code>source:</code> or a refused downgrade, <code>RuntimeError</code> for uncommitted changes or a prompt in a non-interactive session, <code>LookupError</code> for a tag a local clone lacks, and <code>ConnectionError</code> when the latest release cannot be found or the tag cannot be read from GitHub.</p>
+<p>Every error follows the toolkit’s envelope: a <code>[cso_toolkit.&lt;function&gt;]</code> prefix, why, and a <code>Fix:</code> (<a href="../appendices/c-error-taxonomy.html">Appendix C</a>). Python raises <code>PermissionError</code> in reviewer mode, <code>FileNotFoundError</code> without a manifest, <code>ValueError</code> for a malformed tag, a pull without one, a missing <code>source:</code> or a refused downgrade, <code>RuntimeError</code> for uncommitted changes or a prompt in a non-interactive session, <code>LookupError</code> for a tag a local clone lacks, and <code>ConnectionError</code> when the latest release cannot be found or the tag cannot be read from GitHub.</p>
 </section>
 <section id="cso_toolkit_update-the-whole-update-up-to-the-commit" class="level3" data-number="13.11.3">
 <h3 data-number="13.11.3" class="anchored" data-anchor-id="cso_toolkit_update-the-whole-update-up-to-the-commit"><span class="header-section-number">13.11.3</span> <code>cso_toolkit_update()</code>: the whole update, up to the commit</h3>
