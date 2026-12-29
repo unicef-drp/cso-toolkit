@@ -3,6 +3,9 @@ level. Mirror of r/tests/testthat/test-dw_compare-report.R. The expected text
 is a shared fixture, so the three languages are held to the same bytes."""
 from __future__ import annotations
 
+import json
+import re
+
 import pandas as pd
 import pytest
 
@@ -36,7 +39,10 @@ def run(**kw):
 def test_report_is_the_expected_bytes(tmp_path):
     r = run(write_report_to=tmp_path, **FULL)
     expected = fixture_path("expected", "compare_report.md").read_bytes()
-    assert (tmp_path / "compare_report_compare.md").read_bytes() == expected
+    # the file has the header below the title (#615), and is otherwise the text
+    got = (tmp_path / "compare_report_compare.md").read_bytes().split(b"\n")
+    assert got[2:5] == [b"> - **Produced by:** not recorded", b"> - **Mode:** not set", b""]
+    assert b"\n".join(got[:2] + got[5:]) == expected
     assert ("\n".join(r["report"]["text"]) + "\n").encode("utf-8") == expected
     assert (tmp_path / "compare_report_by_unit.csv").exists()
 
@@ -141,3 +147,61 @@ def test_unit_col_without_report_is_refused():
     with pytest.raises(ValueError, match="`report` is not `True`"):
         m.dw_compare(read("compare_report_current.csv"), read("compare_report_reference.csv"),
                      by=KEYS, unit_col="REF_AREA")
+
+
+@pytest.mark.filterwarnings("ignore:.*Reviewer mode")
+def test_the_header_names_the_producer_and_the_reviewer(tmp_path, monkeypatch):
+    """Who produced the reference, from its record; who reviewed it, in a reviewer's session (#615)."""
+    monkeypatch.setenv("CSO_USER_ID", "Reviewer One")
+    ref = tmp_path / "ref.csv"
+    ref.write_bytes(b"k,v\nx,1\n")
+    side = tmp_path / "ref.csv.provenance.json"
+
+    def head_of(reference=str(ref)):
+        m.dw_compare(pd.DataFrame({"k": ["x"], "v": [1]}), reference, by=["k"], label="h", report=True,
+                     write_report_to=tmp_path)
+        return [x for x in (tmp_path / "h_compare.md").read_text(encoding="utf-8").splitlines() if x.startswith("> ")]
+
+    # a record from before the language was recorded: the name and the time
+    side.write_text(json.dumps({"user": "alice", "written_at": "2026-06-01T23:30:00-0200"}), encoding="utf-8")
+    monkeypatch.setattr(_state, "dw_mode", "producer", raising=False)
+    assert head_of() == ["> - **Produced by:** alice, 2026-06-02T01:30:00Z", "> - **Mode:** producer"]
+    side.write_text(json.dumps({"user": "alice", "written_at": "2026-06-01T23:30:00Z", "written_with": {
+        "language": "Stata", "version": "17", "toolkit": "0.21.0"}}), encoding="utf-8")
+    monkeypatch.setattr(_state, "dw_mode", "reviewer", raising=False)
+    h = head_of()
+    assert h[0] == "> - **Produced by:** alice, 2026-06-01T23:30:00Z, Stata 17, cso-toolkit 0.21.0"
+    assert re.fullmatch(r"> - \*\*Reviewed by:\*\* Reviewer One, \d{4}-\d\d-\d\dT[\d:]{8}Z", h[1])
+    assert h[2:] == ["> - **Mode:** reviewer"]
+    # a time that does not parse is given as it is; a record that is not JSON is no record
+    side.write_text(json.dumps({"user": "alice", "written_at": "last week"}), encoding="utf-8")
+    assert head_of()[0] == "> - **Produced by:** alice, last week"
+    side.write_text("not json", encoding="utf-8")
+    assert head_of()[0] == "> - **Produced by:** not recorded"
+    # a DataFrame has no record
+    assert head_of(pd.DataFrame({"k": ["x"], "v": [1]}))[0] == "> - **Produced by:** not recorded"
+
+
+def test_refresh_false_keeps_the_report_and_the_files_beside_it(tmp_path, capsys):
+    run(write_report_to=tmp_path, **FULL)
+    files = sorted(tmp_path.iterdir())
+    for f in files:
+        f.write_text("kept", encoding="utf-8")
+    x, y = pd.DataFrame({"k": ["x"], "v": [1]}), pd.DataFrame({"k": ["x"], "v": [2]})
+    r = m.dw_compare(x, y, by=["k"], label="compare_report", report=True, write_report_to=tmp_path,
+                     diagnose=True, refresh=False)
+    assert "`refresh` is False: kept the report" in capsys.readouterr().out
+    assert sorted(tmp_path.iterdir()) == files
+    assert all(f.read_text(encoding="utf-8") == "kept" for f in files)
+    assert int(r["summary"]["changed"].iloc[0]) == 1          # the comparison is made all the same
+    run(write_report_to=tmp_path, **FULL)
+    md = tmp_path / "compare_report_compare.md"
+    assert md.read_text(encoding="utf-8").startswith("# Comparison report")
+    # no report there: written, whatever refresh says
+    md.unlink()
+    run(write_report_to=tmp_path, refresh=False, **FULL)
+    assert md.is_file()
+    with pytest.raises(ValueError, match=r"\[cso_toolkit\.dw_compare\] `refresh` is about the report"):
+        m.dw_compare(x, y, by=["k"], refresh=False)
+    with pytest.raises(ValueError, match="`refresh` must be `True` or `False`"):
+        m.dw_compare(x, y, by=["k"], report=True, refresh=None)

@@ -18,6 +18,7 @@ import importlib
 import json
 import logging
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -302,11 +303,96 @@ def compare_report(cid: str) -> None:
                      label=cid, report=True, write_report_to=d, unit_col="REF_AREA",
                      base_units=["AAA", "BBB", "CCC", "DDD"], group_col="INDICATOR",
                      level_names=("countries", "aggregates"))["report"]
-    got = (d / f"{cid}_compare.md").read_bytes()
+    # The file without its header: the same bytes for the same data.
+    got = re.sub(rb"(?:> [^\n]*\n)+\n", b"", (d / f"{cid}_compare.md").read_bytes(), count=1)
     n = dict(zip(r["counts"]["rows"], r["counts"]["n"]))
     out_json({"identical": got == Path(fx("expected/compare_report.md")).read_bytes(), "bytes": len(got),
               "lines": len(got.decode("utf-8").splitlines()),
               "changed": int(n["changed"]), "added": int(n["added"]), "removed": int(n["removed"])}, cid)
+
+
+def report_header(cid: str) -> None:
+    import contextlib
+    import hashlib
+    import io
+    cs = json.loads((REPO / "conformance" / "cases" / f"{cid}.json").read_text(encoding="utf-8"))
+    d = _fresh(cid)
+    d.mkdir(parents=True, exist_ok=True)
+    old = os.environ.get("CSO_USER_ID")
+    os.environ["CSO_USER_ID"] = "Reviewer One"
+
+    def mode(x):
+        plain()
+        state.configure(dw_mode=x)
+
+    def lines(f):
+        return (d / f).read_text(encoding="utf-8").splitlines()
+
+    def head_of(f):
+        return [re.sub(r"(Reviewed by.*, )\d{4}-\d\d-\d\dT[\d:]{8}Z$", r"\1<time>", x)
+                for x in lines(f) if x.startswith("> ")]
+
+    for name, text in (("deposit.csv", cs["deposit"]), ("changed.csv", cs["deposit"] + "z,3\n"),
+                       ("bare.csv", cs["deposit"]), ("summary.csv", cs["summary"])):
+        (d / name).write_bytes(text.encode())
+    for name in ("deposit.csv", "changed.csv", "summary.csv"):
+        rec = dict(cs["record"])
+        if name == "summary.csv":
+            rec["sha256"] = hashlib.sha256(cs["summary"].encode()).hexdigest()
+        (d / f"{name}.provenance.json").write_text(json.dumps(rec), encoding="utf-8")
+    cols = ("REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE")
+
+    def cmp(ref, **kw):
+        m.dw_compare(pd.DataFrame({"k": ["x", "y"], "v": [1, 3]}), str(d / ref), by=["k"],
+                     numeric_value_cols=["v"], label="c", report=True, write_report_to=d, **kw)
+
+    def summary(**kw):
+        m.dw_generate_markdown_report(d / "summary.csv", *cols, output_path=d, **kw)
+
+    out = {}
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            mode("producer")
+            cmp("deposit.csv")
+            out["compare_producer"] = head_of("c_compare.md")
+            t = lines("c_compare.md")
+            out["compare_below_title"] = (t[0].startswith("# ") and t[1] == "" and t[2].startswith("> ")
+                                          and t[4] == "")
+            cmp("changed.csv")
+            out["compare_changed_file"] = head_of("c_compare.md")[0]
+            cmp("bare.csv")
+            out["compare_no_record"] = head_of("c_compare.md")[0]
+            mode("reviewer")
+            cmp("deposit.csv")
+            out["compare_reviewer"] = head_of("c_compare.md")
+            (d / "c_compare.md").write_bytes(b"kept\n")
+            cmp("deposit.csv", refresh=False)
+            out["compare_kept"] = lines("c_compare.md") == ["kept"]
+            cmp("deposit.csv")
+            out["compare_written_again"] = lines("c_compare.md")[0].startswith("# ")
+            mode("producer")
+            summary()
+            out["summary_producer"] = head_of("summary.md")
+            mode("reviewer")
+            summary()
+            out["summary_reviewer"] = head_of("summary.md")
+            body = re.sub(r"(?:> [^\n]*\n)+\n", "", (d / "summary.md").read_bytes().decode("utf-8"), count=1)
+            out["summary_body"] = [x for x in body.removesuffix("\n").split("\n")
+                                   if not x.startswith(("- **Date and Time**", "- **User**"))]
+            (d / "summary.md").write_bytes(b"kept\n")
+            summary(refresh=False)
+            out["summary_kept"] = lines("summary.md") == ["kept"]
+            m.dw_process_all_csv_files(d, *cols, output_path=d, refresh=False)
+            out["folder_kept"] = lines("summary.md") == ["kept"]
+            summary()
+            out["summary_written_again"] = lines("summary.md")[0].startswith("# ")
+    finally:
+        os.environ.pop("CSO_USER_ID", None)
+        if old is not None:
+            os.environ["CSO_USER_ID"] = old
+        plain()
+    out_json(out, cid)
 
 
 def compare_bad_keys(cid: str) -> None:
@@ -2569,6 +2655,7 @@ CASES = {
     "config_user_block": config_user_block,
     "compare_diagnose": compare_diagnose,
     "compare_report": compare_report,
+    "report_header": report_header,
     "compare_bad_keys": compare_bad_keys,
     "compare_missing_key": compare_missing_key,
     "compare_same_file": compare_same_file,

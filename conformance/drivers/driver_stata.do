@@ -457,6 +457,7 @@ end
 * The detailed report of dw_compare, written to a file: whether its bytes
 * are those of expected/compare_report.md, and its size.
 capture mata: mata drop _cert_wholefile()
+capture mata: mata drop _cert_nohead()
 mata:
 string scalar _cert_wholefile(string scalar path)
 {
@@ -468,6 +469,16 @@ string scalar _cert_wholefile(string scalar path)
     while ((b = fread(fh, 65536)) != J(0, 0, "")) s = s + b
     fclose(fh)
     return(s)
+}
+// A report without its header: the lines that start with ">" and the empty
+// line after them.
+string scalar _cert_nohead(string scalar s)
+{
+    real scalar a, b
+    a = strpos(s, char(10) + "> ")
+    if (!a) return(s)
+    b = strpos(substr(s, a + 1, .), char(10) + char(10))
+    return(substr(s, 1, a) + substr(s, a + b + 2, .))
 }
 end
 program define case_compare_report
@@ -483,10 +494,76 @@ program define case_compare_report
     local chg = r(n_changed_rows)
     local add = r(n_added)
     local rem = r(n_removed)
-    mata: st_local("same", _cert_wholefile(st_local("md")) == _cert_wholefile("$CERT_FIX/expected/compare_report.md") ? "true" : "false")
-    mata: st_local("bytes", strofreal(strlen(_cert_wholefile(st_local("md")))))
-    mata: st_local("lines", strofreal(rows(cat(st_local("md")))))
+    * The file without its header: the same bytes for the same data.
+    mata: _cert_md = _cert_nohead(_cert_wholefile(st_local("md")))
+    mata: st_local("same", _cert_md == _cert_wholefile("$CERT_FIX/expected/compare_report.md") ? "true" : "false")
+    mata: st_local("bytes", strofreal(strlen(_cert_md)))
+    mata: st_local("lines", strofreal(strlen(_cert_md) - strlen(subinstr(_cert_md, char(10), ""))))
     _cert_json, id(`id') body(`"{"identical": `same', "bytes": `bytes', "lines": `lines', "changed": `chg', "added": `add', "removed": `rem'}"')
+end
+
+* The header of the two Markdown reports, and refresh.
+program define case_report_header
+    local id report_header
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree(st_local("d")); _cert_rmkdirs(st_local("d"))
+    local nl = char(10)
+    local dep "k,v`nl'x,1`nl'y,2`nl'"
+    local smry "REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE`nl'AAA,2020,X,1`nl'AAA,2021,X,2.5`nl',2020,X,3`nl'"
+    mata: _cert_put("`d'/deposit.csv", st_local("dep")); _cert_put("`d'/bare.csv", st_local("dep")); _cert_put("`d'/changed.csv", st_local("dep") + "z,3" + char(10)); _cert_put("`d'/summary.csv", st_local("smry"))
+    foreach f in deposit summary changed {
+        if "`f'" != "changed" quietly _dw_sha256 using "`d'/`f'.csv"
+        if "`f'" != "changed" local sha_`f' "`r(sha256)'"
+        local sha = cond("`f'" == "summary", "`sha_summary'", "`sha_deposit'")
+        local j `"{"user": "Data team", "written_at": "2026-12-01T10:20:30+0200", "written_with": {"language": "Python", "version": "3.11.9", "toolkit": "0.21.0"}, "sha256": "`sha'"}"'
+        mata: _cert_put("`d'/`f'.csv.provenance.json", st_local("j") + char(10))
+    }
+    clear
+    quietly set obs 2
+    quietly gen str1 k = cond(_n == 1, "x", "y")
+    quietly gen double v = _n
+    quietly save "`d'/ref.dta", replace
+    quietly replace v = 3 in 2
+    quietly save "`d'/cur.dta", replace
+    global CSO_USER_ID "Reviewer One"
+    local md "`d'/c_compare.md"
+    local sm "`d'/summary.md"
+    local cmp `"quietly dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(k) label(c) report("`md'")"'
+    local cols country(REF_AREA) year(TIME_PERIOD) indicator(INDICATOR) value(OBS_VALUE)
+    local sum `"quietly dw_generate_markdown_report "`d'/summary.csv", `cols' outputpath("`d'")"'
+    global dw_mode "producer"
+    `cmp' refsource("`d'/deposit.csv")
+    mata: st_local("j1", _cert_vstrs(_cert_head("`md'")))
+    mata: _cert_l = cat("`md'"); st_local("below", substr(_cert_l[1], 1, 2) == "# " & _cert_l[2] == "" & substr(_cert_l[3], 1, 2) == "> " & _cert_l[5] == "" ? "true" : "false")
+    `cmp' refsource("`d'/changed.csv")
+    mata: st_local("j2", _cert_vjs(_cert_head("`md'")[1]))
+    `cmp' refsource("`d'/bare.csv")
+    mata: st_local("j3", _cert_vjs(_cert_head("`md'")[1]))
+    global dw_mode "reviewer"
+    `cmp' refsource("`d'/deposit.csv")
+    mata: st_local("j4", _cert_vstrs(_cert_head("`md'")))
+    mata: _cert_put("`md'", "kept" + char(10))
+    `cmp' refsource("`d'/deposit.csv") norefresh
+    mata: st_local("k1", _cert_wholefile("`md'") == "kept" + char(10) ? "true" : "false")
+    `cmp' refsource("`d'/deposit.csv")
+    mata: st_local("k2", substr(_cert_wholefile("`md'"), 1, 2) == "# " ? "true" : "false")
+    global dw_mode "producer"
+    `sum'
+    mata: st_local("j5", _cert_vstrs(_cert_head("`sm'")))
+    global dw_mode "reviewer"
+    `sum'
+    mata: st_local("j6", _cert_vstrs(_cert_head("`sm'")))
+    mata: st_local("j7", _cert_vstrs(_cert_sumbody("`sm'")))
+    mata: _cert_put("`sm'", "kept" + char(10))
+    `sum' norefresh
+    mata: st_local("k3", _cert_wholefile("`sm'") == "kept" + char(10) ? "true" : "false")
+    quietly dw_process_all_csv_files "`d'", `cols' outputpath("`d'") norefresh
+    mata: st_local("k4", _cert_wholefile("`sm'") == "kept" + char(10) ? "true" : "false")
+    `sum'
+    mata: st_local("k5", substr(_cert_wholefile("`sm'"), 1, 2) == "# " ? "true" : "false")
+    _cert_unset dw_mode CSO_USER_ID
+    _cert_json, id(`id') body(`"{"compare_producer": `j1', "compare_below_title": `below', "compare_changed_file": `j2', "compare_no_record": `j3', "compare_reviewer": `j4', "compare_kept": `k1', "compare_written_again": `k2', "summary_producer": `j5', "summary_reviewer": `j6', "summary_body": `j7', "summary_kept": `k3', "folder_kept": `k4', "summary_written_again": `k5'}"')
 end
 
 * Five runs of one output with dw_save: first run, reproduced, output
@@ -2553,6 +2630,30 @@ string scalar _cert_vdict(string vector k, string vector v)
 string scalar _cert_vlist(string vector v)
 {
     return("[" + _cert_vjoin(v, ", ") + "]")
+}
+// The header of a report, the time of the review as <time>.
+string rowvector _cert_head(string scalar f)
+{
+    string colvector L
+    real scalar i
+    L = cat(f)
+    L = select(L, substr(L, 1, 2) :== "> ")
+    for (i = 1; i <= rows(L); i++) {
+        if (strpos(L[i], "Reviewed by")) L[i] = ustrregexra(L[i], ", [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$", ", <time>")
+    }
+    return(L')
+}
+// The summary report without its header, its date and its user.
+string rowvector _cert_sumbody(string scalar f)
+{
+    string scalar s
+    string rowvector L
+    s = subinstr(_cert_nohead(_cert_wholefile(f)), char(10) + char(10), char(10) + char(1) + char(10))
+    s = subinstr(s, char(10) + char(10), char(10) + char(1) + char(10))
+    L = tokens(s, char(10))
+    L = select(L, L :!= char(10))
+    L = subinstr(L, char(1), "")
+    return(select(L, (substr(L, 1, 19) :!= "- **Date and Time**") :& (substr(L, 1, 10) :!= "- **User**")))
 }
 string scalar _cert_vstrs(string vector v)
 {

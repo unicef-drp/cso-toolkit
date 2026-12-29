@@ -677,7 +677,17 @@ With `write_report_to`, R and Python write the report as `<label>_compare.md`, a
 | REG_ONE | changed | 3 | 4.00% | 10.0% |
 ```
 
-The three languages write the same file, byte for byte, for the same data (parity case `compare_report`). The file holds no date, path or user name, so two runs on the same data give the same file, and a difference between two reports is a difference in the data. The changes listed for a unit are those of the first numeric column. A table of units shows at most `max_lines` lines (Stata: `maxlines()`; 1,000 by default) and says so when it is cut; `report$cells` and the CSV file keep every line. The report describes a comparison: keep it with the run's other outputs, not in the repository.
+Below its title, the report says who made the data and who checked it, so that it can be read on its own, attached to a pull request or an email:
+
+```markdown
+> - **Produced by:** Data team, 2026-12-01T08:20:30Z, R 4.6.1, cso-toolkit 0.21.0
+> - **Reviewed by:** Reviewer One, 2026-12-15T09:12:44Z
+> - **Mode:** reviewer
+```
+
+The first line comes from the record beside the reference file: the name, the time it was written, the language and the toolkit version. It says `not recorded` when the file has no record or the reference was given as a data frame, and adds that the file has changed when its bytes no longer match the record. The second line, the name and the time of the session, is there only in a reviewer's session. When Stata compares a `.dta` copy of a deposit, `refsource()` names the file whose record to read.
+
+Under this header the three languages write the same bytes for the same data (parity case `compare_report`), with no date, path or user name, so a difference between two reports below the header is a difference in the data. `refresh = FALSE` (Stata: `norefresh`) keeps a report that is already there, and the files beside it, and says so; by default the report is written again, by a producer and by a reviewer alike. The changes listed for a unit are those of the first numeric column. A table of units shows at most `max_lines` lines (Stata: `maxlines()`; 1,000 by default) and says so when it is cut; `report$cells` and the CSV file keep every line. The report describes a comparison: keep it with the run's other outputs, not in the repository.
 
 **Never compare a file with itself.** In reviewer mode `dw_use` reads a sandbox path network-first from the canonical deposit, so `dw_compare(sandbox_path, canonical_path)` would read the deposit on both sides and report a false "0 changed". When both arguments resolve to the same file, `dw_compare` stops with an envelope (#111); Stata compares the literal paths. Pass the new output as an in-memory data frame instead.
 

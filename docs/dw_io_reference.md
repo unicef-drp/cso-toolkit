@@ -303,6 +303,12 @@ rows) and `text` (the printed lines; `<label>_profile.txt` with
 `dw_compare, diagnose` (or `dw_profile_diff`) prints the profile, adds it to
 `report()`, and returns it in `r(diag_*)`.
 
+`report = TRUE` with `write_report_to` writes the detailed report,
+`<label>_compare.md`. Its header names who produced the reference (from the
+record beside the file) and, in a reviewer's session, who reviewed it.
+`refresh = FALSE` keeps a report that is there. Stata: `report()`,
+`refsource()` and `norefresh`.
+
 When `current` and `reference` are both paths that resolve to the same file
 (in reviewer mode a sandbox path is read network-first from the canonical
 deposit), `dw_compare` stops with a `[cso_toolkit.dw_compare]` envelope

@@ -1,0 +1,100 @@
+{
+  "id": "report_header",
+  "title": "A Markdown report names who produced the data and who reviewed it, and refresh says whether it is written again",
+  "surface": [
+    "dw_compare",
+    "dw_generate_markdown_report",
+    "dw_process_all_csv_files"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "record": {
+    "user": "Data team",
+    "written_at": "2026-12-01T10:20:30+0200",
+    "written_with": {
+      "language": "Python",
+      "version": "3.11.9",
+      "toolkit": "0.21.0"
+    },
+    "sha256": "47e62a479fbb1d9590524056e4d9370602d03096d45511609394f69aab09f088"
+  },
+  "deposit": "k,v\nx,1\ny,2\n",
+  "summary": "REF_AREA,TIME_PERIOD,INDICATOR,OBS_VALUE\nAAA,2020,X,1\nAAA,2021,X,2.5\n,2020,X,3\n",
+  "expect": {
+    "compare_producer": [
+      "> - **Produced by:** Data team, 2026-12-01T08:20:30Z, Python 3.11.9, cso-toolkit 0.21.0",
+      "> - **Mode:** producer"
+    ],
+    "compare_reviewer": [
+      "> - **Produced by:** Data team, 2026-12-01T08:20:30Z, Python 3.11.9, cso-toolkit 0.21.0",
+      "> - **Reviewed by:** Reviewer One, <time>",
+      "> - **Mode:** reviewer"
+    ],
+    "compare_below_title": true,
+    "compare_changed_file": "> - **Produced by:** Data team, 2026-12-01T08:20:30Z, Python 3.11.9, cso-toolkit 0.21.0 (the file has changed since this record)",
+    "compare_no_record": "> - **Produced by:** not recorded",
+    "compare_kept": true,
+    "compare_written_again": true,
+    "summary_producer": [
+      "> - **Produced by:** Data team, 2026-12-01T08:20:30Z, Python 3.11.9, cso-toolkit 0.21.0",
+      "> - **Mode:** producer"
+    ],
+    "summary_reviewer": [
+      "> - **Produced by:** Data team, 2026-12-01T08:20:30Z, Python 3.11.9, cso-toolkit 0.21.0",
+      "> - **Reviewed by:** Reviewer One, <time>",
+      "> - **Mode:** reviewer"
+    ],
+    "summary_body": [
+      "# Descriptive Statistics Report",
+      "",
+      "## General Preamble",
+      "",
+      "- **Filename**: summary.csv",
+      "- **Number of Observations**: 3",
+      "- **Number of Unique Country Names**: 1",
+      "- **Number of Unique Years**: 2",
+      "- **Number of Unique Indicators**: 1",
+      "- **Number of Variables in the Database**: 4",
+      "",
+      "## Variable Details Preamble",
+      "",
+      "| Variable Name | Type | Unique Cases | Mean | SD | Min | Max |",
+      "|---|---|---|---|---|---|---|",
+      "| REF_AREA | String | 1 |  |  |  |  |",
+      "| TIME_PERIOD | Numeric | 2 | 2,020.33 | 0.577 | 2,020.00 | 2,021.00 |",
+      "| INDICATOR | String | 1 |  |  |  |  |",
+      "| OBS_VALUE | Numeric | 3 | 2.17 | 1.04 | 1.00 | 3.00 |",
+      "",
+      "## Summary by Country",
+      "",
+      "| REF_AREA | N | Mean | SD | Min | Max |",
+      "|---|---|---|---|---|---|",
+      "| AAA | 2 | 1.75 | 1.06 | 1.00 | 2.50 |",
+      "|  | 1 | 3.00 |  | 3.00 | 3.00 |",
+      "",
+      "## Summary by Year",
+      "",
+      "| TIME_PERIOD | N | Mean | SD | Min | Max |",
+      "|---|---|---|---|---|---|",
+      "| 2020 | 2 | 2.00 | 1.41 | 1.00 | 3.00 |",
+      "| 2021 | 1 | 2.50 |  | 2.50 | 2.50 |",
+      "",
+      "## Summary by Indicator",
+      "",
+      "| INDICATOR | N | Mean | SD | Min | Max |",
+      "|---|---|---|---|---|---|",
+      "| X | 3 | 2.17 | 1.04 | 1.00 | 3.00 |"
+    ],
+    "summary_kept": true,
+    "summary_written_again": true,
+    "folder_kept": true
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "gaps": {},
+  "notes": "Issue 615, parts 2 and 3. The deposit is a CSV with a record written by another person, in Python, whose time has an offset: the header gives it in UTC. The comparison's reference is that file (Stata compares a .dta copy and names the CSV in refsource()). The header is a quote below the title: the producer from the file's record, the reviewer and the time only in a reviewer's session (the time is replaced by <time>), and the mode. A file whose bytes no longer match the record's sha256 says so; one without a record is 'not recorded'. With refresh off (Stata: norefresh) a report that is there is kept, whatever it holds; on, the default, writes it again. summary_body is the whole summary report without the header, the date and the user.",
+  "divergences": {}
+}

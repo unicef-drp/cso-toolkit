@@ -22,6 +22,7 @@ dw_log_compare(
   group_col = NULL,
   level_names = c("units", "aggregates"),
   max_lines = 1000L,
+  refresh = TRUE,
   verbose = NULL,
   debug = NULL
 )
@@ -63,7 +64,9 @@ in both files. Default \code{"INDICATOR"}. Used only with \code{indicators}.}
 the comparison (\code{\link[=dw_compare]{dw_compare()}}'s \code{report = TRUE}): \verb{<label>_compare.md},
 with the rows that differ in CSV files beside it. It is written whether
 or not the files differ, so the folder never holds the report of an
-earlier run. \code{NULL}, the default, writes nothing.}
+earlier run, unless \code{refresh} is \code{FALSE}. The report names who produced
+the reference and, in a reviewer's session, who reviewed it. \code{NULL},
+the default, writes nothing.}
 
 \item{unit_col, group_col, level_names, max_lines}{With \code{report_to}, passed
 to \code{\link[=dw_compare]{dw_compare()}}: the key column that names the unit of a row (such as
@@ -79,6 +82,10 @@ aggregates).}
 place of \code{base_units}: the units whose code it matches, in either file,
 are the base units. \code{"^[A-Z]{3}$"} takes every code of three capital
 letters. Give one of the two, not both.}
+
+\item{refresh}{Logical. With \code{report_to}, \code{TRUE}, the default, writes the
+report again; \code{FALSE} keeps a report that is there, and the files beside
+it, and says so.}
 
 \item{verbose}{Logical or \code{NULL}. Show high-level progress and result
 messages. \code{NULL} (default) inherits \code{getOption("dw.verbose", TRUE)};

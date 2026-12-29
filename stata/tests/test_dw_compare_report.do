@@ -78,7 +78,9 @@ dw_compare, `both' tol(1e-5) label(compare_report) report("`d'/full.md") `full'
 * DET-01. the counts returned are those of the report
 assert r(n_ref) == 16 & r(n_cur) == 17 & r(n_added) == 5 & r(n_removed) == 4
 assert r(n_changed_rows) == 7 & r(n_common) - r(n_changed_rows) == 5
-mata: st_local("same", strofreal(_bytes(st_local("d") + "/full.md") == _bytes(st_local("expected"))))
+*    but for the header, below the title (#615)
+mata: _tb = _bytes(st_local("d") + "/full.md"); _hd = "> - **Produced by:** not recorded" + char(10) + "> - **Mode:** not set" + char(10) + char(10); st_local("nhd", strofreal(strpos(_tb, char(10) + char(10) + _hd) > 0)); st_local("same", strofreal(subinstr(_tb, _hd, "") == _bytes(st_local("expected"))))
+assert "`nhd'" == "1"
 assert "`same'" == "1"
 _report_lines "`d'/full.md"
 local md `"`r(md)'"'
@@ -148,7 +150,7 @@ assert "`found'" == "1"
 * META-05. with -diagnose-, the profile goes beside the report, which stays the same
 dw_compare, `both' tol(1e-5) label(compare_report) report("`d'/diag.md") `full' diagnose
 local nl = r(diag_nlines)
-mata: st_local("same", strofreal(_bytes(st_local("d") + "/diag.md") == _bytes(st_local("expected"))))
+mata: st_local("same", strofreal(_bytes(st_local("d") + "/diag.md") == _bytes(st_local("d") + "/full.md")))
 assert "`same'" == "1"
 confirm file "`d'/diag_profile.txt"
 mata: st_local("n", strofreal(rows(cat(st_local("d") + "/diag_profile.txt"))))
@@ -194,6 +196,53 @@ _run "`lf'" dw_compare, `both' report("`d'/no_such_folder/x.md")
 assert r(rc) == 601
 _log_has "`lf'" "[cso_toolkit.dw_compare] The folder of report() does not exist"
 assert "`r(found)'" == "1"
+
+* ERR-01h. norefresh and refsource() without the report
+foreach o in norefresh refsource(x.csv) {
+    _run "`lf'" dw_compare, `both' `o'
+    assert r(rc) == 198
+    _log_has "`lf'" "norefresh and refsource() are about the report, and report() was not given."
+    assert "`r(found)'" == "1"
+}
+
+* META-06. the header: the producer from the record of refsource(), the reviewer in a reviewer's session
+tempname fh
+file open `fh' using "`d'/src.csv.provenance.json", write text replace
+file write `fh' `"{"user": "alice", "written_at": "2026-06-01T23:30:00-0200"}"' _n
+file close `fh'
+global CSO_USER_ID "Reviewer One"
+global dw_mode "reviewer"
+dw_compare, `both' report("`d'/head.md") refsource("`d'/src.csv")
+_report_lines "`d'/head.md"
+local md `"`r(md)'"'
+_has_line `"`md'"' "> - **Produced by:** alice, 2026-06-02T01:30:00Z"
+_has_line `"`md'"' "> - **Mode:** reviewer"
+assert ustrregexm(`"`md'"', "\|> - \*\*Reviewed by:\*\* Reviewer One, [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z\|")
+global dw_mode ""
+global CSO_USER_ID ""
+
+* META-07. norefresh keeps the report and the profile beside it, says so, and still compares
+foreach f in kept.md kept_profile.txt {
+    file open `fh' using "`d'/`f'", write text replace
+    file write `fh' "kept" _n
+    file close `fh'
+}
+_run "`lf'" dw_compare, `both' report("`d'/kept.md") diagnose norefresh
+assert r(rc) == 0
+_log_has "`lf'" "norefresh: kept the report that was there"
+assert "`r(found)'" == "1"
+foreach f in kept.md kept_profile.txt {
+    _report_lines "`d'/`f'"
+    assert `"`r(md)'"' == "|kept|"
+}
+dw_compare, `both' tol(1e-5) report("`d'/kept.md") norefresh
+assert r(n_changed_rows) == 7
+dw_compare, `both' report("`d'/kept.md")
+_report_lines "`d'/kept.md"
+assert strpos(`"`r(md)'"', "|# Comparison report") == 1
+*    no report there: written, whatever norefresh says
+dw_compare, `both' report("`d'/fresh.md") norefresh
+confirm file "`d'/fresh.md"
 
 * DET-02. the data in memory is kept, after a report and after a refusal
 clear

@@ -156,6 +156,24 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   the `toolkit`. Stata's `dw_provenance_read` returns them in
   `r(written_with_language)`, `r(written_with_version)` and
   `r(written_with_toolkit)`. A record written before has no such field.
+- **A Markdown report says who produced the data and who reviewed it**
+  (R, Python and Stata; #615): the comparison report of `dw_compare()`,
+  `dw_log_compare()` and `dw_run()`, and the summary report of
+  `dw_generate_markdown_report()` and `dw_process_all_csv_files()`. A
+  header below the title gives the name, the time, the language and the
+  toolkit version from the record of the deposited file (`not recorded`
+  without one); in a reviewer's session, the reviewer's name and the time;
+  and the mode.
+  - The rest of the comparison report is the same as before, byte for
+    byte. Two report files from the same data now differ in the header, so
+    compare them below it; `report$text` in R and Python leaves it out.
+  - In Stata, `dw_compare, refsource()` names the file that a `.dta` copy
+    of the reference was made from, whose record the header reads.
+- **`refresh` says whether a report that exists is written again** (R,
+  Python and Stata; #615), in the same functions. The default is on, as
+  before, for a producer and for a reviewer. `refresh = FALSE` (Stata:
+  `norefresh`; in a run plan: `refresh: false`, beside `report: true`)
+  keeps the report and the files beside it, and says so.
 
 ### Fixed
 
@@ -163,6 +181,10 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   download check, and that R writes credentials to a fetch's record as
   passed. Both were out of date: v0.20.2 accepts such a file, and R
   redacts credentials as Python does.
+- **The summary report is the same in the three languages** (#615), below
+  the header and but for the date and the user. R wrote longer separator
+  rows, `NA` for a missing key and Windows line endings; Python wrote
+  `nan`, and years as `2020.0` in a column with a missing year.
 
 ## v0.20.2 (2026-12-29)
 

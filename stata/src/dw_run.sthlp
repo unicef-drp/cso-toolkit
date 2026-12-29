@@ -156,7 +156,8 @@ and, to compare the indicator's own output, {bf:reference} and {bf:by}.{p_end}
 {bf:by}{c )-}, with {bf:value_cols}, {bf:numeric_value_cols}, {bf:tol},
 {bf:label}, {bf:indicator_col} and {bf:report}; with {bf:report: true},
 also {bf:unit_col}, {bf:base_units}, {bf:base_units_pattern},
-{bf:group_col}, {bf:level_names} and {bf:max_lines}.{p_end}
+{bf:group_col}, {bf:level_names}, {bf:max_lines} and {bf:refresh}
+({bf:false} keeps a report that is there).{p_end}
 {phang}
   - {bf:selects: indicators}: the node's steps read
 {cmd:dw_run_indicators} and make only the codes asked for.{p_end}

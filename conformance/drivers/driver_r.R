@@ -1416,11 +1416,60 @@ cases <- list(
 		                base_units = c("AAA", "BBB", "CCC", "DDD"), group_col = "INDICATOR",
 		                level_names = c("countries", "aggregates"), verbose = FALSE)$report
 		bytes <- function(f) readBin(f, "raw", file.size(f))
-		got <- bytes(file.path(d, paste0(id, "_compare.md")))
+		# The file without its header: the same bytes for the same data.
+		got <- charToRaw(sub("(> [^\n]*\n)+\n", "", rawToChar(bytes(file.path(d, paste0(id, "_compare.md"))))))
 		n <- stats::setNames(r$counts$n, r$counts$rows)
 		out_json(list(identical = identical(got, bytes(fx("expected/compare_report.md"))), bytes = length(got),
 		              lines = length(r$text), changed = n[["changed"]], added = n[["added"]],
 		              removed = n[["removed"]]), id)
+	},
+
+	report_header = function(id) {
+		cs <- jsonlite::read_json(file.path(repo, "conformance", "cases", paste0(id, ".json")))
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE); dir.create(d)
+		old <- Sys.getenv("CSO_USER_ID", unset = NA)
+		on.exit({ if (is.na(old)) Sys.unsetenv("CSO_USER_ID") else Sys.setenv(CSO_USER_ID = old); plain() })
+		Sys.setenv(CSO_USER_ID = "Reviewer One")
+		mode <- function(m) { plain(); set_state(dw_mode = m) }
+		put <- function(f, text) writeBin(charToRaw(text), file.path(d, f))
+		record <- jsonlite::toJSON(cs$record, auto_unbox = TRUE)
+		put("deposit.csv", cs$deposit); put("deposit.csv.provenance.json", record)
+		put("changed.csv", paste0(cs$deposit, "z,3\n")); put("changed.csv.provenance.json", record)
+		put("bare.csv", cs$deposit)
+		put("summary.csv", cs$summary)
+		sum_rec <- cs$record; sum_rec$sha256 <- .dw_sha256_file(file.path(d, "summary.csv"))
+		put("summary.csv.provenance.json", jsonlite::toJSON(sum_rec, auto_unbox = TRUE))
+		lines <- function(f) readLines(file.path(d, f), encoding = "UTF-8", warn = FALSE)
+		head_of <- function(f) sub("(Reviewed by.*, )[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$", "\\1<time>",
+		                           grep("^> ", lines(f), value = TRUE))
+		cur <- data.frame(k = c("x", "y"), v = c(1, 3))
+		cmp <- function(ref, ...) invisible(dw_compare(cur, file.path(d, ref), by = "k", numeric_value_cols = "v", label = "c",
+			report = TRUE, write_report_to = d, verbose = FALSE, ...))
+		smry <- function(...) dw_generate_markdown_report(file.path(d, "summary.csv"), "REF_AREA", "TIME_PERIOD",
+			"INDICATOR", "OBS_VALUE", output_path = d, verbose = FALSE, ...)
+		out <- list()
+		mode("producer"); cmp("deposit.csv"); out$compare_producer <- I(head_of("c_compare.md"))
+		out$compare_below_title <- startsWith(lines("c_compare.md")[1], "# ") && identical(lines("c_compare.md")[2], "") &&
+			startsWith(lines("c_compare.md")[3], "> ") && identical(lines("c_compare.md")[5], "")
+		cmp("changed.csv"); out$compare_changed_file <- head_of("c_compare.md")[1]
+		cmp("bare.csv"); out$compare_no_record <- head_of("c_compare.md")[1]
+		mode("reviewer"); cmp("deposit.csv"); out$compare_reviewer <- I(head_of("c_compare.md"))
+		put("c_compare.md", "kept\n"); cmp("deposit.csv", refresh = FALSE)
+		out$compare_kept <- identical(lines("c_compare.md"), "kept")
+		cmp("deposit.csv"); out$compare_written_again <- startsWith(lines("c_compare.md")[1], "# ")
+		mode("producer"); smry(); out$summary_producer <- I(head_of("summary.md"))
+		mode("reviewer"); smry(); out$summary_reviewer <- I(head_of("summary.md"))
+		body <- sub("(> [^\n]*\n)+\n", "", rawToChar(readBin(file.path(d, "summary.md"), "raw", 1e6)))
+		body <- strsplit(sub("\n$", "", body), "\n", fixed = TRUE)[[1]]
+		out$summary_body <- I(body[!startsWith(body, "- **Date and Time**") & !startsWith(body, "- **User**")])
+		put("summary.md", "kept\n"); smry(refresh = FALSE)
+		out$summary_kept <- identical(lines("summary.md"), "kept")
+		dw_process_all_csv_files(d, "REF_AREA", "TIME_PERIOD", "INDICATOR", "OBS_VALUE", output_path = d,
+			refresh = FALSE, verbose = FALSE) |> suppressWarnings()
+		out$folder_kept <- identical(lines("summary.md"), "kept")
+		smry(); out$summary_written_again <- startsWith(lines("summary.md")[1], "# ")
+		out_json(out, id)
 	},
 
 	compare_bad_keys = function(id) {

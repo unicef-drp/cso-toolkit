@@ -51,6 +51,7 @@ f src/_dw_iso_ms.ado
 f src/_dw_json.ado
 f src/_dw_normpath.ado
 f src/_dw_preflight.ado
+f src/_dw_report_header.ado
 f src/_dw_review.ado
 f src/_dw_sha256.ado
 f src/_dw_shell.ado

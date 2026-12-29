@@ -198,6 +198,7 @@
       "group_col = NULL",
       "level_names = c(\"units\", \"aggregates\")",
       "max_lines = 1000L",
+      "refresh = TRUE",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -271,7 +272,8 @@
       "value_column",
       "output_path = NULL",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "refresh = TRUE"
     ],
     "dw_groupings": [
       "groupings = NULL",
@@ -327,6 +329,7 @@
       "group_col = NULL",
       "level_names = c(\"units\", \"aggregates\")",
       "max_lines = 1000L",
+      "refresh = TRUE",
       "verbose = NULL",
       "debug = NULL"
     ],
@@ -392,7 +395,8 @@
       "value_column",
       "output_path = NULL",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "refresh = TRUE"
     ],
     "dw_profile_create": [
       "repo_name",
@@ -751,7 +755,8 @@
       "base_units=None",
       "group_col=None",
       "level_names=('units', 'aggregates')",
-      "max_lines=1000"
+      "max_lines=1000",
+      "refresh=True"
     ],
     "dw_create_sector_script": [
       "sector_name",
@@ -812,7 +817,8 @@
       "year_column",
       "indicator_column",
       "value_column",
-      "output_path=None"
+      "output_path=None",
+      "refresh=True"
     ],
     "dw_groupings": [
       "groupings=None",
@@ -884,7 +890,8 @@
       "year_column",
       "indicator_column",
       "value_column",
-      "output_path=None"
+      "output_path=None",
+      "refresh=True"
     ],
     "dw_profile_create": [
       "repo_name",
@@ -1031,7 +1038,7 @@
     "dw_apply_time_window": "syntax , startyear(real) endyear(real) [countrycol(string) timecol(string) by(string) exemptions(string asis) exclusions(string asis)]",
     "dw_check_deposit": "syntax anything(name=paths id=\"paths\") , LOCALroot(string) RELdir(string) [ TEAMSroot(string) Zroot(string) NOSTOP FRAME(name) ]",
     "dw_collaboration": "syntax , [ ROOT(string) RELOAD REFRESH ]",
-    "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-5) REPort(string) LABel(string) DIAGnose NUMericvars(string) TOP(integer 5) UNITvar(string) BASEunits(string) GROUPvar(string) LEVELnames(string) MAXLines(integer 1000) ]",
+    "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-5) REPort(string) LABel(string) DIAGnose NUMericvars(string) TOP(integer 5) UNITvar(string) BASEunits(string) GROUPvar(string) LEVELnames(string) MAXLines(integer 1000) noREFResh REFSource(string) ]",
     "dw_create_sector_script": "syntax [anything(name=args)] [, BASEdir(string) PROFILEName(string) PROFILEFile(string) INPUTsubpath(string) OUTPUTsubpath(string) OVERwrite]",
     "dw_current_user": "syntax",
     "dw_default_unicef_allowlist": "syntax [, SET ]",
@@ -1039,7 +1046,7 @@
     "dw_download_raw": "syntax [anything(name=url id=\"address\" everything)] , [ TO(string) VINtage(string) OVERWRITE REPLACE ]",
     "dw_fetch_inputs": "syntax , LOCALroot(string) RELdir(string) [ PATtern(string asis) NOCOPY NOGITKEEP TEAMSroot(string) Zroot(string) FRAME(name) ]",
     "dw_generate_agg_footnote": "syntax , countrycoverage(real) totalcountries(real) popcoverage(real) [startyear(string) endyear(string) exemptions(string asis) exclusions(string asis)]",
-    "dw_generate_markdown_report": "syntax anything(name=csv id=\"CSV file\") , COUNTRY(string) YEAR(string) INDICATOR(string) VALUE(string) [OUTputpath(string)]",
+    "dw_generate_markdown_report": "syntax anything(name=csv id=\"CSV file\") , COUNTRY(string) YEAR(string) INDICATOR(string) VALUE(string) [OUTputpath(string) noREFResh]",
     "dw_groupings": "syntax [, groupings(string asis) ref(string) noderive]",
     "dw_is_canonical": "syntax [anything(name=p everything)]",
     "dw_isid": "syntax anything(name=keys) [, WHERE(string)]",
@@ -1049,7 +1056,7 @@
     "dw_mkdir": "syntax , parent(string) newfolders(string)",
     "dw_nestweight": "syntax anything(name=value) , by(string) [Weight(string) NEWweight(string) only(string asis)]",
     "dw_pop": "syntax [, YEAR(numlist integer) COUNTries(string) INDicator(string) FETCHkey(string) CACHEkey(string) ]",
-    "dw_process_all_csv_files": "syntax anything(name=folder id=\"folder\") , COUNTRY(string) YEAR(string) INDICATOR(string) VALUE(string) [OUTputpath(string)]",
+    "dw_process_all_csv_files": "syntax anything(name=folder id=\"folder\") , COUNTRY(string) YEAR(string) INDICATOR(string) VALUE(string) [OUTputpath(string) noREFResh]",
     "dw_profile_create": "syntax anything(name=repo id=\"repository name\") [, TItle(string) OUTputpath(string) noDWmode ZDRIVEcheck AUTHor(string) OVERWRITE REPLACE]",
     "dw_profile_diff": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-5) NUMericvars(string) TOP(integer 5) REPort(string) LABel(string) ]",
     "dw_profile_review": "syntax anything(name=path id=\"profile\") [, noREQUIREDwmode REQUIREZdrive]",

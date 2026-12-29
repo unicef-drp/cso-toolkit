@@ -133,7 +133,8 @@ in the folder \code{compare} beside the run log, under the output's own
 folder, with the rows that differ in CSV files beside it; \code{unit_col},
 \code{base_units} or \code{base_units_pattern}, \code{group_col}, \code{level_names} and
 \code{max_lines} are its settings, as in \code{\link[=dw_log_compare]{dw_log_compare()}}. Each run
-replaces those files, unless the profile's \code{dw_records_dir} gives each
+replaces those files; \verb{refresh: false} keeps a report that is there.
+Nothing is replaced when the profile's \code{dw_records_dir} gives each
 run a folder of its own (see \code{log_file}): the reports of a run are
 then kept in that folder, in \verb{compare/}.
 }

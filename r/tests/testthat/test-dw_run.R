@@ -958,6 +958,16 @@ test_that("report: true writes the detailed report beside the run log, under the
 	expect_equal(normalizePath(rec$report, winslash = "/"), normalizePath(md, winslash = "/"))
 	expect_match(res$messages, "report: ", all = FALSE, fixed = TRUE)
 
+	# refresh: false keeps the report that is there; without it each run writes it again (#615)
+	writeLines("kept", md)
+	writeLines(sub("report: true,", "report: true, refresh: false,", plan, fixed = TRUE), file.path(root, "run_plan.yml"))
+	res <- run(sector = "gn")
+	expect_identical(readLines(md), "kept")
+	expect_match(res$messages, "kept: `refresh` is FALSE", all = FALSE, fixed = TRUE)
+	writeLines(plan, file.path(root, "run_plan.yml"))
+	run(sector = "gn")
+	expect_true("# Comparison report: dw_gn.csv" %in% readLines(md))
+
 	# with a run log of one's own, the reports go beside it
 	res <- run(sector = "gn", log_file = "out/run.txt")
 	expect_true(file.exists(file.path(root, "out", "compare", "gn", "dw_gn.csv_compare.md")))
@@ -1008,6 +1018,8 @@ test_that("report: true writes the detailed report beside the run log, under the
 	bad("report: true, unit_col: REF_AREA, base_units_pattern: \"(\"", "`base_units_pattern` must be one regular expression")
 	bad("report: true, unit_col: REF_AREA, level_names: [a, a]", "`level_names` must be two different names")
 	bad("report: true, unit_col: REF_AREA, max_lines: 0", "gn: compare[1]: `max_lines` must be one whole number, 1 or more")
+	bad("report: true, refresh: sometimes", "gn: compare[1]: `refresh` must be true or false")
+	bad("refresh: false", "gn: compare[1]: has settings of the report (refresh) but no `report: true`")
 	bad("report: true, columns: [x]", "gn: compare[1]: unknown key \"columns\"")
 })
 

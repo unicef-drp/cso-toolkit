@@ -127,6 +127,49 @@ def _current_user() -> str:
     return _identity() or _login()
 
 
+def _report_header(path: Union[str, os.PathLike, None]) -> List[str]:
+    """The header of a Markdown report: who produced the data, who reviewed it (#615).
+
+    The producer comes from the record of the file the report is about, the
+    reviewer from the session. The lines go in a quote below the title, so
+    that they stay apart from the list that may follow, and so that a check
+    can take them out: the rest of the report is the same for the same data.
+    """
+    rec: Any = None
+    if path is not None:
+        try:
+            with open(f"{path}.provenance.json", encoding="utf-8") as f:
+                rec = json.load(f)
+        except (OSError, ValueError):
+            rec = None
+    rec = rec if isinstance(rec, dict) else {}
+
+    def text(d: Any, k: str) -> Optional[str]:
+        x = d.get(k) if isinstance(d, dict) else None
+        return x if isinstance(x, str) and x != "" else None
+
+    written_with = rec.get("written_with")
+    at = text(rec, "written_at")
+    t = _parse_iso(at)
+    language, version = text(written_with, "language"), text(written_with, "version")
+    kit = text(written_with, "toolkit")
+    who = [text(rec, "user"), at if t is None else _iso(t),
+           " ".join(x for x in (language, version) if x) if language else None,
+           f"cso-toolkit {kit}" if kit else None]
+    produced = ", ".join(x for x in who if x) or "not recorded"
+    sha = text(rec, "sha256")
+    if sha and any(who):
+        try:
+            if _sha256_file(str(path)).lower() != sha.lower():
+                produced += " (the file has changed since this record)"
+        except OSError:
+            pass
+    mode = _state._get("dw_mode") or None
+    return ([f"> - **Produced by:** {produced}"]
+            + ([f"> - **Reviewed by:** {_current_user()}, {_now_iso()}"] if mode == "reviewer" else [])
+            + [f"> - **Mode:** {mode or 'not set'}"])
+
+
 def dw_current_user() -> str:
     """The name the toolkit records for you.
 
