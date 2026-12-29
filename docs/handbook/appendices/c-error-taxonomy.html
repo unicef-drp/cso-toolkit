@@ -752,6 +752,30 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>If the change is intended, record it. Otherwise compare the two outputs with <code>dw_compare</code>.</td>
 </tr>
 <tr class="even">
+<td><code>PUBLISH_COPIES_DIFFER</code></td>
+<td>warning; stop for a reviewer</td>
+<td>The deposit and Z: hold different versions of the file to publish, or of its record.</td>
+<td>Find out which one is right. The producer saves the file again with <code>overwrite</code>, which writes both places.</td>
+</tr>
+<tr class="odd">
+<td><code>PUBLISH_FILE_MISSING</code></td>
+<td>warning; stop for a reviewer</td>
+<td>The file to publish is not in the deposit, or not on Z:.</td>
+<td>If it is not in the deposit, ask the producer to save it. If it is not on Z:, a reviewer’s run that reproduces the file can add it, or the producer saves it again.</td>
+</tr>
+<tr class="even">
+<td><code>PUBLISH_NOT_CHECKED</code></td>
+<td>warning; stop for a reviewer</td>
+<td>One of the two places could not be checked: the deposit or Z: cannot be reached, the file cannot be read, or the file has no place there.</td>
+<td>Connect the folder or the drive and call again.</td>
+</tr>
+<tr class="odd">
+<td><code>PUBLISH_RECORD_MISSING</code></td>
+<td>warning; stop for a reviewer</td>
+<td>The record beside the file to publish (<code>&lt;file&gt;.provenance.json</code>) is not in the deposit, or not on Z:.</td>
+<td>Ask the producer to save the file again: a file with no record is not published.</td>
+</tr>
+<tr class="even">
 <td><code>RECORD_NOT_READABLE</code></td>
 <td>stop</td>
 <td>The record that should be beside a file is missing, cannot be read, or is of another kind, so the file cannot be checked.</td>
