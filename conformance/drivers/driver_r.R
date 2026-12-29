@@ -2003,6 +2003,28 @@ cases <- list(
 		              n_missing = is.na(x$n), rows = nrow(x)), id)
 	},
 
+	use_na_spellings = function(id) {
+		plain()
+		x <- as.data.frame(dw_use(fx("na_spellings.csv")))
+		x <- x[order(x$id), ]
+		out_json(list(s_missing = is.na(x$s), s_kept = paste(x$s[!is.na(x$s)], collapse = " "),
+		              numeric = vapply(x[c("none", "null", "slash")], is.numeric, NA, USE.NAMES = FALSE),
+		              rows = nrow(x)), id)
+	},
+
+	use_excel_missing = function(id) {
+		plain()
+		read <- function(ext) {
+			x <- as.data.frame(dw_use(fx(paste0("excel_missing.", ext))))
+			x <- x[order(x$id), ]
+			list(s_missing = is.na(x$s), n_numeric = is.numeric(x$n), n_missing = is.na(x$n),
+			     none_numeric = is.numeric(x$none), none_missing = sum(is.na(x$none)),
+			     null_kept = paste(x$null[!is.na(x$null)], collapse = " "),
+			     d_missing = is.na(x$d), d_first = format(x$d[1], "%Y-%m-%d"))
+		}
+		out_json(list(xlsx = read("xlsx"), xlsm = read("xlsm")), id)
+	},
+
 	compare_fold_spaces = function(id) {
 		plain()
 		ref <- data.frame(k = LETTERS[1:7], v = c("x", "x", "", "", "", "", "x"))

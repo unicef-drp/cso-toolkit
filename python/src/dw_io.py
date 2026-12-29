@@ -77,7 +77,7 @@ _KINDS = ("wrk", "raw", "meta")
 
 #: Tabular formats — :func:`dw_use` coerces these to the requested ``as_``
 #: return type.
-_TABULAR = ("csv", "tsv", "txt", "xlsx", "dta", "parquet")
+_TABULAR = ("csv", "tsv", "txt", "xlsx", "xlsm", "dta", "parquet")
 
 
 def _utc_now_iso() -> str:
@@ -1243,6 +1243,13 @@ def dw_save(
         _write_json(x, tmp_path, **kwargs)
     elif fmt_dispatch in ("yml", "yaml"):
         _write_yaml(x, tmp_path, **kwargs)
+    elif fmt_dispatch == "xlsm":
+        Path(tmp_path).unlink(missing_ok=True)
+        raise ValueError(
+            f"[cso_toolkit.dw_save] A workbook with macros (.xlsm) is not written (path: {path}).\n"
+            "  Why: the writer would drop the macros, and the file would say it has them.\n"
+            "  Fix: save as .xlsx."
+        )
     else:
         Path(tmp_path).unlink(missing_ok=True)
         supported = "csv, tsv, txt, xlsx, pkl, dta, parquet, json, yml, yaml"
@@ -1387,34 +1394,71 @@ def _read_csv(path: str, sep: str, cols: Optional[Sequence[str]] = None,
               **kwargs: Any) -> pd.DataFrame:
     """CSV/TSV/TXT reader (pandas wrapper).
 
+    A blank cell, an empty quoted field and a cell that is exactly ``NA``
+    read as ``NaN``, and no other spelling does: pandas' own list, with
+    ``None``, ``NULL``, ``nan``, ``N/A`` and a dozen more, is turned off, as
+    R and Stata read those as text (#605).
+
     A cell of whitespace only, quoted or not (spaces, tabs, a no-break space
     or any other character of ``_WS_CHARS``), reads as ``NaN``, as a blank
     cell does, in every column (#320). pandas keeps it as text and then
     reads a number column holding one as text, so the file is read again
     with those strings as ``na_values``: the column gets the type it would
-    have had without them. Skipped when the caller passes ``na_values``,
-    ``keep_default_na``, ``na_filter``, ``dtype`` or ``converters``, or reads
-    in chunks.
+    have had without them. Skipped when the caller passes ``dtype`` or
+    ``converters``, or reads in chunks. A caller who passes ``na_values``,
+    ``keep_default_na`` or ``na_filter`` gets pandas' own rules.
     """
     usecols = list(cols) if cols else None
-    df = pd.read_csv(path, sep=sep, usecols=usecols, **kwargs)
-    own = ("na_values", "keep_default_na", "na_filter", "dtype", "converters")
-    if not isinstance(df, pd.DataFrame) or any(k in kwargs for k in own):
-        return df
-    blanks: set = set()
-    for c in df.columns:
-        col = df[c]
-        if col.dtype == object or pd.api.types.is_string_dtype(col):
-            blanks.update(v for v in pd.unique(col.dropna()) if _is_blank_str(v))
+
+    def read(**na: Any) -> Any:
+        return pd.read_csv(path, sep=sep, usecols=usecols, **na, **kwargs)
+
+    return _read_with_na(read, kwargs)
+
+
+# What a cell must hold to be missing, in a text file and in an Excel file
+# (#605). A cell of whitespace only is missing too: see _read_with_na.
+_NA_CELLS = ("", "NA")
+
+
+def _blank_strings(x: Any) -> set:
+    """The strings of whitespace only in a table, or in a dict of tables."""
+    out: set = set()
+    for df in x.values() if isinstance(x, dict) else [x]:
+        for i in range(df.shape[1]):
+            col = df.iloc[:, i]
+            if col.dtype == object or pd.api.types.is_string_dtype(col):
+                out.update(v for v in pd.unique(col.dropna()) if _is_blank_str(v))
+    return out
+
+
+def _read_with_na(read: Any, kwargs: Dict[str, Any]) -> Any:
+    """Call a pandas reader with the toolkit's rule for missing cells.
+
+    ``read`` takes the ``na_values`` and ``keep_default_na`` to pass on;
+    ``kwargs`` are the caller's own arguments, which win.
+    """
+    if any(k in kwargs for k in ("na_values", "keep_default_na", "na_filter")):
+        return read()
+    x = read(na_values=list(_NA_CELLS), keep_default_na=False)
+    if not isinstance(x, (pd.DataFrame, dict)) or any(k in kwargs for k in ("dtype", "converters")):
+        return x
+    blanks = _blank_strings(x)
     if not blanks:
-        return df
-    return pd.read_csv(path, sep=sep, usecols=usecols, na_values=sorted(blanks), **kwargs)
+        return x
+    return read(na_values=[*_NA_CELLS, *sorted(blanks)], keep_default_na=False)
 
 
 def _read_xlsx(path: str, sheet: Union[str, int] = 0,
                cols: Optional[Sequence[str]] = None, **kwargs: Any) -> pd.DataFrame:
-    """XLSX reader (pandas → openpyxl)."""
-    x = pd.read_excel(path, sheet_name=sheet, engine="openpyxl", **kwargs)
+    """XLSX and XLSM reader (pandas → openpyxl).
+
+    The rule for missing cells is the one of :func:`_read_csv` (#605).
+    """
+    def read(**na: Any) -> Any:
+        return pd.read_excel(path, sheet_name=sheet, engine="openpyxl", **na, **kwargs)
+
+    x = _read_with_na(read, kwargs)
     if cols is not None:
         keep = [c for c in cols if c in x.columns]
         x = x[keep]
@@ -1773,7 +1817,7 @@ def dw_use(
     sector, kind
         Forwarded to :func:`dw_resolve_path`.
     cols
-        Optional column subset (for ``.csv`` / ``.tsv`` / ``.xlsx`` /
+        Optional column subset (for ``.csv`` / ``.tsv`` / ``.xlsx`` / ``.xlsm`` /
         ``.parquet``).
     as_
         Return type for tabular formats.  Currently ``"dataframe"`` is
@@ -1795,12 +1839,17 @@ def dw_use(
         canonical source even when a staged copy exists.
     **kwargs
         Format-specific arguments passed through to the underlying reader.
-        For ``.csv``, ``.tsv`` and ``.txt`` that is ``pandas.read_csv``; a
-        blank cell and a cell of whitespace only (spaces, tabs, a no-break
-        space or any other Unicode space, quoted or not) read as ``NaN``, as
-        in R and Stata, and a number column with such a cell stays numeric
-        (#320). Passing ``na_values``, ``keep_default_na``, ``na_filter``,
-        ``dtype`` or ``converters`` leaves the whitespace cells to pandas.
+        For ``.csv``, ``.tsv`` and ``.txt`` that is ``pandas.read_csv``, and
+        for ``.xlsx`` and ``.xlsm`` ``pandas.read_excel``. In both, a blank
+        cell, a cell that is exactly ``NA`` and a cell of whitespace only
+        (spaces, tabs, a no-break space or any other Unicode space, quoted
+        or not) read as ``NaN``, as in R and Stata, and a number column with
+        such a cell stays numeric (#320). No other spelling is missing:
+        ``None``, ``NULL``, ``nan`` or ``N/A`` is text (#605). Passing
+        ``na_values``, ``keep_default_na`` or ``na_filter`` brings back
+        pandas' own rules; ``keep_default_na=True`` alone is its default
+        list. Passing ``dtype`` or ``converters`` leaves the whitespace
+        cells as text.
 
     Returns
     -------
@@ -1869,7 +1918,7 @@ def dw_use(
         x = _read_csv(resolved, sep="\t", cols=cols, **kwargs)
     elif fmt == "txt":
         x = _read_csv(resolved, sep="\t", cols=cols, **kwargs)
-    elif fmt == "xlsx":
+    elif fmt in ("xlsx", "xlsm"):
         x = _read_xlsx(resolved, cols=cols, **kwargs)
     elif fmt in ("pkl", "pickle"):
         x = _read_pickle(resolved, **kwargs)
@@ -1882,7 +1931,7 @@ def dw_use(
     elif fmt in ("yml", "yaml"):
         x = _read_yaml(resolved, **kwargs)
     else:
-        supported = "csv, tsv, txt, xlsx, pkl, dta, parquet, json, yml, yaml"
+        supported = "csv, tsv, txt, xlsx, xlsm, pkl, dta, parquet, json, yml, yaml"
         raise ValueError(
             f"[cso_toolkit.dw_use] Unsupported file extension {fmt!r} "
             f"(path: {resolved}).\n"

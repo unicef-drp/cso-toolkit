@@ -71,6 +71,8 @@
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | checked |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | checked |
 | `use_blank_text_cell` | json | dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing | checked | checked | checked |
+| `use_excel_missing` | json | dw_use reads a blank, NA and whitespace in an .xlsx or .xlsm as missing, and nothing else | checked | checked | checked |
+| `use_na_spellings` | json | dw_use reads None, NULL, N/A, nan and the like as text; only a cell that is exactly NA is missing | checked | checked | checked |
 | `use_region_release_url` | json | dw_use refuses the region release file's URL in every GitHub form, before the allowlist, and names dw_groupings with the commit; other files go on to the allowlist | checked | checked | checked |
 | `use_whitespace_cell` | json | dw_use reads a cell of whitespace only as missing, quoted or not, and a number column with one stays numeric | checked | checked | checked |
 | `vendor_check_target` | json | cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically | checked | checked | checked |
@@ -82,7 +84,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-79 cases: 226 language checks, 11 gaps, 0 divergences. A certificate records each check as a pass.
+81 cases: 232 language checks, 11 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

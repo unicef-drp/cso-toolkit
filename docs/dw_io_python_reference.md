@@ -43,6 +43,7 @@ are in [`dw_api_python_reference.md`](dw_api_python_reference.md).
 | `.csv` / `.tsv` / `.txt`    | `pandas.DataFrame.to_csv`           | `pandas.read_csv`               | Defaults: `na_rep=""`, `index=False`        |
 | `.csv.gz` / `.tsv.gz`       | `to_csv` into `gzip.GzipFile(mtime=0)` (same bytes every run) | `pandas.read_csv` (auto-detect) | Set `compress=True` to add `.gz` suffix     |
 | `.xlsx`                     | `openpyxl` (`pd.ExcelWriter`)       | `pd.read_excel(engine="openpyxl")` | DF, dict-of-DF, or `openpyxl.Workbook`     |
+| `.xlsm`                     | not written (the macros would be lost) | `pd.read_excel(engine="openpyxl")` | Read like `.xlsx`; the macros are ignored |
 | `.pkl` / `.pickle`          | `pickle.dump`                       | `pickle.load`                   | Python analogue of R's `.rds`               |
 | `.dta`                      | `pandas.DataFrame.to_stata`         | `pandas.read_stata`             | For Stata interchange                       |
 | `.parquet`                  | `pandas.DataFrame.to_parquet`       | `pandas.read_parquet`           | Requires `pyarrow`                          |

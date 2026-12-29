@@ -32,7 +32,9 @@ blank cell (`,,` or `,"",`) and a cell of whitespace only (spaces, tabs,
 a no-break space or any other Unicode space, quoted or not) read as
 `NA`, as in Python and Stata, and a number column with such a cell stays
 a number column (#320). Pass `na.strings` to choose the missing strings
-yourself: `na.strings = NULL` keeps a blank as `""`.}
+yourself: `na.strings = NULL` keeps a blank as `""`. In an `.xlsx` or
+`.xlsm` the rule is the same, and a cell that is exactly `NA` is missing
+too (#605); pass `na = ""` to keep it as text.}
 
 \item{name}{Character. File basename, resolved via [dw_resolve_path()].}
 
@@ -41,17 +43,17 @@ yourself: `na.strings = NULL` keeps a blank as `""`.}
 \item{kind}{Character. One of `"wrk"`, `"raw"`, `"meta"`. Default `"wrk"`.}
 
 \item{cols}{Character vector. Optional column subset (for `.csv`, `.tsv`,
-`.xlsx`, `.dta`, `.parquet`).}
+`.xlsx`, `.xlsm`, `.dta`, `.parquet`).}
 
 \item{cols_lenient}{Logical. Default `FALSE`. When `TRUE` and `cols` is a
 non-NULL character vector, dw_use introspects the file schema cheaply
-(parquet metadata, dta header, csv / tsv / xlsx zero-row read) and
+(parquet metadata, dta header, csv / tsv / xlsx / xlsm zero-row read) and
 intersects `cols` with the file's actual columns before the data read.
 Use this to replicate the `dplyr::any_of()` "only-if-present" intent
 without calling `any_of()` outside a tidyselect context (which errors
 fatally in tidyselect >= 1.2.0). When the intersection is empty, dw_use
 falls back to reading all columns and emits a warning. Supported
-formats: `csv`, `tsv`, `txt`, `xlsx`, `dta`, `parquet`.}
+formats: `csv`, `tsv`, `txt`, `xlsx`, `xlsm`, `dta`, `parquet`.}
 
 \item{as}{Character. Return type: `"tibble"` (default), `"data.frame"`,
 or `"data.table"`.}

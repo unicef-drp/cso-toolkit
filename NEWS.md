@@ -69,9 +69,34 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   sandbox. To download a file again there, delete the sandbox copy first.
 - In Stata, `dw_pop` without a cache stops with error 459 in a reviewer
   session and 198 in a producer session; before, with 601.
+- **`dw_use()` has one rule for a missing cell** (R, Python and Stata;
+  #605), in text files and now in Excel files: a blank cell, an empty
+  quoted field, a cell of whitespace only and a cell that is exactly `NA`
+  are missing. Nothing else is. What changes:
+
+  | Language | File | Before | Now |
+  |---|---|---|---|
+  | Python | text and Excel | `None`, `NULL`, `nan`, `N/A` and a dozen more read as missing | text; a column of numbers with such a cell is a column of text |
+  | Python | Excel | a cell of spaces read as text | missing |
+  | R and Stata | Excel | a cell `NA` read as text | missing |
+  | R and Stata | Excel | a no-break space read as text (Stata: any whitespace) | missing |
+
+  - **Migration, Python.** For the old list, pass `keep_default_na=True`;
+    for spellings of your own, `na_values=[...]`.
+  - **Migration, R.** To keep `NA` in an Excel file as text, for example as
+    Namibia's two-letter country code, pass `na = ""`. In a text file it was
+    already missing.
+  - In Excel files, a column of numbers or dates with an `NA` cell is now a
+    column of numbers or dates in R and Stata; it was text.
+  - R's `fread()` still reads `NaN` and Excel's error values, such as
+    `#N/A`, as a missing number when the rest of the column is numbers;
+    Python and Stata read that column as text.
 
 ### Added
 
+- **`dw_use()` reads `.xlsm`**, an Excel workbook with macros (R, Python and
+  Stata; #358), as it reads `.xlsx`. The macros are ignored. `dw_save()`
+  refuses the extension in R and Python, because the writer would drop them.
 - **Warnings a program can read** (R, Python and Stata; the first phase of
   #602). A finding with a code is shown when it happens, whatever `verbose`
   is, kept for the session, and returned by the new **`dw_warnings()`** as a

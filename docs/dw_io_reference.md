@@ -183,7 +183,7 @@ When `cols_lenient = TRUE`, `dw_use` introspects the file schema cheaply
 - **parquet** → `arrow::open_dataset(path)$schema$names`
 - **csv / tsv / txt** → `data.table::fread(path, nrows = 0)` header read
 - **dta** → `haven::read_dta(path, n_max = 0)` header read
-- **xlsx** → `readxl::read_xlsx(path, n_max = 0)` header read
+- **xlsx / xlsm** → `readxl::read_xlsx(path, n_max = 0)` header read
 
 If schema introspection fails (corrupt header etc.) it emits a warning and
 passes `cols` through unchanged.

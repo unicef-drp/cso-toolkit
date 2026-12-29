@@ -1,4 +1,4 @@
-*! version 1.5 25DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.6 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 *! v1.1: the Z: size check reads sizes with -checksum- (it called a
 *!       filesize() function Stata does not have, and stopped the read)
@@ -17,6 +17,10 @@
 *!       still becomes numeric. A CSV or TSV is read as UTF-8, as R and
 *!       Python read it; import delimited guessed, and read a UTF-8 file as
 *!       Latin-1 in some sessions (#320)
+*! v1.6: reads .xlsm (#358). In an .xlsx or .xlsm, a cell that is exactly NA
+*!       and a cell of whitespace only are missing, as in a CSV and as in R
+*!       and Python, and a column of numbers or dates with such a cell is
+*!       still one of numbers or dates (#605)
 
 * dw_use -- Stata sibling of the R / Python dw_use() helper.
 *
@@ -31,7 +35,7 @@
 *   .csv   -> import delimited
 *   .tsv   -> import delimited, delimiters(tab)
 *   .csv.gz / .tsv.gz -> decompressed with Java (Stata 17+), then as above
-*   .xlsx  -> import excel, firstrow
+*   .xlsx / .xlsm -> import excel, firstrow
 *
 * For each canonical read the helper also runs a non-blocking Z:
 * drive integrity check (size by default; Stata `datasignature` deep
@@ -355,31 +359,25 @@ program define   dw_use, rclass
         * stay as strings (no data loss).
         * A cell that is exactly NA is missing, as R's and Python's
         * readers read it (#410); Stata's missing string is "". So is a
-        * cell of whitespace only (#320). The class lists the Unicode
-        * White_Space characters, as R's .DW_WS_CLASS and Python's
-        * _WS_CHARS do, and as dw_compare trims them: tab to carriage
-        * return, space, next line, no-break space, ogham space mark, en
-        * quad to hair space, the line and paragraph separators, narrow
-        * no-break space, medium mathematical space, ideographic space.
-        * Both are cleared before the numeric pass, so a numeric column
-        * with such a cell still becomes numeric.
-        local ws "[\x{0009}-\x{000D}\x{0020}\x{0085}\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]"
+        * cell of whitespace only (#320). Both are cleared before the
+        * numeric pass, so a numeric column with such a cell still becomes
+        * numeric.
+        _dwu_clear_missing
         quietly describe, varlist
-        foreach v of varlist `r(varlist)' {
-            quietly replace `v' = "" if `v' == "NA" | ustrregexm(`v', "^`ws'+$")
-        }
         foreach v of varlist `r(varlist)' {
             capture quietly destring `v', replace
         }
     }
-    else if "`ext'" == "xlsx" {
+    else if inlist("`ext'", "xlsx", "xlsm") {
         quietly import excel `"`resolved'"', firstrow clear
+        _dwu_clear_missing
+        if "`r(cleared)'" != "" _dwu_excel_types `"`resolved'"' `r(cleared)'
     }
     else {
         noi di as error ///
             "{phang}[cso_toolkit.dw_use] Unsupported file extension .`ext' (path: `resolved').{p_end}"
         noi di as error ///
-            "{phang}  Supported on the Stata side: .dta, .csv, .tsv, .csv.gz, .tsv.gz, .xlsx. For .parquet / .rds route through R / Python and dw_save() to .dta.{p_end}"
+            "{phang}  Supported on the Stata side: .dta, .csv, .tsv, .csv.gz, .tsv.gz, .xlsx, .xlsm. For .parquet / .rds route through R / Python and dw_save() to .dta.{p_end}"
         error 198
     }
 
@@ -505,4 +503,118 @@ program define   dw_use, rclass
         noi di as txt `"{pstd}dw_use: read `n_rows' x `n_cols' from `resolved' (resolution=`resolution', z=`z_status').{p_end}"'
     }
 
+end
+
+* _dwu_clear_missing: a text cell that is exactly NA, or whitespace only,
+* becomes "", Stata's missing string. r(cleared) lists the variables that had
+* one. The class lists the Unicode White_Space characters, as R's
+* .DW_WS_CLASS and Python's _WS_CHARS do, and as dw_compare trims them: tab to
+* carriage return, space, next line, no-break space, ogham space mark, en quad
+* to hair space, the line and paragraph separators, narrow no-break space,
+* medium mathematical space, ideographic space.
+cap program drop _dwu_clear_missing
+program define   _dwu_clear_missing, rclass
+    local ws "[\x{0009}-\x{000D}\x{0020}\x{0085}\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]"
+    local cleared
+    quietly ds, has(type string)
+    foreach v in `r(varlist)' {
+        quietly count if `v' == "NA" | ustrregexm(`v', "^`ws'+$")
+        if r(N) == 0 continue
+        quietly replace `v' = "" if `v' == "NA" | ustrregexm(`v', "^`ws'+$")
+        local cleared `cleared' `v'
+    }
+    return local cleared `cleared'
+end
+
+* _dwu_excel_types <file> <varlist>: import excel reads a column of numbers or
+* dates as text when one cell is text. For the variables whose text cells were
+* just cleared, ask the workbook what the other cells are, and give a column
+* of numbers or dates its type back. A column that holds any text cell, a
+* code such as 01 included, stays text.
+* The workbook is opened as a temporary copy: Mata's xl() saves a book it
+* closes, even one it only read.
+cap program drop _dwu_excel_types
+program define   _dwu_excel_types
+    gettoken file vars : 0
+    quietly ds
+    local all `r(varlist)'
+    quietly import excel using `"`file'"', describe
+    local sheet `"`r(worksheet_1)'"'
+    local range "`r(range_1)'"
+    tempfile stub
+    local book "`stub'.xlsx"
+    quietly copy `"`file'"' "`book'"
+    foreach v of local vars {
+        local j : list posof "`v'" in all
+        tempvar num
+        quietly gen double `num' = .
+        local ok 0
+        local dates 0
+        capture mata: _dwu_excel_column(st_local("book"), st_local("sheet"), st_local("range"), `j', st_local("num"))
+        if _rc | "`ok'" != "1" continue
+        * A date comes as text such as 02jan2020 or 02jan2020 12:30:00.
+        quietly count if `v' != "" & !regexm(`v', "^[0-9][0-9][a-z][a-z][a-z][0-9][0-9][0-9][0-9]")
+        if r(N) == 0 {
+            quietly count if strpos(`v', ":")
+            if r(N) > 0 {
+                quietly replace `num' = cond(strpos(`v', ":"), clock(`v', "DMYhms"), cofd(date(`v', "DMY")))
+                format `num' %tc
+            }
+            else {
+                quietly replace `num' = date(`v', "DMY")
+                format `num' %td
+            }
+        }
+        else if "`dates'" == "1" {
+            * Or as Excel's short date, 1/2/2020. The number counts days from
+            * 30 December 1899; the text must name the same day, or the
+            * column stays text (a workbook may count from 1904).
+            quietly replace `num' = floor(`num') + td(30dec1899)
+            quietly count if `v' != "" & `num' != date(`v', "MDY") & `num' != date(`v', "DMY")
+            if r(N) > 0 continue
+            format `num' %td
+        }
+        else quietly compress `num'
+        local lbl : variable label `v'
+        order `num', after(`v')
+        drop `v'
+        rename `num' `v'
+        label variable `v' `"`lbl'"'
+    }
+    capture erase "`book'"
+end
+
+version 16
+mata:
+// Local ok is 1, and the variable num holds the numbers, when every cell of
+// column j that is not text cleared by the caller is a number or a date.
+// Local dates is 1 when they are all dates.
+void _dwu_excel_column(string scalar file, string scalar sheet, string scalar range,
+                       real scalar j, string scalar num)
+{
+    class xl scalar b
+    string scalar v, col
+    string colvector type, text
+    real scalar i, c, r
+    v = tokens(st_local("all"))[j]
+    text = st_sdata(., v)
+    if (!any(text :!= "")) return
+    // The first cell of the sheet's range, such as A1.
+    if (!regexm(range, "^([A-Z]+)([0-9]+):")) return
+    col = regexs(1)
+    r = strtoreal(regexs(2))
+    c = 0
+    for (i = 1; i <= strlen(col); i++) c = c * 26 + ascii(substr(col, i, 1)) - 64
+    b = xl()
+    b.load_book(file)
+    b.set_sheet(sheet)
+    b.set_mode("open")
+    type = b.get_cell_type((r + 1, r + st_nobs()), c + j - 1)
+    if (all((type :== "numeric") :| (strpos(type, "date") :> 0) :| (text :== ""))) {
+        st_local("dates", strofreal(all((strpos(type, "date") :> 0) :| (text :== ""))))
+        st_store(., num, b.get_number((r + 1, r + st_nobs()), c + j - 1))
+        st_local("ok", "1")
+    }
+    b.close_book()
+}
 end

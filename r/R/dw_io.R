@@ -1504,6 +1504,10 @@ dw_save <- function(x,
 		txt = .write_csv(x, tmp_path, sep = "\t", compress = compress,
 		                 dialect = dialect, ...),
 		xlsx = .write_xlsx(x, tmp_path, ...),
+		xlsm = stop(sprintf(
+			"[cso_toolkit.dw_save] A workbook with macros (.xlsm) is not written (path: %s).\n Why: the writer would drop the macros, and the file would say it has them.\n Fix: save as .xlsx.",
+			path
+		), call. = FALSE),
 		rds = saveRDS(x, file = tmp_path, ...),
 		rdata = .write_rdata(x, tmp_path, ...),
 		"rda" = .write_rdata(x, tmp_path, ...),
@@ -1861,16 +1865,16 @@ dw_save <- function(x,
 #' @param sector Character. Sector folder (e.g. `"ed"`, `"nt"`).
 #' @param kind Character. One of `"wrk"`, `"raw"`, `"meta"`. Default `"wrk"`.
 #' @param cols Character vector. Optional column subset (for `.csv`, `.tsv`,
-#' `.xlsx`, `.dta`, `.parquet`).
+#' `.xlsx`, `.xlsm`, `.dta`, `.parquet`).
 #' @param cols_lenient Logical. Default `FALSE`. When `TRUE` and `cols` is a
 #' non-NULL character vector, dw_use introspects the file schema cheaply
-#' (parquet metadata, dta header, csv / tsv / xlsx zero-row read) and
+#' (parquet metadata, dta header, csv / tsv / xlsx / xlsm zero-row read) and
 #' intersects `cols` with the file's actual columns before the data read.
 #' Use this to replicate the `dplyr::any_of()` "only-if-present" intent
 #' without calling `any_of()` outside a tidyselect context (which errors
 #' fatally in tidyselect >= 1.2.0). When the intersection is empty, dw_use
 #' falls back to reading all columns and emits a warning. Supported
-#' formats: `csv`, `tsv`, `txt`, `xlsx`, `dta`, `parquet`.
+#' formats: `csv`, `tsv`, `txt`, `xlsx`, `xlsm`, `dta`, `parquet`.
 #' @param as Character. Return type: `"tibble"` (default), `"data.frame"`,
 #' or `"data.table"`.
 #' @param fallback_canonical Logical. Default `TRUE`.
@@ -1903,7 +1907,9 @@ dw_save <- function(x,
 #' a no-break space or any other Unicode space, quoted or not) read as
 #' `NA`, as in Python and Stata, and a number column with such a cell stays
 #' a number column (#320). Pass `na.strings` to choose the missing strings
-#' yourself: `na.strings = NULL` keeps a blank as `""`.
+#' yourself: `na.strings = NULL` keeps a blank as `""`. In an `.xlsx` or
+#' `.xlsm` the rule is the same, and a cell that is exactly `NA` is missing
+#' too (#605); pass `na = ""` to keep it as text.
 #'
 #' @return The loaded object. Tabular formats are coerced to the requested
 #' `as` shape.
@@ -2012,7 +2018,8 @@ dw_use <- function(path = NULL,
 		csv = .read_csv(resolved, sep = ",", cols = cols, ...),
 		tsv = .read_csv(resolved, sep = "\t", cols = cols, ...),
 		txt = .read_csv(resolved, sep = "\t", cols = cols, ...),
-		xlsx = .read_xlsx(resolved, cols = cols, ...),
+		xlsx = ,
+		xlsm = .read_xlsx(resolved, cols = cols, ...),
 		rds = readRDS(resolved, ...),
 		rdata = .read_rdata(resolved, ...),
 		"rda" = .read_rdata(resolved, ...),
@@ -2030,12 +2037,12 @@ dw_use <- function(path = NULL,
 		yml = { .require("yaml"); yaml::read_yaml(resolved, ...) },
 		yaml = { .require("yaml"); yaml::read_yaml(resolved, ...) },
 		stop(sprintf(
-			"[cso_toolkit.dw_use] Unsupported file extension '%s' (path: %s).\n Supported extensions: csv, tsv, txt, xlsx, rds, RData, rda, dta, parquet, json, yml, yaml\n Fix: ensure the file has one of the supported extensions.",
+			"[cso_toolkit.dw_use] Unsupported file extension '%s' (path: %s).\n Supported extensions: csv, tsv, txt, xlsx, xlsm, rds, RData, rda, dta, parquet, json, yml, yaml\n Fix: ensure the file has one of the supported extensions.",
 			fmt, resolved
 		), call. = FALSE)
 	)
 
-	if (fmt %in% c("csv", "tsv", "txt", "xlsx", "dta", "parquet")) {
+	if (fmt %in% c("csv", "tsv", "txt", "xlsx", "xlsm", "dta", "parquet")) {
 		# Resolve the coercion once -- run .require() a single time, not once
 		# per sheet when read-all-sheets returns a list of frames.
 		.coerce_as <- switch(as,
@@ -2487,7 +2494,7 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #'   \item `parquet`: `arrow::open_dataset(path)$schema$names` (metadata-only; avoids loading the data payload)
 #'   \item `csv` / `tsv` / `txt`: `data.table::fread(path, nrows = 0)` header read
 #'   \item `dta`: `haven::read_dta(path, n_max = 0)` header read
-#'   \item `xlsx`: `readxl::read_xlsx(path, n_max = 0)` header read
+#'   \item `xlsx`, `xlsm`: `readxl::read_xlsx(path, n_max = 0)` header read
 #'   \item other: `NULL` (no introspection)
 #' }
 #'
@@ -2514,7 +2521,8 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 				.require("haven")
 				names(haven::read_dta(path, n_max = 0))
 			},
-			xlsx = {
+			xlsx = ,
+			xlsm = {
 				.require("readxl")
 				names(readxl::read_xlsx(path, n_max = 0))
 			},
@@ -2530,7 +2538,13 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 	)
 }
 
-#' XLSX reader (readxl::read_xlsx wrapper)
+#' XLSX and XLSM reader (readxl::read_xlsx wrapper)
+#'
+#' A blank cell, a cell that is exactly `NA` and a cell of whitespace only
+#' (`.DW_WS_CLASS`) read as `NA`, as in a CSV and as in Python and Stata, and a
+#' number column with such a cell stays a number column (#605). `readxl`
+#' trims spaces but not a no-break space, so a sheet with such a cell is read
+#' again with it named as missing. Skipped when the caller passes `na`.
 #'
 #' @param path Character. Input path.
 #' @param sheet Sheet name or index (default `1`), or `NULL` to read **all**
@@ -2544,8 +2558,16 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 #' @noRd
 .read_xlsx <- function(path, sheet = 1, cols = NULL, ...) {
 	.require("readxl")
+	own_na <- "na" %in% names(list(...))
 	read_one <- function(sh) {
-		x <- readxl::read_xlsx(path, sheet = sh, ...)
+		if (own_na) {
+			x <- readxl::read_xlsx(path, sheet = sh, ...)
+		} else {
+			x <- readxl::read_xlsx(path, sheet = sh, na = c("", "NA"), ...)
+			text <- unlist(lapply(x[vapply(x, is.character, logical(1))], unique), use.names = FALSE)
+			blank <- text[.dw_is_blank(text)]
+			if (length(blank)) x <- readxl::read_xlsx(path, sheet = sh, na = c("", "NA", unique(blank)), ...)
+		}
 		if (!is.null(cols)) x <- x[, intersect(names(x), cols), drop = FALSE]
 		x
 	}

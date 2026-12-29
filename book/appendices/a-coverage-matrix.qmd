@@ -168,6 +168,7 @@ Auto-dispatch by file extension is the heart of the IO contract: you call `dw_sa
 | Gzipped CSV/TSV | `.csv.gz`, `.tsv.gz` | Yes | Yes | Yes (needs Stata 17 or later) |
 | TSV / tab-delimited | `.tsv`, `.txt` | Yes | Yes | `.tsv` only |
 | Excel | `.xlsx` | Yes | Yes (needs `openpyxl`) | Read only (`dw_use`) |
+| Excel with macros | `.xlsm` | Read only | Read only (needs `openpyxl`) | Read only (`dw_use`) |
 | Stata | `.dta` | Yes | Yes | Yes (native) |
 | Parquet | `.parquet` | Yes | Yes (needs `pyarrow`) | Route via R/Python |
 | JSON | `.json` | Yes | Yes | n/a |

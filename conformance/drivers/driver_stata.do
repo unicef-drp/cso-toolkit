@@ -132,6 +132,60 @@ program define case_use_whitespace_cell
     _cert_json, id(`id') body(`"{"s_missing": [`sm'], "n_numeric": `num', "n_missing": [`nm'], "rows": `=_N'}"')
 end
 
+* missing() of a variable by row, as a JSON array's body; and its text cells.
+program define _cert_missing, rclass
+    args v
+    local out
+    local kept
+    forvalues i = 1/`=_N' {
+        local out "`out'`=cond(`i' > 1, ", ", "")'`=cond(missing(`v'[`i']), "true", "false")'"
+        capture confirm string variable `v'
+        if _rc == 0 {
+            if `v'[`i'] != "" local kept "`kept' `=`v'[`i']'"
+        }
+    }
+    return local kept = strtrim("`kept'")
+    return local missing "`out'"
+end
+
+* Only NA is missing: None, NULL, N/A, nan and the like are text (#605).
+program define case_use_na_spellings
+    local id use_na_spellings
+    dw_use, filename(na_spellings.csv) path("$CERT_FIX")
+    sort id
+    _cert_missing s
+    local sm "`r(missing)'"
+    local kept "`r(kept)'"
+    local num
+    foreach v in none null slash {
+        capture confirm numeric variable `v'
+        local num "`num'`=cond("`num'" == "", "", ", ")'`=cond(_rc == 0, "true", "false")'"
+    }
+    _cert_json, id(`id') body(`"{"s_missing": [`sm'], "s_kept": "`kept'", "numeric": [`num'], "rows": `=_N'}"')
+end
+
+* The same rule in an Excel file, .xlsx and .xlsm (#605, #358).
+program define case_use_excel_missing
+    local id use_excel_missing
+    foreach ext in xlsx xlsm {
+        dw_use, filename(excel_missing.`ext') path("$CERT_FIX")
+        sort id
+        foreach v in s n d {
+            _cert_missing `v'
+            local m_`v' "`r(missing)'"
+        }
+        foreach v in n none {
+            capture confirm numeric variable `v'
+            local num_`v' = cond(_rc == 0, "true", "false")
+        }
+        quietly count if missing(none)
+        local none_missing = r(N)
+        _cert_missing null
+        local b_`ext' `""s_missing": [`m_s'], "n_numeric": `num_n', "n_missing": [`m_n'], "none_numeric": `num_none', "none_missing": `none_missing', "null_kept": "`r(kept)'", "d_missing": [`m_d'], "d_first": "`=string(d[1], "%tdCCYY-NN-DD")'""'
+    }
+    _cert_json, id(`id') body(`"{"xlsx": {`b_xlsx'}, "xlsm": {`b_xlsm'}}"')
+end
+
 * The fold, one key at a time: dw_compare returns counts, not the changed
 * keys, so each key is compared on its own (#320).
 program define case_compare_fold_spaces

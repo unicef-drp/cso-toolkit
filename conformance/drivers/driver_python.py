@@ -768,6 +768,30 @@ def use_whitespace_cell(cid: str) -> None:
               "n_missing": [bool(v) for v in x["n"].isna()], "rows": len(x)}, cid)
 
 
+def use_na_spellings(cid: str) -> None:
+    plain()
+    x = m.dw_use(fx("na_spellings.csv")).sort_values("id")
+    out_json({"s_missing": [bool(v) for v in x["s"].isna()], "s_kept": " ".join(x["s"].dropna()),
+              "numeric": [bool(pd.api.types.is_numeric_dtype(x[c])) for c in ("none", "null", "slash")],
+              "rows": len(x)}, cid)
+
+
+def use_excel_missing(cid: str) -> None:
+    plain()
+    out = {}
+    for ext in ("xlsx", "xlsm"):
+        x = m.dw_use(fx(f"excel_missing.{ext}")).sort_values("id")
+        out[ext] = {"s_missing": [bool(v) for v in x["s"].isna()],
+                    "n_numeric": bool(pd.api.types.is_numeric_dtype(x["n"])),
+                    "n_missing": [bool(v) for v in x["n"].isna()],
+                    "none_numeric": bool(pd.api.types.is_numeric_dtype(x["none"])),
+                    "none_missing": int(x["none"].isna().sum()),
+                    "null_kept": " ".join(x["null"].dropna()),
+                    "d_missing": [bool(v) for v in x["d"].isna()],
+                    "d_first": x["d"].iloc[0].strftime("%Y-%m-%d")}
+    out_json(out, cid)
+
+
 def compare_fold_spaces(cid: str) -> None:
     plain()
     ref = pd.DataFrame({"k": list("ABCDEFG"), "v": ["x", "x", "", "", "", "", "x"]})
@@ -2491,6 +2515,8 @@ CASES = {
     "save_line_endings": save_line_endings,
     "use_blank_text_cell": use_blank_text_cell,
     "use_whitespace_cell": use_whitespace_cell,
+    "use_na_spellings": use_na_spellings,
+    "use_excel_missing": use_excel_missing,
     "compare_fold_spaces": compare_fold_spaces,
     "compare_ref_unreadable": compare_ref_unreadable,
     "review_file": review_file,
