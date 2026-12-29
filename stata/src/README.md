@@ -111,7 +111,8 @@ the same behaviour, checked by the parity certificate:
   [`_dw_review.ado`](_dw_review.ado) is `dw_save`'s check of a reviewer's
   file against the deposit, with the review file
   `<dw_records_dir>/<folder>/review.yml` (R's `dw_review.R`, Python's
-  `dw_review.py`).
+  `dw_review.py`), and [`_dw_z_check.ado`](_dw_z_check.ado) looks for a
+  reproduced file on Z: and adds it there when it is missing.
 
 ### Inputs in the deposit, and reviewer staging (Unreleased)
 

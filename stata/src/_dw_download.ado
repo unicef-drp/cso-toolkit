@@ -148,7 +148,7 @@ end
 cap program drop _dwdl_body
 program define _dwdl_body, rclass
     version 16
-    syntax [anything(name=url everything)] , [ TO(string) VINtage(string) OVERWRITE ]
+    syntax [anything(name=url everything)] , [ TO(string) VINtage(string) OVERWRITE FILLZ(string) ]
     local url `url'
     local fn "dw_download_raw"
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
@@ -451,12 +451,24 @@ program define _dwdl_body, rclass
             local same_as_deposit = (lower("`r(sha256)'") == "`sha'")
         }
     }
+    * A reviewer's download that gives the deposit's file again also looks at
+    * the file's place on Z:.
+    local z_status ""
+    local z_by ""
+    if "$dw_mode" == "reviewer" & "`same_as_deposit'" == "1" {
+        if "`fillz'" == "" local fillz "reproduced"
+        _dw_z_check check `"`dest'"', fn(`fn') review(same) sha(`sha') fill(`fillz')
+        local z_status "`r(status)'"
+        local z_by `"`r(filled_by)'"'
+    }
     return local file `"`rel'"'
     return local status "`status'"
     return scalar bytes = `bytes'
     return local sha256 "`sha'"
     return local last_modified `"`jlm'"'
     return local same_as_deposit "`same_as_deposit'"
+    return local z "`z_status'"
+    return local z_filled_by `"`z_by'"'
     return local path `"`dest'"'
     return local warning `"`warning'"'
 end

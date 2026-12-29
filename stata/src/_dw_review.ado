@@ -1,4 +1,4 @@
-*! version 1.0 26DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.1 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
 
 * _dw_review -- what a reviewer's dw_save says about the deposit.
@@ -42,7 +42,8 @@
 * stays while its file is in the sandbox.
 *
 *   _dw_review , path(<file written>) rows(<#>) [isid(<names>) sha(<hex>)
-*                user(<name>) fmt(dta|csv|tsv|csv.gz|tsv.gz)]
+*                user(<name>) fmt(dta|csv|tsv|csv.gz|tsv.gz)
+*                fill(reproduced|all|none)]
 *
 * A .dta file holds the time it was written, so two saves of the same data
 * never have the same bytes: its rows are compared, as a .csv's and .tsv's
@@ -50,17 +51,22 @@
 * file without a record that is hashed; $dw_review_compare_max (bytes,
 * default 200 MiB) the largest file whose rows are compared.
 *
+* A file that is the same as the deposit's, or has the same rows, is also
+* looked for on Z:, and added there when it is missing (_dw_z_check). Its
+* entry then says what Z: has (z: status and filled_by).
+*
 * Never stops: dw_save calls it under -capture-, with the file written.
 *
 * Returns r(status) (empty when there was nothing to check against),
 * r(producer), r(reviewer), r(file) (the review file, when one was
-* written) and, when the rows were compared, r(added), r(removed),
+* written), r(z) and r(z_filled_by) and, when the rows were compared, r(added), r(removed),
 * r(changed), r(cols_added) and r(cols_removed).
 
 cap program drop _dw_review
 program define _dw_review, rclass
     version 16
-    syntax , PATH(string) ROWS(integer) [ ISID(string) SHA(string) USER(string) FMT(string) ]
+    syntax , PATH(string) ROWS(integer) [ ISID(string) SHA(string) USER(string) FMT(string) FILL(string) ]
+    if "`fill'" == "" local fill "reproduced"
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
 
     *----------------------------------------------------------
@@ -307,7 +313,18 @@ program define _dw_review, rclass
     }
 
     *----------------------------------------------------------
-    * 6. The review file, for the working data, when the profile names
+    * 6. The copy on Z:, of a file that is reproduced
+    *----------------------------------------------------------
+    local z_status "not checked"
+    local z_by ""
+    if inlist("`status'", "same", "same rows") {
+        _dw_z_check check `"`path'"', fn(dw_save) review(`status') sha(`sha') fill(`fill')
+        local z_status "`r(status)'"
+        local z_by `"`r(filled_by)'"'
+    }
+
+    *----------------------------------------------------------
+    * 7. The review file, for the working data, when the profile names
     *    the folder for records
     *----------------------------------------------------------
     local rfile ""
@@ -346,6 +363,8 @@ program define _dw_review, rclass
     return local producer `"`producer'"'
     return local reviewer `"`user'"'
     return local file `"`rfile'"'
+    return local z "`z_status'"
+    return local z_filled_by `"`z_by'"'
     if `hasrows' {
         return scalar added = `added'
         return scalar removed = `removed'
@@ -458,7 +477,7 @@ void _dw_review_write()
             t = substr(ln, 3, .)
             key = ""
             if (substr(t, strlen(t), 1) == ":") key = _dw_review_unq(substr(t, 1, strlen(t) - 1))
-            if (key != "") asarray(A, key, J(1, 12, ""))
+            if (key != "") asarray(A, key, J(1, 14, ""))
             continue
         }
         if (key == "") continue
@@ -483,6 +502,10 @@ void _dw_review_write()
         else if (ustrregexm(t, "^columns: \{added: ([0-9]+), removed: ([0-9]+)\}")) {
             e[11] = ustrregexs(1)
             e[12] = ustrregexs(2)
+        }
+        else if (ustrregexm(t, "^z: \{status: (.*), filled_by: (.*)\}")) {
+            e[13] = _dw_review_unq(ustrregexs(1))
+            e[14] = _dw_review_unq(ustrregexs(2))
         }
         asarray(A, key, e)
     }
@@ -509,7 +532,7 @@ void _dw_review_write()
     }
 
     /* This check. */
-    e = J(1, 12, "")
+    e = J(1, 14, "")
     e[1] = st_local("status")
     e[2] = st_local("producer")
     e[3] = st_local("user")
@@ -526,6 +549,8 @@ void _dw_review_write()
             e[12] = st_local("cremoved")
         }
     }
+    e[13] = st_local("z_status")
+    e[14] = st_local("z_by")
     asarray(A, st_local("key"), e)
     keys = sort(asarray_keys(A), 1)
 
@@ -595,6 +620,7 @@ void _dw_review_write()
         if (e[11] != "" & e[12] != "") {
             out = out \ "    columns: {added: " + e[11] + ", removed: " + e[12] + "}"
         }
+        if (e[13] != "") out = out \ "    z: {status: " + _dw_review_q(e[13]) + ", filled_by: " + _dw_review_q(e[14]) + "}"
     }
     out = out \ _dw_review_list("not_rerun", nr)
 

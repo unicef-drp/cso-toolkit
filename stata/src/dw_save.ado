@@ -140,8 +140,11 @@ program define   dw_save, rclass
           TAKEover                           ///
           OVERwrite                          ///
           FORCE                              ///
-          noREView ]
+          noREView                           ///
+          FILLZ(string) ]
     _dw_mode, fn(dw_save) notpublisher("saves no data")
+    _dw_z_check setting, fn(dw_save) value(`"`fillz'"')
+    local fillz "`r(fill)'"
     local ow_yes = ("`overwrite'" == "overwrite")
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
 
@@ -698,10 +701,12 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     local review_status ""
     local review_file ""
+    local review_z ""
+    local review_z_by ""
     if "$dw_mode" == "reviewer" & !`is_canon' & "`review'" != "noreview" {
         local shaopt ""
         if "`nosidecar'" == "" & "`sha'" != "" local shaopt "sha(`sha')"
-        capture noisily _dw_review, path(`"`ospath'"') rows(`n_rows') isid(`isid_vars') user(`"`me'"') fmt(`fmt') `shaopt'
+        capture noisily _dw_review, path(`"`ospath'"') rows(`n_rows') isid(`isid_vars') user(`"`me'"') fmt(`fmt') fill(`fillz') `shaopt'
         if _rc {
             local rc = _rc
             _dw_warn REVIEW_CHECK_FAILED, fn(dw_save) path(`"`fullpath'"') ///
@@ -712,6 +717,8 @@ program define   dw_save, rclass
         else {
             local review_status "`r(status)'"
             local review_file `"`r(file)'"'
+            local review_z "`r(z)'"
+            local review_z_by `"`r(z_filled_by)'"'
         }
     }
 
@@ -727,6 +734,8 @@ program define   dw_save, rclass
     return local datasignature `"`datasig'"'
     return local review        "`review_status'"
     return local review_file   `"`review_file'"'
+    return local z             "`review_z'"
+    return local z_filled_by   `"`review_z_by'"'
     quietly dw_warnings, from(`n_before')
     return add
 end

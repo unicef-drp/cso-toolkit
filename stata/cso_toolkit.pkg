@@ -67,6 +67,7 @@ f src/_dw_url_freeze.ado
 f src/_dw_utc.ado
 f src/_dw_warn.ado
 f src/_dw_written_with.ado
+f src/_dw_z_check.ado
 f src/create_dw_sector_script.ado
 f src/create_dw_sector_script.sthlp
 f src/create_official_stats_project.ado
