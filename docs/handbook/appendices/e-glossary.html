@@ -485,7 +485,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="cache-key" class="level2" data-number="E.3">
 <h2 data-number="E.3" class="anchored" data-anchor-id="cache-key"><span class="header-section-number">E.3</span> Cache key</h2>
-<p>The short snake_case name under which <code>dw_api_fetch()</code> stores a response, chosen to encode what makes it distinct; it becomes the file name <code>&lt;cache_key&gt;.&lt;ext&gt;</code> in the frozen cache, so a reviewer can find the exact response a producer fetched. See <a href="../chapters/32-external-api.html">The external-API contract</a>.</p>
+<p>The short snake_case name under which <code>dw_api_fetch()</code> stores a response, chosen to encode what makes it distinct; it becomes the file name <code>&lt;fetch_key&gt;.&lt;ext&gt;</code> in the frozen cache, so a reviewer can find the exact response a producer fetched. See <a href="../chapters/32-external-api.html">The external-API contract</a>.</p>
 </section>
 <section id="canonical-deposit" class="level2" data-number="E.4">
 <h2 data-number="E.4" class="anchored" data-anchor-id="canonical-deposit"><span class="header-section-number">E.4</span> Canonical deposit</h2>
@@ -549,7 +549,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="frozen-cache" class="level2" data-number="E.19">
 <h2 data-number="E.19" class="anchored" data-anchor-id="frozen-cache"><span class="header-section-number">E.19</span> Frozen cache</h2>
-<p>The store of upstream API responses, <code>&lt;rawdata&gt;/_apis/&lt;api&gt;/&lt;cache_key&gt;.&lt;ext&gt;</code> with a sidecar each, that a reviewer re-runs against without the network; a missing response stops a reviewer’s call. “Frozen” means the response does not change under the reviewer, so a published figure can be reproduced later. See <a href="../chapters/32-external-api.html">The external-API contract</a>.</p>
+<p>The store of upstream API responses, <code>&lt;rawdata&gt;/_apis/&lt;api&gt;/&lt;fetch_key&gt;.&lt;ext&gt;</code> with a sidecar each, that a reviewer re-runs against without the network; a missing response stops a reviewer’s call. “Frozen” means the response does not change under the reviewer, so a published figure can be reproduced later. See <a href="../chapters/32-external-api.html">The external-API contract</a>.</p>
 </section>
 <section id="https-url-freeze" class="level2" data-number="E.20">
 <h2 data-number="E.20" class="anchored" data-anchor-id="https-url-freeze"><span class="header-section-number">E.20</span> HTTPS-URL freeze</h2>
