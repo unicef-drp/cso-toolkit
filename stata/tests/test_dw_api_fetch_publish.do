@@ -85,7 +85,7 @@ _run "`lf'" dw_api_fetch wb, fetchkey(pop) overwrite
 assert r(rc) == 459
 _log_has "`lf'" "Reason: overwrite requested; the cache at"
 assert r(found) == "1"
-* ERR-03. dw_api_fetch: cachekey() and refresh stop with 198 and give the new name
+* ERR-01b. dw_api_fetch: cachekey() and refresh stop with 198 and give the new name
 _run "`lf'" dw_api_fetch wb, cachekey(pop)
 assert r(rc) == 198
 _log_has "`lf'" "[cso_toolkit.dw_api_fetch] The option cachekey() was renamed fetchkey() in v0.21.0."

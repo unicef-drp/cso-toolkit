@@ -194,7 +194,7 @@ capture confirm file "`T'/raw/src/2024/population.csv.gz.part"
 assert _rc != 0
 
 *------------------------------------------------------------------
-* DET-03. replace replaces it in every place: status replaced, and the record keeps the checksum of the file it replaced
+* DET-03. overwrite replaces it in every place: status replaced, and the record keeps the checksum of the file it replaced
 *------------------------------------------------------------------
 dw_download_raw "`site'/population_corrected.csv.gz", to("src/2024/population.csv.gz") vintage(2024) overwrite
 assert "`r(status)'" == "replaced" & "`r(sha256)'" == "`sha_b'" & r(bytes) == 105
@@ -382,7 +382,7 @@ capture confirm file "`Z'/raw/src/hand/population.csv.gz"
 assert _rc != 0
 
 *------------------------------------------------------------------
-* ERR-15. overwrite in a reviewer session stops (459); replace stops (198) and names overwrite
+* ERR-10b. overwrite in a reviewer session stops (459); replace stops (198) and names overwrite
 *------------------------------------------------------------------
 _run "`lf'" dw_download_raw "`site'/population.csv.gz", to("src/reviewer/population.csv.gz") overwrite
 assert r(rc) == 459

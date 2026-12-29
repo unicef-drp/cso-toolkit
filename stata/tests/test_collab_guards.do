@@ -311,7 +311,7 @@ assert "`r(found)'" == "1"
 _log_has "`root'/bad.log" "Fix: correct the value"
 assert "`r(found)'" == "1"
 
-* ERR-05. The option refresh stops and names reload.
+* ERR-03b. The option refresh stops and names reload.
 _logged "`root'/old.log" dw_collaboration, refresh
 assert r(rc) == 198
 _log_has "`root'/old.log" "The option refresh was renamed reload in v0.21.0."
