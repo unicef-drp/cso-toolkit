@@ -241,7 +241,7 @@ def run_drivers(repo: Path, cases: list, out: Path, langs: list) -> dict:
             flag = "/e" if os.name == "nt" else "-b"
             # The user the R and Python drivers set per case (USERNAME, USER):
             # Stata reads its environment once, at startup, so it is set here.
-            senv = dict(env, USERNAME="certify", USER="certify")
+            senv = dict(env, USERNAME="certify", USER="certify", STATATMP=stata_tmp(out))
             rc = run([st, flag, "do", str(do)], d, senv, out / "stata.console.log", quiet=True)
             if (d / "_run.log").exists():
                 shutil.copyfile(d / "_run.log", out / "stata.log")
@@ -318,6 +318,18 @@ def lint_suites(repo: Path) -> list:
     return errs
 
 
+def stata_tmp(out: Path) -> str:
+    """This run's own folder for Stata's temporary files (STATATMP).
+
+    Stata names a -tempfile- after its process number, and a session that is
+    stopped leaves its files behind. In the user's shared Temp folder a later
+    Stata with the same number then stops with r(602), file already exists.
+    """
+    d = out / "st"
+    d.mkdir(parents=True, exist_ok=True)
+    return str(d)
+
+
 def suite_env(stata: str) -> dict:
     """The suites' environment. STATA_EXE: a suite that starts a child Stata
     uses this one; CERT_SUITE: a skip for want of Stata is then a failure
@@ -329,6 +341,7 @@ def run_suites(repo: Path, out: Path, stata: str, env: dict) -> None:
     """Run every suite in its own batch Stata; each leaves <out>/stata_suites/<name>.result."""
     d = out / "stata_suites"
     d.mkdir(parents=True, exist_ok=True)
+    env = dict(env, STATATMP=stata_tmp(out))
     flag = "/e" if os.name == "nt" else "-b"
     for suite in stata_suites(repo):
         result = d / f"{suite.stem}.result"
