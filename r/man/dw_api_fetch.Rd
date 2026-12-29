@@ -2,7 +2,7 @@
 % Please edit documentation in R/dw_api.R
 \name{dw_api_fetch}
 \alias{dw_api_fetch}
-\title{Fetch from an external API, mode-aware, with deposit cache}
+\title{Fetch from an external API once, and read the frozen copy from then on}
 \usage{
 dw_api_fetch(
   api,
@@ -10,6 +10,7 @@ dw_api_fetch(
   ...,
   overwrite = FALSE,
   ext = NULL,
+  ignore_args = NULL,
   metadata = NULL,
   takeover = FALSE,
   verbose = NULL,
@@ -18,13 +19,14 @@ dw_api_fetch(
 }
 \arguments{
 \item{api}{Character. API identifier. One of `"uis"`, `"sdmx"`,
-`"sdmx_codelist"`, `"wb"`, `"wb_indicators"`, `"ilo"`, `"unsd_sdg"`,
-`"github_raw"`, `"http"`, `"json_get"`, `"csv"`. See file header for details.}
+`"sdmx_codelist"`, `"wb"`, `"ilo"`, `"unsd_sdg"`, `"github_raw"`,
+`"http"`, `"json_get"`, `"csv"`. See file header for details.
+`"wb_indicators"` was removed in v0.21.0 and stops with a message.}
 
 \item{fetch_key}{Character. Short snake_case identifier used as the
-cache filename basename.}
+file's basename. One key stands for one request.}
 
-\item{...}{API-specific arguments — see the per-API helpers
+\item{...}{API-specific arguments - see the per-API helpers
 (`.api_fetch_uis`, `.api_fetch_sdmx`, etc.). Each must be named. Only
 `api` and `fetch_key` are read by position: `overwrite`, `ext`,
 `metadata`, `takeover`, `verbose` and `debug` come after `...`, so R
@@ -35,22 +37,28 @@ it: `ref = "<sha>"` was read as `refresh` (now `overwrite`), never reached the
 `cache_key` and `refresh`, the names of `fetch_key` and `overwrite`
 before v0.21.0, stop with a message.}
 
-\item{overwrite}{Logical. If `TRUE`, hit the API even when a cache exists
-and replace that cache (producer only). Default `FALSE`: an existing
-cache is read and never replaced.}
+\item{overwrite}{Logical. If `TRUE`, call the API even when a copy exists
+and replace that copy (producer only). Default `FALSE`: an existing
+copy is read and never replaced.}
 
-\item{ext}{Character. Cache file extension. Default `NULL` (= per-API
-default via `.dw_api_default_ext`).}
+\item{ext}{Character. File extension of the copy. Default `NULL`: the
+source's own format (see Formats). `"rds"` is refused.}
 
-\item{metadata}{Named list merged into the cache's
+\item{ignore_args}{Character. Names of request arguments to leave out of
+the comparison with the record, for a value that changes from run to run,
+such as `ignore_args = "end_date"`. A default the fetcher works out from
+today's date never needs this.}
+
+\item{metadata}{Named list merged into the copy's
 `.provenance.json` sidecar. A key the toolkit sets itself (`api`,
 `fetch_key`, `cache_key`, `fetched_at`, `elapsed_secs`, `refresh_flag`, `fetch_args`,
-`previous_fetch`) keeps the toolkit's value, with a warning.}
+`request`, `request_sha256`, `previous_fetch`, `converted_from`,
+`converted_at`) keeps the toolkit's value, with a warning.}
 
 \item{takeover}{Logical. Multi-producer projects only: forwarded to
-[dw_save()] to replace a cache that was changed outside `dw_save()` or
+[dw_save()] to replace a copy that was changed outside `dw_save()` or
 fetched by another user after this session started. Default `FALSE`.
-In a multi-producer project a cache fetched by another user is only
+In a multi-producer project a copy fetched by another user is only
 ever replaced through `overwrite = TRUE`; the new provenance keeps the
 previous fetch (`metadata$previous_fetch`: sha256, user, fetched_at).}
 
@@ -63,40 +71,73 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
 }
 \value{
-The fetched (or cached) object, typed per the API's shape
-  (tibble / data frame / list).
+The content of the frozen copy: a tibble for a table, a string for
+  `http`, the parsed object for JSON, and one element per line for any
+  other `github_raw` file.
 }
 \description{
-Behaviour by session mode:
-\itemize{
-  \item **Producer**, cache present, `overwrite = FALSE` — reads the cache.
-  \item **Producer**, `overwrite = TRUE` OR cache missing — hits the live
-        API, writes the cache via [dw_save()] (which mirrors to Z: when
-        mapped and emits a `.provenance.json` sidecar), and returns the
-        result.
-  \item **Reviewer** — reads the cache from the canonical deposit; if
-        missing, stops via `.dw_require_no_api()` (the reviewer-mode envelope).
-        `overwrite = TRUE` stops too: only a producer replaces a cache.
-}
+An API returns today's data. `dw_api_fetch()` keeps the answer a result was
+made from: a **frozen fetch**, a dated file in the deposit with a record of
+the request, who made it, when, and the file's SHA-256. It never expires.
 }
 \details{
-Cache layout: `teamsRawData/_apis/<api>/<fetch_key>.<ext>` with a
-sibling `.provenance.json` recording endpoint, params, `fetched_at`,
-user, mode, and sha256.
+What the call may do follows from the session's mode:
+\itemize{
+  \item **A copy exists**: it is read, in any mode.
+  \item **No copy, producer**: the API is called, the answer is frozen with
+        [dw_save()], and the frozen copy is read back and returned, so the
+        first run and every later run compute from the same object.
+  \item **No copy, reviewer**: stops. A live call needs `dw_mode` to be
+        `producer` and `dw_apis_allowed` to be `TRUE`.
+  \item **`overwrite = TRUE`**: a producer calls the API and replaces the
+        copy; a reviewer's session stops.
 }
+}
+\section{What is checked on every read}{
+
+\itemize{
+  \item The copy must be the file its record describes. When the SHA-256
+        differs the call stops with the code `FETCH_COPY_CHANGED`.
+  \item The copy must answer this request. The arguments of the call are
+        compared with the request in the record, and when they differ the
+        call stops with `FETCH_REQUEST_DIFFERS` and names them. Give a new
+        request a new `fetch_key`. A call without request arguments has
+        nothing to compare and reads the copy. Credentials are never
+        recorded, so they are never compared.
+  \item A copy with no record is read, with the warning `FETCH_NO_RECORD`.
+}
+See [dw_warnings()] for the codes.
+}
+
+\section{Formats}{
+
+A copy is in a format R, Python and Stata share. A table is a `.csv` (or
+`.tsv`, for a `github_raw` file that is one). `json_get` keeps the JSON text
+as it was sent, in a `.json`, and `http` the body, in a `.txt`; so does
+`github_raw` for any other file. Read these with `dw_api_fetch()`, not
+with [dw_use()], which takes a `.txt` for a table.
+
+A copy from before v0.21.0 can be an `.rds`, which only R reads. A
+producer's first read also writes it in the open format, with its original
+fetch time, and keeps the old file (`FETCH_OLD_FORMAT`).
+
+Layout: `teamsRawData/_apis/<api>/<fetch_key>.<ext>` with a sibling
+`.provenance.json`.
+}
+
 \examples{
-# A cached response is read without the network; here the cache is
-# written by hand in a temporary root
+# A frozen copy is read without the network; here it is written by hand
+# in a temporary root, so it has no record and the call says so
 root <- tempfile("apis_")
 dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
 write.csv(data.frame(iso3c = "BFA", date = 2022, value = 22e6),
           file.path(root, "_apis", "wb", "wb_population.csv"), row.names = FALSE)
 teamsRawData <- root; teamsRawDataCanonical <- root; dw_apis_allowed <- FALSE
-dw_api_fetch(api = "wb", fetch_key = "wb_population", verbose = FALSE)
+suppressWarnings(dw_api_fetch(api = "wb", fetch_key = "wb_population", verbose = FALSE))
 rm(teamsRawData, teamsRawDataCanonical, dw_apis_allowed)
 
 \dontrun{
-# A first fetch needs a producer session with dw_apis_allowed (network)
+# A first fetch needs a producer's session (network)
 entrance_age_primary <- dw_api_fetch(
   api      = "uis",
   endpoint = "indicators",
@@ -106,8 +147,8 @@ entrance_age_primary <- dw_api_fetch(
 }
 }
 \seealso{
-[dw_api_inventory()] to list existing caches; [dw_save()] (used to write the cache);
-  [dw_use()] (used to read it back).
+[dw_api_inventory()] to list the frozen fetches; [dw_warnings()] for the codes;
+  [dw_save()] (used to write a copy) and [dw_use()] (used to read a table back).
 
 Other api: 
 \code{\link{dw_api_inventory}()},

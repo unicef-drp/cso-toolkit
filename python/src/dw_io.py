@@ -903,7 +903,12 @@ def _commit(tmp_path: str, path: str, record: Optional[Callable[[], Optional[str
     returned.
     """
     sidecar = Path(f"{path}.provenance.json")
-    before = sidecar.read_bytes() if record is not None and sidecar.exists() else None
+    had, before = record is not None and sidecar.exists(), None
+    if had:
+        try:
+            before = sidecar.read_bytes()
+        except OSError:   # something is there that cannot be read: leave it
+            pass
     sha = record() if record is not None else None
     try:
         Path(tmp_path).replace(path)
@@ -911,7 +916,7 @@ def _commit(tmp_path: str, path: str, record: Optional[Callable[[], Optional[str
         Path(tmp_path).unlink(missing_ok=True)
         if before is not None:
             sidecar.write_bytes(before)
-        elif record is not None:
+        elif record is not None and not had:
             sidecar.unlink(missing_ok=True)
         raise OSError(
             f"[cso_toolkit.dw_save] Atomic rename {tmp_path} -> {path} failed.\n"

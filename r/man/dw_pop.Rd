@@ -28,10 +28,10 @@ keep.  Default `NULL` returns every country in the World Bank
 response.}
 
 \item{overwrite}{Logical.  When `TRUE` and the session is in producer
-mode, force a live fetch and overwrite the cache.  Default
-`FALSE` (cache-first).}
+mode, force a live fetch and replace the frozen copy.  Default
+`FALSE` (the frozen copy first).}
 
-\item{fetch_key}{Character.  Cache filename basename forwarded to
+\item{fetch_key}{Character.  The file name, without its extension, forwarded to
 [dw_api_fetch()].  Default `"wb_population_sp_pop_totl"`.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
@@ -61,7 +61,7 @@ per country is returned.  When a specific year (or vector of years)
 is supplied, the tibble is filtered to that subset.
 }
 \examples{
-# Read the cached World Bank population; here the cache is written by
+# Read the frozen World Bank population; here the copy is written by
 # hand in a temporary root, and the network is off
 root <- tempfile("pop_")
 dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
@@ -77,7 +77,7 @@ dw_pop(year = 2022, countries = "MLI", verbose = FALSE)
 rm(teamsRawData, teamsRawDataCanonical, dw_apis_allowed)
 
 \dontrun{
-# In a producer session with dw_apis_allowed, a missing cache is fetched
+# In a producer session with dw_apis_allowed, a missing copy is fetched
 pop <- dw_pop()
 pop_sahel <- dw_pop(countries = c("BFA", "MLI", "NER", "TCD"))
 }
@@ -85,7 +85,7 @@ pop_sahel <- dw_pop(countries = c("BFA", "MLI", "NER", "TCD"))
 \seealso{
 [dw_aggregate_groupings()] for the standard group-aggregate
   workflow that consumes `dw_pop()` output;
-  [dw_api_fetch()] for the underlying cache mechanics.
+  [dw_api_fetch()] for the frozen copies underneath.
 
 Other demographics: 
 \code{\link{dw_aggregate_groupings}()},

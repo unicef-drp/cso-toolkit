@@ -765,7 +765,7 @@
 #'   In a multi-producer project a copy fetched by another user is only
 #'   ever replaced through `overwrite = TRUE`; the new provenance keeps the
 #'   previous fetch (`metadata$previous_fetch`: sha256, user, fetched_at).
-#' @param ... API-specific arguments — see the per-API helpers
+#' @param ... API-specific arguments - see the per-API helpers
 #'   (`.api_fetch_uis`, `.api_fetch_sdmx`, etc.). Each must be named. Only
 #'   `api` and `fetch_key` are read by position: `overwrite`, `ext`,
 #'   `metadata`, `takeover`, `verbose` and `debug` come after `...`, so R

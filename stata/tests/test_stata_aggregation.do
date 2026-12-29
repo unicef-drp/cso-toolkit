@@ -586,14 +586,14 @@ gen value = 10 * _n
 gen population = 1
 tempfile pin
 quietly save `pin'
-* no cache: stops (459, from dw_api_fetch), and the data stay
+* no frozen copy: stops (459, from dw_api_fetch), and the data stay
 global teamsRawDataCanonical "`d'/nocache"
 global teamsRawData "`d'/nocache"
 capture noisily dw_aggregate_groupings, value(value) ref(`pref')
 assert _rc == 459
 capture cf _all using `pin'
 assert _rc == 0
-* the cache: the default weight is population, merged by country and year;
+* the frozen copy: the default weight is population, merged by country and year;
 * BBB has no 2021 figure and takes its latest (55 in 2022); the variable
 * named population is not the weight (R1 would be 15 with it)
 global teamsRawDataCanonical "`d'/cache"

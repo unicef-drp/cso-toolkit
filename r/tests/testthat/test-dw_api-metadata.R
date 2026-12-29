@@ -22,7 +22,7 @@ fetch_with_metadata <- function(d, metadata) {
 
 test_that("a metadata key the toolkit sets keeps the toolkit's value, with a warning", {
   d <- local_tempdir()
-  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
   r <- fetch_with_metadata(d, list(api = "mine", note = "kept", fetch_key = "mine",
                                    refresh_flag = "mine"))
   hit <- grep("metadata", r$warnings, value = TRUE, fixed = TRUE)
@@ -41,13 +41,13 @@ test_that("a metadata key the toolkit sets keeps the toolkit's value, with a war
 
 test_that("previous_fetch is reserved too; no clash, no warning", {
   d <- local_tempdir()
-  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
   r <- fetch_with_metadata(d, list(previous_fetch = "mine"))
   expect_length(grep("previous_fetch", r$warnings, value = TRUE, fixed = TRUE), 1L)
   expect_null(r$meta$previous_fetch)
 
   d2 <- local_tempdir()
-  local_state(teamsRawData = d2, teamsRawDataCanonical = d2)
+  local_state(teamsRawData = d2, teamsRawDataCanonical = d2, dw_mode = "producer")
   r2 <- fetch_with_metadata(d2, list(note = "kept", source = "test"))
   expect_length(grep("metadata", r2$warnings, value = TRUE, fixed = TRUE), 0L)
   expect_identical(r2$meta$note, "kept")
@@ -61,7 +61,7 @@ test_that("every one of the seven reserved keys keeps the toolkit's value", {
   for (key in c("api", "fetch_key", "fetched_at", "elapsed_secs",
                 "refresh_flag", "fetch_args", "previous_fetch")) {
     d <- local_tempdir()
-    local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
+    local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
     r <- fetch_with_metadata(d, stats::setNames(list("mine"), key))
     hit <- grep("metadata", r$warnings, value = TRUE, fixed = TRUE)
     expect_length(hit, 1)
@@ -74,7 +74,7 @@ test_that("every one of the seven reserved keys keeps the toolkit's value", {
 # without a word (an all-unnamed list vanished); now it warns, as Python does.
 test_that("metadata entries without a name are left out with a warning", {
   d <- local_tempdir()
-  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
   r <- fetch_with_metadata(d, list("a", "b"))
   hit <- grep("without a name", r$warnings, value = TRUE, fixed = TRUE)
   expect_length(hit, 1)
@@ -83,7 +83,7 @@ test_that("metadata entries without a name are left out with a warning", {
   expect_identical(r$meta$api, "csv")
 
   d2 <- local_tempdir()
-  local_state(teamsRawData = d2, teamsRawDataCanonical = d2)
+  local_state(teamsRawData = d2, teamsRawDataCanonical = d2, dw_mode = "producer")
   r2 <- fetch_with_metadata(d2, list(note = "kept", "loose"))
   hit2 <- grep("without a name", r2$warnings, value = TRUE, fixed = TRUE)
   expect_length(hit2, 1)
@@ -95,7 +95,7 @@ test_that("metadata entries without a name are left out with a warning", {
 test_that("both metadata warnings indent Fix: by two spaces, as Python's", {
   # #320: the reserved-key warning had one space.
   d <- local_tempdir()
-  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_apis_allowed = TRUE)
+  local_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
   r <- fetch_with_metadata(d, list(api = "mine", "loose"))
   hits <- grep("metadata", r$warnings, value = TRUE, fixed = TRUE)
   expect_length(hits, 2)

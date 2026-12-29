@@ -1603,7 +1603,8 @@ dw_save <- function(x,
 #' @noRd
 .dw_commit <- function(tmp_path, path, record = NULL) {
 	sidecar <- paste0(path, ".provenance.json")
-	before <- if (!is.null(record) && file.exists(sidecar)) {
+	had <- file.exists(sidecar)
+	before <- if (!is.null(record) && had) {
 		tryCatch(readBin(sidecar, "raw", n = file.size(sidecar)), error = function(e) NULL)
 	}
 	sha <- if (is.null(record)) NULL else record()
@@ -1618,7 +1619,7 @@ dw_save <- function(x,
 	if (!isTRUE(ok)) {
 		file.remove(tmp_path)
 		if (!is.null(before)) writeBin(before, sidecar)
-		else if (!is.null(record) && file.exists(sidecar)) file.remove(sidecar)
+		else if (!is.null(record) && !had && file.exists(sidecar)) file.remove(sidecar)
 		stop(sprintf(
 			"[cso_toolkit.dw_save] Atomic rename %s -> %s failed after %d attempts.\n Fix: make sure the destination is not open in another process (Excel locks .xlsx files), then retry.",
 			tmp_path, path, max_attempts
