@@ -2792,6 +2792,66 @@ cases <- list(
 	},
 
 	# An overwrite keeps the copy it replaces (#601): see the case's notes.
+	# A producer's fetch reaches the deposit and Z:, a reviewer's does not.
+	fetch_places = function(id) {
+		w <- file.path(work, id)
+		unlink(w, recursive = TRUE)
+		dir.create(w, recursive = TRUE)
+		w <- normalizePath(w, winslash = "/")
+		roots <- file.path(w, c("sandbox", "teams/raw", "z/raw"))
+		for (p in roots) dir.create(p, recursive = TRUE)
+		src <- file.path(w, "src.csv")
+		at <- function(i, key) file.path(roots[i], "_apis", "csv", paste0(key, ".csv"))
+		got <- NA_integer_
+		step <- function(key, value, ...) {
+			writeBin(charToRaw(sprintf("id,v\na,%d\n", value)), src)
+			dw_warnings(clear = TRUE)
+			x <- tryCatch(suppressWarnings(suppressMessages(dw_api_fetch("csv", key, url = src, ...))), error = function(e) NULL)
+			codes <- dw_warnings(clear = TRUE)$code
+			if (is.null(x)) return("refused")
+			got <<- as.integer(x$v[[1]])
+			paste(sort(unique(codes), method = "radix"), collapse = " ")
+		}
+		value <- function(f) as.integer(utils::read.csv(f)$v[1])
+		bytes <- function(f) paste(as.character(readBin(f, "raw", file.size(f))), collapse = "")
+		same <- function(key) all(vapply(c("", ".provenance.json"), function(x)
+			length(unique(vapply(1:3, function(i) bytes(paste0(at(i, key), x)), ""))) == 1L, NA))
+		kept <- function(key) paste(vapply(1:3, function(i)
+			length(list.files(file.path(roots[i], "_apis", "csv", "_superseded"), pattern = paste0("^", key, "__"))), 1L), collapse = " ")
+		files <- function() list.files(w, recursive = TRUE, all.files = TRUE)
+		plain()
+		keys <- c("teamsRawData", "teamsRawDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available", "dw_mode",
+		          "dw_apis_allowed")
+		on.exit({do.call(set_state, stats::setNames(rep(list(NULL), length(keys)), keys)); plain()}, add = TRUE)
+		set_state(teamsRawData = roots[1], teamsRawDataCanonical = roots[2], teamsFolderCanonical = file.path(w, "teams"),
+		          dwZDrive = file.path(w, "z"), dw_z_available = TRUE, dw_mode = "producer", dw_apis_allowed = TRUE)
+		res <- list(first = step("k", 1))
+		res$first_files <- length(files()) - 1L
+		res$first_same <- same("k")
+		res$again <- step("k", 9, overwrite = TRUE)
+		res$again_values <- paste(vapply(1:3, function(i) value(at(i, "k")), 1L), collapse = " ")
+		res$again_same <- same("k")
+		res$kept <- kept("k")
+		writeBin(charToRaw("id,v\na,5\n"), at(3, "only"))
+		res$z_only <- step("only", 6)
+		res$z_only_left <- paste(value(at(3, "only")), sum(file.exists(at(1, "only"), at(2, "only"))))
+		res$z_only_overwrite <- step("only", 6, overwrite = TRUE)
+		res$z_only_kept <- kept("only")
+		dir.create(file.path(w, "z2", "raw"), recursive = TRUE)
+		writeBin(charToRaw("a file"), file.path(w, "z2", "raw", "_apis"))
+		set_state(dwZDrive = file.path(w, "z2"))
+		res$z_fails <- step("f", 3)
+		res$z_fails_deposited <- all(file.exists(paste0(at(2, "f"), c("", ".provenance.json"))))
+		set_state(dwZDrive = file.path(w, "z"), dw_mode = "reviewer", dw_apis_allowed = FALSE)
+		before <- length(files())
+		step("k", 9)
+		res$reviewer_reads <- got
+		res$reviewer_fetches <- step("new", 1)
+		res$reviewer_overwrites <- step("k", 1, overwrite = TRUE)
+		res$reviewer_wrote <- length(files()) - before
+		out_json(res, id)
+	},
+
 	fetch_kept = function(id) {
 		d <- file.path(work, id)
 		unlink(d, recursive = TRUE)

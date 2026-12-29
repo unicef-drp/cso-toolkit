@@ -32,6 +32,7 @@
 | `fetch_csv_cells` | json | dw_api_fetch by default freezes the cells of a CSV as they were sent, and gives what dw_use reads from the copy | checked | checked | checked |
 | `fetch_frozen` | json | dw_api_fetch checks a frozen copy against its record and the call before it reads it, and a fetch writes the same record in every language | checked | checked | checked |
 | `fetch_kept` | json | An overwrite of dw_api_fetch keeps the copy it replaces and its record, the new record names it, and the copy reads back by its fetch time | checked | checked | checked |
+| `fetch_places` | json | A producer's dw_api_fetch freezes the answer in the raw data folder, in the deposit and on Z:, keeps what it replaces in each place, and a reviewer's writes in none | checked | checked | checked |
 | `fetch_text_copy` | json | dw_api_fetch keeps a text answer as it was sent (.json, .txt), and reads the copy to the same values in R and Python | checked | checked | gap |
 | `fetch_wb_defaults` | json | dw_api_fetch gets the same World Bank rows and columns in R and Python: countries only by default | checked | checked | gap |
 | `file_sha256` | json | Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder | checked | checked | checked |
@@ -103,7 +104,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-100 cases: 287 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
+101 cases: 290 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

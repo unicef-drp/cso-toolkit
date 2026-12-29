@@ -255,8 +255,7 @@ themselves. A warning. R and Python only.{p_end}
 
 {phang}
 {cmd:SAVE_MIRROR_FAILED} {hline 2} The file was saved, but its copy to the
-deposit or to Z:, or the copy of its record, failed. A warning. R and Python
-only.{p_end}
+deposit or to Z:, or the copy of its record, failed. A warning.{p_end}
 
 {phang}
 {cmd:SAVE_RECORD_INCOMPLETE} {hline 2} The file was written, but its

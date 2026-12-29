@@ -1,5 +1,7 @@
-*! version 1.1 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.2 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
 *! Author: João Pedro Azevedo
+*! v1.2: a producer's fetch also writes the copy and its record to the deposit
+*!       and to Z:, as in R and Python; it wrote to the sandbox only
 *! v1.1: a CSV or TSV is frozen with its cells as the source sent them, as in R
 *!       and Python; it was frozen as dw_use had read it, so 01 became 1
 
@@ -33,8 +35,11 @@
 *      Python write (api, fetch_key, fetched_at, elapsed_secs, refresh_flag,
 *      fetch_args, request, request_sha256), and the frozen copy is read
 *      back: the first run and every later one compute from the same data.
+*      The copy and its record then go to the deposit and to Z: (_dw_mirror);
+*      a place that cannot be written warns (SAVE_MIRROR_FAILED).
 *      overwrite replaces an existing copy (dw_save, overwrite), and keeps it
-*      with its record in _superseded/, beside it (#601). When the answer is
+*      with its record in _superseded/, beside it, in each place (#601). A
+*      copy on Z: alone stops a fetch without overwrite (602). When the answer is
 *      the same as before, only the record is kept. The new record names the
 *      kept copy (previous_fetch), and so does the note FETCH_REPLACED.
 *   5. fetchedat() reads the copy of a fetch time, the current one or an
@@ -315,19 +320,44 @@ program define   dw_api_fetch, rclass
     }
     mata: st_local("shown", _dwaf_url(st_local("src")))
 
-    * A copy that cannot be kept stops the overwrite before the API is called.
+    * The places this fetch writes to that have a copy now: the deposit's
+    * first, then the sandbox's and the one on Z:. Each place once.
     local replacing 0
     local dir = substr(`"`cache_path'"', 1, strrpos(`"`cache_path'"', "/") - 1)
-    if "`overwrite'" != "" {
-        capture confirm file `"`cache_path'"'
-        if !_rc local replacing 1
-        capture confirm file `"`canon_path'"'
-        if `replacing' | !_rc {
-            quietly _dw_files mkdir `"`dir'"'
-            capture quietly _dw_files mkdir `"`dir'/_superseded"'
-            mata: st_local("has", strofreal(direxists(st_local("dir") + "/_superseded")))
-            if !`has' _dwaf_keepfail `"`cache_path'"' "the folder _superseded cannot be made"
-        }
+    capture confirm file `"`cache_path'"'
+    if !_rc & "`overwrite'" != "" local replacing 1
+    _dw_places `"`cache_path'"'
+    local place1 `"`canon_path'"'
+    local place2 `"`cache_path'"'
+    local place3 `"`r(teams)'"'
+    local place4 `"`r(z)'"'
+    local n_places 0
+    local seen ""
+    forvalues i = 1/4 {
+        if `"`place`i''"' == "" continue
+        capture confirm file `"`place`i''"'
+        if _rc continue
+        _dw_normpath `"`place`i''"'
+        local form `"`"`r(path)'"'"'
+        if `: list form in seen' continue
+        local seen `"`seen' `form'"'
+        local ++n_places
+        local has`n_places' `"`place`i''"'
+    }
+    * Without overwrite a copy is read, never replaced, and there is none to
+    * read here: the one left is on Z: only.
+    if "`overwrite'" == "" & `n_places' {
+        _dw_warn FILE_EXISTS, fn(dw_api_fetch) rc(602) path(`"`has1'"') ///
+            message(`"A copy of `api'/`fetchkey' exists at `has1', but not in the deposit, and overwrite was not given."') ///
+            why("the deposit and Z: should hold the same copy, and a fetch replaces one only when asked.") ///
+            fix("put that copy and its record in the deposit, and it is read; or pass overwrite to fetch the data again. The copy is then kept.")
+    }
+    * A copy that cannot be kept stops the overwrite before the API is called.
+    forvalues i = 1/`n_places' {
+        local at = substr(`"`has`i''"', 1, strrpos(`"`has`i''"', "/") - 1)
+        capture quietly _dw_files mkdir `"`at'/_superseded"'
+        mata: st_local("has", strofreal(direxists(st_local("at") + "/_superseded")))
+        if !`has' _dwaf_keepfail `"`has`i''"' "the folder _superseded cannot be made"
     }
 
     if `verbose' noi di as txt `"{phang}[cso_toolkit.dw_api_fetch] `api'/`fetchkey': fetching live{p_end}"'
@@ -358,30 +388,28 @@ program define   dw_api_fetch, rclass
 
     quietly _dw_utc
     local now "`r(now)'"
-    * The copy that is about to be replaced is kept first (#601), and the new
-    * record names it. dw_save writes in the sandbox only, and the new file
-    * takes the place of the deposit's when it is deposited: the deposit's copy
-    * is kept in the sandbox too, to go with it. The new record names the
-    * deposit's, as in R and Python. A copy of before v0.21.0 stays where it is.
+    * Each copy that is about to be replaced is kept first, where it is
+    * (#601), and the new record names the deposit's, as in R and Python. A
+    * copy of before v0.21.0 stays where it is.
     local prev_kept_as ""
-    local other ""
+    local others ""
     if "`overwrite'" != "" {
-        foreach place in cache_path canon_path {
-            capture confirm file `"``place''"'
-            if _rc continue
-            local first_sha "`prev_sha256'"
-            local first_kept `"`prev_kept'"'
-            local first_made "`prev_made'"
-            _dwaf_previous `"``place''"' `"`dir'"'
-            foreach k in sha256 user fetched_at kept_as kept made {
-                local prev_`k' `"`r(`k')'"'
+        forvalues i = 1/`n_places' {
+            local at = substr(`"`has`i''"', 1, strrpos(`"`has`i''"', "/") - 1)
+            _dwaf_previous `"`has`i''"' `"`at'"'
+            local kept`i' `"`r(kept)'"'
+            local made`i' "`r(made)'"
+            local sha`i' "`r(sha256)'"
+            if `i' == 1 {
+                foreach k in sha256 user fetched_at kept_as kept {
+                    local prev_`k' `"`r(`k')'"'
+                }
             }
-            if "`place'" == "canon_path" & `"`first_kept'"' != "" & "`first_sha'" != "`prev_sha256'" local other `"`dir'"'
-            if `"`first_kept'"' == `"`prev_kept'"' & "`first_made'" == "1" local prev_made 1
+            else if "`sha`i''" != "`sha1'" local others `"`others' The copy in `at' was another one; it is kept there too."'
         }
         if `"`prev_kept_as'"' == "" & `"`old'"' != "" {
             _dwaf_previous `"`old'"'
-            foreach k in sha256 user fetched_at kept_as kept made {
+            foreach k in sha256 user fetched_at kept_as kept {
                 local prev_`k' `"`r(`k')'"'
             }
         }
@@ -417,6 +445,18 @@ program define   dw_api_fetch, rclass
     local ow = cond(`replacing', "overwrite force", "")
     quietly dw_save, filename("`fetchkey'.`ext'") path(`"`dir'"') idvars(`idvars') ///
         metadata(`"`metadata'"') metafile(`"`metafile'"') `ow' `takeover'
+    _dw_mirror `"`cache_path'"'
+    * A place that has the same bytes again: the record is kept, a second copy
+    * of the data is not. Without a record, the copy itself stays.
+    if "`overwrite'" != "" {
+        forvalues i = 1/`n_places' {
+            if "`made`i''" != "1" continue
+            capture confirm file `"`kept`i''.provenance.json"'
+            if _rc continue
+            quietly _dw_sha256 using `"`has`i''"'
+            if "`r(sha256)'" != "" & "`r(sha256)'" == "`sha`i''" capture erase `"`kept`i''"'
+        }
+    }
     if `"`prev_kept_as'"' == "" {
         _dw_warn FETCH_NEW, fn(dw_api_fetch) path(`"`cache_path'"') ///
             message("`api'/`fetchkey' had no frozen copy, so the API was called and the answer frozen.") ///
@@ -426,20 +466,15 @@ program define   dw_api_fetch, rclass
     else {
         quietly _dw_sha256 using `"`cache_path'"'
         local same = ("`r(sha256)'" != "" & "`r(sha256)'" == "`prev_sha256'")
-        * The same bytes: the record is kept, a second copy of the data is not.
-        * Without a record, the copy itself stays.
         local only_record 0
-        capture confirm file `"`prev_kept'.provenance.json"'
-        if `same' & !_rc & "`prev_kept'" != "" {
-            if "`prev_made'" == "1" capture erase `"`prev_kept'"'
-            local only_record 1
+        if `same' & `"`prev_kept'"' != "" {
             capture confirm file `"`prev_kept'"'
-            if !_rc local only_record 0
+            local only_record = _rc != 0
         }
         local when = cond("`prev_fetched_at'" == "", "", " at `prev_fetched_at'")
         local who = cond(`"`prev_user'"' == "", "", `" by `prev_user'"')
         local what = cond(`same', "the data are the same, byte for byte.", "the data differ.")
-        if `"`other'"' != "" local what `"`what' The copy in `other' was another one; it is kept there too."'
+        local what `"`what'`others'"'
         if `only_record' local fix "nothing; the record of the earlier fetch is kept."
         else {
             local fix "nothing, if you meant to bring today's data. The earlier copy is kept as `prev_kept_as'; fetchedat() reads it."
@@ -568,9 +603,9 @@ program define _dwaf_previous, rclass
     if "`r(sha256)'" != "`sha'" _dwaf_keepfail `"`file'"' "the copy is not the same as the original"
 end
 
-* Say when the copy read is not in the deposit (#607). Stata writes to the
-* sandbox only, so this is so after each fetch until somebody deposits it,
-* unless the two raw data folders are one. earlier 1: fetchedat() chose the
+* Say when the copy read is not in the deposit (#607): one that was fetched
+* before v0.22.0, when Stata wrote to the sandbox only, or whose copy to the
+* deposit failed. earlier 1: fetchedat() chose the
 * copy, and any of the deposit's will do.
 cap program drop _dwaf_deposited
 program define _dwaf_deposited

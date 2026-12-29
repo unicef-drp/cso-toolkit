@@ -1736,6 +1736,77 @@ def fetch_frozen(cid: str) -> None:
         plain()
 
 
+def fetch_places(cid: str) -> None:
+    """A producer's fetch reaches the deposit and Z:, a reviewer's does not."""
+    w = _fresh(cid).resolve()
+    roots = [w / "sandbox", w / "teams" / "raw", w / "z" / "raw"]
+    for p in roots:
+        p.mkdir(parents=True)
+    src = w / "src.csv"
+    url = str(src).replace("\\", "/")
+
+    def at(i: int, key: str) -> Path:
+        return roots[i] / "_apis" / "csv" / f"{key}.csv"
+
+    def step(key: str, value: int, **kw) -> str:
+        src.write_bytes(f"id,v\na,{value}\n".encode())
+        m.dw_warnings(clear=True)
+        try:
+            x = m.dw_api_fetch("csv", key, url=url, **kw)
+        except Exception:  # noqa: BLE001
+            return "refused"
+        step.value = int(x["v"].iloc[0])
+        return " ".join(sorted(set(m.dw_warnings(clear=True)["code"])))
+
+    def value(f: Path) -> int:
+        return int(f.read_text(encoding="utf-8").split("a,")[1])
+
+    def same(key: str) -> bool:
+        return all(len({Path(f"{at(i, key)}{x}").read_bytes() for i in range(3)}) == 1 for x in ("", ".provenance.json"))
+
+    def kept(key: str) -> str:
+        return " ".join(str(len(list((roots[i] / "_apis" / "csv" / "_superseded").glob(f"{key}__*")))) for i in range(3))
+
+    def files() -> list:
+        return sorted(str(p) for p in w.rglob("*") if p.is_file())
+
+    plain()
+    keys = ("teamsRawData", "teamsRawDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available", "dw_mode",
+            "dw_apis_allowed")
+    was = {k: getattr(state, k) for k in keys}
+    state.configure(teamsRawData=str(roots[0]), teamsRawDataCanonical=str(roots[1]), teamsFolderCanonical=str(w / "teams"),
+                    dwZDrive=str(w / "z"), dw_z_available=True, dw_mode="producer", dw_apis_allowed=True)
+    try:
+        res = {"first": step("k", 1)}
+        res["first_files"] = len(files()) - 1
+        res["first_same"] = same("k")
+        res["again"] = step("k", 9, overwrite=True)
+        res["again_values"] = " ".join(str(value(at(i, "k"))) for i in range(3))
+        res["again_same"] = same("k")
+        res["kept"] = kept("k")
+        at(2, "only").write_bytes(b"id,v\na,5\n")
+        res["z_only"] = step("only", 6)
+        res["z_only_left"] = f"{value(at(2, 'only'))} {sum(at(i, 'only').exists() for i in range(2))}"
+        res["z_only_overwrite"] = step("only", 6, overwrite=True)
+        res["z_only_kept"] = kept("only")
+        (w / "z2" / "raw").mkdir(parents=True)
+        (w / "z2" / "raw" / "_apis").write_bytes(b"a file")
+        state.configure(dwZDrive=str(w / "z2"))
+        res["z_fails"] = step("f", 3)
+        res["z_fails_deposited"] = at(1, "f").exists() and Path(f"{at(1, 'f')}.provenance.json").exists()
+        state.configure(dwZDrive=str(w / "z"), dw_mode="reviewer", dw_apis_allowed=False)
+        before = files()
+        step("k", 9)
+        res["reviewer_reads"] = step.value
+        res["reviewer_fetches"] = step("new", 1)
+        res["reviewer_overwrites"] = step("k", 1, overwrite=True)
+        res["reviewer_wrote"] = len(files()) - len(before)
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
+
+
 def fetch_kept(cid: str) -> None:
     """An overwrite keeps the copy it replaces (#601): see the case's notes."""
     d = _fresh(cid)
@@ -3293,6 +3364,7 @@ CASES = {
     "io_warning_codes": io_warning_codes,
     "stop_codes": stop_codes,
     "fetch_frozen": fetch_frozen,
+    "fetch_places": fetch_places,
     "fetch_kept": fetch_kept,
     "fetch_text_copy": fetch_text_copy,
     "stage_lifecycle": stage_lifecycle,

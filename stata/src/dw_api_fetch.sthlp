@@ -52,15 +52,17 @@ it as {cmd:\$}, or Stata takes the word for a global) and
 sdmx_codelist, wb, ilo, unsd_sdg, http, json_get) stop with error 198: fetch
 them with R or Python, then read the copy here.{p_end}
 {phang2}5. The answer is written with {helpb dw_save} to the sandbox, with the
-record R and Python write, and the frozen copy is read back, so that the
-first run and every later one compute from the same data. Passwords and keys
-in a URL are not written to the record.{p_end}
+record R and Python write, and both are copied to the deposit and to Z:, as in
+R and Python (since v0.22.0). The frozen copy is read back, so that the
+first run and every later one compute from the same data. A place that cannot
+be written gives the warning {bf:SAVE_MIRROR_FAILED}, and the fetch goes on.
+Passwords and keys in a URL are not written to the record. A reviewer's session
+never writes to the deposit or to Z:.{p_end}
 {phang2}6. {cmd:overwrite} keeps the copy it replaces, with its record, in the
-folder {bf:_superseded} beside it, and the toolkit never deletes it. When the
-answer is the same as before, only the record is kept. The new record names
-the kept copy. Stata writes to the sandbox only, so it keeps the deposit's copy
-there too: when you deposit the new file, deposit the folder {bf:_superseded}
-with it.{p_end}
+folder {bf:_superseded} beside it, in each of the three places, and the toolkit
+never deletes it. When the answer is the same as before, only the record is
+kept. The new record names the kept copy. When the only copy is on Z:, a fetch
+without {cmd:overwrite} stops with error 602.{p_end}
 {phang2}7. {cmd:fetchedat()} reads the copy of that fetch time (UTC), the
 current one or an earlier one, in any mode, and never calls the API. Write the
 time as in the record, {bf:2026-12-29T05:31:00Z}, or the start of it that names

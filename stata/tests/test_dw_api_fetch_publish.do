@@ -126,9 +126,13 @@ global teamsRawData "`d'/sandbox"
 *------------------------------------------------------------------
 mata: _t_put("`d'/src/rates.csv", "REF_AREA,rate`nl'AAA,0.5`nl'BBB,0.25`nl'")
 dw_api_fetch csv, fetchkey(rates) url("`d'/src/rates.csv")
-assert "`r(warning_codes)'" == "FETCH_NOT_DEPOSITED" & "`r(note_codes)'" == "FETCH_NEW" & "`r(note1_level)'" == "note" & "`r(note1_fetched_with)'" == "Stata"
+assert "`r(warning_codes)'" == "" & "`r(note_codes)'" == "FETCH_NEW" & "`r(note1_level)'" == "note" & "`r(note1_fetched_with)'" == "Stata"
 assert "`r(status)'" == "fetched" & r(N) == 2 & `"`r(path)'"' == "`d'/sandbox/_apis/csv/rates.csv"
-confirm file "`d'/sandbox/_apis/csv/rates.csv"
+* The file and its record are in the deposit too.
+foreach s in sandbox canon {
+    confirm file "`d'/`s'/_apis/csv/rates.csv"
+    confirm file "`d'/`s'/_apis/csv/rates.csv.provenance.json"
+}
 quietly _dw_json using "`d'/sandbox/_apis/csv/rates.csv.provenance.json", keys(metadata.api metadata.fetch_key metadata.fetched_at metadata.refresh_flag metadata.fetch_args.url metadata.request.url metadata.request_sha256 metadata.elapsed_secs)
 assert "`r(v1)'" == "csv" & "`r(v2)'" == "rates" & "`r(v4)'" == "false"
 assert ustrregexm("`r(v3)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")

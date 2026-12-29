@@ -1,0 +1,36 @@
+{
+  "id": "fetch_places",
+  "title": "A producer's dw_api_fetch freezes the answer in the raw data folder, in the deposit and on Z:, keeps what it replaces in each place, and a reviewer's writes in none",
+  "surface": [
+    "dw_api_fetch"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "first": "FETCH_NEW",
+    "first_files": 6,
+    "first_same": true,
+    "again": "FETCH_REPLACED",
+    "again_values": "9 9 9",
+    "again_same": true,
+    "kept": "2 2 2",
+    "z_only": "refused",
+    "z_only_left": "5 0",
+    "z_only_overwrite": "FETCH_REPLACED",
+    "z_only_kept": "0 0 1",
+    "z_fails": "FETCH_NEW SAVE_MIRROR_FAILED",
+    "z_fails_deposited": true,
+    "reviewer_reads": 9,
+    "reviewer_fetches": "refused",
+    "reviewer_overwrites": "refused",
+    "reviewer_wrote": 0
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "sandbox is the session's raw data folder, teams/raw the deposit's and z the root of Z:. Every call gives only the api, the key and the URL, or adds overwrite (issue 604). first_files counts the copy and its record in the three places; first_same and again_same compare their bytes across the places. kept counts the files in _superseded/ of the sandbox, the deposit and Z:. The key only has a copy on Z: alone, with value 5: without overwrite the call stops and writes nothing (z_only_left: the value on Z: and the number of copies in the two other places); with it, that copy is kept on Z:. For z_fails, a file is where a folder of Z: should be: the fetch warns and the deposit has the copy. Codes are sorted, each once.",
+  "gaps": {},
+  "divergences": {}
+}
