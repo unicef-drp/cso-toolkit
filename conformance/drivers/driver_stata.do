@@ -171,6 +171,90 @@ program define case_use_na_spellings
     _cert_json, id(`id') body(`"{"s_missing": [`sm'], "s_kept": "`kept'", "numeric": [`num'], "rows": `=_N'}"')
 end
 
+* The data in memory as text, the same in the three drivers: for each column n
+* for numbers, t for text and e for one with no value; and the cells of each row.
+mata:
+void _cert_cells()
+{
+    real scalar i, j, n, k
+    string scalar q, s, names, types, rows
+    string matrix T
+    q = char(34)
+    k = st_nvar()
+    n = st_nobs()
+    T = J(n, k, "")
+    for (j = 1; j <= k; j++) {
+        if (st_isstrvar(j)) T[., j] = st_sdata(., j)
+        else for (i = 1; i <= n; i++) {
+            s = st_data(i, j) >= . ? "" : strtrim(strofreal(st_data(i, j), "%18.0g"))
+            if (substr(s, 1, 1) == ".") s = "0" + s
+            if (substr(s, 1, 2) == "-.") s = "-0" + substr(s, 2, .)
+            T[i, j] = s
+        }
+        names = names + (j > 1 ? ", " : "") + q + (st_varlabel(j) != "" ? st_varlabel(j) : st_varname(j)) + q
+        types = types + (j > 1 ? " " : "") + (all(T[., j] :== "") ? "e" : (st_isstrvar(j) ? "t" : "n"))
+    }
+    for (i = 1; i <= n; i++) rows = rows + (i > 1 ? ", " : "") + q + invtokens(T[i, .], "|") + q
+    st_global("CERT_CELLS", "{" + q + "names" + q + ": [" + names + "], " + q + "types" + q + ": " + q + types + q + ", " + q + "rows" + q + ": [" + rows + "]}")
+}
+end
+
+program define case_use_number_spellings
+    local id use_number_spellings
+    quietly dw_warnings, clear
+    dw_use, filename(number_spellings.csv) path("$CERT_FIX")
+    mata: _cert_cells()
+    quietly dw_warnings, clear
+    local codes "`r(warning_codes)'"
+    dw_use, filename(na_spellings.csv) path("$CERT_FIX")
+    quietly dw_warnings, clear
+    _cert_json, id(`id') body(`"{"cells": $CERT_CELLS, "codes": ["`codes'"], "clean_file_codes": `=r(n_warnings)'}"')
+end
+
+program define case_use_excel_codes
+    local id use_excel_codes
+    dw_use, filename(excel_late_text.xlsx) path("$CERT_FIX")
+    capture confirm string variable late
+    local text = cond(_rc == 0, "true", "false")
+    quietly count if missing(late)
+    local late `""text": `text', "missing": `r(N)', "first": "`=late[1]'", "last": "`=late[_N]'""'
+    dw_use, filename(excel_codes.xlsx) path("$CERT_FIX")
+    mata: _cert_cells()
+    _cert_json, id(`id') body(`"{"cells": $CERT_CELLS, "late": {`late'}}"')
+end
+
+program define case_fetch_csv_cells
+    local id fetch_csv_cells
+    _cert_fresh `id'
+    local d "`r(d)'"
+    global teamsRawData "`d'"
+    global teamsRawDataCanonical "`d'"
+    global dw_mode "producer"
+    global dw_apis_allowed "true"
+    foreach t in first again {
+        dw_api_fetch csv, fetchkey(k) url("$CERT_FIX/fetched.csv")
+        mata: _cert_cells()
+        local `t' `"$CERT_CELLS"'
+    }
+    local frozen
+    tempname fh
+    file open `fh' using "`d'/_apis/csv/k.csv", read text
+    file read `fh' line
+    while r(eof) == 0 {
+        local line = subinstr(`"`macval(line)'"', char(34), "", .)
+        local frozen `"`frozen', "`line'""'
+        file read `fh' line
+    }
+    file close `fh'
+    local frozen = substr(`"`frozen'"', 3, .)
+    quietly dw_warnings, clear
+    global teamsRawData
+    global teamsRawDataCanonical
+    global dw_mode
+    global dw_apis_allowed
+    _cert_json, id(`id') body(`"{"first": `first', "again": `again', "frozen": [`frozen']}"')
+end
+
 * The same rule in an Excel file, .xlsx and .xlsm (#605, #358).
 program define case_use_excel_missing
     local id use_excel_missing

@@ -217,7 +217,7 @@
 	uis           = c(endpoint = "indicators", params = NA),
 	sdmx          = c(providerId = NA, flowRef = NA, key = NA, version = NA, start = NA, end = NA),
 	sdmx_codelist = c(agency = NA, codelist = NA, version = "1.0"),
-	wb            = c(indicator = NA, start_date = "2000", end_date = "<default>"),
+	wb            = c(indicator = NA, start_date = "2000", end_date = "<default>", country = NA),
 	ilo           = c(flowRef = NA, key = NA, version = "1.0", start = NA, end = NA),
 	unsd_sdg      = c(series_codes = NA, endpoint = "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV"),
 	github_raw    = c(owner_repo = NA, ref = "main", path = NA),
@@ -357,7 +357,10 @@
 .dw_record_request <- function(rec, api, text = FALSE) {
 	meta <- if (is.list(rec$metadata)) rec$metadata else list()
 	if (is.list(meta$request) && !is.null(names(meta$request))) {
-		return(lapply(meta$request, function(v) as.character(unlist(v))))
+		out <- lapply(meta$request, function(v) as.character(unlist(v)))
+		# Before v0.22.0 `country` was an option of R's library.
+		if (identical(api, "wb") && !"country" %in% names(out)) names(out)[names(out) == "r:country"] <- "country"
+		return(out[order(names(out), method = "radix")])
 	}
 	args <- meta$fetch_args
 	if (is.character(args) && length(args) == 1L) {
@@ -1262,6 +1265,7 @@ dw_api_fetch <- function(api,
 			api
 		), call. = FALSE)
 	)
+	result <- .dw_cells_settled(result, fetch_key, tolower(tools::file_ext(cache_path)))
 	elapsed <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
 	.dw_dbg("dw_api_fetch", "fetched in ", round(elapsed, 2), "s; rows=", if (is.data.frame(result)) nrow(result) else NA, d = d)
 
@@ -1750,6 +1754,8 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL, history =
 #' @param indicator Character. WDI indicator code(s).
 #' @param start_date Numeric. Start year. Default `2000`.
 #' @param end_date Numeric. End year. Default current year.
+#' @param country Character. `"countries_only"` (the default),
+#'   `"aggregates_only"`, `"all"` for both, or codes or names.
 #' @param ... Passed to `wbstats::wb_data`.
 #'
 #' @return Tibble of WB indicator data.
@@ -1757,9 +1763,10 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL, history =
 #' @keywords internal
 #' @noRd
 .api_fetch_wb <- function(indicator, ..., start_date = 2000,
-                          end_date = as.numeric(format(Sys.Date(), "%Y"))) {
+                          end_date = as.numeric(format(Sys.Date(), "%Y")),
+                          country = "countries_only") {
 	.require("wbstats")
-	wbstats::wb_data(indicator = indicator,
+	wbstats::wb_data(indicator = indicator, country = country,
 	                 start_date = start_date, end_date = end_date, ...)
 }
 
@@ -1821,7 +1828,56 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL, history =
 		                  `Accept`         = "application/octet-stream"),
 		...
 	)
-	readr::read_csv(I(.dw_http_text(resp)), show_col_types = FALSE)
+	.dw_cells_as_sent(I(.dw_http_text(resp)))
+}
+
+#' Read a fetched CSV or TSV with its cells as they were sent
+#'
+#' What is frozen is then the source's own text, as in Python and Stata, and
+#' the rules of `dw_use()` for types and missing cells apply when the copy is
+#' read. A caller who passes an option of the reader about types or missing
+#' cells gets the reader's rules.
+#'
+#' @param source A path, or text in `I()`.
+#' @param tab Is it a TSV?
+#' @param ... The caller's options of `readr::read_csv()`.
+#' @return Tibble.
+#' @keywords internal
+#' @noRd
+.dw_cells_as_sent <- function(source, ..., tab = FALSE) {
+	.require("readr")
+	read <- if (tab) readr::read_tsv else readr::read_csv
+	# Options that say how a file is laid out, not what its cells mean.
+	layout <- c("skip", "n_max", "col_names", "comment", "quote", "skip_empty_rows", "name_repair", "col_select",
+	            "progress", "num_threads", "lazy", "id")
+	if (!all(...names() %in% layout) || ...length() > length(...names())) return(read(source, show_col_types = FALSE, ...))
+	x <- read(source, show_col_types = FALSE, col_types = readr::cols(.default = readr::col_character()),
+	          na = character(), trim_ws = FALSE, ...)
+	attr(x, "dw_as_sent") <- TRUE
+	x
+}
+
+#' What to freeze of a table whose cells are as they were sent
+#'
+#' A CSV or TSV copy keeps them: the rules of `dw_use()` apply when it is
+#' read. A copy in a format that has types, such as `parquet`, would hold
+#' every column as text, so the rules apply before it is written.
+#'
+#' @param x What the source gave.
+#' @param fetch_key,ext The key and the file extension of the copy.
+#' @return `x`, or the table with its types.
+#' @keywords internal
+#' @noRd
+.dw_cells_settled <- function(x, fetch_key, ext) {
+	if (!is.data.frame(x) || !isTRUE(attr(x, "dw_as_sent"))) return(x)
+	attr(x, "dw_as_sent") <- NULL
+	if (ext %in% c("csv", "tsv")) return(x)
+	d <- tempfile("dw_fetch_")
+	dir.create(d)
+	on.exit(unlink(d, recursive = TRUE))
+	f <- file.path(d, paste0(basename(fetch_key), ".csv"))
+	.write_csv(x, f, sep = ",", compress = FALSE, dialect = "fwrite")
+	as.data.frame(.read_csv(f, sep = ","))
 }
 
 #' Pinned-commit GitHub raw fetcher
@@ -1851,8 +1907,8 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL, history =
 	ext <- tolower(tools::file_ext(path))
 	txt <- .dw_http_text(.dw_http_call("GET", url))
 	switch(ext,
-		csv  = readr::read_csv(I(txt), show_col_types = FALSE, ...),
-		tsv  = readr::read_tsv(I(txt), show_col_types = FALSE, ...),
+		csv  = .dw_cells_as_sent(I(txt), ...),
+		tsv  = .dw_cells_as_sent(I(txt), ..., tab = TRUE),
 		json = .dw_json_text(txt, url, "github_raw"),
 		.dw_frozen_text(txt)
 	)
@@ -1931,7 +1987,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL, history =
 	source <- if (grepl("^https?://", url, ignore.case = TRUE)) {
 		I(.dw_http_text(.dw_http_call("GET", url)))
 	} else url
-	as.data.frame(readr::read_csv(source, show_col_types = FALSE, ...))
+	as.data.frame(.dw_cells_as_sent(source, ...))
 }
 
 # ============================================================================

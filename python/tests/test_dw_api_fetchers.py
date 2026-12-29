@@ -136,7 +136,7 @@ def test_unsd_sdg_posts_a_form_body_and_parses_the_csv_empty_codes_refused(monke
     assert seen["url"] == "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV"
     assert seen["data"] == "seriesCodes=SL_DOM_TSPD&seriesCodes=SG_LGL_GENEQEMP"
     assert seen["headers"]["Content-Type"] == "application/x-www-form-urlencoded"
-    assert out["Value"].tolist() == [1.5]
+    assert out["Value"].tolist() == ["1.5"]     # as sent
     seen.clear()
     with pytest.raises(ValueError, match=r"^\[cso_toolkit\.dw_api/_fetch_unsd_sdg\] (?s:.*)Fix:"):
         dw_api._fetch_unsd_sdg([])

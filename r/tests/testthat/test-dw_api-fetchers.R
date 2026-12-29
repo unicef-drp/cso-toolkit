@@ -88,7 +88,7 @@ test_that("unsd_sdg posts a form body and parses the CSV; empty series_codes ref
   expect_identical(seen$url, "https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV")
   expect_identical(seen$body, "seriesCodes=SL_DOM_TSPD&seriesCodes=SG_LGL_GENEQEMP")
   expect_identical(unname(seen$headers[["Content-Type"]]), "application/x-www-form-urlencoded")
-  expect_identical(out$Value, 1.5)
+  expect_identical(out$Value, "1.5")  # as sent
   seen <- NULL
   err <- tryCatch(.api_fetch_unsd_sdg(character(0)), error = identity)
   expect_envelope(err, "dw_api/_fetch_unsd_sdg")
@@ -108,7 +108,7 @@ test_that("github_raw builds the raw URL and dispatches on the extension; path r
   raw <- "https://raw.githubusercontent.com/o/r/"
   # The body is parsed as literal data, not read from the URL again.
   gh <- function(ref, path) .api_fetch_github_raw("o/r", ref = ref, path = path)
-  expect_identical(unclass(gh("v1", "d/x.csv")), c("csv", '"BODY"'))
+  expect_identical(as.vector(gh("v1", "d/x.csv")), c("csv", '"BODY"'))
   expect_identical(seen, paste0(raw, "v1/d/x.csv"))
   expect_identical(gh("v1", "X.TSV")[1], "tsv")
   # Anything else is the text as it was sent, for the frozen copy.
@@ -137,8 +137,32 @@ test_that("csv parses the body as CSV", {
   local_mocked_bindings(GET = function(url, ...) ok_response(),
                         content = function(x, as = NULL, ...) mock_content_value("a,b\n1,x\n2,y\n", as), .package = "httr")
   out <- .api_fetch_csv("https://example.org/x.csv")
-  expect_identical(out$a, c(1, 2))
+  expect_identical(out$a, c("1", "2"))  # as sent; the frozen copy is typed when it is read
   expect_identical(out$b, c("x", "y"))
+})
+
+test_that("a fetched CSV keeps its cells as sent, unless the caller passes an option about types", {
+  skip_if_not_installed("readr")
+  p <- file.path(local_tempdir(), "s.csv")
+  writeLines(c("note", "a,b", "01,None", " x,NA"), p)
+  out <- .api_fetch_csv(p, skip = 1)
+  expect_true(attr(out, "dw_as_sent"))  # for the copy; dw_api_fetch() takes it off
+  expect_identical(as.list(out)[c("a", "b")], list(a = c("01", " x"), b = c("None", "NA")))
+  expect_identical(is.na(.api_fetch_csv(p, skip = 1, na = "None")$b), c(TRUE, FALSE))
+})
+
+test_that("wb asks for countries only by default, and its country is part of the request", {
+  skip_if_not_installed("wbstats")
+  seen <- NULL
+  local_mocked_bindings(wb_data = function(...) { seen <<- list(...); data.frame(x = 1) }, .package = "wbstats")
+  .api_fetch_wb("X")
+  expect_identical(seen$country, "countries_only")
+  .api_fetch_wb("X", country = "all")
+  expect_identical(seen$country, "all")
+  expect_identical(.dw_fetch_request("wb", list(indicator = "X", country = "all"))$country, "all")
+  # Before v0.22.0 the record had it as an option of R's library.
+  old <- list(metadata = list(request = list(indicator = "X", `r:country` = "all")))
+  expect_identical(.dw_record_request(old, "wb"), list(country = "all", indicator = "X"))
 })
 
 sdmx_request <- function(code) {
@@ -179,4 +203,23 @@ test_that("an argument that abbreviates one of the fetcher's goes to the library
 
 test_that("uis refuses an argument it does not know", {
   expect_error(.api_fetch_uis(indicator = "299905"), "uis takes endpoint and params; got indicator", fixed = TRUE)
+})
+
+test_that("a copy reads the same whatever its format", {
+  # A text copy keeps the cells as sent; a format that has types holds the
+  # types dw_use() gives them.
+  raw <- withr::local_tempdir()
+  local_state(teamsRawData = raw, teamsRawDataCanonical = raw, teamsWrkDataCanonical = raw,
+              dw_mode = "producer", dw_apis_allowed = TRUE)
+  src <- withr::local_tempfile(fileext = ".csv")
+  writeLines(c("n,t,g", "1,x,1.5", "2,None,", "3,z,#N/A"), src)
+  exts <- c("csv", if (requireNamespace("arrow", quietly = TRUE)) "parquet",
+            if (requireNamespace("writexl", quietly = TRUE)) "xlsx", if (requireNamespace("haven", quietly = TRUE)) "dta")
+  for (ext in exts) {
+    out <- suppressWarnings(as.data.frame(dw_api_fetch("csv", paste0("k_", ext), url = src, ext = ext, verbose = FALSE)))
+    expect_equal(as.numeric(out$n), 1:3, info = ext)
+    expect_false(is.character(out$n), info = ext)
+    expect_equal(as.character(out$t), c("x", "None", "z"), info = ext)
+    expect_equal(as.numeric(out$g), c(1.5, NA, NA), info = ext)
+  }
 })

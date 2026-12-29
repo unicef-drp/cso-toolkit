@@ -84,6 +84,7 @@ _CODES = {
     "SYNC_NO_YAML": ("warning", "warning", False),
     "SYNC_PINS_DIFFER": ("warning", "warning", False),
     "SYNC_TAG_MOVED": ("warning", "warning", False),
+    "USE_CELLS_AS_MISSING": ("warning", "warning", True),
     "USE_COLS_NOT_MATCHED": ("warning", "warning", True),
     "USE_COPIES_DIFFER": ("warning", "warning", True),
     "USE_FILE_CHANGED": ("warning", "warning", True),

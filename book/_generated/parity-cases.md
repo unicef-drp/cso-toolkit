@@ -27,9 +27,11 @@
 | `deposit_fetch_inputs` | values | dw_fetch_inputs fills an empty local folder from the deposit: the same manifest | checked | checked | checked |
 | `download_kept` | json | A download with overwrite keeps the file it replaces and its record, in each place, the new record names it, and a file that cannot be kept is not replaced | checked | checked | checked |
 | `download_raw` | values | dw_download_raw and dw_download_files: the same status, checksum, record and Z: copy for each of eight downloads | checked | checked | checked |
+| `fetch_csv_cells` | json | dw_api_fetch by default freezes the cells of a CSV as they were sent, and gives what dw_use reads from the copy | checked | checked | checked |
 | `fetch_frozen` | json | dw_api_fetch checks a frozen copy against its record and the call before it reads it, and a fetch writes the same record in every language | checked | checked | checked |
 | `fetch_kept` | json | An overwrite of dw_api_fetch keeps the copy it replaces and its record, the new record names it, and the copy reads back by its fetch time | checked | checked | checked |
 | `fetch_text_copy` | json | dw_api_fetch keeps a text answer as it was sent (.json, .txt), and reads the copy to the same values in R and Python | checked | checked | gap |
+| `fetch_wb_defaults` | json | dw_api_fetch gets the same World Bank rows and columns in R and Python: countries only by default | checked | checked | gap |
 | `file_sha256` | json | Each language's file hash gives the same SHA-256 for the same bytes, and refuses a missing file or a folder | checked | checked | checked |
 | `indicator_register` | json | dw_indicator_register reads the sector masters and deep dives, merges the defaults, types every value from the schema, reports its findings by kind and writes the generated tables only when asked, the same bytes every time | checked | gap | gap |
 | `indicator_register_seed` | json | dw_indicator_register_seed writes a sector's deep dives from a reference: the deep-dive fields compared with it, copied as they are, a cut text left as a comment, a deep dive that exists kept, the same bytes every time, and no downstream difference after on a value copied | checked | gap | gap |
@@ -82,8 +84,10 @@
 | `toolkit_version_stamp` | json | dw_toolkit_version returns its own package's version (R DESCRIPTION; Python pyproject.toml and __version__), in the release grammar of tools/check_versions.py | checked | checked | checked |
 | `unicef_allowlist` | json | dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https | checked | checked | checked |
 | `use_blank_text_cell` | json | dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing | checked | checked | checked |
+| `use_excel_codes` | json | dw_use by default keeps an Excel column with a text cell as text, codes such as 01 included, wherever the text is | checked | checked | checked |
 | `use_excel_missing` | json | dw_use reads a blank, NA and whitespace in an .xlsx or .xlsm as missing, and nothing else | checked | checked | checked |
 | `use_na_spellings` | json | dw_use reads None, NULL, N/A, nan and the like as text; only a cell that is exactly NA is missing | checked | checked | checked |
+| `use_number_spellings` | json | dw_use by default reads NaN, #N/A and the like as missing in a column of numbers only, and says so | checked | checked | checked |
 | `use_region_release_url` | json | dw_use refuses the region release file's URL in every GitHub form, before the allowlist, and names dw_groupings with the commit; other files go on to the allowlist | checked | checked | checked |
 | `use_whitespace_cell` | json | dw_use reads a cell of whitespace only as missing, quoted or not, and a number column with one stays numeric | checked | checked | checked |
 | `vendor_check_target` | json | cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically | checked | checked | checked |
@@ -96,12 +100,13 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-93 cases: 267 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
+97 cases: 278 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 
 - `compare_float_text`, Stata: The case builds data frames of two column types in memory; Stata's dw_compare reads the reference from a file and sets the types itself. (#399)
 - `fetch_text_copy`, Stata: Stata keeps one table in memory and has no form for a JSON document or free text: dw_api_fetch stops on such a copy and says to read it in R or Python. (#307)
+- `fetch_wb_defaults`, Stata: Stata fetches from csv and github_raw only: a World Bank series is fetched in R or Python, and Stata reads the frozen copy. (#307)
 - `indicator_register`, Python: The indicator register is built in R first, for DW-Production's pilot; Python follows after the pilot, with dw_run(). (#462)
 - `indicator_register`, Stata: The indicator register is built in R first; Stata follows after Python, and reads generated/indicator_register.csv with import delimited meanwhile. (#462)
 - `indicator_register_seed`, Python: The seed (#500) is built in R first, with the indicator register; Python follows with the register's Python port. (#462)

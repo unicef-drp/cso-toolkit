@@ -1478,9 +1478,10 @@ def _read_csv(path: str, sep: str, cols: Optional[Sequence[str]] = None,
     """CSV/TSV/TXT reader (pandas wrapper).
 
     A blank cell, an empty quoted field and a cell that is exactly ``NA``
-    read as ``NaN``, and no other spelling does: pandas' own list, with
-    ``None``, ``NULL``, ``nan``, ``N/A`` and a dozen more, is turned off, as
-    R and Stata read those as text (#605).
+    read as ``NaN``.  pandas' own list, with ``None``, ``NULL``, ``n/a`` and a
+    dozen more, is turned off, as R and Stata read those as text (#605).  In a
+    column whose other cells are all numbers, the spellings of ``_NO_NUMBER``,
+    such as ``NaN`` and ``#N/A``, are missing too, with a warning.
 
     A cell of whitespace only, quoted or not (spaces, tabs, a no-break space
     or any other character of ``_WS_CHARS``), reads as ``NaN``, as a blank
@@ -1492,11 +1493,56 @@ def _read_csv(path: str, sep: str, cols: Optional[Sequence[str]] = None,
     ``keep_default_na`` or ``na_filter`` gets pandas' own rules.
     """
     usecols = list(cols) if cols else None
+    used: Dict[str, Any] = {}
 
     def read(**na: Any) -> Any:
+        used.update(na)
         return pd.read_csv(path, sep=sep, usecols=usecols, **na, **kwargs)
 
-    return _read_with_na(read, kwargs)
+    x = _read_with_na(read, kwargs)
+    if not isinstance(x, pd.DataFrame) or any(k in kwargs for k in (
+            "na_values", "keep_default_na", "na_filter", "dtype", "converters")):
+        return x
+    found = _missing_spellings(x)
+    if not found:
+        return x
+    # Read again with them as missing, so that the column gets the type it
+    # would have had without them. The cells that are missing already, blank
+    # ones included, stay so.
+    gone = used["na_values"]
+    x = read(na_values={c: [*gone, *(found[c][1] if c in found else ())] for c in x.columns}, keep_default_na=False)
+    names = sorted({v.strip() for _, cells in found.values() for v in cells})
+    _warn("USE_CELLS_AS_MISSING", "dw_use", path=path if isinstance(path, str) else None,
+          message=f"{sum(n for n, _ in found.values())} cell(s) read as missing in the number column(s) "
+                  f"{', '.join(map(str, found))}: {', '.join(names)}.",
+          why="the other cells of each column are numbers, and these spellings, such as NaN and Excel's error values, stand for no number.",
+          fix="nothing, if no value is what they mean; otherwise correct them in the file or where it comes from.")
+    return x
+
+
+# The spellings of no number that R's fread() reads as missing in a column of
+# numbers; R (.DW_NO_NUMBER) and Stata (dw_use) have the same list. In a text
+# column they are text.
+_NO_NUMBER = re.compile(r"\s*[+-]?(NaN|nan|NAN|NaNQ|NaN%|qNaN|sNaN|1\.#(IND|QNAN|SNAN)"
+                        r"|#(N/A|VALUE!|REF!|NUM!|NAME\?|NULL!|DIV/0!))\s*")
+
+
+def _missing_spellings(x: pd.DataFrame) -> Dict[Any, Any]:
+    """The columns that are text only because of cells in ``_NO_NUMBER``: for
+    each, how many cells, and the strings they hold."""
+    found: Dict[Any, Any] = {}
+    for i, name in enumerate(x.columns):
+        col = x.iloc[:, i]
+        if not (col.dtype == object or pd.api.types.is_string_dtype(col)):
+            continue
+        cells = col.dropna()
+        hits = {v for v in pd.unique(cells) if isinstance(v, str) and _NO_NUMBER.fullmatch(v)}
+        if not hits:
+            continue
+        rest = cells[~cells.isin(hits)]
+        if not pd.to_numeric(rest, errors="coerce").isna().any():
+            found[name] = (int(cells.isin(hits).sum()), sorted(hits))
+    return found
 
 
 # What a cell must hold to be missing, in a text file and in an Excel file
@@ -1532,16 +1578,65 @@ def _read_with_na(read: Any, kwargs: Dict[str, Any]) -> Any:
     return read(na_values=[*_NA_CELLS, *sorted(blanks)], keep_default_na=False)
 
 
+#: Arguments of ``pandas.read_excel`` that say how to type the cells.
+_XLSX_OWN_TYPES = ("dtype", "converters", "true_values", "false_values", "na_values", "keep_default_na",
+                   "na_filter", "parse_dates", "date_format", "thousands", "decimal", "index_col")
+
+
+def _xlsx_cell_text(v: Any) -> Any:
+    """A cell of a text column as text, in the form R's ``readxl`` gives: a
+    date is the number Excel holds, and a logical value TRUE or FALSE."""
+    if isinstance(v, str) or pd.isna(v):
+        return v
+    if isinstance(v, (bool, np.bool_)):
+        return "TRUE" if v else "FALSE"
+    if isinstance(v, (_dt.datetime, _dt.date, _dt.time, _dt.timedelta)):
+        from openpyxl.utils.datetime import to_excel
+        v = to_excel(v)
+    return f"{v:.16g}"
+
+
+def _xlsx_types(raw: pd.DataFrame) -> pd.DataFrame:
+    """Type each column of a sheet read cell by cell.
+
+    A column with a text cell is text, so a code such as 01 stays 01.  A cell
+    of whitespace only is missing, and does not make its column text (#605).
+    """
+    out = []
+    for i in range(raw.shape[1]):
+        cells = [None if _is_blank_str(v) else v for v in raw.iloc[:, i]]
+        here = [v for v in cells if not pd.isna(v)]
+        if any(isinstance(v, str) for v in here):
+            col = pd.Series([_xlsx_cell_text(v) for v in cells], index=raw.index)
+        elif here and all(isinstance(v, _dt.datetime) for v in here):
+            col = pd.Series(pd.to_datetime(cells), index=raw.index)
+        else:
+            col = pd.Series(cells, index=raw.index, dtype=object).infer_objects()
+            if col.dtype == object and all(isinstance(v, (bool, int, float)) for v in here):
+                col = col.astype("float64")
+        out.append(col)
+    x = pd.concat(out, axis=1) if out else raw
+    x.columns = raw.columns
+    return x
+
+
 def _read_xlsx(path: str, sheet: Union[str, int] = 0,
                cols: Optional[Sequence[str]] = None, **kwargs: Any) -> pd.DataFrame:
     """XLSX and XLSM reader (pandas → openpyxl).
 
-    The rule for missing cells is the one of :func:`_read_csv` (#605).
+    The rule for missing cells is the one of :func:`_read_csv` (#605).  A
+    column with a text cell is text, as in R and Stata: ``pandas`` alone reads
+    the codes 01 and 02 as the numbers 1 and 2.  A caller who passes an
+    argument about types gets pandas' own rules.
     """
-    def read(**na: Any) -> Any:
-        return pd.read_excel(path, sheet_name=sheet, engine="openpyxl", **na, **kwargs)
+    def read(**own: Any) -> Any:
+        return pd.read_excel(path, sheet_name=sheet, engine="openpyxl", **own, **kwargs)
 
-    x = _read_with_na(read, kwargs)
+    if any(k in kwargs for k in _XLSX_OWN_TYPES):
+        x = _read_with_na(read, kwargs)
+    else:
+        x = read(dtype=object, na_values=list(_NA_CELLS), keep_default_na=False)
+        x = {k: _xlsx_types(v) for k, v in x.items()} if isinstance(x, dict) else _xlsx_types(x)
     if cols is not None:
         keep = [c for c in cols if c in x.columns]
         x = x[keep]
@@ -1921,7 +2016,11 @@ def dw_use(
         (spaces, tabs, a no-break space or any other Unicode space, quoted
         or not) read as ``NaN``, as in R and Stata, and a number column with
         such a cell stays numeric (#320). No other spelling is missing:
-        ``None``, ``NULL``, ``nan`` or ``N/A`` is text (#605). Passing
+        ``None``, ``NULL`` or ``N/A`` is text (#605). In a text file, ``NaN``
+        and Excel's error values such as ``#N/A`` are missing in a column
+        whose other cells are all numbers, with the warning
+        ``USE_CELLS_AS_MISSING``. In an Excel file, a column with a text cell
+        is text, so a code such as 01 stays 01. Passing
         ``na_values``, ``keep_default_na`` or ``na_filter`` brings back
         pandas' own rules; ``keep_default_na=True`` alone is its default
         list. Passing ``dtype`` or ``converters`` leaves the whitespace

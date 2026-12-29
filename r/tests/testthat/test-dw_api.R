@@ -81,7 +81,8 @@ test_that(".api_fetch_csv parses a CSV source into a data frame", {
   expect_s3_class(out, "data.frame")
   expect_equal(nrow(out), 2L)
   expect_equal(names(out), c("a", "b"))
-  expect_equal(out$a, c(1, 2))
+  # The cells are as they were sent; dw_use() settles the types on the read.
+  expect_equal(out$a, c("1", "2"))
 })
 
 test_that("dw_api_fetch(overwrite = TRUE) replaces an existing cache in producer mode", {

@@ -66,7 +66,7 @@ SHA-256: `"2026-12-01T05:31:00Z__4a7f58ea"`.
 | `"uis"`              | UNESCO UIS REST              | `requests`            | `csv`         |
 | `"sdmx"`             | Generic SDMX                 | `sdmx1`               | `csv`         |
 | `"sdmx_codelist"`    | UNICEF SDMX codelist         | `requests`            | `csv`         |
-| `"wb"`               | World Bank WDI               | `wbgapi`              | `csv`         |
+| `"wb"`               | World Bank WDI               | `requests`            | `csv`         |
 | `"ilo"`              | ILO SDMX                     | `sdmx1`               | `csv`         |
 | `"unsd_sdg"`         | UNSD SDG API                 | `requests`            | `csv`         |
 | `"github_raw"`       | Pinned-commit raw.githubusercontent.com | `requests` | `csv`, `tsv` or `json`, as the file; else `txt` |
@@ -130,10 +130,9 @@ In a reviewer session, or without `_state.dw_apis_allowed`, when there is no cop
 
 ## HTTP error envelope
 
-The `requests`-based fetchers (`uis`, `sdmx_codelist`, `unsd_sdg`,
+The `requests`-based fetchers (`uis`, `sdmx_codelist`, `wb`, `unsd_sdg`,
 `github_raw`, `http`, `json_get`, `csv`) route through `_http_call`;
-`sdmx`, `ilo` and `wb` raise the errors of `sdmx1`
-and `wbgapi`. `_http_call` translates
+`sdmx` and `ilo` raise the errors of `sdmx1`. `_http_call` translates
 `requests.RequestException` subclasses into the same three-part
 envelope (Timeout / Connection / HTTPError → wrapped with URL, status,
 body snippet, and a fix hint).

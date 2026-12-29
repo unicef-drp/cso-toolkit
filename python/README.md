@@ -68,7 +68,7 @@ pip install -e "python/[all]"
 ```
 
 Available extras: `excel` (openpyxl), `parquet` (pyarrow), `yaml`
-(PyYAML), `http` (requests), `sdmx` (sdmx1), `worldbank` (wbgapi),
+(PyYAML), `http` (requests), `sdmx` (sdmx1), `worldbank` (requests),
 `test` (pytest), `all` (everything).
 
 ## Layout

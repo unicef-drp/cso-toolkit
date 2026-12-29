@@ -59,6 +59,7 @@
 | `SYNC_NO_YAML` | warning | The package that reads YAML files is not installed, so the vendored copy was not checked. Not raised in Stata. | Install `yaml` in R, or PyYAML in Python. |
 | `SYNC_PINS_DIFFER` | warning | The R, Python and Stata copies in the repository come from different releases of the toolkit. | In a producer's session, update the older ones to the same release. |
 | `SYNC_TAG_MOVED` | warning | The release the repository vendored now points to another commit. | Compare with `cso_toolkit_diff` and ask the toolkit's maintainers which commit is the release. |
+| `USE_CELLS_AS_MISSING` | warning | In a text file, a column of numbers held cells such as `NaN` or `#N/A`, which are read as missing. | Nothing, if no value is what they mean. Otherwise correct them in the file, or where it comes from. |
 | `USE_COLS_NOT_MATCHED` | warning | With `cols_lenient`, none of the columns asked for is in the file, or the file's columns could not be listed first. Not raised in Python or Stata. | Compare the names in `cols` with those of the file. |
 | `USE_COPIES_DIFFER` | warning | The deposited file and its copy on Z: are not the same, or the copy is missing. The deposited file is the one read. | Find out which one is right, then ask the producer to save the file again. |
 | `USE_FILE_CHANGED` | warning | The data are not those the file's record describes: Stata's data signature differs. Not raised in R or Python. | Find out who changed the file; the producer can save it again. |

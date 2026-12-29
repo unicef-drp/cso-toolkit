@@ -1,0 +1,49 @@
+{
+  "id": "use_number_spellings",
+  "title": "dw_use by default reads NaN, #N/A and the like as missing in a column of numbers only, and says so",
+  "surface": [
+    "dw_use"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "number_spellings.csv"
+  ],
+  "expect": {
+    "cells": {
+      "names": [
+        "id",
+        "plain",
+        "nan",
+        "signed",
+        "excel",
+        "ind",
+        "near",
+        "words",
+        "all",
+        "ints"
+      ],
+      "types": "n n n n n n t t e n",
+      "rows": [
+        "1|1.5|||||nAn|N/A||1",
+        "2|2.5|||||2|2||",
+        "3|3.5||3.5||3|3|3||3",
+        "4|4.5|4.5|4||4|4|4||4",
+        "5|5.5|5|5||5|5|5||",
+        "6|6.5|6|6||6|6|6||",
+        "7|7.5|7|7|7.25|7|7|7||7"
+      ]
+    },
+    "codes": [
+      "USE_CELLS_AS_MISSING"
+    ],
+    "clean_file_codes": 0
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "Every call takes the defaults. A number column of number_spellings.csv holds the spellings that R's fread() reads as missing: NaN in three ways, signed, 1.#IND, and Excel's seven error values. Python and Stata read such a column as text until v0.22.0. near and words hold nAn and N/A, which are not in the list, so they are text. clean_file_codes: a file without such cells gives no warning. In types, n is a column of numbers, t text and e a column with no value.",
+  "gaps": {},
+  "divergences": {}
+}

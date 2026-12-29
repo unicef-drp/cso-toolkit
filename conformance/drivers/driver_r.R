@@ -160,6 +160,15 @@ fetch_stub <- function(bodies, env = parent.frame()) {
 	calls
 }
 
+# A table as text, the same in the three drivers: for each column n for
+# numbers, t for text and e for one with no value; and the cells of each row.
+cells <- function(x) {
+	x <- as.data.frame(x)
+	kind <- vapply(x, function(v) if (all(is.na(v))) "e" else if (is.numeric(v) && !inherits(v, "Date")) "n" else "t", "")
+	text <- lapply(seq_along(x), function(j) ifelse(is.na(x[[j]]), "", if (kind[[j]] == "n") sprintf("%.15g", as.numeric(x[[j]])) else as.character(x[[j]])))
+	list(names = I(names(x)), types = paste(kind, collapse = " "), rows = I(do.call(paste, c(text, sep = "|"))))
+}
+
 cases <- list(
 	api_inventory = function(id) {
 		d <- .cert_fresh(id)
@@ -2135,6 +2144,54 @@ cases <- list(
 		out_json(list(s_missing = is.na(x$s), s_kept = paste(x$s[!is.na(x$s)], collapse = " "),
 		              numeric = vapply(x[c("none", "null", "slash")], is.numeric, NA, USE.NAMES = FALSE),
 		              rows = nrow(x)), id)
+	},
+
+	use_number_spellings = function(id) {
+		plain()
+		dw_warnings(clear = TRUE)
+		x <- suppressWarnings(dw_use(fx("number_spellings.csv")))
+		codes <- dw_warnings(clear = TRUE)$code
+		suppressWarnings(dw_use(fx("na_spellings.csv")))
+		out_json(list(cells = cells(x), codes = I(codes), clean_file_codes = nrow(dw_warnings(clear = TRUE))), id)
+	},
+
+	use_excel_codes = function(id) {
+		plain()
+		late <- dw_use(fx("excel_late_text.xlsx"))$late
+		out_json(list(cells = cells(dw_use(fx("excel_codes.xlsx"))),
+		              late = list(text = is.character(late), missing = sum(is.na(late)), first = as.character(late[1]),
+		                          last = as.character(late[length(late)]))), id)
+	},
+
+	fetch_csv_cells = function(id) {
+		d <- .cert_fresh(id)
+		plain()
+		on.exit({dw_warnings(clear = TRUE); set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL); plain()}, add = TRUE)
+		set_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
+		get <- function() cells(suppressMessages(suppressWarnings(dw_api_fetch("csv", "k", url = fx("fetched.csv")))))
+		first <- get()
+		again <- get()
+		frozen <- gsub("\"", "", readLines(file.path(d, "_apis", "csv", "k.csv")), fixed = TRUE)
+		out_json(list(first = first, again = again, frozen = I(frozen)), id)
+	},
+
+	fetch_wb_defaults = function(id) {
+		d <- .cert_fresh(id)
+		answers <- jsonlite::fromJSON(fx("wb_answer.json"), simplifyVector = FALSE)
+		testthat::local_mocked_bindings(
+			fetch_wb_url_content = function(url_string, indicator) {
+				code <- sub("[?].*$", "", basename(sub("[?].*$", "", url_string)))
+				as.character(jsonlite::toJSON(answers[[code]], auto_unbox = TRUE, null = "null", digits = NA))
+			}, .package = "wbstats")
+		plain()
+		on.exit({dw_warnings(clear = TRUE); set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL); plain()}, add = TRUE)
+		set_state(teamsRawData = d, teamsRawDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
+		get <- function(key, indicator, ...) cells(suppressMessages(suppressWarnings(
+			dw_api_fetch("wb", key, indicator = indicator, start_date = 2020, end_date = 2021, ...))))
+		out <- list(default = get("one", "SP.POP.TOTL"), all = get("all", "SP.POP.TOTL", country = "all"),
+		            two = get("two", c("SP.POP.TOTL", "SP.DYN.IMRT.IN")))
+		rec <- jsonlite::fromJSON(file.path(d, "_apis", "wb", "all.csv.provenance.json"))
+		out_json(c(out, list(same_request = identical(rec$metadata$request$country, "all"))), id)
 	},
 
 	use_excel_missing = function(id) {

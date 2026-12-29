@@ -92,6 +92,7 @@ program define   _dw_warn
     local SYNC_NO_YAML                "warning warning 0"
     local SYNC_PINS_DIFFER            "warning warning 0"
     local SYNC_TAG_MOVED              "warning warning 0"
+    local USE_CELLS_AS_MISSING        "warning warning 1"
     local USE_COLS_NOT_MATCHED        "warning warning 1"
     local USE_COPIES_DIFFER           "warning warning 1"
     local USE_FILE_CHANGED            "warning warning 1"

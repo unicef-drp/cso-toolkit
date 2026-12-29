@@ -1,0 +1,87 @@
+{
+  "id": "fetch_wb_defaults",
+  "title": "dw_api_fetch gets the same World Bank rows and columns in R and Python: countries only by default",
+  "surface": [
+    "dw_api_fetch"
+  ],
+  "kind": "json",
+  "fixtures": [
+    "wb_answer.json"
+  ],
+  "expect": {
+    "default": {
+      "names": [
+        "iso2c",
+        "iso3c",
+        "country",
+        "date",
+        "SP.POP.TOTL",
+        "unit",
+        "obs_status",
+        "footnote",
+        "last_updated"
+      ],
+      "types": "t t t n n e t t t",
+      "rows": [
+        "BR|BRA|Brazil|2020|210||||2026-01-02",
+        "BR|BRA|Brazil|2021|211||E||2026-01-02",
+        "|NAM|Namibia|2020|20|||Made up.|2026-01-02",
+        "|NAM|Namibia|2021|21||||2026-01-02"
+      ]
+    },
+    "all": {
+      "names": [
+        "iso2c",
+        "iso3c",
+        "country",
+        "date",
+        "SP.POP.TOTL",
+        "unit",
+        "obs_status",
+        "footnote",
+        "last_updated"
+      ],
+      "types": "t t t n n e t t t",
+      "rows": [
+        "XM||Low income|2020|600||||2026-01-02",
+        "XM||Low income|2021|601||||2026-01-02",
+        "BR|BRA|Brazil|2020|210||||2026-01-02",
+        "BR|BRA|Brazil|2021|211||E||2026-01-02",
+        "|NAM|Namibia|2020|20|||Made up.|2026-01-02",
+        "|NAM|Namibia|2021|21||||2026-01-02",
+        "1W|WLD|World|2020|7000||||2026-01-02",
+        "1W|WLD|World|2021|7001||||2026-01-02"
+      ]
+    },
+    "two": {
+      "names": [
+        "iso2c",
+        "iso3c",
+        "country",
+        "date",
+        "SP.DYN.IMRT.IN",
+        "SP.POP.TOTL"
+      ],
+      "types": "t t t n n n",
+      "rows": [
+        "BR|BRA|Brazil|2020|13|210",
+        "BR|BRA|Brazil|2021|12.25|211",
+        "|NAM|Namibia|2020||20",
+        "|NAM|Namibia|2021|30.5|21"
+      ]
+    },
+    "same_request": true
+  },
+  "languages": [
+    "r",
+    "python"
+  ],
+  "notes": "wb_answer.json is a made-up answer in the World Bank's format, with two countries, the world and an income group; no call reaches the network. default and two take the defaults, all passes country = \"all\". Until v0.22.0 Python also returned the aggregates by default, and had no iso2c, unit, obs_status, footnote and last_updated. The World Bank sends no iso3c for an income group, and Namibia's iso2c, NA, reads as missing. same_request: the record of country = \"all\" holds the argument under the shared name.",
+  "gaps": {
+    "stata": {
+      "issue": "#307",
+      "reason": "Stata fetches from csv and github_raw only: a World Bank series is fetched in R or Python, and Stata reads the frozen copy."
+    }
+  },
+  "divergences": {}
+}
