@@ -560,7 +560,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><strong>REVIEWER</strong></td>
 <td>the canonical deposit (read only) + own sandbox</td>
-<td>the sandbox only (<code>sandboxRoot</code>, per user)</td>
+<td>the sandbox (<code>sandboxRoot</code>, per user); on Z:, the deposit’s own file when it is missing there and the run reproduces it</td>
 <td><strong>no</strong>, forbidden by the reviewer-mode guard</td>
 <td>reproducibility validation; sector-lead sign-off; finding bugs</td>
 </tr>
@@ -574,7 +574,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p>The deposit folders are numbered by lifecycle stage under one root, <code>060.DW-MASTER/01_dw_prep</code>: <code>011_rawdata</code> holds upstream pulls, including the frozen API fetches in <code>_apis/</code>, and <code>013_wrkdata</code> holds finished, promoted deposits. The numbering is a sequence (raw input becomes work data), not a count. The full path table for each mode is in <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
-<p>Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads fall back to the deposit (with a Z: integrity check), and an attempted canonical write fails. And the publisher consumes only blessed outputs from <code>013_wrkdata</code>, never raw or staging paths.</p>
+<p>Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads fall back to the deposit (with a Z: integrity check), and an attempted canonical write fails. There is one exception, and it adds nothing of the reviewer’s: when a run reproduces a deposited file that Z: does not have, the toolkit copies the deposit’s file and record there, with a mark that says who did it (<a href="../chapters/31-io.html#sec-review-z">The copy on Z:</a>). And the publisher consumes only blessed outputs from <code>013_wrkdata</code>, never raw or staging paths.</p>
 <section id="what-each-role-must-not-do" class="level3" data-number="3.2.1">
 <h3 data-number="3.2.1" class="anchored" data-anchor-id="what-each-role-must-not-do"><span class="header-section-number">3.2.1</span> What each role must not do</h3>
 <p>The same boundaries, seen from the other side:</p>
@@ -596,7 +596,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><strong>REVIEWER</strong></td>
-<td>write to canonical paths; call external APIs; modify frozen copies in the deposit</td>
+<td>write to canonical paths; replace anything on Z:; call external APIs; modify frozen copies in the deposit</td>
 </tr>
 <tr class="odd">
 <td><strong>PUBLISHER</strong></td>
@@ -627,7 +627,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
   │  │     Compare report ──► Issues filed to PRODUCER / sector lead
   │  │
   └──┴── PUBLISHER ──► Helix · SDMX endpoints · data.unicef.org · SoWC / SI tables</code></pre>
-<p>The reviewer’s arrows are read only; the publisher’s fan out from the blessed <code>013_wrkdata</code> deposit. The diagram shows why enforcement matters: the reviewer’s pipeline runs the <em>same scripts</em> as the producer’s, so the only thing between an audit run and a corrupted deposit is the mode contract redirecting every write.</p>
+<p>The reviewer’s arrows to the deposit are read only; the publisher’s fan out from the blessed <code>013_wrkdata</code> deposit. The diagram shows why enforcement matters: the reviewer’s pipeline runs the <em>same scripts</em> as the producer’s, so the only thing between an audit run and a corrupted deposit is the mode contract redirecting every write.</p>
 </section>
 <section id="how-dw_mode-enforces-the-boundaries" class="level2" data-number="3.4">
 <h2 data-number="3.4" class="anchored" data-anchor-id="how-dw_mode-enforces-the-boundaries"><span class="header-section-number">3.4</span> How <code>dw_mode</code> enforces the boundaries</h2>
@@ -767,7 +767,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <tr class="odd">
 <td><code>dw_save</code></td>
 <td>writes to the deposit (Z: mirror automatic)</td>
-<td>sandbox writes only; canonical/Z: writes fail</td>
+<td>sandbox writes only; canonical/Z: writes fail; adds the deposit’s copy of a reproduced file to Z: when it is missing</td>
 <td>refused</td>
 </tr>
 <tr class="even">
@@ -809,7 +809,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <tr class="even">
 <td><code>dw_download_raw</code> / <code>dw_download_files</code></td>
 <td>download a source’s files into the deposit, with a copy on Z:</td>
-<td>download into the sandbox, to check the deposit against the source; a download into the deposit or Z: stops</td>
+<td>download into the sandbox, to check the deposit against the source; a download into the deposit or Z: stops; adds the deposit’s copy of an equal file to Z: when it is missing</td>
 <td>n/a</td>
 </tr>
 <tr class="odd">
@@ -893,7 +893,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
   &lt;folder&gt;/
     publish/&lt;file&gt;.json        the check of one file: what was found, by whom, when
     report_publisher.md        written again from all of these after each check</code></pre>
-<p>The report gives who produced, reviewed and checked the files, the decision, a table with one row per file (its checksum, and whether each place has the file and its record), the review, what was submitted, and what stops it with who can settle it. Both can be committed; they hold no local path, but they name people.</p>
+<p>The report gives who produced, reviewed and checked the files, the decision, a table with one row per file (its checksum, and whether each place has the file and its record), the review, what was submitted, and what stops it with who can settle it. Both can be committed; they hold no local path, but they name people. The producer and the reviewer have <a href="../chapters/31-io.html#sec-role-reports">a report each</a>, kept by <code>dw_save</code>.</p>
 </section>
 <section id="what-does-not-work-yet" class="level3" data-number="3.6.3">
 <h3 data-number="3.6.3" class="anchored" data-anchor-id="what-does-not-work-yet"><span class="header-section-number">3.6.3</span> What does not work yet</h3>

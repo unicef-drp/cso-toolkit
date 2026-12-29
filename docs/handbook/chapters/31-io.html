@@ -447,8 +447,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#metadata-and-the-provenance-sidecar" id="toc-metadata-and-the-provenance-sidecar" class="nav-link" data-scroll-target="#metadata-and-the-provenance-sidecar"><span class="header-section-number">5.3.2</span> Metadata and the provenance sidecar</a></li>
   <li><a href="#mode-aware-write-routing" id="toc-mode-aware-write-routing" class="nav-link" data-scroll-target="#mode-aware-write-routing"><span class="header-section-number">5.3.3</span> Mode-aware write routing</a></li>
   <li><a href="#the-reviewers-check" id="toc-the-reviewers-check" class="nav-link" data-scroll-target="#the-reviewers-check"><span class="header-section-number">5.3.4</span> The reviewer’s check</a></li>
-  <li><a href="#the-overwrite-gate" id="toc-the-overwrite-gate" class="nav-link" data-scroll-target="#the-overwrite-gate"><span class="header-section-number">5.3.5</span> The overwrite gate</a></li>
-  <li><a href="#other-writing-behaviours" id="toc-other-writing-behaviours" class="nav-link" data-scroll-target="#other-writing-behaviours"><span class="header-section-number">5.3.6</span> Other writing behaviours</a></li>
+  <li><a href="#sec-review-z" id="toc-sec-review-z" class="nav-link" data-scroll-target="#sec-review-z"><span class="header-section-number">5.3.5</span> The copy on Z:</a></li>
+  <li><a href="#sec-role-reports" id="toc-sec-role-reports" class="nav-link" data-scroll-target="#sec-role-reports"><span class="header-section-number">5.3.6</span> The producer’s and the reviewer’s report</a></li>
+  <li><a href="#the-overwrite-gate" id="toc-the-overwrite-gate" class="nav-link" data-scroll-target="#the-overwrite-gate"><span class="header-section-number">5.3.7</span> The overwrite gate</a></li>
+  <li><a href="#other-writing-behaviours" id="toc-other-writing-behaviours" class="nav-link" data-scroll-target="#other-writing-behaviours"><span class="header-section-number">5.3.8</span> Other writing behaviours</a></li>
   </ul></li>
   <li><a href="#reading-dw_use" id="toc-reading-dw_use" class="nav-link" data-scroll-target="#reading-dw_use"><span class="header-section-number">5.4</span> Reading: <code>dw_use</code></a>
   <ul class="collapse">
@@ -750,16 +752,103 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">status</span><span class="kw">:</span><span class="at"> same</span></span>
 <span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">producer</span><span class="kw">:</span><span class="at"> </span><span class="st">"alice"</span></span>
 <span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">reviewer</span><span class="kw">:</span><span class="at"> </span><span class="st">"bob"</span></span>
-<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">deposited</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">sha256</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;64 hex digits&gt;"</span><span class="kw">,</span><span class="at"> </span><span class="fu">rows</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">}</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">deposited</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">sha256</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;64 hex digits&gt;"</span><span class="kw">,</span><span class="at"> </span><span class="fu">rows</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">,</span><span class="at"> </span><span class="fu">at</span><span class="kw">:</span><span class="at"> </span><span class="st">"2026-12-22T09:30:00Z"</span><span class="kw">}</span></span>
 <span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">reviewed</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">sha256</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;64 hex digits&gt;"</span><span class="kw">,</span><span class="at"> </span><span class="fu">rows</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">}</span></span>
-<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a><span class="fu">not_rerun</span><span class="kw">:</span><span class="at"> </span><span class="kw">[]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p><code>producer</code> is the user in the deposit’s sidecar, and <code>reviewer</code> the user of the session. The file covers the parts of the folder its entries are in (<code>covers</code>): a file’s first subfolder, a vintage as <code>dw_resolve_path()</code> writes one (<code>&lt;sector&gt;/&lt;vintage&gt;/&lt;name&gt;</code>), or <code>.</code> for a file directly in the folder. <code>not_rerun</code> lists the deposited files of those parts that have a sidecar and no entry, so a run of some of a vintage’s files cannot read as a review of all of them. <code>not_covered</code> lists the deposit’s other parts, so a review of the latest vintage can read <code>reproduces</code> and still says which vintages it did not review, as in the example above. The <code>verdict</code> is <code>differs</code> when a file differs; else <code>incomplete</code> when a file is not deposited, not checked or not rerun; else <code>reproduces</code>: a verdict on the parts covered, with the rest named beside it. The file holds no date and no path, and R, Python and Stata write the same bytes, so a rerun with the same result leaves it unchanged (but for a <code>.dta</code>, whose checksum changes with the time it holds), and it can be committed.</p>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">z</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">status</span><span class="kw">:</span><span class="at"> </span><span class="st">"same"</span><span class="kw">,</span><span class="at"> </span><span class="fu">filled_by</span><span class="kw">:</span><span class="at"> </span><span class="ch">null</span><span class="kw">}</span></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a><span class="fu">not_rerun</span><span class="kw">:</span><span class="at"> </span><span class="kw">[]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>producer</code> is the user in the deposit’s sidecar, and <code>reviewer</code> the user of the session. The file covers the parts of the folder its entries are in (<code>covers</code>): a file’s first subfolder, a vintage as <code>dw_resolve_path()</code> writes one (<code>&lt;sector&gt;/&lt;vintage&gt;/&lt;name&gt;</code>), or <code>.</code> for a file directly in the folder. <code>not_rerun</code> lists the deposited files of those parts that have a sidecar and no entry, so a run of some of a vintage’s files cannot read as a review of all of them. <code>not_covered</code> lists the deposit’s other parts, so a review of the latest vintage can read <code>reproduces</code> and still says which vintages it did not review, as in the example above. The <code>verdict</code> is <code>differs</code> when a file differs; else <code>incomplete</code> when a file is not deposited, not checked or not rerun; else <code>reproduces</code>: a verdict on the parts covered, with the rest named beside it. The only date in the file is the deposit’s (<code>at</code>), and it holds no path. R, Python and Stata write the same bytes, so a rerun with the same result leaves it unchanged (but for a <code>.dta</code>, whose checksum changes with the time it holds), and it can be committed.</p>
 <p>An entry stays while its file is in the sandbox. One whose file is gone, an output renamed or removed, is dropped the next time <code>dw_save</code> writes the review file, and <code>dw_save</code> says so (with the session’s verbosity); its deposited file, if there is one, is then listed again, under <code>not_rerun</code> or <code>not_covered</code>. An old output left in the sandbox keeps its entry: remove the file to drop it.</p>
 <p>The check never stops a save: the file is written first, and a check that fails is a warning. <code>review = FALSE</code> leaves it out (Stata: the option <code>noreview</code>). It does not run in producer mode, where the file written is the deposit.</p>
-<p>Stata makes the same check and writes the same file (<code>_dw_review.ado</code>, called by <code>dw_save</code>). Its settings are the globals <code>$dw_records_dir</code>, <code>$dw_review_hash_max</code> and <code>$dw_review_compare_max</code>, and <code>r(review)</code> returns the status.</p>
+<p>Stata makes the same check and writes the same file (<code>_dw_review.ado</code>, called by <code>dw_save</code>). Its settings are the globals <code>$dw_records_dir</code>, <code>$dw_review_hash_max</code>, <code>$dw_review_compare_max</code> and <code>$dw_fill_z</code>, and <code>r(review)</code> returns the status.</p>
 </section>
-<section id="the-overwrite-gate" class="level3" data-number="5.3.5">
-<h3 data-number="5.3.5" class="anchored" data-anchor-id="the-overwrite-gate"><span class="header-section-number">5.3.5</span> The overwrite gate</h3>
+<section id="sec-review-z" class="level3" data-number="5.3.5">
+<h3 data-number="5.3.5" class="anchored" data-anchor-id="sec-review-z"><span class="header-section-number">5.3.5</span> The copy on Z:</h3>
+<p>A file is published only when the deposit and Z: both have it, with its record. So when a reviewer’s run reproduces a file (<code>same</code> or <code>same rows</code>), the check also looks at the file’s place on Z:, the same path below the other root. The result is the line <code>z</code> of the file’s entry:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th><code>status</code></th>
+<th>What Z: has</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>same</code></td>
+<td>the same file and the same record</td>
+</tr>
+<tr class="even">
+<td><code>filled</code></td>
+<td>the same, and a review put the copy there; <code>filled_by</code> says who</td>
+</tr>
+<tr class="odd">
+<td><code>differs</code></td>
+<td>another file, or another record; nothing is replaced</td>
+</tr>
+<tr class="even">
+<td><code>missing</code></td>
+<td>no file, and it was not added</td>
+</tr>
+<tr class="odd">
+<td><code>no record</code></td>
+<td>the file without its record, which was not added</td>
+</tr>
+<tr class="even">
+<td><code>not checked</code></td>
+<td>Z: is not connected, a file could not be read or is too large to hash, or the run did not reproduce the file</td>
+</tr>
+<tr class="odd">
+<td><code>no Z:</code></td>
+<td>the project’s profile names no Z:, or the file has no place there</td>
+</tr>
+</tbody>
+</table>
+<p><strong>A file that is not on Z: is added.</strong> What is copied is the deposit’s file and its record, never the reviewer’s own. The copy is written under a temporary name, its checksum is compared, and only then does it get its name. The record on Z: gets one more block, <code>z_copy</code>, which says who added the copy, when and why (<a href="../appendices/b-provenance-schema.html#sec-z-copy">Appendix B</a>); the producer’s fields stay as they were. When only the record is missing, only the record is added. The call shows <code>REVIEW_Z_FILLED</code>.</p>
+<p><strong>Nothing on Z: is replaced.</strong> When Z: has another file or another record, the call warns with <code>REVIEW_Z_DIFFERS</code>, and the producer settles which one is right. <code>dw_publish</code> stops on such a file until that is done. A copy that cannot be made, because Z: cannot be written to or because the deposited file is no longer the one its record describes, warns with <code>REVIEW_Z_NOT_FILLED</code>. In every case the save stands, the verdict of the review stays the same, and nothing is written to the deposit.</p>
+<p><code>fill_z</code> (Stata: <code>fillz()</code>) decides what a run may add, and the profile’s <code>dw_fill_z</code> sets it for the session. The default, <code>"reproduced"</code>, adds the files the run reproduces. <code>"none"</code> adds nothing and still reports what Z: has: use it in tests, and in a run that must leave no trace. <code>"all"</code> is reserved for the files a run only reads, and today does the same as the default. Another word stops the call.</p>
+<p><code>dw_download_raw</code> and <code>dw_download_files</code> do the same for a reviewer’s download that equals the deposit’s file, and return it in <code>z</code> and <code>z_filled_by</code>.</p>
+</section>
+<section id="sec-role-reports" class="level3" data-number="5.3.6">
+<h3 data-number="5.3.6" class="anchored" data-anchor-id="sec-role-reports"><span class="header-section-number">5.3.6</span> The producer’s and the reviewer’s report</h3>
+<p>With <code>dw_records_dir</code> set, <code>dw_save</code> also keeps a short report for people to read, one per folder of the working data. Nobody types into it: it is written again after each save, from the entries beside it.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Report</th>
+<th>Written by</th>
+<th>From</th>
+<th>What it says</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>report_producer.md</code></td>
+<td><code>dw_save</code> in producer mode</td>
+<td><code>produced.yml</code></td>
+<td>who saved the files and when; for each file its rows, keys and vintage, whether it changed since the last deposit, and whether it is in the deposit and on Z:; the inputs the records name; the codes of the warnings; what is left for somebody to do</td>
+</tr>
+<tr class="even">
+<td><code>report_reviewer.md</code></td>
+<td><code>dw_save</code> in reviewer mode</td>
+<td><code>review.yml</code></td>
+<td>who produced and who reviewed the files, and when; the verdict; for each file the result, the rows that differ, and what Z: has; what was not rerun or not covered; what a review added to Z:; what the producer has to settle</td>
+</tr>
+<tr class="odd">
+<td><code>report_publisher.md</code></td>
+<td><code>dw_publish</code> in publisher mode</td>
+<td><code>publish/&lt;file&gt;.json</code></td>
+<td><a href="../chapters/21-roles-and-modes.html#what-is-kept">the publisher’s check</a></td>
+</tr>
+</tbody>
+</table>
+<p><code>produced.yml</code> has one entry per file a producer saved. A file is <code>in place</code> when the copy and its record have the size of the ones just saved; otherwise the entry says <code>missing</code>, <code>different</code>, <code>no record</code> or <code>not connected</code>, or <code>no Z:</code> when the project names none. An entry stays while its file is in the working folder or in the deposit. It describes the last save of that file, so a copy that is removed later shows in the publisher’s check, not here.</p>
+<p><code>dw_run()</code> copies both reports and their entries into the run’s folder. If the producer’s entry or report cannot be written, the save stands and <code>REPORT_NOT_WRITTEN</code> warns. Downloads and fetches of raw data have <a href="#dw_download_raw-and-dw_download_files-source-files-as-published">their own records</a> and no entry in these reports.</p>
+</section>
+<section id="the-overwrite-gate" class="level3" data-number="5.3.7">
+<h3 data-number="5.3.7" class="anchored" data-anchor-id="the-overwrite-gate"><span class="header-section-number">5.3.7</span> The overwrite gate</h3>
 <p><code>dw_save</code> will not silently replace an existing deposit:</p>
 <ul>
 <li><strong>R and Python.</strong> <code>overwrite = NULL</code> (<code>None</code> in Python), the default, resolves to <code>TRUE</code> in reviewer mode for a sandbox target, because the sandbox is gitignored and safe to re-run, and to <code>FALSE</code> in producer mode, when no mode is set, and for a canonical or Z: target, even with <code>allow_canonical_write = TRUE</code>.</li>
@@ -768,8 +857,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>When the gate is closed, it checks every destination the write will touch (the primary and, for a producer, the Teams and Z: mirrors) and stops if any already exists (Python raises <code>FileExistsError</code>). Pass <code>overwrite = TRUE</code> to replace.</p>
 <p>In producer mode there is one more step, the same in the three languages. Replacing an <em>existing deposit</em> needs a yes even with <code>overwrite = TRUE</code>: in an interactive session <code>dw_save</code> asks <code>Overwrite? [y/N]</code>, and in a script it stops unless you also pass <code>force = TRUE</code> (Stata: the option <code>force</code>), which says that the script re-deposits on purpose. <code>force</code> without <code>overwrite</code> replaces nothing, and a reviewer’s sandbox file is replaced without either. Before v0.21.0 only R asked; Python and Stata replaced a deposit on <code>overwrite</code> alone. Parity case <code>save_replace_producer</code> checks the rule.</p>
 </section>
-<section id="other-writing-behaviours" class="level3" data-number="5.3.6">
-<h3 data-number="5.3.6" class="anchored" data-anchor-id="other-writing-behaviours"><span class="header-section-number">5.3.6</span> Other writing behaviours</h3>
+<section id="other-writing-behaviours" class="level3" data-number="5.3.8">
+<h3 data-number="5.3.8" class="anchored" data-anchor-id="other-writing-behaviours"><span class="header-section-number">5.3.8</span> Other writing behaviours</h3>
 <ul>
 <li><strong>Atomic writes.</strong> R and Python write to a <code>.tmp</code> sibling and rename it into place, so a crash never leaves a half-written file under the final name. R retries the rename a few times, because OneDrive sync or a virus scan can hold the destination briefly; a file open in Excel still makes it fail. R and Python create missing folders. Stata writes into a folder that must exist and, for a <code>.dta</code>, runs <code>compress</code> first unless you pass <code>nocompress</code>.</li>
 <li><strong>Compression.</strong> For CSV, TSV and TXT, <code>compress = TRUE</code> appends <code>.gz</code> and gzips the file. A path that already ends in <code>.gz</code> turns compression on by itself, so you cannot ask for <code>.gz</code> and get an uncompressed file.</li>
@@ -986,7 +1075,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
 <p><code>dw_verify_z(path, compare = "size")</code> returns a status rather than stopping, so the caller decides what a mismatch means: <code>match_size</code>, <code>size_mismatch</code>, <code>match_sha256</code>, <code>sha256_mismatch</code>, <code>z_missing</code> or <code>no_z_mirror</code>, or <code>verify_unavailable</code> when a hash cannot be made: in Stata when the hasher returns nothing, in R when the <code>digest</code> package is not installed (Python raises an error instead). It is the building block behind <code>dw_use</code>’s automatic check.</p>
 <p>The file’s place on Z: is the same path below <code>dwZDrive</code> as the file has below <code>teamsFolderCanonical</code>. Every function that moves a path from one root to another (the sandbox, the deposit, Z:) uses this rule. Whole folder names must match: a file in <code>060.DW-MASTER-old</code> is not in <code>060.DW-MASTER</code>, and has no place on Z:. On Windows letter case does not matter.</p>
-<p>Two provenance records (<code>.provenance.json</code>) match when they differ only by the block <code>z_copy</code>, which marks a copy that a review added to Z:. <code>dw_check_deposit</code>, <code>dw_fetch_inputs</code> and <code>dw_stage</code> compare records in the same way.</p>
+<p>Two provenance records (<code>.provenance.json</code>) match when they differ only by the block <code>z_copy</code>, which marks a copy that <a href="#sec-review-z">a review added to Z:</a>. <code>dw_check_deposit</code>, <code>dw_fetch_inputs</code> and <code>dw_stage</code> compare records in the same way.</p>
 </section>
 <section id="dw_root-and-dw_resolve_path-building-paths" class="level3" data-number="5.5.3">
 <h3 data-number="5.5.3" class="anchored" data-anchor-id="dw_root-and-dw_resolve_path-building-paths"><span class="header-section-number">5.5.3</span> <code>dw_root</code> and <code>dw_resolve_path</code>: building paths</h3>
@@ -1139,7 +1228,7 @@ census/2024/_superseded/population__20261201T053100Z__c50c3926.csv.gz
 census/2024/_superseded/population__20261201T053100Z__c50c3926.csv.gz.provenance.json</code></pre>
 <p>The name has the time of its last download in UTC (for a file placed by hand, the time of the file) and the start of its SHA-256. This happens in each place that is overwritten: the raw data folder, the deposit and Z:. A file that cannot be kept is not replaced: in the raw data folder the call stops, and in the deposit or on Z: it warns. The call shows the note <code>DOWNLOAD_REPLACED</code>, with the name and the size of the kept file, and the record has the name in <code>kept_as</code>. To read an earlier file, read it from that path; to go back to it, copy it into place. The toolkit never deletes a kept file, so each one takes its space in up to three places until somebody removes it. <code>dw_fetch_inputs()</code> does not bring the folder.</p>
 <p>Only an address that matches a pattern in <code>dw_url_allowlist</code> is downloaded, the rule <code>dw_use</code> has for a web address. A <code>file://</code> address is accepted as a web address is, which is how the tests and the worked example run without a network.</p>
-<p><strong>By mode.</strong> In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session <code>teamsRawData</code> is the reviewer’s sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher’s, but never into the deposit. The result says, in <code>same_as_deposit</code>, whether the file equals the one at the same place in the deposit.</p>
+<p><strong>By mode.</strong> In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session <code>teamsRawData</code> is the reviewer’s sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher’s, but never into the deposit. The result says, in <code>same_as_deposit</code>, whether the file equals the one at the same place in the deposit. When it does, <code>z</code> says what Z: has at that place, and a file that is not there is added from the deposit (<a href="#sec-review-z">The copy on Z:</a>).</p>
 <p><strong>The record.</strong> <code>&lt;file&gt;.provenance.json</code> has the fields <code>dw_save</code> writes (<code>path</code>, <code>format</code>, <code>written_at</code>, <code>user</code>, <code>dw_mode</code>, <code>written_with</code>, <code>vintage</code>, <code>sha256</code>), so <code>dw_provenance_read</code> reads it. Under <code>metadata</code> it has the address, the size, the time of the last download, and <code>downloads</code>: one entry for every completed download, oldest first, with its time, user, size, checksum, status, the date of the file on the server and, when the download replaced a file, the checksum of that file and the name it is kept under. <a href="../appendices/b-provenance-schema.html">Appendix B</a> lists the fields.</p>
 <!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
 <p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>

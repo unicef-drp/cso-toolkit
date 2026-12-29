@@ -449,6 +449,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#multi-producer-lineage-fields" id="toc-multi-producer-lineage-fields" class="nav-link" data-scroll-target="#multi-producer-lineage-fields"><span class="header-section-number">B.4</span> Multi-producer lineage fields</a>
   <ul class="collapse">
   <li><a href="#the-baseline-object" id="toc-the-baseline-object" class="nav-link" data-scroll-target="#the-baseline-object"><span class="header-section-number">B.4.1</span> The <code>baseline</code> object</a></li>
+  <li><a href="#sec-z-copy" id="toc-sec-z-copy" class="nav-link" data-scroll-target="#sec-z-copy"><span class="header-section-number">B.4.2</span> The <code>z_copy</code> object</a></li>
   </ul></li>
   <li><a href="#the-stata-sidecar-same-shape-one-difference-that-matters" id="toc-the-stata-sidecar-same-shape-one-difference-that-matters" class="nav-link" data-scroll-target="#the-stata-sidecar-same-shape-one-difference-that-matters"><span class="header-section-number">B.5</span> The Stata sidecar: same shape, one difference that matters</a></li>
   <li><a href="#a-note-on-the-remote-url-freeze-sidecar" id="toc-a-note-on-the-remote-url-freeze-sidecar" class="nav-link" data-scroll-target="#a-note-on-the-remote-url-freeze-sidecar"><span class="header-section-number">B.6</span> A note on the remote-URL freeze sidecar</a></li>
@@ -873,6 +874,102 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p>The object is inserted as text, before the sidecar’s closing brace, so <code>sha256</code> and every other field keep their bytes and the out-of-band check still holds. It marks the artefact as project-owned: the first multi-producer write over it does not report a change of producer, and that write’s <code>previous_sha256</code> is the baselined hash, so the lineage chain starts from the last single-producer state. Sidecars that already carry a <code>baseline</code>, or that were written under the multi-producer rules (they have <code>collaboration</code>), are left alone, which is what makes the call idempotent. A new multi-producer sidecar never carries a <code>baseline</code>. Stata sidecars receive the object too, since it is added to every <code>*.provenance.json</code>. Stata writes the lineage fields too and runs the guards (#168), without Python since #334 (the operating system’s hasher and git through <code>shell</code>); where <code>shell</code> cannot run, a multi-producer Stata write stops unless <code>takeover</code> is passed, and its <code>takeover.overrode</code> is then <code>["unguarded"]</code>.</p>
+</section>
+<section id="sec-z-copy" class="level3" data-number="B.4.2">
+<h3 data-number="B.4.2" class="anchored" data-anchor-id="sec-z-copy"><span class="header-section-number">B.4.2</span> The <code>z_copy</code> object</h3>
+<p>From v0.22.0. Only a record on Z: can have it: a reviewer’s run found the deposit’s file, or only its record, missing on Z: and <a href="../chapters/31-io.html#sec-review-z">added it</a>. The rest of the record is the producer’s, byte for byte, so the two records still count as the same.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>what</code></td>
+<td>string</td>
+<td><code>copied to Z: by a reviewer</code></td>
+</tr>
+<tr class="even">
+<td><code>reason</code></td>
+<td>string</td>
+<td><code>not found on Z:</code>, or <code>record not found on Z:</code> when the file was there</td>
+</tr>
+<tr class="odd">
+<td><code>copied_by</code></td>
+<td>string</td>
+<td>the user of the session</td>
+</tr>
+<tr class="even">
+<td><code>copied_at</code></td>
+<td>string</td>
+<td>when, in UTC</td>
+</tr>
+<tr class="odd">
+<td><code>dw_mode</code></td>
+<td>string</td>
+<td>the session’s mode: <code>reviewer</code></td>
+</tr>
+<tr class="even">
+<td><code>agent</code></td>
+<td>boolean</td>
+<td><code>true</code> when the session ran under an AI coding agent that says so</td>
+</tr>
+<tr class="odd">
+<td><code>copied_from</code></td>
+<td>string</td>
+<td><code>Teams folder</code>: the copy is the deposit’s file, not the reviewer’s</td>
+</tr>
+<tr class="even">
+<td><code>file</code></td>
+<td>string</td>
+<td>the file’s path below the deposit’s folder</td>
+</tr>
+<tr class="odd">
+<td><code>sha256</code></td>
+<td>string</td>
+<td>the checksum of the copied file</td>
+</tr>
+<tr class="even">
+<td><code>review</code></td>
+<td>string</td>
+<td>what the check found: <code>same</code> or <code>same rows</code></td>
+</tr>
+<tr class="odd">
+<td><code>reviewed_sha256</code></td>
+<td>string</td>
+<td>the checksum of the reviewer’s own file</td>
+</tr>
+<tr class="even">
+<td><code>code_commit</code></td>
+<td>string or null</td>
+<td>the commit of the project’s code</td>
+</tr>
+<tr class="odd">
+<td><code>run</code></td>
+<td>string or null</td>
+<td>the name of the run’s folder, when the file was saved in a <code>dw_run</code> that keeps one</td>
+</tr>
+<tr class="even">
+<td><code>method</code></td>
+<td>string</td>
+<td>the function that made the check: <code>dw_save</code> or <code>dw_download_raw</code></td>
+</tr>
+<tr class="odd">
+<td><code>written_with</code></td>
+<td>object</td>
+<td>the language, its version and the toolkit’s</td>
+</tr>
+</tbody>
+</table>
+<p>When neither place had a record, the record on Z: holds this block only. When the producer saves the file again, both places are written and the block goes.</p>
 </section>
 </section>
 <section id="the-stata-sidecar-same-shape-one-difference-that-matters" class="level2" data-number="B.5">
