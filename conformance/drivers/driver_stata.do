@@ -2099,7 +2099,7 @@ program define case_collab_project_file
     local sha "`r(v1)'"
     local blc "`r(v2)'"
     local blb "`r(v3)'"
-    local at_ok = ustrregexm("`r(v4)'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9][+-][0-9][0-9][0-9][0-9]$")
+    local at_ok = ustrregexm("`r(v4)'", "^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$")
     _cert_try, id(`id'_model) cmd(dw_set_collaboration solo, root("`repo'"))
     local bm_r = r(rc) != 0
     local bm_e = r(rc) != 0 & r(envelope)
