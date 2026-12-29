@@ -530,48 +530,54 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </thead>
 <tbody>
 <tr class="odd">
+<td><code>DOWNLOAD_REPLACED</code></td>
+<td>note</td>
+<td>A download with <code>overwrite</code> replaced a file that was different; the file it replaced is kept.</td>
+<td>Nothing, if you meant to bring the new file. The message names the earlier one, in the folder <code>_superseded</code> beside it.</td>
+</tr>
+<tr class="even">
 <td><code>FETCH_COPY_CHANGED</code></td>
 <td>stop</td>
 <td>The frozen copy is not the file its record describes: it was edited, damaged, or written only in part.</td>
 <td>Put the original file back, or ask the producer to fetch it again with <code>overwrite</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_NEW</code></td>
 <td>note; warning for a reviewer</td>
 <td>No frozen copy existed: the call reached the API and froze the answer.</td>
 <td>Nothing, for a series you are adding. For one that was fetched before, correct the key and delete the new copy.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>FETCH_NOT_DEPOSITED</code></td>
 <td>warning</td>
 <td>The session read a copy from its own raw data folder that the deposit does not have, or has in another version, so a reviewer gets other data or none.</td>
 <td>Copy the file and its record to the deposit, with the folder <code>_superseded</code>. If the deposit’s copy is the right one, delete yours.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_NO_RECORD</code></td>
 <td>warning</td>
 <td>The frozen copy has no provenance record, so nothing says who fetched it, when, or whether it has changed since.</td>
 <td>Ask the producer to fetch it again with <code>overwrite</code>, which writes the record.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>FETCH_OLD_FORMAT</code></td>
 <td>note; warning for a reviewer</td>
 <td>The frozen copy is in a format of before v0.21.0 that only one language reads (.rds or .pkl). A producer’s read converts it; Stata stops without a code, because it reads neither. Not raised in Stata.</td>
 <td>A reviewer asks the producer to read it once, in the language that wrote it: that converts it.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_REPLACED</code></td>
 <td>note</td>
 <td>A producer’s overwrite called the API again and replaced the frozen copy; the copy it replaced is kept.</td>
 <td>Nothing, if you meant to bring today’s data. The message names the earlier copy, and <code>fetched_at</code> reads it.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>FETCH_REQUEST_DIFFERS</code></td>
 <td>stop</td>
 <td>The call asks the source for something other than what is frozen under this key.</td>
 <td>Correct the call; or use another key for the new request; or, as a producer, pass <code>overwrite</code> to replace what is frozen.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_REQUEST_NOT_COMPARED</code></td>
 <td>note; warning for a reviewer</td>
 <td>Some or all of the request in the record could not be compared with the call, so the copy is read without that check.</td>
@@ -1038,10 +1044,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="downloaded-source-files-dw_download_raw-dw_download_files" class="level3" data-number="C.7.7">
 <h3 data-number="C.7.7" class="anchored" data-anchor-id="downloaded-source-files-dw_download_raw-dw_download_files"><span class="header-section-number">C.7.7</span> Downloaded source files (<code>dw_download_raw</code>, <code>dw_download_files</code>)</h3>
-<p>A file a source publishes is saved only when it is whole, and a file that is already there is never replaced by a different one unless asked. The stops:</p>
+<p>A file a source publishes is saved only when it is whole, and a file that is already there is never replaced by a different one unless asked; when it is, it is kept in the folder <code>_superseded</code> beside it. The stops:</p>
 <ul>
 <li><code>[cso_toolkit.dw_download_raw] &lt;file&gt;: the gzip file cannot be read to its end. Nothing was saved.</code> The download stopped part way. The same line reports <code>what the server sent is not a gzip file</code> (often a sign-in or error page saved under the file’s name), <code>the zip file cannot be opened</code>, <code>what the server sent is not an Excel file</code>, <code>the download is incomplete</code> and <code>the download is damaged</code>. Fix: call again; if it happens again, open the address in a browser to see what the site sends.</li>
 <li><code>[cso_toolkit.dw_download_raw] &lt;file&gt; is different from the file already in the raw data folder.</code> Nothing was saved. The source corrected the file, or the address now points to another edition. Fix: find out which, then, in a producer session, call again with <code>overwrite = TRUE</code> (Stata: <code>overwrite</code>; in a list, <code>overwrite</code> with the file’s key).</li>
+<li><code>[cso_toolkit.dw_download_raw] The file that would be replaced could not be kept: &lt;path&gt;.</code> Nothing was replaced. An overwrite never drops a file that a result may have been made from. Fix: check that you can write to the <code>_superseded</code> folder beside it, then call again. Python raises <code>OSError</code>, and Stata stops with error 603.</li>
 <li><code>[cso_toolkit.dw_download_raw] This address is not in dw_url_allowlist.</code> Fix: add the site to the list in the project profile.</li>
 <li><code>[cso_toolkit.dw_download_raw] A reviewer session does not download into the deposit.</code> A mode-contract stop (category 1): in reviewer mode the raw data folder must be the sandbox.</li>
 <li><code>[cso_toolkit.dw_download_raw] The provenance file cannot be read.</code> The record beside the file holds the earlier downloads, and a new record would replace it. Fix: repair it or move it away, then call again.</li>
