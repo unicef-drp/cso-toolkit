@@ -252,6 +252,11 @@ not find the column of values, so the report has no summary statistics. A
 warning.{p_end}
 
 {phang}
+{cmd:REPORT_NOT_WRITTEN} {hline 2} The file was saved, but the producer's
+report in the folder for records could not be brought up to date. A
+warning.{p_end}
+
+{phang}
 {cmd:REVIEW_CHECK_FAILED} {hline 2} The file was saved, but it could not be
 checked against the deposit, or the review file could not be written. A
 warning.{p_end}

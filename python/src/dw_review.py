@@ -63,7 +63,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from . import _state
 from .dw_project import _current_user, _git_info, _now_iso, _sha256_file
-from .dw_warnings import _quiet, _warn
+from .dw_warnings import _LOG, _quiet, _warn
 
 __all__: List[str] = []
 
@@ -815,3 +815,185 @@ def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]],
               why="the deposited file, its record or the review file could not be read or written.",
               fix="compare the file with the deposit yourself (dw_compare()), or save it again.")
         return None
+
+
+# ---------------------------------------------------------------------------
+# The producer's report
+# ---------------------------------------------------------------------------
+# When the session sets ``dw_records_dir``, a producer's dw_save() of a file of
+# the working data puts an entry into <dw_records_dir>/<folder>/produced.yml:
+# what was saved, by whom, whether it changed since the last deposit, whether
+# it is in the deposit and on Z:, the codes of the warnings of that save, and
+# the inputs its record names.  The producer's report, report_producer.md, is
+# made from the entries, beside it.  The same in R (dw_review.R) and Stata
+# (_dw_review.ado); parity case produced_report.
+
+_PRODUCED = ("saved_by", "saved_at", "saved_with", "sha256", "keys", "vintage", "changed", "deposit", "z", "codes")
+
+
+def _produced_before(path: Any, start: int) -> Optional[Dict[str, Any]]:
+    """What a producer's save must know before the file is written; ``None``
+    when no entry is to be written.  ``start``: how many warnings and notes
+    the session had when the save began."""
+    from .dw_io import _two_places
+    if _state._get("dw_records_dir") in (None, ""):
+        return None
+    at = _two_places(str(path))
+    if at["teams"] is None or not at["wrk"]:
+        return None
+    was = _str((_side(at["teams"]) or {}).get("sha256"))
+    return {"at": at, "was": was.lower() if was else None, "there": os.path.isfile(at["teams"]), "start": start}
+
+
+def _produced_place(path: str, copy: Optional[str], state: str) -> str:
+    """How a copy of the file just saved stands: ``in place``, ``missing``,
+    ``different``, ``no record``, ``not connected`` or ``no Z:``."""
+    if state != "here":
+        return "no Z:" if state == "none" else "not connected"
+    if copy is None or not os.path.isfile(copy):
+        return "missing"
+    if os.path.getsize(path) != os.path.getsize(copy):
+        return "different"
+    if not os.path.isfile(path + _SIDE):
+        return "in place"
+    if not os.path.isfile(copy + _SIDE):
+        return "no record"
+    return "in place" if os.path.getsize(path + _SIDE) == os.path.getsize(copy + _SIDE) else "different"
+
+
+def _produced_after(path: Any, before: Dict[str, Any], x: Any, isid: Optional[Sequence[str]],
+                    sha: Optional[str]) -> Optional[str]:
+    """Put a producer's save into the folder's ``produced.yml``, and write its
+    report.  Never stops: the file is saved by the time this runs."""
+    from .dw_io import _written_with
+    path = str(path).replace("\\", "/")
+    try:
+        at = before["at"]
+        codes = sorted({str(r["code"]) for r in _LOG[before["start"]:]})
+        dir_ = _dir("dw_save", "producer's report")
+        if dir_ is None:
+            return None
+        # The record beside the file is of an earlier save when this one wrote none.
+        rec = (_side(path) or {}) if sha is not None else {}
+        sha = (_str(sha) or _sha256_file(path)).lower()
+        meta = rec.get("metadata") if isinstance(rec.get("metadata"), dict) else {}
+        inputs = []
+        for i in meta.get("inputs") if isinstance(meta.get("inputs"), list) else []:
+            i = i if isinstance(i, dict) else {"file": i}
+            if _str(i.get("file")):
+                inputs.append({"file": i["file"], "sha256": _str(i.get("sha256"))})
+        by = _written_with()
+        place = at["teams"]
+        entry: Dict[str, Any] = {
+            "saved_by": _str(rec.get("user")) or _str(_current_user()),
+            "saved_at": _str(rec.get("written_at")) or _now_iso(),
+            "saved_with": f"{by['language']} {by['version']}, cso-toolkit {by['toolkit']}",
+            "sha256": sha, "rows": _int(len(x)) if hasattr(x, "columns") and hasattr(x, "__len__") else None,
+            "keys": ", ".join(_keys_of(isid)) or None,
+            "vintage": _str(rec.get("vintage")) or _str(meta.get("vintage")),
+            "changed": ("first deposit" if not before["there"] else "not known" if before["was"] is None
+                        else "no" if before["was"] == sha else "yes"),
+            "deposit": _produced_place(path, place, "here" if at["deposit"] else "away"),
+            "z": _produced_place(path, at["z"], at["z_state"]),
+            "codes": " ".join(codes) or None, "inputs": inputs}
+        base = f"{str(dir_).rstrip('/')}/{at['folder']}"
+        file = f"{base}/produced.yml"
+        files = _produced_read(file)
+        files[at["key"]] = entry
+        # An entry stays while its file is beside the one saved, or in the deposit.
+        ups = [p[: len(p) - len(at["key"])] for p in (path, place)]
+        files = {k: f for k, f in files.items() if k == at["key"] or any(os.path.isfile(u + k) for u in ups)}
+        os.makedirs(base, exist_ok=True)
+        for to, lines in ((file, _produced_lines(at["folder"], files)),
+                          (f"{base}/report_producer.md", _produced_report(at["folder"], files))):
+            with open(to, "wb") as fh:
+                fh.write(("\n".join(lines) + "\n").encode("utf-8"))
+        return file
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        _warn("REPORT_NOT_WRITTEN", "dw_save", path=path,
+              message=f"The producer's report could not be brought up to date with {os.path.basename(path)}: {exc}. "
+                      "The file itself was saved.",
+              why="the folder for records could not be read or written to.",
+              fix="check the folder `dw_records_dir` names, then save the file again.")
+        return None
+
+
+def _produced_read(file: str) -> Dict[str, Dict[str, Any]]:
+    """The entries of ``produced.yml``; one without the format's fields is dropped."""
+    if not os.path.isfile(file):
+        return {}
+    try:
+        import yaml
+
+        with open(file, encoding="utf-8") as fh:
+            y = yaml.safe_load(fh)
+    except Exception:  # noqa: BLE001 - an unreadable file is rewritten
+        return {}
+    if not isinstance(y, dict) or not isinstance(y.get("files"), dict):
+        return {}
+    out: Dict[str, Dict[str, Any]] = {}
+    for key, f in y["files"].items():
+        if not isinstance(f, dict) or _str(f.get("sha256")) is None:
+            continue
+        inputs = [{"file": i["file"], "sha256": _str(i.get("sha256"))}
+                  for i in (f.get("inputs") if isinstance(f.get("inputs"), list) else [])
+                  if isinstance(i, dict) and _str(i.get("file"))]
+        out[str(key)] = {**{k: _str(f.get(k)) for k in _PRODUCED}, "rows": _int(f.get("rows")), "inputs": inputs}
+    return out
+
+
+def _produced_lines(folder: str, files: Dict[str, Dict[str, Any]]) -> List[str]:
+    """The lines of ``produced.yml``, written by hand as those of the review file."""
+    out = [f"# What was saved in {folder}, and where it is.",
+           "# Written by dw_save() in producer mode, one entry per file it saved. Do not edit.", "files:"]
+    for k in sorted(files, key=lambda k: k.encode("utf-8")):
+        f = files[k]
+        out.append(f"  {_q(k)}:")
+        for x in _PRODUCED:
+            out.append(f"    {x}: {_q(f[x])}")
+            if x == "sha256":
+                out.append(f"    rows: {_n(f['rows'])}")
+        if f["inputs"]:
+            out += ["    inputs:"] + [f"      - {{file: {_q(i['file'])}, sha256: {_q(i['sha256'])}}}" for i in f["inputs"]]
+        else:
+            out.append("    inputs: []")
+    return out
+
+
+def _produced_report(folder: str, files: Dict[str, Dict[str, Any]]) -> List[str]:
+    """The lines of the producer's report, from the entries and nothing else."""
+    def by(xs: Any) -> List[str]:
+        return sorted(xs, key=lambda k: k.encode("utf-8"))
+
+    def some(k: str) -> List[str]:
+        return by({f[k] for f in files.values() if f[k]})
+
+    def cell(x: Optional[str]) -> str:
+        return (x or "").replace("|", "\\|")
+
+    def list_of(title: str, xs: Sequence[str]) -> List[str]:
+        return ["", f"## {title}", "", *([f"- {x}" for x in xs] or ["Nothing."])]
+
+    keys = by(files)
+    fine = ("in place", "no Z:")
+    left = [k for k in keys if files[k]["deposit"] != "in place" or files[k]["z"] not in fine]
+    no_z = all(f["z"] == "no Z:" for f in files.values())
+    places = "in the deposit (the project names no Z:)" if no_z else "in the deposit and on Z:"
+    out = [f"# Producer's report: {folder}", "",
+           "> - **Produced by:** " + ", ".join(some("saved_by") + some("saved_at")[-1:] + some("saved_with")),
+           "> - **Mode:** producer", "",
+           f"**Files:** {len(keys)} saved; {len(keys) - len(left)} in place {places}, {len(left)} not", "",
+           "| File | Rows | Keys | Vintage | Changed since the last deposit | In the deposit | On Z: |",
+           "|---|---|---|---|---|---|---|"]
+    for k in keys:
+        f = files[k]
+        out.append(f"| {cell(k)} | {'' if f['rows'] is None else f['rows']} | {cell(f['keys'])} | {cell(f['vintage'])} | "
+                   f"{f['changed'] or ''} | {f['deposit'] or ''} | {f['z'] or ''} |")
+    sources = [f"{k}: from {i['file']}" + (f", SHA-256 {i['sha256'][:12]}" if i["sha256"] else "") + "."
+               for k in keys for i in files[k]["inputs"]]
+    return [*out,
+            *list_of("Sources, as the files' records name them", sources),
+            *list_of("Warnings", [f"{k}: {files[k]['codes'].replace(' ', ', ')}." for k in keys if files[k]["codes"]]),
+            *list_of("Left for somebody",
+                     [f"{k}: in the deposit it is {files[k]['deposit']}." for k in keys if files[k]["deposit"] != "in place"]
+                     + [f"{k}: on Z: it is {files[k]['z']}." for k in keys if files[k]["z"] not in fine])]

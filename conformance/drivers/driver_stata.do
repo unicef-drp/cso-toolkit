@@ -3090,6 +3090,76 @@ program define _cert_save_drop
     capture erase "`f'"
     capture erase "`f'.provenance.json"
 end
+mata:
+/* The lines of a file of the folder for records, as JSON strings. */
+string scalar _cert_prod_lines(string scalar file, string scalar me)
+{
+    string colvector L
+    string scalar s, t, dq
+    real scalar i
+    dq = char(34)
+    if (strpos(_cert_bytes(file), char(13))) _error(3498, "a carriage return in " + file)
+    L = cat(file)
+    s = ""
+    for (i = 1; i <= rows(L); i++) {
+        t = ustrregexra(subinstr(L[i], me, "<user>"), dq + "[0-9a-f]{64}" + dq, dq + "<sha>" + dq)
+        t = ustrregexra(t, "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z", "<time>")
+        t = ustrregexra(t, "Stata [0-9.]+, cso-toolkit [0-9.]+", "<with>")
+        s = s + (i > 1 ? ", " : "") + dq + subinstr(subinstr(t, char(92), char(92) + char(92)), dq, char(92) + dq) + dq
+    }
+    return(s)
+}
+end
+program define _cert_prod_save
+    args dir name add keys opts
+    clear
+    quietly set obs 2
+    generate str1 id = cond(_n == 1, "a", "b")
+    generate int v = cond(_n == 1, 1 + `add', 2)
+    quietly dw_save, filename(`name'.csv) path("$teamsWrkData/`dir'") idvars(`keys') overwrite force `opts'
+end
+program define case_produced_report
+    local id produced_report
+    _cert_fresh `id'
+    local w "`r(d)'"
+    mata: _cert_rmtree("`w'")
+    foreach p in sandbox/s1/sub sandbox/s2 teams/wrk z/wrk z2 {
+        _cert_mkdirs "`w'/`p'"
+    }
+    mata: _cert_put(st_local("w") + "/z2/wrk", "a file")
+    global teamsWrkData "`w'/sandbox"
+    global teamsWrkDataCanonical "`w'/teams/wrk"
+    global teamsFolderCanonical "`w'/teams"
+    global dwZDrive "`w'/z"
+    global dw_z_available "1"
+    global dw_mode "producer"
+    global dw_records_dir "`w'/records"
+    _cert_prod_save s1 gone 0 id
+    _cert_prod_save s1 a 0 id
+    local ha = "a" * 64
+    local hb = "b" * 64
+    _cert_prod_save s1 a 1 id `"vintage(2026) inputs("x.csv" `ha' "y z.csv" `hb')"'
+    foreach p in sandbox teams/wrk z/wrk {
+        erase "`w'/`p'/s1/gone.csv"
+        erase "`w'/`p'/s1/gone.csv.provenance.json"
+    }
+    _cert_prod_save s1 c 0 id
+    _cert_prod_save s1 c 0 id
+    global dw_z_available "0"
+    _cert_prod_save s1/sub b 0 "id v"
+    global dwZDrive "`w'/z2"
+    global dw_z_available "1"
+    _cert_prod_save s1 d 0 id
+    global dwZDrive "`w'/z"
+    _cert_prod_save s1 e 0 id nosidecar
+    global dwZDrive ""
+    global dw_z_available ""
+    _cert_prod_save s2 a 0 id
+    _dw_current_user me, session
+    local r "`w'/records"
+    mata: _cert_put("$CERT_OUT/`id'.json", "{" + char(34) + "entries" + char(34) + ": [" + _cert_prod_lines("`r'/s1/produced.yml", st_local("me")) + "], " + char(34) + "report" + char(34) + ": [" + _cert_prod_lines("`r'/s1/report_producer.md", st_local("me")) + "], " + char(34) + "no_z" + char(34) + ": [" + _cert_prod_lines("`r'/s2/report_producer.md", st_local("me")) + "]}" + char(10))
+    _cert_unset dw_mode teamsWrkData teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available dw_records_dir
+end
 program define case_save_places
     local id save_places
     _cert_fresh `id'

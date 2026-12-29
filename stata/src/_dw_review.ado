@@ -39,7 +39,9 @@
 * entries are in (a vintage's subfolder, or . for the folder's own files):
 * the deposited files of those parts that were not rerun are listed
 * (not_rerun), and the deposit's other parts too (not_covered). An entry
-* stays while its file is in the sandbox.
+* stays while its file is in the sandbox. The reviewer's report,
+* report_reviewer.md, is made from its entries, beside it, and says when the
+* review was made.
 *
 *   _dw_review , path(<file written>) rows(<#>) [isid(<names>) sha(<hex>)
 *                user(<name>) fmt(dta|csv|tsv|csv.gz|tsv.gz)
@@ -65,6 +67,12 @@
 cap program drop _dw_review
 program define _dw_review, rclass
     version 16
+    gettoken sub rest : 0, parse(" ,")
+    if "`sub'" == "produced" {
+        _dw_produced `rest'
+        return add
+        exit
+    }
     syntax , PATH(string) ROWS(integer) [ ISID(string) SHA(string) USER(string) FMT(string) FILL(string) ]
     if "`fill'" == "" local fill "reproduced"
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
@@ -378,6 +386,134 @@ program define _dw_review, rclass
     }
 end
 
+* ----------------------------------------------------------------------------
+* The producer's report
+*
+* When the profile sets $dw_records_dir, a producer's dw_save of a file of the
+* working data puts an entry into <dw_records_dir>/<folder>/produced.yml: what
+* was saved, by whom, whether it changed since the last deposit, whether it is
+* in the deposit and on Z:, the codes of the warnings of that save, and the
+* inputs its record names. The producer's report, report_producer.md, is made
+* from the entries, beside it. Parity case produced_report.
+*
+*   _dw_review produced before "<file>"
+*       Before the file is written. Returns r(on), 1 when an entry is to be
+*       written, r(was), the SHA-256 in the deposit's record, and r(there), 1
+*       when the deposit has the file.
+*   _dw_review produced after "<file>", rows(<#>) from(<#>) there(<0|1>)
+*       [was(<hex>) keys(<names>) sha(<hex>) user(<name>)]
+*       Once the copies are made. from(): how many warnings and notes the
+*       session had when the save began. sha(): the SHA-256 in the record that
+*       this save wrote; empty when it wrote none.
+* ----------------------------------------------------------------------------
+cap program drop _dw_produced
+program define   _dw_produced, rclass
+    version 16
+    gettoken sub 0 : 0
+    if "`sub'" == "before" {
+        args sub path
+        return scalar on = 0
+        if strtrim(`"$dw_records_dir"') == "" exit
+        _dw_publish_check places `"`path'"'
+        local teams `"`r(teams)'"'
+        if `"`teams'"' == "" | !r(wrk) exit
+        local was ""
+        mata: st_local("there", strofreal(fileexists(st_local("teams"))))
+        mata: st_local("side", strofreal(fileexists(st_local("teams") + ".provenance.json")))
+        if `side' {
+            capture quietly _dw_json using `"`teams'.provenance.json"', keys(sha256)
+            if !_rc {
+                if "`r(t1)'" == "string" local was = lower(`"`r(v1)'"')
+            }
+        }
+        return scalar on = 1
+        return scalar there = `there'
+        return local was "`was'"
+        exit
+    }
+    syntax anything(name=path id="path"), ROWS(string) FROM(integer) THERE(integer) [ WAS(string) KEYS(string) SHA(string) USER(string) ]
+    local path `path'
+    local path = subinstr(`"`path'"', "\", "/", .)
+
+    quietly dw_warnings, from(`from')
+    local codes "`r(warning_codes)' `r(note_codes)'"
+    local codes : list uniq codes
+    local codes : list sort codes
+
+    _dw_publish_check places `"`path'"'
+    foreach k in teams z folder key z_state {
+        local `k' `"`r(`k')'"'
+    }
+    local deposit = r(deposit)
+
+    local rdir = subinstr(strtrim(`"$dw_records_dir"'), "\", "/", .)
+    if !ustrregexm(`"`rdir'"', "^([A-Za-z]:|[/~])") {
+        if `"$projectFolder"' == "" {
+            _dw_warn REVIEW_NO_FOLDER, fn(dw_save) ///
+                message("The global dw_records_dir is a relative folder and the global projectFolder is not set; no producer's report was written.") ///
+                why("the producer's report goes to the project's folder for records.") ///
+                fix("run the project profile, or give dw_records_dir as a full path.")
+            exit
+        }
+        local rdir = subinstr(`"$projectFolder/`rdir'"', "\", "/", .)
+    }
+
+    * What the record of this save says. The record beside the file is of an
+    * earlier save when this one wrote none.
+    local when ""
+    local vintage ""
+    local n_inputs 0
+    if "`sha'" != "" {
+        quietly _dw_json using `"`path'.provenance.json"', keys(user written_at vintage metadata.vintage metadata.inputs)
+        if r(ok) {
+            foreach p in "1 user" "2 when" "3 vintage" "4 vintage" {
+                gettoken i to : p
+                local to = strtrim("`to'")
+                if "`r(t`i')'" == "string" mata: st_local("`to'", st_global("r(v`i')"))
+            }
+            if "`r(t5)'" == "array" local n_inputs = real("0`r(v5)'")
+        }
+        forvalues i = 1/`n_inputs' {
+            quietly _dw_json using `"`path'.provenance.json"', keys(metadata.inputs[`i'].file metadata.inputs[`i'].sha256 metadata.inputs[`i'])
+            local in_f`i' ""
+            local in_h`i' ""
+            if "`r(t1)'" == "string" mata: st_local("in_f`i'", st_global("r(v1)"))
+            if "`r(t2)'" == "string" local in_h`i' `"`r(v2)'"'
+            if "`r(t3)'" == "string" mata: st_local("in_f`i'", st_global("r(v3)"))
+        }
+    }
+    else {
+        capture quietly _dw_sha256 using `"`path'"'
+        if !_rc local sha "`r(sha256)'"
+    }
+    local sha = lower("`sha'")
+    if `"`when'"' == "" {
+        quietly _dw_utc
+        local when "`r(now)'"
+    }
+    local changed = cond(!`there', "first deposit", cond("`was'" == "", "not known", cond("`was'" == "`sha'", "no", "yes")))
+    quietly dw_toolkit_version
+    local with "Stata `=strofreal(c(stata_version))', cso-toolkit `r(version)'"
+
+    local d_state = cond(`deposit', "here", "away")
+    foreach s in teams z {
+        local state = cond("`s'" == "z", "`z_state'", "`d_state'")
+        if "`state'" == "none" local at_`s' "no Z:"
+        else if "`state'" != "here" local at_`s' "not connected"
+        else mata: st_local("at_`s'", _dwpr_place(st_local("path"), st_local("`s'")))
+    }
+
+    local base `"`rdir'/`folder'"'
+    quietly _dw_files mkdir `"`base'"'
+    local kr = subinstr("`keys'", " ", ", ", .)
+    local rc 0
+    mata: _dwpr_write()
+    if `rc' {
+        noi di as error `"{phang}[cso_toolkit.dw_save] The producer's report in `base' could not be written (r(`rc')).{p_end}"'
+        exit `rc'
+    }
+end
+
 capture mata: mata drop _dw_review_write()
 capture mata: mata drop _dw_review_q()
 capture mata: mata drop _dw_review_unq()
@@ -389,6 +525,9 @@ capture mata: mata drop _dw_review_some()
 capture mata: mata drop _dw_review_section()
 capture mata: mata drop _dw_review_each()
 capture mata: mata drop _dw_review_report()
+foreach f in place size read write lines report {
+    capture mata: mata drop _dwpr_`f'()
+}
 
 mata:
 
@@ -772,6 +911,195 @@ string colvector _dw_review_report(string scalar folder, transmorphic A, string 
         _dw_review_each(keys, z, "missing", ": it is not on Z:.") \
         _dw_review_each(keys, z, "no record", ": its record is not on Z:.")
     return(out \ _dw_review_section("For the producer to settle", x))
+}
+
+/* How a copy of the file just saved stands. */
+string scalar _dwpr_place(string scalar path, string scalar copy)
+{
+    string scalar x
+    x = ".provenance.json"
+    if (copy == "" | !fileexists(copy)) return("missing")
+    if (_dwpr_size(path) != _dwpr_size(copy)) return("different")
+    if (!fileexists(path + x)) return("in place")
+    if (!fileexists(copy + x)) return("no record")
+    return(_dwpr_size(path + x) == _dwpr_size(copy + x) ? "in place" : "different")
+}
+
+/* The size of a file in bytes. */
+real scalar _dwpr_size(string scalar f)
+{
+    real scalar fh, n
+    fh = fopen(f, "r")
+    fseek(fh, 0, 1)
+    n = ftell(fh)
+    fclose(fh)
+    return(n)
+}
+
+/* The entries of produced.yml, by file. An entry holds saved_by, saved_at,
+   saved_with, sha256, rows, keys, vintage, changed, deposit, z, codes, and its
+   inputs: file and SHA-256 with a tab between, and a line end between two. An
+   entry without a SHA-256 is dropped. */
+transmorphic _dwpr_read(string scalar file, string rowvector F)
+{
+    transmorphic A
+    string colvector L, K
+    string rowvector e
+    string scalar t, key
+    real scalar i, j, in
+
+    A = asarray_create("string", 1)
+    if (!fileexists(file)) return(A)
+    L = cat(file)
+    key = ""
+    in = 0
+    for (i = 1; i <= rows(L); i++) {
+        t = subinstr(L[i], char(13), "")
+        if (t == "files:") {
+            in = 1
+            continue
+        }
+        if (!in) continue
+        if (substr(t, 1, 2) != "  ") break
+        if (substr(t, 1, 4) != "    ") {
+            key = (substr(t, strlen(t), 1) == ":" ? _dw_review_unq(substr(t, 3, strlen(t) - 3)) : "")
+            if (key != "") asarray(A, key, J(1, 12, ""))
+            continue
+        }
+        if (key == "") continue
+        e = asarray(A, key)
+        t = substr(t, 5, .)
+        if (ustrregexm(t, "^  - \{file: (.*), sha256: (.*)\}$")) {
+            e[12] = e[12] + (e[12] == "" ? "" : char(10)) + _dw_review_unq(ustrregexs(1)) + char(9) + _dw_review_unq(ustrregexs(2))
+        }
+        else {
+            for (j = 1; j <= 11; j++) {
+                if (strpos(t, F[j] + ": ") != 1) continue
+                t = substr(t, strlen(F[j]) + 3, .)
+                e[j] = (F[j] == "rows" ? (t == "null" ? "" : t) : _dw_review_unq(t))
+                break
+            }
+        }
+        asarray(A, key, e)
+    }
+    K = asarray_keys(A)
+    for (i = 1; i <= rows(K); i++) {
+        e = asarray(A, K[i])
+        if (e[4] == "") asarray_remove(A, K[i])
+    }
+    return(A)
+}
+
+/* Put this save into produced.yml, and write the report. Reads the caller's
+   locals, and sets rc. */
+void _dwpr_write()
+{
+    transmorphic A
+    string rowvector F, e
+    string colvector K
+    string scalar file, key, up1, up2, f
+    real scalar i, rc
+
+    F = ("saved_by", "saved_at", "saved_with", "sha256", "rows", "keys", "vintage", "changed", "deposit", "z", "codes")
+    file = st_local("base") + "/produced.yml"
+    key = st_local("key")
+    A = _dwpr_read(file, F)
+    e = (st_local("user"), st_local("when"), st_local("with"), st_local("sha"), st_local("rows"), st_local("kr"),
+         st_local("vintage"), st_local("changed"), st_local("at_teams"), st_local("at_z"), st_local("codes"), "")
+    for (i = 1; i <= strtoreal(st_local("n_inputs")); i++) {
+        f = st_local("in_f" + strofreal(i))
+        if (f == "") continue
+        e[12] = e[12] + (e[12] == "" ? "" : char(10)) + f + char(9) + st_local("in_h" + strofreal(i))
+    }
+    asarray(A, key, e)
+
+    /* An entry stays while its file is beside the one saved, or in the deposit. */
+    up1 = substr(st_local("path"), 1, strlen(st_local("path")) - strlen(key))
+    up2 = substr(st_local("teams"), 1, strlen(st_local("teams")) - strlen(key))
+    K = asarray_keys(A)
+    for (i = 1; i <= rows(K); i++) {
+        if (K[i] != key & !fileexists(up1 + K[i]) & !fileexists(up2 + K[i])) asarray_remove(A, K[i])
+    }
+    K = sort(asarray_keys(A), 1)
+    rc = _dw_review_put(_dwpr_lines(st_local("folder"), A, K, F), file)
+    if (!rc) rc = _dw_review_put(_dwpr_report(st_local("folder"), A, K), st_local("base") + "/report_producer.md")
+    st_local("rc", strofreal(rc))
+}
+
+/* The lines of produced.yml. */
+string colvector _dwpr_lines(string scalar folder, transmorphic A, string colvector K, string rowvector F)
+{
+    string colvector out
+    string rowvector e, in
+    real scalar i, j
+    out = ("# What was saved in " + folder + ", and where it is.") \
+        "# Written by dw_save() in producer mode, one entry per file it saved. Do not edit." \ "files:"
+    for (i = 1; i <= rows(K); i++) {
+        e = asarray(A, K[i])
+        out = out \ ("  " + _dw_review_q(K[i]) + ":")
+        for (j = 1; j <= 11; j++) out = out \ ("    " + F[j] + ": " + (F[j] == "rows" ? _dw_review_n(e[j]) : _dw_review_q(e[j])))
+        if (e[12] == "") {
+            out = out \ "    inputs: []"
+            continue
+        }
+        out = out \ "    inputs:"
+        in = tokens(e[12], char(10))
+        for (j = 1; j <= cols(in); j++) {
+            if (in[j] == char(10)) continue
+            out = out \ ("      - {file: " + _dw_review_q(substr(in[j], 1, strpos(in[j], char(9)) - 1)) + ", sha256: " +
+                _dw_review_q(substr(in[j], strpos(in[j], char(9)) + 1, .)) + "}")
+        }
+    }
+    return(out)
+}
+
+/* The lines of the producer's report, from the entries and nothing else. */
+string colvector _dwpr_report(string scalar folder, transmorphic A, string colvector K)
+{
+    string matrix E
+    string colvector out, x, t, made
+    string rowvector in
+    string scalar bar, places, sha
+    real colvector fine, z_ok
+    real scalar i, j, n
+
+    n = rows(K)
+    E = J(n, 12, "")
+    for (i = 1; i <= n; i++) E[i, .] = asarray(A, K[i])
+    bar = char(92) + "|"
+    z_ok = (E[., 10] :== "in place") :| (E[., 10] :== "no Z:")
+    fine = (E[., 9] :== "in place") :& z_ok
+    places = (all(E[., 10] :== "no Z:") ? "in the deposit (the project names no Z:)" : "in the deposit and on Z:")
+    t = _dw_review_some(E[., 2])
+    made = _dw_review_some(E[., 1]) \ (rows(t) ? t[rows(t)] : J(0, 1, "")) \ _dw_review_some(E[., 3])
+    out = ("# Producer's report: " + folder) \ "" \
+        ("> - **Produced by:** " + invtokens(made', ", ")) \
+        "> - **Mode:** producer" \ "" \
+        ("**Files:** " + strofreal(n) + " saved; " + strofreal(sum(fine)) + " in place " + places + ", " + strofreal(n - sum(fine)) + " not") \ "" \
+        "| File | Rows | Keys | Vintage | Changed since the last deposit | In the deposit | On Z: |" \
+        "|---|---|---|---|---|---|---|"
+    for (i = 1; i <= n; i++) {
+        out = out \ ("| " + subinstr(K[i], "|", bar) + " | " + E[i, 5] + " | " + subinstr(E[i, 6], "|", bar) + " | " +
+            subinstr(E[i, 7], "|", bar) + " | " + E[i, 8] + " | " + E[i, 9] + " | " + E[i, 10] + " |")
+    }
+    x = J(0, 1, "")
+    for (i = 1; i <= n; i++) {
+        in = tokens(E[i, 12], char(10))
+        for (j = 1; j <= cols(in); j++) {
+            if (in[j] == char(10)) continue
+            sha = substr(in[j], strpos(in[j], char(9)) + 1, .)
+            x = x \ (K[i] + ": from " + substr(in[j], 1, strpos(in[j], char(9)) - 1) +
+                (sha == "" ? "" : ", SHA-256 " + substr(sha, 1, 12)) + ".")
+        }
+    }
+    out = out \ _dw_review_section("Sources, as the files' records name them", x)
+    x = J(0, 1, "")
+    for (i = 1; i <= n; i++) if (E[i, 11] != "") x = x \ (K[i] + ": " + subinstr(E[i, 11], " ", ", ") + ".")
+    out = out \ _dw_review_section("Warnings", x)
+    x = J(0, 1, "")
+    for (i = 1; i <= n; i++) if (E[i, 9] != "in place") x = x \ (K[i] + ": in the deposit it is " + E[i, 9] + ".")
+    for (i = 1; i <= n; i++) if (!z_ok[i]) x = x \ (K[i] + ": on Z: it is " + E[i, 10] + ".")
+    return(out \ _dw_review_section("Left for somebody", x))
 }
 
 end

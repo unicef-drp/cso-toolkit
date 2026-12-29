@@ -2013,6 +2013,65 @@ def review_z(cid: str) -> None:
     out_json(res, cid)
 
 
+def produced_report(cid: str) -> None:
+    """What a producer's saves leave in the folder for records."""
+    import re
+    from cso_toolkit.dw_project import _current_user
+    w = _fresh(cid).resolve()
+    roots = [w / "sandbox", w / "teams" / "wrk", w / "z" / "wrk"]
+    for p in (*roots, w / "z2"):
+        p.mkdir(parents=True)
+    (w / "z2" / "wrk").write_bytes(b"a file")
+    plain()
+    keys = ("teamsWrkData", "teamsWrkDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available", "dw_mode",
+            "dw_records_dir")
+    was = {k: getattr(state, k) for k in keys}
+
+    def save(rel: str, add: int = 0, isid=("id",), **kw) -> None:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            m.dw_save(pd.DataFrame({"id": ["a", "b"], "v": [1 + add, 2]}), str(roots[0] / rel), isid=list(isid),
+                      overwrite=True, force=True, **kw)
+
+    def lines(rel: str) -> list:
+        raw = (w / "records" / rel).read_bytes()
+        assert b"\r" not in raw
+        out = []
+        for x in raw.decode("utf-8").splitlines():
+            x = re.sub(r'"[0-9a-f]{64}"', '"<sha>"', x.replace(_current_user(), "<user>"))
+            x = re.sub(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z", "<time>", x)
+            out.append(re.sub(r"Python [0-9.]+, cso-toolkit [0-9.]+", "<with>", x))
+        return out
+
+    try:
+        z = {"dwZDrive": str(w / "z"), "dw_z_available": True}
+        state.configure(teamsWrkData=str(roots[0]), teamsWrkDataCanonical=str(roots[1]), teamsFolderCanonical=str(w / "teams"),
+                        dw_mode="producer", dw_records_dir=str(w / "records"), **z)
+        save("s1/gone.csv")
+        save("s1/a.csv")
+        save("s1/a.csv", 1, vintage="2026", metadata={"inputs": [{"file": "x.csv", "sha256": "a" * 64},
+                                                                 {"file": "y z.csv", "sha256": "b" * 64}]})
+        for r in roots:
+            for x in ("", ".provenance.json"):
+                Path(f"{r / 's1' / 'gone.csv'}{x}").unlink()
+        save("s1/c.csv")
+        save("s1/c.csv")
+        state.configure(dw_z_available=False)
+        save("s1/sub/b.csv", isid=("id", "v"))
+        state.configure(dwZDrive=str(w / "z2"), dw_z_available=True)
+        save("s1/d.csv")
+        state.configure(**z)
+        save("s1/e.csv", provenance=False)
+        state.configure(dwZDrive=None, dw_z_available=None)
+        save("s2/a.csv")
+        res = {"entries": lines("s1/produced.yml"), "report": lines("s1/report_producer.md"),
+               "no_z": lines("s2/report_producer.md")}
+    finally:
+        state.configure(**was)
+        plain()
+    out_json(res, cid)
+
+
 def save_places(cid: str) -> None:
     """A producer's save reaches the deposit and Z:, nobody else's does."""
     w = _fresh(cid).resolve()
@@ -3718,6 +3777,7 @@ CASES = {
     "fetch_frozen": fetch_frozen,
     "publish_check": publish_check,
     "publish_report": publish_report,
+    "produced_report": produced_report,
     "save_places": save_places,
     "fetch_places": fetch_places,
     "fetch_kept": fetch_kept,

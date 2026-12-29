@@ -1472,6 +1472,7 @@ dw_save <- function(x,
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	.dw_not_publisher("dw_save", "saves no data")
 	fill_z <- .dw_fill_z("dw_save", fill_z)
+	said_before <- length(.dw_warn_state$log)
 
 	# v0.4.0 deprecation: `mirror_to_z` is no longer a per-call flag.
 	# Producer-mode mirroring to BOTH Z: and Teams is now automatic,
@@ -1687,6 +1688,9 @@ dw_save <- function(x,
 		), path = path)
 	), dots, quote = TRUE)
 
+	# What the producer's report compares with (dw_review.R).
+	produced <- if (is_producer && exists(".dw_produced_before", mode = "function")) .dw_produced_before(path, said_before)
+
 	# The record first, then the file's final name.
 	prov_sha <- .dw_commit(tmp_path, path, record = if (isTRUE(provenance) && !fmt_for_dispatch %in% c("rdata", "rda")) {
 		function() .write_provenance(path, x, fmt = fmt_for_dispatch, vintage = vintage, metadata = metadata,
@@ -1743,6 +1747,7 @@ dw_save <- function(x,
 	if (is_canon && isTRUE(allow_canonical_write)) {
 		.dw_mirror_to_z(path, verbose = v)
 	}
+	if (!is.null(produced)) .dw_produced_after(path, produced, if (is.data.frame(x)) nrow(x) else NA_real_, isid, prov_sha)
 
 	invisible(path)
 }
@@ -4708,6 +4713,7 @@ dw_current_user <- function() .dw_current_user()
 	RECORD_NOT_READABLE         = list(producer = "stop",    reviewer = "stop",    file = TRUE),
 	REGISTER_FINDINGS           = list(producer = "warning", reviewer = "warning", file = FALSE),
 	REPORT_COLUMN_NOT_FOUND     = list(producer = "warning", reviewer = "warning", file = FALSE),
+	REPORT_NOT_WRITTEN          = list(producer = "warning", reviewer = "warning", file = TRUE),
 	REVIEW_CHECK_FAILED         = list(producer = "warning", reviewer = "warning", file = TRUE),
 	REVIEW_NO_FOLDER            = list(producer = "warning", reviewer = "warning", file = FALSE),
 	REVIEW_Z_DIFFERS            = list(producer = "warning", reviewer = "warning", file = TRUE),

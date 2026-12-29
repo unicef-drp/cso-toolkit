@@ -71,6 +71,7 @@ _CODES = {
     "RECORD_NOT_READABLE": ("stop", "stop", True),
     "REGISTER_FINDINGS": ("warning", "warning", False),
     "REPORT_COLUMN_NOT_FOUND": ("warning", "warning", False),
+    "REPORT_NOT_WRITTEN": ("warning", "warning", True),
     "REVIEW_CHECK_FAILED": ("warning", "warning", True),
     "REVIEW_NO_FOLDER": ("warning", "warning", False),
     "REVIEW_Z_DIFFERS": ("warning", "warning", True),

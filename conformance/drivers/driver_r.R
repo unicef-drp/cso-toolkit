@@ -3010,6 +3010,47 @@ cases <- list(
 
 	# An overwrite keeps the copy it replaces (#601): see the case's notes.
 	# A producer's save reaches the deposit and Z:, nobody else's does.
+	produced_report = function(id) {
+		w <- .cert_fresh(id)
+		roots <- file.path(w, c("sandbox", "teams/wrk", "z/wrk"))
+		for (p in c(roots, file.path(w, "z2"))) dir.create(p, recursive = TRUE)
+		writeBin(charToRaw("a file"), file.path(w, "z2", "wrk"))
+		plain()
+		keys <- c("teamsWrkData", "teamsWrkDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available", "dw_mode",
+		          "dw_records_dir")
+		on.exit({do.call(set_state, stats::setNames(rep(list(NULL), length(keys)), keys)); plain()}, add = TRUE)
+		save <- function(rel, add = 0L, isid = "id", ...) suppressWarnings(suppressMessages(dw_save(
+			data.frame(id = c("a", "b"), v = c(1L + add, 2L)), file.path(roots[1], rel), isid = isid, overwrite = TRUE, force = TRUE, ...)))
+		lines <- function(rel) {
+			file <- file.path(w, "records", rel)
+			stopifnot(!any(readBin(file, "raw", n = 1e6) == as.raw(13L)))
+			x <- gsub(.dw_current_user(), "<user>", readLines(file, encoding = "UTF-8"), fixed = TRUE)
+			x <- gsub("\"[0-9a-f]{64}\"", "\"<sha>\"", x)
+			x <- gsub("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z", "<time>", x)
+			gsub("R [0-9.]+, cso-toolkit [0-9.]+", "<with>", x)
+		}
+		z <- function() set_state(dwZDrive = file.path(w, "z"), dw_z_available = TRUE)
+		set_state(teamsWrkData = roots[1], teamsWrkDataCanonical = roots[2], teamsFolderCanonical = file.path(w, "teams"),
+		          dw_mode = "producer", dw_records_dir = file.path(w, "records"))
+		z()
+		save("s1/gone.csv")
+		save("s1/a.csv")
+		save("s1/a.csv", 1L, vintage = "2026", metadata = list(inputs = list(
+			list(file = "x.csv", sha256 = strrep("a", 64)), list(file = "y z.csv", sha256 = strrep("b", 64)))))
+		unlink(file.path(roots, "s1", rep(c("gone.csv", "gone.csv.provenance.json"), each = 3L)))
+		save("s1/c.csv")
+		save("s1/c.csv")
+		set_state(dw_z_available = FALSE)
+		save("s1/sub/b.csv", isid = c("id", "v"))
+		set_state(dwZDrive = file.path(w, "z2"), dw_z_available = TRUE)
+		save("s1/d.csv")
+		z()
+		save("s1/e.csv", provenance = FALSE)
+		set_state(dwZDrive = NULL, dw_z_available = NULL)
+		save("s2/a.csv")
+		out_json(list(entries = lines("s1/produced.yml"), report = lines("s1/report_producer.md"), no_z = lines("s2/report_producer.md")), id)
+	},
+
 	save_places = function(id) {
 		w <- file.path(work, id)
 		unlink(w, recursive = TRUE)

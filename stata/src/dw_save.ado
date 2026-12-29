@@ -464,6 +464,16 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     * 7. Save
     *----------------------------------------------------------
+    * What the producer's report compares with (_dw_review produced).
+    local produced 0
+    if `is_prod' {
+        capture quietly _dw_review produced before `"`fullpath'"'
+        if !_rc {
+            local produced = r(on)
+            local dep_was "`r(was)'"
+            local dep_there = cond(`produced', r(there), 0)
+        }
+    }
     * The record goes first, then the file takes its final name (#607): the
     * file is written to a temporary one, hashed there, and copied over the
     * final one once the record is in place. Cut short, the save leaves a
@@ -691,6 +701,19 @@ program define   dw_save, rclass
     * 8a. A producer's copies in the deposit and on Z: (_dw_mirror)
     *----------------------------------------------------------
     if `is_prod' _dw_mirror `"`fullpath'"'
+    if `produced' {
+        local shaopt ""
+        if "`nosidecar'" == "" & "`sha'" != "" local shaopt "sha(`sha')"
+        capture noisily _dw_review produced after `"`fullpath'"', rows(`n_rows') from(`n_before') there(`dep_there') ///
+            was(`dep_was') keys(`isid_vars') user(`"`me'"') `shaopt'
+        if _rc {
+            local rc = _rc
+            _dw_warn REPORT_NOT_WRITTEN, fn(dw_save) path(`"`fullpath'"') ///
+                message(`"The producer's report could not be brought up to date with `filename' (error `rc'). The file itself was saved."') ///
+                why("the folder for records could not be read or written to.") ///
+                fix("check the folder dw_records_dir names, then save the file again.")
+        }
+    }
 
     *----------------------------------------------------------
     * 8b. The reviewer's check against the deposit (_dw_review)

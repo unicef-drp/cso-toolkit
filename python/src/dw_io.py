@@ -67,7 +67,7 @@ import pandas as pd
 from . import _state
 from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _parse_iso,
                          _report_header, _sha256_file)
-from .dw_warnings import DwDeprecationWarning, DwError, _expecting, _quiet, _stop, _warn
+from .dw_warnings import _LOG, DwDeprecationWarning, DwError, _expecting, _quiet, _stop, _warn
 
 _log = logging.getLogger(__name__)
 
@@ -1325,6 +1325,7 @@ def dw_save(
     from ._deprecation import not_publisher
     not_publisher("dw_save", "saves no data")
     fill_z = _fill_z("dw_save", fill_z)
+    said_before = len(_LOG)
     if path is None:
         path = dw_resolve_path(name=name, sector=sector, kind=kind, vintage=vintage)
     path = str(path)
@@ -1513,6 +1514,12 @@ def dw_save(
                 "  Fix: pass overwrite=True to replace the deposit, or "
                 "write to a different path / vintage.", path=path
             )
+    # What the producer's report compares with (dw_review.py).
+    produced = None
+    if is_producer:
+        from . import dw_review
+        produced = dw_review._produced_before(path, said_before)
+
     # The record first, then the file's final name.
     psha = _commit(tmp_path, path, record=(lambda: _write_provenance(
         path, x, fmt=fmt_dispatch, vintage=vintage, metadata=metadata,
@@ -1574,6 +1581,8 @@ def dw_save(
                     why="Z: now has an earlier version of the file, or none: the drive is not mapped, or the folder "
                         "cannot be written to.",
                     fix="check that Z: can be reached, then save again with overwrite=True.")
+    if produced is not None:
+        dw_review._produced_after(path, produced, x, isid, psha)
 
     return path
 

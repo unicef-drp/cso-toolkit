@@ -675,3 +675,180 @@
 		invisible(NULL)
 	})
 }
+
+# ---------------------------------------------------------------------------
+# The producer's report
+# ---------------------------------------------------------------------------
+# When the project profile sets `dw_records_dir`, a producer's dw_save() of a
+# file of the working data puts an entry into
+# <dw_records_dir>/<folder>/produced.yml: what was saved, by whom, whether it
+# changed since the last deposit, whether it is in the deposit and on Z:, the
+# codes of the warnings of that save, and the inputs its record names. The
+# producer's report, report_producer.md, is made from the entries, beside it.
+# The same in Python (dw_review.py) and Stata (_dw_review.ado); parity case
+# produced_report.
+
+#' What a producer's save must know before the file is written
+#' @param from How many warnings and notes the session had when the save began.
+#' @return `NULL` when no entry is to be written; else a list.
+#' @keywords internal
+#' @noRd
+.dw_produced_before <- function(path, from) {
+	if (!exists("dw_records_dir", envir = .GlobalEnv)) return(NULL)
+	at <- .dw_two_places(path)
+	if (is.na(at$teams) || !at$wrk) return(NULL)
+	list(at = at, was = tolower(.dw_str1(.dw_read_record(at$teams)$sha256)), there = file.exists(at$teams), from = from)
+}
+
+#' How a copy of the file just saved stands: `in place`, `missing`,
+#' `different`, `no record`, `not connected` or `no Z:`
+#' @keywords internal
+#' @noRd
+.dw_produced_place <- function(path, copy, state) {
+	if (!identical(state, "here")) return(if (identical(state, "none")) "no Z:" else "not connected")
+	if (is.na(copy) || !file.exists(copy)) return("missing")
+	side <- function(p) paste0(p, ".provenance.json")
+	same <- function(a, b) isTRUE(file.size(a) == file.size(b))
+	if (!same(path, copy)) return("different")
+	if (!file.exists(side(path))) return("in place")
+	if (!file.exists(side(copy))) return("no record")
+	if (same(side(path), side(copy))) "in place" else "different"
+}
+
+#' Put a producer's save into the folder's `produced.yml`, and write its report
+#'
+#' Never stops: the file is saved by the time this runs.
+#' @keywords internal
+#' @noRd
+.dw_produced_after <- function(path, before, rows, isid, sha = NULL) {
+	if (is.null(before)) return(invisible(NULL))
+	tryCatch({
+		at <- before$at
+		log <- .dw_warn_state$log
+		codes <- sort(unique(vapply(log[seq_along(log) > before$from], `[[`, "", "code")), method = "radix")
+		dir <- .dw_records_dir("dw_save", "producer's report")
+		if (is.null(dir)) return(invisible(NULL))
+		# The record beside the file is of an earlier save when this one wrote none.
+		rec <- if (!is.null(sha)) .dw_read_record(path)
+		sha <- tolower(.dw_str1(sha))
+		if (is.na(sha)) sha <- tolower(.dw_sha256_file(path))
+		when <- .dw_str1(rec$written_at)
+		who <- .dw_str1(rec$user)
+		inputs <- rec$metadata$inputs
+		inputs <- if (is.list(inputs)) lapply(inputs, function(i) {
+			if (is.list(i)) list(file = .dw_str1(i$file), sha256 = .dw_str1(i$sha256))
+			else list(file = .dw_str1(i), sha256 = NA_character_)
+		})
+		inputs <- Filter(function(i) !is.na(i$file), inputs)
+		with <- .dw_written_with()
+		vintage <- .dw_str1(rec$vintage)
+		if (is.na(vintage)) vintage <- .dw_str1(rec$metadata$vintage)
+		entry <- list(saved_by = if (is.na(who)) .dw_str1(.dw_current_user()) else who,
+		              saved_at = if (is.na(when)) .dw_now_iso() else when,
+		              saved_with = paste0(with$language, " ", with$version, ", cso-toolkit ", with$toolkit),
+		              sha256 = sha, rows = .dw_review_int(rows),
+		              keys = if (length(isid)) paste(isid, collapse = ", ") else NA_character_,
+		              vintage = vintage,
+		              changed = if (!before$there) "first deposit" else if (is.na(before$was)) "not known" else if (identical(before$was, sha)) "no" else "yes",
+		              deposit = .dw_produced_place(path, at$teams, if (at$deposit) "here" else "away"),
+		              z = .dw_produced_place(path, at$z, at$z_state),
+		              codes = if (length(codes)) paste(codes, collapse = " ") else NA_character_, inputs = inputs)
+		base <- file.path(dir, at$folder)
+		file <- file.path(base, "produced.yml")
+		files <- .dw_produced_read(file)
+		files[[at$key]] <- entry
+		# An entry stays while its file is beside the one saved, or in the deposit.
+		up <- function(p) substr(p, 1L, nchar(p) - nchar(at$key))
+		there <- names(files) == at$key | file.exists(paste0(up(path), names(files))) | file.exists(paste0(up(at$teams), names(files)))
+		files <- files[there]
+		put <- function(to, x) {
+			con <- file(to, open = "wb")
+			on.exit(close(con), add = TRUE)
+			writeLines(enc2utf8(x), con, sep = "\n", useBytes = TRUE)
+		}
+		dir.create(base, recursive = TRUE, showWarnings = FALSE)
+		put(file, .dw_produced_lines(at$folder, files))
+		put(file.path(base, "report_producer.md"), .dw_produced_report(at$folder, files))
+		invisible(file)
+	}, error = function(e) {
+		.dw_warn("REPORT_NOT_WRITTEN", "dw_save", path = path,
+			message = sprintf("The producer's report could not be brought up to date with %s: %s. The file itself was saved.", basename(path), conditionMessage(e)),
+			why = "the folder for records could not be read or written to.",
+			fix = "check the folder `dw_records_dir` names, then save the file again.")
+		invisible(NULL)
+	})
+}
+
+.dw_produced_fields <- c("saved_by", "saved_at", "saved_with", "sha256", "keys", "vintage", "changed", "deposit", "z", "codes")
+
+#' The entries of `produced.yml`; an entry without the format's fields is dropped
+#' @keywords internal
+#' @noRd
+.dw_produced_read <- function(file) {
+	if (!file.exists(file) || !requireNamespace("yaml", quietly = TRUE)) return(list())
+	y <- tryCatch(yaml::read_yaml(file), error = function(e) NULL)
+	if (!is.list(y) || !is.list(y$files) || is.null(names(y$files))) return(list())
+	files <- lapply(y$files, function(f) {
+		if (!is.list(f) || is.na(.dw_str1(f$sha256))) return(NULL)
+		out <- lapply(stats::setNames(nm = .dw_produced_fields), function(k) .dw_str1(f[[k]]))
+		out$rows <- .dw_review_int(f$rows)
+		out$inputs <- Filter(function(i) !is.na(i$file), lapply(f$inputs, function(i)
+			if (is.list(i)) list(file = .dw_str1(i$file), sha256 = .dw_str1(i$sha256)) else list(file = NA_character_)))
+		out
+	})
+	files[!vapply(files, is.null, logical(1))]
+}
+
+#' The lines of `produced.yml`, written by hand as those of the review file
+#' @keywords internal
+#' @noRd
+.dw_produced_lines <- function(folder, files) {
+	keys <- sort(names(files), method = "radix")
+	out <- c(sprintf("# What was saved in %s, and where it is.", folder),
+	         "# Written by dw_save() in producer mode, one entry per file it saved. Do not edit.", "files:")
+	for (k in keys) {
+		f <- files[[k]]
+		q <- function(x) sprintf("    %s: %s", x, .dw_review_q(f[[x]]))
+		out <- c(out, sprintf("  %s:", .dw_review_q(k)), q("saved_by"), q("saved_at"), q("saved_with"), q("sha256"),
+		         sprintf("    rows: %s", .dw_review_n(f$rows)), q("keys"), q("vintage"), q("changed"), q("deposit"), q("z"), q("codes"),
+		         if (length(f$inputs)) c("    inputs:", vapply(f$inputs, function(i)
+		           sprintf("      - {file: %s, sha256: %s}", .dw_review_q(i$file), .dw_review_q(i$sha256)), ""))
+		         else "    inputs: []")
+	}
+	out
+}
+
+#' The lines of the producer's report, from the entries and nothing else
+#' @keywords internal
+#' @noRd
+.dw_produced_report <- function(folder, files) {
+	by <- function(x) sort(x, method = "radix")
+	files <- files[by(names(files))]
+	keys <- names(files)
+	of <- function(k) vapply(files, function(f) if (is.null(f[[k]]) || is.na(f[[k]])) "" else as.character(f[[k]]), "", USE.NAMES = FALSE)
+	some <- function(k) { x <- of(k); by(unique(x[nzchar(x)])) }
+	times <- some("saved_at")
+	made <- c(some("saved_by"), times[length(times)], some("saved_with"))
+	deposit <- of("deposit"); z <- of("z")
+	left <- !(deposit == "in place" & z %in% c("in place", "no Z:"))
+	cell <- function(x) gsub("|", "\\|", x, fixed = TRUE)
+	places <- if (length(z) && all(z == "no Z:")) "in the deposit (the project names no Z:)" else "in the deposit and on Z:"
+	out <- c(paste("# Producer's report:", folder), "",
+	         paste("> - **Produced by:**", paste(made, collapse = ", ")),
+	         "> - **Mode:** producer", "",
+	         sprintf("**Files:** %d saved; %d in place %s, %d not", length(keys), sum(!left), places, sum(left)), "",
+	         "| File | Rows | Keys | Vintage | Changed since the last deposit | In the deposit | On Z: |",
+	         "|---|---|---|---|---|---|---|")
+	rows <- vapply(files, function(f) if (is.na(f$rows)) "" else .dw_review_n(f$rows), "", USE.NAMES = FALSE)
+	out <- c(out, sprintf("| %s | %s | %s | %s | %s | %s | %s |", cell(keys), rows, cell(of("keys")), cell(of("vintage")), of("changed"), deposit, z))
+	list_of <- function(title, x) c("", paste("##", title), "", if (length(x)) paste("-", x) else "Nothing.")
+	inputs <- unlist(lapply(keys, function(k) vapply(files[[k]]$inputs, function(i)
+		paste0(k, ": from ", i$file, if (is.na(i$sha256)) "" else paste0(", SHA-256 ", substr(i$sha256, 1, 12)), "."), "")))
+	codes <- of("codes")
+	c(out,
+	  list_of("Sources, as the files' records name them", inputs),
+	  list_of("Warnings", if (any(nzchar(codes))) paste0(keys[nzchar(codes)], ": ", gsub(" ", ", ", codes[nzchar(codes)], fixed = TRUE), ".")),
+	  list_of("Left for somebody", c(
+	    if (any(deposit != "in place")) paste0(keys[deposit != "in place"], ": in the deposit it is ", deposit[deposit != "in place"], "."),
+	    if (any(!z %in% c("in place", "no Z:"))) paste0(keys[!z %in% c("in place", "no Z:")], ": on Z: it is ", z[!z %in% c("in place", "no Z:")], "."))))
+}

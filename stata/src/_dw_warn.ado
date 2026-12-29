@@ -80,6 +80,7 @@ program define   _dw_warn
     local RECORD_NOT_READABLE         "stop    stop    1"
     local REGISTER_FINDINGS           "warning warning 0"
     local REPORT_COLUMN_NOT_FOUND     "warning warning 0"
+    local REPORT_NOT_WRITTEN          "warning warning 1"
     local REVIEW_CHECK_FAILED         "warning warning 1"
     local REVIEW_NO_FOLDER            "warning warning 0"
     local REVIEW_Z_DIFFERS            "warning warning 1"
