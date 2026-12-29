@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -444,9 +444,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#the-mode-contract-applied-to-the-network" id="toc-the-mode-contract-applied-to-the-network" class="nav-link" data-scroll-target="#the-mode-contract-applied-to-the-network"><span class="header-section-number">6.3</span> The mode contract, applied to the network</a></li>
   <li><a href="#the-supported-sources" id="toc-the-supported-sources" class="nav-link" data-scroll-target="#the-supported-sources"><span class="header-section-number">6.4</span> The supported sources</a></li>
   <li><a href="#the-cache-and-its-provenance" id="toc-the-cache-and-its-provenance" class="nav-link" data-scroll-target="#the-cache-and-its-provenance"><span class="header-section-number">6.5</span> The cache and its provenance</a></li>
-  <li><a href="#auditing-what-is-cached" id="toc-auditing-what-is-cached" class="nav-link" data-scroll-target="#auditing-what-is-cached"><span class="header-section-number">6.6</span> Auditing what is cached</a></li>
-  <li><a href="#when-a-live-fetch-fails" id="toc-when-a-live-fetch-fails" class="nav-link" data-scroll-target="#when-a-live-fetch-fails"><span class="header-section-number">6.7</span> When a live fetch fails</a></li>
-  <li><a href="#migrating-a-sector-script" id="toc-migrating-a-sector-script" class="nav-link" data-scroll-target="#migrating-a-sector-script"><span class="header-section-number">6.8</span> Migrating a sector script</a></li>
+  <li><a href="#sec-warning-codes" id="toc-sec-warning-codes" class="nav-link" data-scroll-target="#sec-warning-codes"><span class="header-section-number">6.6</span> Warnings a program can read</a></li>
+  <li><a href="#auditing-what-is-cached" id="toc-auditing-what-is-cached" class="nav-link" data-scroll-target="#auditing-what-is-cached"><span class="header-section-number">6.7</span> Auditing what is cached</a></li>
+  <li><a href="#when-a-live-fetch-fails" id="toc-when-a-live-fetch-fails" class="nav-link" data-scroll-target="#when-a-live-fetch-fails"><span class="header-section-number">6.8</span> When a live fetch fails</a></li>
+  <li><a href="#migrating-a-sector-script" id="toc-migrating-a-sector-script" class="nav-link" data-scroll-target="#migrating-a-sector-script"><span class="header-section-number">6.9</span> Migrating a sector script</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/unicef-drp/cso-toolkit/edit/main/book/chapters/32-external-api.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/unicef-drp/cso-toolkit/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -875,26 +876,101 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>dw_api_fetch csv, fetchkey(ilo_rates) url(<span class="st">"https://rplumber.ilo.org/data/indicator/?id=X&amp;format=.csv"</span>)</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>dw_api_fetch wb, fetchkey(wb_learning_poverty_primary)   <span class="co">// reads the cache R or Python wrote</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
-<section id="auditing-what-is-cached" class="level2" data-number="6.6">
-<h2 data-number="6.6" class="anchored" data-anchor-id="auditing-what-is-cached"><span class="header-section-number">6.6</span> Auditing what is cached</h2>
-<p><code>dw_api_inventory</code> walks <code>teamsRawDataCanonical/_apis/</code>, skips the sidecars, and returns one row per cache file with the columns <code>api</code>, <code>fetch_key</code>, <code>ext</code>, <code>size_bytes</code>, <code>mtime</code> and <code>fetched_at</code>. It takes <code>fetched_at</code> from the sidecar’s <code>metadata</code> (falling back to <code>written_at</code>), so stale caches stand out. It lists the canonical root only, and returns an empty frame when nothing is cached there.</p>
+<section id="sec-warning-codes" class="level2" data-number="6.6">
+<h2 data-number="6.6" class="anchored" data-anchor-id="sec-warning-codes"><span class="header-section-number">6.6</span> Warnings a program can read</h2>
+<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
+<p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
+<p>Some findings carry a <strong>code</strong>, so that a script, a check in CI or a language model can act on them without reading the sentence. The codes are the same in R, Python and Stata:</p>
+<!-- Generated by book/_scripts/gen_tables.py from the code and book/_data/coverage.json. Do not edit: run `sh tools/docs-tables`. -->
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Code</th>
+<th>Meaning</th>
+<th>Producer</th>
+<th>Reviewer</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>FETCH_NEW</code></td>
+<td>No frozen copy existed: the call reached the API and froze the answer.</td>
+<td>note</td>
+<td>warning</td>
+</tr>
+<tr class="even">
+<td><code>FETCH_NO_RECORD</code></td>
+<td>The frozen copy has no provenance record, so nothing says who fetched it, when, or whether it has changed since.</td>
+<td>warning</td>
+<td>warning</td>
+</tr>
+</tbody>
+</table>
+<p>A finding is a <strong>warning</strong> or a <strong>note</strong>, and the level can depend on the mode. A note is shown and kept, but nothing is wrong: a producer who fetches a new series has asked for <code>FETCH_NEW</code>. Seeing that note for a series you fetched last month probably means a mistyped key.</p>
+<p><strong>Shown.</strong> Each one appears when it happens, whatever <code>verbose</code> is set to:</p>
+<pre class="text"><code>[cso_toolkit.dw_api_fetch] FETCH_NO_RECORD: The frozen copy of wb/wb_population has no provenance record.
+  File: C:/Users/jdoe/.../_apis/wb/wb_population.csv
+  Why: nothing says who fetched it, when, or whether it has changed since.
+  Fix: ask the producer to fetch it again with overwrite = TRUE, which writes the record.</code></pre>
+<p>When the file has a record, a <code>Fetched:</code> line gives the time, the person and the language.</p>
+<p><strong>Returned.</strong> <code>dw_warnings()</code> gives every one of the session, and <code>clear</code> forgets them:</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
-<ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-4-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-1" role="tab" aria-controls="tabset-4-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-2" role="tab" aria-controls="tabset-4-2" aria-selected="false" href="">Python</a></li></ul>
+<ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-4-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-1" role="tab" aria-controls="tabset-4-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-2" role="tab" aria-controls="tabset-4-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-3" role="tab" aria-controls="tabset-4-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
 <div id="tabset-4-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-4-1-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_api_inventory</span>()</span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="co">#   api fetch_key                   ext size_bytes mtime               fetched_at</span></span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="co"># 1 wb  wb_learning_poverty_primary csv 142136     2026-05-23 16:42:31 2026-05-23T16:42:31+0000</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>w <span class="ot">&lt;-</span> <span class="fu">dw_warnings</span>()</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>w[w<span class="sc">$</span>level <span class="sc">==</span> <span class="st">"warning"</span>, <span class="fu">c</span>(<span class="st">"code"</span>, <span class="st">"path"</span>, <span class="st">"fix"</span>)]</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="co"># or act on one as it happens</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="fu">tryCatch</span>(<span class="fu">dw_api_fetch</span>(<span class="st">"wb"</span>, <span class="st">"wb_population"</span>),</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>         <span class="at">FETCH_NO_RECORD =</span> <span class="cf">function</span>(w) <span class="fu">stop</span>(<span class="st">"no record: "</span>, w<span class="sc">$</span>dw<span class="sc">$</span>path))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-4-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-2-tab">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>inv <span class="op">=</span> dw_api_inventory()</span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="co"># DataFrame columns: api / fetch_key / ext / size_bytes / mtime / fetched_at</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>w <span class="op">=</span> dw_warnings()</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>w.loc[w[<span class="st">"level"</span>] <span class="op">==</span> <span class="st">"warning"</span>, [<span class="st">"code"</span>, <span class="st">"path"</span>, <span class="st">"fix"</span>]]</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="co"># or act on one as it happens</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> warnings.catch_warnings(record<span class="op">=</span><span class="va">True</span>) <span class="im">as</span> caught:</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    dw_api_fetch(<span class="st">"wb"</span>, <span class="st">"wb_population"</span>)</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>codes <span class="op">=</span> [w.message.code <span class="cf">for</span> w <span class="kw">in</span> caught <span class="cf">if</span> <span class="bu">isinstance</span>(w.message, DwWarning)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="tabset-4-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-4-3-tab">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>dw_api_fetch wb, fetchkey(wb_population)</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="kw">if</span> <span class="fu">r</span>(n_warnings) &gt; 0 <span class="kw">display</span> <span class="st">"`r(warning_codes)': `r(warning1_path)'"</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>dw_warnings        <span class="co">// the whole session's</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+<p><strong>Kept with the run.</strong> A run that keeps records has <code>warnings.jsonl</code> in its folder (<a href="../chapters/running-the-pipeline.html">Running the pipeline</a>): one line of JSON for each warning or note. The run summary counts them by code. A program that a step starts adds its own lines, because <code>dw_run()</code> puts the folder in the environment variable <code>CSO_RUN_DIR</code>. Stata cannot set an environment variable, so there it is a global, which a program started from a do-file does not see.</p>
+<p>Each has these fields: <code>code</code>, <code>level</code>, <code>function</code>, <code>mode</code>, <code>user</code> (<a href="../chapters/profiles-and-modes.html#sec-recorded-name">the recorded name</a>), <code>language</code>, <code>toolkit_version</code>, <code>at</code> (UTC), <code>message</code>, <code>why</code> and <code>fix</code>; and, about a file, <code>path</code>, <code>sha256</code>, <code>fetched_at</code>, <code>fetched_by</code> and <code>fetched_with</code>.</p>
+<p>The toolkit’s other warnings have no code yet.</p>
+</section>
+<section id="auditing-what-is-cached" class="level2" data-number="6.7">
+<h2 data-number="6.7" class="anchored" data-anchor-id="auditing-what-is-cached"><span class="header-section-number">6.7</span> Auditing what is cached</h2>
+<p><code>dw_api_inventory</code> walks <code>teamsRawDataCanonical/_apis/</code>, skips the sidecars, and returns one row per cache file with the columns <code>api</code>, <code>fetch_key</code>, <code>ext</code>, <code>size_bytes</code>, <code>mtime</code> and <code>fetched_at</code>. It takes <code>fetched_at</code> from the sidecar’s <code>metadata</code> (falling back to <code>written_at</code>), so stale caches stand out. It lists the canonical root only, and returns an empty frame when nothing is cached there.</p>
+<div class="tabset-margin-container"></div><div class="panel-tabset">
+<ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-5-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-1" role="tab" aria-controls="tabset-5-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-5-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-5-2" role="tab" aria-controls="tabset-5-2" aria-selected="false" href="">Python</a></li></ul>
+<div class="tab-content">
+<div id="tabset-5-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-5-1-tab">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_api_inventory</span>()</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="co">#   api fetch_key                   ext size_bytes mtime               fetched_at</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="co"># 1 wb  wb_learning_poverty_primary csv 142136     2026-05-23 16:42:31 2026-05-23T16:42:31+0000</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="tabset-5-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-5-2-tab">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>inv <span class="op">=</span> dw_api_inventory()</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="co"># DataFrame columns: api / fetch_key / ext / size_bytes / mtime / fetched_at</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
 </section>
-<section id="when-a-live-fetch-fails" class="level2" data-number="6.7">
-<h2 data-number="6.7" class="anchored" data-anchor-id="when-a-live-fetch-fails"><span class="header-section-number">6.7</span> When a live fetch fails</h2>
+<section id="when-a-live-fetch-fails" class="level2" data-number="6.8">
+<h2 data-number="6.8" class="anchored" data-anchor-id="when-a-live-fetch-fails"><span class="header-section-number">6.8</span> When a live fetch fails</h2>
 <p>A live fetch can fail for reasons that have nothing to do with your code. Every fetcher that reads a URL goes through one HTTP helper, in R and Python. In Python it turns a timeout into <code>TimeoutError</code>, a connection failure into <code>ConnectionError</code> and an HTTP error status into <code>RuntimeError</code>; in R each stops with an error. Each message has the <code>[cso_toolkit.dw_api]</code> prefix, the method, the URL and a fix; the status error adds the code and the first 300 characters of the response body. (<code>csv</code> reads a local path directly, without the helper.) <a href="../appendices/c-error-taxonomy.html">Appendix C</a> shows the messages and how to tell a blocked call from a failed one.</p>
 <div class="callout callout-style-simple callout-warning callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -910,8 +986,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </section>
-<section id="migrating-a-sector-script" class="level2" data-number="6.8">
-<h2 data-number="6.8" class="anchored" data-anchor-id="migrating-a-sector-script"><span class="header-section-number">6.8</span> Migrating a sector script</h2>
+<section id="migrating-a-sector-script" class="level2" data-number="6.9">
+<h2 data-number="6.9" class="anchored" data-anchor-id="migrating-a-sector-script"><span class="header-section-number">6.9</span> Migrating a sector script</h2>
 <p>Adopt the contract one call at a time:</p>
 <ol type="1">
 <li>Find each raw API call: <code>fromJSON</code>, <code>readSDMX</code>, <code>wbstats::wb_data</code> and <code>httr::GET</code>/<code>POST</code> in R; <code>requests.get</code>, <code>httpx.get</code>, <code>sdmx.Client</code> and <code>wbgapi</code> calls in Python.</li>

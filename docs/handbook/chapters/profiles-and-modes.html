@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -1620,21 +1620,26 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>The name to record in place of your login: the <code>user</code> in every sidecar, which the multi-producer guards compare, <code>fetched_by</code>, <code>pulled_by</code>, the records of a run, and the user in report preambles and generated headers. The profile sets it from <code>dw_user_id</code> (<a href="#sec-recorded-name">The name that is recorded</a>). In Stata a global of the same name comes first.</td>
 </tr>
 <tr class="odd">
+<td><code>CSO_RUN_DIR</code></td>
+<td>the warnings with a code</td>
+<td>The folder of the run that is on; <code>dw_run()</code> sets it and puts it back. <code>warnings.jsonl</code> there gets one line for each warning or note (<a href="../chapters/32-external-api.html#sec-warning-codes">Warnings a program can read</a>). In Stata it is a global.</td>
+</tr>
+<tr class="even">
 <td><code>USERPROFILE</code>, <code>HOME</code></td>
 <td>the profiles, <code>dw_load_config</code></td>
 <td>Where <code>~/.config/user_config.yml</code> is. R and Python try <code>USERPROFILE</code> first, Stata <code>HOME</code> first (see above).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>CSO_GIT_TIMEOUT</code></td>
 <td><code>dw_save</code> in R and Python</td>
 <td>Seconds each git call may take in a multi-producer project; default 60, fractions round up to a whole second (<a href="../chapters/21-roles-and-modes.html">Roles and the mode contract</a>). Stata has no timeout: its git calls go through <code>shell</code>, which waits, but they are local and cannot wait on a prompt or a lock.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>CSO_TOOLKIT_ROOT</code></td>
 <td><code>cso_toolkit_check</code>, <code>_diff</code>, <code>_pull</code>, <code>_sync</code>, <code>create_*_project(vendor = TRUE)</code></td>
 <td>A local cso-toolkit clone to read release tags from, when <code>toolkit_source</code> is not passed (<a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>CLAUDE_CODE_CHILD_SESSION</code></td>
 <td>the generated profiles</td>
 <td>When <code>1</code> in a producer session, the profile prints that an AI agent is working as producer (<a href="../chapters/46-ai-agents.html">Working with AI coding agents</a>).</td>
