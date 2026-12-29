@@ -118,7 +118,7 @@ The handbook is organised into six parts and a set of appendices.
 
 - **Part VI — The Ecosystem** sets out the three tiers of shared code and documents unicefData.
 
-- **Appendices** collect the dense reference material: the cross-language coverage matrix (A), the provenance sidecar schema (B), the error taxonomy (C), a full function reference (D), a glossary (E), and curated third-party functions (F). How the three languages are certified to agree is a chapter of its own in Part IV.
+- **Appendices** collect the dense reference material: the cross-language coverage matrix (A), the provenance sidecar schema (B), the errors, warnings and their codes (C), a full function reference (D), a glossary (E), and curated third-party functions (F). How the three languages are certified to agree is a chapter of its own in Part IV.
 
 If you are brand new, read the architecture and roles chapters in Part I, then the reading-and-writing chapter in Part II. Those three pages give you enough to use the toolkit safely.
 

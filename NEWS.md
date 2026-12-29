@@ -6,6 +6,15 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Documentation
+
+- **The codes and the error numbers are in one place (part of issue 602).**
+  Appendix C of the handbook lists every code a warning, a note or a stop
+  can carry, with its level, its meaning and, new, what to do about it; how
+  to read a code in R, Python and Stata; and what each of Stata's error
+  numbers means in the toolkit. The list `conformance/warning_codes.json`
+  has the new field `fix`.
+
 ## v0.21.0 (2026-12-29)
 
 The release of the frozen fetch. What `dw_api_fetch()` gets from a source

@@ -334,9 +334,7 @@ dw_api_fetch wb, fetchkey(wb_learning_poverty_primary)   // reads the copy R or 
 
 {{< include ../_generated/badges/dw_warnings.md >}}
 
-Some findings carry a **code**, so that a script, a check in CI or a language model can act on them without reading the sentence. The codes are the same in R, Python and Stata:
-
-{{< include ../_generated/warning-codes.md >}}
+Some findings carry a **code**, so that a script, a check in CI or a language model can act on them without reading the sentence. The codes are the same in R, Python and Stata. [Appendix C](../appendices/c-error-taxonomy.qmd#sec-codes) lists them all, each with its level, its meaning and what to do.
 
 A finding is a **warning**, a **note** or a **stop**, and the level can depend on the mode. A stop ends the call with an error. A note is shown and kept, but nothing is wrong: a producer who fetches a new series has asked for `FETCH_NEW`. Seeing that note for a series you fetched last month probably means a mistyped key.
 

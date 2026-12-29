@@ -541,7 +541,7 @@ It returns the diff table with an `action` column: `updated`, `added`, `skipped`
 [cso_toolkit.cso_toolkit_pull] next: read NEWS, run tools/check.R and the tests, commit 00_functions/ in one commit naming old and new tags ("Update cso-toolkit v0.11.1 -> v0.12.0").
 ```
 
-Every error follows the toolkit's envelope: a `[cso_toolkit.<function>]` prefix, why, and a `Fix:` ([Error taxonomy](../appendices/c-error-taxonomy.qmd)). Python raises `PermissionError` in reviewer mode, `FileNotFoundError` without a manifest, `ValueError` for a malformed tag, a pull without one, a missing `source:` or a refused downgrade, `RuntimeError` for uncommitted changes or a prompt in a non-interactive session, `LookupError` for a tag a local clone lacks, and `ConnectionError` when the latest release cannot be found or the tag cannot be read from GitHub.
+Every error follows the toolkit's envelope: a `[cso_toolkit.<function>]` prefix, why, and a `Fix:` ([Appendix C](../appendices/c-error-taxonomy.qmd)). Python raises `PermissionError` in reviewer mode, `FileNotFoundError` without a manifest, `ValueError` for a malformed tag, a pull without one, a missing `source:` or a refused downgrade, `RuntimeError` for uncommitted changes or a prompt in a non-interactive session, `LookupError` for a tag a local clone lacks, and `ConnectionError` when the latest release cannot be found or the tag cannot be read from GitHub.
 
 ### `cso_toolkit_update()`: the whole update, up to the commit
 
