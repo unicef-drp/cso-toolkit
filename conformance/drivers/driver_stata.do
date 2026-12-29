@@ -2031,7 +2031,7 @@ program define case_warning_codes
     local sha "`r(sha256)'"
     * In the order they came: a warning, a note, a warning.
     foreach k in code level mode language {
-        local s_`k' `""$DW_WARN1_`k'", "$DW_WARN2_`k'", "$DW_WARN3_`k'""'
+        local s_`k' `""${DW_WARN1_`k'}", "${DW_WARN2_`k'}", "${DW_WARN3_`k'}""'
     }
     dw_warnings, clear
     local by "`r(note1_fetched_by)'"
