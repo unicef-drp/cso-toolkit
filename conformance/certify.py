@@ -794,7 +794,8 @@ def main() -> int:
     mode.add_argument("--record", action="store_true", help="write and commit the certificate")
     mode.add_argument("--verify", action="store_true", help="check a certificate exists; run nothing")
     mode.add_argument("--lint", action="store_true",
-                      help="check the case files and the Stata suites' last lines; run nothing")
+                      help="check the case files, that each shared function has a case with its defaults, "
+                      "and the Stata suites' last lines; run nothing")
     ap.add_argument("--rev", default="HEAD", help="with --verify: the commit to check (default HEAD)")
     ap.add_argument("--languages", default=",".join(LANGS), help="subset, e.g. r,python")
     ap.add_argument("--cases", default="", help="only these case ids (comma separated); "
@@ -809,15 +810,19 @@ def main() -> int:
         return verify(repo, a.rev)
     errs = [e if e.startswith(f"{CERT_DIR}/") else f"conformance/cases/{e}"
             for e in lint_cases(repo)] + lint_suites(repo)
+    if not errs:                         # it reads the case files, so they must be sound first
+        import defaults_check
+        errs = [f"conformance/defaults.json: {e}" for e in defaults_check.problems(repo)]
     if errs:
-        print("[certify] FAIL: the case files or the Stata suites are not well formed")
+        print("[certify] FAIL: the case files, the defaults or the Stata suites are not in order")
         for e in errs:
             print(f"  {e}")
         return 1
     if a.lint:
         print(f"[certify] PASS: {len(list((repo / 'conformance' / 'cases').glob('*.json')))} "
               f"case files well formed, no case id lost or reused; {len(stata_suites(repo))} "
-              "Stata suites end with the completion line")
+              "Stata suites end with the completion line; each shared function has a case that "
+              "calls it by default")
         return 0
 
     langs = [x for x in a.languages.split(",") if x]

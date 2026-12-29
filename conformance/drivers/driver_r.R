@@ -2155,6 +2155,72 @@ cases <- list(
 		out_json(list(cells = cells(x), codes = I(codes), clean_file_codes = nrow(dw_warnings(clear = TRUE))), id)
 	},
 
+	# Each function with the arguments that say on what and where, no other.
+	defaults_files = function(id) {
+		d <- normalizePath(.cert_fresh(id), winslash = "/")
+		plain()
+		on.exit({set_state(teamsWrkData = NULL, teamsRawData = NULL, teamsRawDataCanonical = NULL, teamsFolderCanonical = NULL, dwZDrive = NULL, dw_z_available = FALSE, dw_url_allowlist = NULL); plain()})
+		for (s in c("teams", "z", "raw")) dir.create(file.path(d, s))
+		writeBin(charToRaw("id\n1\n"), file.path(d, "teams/a.csv")); writeBin(charToRaw("id\n2\n"), file.path(d, "z/a.csv"))
+		stops <- function(expr) !is.null(tryCatch({force(expr); NULL}, error = identity))
+		set_state(teamsWrkData = "/cert/wrk", teamsFolderCanonical = file.path(d, "teams"), dwZDrive = file.path(d, "z"), dw_z_available = TRUE)
+		out <- list(root = dw_root(), resolved = I(c(dw_resolve_path(name = "x.csv", sector = "ed"), dw_resolve_path(path = "ed/x.csv"))),
+		            verify_z = dw_verify_z(file.path(d, "teams/a.csv"))$status)
+		set_state(teamsFolderCanonical = NULL, dwZDrive = NULL, dw_z_available = FALSE)
+		deposit <- normalizePath(fx("deposit/teams"), winslash = "/")
+		local <- file.path(d, "local")
+		got <- dw_fetch_inputs(local, "inputs", teams_root = deposit)
+		files <- file.path(local, got$file)
+		ok <- dw_check_deposit(files, local, "inputs", teams_root = deposit)
+		writeBin(charToRaw("a\n1\n"), file.path(local, "extra.csv"))
+		out <- c(out, list(fetched = I(got$file), origin = I(got$origin), copied = I(file.exists(files)),
+		                   gitkeep = file.exists(file.path(local, ".gitkeep")), deposited = I(ok$ok),
+		                   not_deposited_stops = stops(dw_check_deposit(file.path(local, "extra.csv"), local, "inputs", teams_root = deposit))))
+		dir.create(file.path(d, "out"))
+		saved <- file.path(d, "out/saved.csv")
+		dw_save(data.frame(id = 1:8, v = c(1.5, 2, 1e5, 1 / 3, 0.00002, 1e-7, 1e15, NA),
+		                   whole = c(2020, 1e5, 0, -3, 1e6, 7, 8, NA)), saved)
+		out$saved <- gsub("\n", "|", rawToChar(readBin(saved, "raw", file.size(saved))), fixed = TRUE)
+		out$record <- file.exists(paste0(saved, ".provenance.json"))
+		out$used <- cells(utils::head(as.data.frame(dw_use(saved)), 4))
+		set_state(dw_mode = "producer", dw_apis_allowed = TRUE, dw_records_dir = NULL, teamsRawData = file.path(d, "raw"), dw_url_allowlist = "^file://")
+		fixtures <- normalizePath(fx("download"), winslash = "/")
+		site <- paste0("file://", if (startsWith(fixtures, "/")) "" else "/", fixtures)
+		one <- function(f) data.frame(key = "population", url = paste0(site, "/", f), rel_path = "census/population.csv.gz")
+		out$downloaded <- I(vapply(1:2, function(i) dw_download_files(one("population.csv.gz"), "census")$status[[1]], ""))
+		out$changed_file_stops <- stops(dw_download_files(one("population_corrected.csv.gz"), "census"))
+		out$producer_may_call <- !stops(dw_require_no_api())
+		new <- create_official_stats_project(file.path(d, "project"), "single-producer")
+		out$project <- I(sort(paste(new$path, new$status), method = "radix"))
+		r <- dw_publish(file.path(d, "teams/a.csv"), indicator = "IND_X", vintage = "2026-01", sector = "ws")
+		out$published <- I(c(r$status, r$response_body$endpoint))
+		set_state(dw_mode = "reviewer", dw_apis_allowed = FALSE)
+		out$reviewer_may_call <- !stops(dw_require_no_api())
+		dir.create(file.path(d, "raw/_apis/wb"), recursive = TRUE)
+		file.copy(fx("wb_population_cache.csv"), file.path(d, "raw/_apis/wb/wb_population_sp_pop_totl.csv"))
+		set_state(teamsRawDataCanonical = file.path(d, "raw"))
+		pop <- as.data.frame(dw_pop())
+		out$pop <- cells(pop[order(pop$REF_AREA), , drop = FALSE])
+		out_json(out, id)
+	},
+
+	# Each function with the arguments that say on what, no other.
+	defaults_analysis = function(id) {
+		plain()
+		use <- function(f) as.data.frame(dw_use(fx(f)))
+		r <- dw_compare(use("compare_current.csv"), use("compare_reference.csv"), by = c("REF_AREA", "TIME_PERIOD"))
+		p <- dw_profile_diff(r, by = c("REF_AREA", "TIME_PERIOD"))$columns
+		window <- as.data.frame(dw_apply_time_window(use("time_window_input.csv"), start_year = 2016, end_year = 2020))
+		out_json(list(
+			compare = I(as.integer(unlist(as.data.frame(r$summary)[1, c("added", "removed", "changed")]))),
+			profile = I(paste(p$column, p$n_changed)),
+			time_window = cells(window[order(window$REF_AREA, window$TIME_PERIOD), , drop = FALSE]),
+			merge = cells(dw_merge(use("merge_left.csv"), use("merge_right.csv"), by = "REF_AREA")),
+			aggregate_data = cells(dw_aggregate_data(use("aggregate_v1_input.csv"), value = "value", weight = "weight", by = "Region_Code")),
+			aggregate_data_v2 = cells(dw_aggregate_data_v2(use("aggregate_input.csv"), value = "value", weight = "weight", by = "Region_Code")),
+			nestweight = cells(dw_nestweight(use("nestweight_input.csv"), value = "value", by = "stratum"))), id)
+	},
+
 	use_excel_codes = function(id) {
 		plain()
 		late <- dw_use(fx("excel_late_text.xlsx"))$late

@@ -890,6 +890,77 @@ def _cells(x: pd.DataFrame) -> dict:
             "rows": ["|".join(text(v) for v in row) for row in x.astype(object).itertuples(index=False, name=None)]}
 
 
+def defaults_files(cid: str) -> None:
+    """Each function with the arguments that say on what and where, no other."""
+    d = _fresh(cid).resolve()
+    plain()
+    for f, text in (("teams/a.csv", "id\n1\n"), ("z/a.csv", "id\n2\n")):
+        (d / f).parent.mkdir()
+        (d / f).write_bytes(text.encode("utf-8"))
+    deposit, local = str(fix_dir / "deposit" / "teams"), d / "local"
+    site = (fix_dir / "download").as_uri()
+    lists = [pd.DataFrame({"key": ["population"], "url": [f"{site}/{f}"], "rel_path": ["census/population.csv.gz"]})
+             for f in ("population.csv.gz", "population_corrected.csv.gz")]
+    (d / "raw").mkdir()
+    try:
+        state.configure(teamsWrkData="/cert/wrk", teamsFolderCanonical=str(d / "teams"), dwZDrive=str(d / "z"),
+                        dw_z_available=True)
+        out = {"root": m.dw_root(), "resolved": [m.dw_resolve_path(name="x.csv", sector="ed"), m.dw_resolve_path(path="ed/x.csv")],
+               "verify_z": m.dw_verify_z(str(d / "teams" / "a.csv"))["status"]}
+        state.configure(teamsFolderCanonical=None, dwZDrive=None, dw_z_available=False)
+        got = m.dw_fetch_inputs(local, "inputs", teams_root=deposit)
+        files = [str(local / f) for f in got["file"]]
+        ok = m.dw_check_deposit(files, local, "inputs", teams_root=deposit)
+        (local / "extra.csv").write_bytes(b"a\n1\n")
+        out.update(fetched=list(got["file"]), origin=list(got["origin"]), copied=[os.path.isfile(f) for f in files],
+                   gitkeep=(local / ".gitkeep").is_file(), deposited=[bool(x) for x in ok["ok"]],
+                   not_deposited_stops=_refused(lambda: m.dw_check_deposit([str(local / "extra.csv")], local, "inputs",
+                                                                           teams_root=deposit))["refused"])
+        (d / "out").mkdir()
+        saved = str(d / "out" / "saved.csv")
+        m.dw_save(pd.DataFrame({"id": range(1, 9), "v": [1.5, 2.0, 100000.0, 1 / 3, 0.00002, 1e-7, 1e15, None],
+                                "whole": [2020.0, 1e5, 0, -3, 1e6, 7, 8, None]}), saved)
+        out.update(saved=Path(saved).read_bytes().decode("utf-8").replace("\n", "|"), record=os.path.isfile(saved + ".provenance.json"),
+                   used=_cells(m.dw_use(saved).head(4)))
+        state.configure(dw_mode="producer", dw_apis_allowed=True, dw_records_dir=None, teamsRawData=str(d / "raw"),
+                        dw_url_allowlist=["^file://"])
+        out["downloaded"] = [m.dw_download_files(lists[0], "census")["status"].iloc[0] for _ in range(2)]
+        out["changed_file_stops"] = _refused(lambda: m.dw_download_files(lists[1], "census"))["refused"]
+        out["producer_may_call"] = not _refused(lambda: m.dw_require_no_api())["refused"]
+        new = m.create_official_stats_project(d / "project", "single-producer")
+        out["project"] = sorted(f"{p} {s}" for p, s in zip(new["path"], new["status"]))
+        r = m.dw_publish(str(d / "teams" / "a.csv"), indicator="IND_X", vintage="2026-01", sector="ws")
+        out["published"] = [r["status"], r["response_body"]["endpoint"]]
+        state.configure(dw_mode="reviewer", dw_apis_allowed=False)
+        out["reviewer_may_call"] = not _refused(lambda: m.dw_require_no_api())["refused"]
+        (d / "raw" / "_apis" / "wb").mkdir(parents=True)
+        shutil.copyfile(fx("wb_population_cache.csv"), d / "raw" / "_apis" / "wb" / "wb_population_sp_pop_totl.csv")
+        state.configure(teamsRawDataCanonical=str(d / "raw"))
+        out["pop"] = _cells(m.dw_pop().sort_values("REF_AREA"))
+        out_json(out, cid)
+    finally:
+        state.configure(teamsWrkData=None, teamsRawData=None, teamsRawDataCanonical=None, dw_url_allowlist=None)
+        plain()
+
+
+def defaults_analysis(cid: str) -> None:
+    """Each function with the arguments that say on what, no other."""
+    plain()
+    left, right = m.dw_use(fx("merge_left.csv")), m.dw_use(fx("merge_right.csv"))
+    ref, cur = m.dw_use(fx("compare_reference.csv")), m.dw_use(fx("compare_current.csv"))
+    r = m.dw_compare(cur, ref, by=["REF_AREA", "TIME_PERIOD"])
+    s, p = r["summary"].iloc[0], m.dw_profile_diff(r, by=["REF_AREA", "TIME_PERIOD"])["columns"]
+    window = m.dw_apply_time_window(m.dw_use(fx("time_window_input.csv")), start_year=2016, end_year=2020)
+    x, v2, w = (m.dw_use(fx(f)) for f in ("aggregate_v1_input.csv", "aggregate_input.csv", "nestweight_input.csv"))
+    out_json({"merge": _cells(m.dw_merge(left, right, by=["REF_AREA"])),
+              "aggregate_data": _cells(m.dw_aggregate_data(x, value="value", weight="weight", by=["Region_Code"])),
+              "aggregate_data_v2": _cells(m.dw_aggregate_data_v2(v2, value="value", weight="weight", by=["Region_Code"])),
+              "nestweight": _cells(m.dw_nestweight(w, value="value", by="stratum")),
+              "compare": [int(s[k]) for k in ("added", "removed", "changed")],
+              "profile": [f"{c} {int(n)}" for c, n in zip(p["column"], p["n_changed"])],
+              "time_window": _cells(window.sort_values(["REF_AREA", "TIME_PERIOD"]))}, cid)
+
+
 def use_number_spellings(cid: str) -> None:
     plain()
     m.dw_warnings(clear=True)
@@ -3183,6 +3254,8 @@ CASES = {
     "use_excel_missing": use_excel_missing,
     "use_number_spellings": use_number_spellings,
     "use_excel_codes": use_excel_codes,
+    "defaults_files": defaults_files,
+    "defaults_analysis": defaults_analysis,
     "fetch_csv_cells": fetch_csv_cells,
     "fetch_wb_defaults": fetch_wb_defaults,
     "compare_fold_spaces": compare_fold_spaces,

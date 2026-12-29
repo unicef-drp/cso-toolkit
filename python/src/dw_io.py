@@ -750,6 +750,19 @@ def dw_isid(
 # dw_save — uniform write
 # ---------------------------------------------------------------------------
 
+def _csv_number(v: float) -> str:
+    """A number as the text a CSV holds.
+
+    One rule in Python, R (``.dw_csv_numbers()``) and Stata
+    (``_dw_csv_write``), so the same data gives the same bytes: up to 15
+    significant digits, no decimal point after a whole number, and an exponent
+    only from 1e15 up and below 0.00001. pandas alone writes 2 as ``2.0``.
+    """
+    if 1e-5 <= abs(v) < 1e-4:
+        return f"{v:.19f}".rstrip("0")
+    return f"{v + 0.0:.15g}"                # + 0.0: no minus before a zero
+
+
 def _write_csv(x: pd.DataFrame, path: str, sep: str = ",",
                na: str = "", compress: bool = False, **kwargs: Any) -> None:
     """CSV/TSV/TXT writer (pandas wrapper).  Defaults match the R helper.
@@ -765,6 +778,15 @@ def _write_csv(x: pd.DataFrame, path: str, sep: str = ",",
     ``compression="gzip"`` records both.)
     """
     kwargs.setdefault("lineterminator", "\n")
+    # A caller's own settings for numbers or quotes go to pandas as they are.
+    if not {"float_format", "quoting", "decimal"} & set(kwargs):
+        kwargs["float_format"] = _csv_number
+        short = [i for i, t in enumerate(x.dtypes) if str(t).lower() == "float32"]
+        if short:                           # 2.1 in 7 digits, not 2.09999990463257
+            x = x.copy()
+            for i in short:
+                x.isetitem(i, x.iloc[:, i].astype(object).map(
+                    lambda v: float(f"{v:.7g}"), na_action="ignore").astype("float64"))
     if not compress:
         x.to_csv(path, sep=sep, na_rep=na, index=False, **kwargs)
         return
@@ -2054,8 +2076,8 @@ def dw_use(
     ...             name="dw_ed_edu.csv", sector="ed", kind="wrk")
     >>> print(dw_use(name="dw_ed_edu.csv", sector="ed", kind="wrk").to_string(index=False))
     REF_AREA  OBS_VALUE
-         AAA        1.0
-         BBB        2.0
+         AAA          1
+         BBB          2
 
     A strict column subset:
 
@@ -2406,6 +2428,17 @@ def _norm_str(s: pd.Series) -> pd.Series:
     return out
 
 
+def _dw_compare_numeric(a: pd.Series, b: pd.Series) -> bool:
+    """Whether a value column is compared as numbers when the caller names none.
+
+    It holds numbers on both sides, or on one with no value at all on the other.
+    """
+    def number(s: pd.Series) -> bool:
+        return pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s)
+    return ((number(a) and number(b)) or (number(a) and bool(b.isna().all()))
+            or (number(b) and bool(a.isna().all())))
+
+
 def _dw_compare_keys_problem(current, reference, by: Sequence[str]) -> Optional[dict]:
     """What is wrong with the ``by`` keys of a comparison, if anything (#455).
 
@@ -2503,7 +2536,10 @@ def dw_compare(
         Columns to value-compare.  Default ``None`` = all non-key columns
         present on both sides.
     numeric_value_cols
-        Subset of ``value_cols`` to treat as numeric (uses ``tol``).
+        Subset of ``value_cols`` to compare as numbers, within ``tol``; the
+        others are compared as text. ``None`` (default) takes the columns that
+        hold numbers on both sides, as Stata does. ``[]`` compares every column
+        as text.
     tol
         Numeric tolerance.
     label
@@ -2738,7 +2774,10 @@ def dw_compare(
         value_cols = [c for c in common if c not in by]
     else:
         value_cols = [c for c in value_cols if c in common]
-    numeric_value_cols = [c for c in (numeric_value_cols or []) if c in value_cols]
+    # The profile measures the drift of the columns the caller names.
+    measured = [c for c in ([] if numeric_value_cols is None else numeric_value_cols) if c in value_cols]
+    numeric_value_cols = measured if numeric_value_cols is not None else [
+        c for c in value_cols if _dw_compare_numeric(current[c], reference[c])]
 
     # The report's settings, checked before the comparison is made.
     if isinstance(level_names, str):
@@ -2778,7 +2817,7 @@ def dw_compare(
             an = pd.to_numeric(a, errors="coerce")
             bn = pd.to_numeric(b, errors="coerce")
             both_num = an.notna() & bn.notna()
-            num_eq = both_num & ((an - bn).abs() <= tol)
+            num_eq = both_num & ((an == bn) | ((an - bn).abs() <= tol))
             both_str = an.isna() & bn.isna()
             str_eq = both_str & (a == b)
             return both_missing | num_eq | str_eq
@@ -2821,7 +2860,7 @@ def dw_compare(
         changed.to_csv(out / f"{label}_changed_rows.csv", index=False)
     result = {"summary": summary, "added": added, "removed": removed, "changed": changed}
     if diagnose:
-        result["profile"] = dw_profile_diff(result, by=by, numeric_value_cols=numeric_value_cols)
+        result["profile"] = dw_profile_diff(result, by=by, numeric_value_cols=measured)
         if result["profile"]["text"]:
             print(f"[cso_toolkit.dw_compare] {label} profile:\n" + "\n".join(result["profile"]["text"]))
         if write_report_to is not None:

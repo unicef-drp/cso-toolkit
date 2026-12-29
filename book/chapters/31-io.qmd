@@ -144,7 +144,7 @@ A reviewer's `dw_save` writes to the sandbox. It then checks the file it wrote a
 | Status | Meaning |
 |---|---|
 | `same` | The two files have the same bytes. |
-| `same rows` | The bytes differ, the rows and the columns do not: another order of rows, or another way of writing a number. |
+| `same rows` | The bytes differ, the rows and the columns do not: another order of rows, another way of writing a number, or numbers less than 0.00001 apart (the default tolerance of `dw_compare`). |
 | `differs` | The bytes differ, and the rows or the columns differ, or the rows were not compared. A file with a column more or a column less than the deposited one differs, whatever its rows: the entry then has a line `columns: {added: , removed: }` after `rows:`. |
 | `not deposited` | The deposit has no such file. |
 | `not checked` | The file could not be checked on this machine, and the line says why: the deposit's folder is not there (a library that is not synced); the deposited file has no provenance record and is too large to hash, or could not be read to hash it; its record holds no SHA-256 and the file is not there; or, in Stata, the file just written could not be hashed. |
@@ -200,6 +200,7 @@ In producer mode there is one more step, the same in the three languages. Replac
 - **Atomic writes.** R and Python write to a `.tmp` sibling and rename it into place, so a crash never leaves a half-written file under the final name. R retries the rename a few times, because OneDrive sync or a virus scan can hold the destination briefly; a file open in Excel still makes it fail. R and Python create missing folders. Stata writes into a folder that must exist and, for a `.dta`, runs `compress` first unless you pass `nocompress`.
 - **Compression.** For CSV, TSV and TXT, `compress = TRUE` appends `.gz` and gzips the file. A path that already ends in `.gz` turns compression on by itself, so you cannot ask for `.gz` and get an uncompressed file.
 - **Line endings.** CSV and TSV lines, and TXT lines in R and Python (Stata writes no TXT), end with LF on every system, gzipped or not. The same data therefore has the same bytes, and the same `sha256` in its sidecar, on Windows, macOS and Linux. The libraries' own defaults end lines with CR LF on Windows. To get CR LF anyway, pass `eol = "\r\n"` (R) or `lineterminator = "\r\n"` (Python); `dw_save` hands it to the writer. Parity case `save_line_endings` checks the bytes.
+- **Numbers in a CSV.** The three languages write a number in the same way, in CSV, TSV and TXT files: up to 15 significant digits, no decimal point after a whole number (`2`, not `2.0`), and an exponent only from 1e15 up and below 0.00001 (`100000`, not `1e+05`). The same data saved from another language therefore has the same bytes. Before v0.22.0 Python wrote `2.0` and up to 17 digits, and R wrote `1e+05`. In Python, a column of whole numbers therefore reads back as `int64`, not `float64`. In R, `quote`, `dec` or `scipen`, and in Python `float_format`, `quoting` or `decimal`, hand the numbers to the library's own writer; so does R's `dialect = "base"`. Parity case `defaults_files` checks the bytes.
 - **Gzip header.** A gzipped file's header holds no time and no file name, so two saves of the same table give the same `.gz` bytes and the same `sha256`. (pandas' own `compression = "gzip"` records the save time and the temporary file's name; Python's `dw_save` writes through `gzip.GzipFile(mtime = 0)` instead.) An R `.gz` and a Python `.gz` of the same table still differ from each other, because the two compress with different settings. Parity case `save_line_endings` checks the header and two saves.
 - **CSV dialect (R).** `dialect = "base"` writes through `utils::write.table` and reproduces the bytes of legacy `utils::write.csv()` output, for sector scripts that depend on them; the default `"fwrite"` uses `data.table`. Those bytes include `write.csv()`'s line endings, CR LF on Windows, so `"base"` is the one exception to LF. `"base"` cannot be combined with `compress = TRUE` and says so.
 
@@ -608,12 +609,13 @@ dw_compare , current("dw_ed_edu.dta") reference("ref_dw_ed_edu.dta") ///
 ```
 :::
 
-The languages differ in four ways:
+The languages differ in three ways:
 
-- **Arguments.** R and Python take `value_cols` and `numeric_value_cols`; Stata takes `valuevars()` and decides numeric or string comparison from each variable's storage type.
-- **Tolerance.** The default is `1e-5` in the three languages (Stata's was `1e-8` before v0.21.0; parity case `compare_default_tolerance`). R and Python apply it only to the columns named in `numeric_value_cols` (the others are compared as strings), Stata to every numeric variable.
+- **Arguments.** R and Python take `value_cols` and `numeric_value_cols`; Stata takes `valuevars()` and compares every numeric variable as a number.
 - **Key columns.** R and Python trim and fold the `by` columns as they do the value columns, so `" AGO"` and `"AGO"`, or `"NA"` and `""`, are one key. Stata merges on the `idvars()` values as stored, so the same pair is one added and one removed row. The uniqueness check follows the same rule: in R and Python, `" AGO"` and `"AGO"` in one file are a repeated key. Stata checks the stored values with `dw_isid`. All three accept one row with a missing key on each side and match the two; two rows with the same missing key are duplicates.
 - **Output.** R and Python return the added, removed and changed rows as data frames. Stata returns no rows: it prints a console summary and returns the counts in `r()`. Its `r(n_changed_rows)` is R's and Python's changed-row count; `r(n_changed)` counts the changed cells. The detailed report (below) is the same file in the three languages.
+
+**Which columns are compared as numbers.** By default, in the three languages, every value column that holds numbers in both datasets, within `tol` (`1e-5`); the others are compared as text. In R and Python, `numeric_value_cols` names the columns instead: then only those are compared as numbers, and `character(0)` (Python: `[]`) compares all of them as text. Before v0.22.0 R and Python compared every column as text unless `numeric_value_cols` named it, so 3 and 3.0000000001 counted as a change. The tolerance is absolute: with values smaller than about 0.001, pass a smaller `tol`. Parity cases `defaults_analysis` and `compare_default_tolerance` check the rule.
 
 Before v0.20.0, R trimmed only spaces, tabs and line ends, so a no-break space made two values differ, and Python also read `"nan"` and `"None"` as missing, though `"None"` can be a category. Parity cases `compare_fold_strings` and `compare_fold_spaces` check the rule.
 

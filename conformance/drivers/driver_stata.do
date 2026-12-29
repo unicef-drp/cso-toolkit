@@ -211,6 +211,177 @@ program define case_use_number_spellings
     _cert_json, id(`id') body(`"{"cells": $CERT_CELLS, "codes": ["`codes'"], "clean_file_codes": `=r(n_warnings)'}"')
 end
 
+* Each command with the options that say on what and where, no other.
+program define case_defaults_files
+    local id defaults_files
+    _cert_fresh `id'
+    local d "`r(d)'"
+    foreach s in teams z raw {
+        _cert_mkdirs "`d'/`s'"
+    }
+    local nl = char(10)
+    mata: _cert_put("`d'/teams/a.csv", "id`nl'1`nl'"); _cert_put("`d'/z/a.csv", "id`nl'2`nl'")
+    global teamsWrkData "/cert/wrk"
+    global teamsFolderCanonical "`d'/teams"
+    global dwZDrive "`d'/z"
+    global dw_z_available "1"
+    dw_root
+    local root "`r(root)'"
+    dw_resolve_path, name(x.csv) sector(ed)
+    local p1 "`r(path)'"
+    dw_resolve_path, path(ed/x.csv)
+    local p2 "`r(path)'"
+    dw_verify_z "`d'/teams/a.csv"
+    local vz "`r(status)'"
+    _cert_unset teamsFolderCanonical dwZDrive dw_z_available
+    local fix = subinstr("$CERT_FIX", "\", "/", .)
+    if !regexm("`fix'", "^(/|[A-Za-z]:)") local fix = subinstr(c(pwd), "\", "/", .) + "/`fix'"
+    foreach f in _certdf _certdc _certdd {
+        capture frame drop `f'
+    }
+    dw_fetch_inputs, localroot("`d'/local") reldir("inputs") teamsroot("`fix'/deposit/teams") frame(_certdf)
+    local paths ""
+    foreach v in fetched origin copied deposited {
+        local `v' ""
+    }
+    frame _certdf: local n = _N
+    forvalues i = 1/`n' {
+        frame _certdf {
+            local f = file[`i']
+            local o = origin[`i']
+        }
+        local c = cond(`i' == 1, "", ", ")
+        local fetched `"`fetched'`c'"`f'""'
+        local origin `"`origin'`c'"`o'""'
+        capture confirm file "`d'/local/`f'"
+        local copied "`copied'`c'`=cond(_rc == 0, "true", "false")'"
+        local paths `"`paths' "`d'/local/`f'""'
+    }
+    capture confirm file "`d'/local/.gitkeep"
+    local keep = _rc == 0
+    dw_check_deposit `paths', localroot("`d'/local") reldir("inputs") teamsroot("`fix'/deposit/teams") frame(_certdc)
+    forvalues i = 1/`n' {
+        frame _certdc: local o = ok[`i']
+        local deposited "`deposited'`=cond(`i' == 1, "", ", ")'`=cond(`o', "true", "false")'"
+    }
+    mata: _cert_put("`d'/local/extra.csv", "a`nl'1`nl'")
+    _cert_try, id(`id'_extra) cmd(dw_check_deposit "`d'/local/extra.csv", localroot("`d'/local") reldir("inputs") teamsroot("`fix'/deposit/teams"))
+    local stops = r(rc) != 0
+    _cert_mkdirs "`d'/out"
+    clear
+    quietly set obs 8
+    gen long id = _n
+    gen double v = .
+    gen double whole = .
+    local i 0
+    foreach x in 1.5 2 1e5 1/3 0.00002 1e-7 1e15 {
+        quietly replace v = `x' in `++i'
+    }
+    local i 0
+    foreach x in 2020 1e5 0 -3 1e6 7 8 {
+        quietly replace whole = `x' in `++i'
+    }
+    dw_save, filename(saved.csv) path("`d'/out") idvars(id)
+    mata: st_local("saved", _cert_jesc(subinstr(_cert_wholefile("`d'/out/saved.csv"), char(10), "|")))
+    capture confirm file "`d'/out/saved.csv.provenance.json"
+    local record = _rc == 0
+    dw_use, filename(saved.csv) path("`d'/out")
+    quietly keep in 1/4
+    mata: _cert_cells()
+    local used `"$CERT_CELLS"'
+    global dw_mode "producer"
+    global dw_apis_allowed "true"
+    global teamsRawData "`d'/raw"
+    global dw_url_allowlist `""^file://""'
+    local srec "$dw_records_dir"
+    global dw_records_dir ""
+    local site = "file://" + cond(substr("`fix'", 1, 1) == "/", "", "/") + "`fix'/download"
+    mata: _cert_put("`d'/one.csv", "key,url,rel_path`nl'population,`site'/population.csv.gz,census/population.csv.gz`nl'")
+    mata: _cert_put("`d'/two.csv", "key,url,rel_path`nl'population,`site'/population_corrected.csv.gz,census/population.csv.gz`nl'")
+    forvalues i = 1/2 {
+        capture frame drop _certdd
+        dw_download_files using "`d'/one.csv", sector(census) frame(_certdd)
+        frame _certdd: local dl`i' = status[1]
+    }
+    _cert_try, id(`id'_changed) cmd(dw_download_files using "`d'/two.csv", sector(census))
+    local changed = r(rc) != 0
+    capture noisily dw_require_no_api
+    local prod = _rc == 0
+    quietly create_official_stats_project "`d'/project", collaboration(single-producer)
+    local new ""
+    forvalues i = 1/`r(n)' {
+        local new `"`new' `"`r(path`i')' `r(status`i')'"'"'
+    }
+    local new : list sort new
+    local project ""
+    foreach w of local new {
+        local project = `"`project'`=cond(`"`project'"' == "", "", ", ")'"`w'""'
+    }
+    dw_publish "`d'/teams/a.csv", indicator(IND_X) vintage(2026-01) sector(ws)
+    local pub "`r(status)'"
+    local ep "`r(endpoint)'"
+    global dw_mode "reviewer"
+    global dw_apis_allowed ""
+    capture noisily dw_require_no_api
+    local rev = _rc == 0
+    _cert_mkdirs "`d'/raw/_apis/wb"
+    copy "$CERT_FIX/wb_population_cache.csv" "`d'/raw/_apis/wb/wb_population_sp_pop_totl.csv"
+    global teamsRawDataCanonical "`d'/raw"
+    dw_pop
+    sort REF_AREA
+    mata: _cert_cells()
+    local pop `"$CERT_CELLS"'
+    global dw_records_dir "`srec'"
+    _cert_unset dw_mode teamsWrkData teamsRawData teamsRawDataCanonical dw_url_allowlist
+    foreach f in _certdf _certdc _certdd {
+        capture frame drop `f'
+    }
+    _cert_flags record `record' gitkeep `keep' not_deposited_stops `stops' changed_file_stops `changed' producer_may_call `prod' reviewer_may_call `rev'
+    _cert_json, id(`id') body(`"{"root": "`root'", "resolved": ["`p1'", "`p2'"], "verify_z": "`vz'", "fetched": [`fetched'], "origin": [`origin'], "copied": [`copied'], "deposited": [`deposited'], "downloaded": ["`dl1'", "`dl2'"], "published": ["`pub'", "`ep'"], "saved": `saved', "used": `used', "project": [`project'], "pop": `pop', `r(s)'}"')
+end
+
+* Each command with the options that say on what, no other. dw_merge has no
+* default in Stata: its first word is the cardinality.
+program define case_defaults_analysis
+    local id defaults_analysis
+    _cert_fixture merge_left.csv
+    dw_merge m:1 REF_AREA using "$CERT_FIX/merge_right.csv"
+    mata: _cert_cells()
+    local mg `"$CERT_CELLS"'
+    _cert_fixture aggregate_v1_input.csv
+    dw_aggregate_data, value(value) weight(weight) by(Region_Code)
+    mata: _cert_cells()
+    local a1 `"$CERT_CELLS"'
+    _cert_fixture aggregate_input.csv
+    dw_aggregate_data_v2, value(value) weight(weight) by(Region_Code)
+    mata: _cert_cells()
+    local a2 `"$CERT_CELLS"'
+    _cert_fixture nestweight_input.csv
+    dw_nestweight value, by(stratum)
+    mata: _cert_cells()
+    local nw `"$CERT_CELLS"'
+    _cert_fixture time_window_input.csv
+    dw_apply_time_window, startyear(2016) endyear(2020)
+    sort REF_AREA TIME_PERIOD
+    mata: _cert_cells()
+    local tw `"$CERT_CELLS"'
+    foreach f in reference current {
+        _cert_fixture compare_`f'.csv
+        quietly save "$CERT_WORK/`id'_`f'.dta", replace
+    }
+    dw_compare, current("$CERT_WORK/`id'_current.dta") reference("$CERT_WORK/`id'_reference.dta") idvars(REF_AREA TIME_PERIOD)
+    local cmp "`=r(n_added)', `=r(n_removed)', `=r(n_changed_rows)'"
+    dw_profile_diff, current("$CERT_WORK/`id'_current.dta") reference("$CERT_WORK/`id'_reference.dta") idvars(REF_AREA TIME_PERIOD)
+    local cols `"`r(diag_columns)'"'
+    local n "`r(diag_columns_n)'"
+    local prof ""
+    foreach c of local cols {
+        gettoken k n : n
+        local prof = `"`prof'`=cond(`"`prof'"' == "", "", ", ")'"`c' `k'""'
+    }
+    _cert_json, id(`id') body(`"{"merge": `mg', "aggregate_data": `a1', "aggregate_data_v2": `a2', "nestweight": `nw', "time_window": `tw', "compare": [`cmp'], "profile": [`prof']}"')
+end
+
 program define case_use_excel_codes
     local id use_excel_codes
     dw_use, filename(excel_late_text.xlsx) path("$CERT_FIX")

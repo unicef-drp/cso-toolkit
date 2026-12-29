@@ -1709,6 +1709,8 @@ dw_save <- function(x,
 	}
 	.require("data.table")
 	args <- list(x = x, file = path, sep = sep, na = na, ...)
+	# A caller's own settings for numbers or quotes go to fwrite as they are.
+	if (is.data.frame(x) && !any(c("quote", "dec", "scipen") %in% names(args))) args$x <- .dw_csv_numbers(x)
 	# LF on every system, so the same data gives the same bytes, and the same
 	# sha256, on Windows, macOS and Linux. fwrite's own default is CR LF on
 	# Windows. A caller's `eol` wins. dialect = "base" above keeps
@@ -1716,6 +1718,38 @@ dw_save <- function(x,
 	if (is.null(args$eol)) args$eol <- "\n"
 	if (isTRUE(compress)) args$compress <- "gzip"
 	do.call(data.table::fwrite, args)
+}
+
+#' The numbers of a table as the text a CSV holds
+#'
+#' One rule in R, Python (`_csv_number()`) and Stata (`_dw_csv_write`), so the
+#' same data gives the same bytes: up to 15 significant digits, no decimal
+#' point after a whole number, and an exponent only from 1e15 up and below
+#' 0.00001. `fwrite()` alone writes 100000 as `1e+05`.
+#'
+#' @param x A data frame. Dates, factors and `integer64` columns stay as they are.
+#' @return `x`, with each column of doubles as integer or text.
+#' @keywords internal
+#' @noRd
+.dw_csv_numbers <- function(x) {
+	number <- vapply(x, function(v) is.double(v) && is.null(dim(v)) &&
+	                 (!is.object(v) || inherits(v, "haven_labelled")), logical(1))
+	if (!any(number)) return(x)
+	x <- as.data.frame(x)
+	for (j in which(number)) {
+		v <- as.vector(unclass(x[[j]])) + 0                     # + 0: no minus before a zero
+		there <- !is.na(v)
+		if (all(v[there] == trunc(v[there]) & abs(v[there]) <= .Machine$integer.max)) {
+			x[[j]] <- as.integer(v)
+			next
+		}
+		s <- sprintf("%.15g", v)
+		small <- there & abs(v) >= 1e-5 & abs(v) < 1e-4
+		s[small] <- sub("0+$", "", sprintf("%.19f", v[small]))
+		s[!there] <- NA_character_
+		x[[j]] <- s
+	}
+	x
 }
 
 #' XLSX writer (writexl or openxlsx)
@@ -3139,6 +3173,18 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	v
 }
 
+#' Whether a value column is compared as numbers when the caller names none
+#'
+#' It holds numbers on both sides, or on one with no value at all on the other.
+#'
+#' @param a,b The column in each side.
+#' @keywords internal
+#' @noRd
+.dw_compare_numeric <- function(a, b) {
+	none <- function(v) all(is.na(v))
+	(is.numeric(a) && is.numeric(b)) || (is.numeric(a) && none(b)) || (is.numeric(b) && none(a))
+}
+
 #' Stop when a side read from a file holds text that is not UTF-8 (#320)
 #'
 #' Python cannot read such a file at all; R reads its bytes, and its
@@ -3245,8 +3291,10 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 #'   other. Otherwise the comparison stops (see Errors).
 #' @param value_cols Character vector of columns to value-compare. Default
 #' `NULL` (= all non-key columns present on both sides).
-#' @param numeric_value_cols Subset of `value_cols` to treat as numeric
-#' (uses `tol`). Others are string-compared.
+#' @param numeric_value_cols Subset of `value_cols` to compare as numbers,
+#' within `tol`; the others are compared as text. `NULL` (default) takes
+#' the columns that hold numbers on both sides, as Stata does.
+#' `character(0)` compares every column as text.
 #' @param tol Numeric tolerance for numeric value comparisons. Default
 #' `1e-5`.
 #' @param label Character. Label used in the summary row and report
@@ -3485,7 +3533,11 @@ dw_compare <- function(current, reference,
 		stop(text, call. = FALSE)
 	}
 	value_cols <- if (is.null(value_cols)) setdiff(common, by) else value_cols[value_cols %in% common]
-	numeric_value_cols <- intersect(numeric_value_cols, value_cols)
+	# The profile measures the drift of the columns the caller names.
+	measured <- intersect(numeric_value_cols, value_cols)
+	numeric_value_cols <- if (is.null(numeric_value_cols)) {
+		value_cols[vapply(value_cols, function(vc) .dw_compare_numeric(current[[vc]], reference[[vc]]), logical(1))]
+	} else measured
 	# The report's settings, checked before the comparison is made.
 	rp <- .dw_compare_report_problem(isTRUE(report), by, unit_col, base_units, group_col, level_names, max_lines, refresh)
 	if (!is.null(rp)) {
@@ -3514,7 +3566,7 @@ dw_compare <- function(current, reference,
 			an <- suppressWarnings(as.numeric(a))
 			bn <- suppressWarnings(as.numeric(b))
 			both_numeric <- !is.na(an) & !is.na(bn)
-			numeric_equal <- both_numeric & abs(an - bn) <= tol
+			numeric_equal <- both_numeric & (an == bn | abs(an - bn) <= tol)
 			both_str <- is.na(an) & is.na(bn)
 			str_eq <- both_str & a == b
 			both_missing | numeric_equal | str_eq
@@ -3568,7 +3620,7 @@ dw_compare <- function(current, reference,
 
 	out <- list(summary = summary_tbl, added = added, removed = removed, changed = changed)
 	if (isTRUE(diagnose)) {
-		out$profile <- dw_profile_diff(out, by = by, numeric_value_cols = numeric_value_cols)
+		out$profile <- dw_profile_diff(out, by = by, numeric_value_cols = measured)
 		if (length(out$profile$text)) {
 			.dw_msg("dw_compare", label, " profile:\n", paste(out$profile$text, collapse = "\n"), v = v)
 		}

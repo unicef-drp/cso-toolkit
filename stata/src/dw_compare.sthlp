@@ -145,7 +145,7 @@ in another format: the header reads the record of this file.{p_end}
 
 {phang}
 {cmdab:label(}{it:string}{cmd:)} — label printed in the summary header
-and the Markdown report title (default {bf:dw_compare}).{p_end}
+and the Markdown report title (default {bf:compare}, as in R and Python).{p_end}
 
 {phang}
 {cmdab:diagnose} — profile where the mismatch comes from, as R's
