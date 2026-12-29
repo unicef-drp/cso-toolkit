@@ -486,7 +486,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<p>DW-Production is a relay. Upstream agencies publish their statistics; a Database Manager refreshes caches and produces deposited indicators; an auditor reproduces those outputs and files findings; and a publisher pushes approved data packages to UNICEF’s data warehouse and the public pages that draw on it. Each runner touches a different part of the filesystem and carries a different obligation. The toolkit names the three runners <strong>PRODUCER</strong>, <strong>REVIEWER</strong> and <strong>PUBLISHER</strong>, and it does not rely on discipline alone to keep them apart: a session in reviewer mode is prevented in code from writing canonical artefacts (the single authoritative copy of the data everyone downstream trusts) and from calling live APIs.</p>
+<p>DW-Production is a relay. Upstream agencies publish their statistics; a Database Manager refreshes the frozen API fetches and produces deposited indicators; an auditor reproduces those outputs and files findings; and a publisher pushes approved data packages to UNICEF’s data warehouse and the public pages that draw on it. Each runner touches a different part of the filesystem and carries a different obligation. The toolkit names the three runners <strong>PRODUCER</strong>, <strong>REVIEWER</strong> and <strong>PUBLISHER</strong>, and it does not rely on discipline alone to keep them apart: a session in reviewer mode is prevented in code from writing canonical artefacts (the single authoritative copy of the data everyone downstream trusts) and from calling live APIs.</p>
 <p>This chapter sets out the three roles, what each may read and write, how the <code>dw_mode</code> session setting turns those policies into mechanical guarantees, and the second setting beside it: the project’s collaboration model.</p>
 <p>Two terms recur. A <strong>deposit</strong> is a finished data package a producer places in the canonical store. A deposit is <strong>blessed</strong> once it has passed the producer’s pre-deposit checklist and the reviewer’s compare report; only blessed deposits may be published.</p>
 <section id="the-three-roles" class="level2" data-number="3.1">
@@ -509,7 +509,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><strong>PRODUCER</strong></td>
 <td>DBM (Database Manager)</td>
-<td>Owns the deposit. Refreshes upstream caches and produces the deposited indicator outputs.</td>
+<td>Owns the deposit. Fetches from upstream sources again when they change and produces the deposited indicator outputs.</td>
 </tr>
 <tr class="even">
 <td><strong>REVIEWER</strong></td>
@@ -550,7 +550,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>upstream APIs + the canonical deposit (<code>060.DW-MASTER</code>)</td>
 <td>the canonical deposit (Teams, and the Z: mirror automatically)</td>
 <td><strong>yes</strong></td>
-<td>refreshing cached upstream data; producing the deposited outputs</td>
+<td>refreshing frozen upstream data; producing the deposited outputs</td>
 </tr>
 <tr class="even">
 <td><strong>REVIEWER</strong></td>
@@ -568,8 +568,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>The deposit folders are numbered by lifecycle stage under one root, <code>060.DW-MASTER/01_dw_prep</code>: <code>011_rawdata</code> holds upstream pulls, including the <code>_apis/</code> cache, and <code>013_wrkdata</code> holds finished, promoted deposits. The numbering is a sequence (raw input becomes work data), not a count. The full path table for each mode is in <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
-<p>Three things follow. Only the producer touches upstream: reviewers read the frozen caches the producer deposited. The reviewer reads canonical but writes sandbox: its reads fall back to the deposit (with a Z: integrity check), and an attempted canonical write fails. And the publisher consumes only blessed outputs from <code>013_wrkdata</code>, never raw or staging paths.</p>
+<p>The deposit folders are numbered by lifecycle stage under one root, <code>060.DW-MASTER/01_dw_prep</code>: <code>011_rawdata</code> holds upstream pulls, including the frozen API fetches in <code>_apis/</code>, and <code>013_wrkdata</code> holds finished, promoted deposits. The numbering is a sequence (raw input becomes work data), not a count. The full path table for each mode is in <a href="../chapters/profiles-and-modes.html">Profiles and the mode switch</a>.</p>
+<p>Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads fall back to the deposit (with a Z: integrity check), and an attempted canonical write fails. And the publisher consumes only blessed outputs from <code>013_wrkdata</code>, never raw or staging paths.</p>
 <section id="what-each-role-must-not-do" class="level3" data-number="3.2.1">
 <h3 data-number="3.2.1" class="anchored" data-anchor-id="what-each-role-must-not-do"><span class="header-section-number">3.2.1</span> What each role must not do</h3>
 <p>The same boundaries, seen from the other side:</p>
@@ -591,7 +591,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><strong>REVIEWER</strong></td>
-<td>write to canonical paths; call external APIs; modify caches in the deposit</td>
+<td>write to canonical paths; call external APIs; modify frozen copies in the deposit</td>
 </tr>
 <tr class="odd">
 <td><strong>PUBLISHER</strong></td>
@@ -608,9 +608,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <pre><code>External APIs                 (UIS · SDMX · WB · ILO · UNSD)
   │  PRODUCER: dw_api_fetch(overwrite = TRUE)
   ▼
-API cache  ── 011_rawdata/_apis ───────────────────────────┐
+Frozen API fetches  ── 011_rawdata/_apis ──────────────────┐
   │                                                          │ REVIEWER: dw_api_fetch
-  ▼                                                          │ (cache reads only, no live calls)
+  ▼                                                          │ (reads the frozen copy, never calls live)
 Sector pipeline  ◄─────────────────────────────────────────┘
   │  PRODUCER: dw_save(isid = ...)            REVIEWER: writes routed to sandbox
   ▼                                                   │
@@ -692,7 +692,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
 <p>The second guard sits at every entry point that would reach the network. There are two of them:</p>
 <ul>
-<li><strong><code>dw_api_fetch</code></strong> reads the cache first. Only when there is no cache (or the producer passed <code>overwrite = TRUE</code>) does it check <code>dw_apis_allowed</code>, before any HTTP request; in reviewer mode it stops with the <code>[cso_toolkit.dw_api]</code> envelope. A reviewer makes the same call as the producer and gets the frozen copy; <code>overwrite = TRUE</code> in a reviewer session stops, because only a producer replaces it.</li>
+<li><strong><code>dw_api_fetch</code></strong> reads the frozen copy first. Only when there is no frozen copy (or the producer passed <code>overwrite = TRUE</code>) does it check <code>dw_apis_allowed</code>, before any HTTP request; in reviewer mode it stops with the <code>[cso_toolkit.dw_api]</code> envelope. A reviewer makes the same call as the producer and gets the frozen copy; <code>overwrite = TRUE</code> in a reviewer session stops, because only a producer replaces it.</li>
 <li><strong><code>dw_require_no_api</code></strong> is the explicit assertion for any script that reaches a remote without going through <code>dw_api_fetch</code>. Call it at the top of such a script.</li>
 </ul>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
@@ -704,13 +704,13 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_require_no_api</span>(<span class="at">context =</span> <span class="st">"ed/06_pull_uis"</span>)</span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Error: [X] External API access is forbidden in reviewer mode. Context: ed/06_pull_uis</span></span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co"># dw_api_fetch with no cache, in reviewer mode:</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co"># dw_api_fetch with no frozen copy, in reviewer mode:</span></span>
 <span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_api_fetch</span>(<span class="st">"uis"</span>, <span class="at">fetch_key =</span> <span class="st">"uis_entrance_age_primary"</span>)</span>
 <span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Error: [cso_toolkit.dw_api] Reviewer mode forbids live API calls.</span></span>
 <span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   Call:   dw_api_fetch('uis', fetch_key='uis_entrance_age_primary')</span></span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   Reason: cache missing at .../_apis/uis/uis_entrance_age_primary.csv</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   Reason: no frozen copy at .../_apis/uis/uis_entrance_age_primary.csv</span></span>
 <span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   Fix:</span></span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     1. The expected workflow is that a Database Manager has already populated the cache under teamsRawDataCanonical/_apis/. Verify the cache file exists at the path above.</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     1. The expected workflow is that a Database Manager has already frozen the answer under teamsRawDataCanonical/_apis/. Verify the file exists at the path above.</span></span>
 <span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     2. If you ARE the producer, switch modes: set dw_mode: producer in user_config.yml and re-source the profile.</span></span>
 <span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="co"># With the frozen copy in the deposit, the same call reads it.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -719,7 +719,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>dw_require_no_api(context<span class="op">=</span><span class="st">"ed/06_pull_uis"</span>)   <span class="co"># defined by the generated profile</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co"># PermissionError: [X] External API access is forbidden in reviewer mode. Context: ed/06_pull_uis</span></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="co"># dw_api_fetch with no cache raises PermissionError with the same envelope</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="co"># dw_api_fetch with no frozen copy raises PermissionError with the same envelope</span></span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co"># as R; only fix 2 differs: _state.configure(dw_mode="producer", dw_apis_allowed=True)</span></span>
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>dw_api_fetch(<span class="st">"uis"</span>, fetch_key<span class="op">=</span><span class="st">"uis_entrance_age_primary"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
@@ -782,13 +782,13 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 </tr>
 <tr class="odd">
 <td><code>dw_api_fetch</code></td>
-<td>fetches live and caches in the deposit</td>
-<td>reads the cache; a live fetch is blocked</td>
+<td>fetches live and freezes in the deposit</td>
+<td>reads the frozen copy; a live fetch is blocked</td>
 <td>n/a</td>
 </tr>
 <tr class="even">
 <td><code>dw_api_inventory</code></td>
-<td>audits cache freshness</td>
+<td>audits how old the frozen copies are</td>
 <td>audits what is available</td>
 <td>audits provenance before publication</td>
 </tr>
@@ -905,7 +905,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <li><strong>Otherwise it writes.</strong> When the previous writer was someone else, it prints a note, not an error. Handing the producer role back and forth is normal; a guard that fired on every handover would teach people to override it without reading it.</li>
 </ol>
 <p>Either stop can be overridden with <code>takeover = TRUE</code> once you have checked what happened, and the override is recorded in the new sidecar. Every sidecar written in a multi-producer project also records its lineage (the previous writer’s hash, user and time, and the git branch and commit); the fields are in <a href="../appendices/b-provenance-schema.html">Appendix B</a>. Single-producer sidecars are unchanged.</p>
-<p>The API cache follows the same rule. An existing cache is read, never replaced, unless the producer passes <code>overwrite = TRUE</code>; in a multi-producer project a call that replaces another user’s fetch says so and keeps the previous fetch (<code>metadata.previous_fetch</code>) in the new provenance.</p>
+<p>A frozen API fetch follows the same rule. An existing frozen copy is read, never replaced, unless the producer passes <code>overwrite = TRUE</code>; in a multi-producer project a call that replaces another user’s fetch says so and keeps the previous fetch (<code>metadata.previous_fetch</code>) in the new provenance.</p>
 <section id="what-the-guards-cannot-see" class="level4" data-number="3.7.3.1">
 <h4 data-number="3.7.3.1" class="anchored" data-anchor-id="what-the-guards-cannot-see"><span class="header-section-number">3.7.3.1</span> What the guards cannot see</h4>
 <p>Both guards read the existing output’s sidecar, so they are only as good as it is. Each case below switches off one check or both; when every check that could have fired is off, <code>dw_save()</code> writes without a word.</p>
@@ -1017,7 +1017,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 </section>
 <section id="why-this-matters" class="level2" data-number="3.8">
 <h2 data-number="3.8" class="anchored" data-anchor-id="why-this-matters"><span class="header-section-number">3.8</span> Why this matters</h2>
-<p>The point of the relay is <em>reproducibility with permanence</em>. A reviewer must run the producer’s exact scripts and get the producer’s exact numbers, which means reading the same frozen caches (each a <em>vintage</em>: the data as they stood when the producer pulled them), never a fresher pull from a live API that has moved on. And the reviewer must do so without any risk of overwriting the deposit under audit. The API guard keeps the reviewer on frozen vintages; the <code>dw_save</code> guard keeps the reviewer’s output in a sandbox. Set <code>dw_mode</code> once, and the same code base behaves as a producer or as a reviewer, without editing a single sector script.</p>
+<p>The point of the relay is <em>reproducibility with permanence</em>. A reviewer must run the producer’s exact scripts and get the producer’s exact numbers, which means reading the same frozen copies (each a <em>vintage</em>: the data as they stood when the producer pulled them), never a fresher pull from a live API that has moved on. And the reviewer must do so without any risk of overwriting the deposit under audit. The API guard keeps the reviewer on frozen vintages; the <code>dw_save</code> guard keeps the reviewer’s output in a sandbox. Set <code>dw_mode</code> once, and the same code base behaves as a producer or as a reviewer, without editing a single sector script.</p>
 
 
 </section>
