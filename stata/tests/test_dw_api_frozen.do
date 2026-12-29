@@ -218,7 +218,7 @@ erase "`theirs'"
 erase "`theirs'.provenance.json"
 global dw_mode "reviewer"
 dw_api_fetch csv, fetchkey(nd)
-assert "`r(warning_codes)'" == "FETCH_NOT_DEPOSITED"
+assert "`r(warning_codes)'" == "USE_LOCAL_COPY FETCH_NOT_DEPOSITED"
 global dw_mode "producer"
 global teamsRawDataCanonical "`d'/sandbox"
 dw_api_fetch csv, fetchkey(nd)

@@ -2754,10 +2754,10 @@ cases <- list(
 		quiet(dw_compare(one, one[0, ], by = "k", verbose = FALSE))
 		quiet(dw_merge(rbind(one, one), data.frame(k = "x", w = 2), by = "k", how = "1:1", verbose = FALSE))
 		out <- file.path(d, "out.csv")
-		inputs <- list(list(file = "a.csv", sha256 = "aaa"))
-		quiet(dw_save(one, path = out, isid = "k", inputs = inputs, verbose = FALSE))
+		inputs <- list(inputs = data.frame(file = "a.csv", sha256 = "aaa"))
+		quiet(dw_save(one, path = out, isid = "k", metadata = inputs, verbose = FALSE))
 		before <- dw_provenance_read(out)
-		quiet(dw_save(transform(one, v = 2), path = out, isid = "k", inputs = inputs, overwrite = TRUE, verbose = FALSE))
+		quiet(dw_save(transform(one, v = 2), path = out, isid = "k", metadata = inputs, overwrite = TRUE, verbose = FALSE))
 		quiet(dw_provenance_diff(before, out, verbose = FALSE))
 		put(teams, "staged.csv", 1); put(z, "staged.csv", 1)
 		set_state(dw_mode = "reviewer", teamsWrkData = sb, teamsFolder = sb, teamsWrkDataCanonical = teams,

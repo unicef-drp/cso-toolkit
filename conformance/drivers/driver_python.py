@@ -1698,10 +1698,10 @@ def io_warning_codes(cid: str) -> None:
         right = pd.DataFrame({"k": ["x"], "w": [2]})
         m.dw_merge(pd.concat([one, one]), right, by=["k"], how="1:1")
         out = str(d / "out.csv")
-        inputs = [{"file": "a.csv", "sha256": "aaa"}]
-        m.dw_save(one, path=out, isid=["k"], inputs=inputs)
+        inputs = {"inputs": [{"file": "a.csv", "sha256": "aaa"}]}
+        m.dw_save(one, path=out, isid=["k"], metadata=inputs)
         before = m.dw_provenance_read(out)
-        m.dw_save(one.assign(v=2), path=out, isid=["k"], inputs=inputs, overwrite=True)
+        m.dw_save(one.assign(v=2), path=out, isid=["k"], metadata=inputs, overwrite=True)
         m.dw_provenance_diff(before, out)
         source = put(teams, "staged.csv", 1)
         put(z, "staged.csv", 1)

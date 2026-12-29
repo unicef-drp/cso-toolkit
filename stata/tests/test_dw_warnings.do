@@ -84,7 +84,7 @@ quietly dw_save, filename(right.csv) path("`d'") idvars(k)
 quietly dw_use, filename("`d'/left.csv")
 assert "`r(warning_codes)'" == "" & r(n_rows) == 2
 rename v w
-quietly dw_merge using "`d'/right.csv", by(k) how(1:1)
+quietly dw_merge 1:1 k using "`d'/right.csv"
 assert "`r(warning_codes)'" == "MERGE_HOW_DIFFERS" & "`r(warnings)'" == "left" & r(N) == 2
 assert "`r(warning1_function)'" == "dw_merge" & r(n_notes) == 0
 

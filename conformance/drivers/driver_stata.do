@@ -2487,13 +2487,17 @@ program define case_io_warning_codes
     }
     quietly dw_warnings, clear
     _cert_kv "`d'/one.csv" 1
-    mata: _cert_put("`d'/none.csv", "k,v" + char(10))
+    import delimited using "`d'/one.csv", clear varnames(1) case(preserve)
+    quietly save "`d'/one.dta"
+    quietly save "`d'/same.dta"
+    quietly drop in 1
+    quietly save "`d'/none.dta", emptyok
     mata: _cert_put("`d'/two.csv", "k,v" + char(10) + "x,1" + char(10) + "x,1" + char(10))
     mata: _cert_put("`d'/right.csv", "k,w" + char(10) + "x,2" + char(10))
-    quietly dw_compare, current("`d'/none.csv") reference("`d'/one.csv") idvars(k)
-    quietly dw_compare, current("`d'/one.csv") reference("`d'/none.csv") idvars(k)
+    quietly dw_compare, current("`d'/none.dta") reference("`d'/one.dta") idvars(k)
+    quietly dw_compare, current("`d'/one.dta") reference("`d'/none.dta") idvars(k)
     import delimited using "`d'/two.csv", clear varnames(1) case(preserve)
-    quietly dw_merge using "`d'/right.csv", by(k) how(1:1)
+    quietly dw_merge 1:1 k using "`d'/right.csv"
     import delimited using "`d'/one.csv", clear varnames(1) case(preserve)
     quietly dw_save, filename(out.csv) path("`d'") idvars(k) inputs(a.csv aaa)
     quietly dw_provenance_read "`d'/out.csv", saving("`d'/prev") replace
@@ -2539,9 +2543,12 @@ program define case_io_warning_codes
         local j_file "`j_file'`c'`=cond(`"${DW_WARN`i'_path}"' == "", "false", "true")'"
     }
     quietly dw_warnings, clear
-    quietly dw_compare, current("`d'/one.csv") reference("`d'/one.csv") idvars(k)
+    quietly dw_compare, current("`d'/same.dta") reference("`d'/one.dta") idvars(k)
     import delimited using "`d'/one.csv", clear varnames(1) case(preserve)
-    quietly dw_merge using "`d'/right.csv", by(k) how(1:1)
+    * dw_merge reads its file with dw_use: a reviewer would be told it is a local one.
+    global dw_mode "producer"
+    quietly dw_merge 1:1 k using "`d'/right.csv"
+    global dw_mode "reviewer"
     quietly dw_use, filename("`d'/teams/saved.csv")
     local silent = 0$DW_WARN_N == 0
     quietly dw_warnings, clear
