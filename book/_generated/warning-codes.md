@@ -47,7 +47,7 @@
 | `RUN_OUTPUT_EMPTY` | warning | `dw_run`, asked to load outputs, found none in the plan for a part of the selection, or found no row of a code in a deposited file. Not raised in Python. | Add the outputs to the plan, or check the codes. |
 | `RUN_RECORD_INCOMPLETE` | warning | The run finished, but its record could not be completed or copied. The outputs are not affected. Not raised in Python. | Check that you can write to the run's folder. The next run writes its own record. |
 | `SAVE_ARGUMENT_IGNORED` | warning | A save was given `mirror_to_z`, which has had no effect since v0.4.0: a producer's copies are made by themselves. Not raised in Stata. | Drop it from the call. |
-| `SAVE_MIRROR_FAILED` | warning | The file was saved, but its copy to the deposit or to Z:, or the copy of its record, failed. Not raised in Stata. | Save again with `overwrite` when the place can be reached. |
+| `SAVE_MIRROR_FAILED` | warning | The file was saved, but its copy to the deposit or to Z:, or the copy of its record, failed. | Save again with `overwrite` when the place can be reached. |
 | `SAVE_RECORD_INCOMPLETE` | warning | The file was written, but its provenance record was not, or lacks the file's SHA-256. | Correct what the message names, then save again with `overwrite`. |
 | `SOURCE_NO_ANSWER` | stop | The source could not be reached or did not answer in time. | Check the address and the network, then try again. The frozen copy, if there is one, can be read meanwhile. |
 | `SOURCE_REFUSED` | stop | The source answered with an error, such as 404 (not found), 401 or 403 (not allowed) or 429 (too many requests). | Check the address and what the call asks for. After a 429, or a number from 500 up, wait and try again. |
