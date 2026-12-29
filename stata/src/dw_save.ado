@@ -289,11 +289,7 @@ program define   dw_save, rclass
     * file cannot be hashed, or the UTC clock cannot be read, a
     * multi-producer write stops: it cannot be guarded.
     *----------------------------------------------------------
-    local me : env USERNAME
-    foreach v in LOGNAME USER LNAME {
-        if `"`me'"' == "" local me : env `v'
-    }
-    if `"`me'"' == "" local me `"`c(username)'"'
+    _dw_current_user me
     quietly _dw_shell, probe
     local sh = r(ok)
     quietly dw_collaboration
@@ -473,6 +469,8 @@ program define   dw_save, rclass
         file write `fh' `"  "written_at": "`esc_now'","' _n
         file write `fh' `"  "user": "`esc_user'","' _n
         file write `fh' `"  "dw_mode": "`esc_dwm'","' _n
+        _dw_written_with ww
+        file write `fh' `"  "written_with": `ww',"' _n
         file write `fh' `"  "datasignature": "`esc_datasig'","' _n
         if "`sha'" != "" file write `fh' `"  "sha256": "`sha'","' _n
         if `multi' {

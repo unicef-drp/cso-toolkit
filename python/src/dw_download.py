@@ -56,7 +56,7 @@ import pandas as pd
 from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
 from .dw_io import (_dw_path_is_under_z, _dw_remote_mirrors, _is_allowlisted_url, _normalize,
-                    _sha256_file, _utc_now_iso, dw_is_canonical, dw_toolkit_version)
+                    _sha256_file, _utc_now_iso, _written_with, dw_is_canonical, dw_toolkit_version)
 from .dw_project import _current_user, _git_info
 
 __all__ = ["dw_download_files", "dw_download_raw"]
@@ -448,15 +448,20 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
         # Fields that this function does not set, such as a note, are kept.
         prov = dict(next((r for r in records.values() if r), {}))
         # Who saved these bytes, and when. Not known for a file placed by hand.
+        # What saved them: a record from before v0.21.0 does not say (#600).
+        written_with = None
         if not same[first]:
             saved = (now, user, mode)
+            written_with = _written_with()
         elif (_text(prov.get("sha256")) or "").lower() == sha:
             saved = tuple(_text(prov.get(k)) for k in ("written_at", "user", "dw_mode"))
+            if isinstance(prov.get("written_with"), dict):
+                written_with = prov["written_with"]
         else:
             saved = (None, None, None)
         meta = dict(prov.get("metadata") or {})
         prov.update({"path": dest, "format": kind, "written_at": saved[0], "user": saved[1], "dw_mode": saved[2],
-                     "vintage": _text(vintage), "sha256": sha})
+                     "written_with": written_with, "vintage": _text(vintage), "sha256": sha})
         meta.update({"url": url, "bytes": size, "fetched_at": now})
         meta["downloads"] = history + [{
             "fetched_at": now, "user": user, "last_modified": _text(said.get("last_modified")),

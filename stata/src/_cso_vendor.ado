@@ -57,11 +57,7 @@ program define _cso_vendor, rclass
 
     * The session, read here and handed to Mata in locals.
     local __envroot : env CSO_TOOLKIT_ROOT
-    local __user : env USERNAME
-    foreach v in LOGNAME USER LNAME {
-        if `"`__user'"' == "" local __user : env `v'
-    }
-    if `"`__user'"' == "" local __user `"`c(username)'"'
+    _dw_current_user __user
     if `"`__user'"' == "" local __user "unknown"
     local __allowed = inlist(lower("$dw_apis_allowed"), "true", "1", "yes")
     if "$dw_apis_allowed" == "" local __allowed = ("$dw_mode" == "producer")

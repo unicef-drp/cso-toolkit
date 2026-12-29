@@ -115,7 +115,7 @@ dw_save, filename(x) path("`d'") idvars(id) overwrite
 _sidecar "`d'/x.dta"
 assert "`r(sha_ok)'" == "1"
 * Exactly the single-producer keys: no lineage fields, nothing else.
-assert "`r(keys)'" == "datasignature dw_mode format idvars isid metadata path schema sha256 user written_at"
+assert "`r(keys)'" == "datasignature dw_mode format idvars isid metadata path schema sha256 user written_at written_with"
 python: import json, sfi; t = json.load(open(sfi.Macro.getLocal("d") + "/x.dta.provenance.json", encoding="utf-8"))["written_at"]; sfi.Macro.setLocal("t", t)
 assert ustrregexm("`t'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
 
@@ -311,7 +311,7 @@ assert "`r(found)'" == "1"
 _log_has "`root'/bad.log" "Fix: correct the value"
 assert "`r(found)'" == "1"
 
-* ERR-05. The option refresh stops and names reload.
+* ERR-03b. The option refresh stops and names reload.
 _logged "`root'/old.log" dw_collaboration, refresh
 assert r(rc) == 198
 _log_has "`root'/old.log" "The option refresh was renamed reload in v0.21.0."

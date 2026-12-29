@@ -270,11 +270,8 @@ program define _dwdl_body, rclass
     quietly _dw_utc
     local now "`r(now)'"
     if "`now'" == "" local now = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%tcCCYY-NN-DD!THH:MM:SS")
-    local me : env USERNAME
-    foreach v in LOGNAME USER LNAME {
-        if `"`me'"' == "" local me : env `v'
-    }
-    if `"`me'"' == "" local me `"`c(username)'"'
+    _dw_current_user me
+    _dw_written_with ww
 
     tempfile side_tmp
     mata: _dwdl_write()
@@ -632,7 +629,7 @@ void _dwdl_write()
 {
     string matrix top, meta, base
     string colvector hist, at, lines, d
-    string scalar sha, w_at, w_user, w_mode, t, nl, entry
+    string scalar sha, w_at, w_user, w_mode, w_with, t, nl, entry
     real scalar np, i, j, fh
     real colvector o
     np = strtoreal(st_local("np"))
@@ -656,16 +653,18 @@ void _dwdl_write()
     }
 
     // Who saved these bytes, and when. Not known for a file placed by hand.
-    w_at = w_user = w_mode = ""
+    w_at = w_user = w_mode = w_with = ""
     if (st_local("same1") != "1") {
         w_at = st_local("now")
         w_user = st_local("me")
         w_mode = st_local("mode")
+        w_with = st_local("ww")
     }
     else if (strlower(_dwdl_unq(_dwdl_get(base, "sha256"))) == sha) {
         w_at = _dwdl_get(base, "written_at")
         w_user = _dwdl_get(base, "user")
         w_mode = _dwdl_get(base, "dw_mode")
+        w_with = _dwdl_get(base, "written_with")
     }
     top = base
     top = _dwdl_set(top, "path", _dwdl_js(st_local("dest")))
@@ -681,6 +680,8 @@ void _dwdl_write()
         top = _dwdl_set(top, "user", (substr(w_user, 1, 1) == char(34) ? w_user : "null"))
         top = _dwdl_set(top, "dw_mode", (substr(w_mode, 1, 1) == char(34) ? w_mode : "null"))
     }
+    // What saved them; a record from before v0.21.0 does not say (#600).
+    top = _dwdl_set(top, "written_with", (substr(w_with, 1, 1) == "{" ? w_with : "null"))
     top = _dwdl_set(top, "vintage", _dwdl_jn(st_local("vintage")))
     top = _dwdl_set(top, "sha256", _dwdl_js(sha))
 

@@ -1,0 +1,36 @@
+{
+  "id": "recorded_identity",
+  "title": "The recorded name: the identity when one is set, else the login; a changed name needs one takeover save",
+  "surface": [
+    "dw_current_user",
+    "dw_save"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "unset": "certify",
+    "set": "Data team",
+    "blank": "certify",
+    "sidecar_user": "Data team",
+    "login_in_sidecar": false,
+    "written_with": [
+      "language",
+      "version",
+      "toolkit"
+    ],
+    "language_is_own": true,
+    "toolkit_is_own": true,
+    "first_save_stops": true,
+    "names_takeover": true,
+    "takeover_passes": true,
+    "next_save_passes": true
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "notes": "The login is `certify`. R and Python set the environment variable CSO_USER_ID to `  Data team  ` and to blanks; Stata, which cannot set one, sets the global of the same name. The guard: a multi-producer project whose session started before a file was saved under the login; after the identity is set, a save of the same file stops as a write by another user, one with takeover passes, and the next one passes without it (#261). written_with is #600.",
+  "gaps": {},
+  "divergences": {}
+}

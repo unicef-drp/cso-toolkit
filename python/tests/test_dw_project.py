@@ -21,7 +21,7 @@ import cso_toolkit as m
 from cso_toolkit import _state
 from cso_toolkit import dw_api
 
-SINGLE_KEYS = ["path", "format", "written_at", "user", "dw_mode", "vintage",
+SINGLE_KEYS = ["path", "format", "written_at", "user", "dw_mode", "written_with", "vintage",
                "sha256", "isid", "schema", "metadata"]
 LINEAGE_KEYS = ["collaboration", "previous_sha256", "previous_user",
                 "previous_written_at", "git_branch", "git_commit"]
@@ -132,7 +132,7 @@ def test_write_over_other_producer_only_notes(tmp_path, monkeypatch, caplog):
         save_as(monkeypatch, "jp", pd.DataFrame({"a": [3, 4]}), out)
     assert "x.csv was last written by karen" in caplog.text
     prov = sidecar(out)
-    assert list(prov)[9:9 + len(LINEAGE_KEYS)] == LINEAGE_KEYS
+    assert list(prov)[10:10 + len(LINEAGE_KEYS)] == LINEAGE_KEYS
     assert prov["collaboration"] == "multi-producer"
     assert prov["previous_sha256"] == karen["sha256"]
     assert prov["previous_user"] == "karen"

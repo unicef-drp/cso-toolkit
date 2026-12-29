@@ -70,6 +70,30 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 - In Stata, `dw_pop` without a cache stops with error 459 in a reviewer
   session and 198 in a producer session; before, with 601.
 
+### Added
+
+- **You can choose the name the toolkit records for you** (R, Python and
+  Stata; #261). Set `dw_user_id` in your block of `user_config.yml`, or the
+  environment variable `CSO_USER_ID` (in Stata also a global of that name).
+  It replaces your login in sidecars, download records, the records of a
+  run, the toolkit manifest, reports and generated scripts, and in the
+  check record when git has no name. Your login still selects your block
+  and builds the paths. Without `dw_user_id` nothing changes.
+  - **Migration.** A profile generated before this release does not copy
+    `dw_user_id`: generate it again, or set `CSO_USER_ID` yourself.
+  - In a multi-producer project the first save over a file you saved under
+    your login may stop as another producer's. Check that the file is yours
+    and save once with `takeover`.
+  - Files written before keep the login, and a path in a record can still
+    contain it.
+- **`dw_current_user()`** (R, Python and Stata; #261) gives the name in
+  use. Stata returns it in `r(user)`.
+- **Every sidecar says what wrote it** (R, Python and Stata; #600). The new
+  field `written_with` has the `language`, its `version` and the version of
+  the `toolkit`. Stata's `dw_provenance_read` returns them in
+  `r(written_with_language)`, `r(written_with_version)` and
+  `r(written_with_toolkit)`. A record written before has no such field.
+
 ### Fixed
 
 - The handbook said that a gzip file of several parts does not pass the

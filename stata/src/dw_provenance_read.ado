@@ -52,7 +52,7 @@ program define   dw_provenance_read, rclass
     foreach k of local meta {
         local keys "`keys' metadata.`k'"
     }
-    local keys "`keys' metadata.`inputskey'"
+    local keys "`keys' metadata.`inputskey' written_with.language written_with.version written_with.toolkit"
     quietly _dw_json using `"`sidecar'"', keys(`keys')
     if r(ok) != 1 {
         noi di as error `"{phang}[cso_toolkit.dw_provenance_read] The provenance sidecar is not valid JSON: `sidecar'{p_end}"'
@@ -77,6 +77,10 @@ program define   dw_provenance_read, rclass
     local ++i
     local t_in "`r(t`i')'"
     local n_in = cond("`t_in'" == "array", real("`r(v`i')'"), 0)
+    foreach k in language version toolkit {
+        local ++i
+        local w_`k' `"`r(v`i')'"'
+    }
 
     * The id variables and the input records, in one more read.
     local keys ""
@@ -133,6 +137,9 @@ program define   dw_provenance_read, rclass
     return scalar found = 1
     foreach k of local top {
         return local `k' `"`r_`k''"'
+    }
+    foreach k in language version toolkit {
+        return local written_with_`k' `"`w_`k''"'
     }
     if "`rows'" != "" return scalar rows = real("`rows'")
     if "`cols'" != "" return scalar cols = real("`cols'")

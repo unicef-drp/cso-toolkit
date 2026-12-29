@@ -1759,6 +1759,40 @@ cases <- list(
 		              takeover_written = nrow(back) == 1 && back$a[[1]] == 5), id)
 	},
 
+	recorded_identity = function(id) {
+		plain()
+		old <- Sys.getenv(c("USERNAME", "CSO_USER_ID"), unset = NA)
+		on.exit({
+			for (k in names(old)) if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, stats::setNames(list(old[[k]]), k))
+			plain()
+		})
+		Sys.setenv(USERNAME = "certify"); Sys.unsetenv("CSO_USER_ID")
+		p <- file.path(work, paste0(id, ".csv")); side <- paste0(p, ".provenance.json")
+		save <- function(value, ...) tryCatch({
+			dw_save(data.frame(a = value), path = p, overwrite = TRUE, ...)
+			NULL
+		}, error = identity)
+		out <- list(unset = dw_current_user())
+		Sys.setenv(CSO_USER_ID = "  Data team  "); out$set <- dw_current_user()
+		Sys.setenv(CSO_USER_ID = "   "); out$blank <- dw_current_user()
+		unlink(c(p, side))
+		set_state(dw_mode = NULL, dw_apis_allowed = NULL, dw_collaboration_model = "multi-producer",
+		          dw_session_start = "2000-01-01T00:00:00+0000")
+		save(1L)                                                 # saved under the login
+		Sys.setenv(CSO_USER_ID = "  Data team  ")
+		first <- save(2L); taken <- save(2L, takeover = TRUE); after <- save(3L)
+		rec <- jsonlite::read_json(side)
+		out_json(c(out, list(
+			sidecar_user = rec$user,
+			login_in_sidecar = any(grepl("\"certify\"", readLines(side), fixed = TRUE)),
+			written_with = names(rec$written_with),
+			language_is_own = identical(rec$written_with$language, "R"),
+			toolkit_is_own = identical(rec$written_with$toolkit, dw_toolkit_version()),
+			first_save_stops = !is.null(first) && is_envelope(first),
+			names_takeover = !is.null(first) && grepl("takeover", conditionMessage(first), fixed = TRUE),
+			takeover_passes = is.null(taken), next_save_passes = is.null(after))), id)
+	},
+
 	stage_lifecycle = function(id) {
 		d <- file.path(work, id)
 		unlink(d, recursive = TRUE)

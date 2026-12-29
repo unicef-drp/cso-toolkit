@@ -235,6 +235,12 @@ def user_setting(key):
     value = user_block.get(key)
     return value if value is not None else user_config.get(key)
 
+
+# The name the toolkit records in the files it writes: your user name, or
+# dw_user_id from your user block. CSO_USER_ID wins when it is already set.
+if not os.environ.get("CSO_USER_ID", "").strip() and user_block.get("dw_user_id") is not None:
+    os.environ["CSO_USER_ID"] = str(user_block["dw_user_id"]).strip()
+
 '''
 
     mode_block = ""

@@ -62,6 +62,7 @@ if (.Platform$OS.type == "windows") {
 Other io: 
 \code{\link{dw_check_deposit}()},
 \code{\link{dw_compare}()},
+\code{\link{dw_current_user}()},
 \code{\link{dw_default_unicef_allowlist}()},
 \code{\link{dw_download_files}()},
 \code{\link{dw_download_raw}()},

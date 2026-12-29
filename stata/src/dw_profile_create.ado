@@ -31,11 +31,7 @@ program define   dw_profile_create, rclass
     local repo `repo'
     if `"`title'"' == "" local title `"`repo'"'
     if `"`author'"' == "" {
-        local author : env USERNAME
-        foreach v in LOGNAME USER LNAME {
-            if `"`author'"' == "" local author : env `v'
-        }
-        if `"`author'"' == "" local author `"`c(username)'"'
+        _dw_current_user author
     }
     if `"`outputpath'"' == "" local outputpath "."
     local outputpath = subinstr(`"`outputpath'"', "\", "/", .)

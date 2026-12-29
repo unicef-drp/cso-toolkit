@@ -454,6 +454,56 @@ def collab_out_of_band(cid: str) -> None:
         plain()
 
 
+def recorded_identity(cid: str) -> None:
+    plain()
+    old = {k: os.environ.get(k) for k in ("USERNAME", "CSO_USER_ID")}
+    os.environ["USERNAME"] = "certify"
+    os.environ.pop("CSO_USER_ID", None)
+    p = work / f"{cid}.csv"
+    side = Path(f"{p}.provenance.json")
+
+    def save(value: int, **kw) -> object:
+        try:
+            m.dw_save(pd.DataFrame({"a": [value]}), path=str(p), overwrite=True, **kw)
+        except Exception as e:  # noqa: BLE001
+            return e
+        return None
+
+    try:
+        out = {"unset": m.dw_current_user()}
+        os.environ["CSO_USER_ID"] = "  Data team  "
+        out["set"] = m.dw_current_user()
+        os.environ["CSO_USER_ID"] = "   "
+        out["blank"] = m.dw_current_user()
+        for f in (p, side):
+            f.unlink(missing_ok=True)
+        state.configure(dw_collaboration_model="multi-producer", dw_session_start="2000-01-01T00:00:00+0000")
+        save(1)                                                  # saved under the login
+        os.environ["CSO_USER_ID"] = "  Data team  "
+        first = save(2)
+        taken = save(2, takeover=True)
+        after = save(3)
+        text = side.read_text(encoding="utf-8")
+        rec = json.loads(text)
+        out.update({
+            "sidecar_user": rec["user"],
+            "login_in_sidecar": '"certify"' in text,
+            "written_with": list(rec["written_with"]),
+            "language_is_own": rec["written_with"]["language"] == "Python",
+            "toolkit_is_own": rec["written_with"]["toolkit"] == m.dw_toolkit_version(),
+            "first_save_stops": first is not None and is_envelope(first),
+            "names_takeover": "takeover" in str(first),
+            "takeover_passes": taken is None, "next_save_passes": after is None})
+        out_json(out, cid)
+    finally:
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        plain()
+
+
 def stage_lifecycle(cid: str) -> None:
     import re
     import time
@@ -2381,6 +2431,7 @@ CASES = {
     "deposit_fetch_inputs": deposit_fetch_inputs,
     "provenance_diff_status": provenance_diff_status,
     "collab_out_of_band": collab_out_of_band,
+    "recorded_identity": recorded_identity,
     "stage_lifecycle": stage_lifecycle,
     "stage_canonical_target": stage_canonical_target,
     "file_sha256": file_sha256,

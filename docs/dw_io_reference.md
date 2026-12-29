@@ -69,7 +69,8 @@ Steps 3 and 4 are non-blocking — they emit envelope-shaped warnings on
 failure rather than rolling back the primary write.
 
 **Provenance sidecar.** Every write emits `<path>.provenance.json` with
-`written_at`, `user`, `dw_mode`, `sha256`, schema (rows/cols/columns), and
+`written_at`, `user`, `dw_mode`, `written_with` (language, its version, the
+toolkit's version), `sha256`, schema (rows/cols/columns), and
 any user-supplied `metadata = list(...)`:
 
 ```r
@@ -242,6 +243,13 @@ to assert minimum-version requirements in consumer profiles:
 ```r
 stopifnot(utils::compareVersion(dw_toolkit_version(), "0.4.0") >= 0)
 ```
+
+## `dw_current_user()` (since v0.21.0)
+
+Return the name the toolkit records in the files it writes:
+`CSO_USER_ID`, which the profile sets from `dw_user_id` in your block of
+`user_config.yml`, or your login when none is set. Use it in a script that
+writes its own records.
 
 ## `dw_root(kind = c("wrk", "raw", "meta"))` (since v0.4.6)
 

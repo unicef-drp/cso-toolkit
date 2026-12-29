@@ -301,7 +301,7 @@ program define case_provenance_sidecar
         file open `fh' using "`sc'", read text
         file read `fh' line
         while r(eof) == 0 {
-            foreach k in path written_at user dw_mode sha256 schema isid {
+            foreach k in path written_at user dw_mode written_with sha256 schema isid {
                 if strpos(`"`macval(line)'"', `""`k'":"') local found `found' `k'
             }
             if ustrregexm(`"`macval(line)'"', `""rows": *([0-9]+)"') local rows = ustrregexs(1)
@@ -311,7 +311,7 @@ program define case_provenance_sidecar
         file close `fh'
     }
     local missing ""
-    foreach k in path written_at user dw_mode sha256 schema isid {
+    foreach k in path written_at user dw_mode written_with sha256 schema isid {
         local in : list k in found
         if !`in' {
             if `"`missing'"' != "" local missing `"`missing', "'
@@ -541,6 +541,74 @@ program define case_collab_out_of_band
     _cert_bool `ok'
     local s_ok `r(s)'
     _cert_json, id(`id') body(`"{"blocked": `s_b', "envelope": `s_e', "takeover_written": `s_ok'}"')
+end
+
+* The recorded name (#261) and written_with (#600). certify.py runs Stata with
+* USERNAME=certify; the identity is the global, as Stata sets no variable.
+program define case_recorded_identity
+    local id recorded_identity
+    local d "$CERT_WORK/`id'"
+    capture mkdir "`d'"
+    capture mkdir "`d'/.git"
+    tempname fh
+    file open `fh' using "`d'/cso_project.yml", write text replace
+    file write `fh' "schema: cso_project/1" _n "collaboration: multi-producer" _n
+    file close `fh'
+    global CSO_USER_ID ""
+    dw_current_user
+    local unset "`r(user)'"
+    global CSO_USER_ID "  Data team  "
+    dw_current_user
+    local set "`r(user)'"
+    global CSO_USER_ID "   "
+    dw_current_user
+    local blank "`r(user)'"
+    dw_collaboration, root("`d'") reload
+    global dw_session_start "2000-01-01T00:00:00+0000"
+    capture erase "`d'/x.dta"
+    capture erase "`d'/x.dta.provenance.json"
+    clear
+    set obs 1
+    gen a = 1
+    dw_save, filename(x) path("`d'") idvars(a) overwrite        // under the login
+    global CSO_USER_ID "  Data team  "
+    replace a = 2
+    _cert_try, id(`id') cmd(dw_save, filename(x) path("`d'") idvars(a) overwrite) find(takeover)
+    _cert_bool `=(r(rc) != 0 & r(envelope))'
+    local s_first `r(s)'
+    _cert_try, id(`id'_b) cmd(dw_save, filename(x) path("`d'") idvars(a) overwrite) find(takeover)
+    _cert_bool `r(found)'
+    local s_names `r(s)'
+    capture noisily dw_save, filename(x) path("`d'") idvars(a) overwrite takeover
+    _cert_bool `=(_rc == 0)'
+    local s_taken `r(s)'
+    replace a = 3
+    capture noisily dw_save, filename(x) path("`d'") idvars(a) overwrite
+    _cert_bool `=(_rc == 0)'
+    local s_next `r(s)'
+    local sc "`d'/x.dta.provenance.json"
+    quietly _dw_json using "`sc'", keys(user written_with written_with.language written_with.version written_with.toolkit)
+    local user "`r(v1)'"
+    local nkeys "`r(v2)'"
+    local lang "`r(v3)'"
+    local vers "`r(v4)'"
+    local tk "`r(v5)'"
+    quietly dw_toolkit_version
+    _cert_bool `=("`tk'" == "`r(version)'")'
+    local s_tk `r(s)'
+    _cert_bool `=("`lang'" == "Stata")'
+    local s_lang `r(s)'
+    mata: st_local("login", strofreal(strpos(invtokens(cat(st_local("sc"))'), char(34) + "certify" + char(34)) > 0))
+    _cert_bool `login'
+    local s_login `r(s)'
+    local ww "[]"
+    if "`lang'" != "" & "`vers'" != "" & "`tk'" != "" local ww `"["language", "version", "toolkit"]"'
+    * Back to the plain session the other cases expect.
+    global CSO_USER_ID ""
+    global dw_collaboration_model "single-producer"
+    global dw_project_file ""
+    global dw_session_start ""
+    _cert_json, id(`id') body(`"{"unset": "`unset'", "set": "`set'", "blank": "`blank'", "sidecar_user": "`user'", "login_in_sidecar": `s_login', "written_with": `ww', "language_is_own": `s_lang', "toolkit_is_own": `s_tk', "first_save_stops": `s_first', "names_takeover": `s_names', "takeover_passes": `s_taken', "next_save_passes": `s_next'}"')
 end
 
 * dw_compare refuses a missing id variable and repeated ids on either side (#455).

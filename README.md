@@ -313,6 +313,7 @@ project (see [Three roles, one contract](#three-roles-one-contract)).
 | `dw_toolkit_version` | The toolkit version the vendored copy came from | ✅ | ✅ | ✅ |
 | `dw_default_unicef_allowlist` | The standard UNICEF-owned URLs that `dw_use()` may freeze | ✅ | ✅ | ✅ |
 | `dw_collaboration` | Read the project's collaboration model from `cso_project.yml` | ✅ | ✅ | ✅ |
+| `dw_current_user` | The name recorded for you in every file: `dw_user_id`, or your login | ✅ | ✅ | ✅ |
 | `dw_set_collaboration` | Switch between single- and multi-producer, in one reviewed pull request | ✅ | ✅ | ✅ |
 
 ### Cached external APIs — other agencies' data as input

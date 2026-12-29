@@ -88,6 +88,7 @@ require_packages(c("yaml"))
 #     dw_mode: "reviewer"           # default for every project
 #     dw_mode_by_project:           # optional, per repository
 #       {{project_name}}: "producer"
+#     dw_user_id: "Data team"       # optional: recorded in place of <username>
 config_path <- file.path(USERPROFILE, ".config", "user_config.yml")
 config_hint <- sprintf(paste0(
   "    In %s, inside your user block:\n",
@@ -104,6 +105,11 @@ if (!is.list(user_config)) user_config <- list()
 user_block <- if (is.list(user_config[[USERNAME]])) user_config[[USERNAME]] else list()
 user_setting <- function(key) {
   if (!is.null(user_block[[key]])) user_block[[key]] else user_config[[key]]
+}
+# The name the toolkit records in the files it writes: your user name, or
+# dw_user_id from your user block. CSO_USER_ID wins when it is already set.
+if (!nzchar(trimws(Sys.getenv("CSO_USER_ID"))) && !is.null(user_block[["dw_user_id"]])) {
+  Sys.setenv(CSO_USER_ID = trimws(as.character(user_block[["dw_user_id"]])[1]))
 }
 
 #----------------------------------------

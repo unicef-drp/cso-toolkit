@@ -94,6 +94,12 @@ the v0.4.0 mode contract for the redundant-write + network-first-read
 behaviour.{p_end}
 
 {phang}
+{bf:dw_user_id} -- optional; the name to record in the files the toolkit
+writes, in place of your user name. Read from the user block only. It goes
+into the global {cmd:CSO_USER_ID}, unless that global or the environment
+variable of the same name is already set. See {helpb dw_current_user}.{p_end}
+
+{phang}
 {bf:teamsFolderCanonical} -- top-level canonical Teams folder.
 {bf:dw_use} uses this together with {bf:dwZDrive} to derive Z: drive
 mirror paths during reviewer-mode resolution and the integrity check.{p_end}
@@ -166,7 +172,8 @@ matching global). Missing keys mean missing r() entries.{p_end}
 {cmd:r(filepath)}.{p_end}
 
 {pstd}
-Also {cmd:r(user)} and {cmd:r(project)}, as used, and
+{cmd:r(dw_user_id)}, when the user block has one. Also {cmd:r(user)} (the
+name of the block) and {cmd:r(project)}, as used, and
 {cmd:r(dw_mode_source)}: {bf:dw_mode_by_project},
 {bf:dw_mode (user block)} or {bf:dw_mode (top level)}.{p_end}
 

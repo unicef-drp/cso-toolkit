@@ -27,6 +27,7 @@
     "written_at",
     "user",
     "dw_mode",
+    "written_with",
     "sha256",
     "schema",
     "isid"

@@ -70,17 +70,14 @@ def _parse_iso(value: Any) -> Optional[_dt.datetime]:
         return None
 
 
-def _current_user() -> str:
-    """The current user, wherever the toolkit records or looks up one.
-
-    Sidecars, the multi-producer guards, the pull record, report preambles
-    and generated headers all use it; the generated profiles and Stata
-    follow the same order (step 4, decision 3).
+def _login() -> str:
+    """The login name: the key of a user's block in ``user_config.yml``.
 
     ``USERNAME`` (Windows), then :func:`getpass.getuser` (``LOGNAME``,
     ``USER``, ``LNAME``, then the password database), then
-    :func:`os.getlogin`: the same order as R's ``.dw_current_user()``
-    (#178). ``""`` only when nothing answers.
+    :func:`os.getlogin`: the same order as R's ``.dw_login()`` (#178); the
+    generated profiles and Stata follow it too (step 4, decision 3). ``""``
+    only when nothing answers.
     """
     user = os.environ.get("USERNAME")
     if user:
@@ -98,6 +95,65 @@ def _current_user() -> str:
         return os.getlogin() or ""
     except OSError:
         return ""
+
+
+def _identity() -> str:
+    """The identity a user chose to have recorded (#261), or ``""``.
+
+    The environment variable ``CSO_USER_ID``, trimmed. The generated profile
+    sets it from ``dw_user_id`` in the user's block of ``user_config.yml``.
+    """
+    return os.environ.get("CSO_USER_ID", "").strip()
+
+
+def _current_user() -> str:
+    """The name recorded in every file the toolkit writes.
+
+    The identity when one is set, else the login. Sidecars, the
+    multi-producer guards, the pull record, publish payloads, report
+    preambles and generated headers all use it. What selects a user's block
+    or builds a path uses the login (:func:`_login`).
+    """
+    return _identity() or _login()
+
+
+def dw_current_user() -> str:
+    """The name the toolkit records for you.
+
+    The toolkit writes a name into the files it makes: the provenance record
+    of each output, the record of a download, the toolkit manifest, reports
+    and generated scripts. That name is your login unless you choose another
+    one.
+
+    To choose one, add ``dw_user_id`` to your block of
+    ``~/.config/user_config.yml``; the project profile copies it into the
+    environment variable ``CSO_USER_ID``. Or set ``CSO_USER_ID`` yourself,
+    which wins. Spaces around the value are dropped, and an empty value
+    counts as not set. Your login still selects your block in
+    ``user_config.yml`` and builds the paths.
+
+    Use this function in a script that writes its own records, so that they
+    carry the same name.
+
+    In a multi-producer project the guards of :func:`dw_save` compare this
+    name. After you set or change it, the first save over a file of yours may
+    stop, because the record holds your former name: check that the file is
+    yours and save once with ``takeover=True``.
+
+    Returns
+    -------
+    str
+        ``""`` when neither an identity nor a login can be found.
+
+    Examples
+    --------
+    >>> import os
+    >>> os.environ["CSO_USER_ID"] = "Data team"
+    >>> dw_current_user()
+    'Data team'
+    >>> del os.environ["CSO_USER_ID"]
+    """
+    return _current_user()
 
 
 def _str1(value: Any) -> Optional[str]:

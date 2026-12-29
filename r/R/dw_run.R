@@ -130,6 +130,17 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 	if (nzchar(s)) s else "unknown"
 }
 
+#' Who runs it: the identity when one is set (#261), else the profile's
+#' `USERNAME`, else the login
+#' @keywords internal
+#' @noRd
+.dw_run_user <- function() {
+	id <- .dw_identity()
+	if (nzchar(id)) return(id)
+	user <- .dw_run_global_str("USERNAME")
+	if (is.na(user)) .dw_login() else user
+}
+
 #' One global, read only when it is one non-empty string
 #' @keywords internal
 #' @noRd
@@ -1895,8 +1906,7 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 			if (is.na(br)) br <- git$branch
 			if (is.na(cm) && !is.na(git$commit)) cm <- substr(git$commit, 1L, 7L)
 		}
-		user <- .dw_run_global_str("USERNAME")
-		if (is.na(user)) user <- .dw_current_user()
+		user <- .dw_run_user()
 		if (!isFALSE(log_file)) {
 			dated <- is.null(log_file) && !is.null(log_dir)
 			if (is.null(log_file)) {

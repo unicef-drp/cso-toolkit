@@ -103,11 +103,7 @@ program define   dw_publish, rclass
     local bytes = r(filelen)
     quietly _dw_utc
     local now "`r(now)'"
-    local me : env USERNAME
-    foreach v in LOGNAME USER LNAME {
-        if `"`me'"' == "" local me : env `v'
-    }
-    if `"`me'"' == "" local me `"`c(username)'"'
+    _dw_current_user me
     quietly dw_toolkit_version
     local tk "`r(version)'"
 

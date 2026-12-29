@@ -216,6 +216,7 @@
       "verbose = NULL",
       "debug = NULL"
     ],
+    "dw_current_user": [],
     "dw_default_unicef_allowlist": [
       "debug = NULL"
     ],
@@ -759,6 +760,7 @@
       "output_subpath=('01_dw_prep', '013_wrkdata')",
       "overwrite=False"
     ],
+    "dw_current_user": [],
     "dw_default_unicef_allowlist": [],
     "dw_download_files": [
       "files",
@@ -1023,6 +1025,7 @@
     "dw_collaboration": "syntax , [ ROOT(string) RELOAD REFRESH ]",
     "dw_compare": "syntax , CURrent(string) REFerence(string) IDvars(string) [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) DIAGnose NUMericvars(string) TOP(integer 5) UNITvar(string) BASEunits(string) GROUPvar(string) LEVELnames(string) MAXLines(integer 1000) ]",
     "dw_create_sector_script": "syntax [anything(name=args)] [, BASEdir(string) PROFILEName(string) PROFILEFile(string) INPUTsubpath(string) OUTPUTsubpath(string) OVERwrite]",
+    "dw_current_user": "syntax",
     "dw_default_unicef_allowlist": "syntax [, SET ]",
     "dw_download_files": "syntax [using/] , [ SECtor(string) VINtage(string) OVERWRITE(string) FRAME(name) REPLACE(string) ]",
     "dw_download_raw": "syntax [anything(name=url id=\"address\" everything)] , [ TO(string) VINtage(string) OVERWRITE REPLACE ]",

@@ -40,6 +40,7 @@ f src/_cso_vendor.ado
 f src/_cso_version_behind.ado
 f src/_dw_api_cache_path.ado
 f src/_dw_args.ado
+f src/_dw_current_user.ado
 f src/_dw_csv_write.ado
 f src/_dw_deposit_compare.ado
 f src/_dw_deposit_dirs.ado
@@ -56,6 +57,7 @@ f src/_dw_shell.ado
 f src/_dw_url_allowed.ado
 f src/_dw_url_freeze.ado
 f src/_dw_utc.ado
+f src/_dw_written_with.ado
 f src/create_dw_sector_script.ado
 f src/create_dw_sector_script.sthlp
 f src/create_official_stats_project.ado
@@ -94,6 +96,8 @@ f src/dw_compare.ado
 f src/dw_compare.sthlp
 f src/dw_create_sector_script.ado
 f src/dw_create_sector_script.sthlp
+f src/dw_current_user.ado
+f src/dw_current_user.sthlp
 f src/dw_default_unicef_allowlist.ado
 f src/dw_default_unicef_allowlist.sthlp
 f src/dw_download_files.ado

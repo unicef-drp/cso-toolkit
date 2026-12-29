@@ -26,7 +26,11 @@ rootFolder <- tempfile("use_case_e_")
 dir.create(file.path(rootFolder, "output"), recursive = TRUE)
 before <- dw_collaboration(root = rootFolder)
 
-# 2. Two producers from now on
+# 2. Two producers from now on. Each is recorded under a name: the login, or
+#    the one in CSO_USER_ID, which the profile sets from dw_user_id
+old_id <- Sys.getenv("CSO_USER_ID", unset = NA)
+Sys.setenv(CSO_USER_ID = "alice")
+producer <- dw_current_user()
 dw_set_collaboration("multi-producer", root = rootFolder, members = c("alice", "bob"))
 after <- dw_collaboration(root = rootFolder, reload = TRUE)
 
@@ -49,11 +53,13 @@ sidecar <- dw_provenance_read(out)
 
 result <- data.frame(
   step = c("model_before", "model_after", "out_of_band_write_refused",
-           "takeover_recorded", "takeover_overrode", "sidecar_collaboration"),
+           "takeover_recorded", "takeover_overrode", "sidecar_collaboration",
+           "producer_name", "sidecar_user"),
   value = c(before, after, tolower(refused),
             tolower(!is.null(sidecar$takeover)),
             paste(unlist(sidecar$takeover$overrode), collapse = ","),
-            sidecar$collaboration))
+            sidecar$collaboration, producer, sidecar$user))
+if (is.na(old_id)) Sys.unsetenv("CSO_USER_ID") else Sys.setenv(CSO_USER_ID = old_id)
 print(result)
 if (nzchar(Sys.getenv("CSO_EXAMPLE_RESULT"))) {
   write.csv(result, Sys.getenv("CSO_EXAMPLE_RESULT"), row.names = FALSE)
@@ -83,8 +89,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from cso_toolkit import (_state, dw_collaboration, dw_provenance_read, dw_save,
-                         dw_set_collaboration, dw_verbosity)
+from cso_toolkit import (_state, dw_collaboration, dw_current_user,
+                         dw_provenance_read, dw_save, dw_set_collaboration,
+                         dw_verbosity)
 
 dw_verbosity(verbose=False)
 
@@ -94,7 +101,11 @@ root = Path(tempfile.mkdtemp(prefix="use_case_e_"))
 _state.configure(rootFolder=str(root))
 before = dw_collaboration(root=str(root))
 
-# 2. Two producers from now on
+# 2. Two producers from now on. Each is recorded under a name: the login, or
+#    the one in CSO_USER_ID, which the profile sets from dw_user_id
+old_id = os.environ.get("CSO_USER_ID")
+os.environ["CSO_USER_ID"] = "alice"
+producer = dw_current_user()
 dw_set_collaboration("multi-producer", root=str(root), members=["alice", "bob"])
 after = dw_collaboration(root=str(root), reload=True)
 
@@ -119,11 +130,16 @@ sidecar = dw_provenance_read(out)
 
 result = pd.DataFrame({
     "step": ["model_before", "model_after", "out_of_band_write_refused",
-             "takeover_recorded", "takeover_overrode", "sidecar_collaboration"],
+             "takeover_recorded", "takeover_overrode", "sidecar_collaboration",
+             "producer_name", "sidecar_user"],
     "value": [before, after, str(refused).lower(),
               str(sidecar.get("takeover") is not None).lower(),
               ",".join(sidecar["takeover"]["overrode"]),
-              sidecar["collaboration"]]})
+              sidecar["collaboration"], producer, sidecar["user"]]})
+if old_id is None:
+    del os.environ["CSO_USER_ID"]
+else:
+    os.environ["CSO_USER_ID"] = old_id
 print(result.to_string(index=False))
 if os.environ.get("CSO_EXAMPLE_RESULT"):
     result.to_csv(os.environ["CSO_EXAMPLE_RESULT"], index=False)
@@ -161,7 +177,12 @@ dw_mkdir, parent("`root'") newfolders("output")
 dw_collaboration, root("`root'")
 local model_before "`r(model)'"
 
-* 2. Two producers from now on
+* 2. Two producers from now on. Each is recorded under a name: the login, or
+*    the one in $CSO_USER_ID, which the profile sets from dw_user_id
+local old_id `"$CSO_USER_ID"'
+global CSO_USER_ID "alice"
+dw_current_user
+local producer_name "`r(user)'"
 tempname fh
 file open `fh' using "`root'/cso_project.yml", write text replace
 file write `fh' "schema: cso_project/1" _n "collaboration: multi-producer" _n
@@ -192,6 +213,9 @@ local sidecar = fileread("`root'/output/totals.dta.provenance.json")
 local takeover_recorded = cond(ustrregexm(`"`sidecar'"', `""takeover" *:"'), "true", "false")
 local takeover_overrode = cond(ustrregexm(`"`sidecar'"', `""overrode" *: *\[ *"out_of_band" *\]"'), "out_of_band", "")
 local sidecar_collaboration = cond(ustrregexm(`"`sidecar'"', `""collaboration" *: *"multi-producer""'), "multi-producer", "")
+dw_provenance_read "`root'/output/totals.dta"
+local sidecar_user "`r(user)'"
+global CSO_USER_ID `"`old_id'"'
 cd "`repo'"
 
 * The result, as the R and Python twins write it
@@ -200,7 +224,7 @@ cd "`repo'"
 local out "$cso_example_result"
 if "`out'" == "" local out : env CSO_EXAMPLE_RESULT
 local steps model_before model_after out_of_band_write_refused takeover_recorded ///
-    takeover_overrode sidecar_collaboration
+    takeover_overrode sidecar_collaboration producer_name sidecar_user
 foreach s of local steps {
     display as result "`s': ``s''"
 }
@@ -224,5 +248,7 @@ if "`out'" != "" {
 | `takeover_recorded` | true | yes |
 | `takeover_overrode` | out_of_band | yes |
 | `sidecar_collaboration` | multi-producer | yes |
+| `producer_name` | alice | yes |
+| `sidecar_user` | alice | yes |
 
 The result every version gives, from `examples/e-several-producers/expected.csv`; the Stata version reports the steps marked.
