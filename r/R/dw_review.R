@@ -762,7 +762,7 @@
 		there <- names(files) == at$key | file.exists(paste0(up(path), names(files))) | file.exists(paste0(up(at$teams), names(files)))
 		files <- files[there]
 		put <- function(to, x) {
-			con <- file(to, open = "wb")
+			con <- suppressWarnings(file(to, open = "wb"))
 			on.exit(close(con), add = TRUE)
 			writeLines(enc2utf8(x), con, sep = "\n", useBytes = TRUE)
 		}

@@ -100,12 +100,13 @@ def test_a_file_that_is_not_on_z_is_added_from_the_deposit_with_a_mark(p):
     a, b = (side(f).read_text(encoding="utf-8").splitlines() for f in (p.teams, p.z))
     assert b[: len(a) - 2] == a[: len(a) - 2]
 
-    # A second review: the same entry, from the mark; no code, nothing written.
+    # A second review: the same entry, from the mark; no code, and nothing
+    # written but the report, which says when.
     was = tree(p.dir)
     assert p.review() == ([], filled, "reproduces")
-    mine = str(p.mine)
-    assert {k: v for k, v in tree(p.dir).items() if not k.startswith(mine)} == {
-        k: v for k, v in was.items() if not k.startswith(mine)}
+    changes = (str(p.mine), str(p.dir / "records" / "s1" / "report_reviewer.md"))
+    assert {k: v for k, v in tree(p.dir).items() if not k.startswith(changes)} == {
+        k: v for k, v in was.items() if not k.startswith(changes)}
 
 
 def test_a_missing_record_is_added_alone_and_a_file_with_no_record_gets_the_mark_only(p):
@@ -183,3 +184,39 @@ def test_a_download_is_added_too_and_a_producers_save_removes_the_mark(p):
     m.dw_save(DF, str(p.teams), isid=["ISO3"], overwrite=True, force=True)
     assert "z_copy" not in json.loads(side(p.z).read_text(encoding="utf-8"))
     assert side(p.z).read_bytes() == side(p.teams).read_bytes()
+
+
+def test_the_producers_report_says_what_was_saved_and_a_report_never_stops_a_save(p):
+    p = p
+    folder = p.dir / "records/s1"
+    e = yaml.safe_load((folder / "produced.yml").read_text(encoding="utf-8"))["files"]["v 1/x.csv"]
+    assert [e[k] for k in ("saved_by", "changed", "deposit", "z", "keys")] == ["alice", "first deposit", "in place", "in place", "ISO3"]
+    assert e["sha256"] == hashlib.sha256(p.teams.read_bytes()).hexdigest()
+    report = folder / "report_producer.md"
+    before = report.read_bytes()
+    assert b"**Files:** 1 saved; 1 in place in the deposit and on Z:, 0 not\n" in before
+    # the reviewer's save writes its own report and leaves the producer's
+    p.review()
+    assert (folder / "report_reviewer.md").exists()
+    assert report.read_bytes() == before
+
+    # a save outside the working data keeps no entry
+    _state.configure(dw_mode="producer", teamsWrkData=str(p.root / "01/wrk"), teamsRawData=str(p.root / "01/raw"))
+    m.dw_save(DF, str(p.root / "01/raw/s9/r.csv"))
+    assert not (p.dir / "records/s9").exists()
+
+    # an entry that is not of this format is dropped, and the rest is kept
+    f = folder / "produced.yml"
+    f.write_text(f.read_text(encoding="utf-8") + '  "odd.csv":\n    saved_by: "x"\n', encoding="utf-8")
+    m.dw_save(DF, str(p.teams.with_name("y.csv")), isid=["ISO3"])
+    assert list(yaml.safe_load(f.read_text(encoding="utf-8"))["files"]) == ["v 1/x.csv", "v 1/y.csv"]
+
+    # the folder for records cannot be made: a warning with a code, and the file is saved
+    (p.dir / "shut").write_text("a file", encoding="utf-8")
+    _state.configure(dw_records_dir=str(p.dir / "shut"))
+    m.dw_warnings(clear=True)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        m.dw_save(DF, str(p.teams.with_name("w.csv")), isid=["ISO3"])
+    assert list(m.dw_warnings(clear=True)["code"]) == ["REPORT_NOT_WRITTEN"]
+    assert p.z.with_name("w.csv").exists()

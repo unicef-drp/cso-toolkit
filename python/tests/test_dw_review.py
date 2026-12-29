@@ -341,7 +341,7 @@ def test_when_there_is_no_check_and_no_review_file(p, capsys):
     _state.configure(dw_mode="producer", teamsWrkData=str(p.canon), teamsWrkDataCanonical=str(p.canon))
     m.dw_save(DF, str(p.canon / "gn" / "p.csv"), isid=KEYS, allow_canonical_write=True)
     assert "review:" not in capsys.readouterr().out
-    assert not p.review.exists()
+    assert sorted(f.name for f in p.review.rglob("*") if f.is_file()) == ["produced.yml", "report_producer.md"]
 
 
 def test_a_wrong_setting_or_a_failing_check_never_undoes_the_save(p, monkeypatch):

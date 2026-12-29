@@ -312,7 +312,7 @@ test_that("when there is no check, and no review file", {
 	local_state(dw_mode = "producer", teamsWrkData = p$canon, teamsWrkDataCanonical = p$canon)
 	msgs <- testthat::capture_messages(dw_save(DF, file.path(p$canon, "gn", "p.csv"), isid = KEYS, force = TRUE))
 	expect_false(any(grepl("review:", msgs, fixed = TRUE)))
-	expect_false(dir.exists(p$review))
+	expect_setequal(list.files(p$review, recursive = TRUE), c("gn/produced.yml", "gn/report_producer.md"))
 })
 
 test_that("a setting that is wrong, or a check that fails, never undoes the save", {

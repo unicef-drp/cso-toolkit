@@ -75,13 +75,15 @@ test_that("a file that is not on Z: is added from the deposit, with a mark in it
 	a <- readLines(side(p$teams)); b <- readLines(side(p$z))
 	expect_identical(b[seq_len(length(a) - 2)], a[seq_len(length(a) - 2)])
 
-	# A second review: the same entry, from the mark; no code, nothing written.
+	# A second review: the same entry, from the mark; no code, and nothing
+	# written but the report, which says when.
 	was <- tree(p$dir)
 	r <- review(p)
 	expect_identical(r$codes, character(0))
 	expect_identical(r$z, list(status = "filled", filled_by = "bob"))
 	now <- tree(p$dir)
-	expect_identical(now[!startsWith(names(now), p$mine)], was[!startsWith(names(was), p$mine)])
+	left <- function(x) x[!startsWith(names(x), p$mine) & basename(names(x)) != "report_reviewer.md"]
+	expect_identical(left(now), left(was))
 	expect_identical(dw_verify_z(p$teams, compare = "sha256")$status, "match_sha256")
 	expect_identical(dw_verify_z(side(p$teams), compare = "sha256")$status, "match_sha256")
 })
@@ -175,4 +177,39 @@ test_that("a download that equals the deposit's file is added too, and a produce
 	suppressMessages(dw_save(DF, p$teams, isid = "ISO3", overwrite = TRUE, force = TRUE))
 	expect_null(jsonlite::read_json(side(p$z))$z_copy)
 	expect_identical(bytes(side(p$z)), bytes(side(p$teams)))
+})
+
+test_that("the producer's report says what was saved and where it is, and a report never stops a save", {
+	p <- local_z_project()
+	dir <- file.path(p$dir, "records/s1")
+	e <- yaml::read_yaml(file.path(dir, "produced.yml"))$files[["v 1/x.csv"]]
+	expect_identical(c(e$saved_by, e$changed, e$deposit, e$z, e$keys), c("alice", "first deposit", "in place", "in place", "ISO3"))
+	expect_identical(e$sha256, digest::digest(file = p$teams, algo = "sha256"))
+	x <- readLines(file.path(dir, "report_producer.md"))
+	expect_true("**Files:** 1 saved; 1 in place in the deposit and on Z:, 0 not" %in% x)
+	# the reviewer's save writes its own report and leaves the producer's
+	before <- bytes(file.path(dir, "report_producer.md"))
+	review(p)
+	expect_true(file.exists(file.path(dir, "report_reviewer.md")))
+	expect_identical(bytes(file.path(dir, "report_producer.md")), before)
+
+	# a save outside the working data, and a session with no mode, keep no entry
+	assign("dw_mode", "producer", envir = globalenv())
+	assign("teamsWrkData", dirname(dirname(dirname(p$teams))), envir = globalenv())
+	suppressMessages(dw_save(DF, file.path(p$dir, "Teams (CSO)/01/raw/s9/r.csv")))
+	expect_false(dir.exists(file.path(p$dir, "records/s9")))
+
+	# an entry that is not of this format is dropped, and the rest is kept
+	f <- file.path(dir, "produced.yml")
+	writeLines(c(readLines(f), "  \"odd.csv\":", "    saved_by: \"x\""), f)
+	suppressMessages(dw_save(DF, sub("x.csv", "y.csv", p$teams, fixed = TRUE), isid = "ISO3"))
+	expect_identical(names(yaml::read_yaml(f)$files), c("v 1/x.csv", "v 1/y.csv"))
+
+	# the folder for records cannot be made: a warning with a code, and the file is saved
+	writeLines("a file", file.path(p$dir, "shut"))
+	assign("dw_records_dir", file.path(p$dir, "shut"), envir = globalenv())
+	dw_warnings(clear = TRUE)
+	suppressWarnings(suppressMessages(dw_save(DF, sub("x.csv", "w.csv", p$teams, fixed = TRUE), isid = "ISO3")))
+	expect_identical(dw_warnings(clear = TRUE)$code, "REPORT_NOT_WRITTEN")
+	expect_true(file.exists(sub("x.csv", "w.csv", p$z, fixed = TRUE)))
 })
