@@ -316,16 +316,11 @@ dw_api_fetch <- function(api,
 
 	cache_path           <- .dw_api_cache_path(api, cache_key, ext)
 	canonical_cache_path <- .dw_api_canonical_cache_path(api, cache_key, ext)
-	args <- list(...)
 	# `...` comes straight after `cache_key` (#606), so anything unnamed in
 	# it was meant for `refresh` or another optional argument by position
 	# and would otherwise travel to the fetcher.
-	if (length(args) > 0 && (is.null(names(args)) || !all(nzchar(names(args))))) {
-		stop(sprintf(
-			"[cso_toolkit.dw_api_fetch] %d argument(s) after `cache_key` have no name.\n  Reason: only `api` and `cache_key` are read by position. `refresh`, `ext`, `metadata`, `takeover`, `verbose`, `debug` and the API's own arguments must be named in full (#606).\n  Fix: name each one, for example `refresh = TRUE`.",
-			if (is.null(names(args))) length(args) else sum(!nzchar(names(args)))
-		), call. = FALSE)
-	}
+	.dw_dots_named("dw_api_fetch", substitute(list(...)), "refresh = TRUE")
+	args <- list(...)
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	.dw_dbg("dw_api_fetch", "api=", api, " cache_key=", cache_key, " refresh=", refresh, " ext=", ext, d = d)
 

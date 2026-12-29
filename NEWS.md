@@ -6,6 +6,34 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+### Breaking
+
+- **In R's `dw_save()`, `dw_use()`, `dw_merge()` and `dw_publish()`,
+  `...` comes straight after the arguments that are read by position**
+  (R; #610), as in `dw_api_fetch()` since v0.20.1 and as in Python. R
+  matches a named argument by abbreviation to anything before `...`, so
+  `na =` was taken for `name`: `dw_save(df, "out.csv", na = "NA")` wrote
+  the missing cells blank, and `dw_use("in.xlsx", na = "N/A")` read `N/A`
+  as text, with no message. `na` now reaches the writer and the reader.
+  Python and Stata were not affected.
+  - **Migration.** Name every argument after these, in full; one with no
+    name now stops with a message that shows how to write it:
+
+    | Function | Read by position |
+    |---|---|
+    | `dw_save()` | `x`, `path` |
+    | `dw_use()` | `path` |
+    | `dw_merge()` | `x`, `using`, `by` |
+    | `dw_publish()` | `path`, `indicator`, `vintage`, `sector` |
+
+    So `dw_merge(a, b, "id", "1:1")` becomes
+    `dw_merge(a, b, "id", how = "1:1")`.
+  - An abbreviated argument (`meta =` for `metadata`) is no longer taken
+    for the full one; it goes to the writer or reader, which may refuse
+    it.
+  - **Check your files.** A file saved with `na =` has blank cells where
+    the text was asked for. Save it again after updating.
+
 ## v0.20.2 (2026-12-29)
 
 A patch with two fixes. The download functions keep a gzip file made of

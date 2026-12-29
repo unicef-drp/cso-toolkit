@@ -6,6 +6,7 @@
 \usage{
 dw_use(
   path = NULL,
+  ...,
   name = NULL,
   sector = NULL,
   kind = c("wrk", "raw", "meta"),
@@ -17,12 +18,21 @@ dw_use(
   stage = NULL,
   overwrite = FALSE,
   verbose = NULL,
-  debug = NULL,
-  ...
+  debug = NULL
 )
 }
 \arguments{
 \item{path}{Character. Literal input path. Mutually exclusive with `name`.}
+
+\item{...}{Format-specific arguments passed through to the underlying
+reader, for example `na = "N/A"` for an `.xlsx`. Name them in full: only
+`path` is read by position, and an argument with no name after it stops.
+For `.csv`, `.tsv` and `.txt` the reader is `data.table::fread()`; a
+blank cell (`,,` or `,"",`) and a cell of whitespace only (spaces, tabs,
+a no-break space or any other Unicode space, quoted or not) read as
+`NA`, as in Python and Stata, and a number column with such a cell stays
+a number column (#320). Pass `na.strings` to choose the missing strings
+yourself: `na.strings = NULL` keeps a blank as `""`.}
 
 \item{name}{Character. File basename, resolved via [dw_resolve_path()].}
 
@@ -79,14 +89,6 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
-
-\item{...}{Format-specific arguments passed through to the underlying
-reader. For `.csv`, `.tsv` and `.txt` that is `data.table::fread()`; a
-blank cell (`,,` or `,"",`) and a cell of whitespace only (spaces, tabs,
-a no-break space or any other Unicode space, quoted or not) read as
-`NA`, as in Python and Stata, and a number column with such a cell stays
-a number column (#320). Pass `na.strings` to choose the missing strings
-yourself: `na.strings = NULL` keeps a blank as `""`.}
 }
 \value{
 The loaded object. Tabular formats are coerced to the requested

@@ -22,7 +22,7 @@ sector pipeline you are vendoring into.
   `dw_run_indicators()` and `dw_run_scope()` give a step its selection.
   It reads the indicator register next to the plan (`dw_indicator_register.R`):
   its findings, the plan against it, and the node of a code that shared
-  steps make. New in #462; DW-Production adopts it after a pilot.
+  steps make. New in #462; DW-Production runs its sectors with it.
 - [`dw_indicator_register.R`](dw_indicator_register.R) — the indicator
   register: `dw_indicator_register()` reads each sector's master and deep
   dives in the metadata folder's `register/`, merges the defaults, types

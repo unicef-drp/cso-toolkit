@@ -7,6 +7,7 @@
 dw_save(
   x,
   path = NULL,
+  ...,
   name = NULL,
   sector = NULL,
   kind = c("wrk", "raw", "meta"),
@@ -22,8 +23,7 @@ dw_save(
   takeover = FALSE,
   review = TRUE,
   verbose = NULL,
-  debug = NULL,
-  ...
+  debug = NULL
 )
 }
 \arguments{
@@ -32,6 +32,14 @@ named list of data frames for `.xlsx`; any R object for `.rds`).}
 
 \item{path}{Character. Literal output path. Mutually exclusive with
 `name`.}
+
+\item{...}{Format-specific arguments passed through to the underlying
+writer (`fwrite`, `write_xlsx`, `saveRDS`, ...), for example `na = "NA"`
+for a `.csv`. Name them in full: only `x` and `path` are read by
+position, and an argument with no name after them stops. The legacy
+`mirror_to_z` keyword (v0.3.0) is silently dropped with a
+deprecation warning -- Z: mirror is now automatic and paired with
+the Teams mirror.}
 
 \item{name}{Character. File basename, resolved via [dw_resolve_path()]
 together with `sector` / `kind` / `vintage`.}
@@ -115,12 +123,6 @@ set `TRUE`/`FALSE` to override for this call. See [dw_verbosity()].}
 \item{debug}{Logical or `NULL`. Show internal troubleshooting detail
 (resolved paths, dims, branch decisions). `NULL` (default) inherits
 `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].}
-
-\item{...}{Format-specific arguments passed through to the underlying
-writer (`fwrite`, `write_xlsx`, `saveRDS`, ...). The legacy
-`mirror_to_z` keyword (v0.3.0) is silently dropped with a
-deprecation warning -- Z: mirror is now automatic and paired with
-the Teams mirror.}
 }
 \section{The reviewer's check}{
 

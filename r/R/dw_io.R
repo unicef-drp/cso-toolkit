@@ -170,6 +170,43 @@
 #' @keywords internal
 NULL
 
+#' Stop when an argument in `...` has no name
+#'
+#' In the functions that take `...`, it comes straight after the arguments
+#' that are read by position, so R takes the optional ones only when they are
+#' named in full (#606, #610). An argument with no name after those was meant
+#' for an optional one by position, and would otherwise go unnoticed to
+#' whatever `...` is passed on to.
+#'
+#' @param fn Character. The calling function, for the message.
+#' @param dots The caller's `substitute(list(...))`: the names are read
+#'   without evaluating the arguments.
+#' @param example Character. An optional argument, named, for the message.
+#' @return Invisibly `NULL`; stops when an argument has no name.
+#' @keywords internal
+#' @noRd
+.dw_dots_named <- function(fn, dots, example) {
+	n <- length(dots) - 1L
+	if (n < 1L) return(invisible(NULL))
+	nms <- names(dots)[-1L]
+	unnamed <- if (is.null(nms)) n else sum(!nzchar(nms))
+	if (unnamed == 0L) return(invisible(NULL))
+	# The caller's own arguments: those ahead of `...` are read by position.
+	all <- names(formals(sys.function(sys.parent())))
+	at <- match("...", all)
+	read <- paste0("`", all[seq_len(at - 1L)], "`")
+	named <- paste0("`", all[-seq_len(at)], "`")
+	k <- length(read)
+	stop(sprintf(
+		"[cso_toolkit.%s] %d argument(s) after %s have no name.\n  Reason: only %s %s read by position. The others (%s) and the arguments passed on must be named in full.\n  Fix: name each one, for example `%s`.",
+		fn, unnamed, read[k],
+		if (k > 1L) paste(paste(read[-k], collapse = ", "), "and", read[k]) else read,
+		if (k > 1L) "are" else "is",
+		paste(c(named[seq_len(min(6L, length(named)))], if (length(named) > 6L) "..."), collapse = ", "),
+		example
+	), call. = FALSE)
+}
+
 #' Stop: a function's old name was removed in v0.20.0
 #'
 #' Each removed old name is a stub, \code{function(...)}, that calls this, so a
@@ -1120,7 +1157,9 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' section "The reviewer's check"). `FALSE` skips the check. Ignored in
 #' producer mode, where the file written is the deposit.
 #' @param ... Format-specific arguments passed through to the underlying
-#' writer (`fwrite`, `write_xlsx`, `saveRDS`, ...). The legacy
+#' writer (`fwrite`, `write_xlsx`, `saveRDS`, ...), for example `na = "NA"`
+#' for a `.csv`. Name them in full: only `x` and `path` are read by
+#' position, and an argument with no name after them stops. The legacy
 #' `mirror_to_z` keyword (v0.3.0) is silently dropped with a
 #' deprecation warning -- Z: mirror is now automatic and paired with
 #' the Teams mirror.
@@ -1202,6 +1241,7 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' @export
 dw_save <- function(x,
  path = NULL,
+ ...,
  name = NULL, sector = NULL,
  kind = c("wrk", "raw", "meta"),
  isid = NULL,
@@ -1216,9 +1256,9 @@ dw_save <- function(x,
  takeover = FALSE,
  review = TRUE,
  verbose = NULL,
- debug = NULL,
- ...) {
+ debug = NULL) {
 
+	.dw_dots_named("dw_save", substitute(list(...)), 'name = "file.csv"')
 	kind <- match.arg(kind)
 	dialect <- match.arg(dialect)
 	dots <- list(...)
@@ -1809,7 +1849,9 @@ dw_save <- function(x,
 #' canonical source and re-archives the hash sidecar. No effect when
 #' `stage` is not active.
 #' @param ... Format-specific arguments passed through to the underlying
-#' reader. For `.csv`, `.tsv` and `.txt` that is `data.table::fread()`; a
+#' reader, for example `na = "N/A"` for an `.xlsx`. Name them in full: only
+#' `path` is read by position, and an argument with no name after it stops.
+#' For `.csv`, `.tsv` and `.txt` the reader is `data.table::fread()`; a
 #' blank cell (`,,` or `,"",`) and a cell of whitespace only (spaces, tabs,
 #' a no-break space or any other Unicode space, quoted or not) read as
 #' `NA`, as in Python and Stata, and a number column with such a cell stays
@@ -1847,6 +1889,7 @@ dw_save <- function(x,
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
 #' @export
 dw_use <- function(path = NULL,
+ ...,
  name = NULL, sector = NULL,
  kind = c("wrk", "raw", "meta"),
  cols = NULL,
@@ -1857,8 +1900,8 @@ dw_use <- function(path = NULL,
  stage = NULL,
  overwrite = FALSE,
  verbose = NULL,
- debug = NULL,
- ...) {
+ debug = NULL) {
+	.dw_dots_named("dw_use", substitute(list(...)), 'name = "file.csv"')
 	kind <- match.arg(kind)
 	as <- match.arg(as)
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
@@ -3760,7 +3803,9 @@ dw_profile_diff <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 #' @param by Character vector of join keys.
 #' @param how Character. One of `"m:1"`, `"1:1"`, `"1:m"`, `"m:m"`.
 #' Default `"m:1"`.
-#' @param ... Passed to `dplyr::left_join`.
+#' @param ... Passed to `dplyr::left_join`. Name them in full: only `x`,
+#' `using` and `by` are read by position, and an argument with no name after
+#' them stops.
 #'
 #' @return The joined data frame. A column in both sides that is not a key
 #' gets dplyr's `.x` / `.y` suffixes; Python's `dw_merge()` gives `_x` /
@@ -3785,7 +3830,8 @@ dw_profile_diff <- function(cmp, by, numeric_value_cols = NULL, top_n = 5L) {
 #' # Many observations per country, one region per country
 #' dw_merge(obs, regions, by = "REF_AREA", how = "m:1")
 #' @export
-dw_merge <- function(x, using, by, how = c("m:1", "1:1", "1:m", "m:m"), verbose = NULL, debug = NULL, ...) {
+dw_merge <- function(x, using, by, ..., how = c("m:1", "1:1", "1:m", "m:m"), verbose = NULL, debug = NULL) {
+	.dw_dots_named("dw_merge", substitute(list(...)), 'how = "m:1"')
 	how <- match.arg(how)
 	.require("dplyr")
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
