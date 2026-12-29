@@ -91,7 +91,7 @@ def test_reviewer_without_a_cache_is_refused_with_the_message(roots, monkeypatch
         _fetch("csv", fetch_key="other", url="x.csv")
     _envelope(err.value)
     assert "Reviewer mode forbids live API calls" in str(err.value)
-    assert "cache missing at" in str(err.value)
+    assert "no frozen copy at" in str(err.value)
     assert "dw_api_fetch('csv', fetch_key='other')" in str(err.value)
 
 
@@ -242,8 +242,9 @@ def test_refresh_flag_is_true_after_a_refresh(producer, monkeypatch):
 def test_takeover_is_forwarded_to_dw_save(producer, monkeypatch):
     _stub(monkeypatch, lambda **kw: pd.DataFrame({"a": [1]}))
     seen = []
+    save = dw_api.dw_save
     monkeypatch.setattr(dw_api, "dw_save",
-                        lambda x, path, **kw: seen.append(kw.get("takeover")))
+                        lambda x, path, **kw: (seen.append(kw.get("takeover")), save(x, path=path, **kw))[1])
     _fetch("csv", fetch_key="k1", url="x.csv", takeover=True)
     _fetch("csv", fetch_key="k2", url="x.csv")
     assert seen == [True, False]
@@ -256,10 +257,10 @@ def test_a_reviewer_reads_the_canonical_cache_without_naming_a_source(roots):
 
 
 def test_wrong_ext_is_refused_and_names_the_path(roots):
-    with pytest.raises(PermissionError, match="cache missing at") as err:
-        m.dw_api_fetch("csv", "k", ext="rds")
+    with pytest.raises(PermissionError, match="no frozen copy at") as err:
+        m.dw_api_fetch("csv", "k", ext="parquet")
     _envelope(err.value)
-    assert "k.rds" in str(err.value)
+    assert "k.parquet" in str(err.value)
 
 
 def test_a_missing_fetch_key_is_a_type_error(roots):
@@ -292,9 +293,10 @@ def test_inventory_unknown_api_or_unset_root_is_empty(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("key", ["api", "fetch_key", "fetched_at", "elapsed_secs",
-                                 "refresh_flag", "fetch_args", "previous_fetch"])
+                                 "refresh_flag", "fetch_args", "previous_fetch", "request",
+                                 "request_sha256", "converted_from", "converted_at"])
 def test_every_reserved_key_keeps_the_toolkit_value(producer, monkeypatch, key):
-    # Review of #312: the tests above name four of the seven. The list is
+    # Review of #312: the tests above name four of them. The list is
     # spelled out here, not read from _RESERVED_METADATA_KEYS, so dropping a
     # key from the module fails.
     _stub(monkeypatch, lambda **kw: pd.DataFrame({"a": [1, 2]}))

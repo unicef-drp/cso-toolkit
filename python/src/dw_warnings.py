@@ -19,13 +19,17 @@ import pandas as pd
 from . import _state
 from .dw_project import _current_user, _now_iso, _sha256_file, _str1
 
-__all__ = ["DwWarning", "dw_warnings"]
+__all__ = ["DwError", "DwWarning", "dw_warnings"]
 
 # code: level in a producer's session, in a reviewer's, and whether the
 # finding is about a file.
 _CODES = {
+    "FETCH_COPY_CHANGED": ("stop", "stop", True),
     "FETCH_NEW": ("note", "warning", True),
     "FETCH_NO_RECORD": ("warning", "warning", True),
+    "FETCH_OLD_FORMAT": ("note", "warning", True),
+    "FETCH_REQUEST_DIFFERS": ("stop", "stop", True),
+    "FETCH_REQUEST_NOT_COMPARED": ("note", "warning", True),
 }
 
 _FIELDS = ["code", "level", "function", "mode", "user", "language", "toolkit_version", "at",
@@ -47,6 +51,19 @@ class DwWarning(UserWarning):
         self.code = self.dw.get("code")
 
 
+class DwError(RuntimeError):
+    """An error of the toolkit that carries a code.
+
+    ``code`` is the code and ``dw`` a dict with every field of
+    :func:`dw_warnings`.
+    """
+
+    def __init__(self, text: str, dw: Optional[Dict[str, Optional[str]]] = None) -> None:
+        super().__init__(text)
+        self.dw = dict(dw or {})
+        self.code = self.dw.get("code")
+
+
 def _warn_file(path: str) -> Dict[str, Optional[str]]:
     """What a warning says about a file, read from the file's record."""
     try:
@@ -57,6 +74,9 @@ def _warn_file(path: str) -> Dict[str, Optional[str]]:
     rec = rec if isinstance(rec, dict) else {}
     meta = rec.get("metadata") if isinstance(rec.get("metadata"), dict) else {}
     written_with = rec.get("written_with") if isinstance(rec.get("written_with"), dict) else {}
+    # A copy converted to an open format (dw_api.py) was fetched by whoever
+    # wrote the old one.
+    source = meta.get("converted_from") if isinstance(meta.get("converted_from"), dict) else {}
     language = _str1(written_with.get("language"))
     if language is None:
         language = {".rds": "R", ".pkl": "Python"}.get(Path(path).suffix.lower())
@@ -66,12 +86,12 @@ def _warn_file(path: str) -> Dict[str, Optional[str]]:
         sha = None
     return {"path": str(path), "sha256": sha,
             "fetched_at": _str1(meta.get("fetched_at")) or _str1(rec.get("written_at")),
-            "fetched_by": _str1(rec.get("user")), "fetched_with": language}
+            "fetched_by": _str1(source.get("user")) or _str1(rec.get("user")), "fetched_with": language}
 
 
 def _warn(code: str, fn: str, message: str, why: str, fix: str,
           path: Optional[str] = None) -> Dict[str, Optional[str]]:
-    """Raise a warning, or show a note, that carries a code.
+    """Raise a warning or an error, or show a note, that carries a code.
 
     Shown at once, whatever ``verbose`` is; kept for :func:`dw_warnings`; and
     added to ``warnings.jsonl`` in the folder ``CSO_RUN_DIR`` names, which a
@@ -105,6 +125,8 @@ def _warn(code: str, fn: str, message: str, why: str, fix: str,
             + (f"\n  File: {rec['path']}" if rec["path"] else "")
             + (f"\n  Fetched: {' '.join(known)}" if known else "")
             + f"\n  Why: {why}\n  Fix: {fix}")
+    if rec["level"] == "stop":
+        raise DwError(text, rec)
     if rec["level"] == "note":
         print(text, file=sys.stderr)
     else:
@@ -123,7 +145,8 @@ def dw_warnings(clear: bool = False) -> pd.DataFrame:
     The codes are the same in R, Python and Stata. Each warning or note is
     shown when it happens, whatever ``verbose`` is, and kept; this function
     returns those kept. A note is not a warning: a producer who fetches a new
-    series sees ``FETCH_NEW`` as a note.
+    series sees ``FETCH_NEW`` as a note. A stop is an error, a
+    :class:`DwError`.
 
     To act on a warning as it happens, record it with
     ``warnings.catch_warnings(record=True)`` and read ``w.message.code`` and
@@ -138,9 +161,9 @@ def dw_warnings(clear: bool = False) -> pd.DataFrame:
     Returns
     -------
     pandas.DataFrame
-        One row per warning or note, in the order they came; no row when
-        there are none. Columns: ``code``, ``level`` (``"warning"`` or
-        ``"note"``), ``function``, ``mode``, ``user``, ``language``,
+        One row per finding, in the order they came; no row when
+        there are none. Columns: ``code``, ``level`` (``"warning"``,
+        ``"note"`` or ``"stop"``), ``function``, ``mode``, ``user``, ``language``,
         ``toolkit_version``, ``at`` (UTC), ``message``, ``why``, ``fix``, and,
         when it is about a file, ``path``, ``sha256``, ``fetched_at``,
         ``fetched_by`` and ``fetched_with`` (the language). ``None`` where a

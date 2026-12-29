@@ -44,7 +44,7 @@ def _fetch(**kw):
 
 def test_csv_is_a_supported_api():
     assert "csv" in dw_api._DISPATCH
-    assert dw_api._dw_api_default_ext("csv") == "csv"
+    assert dw_api._fetch_exts("csv", {}) == ("csv",)
 
 
 def test_dispatch_reaches_the_fetcher(producer, monkeypatch):
@@ -109,5 +109,5 @@ def test_reviewer_without_cache_refuses(tmp_path, monkeypatch):
     msg = str(err.value)
     assert msg.startswith("[cso_toolkit.dw_api] Reviewer mode forbids live API calls.")
     assert "Call:   dw_api_fetch('csv', fetch_key='k')" in msg
-    assert "Reason: cache missing at " in msg
+    assert "Reason: no frozen copy at " in msg
     assert "Fix:" in msg

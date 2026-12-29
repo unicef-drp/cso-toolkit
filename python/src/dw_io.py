@@ -60,7 +60,7 @@ import shutil
 import sys
 import warnings
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Optional, Sequence, Union
+from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Sequence, Union
 
 import pandas as pd
 
@@ -879,13 +879,57 @@ def _json_ready(x: Any) -> Any:
     return x
 
 
+class _FrozenText:
+    """The text of a frozen fetch, for :func:`dw_save` to keep as it was sent
+    (dw_api.py)."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    def write(self, path: str) -> None:
+        Path(path).write_bytes(self.text.encode("utf-8"))
+
+
+def _commit(tmp_path: str, path: str, record: Optional[Callable[[], Optional[str]]] = None) -> Optional[str]:
+    """Write a file's record, then give the file its final name.
+
+    The record goes first, so that a write cut short never leaves a file
+    without one (#607): what is left is a file that does not match its
+    record, which every check reports.  If the file cannot take its name, the
+    record that was there before is put back.  Returns what ``record()``
+    returned.
+    """
+    sidecar = Path(f"{path}.provenance.json")
+    before = sidecar.read_bytes() if record is not None and sidecar.exists() else None
+    sha = record() if record is not None else None
+    try:
+        Path(tmp_path).replace(path)
+    except OSError as exc:
+        Path(tmp_path).unlink(missing_ok=True)
+        if before is not None:
+            sidecar.write_bytes(before)
+        elif record is not None:
+            sidecar.unlink(missing_ok=True)
+        raise OSError(
+            f"[cso_toolkit.dw_save] Atomic rename {tmp_path} -> {path} failed.\n"
+            f"  Underlying error: {exc.strerror or exc}\n"
+            "  Fix: make sure the destination is not open in another "
+            "process (Excel locks .xlsx files), then retry."
+        ) from exc
+    return sha
+
+
 def _write_provenance(
     path: str, x: Any, fmt: str,
     vintage: Optional[str], metadata: Optional[Mapping[str, Any]],
     isid: Optional[Sequence[str]],
     lineage: Optional[Mapping[str, Any]] = None,
+    file: Optional[str] = None,
 ) -> Optional[str]:
-    """Emit a ``.provenance.json`` sidecar alongside a saved file.
+    """Emit a ``.provenance.json`` sidecar for a saved file.
+
+    ``path`` is the file's final path; ``file`` the one to hash, when the
+    file is still a temporary one about to take that name.
 
     ``lineage`` carries the multi-producer fields from
     :func:`cso_toolkit.dw_project._collab_preflight`; ``None`` (single-producer)
@@ -895,7 +939,7 @@ def _write_provenance(
     if isinstance(x, pd.DataFrame):
         schema = {"rows": int(len(x)), "cols": int(len(x.columns)),
                   "columns": list(x.columns)}
-    sha = _sha256_file(path)
+    sha = _sha256_file(file or path)
     prov = {
         "path": path,
         "format": fmt,
@@ -1241,7 +1285,9 @@ def dw_save(
     # Strip .gz for dispatch
     fmt_dispatch = Path(path.removesuffix(".gz")).suffix.lower().lstrip(".")
 
-    if fmt_dispatch == "csv":
+    if isinstance(x, _FrozenText):
+        x.write(tmp_path)
+    elif fmt_dispatch == "csv":
         _write_csv(x, tmp_path, sep=",", compress=compress, **kwargs)
     elif fmt_dispatch == "tsv":
         _write_csv(x, tmp_path, sep="\t", compress=compress, **kwargs)
@@ -1303,22 +1349,10 @@ def dw_save(
                 "  Fix: pass overwrite=True to replace the deposit, or "
                 "write to a different path / vintage."
             )
-    try:
-        Path(tmp_path).replace(path)
-    except OSError as exc:
-        Path(tmp_path).unlink(missing_ok=True)
-        raise OSError(
-            f"[cso_toolkit.dw_save] Atomic rename {tmp_path} -> {path} failed.\n"
-            f"  Underlying error: {exc.strerror or exc}\n"
-            "  Fix: make sure the destination is not open in another "
-            "process (Excel locks .xlsx files), then retry."
-        ) from exc
-
-    psha = None
-    if provenance and fmt_dispatch not in ("",):
-        psha = _write_provenance(path, x, fmt=fmt_dispatch,
-                          vintage=vintage, metadata=metadata, isid=isid,
-                          lineage=lineage)
+    # The record first, then the file's final name.
+    psha = _commit(tmp_path, path, record=(lambda: _write_provenance(
+        path, x, fmt=fmt_dispatch, vintage=vintage, metadata=metadata,
+        isid=isid, lineage=lineage, file=tmp_path)) if provenance else None)
 
     # --- The reviewer's check against the deposit (dw_review.py) ---
     # A sandbox write only: with allow_canonical_write the file written is
