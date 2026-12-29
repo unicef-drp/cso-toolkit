@@ -59,7 +59,7 @@ The sidecar records what the cache contains and how it was obtained:
 {
   "path": ".../sdmx_codelist_UNICEF_CL_RESIDENCE_1_0.csv",
   "format": "csv",
-  "written_at": "2026-05-25T14:23:11+0000",
+  "written_at": "2026-05-25T14:23:11Z",
   "user": "jpazvd",
   "dw_mode": "producer",
   "sha256": "...",
@@ -67,7 +67,7 @@ The sidecar records what the cache contains and how it was obtained:
   "metadata": {
     "api": "sdmx_codelist",
     "fetch_key": "sdmx_codelist_UNICEF_CL_RESIDENCE_1_0",
-    "fetched_at": "2026-05-25T14:23:11+0000",
+    "fetched_at": "2026-05-25T14:23:11Z",
     "elapsed_secs": 0.412,
     "refresh_flag": false,
     "fetch_args": {"agency": "UNICEF", "codelist": "CL_RESIDENCE", "version": "1.0"}

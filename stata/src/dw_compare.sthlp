@@ -86,7 +86,7 @@ all non-id columns common to both files are compared.{p_end}
 
 {phang}
 {cmd:tol(}{it:#}{cmd:)} — numeric tolerance for value differences (default
-{bf:1e-8}), applied to every numeric variable. Strings are compared as in
+{bf:1e-5}, as in R and Python), applied to every numeric variable. Strings are compared as in
 R and Python: trimmed of every Unicode space (tabs, no-break spaces and
 the others, as {help dw_use:dw_use} reads a cell of them as blank), with
 {bf:""}, {bf:"NA"}, {bf:"N/A"}, {bf:"NULL"} and {bf:"."} read as one value

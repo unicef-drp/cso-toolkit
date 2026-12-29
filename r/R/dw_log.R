@@ -539,6 +539,9 @@ dw_log_output <- function(path, note = "", compare = TRUE, verbose = NULL, debug
 #' @param reference Character path of the canonical deposit of that file, or
 #'   a data frame.
 #' @param by Character. The columns that identify a row in both files.
+#' @param ... Nothing is passed on. An argument after `by` is read only when
+#'   it is named in full; one with no name, or with a name the function does
+#'   not have, stops.
 #' @param numeric_value_cols Character or `NULL`. The value columns to compare
 #'   as numbers, within `tol`. List every numeric value column: the others are
 #'   compared as text, so a difference in the 13th digit counts as a change.
@@ -643,13 +646,22 @@ dw_log_output <- function(path, note = "", compare = TRUE, verbose = NULL, debug
 #' rm(dw_compare_log, dw_repro_problems)
 #' unlink(d, recursive = TRUE)
 #' @export
-dw_log_compare <- function(current, reference, by, numeric_value_cols = NULL,
+dw_log_compare <- function(current, reference, by, ..., numeric_value_cols = NULL,
                            value_cols = NULL, tol = 1e-5, label = NULL,
                            indicators = NULL, indicator_col = "INDICATOR",
                            report_to = NULL, unit_col = NULL, base_units = NULL,
                            base_units_pattern = NULL, group_col = NULL,
                            level_names = c("units", "aggregates"), max_lines = 1000L,
                            verbose = NULL, debug = NULL) {
+	.dw_dots_named("dw_log_compare", substitute(list(...)), 'numeric_value_cols = "OBS_VALUE"')
+	# Nothing here is passed on, so an argument it does not know is a mistake.
+	if (...length()) {
+		stop(sprintf(
+			"[cso_toolkit.dw_log_compare] Unknown argument(s): %s.\n  Why: an argument after `by` is read only when its name is given in full.\n  Fix: use the full name, one of: %s.",
+			paste0("`", names(substitute(list(...)))[-1L], "`", collapse = ", "),
+			paste0("`", setdiff(names(formals(dw_log_compare)), c("current", "reference", "by", "...")), "`", collapse = ", ")),
+			call. = FALSE)
+	}
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	if (is.null(label)) label <- if (is.character(current)) basename(current) else "current"
 	# The settings of the report are the caller's: a wrong one stops here,

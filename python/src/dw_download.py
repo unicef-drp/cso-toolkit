@@ -56,8 +56,8 @@ import pandas as pd
 from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
 from .dw_io import (_dw_path_is_under_z, _dw_remote_mirrors, _is_allowlisted_url, _normalize,
-                    _sha256_file, _utc_now_iso, _written_with, dw_is_canonical, dw_toolkit_version)
-from .dw_project import _current_user, _git_info
+                    _sha256_file, _written_with, dw_is_canonical, dw_toolkit_version)
+from .dw_project import _current_user, _git_info, _now_iso
 
 __all__ = ["dw_download_files", "dw_download_raw"]
 
@@ -434,7 +434,7 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
         first = "the raw data folder"
         status = "replaced" if different else ("new" if was[first] is None else "same")
 
-        now = _utc_now_iso()
+        now = _now_iso()
         user = _current_user()
 
         # The earlier downloads recorded in any place, once each, oldest first.
@@ -723,9 +723,7 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
     if record is None:
         _say(fn, v, "No manifest of this download is written: the session does not set dw_records_dir.")
 
-    def utc() -> str:
-        return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    started = utc()
+    started = _now_iso()
 
     failed: List[str] = []
     done: List[Dict[str, Any]] = []
@@ -748,7 +746,7 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
             git = _git_info(f"{os.fspath(root)}/.git") if isinstance(root, (str, os.PathLike)) and str(root) else {}
             commit = git.get("commit")
             out = {"format": "dw_download.record/1", "run": os.path.basename(run_dir), "started": started,
-                   "finished": utc(), "sector": sector, "vintage": vintage, "mode": mode, "user": user,
+                   "finished": _now_iso(), "sector": sector, "vintage": vintage, "mode": mode, "user": user,
                    "branch": git.get("branch"), "commit": commit[:7] if commit else None,
                    "toolkit": dw_toolkit_version(), "files_listed": len(rows), "files_failed": len(failed),
                    "files": listed}

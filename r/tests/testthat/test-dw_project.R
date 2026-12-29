@@ -36,7 +36,7 @@ test_that("no cso_project.yml means single-producer", {
   expect_identical(dw_collaboration(root = d), "single-producer")
   expect_true(is.na(get("dw_project_file", envir = .GlobalEnv)))
   expect_match(get("dw_session_start", envir = .GlobalEnv),
-               "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+0000$")
+               "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$")
 })
 
 test_that("the file is found by walking up and the model is cached", {
@@ -86,9 +86,9 @@ test_that("single-producer sidecars keep exactly today's key set", {
   save_as("karen", data.frame(a = 3:4), out, metadata = list(title = "t"))
   prov <- jsonlite::read_json(paste0(out, ".provenance.json"))
   expect_identical(names(prov), .SINGLE_KEYS)
-  # The concurrent-write guard parses written_at: ISO 8601, UTC, "+0000"
+  # The concurrent-write guard parses written_at: ISO 8601, UTC, ending in Z
   # (QA audit io-core gap 20; Stata's suite checks the same pattern).
-  expect_match(prov$written_at, "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+0000$")
+  expect_match(prov$written_at, "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$")
 })
 
 # --- dw_save(): multi-producer guards ----------------------------------------
@@ -325,7 +325,7 @@ test_that("multi-producer: takeover = TRUE overrides the guards and is recorded"
   expect_true(any(grepl("takeover: replacing x.csv despite out_of_band \\+ concurrent", msgs)))
   prov <- jsonlite::read_json(paste0(out, ".provenance.json"))
   expect_identical(prov$takeover$user, "jp")
-  expect_match(prov$takeover$at, "\\+0000$")
+  expect_match(prov$takeover$at, "Z$")
   expect_identical(unlist(prov$takeover$overrode), c("out_of_band", "concurrent"))
   # The lineage records the bytes actually replaced.
   expect_identical(prov$previous_sha256, changed_sha)

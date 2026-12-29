@@ -63,7 +63,7 @@ cap program drop dw_compare
 program define   dw_compare, rclass
 
     syntax , CURrent(string) REFerence(string) IDvars(string) ///
-        [ VALuevars(string) TOL(real 1e-8) REPort(string) LABel(string) ///
+        [ VALuevars(string) TOL(real 1e-5) REPort(string) LABel(string) ///
           DIAGnose NUMericvars(string) TOP(integer 5) ///
           UNITvar(string) BASEunits(string) GROUPvar(string) ///
           LEVELnames(string) MAXLines(integer 1000) ]

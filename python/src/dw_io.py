@@ -57,6 +57,7 @@ import os
 import platform
 import re
 import shutil
+import sys
 import warnings
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Sequence, Union
@@ -64,7 +65,7 @@ from typing import Any, Iterable, Mapping, Optional, Sequence, Union
 import pandas as pd
 
 from . import _state
-from .dw_project import _collab_preflight, _current_user, _sha256_file
+from .dw_project import _collab_preflight, _current_user, _iso, _now_iso, _parse_iso, _sha256_file
 
 _log = logging.getLogger(__name__)
 
@@ -78,11 +79,6 @@ _KINDS = ("wrk", "raw", "meta")
 #: Tabular formats — :func:`dw_use` coerces these to the requested ``as_``
 #: return type.
 _TABULAR = ("csv", "tsv", "txt", "xlsx", "xlsm", "dta", "parquet")
-
-
-def _utc_now_iso() -> str:
-    """Return the current UTC time in ISO-8601 form (``YYYY-MM-DDTHH:MM:SS+0000``)."""
-    return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S%z")
 
 
 def _normalize(p: Union[str, Path]) -> str:
@@ -902,7 +898,7 @@ def _write_provenance(
     prov = {
         "path": path,
         "format": fmt,
-        "written_at": _utc_now_iso(),
+        "written_at": _now_iso(),
         "user": _current_user(),
         "dw_mode": _state._get("dw_mode"),
         "written_with": _written_with(),
@@ -948,6 +944,7 @@ def dw_save(
     metadata: Optional[Mapping[str, Any]] = None,
     compress: bool = False,
     overwrite: Optional[bool] = None,
+    force: bool = False,
     provenance: bool = True,
     vintage: Optional[str] = None,
     allow_canonical_write: bool = False,
@@ -993,7 +990,9 @@ def dw_save(
     ``allow_canonical_write=True``), as in R.  When the gate is on, the check
     examines every destination that will be written (primary, Teams
     mirror, Z: mirror) — :func:`dw_save` raises ``FileExistsError`` if
-    ANY of them exists.  Pass ``overwrite=True`` to replace.
+    ANY of them exists.  Pass ``overwrite=True`` to replace; in producer
+    mode a script also passes ``force=True``, because an existing deposit is
+    replaced only after a yes at the prompt or with ``force``.
 
     Quality contract: ``isid=("col1", "col2", ...)`` runs :func:`dw_isid`
     before writing.
@@ -1036,6 +1035,12 @@ def dw_save(
         ``False`` in producer mode or with no mode set.  When ``False``,
         raise if ANY destination that will be written already exists.
         Set ``True`` to replace.
+    force
+        Replacing a producer's deposit needs a yes: an interactive session
+        asks at the prompt, and any other stops.  ``True`` replaces it
+        without asking, for a pipeline that does so on purpose.  A
+        reviewer's sandbox files are not affected.  The rule is the same in
+        R and Stata.
     provenance
         Whether to write the ``.provenance.json`` sidecar.
     vintage
@@ -1085,7 +1090,9 @@ def dw_save(
         extension is not in the supported set.
     FileExistsError
         When the target file exists and ``overwrite`` is ``False``
-        (given, or resolved from ``None`` outside reviewer mode).
+        (given, or resolved from ``None`` outside reviewer mode), or when a
+        producer replaces a deposit without a yes at the prompt or
+        ``force=True``.
     OSError
         When the atomic rename of the tmp file to the final path fails
         (commonly because the destination is open in another process —
@@ -1205,6 +1212,14 @@ def dw_save(
     if overwrite or not Path(path).exists():
         lineage = _collab_preflight(path, takeover=takeover,
                                     is_reviewer=is_reviewer)
+
+    # Replacing a producer's deposit needs a yes at the prompt, or force=True
+    # (R's rule, in the three languages since v0.21.0; #614).
+    if overwrite and is_producer and not force:
+        there = [str(p) for p in dict.fromkeys((path, teams_mirror, z_mirror))
+                 if p is not None and Path(p).exists()]
+        if there:
+            _confirm_overwrite(there)
 
     try:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -1367,6 +1382,36 @@ def dw_save(
                 )
 
     return path
+
+
+def _interactive() -> bool:
+    """Whether somebody is at a prompt: the Python shell, IPython or a notebook."""
+    return hasattr(sys, "ps1") or bool(sys.flags.interactive)
+
+
+def _confirm_overwrite(paths: Sequence[str]) -> None:
+    """Ask before a producer's deposit is replaced; stop when nobody can answer."""
+    where = "\n    ".join(paths)
+    if _interactive():
+        print(f"[cso_toolkit.dw_save] About to OVERWRITE existing deposit(s):\n    {where}", file=sys.stderr)
+        try:
+            answer = input("  Overwrite? [y/N]: ").strip().lower()
+        except (EOFError, RuntimeError):  # a notebook run by a program has no prompt
+            answer = None
+        if answer in ("y", "yes"):
+            return
+        if answer is not None:
+            raise FileExistsError(
+                "[cso_toolkit.dw_save] Overwrite declined at the prompt -- nothing written.\n"
+                "  Fix: run it again and answer 'y' to overwrite, or write to a different path."
+            )
+    raise FileExistsError(
+        "[cso_toolkit.dw_save] Refusing to overwrite an existing producer deposit "
+        f"non-interactively:\n    {where}\n"
+        "  Why: overwrite=True alone replaces a deposit only after a yes at the prompt.\n"
+        "  Fix: pass force=True to replace it on purpose in a script, or run it in an "
+        "interactive session."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1535,7 +1580,7 @@ def _write_remote_provenance(url: str, frozen_path: str, extra: Optional[dict] =
         "sha256": _sha256_file(frozen_path),
         **(extra or {}),
         "bytes": Path(frozen_path).stat().st_size,
-        "fetched_at": _utc_now_iso(),
+        "fetched_at": _now_iso(),
         "fetched_by": _current_user(),
         "dw_mode": _state._get("dw_mode") or "unknown",
         "written_with": _written_with(),
@@ -1947,14 +1992,9 @@ def dw_use(
 # ---------------------------------------------------------------------------
 
 def _stage_mtime_iso(path: Union[str, Path]) -> str:
-    """File mtime as R's ``format(file.mtime(p), "%Y-%m-%dT%H:%M:%S%z")``.
-
-    Local time with a ``+HHMM`` offset, whole seconds.  Must match R byte
-    for byte: the upstream-changed check compares this string with the
-    sidecar's, and a mismatch would make every read hash the source.
-    """
-    ts = Path(path).stat().st_mtime
-    return _dt.datetime.fromtimestamp(ts).astimezone().strftime("%Y-%m-%dT%H:%M:%S%z")
+    """File mtime as a record writes it: UTC, whole seconds, ending in ``Z``."""
+    ts = int(Path(path).stat().st_mtime // 1)
+    return _iso(_dt.datetime.fromtimestamp(ts, _dt.timezone.utc))
 
 
 def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
@@ -2152,7 +2192,7 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
             "sha256": src_sha,
             "size": Path(src_path).stat().st_size,
             "mtime": _stage_mtime_iso(src_path),
-            "staged_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "staged_at": _now_iso(),
             "dw_toolkit_version": version,
         }
         Path(sidecar).write_text(json.dumps(record, indent=2), encoding="utf-8")
@@ -2198,7 +2238,9 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
     if src is not None:
         src_path, src_root = src
         st_size = Path(src_path).stat().st_size
-        if st_size != sc.get("size", -1) or _stage_mtime_iso(src_path) != (sc.get("mtime") or ""):
+        # Compared as times: a sidecar written before v0.21.0 has the mtime in
+        # local time with its offset.
+        if st_size != sc.get("size", -1) or _parse_iso(sc.get("mtime")) != _parse_iso(_stage_mtime_iso(src_path)):
             if sha(src_path) != sc.get("sha256"):
                 warnings.warn(
                     f"[cso_toolkit.dw_stage] UPSTREAM CHANGED: '{name}' on "
@@ -3085,9 +3127,9 @@ def dw_merge(
     Returns
     -------
     pd.DataFrame
-        A column in both sides that is not a key gets pandas' ``_x`` /
-        ``_y`` suffixes; R's ``dw_merge()`` gives ``.x`` / ``.y`` (a recorded
-        divergence, docs/qa-audit-2026-12-05/decisions.md).
+        A column in both sides that is not a key comes back twice, with the
+        suffixes ``_x`` (from ``x``) and ``_y`` (from ``using``), as in R and
+        Stata.  Pass ``suffixes`` to choose others.
 
     Warns
     -----

@@ -155,6 +155,32 @@ assert "`r(found)'" == "1"
 capture confirm file "`d'/badopt.dta"
 assert _rc == 601
 
+* ERR-04. a producer's deposit is replaced in a script only with -overwrite-
+* and -force- (#614): r(602) and the file as it was, then replaced
+global dw_mode "producer"
+clear
+quietly set obs 1
+gen id = 1
+capture erase "`d'/dep.dta"
+quietly dw_save, filename(dep) path("`d'") idvars(id) nosidecar
+quietly replace id = 2
+_run "`lf'" dw_save, filename(dep) path("`d'") idvars(id) overwrite nosidecar
+assert r(rc) == 602
+foreach t in "Refusing to overwrite an existing producer deposit" "Why:" "Fix: pass -force-" {
+    _log_has "`lf'" "`t'"
+    assert "`r(found)'" == "1"
+}
+capture dw_save, filename(dep) path("`d'") idvars(id) force nosidecar
+assert _rc == 602
+preserve
+use "`d'/dep.dta", clear
+assert id == 1
+restore
+quietly dw_save, filename(dep) path("`d'") idvars(id) overwrite force nosidecar
+use "`d'/dep.dta", clear
+assert id == 2
+global dw_mode ""
+
 display as result "PASS: dw_save writes nothing on bad ids, and its sidecar JSON keeps quotes, backslashes, tabs and newlines."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

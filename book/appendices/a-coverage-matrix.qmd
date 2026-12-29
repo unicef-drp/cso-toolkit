@@ -48,7 +48,6 @@ The tables below are grouped by the five capability families. Each row is one pu
 
 A few caveats sit behind the "Yes" cells:
 
-- **`dw_merge` treats a shared column differently in each language.** A column in both inputs that is not a key keeps the value in memory in Stata (`joinby`'s rule); R adds `.x`/`.y` suffixes and Python `_x`/`_y`.
 - **`dw_mkdir` creates only the folders under an existing parent**, in each language. Stata's built-in `mkdir` cannot nest; R's `dir.create(recursive = TRUE)` and Python's `os.makedirs` would also create a mistyped parent without a word.
 - **Stata's `dw_use` has no `stage` option.** A Stata reviewer calls `dw_stage` and reads the path it returns; R and Python can also stage through `dw_use(stage = TRUE)` or the `dw_autostage` session key. The `.staged.json` sidecar is the same in each language; the parity cases `stage_lifecycle` and `stage_canonical_target` check that the three agree.
 - **Sidecars compare across languages.** Stata sidecars carry `sha256` when `shell` can run (#334), and Stata's `dw_save` records the input files with `inputs()`, so `dw_provenance_diff` in one language can compare outputs written in another. The parity case `provenance_diff_status` checks the three agree on all five statuses.

@@ -193,7 +193,7 @@ Stata makes the same check and writes the same file (`_dw_review.ado`, called by
 
 When the gate is closed, it checks every destination the write will touch (the primary and, for a producer, the Teams and Z: mirrors) and stops if any already exists (Python raises `FileExistsError`). Pass `overwrite = TRUE` to replace.
 
-R adds one more stage. Overwriting an *existing producer deposit* counts as destructive even with `overwrite = TRUE`: interactively `dw_save` asks `[y/N]`; non-interactively it stops unless you also pass `force = TRUE` for a deliberate automated re-deposit.
+In producer mode there is one more step, the same in the three languages. Replacing an *existing deposit* needs a yes even with `overwrite = TRUE`: in an interactive session `dw_save` asks `Overwrite? [y/N]`, and in a script it stops unless you also pass `force = TRUE` (Stata: the option `force`), which says that the script re-deposits on purpose. `force` without `overwrite` replaces nothing, and a reviewer's sandbox file is replaced without either. Before v0.21.0 only R asked; Python and Stata replaced a deposit on `overwrite` alone. Parity case `save_replace_producer` checks the rule.
 
 ### Other writing behaviours
 
@@ -597,7 +597,7 @@ dw_compare , current("dw_ed_edu.dta") reference("ref_dw_ed_edu.dta") ///
 The languages differ in four ways:
 
 - **Arguments.** R and Python take `value_cols` and `numeric_value_cols`; Stata takes `valuevars()` and decides numeric or string comparison from each variable's storage type.
-- **Tolerance.** The default is `1e-5` in R and Python and `1e-8` in Stata, so set `tol` explicitly when it matters. R and Python apply it only to the columns named in `numeric_value_cols` (the others are compared as strings), Stata to every numeric variable.
+- **Tolerance.** The default is `1e-5` in the three languages (Stata's was `1e-8` before v0.21.0; parity case `compare_default_tolerance`). R and Python apply it only to the columns named in `numeric_value_cols` (the others are compared as strings), Stata to every numeric variable.
 - **Key columns.** R and Python trim and fold the `by` columns as they do the value columns, so `" AGO"` and `"AGO"`, or `"NA"` and `""`, are one key. Stata merges on the `idvars()` values as stored, so the same pair is one added and one removed row. The uniqueness check follows the same rule: in R and Python, `" AGO"` and `"AGO"` in one file are a repeated key. Stata checks the stored values with `dw_isid`. All three accept one row with a missing key on each side and match the two; two rows with the same missing key are duplicates.
 - **Output.** R and Python return the added, removed and changed rows as data frames. Stata returns no rows: it prints a console summary and returns the counts in `r()`. Its `r(n_changed_rows)` is R's and Python's changed-row count; `r(n_changed)` counts the changed cells. The detailed report (below) is the same file in the three languages.
 
@@ -730,6 +730,8 @@ Stata's `dw_save` writes the input record with `inputs()` (file and SHA-256 pair
 {{< include ../_generated/badges/dw_merge.md >}}
 
 `dw_merge` is a left join that *checks its cardinality*. You declare `how` as `m:1` (the default), `1:1`, `1:m` or `m:m`, and the helper warns when the duplication of the keys on either side differs from what you declared, in either direction. That catches the silent fan-out that turns a clean join into a row explosion. `using` can be a data frame or a path, which is read with `dw_use`.
+
+A column that is in both inputs and is not a key comes back twice, as `<name>_x` (from the left data) and `<name>_y` (from `using`), in the three languages. R and Python take other suffixes (`suffix = c("_l", "_r")`, `suffixes=("_l", "_r")`). Stata stops when one of the two names is taken or is longer than 32 characters. Before v0.21.0 R's suffixes were `.x` and `.y`, and Stata kept only the value in memory. Parity case `merge_shared_column` checks the rule.
 
 ::: {.panel-tabset}
 #### R {.unnumbered .unlisted}

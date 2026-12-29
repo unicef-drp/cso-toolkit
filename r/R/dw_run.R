@@ -364,12 +364,11 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 				file.copy(from, file.path(dir, "records", folder, f), overwrite = TRUE)
 			}
 		}
-		utc <- function(t) format(t, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
 		rows <- function(df, cols) {
 			if (!is.data.frame(df) || !nrow(df)) return(list())
 			lapply(seq_len(nrow(df)), function(i) as.list(df[i, intersect(cols, names(df)), drop = FALSE]))
 		}
-		out <- list(format = "dw_run.record/1", run = basename(dir), started = utc(rec$started), finished = utc(Sys.time()),
+		out <- list(format = "dw_run.record/1", run = basename(dir), started = .dw_iso(rec$started), finished = .dw_now_iso(),
 		            call = rec$call, nodes = as.list(rec$nodes), folders = as.list(rec$folders),
 		            mode = rec$mode, user = rec$user,
 		            branch = rec$branch, commit = rec$commit, toolkit = dw_toolkit_version(),

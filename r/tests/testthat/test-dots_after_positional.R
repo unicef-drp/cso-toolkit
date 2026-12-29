@@ -36,6 +36,7 @@ test_that("`...` follows the arguments read by position", {
   expect_identical(before(dw_save), c("x", "path"))
   expect_identical(before(dw_use), "path")
   expect_identical(before(dw_merge), c("x", "using", "by"))
+  expect_identical(before(dw_log_compare), c("current", "reference", "by"))
   expect_identical(before(dw_publish), c("path", "indicator", "vintage", "sector"))
   expect_identical(before(dw_api_fetch), c("api", "fetch_key"))
 })
@@ -85,6 +86,7 @@ test_that("an argument with no name after those stops, and names what to write",
   expect_false(file.exists(out))
   stops(dw_use(out, "name"), "dw_use", "path", 'name = "file.csv"')
   stops(dw_merge(df, df, "id", "1:1"), "dw_merge", "by", 'how = "m:1"')
+  stops(dw_log_compare(df, df, "id", "v"), "dw_log_compare", "by", 'numeric_value_cols = "OBS_VALUE"')
   stops(dw_publish(out, "U5MR", "2025", "hva", "helix"), "dw_publish", "sector", "dry_run = TRUE")
 })
 
@@ -93,6 +95,22 @@ test_that("the count is of the arguments without a name, which are not evaluated
   e <- tryCatch(dw_merge(df, df, "id", stop("evaluated"), stop("evaluated"), suffix = c("_l", "_r")),
                 error = identity)
   expect_match(conditionMessage(e), "2 argument(s) after `by` have no name", fixed = TRUE)
+})
+
+test_that("dw_log_compare() stops at a name it does not know, since it passes nothing on", {
+  df <- data.frame(id = "a", v = 1)
+  e <- tryCatch(dw_log_compare(df, df, "id", numeric = "v", tolerance = stop("evaluated")), error = identity)
+  expect_s3_class(e, "error")
+  expect_envelope(e, function_name = "dw_log_compare")
+  expect_match(conditionMessage(e), "Unknown argument(s): `numeric`, `tolerance`", fixed = TRUE)
+  expect_match(conditionMessage(e), "`numeric_value_cols`", fixed = TRUE)
+})
+
+test_that("a shared column gets _x and _y unless `suffix` says otherwise", {
+  skip_if_not_installed("dplyr")
+  a <- data.frame(id = "a", v = 1)
+  b <- data.frame(id = "a", v = 3)
+  expect_named(dw_merge(a, b, "id", how = "1:1", verbose = FALSE), c("id", "v_x", "v_y"))
 })
 
 test_that("named arguments still reach dplyr's join", {

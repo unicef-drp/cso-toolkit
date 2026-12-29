@@ -52,7 +52,7 @@ import pandas as pd
 from . import _state
 from ._deprecation import args_renamed, reviewer_no_overwrite
 from .dw_io import dw_save, dw_use
-from .dw_project import _current_user, _str1, dw_collaboration
+from .dw_project import _current_user, _now_iso, _str1, dw_collaboration
 from .dw_warnings import _warn
 
 _log = logging.getLogger(__name__)
@@ -404,9 +404,7 @@ def dw_api_fetch(
     api_metadata = {
         "api": api,
         "fetch_key": fetch_key,
-        "fetched_at": _dt.datetime.now(_dt.timezone.utc).strftime(
-            "%Y-%m-%dT%H:%M:%S%z"
-        ),
+        "fetched_at": _now_iso(),
         "elapsed_secs": round(elapsed, 3),
         "refresh_flag": bool(overwrite),
         # Redact known sensitive keys so credentials passed via kwargs
@@ -419,7 +417,7 @@ def dw_api_fetch(
         api_metadata.update(_caller_metadata(metadata))
 
     dw_save(result, path=cache_path, metadata=api_metadata,
-            overwrite=replacing, takeover=takeover)
+            overwrite=replacing, force=replacing, takeover=takeover)
     if not overwrite:
         _warn("FETCH_NEW", "dw_api_fetch",
               f"{api}/{fetch_key} had no frozen copy, so the API was called and the answer frozen.",

@@ -163,7 +163,7 @@ global dw_mode "producer"
 * dw_save: the same data as CSV, replacing an earlier run's file
 use "$teamsWrkData/ws/dw_ws_water.dta", clear
 dw_save, filename(dw_ws_water.csv) path("$teamsWrkData/ws") idvars(REF_AREA INDICATOR TIME_PERIOD) overwrite
-dw_save, filename(dw_ws_water.csv) path("$teamsWrkData/ws") idvars(REF_AREA INDICATOR TIME_PERIOD) overwrite
+dw_save, filename(dw_ws_water.csv) path("$teamsWrkData/ws") idvars(REF_AREA INDICATOR TIME_PERIOD) overwrite force
 assert "`r(format)'" == "csv"
 
 * DOC-12. dw_verbosity: each switch sets r(verbose) and r(debug)
@@ -370,7 +370,7 @@ dw_provenance_read "$teamsWrkData/ed/dw_ed_edu.csv", saving("`c(tmpdir)'/previou
 local out "$teamsWrkData/ed/dw_ed_edu.csv"
 dw_provenance_read "`out'", saving("`c(tmpdir)'/previous") replace
 * ... the pipeline runs and saves `out' again with dw_save, inputs() ...
-dw_save, filename(dw_ed_edu.csv) path("$teamsWrkData/ed") idvars(REF_AREA INDICATOR) inputs(a.csv aaa2) overwrite
+dw_save, filename(dw_ed_edu.csv) path("$teamsWrkData/ed") idvars(REF_AREA INDICATOR) inputs(a.csv aaa2) overwrite force
 dw_provenance_diff, previous("`c(tmpdir)'/previous") current("`out'")
 if "`r(status)'" == "inputs_changed" display "changed: `r(inputs_changed)'"
 assert "`r(status)'" == "inputs_changed" & "`r(inputs_changed)'" == "a.csv"

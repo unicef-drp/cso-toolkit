@@ -7,7 +7,6 @@ is ``conformance/warning_codes.json``; R and Stata have the same table as
 """
 from __future__ import annotations
 
-import datetime as _dt
 import json
 import os
 import sys
@@ -18,7 +17,7 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from . import _state
-from .dw_project import _current_user, _sha256_file, _str1
+from .dw_project import _current_user, _now_iso, _sha256_file, _str1
 
 __all__ = ["DwWarning", "dw_warnings"]
 
@@ -86,7 +85,7 @@ def _warn(code: str, fn: str, message: str, why: str, fix: str,
     rec: Dict[str, Optional[str]] = dict.fromkeys(_FIELDS)
     rec.update(code=code, level=reviewer if mode == "reviewer" else producer, function=fn, mode=mode,
                user=_current_user(), language="Python", toolkit_version=_TOOLKIT_VERSION,
-               at=_dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+               at=_now_iso(),
                message=message, why=why, fix=fix)
     if path is not None:
         rec.update(_warn_file(str(path)))

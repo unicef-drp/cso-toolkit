@@ -8,6 +8,7 @@ dw_log_compare(
   current,
   reference,
   by,
+  ...,
   numeric_value_cols = NULL,
   value_cols = NULL,
   tol = 1e-05,
@@ -33,6 +34,10 @@ frame.}
 a data frame.}
 
 \item{by}{Character. The columns that identify a row in both files.}
+
+\item{...}{Nothing is passed on. An argument after \code{by} is read only when
+it is named in full; one with no name, or with a name the function does
+not have, stops.}
 
 \item{numeric_value_cols}{Character or \code{NULL}. The value columns to compare
 as numbers, within \code{tol}. List every numeric value column: the others are

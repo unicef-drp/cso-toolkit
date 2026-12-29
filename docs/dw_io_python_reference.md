@@ -113,7 +113,7 @@ Every `dw_save` emits `<path>.provenance.json`, unless
 {
   "path": "...",
   "format": "csv",
-  "written_at": "2026-05-25T14:23:11+0000",
+  "written_at": "2026-05-25T14:23:11Z",
   "user": "jdoe",
   "dw_mode": "producer",
   "written_with": {"language": "Python", "version": "3.14.0", "toolkit": "0.21.0"},
@@ -138,7 +138,7 @@ In a multi-producer project (`cso_project.yml` sets
   "collaboration": "multi-producer",
   "previous_sha256": "...",
   "previous_user": "...",
-  "previous_written_at": "2026-05-24T09:10:11+0000",
+  "previous_written_at": "2026-05-24T09:10:11Z",
   "git_branch": "...",
   "git_commit": "...",
   "takeover": {"user": "...", "at": "...", "overrode": ["out_of_band"]}

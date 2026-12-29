@@ -215,7 +215,7 @@ To the sidecar's standard fields, `dw_api_fetch` adds a `metadata` block that re
 "metadata": {
   "api": "sdmx_codelist",
   "fetch_key": "sdmx_codelist_UNICEF_CL_RESIDENCE_1_0",
-  "fetched_at": "2026-05-25T14:23:11+0000",
+  "fetched_at": "2026-05-25T14:23:11Z",
   "elapsed_secs": 0.412,
   "refresh_flag": false,
   "fetch_args": {"agency": "UNICEF", "codelist": "CL_RESIDENCE", "version": "1.0"}
@@ -305,7 +305,7 @@ The toolkit's other warnings have no code yet.
 ```r
 dw_api_inventory()
 #   api fetch_key                   ext size_bytes mtime               fetched_at
-# 1 wb  wb_learning_poverty_primary csv 142136     2026-05-23 16:42:31 2026-05-23T16:42:31+0000
+# 1 wb  wb_learning_poverty_primary csv 142136     2026-05-23 16:42:31 2026-05-23T16:42:31Z
 ```
 
 #### Python {.unnumbered .unlisted}

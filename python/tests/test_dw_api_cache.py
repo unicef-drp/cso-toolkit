@@ -200,7 +200,7 @@ def test_previous_fetch_is_reserved_and_no_clash_means_no_warning(producer, monk
         _fetch("csv", fetch_key="k2", url="x.csv", metadata={"note": "kept", "source": "test"})
     meta = _meta(producer / "_apis" / "csv" / "k2.csv")
     assert meta["note"] == "kept" and meta["source"] == "test"
-    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+0000", meta["fetched_at"])
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", meta["fetched_at"])
 
 
 # #320: an entry without a name (a list, or an empty key) has no key to

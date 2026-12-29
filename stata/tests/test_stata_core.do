@@ -110,7 +110,7 @@ capture dw_isid key
 assert _rc == 459
 
 * TRANS-01. dw_merge: m:m pairs every match in the left order; a CSV using; a
-*    shared variable keeps the left value; no _merge; a type clash stops
+*    shared variable comes back as _x and _y (#614); no _merge; a type clash stops
 clear
 quietly set obs 3
 quietly gen str1 k = cond(_n == 2, "b", "a")
@@ -130,13 +130,27 @@ assert _N == 5
 assert v[1] == 1 & w[1] == 10 & v[2] == 1 & w[2] == 20
 assert v[3] == 2 & missing(w[3])
 assert v[4] == 3 & w[4] == 10 & v[5] == 3 & w[5] == 20
-assert shared == 100
+assert shared_x == 100
+assert shared_y == cond(_n == 3, ., -1)
+capture confirm variable shared
+assert _rc != 0
 capture confirm variable _merge
 assert _rc != 0
 assert "`r(warnings)'" == ""
 use `left', clear
 dw_merge 1:1 k using "`d'/right.dta"
 assert "`r(warnings)'" == "left right"
+* A name that _x cannot make: it stops, and the data stay as they were.
+use `left', clear
+quietly gen shared_x = 1
+capture dw_merge m:m k using "`d'/right.dta"
+assert _rc == 110
+assert _N == 3 & shared == 100
+use `left', clear
+quietly rename shared a_name_of_thirty_two_characters_
+quietly save "`d'/long.dta", replace
+capture dw_merge m:m k using "`d'/long.dta"
+assert _rc == 110
 use "`d'/right.dta", clear
 quietly drop shared
 dw_save, filename(right.csv) path("`d'") idvars(k w) nosidecar
@@ -189,7 +203,7 @@ assert _rc == 602
 use "`d'/ow.dta", clear
 assert id == 1
 quietly replace id = 2
-dw_save, filename(ow) path("`d'") idvars(id) nosidecar overwrite
+dw_save, filename(ow) path("`d'") idvars(id) nosidecar overwrite force
 assert r(overwrite) == 1
 global dw_mode "reviewer"
 global teamsWrkData "`d'"

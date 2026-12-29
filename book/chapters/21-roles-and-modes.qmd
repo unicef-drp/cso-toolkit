@@ -269,7 +269,7 @@ The API cache follows the same rule. An existing cache is read, never replaced, 
 Both guards read the existing output's sidecar, so they are only as good as it is. Each case below switches off one check or both; when every check that could have fired is off, `dw_save()` writes without a word.
 
 - **There is no usable sidecar** (both checks off). An existing output without a sidecar, or with one that is not valid JSON, has nothing to be checked against; a reviewer session skips the checks too. This is the usual state of an output that has only ever been written without a sidecar: R's `.RData` / `.rda` outputs, which never get one, and writes with `provenance = FALSE` (Stata: `nosidecar`). Those options only stop the *new* sidecar being written; the checks still run against an existing one.
-- **A field is missing or unreadable** (one check off). Without `sha256` the out-of-band check is skipped; without `user`, or with a `written_at` that does not parse as `YYYY-MM-DDTHH:MM:SS+0000`, the concurrent-write check is skipped.
+- **A field is missing or unreadable** (one check off). Without `sha256` the out-of-band check is skipped; without `user`, or with a `written_at` that does not parse as `YYYY-MM-DDTHH:MM:SSZ` (or `+0000`, as records had it before v0.21.0), the concurrent-write check is skipped.
 - **The other producer has your recorded name** (concurrent-write check off). The guards tell producers apart by the name in the sidecar: `dw_user_id` when it is set, else the login ([The name that is recorded](profiles-and-modes.qmd#sec-recorded-name)). The same person on two machines, or two people with one name, count as one producer, so their concurrent writes are not caught; an out-of-band change still stops the write.
 - **The clocks disagree** (concurrent-write check off). `written_at` comes from the writer's clock and the session start from yours. A writer whose clock runs behind can produce a `written_at` earlier than your session start, and the concurrent-write check misses it.
 - **The copy is a mirror** (both checks off for it). Only the file at `path` and its sidecar are checked, not the Teams and Z: mirror copies that a producer write fans out to.
@@ -303,23 +303,23 @@ dw_save(df, path = "outputs/table2.csv", overwrite = TRUE, force = TRUE,
 dw_collaboration()
 # 'multi-producer'
 
-dw_save(df, path="outputs/table2.csv", overwrite=True)
+dw_save(df, path="outputs/table2.csv", overwrite=True, force=True)
 # PermissionError: [cso_toolkit.dw_save] Multi-producer project: refusing to
 #   replace outputs/table2.csv.
 #   Why (out-of-band change): ...
 #   Fix: ... pass `takeover=True`; the takeover is recorded in the new sidecar.
 
-dw_save(df, path="outputs/table2.csv", overwrite=True, takeover=True)
+dw_save(df, path="outputs/table2.csv", overwrite=True, force=True, takeover=True)
 ```
 
 #### Stata {.unnumbered .unlisted}
 ```stata
 * The same guards (the OS hasher and git through -shell-, #334):
 dw_collaboration                       // $dw_collaboration_model, once per session
-dw_save, filename(table2) path("outputs") idvars(iso3 year) overwrite
+dw_save, filename(table2) path("outputs") idvars(iso3 year) overwrite force
 * [cso_toolkit.dw_save] Multi-producer project: refusing to replace ...
 *   Fix: ... pass -takeover-; the takeover is recorded in the new sidecar.
-dw_save, filename(table2) path("outputs") idvars(iso3 year) overwrite takeover
+dw_save, filename(table2) path("outputs") idvars(iso3 year) overwrite force takeover
 * Where -shell- cannot run, a multi-producer write stops unless -takeover-.
 ```
 :::

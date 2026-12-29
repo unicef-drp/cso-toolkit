@@ -118,7 +118,7 @@ _report_lines "`d'/none.md"
 local md `"`r(md)'"'
 _has_line `"`md'"' "No column differs."
 _has_line `"`md'"' "No row of the units differs (6 units)."
-_has_line `"`md'"' "- Columns compared as numbers, with a tolerance of 0.00000001: BTOBS_VALUEBT"
+_has_line `"`md'"' "- Columns compared as numbers, with a tolerance of 0.00001: BTOBS_VALUEBT"
 assert strpos(`"`md'"', "## Size of the changes") == 0
 
 * META-04. maxlines() cuts a table and says so

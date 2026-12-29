@@ -91,6 +91,31 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   - R's `fread()` still reads `NaN` and Excel's error values, such as
     `#N/A`, as a missing number when the rest of the column is numbers;
     Python and Stata read that column as text.
+- **Four rules that differed between the languages are now one** (#614):
+  - **Replacing a producer's deposit needs `force`** (Python and Stata; R
+    already asked). In producer mode `overwrite` alone asks at the prompt,
+    and in a script it stops: Python raises `FileExistsError`, Stata error
+    602. A reviewer's sandbox files are not affected.
+    **Migration:** in producer scripts that re-deposit, write
+    `overwrite=True, force=True` (Stata: `overwrite force`).
+  - **`dw_merge()` names a shared column `_x` and `_y`** (R and Stata;
+    Python already did). A column in both inputs that is not a key came
+    back as `.x` and `.y` in R, and in Stata only the value in memory was
+    kept. **Migration:** use the new names; in R, `suffix = c(".x", ".y")`
+    keeps the old ones; in Stata, drop the variable from the using file to
+    keep only the value in memory. Stata stops with error 110 when `_x` or
+    `_y` gives a name that is taken or longer than 32 characters.
+  - **Stata's `dw_compare` and `dw_profile_diff` have the tolerance `1e-5`
+    by default**, as R and Python; it was `1e-8`, so a run may now report
+    fewer changed cells. Pass `tol(1e-8)` for the old one.
+  - **Every time in a record ends in `Z`** (R, Python and Stata), for
+    example `2026-12-29T05:00:00Z`: `written_at`, `fetched_at`, `built_at`,
+    a takeover's `at` and the `mtime` of a staged file, which was in local
+    time. Most ended in `+0000`. Older records are read as before; a script
+    of your own that looks for `+0000` needs changing.
+- **In R's `dw_log_compare()`, name every argument after `by`** (#614), as
+  in the functions above. An argument with no name, or with a name the
+  function does not have, now stops.
 
 ### Added
 

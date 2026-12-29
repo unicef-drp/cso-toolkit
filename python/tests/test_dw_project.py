@@ -72,7 +72,7 @@ def test_no_project_file_means_single_producer(tmp_path):
     (tmp_path / ".git").mkdir()
     assert m.dw_collaboration(root=tmp_path) == "single-producer"
     assert _state.dw_project_file is None
-    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+0000", _state.dw_session_start)
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", _state.dw_session_start)
 
 
 def test_walk_up_and_cache(tmp_path):
@@ -116,9 +116,9 @@ def test_single_producer_sidecar_key_set_unchanged(tmp_path, monkeypatch):
     save_as(monkeypatch, "jp", pd.DataFrame({"a": [1, 2]}), out, metadata={"title": "t"})
     save_as(monkeypatch, "karen", pd.DataFrame({"a": [3, 4]}), out, metadata={"title": "t"})
     assert list(sidecar(out)) == SINGLE_KEYS
-    # The concurrent-write guard parses written_at: ISO 8601, UTC, "+0000"
+    # The concurrent-write guard parses written_at: ISO 8601, UTC, ending in Z
     # (QA audit io-core gap 20; R and Stata check the same pattern).
-    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+0000", sidecar(out)["written_at"])
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", sidecar(out)["written_at"])
 
 
 # --- dw_save: multi-producer guards -----------------------------------------
@@ -206,7 +206,7 @@ def test_takeover_overrides_and_is_recorded(tmp_path, monkeypatch, caplog):
     assert "takeover: replacing x.csv despite out_of_band + concurrent" in caplog.text
     prov = sidecar(out)
     assert prov["takeover"]["user"] == "jp"
-    assert prov["takeover"]["at"].endswith("+0000")
+    assert prov["takeover"]["at"].endswith("Z")
     assert prov["takeover"]["overrode"] == ["out_of_band", "concurrent"]
     assert prov["previous_sha256"] == changed
     assert prov["previous_user"] == "karen"

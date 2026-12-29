@@ -13,6 +13,7 @@
 | `collab_project_file` | json | dw_set_collaboration writes the same cso_project.yml (LF) and baselines existing sidecars once; dw_collaboration finds it from a subfolder, stops at the repository root, and both stop with the envelope on bad input or in reviewer mode | checked | checked | checked |
 | `compare_bad_keys` | json | dw_compare refuses, with the envelope, a by column missing from a side and keys that repeat on either side | checked | checked | checked |
 | `compare_counts` | json | dw_compare counts added, removed and changed rows the same way (tolerance 1e-6) | checked | checked | checked |
+| `compare_default_tolerance` | json | dw_compare without a tolerance uses 1e-5 | checked | checked | checked |
 | `compare_diagnose` | json | dw_compare(diagnose = TRUE) profiles the mismatch the same way | checked | checked | checked |
 | `compare_float_text` | json | dw_compare matches a float column with an integer column of the same values, as a key and as a value, and writes floats with 15 significant digits | checked | checked | gap |
 | `compare_fold_spaces` | json | dw_compare trims every Unicode space and folds only "", "NA", "N/A", "NULL" and "." | checked | checked | checked |
@@ -36,6 +37,7 @@
 | `markdown_report` | json | dw_generate_markdown_report and dw_process_all_csv_files write the same report: the preamble counts, the variable table and the summaries with their statistics, one report per CSV, and the envelope for a missing file | checked | checked | checked |
 | `markdown_report_noise` | json | dw_generate_markdown_report prints floating-point noise as zero and reads text in the value column as missing, the same in both languages | checked | checked | checked |
 | `merge_cardinality` | json | dw_merge left-joins in left order, reads `using` from a path, warns on each side whose duplicates contradict `how`, and refuses an unknown `how` | checked | checked | checked |
+| `merge_shared_column` | json | dw_merge keeps both copies of a column that is in both sides and not a key, as _x and _y | checked | checked | checked |
 | `mkdir_nested` | json | dw_mkdir creates every missing folder of a nested path, accepts backslashes, runs again without error, and refuses a missing parent with the envelope, creating nothing | checked | checked | checked |
 | `nestweight_redistribute` | values | dw_nestweight moves each stratum's weight onto its observed rows (given weights, unit weights, an `only` mask); NA strata, NA weights and all-missing strata get 0 | checked | checked | checked |
 | `pop_from_cache` | values | dw_pop reads the cached World Bank population, drops rows missing a country code, a year or a number, and returns each country's latest year, or the years and countries asked for | checked | checked | checked |
@@ -61,6 +63,7 @@
 | `save_isid_missing_key` | json | dw_save writes data with one missing key, and refuses two rows with the same missing key, writing nothing | checked | checked | checked |
 | `save_line_endings` | json | dw_save writes CSV, TSV and gzipped CSV with LF line endings, and R and Python write the same bytes | checked | checked | checked |
 | `save_overwrite_default` | json | dw_save's overwrite default: a reviewer's re-save replaces a sandbox file; an explicit overwrite = FALSE, a reviewer's canonical target and a session without dw_mode refuse, with the envelope (step 4, decision 1) | checked | checked | checked |
+| `save_replace_producer` | json | A producer's deposit is replaced in a script only with overwrite and force; a reviewer's sandbox file is replaced without them | checked | checked | checked |
 | `script_rules` | json | dw_test_scripts flags the same lines of equivalent R and Python scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged, ignored files and folders are skipped, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit | checked | checked | checked |
 | `sector_scripts` | json | dw_create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit's input and output folders, a header naming the sector, code that parses, and the envelope when the script exists | checked | checked | checked |
 | `stage_canonical_target` | json | dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226) | checked | checked | checked |
@@ -84,7 +87,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-81 cases: 232 language checks, 11 gaps, 0 divergences. A certificate records each check as a pass.
+84 cases: 241 language checks, 11 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

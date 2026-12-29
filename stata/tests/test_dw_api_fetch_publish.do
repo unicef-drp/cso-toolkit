@@ -120,7 +120,7 @@ assert "`r(status)'" == "fetched" & r(N) == 2 & `"`r(path)'"' == "`d'/sandbox/_a
 confirm file "`d'/sandbox/_apis/csv/rates.csv"
 quietly _dw_json using "`d'/sandbox/_apis/csv/rates.csv.provenance.json", keys(metadata.api metadata.fetch_key metadata.fetched_at metadata.refresh_flag metadata.fetch_args)
 assert "`r(v1)'" == "csv" & "`r(v2)'" == "rates" & "`r(v4)'" == "false"
-assert ustrregexm("`r(v3)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0000$")
+assert ustrregexm("`r(v3)'", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
 assert `"`r(v5)'"' == "url=`d'/src/rates.csv"
 * A second call is a cache hit; overwrite fetches again and replaces it.
 dw_api_fetch csv, fetchkey(rates) url("`d'/src/rates.csv")

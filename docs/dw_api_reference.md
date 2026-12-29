@@ -107,7 +107,7 @@ audit cache freshness:
 ```r
 dw_api_inventory("wb")
 #   api  fetch_key                     ext  size_bytes  mtime               fetched_at
-# 1 wb   wb_learning_poverty_primary   csv  142136      2026-05-23 16:42    2026-05-23T16:42:31+0000
+# 1 wb   wb_learning_poverty_primary   csv  142136      2026-05-23 16:42    2026-05-23T16:42:31Z
 ```
 
 ## Migration checklist for a sector script

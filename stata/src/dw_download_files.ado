@@ -115,7 +115,7 @@ program define   dw_download_files, rclass
     if "`mode'" == "" local mode "local"
     _dw_current_user me, session
     quietly _dw_utc
-    local started = subinstr("`r(now)'", "+0000", "Z", 1)
+    local started "`r(now)'"
     if "`started'" == "" local started = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%tcCCYY-NN-DD!THH:MM:SS")
     mata: _dwdf_folder()
     if `"`run_dir'"' == "" & `verbose' noi di as txt "{pstd}[cso_toolkit.`fn'] No manifest of this download is written: the project profile does not set the global dw_records_dir.{p_end}"
@@ -150,7 +150,7 @@ program define   dw_download_files, rclass
     local record ""
     if `"`run_dir'"' != "" {
         quietly _dw_utc
-        local finished = subinstr("`r(now)'", "+0000", "Z", 1)
+        local finished "`r(now)'"
         if "`finished'" == "" local finished = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%tcCCYY-NN-DD!THH:MM:SS")
         capture quietly dw_toolkit_version
         local toolkit "`r(version)'"

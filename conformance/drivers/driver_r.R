@@ -295,7 +295,7 @@ cases <- list(
 			idempotent = r$idempotent, payload_names = I(names(b)),
 			path_echoed = identical(b$path, p), indicator = b$indicator, vintage = b$vintage,
 			sector = b$sector, endpoint = b$endpoint, sha256 = b$sha256, bytes = b$bytes,
-			built_at_utc = grepl("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+0000$", b$built_at),
+			built_at_utc = grepl("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$", b$built_at),
 			toolkit_is_version = identical(b$toolkit, dw_toolkit_version()),
 			refusals = checks), id)
 	},
@@ -1811,6 +1811,7 @@ cases <- list(
 			plain()
 		})
 		sha <- function(f) digest::digest(file = f, algo = "sha256")
+		sc_now <- function(f) jsonlite::fromJSON(f)$mtime
 		sbp <- file.path(sb, rel); scp <- paste0(sbp, ".staged.json")
 		out <- dw_stage(file.path(teams, rel))           # canonical input -> sandbox
 		sc <- jsonlite::fromJSON(scp)
@@ -1825,10 +1826,19 @@ cases <- list(
 		restored <- sha(sbp) == sha(file.path(teams, rel))
 		Sys.sleep(1.1)
 		put(teams, c("id,value", "AFG,9")); put(z, c("id,value", "AFG,9"))
-		w <- NULL
-		withCallingHandlers(dw_stage(sbp), warning = function(x) {
-			w <<- conditionMessage(x); invokeRestart("muffleWarning")
-		})
+		warned <- function() {
+			w <- NULL
+			withCallingHandlers(dw_stage(sbp), warning = function(x) {
+				w <<- conditionMessage(x); invokeRestart("muffleWarning")
+			})
+			w
+		}
+		w <- warned()
+		# A sidecar from before v0.21.0, with the altered source's own time.
+		old <- readLines(scp)
+		now <- format(file.mtime(file.path(z, rel)), "%Y-%m-%dT%H:%M:%S+0000", tz = "UTC")
+		writeLines(sub(sc_now(scp), now, old, fixed = TRUE), scp)
+		w_old <- warned()
 		rel2 <- file.path("nt", "other.csv")
 		put(teams, c("id", "A"), rel2); put(z, c("id", "B"), rel2)
 		e_mirror <- tryCatch({dw_stage(file.path(sb, rel2)); NULL}, error = identity)
@@ -1836,10 +1846,11 @@ cases <- list(
 			returns_sandbox = .normalize_for_comparison(out) == .normalize_for_comparison(sbp),
 			sidecar_keys = sort(names(sc)), sidecar_type = sc$type, source_root = sc$source_root,
 			sidecar_sha_matches = sc_sha_ok,
-			mtime_format_ok = grepl("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d[+-]\\d{4}$", sc$mtime),
+			mtime_format_ok = grepl("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$", sc$mtime),
 			second_call_copied = second_copied,
 			drift_stops = !is.null(e_drift) && grepl("SANDBOX DRIFT", conditionMessage(e_drift)),
 			overwrite_restores = restored,
+			old_mtime_accepted = is.null(w_old),
 			upstream_warns = !is.null(w) && grepl("UPSTREAM CHANGED", w),
 			upstream_recopied = sha(sbp) == sha(file.path(teams, rel)),
 			mirrors_disagree_stops = !is.null(e_mirror) &&
@@ -2035,6 +2046,41 @@ cases <- list(
 		              changed = r$summary$changed, changed_keys = I(sort(r$changed$k))), id)
 	},
 
+	compare_default_tolerance = function(id) {
+		plain()
+		ref <- data.frame(k = c("a", "b", "c"), v = c(1, 1, 1))
+		cur <- data.frame(k = c("a", "b", "c"), v = c(1, 1.000005, 1.00002))
+		r <- dw_compare(cur, ref, by = "k", numeric_value_cols = "v", verbose = FALSE)
+		out_json(list(changed = r$summary$changed, changed_keys = I(sort(r$changed$k))), id)
+	},
+
+	save_replace_producer = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(d, recursive = TRUE)
+		set_state(dw_mode = "producer", teamsFolder = d, teamsFolderCanonical = d)
+		on.exit({set_state(teamsFolder = NULL, teamsFolderCanonical = NULL, teamsWrkData = NULL); plain()})
+		p <- file.path(d, "x.csv")
+		put <- function(a, ...) tryCatch({dw_save(data.frame(a = a), path = p, verbose = FALSE, ...); NULL}, error = identity)
+		at <- function() as.data.frame(utils::read.csv(p))$a
+		put(1)
+		e <- put(2, overwrite = TRUE)
+		kept <- at() == 1
+		force_only <- put(3, overwrite = FALSE, force = TRUE)
+		put(4, overwrite = TRUE, force = TRUE)
+		replaced <- at() == 4
+		plain()
+		put(5, overwrite = TRUE)
+		no_mode <- at() == 5
+		set_state(dw_mode = "reviewer", teamsFolder = d, teamsWrkData = d, teamsFolderCanonical = NULL)
+		put(6)
+		out_json(list(
+			overwrite_alone_stops = !is.null(e), envelope = !is.null(e) && is_envelope(e),
+			names_force = !is.null(e) && grepl("force", conditionMessage(e), fixed = TRUE),
+			file_kept = kept, force_replaces = replaced, force_without_overwrite_stops = !is.null(force_only),
+			no_mode_overwrite_replaces = no_mode, reviewer_replaces = at() == 6), id)
+	},
+
 	compare_ref_unreadable = function(id) {
 		plain()
 		d <- file.path(work, id)
@@ -2105,6 +2151,14 @@ cases <- list(
 			using_path_same = identical(from_path$name, r$name) && identical(from_path$v, r$v),
 			bad_how_refused = !is.null(bad)
 		), id)
+	},
+
+	merge_shared_column = function(id) {
+		plain()
+		x <- data.frame(REF_AREA = c("AAA", "BBB"), v = c(1, 2))
+		y <- data.frame(REF_AREA = c("AAA", "CCC"), v = c(10, 30), name = c("a", "c"))
+		r <- as.data.frame(dw_merge(x, y, by = "REF_AREA", how = "1:1", verbose = FALSE))
+		out_json(list(columns = I(names(r)), v_x = I(r$v_x), v_y = I(r$v_y)), id)
 	},
 
 	aggregate_v1 = function(id) {

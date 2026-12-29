@@ -626,8 +626,7 @@ dw_download_files <- function(files, sector, vintage = NULL, overwrite = charact
 	if (is.null(record)) {
 		.dw_msg(fn, "No manifest of this download is written: the project profile does not set dw_records_dir.", v = v)
 	}
-	utc <- function() format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
-	started <- utc()
+	started <- .dw_now_iso()
 
 	failed <- character(0)
 	done <- list()
@@ -658,7 +657,7 @@ dw_download_files <- function(files, sector, vintage = NULL, overwrite = charact
 			git <- .dw_git_info(file.path(root, ".git"))
 			branch <- .dw_run_global_str("repoBranch"); if (is.na(branch)) branch <- git$branch
 			commit <- .dw_run_global_str("repoCommit"); if (is.na(commit) && !is.na(git$commit)) commit <- substr(git$commit, 1L, 7L)
-			out <- list(format = "dw_download.record/1", run = basename(run_dir), started = started, finished = utc(),
+			out <- list(format = "dw_download.record/1", run = basename(run_dir), started = started, finished = .dw_now_iso(),
 									sector = sector, vintage = if (is.null(vintage)) NA_character_ else vintage,
 									mode = mode, user = user, branch = branch, commit = commit, toolkit = dw_toolkit_version(),
 									files_listed = nrow(files), files_failed = length(failed), files = listed)

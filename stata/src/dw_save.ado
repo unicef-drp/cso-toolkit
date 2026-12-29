@@ -41,12 +41,16 @@
 *!       sets $dw_records_dir, an entry in <dw_records_dir>/<folder>/review.yml
 *!       that names the producer and the reviewer. -noreview- skips the check.
 *!       Returns r(review) and r(review_file)
+*! v1.12: -force-: replacing a producer's deposit needs a yes at the prompt,
+*!       or -force- in a script, as in R and Python (#614). -overwrite- alone
+*!       replaced it before
 
 * dw_save — Stata sibling of the R dw_save() helper.
 *
 * Behaviour:
 *   1. Validate that the target directory exists.
-*   2. Refuse to replace an existing file unless overwrite applies (below).
+*   2. Refuse to replace an existing file unless overwrite applies (below);
+*      a producer's deposit also needs a yes at the prompt, or -force-.
 *   3. Enforce row uniqueness on `idvars()` via `dw_isid`, as R and Python
 *      do: one missing key is accepted, two are duplicates (#512).
 *   4. `compress` the dataset (.dta only).
@@ -124,6 +128,7 @@ program define   dw_save, rclass
           NOSidecar                          ///
           TAKEover                           ///
           OVERwrite                          ///
+          FORCE                              ///
           noREView ]
     local ow_yes = ("`overwrite'" == "overwrite")
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
@@ -372,6 +377,31 @@ program define   dw_save, rclass
         }
         else if `"`dwc_note'"' != "" {
             noi di as txt `"{pstd}dw_save: note: `dwc_note'{p_end}"'
+        }
+    }
+
+    * 4c. Replacing a producer's deposit needs a yes at the prompt, or -force-
+    * (R's rule, in the three languages since v0.21.0; #614). Batch Stata, and
+    * Stata run by another program, cannot be asked, so they stop.
+    capture confirm file `"`fullpath'"'
+    if !_rc & "$dw_mode" == "producer" & "`force'" == "" {
+        if c(mode) != "batch" & "`c(console)'" == "" {
+            noi di as text `"{phang}[cso_toolkit.dw_save] About to OVERWRITE an existing deposit: `fullpath'{p_end}"'
+            global DW_SAVE_ANSWER ""
+            noi di as text "    Overwrite? [y/N]: " _request(DW_SAVE_ANSWER)
+            local answer = lower(strtrim(`"$DW_SAVE_ANSWER"'))
+            global DW_SAVE_ANSWER ""
+            if !inlist(`"`answer'"', "y", "yes") {
+                noi di as error "{phang}[cso_toolkit.dw_save] Overwrite declined at the prompt; nothing written.{p_end}"
+                noi di as error "{phang}  Fix: run it again and answer y to overwrite, or write to a different filename() or path().{p_end}"
+                error 602
+            }
+        }
+        else {
+            noi di as error `"{phang}[cso_toolkit.dw_save] Refusing to overwrite an existing producer deposit non-interactively: `fullpath'.{p_end}"'
+            noi di as error "{phang}  Why: -overwrite- alone replaces a deposit only after a yes at the prompt.{p_end}"
+            noi di as error "{phang}  Fix: pass -force- to replace it on purpose in a script, or run it in an interactive session.{p_end}"
+            error 602
         }
     }
 

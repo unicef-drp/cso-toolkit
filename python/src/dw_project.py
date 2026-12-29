@@ -48,24 +48,34 @@ _log = logging.getLogger(__name__)
 _COLLAB_MODELS = ("single-producer", "multi-producer")
 _PROJECT_FILE = "cso_project.yml"
 _PROJECT_SCHEMA = "cso_project/1"
-_TS_FORMAT = "%Y-%m-%dT%H:%M:%S%z"
+# A time as every record writes it since v0.21.0 (#614).
+_TS_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
 
 # ---------------------------------------------------------------------------
 # Small helpers
 # ---------------------------------------------------------------------------
 
+def _iso(t: _dt.datetime) -> str:
+    """A time with its zone, as a record writes it: ``YYYY-MM-DDTHH:MM:SSZ``."""
+    return t.astimezone(_dt.timezone.utc).strftime(_TS_FORMAT)
+
+
 def _now_iso() -> str:
-    """Current UTC time in the sidecar ``written_at`` format."""
-    return _dt.datetime.now(_dt.timezone.utc).strftime(_TS_FORMAT)
+    """The current time as a record writes it."""
+    return _iso(_dt.datetime.now(_dt.timezone.utc))
 
 
 def _parse_iso(value: Any) -> Optional[_dt.datetime]:
-    """Parse a sidecar timestamp (``YYYY-MM-DDTHH:MM:SS+0000``); None if not."""
+    """Parse a record's time; None when it does not parse.
+
+    ``YYYY-MM-DDTHH:MM:SS`` followed by ``Z``, or by the offset records had
+    before v0.21.0 (``+0000``, or a local one).
+    """
     if not isinstance(value, str) or not value:
         return None
     try:
-        return _dt.datetime.strptime(value, _TS_FORMAT)
+        return _dt.datetime.strptime(value, "%Y-%m-%dT%H:%M:%S%z")
     except ValueError:
         return None
 

@@ -239,7 +239,7 @@ dw_publish <- function(path,
 		endpoint   = endpoint,
 		sha256     = .dw_publish_sha256_or_na(path),
 		bytes      = .dw_publish_bytes_or_na(path),
-		built_at   = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z", tz = "UTC"),
+		built_at   = .dw_now_iso(),
 		built_by   = .dw_publish_user_or_na(),
 		toolkit    = dw_toolkit_version()
 	)
