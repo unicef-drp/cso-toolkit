@@ -1268,6 +1268,14 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 </tr>
 <tr class="even">
+<td><code>save_places</code></td>
+<td>json</td>
+<td>A producer’s dw_save writes the file and its record in the working folder, in the deposit and on Z:, asks about a copy in any of them, and nobody else’s save leaves the working folder</td>
+<td>checked</td>
+<td>checked</td>
+<td>checked</td>
+</tr>
+<tr class="odd">
 <td><code>save_replace_producer</code></td>
 <td>json</td>
 <td>A producer’s deposit is replaced in a script only with overwrite and force; a reviewer’s sandbox file is replaced without them</td>
@@ -1275,7 +1283,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>script_rules</code></td>
 <td>json</td>
 <td>dw_test_scripts flags the same lines of equivalent R, Python and Stata scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged (a cso-allow inside a string does not count), hidden, ignored files and folders are skipped, a script that sets the mode is flagged but a profile is not, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit and are counted in its message</td>
@@ -1283,7 +1291,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>sector_scripts</code></td>
 <td>json</td>
 <td>dw_create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit’s input and output folders, a header naming the sector, code that parses, and the envelope when the script exists</td>
@@ -1291,7 +1299,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>shared_places</code></td>
 <td>json</td>
 <td>A file’s place in the deposit and on Z: is the same path below another root: whole folder names must match, a parenthesis or a plus in a folder name means nothing special, and a record that differs only by the mark of a copy to Z: is the same record</td>
@@ -1299,7 +1307,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>stage_canonical_target</code></td>
 <td>json</td>
 <td>dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226)</td>
@@ -1307,7 +1315,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>stage_lifecycle</code></td>
 <td>json</td>
 <td>dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement</td>
@@ -1315,7 +1323,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>stop_codes</code></td>
 <td>json</td>
 <td>An error that a script can act on carries the same code, and stays the error it was</td>
@@ -1323,7 +1331,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>time_window_by</code></td>
 <td>values</td>
 <td>dw_apply_time_window with by keeps the latest year of each country and by group: two indicators with different latest years, and a sex breakdown with tied years</td>
@@ -1331,7 +1339,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>time_window_latest</code></td>
 <td>values</td>
 <td>dw_apply_time_window keeps each country’s latest year if it falls in the window (bounds inclusive, first of tied rows), keeps exempt countries, drops excluded ones</td>
@@ -1339,7 +1347,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>time_window_warnings</code></td>
 <td>json</td>
 <td>dw_apply_time_window warns when keeping one row per group is likely to drop another series: a group with more than one INDICATOR, or a kept group with more than one row in its latest year</td>
@@ -1347,7 +1355,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>toolkit_version_stamp</code></td>
 <td>json</td>
 <td>dw_toolkit_version returns its own package’s version (R DESCRIPTION; Python pyproject.toml and <strong>version</strong>), in the release grammar of tools/check_versions.py</td>
@@ -1355,7 +1363,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>unicef_allowlist</code></td>
 <td>json</td>
 <td>dw_default_unicef_allowlist returns the same two patterns, and with them the URL freeze admits only unicef-drp GitHub URLs over https</td>
@@ -1363,7 +1371,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>use_blank_text_cell</code></td>
 <td>json</td>
 <td>dw_use reads a blank cell, an empty quoted field and a cell that is exactly NA in a text column as missing</td>
@@ -1371,7 +1379,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>use_excel_codes</code></td>
 <td>json</td>
 <td>dw_use by default keeps an Excel column with a text cell as text, codes such as 01 included, wherever the text is</td>
@@ -1379,7 +1387,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>use_excel_missing</code></td>
 <td>json</td>
 <td>dw_use reads a blank, NA and whitespace in an .xlsx or .xlsm as missing, and nothing else</td>
@@ -1387,7 +1395,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>use_na_spellings</code></td>
 <td>json</td>
 <td>dw_use reads None, NULL, N/A, nan and the like as text; only a cell that is exactly NA is missing</td>
@@ -1395,7 +1403,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>use_number_spellings</code></td>
 <td>json</td>
 <td>dw_use by default reads NaN, #N/A and the like as missing in a column of numbers only, and says so</td>
@@ -1403,7 +1411,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>use_region_release_url</code></td>
 <td>json</td>
 <td>dw_use refuses the region release file’s URL in every GitHub form, before the allowlist, and names dw_groupings with the commit; other files go on to the allowlist</td>
@@ -1411,7 +1419,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>use_whitespace_cell</code></td>
 <td>json</td>
 <td>dw_use reads a cell of whitespace only as missing, quoted or not, and a number column with one stays numeric</td>
@@ -1419,7 +1427,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>vendor_check_target</code></td>
 <td>json</td>
 <td>cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically</td>
@@ -1427,7 +1435,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>vendor_language_folders</code></td>
 <td>json</td>
 <td>One folder per language: without a manifest in the vendored folder each engine reads its own language folder’s, the flat manifest comes first, and cso_toolkit_check warns when the languages are pinned to different releases</td>
@@ -1435,7 +1443,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>vendor_package_folder</code></td>
 <td>json</td>
 <td>The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way</td>
@@ -1443,7 +1451,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>vendor_update_command</code></td>
 <td>json</td>
 <td>cso_toolkit_update against an offline upstream repository: the same branch, commit message, changed files, vendored bytes, manifest, pull-request body and printed commands, the same dry-run plan, and the same refusals</td>
@@ -1451,7 +1459,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>vendor_update_path</code></td>
 <td>json</td>
 <td>cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals</td>
@@ -1459,7 +1467,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>verbosity_options</code></td>
 <td>json</td>
 <td>dw_verbosity sets the session verbose and debug switches, leaves a setting it is not given unchanged, and returns the effective settings, where debug implies verbose</td>
@@ -1467,7 +1475,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>verify_z_mirror</code></td>
 <td>json</td>
 <td>dw_verify_z reports the same status: matching and differing sizes and sha256, a missing Z: copy, a path outside the Teams deposit, Z: unavailable; an unknown comparison stops</td>
@@ -1475,7 +1483,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>version_compare</code></td>
 <td>json</td>
 <td>Toolkit versions compare numerically (0.10.0 is newer than 0.9.1)</td>
@@ -1483,7 +1491,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <td>checked</td>
 <td>checked</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>warning_codes</code></td>
 <td>json</td>
 <td>Warnings with a code: the level by mode, what is known of the file, the session’s list and the run’s file</td>
@@ -1493,7 +1501,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </tr>
 </tbody>
 </table>
-<p>101 cases: 290 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.</p>
+<p>102 cases: 293 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.</p>
 <p>Gaps:</p>
 <ul>
 <li><code>compare_float_text</code>, Stata: The case builds data frames of two column types in memory; Stata’s dw_compare reads the reference from a file and sets the types itself. (#399)</li>
@@ -1532,9 +1540,9 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 <tbody>
 <tr class="odd">
 <td><code>dw_save</code></td>
-<td><code>collab_out_of_band</code>, <code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
-<td><code>collab_out_of_band</code>, <code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
-<td><code>collab_out_of_band</code>, <code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
+<td><code>collab_out_of_band</code>, <code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_places</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
+<td><code>collab_out_of_band</code>, <code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_places</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
+<td><code>collab_out_of_band</code>, <code>defaults_files</code>, <code>io_edge_values</code>, <code>io_roundtrip_csv</code>, <code>io_roundtrip_dta</code>, <code>io_warning_codes</code>, <code>provenance_sidecar</code>, <code>recorded_identity</code>, <code>review_file</code>, <code>save_isid_duplicate</code>, <code>save_isid_missing_key</code>, <code>save_line_endings</code>, <code>save_overwrite_default</code>, <code>save_places</code>, <code>save_replace_producer</code>, <code>stop_codes</code></td>
 </tr>
 <tr class="even">
 <td><code>dw_use</code></td>
@@ -1894,7 +1902,7 @@ Each driver gets up to 30 minutes. A case that crashes writes <code>&lt;id&gt;.e
 </table>
 <p>Functions with at least one case: R 59 of 59; Python 52 of 52; Stata 56 of 56. A dash means the language does not have the function. A cell with neither a case nor a gap would read <strong>none</strong>; the table is not built while one remains.</p>
 <p>Cases that test an internal helper rather than a public function: <code>file_sha256</code> (the internal file-hash helper behind every sidecar sha256: R .dw_sha256_file(), Python _sha256_file(), Stata _dw_sha256); <code>version_compare</code> (the internal version comparison (.cso_version_behind() / _cso_version_behind()) behind cso_toolkit_check, _diff, _pull and _sync).</p>
-<p>Not counted here: Stata’s own suites in <code>stata/tests/</code>, which the certificate also runs (<code>test_collab_guards</code>, <code>test_config_user_block</code>, <code>test_cso_toolkit_vendoring</code>, <code>test_dw_api_cache</code>, <code>test_dw_api_fetch_publish</code>, <code>test_dw_api_frozen</code>, <code>test_dw_api_kept</code>, <code>test_dw_api_places</code>, <code>test_dw_compare</code>, <code>test_dw_compare_report</code>, <code>test_dw_deposit</code>, <code>test_dw_download</code>, <code>test_dw_map_drive</code>, <code>test_dw_provenance</code>, <code>test_dw_require_no_api</code>, <code>test_dw_review</code>, <code>test_dw_review_reports</code>, <code>test_dw_run</code>, <code>test_dw_save_contract</code>, <code>test_dw_set_collaboration</code>, <code>test_dw_use_guards</code>, <code>test_dw_warnings</code>, <code>test_examples</code>, <code>test_indent_guard</code>, <code>test_native_helpers</code>, <code>test_project_scaffold</code>, <code>test_recorded_identity</code>, <code>test_reviewer_guard</code>, <code>test_shared_places</code>, <code>test_stata_aggregation</code>, <code>test_stata_core</code>, <code>test_use_cases</code>), and each language’s unit tests.</p>
+<p>Not counted here: Stata’s own suites in <code>stata/tests/</code>, which the certificate also runs (<code>test_collab_guards</code>, <code>test_config_user_block</code>, <code>test_cso_toolkit_vendoring</code>, <code>test_dw_api_cache</code>, <code>test_dw_api_fetch_publish</code>, <code>test_dw_api_frozen</code>, <code>test_dw_api_kept</code>, <code>test_dw_api_places</code>, <code>test_dw_compare</code>, <code>test_dw_compare_report</code>, <code>test_dw_deposit</code>, <code>test_dw_download</code>, <code>test_dw_map_drive</code>, <code>test_dw_provenance</code>, <code>test_dw_require_no_api</code>, <code>test_dw_review</code>, <code>test_dw_review_reports</code>, <code>test_dw_run</code>, <code>test_dw_save_contract</code>, <code>test_dw_save_places</code>, <code>test_dw_set_collaboration</code>, <code>test_dw_use_guards</code>, <code>test_dw_warnings</code>, <code>test_examples</code>, <code>test_indent_guard</code>, <code>test_native_helpers</code>, <code>test_project_scaffold</code>, <code>test_recorded_identity</code>, <code>test_reviewer_guard</code>, <code>test_shared_places</code>, <code>test_stata_aggregation</code>, <code>test_stata_core</code>, <code>test_use_cases</code>), and each language’s unit tests.</p>
 </section>
 </section>
 <section id="the-certificate" class="level2" data-number="17.6">
