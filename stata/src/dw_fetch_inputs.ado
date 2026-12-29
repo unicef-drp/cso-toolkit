@@ -79,16 +79,10 @@ program define   dw_fetch_inputs, rclass
     foreach f of local both {
         quietly _dw_files size `"`tdir'/`f'"'
         local ts = r(size)
-        quietly _dw_files size `"`zdir'/`f'"'
-        local zsz = r(size)
-        local same = `ts' == `zsz'
-        if `same' {
-            quietly _dw_sha256 using `"`tdir'/`f'"'
-            local th "`r(sha256)'"
-            quietly _dw_sha256 using `"`zdir'/`f'"'
-            local same = "`th'" == "`r(sha256)'" & "`th'" != ""
-        }
-        if !`same' {
+        quietly _dw_sha256 using `"`tdir'/`f'"'
+        local th "`r(sha256)'"
+        _dw_deposit_compare `"`zdir'/`f'"' `"`tdir'/`f'"' `ts' "`th'"
+        if "`r(status)'" != "match" {
             _dw_warn FILE_DIFFERS, fn(dw_fetch_inputs) rc(459) path(`"`tdir'/`f'"') ///
                 message(`"Teams and Z: hold different versions of '`f''."') ///
                 d1(`"Teams: `tdir'/`f'  Z: `zdir'/`f'"') ///
@@ -135,7 +129,7 @@ program define   dw_fetch_inputs, rclass
                 local dir = cond("`side'" == "teams", `"`tdir'"', `"`zdir'"')
                 if `"`dir'"' == "" local in_`side'`n_in' "no access"
                 else {
-                    _dw_deposit_compare `"`dir'/`f'"' `size' `sha'
+                    _dw_deposit_compare `"`dir'/`f'"' `"`src'"' `size' `sha'
                     local in_`side'`n_in' "`r(status)'"
                 }
             }

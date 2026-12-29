@@ -1715,6 +1715,71 @@ void _cert_review_out(string scalar file, string scalar first, string scalar me,
 }
 end
 
+program define case_shared_places
+    local id shared_places
+    _cert_fresh `id'
+    local w "`r(d)'"
+    local dw "DW (1)+2"
+    foreach s in "`dw'/01/deep" "`dw'/in" "`dw'/01-old" "`dw'-old" z/01/deep z/in z/-old box box-old local {
+        _cert_mkdirs "`w'/`s'"
+    }
+    local nl = char(10)
+    foreach f in "`dw'/01/deep/a b" "z/01/deep/a b" "`dw'/top" z/top "`dw'-old/x" z/-old/x "`dw'/in/a" z/in/a {
+        mata: _cert_put("`w'/`f'.csv", "id,v`nl'AFG,1`nl'")
+    }
+    mata: _cert_put("`w'/z/01/only_z.csv", "id,v`nl'AFG,3`nl'")
+    mata: _cert_put("`w'/box-old/x.csv", "id,v`nl'AFG,5`nl'")
+    mata: _cert_put("`w'/`dw'/01-old/x.csv", "id,v`nl'AFG,9`nl'")
+    capture erase "`w'/local/a.csv"
+    capture erase "`w'/local/a.csv.provenance.json"
+    local rec "`w'/`dw'/in/a.csv.provenance.json"
+    local zrec "`w'/z/in/a.csv.provenance.json"
+    mata: _cert_put(st_local("rec"), subinstr("{'user': 'p', 'rows': 1, 'metadata': {'n': [1, 2]}}", "'", char(34)) + char(10))
+    mata: _cert_put(st_local("zrec"), subinstr("{'user': 'p', 'rows': 1, 'metadata': {'n': [1, 2]}, 'z_copy': {'copied_by': 'r', 'n': [1]}}", "'", char(34)) + char(10))
+    global teamsWrkData "`w'/box"
+    global teamsWrkDataCanonical "`w'/`dw'/01"
+    global teamsFolderCanonical "`w'/`dw'"
+    global dwZDrive "`w'/z"
+    global dw_z_available "1"
+    dw_verify_z "`w'/`dw'/01/deep/a b.csv"
+    local deep "`r(status)'"
+    local zp = substr(`"`r(z_path)'"', -18, 18) == "/z/01/deep/a b.csv"
+    dw_verify_z "`w'/`dw'/top.csv"
+    local top "`r(status)'"
+    dw_verify_z "`w'/`dw'-old/x.csv"
+    local beside "`r(status)'"
+    dw_verify_z "`rec'"
+    local mark "`r(status)'"
+    dw_verify_z "`rec'", compare(sha256)
+    local marksha "`r(status)'"
+    global dw_mode "producer"
+    dw_use, filename("a b.csv") path("`w'/box/deep")
+    local v1 = v[1]
+    global dw_mode "reviewer"
+    dw_use, filename("a b.csv") path("`w'/box/deep")
+    local v2 = v[1]
+    dw_use, filename("only_z.csv") path("`w'/box")
+    local v3 = v[1]
+    dw_use, filename("x.csv") path("`w'/box-old")
+    local v4 = v[1]
+    global dw_mode ""
+    dw_fetch_inputs, localroot("`w'/local") reldir("in") frame(_certsp)
+    local inputs ""
+    frame _certsp {
+        sort file
+        forvalues i = 1/`=_N' {
+            local inputs `"`inputs'`=cond(`i' > 1, ", ", "")'"`=file[`i']' `=teams[`i']' `=z[`i']'""'
+        }
+    }
+    frame drop _certsp
+    mata: _cert_put(st_local("zrec"), subinstr("{'user': 'q', 'rows': 1, 'metadata': {'n': [1, 2]}, 'z_copy': {}}", "'", char(34)) + char(10))
+    _cert_try, id(`id'_other) cmd(dw_fetch_inputs, localroot("`w'/local") reldir("in"))
+    local other = r(rc) != 0
+    _cert_unset teamsWrkData teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available dw_mode
+    _cert_flags z_path `zp' other_record_refused `other'
+    _cert_json, id(`id') body(`"{"deep": "`deep'", "top": "`top'", "beside_the_root": "`beside'", "marked_record": "`mark'", "marked_record_sha": "`marksha'", "producer_reads": `v1', "reviewer_reads": `v2', "reviewer_reads_z": `v3', "reviewer_reads_beside": `v4', "inputs": [`inputs'], `r(s)'}"')
+end
+
 program define case_verify_z_mirror
     local id verify_z_mirror
     local w "$CERT_WORK/`id'"

@@ -77,6 +77,7 @@
 | `save_replace_producer` | json | A producer's deposit is replaced in a script only with overwrite and force; a reviewer's sandbox file is replaced without them | checked | checked | checked |
 | `script_rules` | json | dw_test_scripts flags the same lines of equivalent R, Python and Stata scripts with the same rule and family: string literals, comments and cso-allow lines are not flagged (a cso-allow inside a string does not count), hidden, ignored files and folders are skipped, a script that sets the mode is flagged but a profile is not, a custom rule is applied (a raw one sees string literals), and only io and api violations fail the audit and are counted in its message | checked | checked | checked |
 | `sector_scripts` | json | dw_create_sector_script and create_dw_sector_script write the run script where the layout says, with the deposit's input and output folders, a header naming the sector, code that parses, and the envelope when the script exists | checked | checked | checked |
+| `shared_places` | json | A file's place in the deposit and on Z: is the same path below another root: whole folder names must match, a parenthesis or a plus in a folder name means nothing special, and a record that differs only by the mark of a copy to Z: is the same record | checked | checked | checked |
 | `stage_canonical_target` | json | dw_stage: a target that stays in the canonical deposit or on Z: stops before any I/O (#226) | checked | checked | checked |
 | `stage_lifecycle` | json | dw_stage: first stage, skip on match, sandbox drift, forced re-stage, upstream change, mirror disagreement | checked | checked | checked |
 | `stop_codes` | json | An error that a script can act on carries the same code, and stays the error it was | checked | checked | checked |
@@ -102,7 +103,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-99 cases: 284 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
+100 cases: 287 language checks, 13 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

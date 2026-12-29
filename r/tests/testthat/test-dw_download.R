@@ -340,11 +340,13 @@ test_that("a single download that is not in a list is kept, and so are notes", {
 	dw_download_raw(URL, REL)
 	p <- jsonlite::read_json(side_of(s$raw))
 	p$note <- "checked by hand"
+	p$z_copy <- list(copied_by = "a reviewer")
 	p$metadata$downloads <- p$metadata$downloads[[1]]
 	jsonlite::write_json(p, side_of(s$raw), auto_unbox = TRUE, null = "null")
 	dw_download_raw(URL, REL)
 	p <- jsonlite::read_json(side_of(s$raw))
 	expect_identical(p$note, "checked by hand")
+	expect_null(p$z_copy)      # the mark of a review's copy: this file is the producer's
 	expect_identical(vapply(p$metadata$downloads, function(x) x$status, ""), c("new", "same"))
 })
 

@@ -121,6 +121,20 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   argument has had no effect since v0.4.0 and is documented as ignored with a
   warning. In R it was still passed on to the function that writes the file,
   so the save stopped with "unused argument". Python was right.
+- **A file's place in the deposit and on Z: is found by one rule (R, Python,
+  Stata).** It is the same path below the other root, and whole folder names
+  must match. Before, R, Python and Stata's `dw_use` took a folder whose name
+  only starts like the root's, such as `060.DW-MASTER-old` beside
+  `060.DW-MASTER`, as part of it. In R a `(` or a `+` in the root's name gave
+  a wrong place on Z:, or none in the deposit, and nothing was under the root
+  of a drive that is not connected. On Windows R and Python now ignore letter
+  case in these comparisons, as Windows and Stata do. A path that was right
+  stays the same.
+- **A provenance record that differs only by a block `z_copy` is the same
+  record (R, Python, Stata).** The block is for a copy that a review adds to
+  Z:, which a later change brings. `dw_check_deposit()`, `dw_fetch_inputs()`,
+  `dw_stage()` and `dw_verify_z()` leave it out when they compare two records,
+  and `dw_download_raw()` does not carry it into the producer's record.
 
 ### Documentation
 

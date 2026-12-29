@@ -30,7 +30,7 @@ from typing import Dict, List, Optional, Sequence, Union
 import pandas as pd
 
 from . import _state
-from .dw_io import _sha256_file
+from .dw_io import _same_record, _sha256_file
 from .dw_warnings import _stop
 
 __all__ = ["dw_check_deposit", "dw_fetch_inputs"]
@@ -99,15 +99,19 @@ def _gitkeep(root: str, subdirs: Sequence[str] = ()) -> int:
     return created
 
 
-def _compare(copy_path: Optional[str], size: int, sha: str) -> str:
-    """``match`` / ``differs`` / ``missing`` / ``no access`` for one deposit copy."""
+def _compare(copy_path: Optional[str], path: str, size: int, sha: str) -> str:
+    """``match`` / ``differs`` / ``missing`` / ``no access`` for one deposit copy.
+
+    A record (``.provenance.json``) is compared without the mark of a copy to
+    Z: (:func:`cso_toolkit.dw_io._same_record`).
+    """
     if copy_path is None:
         return "no access"
     if not os.path.exists(copy_path):
         return "missing"
-    if os.path.getsize(copy_path) != size:
-        return "differs"
-    return "match" if _sha256_file(copy_path) == sha else "differs"
+    if os.path.getsize(copy_path) == size and _sha256_file(copy_path) == sha:
+        return "match"
+    return "match" if _same_record(copy_path, path) else "differs"
 
 
 def _copy(src: str, dest: str) -> str:
@@ -243,8 +247,8 @@ def dw_check_deposit(
         size, sha = os.path.getsize(n), _sha256_file(n)
         rows.append({
             "file": rel, "sha256": sha,
-            "teams": _compare(None if dirs["teams"] is None else os.path.join(dirs["teams"], rel), size, sha),
-            "z": _compare(None if dirs["z"] is None else os.path.join(dirs["z"], rel), size, sha),
+            "teams": _compare(None if dirs["teams"] is None else os.path.join(dirs["teams"], rel), n, size, sha),
+            "z": _compare(None if dirs["z"] is None else os.path.join(dirs["z"], rel), n, size, sha),
         })
     report = pd.DataFrame(rows, columns=["file", "sha256", "teams", "z"])
     deposited = (report["teams"] == "match") | (report["z"] == "match")
@@ -289,7 +293,9 @@ def dw_fetch_inputs(
 
     1. Lists the input files (matching ``pattern``) in ``local_root`` and in
        the deposit folder ``<root>/<rel_dir>`` on Teams and on Z:.
-    2. Stops if Teams and Z: hold different versions of the same file.
+    2. Stops if Teams and Z: hold different versions of the same file.  A
+       provenance record that differs only by the block ``z_copy``, the mark
+       of a copy that a review added to Z:, is the same.
     3. Files in the deposit but not in ``local_root``: with ``copy=True``
        (default) copies them into ``local_root`` at the same relative path,
        preferring Z:, and verifies each copy's SHA-256; with ``copy=False``
@@ -361,7 +367,7 @@ def dw_fetch_inputs(
 
     for f in sorted(set(teams_rel) & set(z_rel)):
         tp, zp = os.path.join(dirs["teams"], f), os.path.join(dirs["z"], f)
-        if os.path.getsize(tp) != os.path.getsize(zp) or _sha256_file(tp) != _sha256_file(zp):
+        if _compare(zp, tp, os.path.getsize(tp), _sha256_file(tp)) != "match":
             raise _stop("FILE_DIFFERS", ValueError,
                 f"[cso_toolkit.dw_fetch_inputs] Teams and Z: hold different versions of '{f}'.\n"
                 f"  Teams: {tp}\n  Z:     {zp}\n"
@@ -396,8 +402,8 @@ def dw_fetch_inputs(
             sha, size = _sha256_file(src), os.path.getsize(src)
             in_place.append({
                 "file": f, "path": src, "sha256": sha, "origin": f"read from {mirror_of(f)}",
-                "teams": _compare(None if dirs["teams"] is None else os.path.join(dirs["teams"], f), size, sha),
-                "z": _compare(None if dirs["z"] is None else os.path.join(dirs["z"], f), size, sha),
+                "teams": _compare(None if dirs["teams"] is None else os.path.join(dirs["teams"], f), src, size, sha),
+                "z": _compare(None if dirs["z"] is None else os.path.join(dirs["z"], f), src, size, sha),
             })
 
     if gitkeep:

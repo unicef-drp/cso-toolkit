@@ -101,7 +101,10 @@ the same behaviour, checked by the parity certificate:
   [`dw_warnings.sthlp`](dw_warnings.sthlp). Internal, **vendor it too**:
   [`_dw_warn.ado`](_dw_warn.ado), which raises one.
 - Internal: [`_dw_normpath.ado`](_dw_normpath.ado) (a path in one form,
-  for comparing) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
+  for comparing), [`_dw_swap_root.ado`](_dw_swap_root.ado) (the same place
+  below another root), [`_dw_places.ado`](_dw_places.ado) (where a file's
+  copies are on Teams and on Z:), [`_dw_same_record.ado`](_dw_same_record.ado)
+  (two records compared without the mark of a copy to Z:) and [`_dw_csv_write.ado`](_dw_csv_write.ado) (`dw_save`'s
   CSV, TSV and gzip writer: LF line endings, R's and Python's bytes).
   [`_dw_review.ado`](_dw_review.ado) is `dw_save`'s check of a reviewer's
   file against the deposit, with the review file

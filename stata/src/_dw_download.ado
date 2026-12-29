@@ -201,7 +201,9 @@ program define _dwdl_body, rclass
     local place1 `"`dest'"'
     local label1 "the raw data folder"
     if "`mode'" == "producer" {
-        mata: _dwdl_places(st_local("raw"), st_local("rel"), st_local("dest"), strtoreal(st_local("iscanon")))
+        _dw_places `"`dest'"'
+        local m_teams `"`r(teams)'"'
+        local m_z `"`r(z)'"'
         if `"`m_teams'"' != "" {
             local ++np
             local place`np' `"`m_teams'"'
@@ -459,9 +461,6 @@ program define _dwdl_body, rclass
 end
 
 capture mata: mata drop _dwdl_slash()
-capture mata: mata drop _dwdl_norm()
-capture mata: mata drop _dwdl_under()
-capture mata: mata drop _dwdl_places()
 capture mata: mata drop _dwdl_read()
 capture mata: mata drop _dwdl_trim()
 capture mata: mata drop _dwdl_split()
@@ -484,53 +483,6 @@ string scalar _dwdl_slash(string scalar p)
     s = subinstr(strtrim(p), char(92), "/")
     while (strlen(s) > 1 & substr(s, strlen(s), 1) == "/" & !ustrregexm(s, "^[A-Za-z]:/$")) s = substr(s, 1, strlen(s) - 1)
     return(s)
-}
-
-// A path for comparison: _dw_normpath's form (slashes, no . or .., lower
-// case on Windows).
-string scalar _dwdl_norm(string scalar p)
-{
-    if (strtrim(p) == "") return("")
-    st_local("__dwdl_p", p)
-    if (_stata("quietly _dw_normpath " + char(96) + char(34) + char(96) + "__dwdl_p'" + char(34) + char(39), 1)) return(_dwdl_slash(p))
-    return(st_global("r(path)"))
-}
-
-// The part of path after root, when path is under root; "" otherwise.
-string scalar _dwdl_under(string scalar path, string scalar root)
-{
-    string scalar p, r
-    if (strtrim(root) == "") return("")
-    p = _dwdl_norm(path)
-    r = _dwdl_norm(root)
-    if (substr(r, strlen(r), 1) != "/") r = r + "/"
-    if (substr(p, 1, strlen(r)) != r) return("")
-    // The same number of characters from the end of the path as given.
-    return(substr(_dwdl_slash(path), strlen(_dwdl_slash(path)) - (strlen(p) - strlen(r)) + 1, .))
-}
-
-// The copies a producer's file also has: in the deposit, when the raw data
-// folder is not the deposit itself, and on Z:. Leaves them in the locals
-// m_teams and m_z ("" for none).
-void _dwdl_places(string scalar raw, string scalar rel, string scalar dest, real scalar iscanon)
-{
-    string scalar canon, teams, z, cp, part
-    teams = z = ""
-    cp = dest
-    if (!iscanon) {
-        cp = ""
-        canon = _dwdl_slash(st_global("teamsRawDataCanonical"))
-        if (canon != "" & _dwdl_norm(canon) != _dwdl_norm(raw)) {
-            teams = canon + "/" + rel
-            cp = teams
-        }
-    }
-    if (cp != "" & anyof(("1", "true", "yes", "on", "t"), strlower(strtrim(st_global("dw_z_available")))) & strtrim(st_global("dwZDrive")) != "") {
-        part = _dwdl_under(cp, st_global("teamsFolderCanonical"))
-        if (part != "") z = _dwdl_slash(st_global("dwZDrive")) + "/" + part
-    }
-    st_local("m_teams", teams)
-    st_local("m_z", z)
 }
 
 // A file's whole text ("" when it cannot be read).
@@ -795,7 +747,9 @@ void _dwdl_write()
         w_mode = _dwdl_get(base, "dw_mode")
         w_with = _dwdl_get(base, "written_with")
     }
-    top = base
+    // z_copy is the mark of a copy that a review put on Z:, and this is the
+    // producer's file.
+    top = (rows(base) ? select(base, base[., 1] :!= "z_copy") : base)
     top = _dwdl_set(top, "path", _dwdl_js(st_local("dest")))
     top = _dwdl_set(top, "format", _dwdl_js(st_local("type")))
     if (st_local("same1") != "1") {
