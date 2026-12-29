@@ -23,12 +23,12 @@ All three use the same helpers (`dw_save`, `dw_use`, `dw_api_fetch`, `dw_compare
 | Role | Reads from | Writes to | API calls | Owns |
 |---|---|---|---|---|
 | **PRODUCER** | upstream APIs + the canonical deposit (`060.DW-MASTER`) | the canonical deposit (Teams, and the Z: mirror automatically) | **yes** | refreshing frozen upstream data; producing the deposited outputs |
-| **REVIEWER** | the canonical deposit (read only) + own sandbox | the sandbox only (`sandboxRoot`, per user) | **no**, forbidden by the reviewer-mode guard | reproducibility validation; sector-lead sign-off; finding bugs |
+| **REVIEWER** | the canonical deposit (read only) + own sandbox | the sandbox (`sandboxRoot`, per user); on Z:, the deposit's own file when it is missing there and the run reproduces it | **no**, forbidden by the reviewer-mode guard | reproducibility validation; sector-lead sign-off; finding bugs |
 | **PUBLISHER** | the blessed work-data deposit (`013_wrkdata`) | the data warehouse: Helix, SDMX endpoints, data.unicef.org, SoWC tables | reads warehouse endpoints only | publication into the warehouse and downstream surfaces |
 
 The deposit folders are numbered by lifecycle stage under one root, `060.DW-MASTER/01_dw_prep`: `011_rawdata` holds upstream pulls, including the frozen API fetches in `_apis/`, and `013_wrkdata` holds finished, promoted deposits. The numbering is a sequence (raw input becomes work data), not a count. The full path table for each mode is in [Profiles and the mode switch](profiles-and-modes.qmd).
 
-Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads fall back to the deposit (with a Z: integrity check), and an attempted canonical write fails. And the publisher consumes only blessed outputs from `013_wrkdata`, never raw or staging paths.
+Three things follow. Only the producer touches upstream: reviewers read the frozen copies the producer deposited. The reviewer reads canonical but writes sandbox: its reads fall back to the deposit (with a Z: integrity check), and an attempted canonical write fails. There is one exception, and it adds nothing of the reviewer's: when a run reproduces a deposited file that Z: does not have, the toolkit copies the deposit's file and record there, with a mark that says who did it ([The copy on Z:](31-io.qmd#sec-review-z)). And the publisher consumes only blessed outputs from `013_wrkdata`, never raw or staging paths.
 
 ### What each role must not do
 
@@ -37,7 +37,7 @@ The same boundaries, seen from the other side:
 | Role | Forbidden |
 |---|---|
 | **PRODUCER** | skip the pre-deposit checklist; deposit without a compare-vs-prior-vintage report; deposit without sector-lead sign-off on non-trivial deltas |
-| **REVIEWER** | write to canonical paths; call external APIs; modify frozen copies in the deposit |
+| **REVIEWER** | write to canonical paths; replace anything on Z:; call external APIs; modify frozen copies in the deposit |
 | **PUBLISHER** | promote outputs that have not passed the producer's checklist and the reviewer's compare; publish without a provenance chain back to the original API fetches; roll back without amending the source |
 
 The producer's prohibitions are *procedural*: enforced by checklist and review, not by code. The reviewer's are *mechanical*: enforced by `dw_mode`, as the next section shows. The publisher's are partly mechanical since v0.22.0: a publisher's session writes no data and calls no source, and `dw_publish` stops unless the deposit and Z: hold the same file and the same record (see [The publisher and `dw_publish`](#the-publisher-and-dw_publish)). That the sector lead signed off is still procedure.
@@ -66,7 +66,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
   └──┴── PUBLISHER ──► Helix · SDMX endpoints · data.unicef.org · SoWC / SI tables
 ```
 
-The reviewer's arrows are read only; the publisher's fan out from the blessed `013_wrkdata` deposit. The diagram shows why enforcement matters: the reviewer's pipeline runs the *same scripts* as the producer's, so the only thing between an audit run and a corrupted deposit is the mode contract redirecting every write.
+The reviewer's arrows to the deposit are read only; the publisher's fan out from the blessed `013_wrkdata` deposit. The diagram shows why enforcement matters: the reviewer's pipeline runs the *same scripts* as the producer's, so the only thing between an audit run and a corrupted deposit is the mode contract redirecting every write.
 
 ## How `dw_mode` enforces the boundaries
 
@@ -192,14 +192,14 @@ The same functions serve all three roles, but each role uses a different subset 
 
 | Helper | PRODUCER | REVIEWER | PUBLISHER |
 |---|---|---|---|
-| `dw_save` | writes to the deposit (Z: mirror automatic) | sandbox writes only; canonical/Z: writes fail | refused |
+| `dw_save` | writes to the deposit (Z: mirror automatic) | sandbox writes only; canonical/Z: writes fail; adds the deposit's copy of a reproduced file to Z: when it is missing | refused |
 | `dw_use` | reads anywhere | reads sandbox with canonical fallback; Z: integrity check | reads the deposit; Z: integrity check |
 | `dw_api_fetch` | fetches live and freezes in the deposit | reads the frozen copy; a live fetch is blocked | reads the frozen copy; a live fetch is blocked |
 | `dw_api_inventory` | audits how old the frozen copies are | audits what is available | audits provenance before publication |
 | `dw_compare` | runs on every production run | runs on every reviewer run | reads compare reports as a publication gate |
 | `dw_verify_z` | confirms the mirror landed after a canonical write | verifies integrity on canonical reads | final pre-publication check |
 | `dw_fetch_inputs` / `dw_check_deposit` | fetch gitignored inputs from the deposit and verify them (read only on the deposit) | same: reproduce from the deposited inputs, never write to Teams or Z: | n/a |
-| `dw_download_raw` / `dw_download_files` | download a source's files into the deposit, with a copy on Z: | download into the sandbox, to check the deposit against the source; a download into the deposit or Z: stops | n/a |
+| `dw_download_raw` / `dw_download_files` | download a source's files into the deposit, with a copy on Z: | download into the sandbox, to check the deposit against the source; a download into the deposit or Z: stops; adds the deposit's copy of an equal file to Z: when it is missing | n/a |
 | `dw_provenance_read` / `dw_provenance_diff` | check each run against the previous one | confirm a reproduction is byte-identical | read the sidecars as lineage evidence |
 | `dw_publish` | dry run only; what would stop a publisher is a warning | refused | checks the deposit and Z:, keeps the record, writes the report; submission waits for issue #15 |
 
@@ -247,7 +247,7 @@ records/
     report_publisher.md        written again from all of these after each check
 ```
 
-The report gives who produced, reviewed and checked the files, the decision, a table with one row per file (its checksum, and whether each place has the file and its record), the review, what was submitted, and what stops it with who can settle it. Both can be committed; they hold no local path, but they name people.
+The report gives who produced, reviewed and checked the files, the decision, a table with one row per file (its checksum, and whether each place has the file and its record), the review, what was submitted, and what stops it with who can settle it. Both can be committed; they hold no local path, but they name people. The producer and the reviewer have [a report each](31-io.qmd#sec-role-reports), kept by `dw_save`.
 
 ### What does not work yet
 

@@ -169,6 +169,11 @@ dw_review_hash_max: Optional[float] = None
 #: ``dw.review_compare_max`` option.
 dw_review_compare_max: Optional[float] = None
 
+#: Which files a reviewer's run may add to Z: when they are not there:
+#: ``"reproduced"`` (what ``None`` means), ``"all"`` or ``"none"``.  Mirrors
+#: R's ``dw_fill_z``.
+dw_fill_z: Optional[str] = None
+
 
 # ---------------------------------------------------------------------------
 # Configure helper
@@ -186,6 +191,7 @@ _PUBLIC_KEYS = (
     "dw_session_start",
     "dw_verbose", "dw_debug", "dw_grouping_ref",
     "dw_records_dir", "dw_review_hash_max", "dw_review_compare_max",
+    "dw_fill_z",
 )
 
 
@@ -273,6 +279,11 @@ def configure(**kwargs: Any) -> None:
                                                       rows the check
                                                       compares (``None``:
                                                       200 MiB).
+    ``dw_fill_z``                ``str``              Which files a
+                                                      reviewer's run may
+                                                      add to Z:
+                                                      (``None``:
+                                                      ``"reproduced"``).
     ===========================  ===================  =====================
 
     Raises

@@ -1,0 +1,286 @@
+*! test_dw_review_z.do -- the copy on Z: of a file a reviewer's run reproduces (#663).
+*
+* The parity case review_z compares the answers of the three languages.
+* Here, as in r/tests/testthat/test-dw_review_z.R and
+* python/tests/test_dw_review_z.py: what is added and what never is, the mark,
+* the review file's entry, the codes, and a download.
+*
+* A local gate (no Stata runner in CI, #133). From the repository root:
+*     do stata/tests/test_dw_review_z.do
+
+version 16
+clear all
+local repo = subinstr(c(pwd), "\", "/", .)
+adopath ++ "`repo'/stata/src/"
+foreach g in dw_mode dw_apis_allowed dw_verbose dw_debug CSO_RUN_DIR CSO_USER_ID dw_records_dir projectFolder repoCommit network_root zDrive teamsFolder teamsRawData teamsRawDataCanonical teamsWrkData teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available dw_frozen_root dw_url_allowlist dw_fill_z dw_review_hash_max {
+    global `g' ""
+}
+global dw_verbose "0"
+local d = regexr(subinstr(c(tmpdir), "\", "/", .), "/$", "")
+global T "`d'/cso rz_`=string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%15.0f")'"
+
+mata:
+void _t_put(string scalar f, string scalar text)
+{
+    real scalar fh
+    if (fileexists(f)) unlink(f)
+    fh = fopen(f, "w")
+    fwrite(fh, text)
+    fclose(fh)
+}
+string scalar _t_get(string scalar f) return(invtokens(cat(f)', char(10)) + char(10))
+/* The z line of the file's entry in the review file. */
+string scalar _t_z(string scalar f)
+{
+    string colvector L
+    L = select(cat(f), substr(cat(f), 1, 7) :== "    z: ")
+    return(rows(L) == 1 ? L[1] : "")
+}
+end
+
+* _data [<number>]: the data; a number changes the values.
+capture program drop _data
+program define _data
+    args plus
+    clear
+    quietly set obs 2
+    generate str3 ISO3 = cond(_n == 1, "AAA", "BBB")
+    generate double V = _n + .5 + 0`plus'
+end
+* _project <n>: a file the producer "alice" deposited, its copies on Z:, and
+* then a reviewer's session of "bob". $X the deposit's file, $Z the copy.
+capture program drop _project
+program define _project
+    args n
+    global D "$T/p`n'"
+    foreach s in "Teams (CSO)/wrk/s1/v 1" "Teams (CSO)/raw" z "sand/wrk/s1/v 1" sand/raw {
+        _dw_files mkdir "$D/`s'"
+    }
+    global teamsFolder "$D/Teams (CSO)"
+    global teamsFolderCanonical "$D/Teams (CSO)"
+    global teamsWrkData "$D/Teams (CSO)/wrk"
+    global teamsWrkDataCanonical "$D/Teams (CSO)/wrk"
+    global teamsRawData "$D/Teams (CSO)/raw"
+    global teamsRawDataCanonical "$D/Teams (CSO)/raw"
+    global dwZDrive "$D/z"
+    global dw_z_available "true"
+    global dw_records_dir "$D/records"
+    global projectFolder "$D"
+    global dw_fill_z ""
+    global dw_mode "producer"
+    global CSO_USER_ID "alice"
+    _data
+    quietly dw_save, filename(x.csv) path("$D/Teams (CSO)/wrk/s1/v 1") idvars(ISO3)
+    global CSO_USER_ID "bob"
+    global teamsWrkData "$D/sand/wrk"
+    global teamsRawData "$D/sand/raw"
+    global dw_mode "reviewer"
+    global X "$D/Teams (CSO)/wrk/s1/v 1/x.csv"
+    global Z "$D/z/wrk/s1/v 1/x.csv"
+end
+* _review <status> <who> <code> [, <dw_save options>]: save as the reviewer.
+* Uses the data in memory.
+capture program drop _review
+program define _review
+    gettoken status 0 : 0
+    gettoken who 0 : 0
+    gettoken code 0 : 0, parse(" ,")
+    if "`code'" == "," {
+        local 0 `", `0'"'
+        local code ""
+    }
+    syntax [, *]
+    quietly dw_warnings, clear
+    capture noisily dw_save, filename(x.csv) path("$D/sand/wrk/s1/v 1") idvars(ISO3) `options'
+    if _rc exit _rc
+    local z "`r(z)'"
+    local by "`r(z_filled_by)'"
+    local file `"`r(review_file)'"'
+    quietly dw_warnings
+    local codes = strtrim("`r(warning_codes)' `r(note_codes)'")
+    local z_codes ""
+    foreach c of local codes {
+        if substr("`c'", 1, 7) == "REVIEW_" local z_codes "`z_codes'`c'"
+    }
+    if "`z'" != "`status'" | "`by'" != "`who'" | "`z_codes'" != "`code'" {
+        di as error "expected `status', `who', `code'; got `z', `by', `z_codes'"
+        exit 9
+    }
+    mata: st_local("line", _t_z(st_local("file")))
+    local q = cond("`who'" == "", "null", `""`who'""')
+    assert `"`line'"' == `"    z: {status: "`status'", filled_by: `q'}"'
+end
+capture program drop _is_there
+program define _is_there
+    args f yes
+    mata: st_local("x", strofreal(fileexists(st_local("f"))))
+    assert `x' == `yes'
+end
+
+di as txt "== 1. Z: has the file and the record: same, nothing written"
+_project 1
+mata: st_global("was", _t_get("$Z.provenance.json"))
+_data
+_review same "" ""
+mata: assert(_t_get("$Z.provenance.json") == st_global("was"))
+
+di as txt "== 2. not on Z:: the deposit's file and record are added, with the mark"
+erase "$Z"
+erase "$Z.provenance.json"
+mata: st_global("dep", _t_get("$X.provenance.json"))
+_data
+_review filled bob REVIEW_Z_FILLED
+mata: assert(_t_get("$X.provenance.json") == st_global("dep"))
+mata: assert(_t_get("$X") == _t_get("$Z"))
+_dw_files list "$D/z", pattern("tmp$")
+assert r(n) == 0
+_dw_json using "$X.provenance.json", sameas("$Z.provenance.json") without(z_copy)
+assert r(same) == 1
+_dw_json using "$Z.provenance.json", under(z_copy) keys(z_copy.what z_copy.reason z_copy.copied_by z_copy.dw_mode z_copy.agent z_copy.copied_from z_copy.file z_copy.sha256 z_copy.review z_copy.method z_copy.run z_copy.written_with.language)
+local names `"`r(under)'"'
+local names : list clean names
+assert "`names'" == "agent code_commit copied_at copied_by copied_from dw_mode file method reason review reviewed_sha256 run sha256 what written_with"
+assert "`r(v1)'" == "copied to Z: by a reviewer"
+assert "`r(v2)'" == "not found on Z:"
+assert "`r(v3)'" == "bob"
+assert "`r(v4)'" == "reviewer"
+assert inlist("`r(t5)'", "true", "false")
+assert "`r(v6)'" == "Teams folder"
+assert "`r(v7)'" == "wrk/s1/v 1/x.csv"
+local sha "`r(v8)'"
+assert "`r(v9)'" == "same"
+assert "`r(v10)'" == "dw_save"
+assert "`r(t11)'" == "null"
+assert "`r(v12)'" == "Stata"
+_dw_sha256 using "$Z"
+assert "`r(sha256)'" == "`sha'"
+* The producer's lines keep their bytes.
+mata: a = cat("$X.provenance.json"); b = cat("$Z.provenance.json")
+mata: assert(b[|1 \ rows(a) - 2|] == a[|1 \ rows(a) - 2|])
+
+di as txt "== 3. a second review: the entry comes from the mark, no code"
+mata: st_global("was", _t_get("$Z.provenance.json"))
+_data
+_review filled bob ""
+mata: assert(_t_get("$Z.provenance.json") == st_global("was"))
+dw_verify_z "$X.provenance.json", compare(sha256)
+assert "`r(status)'" == "match_sha256"
+
+di as txt "== 4. a record that is missing is added alone; with no record anywhere, the mark only"
+erase "$Z.provenance.json"
+_data
+_review filled bob REVIEW_Z_FILLED
+_dw_json using "$Z.provenance.json", keys(z_copy.reason)
+assert "`r(v1)'" == "record not found on Z:"
+foreach f in "$X.provenance.json" "$Z" "$Z.provenance.json" {
+    erase "`f'"
+}
+_data
+_review filled bob REVIEW_Z_FILLED
+_dw_json using "$Z.provenance.json", keys(z_copy sha256)
+assert "`r(t1)'" == "object" & "`r(t2)'" == ""
+_data
+_review filled bob ""
+
+di as txt "== 5. another file or record on Z: is said and never replaced"
+_project 2
+mata: _t_put("$Z", "other" + char(10))
+_data
+_review differs "" REVIEW_Z_DIFFERS
+mata: assert(_t_get("$Z") == "other" + char(10))
+copy "$X" "$Z", replace
+mata: _t_put("$Z.provenance.json", subinstr(_t_get("$Z.provenance.json"), "alice", "carol"))
+_data
+_review differs "" REVIEW_Z_DIFFERS
+erase "$Z"
+_data
+_review differs "" REVIEW_Z_DIFFERS
+_is_there "$Z" 0
+
+di as txt "== 6. nothing is added when the run says so, Z: is away, or the file is not reproduced"
+_project 3
+erase "$Z"
+erase "$Z.provenance.json"
+_data
+_review missing "" "" , fillz(none)
+global dw_fill_z "none"
+_data
+_review missing "" ""
+copy "$X" "$Z"
+_data
+_review "no record" "" ""
+erase "$Z"
+global dw_fill_z "all"
+_data 1
+_review "not checked" "" ""
+global dw_fill_z ""
+global dw_z_available "false"
+_data
+_review "not checked" "" ""
+global dw_z_available ""
+global dwZDrive ""
+_data
+_review "no Z:" "" ""
+_is_there "$Z" 0
+capture noisily _review "" "" "" , fillz(yes)
+assert _rc == 198
+global dw_fill_z "yes"
+capture noisily _review "" "" ""
+assert _rc == 198
+global dw_fill_z ""
+
+di as txt "== 7. a copy that fails warns; a deposit that is not its record's is not copied"
+_project 4
+erase "$Z"
+erase "$Z.provenance.json"
+rmdir "$D/z/wrk/s1/v 1"
+mata: _t_put("$D/z/wrk/s1/v 1", "a file where the folder should be")
+_data
+_review missing "" REVIEW_Z_NOT_FILLED
+erase "$D/z/wrk/s1/v 1"
+mata: _t_put("$X", "changed by hand" + char(10))
+_data
+_review missing "" REVIEW_Z_NOT_FILLED
+_is_there "$Z" 0
+
+di as txt "== 8. a download that equals the deposit's file; a producer's save removes the mark"
+if c(stata_version) >= 17 {
+    _project 5
+    _dw_files mkdir "$D/site"
+    _dw_files mkdir "$D/Teams (CSO)/raw/src"
+    _data
+    global dw_mode ""
+    quietly dw_save, filename(a.csv.gz) path("$D/site") idvars(ISO3) nosidecar
+    global dw_mode "reviewer"
+    copy "$D/site/a.csv.gz" "$D/Teams (CSO)/raw/src/a.csv.gz"
+    global dw_url_allowlist "^file://"
+    local url "file://`=cond(c(os) == "Windows", "/", "")'`=subinstr("$D/site/a.csv.gz", " ", "%20", .)'"
+    quietly dw_download_raw "`url'", to(src/a.csv.gz)
+    assert "`r(same_as_deposit)'" == "1"
+    assert "`r(z)'" == "filled"
+    assert "`r(z_filled_by)'" == "bob"
+    _dw_json using "$D/z/raw/src/a.csv.gz.provenance.json", keys(z_copy.method)
+    assert "`r(v1)'" == "dw_download_raw"
+    clear
+    quietly set obs 1
+    generate key = "a"
+    generate url = "`url'"
+    generate rel_path = "src/a.csv.gz"
+    quietly dw_download_files, sector(s1) frame(got)
+    local rec `"`r(record)'"'
+    frame got: assert z == "filled" & z_filled_by == "bob"
+    _dw_json using "`rec'", keys(files[1].z files[1].z_filled_by)
+    assert "`r(v1)'" == "filled" & "`r(v2)'" == "bob"
+}
+else _project 5
+capture erase "$Z"
+capture erase "$Z.provenance.json"
+_data
+_review filled bob REVIEW_Z_FILLED
+global dw_mode "producer"
+_data
+quietly dw_save, filename(x.csv) path("$D/Teams (CSO)/wrk/s1/v 1") idvars(ISO3) overwrite force
+mata: assert(_t_get("$X.provenance.json") == _t_get("$Z.provenance.json"))
+
+di as res "test_dw_review_z: all checks passed"
+global cert_suite_done 1

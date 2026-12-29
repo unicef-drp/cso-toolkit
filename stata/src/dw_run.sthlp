@@ -274,8 +274,9 @@ With {cmd:$dw_records_dir} each run keeps a folder,
   - {bf:compare/}, the detailed reports of the comparisons that ask for
 one ({bf:report: true});{p_end}
 {phang}
-  - {bf:records/<folder>/}, the {bf:manifest.yml} and {bf:review.yml} of
-each data folder the run writes to, as they were when the run ended;{p_end}
+  - {bf:records/<folder>/}, the {bf:manifest.yml}, {bf:review.yml} and
+{bf:produced.yml} of each data folder the run writes to, and the producer's
+and the reviewer's report, as they were when the run ended;{p_end}
 {phang}
   - {bf:run.json}, the record of the run, with the keys, the order and
 the formats of R's: the call, the nodes, the folders, the mode, the user,

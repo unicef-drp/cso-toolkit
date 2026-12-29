@@ -45,6 +45,30 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   producer's session gets the same problems as warnings. A project with no
   Z: is checked in the deposit only. Submission itself still waits for
   issue 15.
+- **A reviewer's run adds a reproduced file to Z: when it is missing there
+  (R, Python, Stata; part of issue 663).** When `dw_save()` in reviewer mode
+  finds that the file is the same as the deposit's, or has the same rows, it
+  also looks at the file's place on Z:. A file or a record that is not there
+  is copied from the deposit, and the record on Z: gets the block `z_copy`:
+  who added it, when, why, from what and with which code. Nothing on Z: is
+  replaced, and nothing is written to the deposit. Three new codes say what
+  happened: `REVIEW_Z_FILLED`, `REVIEW_Z_DIFFERS` and `REVIEW_Z_NOT_FILLED`.
+  Each entry of `review.yml` has a new line, `z`. A reviewer's download that
+  equals the deposit's file does the same, and `dw_download_raw()` and
+  `dw_download_files()` return `z` and `z_filled_by`. **Check before you
+  update:** a reviewer's session with Z: connected now writes there. Set
+  `dw_fill_z` to `"none"` in the profile, or pass `fill_z = "none"` (Stata:
+  `fillz(none)`), for a run that must not.
+- **A report for the producer and one for the reviewer (R, Python, Stata; part
+  of issue 663).** With `dw_records_dir` set, `dw_save()` keeps
+  `<folder>/report_reviewer.md`, made from `review.yml`, and, in producer
+  mode, `<folder>/report_producer.md`, made from the new file `produced.yml`:
+  one entry per saved file, with who and when, whether it changed since the
+  last deposit, whether it is in the deposit and on Z:, the codes of its
+  warnings, and its inputs. `dw_run()` copies them into the run's folder. A
+  producer's report that cannot be written gives the new code
+  `REPORT_NOT_WRITTEN`, and the save stands. In `review.yml`, the line
+  `deposited` also gives the time of the deposit, `at`.
 - **A mode the toolkit does not know now stops every function that depends on
   the mode (R, Python, Stata).** Before, most took a misspelt mode for no
   mode at all. **Check before you update:** `dw_publish(dry_run = FALSE)` is

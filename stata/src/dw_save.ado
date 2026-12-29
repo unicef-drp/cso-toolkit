@@ -140,8 +140,11 @@ program define   dw_save, rclass
           TAKEover                           ///
           OVERwrite                          ///
           FORCE                              ///
-          noREView ]
+          noREView                           ///
+          FILLZ(string) ]
     _dw_mode, fn(dw_save) notpublisher("saves no data")
+    _dw_z_check setting, fn(dw_save) value(`"`fillz'"')
+    local fillz "`r(fill)'"
     local ow_yes = ("`overwrite'" == "overwrite")
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
 
@@ -461,6 +464,17 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     * 7. Save
     *----------------------------------------------------------
+    * What the producer's report compares with (_dw_review produced).
+    local produced 0
+    if `is_prod' {
+        capture quietly _dw_review produced before `"`fullpath'"'
+        if !_rc {
+            local produced = r(on)
+            local dep_was "`r(was)'"
+            local dep_there = cond(`produced', r(there), 0)
+        }
+        else local not_produced = _rc
+    }
     * The record goes first, then the file takes its final name (#607): the
     * file is written to a temporary one, hashed there, and copied over the
     * final one once the record is in place. Cut short, the save leaves a
@@ -688,6 +702,20 @@ program define   dw_save, rclass
     * 8a. A producer's copies in the deposit and on Z: (_dw_mirror)
     *----------------------------------------------------------
     if `is_prod' _dw_mirror `"`fullpath'"'
+    if `produced' | "`not_produced'" != "" {
+        local shaopt ""
+        if "`nosidecar'" == "" & "`sha'" != "" local shaopt "sha(`sha')"
+        if "`not_produced'" != "" capture error `not_produced'
+        else capture noisily _dw_review produced after `"`fullpath'"', rows(`n_rows') from(`n_before') there(`dep_there') ///
+            was(`dep_was') keys(`isid_vars') user(`"`me'"') `shaopt'
+        if _rc {
+            local rc = _rc
+            _dw_warn REPORT_NOT_WRITTEN, fn(dw_save) path(`"`fullpath'"') ///
+                message(`"The producer's report could not be brought up to date with `filename' (error `rc'). The file itself was saved."') ///
+                why("the folder for records could not be read or written to.") ///
+                fix("check the folder dw_records_dir names, then save the file again.")
+        }
+    }
 
     *----------------------------------------------------------
     * 8b. The reviewer's check against the deposit (_dw_review)
@@ -698,10 +726,12 @@ program define   dw_save, rclass
     *----------------------------------------------------------
     local review_status ""
     local review_file ""
+    local review_z ""
+    local review_z_by ""
     if "$dw_mode" == "reviewer" & !`is_canon' & "`review'" != "noreview" {
         local shaopt ""
         if "`nosidecar'" == "" & "`sha'" != "" local shaopt "sha(`sha')"
-        capture noisily _dw_review, path(`"`ospath'"') rows(`n_rows') isid(`isid_vars') user(`"`me'"') fmt(`fmt') `shaopt'
+        capture noisily _dw_review, path(`"`ospath'"') rows(`n_rows') isid(`isid_vars') user(`"`me'"') fmt(`fmt') fill(`fillz') `shaopt'
         if _rc {
             local rc = _rc
             _dw_warn REVIEW_CHECK_FAILED, fn(dw_save) path(`"`fullpath'"') ///
@@ -712,6 +742,8 @@ program define   dw_save, rclass
         else {
             local review_status "`r(status)'"
             local review_file `"`r(file)'"'
+            local review_z "`r(z)'"
+            local review_z_by `"`r(z_filled_by)'"'
         }
     }
 
@@ -727,6 +759,8 @@ program define   dw_save, rclass
     return local datasignature `"`datasig'"'
     return local review        "`review_status'"
     return local review_file   `"`review_file'"'
+    return local z             "`review_z'"
+    return local z_filled_by   `"`review_z_by'"'
     quietly dw_warnings, from(`n_before')
     return add
 end

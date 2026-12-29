@@ -53,7 +53,7 @@ The toolkit's two modes ([roles and modes](21-roles-and-modes.qmd)) apply to age
 
 - **An agent session runs as `reviewer`** unless a person deliberately sets `producer` for it. A reviewer re-runs, compares and writes to its sandbox. It cannot write canonical outputs or call live APIs: the reviewer-mode guard refuses both. Most agent work is of that kind: reproducing an output, finding why a number moved, writing tests, refactoring code whose outputs must not change.
 - **Producer work is a person's decision, made per session.** When an agent is to write outputs, the person running the session sets `producer` and stays responsible for what is written.
-- **An agent never writes to the canonical deposit** (Teams, Z:, SDMX, data.unicef.org) and never prepares a release on its own.
+- **An agent never writes to the canonical deposit** (Teams, Z:, SDMX, data.unicef.org) and never prepares a release on its own. One thing the toolkit does itself, for an agent's run as for a person's: a reviewer's run that reproduces a deposited file adds the deposit's copy to Z: when it is missing there. The record says `"agent": true`. Set `dw_fill_z` to `"none"` for a run that must not.
 - **An agent never passes `takeover = TRUE`** to `dw_save()` without a person's explicit approval. The collaboration guards of a multi-producer project ([the collaboration model](21-roles-and-modes.qmd#collaboration-model-single--and-multi-producer-projects)) exist to stop one writer from overwriting another's output. An agent that overrides them to finish its task defeats them.
 - **An agent never edits a person's `user_config.yml`, and never installs packages without asking.** When the profile stops, the agent reports the exact message and the person fixes their own configuration.
 

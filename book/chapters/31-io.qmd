@@ -171,18 +171,55 @@ files:
     status: same
     producer: "alice"
     reviewer: "bob"
-    deposited: {sha256: "<64 hex digits>", rows: 3}
+    deposited: {sha256: "<64 hex digits>", rows: 3, at: "2026-12-22T09:30:00Z"}
     reviewed: {sha256: "<64 hex digits>", rows: 3}
+    z: {status: "same", filled_by: null}
 not_rerun: []
 ```
 
-`producer` is the user in the deposit's sidecar, and `reviewer` the user of the session. The file covers the parts of the folder its entries are in (`covers`): a file's first subfolder, a vintage as `dw_resolve_path()` writes one (`<sector>/<vintage>/<name>`), or `.` for a file directly in the folder. `not_rerun` lists the deposited files of those parts that have a sidecar and no entry, so a run of some of a vintage's files cannot read as a review of all of them. `not_covered` lists the deposit's other parts, so a review of the latest vintage can read `reproduces` and still says which vintages it did not review, as in the example above. The `verdict` is `differs` when a file differs; else `incomplete` when a file is not deposited, not checked or not rerun; else `reproduces`: a verdict on the parts covered, with the rest named beside it. The file holds no date and no path, and R, Python and Stata write the same bytes, so a rerun with the same result leaves it unchanged (but for a `.dta`, whose checksum changes with the time it holds), and it can be committed.
+`producer` is the user in the deposit's sidecar, and `reviewer` the user of the session. The file covers the parts of the folder its entries are in (`covers`): a file's first subfolder, a vintage as `dw_resolve_path()` writes one (`<sector>/<vintage>/<name>`), or `.` for a file directly in the folder. `not_rerun` lists the deposited files of those parts that have a sidecar and no entry, so a run of some of a vintage's files cannot read as a review of all of them. `not_covered` lists the deposit's other parts, so a review of the latest vintage can read `reproduces` and still says which vintages it did not review, as in the example above. The `verdict` is `differs` when a file differs; else `incomplete` when a file is not deposited, not checked or not rerun; else `reproduces`: a verdict on the parts covered, with the rest named beside it. The only date in the file is the deposit's (`at`), and it holds no path. R, Python and Stata write the same bytes, so a rerun with the same result leaves it unchanged (but for a `.dta`, whose checksum changes with the time it holds), and it can be committed.
 
 An entry stays while its file is in the sandbox. One whose file is gone, an output renamed or removed, is dropped the next time `dw_save` writes the review file, and `dw_save` says so (with the session's verbosity); its deposited file, if there is one, is then listed again, under `not_rerun` or `not_covered`. An old output left in the sandbox keeps its entry: remove the file to drop it.
 
 The check never stops a save: the file is written first, and a check that fails is a warning. `review = FALSE` leaves it out (Stata: the option `noreview`). It does not run in producer mode, where the file written is the deposit.
 
-Stata makes the same check and writes the same file (`_dw_review.ado`, called by `dw_save`). Its settings are the globals `$dw_records_dir`, `$dw_review_hash_max` and `$dw_review_compare_max`, and `r(review)` returns the status.
+Stata makes the same check and writes the same file (`_dw_review.ado`, called by `dw_save`). Its settings are the globals `$dw_records_dir`, `$dw_review_hash_max`, `$dw_review_compare_max` and `$dw_fill_z`, and `r(review)` returns the status.
+
+### The copy on Z: {#sec-review-z}
+
+A file is published only when the deposit and Z: both have it, with its record. So when a reviewer's run reproduces a file (`same` or `same rows`), the check also looks at the file's place on Z:, the same path below the other root. The result is the line `z` of the file's entry:
+
+| `status` | What Z: has |
+|---|---|
+| `same` | the same file and the same record |
+| `filled` | the same, and a review put the copy there; `filled_by` says who |
+| `differs` | another file, or another record; nothing is replaced |
+| `missing` | no file, and it was not added |
+| `no record` | the file without its record, which was not added |
+| `not checked` | Z: is not connected, a file could not be read or is too large to hash, or the run did not reproduce the file |
+| `no Z:` | the project's profile names no Z:, or the file has no place there |
+
+**A file that is not on Z: is added.** What is copied is the deposit's file and its record, never the reviewer's own. The copy is written under a temporary name, its checksum is compared, and only then does it get its name. The record on Z: gets one more block, `z_copy`, which says who added the copy, when and why ([Appendix B](../appendices/b-provenance-schema.qmd#sec-z-copy)); the producer's fields stay as they were. When only the record is missing, only the record is added. The call shows `REVIEW_Z_FILLED`.
+
+**Nothing on Z: is replaced.** When Z: has another file or another record, the call warns with `REVIEW_Z_DIFFERS`, and the producer settles which one is right. `dw_publish` stops on such a file until that is done. A copy that cannot be made, because Z: cannot be written to or because the deposited file is no longer the one its record describes, warns with `REVIEW_Z_NOT_FILLED`. In every case the save stands, the verdict of the review stays the same, and nothing is written to the deposit.
+
+`fill_z` (Stata: `fillz()`) decides what a run may add, and the profile's `dw_fill_z` sets it for the session. The default, `"reproduced"`, adds the files the run reproduces. `"none"` adds nothing and still reports what Z: has: use it in tests, and in a run that must leave no trace. `"all"` is reserved for the files a run only reads, and today does the same as the default. Another word stops the call.
+
+`dw_download_raw` and `dw_download_files` do the same for a reviewer's download that equals the deposit's file, and return it in `z` and `z_filled_by`.
+
+### The producer's and the reviewer's report {#sec-role-reports}
+
+With `dw_records_dir` set, `dw_save` also keeps a short report for people to read, one per folder of the working data. Nobody types into it: it is written again after each save, from the entries beside it.
+
+| Report | Written by | From | What it says |
+|---|---|---|---|
+| `report_producer.md` | `dw_save` in producer mode | `produced.yml` | who saved the files and when; for each file its rows, keys and vintage, whether it changed since the last deposit, and whether it is in the deposit and on Z:; the inputs the records name; the codes of the warnings; what is left for somebody to do |
+| `report_reviewer.md` | `dw_save` in reviewer mode | `review.yml` | who produced and who reviewed the files, and when; the verdict; for each file the result, the rows that differ, and what Z: has; what was not rerun or not covered; what a review added to Z:; what the producer has to settle |
+| `report_publisher.md` | `dw_publish` in publisher mode | `publish/<file>.json` | [the publisher's check](21-roles-and-modes.qmd#what-is-kept) |
+
+`produced.yml` has one entry per file a producer saved. A file is `in place` when the copy and its record have the size of the ones just saved; otherwise the entry says `missing`, `different`, `no record` or `not connected`, or `no Z:` when the project names none. An entry stays while its file is in the working folder or in the deposit. It describes the last save of that file, so a copy that is removed later shows in the publisher's check, not here.
+
+`dw_run()` copies both reports and their entries into the run's folder. If the producer's entry or report cannot be written, the save stands and `REPORT_NOT_WRITTEN` warns. Downloads and fetches of raw data have [their own records](#dw_download_raw-and-dw_download_files-source-files-as-published) and no entry in these reports.
 
 ### The overwrite gate
 
@@ -371,7 +408,7 @@ On failure it stops with the duplicate count and up to five offending rows (in S
 
 The file's place on Z: is the same path below `dwZDrive` as the file has below `teamsFolderCanonical`. Every function that moves a path from one root to another (the sandbox, the deposit, Z:) uses this rule. Whole folder names must match: a file in `060.DW-MASTER-old` is not in `060.DW-MASTER`, and has no place on Z:. On Windows letter case does not matter.
 
-Two provenance records (`.provenance.json`) match when they differ only by the block `z_copy`, which marks a copy that a review added to Z:. `dw_check_deposit`, `dw_fetch_inputs` and `dw_stage` compare records in the same way.
+Two provenance records (`.provenance.json`) match when they differ only by the block `z_copy`, which marks a copy that [a review added to Z:](#sec-review-z). `dw_check_deposit`, `dw_fetch_inputs` and `dw_stage` compare records in the same way.
 
 ### `dw_root` and `dw_resolve_path`: building paths
 
@@ -522,7 +559,7 @@ The name has the time of its last download in UTC (for a file placed by hand, th
 
 Only an address that matches a pattern in `dw_url_allowlist` is downloaded, the rule `dw_use` has for a web address. A `file://` address is accepted as a web address is, which is how the tests and the worked example run without a network.
 
-**By mode.** In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session `teamsRawData` is the reviewer's sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher's, but never into the deposit. The result says, in `same_as_deposit`, whether the file equals the one at the same place in the deposit.
+**By mode.** In a producer session the file is saved in the deposit and copied to Z: when it is available. If only the copy fails, the call says so and the file stays saved; the next call completes the copy. In a reviewer session `teamsRawData` is the reviewer's sandbox, and the call stops if it is the deposit or Z:. A reviewer may download, to check that the deposited files are still the publisher's, but never into the deposit. The result says, in `same_as_deposit`, whether the file equals the one at the same place in the deposit. When it does, `z` says what Z: has at that place, and a file that is not there is added from the deposit ([The copy on Z:](#sec-review-z)).
 
 **The record.** `<file>.provenance.json` has the fields `dw_save` writes (`path`, `format`, `written_at`, `user`, `dw_mode`, `written_with`, `vintage`, `sha256`), so `dw_provenance_read` reads it. Under `metadata` it has the address, the size, the time of the last download, and `downloads`: one entry for every completed download, oldest first, with its time, user, size, checksum, status, the date of the file on the server and, when the download replaced a file, the checksum of that file and the name it is kept under. [Appendix B](../appendices/b-provenance-schema.qmd) lists the fields.
 

@@ -252,6 +252,11 @@ not find the column of values, so the report has no summary statistics. A
 warning.{p_end}
 
 {phang}
+{cmd:REPORT_NOT_WRITTEN} {hline 2} The file was saved, but the producer's
+report in the folder for records could not be brought up to date. A
+warning.{p_end}
+
+{phang}
 {cmd:REVIEW_CHECK_FAILED} {hline 2} The file was saved, but it could not be
 checked against the deposit, or the review file could not be written. A
 warning.{p_end}
@@ -259,6 +264,20 @@ warning.{p_end}
 {phang}
 {cmd:REVIEW_NO_FOLDER} {hline 2} The folder for records in the project profile
 cannot be used, so no review file was written. A warning.{p_end}
+
+{phang}
+{cmd:REVIEW_Z_DIFFERS} {hline 2} A reviewer's run reproduces a file, but Z:
+has a different file or record at its place. Nothing on Z: is replaced. A
+warning.{p_end}
+
+{phang}
+{cmd:REVIEW_Z_FILLED} {hline 2} A reviewer's run reproduces a file that was not
+on Z:, or had no record there, so the deposit's copy was added. A
+warning.{p_end}
+
+{phang}
+{cmd:REVIEW_Z_NOT_FILLED} {hline 2} A reviewer's run reproduces a file that is
+not complete on Z:, and the copy could not be added. A warning.{p_end}
 
 {phang}
 {cmd:RUN_OUTPUT_EMPTY} {hline 2} {cmd:dw_run}, asked to load outputs, found

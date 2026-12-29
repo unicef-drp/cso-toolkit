@@ -33,9 +33,11 @@
 cap program drop dw_download_files
 program define   dw_download_files, rclass
     version 16
-    syntax [using/] , [ SECtor(string) VINtage(string) OVERWRITE(string) FRAME(name) REPLACE(string) ]
+    syntax [using/] , [ SECtor(string) VINtage(string) OVERWRITE(string) FRAME(name) FILLZ(string) REPLACE(string) ]
     local fn "dw_download_files"
     if `"`replace'"' != "" _dw_args renamed `fn' replace() overwrite()
+    _dw_z_check setting, fn(`fn') value(`"`fillz'"')
+    local fillz "`r(fill)'"
     if `"`overwrite'"' != "" _dw_args producer `fn' "a downloaded file"
     local verbose = ("$dw_verbose" != "0" | "$dw_debug" == "1")
 
@@ -126,7 +128,7 @@ program define   dw_download_files, rclass
     forvalues i = 1/`n' {
         local rep : list posof `"`key`i''"' in overwrite
         local opt = cond(`rep', "overwrite", "")
-        _dw_download `"`url`i''"' , to(`"`rel`i''"') vintage(`"`vintage'"') `opt'
+        _dw_download `"`url`i''"' , to(`"`rel`i''"') vintage(`"`vintage'"') fillz(`fillz') `opt'
         local file`i' = subinstr(`"`rel`i''"', "\", "/", .)
         if r(ok) {
             local status`i' "`r(status)'"
@@ -134,6 +136,8 @@ program define   dw_download_files, rclass
             local sha`i' "`r(sha256)'"
             local lm`i' `"`r(last_modified)'"'
             local dep`i' "`r(same_as_deposit)'"
+            local z`i' "`r(z)'"
+            local zby`i' `"`r(z_filled_by)'"'
             local err`i' ""
         }
         else {
@@ -188,11 +192,11 @@ program define   dw_download_files, rclass
 
     if "`frame'" != "" {
         capture frame drop `frame'
-        frame create `frame' str244 key strL file str10 status double bytes str64 sha256 str40 last_modified byte same_as_deposit
+        frame create `frame' str244 key strL file str10 status double bytes str64 sha256 str40 last_modified byte same_as_deposit str11 z str80 z_filled_by
         forvalues i = 1/`n' {
             if "`status`i''" == "failed" continue
             local d = cond("`dep`i''" == "", ".", "`dep`i''")
-            frame post `frame' (`"`key`i''"') (`"`file`i''"') ("`status`i''") (`bytes`i'') ("`sha`i''") (`"`lm`i''"') (`d')
+            frame post `frame' (`"`key`i''"') (`"`file`i''"') ("`status`i''") (`bytes`i'') ("`sha`i''") (`"`lm`i''"') (`d') ("`z`i''") (`"`zby`i''"')
         }
     }
     local statuses ""
@@ -368,7 +372,9 @@ void _dwdf_manifest()
             L = L \ ("      " + _dwdf_js("bytes") + ": " + st_local("bytes" + i_) + ",")
             L = L \ ("      " + _dwdf_js("sha256") + ": " + _dwdf_js(st_local("sha" + i_)) + ",")
             L = L \ ("      " + _dwdf_js("last_modified") + ": " + _dwdf_jn(st_local("lm" + i_)) + ",")
-            L = L \ ("      " + _dwdf_js("same_as_deposit") + ": " + (dep == "" ? "null" : (dep == "1" ? "true" : "false")))
+            L = L \ ("      " + _dwdf_js("same_as_deposit") + ": " + (dep == "" ? "null" : (dep == "1" ? "true" : "false")) + ",")
+            L = L \ ("      " + _dwdf_js("z") + ": " + _dwdf_jn(st_local("z" + i_)) + ",")
+            L = L \ ("      " + _dwdf_js("z_filled_by") + ": " + _dwdf_jn(st_local("zby" + i_)))
         }
         L = L \ ("    }" + (i < n ? "," : ""))
     }

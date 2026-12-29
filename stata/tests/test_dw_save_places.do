@@ -50,6 +50,16 @@ program define _has, rclass
     capture confirm file "`f'.provenance.json"
     return scalar rec = _rc == 0
 end
+* _has_line <file> <line>: stop when the file does not have the line.
+capture program drop _has_line
+program define _has_line
+    args f line
+    mata: st_local("n", strofreal(sum(cat(st_local("f")) :== st_local("line"))))
+    if `n' == 0 {
+        di as error `"No line `line' in `f'"'
+        exit 9
+    }
+end
 
 global teamsWrkData "`d'/box"
 global teamsWrkDataCanonical "`d'/teams/wrk"
@@ -197,6 +207,32 @@ dw_save, filename(boot) path("`d'/teams/wrk/ws") idvars(id) allow_canonical_writ
 _has "`d'/z/wrk/ws/boot.dta"
 assert r(f) == 0
 di as result "SPLACE-07 PASS"
+
+*------------------------------------------------------------------
+* SPLACE-08. the producer's report, and a report that cannot be written
+*------------------------------------------------------------------
+global dw_mode "producer"
+global dw_records_dir "`d'/records"
+_row 5
+_dw_files mkdir "`d'/box/rep"
+dw_save, filename(r1) path("`d'/box/rep") idvars(id) vintage(2026)
+_has_line "`d'/records/rep/produced.yml" `"  "r1.dta":"'
+_has_line "`d'/records/rep/produced.yml" `"    changed: "first deposit""'
+_has_line "`d'/records/rep/produced.yml" `"    vintage: "2026""'
+_has_line "`d'/records/rep/report_producer.md" "**Files:** 1 saved; 1 in place in the deposit and on Z:, 0 not"
+_row 6
+dw_save, filename(r1) path("`d'/box/rep") idvars(id) overwrite force
+_has_line "`d'/records/rep/produced.yml" `"    changed: "yes""'
+_has_line "`d'/records/rep/produced.yml" "    vintage: null"
+* The folder for records cannot be made: a warning with a code, and the file is saved.
+global dw_records_dir "`d'/shut"
+mata: _t_put("`d'/shut", "a file")
+dw_save, filename(r2) path("`d'/box/rep") idvars(id)
+assert "`r(warning_codes)'" == "REPORT_NOT_WRITTEN"
+_has "`d'/z/wrk/rep/r2.dta"
+assert r(f) == 1 & r(rec) == 1
+global dw_records_dir ""
+di as result "SPLACE-08 PASS"
 
 di as result "test_dw_save_places.do: all checks passed"
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.

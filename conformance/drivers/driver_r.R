@@ -69,6 +69,17 @@ roundtrip <- function(fixture, ext, id) {
 	}
 }
 
+# A role's report, with the session's user and the time of the review replaced.
+.cert_role_report <- function(file, short = FALSE) {
+	if (!file.exists(file)) return(list())
+	raw <- readBin(file, "raw", n = 1e6)
+	stopifnot(!any(raw == as.raw(13L)))
+	x <- gsub(.dw_current_user(), "<user>", readLines(file, encoding = "UTF-8"), fixed = TRUE)
+	by <- startsWith(x, "> - **Reviewed by:**")
+	x[by] <- sub("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$", "<time>", x[by])
+	I(if (short) x[grepl("^([*][*]|[|] a[.]csv|- )", x)] else x)
+}
+
 # A fresh work folder for a case (normalised, forward slashes).
 .cert_fresh <- function(id) {
 	d <- file.path(work, id)
@@ -2096,7 +2107,7 @@ cases <- list(
 		}
 		# The deposit's record of a file, as a producer's dw_save() leaves it.
 		record <- function(rel, rows = 3L) writeLines(jsonlite::toJSON(
-			list(sha256 = sha(in_dep(rel)), user = "alice", isid = keys, schema = list(rows = rows)),
+			list(sha256 = sha(in_dep(rel)), user = "alice", written_at = "2026-01-02T03:04:05Z", isid = keys, schema = list(rows = rows)),
 			auto_unbox = TRUE), paste0(in_dep(rel), ".provenance.json"))
 		save <- function(rel, ...) suppressMessages(dw_save(x, file.path(sb, "gn", rel), isid = keys, ...))
 		head <- "REF_AREA,TIME_PERIOD,OBS_VALUE"
@@ -2127,7 +2138,105 @@ cases <- list(
 		lines <- gsub("\"[0-9a-f]{64}\"", "\"<sha>\"", readLines(file, encoding = "UTF-8"))
 		lines <- sub(sprintf("reviewer: \"%s\"", .dw_current_user()), "reviewer: \"<user>\"", lines, fixed = TRUE)
 		out_json(list(lines = lines, lf_only = !any(first == as.raw(13L)),
-		              unchanged_by_rerun = identical(readBin(file, "raw", n = 1e6), first)), id)
+		              unchanged_by_rerun = identical(readBin(file, "raw", n = 1e6), first),
+		              report = .cert_role_report(file.path(rec, "gn", "report_reviewer.md"))), id)
+	},
+
+	# A reviewer's run looks at Z:, and adds a reproduced file that is not there (#663).
+	review_z = function(id) {
+		w <- file.path(.cert_fresh(id), "p")
+		plain()
+		on.exit({
+			.cert_publish_unset()
+			set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL, dw_url_allowlist = NULL, dw_fill_z = NULL)
+			plain()
+		}, add = TRUE)
+		teams <- file.path(w, "teams"); z <- file.path(w, "z"); sand <- file.path(w, "sandbox")
+		f <- "wrk/s1/a.csv"; side <- paste0(f, ".provenance.json")
+		at <- function(root, rel) file.path(root, rel)
+		text <- "id,v\na,1\nb,2\n"
+		put <- function(p, t) writeBin(charToRaw(enc2utf8(t)), p)
+		record <- function(t) paste0("{\n  \"user\": \"ana\",\n  \"sha256\": \"", digest::digest(t, "sha256", serialize = FALSE),
+			"\",\n  \"isid\": [\"id\"],\n  \"schema\": {\"rows\": 2},\n  \"note\": \"a/b, \u00e9\"\n}\n")
+		project <- function() {
+			unlink(w, recursive = TRUE)
+			for (p in c(at(teams, c("wrk/s1", "raw/src")), at(z, c("wrk/s1", "raw")), at(sand, c("wrk/s1", "raw")))) dir.create(p, recursive = TRUE)
+			for (p in c(teams, z)) {
+				put(at(p, f), text)
+				put(at(p, side), record(text))
+			}
+			set_state(dw_mode = "reviewer", teamsWrkData = at(sand, "wrk"), teamsWrkDataCanonical = at(teams, "wrk"),
+			          teamsRawData = at(sand, "raw"), teamsRawDataCanonical = at(teams, "raw"), teamsFolderCanonical = teams,
+			          dwZDrive = z, dw_z_available = TRUE, dw_records_dir = at(w, "records"), dw_fill_z = NULL)
+		}
+		user <- function(t) gsub(paste0("\"", .dw_current_user(), "\""), "\"<user>\"", t, fixed = TRUE)
+		codes <- function(ok) {
+			got <- paste(sort(unique(dw_warnings(clear = TRUE)$code), method = "radix"), collapse = " ")
+			if (nzchar(got)) got else if (ok) "ok" else "refused"
+		}
+		on_z <- function() paste(sort(list.files(z, recursive = TRUE), method = "radix"), collapse = " ")
+		save <- function(add = 0L, ...) {
+			dw_warnings(clear = TRUE)
+			ok <- tryCatch({
+				suppressWarnings(suppressMessages(dw_save(data.frame(id = c("a", "b"), v = c(1L + add, 2L)), at(sand, f), isid = "id", ...)))
+				TRUE
+			}, error = function(e) FALSE)
+			said <- codes(ok)
+			file <- at(w, "records/s1/review.yml")
+			lines <- if (file.exists(file)) readLines(file, encoding = "UTF-8") else character(0)
+			I(c(said, user(paste(trimws(lines[startsWith(lines, "    z: ")]), collapse = "")), on_z()))
+		}
+		kept <- function() {
+			x <- rawToChar(readBin(at(z, side), "raw", n = 1e5))
+			Encoding(x) <- "UTF-8"
+			x <- strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]]
+			if (length(x) && nzchar(x[length(x)])) x <- c(x, "")
+			x <- sub("^(    \"(copied_at|agent|code_commit|written_with)\": ).*?(,?)$", "\\1<value>\\3", x, perl = TRUE)
+			I(gsub("\"[0-9a-f]{64}\"", "\"<sha>\"", user(x)))
+		}
+		res <- list()
+		gone <- function(p) unlink(p)
+		for (s in c("same", "file_missing", "record_missing", "no_record_anywhere", "file_differs", "record_differs",
+		            "record_without_file", "same_rows", "not_reproduced", "told_none", "session_none", "unknown_word",
+		            "z_away", "no_z", "deposit_changed")) {
+			project()
+			if (s %in% c("file_missing", "no_record_anywhere", "same_rows", "not_reproduced", "told_none", "session_none",
+			             "unknown_word", "deposit_changed")) gone(at(z, c(f, side)))
+			if (s == "record_missing") gone(at(z, side))
+			if (s == "no_record_anywhere") gone(at(teams, side))
+			if (s == "file_differs") put(at(z, f), "id,v\na,9\nb,2\n")
+			if (s == "record_differs") put(at(z, side), sub("ana", "ben", record(text)))
+			if (s == "record_without_file") gone(at(z, f))
+			if (s == "same_rows") {
+				put(at(teams, f), "id,v\nb,2\na,1\n")
+				put(at(teams, side), record("id,v\nb,2\na,1\n"))
+			}
+			if (s == "session_none") set_state(dw_fill_z = "none")
+			if (s == "z_away") set_state(dw_z_available = FALSE)
+			if (s == "no_z") set_state(dwZDrive = NULL, dw_z_available = NULL)
+			if (s == "deposit_changed") put(at(teams, f), "id,v\na,7\nb,2\n")
+			res[[s]] <- if (s == "not_reproduced") save(1L) else if (s == "told_none") save(fill_z = "none")
+			            else if (s == "unknown_word") save(fill_z = "yes") else save()
+			res[[paste0(s, "_report")]] <- .cert_role_report(at(w, "records/s1/report_reviewer.md"), short = TRUE)
+			if (s %in% c("file_missing", "no_record_anywhere", "same_rows")) res[[paste0(s, "_record")]] <- kept()
+			if (s == "file_missing") {
+				before <- readBin(at(z, side), "raw", n = 1e5)
+				res$again <- save()
+				res$again_left_alone <- identical(readBin(at(z, side), "raw", n = 1e5), before)
+			}
+		}
+		project()
+		name <- "src/population.csv.gz"
+		from <- file.path(fix_dir, "download/population.csv.gz")
+		file.copy(from, at(teams, file.path("raw", name)))
+		set_state(dw_url_allowlist = "^file://")
+		url <- paste0("file://", if (!startsWith(fix_dir, "/")) "/", from)
+		dw_warnings(clear = TRUE)
+		r <- suppressWarnings(dw_download_raw(url, name))
+		res$download <- I(c(codes(TRUE), r$z, user(paste0("\"", r$z_filled_by, "\"")), on_z()))
+		r <- suppressWarnings(dw_download_files(data.frame(key = "p", url = url, rel_path = name), sector = "s1"))
+		res$download_list <- I(c(codes(TRUE), r$z, user(paste0("\"", r$z_filled_by, "\"")), on_z()))
+		out_json(res, id)
 	},
 
 	save_line_endings = function(id) {
@@ -2901,6 +3010,47 @@ cases <- list(
 
 	# An overwrite keeps the copy it replaces (#601): see the case's notes.
 	# A producer's save reaches the deposit and Z:, nobody else's does.
+	produced_report = function(id) {
+		w <- .cert_fresh(id)
+		roots <- file.path(w, c("sandbox", "teams/wrk", "z/wrk"))
+		for (p in c(roots, file.path(w, "z2"))) dir.create(p, recursive = TRUE)
+		writeBin(charToRaw("a file"), file.path(w, "z2", "wrk"))
+		plain()
+		keys <- c("teamsWrkData", "teamsWrkDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available", "dw_mode",
+		          "dw_records_dir")
+		on.exit({do.call(set_state, stats::setNames(rep(list(NULL), length(keys)), keys)); plain()}, add = TRUE)
+		save <- function(rel, add = 0L, isid = "id", ...) suppressWarnings(suppressMessages(dw_save(
+			data.frame(id = c("a", "b"), v = c(1L + add, 2L)), file.path(roots[1], rel), isid = isid, overwrite = TRUE, force = TRUE, ...)))
+		lines <- function(rel) {
+			file <- file.path(w, "records", rel)
+			stopifnot(!any(readBin(file, "raw", n = 1e6) == as.raw(13L)))
+			x <- gsub(.dw_current_user(), "<user>", readLines(file, encoding = "UTF-8"), fixed = TRUE)
+			x <- gsub("\"[0-9a-f]{64}\"", "\"<sha>\"", x)
+			x <- gsub("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z", "<time>", x)
+			gsub("R [0-9.]+, cso-toolkit [0-9.]+", "<with>", x)
+		}
+		z <- function() set_state(dwZDrive = file.path(w, "z"), dw_z_available = TRUE)
+		set_state(teamsWrkData = roots[1], teamsWrkDataCanonical = roots[2], teamsFolderCanonical = file.path(w, "teams"),
+		          dw_mode = "producer", dw_records_dir = file.path(w, "records"))
+		z()
+		save("s1/gone.csv")
+		save("s1/a.csv")
+		save("s1/a.csv", 1L, vintage = "2026", metadata = list(inputs = list(
+			list(file = "x.csv", sha256 = strrep("a", 64)), list(file = "y z.csv", sha256 = strrep("b", 64)))))
+		unlink(file.path(roots, "s1", rep(c("gone.csv", "gone.csv.provenance.json"), each = 3L)))
+		save("s1/c.csv")
+		save("s1/c.csv")
+		set_state(dw_z_available = FALSE)
+		save("s1/sub/b.csv", isid = c("id", "v"))
+		set_state(dwZDrive = file.path(w, "z2"), dw_z_available = TRUE)
+		save("s1/d.csv")
+		z()
+		save("s1/e.csv", provenance = FALSE)
+		set_state(dwZDrive = NULL, dw_z_available = NULL)
+		save("s2/a.csv")
+		out_json(list(entries = lines("s1/produced.yml"), report = lines("s1/report_producer.md"), no_z = lines("s2/report_producer.md")), id)
+	},
+
 	save_places = function(id) {
 		w <- file.path(work, id)
 		unlink(w, recursive = TRUE)

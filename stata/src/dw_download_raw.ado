@@ -38,11 +38,13 @@
 cap program drop dw_download_raw
 program define   dw_download_raw, rclass
     version 16
-    syntax [anything(name=url id="address" everything)] , [ TO(string) VINtage(string) OVERWRITE REPLACE ]
+    syntax [anything(name=url id="address" everything)] , [ TO(string) VINtage(string) OVERWRITE FILLZ(string) REPLACE ]
     if "`replace'" != "" _dw_args renamed dw_download_raw replace overwrite
+    _dw_z_check setting, fn(dw_download_raw) value(`"`fillz'"')
+    local fillz "`r(fill)'"
     if "`overwrite'" != "" _dw_args producer dw_download_raw "a downloaded file"
     local n_before = 0$DW_WARN_N
-    _dw_download `url' , to(`"`to'"') vintage(`"`vintage'"') `overwrite'
+    _dw_download `url' , to(`"`to'"') vintage(`"`vintage'"') fillz(`fillz') `overwrite'
     if !r(ok) {
         local rc = r(rc)
         noi di as error `"{phang}[cso_toolkit.dw_download_raw] `r(what)'{p_end}"'
@@ -54,6 +56,8 @@ program define   dw_download_raw, rclass
     return local warning `"`r(warning)'"'
     return local path `"`r(path)'"'
     return local same_as_deposit "`r(same_as_deposit)'"
+    return local z "`r(z)'"
+    return local z_filled_by `"`r(z_filled_by)'"'
     return local last_modified `"`r(last_modified)'"'
     return local sha256 "`r(sha256)'"
     return local status "`r(status)'"

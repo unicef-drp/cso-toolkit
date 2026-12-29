@@ -9,6 +9,7 @@ dw_download_files(
   sector,
   vintage = NULL,
   overwrite = character(0),
+  fill_z = NULL,
   verbose = NULL,
   debug = NULL,
   replace
@@ -27,6 +28,10 @@ record and to the manifest.}
 
 \item{overwrite}{Character. The `key` of each file that may replace a file
 with a different content. None by default; a reviewer session stops.}
+
+\item{fill_z}{Character or `NULL`. Reviewer mode only: whether a file that
+equals the deposit's and is not on Z: is added there, as in [dw_save()].
+`NULL` (the default) takes the session's `dw_fill_z`.}
 
 \item{verbose}{Logical or `NULL`. Show high-level progress and result
 messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -58,8 +63,8 @@ download began (UTC), the mode and the user, as for [dw_run()]. It says
 who downloaded, when, in which mode and from which commit, and has one
 entry for every file of the list, also for one that failed: its `key`,
 `file`, `url`, `status` (`new`, `same`, `replaced` or `failed`), `bytes`,
-`sha256`, `last_modified`, `same_as_deposit`, and the `error` of a file
-that failed. It is written before the errors stop the call. A producer's
+`sha256`, `last_modified`, `same_as_deposit`, `z`, `z_filled_by`, and the
+`error` of a file that failed. It is written before the errors stop the call. A producer's
 download copies the folder to the shared stores, where it is added and
 never replaced; a reviewer's stays on the reviewer's computer. Without
 `dw_records_dir` no manifest is written, and the call says so.
