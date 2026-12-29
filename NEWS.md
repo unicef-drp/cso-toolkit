@@ -6,6 +6,15 @@ _Entries land here as PRs merge into `develop`. When the next release
 is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 `## Unreleased` section is added back._
 
+## v0.20.2 (2026-12-29)
+
+A patch with two fixes. The download functions keep a gzip file made of
+several parts; before, they refused such a file although it was whole,
+as they did with the World Population Prospects 2024 files. And
+`dw_map_drive()` no longer holds the session while it waits for a drive
+that does not answer. Nothing changes for a file that passed before, and
+no call changes.
+
 ### Fixed
 
 - **`dw_download_raw()` and `dw_download_files()` keep a gzip file of
