@@ -1217,12 +1217,13 @@ def api_cached_read(cid: str) -> None:
     plain()
     try:
         unset = _refused(lambda: m.dw_api_fetch("wb", "pop"))
-        state.configure(teamsRawDataCanonical=str(d))
+        # An empty sandbox: the copy is found in the deposit.
+        state.configure(teamsRawData=str(d / "sandbox"), teamsRawDataCanonical=str(d))
         x = m.dw_api_fetch("wb", "pop")
-        missing = _refused(lambda: m.dw_api_fetch("wb", "absent"))
-        wrong_ext = _refused(lambda: m.dw_api_fetch("wb", "pop", ext="parquet"))
         state.configure(dw_mode="reviewer", dw_apis_allowed=False)
         rv = m.dw_api_fetch("wb", "pop")
+        missing = _refused(lambda: m.dw_api_fetch("wb", "absent"))
+        wrong_ext = _refused(lambda: m.dw_api_fetch("wb", "pop", ext="parquet"))
         out_json({"rows": len(x), "columns": list(x.columns),
                   "value": [int(v) for v in x["value"]], "reviewer_reads": len(rv) == 2,
                   "missing_refused": missing["refused"], "missing_envelope": missing["envelope"],
@@ -1230,7 +1231,7 @@ def api_cached_read(cid: str) -> None:
                   "unset_root_refused": unset["refused"],
                   "unset_root_envelope": unset["envelope"]}, cid)
     finally:
-        state.configure(teamsRawDataCanonical=None)
+        state.configure(teamsRawData=None, teamsRawDataCanonical=None)
         plain()
 
 

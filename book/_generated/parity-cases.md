@@ -93,5 +93,5 @@ Gaps:
 - `log_records`, Stata: The run-record helpers are ported from DW-Production's R project profile first; Stata follows after Python. (#462)
 - `region_fetch_commit_check`, Stata: Stata does not fetch the release file: it reads only a frozen file, which R or Python fetch, check against its commit and deposit with its provenance record. (#528)
 - `regions_not_a_frame`, Stata: Stata works on the data in memory, which is always a dataset, so there is no argument that could be something else. (coverage matrix)
-- `removed_names_scan`, Stata: The scan reads R and Python code: the removed names were R and Python functions, and Stata never had them. (#363)
+- `removed_names_scan`, Stata: The scan reads R and Python code. The one command removed from Stata, dw_api_cached, stays as a stub that stops and names dw_api_fetch. (#363)
 - `run_plan_levels`, Python: dw_run() is built in R first, for the DW-Production pilot; Python follows after the pilot. (#462)

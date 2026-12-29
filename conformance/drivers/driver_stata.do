@@ -511,7 +511,7 @@ program define case_collab_out_of_band
     file open `fh' using "`d'/cso_project.yml", write text replace
     file write `fh' "schema: cso_project/1" _n "collaboration: multi-producer" _n
     file close `fh'
-    dw_collaboration, root("`d'") refresh
+    dw_collaboration, root("`d'") reload
     global dw_session_start "2999-01-01T00:00:00+0000"
     capture erase "`d'/x.dta"
     capture erase "`d'/x.dta.provenance.json"
@@ -1896,10 +1896,12 @@ program define case_api_cached_read
     _cert_mkdirs "`d'/_apis/wb"
     local nl = char(10)
     mata: _cert_put("`d'/_apis/wb/pop.csv", "REF_AREA,value`nl'AAA,1`nl'BBB,2`nl'")
-    _cert_unset dw_mode teamsRawDataCanonical dw_apis_allowed
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed
     _cert_try, id(`id'_unset) cmd(dw_api_fetch wb, fetchkey(pop))
     local un_r = r(rc) != 0
     local un_e = r(rc) != 0 & r(envelope)
+    * An empty sandbox: the copy is found in the deposit.
+    global teamsRawData "`d'/sandbox"
     global teamsRawDataCanonical "`d'"
     dw_api_fetch wb, fetchkey(pop)
     local rows = _N
@@ -1912,17 +1914,17 @@ program define case_api_cached_read
     forvalues i = 1/`=_N' {
         local vals = cond("`vals'" == "", "`=value[`i']'", "`vals', `=value[`i']'")
     }
+    global dw_mode "reviewer"
+    global dw_apis_allowed "FALSE"
     _cert_try, id(`id'_missing) cmd(dw_api_fetch wb, fetchkey(absent))
     local mi_r = r(rc) != 0
     local mi_e = r(rc) != 0 & r(envelope)
     _cert_try, id(`id'_ext) cmd(dw_api_fetch wb, fetchkey(pop) ext(parquet))
     local we_r = r(rc) != 0
-    global dw_mode "reviewer"
-    global dw_apis_allowed "FALSE"
     clear
     dw_api_fetch wb, fetchkey(pop)
     local rv = _N == 2
-    _cert_unset dw_mode teamsRawDataCanonical dw_apis_allowed
+    _cert_unset dw_mode teamsRawData teamsRawDataCanonical dw_apis_allowed
     _cert_flags reviewer_reads `rv' missing_refused `mi_r' missing_envelope `mi_e' wrong_ext_refused `we_r' ///
         unset_root_refused `un_r' unset_root_envelope `un_e'
     _cert_json, id(`id') body(`"{"rows": `rows', "columns": [`cols'], "value": [`vals'], `r(s)'}"')

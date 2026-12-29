@@ -2323,14 +2323,15 @@ cases <- list(
 			list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e))
 		}
 		plain()
-		on.exit({set_state(teamsRawDataCanonical = NULL); plain()})
+		on.exit({set_state(teamsRawData = NULL, teamsRawDataCanonical = NULL); plain()})
 		unset <- refused(dw_api_fetch("wb", "pop"))
-		set_state(teamsRawDataCanonical = d)
+		# An empty sandbox: the copy is found in the deposit.
+		set_state(teamsRawData = file.path(d, "sandbox"), teamsRawDataCanonical = d)
 		x <- as.data.frame(dw_api_fetch("wb", "pop"))
-		missing <- refused(dw_api_fetch("wb", "absent"))
-		wrong_ext <- refused(dw_api_fetch("wb", "pop", ext = "parquet"))
 		set_state(dw_mode = "reviewer", dw_apis_allowed = FALSE)
 		rv <- as.data.frame(dw_api_fetch("wb", "pop"))
+		missing <- refused(dw_api_fetch("wb", "absent"))
+		wrong_ext <- refused(dw_api_fetch("wb", "pop", ext = "parquet"))
 		out_json(list(rows = nrow(x), columns = I(names(x)), value = I(x$value),
 		              reviewer_reads = nrow(rv) == 2,
 		              missing_refused = missing$refused, missing_envelope = missing$envelope,
