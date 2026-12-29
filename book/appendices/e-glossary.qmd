@@ -102,7 +102,7 @@ A uniqueness check named after the Stata command: it asserts that a set of colum
 
 ## Manifest (`.toolkit_manifest.yml`)
 
-The committed YAML file in `00_functions/` that records which toolkit release a repository has vendored: the upstream repository, the pinned tag and the copied files, among other fields. See [Vendoring and updates](../chapters/vendoring-and-updates.qmd#toolkit-manifest).
+The committed YAML file beside the vendored helpers, one per language folder of `00_functions/`, that records which toolkit release the repository has: the upstream repository, the pinned tag and the copied files, among other fields. See [Vendoring and updates](../chapters/vendoring-and-updates.qmd#toolkit-manifest).
 
 ## Master vintage
 

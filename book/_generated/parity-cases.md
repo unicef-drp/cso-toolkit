@@ -83,6 +83,7 @@
 | `use_region_release_url` | json | dw_use refuses the region release file's URL in every GitHub form, before the allowlist, and names dw_groupings with the commit; other files go on to the allowlist | checked | checked | checked |
 | `use_whitespace_cell` | json | dw_use reads a cell of whitespace only as missing, quoted or not, and a number column with one stays numeric | checked | checked | checked |
 | `vendor_check_target` | json | cso_toolkit_check compares pulled_version with a target version offline: the same result, the same warning when behind, None without a manifest or (in reviewer mode) without a target, and versions compared numerically | checked | checked | checked |
+| `vendor_language_folders` | json | One folder per language: without a manifest in the vendored folder each engine reads its own language folder's, the flat manifest comes first, and cso_toolkit_check warns when the languages are pinned to different releases | checked | checked | checked |
 | `vendor_package_folder` | json | The cso_toolkit/ folder entry of the vendoring manifest (the Python package copy): cso_toolkit_diff and cso_toolkit_pull list the same files in the same order, with the same statuses, actions, written bytes and re-pinned manifest, and refuse any other folder entry the same way | checked | checked | checked |
 | `vendor_update_command` | json | cso_toolkit_update against an offline upstream repository: the same branch, commit message, changed files, vendored bytes, manifest, pull-request body and printed commands, the same dry-run plan, and the same refusals | checked | checked | checked |
 | `vendor_update_path` | json | cso_toolkit_diff, cso_toolkit_pull and cso_toolkit_sync against an offline upstream repository: the same statuses, actions, written bytes, re-pinned manifest and release notes, and the same refusals | checked | checked | checked |
@@ -91,7 +92,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-88 cases: 252 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
+89 cases: 255 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

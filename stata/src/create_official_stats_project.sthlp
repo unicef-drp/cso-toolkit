@@ -19,7 +19,7 @@
 {cmd:create_official_stats_project} {it:path}{cmd:,} {cmdab:collab:oration(}{bf:single-producer}|{bf:multi-producer}{cmd:)}
 [{cmdab:mem:bers(}{it:handles}{cmd:)} {cmdab:ti:tle(}{it:text}{cmd:)} {cmdab:vend:or}
 {cmdab:vendorf:iles(}{it:files}{cmd:)} {cmdab:toolkits:ource(}{it:clone}{cmd:)}
-{cmdab:toolkitv:ersion(}{it:tag}{cmd:)} {cmdab:work:flows} {cmd:git} {cmdab:over:write}]
+{cmdab:toolkitv:ersion(}{it:tag}{cmd:)} {cmdab:vendorl:ayout(}{bf:language}|{bf:flat}{cmd:)} {cmdab:work:flows} {cmd:git} {cmdab:over:write}]
 
 {marker description}{...}
 {title:Description}
@@ -72,7 +72,7 @@ none): {bf:single-producer} (one person produces, the others review) or
 {phang}
 {cmd:vendor} copies the default helper set, as it is at the release tag
 {cmd:toolkitversion()}, from a cso-toolkit clone's {bf:r/R/} into
-{bf:00_functions/} and writes {bf:00_functions/.toolkit_manifest.yml}. The
+{bf:00_functions/R/} and writes {bf:00_functions/R/.toolkit_manifest.yml}. The
 set is the research set ({bf:dw_io.R}, {bf:dw_api.R}, {bf:cso_toolkit_sync.R}, {bf:dw_provenance.R}, {bf:dw_deposit.R}, {bf:dw_project.R}, {bf:test_scripts.R}, {bf:zzz.R}) plus {bf:profile_helpers.R} and {bf:create_sector_script.R}. Helpers the tag does not have yet are skipped and named.
 {cmd:vendorfiles()} names the files instead, all of which must exist at the
 tag; {bf:dw_io.R}, {bf:cso_toolkit_sync.R} and {bf:test_scripts.R} are
@@ -91,6 +91,13 @@ else the clone whose {bf:stata/src} holds this command.{p_end}
 {cmd:toolkitversion()} is the release tag to vendor, such as {bf:v0.16.0}
 ({bf:0.16.0} gets the {bf:v}); by default the clone's latest release tag
 (pre-release tags passed over).{p_end}
+
+{phang}
+{cmd:vendorlayout()} says where the helpers go: {bf:language} (the default) puts
+them in {bf:00_functions/R/}, with room for {bf:python/} and {bf:stata/} beside
+it; {bf:flat} puts them in {bf:00_functions/} itself, the only layout before
+v0.21.0. The profile, {bf:tools/check.R} and {bf:tests/testthat.R} name the
+folder you choose, with or without {cmd:vendor}.{p_end}
 
 {phang}
 {cmd:workflows} also writes the opt-in GitHub Actions workflows to

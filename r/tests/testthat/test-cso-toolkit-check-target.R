@@ -195,3 +195,53 @@ test_that("check: behind a target, the target's list; reviewer mode skips; an un
   expect_message(suppressWarnings(res <- cso_toolkit_check(quiet = FALSE)), "skipped \\(reviewer mode")
   expect_null(res$removed_calls)
 })
+
+# One folder per language (#454).
+lang_folders <- function(pins, env = parent.frame()) {
+  root <- withr::local_tempdir(.local_envir = env)
+  for (sub in names(pins)) {
+    fd <- file.path(root, "00_functions", if (sub == "flat") "" else sub)
+    dir.create(fd, recursive = TRUE, showWarnings = FALSE)
+    writeLines(c('source: "unicef-drp/cso-toolkit"', sprintf('pulled_version: "%s"', pins[[sub]]),
+                 "vendored:", "  - a.R"), file.path(fd, ".toolkit_manifest.yml"))
+  }
+  root
+}
+
+test_that("without dwFunct, 00_functions/R/ is read when 00_functions/ has no manifest", {
+  root <- lang_folders(list(R = "v0.9.1", python = "v0.9.1"))
+  withr::local_dir(root)
+  if (exists("dwFunct", envir = .GlobalEnv, inherits = FALSE)) {
+    old <- get("dwFunct", envir = .GlobalEnv)
+    rm("dwFunct", envir = .GlobalEnv)
+    withr::defer(assign("dwFunct", old, envir = .GlobalEnv))
+  }
+  expect_match(.cso_manifest_path(), "00_functions/R/.toolkit_manifest.yml", fixed = TRUE)
+  # The flat layout comes first; with neither, the flat path is the one named.
+  file.copy("00_functions/R/.toolkit_manifest.yml", "00_functions/.toolkit_manifest.yml")
+  expect_no_match(.cso_manifest_path(), "/R/", fixed = TRUE)
+  unlink(c("00_functions/R/.toolkit_manifest.yml", "00_functions/.toolkit_manifest.yml"))
+  expect_no_match(.cso_manifest_path(), "/R/", fixed = TRUE)
+})
+
+test_that("different pins across the language folders warn, quiet or not, in both modes", {
+  root <- lang_folders(list(R = "v0.9.1", python = "v0.10.0", stata = "0.9.1"))
+  local_state(dw_apis_allowed = FALSE, dwFunct = file.path(root, "00_functions", "R"))
+  w <- expect_warning(cso_toolkit_check(quiet = TRUE))
+  expect_envelope(w, "cso_toolkit_check")
+  expect_match(conditionMessage(w), "R/ v0.9.1, python/ v0.10.0, stata/ v0.9.1", fixed = TRUE)
+  same <- lang_folders(list(R = "v0.9.1", python = "0.9.1", stata = "inrepo"))
+  local_state(dw_apis_allowed = FALSE, dwFunct = file.path(same, "00_functions", "R"))
+  expect_no_warning(cso_toolkit_check(quiet = TRUE))
+  # A flat manifest has no sibling folders.
+  flat <- lang_folders(list(flat = "v0.9.1", python = "v0.10.0"))
+  local_state(dw_apis_allowed = FALSE, dwFunct = file.path(flat, "00_functions"))
+  expect_no_warning(cso_toolkit_check(quiet = TRUE))
+})
+
+test_that("the scan for removed names leaves out every language's vendored folder", {
+  root <- lang_folders(list(R = "v0.9.1", python = "v0.9.1"))
+  withr::local_dir(root)
+  sr <- .cso_scan_root(file.path(root, "00_functions", "R"), list(vendored = "a.R"))
+  expect_identical(sr$exclude, c("00_functions/R", "00_functions/python"))
+})

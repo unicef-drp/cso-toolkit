@@ -122,7 +122,7 @@ The settings sit in one `CONFIG` block at the top of `tools/check.R`. An environ
 | `OUTPUT_DIRS` | empty | Embargoed output folders that must hold nothing tracked (`releases/` is always exempt). |
 | `ALLOW_PATHS` | `tests/` and `_config_template/` at the root | Paths exempt from `tracked-data` and `large-files`, as one extended regex. |
 | `MAX_FILE_MB` | `50` | Size limit for `large-files`. |
-| `TOOLKIT_DIR` | `00_functions` | Where the vendored helpers live. |
+| `TOOLKIT_DIR` | `00_functions/R` | Where the vendored helpers live. With more than one language, name each folder: `00_functions/R 00_functions/python`. In a flat layout, `00_functions`. |
 | `AUDIT_PATHS` | `R` | Folders the contract audit reads. |
 | `AUDIT_MODE` | `blocking` | `blocking` fails the run on a violation; `advisory` reports it as `WARN`. |
 | `PAPER_DIR`, `ROOT_FILE`, `MAX_PAGES` | `paper`, `main.tex`, `40` | The manuscript check. |
@@ -150,8 +150,8 @@ The checks come in three tiers. Tier 0 goes in every repository, Tier 1 in every
 - **`large-files`** fails on any tracked file over `MAX_FILE_MB`. Git keeps every version forever, and GitHub rejects files over 100 MB. Move the file to the deposit and commit its sidecar instead.
 - **`secret-scan`** runs `gitleaks git --redact` over the full history. Locally it is skipped when gitleaks is not installed; in CI (`CI=true`) a missing gitleaks is a failure. A finding means the secret is compromised: rotate it first, then remove it from the code. A known false positive goes in `.gitleaksignore`, by the fingerprint from the report, with a comment saying why.
 - **`sidecars`** parses every tracked `*.provenance.json` and checks the shape [Appendix B](../appendices/b-provenance-schema.qmd) documents: `path`, `format`, `written_at`, `dw_mode` and a 64-character hex `sha256` for an R or Python sidecar; `path`, `format`, `written_at`, `dw_mode` and `datasignature` for a Stata one (`format` `dw_save.provenance/1`), with its `sha256` checked the same way whenever the key is there (Stata leaves it out when no hasher worked); `url`, `fetched_at`, `dw_mode` and `sha256` for an API-fetch or frozen-URL sidecar. It does not re-compute hashes: the data are not in the repository, so the bytes are checked locally or in reviewer mode, where `dw_provenance_read()`, `dw_check_deposit()` and `dw_provenance_diff()` have the files to hash. An R sidecar with no `sha256` usually means the digest package was missing when it was written.
-- **`contract-audit`** loads `dw_io.R` and `test_scripts.R` from `TOOLKIT_DIR`, in reviewer mode, and runs `dw_test_scripts()` over each folder in `AUDIT_PATHS`, skipping the vendored folder itself. It reads `.R` files only: the `.py`, `.do` and `.ado` files under `AUDIT_PATHS` are listed in a warning, not audited. It audits with the exact code and vintage the repository runs, not a fresh install. It fails when the vendored files or every `AUDIT_PATHS` folder are missing, or when `AUDIT_MODE` is neither `blocking` nor `advisory`. The auditor itself is described [below](#contract-auditor).
-- **`vintage`** reads `00_functions/.toolkit_manifest.yml`, requires `source`, `pulled_version` and `vendored`, confirms every `vendored:` file is present, and runs the vendored `cso_toolkit_check()` in reviewer mode, which compares against `target_version` offline. It fails when `pulled_version` is behind `target_version`. A newer upstream tag is not a failure: refreshing remains the producer's decision ([Vendoring and updates](vendoring-and-updates.qmd)).
+- **`contract-audit`** loads `dw_io.R` and `test_scripts.R` from the `TOOLKIT_DIR` folder that has them, in reviewer mode, and runs `dw_test_scripts()` over each folder in `AUDIT_PATHS`, skipping the vendored folders themselves. It reads `.R` files only: the `.py`, `.do` and `.ado` files under `AUDIT_PATHS` are listed in a warning, not audited. It audits with the exact code and vintage the repository runs, not a fresh install. It fails when the vendored files or every `AUDIT_PATHS` folder are missing, or when `AUDIT_MODE` is neither `blocking` nor `advisory`. The auditor itself is described [below](#contract-auditor).
+- **`vintage`** reads the `.toolkit_manifest.yml` of each `TOOLKIT_DIR` folder, requires `source`, `pulled_version` and `vendored`, confirms every `vendored:` file is present, and runs the vendored `cso_toolkit_check()` in reviewer mode, which compares against `target_version` offline. It fails when `pulled_version` is behind `target_version`, and when two folders are pinned to different releases. A newer upstream tag is not a failure: refreshing remains the producer's decision ([Vendoring and updates](vendoring-and-updates.qmd)).
 - **`tests`** runs `tests/testthat.R` in a fresh R process (through renv when the repository has it), so the runner's reviewer-mode globals do not leak into the check run. In an R package (a `DESCRIPTION` at the root) it is skipped with a pointer to `R CMD check`.
 - **`lint`** runs `lintr::lint_dir()`, excluding the vendored folder, `renv` and the test fixtures. It only ever warns, and is skipped when lintr is not installed.
 - **`manuscript`** builds `PAPER_DIR/ROOT_FILE` with `latexmk` from the committed tables and figures and fails when the PDF is over `MAX_PAGES` (`0` turns the limit off). Without latexmk it is skipped locally and fails in CI; without `pdfinfo` the page count is not checked.
@@ -527,7 +527,7 @@ jobs:
       # dw_test_scripts() needs base R only; the vendored copy is the one the repo runs.
       - name: Run contract auditor (vendored helpers)
         run: |
-          Rscript --no-init-file -e 'for (f in c("dw_io.R", "test_scripts.R")) sys.source(file.path("00_functions", f), envir = globalenv()); dw_test_scripts("01_dw_prep", error_on_violation = TRUE)'
+          Rscript --no-init-file -e 'for (f in c("dw_io.R", "test_scripts.R")) sys.source(file.path("00_functions/R", f), envir = globalenv()); dw_test_scripts("01_dw_prep", error_on_violation = TRUE)'
 ```
 
 #### Python {.unnumbered .unlisted}
@@ -554,12 +554,12 @@ jobs:
         run: pip install pandas numpy
       - name: Run contract auditor (vendored helpers)
         run: |
-          python -c "import sys; sys.path.insert(0, '00_functions'); from cso_toolkit import dw_test_scripts; dw_test_scripts('01_dw_prep', error_on_violation=True)"
+          python -c "import sys; sys.path.insert(0, '00_functions/python'); from cso_toolkit import dw_test_scripts; dw_test_scripts('01_dw_prep', error_on_violation=True)"
 ```
 
 :::
 
-The R job sources `dw_io.R` before `test_scripts.R`, as `tools/check.R` does, because the auditor uses internals defined there. The Python job installs only the package's own dependencies, pandas and numpy; the vendored package (in `00_functions/cso_toolkit/`; see [Vendoring and updates](vendoring-and-updates.qmd)) imports as `cso_toolkit` once `00_functions/` is on the path. Installed rather than vendored, the R package is named `csotoolkit` and the Python distribution `cso-toolkit`.
+The R job sources `dw_io.R` before `test_scripts.R`, as `tools/check.R` does, because the auditor uses internals defined there. The Python job installs only the package's own dependencies, pandas and numpy; the vendored package (in `00_functions/python/cso_toolkit/`; see [Vendoring and updates](vendoring-and-updates.qmd)) imports as `cso_toolkit` once `00_functions/python/` is on the path. Installed rather than vendored, the R package is named `csotoolkit` and the Python distribution `cso-toolkit`.
 
 A few practical notes:
 

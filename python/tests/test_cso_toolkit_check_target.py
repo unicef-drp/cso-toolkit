@@ -238,3 +238,52 @@ def test_check_scan_target_reviewer_and_unreadable(scan_project, monkeypatch, ca
         res = m.cso_toolkit_check(quiet=False)
     assert "skipped (reviewer mode" in caplog.text
     assert res["removed_calls"] is None
+
+
+# ---- one folder per language (#454) ---------------------------------------
+
+def _lang_folders(root, pins):
+    for sub, pin in pins.items():
+        fd = root / "00_functions" / ("" if sub == "flat" else sub)
+        fd.mkdir(parents=True, exist_ok=True)
+        (fd / ".toolkit_manifest.yml").write_text(
+            f'source: "unicef-drp/cso-toolkit"\npulled_version: "{pin}"\nvendored:\n  - a.py\n',
+            encoding="utf-8")
+    return root / "00_functions"
+
+
+def test_own_language_folder_without_dwfunct(tmp_path, monkeypatch):
+    fun = _lang_folders(tmp_path, {"R": "v0.9.1", "python": "v0.9.1"})
+    monkeypatch.setattr(_state, "dwFunct", None, raising=False)
+    monkeypatch.chdir(tmp_path)
+    assert sync._cso_manifest_path().parent.name == "python"
+    # The flat layout comes first; with neither, the flat path is the one named.
+    (fun / ".toolkit_manifest.yml").write_bytes((fun / "R" / ".toolkit_manifest.yml").read_bytes())
+    assert sync._cso_manifest_path().parent.name == "00_functions"
+    (fun / ".toolkit_manifest.yml").unlink()
+    (fun / "python" / ".toolkit_manifest.yml").unlink()
+    assert sync._cso_manifest_path().parent.name == "00_functions"
+
+
+def test_pins_that_differ_warn(tmp_path, monkeypatch, recwarn):
+    monkeypatch.setattr(_state, "dw_apis_allowed", False, raising=False)
+
+    def check(name, pins, sub="python"):
+        fun = _lang_folders(tmp_path / name, pins)
+        monkeypatch.setattr(_state, "dwFunct", str(fun / sub), raising=False)
+        recwarn.clear()
+        m.cso_toolkit_check(quiet=True)
+        return [str(w.message) for w in recwarn if "cso_toolkit_check" in str(w.message)]
+
+    w = check("differ", {"R": "v0.9.1", "python": "v0.10.0", "stata": "0.9.1"})
+    assert len(w) == 1 and "R/ v0.9.1, python/ v0.10.0, stata/ v0.9.1" in w[0]
+    assert check("same", {"R": "0.9.1", "python": "v0.9.1", "stata": "inrepo"}) == []
+    # A flat manifest has no sibling folders.
+    assert check("flat", {"flat": "v0.9.1", "R": "v0.10.0"}, sub="") == []
+
+
+def test_scan_leaves_out_every_language_folder(tmp_path, monkeypatch):
+    fun = _lang_folders(tmp_path, {"R": "v0.9.1", "python": "v0.9.1"})
+    monkeypatch.chdir(tmp_path)
+    sr = sync._cso_scan_root(fun / "python", {"vendored": ["a.py"]})
+    assert sr["exclude"] == ["00_functions/python", "00_functions/R"]

@@ -47,7 +47,7 @@
 | `dw_pop` | `pop_from_cache` | `pop_from_cache` | `pop_from_cache` |
 | `dw_groupings` | `region_fetch_commit_check`, `region_map`, `region_map_live` | `region_fetch_commit_check`, `region_map`, `region_map_live` | `region_map`, `region_map_live`; gap: `region_fetch_commit_check` |
 | `dw_aggregate_groupings` | `regions_append`, `regions_not_a_frame` | `regions_append`, `regions_not_a_frame` | `regions_append`; gap: `regions_not_a_frame` |
-| `cso_toolkit_check` | `removed_names_scan`, `vendor_check_target` | `removed_names_scan`, `vendor_check_target` | `vendor_check_target`; gap: `removed_names_scan` |
+| `cso_toolkit_check` | `removed_names_scan`, `vendor_check_target`, `vendor_language_folders` | `removed_names_scan`, `vendor_check_target`, `vendor_language_folders` | `vendor_check_target`, `vendor_language_folders`; gap: `removed_names_scan` |
 | `cso_toolkit_diff` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` |
 | `cso_toolkit_pull` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` | `vendor_package_folder`, `vendor_update_path` |
 | `cso_toolkit_sync` | `vendor_update_path` | `vendor_update_path` | `vendor_update_path` |

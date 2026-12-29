@@ -475,8 +475,8 @@ Same code shape across the three siblings — pick yours.
 
 ```r
 # 1. Source the vendored helpers (normally done by profile_<repo>.R)
-source("00_functions/dw_io.R")
-source("00_functions/dw_api.R")
+source("00_functions/R/dw_io.R")
+source("00_functions/R/dw_api.R")
 
 # 2. Set session-level mode + paths
 dw_mode <- "producer"
@@ -537,8 +537,8 @@ Per-language full-flavour quick starts live at
 ## Install / vendor
 
 Production model is **vendoring** — consumers (DW-Production sector
-codebases) copy the helpers into their own `00_functions/` and pin a
-version in `.toolkit_manifest.yml`. Why not `source()` /
+codebases) copy the helpers into their own `00_functions/`, one folder per language,
+and pin a version in each folder's `.toolkit_manifest.yml`. Why not `source()` /
 `pip install` / `net install` over the network:
 
 - **Vintage permanence.** A 2026-05 release re-run must use the helper

@@ -97,8 +97,9 @@ Stata reads the templates from a cso-toolkit clone, because `net install` copies
 - **`collaboration`.** `"single-producer"` (one person produces, the others review) or `"multi-producer"` (several co-authors produce). It is written to `cso_project.yml`; see [The collaboration setting](#the-collaboration-setting) below.
 - **`members`.** Optional user names or GitHub handles, listed under `members:` in `cso_project.yml`. They are informational. Each must be letters, digits, `.`, `_` or `-`, so it stays plain YAML.
 - **`title`.** The README's title. By default, the folder name.
-- **`vendor`, `toolkit_source`, `toolkit_version`.** `vendor` is `FALSE` by default. `TRUE` copies the default helper set into `00_functions/` from a release tag of a git clone of cso-toolkit and writes `00_functions/.toolkit_manifest.yml`, with that tag as `pulled_version` and the commit it points to as `pulled_commit`. The clone is `toolkit_source`, else the `CSO_TOOLKIT_ROOT` environment variable, else the source checkout the package was loaded from. The tag is `toolkit_version` (`"0.9.1"` is read as `"v0.9.1"`); by default it is the clone's latest release tag, never a pre-release such as `v1.0.0-rc1`. The files are read from the tag's commit in the clone's history, never from its working tree, so a clone on another branch or with local edits still vendors exactly the released bytes. A tag the clone does not have stops the call before anything is written (`git fetch --tags` first).
+- **`vendor`, `toolkit_source`, `toolkit_version`.** `vendor` is `FALSE` by default. `TRUE` copies the default helper set into `00_functions/R/` from a release tag of a git clone of cso-toolkit and writes `00_functions/R/.toolkit_manifest.yml`, with that tag as `pulled_version` and the commit it points to as `pulled_commit`. The clone is `toolkit_source`, else the `CSO_TOOLKIT_ROOT` environment variable, else the source checkout the package was loaded from. The tag is `toolkit_version` (`"0.9.1"` is read as `"v0.9.1"`); by default it is the clone's latest release tag, never a pre-release such as `v1.0.0-rc1`. The files are read from the tag's commit in the clone's history, never from its working tree, so a clone on another branch or with local edits still vendors exactly the released bytes. A tag the clone does not have stops the call before anything is written (`git fetch --tags` first).
 - **What `vendor = TRUE` copies.** The R helpers from `r/R/`, whichever language runs the scaffolder: `dw_io.R`, `dw_api.R`, `cso_toolkit_sync.R`, `dw_provenance.R`, `dw_deposit.R`, `dw_project.R`, `test_scripts.R` and `zzz.R`, plus `profile_helpers.R` and `create_sector_script.R` for official statistics. A helper of that set which the tag does not have yet is skipped and named in a message. A character vector instead of `TRUE` picks the files, all of which must exist at the tag; `dw_io.R`, `cso_toolkit_sync.R` and `test_scripts.R` are always added, because `tools/check.R` needs them. Without vendoring, `tools/check.R` leaves out the `contract-audit` and `vintage` checks, with a comment saying to add them back once `00_functions/` is filled. What the manifest's fields mean, and how to update later, is in [Vendoring and updates](vendoring-and-updates.qmd).
+- **`vendor_layout`** (Stata: `vendorlayout()`). `"language"` by default: the R helpers go to `00_functions/R/`, with room for `python/` and `stata/` beside it ([One folder per language](vendoring-and-updates.qmd#one-folder-per-language)). `"flat"` puts them in `00_functions/` itself, the only layout before v0.21.0. The profile, `tools/check.R` and `tests/testthat.R` name the folder you choose.
 - **`workflows`.** `FALSE` by default: checks run locally. `check-record.yml`, which only verifies the local check record on pull requests (no R, about 10 seconds), is always written. `TRUE` adds the opt-in GitHub Actions workflows: `ci-hygiene.yml`, `ci-contract-audit.yml` and `ci-r-tests.yml`, plus `ci-manuscript.yml` for a research project ([Checks and CI](checks-and-ci.qmd)).
 - **`git`.** `FALSE` by default. `TRUE` runs `git init` (when the folder is not a repository yet) with `develop` as the first branch, because `main` is created at the first release. It sets `core.hooksPath` to `.githooks` and stages `.githooks/pre-push` and `tools/check` with their executable bit, so they also run on macOS and Linux clones. It never commits, creates a remote or pushes.
 - **`overwrite`.** `FALSE` by default; see below.
@@ -128,8 +129,8 @@ learning-mobility/
 ├── cso_project.yml              collaboration: multi-producer (committed)
 ├── README.md                    quick start for a new co-author, layout
 ├── CONTRIBUTING.md              ground rules, first clone, workflow, checks
-├── 00_functions/                README.md; with vendor = TRUE the helpers
-│                                and .toolkit_manifest.yml
+├── 00_functions/                README.md; with vendor = TRUE, R/ with the
+│                                helpers and .toolkit_manifest.yml
 ├── R/README.md                  numbered scripts; R/functions/ for tested code
 ├── data/
 │   ├── README.md                the provenance policy and the inputs table
@@ -173,7 +174,7 @@ DW-Nutrition/
 ├── README.md, CONTRIBUTING.md       embargo, release record, first clone
 ├── _config_template/user_config.yml placeholder per-person configuration
 ├── 00_documentation/README.md       SOPs, data flows, release checklist
-├── 00_functions/                    README.md (+ helpers and manifest)
+├── 00_functions/                    README.md (+ R/: helpers, manifest)
 ├── 01_dw_prep/
 │   ├── README.md                    the stages: what each holds, what reaches git
 │   ├── 010_metadata/README.md       reference metadata (codelists, maps), committed
@@ -213,7 +214,7 @@ The `.gitignore`, the hook, the test helper and the workflows are the toolkit's 
 Every repository gets `profile_<project>.R`, named after its folder: the script every analysis script and interactive session sources first, as `profile_DW-Production.R` is in DW-Production. Both kinds are written from one template, `templates/profile/profile.R`; the official-statistics one adds a deposit block from `templates/profile/deposit.R`. The generated profile:
 
 - reads `~/.config/user_config.yml`, the user's block first and top-level keys as a fallback, and resolves `dw_mode` with no default; when it is not set, it stops and shows the lines to add, with the user name filled in;
-- sources the vendored helpers from `00_functions/`, `zzz.R` first, and reads the vintage from `.toolkit_manifest.yml`;
+- sources the vendored helpers from `00_functions/R/`, `zzz.R` first, and reads the vintage from `.toolkit_manifest.yml`;
 - never installs a package: a missing one stops the session with the list to install;
 - resolves the collaboration model from `cso_project.yml` and ends with a sentinel, `profile_<project> <- TRUE`, where each run of characters other than letters, digits and `_` in the folder name becomes `_` (`profile_DW_Nutrition`). Sector scripts test the sentinel before they run.
 
@@ -266,7 +267,7 @@ Before copying anything, settle two questions.
 
 ### 2. Vendor and pin
 
-Copy the helpers into `00_functions/`, commit them, and pin the vintage in `00_functions/.toolkit_manifest.yml`, next to the helpers it tracks. The committed copies freeze the vintage in your git history, so a reviewer with no network access can still re-run the pipeline. Keep `vendored:` honest: list a file only if it is in `00_functions/`.
+Copy the helpers into `00_functions/`, one folder per language (`R/`, `python/`, `stata/`), commit them, and pin the vintage in each folder's `.toolkit_manifest.yml`, next to the helpers it tracks. The committed copies freeze the vintage in your git history, so a reviewer with no network access can still re-run the pipeline. Keep `vendored:` honest: list a file only if it is in that folder.
 
 For a deposit, `pulled_version` must be a real release tag, never `inrepo` or an `unreleased` suffix: the Database Manager's pre-deposit checklist (`templates/dbm_submission_template.md`) blocks sign-off otherwise.
 
@@ -475,8 +476,8 @@ A repository has adopted the contract when all of these hold. They match the sig
 
 | # | Check | How to confirm |
 |---|---|---|
-| 1 | Helpers vendored into `00_functions/` | files present and committed |
-| 2 | Manifest pins a real tag | `pulled_version` in `.toolkit_manifest.yml` is `vX.Y.Z`, not `inrepo` |
+| 1 | Helpers vendored into `00_functions/`, one folder per language | files present and committed |
+| 2 | Each manifest pins a real tag, the same one | `pulled_version` in `.toolkit_manifest.yml` is `vX.Y.Z`, not `inrepo` |
 | 3 | Profile hard-fails without `dw_mode` | sourcing it with the key absent stops the session |
 | 4 | Mode banner is unmistakable | a reviewer session prints the sandbox banner |
 | 5 | Conductor shadows the path globals | the globals are reassigned before any other script is sourced |

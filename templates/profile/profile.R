@@ -3,7 +3,7 @@
 # Script : profile_{{project_name}}.R
 # Purpose: Sets up every R session in this repository: who is running,
 #          their user_config.yml and dw_mode, the collaboration model,
-#          and the vendored cso-toolkit helpers (00_functions/).
+#          and the vendored cso-toolkit helpers (dwFunct, below).
 # Usage  : source("profile_{{project_name}}.R") from the repository root,
 #          first thing in every script and interactive session.
 # Created: {{date}} by cso-toolkit's {{fn}}() (The CSO Handbook,
@@ -59,7 +59,7 @@ if (!exists("rootFolder") || !is.character(rootFolder) || !nzchar(rootFolder)) {
 }
 rootFolder <- normalizePath(rootFolder, winslash = "/")
 projectFolder <- rootFolder                          # sector scripts build paths from it
-dwFunct <- file.path(rootFolder, "00_functions")     # the vendored cso-toolkit helpers
+dwFunct <- file.path(rootFolder, "00_functions/R")   # the vendored cso-toolkit helpers
 
 #----------------------------------------
 # 3. Packages (never installed automatically)
@@ -154,7 +154,7 @@ dw_require_no_api <- function(context = NULL) {
 
 {{deposit_block}}
 #----------------------------------------
-# Vendored cso-toolkit helpers (00_functions/)
+# Vendored cso-toolkit helpers (dwFunct)
 #----------------------------------------
 # zzz.R first: it defines the internals the other helpers call.
 if (length(list.files(dwFunct, pattern = "\\.R$"))) {
@@ -165,7 +165,7 @@ if (length(list.files(dwFunct, pattern = "\\.R$"))) {
     }
   })
 } else {
-  message("[!] profile: no helpers in 00_functions/ yet; vendor them (00_functions/README.md).")
+  message("[!] profile: no helpers in ", dwFunct, " yet; vendor them (00_functions/README.md).")
 }
 cso_toolkit_version <- tryCatch(
   yaml::read_yaml(file.path(dwFunct, ".toolkit_manifest.yml"))$pulled_version,  # cso-allow: io-yaml

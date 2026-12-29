@@ -1,0 +1,49 @@
+{
+  "id": "vendor_language_folders",
+  "title": "One folder per language: without a manifest in the vendored folder each engine reads its own language folder's, the flat manifest comes first, and cso_toolkit_check warns when the languages are pinned to different releases",
+  "surface": [
+    "cso_toolkit_check"
+  ],
+  "kind": "json",
+  "fixtures": [],
+  "expect": {
+    "own_folder": {
+      "result": {
+        "source": "unicef-drp/cso-toolkit",
+        "pinned_version": "v0.9.1",
+        "upstream_version": null,
+        "updates_available": null,
+        "target_version": "v0.9.1",
+        "target_source": "argument",
+        "behind_target": false
+      },
+      "pins_warning": null
+    },
+    "flat_first": {
+      "result": {
+        "source": "unicef-drp/cso-toolkit",
+        "pinned_version": "v0.10.0",
+        "upstream_version": null,
+        "updates_available": null,
+        "target_version": "v0.10.0",
+        "target_source": "argument",
+        "behind_target": false
+      },
+      "pins_warning": null
+    },
+    "pins_differ": {
+      "pins_warning": "R/ v0.9.1, python/ v0.10.0, stata/ v0.9.1"
+    },
+    "inrepo_left_out": {
+      "pins_warning": null
+    }
+  },
+  "languages": [
+    "r",
+    "python",
+    "stata"
+  ],
+  "gaps": {},
+  "notes": "Reviewer mode throughout, so nothing touches the network. dwFunct names the folder above R/, python/ and stata/. pins_warning is the list the warning names, or null without the warning. In pins_differ and inrepo_left_out the engine's own pin differs by language, so only the warning is compared.",
+  "divergences": {}
+}

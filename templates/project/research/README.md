@@ -37,7 +37,7 @@ each result came from always do.**
 ```
 profile_{{project_name}}.R   sourced first by every script: user, dw_mode, helpers
 cso_project.yml   project setting: {{collaboration}} (committed, same for everyone)
-00_functions/     vendored cso-toolkit helpers, pinned in .toolkit_manifest.yml
+00_functions/     vendored cso-toolkit helpers (00_functions/README.md)
 R/                analysis scripts, numbered in run order; R/functions/ for tested functions
 data/             README.md, input_manifest.csv, provenance/ (committed); the data are git-ignored
 output/           tables and figures the paper uses, each with its .provenance.json sidecar

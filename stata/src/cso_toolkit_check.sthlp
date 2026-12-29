@@ -44,6 +44,12 @@ leading {bf:v} and a pre-release suffix ({bf:-rc1}) are ignored; a
 {bf:pulled_version} of {bf:inrepo} is never behind.{p_end}
 
 {pstd}
+The manifest is {bf:$dwFunct/.toolkit_manifest.yml}, else the one in its
+{bf:stata/} folder. When the languages have a folder each
+({bf:00_functions/R/}, {bf:python/}, {bf:stata/}), the check also warns, in
+either mode and without a network, when their pins are different releases.{p_end}
+
+{pstd}
 Nothing is returned without a manifest, and in reviewer mode without a
 target version.{p_end}
 

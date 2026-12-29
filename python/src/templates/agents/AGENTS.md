@@ -5,7 +5,7 @@ This repository follows the cso-toolkit conventions: <https://unicef-drp.github.
 ## Layout
 
 - `profile_{{project_name}}.R`: the session profile. Every script sources it first. It reads the person's `user_config.yml`, sets `dw_mode`, and loads the toolkit copy in `00_functions/`.
-- `00_functions/`: a copy of a cso-toolkit release, pinned in `.toolkit_manifest.yml`. **Never edit it.** Changes go to `unicef-drp/cso-toolkit`, and the copy is replaced by a newer release.
+- `00_functions/`: a copy of a cso-toolkit release, one folder per language (`R/`, `python/`, `stata/`), each pinned in its own `.toolkit_manifest.yml`; a flat layout has the files directly in it. **Never edit it.** Changes go to `unicef-drp/cso-toolkit`, and the copy is replaced by a newer release.
 - `tools/check.R`: the local checks; `sh tools/check` runs them, and
   `sh tools/check --record` also commits a check record (`.checks/`).
 - `decisions.md`: the project's decisions and its record of AI use.

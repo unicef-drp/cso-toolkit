@@ -1226,6 +1226,49 @@ cases <- list(
 		out_json(res, id)
 	},
 
+	vendor_language_folders = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		dir.create(d, recursive = TRUE)
+		d <- normalizePath(d, winslash = "/")
+		on.exit({set_state(dwFunct = NULL); plain()})
+		plain()
+		set_state(dw_mode = "reviewer", dw_apis_allowed = FALSE)
+		folders <- function(name, pins) {
+			for (sub in names(pins)) {
+				fd <- if (sub == "flat") file.path(d, name) else file.path(d, name, sub)
+				dir.create(fd, recursive = TRUE, showWarnings = FALSE)
+				writeBin(charToRaw(sprintf(
+					'source: "unicef-drp/cso-toolkit"\npulled_version: "%s"\nvendored:\n  - a.R\n',
+					pins[[sub]])), file.path(fd, ".toolkit_manifest.yml"))
+			}
+			set_state(dwFunct = file.path(d, name))
+		}
+		run <- function(result, ...) {
+			w <- character(0)
+			r <- withCallingHandlers(cso_toolkit_check(...), warning = function(c) {
+				w <<- c(w, conditionMessage(c))
+				invokeRestart("muffleWarning")
+			})
+			hit <- regmatches(w, regexec("different cso-toolkit releases: (.*?)\\.\n", w, perl = TRUE))
+			pins <- unlist(lapply(hit, function(h) if (length(h)) h[2]))
+			keep <- c("source", "pinned_version", "upstream_version", "updates_available",
+			          "target_version", "target_source", "behind_target")
+			out <- list(pins_warning = if (length(pins)) pins[1] else NA)
+			if (result) out <- c(list(result = r[keep]), out)
+			out
+		}
+		folders("own", list(R = "v0.9.1", python = "v0.9.1", stata = "v0.9.1"))
+		res <- list(own_folder = run(TRUE, target_version = "v0.9.1"))
+		folders("flat", list(flat = "v0.10.0", R = "v0.9.1", python = "v0.9.1", stata = "v0.9.1"))
+		res$flat_first <- run(TRUE, target_version = "v0.10.0")
+		folders("differ", list(R = "v0.9.1", python = "v0.10.0", stata = "v0.9.1"))
+		res$pins_differ <- run(FALSE)
+		folders("inrepo", list(R = "inrepo", python = "v0.10.0", stata = "inrepo"))
+		res$inrepo_left_out <- run(FALSE)
+		out_json(res, id)
+	},
+
 	io_roundtrip_csv = function(id) roundtrip("indicators.csv", "csv", id),
 	io_roundtrip_dta = function(id) roundtrip("indicators.csv", "dta", id),
 	io_edge_values   = function(id) roundtrip("edge_values.csv", "csv", id),

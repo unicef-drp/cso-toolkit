@@ -2,8 +2,13 @@
 # .toolkit_manifest.yml — consumer-repo vendoring manifest
 # ---------------------------------------------------------------------------
 #
-# Vendor this file into <consumer-repo>/00_functions/.toolkit_manifest.yml
-# and pin the version that matches the vendored helpers.
+# Copy this file next to the vendored helpers it describes, one per language:
+#   <consumer-repo>/00_functions/R/.toolkit_manifest.yml
+#   <consumer-repo>/00_functions/python/.toolkit_manifest.yml
+#   <consumer-repo>/00_functions/stata/.toolkit_manifest.yml
+# (or 00_functions/.toolkit_manifest.yml in a flat layout), and pin the version
+# that matches the helpers. Keep the languages at one release:
+# cso_toolkit_check() warns when their pins differ.
 #
 # cso_toolkit_check() reads this file, warns if `pulled_version` is behind
 # `target_version` (offline), and in producer mode asks GitHub for the
@@ -27,15 +32,16 @@
 #   pulled_date    — ISO-8601 date of the pull. Free-form; the helper
 #                    does not parse it.
 #   pulled_by      — human breadcrumb for who ran the pull.
-#   vendored       — list of files copied from cso-toolkit into the
-#                    consumer's 00_functions/: *.R from r/R/, *.py from
-#                    python/src/. README.md, if listed, follows the other
+#   vendored       — list of files copied from cso-toolkit into this
+#                    file's folder: *.R from r/R/, *.py from python/src/.
+#                    Empty ([]) for a Stata copy, which is updated by hand.
+#                    README.md, if listed, follows the other
 #                    files (r/R/README.md when they are all *.R,
 #                    python/src/README.md when all *.py); leave it out when
 #                    the repo keeps its own README (as scaffolded ones do).
 #                    The one folder entry, `cso_toolkit/`, is the Python
-#                    package copy: every file of python/src/ at the tag,
-#                    in 00_functions/cso_toolkit/ (bytecode excluded).
+#                    package copy: every file of python/src/ at the tag
+#                    (bytecode excluded).
 #   local_edits    — files in `vendored:` that have local divergence;
 #                    `cso_toolkit_pull()` skips these on update (it also
 #                    skips a file that differs from what pulled_version
@@ -55,7 +61,7 @@ pulled_date: "2026-05-26"
 pulled_by: "<your-name>"
 # target_version: "v0.4.0"   # optional: warn when pulled_version is behind
 
-# Files vendored from cso-toolkit/r/R/ into consumer's 00_functions/
+# Files vendored from cso-toolkit/r/R/ into this folder
 vendored:
   - dw_io.R
   - dw_api.R
@@ -70,7 +76,7 @@ vendored:
   # - create_sector_script.R
   # - profile_helpers.R
   # - test_scripts.R
-  # The Python package, as one entry (00_functions/cso_toolkit/):
+  # In the Python folder's manifest, the package as one entry instead:
   # - cso_toolkit/
 
 # Local edits applied on top of vendored files. List paths here so that

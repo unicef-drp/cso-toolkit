@@ -18,7 +18,8 @@
 *
 * The manifest is <dwFunct>/.toolkit_manifest.yml, or
 * <working folder>/00_functions/.toolkit_manifest.yml when $dwFunct is not
-* set. Upstream files come from a release tag, never a working tree: from
+* set; when that folder has no manifest, its stata/ folder is tried (one
+* folder per language). Upstream files come from a release tag, never a working tree: from
 * the local clone toolkitsource() (or the CSO_TOOLKIT_ROOT environment
 * variable) through git, without fetching or changing it; otherwise from a
 * shallow clone of the tag from https://github.com/<source>.git into a
@@ -644,7 +645,49 @@ string scalar _csov_mpath()
     r = subinstr(st_local("__funct"), char(92), "/")
     if (r == "") r = subinstr(pwd(), char(92), "/") + "00_functions"
     while (strlen(r) > 1 & substr(r, -1, 1) == "/") r = substr(r, 1, strlen(r) - 1)
+    // The flat layout first, then one folder per language.
+    if (!fileexists(r + "/.toolkit_manifest.yml") & fileexists(r + "/stata/.toolkit_manifest.yml")) {
+        return(r + "/stata/.toolkit_manifest.yml")
+    }
     return(r + "/.toolkit_manifest.yml")
+}
+
+// Warn when the languages' vendored copies (<repo>/00_functions/R/, python/,
+// stata/) are pinned to different releases. Offline; a sibling manifest that
+// cannot be read, or whose pulled_version is not a version (inrepo), is
+// left out.
+void _csov_warn_pins(string scalar pinned)
+{
+    transmorphic M
+    string rowvector langs, have, tags
+    string scalar mdir, up, own, s, p, list
+    real scalar i
+    langs = ("R", "python", "stata")
+    mdir = _csov_abs(_csov_parent(_csov_mpath()))
+    own = _csov_base(mdir)
+    if (!_csov_in(own, langs)) return
+    up = _csov_parent(mdir)
+    have = tags = J(1, 0, "")
+    for (i = 1; i <= 3; i++) {
+        p = ""
+        if (langs[i] == own) p = pinned
+        else if (fileexists(up + "/" + langs[i] + "/.toolkit_manifest.yml")) {
+            if (_csov_readf(up + "/" + langs[i] + "/.toolkit_manifest.yml", s)) {
+                M = _csov_yaml(s)
+                p = _csov_mget(M, "pulled_version")
+            }
+        }
+        if (!cols(_csov_vnorm(p))) continue
+        have = have, langs[i]
+        tags = tags, _csov_tag(p)
+    }
+    if (cols(_csov_uniq(tags)) < 2) return
+    list = _csov_join((have :+ "/ ") :+ tags, ", ")
+    _csov_warn("[cso_toolkit.cso_toolkit_check] The languages' vendored copies are pinned to different " +
+        "cso-toolkit releases: " + list + "." + char(10) +
+        " Why: the toolkit behaves the same in R, Python and Stata only within one release." + char(10) +
+        " Fix: in producer mode, update the older copies to the same release (the handbook, " +
+        `""Vendoring and updates", One folder per language)."')
 }
 
 // One YAML scalar: ("s", value) or ("n") for null.
@@ -1517,6 +1560,7 @@ void _csov_check()
     if (!_csov_load(M)) return
     pinned = _csov_mget(M, "pulled_version")
     if (pinned == "") pinned = "0.0.0"
+    _csov_warn_pins(pinned)
     target = (tv != "" ? tv : _csov_mget(M, "target_version"))
     tsrc = (tv != "" ? "argument" : (_csov_mhas(M, "target_version") ? "manifest" : ""))
     behind = (target != "" ? _csov_behind(pinned, target) : .)
