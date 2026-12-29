@@ -2162,7 +2162,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb15-26"><a href="#cb15-26" aria-hidden="true" tabindex="-1"></a>                                      <span class="st">"-c"</span>, <span class="st">"core.autocrlf=false"</span>, ...))</span>
 <span id="cb15-27"><a href="#cb15-27" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span>(<span class="st">"add"</span>, <span class="st">"-A"</span>)</span>
 <span id="cb15-28"><a href="#cb15-28" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span>(<span class="st">"commit"</span>, <span class="st">"--quiet"</span>, <span class="st">"-m"</span>, <span class="fu">shQuote</span>(<span class="st">"Start the project"</span>))</span>
-<span id="cb15-29"><a href="#cb15-29" aria-hidden="true" tabindex="-1"></a>dwFunct <span class="ot">&lt;-</span> <span class="fu">file.path</span>(project, <span class="st">"00_functions"</span>)</span>
+<span id="cb15-29"><a href="#cb15-29" aria-hidden="true" tabindex="-1"></a>dwFunct <span class="ot">&lt;-</span> <span class="fu">file.path</span>(project, <span class="st">"00_functions/R"</span>)</span>
 <span id="cb15-30"><a href="#cb15-30" aria-hidden="true" tabindex="-1"></a><span class="co"># Updating the vendored copy is a producer's decision: what a producer's</span></span>
 <span id="cb15-31"><a href="#cb15-31" aria-hidden="true" tabindex="-1"></a><span class="co"># profile sets</span></span>
 <span id="cb15-32"><a href="#cb15-32" aria-hidden="true" tabindex="-1"></a>dw_mode <span class="ot">&lt;-</span> <span class="st">"producer"</span></span>
@@ -2252,7 +2252,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb16-45"><a href="#cb16-45" aria-hidden="true" tabindex="-1"></a>git(<span class="st">"commit"</span>, <span class="st">"--quiet"</span>, <span class="st">"-m"</span>, <span class="st">"Start the project"</span>)</span>
 <span id="cb16-46"><a href="#cb16-46" aria-hidden="true" tabindex="-1"></a><span class="co"># Updating the vendored copy is a producer's decision: what a producer's</span></span>
 <span id="cb16-47"><a href="#cb16-47" aria-hidden="true" tabindex="-1"></a><span class="co"># profile sets</span></span>
-<span id="cb16-48"><a href="#cb16-48" aria-hidden="true" tabindex="-1"></a>_state.configure(dwFunct<span class="op">=</span><span class="bu">str</span>(project <span class="op">/</span> <span class="st">"00_functions"</span>), dw_mode<span class="op">=</span><span class="st">"producer"</span>,</span>
+<span id="cb16-48"><a href="#cb16-48" aria-hidden="true" tabindex="-1"></a>_state.configure(dwFunct<span class="op">=</span><span class="bu">str</span>(project <span class="op">/</span> <span class="st">"00_functions"</span> <span class="op">/</span> <span class="st">"R"</span>), dw_mode<span class="op">=</span><span class="st">"producer"</span>,</span>
 <span id="cb16-49"><a href="#cb16-49" aria-hidden="true" tabindex="-1"></a>                 dw_apis_allowed<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb16-50"><a href="#cb16-50" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb16-51"><a href="#cb16-51" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. Which release is the copy, and is it behind v0.15.0?</span></span>
