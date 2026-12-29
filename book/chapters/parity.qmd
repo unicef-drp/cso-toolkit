@@ -164,7 +164,8 @@ Every run first checks what `--lint` checks, and stops if anything is wrong:
 - each case file is a JSON object with the fields its kind needs (`id`, `title`, `kind`, `fixtures` and `languages`; `columns` and `keys` for a values case; a non-empty `expect` for a json case), each `gaps` and `divergences` entry has a string `issue` and `reason`, any `tolerance` is a non-negative number, `reference` is `"fixture"` or `"expected"` if present, `"reference": "fixture"` comes with a fixture and `"reference": "expected"` with its table in `conformance/fixtures/expected/`;
 - each id matches its file name, and no id is retired;
 - every case a committed certificate records still has a case file, or is retired;
-- each Stata suite ends with `global cert_suite_done 1`.
+- each Stata suite ends with `global cert_suite_done 1`;
+- every function that R, Python and Stata share has a case that calls it by default (see [The defaults](#the-defaults)).
 
 The `Conformance` workflow runs `--lint` on pull requests into `develop` and `main`, in its `compare` job (which runs once the R and Python jobs pass). `--record`, `--verify` and `--lint` are separate modes; give one.
 
@@ -181,7 +182,19 @@ STATA_EXE=C:/Users/Public/Software/Stata17/StataMP-64.exe \
 sh tools/certify --record
 ```
 
-The harness has its own tests in `conformance/tests/test_certify.py`. They write the outputs a driver would have written and check how `certify.py` judges them, without running R or Stata: `python -m pytest conformance/tests`.
+The harness has its own tests in `conformance/tests/`. Those of `test_certify.py` write the outputs a driver would have written and check how `certify.py` judges them, without running R or Stata: `python -m pytest conformance/tests`.
+
+## The defaults
+
+Most calls give no options, so the defaults decide most results. `conformance/defaults.json` lists each function the three languages share, with the case that calls it by default. `conformance/defaults_check.py`, which `--lint` runs, reads the three drivers and fails when:
+
+- a function that the three languages share is not in the list, or its case leaves a language out;
+- one of the drivers has no call by default in that case. A call may pass an argument that says where or on what the function works, such as a folder or a key; the entry then names it in `passes`, and `arguments` says why. An argument that says how the function works may never be passed;
+- a default value differs between the signatures of R and Python and is not in `different` with the reason.
+
+The check reads the calls; the case compares the results. A call it cannot read, such as one whose arguments are in a list, is named in `by_hand` with what was checked by eye. The default values of Stata's options are set in the code of each command and not in its syntax, so only the cases compare those. `python conformance/defaults_check.py --calls` shows, for each function, the cases that call it and the options they pass.
+
+When you add a function to the third language, add its entry to the list. If its results by default differ from the other languages, correct the function; do not pass an option in the case to hide it.
 
 ## Adding a case
 

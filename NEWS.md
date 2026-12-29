@@ -60,6 +60,14 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   of a warning or an error has no password, token or key of a web address in
   it.
 
+- **A check that each function gives the same result by default in the three
+  languages.** `conformance/defaults.json` names, for each of the 52 functions
+  that R, Python and Stata share, the parity case that calls it with no
+  options, and `sh tools/certify --lint` fails when a function has none. Two
+  new cases, `defaults_files` and `defaults_analysis`, call the functions that
+  had no such call. The handbook chapter "How the three languages stay in
+  step" describes the check.
+
 ### Fixed
 
 - **The World Bank source gives the same table in Python as in R.** By default

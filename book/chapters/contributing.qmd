@@ -79,7 +79,7 @@ sh tools/check --rev <c> --release-rev <r>   # check these commits' certificates
 
 The fast checks are:
 - `tools/check_versions.py`: every version stamp names the same release;
-- `conformance/certify.py --lint`: the parity case files are well formed;
+- `conformance/certify.py --lint`: the parity case files are well formed, and each function the three languages share has a case that calls it by default;
 - `book/_scripts/gen_tables.py --check`: the handbook's generated tables match the code;
 - `tools/check_names.py`: the public names follow the naming scheme (see [Naming a function](#naming-a-function)), and the README names every public function;
 - `conformance/certify.py --verify`: this tree has a parity certificate.
