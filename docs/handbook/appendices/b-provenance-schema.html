@@ -825,7 +825,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p><code>previous_sha256</code> chains the sidecars: each one names the bytes its write replaced, so the history of an output can be walked back without the earlier files. The guards in <code>dw_save()</code> read the same sidecar: a file whose bytes no longer match its sidecar’s <code>sha256</code> was changed outside <code>dw_save()</code>, and a sidecar whose <code>written_at</code> is later than the session start and whose <code>user</code> is someone else records a concurrent write.</p>
-<p>An API-cache write made with <code>refresh = TRUE</code> over a cache fetched by another user also records <code>metadata.previous_fetch</code> (<code>sha256</code>, <code>user</code>, <code>fetched_at</code> of the replaced fetch).</p>
+<p>An API-cache write made with <code>overwrite = TRUE</code> over a cache fetched by another user also records <code>metadata.previous_fetch</code> (<code>sha256</code>, <code>user</code>, <code>fetched_at</code> of the replaced fetch).</p>
 <section id="the-baseline-object" class="level3" data-number="B.4.1">
 <h3 data-number="B.4.1" class="anchored" data-anchor-id="the-baseline-object"><span class="header-section-number">B.4.1</span> The <code>baseline</code> object</h3>
 <p><code>dw_set_collaboration()</code> adds one object to every sidecar that existed when the project switched, as its last key:</p>
