@@ -2178,10 +2178,11 @@ cases <- list(
 		                   not_deposited_stops = stops(dw_check_deposit(file.path(local, "extra.csv"), local, "inputs", teams_root = deposit))))
 		dir.create(file.path(d, "out"))
 		saved <- file.path(d, "out/saved.csv")
-		dw_save(data.frame(id = 1:2, v = c(1.5, 2)), saved)
+		dw_save(data.frame(id = 1:8, v = c(1.5, 2, 1e5, 1 / 3, 0.00002, 1e-7, 1e15, NA),
+		                   whole = c(2020, 1e5, 0, -3, 1e6, 7, 8, NA)), saved)
 		out$saved <- gsub("\n", "|", rawToChar(readBin(saved, "raw", file.size(saved))), fixed = TRUE)
 		out$record <- file.exists(paste0(saved, ".provenance.json"))
-		out$used <- cells(as.data.frame(dw_use(saved)))
+		out$used <- cells(utils::head(as.data.frame(dw_use(saved)), 4))
 		set_state(dw_mode = "producer", dw_apis_allowed = TRUE, dw_records_dir = NULL, teamsRawData = file.path(d, "raw"), dw_url_allowlist = "^file://")
 		fixtures <- normalizePath(fx("download"), winslash = "/")
 		site <- paste0("file://", if (startsWith(fixtures, "/")) "" else "/", fixtures)

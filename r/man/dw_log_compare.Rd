@@ -41,13 +41,15 @@ it is named in full; one with no name, or with a name the function does
 not have, stops.}
 
 \item{numeric_value_cols}{Character or \code{NULL}. The value columns to compare
-as numbers, within \code{tol}. List every numeric value column: the others are
-compared as text, so a difference in the 13th digit counts as a change.}
+as numbers, within \code{tol}. \code{NULL}, the default, takes every column that
+holds numbers in both files. When you name some, the others are compared
+as text, so a difference in the 13th digit counts as a change.}
 
 \item{value_cols}{Character or \code{NULL}. The columns to compare; \code{NULL}, the
 default, compares every column that is in both files and not in \code{by}.}
 
-\item{tol}{Numeric. The tolerance for \code{numeric_value_cols}. Default \code{1e-5}.}
+\item{tol}{Numeric. The tolerance for the columns compared as numbers.
+Default \code{1e-5}.}
 
 \item{label}{Character or \code{NULL}. The name of the comparison in the lines
 and the record. Default: the file name of \code{current}, or \code{"current"} for a

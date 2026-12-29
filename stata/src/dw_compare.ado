@@ -169,7 +169,7 @@ program define   dw_compare, rclass
         noi di as error "{phang}  Fix: point current() at the new output and reference() at the deposited one.{p_end}"
         error 198
     }
-    if "`label'" == "" local label "dw_compare"
+    if "`label'" == "" local label "compare"
 
     * The columns of each side, read without loading the data. A file that
     * is there but does not read as a Stata dataset (zero bytes, damaged)

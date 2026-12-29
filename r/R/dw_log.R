@@ -548,11 +548,13 @@ dw_log_output <- function(path, note = "", compare = TRUE, verbose = NULL, debug
 #'   it is named in full; one with no name, or with a name the function does
 #'   not have, stops.
 #' @param numeric_value_cols Character or `NULL`. The value columns to compare
-#'   as numbers, within `tol`. List every numeric value column: the others are
-#'   compared as text, so a difference in the 13th digit counts as a change.
+#'   as numbers, within `tol`. `NULL`, the default, takes every column that
+#'   holds numbers in both files. When you name some, the others are compared
+#'   as text, so a difference in the 13th digit counts as a change.
 #' @param value_cols Character or `NULL`. The columns to compare; `NULL`, the
 #'   default, compares every column that is in both files and not in `by`.
-#' @param tol Numeric. The tolerance for `numeric_value_cols`. Default `1e-5`.
+#' @param tol Numeric. The tolerance for the columns compared as numbers.
+#'   Default `1e-5`.
 #' @param label Character or `NULL`. The name of the comparison in the lines
 #'   and the record. Default: the file name of `current`, or `"current"` for a
 #'   data frame.

@@ -918,9 +918,10 @@ def defaults_files(cid: str) -> None:
                                                                            teams_root=deposit))["refused"])
         (d / "out").mkdir()
         saved = str(d / "out" / "saved.csv")
-        m.dw_save(pd.DataFrame({"id": [1, 2], "v": [1.5, 2.0]}), saved)
+        m.dw_save(pd.DataFrame({"id": range(1, 9), "v": [1.5, 2.0, 100000.0, 1 / 3, 0.00002, 1e-7, 1e15, None],
+                                "whole": [2020.0, 1e5, 0, -3, 1e6, 7, 8, None]}), saved)
         out.update(saved=Path(saved).read_bytes().decode("utf-8").replace("\n", "|"), record=os.path.isfile(saved + ".provenance.json"),
-                   used=_cells(m.dw_use(saved)))
+                   used=_cells(m.dw_use(saved).head(4)))
         state.configure(dw_mode="producer", dw_apis_allowed=True, dw_records_dir=None, teamsRawData=str(d / "raw"),
                         dw_url_allowlist=["^file://"])
         out["downloaded"] = [m.dw_download_files(lists[0], "census")["status"].iloc[0] for _ in range(2)]

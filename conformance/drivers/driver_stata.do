@@ -269,14 +269,24 @@ program define case_defaults_files
     local stops = r(rc) != 0
     _cert_mkdirs "`d'/out"
     clear
-    quietly set obs 2
+    quietly set obs 8
     gen long id = _n
-    gen double v = cond(_n == 1, 1.5, 2)
+    gen double v = .
+    gen double whole = .
+    local i 0
+    foreach x in 1.5 2 1e5 1/3 0.00002 1e-7 1e15 {
+        quietly replace v = `x' in `++i'
+    }
+    local i 0
+    foreach x in 2020 1e5 0 -3 1e6 7 8 {
+        quietly replace whole = `x' in `++i'
+    }
     dw_save, filename(saved.csv) path("`d'/out") idvars(id)
     mata: st_local("saved", _cert_jesc(subinstr(_cert_wholefile("`d'/out/saved.csv"), char(10), "|")))
     capture confirm file "`d'/out/saved.csv.provenance.json"
     local record = _rc == 0
     dw_use, filename(saved.csv) path("`d'/out")
+    quietly keep in 1/4
     mata: _cert_cells()
     local used `"$CERT_CELLS"'
     global dw_mode "producer"

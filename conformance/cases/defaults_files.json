@@ -59,18 +59,7 @@
       "dry_run",
       "helix"
     ],
-    "saved": "id,v|1,1.5|2,2|",
-    "used": {
-      "names": [
-        "id",
-        "v"
-      ],
-      "types": "n n",
-      "rows": [
-        "1|1.5",
-        "2|2"
-      ]
-    },
+    "saved": "id,v,whole|1,1.5,2020|2,2,100000|3,100000,0|4,0.333333333333333,-3|5,0.00002,1000000|6,1e-07,7|7,1e+15,8|8,,|",
     "project": [
       ".checks/README.md written",
       ".claude/settings.json written",
@@ -119,14 +108,28 @@
     "not_deposited_stops": true,
     "changed_file_stops": true,
     "producer_may_call": true,
-    "reviewer_may_call": false
+    "reviewer_may_call": false,
+    "used": {
+      "names": [
+        "id",
+        "v",
+        "whole"
+      ],
+      "types": "n n n",
+      "rows": [
+        "1|1.5|2020",
+        "2|2|100000",
+        "3|100000|0",
+        "4|0.333333333333333|-3"
+      ]
+    }
   },
   "languages": [
     "r",
     "python",
     "stata"
   ],
-  "notes": "Every call passes only what it works on and where. In the saved file each | is a line end. dw_verify_z compares sizes, so two files of one size pass; dw_fetch_inputs takes every file, copies it and leaves a .gitkeep; dw_check_deposit stops on a file that is not deposited; dw_download_files never replaces a file; dw_publish is a dry run for Helix; dw_pop gives each country's latest year.",
+  "notes": "Every call passes only what it works on and where. In the saved file each | is a line end; `used` holds its first four rows, read back. dw_verify_z compares sizes, so two files of one size pass; dw_fetch_inputs takes every file, copies it and leaves a .gitkeep; dw_check_deposit stops on a file that is not deposited; dw_download_files never replaces a file; dw_publish is a dry run for Helix; dw_pop gives each country's latest year.",
   "gaps": {},
   "divergences": {}
 }

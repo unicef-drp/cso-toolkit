@@ -68,6 +68,31 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   had no such call. The handbook chapter "How the three languages stay in
   step" describes the check.
 
+### Changed
+
+- **`dw_compare()` compares number columns as numbers by default in R and
+  Python too, as Stata does.** Without `numeric_value_cols`, R and Python
+  compared every value as text, so 3 and 3.0000000001 counted as a change.
+  They now take each value column that holds numbers on both sides as numbers,
+  within `tol` (`1e-5`). `numeric_value_cols = character(0)` (Python: `[]`)
+  gives the old comparison. `dw_log_compare()`, `dw_run()` and the check of a
+  reviewer's save follow: **the check now reports `same rows` for numbers less
+  than 0.00001 apart in R and Python, as it did in Stata.** For values that
+  small, pass a smaller `tol` to `dw_compare()`.
+- **A CSV holds the same numbers, byte for byte, in the three languages.** Up
+  to 15 significant digits, no decimal point after a whole number, and an
+  exponent only from 1e15 up and below 0.00001: `2` and `100000`, where Python
+  wrote `2.0` and `100000.0`, and R wrote `1e+05`. **A file saved again from R
+  or Python can therefore get another SHA-256 once, with the same data;** the
+  check of a reviewer's save then says `same rows`. Python wrote up to 17
+  digits and now writes 15, and a column of whole numbers now reads back as
+  integers (`int64`, not `float64`), as in R. In R, a large table with decimals takes longer to
+  save, about 2.5 seconds for each million of them. The settings `quote`,
+  `dec` and `scipen` (R), `float_format`, `quoting` and `decimal` (Python) and
+  R's `dialect = "base"` still go to the library's own writer.
+- **Stata's `dw_compare` calls a comparison `compare` by default**, as R and
+  Python do, on the screen and in the report's title. It was `dw_compare`.
+
 ### Fixed
 
 - **The World Bank source gives the same table in Python as in R.** By default

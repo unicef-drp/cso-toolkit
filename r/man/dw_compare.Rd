@@ -45,8 +45,10 @@ other. Otherwise the comparison stops (see Errors).}
 \item{value_cols}{Character vector of columns to value-compare. Default
 `NULL` (= all non-key columns present on both sides).}
 
-\item{numeric_value_cols}{Subset of `value_cols` to treat as numeric
-(uses `tol`). Others are string-compared.}
+\item{numeric_value_cols}{Subset of `value_cols` to compare as numbers,
+within `tol`; the others are compared as text. `NULL` (default) takes
+the columns that hold numbers on both sides, as Stata does.
+`character(0)` compares every column as text.}
 
 \item{tol}{Numeric tolerance for numeric value comparisons. Default
 `1e-5`.}
