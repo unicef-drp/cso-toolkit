@@ -134,6 +134,8 @@ test_that("the drive check has a time limit, and no answer in time counts as no 
 })
 
 test_that("the profile template holds the same drive check as the toolkit (#617)", {
+  # Coverage adds its counters to the toolkit's copy, so the two differ there
+  skip_on_covr()
   template <- system.file("templates", "profile", "deposit.R", package = "csotoolkit")
   skip_if(!nzchar(template), "the templates are not installed")
   probe <- Filter(function(e) is.call(e) && identical(e[[1]], as.name("<-")) &&
