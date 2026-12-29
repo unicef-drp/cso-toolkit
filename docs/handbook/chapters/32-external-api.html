@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-505cb87b94130e1f1f2c9d7922157089.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-46a72a0df7b675d366baa41f10bab7cf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -991,7 +991,7 @@ _apis/wb/_superseded/wb_lp__20261201T053100Z__4a7f58ea.csv.provenance.json</code
 </div>
 <p><strong>Kept with the run.</strong> A run that keeps records has <code>warnings.jsonl</code> in its folder (<a href="../chapters/running-the-pipeline.html">Running the pipeline</a>): one line of JSON for each finding. The run summary counts them by code. A program that a step starts adds its own lines, because <code>dw_run()</code> puts the folder in the environment variable <code>CSO_RUN_DIR</code>. Stata cannot set an environment variable, so there it is a global, which a program started from a do-file does not see.</p>
 <p>Each has these fields: <code>code</code>, <code>level</code>, <code>function</code>, <code>mode</code>, <code>user</code> (<a href="../chapters/profiles-and-modes.html#sec-recorded-name">the recorded name</a>), <code>language</code>, <code>toolkit_version</code>, <code>at</code> (UTC), <code>message</code>, <code>why</code> and <code>fix</code>; and, about a file, <code>path</code>, <code>sha256</code>, <code>fetched_at</code>, <code>fetched_by</code> and <code>fetched_with</code>.</p>
-<p>The toolkit’s other warnings have no code yet.</p>
+<p>Every warning the toolkit raises has a code, whatever the function: <a href="../appendices/c-error-taxonomy.html#sec-codes">Appendix C</a> has them all.</p>
 </section>
 <section id="auditing-what-is-frozen" class="level2" data-number="6.9">
 <h2 data-number="6.9" class="anchored" data-anchor-id="auditing-what-is-frozen"><span class="header-section-number">6.9</span> Auditing what is frozen</h2>
