@@ -1,7 +1,7 @@
 # python/src/ — Python helpers
 
 Python port of the R helpers in [`r/R/`](https://github.com/unicef-drp/cso-toolkit/tree/main/r/R/).  Same behaviour
-contract; mode-aware path routing, cached external-API access,
+contract; mode-aware path routing, frozen external-API fetches,
 provenance sidecars, and version-drift detection.
 
 ## Layout
@@ -14,7 +14,7 @@ repo as `00_functions/cso_toolkit/`, then:
 import sys
 sys.path.insert(0, "00_functions")           # makes `cso_toolkit` importable
 from cso_toolkit import dw_save, dw_use      # core IO
-from cso_toolkit import dw_api_fetch         # cached external API
+from cso_toolkit import dw_api_fetch         # frozen external API
 from cso_toolkit import _state as cso_state
 ```
 
@@ -97,7 +97,7 @@ API-specific (lazy-imported by `dw_api_fetch`):
 | -------------------- | --------------- |
 | `"uis"` / `"http"` / `"json_get"` / `"sdmx_codelist"` / `"unsd_sdg"` / `"github_raw"` | `requests` |
 | `"sdmx"` / `"ilo"`   | `sdmx1` (provides the `sdmx` import name) |
-| `"wb"` / `"wb_indicators"` | `wbgapi`  |
+| `"wb"` | `wbgapi`  |
 
 ## See also
 

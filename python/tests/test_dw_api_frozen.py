@@ -324,3 +324,15 @@ def test_a_save_that_cannot_take_its_final_name_puts_the_old_record_back(tmp_pat
     with pytest.raises(OSError, match="Atomic rename"):
         dw_save(pd.DataFrame({"a": [2]}), path=str(tmp_path / "b.csv"))
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a.csv", "a.csv.provenance.json"]
+
+
+def test_a_data_frame_saves_as_xlsx(tmp_path, monkeypatch):
+    # The temporary name of the save does not end in .xlsx, which pandas refused.
+    _set(monkeypatch, dw_mode=None)
+    one, two = pd.DataFrame({"a": ["01", "x"], "b": [1.5, 2.0]}), pd.DataFrame({"c": [1]})
+    dw_save(one, path=str(tmp_path / "one.xlsx"))
+    dw_save({"first": one, "second": two}, path=str(tmp_path / "two.xlsx"))
+    assert pd.read_excel(tmp_path / "one.xlsx", dtype={"a": str}).equals(one)
+    got = pd.read_excel(tmp_path / "two.xlsx", sheet_name=None, dtype={"a": str})
+    assert list(got) == ["first", "second"] and got["first"].equals(one) and got["second"].equals(two)
+    assert not list(tmp_path.glob("*.tmp"))

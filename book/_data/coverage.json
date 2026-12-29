@@ -324,7 +324,6 @@
     "sdmx": "Generic SDMX data, any provider and flow",
     "sdmx_codelist": "UNICEF SDMX codelist as `(code, name, description)`",
     "wb": "World Bank WDI indicators",
-    "wb_indicators": "World Bank indicator catalogue",
     "ilo": "ILO SDMX",
     "unsd_sdg": "UNSD SDG API (form-encoded POST of series codes)",
     "github_raw": "Pinned-commit `raw.githubusercontent.com` file",

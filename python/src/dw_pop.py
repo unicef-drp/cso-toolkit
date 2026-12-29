@@ -5,13 +5,13 @@ Python port of ``r/R/dw_pop.R``.  Thin wrapper around
 total-population indicator (``SP.POP.TOTL``).  Every UNICEF sector needs
 a population denominator for weighted regional aggregates; pulling it
 directly via ``dw_api_fetch`` requires the caller to remember the
-indicator code, the cache key, and the column names.  :func:`dw_pop`
+indicator code, the fetch key, and the column names.  :func:`dw_pop`
 wraps all three and returns a tidy ``(REF_AREA, TIME_PERIOD,
 OBS_VALUE)`` frame.
 
 Mode contract: inherits whatever :func:`dw_api_fetch` enforces —
-producer sessions can hit the network (and cache the result via
-``dw_save``), reviewer sessions read the cached deposit only (no live
+producer sessions can hit the network (and freeze the result via
+``dw_save``), reviewer sessions read the frozen deposit only (no live
 fetch).
 """
 
@@ -62,9 +62,9 @@ def dw_pop(
         returns every country in the World Bank response.
     overwrite
         When ``True`` and the session is in producer mode, force a live
-        fetch and overwrite the cache.  Default ``False`` (cache-first).
+        fetch and replace the frozen copy.  Default ``False`` (the frozen copy first).
     fetch_key
-        Cache filename basename forwarded to :func:`dw_api_fetch`.
+        The file name, without its extension, forwarded to :func:`dw_api_fetch`.
         Default ``"wb_population_sp_pop_totl"``.
     verbose
         Print a one-line progress / result message.
@@ -84,7 +84,7 @@ def dw_pop(
 
     Examples
     --------
-    Read the cached World Bank population; here the cache is written by hand
+    Read the frozen World Bank population; here the copy is written by hand
     in a temporary root, and the network is off:
 
     >>> import tempfile
@@ -109,14 +109,14 @@ def dw_pop(
     REF_AREA  TIME_PERIOD  OBS_VALUE
          MLI         2022 22000000.0
 
-    In a producer session with ``dw_apis_allowed``, a missing cache is fetched:
+    In a producer session with ``dw_apis_allowed``, a missing copy is fetched:
 
     >>> pop = dw_pop()                                   # doctest: +SKIP
     >>> sahel = dw_pop(countries=["BFA", "MLI", "NER", "TCD"])  # doctest: +SKIP
 
     See Also
     --------
-    dw_api_fetch : the underlying cache mechanics.
+    dw_api_fetch : the frozen copies underneath.
     """
     args_renamed("dw_pop", {"refresh": "overwrite", "cache_key": "fetch_key"},
                  {"refresh": refresh, "cache_key": cache_key})
@@ -128,7 +128,7 @@ def dw_pop(
         )
         print(f"dw_pop(): population indicator={indicator} {span}")
 
-    # Resolve via the standard API cache layer.
+    # Resolve via the frozen API fetches.
     raw = dw_api_fetch(api="wb", fetch_key=fetch_key, overwrite=overwrite,
                        indicator=indicator)
 
@@ -147,8 +147,8 @@ def dw_pop(
             "[cso_toolkit.dw_pop] Unexpected World Bank response shape: "
             "missing one of (iso, date, value) columns.\n"
             f"  Got columns: {', '.join(map(str, raw.columns))}\n"
-            "  Fix: re-run with `overwrite=True` to repopulate the cache, "
-            "or inspect the cache file directly."
+            "  Fix: re-run with `overwrite=True` to fetch it again, "
+            "or open the frozen file."
         )
 
     tidy = pd.DataFrame({

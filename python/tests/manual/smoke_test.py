@@ -263,13 +263,13 @@ def main() -> int:
                    for m in w), f"expected sidecar-failure warning, got {[str(m.message) for m in w]}"
         print("[dw_io] B3: provenance failure warns; primary file preserved OK")
 
-    # --- B4 regression: dw_api default extension for http/github_raw is pkl
-    from cso_toolkit.dw_api import _dw_api_default_ext as _ext
-    assert _ext("http") == "pkl"
-    assert _ext("github_raw") == "pkl"
-    assert _ext("wb_indicators") == "pkl"
-    assert _ext("uis") == "csv"
-    print("[dw_api] B4: http/github_raw default to pkl, others stay csv OK")
+    # --- a frozen fetch is a table (.csv) or the text that was sent (#307)
+    from cso_toolkit.dw_api import _fetch_exts as _ext
+    assert _ext("http", {}) == ("txt",)
+    assert _ext("json_get", {}) == ("json",)
+    assert _ext("github_raw", {"path": "a/b.tsv"}) == ("tsv",)
+    assert _ext("uis", {}) == ("csv",)
+    print("[dw_api] frozen fetches: open formats OK")
 
     # --- B1 regression: remote-URL freeze guards
     # No allowlist set => any URL refused

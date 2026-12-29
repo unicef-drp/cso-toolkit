@@ -167,7 +167,7 @@ _BUILTIN_RULES: tuple[_Rule, ...] = (
         id="api-wbgapi", family="api",
         pattern=r"(?<![A-Za-z0-9_.])wbgapi\.(?:data|series|economy)\.",
         message="Direct wbgapi call.",
-        suggest="dw_api_fetch(api='wb' | 'wb_indicators', indicator=..., fetch_key=...)",
+        suggest="dw_api_fetch(api='wb', indicator=..., fetch_key=...)",
     ),
     _Rule(
         id="api-wbdata", family="api",

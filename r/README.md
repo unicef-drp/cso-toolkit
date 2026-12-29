@@ -84,7 +84,7 @@ r/
 │   ├── dw_deposit.R    # dw_fetch_inputs, dw_check_deposit
 │   ├── dw_provenance.R # dw_provenance_read, dw_provenance_diff
 │   ├── dw_project.R    # dw_set_collaboration (cso_project.yml)
-│   ├── dw_api.R        # cached external API
+│   ├── dw_api.R        # frozen external API
 │   ├── dw_pop.R        # World Bank population through dw_api_fetch
 │   ├── dw_groupings.R  # the map of groups and member countries
 │   ├── dw_aggregate_groupings.R  # group aggregates; dw_regions (removed: stops)
@@ -165,7 +165,7 @@ message naming `dw_aggregate_groupings()`.
 
 Both exist in R, Python and Stata. Stata's `dw_groupings` reads only
 the frozen release file and never fetches it, and its
-`weight(population)` reads the cached World Bank population with
+`weight(population)` reads the frozen World Bank population with
 `dw_pop`.
 
 ## Mode contract (R side)
@@ -173,7 +173,7 @@ the frozen release file and never fetches it, and its
 `dw_save` raises `stop()` when reviewer-session writes would land under
 canonical, unless `allow_canonical_write = TRUE` is passed. `dw_api_fetch`
 similarly refuses live API calls in reviewer sessions and reads the
-cached deposit instead. The full contract is documented in
+frozen deposit instead. The full contract is documented in
 [`docs/mode_contract_integration.md`](../docs/mode_contract_integration.md)
 and [`docs/roles_and_workflow.md`](../docs/roles_and_workflow.md).
 

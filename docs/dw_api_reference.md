@@ -14,15 +14,18 @@ stop calling `fromJSON()` / `readSDMX()` / `wbstats::wb_data()` / `httr::GET` /
 
 **Behaviour:**
 
-| Session | Cache state | Action |
+| Session | Frozen copy | Action |
 |---|---|---|
-| Producer | cache present, `overwrite = FALSE` | reads cache |
-| Producer | cache missing OR `overwrite = TRUE` | hits live API, writes cache (via `dw_save`), returns |
-| Reviewer | cache present (canonical) | reads cache |
-| Reviewer | cache missing | **STOPS** with `[cso_toolkit.dw_api] Reviewer mode forbids live API calls` — Database Manager must run producer mode to populate |
-| Reviewer | `overwrite = TRUE` | **STOPS**: only a producer replaces a cache |
+| Producer | present, `overwrite = FALSE` | checks it and reads it |
+| Producer | none, or `overwrite = TRUE` | calls the live API, freezes the answer (via `dw_save`), reads it back |
+| Reviewer | present | checks it and reads it |
+| Reviewer | none | **STOPS** with `[cso_toolkit.dw_api] Reviewer mode forbids live API calls`: a Database Manager must fetch it in producer mode |
+| Reviewer | `overwrite = TRUE` | **STOPS**: only a producer replaces a frozen fetch |
 
-**Cache layout** in the deposit:
+A live call needs `dw_mode` to be `"producer"` and `dw_apis_allowed` to be
+`TRUE`; the profile sets both.
+
+**Where it is** in the deposit:
 
 ```
 <rawdata>/_apis/
@@ -31,8 +34,24 @@ stop calling `fromJSON()` / `readSDMX()` / `wbstats::wb_data()` / `httr::GET` /
         <fetch_key>.<ext>.provenance.json
 ```
 
-The provenance sidecar records the API endpoint, parameters, fetch
-timestamp, elapsed time, user, mode, and sha256.
+A table is a `.csv`; an answer that is not a table is kept as the text that
+was sent, `.json` or `.txt`. The record has the request, the fetch time, the
+elapsed time, the user, the mode and the SHA-256.
+
+**What is checked before a copy is read:**
+
+| Code | When | Level |
+|---|---|---|
+| `FETCH_COPY_CHANGED` | the file is not the one its record describes | stop |
+| `FETCH_REQUEST_DIFFERS` | the call asks for something other than what was frozen | stop |
+| `FETCH_REQUEST_NOT_COMPARED` | the record does not hold the request in a form that can be compared | a note for a producer, a warning for a reviewer |
+| `FETCH_NO_RECORD` | the copy has no record | warning |
+| `FETCH_OLD_FORMAT` | the copy is an `.rds` of before v0.21.0; a producer's read converts it and keeps the old file | a note for a producer, a warning for a reviewer |
+
+`ignore_args = "end_date"` leaves an argument out of the comparison, for one
+that is meant to change from run to run. The handbook's
+[chapter on the external-API contract](https://unicef-drp.github.io/cso-toolkit/handbook/chapters/32-external-api.html)
+explains each one.
 
 ## Supported APIs (`api =` values)
 
@@ -42,12 +61,11 @@ timestamp, elapsed time, user, mode, and sha256.
 | `"sdmx"` | `rsdmx::readSDMX(providerId = ..., flowRef = ..., key = ...)` | `providerId`, `flowRef`, `key`, `version`, `start`, `end` |
 | `"sdmx_codelist"` | `httr::GET("https://sdmx.data.unicef.org/.../codelist/...")` + JSON parse | `agency`, `codelist`, `version` |
 | `"wb"` | `wbstats::wb_data(indicator = ...)` | `indicator`, `start_date`, `end_date` |
-| `"ilo"` | `rsdmx::readSDMX(providerId = "ILO", ...)` | `flowRef`, `key`, `start`, `end` |
+| `"ilo"` | `rsdmx::readSDMX(providerId = "ILO", ...)` | `flowRef`, `key`, `version`, `start`, `end` |
 | `"unsd_sdg"` | `httr::POST("https://unstats.un.org/SDGAPI/v1/sdg/Series/DataCSV", ...)` | `series_codes`, `endpoint` |
 | `"github_raw"` | `read_csv("https://raw.githubusercontent.com/...")` | `owner_repo`, `ref`, `path` |
 | `"http"` | `httr::GET(url, ...)` returning text | `url`, `headers` |
 | `"json_get"` | `jsonlite::fromJSON(url)` | `url` |
-| `"wb_indicators"` | the World Bank indicator catalogue | none |
 | `"csv"` | `read.csv(url)` | `url` |
 
 ## Worked example: replace 14 hand-coded SDMX GETs with a loop
@@ -92,6 +110,9 @@ codebook_sheets <- lapply(seq_len(nrow(codelist_manifest)), function(i) {
 names(codebook_sheets) <- codelist_manifest$sheet
 ```
 
+`"wb_indicators"` was removed in v0.21.0: read the list with
+`wbstats::wb_indicators()` and keep it with `dw_save()`.
+
 ## `dw_api_cached()`: removed in v0.21.0
 
 Use `dw_api_fetch()` with the same api and key: it reads the frozen copy, and
@@ -99,10 +120,10 @@ in a reviewer session it never calls the API.
 
 ## `dw_api_inventory(api = NULL)`
 
-Lists every cached API fetch, optionally filtered to one `api`. Reads the
+Lists every frozen API fetch, optionally filtered to one `api`. Reads the
 provenance sidecars and returns a data frame with `api`, `fetch_key`, `ext`,
 `size_bytes`, `mtime`, `fetched_at`. Useful for the Database Manager to
-audit cache freshness:
+see how old each copy is:
 
 ```r
 dw_api_inventory("wb")
@@ -117,6 +138,6 @@ dw_api_inventory("wb")
 3. Choose a stable, descriptive `fetch_key` (snake_case, includes
    distinguishing parameters in the name — e.g., `wb_lp_primary_2000_2025`).
 4. Replace the call with `dw_api_fetch(api = ..., fetch_key = ..., ...)`.
-5. Run once in producer mode to populate the cache.
-6. Open a PR; smoke-test passes if reviewer mode can run from the cached
-   result without any network access.
+5. Run once in producer mode to freeze the answers.
+6. Open a PR; the smoke test passes if reviewer mode can run from the frozen
+   copies without any network access.

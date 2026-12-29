@@ -194,7 +194,7 @@ DW-Nutrition/
 └── .claude/settings.json            the plugin; no edits to 00_functions/
 ```
 
-The canonical raw data, API caches and promoted work data live in the deposit (Teams `060.DW-MASTER/01_dw_prep/011_rawdata` and `013_wrkdata`). The profile's `teamsRawData` and `teamsWrkData` point there in producer mode and to the sandbox in reviewer mode ([Profiles and the mode switch](profiles-and-modes.qmd)).
+The canonical raw data, frozen API fetches and promoted work data live in the deposit (Teams `060.DW-MASTER/01_dw_prep/011_rawdata` and `013_wrkdata`). The profile's `teamsRawData` and `teamsWrkData` point there in producer mode and to the sandbox in reviewer mode ([Profiles and the mode switch](profiles-and-modes.qmd)).
 
 The repository keeps folders of the same names for local work, as DW-Production does, because a sector script made by `dw_create_sector_script()` reads `01_dw_prep/011_rawdata/<sector>/` and writes `01_dw_prep/013_wrkdata/<sector>/` relative to the repository. `01_dw_prep/012_codes/README.md` shows the call that scaffolds a sector's driver against the project's own profile. The contents of these folders never reach git: `.gitignore` ignores `013_wrkdata/` outright, like every output folder, and keeps only the READMEs, sidecars and manifests of `011_rawdata/`. `013_wrkdata/` has no tracked file at all, so it appears with the first run.
 
@@ -262,7 +262,7 @@ Before copying anything, settle two questions.
 
 **Which helpers does the pipeline need?** The toolkit is modular. A repository that only reads and writes deposit files needs the IO contract (`dw_save()`, `dw_use()`, `dw_compare()`) and the sync helper. One that also fetches from upstream APIs needs the external-API contract (`dw_api_fetch()`, `dw_api_inventory()`). Vendor only what the code calls; the manifest's `vendored:` list says what you took.
 
-**Which languages?** The three implementations do not cover the same functions. The coverage line under each function in this handbook says where it exists, and the [coverage matrix](../appendices/a-coverage-matrix.qmd) has them all. Check the functions your pipeline would use now, before the migration starts. In particular, if the Stata code needs a remote source and the API wrapper is not available there, keep the fetching in R or Python, let it cache the source in the deposit, and have the Stata code read the cache with `dw_use`.
+**Which languages?** The three implementations do not cover the same functions. The coverage line under each function in this handbook says where it exists, and the [coverage matrix](../appendices/a-coverage-matrix.qmd) has them all. Check the functions your pipeline would use now, before the migration starts. In particular, if the Stata code needs a remote source and the API wrapper is not available there, keep the fetching in R or Python, let it frozen copy the source in the deposit, and have the Stata code read the frozen copy with `dw_use`.
 
 ### 2. Vendor and pin
 
@@ -342,7 +342,7 @@ dw_save , filename("dw_pop_tot.dta") path("$teamsWrkData/pop") ///
 
 :::
 
-Calls to an external API go through `dw_api_fetch()`, which caches the response in the deposit and records where it came from:
+Calls to an external API go through `dw_api_fetch()`, which freezes the response in the deposit and records where it came from:
 
 {{< include ../_generated/badges/dw_api_fetch.md >}}
 
@@ -371,9 +371,9 @@ wb = dw_api_fetch(
 
 The arguments of each wrapper, the cross-language differences in their options, and the full list of supported APIs are in [The IO contract](31-io.qmd) and [External APIs](32-external-api.qmd). A line that legitimately reads a file raw, such as the profile's own read of `user_config.yml`, is marked `# cso-allow: <rule>` ([Checks and CI](checks-and-ci.qmd)).
 
-**The first producer run.** Switch your `user_config.yml` to `dw_mode: "producer"`, confirm that the banner says PRODUCER, and run the pipeline. Two things happen on this run that never happen again, because the run fills state that later runs reuse. Each API source is fetched live and cached, so later runs hit the cache; caches never expire on their own, and the Database Manager decides when to replace them (`overwrite = TRUE`). And each output is written to the deposit where no earlier vintage exists, with its sidecar, and mirrored to Z: when the profile finds it.
+**The first producer run.** Switch your `user_config.yml` to `dw_mode: "producer"`, confirm that the banner says PRODUCER, and run the pipeline. Two things happen on this run that never happen again, because the run fills state that later runs reuse. Each API source is fetched live and frozen, so later runs read the frozen copy; frozen copies never expire on their own, and the Database Manager decides when to replace them (`overwrite = TRUE`). And each output is written to the deposit where no earlier vintage exists, with its sidecar, and mirrored to Z: when the profile finds it.
 
-Then list what you cached, for the deposit checklist:
+Then list what you froze, for the deposit checklist:
 
 {{< include ../_generated/badges/dw_api_inventory.md >}}
 
@@ -382,7 +382,7 @@ Then list what you cached, for the deposit checklist:
 #### R {.unnumbered .unlisted}
 
 ```r
-dw_api_inventory()   # every cache, with size, mtime and fetched_at
+dw_api_inventory()   # every frozen copy, with size, mtime and fetched_at
 ```
 
 #### Python {.unnumbered .unlisted}
@@ -395,7 +395,7 @@ dw_api_inventory()
 
 ### 5. Re-run as a reviewer and compare
 
-Now prove the deposit is reproducible. Switch a second person, or your own configuration, to `dw_mode: "reviewer"` with a `sandboxRoot`, and confirm the banner says REVIEWER. Run the same pipeline. Every artifact lands in the sandbox, and the canonical deposit's modification times are the same before and after the run. A cache that is missing is not fetched: `dw_api_fetch()` stops and says the input must be deposited first, which is the contract working as designed.
+Now prove the deposit is reproducible. Switch a second person, or your own configuration, to `dw_mode: "reviewer"` with a `sandboxRoot`, and confirm the banner says REVIEWER. Run the same pipeline. Every artifact lands in the sandbox, and the canonical deposit's modification times are the same before and after the run. A frozen copy that is missing is not fetched: `dw_api_fetch()` stops and says the input must be deposited first, which is the contract working as designed.
 
 Then compare the reviewer's file with the deposited one. The reference side is read through the `*Canonical` alias, which reviewer-mode code may read but never write:
 
@@ -480,7 +480,7 @@ A repository has adopted the contract when all of these hold. They match the sig
 | 3 | Profile hard-fails without `dw_mode` | sourcing it with the key absent stops the session |
 | 4 | Mode banner is unmistakable | a reviewer session prints the sandbox banner |
 | 5 | Conductor shadows the path globals | the globals are reassigned before any other script is sourced |
-| 6 | First producer run caches and deposits | `dw_api_inventory()` shows the caches; each deposited file has its sidecar |
+| 6 | First producer run fetches and deposits | `dw_api_inventory()` shows the frozen copies; each deposited file has its sidecar |
 | 7 | Reviewer run is deposit-safe | every artifact under `sandboxRoot`; the deposit's modification times unchanged |
 | 8 | Compare report exists | the `dw_compare()` summary is written; no row left `uninvestigated` |
 | 9 | No script bypasses the contracts | the contract audit, in blocking mode, passes |

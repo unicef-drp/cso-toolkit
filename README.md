@@ -39,7 +39,7 @@ handbook's [coverage matrix](https://unicef-drp.github.io/cso-toolkit/handbook/a
   default (`sha256`, schema, user, timestamp, metadata; opt out with
   `provenance = FALSE`; `.RData` / `.rda` writes skip the sidecar).
 - One way to **hit external APIs** — UIS, SDMX, World Bank, ILO,
-  UNSD-SDG, GitHub-raw — with a deposit cache and a reviewer-mode
+  UNSD-SDG, GitHub-raw — with a frozen copy in the deposit and a reviewer-mode
   lockout that physically prevents network calls.
 - **Producer / reviewer** is a session-level mode, not a per-call
   argument; the contract is enforced at every wrapped call site, not
@@ -173,9 +173,9 @@ data layer:
 
 **Other agencies' APIs remain a main input.** UIS, the World Bank,
 ILO, UNSD-SDG and any SDMX source are read through the toolkit's
-`dw_api_fetch()`, so a producer's fetch is cached in the deposit and a
+`dw_api_fetch()`, so a producer's fetch is frozen in the deposit and a
 reviewer replays it without the network (see
-[Cached external APIs](#cached-external-apis--other-agencies-data-as-input)).
+[Frozen API fetches](#frozen-api-fetches--other-agencies-data-as-input)).
 
 The toolkit does not depend on either package: each has its own
 release line, and a pipeline uses them side by side.
@@ -317,21 +317,21 @@ project (see [Three roles, one contract](#three-roles-one-contract)).
 | `dw_current_user` | The name recorded for you in every file: `dw_user_id`, or your login | ✅ | ✅ | ✅ |
 | `dw_set_collaboration` | Switch between single- and multi-producer, in one reviewed pull request | ✅ | ✅ | ✅ |
 
-### Cached external APIs — other agencies' data as input
+### Frozen API fetches — other agencies' data as input
 
 Other agencies' APIs are a main input to the warehouse. A mode-aware
 wrapper covers 11 external data sources, the same in R and Python.
-Producer hits the live API and caches under `_apis/<api>/<fetch_key>.<ext>`;
-reviewer reads only from the cache. Secrets in caller kwargs are
+A producer calls the live API and freezes the answer under `_apis/<api>/<fetch_key>.<ext>`;
+a reviewer reads only the frozen copy. Secrets in caller kwargs are
 redacted before they reach the provenance sidecar. Stata reads any
-source's CSV cache (`dw_api_fetch`, `dw_api_inventory`,
+source's frozen table (`dw_api_fetch`, `dw_api_inventory`,
 and `dw_pop` for population) and fetches the `csv` and `github_raw`
 sources itself; the others are fetched with R or Python.
 
 | Function | What it does | R | Python | Stata |
 |---|---|---|---|---|
-| `dw_api_fetch` | Fetch from one of the sources below: producer calls the API and caches, reviewer reads the cache | ✅ | ✅ | ✅ (fetches `csv`, `github_raw`) |
-| `dw_api_inventory` | List every cached fetch under the canonical root | ✅ | ✅ | ✅ |
+| `dw_api_fetch` | Fetch from one of the sources below: a producer's first call fetches and freezes, every later call and every reviewer reads the frozen copy | ✅ | ✅ | ✅ (fetches `csv`, `github_raw`) |
+| `dw_api_inventory` | List every frozen fetch under the canonical root | ✅ | ✅ | ✅ |
 | `dw_require_no_api` | Stop a reviewer session before a live API call | ✅ | ✅ | ✅ |
 | `dw_publish` | Submit a deposit to the Helix data platform: a dry-run stub until live submission lands ([#15](https://github.com/unicef-drp/cso-toolkit/issues/15)) | ✅ | ✅ | ✅ |
 
@@ -340,7 +340,7 @@ sources itself; the others are fetched with R or Python.
 | `"uis"` | UNESCO UIS REST | ✅ | ✅ |
 | `"sdmx"` | Generic SDMX | ✅ | ✅ |
 | `"sdmx_codelist"` | UNICEF SDMX codelist | ✅ | ✅ |
-| `"wb"`, `"wb_indicators"` | World Bank WDI | ✅ | ✅ |
+| `"wb"` | World Bank WDI | ✅ | ✅ |
 | `"ilo"` | ILO SDMX | ✅ | ✅ |
 | `"unsd_sdg"` | UNSD SDG API | ✅ | ✅ |
 | `"github_raw"` | Pinned-commit raw.githubusercontent.com | ✅ | ✅ |
@@ -362,7 +362,7 @@ each aggregate.
 | `dw_apply_time_window` | Keep each country's latest observation within an inclusive year window, with exemptions | ✅ | ✅ | ✅ |
 | `dw_generate_agg_footnote` | The standard footnote for an aggregate | ✅ | ✅ | ✅ |
 | `dw_nestweight` | Redistribute survey weights from missing nested observations, so per-stratum totals are preserved | ✅ | ✅ | ✅ |
-| `dw_pop` | The latest population of each country, from the World Bank through `dw_api_fetch()` | ✅ | ✅ | ✅ (reads the cache) |
+| `dw_pop` | The latest population of each country, from the World Bank through `dw_api_fetch()` | ✅ | ✅ | ✅ (reads the frozen copy) |
 | `dw_groupings` | The country groups of the Country and Region Metadata release, at a pinned commit | ✅ | ✅ | ✅ (reads the frozen file) |
 | `dw_aggregate_groupings` | Aggregate to every grouping, or the ones named (formerly `dw_regions()`) | ✅ | ✅ | ✅ |
 
@@ -621,7 +621,7 @@ layer runs.
 | **R `testthat` suite** (`r/tests/testthat/`) | Unit + regression coverage for every helper. `expect_envelope()` asserts the `[cso_toolkit.<func>] WHAT / Why / Fix` shape on every raise. |
 | **R `R CMD check`** | Rd syntax, NAMESPACE drift, undefined globals, `\examples{}` blocks. Target: 0 errors / 0 warnings / 0 notes. |
 | **Python pytest suite** (`python/tests/`) | Unit and regression tests for the Python port. CI runs them on Windows, macOS and Linux (`.github/workflows/python-tests.yml`). Local: `pytest python/tests`. |
-| **Stata suites** (`stata/tests/test_*.do`) | Stata's own behaviour, in 22 suites, one per command family: the IO contract and guards, collaboration, paths and keys, provenance, deposit checks, API caches and fetches, aggregation, vendoring, scaffolding, profiles, reports and the auditor, the help-file examples and use cases. **Not run in CI** (GitHub's runners have no Stata licence): `sh tools/certify` runs them where Stata is installed and records them in the parity certificate. |
+| **Stata suites** (`stata/tests/test_*.do`) | Stata's own behaviour, in 22 suites, one per command family: the IO contract and guards, collaboration, paths and keys, provenance, deposit checks, frozen API fetches, aggregation, vendoring, scaffolding, profiles, reports and the auditor, the help-file examples and use cases. **Not run in CI** (GitHub's runners have no Stata licence): `sh tools/certify` runs them where Stata is installed and records them in the parity certificate. |
 | **Conformance harness** (`conformance/`, `.github/workflows/conformance.yml`) | R and Python round-trip the shared fixture and must agree within 1e-9; runs on push / PR to `main` and `develop`. Stata has no CI job ([#133](https://github.com/unicef-drp/cso-toolkit/issues/133)). |
 | **Parity certificate** (`sh tools/certify`, `.github/workflows/parity-certificate.yml`) | The cross-language cases in `conformance/cases/` run in R, Python and Stata locally; `--record` commits `.parity/<hash>.json`; CI verifies a passing certificate on PRs into `main`. |
 | **Coverage floors** (`tools/coverage.R`, `tools/coverage_gate.py`) | CI measures how much of the R and Python code the tests run, on Linux, and fails below the floors in `tools/coverage_floors.json` (R 90% of lines, Python 85% of lines and branches). Stata is not measured. |

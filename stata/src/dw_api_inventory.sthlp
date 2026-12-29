@@ -9,7 +9,7 @@
 {title:Title}
 
 {phang}
-{bf:dw_api_inventory} {hline 2} List the cached API fetches in the canonical deposit.
+{bf:dw_api_inventory} {hline 2} List the frozen API fetches in the canonical deposit.
 
 {marker syntax}{...}
 {title:Syntax}
@@ -21,7 +21,7 @@
 {title:Description}
 
 {pstd}
-{cmd:dw_api_inventory} replaces the data in memory with one row per cache
+{cmd:dw_api_inventory} replaces the data in memory with one row per frozen
 file under {cmd:$teamsRawDataCanonical}{bf:/_apis}, or under
 {bf:_apis/}{it:api} only when {it:api} is given. The variables are:{p_end}
 
@@ -51,7 +51,7 @@ rows.{p_end}
 {title:Stored results}
 
 {synoptset 22 tabbed}{...}
-{synopt:{cmd:r(N)}}the number of cache files listed{p_end}
+{synopt:{cmd:r(N)}}the number of frozen copies listed{p_end}
 
 {marker author}{...}
 {title:Author}

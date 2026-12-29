@@ -5,7 +5,7 @@ reading, writing and comparing files, paths and keys, the collaboration
 model, the reviewer no-API gate, config loading, and aggregation with the
 map of country groups. It is a scoped subset of the
 [R](../r/) and [Python](../python/) siblings. Stata reads any API
-cache stored as CSV (or another format `dw_use` reads) but fetches only the `csv` and `github_raw` sources itself (so
+frozen copy stored as CSV (or another format `dw_use` reads) but fetches only the `csv` and `github_raw` sources itself (so
 `dw_pop` reads the World Bank population a producer fetched with R or
 Python), and has no Parquet or RDS formats.
 
@@ -27,7 +27,7 @@ Python), and has no Parquet or RDS formats.
   - Provenance and the deposit: `dw_provenance_read`,
     `dw_provenance_diff`, `dw_profile_diff`, `dw_fetch_inputs`,
     `dw_check_deposit`, `dw_stage`.
-  - API caches, fetches and publishing: `dw_api_inventory`, `dw_api_fetch`, `dw_default_unicef_allowlist`,
+  - Frozen API fetches and publishing: `dw_api_inventory`, `dw_api_fetch`, `dw_default_unicef_allowlist`,
     `dw_publish` (dry run).
   - Aggregation and groupings: `dw_aggregate_data_v2`,
     `dw_aggregate_data`, `dw_apply_time_window`,
@@ -214,11 +214,11 @@ and `dw_load_config.ado` are cso-toolkit-native (no upstream port). The
 ## Known limitations
 
 - **Stata fetches only the `csv` and `github_raw` sources.**
-  `dw_api_fetch` reads any source's CSV cache, but the other sources (UIS,
+  `dw_api_fetch` reads any source's frozen table, but the other sources (UIS,
   the World Bank, SDMX and the rest) are fetched with R or Python, which
-  write the cache that Stata reads. `dw_require_no_api` refuses a live
+  freeze the table that Stata reads. `dw_require_no_api` refuses a live
   fetch in reviewer sessions.
-- **`dw_pop` and `dw_groupings` never fetch.** `dw_pop` reads the cached
+- **`dw_pop` and `dw_groupings` never fetch.** `dw_pop` reads the frozen
   World Bank population, which `dw_aggregate_groupings` uses as its
   default weight, and `dw_groupings` reads the frozen release file. A
   producer fetches both with R or Python; when a file is missing the

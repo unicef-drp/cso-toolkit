@@ -45,17 +45,17 @@
 #-------------------------------------------------------------------
 
 # ============================================================================
-# Cache path resolution
+# Where a frozen copy is
 # ============================================================================
 
-#' Sandbox cache path for an API fetch
+#' Sandbox path of the frozen copy of an API fetch
 #'
-#' Internal. Builds the cache path under `teamsRawData/_apis/<api>/`.
+#' Internal. Builds its path under `teamsRawData/_apis/<api>/`.
 #'
 #' @param api Character. API identifier (see file header for supported
 #'   values).
 #' @param fetch_key Character. Short snake_case identifier; becomes the
-#'   cache filename basename.
+#'   file name, without its extension.
 #' @param ext Character. File extension. Default `"csv"`.
 #'
 #' @return Character path under the sandbox raw-data root.
@@ -108,7 +108,7 @@
 
 #' Replace credential values with "<redacted>"
 #'
-#' Internal. The fetch arguments go into the cache's provenance sidecar;
+#' Internal. The fetch arguments go into the copy's provenance sidecar;
 #' a value whose name (case-insensitive) contains one of
 #' `.DW_REDACT_SUBSTRINGS` is replaced with `"<redacted>"`, at any depth, and
 #' so is a credential inside a URL.
@@ -152,13 +152,13 @@
 	       logical(1), USE.NAMES = FALSE)
 }
 
-#' Canonical cache path for an API fetch
+#' Canonical path of the frozen copy of an API fetch
 #'
 #' Internal. Mirrors [.dw_api_cache_path()] but resolves against
 #' `teamsRawDataCanonical` (the read-side fallback for reviewers).
 #'
 #' @param api Character. API identifier.
-#' @param fetch_key Character. Cache filename basename.
+#' @param fetch_key Character. The file name, without its extension.
 #' @param ext Character. File extension. Default `"csv"`.
 #'
 #' @return Character path under the canonical raw-data root.
@@ -168,7 +168,7 @@
 .dw_api_canonical_cache_path <- function(api, fetch_key, ext = "csv") {
 	root <- .try_get("teamsRawDataCanonical")
 	if (is.na(root)) {
-		stop("[cso_toolkit.dw_api] teamsRawDataCanonical global is not set.\n  Reviewer-mode reads fall back to this canonical root when the sandbox cache is missing.\n  Fix: set teamsRawDataCanonical to the read-only Teams root that holds the deposit's _apis/ folder.",
+		stop("[cso_toolkit.dw_api] teamsRawDataCanonical global is not set.\n  Reviewer-mode reads fall back to this canonical root when the sandbox has no frozen copy.\n  Fix: set teamsRawDataCanonical to the read-only Teams root that holds the deposit's _apis/ folder.",
 		     call. = FALSE)
 	}
 	file.path(root, "_apis", api, paste0(fetch_key, ".", ext))
@@ -677,7 +677,7 @@
 	unnamed <- if (is.null(nm)) rep(TRUE, length(metadata)) else is.na(nm) | nm == ""
 	if (any(unnamed)) {
 		warning(sprintf(
-			"[cso_toolkit.dw_api_fetch] metadata= has %d entr%s without a name; the cache's provenance leaves %s out.\n  Fix: name every entry, e.g. metadata = list(note = \"...\").",
+			"[cso_toolkit.dw_api_fetch] metadata= has %d entr%s without a name; the copy's provenance leaves %s out.\n  Fix: name every entry, e.g. metadata = list(note = \"...\").",
 			sum(unnamed), if (sum(unnamed) > 1) "ies" else "y",
 			if (sum(unnamed) > 1) "them" else "it"), call. = FALSE)
 		metadata <- metadata[!unnamed]
@@ -686,7 +686,7 @@
 	clash <- intersect(names(metadata), .dw_api_reserved_keys)
 	if (length(clash)) {
 		warning(sprintf(
-			"[cso_toolkit.dw_api_fetch] metadata key(s) %s are set by the toolkit; the cache's provenance keeps the toolkit's value%s.\n  Fix: rename your key(s), e.g. %s.",
+			"[cso_toolkit.dw_api_fetch] metadata key(s) %s are set by the toolkit; the copy's provenance keeps the toolkit's value%s.\n  Fix: rename your key(s), e.g. %s.",
 			paste(clash, collapse = ", "), if (length(clash) > 1) "s" else "",
 			paste0("my_", clash[[1]])), call. = FALSE)
 	}
@@ -900,8 +900,8 @@ dw_api_fetch <- function(api,
 	# and is never replaced.
 	replacing <- isTRUE(overwrite) && file.exists(cache_path)
 
-	# Multi-producer projects (cso_project.yml): replacing a cache only ever
-	# happens through that explicit `overwrite`. When the cache was fetched by
+	# Multi-producer projects (cso_project.yml): replacing a copy only ever
+	# happens through that explicit `overwrite`. When the copy was fetched by
 	# another user, say so and keep the previous fetch in the new provenance
 	# (`metadata$previous_fetch`; dw_save() adds `previous_sha256` too).
 	# dw_save()'s out-of-band / concurrent guards still apply (`takeover`).
@@ -1011,21 +1011,21 @@ dw_api_cached <- function(...) .dw_defunct("dw_api_cached", "dw_api_fetch",
 	since = "v0.21.0", same = FALSE)
 
 # ============================================================================
-# dw_api_inventory — list cached fetches
+# dw_api_inventory — list the frozen fetches
 # ============================================================================
 
-#' List all cached API fetches under the canonical root
+#' List all frozen API fetches under the canonical root
 #'
-#' Walks `teamsRawDataCanonical/_apis/<api>/` and returns a row per cache
+#' Walks `teamsRawDataCanonical/_apis/<api>/` and returns a row per frozen
 #' file (excluding `.provenance.json` sidecars). When a sidecar is present,
 #' its `metadata$fetched_at` is pulled into the result for auditability.
 #'
 #' @param api Character. Optional API filter; default `NULL` lists all.
 #'
 #' @return A data frame with columns `api`, `fetch_key`, `ext`, `size_bytes`,
-#'   `mtime`, `fetched_at`. Empty data frame when no caches exist.
+#'   `mtime`, `fetched_at`. Empty data frame when there are none.
 #'
-#' @seealso [dw_api_fetch()] (writes a cache and
+#' @seealso [dw_api_fetch()] (freezes a fetch and
 #'   reads one).
 #' @family api
 #' @param verbose Logical or `NULL`. Show high-level progress and result
@@ -1035,7 +1035,7 @@ dw_api_cached <- function(...) .dw_defunct("dw_api_cached", "dw_api_fetch",
 #'   (resolved paths, dims, branch decisions). `NULL` (default) inherits
 #'   `getOption("dw.debug", FALSE)`; implies `verbose`. See [dw_verbosity()].
 #' @examples
-#' # Every cache under the canonical raw-data root
+#' # Every frozen fetch under the canonical raw-data root
 #' root <- tempfile("apis_")
 #' dir.create(file.path(root, "_apis", "wb"), recursive = TRUE)
 #' write.csv(data.frame(iso3c = "AAA", value = 1),
@@ -1082,7 +1082,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	}
 	if (length(rows) == 0) return(data.frame())
 	out <- do.call(rbind, rows)
-	.dw_msg("dw_api_inventory", "found ", nrow(out), " cache file(s)", v = v)
+	.dw_msg("dw_api_inventory", "found ", nrow(out), " frozen file(s)", v = v)
 	out
 }
 
@@ -1140,7 +1140,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #' without one, as UTF-8 when they are valid UTF-8, and otherwise as Latin-1
 #' with a warning (Python's `requests` also falls back to Latin-1 for text).
 #' It never returns `NA`: `httr::content(as = "text", encoding = "UTF-8")`
-#' did on one invalid byte, and the fetcher then returned, and cached, an
+#' did on one invalid byte, and the fetcher then returned, and froze, an
 #' empty table.
 #'
 #' `resp` is forced first, so the request runs even when `content()` does not
@@ -1584,13 +1584,13 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #   fetch_key  = "github_unicef_regions_global"
 # )
 #
-# # Inventory all cached fetches:
+# # Inventory all frozen fetches:
 # dw_api_inventory()
 # # api  fetch_key                                       ext  size   mtime               fetched_at
 # # wb   wb_learning_poverty_primary                     csv  142136 2026-05-23 16:42    2026-05-23T16:42:31Z
 # # sdmx_codelist  sdmx_codelist_UNICEF_CL_RESIDENCE_1_0 csv  528    2026-05-23 16:43    2026-05-23T16:43:02Z
 # # ...
 #
-# # A producer replaces a cache (Database Manager):
+# # A producer replaces a copy (Database Manager):
 # lp_data <- dw_api_fetch(api = "wb", indicator = c(...), overwrite = TRUE,
 #                        fetch_key = "wb_learning_poverty_primary")

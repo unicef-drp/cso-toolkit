@@ -27,20 +27,20 @@ The toolkit's answer is to route every data touch-point through a wrapper that a
 
 ## The reproducibility floor
 
-A floor is a guarantee you inherit, not a feature you opt into. Any codebase that vendors the helpers gets it: you do not have to remember to record provenance, wire up a cache, or police whether a reviewer accidentally hit the network. The wrappers do it.
+A floor is a guarantee you inherit, not a feature you opt into. Any codebase that vendors the helpers gets it: you do not have to remember to record provenance, freeze what you fetched, or police whether a reviewer accidentally hit the network. The wrappers do it.
 
 The floor rests on three primitives that recur throughout the book:
 
 - **Provenance sidecars.** Every write through `dw_save()` emits a `.provenance.json` sidecar by default, recording a content hash of the file, its schema, the user, a timestamp and any metadata you pass. When two runs disagree, the sidecars tell you which input changed. [Provenance sidecars and the error envelope](23-provenance-and-errors.qmd) explains the idea; [Appendix B](../appendices/b-provenance-schema.qmd) lists the fields.
-- **A frozen deposit you can replay.** External API calls go through `dw_api_fetch()`, which caches each response in the deposit. A re-run reads the cache rather than the live source, so upstream drift cannot leak into a reviewer's numbers. See [The external-API contract](32-external-api.qmd).
+- **A frozen deposit you can replay.** External API calls go through `dw_api_fetch()`, which freezes each response in the deposit. A re-run reads the frozen copy rather than the live source, so upstream drift cannot leak into a reviewer's numbers. See [The external-API contract](32-external-api.qmd).
 - **Uniqueness and integrity checks.** Writes assert that the identifier columns you name are unique, and reads of the canonical deposit compare it with its Z: mirror. Silent duplication and silent corruption are caught at the call site, not three steps downstream.
 
 Routing every call through a wrapper is not ceremony. The README is emphatic that the contract is enforced "at every wrapped call site, not by convention". Convention is what fails when someone is in a hurry; an enforced contract does not.
 
 The floor needs one more idea to hold: someone must be allowed to touch the live network and someone must be forbidden from it, and the toolkit must *enforce* the difference. So it distinguishes roles by what they may do, and makes the distinction a session-level mode, `dw_mode`, set once in your profile rather than passed to each call:
 
-- The **producer** (the Database Manager) runs the pipeline, pulls upstream APIs through the cache, and deposits the canonical artefacts, the official version of record that other people read and trust. The producer is the only role with network access.
-- The **reviewer** re-runs the pipeline from the frozen deposit, compares against it, and files issues. In reviewer mode a wrapped API call reads the frozen cache or stops with an error; it never reaches out, so a reviewer cannot "fix" a discrepancy by quietly pulling fresh data. That is what makes the re-run a real check.
+- The **producer** (the Database Manager) runs the pipeline, fetches from upstream APIs and freezes the answers, and deposits the canonical artefacts, the official version of record that other people read and trust. The producer is the only role with network access.
+- The **reviewer** re-runs the pipeline from the frozen deposit, compares against it, and files issues. In reviewer mode a wrapped API call reads the frozen copy or stops with an error; it never reaches out, so a reviewer cannot "fix" a discrepancy by quietly pulling fresh data. That is what makes the re-run a real check.
 - The **publisher** takes signed-off deposits on to `data.unicef.org`, SDMX and other products, largely outside the toolkit's boundary.
 
 The producer's run is the run of record; the reviewer's run, with the network sealed off, is the proof that it reproduces. [Roles and the mode contract](21-roles-and-modes.qmd) defines the roles and how the mode enforces them, and [Profiles and the mode switch](profiles-and-modes.qmd) shows how you set it.
@@ -86,7 +86,7 @@ One way to read, write, compare and join data. `dw_save()` and `dw_use()` choose
 
 ### External API
 
-One mode-aware wrapper around a set of named external sources (UIS, SDMX, the World Bank, ILO, the UNSD SDG API, pinned GitHub files, plain HTTP and CSV at a URL). A producer fetches live and caches the response under `_apis/<api>/<fetch_key>.<ext>` in the deposit, with its own sidecar; a reviewer reads only from that cache. [The external-API contract](32-external-api.qmd) lists the sources, generated from the code, and the arguments each takes.
+One mode-aware wrapper around a set of named external sources (UIS, SDMX, the World Bank, ILO, the UNSD SDG API, pinned GitHub files, plain HTTP and CSV at a URL). A producer fetches live and freezes the response under `_apis/<api>/<fetch_key>.<ext>` in the deposit, with its own sidecar; a reviewer reads only from that frozen copy. [The external-API contract](32-external-api.qmd) lists the sources, generated from the code, and the arguments each takes.
 
 ### Vintage sync
 
@@ -153,7 +153,7 @@ The architectural fact is that the dependency from consumer to toolkit is a *cop
 
 Everything the consumers produce in producer mode flows to one place. Physically it is the Teams folder `060.DW-MASTER/`, carbon-copied to the Z: drive mirror, and from there published downstream to Helix, the SDMX endpoints and `data.unicef.org`. Architecturally it is the immutable record that closes the reproducibility loop: the producer writes it, the reviewer reads it frozen and never re-runs anything upstream of it, and the publisher takes signed-off copies to the outside world.
 
-The deposit is where the contract's parts meet. The IO family writes artefacts there with their sidecars and mirrors. The API family caches upstream pulls there, so they too become part of the frozen record. And the mode contract draws its hard line at this boundary: a producer may write canonical paths, while a reviewer's writes are forced into a sandbox. Because the deposit can be read without being recomputed, the numbers it holds stay reproducible.
+The deposit is where the contract's parts meet. The IO family writes artefacts there with their sidecars and mirrors. The API family freezes upstream pulls there, so they too become part of the frozen record. And the mode contract draws its hard line at this boundary: a producer may write canonical paths, while a reviewer's writes are forced into a sandbox. Because the deposit can be read without being recomputed, the numbers it holds stay reproducible.
 
 ## Reading the architecture diagram
 

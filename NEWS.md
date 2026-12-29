@@ -116,6 +116,53 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 - **In R's `dw_log_compare()`, name every argument after `by`** (#614), as
   in the functions above. An argument with no name, or with a name the
   function does not have, now stops.
+- **A frozen fetch is in a format the three languages share** (R and Python;
+  #307). R froze `github_raw`, `http` and `json_get` as `.rds` and Python as
+  `.pkl`, so neither could read the other's copy.
+
+  | Source | Now frozen as |
+  |---|---|
+  | `json_get`, and a `.json` file of `github_raw` | `.json`, the text that was sent |
+  | `http`, and any other text file of `github_raw` | `.txt`, the text that was sent |
+  | a `.csv` or `.tsv` file of `github_raw` | `.csv` or `.tsv` |
+  | the others | `.csv`, as before |
+
+  - **Old copies are still read, by the language that wrote them.** The
+    first time a producer's session reads one, `dw_api_fetch()` writes it in
+    the open format, checks that it reads back the same, and keeps the old
+    file. The new file goes to the producer's own raw data folder; where
+    that folder is the deposit, it appears there beside the old one. The
+    record keeps the original fetch time and names the old file. A
+    reviewer's session writes nothing.
+  - `ext` refuses `.rds` and `.pkl`. **Migration:** drop `ext = "rds"` and
+    `ext = "pkl"` from your calls.
+  - Stata stops on a `.json` or `.txt` copy, because it reads tables only.
+- **A frozen copy is checked before it is read** (R, Python and Stata; #307,
+  #607). The call stops when the file is not the one its record describes
+  (`FETCH_COPY_CHANGED`), and when the call asks for something other than
+  what was frozen under that key (`FETCH_REQUEST_DIFFERS`). Before, a script
+  whose arguments had changed went on reading the old answer, without a word.
+  - **Migration.** If a script stops with `FETCH_REQUEST_DIFFERS`, the
+    message names the argument. Give the new request a new `fetch_key`, or
+    fetch it again as the producer with `overwrite`. For an argument that is
+    meant to change, such as an end date of today, pass
+    `ignore_args = "end_date"` (Stata: `ignoreargs()`).
+  - A call with only the source and the key compares nothing.
+- **A live call needs a producer's session in every language** (#607):
+  `dw_mode` is `producer` and `dw_apis_allowed` is true. A profile made by
+  the toolkit sets both. Before, R and Python looked at `dw_apis_allowed`
+  only, and Stata took a producer without the flag as allowed. A mode that
+  is neither `producer` nor `reviewer` stops. **Migration:** a script that
+  sets them itself, without a profile, has to set both.
+- **An argument the source does not take stops** (Python; #307). Python's
+  fetchers ignored it, so a misspelt `start_dat` fetched every year. In
+  Stata, `url()` stops with `github_raw`, and `ownerrepo()`, `ref()` and
+  `path()` stop with `csv`.
+- **The source `wb_indicators` was removed** (R and Python; #616), because
+  the two fetched different lists under the same key. **Migration:** read
+  the list with `wbstats::wb_indicators()` in R or
+  `wbgapi.series.info()` in Python, and keep it with `dw_save()`. The data
+  of an indicator, `api = "wb"`, is not affected.
 
 ### Added
 
@@ -128,13 +175,26 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   table (in Stata, in `r()`). In R and Python it is also a warning of its
   own class, so a script can catch it by its code. A run that keeps records
   writes them to `warnings.jsonl` in its folder and counts them in its
-  summary. The list is `conformance/warning_codes.json`. The first two, both
-  from `dw_api_fetch()`:
+  summary. The list is `conformance/warning_codes.json`. The first ones are
+  all from `dw_api_fetch()`:
   - `FETCH_NO_RECORD`, a warning: the frozen copy has no provenance record.
     Reading such a copy was silent before. Fetching it again with
     `overwrite` writes the record.
   - `FETCH_NEW`, a note for a producer: there was no frozen copy, so the API
     was called.
+  - `FETCH_COPY_CHANGED` and `FETCH_REQUEST_DIFFERS`, which stop the call
+    (see above). In R the error has the class of its code and `dw_error`; in
+    Python it is a `DwError`, with `.code` and `.dw`; in Stata the return
+    code is 459, and `dw_warnings` returns it in `r(stop_codes)`.
+  - `FETCH_REQUEST_NOT_COMPARED`: part of the request in an older record, or
+    in one of another language, could not be compared.
+  - `FETCH_OLD_FORMAT` (R and Python): the copy is an `.rds` or `.pkl` of
+    before v0.21.0.
+- **The record of a frozen fetch holds the request** (R, Python and Stata;
+  #307): `metadata.request`, every argument as text with the defaults
+  written out, and `metadata.request_sha256`, one hash that is the same
+  whichever language made the call. Passwords, tokens and keys are left out,
+  in a URL as well.
 - **You can choose the name the toolkit records for you** (R, Python and
   Stata; #261). Set `dw_user_id` in your block of `user_config.yml`, or the
   environment variable `CSO_USER_ID` (in Stata also a global of that name).
@@ -175,8 +235,24 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   `norefresh`; in a run plan: `refresh: false`, beside `report: true`)
   keeps the report and the files beside it, and says so.
 
+### Changed
+
+- **The first call of `dw_api_fetch()` returns the frozen copy, read back**
+  (R, Python and Stata; #607), as every later call does. Before, the first
+  run computed from the API's answer and the next from the file, and a
+  column could differ in type.
+- **`dw_save()` writes the record before the file takes its final name** (R,
+  Python and Stata; #607). A save that is cut short no longer leaves a new
+  file without a record.
+- Python decodes a fetched text as R does: by the character set the server
+  names, else as UTF-8, else as Latin-1 with a warning.
+- Messages, help and the handbook say "frozen copy" where they said "cache".
+
 ### Fixed
 
+- **Python's `dw_save()` writes a data frame to `.xlsx` again.** It stopped
+  with "Invalid extension for engine", because pandas refuses the temporary
+  name the file has while it is written.
 - The handbook said that a gzip file of several parts does not pass the
   download check, and that R writes credentials to a fetch's record as
   passed. Both were out of date: v0.20.2 accepts such a file, and R

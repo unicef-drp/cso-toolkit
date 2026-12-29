@@ -19,7 +19,7 @@ Reads, without running R, Python or Stata:
 Writes, under book/_generated/ (included by the handbook, never edited by hand):
 - functions-<section>.md   the coverage matrix, one table per section;
 - badges/<function>.md     a one-line "which languages" note for chapters;
-- api-keys.md              the api= keys, per language, with cache format;
+- api-keys.md              the api= keys, per language, with the format of the frozen copy;
 - audit-rules.md           the contract auditor's rules, per language;
 - parity-cases.md          the parity certificate's cases;
 - warning-codes.md         the codes a warning can carry;
@@ -117,31 +117,27 @@ def api_keys() -> dict:
     """{key: {"r": bool, "python": bool, "r_ext": str, "python_ext": str}}"""
     r_src = (REPO / "r" / "R" / "dw_api.R").read_text(encoding="utf-8")
     r_keys = re.findall(r'^\s*"([a-z_]+)"\s*=\s*do\.call\(\.api_fetch_', r_src, flags=re.M)
-    m = re.search(r"\.dw_api_default_ext <- function\(api\) \{(.*?)\n\}", r_src, flags=re.S)
+    m = re.search(r"^\.dw_fetch_exts <- function.*?switch\(api, (.*?)\)\n\}", r_src, flags=re.S | re.M)
     if not m:
-        raise SystemExit("[docs-tables] cannot find .dw_api_default_ext in r/R/dw_api.R.")
-    r_ext = dict(re.findall(r'"([a-z_]+)"\s*=\s*"([a-z]+)"', m.group(1)))
-    r_default = re.findall(r'^\s*"([a-z]+)"\s*$', m.group(1), flags=re.M)
-    r_default = r_default[-1] if r_default else "csv"
+        raise SystemExit("[docs-tables] cannot find .dw_fetch_exts in r/R/dw_api.R.")
+    r_ext = dict(re.findall(r'([a-z_]+) = "([a-z]+)"', m.group(1)))
+    r_default = m.group(1).split(",")[-1].strip().strip('"')
 
     py_src = (REPO / "python" / "src" / "dw_api.py").read_text(encoding="utf-8")
     m = re.search(r"^_DISPATCH = \{(.*?)^\}", py_src, flags=re.S | re.M)
     if not m:
         raise SystemExit("[docs-tables] cannot find _DISPATCH in python/src/dw_api.py.")
     py_keys = re.findall(r'^\s*"([a-z_]+)"\s*:', m.group(1), flags=re.M)
-    m = re.search(r'def _dw_api_default_ext\(.*?\n(.*?)\n(?=def |\S)', py_src, flags=re.S)
-    py_ext_block = m.group(1) if m else ""
-    py_other = {}
-    for keys, ext in re.findall(r'if api in \(([^)]*)\):\s*\n\s*return "([a-z]+)"', py_ext_block):
-        for k in re.findall(r'"([a-z_]+)"', keys):
-            py_other[k] = ext
-    py_default = (re.findall(r'^\s*return "([a-z]+)"\s*$', py_ext_block, flags=re.M) or ["csv"])[-1]
+    m = re.search(r'^def _fetch_exts\(.*?return \(\{(.*?)\}\.get\(api, "([a-z]+)"\),\)', py_src, flags=re.S | re.M)
+    if not m:
+        raise SystemExit("[docs-tables] cannot find _fetch_exts in python/src/dw_api.py.")
+    py_ext, py_default = dict(re.findall(r'"([a-z_]+)": "([a-z]+)"', m.group(1))), m.group(2)
 
     out = {}
     for k in list(dict.fromkeys(r_keys + py_keys)):
         out[k] = {
             "r": k in r_keys, "python": k in py_keys,
-            "r_ext": r_ext.get(k, r_default), "python_ext": py_other.get(k, py_default),
+            "r_ext": r_ext.get(k, r_default), "python_ext": py_ext.get(k, py_default),
         }
     return out
 
@@ -362,17 +358,19 @@ def render_api(keys: dict, notes: dict, errors: list) -> str:
                       f"book/_data/coverage.json.")
     for k in sorted(set(desc) - set(keys)):
         errors.append(f"api_keys describes `{k}`, which neither language dispatches: remove it.")
-    lines = [HEADER, "| `api =` | Source | R | Python | Default cache format |",
+    lines = [HEADER, "| `api =` | Source | R | Python | Frozen as |",
              "|---|---|---|---|---|"]
     for k, v in keys.items():
         if v["r_ext"] == v["python_ext"]:
             fmt = f"`.{v['r_ext']}`"
         else:
             fmt = f"`.{v['r_ext']}` (R) / `.{v['python_ext']}` (Python)"
+        if k == "github_raw":
+            fmt = "`.csv`, `.tsv` or `.json`, as the file; any other file `.txt`"
         lines.append(f"| `\"{k}\"` | {md_escape(desc.get(k, '?'))} | "
                      f"{'Yes' if v['r'] else 'No'} | {'Yes' if v['python'] else 'No'} | {fmt} |")
     lines.append("")
-    lines.append(f"{len(keys)} keys; Stata reads a cache in a format `dw_use` reads (`.csv`, `.tsv`, `.csv.gz`, `.tsv.gz`, `.dta`, `.xlsx`) with `dw_api_fetch`, not an `.rds` or `.pkl` one, and fetches `csv` and `github_raw` itself.")
+    lines.append(f"{len(keys)} sources. Stata reads the copies that are tables, whichever language fetched them, and fetches `csv` and `github_raw` itself; it stops on a `.json` or `.txt` copy.")
     return "\n".join(lines) + "\n"
 
 
@@ -433,7 +431,7 @@ def render_cases(cs: list) -> str:
 
 
 def render_warning_codes() -> str:
-    """The codes a warning or a note can carry (conformance/warning_codes.json)."""
+    """The codes a warning, a note or a stop can carry (conformance/warning_codes.json)."""
     codes = json.loads((REPO / "conformance" / "warning_codes.json").read_text(encoding="utf-8"))["codes"]
     lines = [HEADER, "| Code | Meaning | Producer | Reviewer |", "|---|---|---|---|"]
     lines += [f"| `{c['code']}` | {md_escape(c['meaning'])} | {c['level']['producer']} | {c['level']['reviewer']} |"

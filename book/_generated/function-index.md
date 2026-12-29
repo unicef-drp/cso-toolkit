@@ -42,8 +42,8 @@
 
 | Function | What it does | R | Python | Stata | Documented in |
 |---|---|---|---|---|---|
-| `dw_api_fetch` | Fetch from an external API, mode-aware, with deposit cache | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
-| `dw_api_inventory` | List all cached API fetches under the canonical root | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
+| `dw_api_fetch` | Fetch from an external API once, and read the frozen copy from then on | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
+| `dw_api_inventory` | List all frozen API fetches under the canonical root | ✓ | ✓ | ✓ | [The external-API contract](../chapters/32-external-api.qmd) |
 | `dw_require_no_api` | Stop a reviewer session before a live API call | ✓ | ✓ | ✓ | [Profiles and the mode switch](../chapters/profiles-and-modes.qmd) |
 | `dw_publish` | Submit a warehouse artifact to the UNICEF Helix data platform (STUB) | ✓ | ✓ | ✓ | [Roles and the mode contract](../chapters/21-roles-and-modes.qmd) |
 

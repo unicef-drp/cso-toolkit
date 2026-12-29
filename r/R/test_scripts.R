@@ -84,7 +84,7 @@
   list(id = "api-wbstats",     family = "api",
        pattern = "(?<![a-zA-Z0-9_.])(?:wbstats::)?wb_(?:data|indicators|countries)\\s*\\(",
        message = "Direct wbstats call.",
-       suggest = "dw_api_fetch(api = 'wb' | 'wb_indicators', indicator = ..., fetch_key = ...)"),
+       suggest = "dw_api_fetch(api = 'wb', indicator = ..., fetch_key = ...)"),
   list(id = "api-ilostat",     family = "api",
        pattern = "(?<![a-zA-Z0-9_.])(?:Rilostat::|ilostat::)?get_ilostat\\s*\\(",
        message = "Direct Rilostat::get_ilostat call.",

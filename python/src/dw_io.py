@@ -784,7 +784,10 @@ def _write_csv(x: pd.DataFrame, path: str, sep: str = ",",
 
 def _write_xlsx(x: Any, path: str, sheet: str = "Sheet1", **kwargs: Any) -> None:
     """XLSX writer.  Handles single data frame, named-dict-of-frames, or
-    a pre-built ``openpyxl.Workbook`` instance."""
+    a pre-built ``openpyxl.Workbook`` instance.
+
+    pandas gets an open file: it refuses a path that does not end in .xlsx,
+    and dw_save writes to a temporary name first."""
     try:
         from openpyxl import Workbook as _OpenpyxlWorkbook
     except ImportError as exc:  # pragma: no cover
@@ -798,12 +801,12 @@ def _write_xlsx(x: Any, path: str, sheet: str = "Sheet1", **kwargs: Any) -> None
         x.save(path)
         return
     if isinstance(x, dict) and all(isinstance(v, pd.DataFrame) for v in x.values()):
-        with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        with open(path, "wb") as fh, pd.ExcelWriter(fh, engine="openpyxl") as writer:
             for nm, df in x.items():
                 df.to_excel(writer, sheet_name=str(nm)[:31], index=False, **kwargs)
         return
     if isinstance(x, pd.DataFrame):
-        with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        with open(path, "wb") as fh, pd.ExcelWriter(fh, engine="openpyxl") as writer:
             x.to_excel(writer, sheet_name=sheet, index=False, **kwargs)
         return
     raise TypeError(

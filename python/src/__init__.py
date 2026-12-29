@@ -1,7 +1,7 @@
 """cso-toolkit Python helpers.
 
 Python port of the R helpers shipped at ``r/R/`` in the same repo.  Same
-behaviour contract; mode-aware path routing, cached external-API access,
+behaviour contract; mode-aware path routing, frozen external-API fetches,
 provenance sidecars, and version-drift detection.
 
 The two main entry points mirror their R counterparts:
