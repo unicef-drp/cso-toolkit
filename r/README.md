@@ -24,22 +24,22 @@ The help pages are in [`man/`](man/) (`?dw_save`).
 ## Installation
 
 Vendoring is the **production model** (`source()` the helpers from a
-consumer repo's `00_functions/`). Native R-package installation is
+consumer repo's `00_functions/R/`). Native R-package installation is
 supported for development and CI only.
 
 ### Option A — vendor into a consumer repo (production)
 
-Drop the helpers you need into the consumer's `00_functions/` and pin
+Drop the helpers you need into the consumer's `00_functions/R/` and pin
 the version in `.toolkit_manifest.yml`:
 
 ```r
-source(file.path(rootFolder, "00_functions", "dw_io.R"))
-source(file.path(rootFolder, "00_functions", "dw_api.R"))
-source(file.path(rootFolder, "00_functions", "cso_toolkit_sync.R"))
+source(file.path(rootFolder, "00_functions/R", "dw_io.R"))
+source(file.path(rootFolder, "00_functions/R", "dw_api.R"))
+source(file.path(rootFolder, "00_functions/R", "cso_toolkit_sync.R"))
 ```
 
 ```yaml
-# 00_functions/.toolkit_manifest.yml
+# 00_functions/R/.toolkit_manifest.yml
 source: "unicef-drp/cso-toolkit"
 pulled_version: "vX.Y.Z"
 pulled_date: "YYYY-MM-DD"

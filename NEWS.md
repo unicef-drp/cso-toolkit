@@ -195,6 +195,24 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
 
 ### Added
 
+- **One folder per language for the vendored toolkit** (R, Python and Stata;
+  #454). A repository can keep its copies in `00_functions/R/`, `python/` and
+  `stata/`, each with its own `.toolkit_manifest.yml`. This is the layout of a
+  new project: `create_research_project()` and
+  `create_official_stats_project()` put the helpers in `00_functions/R/`.
+  - `vendor_layout = "flat"` (Stata: `vendorlayout(flat)`) puts them in
+    `00_functions/`, as before.
+  - The `cso_toolkit_*` functions look for the manifest in the folder
+    `dwFunct` names and then in its folder for the language, so a repository
+    with a flat layout changes nothing.
+  - `cso_toolkit_check()` warns when the languages are pinned to different
+    releases, and the `vintage` check of `tools/check.R` fails.
+  - `TOOLKIT_DIR` in `tools/check.R` can name several folders. **If you copy
+    the new `tools/check.R` or `tests/testthat.R` into a repository with a
+    flat layout, set `TOOLKIT_DIR` to `"00_functions"` in it**: the templates
+    now say `00_functions/R`.
+  - The handbook, "Vendoring and updates", section "One folder per language",
+    says how to move a copy.
 - **An overwrite keeps the frozen copy it replaces** (R, Python and Stata;
   #601). `dw_api_fetch(overwrite = TRUE)` first copies it, with its record,
   to `_superseded/` beside it, in the sandbox, the deposit and the Z: copy

@@ -2131,6 +2131,45 @@ def vendor_check_target(cid: str) -> None:
         plain()
 
 
+def vendor_language_folders(cid: str) -> None:
+    d = _fresh(cid).resolve()
+    plain()
+    state.configure(dw_mode="reviewer", dw_apis_allowed=False)
+
+    def folders(name: str, pins: dict) -> None:
+        for sub, pin in pins.items():
+            fd = d / name / sub
+            fd.mkdir(parents=True, exist_ok=True)
+            _put(fd, ".toolkit_manifest.yml", 'source: "unicef-drp/cso-toolkit"\n'
+                                              f'pulled_version: "{pin}"\nvendored:\n  - a.R\n')
+        state.configure(dwFunct=str(d / name))
+
+    def run(result: bool, **kw) -> dict:
+        r, w = _warned(lambda: m.cso_toolkit_check(**kw))
+        hit = [re.search(r"different cso-toolkit releases: (.*)\.\n", t) for t in w]
+        pins = [h.group(1) for h in hit if h]
+        out = {"pins_warning": pins[0] if pins else None}
+        if result:
+            keep = ("source", "pinned_version", "upstream_version", "updates_available",
+                    "target_version", "target_source", "behind_target")
+            out = {"result": {k: r[k] for k in keep}, **out}
+        return out
+
+    try:
+        folders("own", {"R": "v0.9.1", "python": "v0.9.1", "stata": "v0.9.1"})
+        res = {"own_folder": run(True, target_version="v0.9.1")}
+        folders("flat", {"": "v0.10.0", "R": "v0.9.1", "python": "v0.9.1", "stata": "v0.9.1"})
+        res["flat_first"] = run(True, target_version="v0.10.0")
+        folders("differ", {"R": "v0.9.1", "python": "v0.10.0", "stata": "v0.9.1"})
+        res["pins_differ"] = run(False)
+        folders("inrepo", {"R": "inrepo", "python": "v0.10.0", "stata": "inrepo"})
+        res["inrepo_left_out"] = run(False)
+        out_json(res, cid)
+    finally:
+        state.configure(dwFunct=None)
+        plain()
+
+
 def script_rules(cid: str) -> None:
     case = _case(cid)
     d = _fresh(cid).resolve()
@@ -2780,6 +2819,7 @@ CASES = {
     "vendor_package_folder": vendor_package_folder,
     "vendor_update_command": vendor_update_command,
     "vendor_check_target": vendor_check_target,
+    "vendor_language_folders": vendor_language_folders,
     "root_resolve_paths": root_resolve_paths,
     "canonical_paths": canonical_paths,
     "verify_z_mirror": verify_z_mirror,

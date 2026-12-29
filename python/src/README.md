@@ -8,17 +8,17 @@ provenance sidecars, and version-drift detection.
 
 Vendored, not pip-installed (mirrors the R "copy into `00_functions/`"
 pattern).  Drop the entire `python/src/` directory into your consumer
-repo as `00_functions/cso_toolkit/`, then:
+repo as `00_functions/python/cso_toolkit/`, then:
 
 ```python
 import sys
-sys.path.insert(0, "00_functions")           # makes `cso_toolkit` importable
+sys.path.insert(0, "00_functions/python")    # makes `cso_toolkit` importable
 from cso_toolkit import dw_save, dw_use      # core IO
 from cso_toolkit import dw_api_fetch         # frozen external API
 from cso_toolkit import _state as cso_state
 ```
 
-List the copy in `00_functions/.toolkit_manifest.yml` as the one folder
+List the copy in `00_functions/python/.toolkit_manifest.yml` as the one folder
 entry `cso_toolkit/` under `vendored:`; `cso_toolkit_sync()` then updates
 it from a release tag.
 

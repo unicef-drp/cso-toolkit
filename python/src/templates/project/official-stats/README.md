@@ -43,7 +43,7 @@ profile_{{project_name}}.R   sourced first by every script: user, dw_mode, depos
 cso_project.yml          project setting: {{collaboration}} (committed, same for everyone)
 _config_template/        user_config.yml template (placeholders only; your copy lives in ~/.config/)
 00_documentation/        SOPs, data flows, decisions, the release checklist
-00_functions/            vendored cso-toolkit helpers, pinned in .toolkit_manifest.yml
+00_functions/            vendored cso-toolkit helpers (00_functions/README.md)
 01_dw_prep/
   010_metadata/          reference metadata (codelists, maps), committed
   011_rawdata/<sector>/  local copies of raw inputs: git-ignored, sidecars committed

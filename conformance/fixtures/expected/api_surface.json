@@ -30,7 +30,8 @@
       "git = FALSE",
       "overwrite = FALSE",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "vendor_layout = \"language\""
     ],
     "create_profile": [
       "..."
@@ -47,7 +48,8 @@
       "git = FALSE",
       "overwrite = FALSE",
       "verbose = NULL",
-      "debug = NULL"
+      "debug = NULL",
+      "vendor_layout = \"language\""
     ],
     "create_sector_script": [
       "..."
@@ -606,7 +608,8 @@
       "toolkit_version=None",
       "workflows=False",
       "git=False",
-      "overwrite=False"
+      "overwrite=False",
+      "vendor_layout='language'"
     ],
     "create_research_project": [
       "path",
@@ -619,7 +622,8 @@
       "toolkit_version=None",
       "workflows=False",
       "git=False",
-      "overwrite=False"
+      "overwrite=False",
+      "vendor_layout='language'"
     ],
     "cso_toolkit_check": [
       "quiet=True",
@@ -1028,8 +1032,8 @@
   },
   "stata": {
     "create_dw_sector_script": "syntax [anything(name=args)] [, PROJECTroot(string) OVERwrite]",
-    "create_official_stats_project": "syntax [anything(name=path)] [, COLLABoration(string) MEMbers(string asis) TItle(string) VENDor VENDORFiles(string) TOOLKITSource(string) TOOLKITVersion(string) WORKflows GIT OVERwrite]",
-    "create_research_project": "syntax [anything(name=path)] [, COLLABoration(string) MEMbers(string asis) TItle(string) VENDor VENDORFiles(string) TOOLKITSource(string) TOOLKITVersion(string) WORKflows GIT OVERwrite]",
+    "create_official_stats_project": "syntax [anything(name=path)] [, COLLABoration(string) MEMbers(string asis) TItle(string) VENDor VENDORFiles(string) TOOLKITSource(string) TOOLKITVersion(string) WORKflows GIT OVERwrite VENDORLayout(string)]",
+    "create_research_project": "syntax [anything(name=path)] [, COLLABoration(string) MEMbers(string asis) TItle(string) VENDor VENDORFiles(string) TOOLKITSource(string) TOOLKITVersion(string) WORKflows GIT OVERwrite VENDORLayout(string)]",
     "cso_toolkit_check": "syntax [anything(name=tag)] [, noQUIet]",
     "cso_toolkit_diff": "syntax [anything(name=tag)] [, TOOLKITsource(string)]",
     "cso_toolkit_pull": "syntax [anything(name=tag)] [, DRYrun noCONFirm ALLOWdowngrade TOOLKITsource(string)]",

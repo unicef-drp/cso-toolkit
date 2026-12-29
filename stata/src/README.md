@@ -176,7 +176,8 @@ the same behaviour, checked by the parity certificate:
 
 The Stata siblings of R's and Python's sync helpers. They manage the same
 vendored R and Python helpers and the same `.toolkit_manifest.yml` (in
-`$dwFunct`, else `00_functions/`), read releases from a local clone of
+`$dwFunct`, else `00_functions/`, else its `stata/` folder; to update R's
+copy, `$dwFunct` is `00_functions/R`), read releases from a local clone of
 the toolkit through git (`toolkitsource()`, else `CSO_TOOLKIT_ROOT`), and
 are never interactive: a write by `cso_toolkit_pull` or
 `cso_toolkit_sync` needs `noconfirm` (`cso_toolkit_update` takes none). Reviewer mode forbids
@@ -240,7 +241,8 @@ toolkit's `templates/` folder, read from a clone (the one whose
   [`create_official_stats_project.ado`](create_official_stats_project.ado)
   — a new repository's floor (`cso_project.yml`, `tools/check.R`, the
   hook, the agent files, the skeletons); `collaboration()` is required;
-  `vendor`/`vendorfiles()` copy helpers from a release tag of the clone,
+  `vendor`/`vendorfiles()` copy helpers from a release tag of the clone
+  into `00_functions/R/` (`vendorlayout(flat)`: `00_functions/`),
   `workflows` adds the opt-in workflows, `git` runs `git init` with
   `develop` and the hook path. Results in `r()`, one file per row.
 - [`dw_create_sector_script.ado`](dw_create_sector_script.ado) — a

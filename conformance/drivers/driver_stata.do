@@ -3261,6 +3261,66 @@ program define case_vendor_check_target
     _cert_json, id(`id') body(`"{"no_manifest": `r1', "reviewer_no_target": `r2', "behind_argument": `r3', "at_target": `r4', "ahead_of_target": `r5', "behind_manifest": `r6', "argument_overrides_manifest": `r7', "inrepo": `r8'}"')
 end
 
+* One manifest per folder: _cert_vfolders <root> <folder>=<pin> ...
+program define _cert_vfolders
+    gettoken root 0 : 0
+    local nl = char(10)
+    foreach p of local 0 {
+        gettoken sub pin : p, parse("=")
+        local pin = substr("`pin'", 2, .)
+        local fd "`root'/`sub'"
+        if "`sub'" == "flat" local fd "`root'"
+        _cert_mkdirs "`fd'"
+        local m `"source: "unicef-drp/cso-toolkit"`nl'pulled_version: "`pin'"`nl'vendored:`nl'  - a.R`nl'"'
+        mata: _cert_put("`fd'/.toolkit_manifest.yml", st_local("m"))
+    }
+    global dwFunct "`root'"
+end
+
+* cso_toolkit_check [tag]: r(pins), the list the pins warning names, as JSON;
+* r(s), the result as in vendor_check_target.
+program define _cert_vpins, rclass
+    args tag
+    quietly cso_toolkit_check `tag'
+    local pins "null"
+    forvalues i = 1/9 {
+        local w `"`r(warning`i')'"'
+        if ustrregexm(`"`w'"', "different cso-toolkit releases: ([^\n]*)\.\n") local pins = `"""' + ustrregexs(1) + `"""'
+    }
+    mata: st_local("s", _cert_vcheck_json())
+    return local s `"`s'"'
+    return local pins `"`pins'"'
+end
+
+program define case_vendor_language_folders
+    local id vendor_language_folders
+    _cert_vfresh `id'
+    local d "`r(d)'"
+    global dw_mode "reviewer"
+    global dw_apis_allowed "false"
+    _cert_vfolders "`d'/own" R=v0.9.1 python=v0.9.1 stata=v0.9.1
+    _cert_vpins v0.9.1
+    local r1 `"`r(s)'"'
+    local p1 `"`r(pins)'"'
+    _cert_vfolders "`d'/flat" flat=v0.10.0 R=v0.9.1 python=v0.9.1 stata=v0.9.1
+    _cert_vpins v0.10.0
+    local r2 `"`r(s)'"'
+    local p2 `"`r(pins)'"'
+    _cert_vfolders "`d'/differ" R=v0.9.1 python=v0.10.0 stata=v0.9.1
+    _cert_vpins
+    local p3 `"`r(pins)'"'
+    _cert_vfolders "`d'/inrepo" R=inrepo python=v0.10.0 stata=inrepo
+    _cert_vpins
+    local p4 `"`r(pins)'"'
+    * The result alone, without the warned keys of vendor_check_target.
+    foreach k in 1 2 {
+        mata: st_local("r`k'", ustrregexra(st_local("r`k'"), ", .warned.*$", ""))
+        mata: st_local("r`k'", substr(st_local("r`k'"), 2, .))
+    }
+    _cert_unset dw_mode dw_apis_allowed dwFunct dw_verbose
+    _cert_json, id(`id') body(`"{"own_folder": {`r1', "pins_warning": `p1'}, "flat_first": {`r2', "pins_warning": `p2'}, "pins_differ": {"pins_warning": `p3'}, "inrepo_left_out": {"pins_warning": `p4'}}"')
+end
+
 program define case_vendor_package_folder
     local id vendor_package_folder
     _cert_vfresh `id'

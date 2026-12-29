@@ -50,10 +50,62 @@ from .dw_project import _current_user
 _log = logging.getLogger(__name__)
 
 
+#: The folder of each language's vendored copy, in a one-folder-per-language
+#: layout (<repo>/00_functions/R/, python/, stata/).
+_CSO_LANG_DIRS = ("R", "python", "stata")
+
+
 def _cso_manifest_path() -> Path:
-    """Locate the toolkit manifest next to vendored helpers."""
-    root_str = _state._get("dwFunct") or os.path.join(os.getcwd(), "00_functions")
-    return Path(root_str) / ".toolkit_manifest.yml"
+    """Locate the toolkit manifest next to vendored helpers.
+
+    ``dwFunct``, else ``<working folder>/00_functions``. When that folder has
+    no manifest, its ``python/`` folder is tried: the flat layout first, then
+    one folder per language."""
+    root = Path(_state._get("dwFunct") or os.path.join(os.getcwd(), "00_functions"))
+    flat = root / ".toolkit_manifest.yml"
+    own = root / "python" / ".toolkit_manifest.yml"
+    return own if not flat.exists() and own.exists() else flat
+
+
+def _cso_sibling_dirs(mdir: Path) -> List[Path]:
+    """The other languages' vendored folders beside ``mdir``: none unless
+    ``mdir`` is itself a language folder, so a flat layout has none."""
+    mdir = Path(mdir).resolve()
+    if mdir.name not in _CSO_LANG_DIRS:
+        return []
+    return [mdir.parent / x for x in _CSO_LANG_DIRS
+            if x != mdir.name and (mdir.parent / x / ".toolkit_manifest.yml").exists()]
+
+
+def _cso_warn_pins(mdir: Path, pinned: str) -> bool:
+    """Warn when the languages' vendored copies are pinned to different
+    releases (:func:`cso_toolkit_check`). Offline. A sibling manifest that
+    cannot be read, or whose ``pulled_version`` is not a version (``inrepo``),
+    is left out."""
+    import yaml
+
+    pins = {Path(mdir).resolve().name: str(pinned)}
+    for s in _cso_sibling_dirs(mdir):
+        try:
+            with open(s / ".toolkit_manifest.yml", encoding="utf-8") as f:
+                p = (yaml.safe_load(f) or {}).get("pulled_version")
+        except (OSError, ValueError, AttributeError, yaml.YAMLError):
+            p = None
+        if p:
+            pins[s.name] = str(p)
+    tags = [(x, _cso_tag(pins[x])) for x in _CSO_LANG_DIRS
+            if x in pins and _cso_version_norm(pins[x]) is not None]   # "inrepo"
+    if len({t for _, t in tags}) < 2:
+        return False
+    warnings.warn(
+        "[cso_toolkit.cso_toolkit_check] The languages' vendored copies are pinned to "
+        f"different cso-toolkit releases: {', '.join(f'{x}/ {t}' for x, t in tags)}.\n"
+        " Why: the toolkit behaves the same in R, Python and Stata only within one release.\n"
+        " Fix: in producer mode, update the older copies to the same release (the handbook, "
+        '"Vendoring and updates", One folder per language).',
+        stacklevel=3,
+    )
+    return True
 
 
 def _cso_load_manifest() -> Optional[dict]:
@@ -855,6 +907,11 @@ def cso_toolkit_check(quiet: bool = True,
     Versions compare numerically (``0.10.0`` is newer than ``0.9.1``); a
     ``pulled_version`` of ``"inrepo"`` is never reported as behind.
 
+    A repository can keep one folder per language (``00_functions/R/``,
+    ``python/``, ``stata/``), each with its own manifest.  The check then also
+    compares their pins, offline and in both modes, and warns when they are
+    different releases: the languages behave the same only within one release.
+
     Returns ``None`` when the manifest is missing, and in reviewer mode when
     no target version is set.  Mirror of R ``cso_toolkit_check()``.
 
@@ -905,6 +962,7 @@ def cso_toolkit_check(quiet: bool = True,
         return None
 
     pinned = m.get("pulled_version") or "0.0.0"
+    _cso_warn_pins(_cso_manifest_path().parent, pinned)
     target = target_version if target_version is not None else m.get("target_version")
     target_source = ("argument" if target_version is not None
                      else "manifest" if m.get("target_version") is not None else None)
@@ -1578,7 +1636,9 @@ def _cso_scan_root(mdir: Path, m: dict) -> Dict[str, Any]:
     elif rel == ".":
         exclude = [str(x) for x in (m.get("vendored") or [])]
     else:
-        exclude = [rel]
+        # One folder per language: the other languages' copies are vendored too.
+        above = Path(rel).parent
+        exclude = [rel] + [(above / s.name).as_posix() for s in _cso_sibling_dirs(mdir)]
     return {"root": root, "exclude": exclude}
 
 

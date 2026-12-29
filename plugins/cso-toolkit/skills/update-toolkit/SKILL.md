@@ -9,7 +9,7 @@ Handbook: "Vendoring and updates" (<https://unicef-drp.github.io/cso-toolkit/han
 
 An update is a producer decision, made by a person: nothing updates on its own, and a repository may stay on an older release on purpose. `cso_toolkit_sync()` refuses in reviewer mode. If the session is a reviewer, tell the person, who decides whether to run this one call as producer; never edit their `user_config.yml`.
 
-1. **Where it stands:** `cso_toolkit_check()` names the pinned version (`pulled_version` in `00_functions/.toolkit_manifest.yml`) and the latest upstream tag.
+1. **Where it stands:** `cso_toolkit_check()` names the pinned version (`pulled_version` in `00_functions/R/.toolkit_manifest.yml`, or `00_functions/.toolkit_manifest.yml` in a flat layout) and the latest upstream tag. It warns when the R, Python and Stata folders are pinned to different releases: update them all in one pull request.
 2. **Work on a branch:** `feature/toolkit-<tag>` off `develop`, with `00_functions/` committed and clean (the sync refuses uncommitted changes there).
 3. **Read what changes, writing nothing:**
    ```r

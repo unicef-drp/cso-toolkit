@@ -76,16 +76,17 @@ sector pipeline you are vendoring into.
 
 ## How a consumer vendors these
 
-In the consumer repo's `00_functions/`:
+In the consumer repo's `00_functions/R/` (Python's and Stata's copies have
+their own folders beside it):
 
 ```r
-source(file.path(rootFolder, "00_functions", "zzz.R"))
-source(file.path(rootFolder, "00_functions", "dw_io.R"))
-source(file.path(rootFolder, "00_functions", "dw_api.R"))
-source(file.path(rootFolder, "00_functions", "cso_toolkit_sync.R"))
+source(file.path(rootFolder, "00_functions/R", "zzz.R"))
+source(file.path(rootFolder, "00_functions/R", "dw_io.R"))
+source(file.path(rootFolder, "00_functions/R", "dw_api.R"))
+source(file.path(rootFolder, "00_functions/R", "cso_toolkit_sync.R"))
 ```
 
-The consumer pins a version in `00_functions/.toolkit_manifest.yml`:
+The consumer pins a version in `00_functions/R/.toolkit_manifest.yml`:
 
 ```yaml
 source: "unicef-drp/cso-toolkit"
@@ -109,7 +110,7 @@ Every file here calls small internals defined in two others: `dw_io.R`
 `zzz.R` (the check that a package is installed). Vendor those two with
 any file and source them first, `zzz.R` before `dw_io.R`. A few files
 also call functions in other files, listed below; vendor those too. The
-profile a scaffolder writes sources every `.R` file in `00_functions/`,
+profile a scaffolder writes sources every `.R` file in `00_functions/R/`,
 so a repository that vendors a file's row is covered. A script or unit
 test that sources one file on its own must source the files in its row
 as well.

@@ -75,22 +75,34 @@ adopath ++ "C:/Github/myados/cso-toolkit/stata/src"
 which dw_save
 ```
 
-### Option B — copy into the project's personal adopath (production)
+### Option B — vendor into the project (production)
 
-Copy the contents of [`src/`](src/) into the consumer's `ado/` (or
-`PERSONAL` adopath). Stata picks them up automatically; pin the vintage
-in `.toolkit_manifest.yml`:
+Copy the `.ado` and `.sthlp` files of [`src/`](src/) into the consumer's
+`00_functions/stata/`, and put that folder on the adopath in the do-file
+every session runs first:
+
+```stata
+adopath ++ "$rootFolder/00_functions/stata"
+```
+
+Pin the vintage in `00_functions/stata/.toolkit_manifest.yml`. A repository
+that also runs R or Python has a folder and a manifest for each, at the same
+release:
 
 ```yaml
 source: "unicef-drp/cso-toolkit"
 pulled_version: "vX.Y.Z"
 pulled_date: "YYYY-MM-DD"
+vendored: []              # the .ado files are copied by hand
 ```
 
-To update, `cso_toolkit_check` compares the pin with the latest release,
-and `cso_toolkit_update` (or `cso_toolkit_pull`) rewrites the vendored
-files and the pin from a local clone of the toolkit, as the R and Python
-sync helpers do. A write by `cso_toolkit_pull` or `cso_toolkit_sync`
+`cso_toolkit_check` compares the pin with the latest release and with the
+pins of the other languages' folders. To update, copy the `.ado` and
+`.sthlp` files of the new release again and edit the pin.
+`cso_toolkit_update` (or `cso_toolkit_pull`) does this for a vendored R or
+Python copy only: with `$dwFunct` set to its folder, it rewrites the files
+and the pin from a local clone of the toolkit, as the R and Python sync
+helpers do. A write by `cso_toolkit_pull` or `cso_toolkit_sync`
 needs `noconfirm`; `cso_toolkit_update` writes, and makes the commit,
 without it.
 
