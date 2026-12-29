@@ -331,10 +331,12 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   the header and but for the date and the user. R wrote longer separator
   rows, `NA` for a missing key and Windows line endings; Python wrote
   `nan`, and years as `2020.0` in a column with a missing year.
-- **A parity certificate no longer leaves consoles running** (Windows). Where
-  Windows Terminal is the default terminal, each `shell` of a Stata suite left
-  its console host behind, over a thousand in a full run, until Terminal
-  crashed. `tools/certify` now ends what a run started when the run ends.
+- **A parity certificate no longer opens or leaves consoles** (Windows). Where
+  Windows Terminal is the default terminal, each `shell` of a Stata suite
+  opened a console in it, over a thousand in a full run, until Terminal
+  crashed or stopped answering, and the run with it. The `shell` commands of a
+  run now share one console without a window (this needs Stata's Python), and
+  `tools/certify` ends what a run started, also when it is itself stopped.
 - **`dw_test_scripts()` reports the same in R, Python and Stata** (#570):
   - the message of a failed audit counts `io` and `api` violations only, as
     Stata did. R and Python also counted those of advisory rules, and named
