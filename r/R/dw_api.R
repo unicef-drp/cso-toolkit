@@ -266,9 +266,10 @@
 #' @keywords internal
 #' @noRd
 .dw_request_flatten <- function(x, name) {
-	if (is.null(x) || !length(x)) return(list())
+	if (is.null(x)) return(list())
 	plain <- is.atomic(x) || (is.list(x) && !is.object(x))
 	if (!plain) return(stats::setNames(list(paste0("<", class(x)[[1]], ">")), name))
+	if (!length(x)) return(list())
 	nm <- names(x)
 	if (is.atomic(x) && is.null(nm)) return(stats::setNames(list(.dw_request_text(x)), name))
 	out <- list()
@@ -1260,6 +1261,14 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 	NULL
 }
 
+#' `rsdmx::readSDMX()`, or a stop that says to install it
+#' @keywords internal
+#' @noRd
+.dw_read_sdmx <- function(...) {
+	.require("rsdmx")
+	rsdmx::readSDMX(...)
+}
+
 #' SDMX data fetcher (rsdmx)
 #'
 #' Internal. Generic SDMX data fetch via `rsdmx::readSDMX`. Returns a flat
@@ -1281,13 +1290,12 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #' @noRd
 .api_fetch_sdmx <- function(providerId, flowRef, key, ...,
                             version = NULL, start = NULL, end = NULL) {
-	.require("rsdmx")
 	if (!is.null(version) && !grepl(",", flowRef, fixed = TRUE)) {
 		warning(sprintf(
 			"[cso_toolkit.dw_api] sdmx: `version` is not sent on its own.\n  Fix: put it in flowRef as 'AGENCY,FLOW,VERSION' (e.g. '%s,%s,%s'), or omit `version`.",
 			providerId, flowRef, version), call. = FALSE)
 	}
-	as.data.frame(rsdmx::readSDMX(providerId = providerId, resource = "data",
+	as.data.frame(.dw_read_sdmx(providerId = providerId, resource = "data",
 	                              flowRef = flowRef,
 	                              key = key, start = start, end = end,
 	                              verbose = FALSE, ...))
@@ -1377,9 +1385,8 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL) {
 #' @keywords internal
 #' @noRd
 .api_fetch_ilo <- function(flowRef, key, ..., version = "1.0", start = NULL, end = NULL) {
-	.require("rsdmx")
 	if (!is.null(version) && !grepl(",", flowRef, fixed = TRUE)) flowRef <- paste("ILO", flowRef, version, sep = ",")
-	as.data.frame(rsdmx::readSDMX(providerId = "ILO", resource = "data",
+	as.data.frame(.dw_read_sdmx(providerId = "ILO", resource = "data",
 	                              flowRef = flowRef,
 	                              key = key, start = start, end = end,
 	                              verbose = FALSE, ...))

@@ -5,6 +5,7 @@ test_that("dw_api_fetch rejects unsupported api with the envelope", {
   local_state(
     teamsRawData = "/tmp/raw",
     teamsRawDataCanonical = "/tmp/raw-can",
+    dw_mode = "producer",
     dw_apis_allowed = TRUE
   )
   err <- tryCatch(
@@ -40,24 +41,21 @@ test_that("dw_api_fetch lockout in reviewer mode raises the envelope", {
   expect_match(conditionMessage(err), "Reviewer mode forbids live API calls")
 })
 
-# B4 (default-extension half): http and github_raw now default to rds
-test_that(".dw_api_default_ext returns rds for http and github_raw (B4)", {
-  default_ext <- get(".dw_api_default_ext",
-                     envir = asNamespace("csotoolkit"))
-  expect_equal(default_ext("http"),          "rds")
-  expect_equal(default_ext("github_raw"),    "rds")
-  expect_equal(default_ext("wb_indicators"), "rds")
-  expect_equal(default_ext("json_get"),      "rds")
-  expect_equal(default_ext("uis"),           "csv")
-  expect_equal(default_ext("sdmx"),          "csv")
-  expect_equal(default_ext("csv"),           "csv")
+test_that("each source has a format that R, Python and Stata share", {
+  expect_identical(.dw_fetch_exts("http"), "txt")
+  expect_identical(.dw_fetch_exts("json_get"), "json")
+  expect_identical(.dw_fetch_exts("uis"), "csv")
+  expect_identical(.dw_fetch_exts("csv"), "csv")
+  gh <- function(p) .dw_fetch_exts("github_raw", list(path = p))
+  expect_identical(c(gh("a/b.csv"), gh("x.TSV"), gh("x.json"), gh("README.md"), gh("LICENSE")),
+                   c("csv", "tsv", "json", "txt", "txt"))
 })
 
 # csv api (DW cross-sector need: SDMX REST-CSV / Data360 / ILOSTAT rplumber)
 test_that("dw_api_fetch dispatches api='csv' to .api_fetch_csv", {
   d <- local_tempdir()
   local_state(teamsRawData = d, teamsRawDataCanonical = d,
-              dw_apis_allowed = TRUE)
+              teamsWrkDataCanonical = d, dw_mode = "producer", dw_apis_allowed = TRUE)
   # The fetcher is stubbed and records its call: dispatch is proved by the
   # call reaching it with the URL, not by the absence of one error message.
   seen <- NULL
@@ -116,5 +114,5 @@ test_that("the stop says overwrite was asked for when a cache exists (#240)", {
   expect_error(dw_api_fetch("csv", fetch_key = "k", url = "x.csv", overwrite = TRUE),
                "overwrite requested")
   expect_error(dw_api_fetch("csv", fetch_key = "other", url = "x.csv"),
-               "cache missing")
+               "no frozen copy at")
 })
