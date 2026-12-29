@@ -97,7 +97,13 @@ program define   dw_load_config, rclass
     }
 
     if `"`user'"' == "" {
-        _dw_current_user user, login
+        * The login, not the recorded name: it is the block's key. Written out
+        * here, so that this file still works on its own.
+        local user : env USERNAME
+        foreach v in LOGNAME USER LNAME {
+            if `"`user'"' == "" local user : env `v'
+        }
+        if `"`user'"' == "" local user `"`c(username)'"'
     }
 
     if `"`project'"' == "" {
