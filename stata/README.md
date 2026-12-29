@@ -135,7 +135,7 @@ adopath ++ "C:/Github/myados/cso-toolkit/stata/src"
 dw_load_config                                          // reads ~/.config/user_config.yml
                                                         // -> sets $dw_mode + team* globals
 
-* 2. (optional) Refuse live API calls in reviewer mode
+* 2. (optional) Before a network call of your own: only a producer's session goes on
 dw_require_no_api , context("ed/06_pull_uis")
 
 * 3. Read with the mode-branched resolver
@@ -216,8 +216,8 @@ and `dw_load_config.ado` are cso-toolkit-native (no upstream port). The
 - **Stata fetches only the `csv` and `github_raw` sources.**
   `dw_api_fetch` reads any source's frozen table, but the other sources (UIS,
   the World Bank, SDMX and the rest) are fetched with R or Python, which
-  freeze the table that Stata reads. `dw_require_no_api` refuses a live
-  fetch in reviewer sessions.
+  freeze the table that Stata reads. `dw_require_no_api` stops a
+  live call of your own outside a producer's session.
 - **`dw_pop` and `dw_groupings` never fetch.** `dw_pop` reads the frozen
   World Bank population, which `dw_aggregate_groupings` uses as its
   default weight, and `dw_groupings` reads the frozen release file. A

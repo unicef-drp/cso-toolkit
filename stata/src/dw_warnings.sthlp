@@ -69,6 +69,12 @@ before v0.21.0 that one language alone reads. In Stata such a copy stops the
 command, without a code.{p_end}
 
 {phang}
+{cmd:FETCH_NOT_DEPOSITED} {hline 2} The session read a copy from its own raw
+data folder that the deposit does not have, or has in another version, so a
+reviewer gets other data or none. Stata writes a fetch to that folder only, so
+this is shown until somebody deposits the file. A warning.{p_end}
+
+{phang}
 {cmd:FETCH_REPLACED} {hline 2} A producer's {cmd:overwrite} called the API again
 and replaced the frozen copy; the copy it replaced is kept. A note.{p_end}
 

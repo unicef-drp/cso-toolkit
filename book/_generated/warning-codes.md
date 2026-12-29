@@ -4,6 +4,7 @@
 |---|---|---|---|
 | `FETCH_COPY_CHANGED` | The frozen copy is not the file its record describes: it was edited, damaged, or written only in part. | stop | stop |
 | `FETCH_NEW` | No frozen copy existed: the call reached the API and froze the answer. | note | warning |
+| `FETCH_NOT_DEPOSITED` | The session read a copy from its own raw data folder that the deposit does not have, or has in another version, so a reviewer gets other data or none. | warning | warning |
 | `FETCH_NO_RECORD` | The frozen copy has no provenance record, so nothing says who fetched it, when, or whether it has changed since. | warning | warning |
 | `FETCH_OLD_FORMAT` | The frozen copy is in a format of before v0.21.0 that only one language reads (.rds or .pkl). A producer's read converts it; Stata stops without a code, because it reads neither. | note | warning |
 | `FETCH_REPLACED` | A producer's overwrite called the API again and replaced the frozen copy; the copy it replaced is kept. | note | note |

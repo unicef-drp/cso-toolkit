@@ -970,7 +970,46 @@ def _fetch_earlier(api: str, fetch_key: str, fetched_at: Any, args: Mapping[str,
     text = _fetch_is_text(api, exts[0] if old_format and len(exts) == 1 else _ext_of(path))
     # The file the session reads for that path, against the chosen record.
     _fetch_check(api, fetch_key, _fetch_resolved(path), args, ignore, text, earlier=v)
+    _fetch_deposited(api, fetch_key, _fetch_resolved(path), earlier=True)
     return dw_use(path) if old_format else _fetch_read(path, api, args)
+
+
+def _fetch_deposited(api: str, fetch_key: str, path: str, earlier: bool = False) -> None:
+    """Say when the copy read is not in the deposit (#607).
+
+    A mirror write that failed, or a new file nobody deposited, leaves a
+    session computing from data that a reviewer does not get.  Nothing is said
+    when the copy came from the deposit, or when the two raw data folders are
+    one.  ``earlier``: ``fetched_at`` chose the copy, and any of the deposit's
+    will do.
+    """
+    here = Path(_dw_api_cache_path(api, fetch_key)).parent
+    deposit = Path(_dw_api_canonical_cache_path(api, fetch_key, _ext_of(path)))
+    folder = Path(path).parent
+    if folder.name == _KEPT_DIR:
+        folder = folder.parent
+    if _normalize(str(here)) == _normalize(str(deposit.parent)) or _normalize(str(folder)) != _normalize(str(here)):
+        return
+    theirs = [v for v in _fetch_versions(deposit.parent, deposit.stem) if v["there"] and (earlier or v["current"])]
+    mine = {_sha256_file(path).lower(), *_sha256_eol_variants(path)}
+    size = os.path.getsize(path)
+    # The deposit can be on a slow network drive: its file is read only when
+    # its record and its size do not settle it.
+    if any((v["sha256"] in mine and os.path.getsize(v["path"]) == size) or _sha256_file(v["path"]).lower() in mine
+           for v in theirs):
+        return
+    other = theirs[0] if theirs and not earlier else None
+    what, fix = "the deposit does not have it", "."
+    if other is not None:
+        what = ("the deposit's is another one" + (f", fetched at {other['fetched_at']}" if other["fetched_at"] else "")
+                + (f" by {other['user']}" if other["user"] else ""))
+        fix = (", with the folder _superseded; or, if the deposit's copy is the right one, delete the one in "
+               "your raw data folder.")
+    _warn("FETCH_NOT_DEPOSITED", "dw_api_fetch",
+          f"The copy of {api}/{fetch_key} read here is not in the deposit: {what}.",
+          why="a reviewer reads the deposit, so nobody else can get this result from the same data.",
+          fix=f"put the file and its record in {deposit.parent.as_posix()}{fix}",
+          path=str(path))
 
 
 # ---------------------------------------------------------------------------
@@ -1273,6 +1312,7 @@ def dw_api_fetch(
             _log.info("[dw_api/%s/%s] frozen copy: %s", api, fetch_key, hit)
             _fetch_check(api, fetch_key, _fetch_resolved(hit), kwargs, ignore,
                          _fetch_is_text(api, _ext_of(hit)))
+            _fetch_deposited(api, fetch_key, _fetch_resolved(hit))
             return _fetch_read(hit, api, kwargs)
         if hit_old is not None:
             return _fetch_old(hit_old, api, fetch_key, exts, kwargs, ignore)
@@ -1402,6 +1442,7 @@ def dw_api_fetch(
               why="a new source, a new key and a mistyped key all look the same here.",
               fix="nothing, if the key is new; if not, correct fetch_key and delete the new copy.",
               path=str(cache_path))
+    _fetch_deposited(api, fetch_key, str(cache_path))
     # The copy, not the answer: the first run and every later one compute from
     # the same object (#607).
     return _fetch_read(cache_path, api, kwargs)

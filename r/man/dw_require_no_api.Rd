@@ -2,7 +2,7 @@
 % Please edit documentation in R/dw_require_no_api.R
 \name{dw_require_no_api}
 \alias{dw_require_no_api}
-\title{Stop a reviewer session before a live API call}
+\title{Stop before a live API call unless this is a producer's session}
 \usage{
 dw_require_no_api(context = NULL)
 }
@@ -11,32 +11,39 @@ dw_require_no_api(context = NULL)
 \code{"ed/06_pull_uis"}; shown in the error.}
 }
 \value{
-Invisibly, a list: \code{dw_mode} (the session's mode, \code{""} if none)
-and \code{context}.
+Invisibly, a list: \code{dw_mode} (\code{"producer"}) and \code{context}.
 }
 \description{
-A reviewer reruns a pipeline from the producer's frozen caches, so a
+A reviewer reruns a pipeline from the producer's frozen fetches, so a
 script that is about to reach a live API calls \code{dw_require_no_api()}
-first. In a reviewer session (\code{dw_mode} is \code{"reviewer"}) it stops with
-the toolkit's error envelope; in any other session, a producer's or one
-with no mode set, it returns and the script goes on. \code{\link[=dw_api_fetch]{dw_api_fetch()}}
-makes the same check itself; this is for a network call the toolkit does
-not make, such as a direct download. Same behaviour as the Stata command
-\code{dw_require_no_api} and Python's \code{dw_require_no_api()}.
+first. It returns, and the script goes on, only in a session that may call
+an API: \code{dw_mode} is \code{"producer"} and \code{dw_apis_allowed} is \code{TRUE}, as the
+profile sets them. In any other session it stops with the toolkit's error
+envelope: a reviewer's, one with no mode set, and one where a script
+switched live calls off with \code{dw_apis_allowed <- FALSE}.
 }
 \details{
+\code{\link[=dw_api_fetch]{dw_api_fetch()}} follows the same rule when it is about to call an API; this
+is for a network call the toolkit does not make, such as a direct download.
+Same behaviour as the Stata command \code{dw_require_no_api} and Python's
+\code{dw_require_no_api()}.
+
 A profile written by \code{\link[=dw_profile_create]{dw_profile_create()}} defines its own
 \code{dw_require_no_api(context = NULL)} for sessions that do not load the
-package; it does the same.
+package. It stops a reviewer's session.
 }
 \examples{
 # In a producer session the call returns and the script goes on
-old <- if (exists("dw_mode", envir = globalenv())) get("dw_mode", envir = globalenv())
+old <- mget(c("dw_mode", "dw_apis_allowed"), envir = globalenv(), ifnotfound = list(NULL))
 assign("dw_mode", "producer", envir = globalenv())
+assign("dw_apis_allowed", TRUE, envir = globalenv())
 dw_require_no_api(context = "xx/01_pull")
 # In a reviewer session it stops
 assign("dw_mode", "reviewer", envir = globalenv())
 try(dw_require_no_api(context = "xx/01_pull"))
-if (is.null(old)) rm("dw_mode", envir = globalenv()) else assign("dw_mode", old, envir = globalenv())
+for (k in names(old)) {
+  if (is.null(old[[k]])) rm(list = k, envir = globalenv())
+  else assign(k, old[[k]], envir = globalenv())
+}
 }
 \concept{api}

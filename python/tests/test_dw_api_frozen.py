@@ -215,7 +215,7 @@ def test_a_producers_read_converts_a_pkl_keeps_it_and_keeps_its_fetch_time_and_r
         assert m["request"]
         assert dw_api._same_content(dw_api_fetch(api, key, **args), out)
     assert roots.calls == 0
-    assert codes() == ["FETCH_OLD_FORMAT"] * 4
+    assert codes() == ["FETCH_OLD_FORMAT", "FETCH_NOT_DEPOSITED"] * 4
     assert set(dw_warnings()["fetched_by"]) == {"Ana"}
 
 
@@ -421,7 +421,70 @@ def test_an_old_record_differs_only_when_it_shows_a_difference(roots):
     put({"author": "<redacted>"})               # hidden by the old rule
     dw_warnings(clear=True)
     quiet("uis", "u", params={"author": "WHO"})
-    assert codes() == ["FETCH_REQUEST_NOT_COMPARED"]
+    assert codes() == ["FETCH_REQUEST_NOT_COMPARED", "FETCH_NOT_DEPOSITED"]
+
+
+def test_a_session_that_reads_a_copy_the_deposit_does_not_have_says_so_on_each_read(roots, monkeypatch):
+    def call():
+        return dw_api_fetch("csv", "k", url="https://x.org/a.csv")
+
+    call()                                       # dw_save puts it in the deposit too
+    call()
+    assert codes() == ["FETCH_NEW"]
+    mine, theirs = (p / "_apis" / "csv" / "k.csv" for p in (roots.sandbox, roots.canon))
+    theirs.write_bytes(mine.read_bytes().replace(b"\n", b"\r\n"))
+    dw_warnings(clear=True)
+    call()                                       # other line endings are not other data
+    assert codes() == []
+
+    theirs.write_text("id,v\n004,9\n", encoding="utf-8")
+    call()
+    seen = dw_warnings(clear=True).iloc[0]
+    assert seen["code"] == "FETCH_NOT_DEPOSITED" and seen["level"] == "warning"
+    assert "is not in the deposit: the deposit's is another one, fetched at " in seen["message"]
+    assert "with the folder _superseded; or, if the deposit's copy is the right one" in seen["fix"]
+    theirs.unlink()
+    Path(f"{theirs}.provenance.json").unlink()
+    call()
+    call()
+    assert codes() == ["FETCH_NOT_DEPOSITED"] * 2
+    assert "the deposit does not have it" in dw_warnings()["message"][0]
+
+    _state.configure(dw_mode="reviewer", dw_apis_allowed=False)   # with no copy in the deposit, a reviewer reads the local one
+    dw_warnings(clear=True)
+    call()
+    assert codes() == ["FETCH_NOT_DEPOSITED"]
+    _state.configure(teamsRawDataCanonical=str(roots.sandbox))    # one folder: nothing to compare
+    dw_warnings(clear=True)
+    call()
+    assert codes() == []
+
+
+def test_the_deposits_file_is_not_read_when_its_record_and_its_size_settle_it(roots, monkeypatch):
+    from cso_toolkit import dw_api
+    dw_api_fetch("csv", "k", url="https://x.org/a.csv")
+    theirs = roots.canon / "_apis" / "csv" / "k.csv"
+    read, hash_file = [], dw_api._sha256_file
+
+    def spy(path, *a, **k):
+        read.append(Path(path).resolve())
+        return hash_file(path, *a, **k)
+
+    monkeypatch.setattr(dw_api, "_sha256_file", spy)
+    dw_api_fetch("csv", "k")
+    assert read and theirs.resolve() not in read
+    theirs.write_text("id,v\n004,9\n", encoding="utf-8")       # another size: the record is not enough
+    dw_warnings(clear=True)
+    dw_api_fetch("csv", "k")
+    assert theirs.resolve() in read
+    assert codes() == ["FETCH_NOT_DEPOSITED"]
+
+
+def test_a_deposit_that_cannot_be_written_leaves_a_new_fetch_with_not_deposited(roots, monkeypatch):
+    from cso_toolkit import dw_io
+    monkeypatch.setattr(dw_io, "_dw_mirror_to_teams", lambda *a, **k: False)
+    dw_api_fetch("csv", "k", url="https://x.org/a.csv")
+    assert codes() == ["FETCH_NEW", "FETCH_NOT_DEPOSITED"]
 
 
 def test_ignore_args_takes_a_name_with_a_dot():

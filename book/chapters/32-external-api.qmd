@@ -87,7 +87,7 @@ The lookup has two tiers. On a call without `overwrite`, the wrapper looks in th
 
 `overwrite = TRUE` is the producer's way to re-pull a source on purpose. It skips the lookup, fetches live and replaces the existing copy; the wrapper passes the overwrite confirmation to `dw_save` for you. In a reviewer session the same call stops, whether or not there is a copy. The copy it replaces is [kept](#sec-kept-copies), and a note with the code `FETCH_REPLACED` says when that copy was fetched, who fetched it, and whether the data differ.
 
-The lockout message names the call, the path it expected and two ways forward: check that the Database Manager has frozen the answer in the deposit, or, if you are the producer, switch the session to producer mode. A script that reaches a remote *outside* the wrapper should call the reviewer gate `dw_require_no_api()` first; it is described in [Profiles and the mode switch](profiles-and-modes.qmd).
+The lockout message names the call, the path it expected and two ways forward: check that the Database Manager has frozen the answer in the deposit, or, if you are the producer, switch the session to producer mode. A script that reaches a remote *outside* the wrapper should call `dw_require_no_api()` first, which follows the same rule; it is described in [Profiles and the mode switch](profiles-and-modes.qmd).
 
 ## Earlier copies {#sec-kept-copies}
 
@@ -166,6 +166,8 @@ dw_api_fetch csv, fetchkey(ilo_rates) url("$ilo_url") ignoreargs(url)
 :::
 
 A call that gives only the `api` and the `fetch_key` asks for nothing in particular, so nothing is compared. A default that the fetcher works out from today's date (the `end_date` of `wb`) is never compared either. Passwords, tokens and keys are left out of the request, and so are `timeout`, `config` and `headers`: a new token is not a new request.
+
+**The deposit has it too.** A producer's session reads its own raw data folder first. If the deposit has no copy, or another one, a reviewer gets no data or other data, and nobody else can check the result. The call then goes on with the warning `FETCH_NOT_DEPOSITED`, on each read until somebody deposits the file and its record. It appears when the write to the deposit failed, and after every fetch in Stata, which writes to the session's folder only. A reviewer sees it when the only copy is in their own folder. When the two folders are one, as in the project template, there is nothing to compare.
 
 **The record can be compared.** A record written before v0.21.0 holds the arguments, not the request, and an option of R's own reader means nothing to Python. Nor can an argument that is an object with no text, such as R's `col_types = cols(...)` or a function. What cannot be compared is said with `FETCH_REQUEST_NOT_COMPARED`, and the copy is read.
 

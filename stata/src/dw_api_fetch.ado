@@ -236,6 +236,7 @@ program define   dw_api_fetch, rclass
             _dwaf_check, file(`"`read'"') api(`api') key(`"`fetchkey'"') ignore(`ignore') record(`"`rec'"') current(`rec_current') `macval(asks)'
         }
         local hit `"`read'"'
+        _dwaf_deposited `api' `"`fetchkey'"' `"`hit'"' `=("`earlier'" != "")'
         quietly dw_warnings, from(`n_before')
         return add
         return scalar N = _N
@@ -444,6 +445,7 @@ program define   dw_api_fetch, rclass
     }
     * The copy, not the answer: the first run and every later one compute from
     * the same data (#607).
+    _dwaf_deposited `api' `"`fetchkey'"' `"`cache_path'"' 0
     _dwaf_read `"`cache_path'"'
     quietly dw_warnings, from(`n_before')
     return add
@@ -558,6 +560,76 @@ program define _dwaf_previous, rclass
     if _rc _dwaf_keepfail `"`file'"' "it could not be copied (r(`=_rc'))"
     quietly _dw_sha256 using `"`kept'"'
     if "`r(sha256)'" != "`sha'" _dwaf_keepfail `"`file'"' "the copy is not the same as the original"
+end
+
+* Say when the copy read is not in the deposit (#607). Stata writes to the
+* sandbox only, so this is so after each fetch until somebody deposits it,
+* unless the two raw data folders are one. earlier 1: fetchedat() chose the
+* copy, and any of the deposit's will do.
+cap program drop _dwaf_deposited
+program define _dwaf_deposited
+    args api key file earlier
+    foreach k in here deposit {
+        if "`k'" == "here" local p = subinstr(`"$teamsRawData/_apis/`api'/`key'"', "\", "/", .)
+        else {
+            _dw_api_cache_path `"`api'"' `"`key'"' x
+            local p = substr(`"`r(path)'"', 1, length(`"`r(path)'"') - 2)
+        }
+        local `k' = subinstr(substr(`"`p'"', 1, strrpos(`"`p'"', "/") - 1), "//", "/", .)
+    }
+    local stem = substr(`"`p'"', strrpos(`"`p'"', "/") + 1, .)
+    local from = subinstr(`"`file'"', "\", "/", .)
+    local from = subinstr(substr(`"`from'"', 1, strrpos(`"`from'"', "/") - 1), "//", "/", .)
+    if substr(`"`from'"', -12, .) == "/_superseded" local from = substr(`"`from'"', 1, length(`"`from'"') - 12)
+    if c(os) == "Windows" & lower(`"`here'"') == lower(`"`deposit'"') exit
+    if `"`here'"' == `"`deposit'"' | lower(`"`from'"') != lower(`"`here'"') exit
+    quietly _dw_sha256 using `"`file'"'
+    local mine "`r(sha256)'"
+    if "`mine'" == "" exit
+    tempfile eol
+    foreach crlf in 0 1 {
+        mata: _dwaf_eol(st_local("file"), st_local("eol"), `crlf')
+        capture quietly _dw_sha256 using `"`eol'"'
+        local mine "`mine' `r(sha256)'"
+    }
+    quietly _dw_api_versions `"`deposit'"', key(`"`stem'"')
+    local n = r(n)
+    forvalues i = 1/`n' {
+        foreach k in path there current fetched_at user sha256 {
+            local `k'`i' `"`r(`k'_`i')'"'
+        }
+    }
+    local other 0
+    local found 0
+    forvalues i = 1/`n' {
+        if !`there`i'' | (!`earlier' & !`current`i'') continue
+        * The deposit can be on a slow network drive: its file is read only when
+        * its record and its size do not settle it.
+        if "`sha256`i''" != "" & `: list posof "`sha256`i''" in mine' {
+            mata: st_local("alike", strofreal(_dwaf_size(st_local("path`i'")) == _dwaf_size(st_local("file"))))
+            if `alike' {
+                local found 1
+                continue
+            }
+        }
+        quietly _dw_sha256 using `"`path`i''"'
+        * Not -exit- in here: under version 16 it goes on with the loop.
+        if "`r(sha256)'" == "" | `: list posof "`r(sha256)'" in mine' local found 1
+        if !`other' & !`earlier' local other `i'
+    }
+    if `found' exit
+    local what "the deposit does not have it"
+    local fix "."
+    if `other' {
+        local what "the deposit's is another one"
+        if "`fetched_at`other''" != "" local what "`what', fetched at `fetched_at`other''"
+        if `"`user`other''"' != "" local what `"`what' by `user`other''"'
+        local fix ", with the folder _superseded; or, if the deposit's copy is the right one, delete the one in your raw data folder."
+    }
+    _dw_warn FETCH_NOT_DEPOSITED, fn(dw_api_fetch) path(`"`file'"') ///
+        message(`"The copy of `api'/`key' read here is not in the deposit: `what'."') ///
+        why("a reviewer reads the deposit, so nobody else can get this result from the same data.") ///
+        fix(`"put the file and its record in `deposit'`fix'"')
 end
 
 cap program drop _dwaf_keepfail
@@ -962,6 +1034,17 @@ void _dwaf_put(string scalar file, string scalar text)
 }
 
 /* The file with every line ending as LF, or as CRLF. */
+real scalar _dwaf_size(string scalar f)
+{
+    real scalar fh, n
+    fh = _fopen(f, "r")
+    if (fh < 0) return(.)
+    fseek(fh, 0, 1)
+    n = ftell(fh)
+    fclose(fh)
+    return(n)
+}
+
 void _dwaf_eol(string scalar from, string scalar to, real scalar crlf)
 {
     string scalar s

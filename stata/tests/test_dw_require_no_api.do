@@ -40,6 +40,7 @@ assert "`r(found)'" == "0"
 
 * DET-01. producer mode: passes silently and says so in r()
 global dw_mode "producer"
+global dw_apis_allowed "true"
 _run "`lf'" dw_require_no_api, context("ed/06_pull_uis")
 assert r(rc) == 0
 _log_has "`lf'" "forbids"
@@ -48,13 +49,25 @@ dw_require_no_api, context("ed/06_pull_uis")
 assert "`r(dw_mode)'" == "producer"
 assert "`r(context)'" == "ed/06_pull_uis"
 
-* DET-02. no mode set: passes too
+* ERR-02. no mode set, or live calls switched off: stops (#607)
 global dw_mode ""
-dw_require_no_api
-assert "`r(dw_mode)'" == ""
-assert "`r(context)'" == ""
+_run "`lf'" dw_require_no_api
+assert r(rc) == 459
+_log_has "`lf'" "A session without dw_mode forbids live API calls."
+assert "`r(found)'" == "1"
+global dw_mode "producer"
+global dw_apis_allowed "false"
+_run "`lf'" dw_require_no_api
+assert r(rc) == 459
+_log_has "`lf'" "Why: a live call needs a producer's session"
+assert "`r(found)'" == "1"
 
-display as result "PASS: dw_require_no_api stops reviewers with the envelope and lets producers through."
+* ERR-03. an unknown mode stops with 198
+global dw_mode "publisher"
+_run "`lf'" dw_require_no_api
+assert r(rc) == 198
+
+display as result "PASS: dw_require_no_api lets a producer's session through and stops every other."
 
 * Last line: tells sh tools/certify the suite ran to the end; an -exit- part way would not reach it.
 global cert_suite_done 1

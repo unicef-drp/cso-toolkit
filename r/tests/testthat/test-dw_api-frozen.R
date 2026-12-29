@@ -165,7 +165,7 @@ test_that("a producer's read converts an .rds, keeps it, and keeps its fetch tim
     expect_identical(quiet(do.call(dw_api_fetch, c(list(k[[1]], k[[2]]), k[[4]]))), out)
   }
   expect_identical(r$calls$n, 0L)
-  expect_identical(codes(), rep("FETCH_OLD_FORMAT", 4))
+  expect_identical(codes(), rep(c("FETCH_OLD_FORMAT", "FETCH_NOT_DEPOSITED"), 4))
   expect_identical(unique(dw_warnings()$fetched_by), "Ana")
 })
 
@@ -357,7 +357,67 @@ test_that("an old record differs only when it shows a difference", {
   put(list(author = "<redacted>"))              # hidden by the old rule
   dw_warnings(clear = TRUE)
   quiet(dw_api_fetch("uis", "u", params = list(author = "WHO")))
-  expect_identical(codes(), "FETCH_REQUEST_NOT_COMPARED")
+  expect_identical(codes(), c("FETCH_REQUEST_NOT_COMPARED", "FETCH_NOT_DEPOSITED"))
+})
+
+test_that("a session that reads a copy the deposit does not have says so, on each read", {
+  r <- frozen_roots()
+  call <- function(...) quiet(dw_api_fetch("csv", "k", url = "https://x.org/a.csv", ...))
+  call()                                         # dw_save() puts it in the deposit too
+  call()
+  expect_identical(codes(), "FETCH_NEW")
+  theirs <- file.path(r$canon, "_apis", "csv", "k.csv")
+  mine <- file.path(r$sandbox, "_apis", "csv", "k.csv")
+  writeBin(charToRaw(gsub("\n", "\r\n", paste0(paste(readLines(mine), collapse = "\n"), "\n"))), theirs)
+  dw_warnings(clear = TRUE)
+  call()                                         # other line endings are not other data
+  expect_identical(nrow(dw_warnings()), 0L)
+
+  writeLines(c("id,v", "004,9"), theirs)
+  expect_warning(dw_api_fetch("csv", "k"), "FETCH_NOT_DEPOSITED: The copy of csv/k read here is not in the deposit: the deposit's is another one, fetched at ", fixed = TRUE)
+  expect_match(dw_warnings()$fix, "with the folder _superseded; or, if the deposit's copy is the right one", fixed = TRUE)
+  unlink(paste0(theirs, c("", ".provenance.json")))
+  dw_warnings(clear = TRUE)
+  for (i in 1:2) call()
+  expect_identical(codes(), rep("FETCH_NOT_DEPOSITED", 2))
+  expect_match(dw_warnings()$message[[1]], "the deposit does not have it", fixed = TRUE)
+  expect_identical(dw_warnings()$level, rep("warning", 2))
+
+  local_state(dw_mode = "reviewer", dw_apis_allowed = FALSE)   # with no copy in the deposit, a reviewer reads the local one
+  dw_warnings(clear = TRUE)
+  call()
+  expect_identical(codes(), "FETCH_NOT_DEPOSITED")
+
+  local_state(teamsRawDataCanonical = r$sandbox)               # one folder: nothing to compare
+  dw_warnings(clear = TRUE)
+  call()
+  expect_identical(nrow(dw_warnings()), 0L)
+})
+
+test_that("the deposit's file is not read when its record and its size settle it", {
+  r <- frozen_roots()
+  quiet(dw_api_fetch("csv", "k", url = "https://x.org/a.csv"))
+  theirs <- normalizePath(file.path(r$canon, "_apis", "csv", "k.csv"), winslash = "/")
+  hash <- .dw_sha256_file
+  read <- character()
+  local_mocked_bindings(.dw_sha256_file = function(path, ...) {
+    read <<- c(read, normalizePath(path, winslash = "/", mustWork = FALSE))
+    hash(path, ...)
+  })
+  quiet(dw_api_fetch("csv", "k"))
+  expect_false(theirs %in% read)
+  writeLines(c("id,v", "004,9"), theirs)                       # another size: the record is not enough
+  dw_warnings(clear = TRUE)
+  quiet(dw_api_fetch("csv", "k"))
+  expect_true(theirs %in% read)
+  expect_identical(codes(), "FETCH_NOT_DEPOSITED")
+})
+
+test_that("a deposit that cannot be written leaves a new fetch with FETCH_NOT_DEPOSITED", {
+  r <- frozen_roots()
+  local_mocked_bindings(.dw_mirror_to_teams = function(...) FALSE)
+  quiet(dw_api_fetch("csv", "k", url = "https://x.org/a.csv"))
+  expect_identical(codes(), c("FETCH_NEW", "FETCH_NOT_DEPOSITED"))
 })
 
 test_that("ignore_args takes a name with a dot", {

@@ -26,6 +26,7 @@ __all__ = ["DwError", "DwWarning", "dw_warnings"]
 _CODES = {
     "FETCH_COPY_CHANGED": ("stop", "stop", True),
     "FETCH_NEW": ("note", "warning", True),
+    "FETCH_NOT_DEPOSITED": ("warning", "warning", True),
     "FETCH_NO_RECORD": ("warning", "warning", True),
     "FETCH_OLD_FORMAT": ("note", "warning", True),
     "FETCH_REPLACED": ("note", "note", True),

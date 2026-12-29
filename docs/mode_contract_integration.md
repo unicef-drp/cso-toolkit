@@ -105,11 +105,12 @@ dw_require_no_api(context = "UIS bulk download")  # stops in reviewer mode
 ```
 
 It stops with a `[cso_toolkit.dw_require_no_api]` envelope when
-`dw_mode == "reviewer"` and returns silently otherwise. `dw_api_fetch()`
+the session may not call an API: it returns only when `dw_mode` is
+`producer` and `dw_apis_allowed` is `TRUE`. `dw_api_fetch()`
 needs no such call: it reads the sandbox's or the canonical frozen copy first, and
 stops with `[cso_toolkit.dw_api] Reviewer mode forbids live API calls`
-only when it would fetch (there is no frozen copy, or `overwrite = TRUE`) and
-`dw_apis_allowed` is not TRUE. Any sector-internal script that talks
+only when it would fetch (there is no frozen copy, or `overwrite = TRUE`), by
+the same rule. Any sector-internal script that talks
 to a remote outside `dw_api_fetch()` should call `dw_require_no_api()`
 first.
 

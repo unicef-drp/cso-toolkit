@@ -1296,11 +1296,17 @@ cases <- list(
 	reviewer_guard_refuses = function(id) {
 		set_state(dw_mode = "reviewer")
 		e <- tryCatch({dw_require_no_api(context = "certify"); NULL}, error = identity)
-		set_state(dw_mode = "producer")
-		passes <- !inherits(tryCatch(dw_require_no_api(context = "certify"), error = identity), "error")
+		stops <- function(mode, flag) {
+			set_state(dw_mode = mode, dw_apis_allowed = flag)
+			inherits(tryCatch(dw_require_no_api(context = "certify"), error = identity), "error")
+		}
+		got <- list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e),
+		            producer_passes = !stops("producer", TRUE),
+		            reviewer_with_flag_refused = stops("reviewer", TRUE),
+		            producer_without_flag_refused = stops("producer", FALSE),
+		            no_mode_refused = stops(NULL, TRUE))
 		plain()
-		out_json(list(refused = !is.null(e), envelope = !is.null(e) && is_envelope(e),
-		              producer_passes = passes), id)
+		out_json(got, id)
 	},
 
 	provenance_sidecar = function(id) {

@@ -53,6 +53,7 @@ elapsed time, the user, the mode and the SHA-256.
 | `FETCH_REQUEST_DIFFERS` | the call asks for something other than what was frozen | stop |
 | `FETCH_REQUEST_NOT_COMPARED` | the record does not hold the request in a form that can be compared | a note for a producer, a warning for a reviewer |
 | `FETCH_NO_RECORD` | the copy has no record | warning |
+| `FETCH_NOT_DEPOSITED` | the copy read is in the session's own raw data folder, and the deposit has none or another one | warning |
 | `FETCH_OLD_FORMAT` | the copy is an `.rds` of before v0.21.0; a producer's read converts it and keeps the old file | a note for a producer, a warning for a reviewer |
 
 `ignore_args = "end_date"` leaves an argument out of the comparison, for one
