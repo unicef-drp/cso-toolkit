@@ -606,10 +606,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 data-number="3.3" class="anchored" data-anchor-id="the-data-flow"><span class="header-section-number">3.3</span> The data flow</h2>
 <p>A single indicator moves through the relay like this:</p>
 <pre><code>External APIs                 (UIS · SDMX · WB · ILO · UNSD)
-  │  PRODUCER: dw_api_fetch(refresh = TRUE)
+  │  PRODUCER: dw_api_fetch(overwrite = TRUE)
   ▼
 API cache  ── 011_rawdata/_apis ───────────────────────────┐
-  │                                                          │ REVIEWER: dw_api_cached
+  │                                                          │ REVIEWER: dw_api_fetch
   ▼                                                          │ (cache reads only, no live calls)
 Sector pipeline  ◄─────────────────────────────────────────┘
   │  PRODUCER: dw_save(isid = ...)            REVIEWER: writes routed to sandbox
@@ -692,7 +692,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <p><strong>Languages:</strong> R, Python, Stata. See the <a href="../appendices/a-coverage-matrix.html">coverage matrix</a>.</p>
 <p>The second guard sits at every entry point that would reach the network. There are two of them:</p>
 <ul>
-<li><strong><code>dw_api_fetch</code></strong> reads the cache first. Only when there is no cache (or the producer passed <code>refresh = TRUE</code>) does it check <code>dw_apis_allowed</code>, before any HTTP request; in reviewer mode it stops with the <code>[cso_toolkit.dw_api]</code> envelope. A reviewer reads the frozen cache with <code>dw_api_cached</code> instead.</li>
+<li><strong><code>dw_api_fetch</code></strong> reads the cache first. Only when there is no cache (or the producer passed <code>overwrite = TRUE</code>) does it check <code>dw_apis_allowed</code>, before any HTTP request; in reviewer mode it stops with the <code>[cso_toolkit.dw_api]</code> envelope. A reviewer makes the same call as the producer and gets the frozen copy; <code>overwrite = TRUE</code> in a reviewer session stops, because only a producer replaces it.</li>
 <li><strong><code>dw_require_no_api</code></strong> is the explicit assertion for any script that reaches a remote without going through <code>dw_api_fetch</code>. Call it at the top of such a script.</li>
 </ul>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
@@ -705,16 +705,15 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Error: [X] External API access is forbidden in reviewer mode. Context: ed/06_pull_uis</span></span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co"># dw_api_fetch with no cache, in reviewer mode:</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_api_fetch</span>(<span class="st">"uis"</span>, <span class="at">cache_key =</span> <span class="st">"uis_entrance_age_primary"</span>)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_api_fetch</span>(<span class="st">"uis"</span>, <span class="at">fetch_key =</span> <span class="st">"uis_entrance_age_primary"</span>)</span>
 <span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Error: [cso_toolkit.dw_api] Reviewer mode forbids live API calls.</span></span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   Call:   dw_api_fetch('uis', cache_key='uis_entrance_age_primary')</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   Call:   dw_api_fetch('uis', fetch_key='uis_entrance_age_primary')</span></span>
 <span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   Reason: cache missing at .../_apis/uis/uis_entrance_age_primary.csv</span></span>
 <span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   Fix:</span></span>
 <span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     1. The expected workflow is that a Database Manager has already populated the cache under teamsRawDataCanonical/_apis/. Verify the cache file exists at the path above.</span></span>
 <span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     2. If you ARE the producer, switch modes: set dw_mode: producer in user_config.yml and re-source the profile.</span></span>
 <span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Read the frozen cache instead:</span></span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="fu">dw_api_cached</span>(<span class="st">"uis"</span>, <span class="at">cache_key =</span> <span class="st">"uis_entrance_age_primary"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="co"># With the frozen copy in the deposit, the same call reads it.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-2-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>dw_require_no_api(context<span class="op">=</span><span class="st">"ed/06_pull_uis"</span>)   <span class="co"># defined by the generated profile</span></span>
@@ -722,7 +721,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="co"># dw_api_fetch with no cache raises PermissionError with the same envelope</span></span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co"># as R; only fix 2 differs: _state.configure(dw_mode="producer", dw_apis_allowed=True)</span></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>dw_api_cached(<span class="st">"uis"</span>, cache_key<span class="op">=</span><span class="st">"uis_entrance_age_primary"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>dw_api_fetch(<span class="st">"uis"</span>, fetch_key<span class="op">=</span><span class="st">"uis_entrance_age_primary"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div id="tabset-2-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-2-3-tab">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>* Assert the <span class="kw">contract</span> just before a live network call:</span>
@@ -890,7 +889,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> jdoe</span></span>
 <span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> kbarnes</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The toolkit finds it by walking up from a starting folder and stops at the repository root, so a repository without the file never picks up a parent folder’s. In R and Python the starting folder is the <code>root</code> you pass, else the profile’s <code>rootFolder</code>, else the working directory. Stata’s <code>dw_collaboration</code> does not read <code>rootFolder</code>: it starts from <code>root()</code>, else the working directory (<code>c(pwd)</code>), so a Stata profile should pass <code>root()</code>. A new repository chooses its model when it is created (<a href="../chapters/40-new-repository.html">Starting a repository</a>).</p>
-<p>The model is resolved once per session and cached: <code>dw_collaboration()</code> returns the cached value (<code>dw_collaboration_model</code>, with the file it came from in <code>dw_project_file</code>) until you pass <code>root</code> or <code>refresh = TRUE</code> (Stata: <code>root()</code> or <code>refresh</code>). The generated profiles call <code>dw_collaboration(root = rootFolder, refresh = TRUE)</code> when they load, so re-sourcing the profile re-reads the file.</p>
+<p>The model is resolved once per session and cached: <code>dw_collaboration()</code> returns the cached value (<code>dw_collaboration_model</code>, with the file it came from in <code>dw_project_file</code>) until you pass <code>root</code> or <code>reload = TRUE</code> (Stata: <code>root()</code> or <code>reload</code>). The generated profiles call <code>dw_collaboration(root = rootFolder, reload = TRUE)</code> when they load, so re-sourcing the profile re-reads the file.</p>
 <p>The same first call records the <strong>session start</strong>, <code>dw_session_start</code>: the time, in UTC and in the sidecar’s <code>written_at</code> format, when this session first asked for the model (in practice, when the profile loaded). It is set once and never moves while the session lives (Stata: the global <code>$dw_session_start</code>). The concurrent-write guard below compares sidecars against it, so a session left open for days treats every write by someone else in those days as concurrent unless it arrived through git. Re-sourcing the profile does not reset it; a new R, Python or Stata session does.</p>
 </section>
 <section id="why-not-a-third-mode-or-a-new-role" class="level3" data-number="3.7.2">
@@ -906,7 +905,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <li><strong>Otherwise it writes.</strong> When the previous writer was someone else, it prints a note, not an error. Handing the producer role back and forth is normal; a guard that fired on every handover would teach people to override it without reading it.</li>
 </ol>
 <p>Either stop can be overridden with <code>takeover = TRUE</code> once you have checked what happened, and the override is recorded in the new sidecar. Every sidecar written in a multi-producer project also records its lineage (the previous writer’s hash, user and time, and the git branch and commit); the fields are in <a href="../appendices/b-provenance-schema.html">Appendix B</a>. Single-producer sidecars are unchanged.</p>
-<p>The API cache follows the same rule. An existing cache is read, never replaced, unless the producer passes <code>refresh = TRUE</code>; in a multi-producer project a refresh over another user’s fetch says so and keeps the previous fetch (<code>metadata.previous_fetch</code>) in the new provenance.</p>
+<p>The API cache follows the same rule. An existing cache is read, never replaced, unless the producer passes <code>overwrite = TRUE</code>; in a multi-producer project a call that replaces another user’s fetch says so and keeps the previous fetch (<code>metadata.previous_fetch</code>) in the new provenance.</p>
 <section id="what-the-guards-cannot-see" class="level4" data-number="3.7.3.1">
 <h4 data-number="3.7.3.1" class="anchored" data-anchor-id="what-the-guards-cannot-see"><span class="header-section-number">3.7.3.1</span> What the guards cannot see</h4>
 <p>Both guards read the existing output’s sidecar, so they are only as good as it is. Each case below switches off one check or both; when every check that could have fired is off, <code>dw_save()</code> writes without a word.</p>
@@ -998,7 +997,7 @@ Canonical deposit ── 013_wrkdata ── carbon copy ──► Z: mirror (int
 <p><code>collaboration_since</code> is set to the day the model changes and kept while it stays the same; keys the toolkit does not know are kept as they were. The call returns the project file, the model, whether the file changed, and how many sidecars it found and updated, with their paths.</p>
 <p>The switch is a non-event for three reasons:</p>
 <ul>
-<li><strong>No mixed rules.</strong> The setting is in the repository, so every collaborator moves to the new rules at the same commit. A session that was already open when they pulled keeps the model it cached until they re-source the profile (or call <code>dw_collaboration(refresh = TRUE)</code>), so re-source after pulling the switch.</li>
+<li><strong>No mixed rules.</strong> The setting is in the repository, so every collaborator moves to the new rules at the same commit. A session that was already open when they pulled keeps the model it cached until they re-source the profile (or call <code>dw_collaboration(reload = TRUE)</code>), so re-source after pulling the switch.</li>
 <li><strong>No flood of alarms.</strong> The baseline marks artefacts produced before the switch as project-owned, so the first multi-producer write over each is quiet instead of reporting a change of producer.</li>
 <li><strong>No lineage gap.</strong> The baseline leaves <code>sha256</code> untouched, so the first multi-producer write records it as <code>previous_sha256</code>, and the chain starts from the last single-producer state of each file.</li>
 </ul>

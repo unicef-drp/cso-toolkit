@@ -591,7 +591,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="external-api" class="level3" data-number="2.6.2">
 <h3 data-number="2.6.2" class="anchored" data-anchor-id="external-api"><span class="header-section-number">2.6.2</span> External API</h3>
-<p>One mode-aware wrapper around a set of named external sources (UIS, SDMX, the World Bank, ILO, the UNSD SDG API, pinned GitHub files, plain HTTP and CSV at a URL). A producer fetches live and caches the response under <code>_apis/&lt;api&gt;/&lt;cache_key&gt;.&lt;ext&gt;</code> in the deposit, with its own sidecar; a reviewer reads only from that cache. <a href="../chapters/32-external-api.html">The external-API contract</a> lists the sources, generated from the code, and the arguments each takes.</p>
+<p>One mode-aware wrapper around a set of named external sources (UIS, SDMX, the World Bank, ILO, the UNSD SDG API, pinned GitHub files, plain HTTP and CSV at a URL). A producer fetches live and caches the response under <code>_apis/&lt;api&gt;/&lt;fetch_key&gt;.&lt;ext&gt;</code> in the deposit, with its own sidecar; a reviewer reads only from that cache. <a href="../chapters/32-external-api.html">The external-API contract</a> lists the sources, generated from the code, and the arguments each takes.</p>
 </section>
 <section id="vintage-sync" class="level3" data-number="2.6.3">
 <h3 data-number="2.6.3" class="anchored" data-anchor-id="vintage-sync"><span class="header-section-number">2.6.3</span> Vintage sync</h3>
