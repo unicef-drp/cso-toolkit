@@ -80,7 +80,8 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   missing, and all three say so with the new code `USE_CELLS_AS_MISSING`.
 - **A fetched CSV is frozen with its cells as the source sent them (R, Python,
   Stata).** Python read `None`, `N/A` and `null` as missing before it froze
-  them, and Stata froze `01` as `1`. The first `overwrite` of an older copy can
+  them, and Stata froze `01` as `1`. In R and Python, a copy in a format that
+  has types, such as Parquet, gets its types before it is written. The first `overwrite` of an older copy can
   therefore say that the data differ when only the way the cells are written
   does.
 - **R's `dw_save(..., mirror_to_z = TRUE)` saves the file again.** The

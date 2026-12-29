@@ -57,6 +57,7 @@ import numbers
 import os
 import re
 import shutil
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
@@ -67,7 +68,7 @@ import pandas as pd
 
 from . import _state
 from ._deprecation import args_renamed, reviewer_no_overwrite
-from .dw_io import (_commit, _dw_remote_mirrors, _FrozenText, _normalize, _resolve_for_read, _write_csv, _write_provenance,
+from .dw_io import (_commit, _dw_remote_mirrors, _FrozenText, _normalize, _read_csv, _resolve_for_read, _write_csv, _write_provenance,
                     dw_save, dw_stage, dw_use)
 from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _sha256_eol_variants,
                          _sha256_file, _str1)
@@ -1381,6 +1382,7 @@ def dw_api_fetch(
     # back to being a column.
     if isinstance(result, pd.DataFrame) and not result.index.equals(pd.RangeIndex(len(result))):
         result = result.reset_index()
+    result = _cells_settled(result, fetch_key, _ext_of(cache_path))
 
     # ``overwrite=True`` over an existing copy is the explicit confirmation
     # to replace it: pass overwrite and force so dw_save's overwrite gate
@@ -1922,9 +1924,28 @@ def _cells_as_sent(source: Any, options: Mapping[str, Any], sep: str = ",") -> p
     missing cells gets the rules of ``pandas``.
     """
     how: Dict[str, Any] = {} if "delimiter" in options else {"sep": sep}
-    if all(k in _CSV_LAYOUT for k in options):
+    as_sent = all(k in _CSV_LAYOUT for k in options)
+    if as_sent:
         how.update(dtype=str, keep_default_na=False, na_filter=False)
-    return pd.read_csv(source, **{**how, **options})
+    x = pd.read_csv(source, **{**how, **options})
+    if as_sent and isinstance(x, pd.DataFrame):
+        x.attrs["dw_as_sent"] = True
+    return x
+
+
+def _cells_settled(x: Any, fetch_key: str, ext: str) -> Any:
+    """What to freeze of a table whose cells are as they were sent.
+
+    A CSV or TSV copy keeps them: the rules of ``dw_use`` apply when it is
+    read.  A copy in a format that has types, such as ``parquet``, would hold
+    every column as text, so the rules apply before it is written.
+    """
+    if not isinstance(x, pd.DataFrame) or not x.attrs.pop("dw_as_sent", False) or ext in ("csv", "tsv"):
+        return x
+    with tempfile.TemporaryDirectory(prefix="dw_fetch_") as d:
+        f = str(Path(d) / f"{Path(fetch_key).name}.csv")
+        _write_csv(x, f)
+        return _read_csv(f, sep=",")
 
 
 def _fetch_unsd_sdg(series_codes: Sequence[str],

@@ -1265,6 +1265,7 @@ dw_api_fetch <- function(api,
 			api
 		), call. = FALSE)
 	)
+	result <- .dw_cells_settled(result, fetch_key, tolower(tools::file_ext(cache_path)))
 	elapsed <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
 	.dw_dbg("dw_api_fetch", "fetched in ", round(elapsed, 2), "s; rows=", if (is.data.frame(result)) nrow(result) else NA, d = d)
 
@@ -1850,8 +1851,33 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL, history =
 	layout <- c("skip", "n_max", "col_names", "comment", "quote", "skip_empty_rows", "name_repair", "col_select",
 	            "progress", "num_threads", "lazy", "id")
 	if (!all(...names() %in% layout) || ...length() > length(...names())) return(read(source, show_col_types = FALSE, ...))
-	read(source, show_col_types = FALSE, col_types = readr::cols(.default = readr::col_character()),
-	     na = character(), trim_ws = FALSE, ...)
+	x <- read(source, show_col_types = FALSE, col_types = readr::cols(.default = readr::col_character()),
+	          na = character(), trim_ws = FALSE, ...)
+	attr(x, "dw_as_sent") <- TRUE
+	x
+}
+
+#' What to freeze of a table whose cells are as they were sent
+#'
+#' A CSV or TSV copy keeps them: the rules of `dw_use()` apply when it is
+#' read. A copy in a format that has types, such as `parquet`, would hold
+#' every column as text, so the rules apply before it is written.
+#'
+#' @param x What the source gave.
+#' @param fetch_key,ext The key and the file extension of the copy.
+#' @return `x`, or the table with its types.
+#' @keywords internal
+#' @noRd
+.dw_cells_settled <- function(x, fetch_key, ext) {
+	if (!is.data.frame(x) || !isTRUE(attr(x, "dw_as_sent"))) return(x)
+	attr(x, "dw_as_sent") <- NULL
+	if (ext %in% c("csv", "tsv")) return(x)
+	d <- tempfile("dw_fetch_")
+	dir.create(d)
+	on.exit(unlink(d, recursive = TRUE))
+	f <- file.path(d, paste0(basename(fetch_key), ".csv"))
+	.write_csv(x, f, sep = ",", compress = FALSE, dialect = "fwrite")
+	as.data.frame(.read_csv(f, sep = ","))
 }
 
 #' Pinned-commit GitHub raw fetcher

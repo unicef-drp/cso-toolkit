@@ -113,3 +113,16 @@ def test_reviewer_without_cache_refuses(tmp_path, monkeypatch):
     assert "Call:   dw_api_fetch('csv', fetch_key='k')" in msg
     assert "Why: no frozen copy at " in msg
     assert "Fix:" in msg
+
+
+@pytest.mark.parametrize("ext", ["csv", "parquet", "xlsx", "dta"])
+def test_a_copy_reads_the_same_whatever_its_format(producer, tmp_path, ext):
+    # A text copy keeps the cells as sent; a format that has types holds the
+    # types dw_use() gives them.
+    src = tmp_path / "src.csv"
+    src.write_text("n,t,g\n1,x,1.5\n2,None,\n3,z,#N/A\n", encoding="utf-8")
+    out = _fetch(fetch_key="k", url=str(src), ext=ext)
+    assert out["n"].tolist() == [1, 2, 3]
+    assert out["t"].tolist() == ["x", "None", "z"]
+    assert out["g"].isna().tolist() == [False, True, True]
+    assert out["g"].iloc[0] == 1.5

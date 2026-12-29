@@ -108,7 +108,7 @@ test_that("github_raw builds the raw URL and dispatches on the extension; path r
   raw <- "https://raw.githubusercontent.com/o/r/"
   # The body is parsed as literal data, not read from the URL again.
   gh <- function(ref, path) .api_fetch_github_raw("o/r", ref = ref, path = path)
-  expect_identical(unclass(gh("v1", "d/x.csv")), c("csv", '"BODY"'))
+  expect_identical(as.vector(gh("v1", "d/x.csv")), c("csv", '"BODY"'))
   expect_identical(seen, paste0(raw, "v1/d/x.csv"))
   expect_identical(gh("v1", "X.TSV")[1], "tsv")
   # Anything else is the text as it was sent, for the frozen copy.
@@ -145,7 +145,9 @@ test_that("a fetched CSV keeps its cells as sent, unless the caller passes an op
   skip_if_not_installed("readr")
   p <- file.path(local_tempdir(), "s.csv")
   writeLines(c("note", "a,b", "01,None", " x,NA"), p)
-  expect_identical(.api_fetch_csv(p, skip = 1), data.frame(a = c("01", " x"), b = c("None", "NA")))
+  out <- .api_fetch_csv(p, skip = 1)
+  expect_true(attr(out, "dw_as_sent"))  # for the copy; dw_api_fetch() takes it off
+  expect_identical(as.list(out)[c("a", "b")], list(a = c("01", " x"), b = c("None", "NA")))
   expect_identical(is.na(.api_fetch_csv(p, skip = 1, na = "None")$b), c(TRUE, FALSE))
 })
 
@@ -201,4 +203,23 @@ test_that("an argument that abbreviates one of the fetcher's goes to the library
 
 test_that("uis refuses an argument it does not know", {
   expect_error(.api_fetch_uis(indicator = "299905"), "uis takes endpoint and params; got indicator", fixed = TRUE)
+})
+
+test_that("a copy reads the same whatever its format", {
+  # A text copy keeps the cells as sent; a format that has types holds the
+  # types dw_use() gives them.
+  raw <- withr::local_tempdir()
+  local_state(teamsRawData = raw, teamsRawDataCanonical = raw, teamsWrkDataCanonical = raw,
+              dw_mode = "producer", dw_apis_allowed = TRUE)
+  src <- withr::local_tempfile(fileext = ".csv")
+  writeLines(c("n,t,g", "1,x,1.5", "2,None,", "3,z,#N/A"), src)
+  exts <- c("csv", if (requireNamespace("arrow", quietly = TRUE)) "parquet",
+            if (requireNamespace("writexl", quietly = TRUE)) "xlsx", if (requireNamespace("haven", quietly = TRUE)) "dta")
+  for (ext in exts) {
+    out <- suppressWarnings(as.data.frame(dw_api_fetch("csv", paste0("k_", ext), url = src, ext = ext, verbose = FALSE)))
+    expect_equal(as.numeric(out$n), 1:3, info = ext)
+    expect_false(is.character(out$n), info = ext)
+    expect_equal(as.character(out$t), c("x", "None", "z"), info = ext)
+    expect_equal(as.numeric(out$g), c(1.5, NA, NA), info = ext)
+  }
 })
