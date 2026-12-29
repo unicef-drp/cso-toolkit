@@ -1474,6 +1474,56 @@ def canonical_paths(cid: str) -> None:
         state.configure(**{k: None for k in keys})
 
 
+def shared_places(cid: str) -> None:
+    w = _fresh(cid).resolve()
+
+    def put(f: str, text: str) -> None:
+        (w / f).parent.mkdir(parents=True, exist_ok=True)
+        (w / f).write_bytes(text.encode("utf-8"))
+
+    dw = "DW (1)+2"
+    for f in (f"{dw}/01/deep/a b.csv", "z/01/deep/a b.csv", f"{dw}/top.csv", "z/top.csv"):
+        put(f, "id,v\nAFG,1\n")
+    put(f"{dw}-old/x.csv", "id,v\nAFG,1\n"); put("z/-old/x.csv", "id,v\nAFG,1\n")
+    put("z/01/only_z.csv", "id,v\nAFG,3\n")
+    put("box-old/x.csv", "id,v\nAFG,5\n"); put(f"{dw}/01-old/x.csv", "id,v\nAFG,9\n")
+    put(f"{dw}/in/a.csv", "id,v\nAFG,1\n"); put("z/in/a.csv", "id,v\nAFG,1\n")
+    put(f"{dw}/in/a.csv.provenance.json", '{"user": "p", "rows": 1, "metadata": {"n": [1, 2]}}\n')
+    put("z/in/a.csv.provenance.json",
+        '{"user": "p", "rows": 1, "metadata": {"n": [1, 2]}, "z_copy": {"copied_by": "r", "n": [1]}}\n')
+    keys = ("teamsWrkData", "teamsWrkDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available", "dw_mode")
+    was = {k: getattr(state, k) for k in keys}
+    state.configure(teamsWrkData=str(w / "box"), teamsWrkDataCanonical=str(w / dw / "01"),
+                    teamsFolderCanonical=str(w / dw), dwZDrive=str(w / "z"), dw_z_available=True)
+    try:
+        def st(f: str, **kw) -> dict:
+            return m.dw_verify_z(str(w / f), **kw)
+
+        def read(f: str) -> int:
+            return int(m.dw_use(str(w / f))["v"].iloc[0])
+
+        rec = f"{dw}/in/a.csv.provenance.json"
+        deep = st(f"{dw}/01/deep/a b.csv")
+        res = {"deep": deep["status"], "top": st(f"{dw}/top.csv")["status"],
+               "beside_the_root": st(f"{dw}-old/x.csv")["status"],
+               "z_path": str(deep["z_path"]).replace("\\", "/").endswith("/z/01/deep/a b.csv"),
+               "marked_record": st(rec)["status"], "marked_record_sha": st(rec, compare="sha256")["status"]}
+        state.configure(dw_mode="producer")
+        res["producer_reads"] = read("box/deep/a b.csv")
+        state.configure(dw_mode="reviewer")
+        res["reviewer_reads"] = read("box/deep/a b.csv")
+        res["reviewer_reads_z"] = read("box/only_z.csv")
+        res["reviewer_reads_beside"] = read("box-old/x.csv")
+        state.configure(dw_mode=was["dw_mode"])
+        got = m.dw_fetch_inputs(str(w / "local"), "in")
+        res["inputs"] = [f"{r.file} {r.teams} {r.z}" for r in got.itertuples()]
+        put("z/in/a.csv.provenance.json", '{"user": "q", "rows": 1, "metadata": {"n": [1, 2]}, "z_copy": {}}\n')
+        res["other_record_refused"] = _refused(lambda: m.dw_fetch_inputs(str(w / "local"), "in"))["refused"]
+    finally:
+        state.configure(**was)
+    out_json(res, cid)
+
+
 def verify_z_mirror(cid: str) -> None:
     d = _fresh(cid)
     for s in ("teams", "z", "other"):
@@ -3183,6 +3233,7 @@ CASES = {
     "vendor_language_folders": vendor_language_folders,
     "root_resolve_paths": root_resolve_paths,
     "canonical_paths": canonical_paths,
+    "shared_places": shared_places,
     "verify_z_mirror": verify_z_mirror,
     "collab_project_file": collab_project_file,
     "review_profile_checks": review_profile_checks,

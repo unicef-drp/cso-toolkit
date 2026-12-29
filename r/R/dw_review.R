@@ -58,10 +58,10 @@
 	for (root in names(roots)) {
 		local <- roots[[root]][1]; canon <- roots[[root]][2]
 		if (is.na(local) || !nzchar(local) || is.na(canon) || !nzchar(canon)) next
-		ln <- sub("/+$", "", .normalize_for_comparison(local))
-		cn <- sub("/+$", "", .normalize_for_comparison(canon))
-		if (identical(ln, cn) || !startsWith(pn, paste0(ln, "/"))) next
-		rel <- sub("^/", "", substring(pn, nchar(ln) + 1L))
+		ln <- .dw_path_form(local)
+		cn <- .dw_path_form(canon)
+		rel <- .dw_rel_under(pn, ln)
+		if (identical(.dw_rel_under(ln, cn), "") || is.na(rel) || !nzchar(rel)) next
 		parts <- strsplit(rel, "/", fixed = TRUE)[[1]]
 		one <- length(parts) == 1L
 		return(list(ref = file.path(cn, rel), root = root, canon_root = cn,

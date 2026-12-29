@@ -139,19 +139,12 @@ program define   dw_use, rclass
         * caller doing `dw_use, filename("...", path("$teamsWrkDataCanonical/..."))`
         * does not falsely hard-stop with `nofallback_canonical`.
         local is_already_canon 0
-        if "$teamsWrkDataCanonical" != "" & strpos(`"`fullpath'"', "$teamsWrkDataCanonical") == 1 {
-            local is_already_canon 1
+        foreach g in teamsWrkDataCanonical teamsRawDataCanonical teamsFolderCanonical {
+            _dw_swap_root `"`fullpath'"' `"${`g'}"'
+            if r(under) local is_already_canon 1
         }
-        else if "$teamsRawDataCanonical" != "" & strpos(`"`fullpath'"', "$teamsRawDataCanonical") == 1 {
-            local is_already_canon 1
-        }
-        else if "$teamsFolderCanonical" != "" & strpos(`"`fullpath'"', "$teamsFolderCanonical") == 1 {
-            local is_already_canon 1
-        }
-        local is_already_z 0
-        if "$dwZDrive" != "" & strpos(`"`fullpath'"', "$dwZDrive") == 1 {
-            local is_already_z 1
-        }
+        _dw_swap_root `"`fullpath'"' `"$dwZDrive"'
+        local is_already_z = r(under)
 
         if `is_already_canon' {
             capture confirm file `"`fullpath'"'
@@ -170,13 +163,10 @@ program define   dw_use, rclass
 
         local teams_alt ""
         if "`resolved'" == "" {
-            if "$teamsWrkDataCanonical" != "" & strpos(`"`fullpath'"', "$teamsWrkData") == 1 {
-                local rel = substr(`"`fullpath'"', length("$teamsWrkData") + 1, .)
-                local teams_alt `"$teamsWrkDataCanonical`rel'"'
-            }
-            else if "$teamsRawDataCanonical" != "" & strpos(`"`fullpath'"', "$teamsRawData") == 1 {
-                local rel = substr(`"`fullpath'"', length("$teamsRawData") + 1, .)
-                local teams_alt `"$teamsRawDataCanonical`rel'"'
+            foreach k in Wrk Raw {
+                if `"`teams_alt'"' != "" continue
+                _dw_swap_root `"`fullpath'"' `"${teams`k'Data}"' `"${teams`k'DataCanonical}"'
+                local teams_alt `"`r(path)'"'
             }
         }
 
@@ -190,10 +180,10 @@ program define   dw_use, rclass
         }
 
         * 2b. Try Z: drive mirror (derived from Teams canonical)
-        if "`resolved'" == "" & "$dwZDrive" != "" & "$teamsFolderCanonical" != "" {
-            if `"`teams_alt'"' != "" & strpos(`"`teams_alt'"', "$teamsFolderCanonical") == 1 {
-                local zrel = substr(`"`teams_alt'"', length("$teamsFolderCanonical") + 1, .)
-                local z_alt `"$dwZDrive`zrel'"'
+        if "`resolved'" == "" {
+            _dw_swap_root `"`teams_alt'"' `"$teamsFolderCanonical"' `"$dwZDrive"'
+            local z_alt `"`r(path)'"'
+            if `"`z_alt'"' != "" {
                 capture confirm file `"`z_alt'"'
                 if _rc == 0 {
                     local resolved `"`z_alt'"'
@@ -231,18 +221,11 @@ program define   dw_use, rclass
         }
         else if `fb' == 1 {
             * Try canonical equivalents
-            if "$teamsWrkDataCanonical" != "" & strpos(`"`fullpath'"', "$teamsWrkData") == 1 {
-                local rel = substr(`"`fullpath'"', length("$teamsWrkData") + 1, .)
-                local alt `"$teamsWrkDataCanonical`rel'"'
-                capture confirm file `"`alt'"'
-                if _rc == 0 {
-                    local resolved `"`alt'"'
-                    local resolution "teams_canonical"
-                }
-            }
-            if "`resolved'" == "" & "$teamsRawDataCanonical" != "" & strpos(`"`fullpath'"', "$teamsRawData") == 1 {
-                local rel = substr(`"`fullpath'"', length("$teamsRawData") + 1, .)
-                local alt `"$teamsRawDataCanonical`rel'"'
+            foreach k in Wrk Raw {
+                if `"`resolved'"' != "" continue
+                _dw_swap_root `"`fullpath'"' `"${teams`k'Data}"' `"${teams`k'DataCanonical}"'
+                local alt `"`r(path)'"'
+                if `"`alt'"' == "" continue
                 capture confirm file `"`alt'"'
                 if _rc == 0 {
                     local resolved `"`alt'"'
@@ -423,9 +406,9 @@ program define   dw_use, rclass
     *---------------------------------------------------------------
     local z_status "skipped"
     if "`verify_z'" != "off" & "$dwZDrive" != "" & "$teamsFolderCanonical" != "" {
-        if strpos(`"`resolved'"', "$teamsFolderCanonical") == 1 {
-            local zrel = substr(`"`resolved'"', length("$teamsFolderCanonical") + 1, .)
-            local z_path `"$dwZDrive`zrel'"'
+        _dw_swap_root `"`resolved'"' `"$teamsFolderCanonical"' `"$dwZDrive"'
+        local z_path `"`r(path)'"'
+        if `"`z_path'"' != "" {
             capture confirm file `"`z_path'"'
             if _rc != 0 {
                 local z_status "z_missing"

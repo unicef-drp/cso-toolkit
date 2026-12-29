@@ -390,7 +390,7 @@ assert strpos(fileread("`T'/raw/src/broken/population.csv.gz.provenance.json"), 
 dw_download_raw "`site'/population.csv.gz", to("src/kept/population.csv.gz")
 local krec "`T'/raw/src/kept/population.csv.gz.provenance.json"
 local t = fileread("`krec'")
-local t = subinstr(`"`t'"', `""metadata": {"', `""note": "checked against the printed table", "metadata": {"', 1)
+local t = subinstr(`"`t'"', `""metadata": {"', `""note": "checked against the printed table", "z_copy": {"copied_by": "a reviewer"}, "metadata": {"', 1)
 assert strpos(`"`t'"', "printed table") > 0
 tempname fh
 file open `fh' using "`krec'", write text replace
@@ -398,8 +398,9 @@ file write `fh' `"`t'"'
 file close `fh'
 dw_download_raw "`site'/population.csv.gz", to("src/kept/population.csv.gz")
 assert "`r(status)'" == "same"
-_dw_json using "`krec'", keys(note metadata.downloads)
+_dw_json using "`krec'", keys(note metadata.downloads z_copy)
 assert "`r(v1)'" == "checked against the printed table" & "`r(v2)'" == "2"
+assert "`r(t3)'" == ""        // the mark of a review's copy to Z: is not the producer's
 
 *------------------------------------------------------------------
 * EDGE-01. a file placed by hand, without a record: the download finds it the same and records no one as having saved it

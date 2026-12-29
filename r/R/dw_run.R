@@ -400,14 +400,12 @@ if (!exists(".dw_run_ctx", inherits = FALSE)) .dw_run_ctx <- new.env(parent = em
 #' @noRd
 .dw_run_records_mirrors <- function(records_dir, root) {
 	if (isFALSE(.try_get("dw_records_mirror"))) return(character(0))
-	rn <- sub("/+$", "", .normalize_for_comparison(root))
-	dn <- .normalize_for_comparison(records_dir)
-	if (is.na(rn) || is.na(dn) || !startsWith(dn, paste0(rn, "/"))) return(character(0))
-	rel <- substring(dn, nchar(rn) + 2L)
+	rel <- .dw_rel_under(records_dir, root)
+	if (is.na(rel) || !nzchar(rel)) return(character(0))
 	roots <- c(teams = .dw_run_global_str("teamsFolderCanonical"),
 	           z = if (isTRUE(.try_get("dw_z_available"))) .dw_run_global_str("dwZDrive") else NA_character_)
 	roots <- roots[!is.na(roots)]
-	roots <- roots[vapply(roots, function(r) !identical(sub("/+$", "", .normalize_for_comparison(r)), rn), logical(1))]
+	roots <- roots[vapply(roots, function(r) !identical(.dw_rel_under(r, root), ""), logical(1))]
 	if (!length(roots)) return(character(0))
 	stats::setNames(file.path(roots, rel), names(roots))
 }

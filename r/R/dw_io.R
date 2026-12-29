@@ -534,7 +534,10 @@ dw_resolve_path <- function(path = NULL, name = NULL, sector = NULL,
 #' @noRd
 .normalize_for_comparison <- function(p) {
 	if (length(p) == 0 || is.na(p) || !nzchar(p)) return(NA_character_)
-	if (file.exists(p)) {
+	# The root of a drive (`Z:` or `Z:/`) or of the file system has nothing
+	# above it to walk up to, whether or not the drive is connected.
+	if (grepl("^[A-Za-z]:$", p) && identical(.Platform$OS.type, "windows")) p <- paste0(p, "/")
+	if (file.exists(p) || grepl("^([A-Za-z]:)?[/\\\\]+$", p)) {
 		return(normalizePath(p, winslash = "/", mustWork = FALSE))
 	}
 	# Walk up to the first existing ancestor.
@@ -546,6 +549,97 @@ dw_resolve_path <- function(path = NULL, name = NULL, sector = NULL,
 	}
 	parent_n <- normalizePath(parent, winslash = "/", mustWork = FALSE)
 	file.path(parent_n, tail)
+}
+
+#' A path in one form, for comparing paths and building new ones
+#'
+#' As [.normalize_for_comparison()], with one slash between folders and none
+#' at the end, except for the root of a drive (`Z:/`) or of the file system.
+#'
+#' @keywords internal
+#' @noRd
+.dw_path_form <- function(p) {
+	n <- .normalize_for_comparison(p)
+	if (is.na(n)) return(NA_character_)
+	# A network share keeps its two leading slashes.
+	lead <- if (grepl("^(//|\\\\\\\\)", n)) substr(n, 1L, 2L) else ""
+	n <- paste0(lead, gsub("/+", "/", substring(n, nchar(lead) + 1L)))
+	if (grepl("^([A-Za-z]:)?/$", n)) n else sub("/+$", "", n)
+}
+
+#' Where a path is below a folder
+#'
+#' The one rule for "is this path inside that folder", used wherever a path is
+#' moved from one root to another (the sandbox, the deposit, Z:). Whole folder
+#' names must match, so `.../deposit-old` is not inside `.../deposit`, and the
+#' names are compared as text, so a `(` or a `+` in one means nothing special.
+#' On Windows, where paths ignore letter case, so does the comparison.
+#'
+#' @param path,root Character. Neither has to exist.
+#'
+#' @return The part of `path` below `root`; `""` when `path` is `root`;
+#'   `NA_character_` when it is not inside it.
+#' @keywords internal
+#' @noRd
+.dw_rel_under <- function(path, root) {
+	.dw_rel_form(.dw_path_form(path), .dw_path_form(root))
+}
+
+#' [.dw_rel_under()] for two paths already in [.dw_path_form()]'s form
+#' @keywords internal
+#' @noRd
+.dw_rel_form <- function(p, r) {
+	if (is.na(p) || is.na(r)) return(NA_character_)
+	fold <- if (identical(.Platform$OS.type, "windows")) tolower else identity
+	if (identical(fold(p), fold(r))) return("")
+	stem <- if (endsWith(r, "/")) r else paste0(r, "/")
+	if (!startsWith(fold(p), fold(stem))) return(NA_character_)
+	substring(p, nchar(stem) + 1L)
+}
+
+#' The same place below another root
+#'
+#' @param path Character. A path inside `from`.
+#' @param from,to Character. The two roots.
+#'
+#' @return The path below `to`, or `NA_character_` when `path` is not inside
+#'   `from` or a root is not set.
+#' @keywords internal
+#' @noRd
+.dw_swap_root <- function(path, from, to) {
+	rel <- .dw_rel_under(path, from)
+	t <- .dw_path_form(to)
+	if (is.na(rel) || is.na(t)) return(NA_character_)
+	if (!nzchar(rel)) return(t)
+	paste0(if (endsWith(t, "/")) t else paste0(t, "/"), rel)
+}
+
+#' Whether two records say the same, apart from the mark of a copy to Z:
+#'
+#' A copy that a review adds to Z: has one more block in its record
+#' (`.provenance.json`), `z_copy`, that says who copied it and why. The two
+#' records are still the same record. Only that block is left out: records
+#' that differ in anything else, or with no such block and different bytes,
+#' are different.
+#'
+#' @param a,b Character. Two files.
+#' @return `TRUE` or `FALSE`; `FALSE` for files that are not records.
+#' @keywords internal
+#' @noRd
+.dw_same_record <- function(a, b) {
+	if (!all(endsWith(tolower(c(a, b)), ".provenance.json"))) return(FALSE)
+	if (!all(file.exists(c(a, b)))) return(FALSE)
+	read <- function(f) tryCatch(jsonlite::fromJSON(f, simplifyVector = FALSE), error = function(e) NULL)
+	ra <- read(a); rb <- read(b)
+	if (is.null(names(ra)) || is.null(names(rb))) return(FALSE)
+	if (!"z_copy" %in% c(names(ra), names(rb))) return(FALSE)
+	# The order of the fields says nothing.
+	by_name <- function(x) {
+		if (!is.list(x)) return(x)
+		x <- lapply(x, by_name)
+		if (is.null(names(x))) x else x[order(names(x), method = "radix")]
+	}
+	identical(by_name(ra[names(ra) != "z_copy"]), by_name(rb[names(rb) != "z_copy"]))
 }
 
 #' Test whether a path lives under a canonical deposit root
@@ -610,19 +704,10 @@ dw_is_canonical <- function(path, debug = NULL) {
 	)
 	canon_roots <- canon_roots[!is.na(canon_roots) & nzchar(canon_roots)]
 	if (length(canon_roots) == 0) return(FALSE)
-	canon_n <- vapply(canon_roots, .normalize_for_comparison, character(1))
-	# Path-aware descendant check: a plain `startsWith` would match
-	# `/data/wrk-canary/...` against root `/data/wrk-can` (Copilot
-	# finding on Python PR #7; same bug existed here). Strip any
-	# trailing slash from each root and require equality OR
-	# `root + "/"` prefix so siblings cannot spoof a match.
-	canon_n <- sub("/+$", "", canon_n)
-	for (root in canon_n) {
-		if (identical(path_n, root) || startsWith(path_n, paste0(root, "/"))) {
-			return(TRUE)
-		}
-	}
-	FALSE
+	# Whole folder names only: `/data/wrk-canary` is not under `/data/wrk-can`.
+	# The path is put in form once: on a network drive each time costs.
+	p <- .dw_path_form(path_n)
+	any(!is.na(vapply(canon_roots, function(r) .dw_rel_form(p, .dw_path_form(r)), character(1))))
 }
 
 # ============================================================================
@@ -701,13 +786,9 @@ dw_toolkit_version <- function(debug = NULL) {
 	for (p in pairs) {
 		canon <- p[1]; local <- p[2]
 		if (is.na(canon) || !nzchar(canon) || is.na(local) || !nzchar(local)) next
-		cn <- sub("/+$", "", .normalize_for_comparison(canon))
-		ln <- sub("/+$", "", .normalize_for_comparison(local))
-		if (identical(cn, ln)) next  # not redirected (e.g. producer mode); nothing to map
-		if (identical(pn, cn) || startsWith(pn, paste0(cn, "/"))) {
-			rel <- sub("^/", "", substring(pn, nchar(cn) + 1L))
-			return(if (nzchar(rel)) file.path(ln, rel) else ln)
-		}
+		if (identical(.dw_rel_under(canon, local), "")) next  # not redirected (e.g. producer mode); nothing to map
+		out <- .dw_swap_root(pn, canon, local)
+		if (!is.na(out)) return(out)
 	}
 	pn  # not canonical-rooted; already a sandbox / literal path
 }
@@ -747,17 +828,9 @@ dw_toolkit_version <- function(debug = NULL) {
 	for (c in candidates) {
 		if (is.na(c$local) || !nzchar(c$local) ||
 		 is.na(c$canonical) || !nzchar(c$canonical)) next
-		ln <- .normalize_for_comparison(c$local)
-		cn <- .normalize_for_comparison(c$canonical)
-		if (identical(ln, cn)) next # already canonical; no separate mirror
-		ln <- sub("/+$", "", ln)
-		cn <- sub("/+$", "", cn)
-		if (identical(pn, ln) || startsWith(pn, paste0(ln, "/"))) {
-			rel <- substring(pn, nchar(ln) + 1L)
-			rel <- sub("^/", "", rel)
-			teams_mirror <- if (nzchar(rel)) file.path(cn, rel) else cn
-			break
-		}
+		if (identical(.dw_rel_under(c$local, c$canonical), "")) next # already canonical; no separate mirror
+		teams_mirror <- .dw_swap_root(pn, c$local, c$canonical)
+		if (!is.na(teams_mirror)) break
 	}
 
 	# Z: mirror is derived from the Teams canonical equivalent (which is
@@ -854,10 +927,7 @@ dw_toolkit_version <- function(debug = NULL) {
 .dw_path_is_under_z <- function(path) {
 	z_root <- .try_get("dwZDrive")
 	if (is.na(z_root) || !nzchar(z_root)) return(FALSE)
-	pn <- .normalize_for_comparison(path)
-	zn <- .normalize_for_comparison(z_root)
-	zn <- sub("/+$", "", zn)
-	identical(pn, zn) || startsWith(pn, paste0(zn, "/"))
+	!is.na(.dw_rel_under(path, z_root))
 }
 
 #' Translate a Teams-canonical path to its Z: drive equivalent
@@ -876,13 +946,7 @@ dw_toolkit_version <- function(debug = NULL) {
 	teams_canon <- .try_get("teamsFolderCanonical")
 	z_root <- .try_get("dwZDrive")
 	if (is.na(teams_canon) || is.na(z_root)) return(NA_character_)
-	tn <- normalizePath(teams_canon, winslash = "/", mustWork = FALSE)
-	zn <- normalizePath(z_root, winslash = "/", mustWork = FALSE)
-	pn <- normalizePath(path, winslash = "/", mustWork = FALSE)
-	if (!startsWith(pn, tn)) return(NA_character_)
-	rel <- sub(paste0("^", tn), "", pn)
-	rel <- sub("^/", "", rel)
-	file.path(zn, rel)
+	.dw_swap_root(path, teams_canon, z_root)
 }
 
 #' Carbon-copy a canonical write to the Z: drive
@@ -928,6 +992,8 @@ dw_toolkit_version <- function(debug = NULL) {
 #' @return A list with `status` and supporting fields. `status` is one of:
 #' `"no_z_mirror"`, `"z_missing"`, `"match_size"`, `"size_mismatch"`,
 #' `"match_sha256"`, `"sha256_mismatch"`, or `"verify_unavailable"`.
+#' A provenance record (`.provenance.json`) that differs only by the block
+#' `z_copy`, the mark of a copy that a review added to Z:, matches.
 #'
 #' @seealso [dw_save()] (carbon-copies on canonical writes) and [dw_use()]
 #' (runs an automatic size check on canonical reads).
@@ -976,7 +1042,7 @@ dw_verify_z <- function(path, compare = c("size", "sha256"), verbose = NULL, deb
 	if (compare == "size") {
 		ps <- file.size(path)
 		zs <- file.size(z_path)
-		list(status = if (identical(ps, zs)) "match_size" else "size_mismatch",
+		list(status = if (identical(ps, zs) || .dw_same_record(path, z_path)) "match_size" else "size_mismatch",
 		 path = path, z_path = z_path,
 		 primary_size = ps, z_size = zs)
 	} else if (compare == "sha256") {
@@ -986,7 +1052,7 @@ dw_verify_z <- function(path, compare = c("size", "sha256"), verbose = NULL, deb
 		}
 		psha <- .dw_sha256_file(path)
 		zsha <- .dw_sha256_file(z_path)
-		list(status = if (identical(psha, zsha)) "match_sha256" else "sha256_mismatch",
+		list(status = if (identical(psha, zsha) || .dw_same_record(path, z_path)) "match_sha256" else "sha256_mismatch",
 		 path = path, z_path = z_path,
 		 primary_sha = psha, z_sha = zsha)
 	}
@@ -2292,7 +2358,8 @@ dw_stage <- function(path, overwrite = FALSE, verbose = NULL, debug = NULL) {
 		if (!is.na(src_candidates["z"]) && !is.na(src_candidates["teams"]) &&
 		 file.exists(src_candidates[["z"]]) && file.exists(src_candidates[["teams"]])) {
 			zsha <- sha(src_candidates[["z"]]); tsha <- sha(src_candidates[["teams"]])
-			if (!is.na(zsha) && !is.na(tsha) && zsha != tsha) {
+			if (!is.na(zsha) && !is.na(tsha) && zsha != tsha &&
+			 !.dw_same_record(src_candidates[["z"]], src_candidates[["teams"]])) {
 				.dw_stop("FILE_DIFFERS", sprintf(
 					"[cso_toolkit.dw_stage] CANONICAL INTEGRITY: Z: and Teams disagree for '%s'.\n Z=%s Teams=%s\n Fix: re-deposit the canonical artifact on whichever mirror is stale and re-stage; the producer's deposit pipeline must converge Z: and Teams before any reviewer reads.",
 					basename(sandbox_path), short(zsha), short(tsha)), path = sandbox_path)
@@ -3130,8 +3197,7 @@ dw_default_unicef_allowlist <- function(debug = NULL) {
 	attempted <- c(path)
 	for (sw in swaps) {
 		if (!any(is.na(sw)) && nzchar(sw[1]) && nzchar(sw[2]) &&
-		 sw[1] != sw[2] && startsWith(path, sw[1])) {
-			alt <- sub(paste0("^", sw[1]), sw[2], path, fixed = FALSE)
+		 !identical(.dw_rel_under(sw[1], sw[2]), "") && !is.na(alt <- .dw_swap_root(path, sw[1], sw[2]))) {
 			attempted <- c(attempted, alt)
 			if (file.exists(alt)) {
 				message("[dw_use] Falling back to canonical: ", alt)

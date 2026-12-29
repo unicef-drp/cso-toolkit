@@ -1,4 +1,5 @@
-*! version 1.3 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! version 1.4 29DEC2026 cso-toolkit https://github.com/unicef-drp/cso-toolkit/issues
+*! v1.4: sameas() and without() compare two documents but for one field.
 *! v1.3: under() lists the keys of an object.
 *! v1.2: an array's value is its number of elements, so a caller can walk it.
 *! v1.1: a string value holding a backquote no longer stops the reader.
@@ -19,7 +20,8 @@
 * JSON, is not UTF-8, or starts with a byte-order mark reads as invalid, as
 * Python's json.load() with encoding "utf-8" rejects it.
 *
-*   _dw_json using <file> , [keys(<key> [<key> ...]) under(<key>)]
+*   _dw_json using <file> , [keys(<key> [<key> ...]) under(<key>)
+*                            sameas(<file>) without(<key>)]
 *
 * Returns r(ok) (1 when the file parsed), r(top) (the type of the document)
 * and, for the i-th requested key, r(t<i>) (its type: string, number, true,
@@ -27,7 +29,9 @@
 * decoded value, a number's text, true or false, an array's number of
 * elements; empty otherwise).
 * r(nkeys) is the number of keys requested. under() names an object: r(under)
-* lists the names in it, in byte order.
+* lists the names in it, in byte order. sameas() names another file: r(same)
+* is 1 when both are objects, at least one has the field without(), and all
+* the rest is the same, in any order.
 *
 * The Mata functions below are private to this file (Mata defined in an
 * ado-file is local to it), so other commands read JSON through
@@ -38,11 +42,16 @@
 cap program drop _dw_json
 program define _dw_json, rclass
     version 16
-    syntax using/ [, Keys(string) UNDER(string)]
+    syntax using/ [, Keys(string) UNDER(string) SAMEas(string) WITHOUT(string)]
 
     confirm file `"`using'"'
     * Mata leaves the results in locals (__ok, __top, __n, __t<i>, __v<i>):
     * r() set from Mata would be replaced when this rclass program returns.
+    if `"`sameas'"' != "" {
+        confirm file `"`sameas'"'
+        mata: st_local("__same", strofreal(_dw_json_same(st_local("using"), st_local("sameas"), st_local("without"))))
+        return scalar same = `__same'
+    }
     mata: _dw_json_publish(st_local("using"), tokens(st_local("keys")), st_local("under"))
     if "`under'" != "" return local under `"`macval(__under)'"'
     return scalar ok = `__ok'
@@ -57,6 +66,8 @@ end
 
 capture mata: mata drop _dw_json_publish()
 capture mata: mata drop _dw_json_inner()
+capture mata: mata drop _dw_json_same()
+capture mata: mata drop _dw_json_but()
 capture mata: mata drop _dw_json_read()
 capture mata: mata drop _dw_json_parse()
 capture mata: mata drop _dw_json_value()
@@ -267,6 +278,34 @@ real scalar _dw_json_inner(transmorphic A, string scalar under, string scalar re
         if (anyof(("object", "array"), asarray(A, under + "." + substr(rest, 1, i - 1))[1])) return(1)
     }
     return(0)
+}
+
+/* The paths of a document but those of one field of it. */
+string colvector _dw_json_but(transmorphic A, string scalar key)
+{
+    string colvector k
+    k = asarray_keys(A)
+    return(select(k, k :!= key :& substr(k, 1, strlen(key) + 1) :!= key + "." :& substr(k, 1, strlen(key) + 1) :!= key + "["))
+}
+
+/* 1 when two documents say the same but for one field that one of them has. */
+real scalar _dw_json_same(string scalar f1, string scalar f2, string scalar key)
+{
+    transmorphic A, B
+    string colvector ka, kb
+    real scalar i
+    A = _dw_json_read(f1)
+    B = _dw_json_read(f2)
+    if (asarray(A, "")[1] != "object" | asarray(B, "")[1] != "object") return(0)
+    ka = _dw_json_but(A, key)
+    kb = _dw_json_but(B, key)
+    if (rows(ka) == asarray_elements(A) & rows(kb) == asarray_elements(B)) return(0)
+    if (rows(ka) != rows(kb)) return(0)
+    for (i = 1; i <= rows(ka); i++) {
+        if (!asarray_contains(B, ka[i])) return(0)
+        if (asarray(A, ka[i]) != asarray(B, ka[i])) return(0)
+    }
+    return(1)
 }
 
 void _dw_json_publish(string scalar path, string rowvector keys, string scalar under)

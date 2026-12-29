@@ -2550,6 +2550,51 @@ cases <- list(
 		              canonical = I(vapply(case$paths, function(p) dw_is_canonical(at(p)), logical(1)))), id)
 	},
 
+	shared_places = function(id) {
+		w <- file.path(work, id)
+		unlink(w, recursive = TRUE)
+		dir.create(w, recursive = TRUE)
+		w <- normalizePath(w, winslash = "/")
+		put <- function(f, text) {
+			dir.create(dirname(file.path(w, f)), recursive = TRUE, showWarnings = FALSE)
+			writeBin(charToRaw(text), file.path(w, f))
+		}
+		dw <- "DW (1)+2"
+		for (f in c(paste0(dw, "/01/deep/a b.csv"), "z/01/deep/a b.csv", paste0(dw, "/top.csv"), "z/top.csv"))
+			put(f, "id,v\nAFG,1\n")
+		put(paste0(dw, "-old/x.csv"), "id,v\nAFG,1\n"); put("z/-old/x.csv", "id,v\nAFG,1\n")
+		put("z/01/only_z.csv", "id,v\nAFG,3\n")
+		put("box-old/x.csv", "id,v\nAFG,5\n"); put(paste0(dw, "/01-old/x.csv"), "id,v\nAFG,9\n")
+		put(paste0(dw, "/in/a.csv"), "id,v\nAFG,1\n"); put("z/in/a.csv", "id,v\nAFG,1\n")
+		rec <- paste0(dw, "/in/a.csv.provenance.json")
+		put(rec, '{"user": "p", "rows": 1, "metadata": {"n": [1, 2]}}\n')
+		put("z/in/a.csv.provenance.json",
+		    '{"user": "p", "rows": 1, "metadata": {"n": [1, 2]}, "z_copy": {"copied_by": "r", "n": [1]}}\n')
+		keys <- c("teamsWrkData", "teamsWrkDataCanonical", "teamsFolderCanonical", "dwZDrive", "dw_z_available", "dw_mode")
+		on.exit(do.call(set_state, stats::setNames(rep(list(NULL), length(keys)), keys)))
+		set_state(teamsWrkData = file.path(w, "box"), teamsWrkDataCanonical = file.path(w, dw, "01"),
+		          teamsFolderCanonical = file.path(w, dw), dwZDrive = file.path(w, "z"), dw_z_available = TRUE)
+		st <- function(f, ...) dw_verify_z(file.path(w, f), ...)
+		read <- function(f) as.integer(suppressWarnings(dw_use(file.path(w, f)))$v[1])
+		deep <- st(paste0(dw, "/01/deep/a b.csv"))
+		res <- list(deep = deep$status, top = st(paste0(dw, "/top.csv"))$status,
+		            beside_the_root = st(paste0(dw, "-old/x.csv"))$status,
+		            z_path = endsWith(deep$z_path %||% "", "/z/01/deep/a b.csv"),
+		            marked_record = st(rec)$status, marked_record_sha = st(rec, compare = "sha256")$status)
+		set_state(dw_mode = "producer")
+		res$producer_reads <- read("box/deep/a b.csv")
+		set_state(dw_mode = "reviewer")
+		res$reviewer_reads <- read("box/deep/a b.csv")
+		res$reviewer_reads_z <- read("box/only_z.csv")
+		res$reviewer_reads_beside <- read("box-old/x.csv")
+		set_state(dw_mode = NULL)
+		got <- dw_fetch_inputs(file.path(w, "local"), "in")
+		res$inputs <- I(paste(got$file, got$teams, got$z))
+		put("z/in/a.csv.provenance.json", '{"user": "q", "rows": 1, "metadata": {"n": [1, 2]}, "z_copy": {}}\n')
+		res$other_record_refused <- !is.null(tryCatch({dw_fetch_inputs(file.path(w, "local"), "in"); NULL}, error = identity))
+		out_json(res, id)
+	},
+
 	verify_z_mirror = function(id) {
 		w <- file.path(work, id)
 		unlink(w, recursive = TRUE)

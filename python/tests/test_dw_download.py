@@ -377,11 +377,13 @@ def test_a_single_download_that_is_not_in_a_list_is_kept_and_so_are_notes(sessio
     m.dw_download_raw(URL, REL)
     p = json.loads(side_of(s.raw).read_text(encoding="utf-8"))
     p["note"] = "checked by hand"
+    p["z_copy"] = {"copied_by": "a reviewer"}
     p["metadata"]["downloads"] = p["metadata"]["downloads"][0]
     side_of(s.raw).write_text(json.dumps(p), encoding="utf-8")
     m.dw_download_raw(URL, REL)
     p = json.loads(side_of(s.raw).read_text(encoding="utf-8"))
     assert p["note"] == "checked by hand"
+    assert "z_copy" not in p      # the mark of a review's copy: this file is the producer's
     assert [x["status"] for x in p["metadata"]["downloads"]] == ["new", "same"]
     assert list(p)[-1] == "metadata"
 

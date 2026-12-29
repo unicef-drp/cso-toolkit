@@ -83,10 +83,88 @@ _KINDS = ("wrk", "raw", "meta")
 _TABULAR = ("csv", "tsv", "txt", "xlsx", "xlsm", "dta", "parquet")
 
 
+#: Paths ignore letter case on Windows.
+_FOLD_CASE = os.name == "nt"
+
+
 def _normalize(p: Union[str, Path]) -> str:
     """Forward-slash, absolute path comparison form.  Equivalent to R's
     ``normalizePath(p, winslash = "/", mustWork = FALSE)``."""
     return str(Path(p).resolve(strict=False)).replace("\\", "/")
+
+
+def _join_under(root_n: str, rel: str) -> str:
+    """Join a normalised root and a relative path with one ``/``.
+
+    Keeps the root as it is: a UNC root (``//server/share``, which
+    :func:`_normalize` gives for a mapped network drive on Windows) must
+    keep its leading ``//``.  Collapsing every ``//`` turned
+    ``//server/share/x`` into ``/server/share/x``, a folder on the
+    current drive (#225).
+    """
+    stem = root_n.rstrip("/")
+    rel = rel.lstrip("/")
+    if rel:
+        return f"{stem}/{rel}"
+    # The root of a drive (Z:/) or of the file system keeps its slash.
+    return stem if stem and not stem.endswith(":") else stem + "/"
+
+
+def _rel_under(path: Union[str, Path], root: Union[str, Path]) -> Optional[str]:
+    """Where a path is below a folder: the part of ``path`` below ``root``.
+
+    The one rule for "is this path inside that folder", used wherever a path
+    is moved from one root to another (the sandbox, the deposit, Z:).  Whole
+    folder names must match, so ``.../deposit-old`` is not inside
+    ``.../deposit``.  On Windows, where paths ignore letter case, so does the
+    comparison.  Neither path has to exist.
+
+    Returns ``""`` when ``path`` is ``root``, and ``None`` when it is not
+    inside it.  The R sibling is ``.dw_rel_under`` in ``dw_io.R``.
+    """
+    return _rel_form(_normalize(path), _normalize(root))
+
+
+def _rel_form(path_n: str, root_n: str) -> Optional[str]:
+    """:func:`_rel_under` for two paths :func:`_normalize` already gave."""
+    p = path_n.rstrip("/").split("/")
+    r = root_n.rstrip("/").split("/")
+    head = p[:len(r)]
+    if _FOLD_CASE:
+        head, r = [x.lower() for x in head], [x.lower() for x in r]
+    return "/".join(p[len(r):]) if head == r else None
+
+
+def _swap_root(path: Union[str, Path], from_root: Optional[Union[str, Path]],
+               to_root: Optional[Union[str, Path]]) -> Optional[str]:
+    """The same place below another root, or ``None`` when ``path`` is not
+    inside ``from_root`` or a root is not set."""
+    if not from_root or not to_root:
+        return None
+    rel = _rel_under(path, from_root)
+    return None if rel is None else _join_under(_normalize(to_root), rel)
+
+
+def _same_record(a: Union[str, Path], b: Union[str, Path]) -> bool:
+    """Whether two records say the same, apart from the mark of a copy to Z:.
+
+    A copy that a review adds to Z: has one more block in its record
+    (``.provenance.json``), ``z_copy``, that says who copied it and why.  The
+    two records are still the same record.  Only that block is left out:
+    records that differ in anything else, or with no such block and different
+    bytes, are different.  ``False`` for files that are not records.
+    """
+    if not all(str(f).lower().endswith(".provenance.json") for f in (a, b)):
+        return False
+    try:
+        ra, rb = (json.loads(Path(f).read_text(encoding="utf-8")) for f in (a, b))
+    except (OSError, ValueError):
+        return False
+    if not (isinstance(ra, dict) and isinstance(rb, dict)) or not ("z_copy" in ra or "z_copy" in rb):
+        return False
+    ra.pop("z_copy", None)
+    rb.pop("z_copy", None)
+    return ra == rb
 
 
 def _dw_root_for(kind: str) -> Optional[str]:
@@ -397,34 +475,13 @@ def dw_is_canonical(path: Union[str, Path]) -> bool:
     roots = [r for r in roots if r]
     if not roots:
         return False
-    # Path-aware descendant check: a plain `startswith` would match
-    # `/data/wrk-canary/...` against root `/data/wrk-can` (Copilot
-    # finding on PR #7).  Compare equality OR root-plus-separator
-    # prefix so siblings of the root cannot spoof a match.
-    for r in roots:
-        root_n = _normalize(r).rstrip("/")
-        if path_n == root_n or path_n.startswith(root_n + "/"):
-            return True
-    return False
+    # Whole folder names only: `/data/wrk-canary` is not under `/data/wrk-can`.
+    return any(_rel_form(path_n, _normalize(r)) is not None for r in roots)
 
 
 # ---------------------------------------------------------------------------
 # Z: drive mirror
 # ---------------------------------------------------------------------------
-
-def _join_under(root_n: str, rel: str) -> str:
-    """Join a normalised root and a relative path with one ``/``.
-
-    Keeps the root as it is: a UNC root (``//server/share``, which
-    :func:`_normalize` gives for a mapped network drive on Windows) must
-    keep its leading ``//``.  Collapsing every ``//`` turned
-    ``//server/share/x`` into ``/server/share/x``, a folder on the
-    current drive (#225).
-    """
-    root_n = root_n.rstrip("/")
-    rel = rel.lstrip("/")
-    return f"{root_n}/{rel}" if rel else root_n
-
 
 def _dw_z_mirror_path(path: Union[str, Path]) -> Optional[str]:
     """Translate a Teams-canonical path to its Z: drive equivalent.
@@ -438,13 +495,7 @@ def _dw_z_mirror_path(path: Union[str, Path]) -> Optional[str]:
     z_root = _state._get("dwZDrive")
     if not teams_canon or not z_root:
         return None
-    tn = _normalize(teams_canon)
-    zn = _normalize(z_root)
-    pn = _normalize(path)
-    if not pn.startswith(tn):
-        return None
-    rel = pn[len(tn):].lstrip("/")
-    return _join_under(zn, rel)
+    return _swap_root(path, teams_canon, z_root)
 
 
 def _dw_mirror_to_z(primary_path: Union[str, Path], verbose: bool = True) -> Optional[str]:
@@ -481,9 +532,7 @@ def _dw_path_is_under_z(path: Union[str, Path]) -> bool:
     z_root = _state._get("dwZDrive")
     if not z_root:
         return False
-    pn = _normalize(path)
-    zn = _normalize(z_root).rstrip("/")
-    return pn == zn or pn.startswith(zn + "/")
+    return _rel_under(path, z_root) is not None
 
 
 def _dw_teams_mirror_path(primary_path: Union[str, Path]) -> Optional[str]:
@@ -505,13 +554,11 @@ def _dw_teams_mirror_path(primary_path: Union[str, Path]) -> Optional[str]:
     for src, dst in pairs:
         if not (src and dst):
             continue
-        src_n = _normalize(src).rstrip("/")
-        dst_n = _normalize(dst).rstrip("/")
-        if src_n == dst_n:
+        if _rel_under(src, dst) == "":
             continue
-        if pn == src_n or pn.startswith(src_n + "/"):
-            rel = pn[len(src_n):].lstrip("/")
-            return _join_under(dst_n, rel)
+        out = _swap_root(pn, src, dst)
+        if out is not None:
+            return out
     return None
 
 
@@ -538,13 +585,11 @@ def _dw_canonical_to_sandbox(path: Union[str, Path]) -> str:
     for canon, local in pairs:
         if not (canon and local):
             continue
-        cn = _normalize(canon).rstrip("/")
-        ln = _normalize(local).rstrip("/")
-        if cn == ln:
+        if _rel_under(canon, local) == "":
             continue  # not redirected (e.g. producer mode); nothing to map
-        if pn == cn or pn.startswith(cn + "/"):
-            rel = pn[len(cn):].lstrip("/")
-            return f"{ln}/{rel}" if rel else ln
+        out = _swap_root(pn, canon, local)
+        if out is not None:
+            return out
     return pn
 
 
@@ -618,7 +663,9 @@ def dw_verify_z(path: Union[str, Path], compare: str = "size") -> dict:
         Keys ``status`` plus supporting fields.  ``status`` is one of:
         ``"no_z_mirror"``, ``"z_missing"``, ``"match_size"``,
         ``"size_mismatch"``, ``"match_sha256"``, ``"sha256_mismatch"``,
-        ``"verify_unavailable"``.
+        ``"verify_unavailable"``.  A provenance record
+        (``.provenance.json``) that differs only by the block ``z_copy``, the
+        mark of a copy that a review added to Z:, matches.
 
     Raises
     ------
@@ -661,7 +708,7 @@ def dw_verify_z(path: Union[str, Path], compare: str = "size") -> dict:
         ps = Path(path).stat().st_size
         zs = Path(z_path).stat().st_size
         return {
-            "status": "match_size" if ps == zs else "size_mismatch",
+            "status": "match_size" if ps == zs or _same_record(path, z_path) else "size_mismatch",
             "path": str(path), "z_path": z_path,
             "primary_size": ps, "z_size": zs,
         }
@@ -669,7 +716,7 @@ def dw_verify_z(path: Union[str, Path], compare: str = "size") -> dict:
     psha = _sha256_file(path)
     zsha = _sha256_file(z_path)
     return {
-        "status": "match_sha256" if psha == zsha else "sha256_mismatch",
+        "status": "match_sha256" if psha == zsha or _same_record(path, z_path) else "sha256_mismatch",
         "path": str(path), "z_path": z_path,
         "primary_sha": psha, "z_sha": zsha,
     }
@@ -1890,10 +1937,8 @@ def _resolve_for_read_producer(path: str, fallback_canonical: bool) -> str:
     for src, dst in swaps:
         if not (src and dst and src != dst):
             continue
-        src_n = _normalize(src).rstrip("/")
-        dst_n = _normalize(dst).rstrip("/")
-        if path_n == src_n or path_n.startswith(src_n + "/"):
-            alt = dst_n + path_n[len(src_n):]
+        alt = _swap_root(path_n, src, dst)
+        if alt is not None:
             attempted.append(alt)
             if Path(alt).exists():
                 _log.info("[dw_use] Falling back to canonical: %s", alt)
@@ -2282,7 +2327,7 @@ def dw_stage(path: Union[str, Path], overwrite: bool = False) -> str:
         z_p, t_p = src_candidates.get("z"), src_candidates.get("teams")
         if z_p and t_p and Path(z_p).is_file() and Path(t_p).is_file():
             zsha, tsha = sha(z_p), sha(t_p)
-            if zsha and tsha and zsha != tsha:
+            if zsha and tsha and zsha != tsha and not _same_record(z_p, t_p):
                 raise _stop("FILE_DIFFERS", RuntimeError,
                     f"[cso_toolkit.dw_stage] CANONICAL INTEGRITY: Z: and Teams "
                     f"disagree for '{name}'.\n"

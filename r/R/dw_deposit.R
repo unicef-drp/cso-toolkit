@@ -108,14 +108,17 @@
 
 #' Compare one file (by size and hash) with one deposit copy
 #'
+#' A record (`.provenance.json`) is compared without the mark of a copy to Z:
+#' ([.dw_same_record()]).
+#'
 #' @return One of `"match"`, `"differs"`, `"missing"`, `"no access"`.
 #' @keywords internal
 #' @noRd
-.dw_deposit_compare <- function(copy_path, size, sha) {
+.dw_deposit_compare <- function(copy_path, path, size, sha) {
 	if (is.na(copy_path)) return("no access")
 	if (!file.exists(copy_path)) return("missing")
-	if (!identical(file.size(copy_path), size)) return("differs")
-	if (identical(.dw_deposit_sha(copy_path), sha)) "match" else "differs"
+	if (identical(file.size(copy_path), size) && identical(.dw_deposit_sha(copy_path), sha)) return("match")
+	if (.dw_same_record(copy_path, path)) "match" else "differs"
 }
 
 #' Copy a file, verify the copy's SHA-256, then move it into place
@@ -256,9 +259,9 @@ dw_check_deposit <- function(paths, local_root, rel_dir,
 		sha <- .dw_deposit_sha(paths_n[i])
 		report$sha256[i] <- sha
 		report$teams[i] <- .dw_deposit_compare(
-			if (is.na(dirs$teams)) NA_character_ else file.path(dirs$teams, rel[i]), size, sha)
+			if (is.na(dirs$teams)) NA_character_ else file.path(dirs$teams, rel[i]), paths_n[i], size, sha)
 		report$z[i] <- .dw_deposit_compare(
-			if (is.na(dirs$z)) NA_character_ else file.path(dirs$z, rel[i]), size, sha)
+			if (is.na(dirs$z)) NA_character_ else file.path(dirs$z, rel[i]), paths_n[i], size, sha)
 	}
 	deposited <- report$teams == "match" | report$z == "match"
 	differs <- report$teams == "differs" | report$z == "differs"
@@ -298,7 +301,9 @@ dw_check_deposit <- function(paths, local_root, rel_dir,
 #'
 #' 1. Lists the input files (matching `pattern`) in `local_root` and in the
 #'    deposit folder `<root>/<rel_dir>` on Teams and on Z:.
-#' 2. Stops if Teams and Z: hold different versions of the same file.
+#' 2. Stops if Teams and Z: hold different versions of the same file. A
+#'    provenance record that differs only by the block `z_copy`, the mark of a
+#'    copy that a review added to Z:, is the same.
 #' 3. Files in the deposit but not in `local_root`: with `copy = TRUE`
 #'    (default) copies them into `local_root` at the same relative path,
 #'    preferring Z: as [dw_stage()] does, and verifies each copy's SHA-256;
@@ -407,8 +412,7 @@ dw_fetch_inputs <- function(local_root, rel_dir, pattern = NULL, copy = TRUE,
 	# Teams and Z: must agree wherever both hold a file.
 	for (f in intersect(teams_rel, z_rel)) {
 		tp <- file.path(dirs$teams, f); zp <- file.path(dirs$z, f)
-		if (!identical(file.size(tp), file.size(zp)) ||
-		 !identical(.dw_deposit_sha(tp), .dw_deposit_sha(zp))) {
+		if (.dw_deposit_compare(zp, tp, file.size(tp), .dw_deposit_sha(tp)) != "match") {
 			.dw_stop("FILE_DIFFERS", sprintf(
 				"[cso_toolkit.dw_fetch_inputs] Teams and Z: hold different versions of '%s'.\n Teams: %s\n Z:     %s\n The deposit must have one version of each input before any run uses it.\n Fix: decide which version is correct, replace the other, and rerun.",
 				f, tp, zp), path = tp)
@@ -443,8 +447,8 @@ dw_fetch_inputs <- function(local_root, rel_dir, pattern = NULL, copy = TRUE,
 			size <- file.size(src)
 			in_place[nrow(in_place) + 1, ] <- list(
 				f, src, sha, paste0("read from ", mirror_of(f)),
-				.dw_deposit_compare(if (is.na(dirs$teams)) NA_character_ else file.path(dirs$teams, f), size, sha),
-				.dw_deposit_compare(if (is.na(dirs$z)) NA_character_ else file.path(dirs$z, f), size, sha))
+				.dw_deposit_compare(if (is.na(dirs$teams)) NA_character_ else file.path(dirs$teams, f), src, size, sha),
+				.dw_deposit_compare(if (is.na(dirs$z)) NA_character_ else file.path(dirs$z, f), src, size, sha))
 		}
 	}
 

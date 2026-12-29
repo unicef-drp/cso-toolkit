@@ -49,10 +49,9 @@ program define   dw_stage, rclass
         if `done' continue
         gettoken gc gl : pair
         local gl = strtrim("`gl'")
-        _dw_stage_under `"`pn'"' `"${`gc'}"' `"${`gl'}"'
-        if "`r(rel)'" != "" | r(at_root) == 1 {
-            local sandbox `"`r(to)'"'
-            if `"`r(rel)'"' != "" local sandbox `"`sandbox'/`r(rel)'"'
+        _dw_swap_root `"`pn'"' `"${`gc'}"' `"${`gl'}"'
+        if `"`r(path)'"' != "" & !r(same_root) {
+            local sandbox `"`r(path)'"'
             local done 1
         }
     }
@@ -69,25 +68,9 @@ program define   dw_stage, rclass
     }
 
     * 2. The canonical sources: Teams through the Wrk/Raw roots, Z: from it.
-    local teams ""
-    local done 0
-    foreach pair in "teamsWrkData teamsWrkDataCanonical" "teamsRawData teamsRawDataCanonical" {
-        if `done' continue
-        gettoken gl gc : pair
-        local gc = strtrim("`gc'")
-        _dw_stage_under `"`sandbox'"' `"${`gl'}"' `"${`gc'}"'
-        if "`r(rel)'" != "" | r(at_root) == 1 {
-            local teams `"`r(to)'"'
-            if `"`r(rel)'"' != "" local teams `"`teams'/`r(rel)'"'
-            local done 1
-        }
-    }
-    local z ""
-    local za = lower("$dw_z_available")
-    if `"`teams'"' != "" & inlist("`za'", "1", "true") & "$teamsFolderCanonical" != "" & "$dwZDrive" != "" {
-        _dw_stage_under `"`teams'"' `"$teamsFolderCanonical"' `"$dwZDrive"' force
-        if "`r(rel)'" != "" local z `"`r(to)'/`r(rel)'"'
-    }
+    _dw_places `"`sandbox'"'
+    local teams `"`r(teams)'"'
+    local z `"`r(z)'"'
     * A source that is the target itself is no source (#226).
     foreach s in teams z {
         if `"``s''"' != "" {
@@ -131,7 +114,8 @@ program define   dw_stage, rclass
                 local zsha "`r(sha256)'"
                 quietly _dw_sha256 using `"`teams'"'
                 local tsha "`r(sha256)'"
-                if "`zsha'" != "" & "`tsha'" != "" & "`zsha'" != "`tsha'" {
+                _dw_same_record `"`z'"' `"`teams'"'
+                if "`zsha'" != "" & "`tsha'" != "" & "`zsha'" != "`tsha'" & !r(same) {
                     _dw_warn FILE_DIFFERS, fn(dw_stage) rc(459) path(`"`sandbox'"') ///
                         message(`"CANONICAL INTEGRITY: Z: and Teams disagree for '`base''."') ///
                         d1(`"Z=`=substr("`zsha'", 1, 12)' Teams=`=substr("`tsha'", 1, 12)'"') ///
@@ -264,41 +248,6 @@ program define   dw_stage, rclass
     return local sha256 "`sc_sha'"
     quietly dw_warnings, from(`n_before')
     return add
-end
-
-* Is <path> under <from> (a root the session redirects to <to>)? Returns
-* r(to) (<to>, normalised), r(rel) (the rest of the path) and r(at_root)
-* (the path is <from> itself). Empty when either root is unset, when the two
-* are the same folder (not redirected) unless -force-, or when the path is
-* not under <from>. Slashes and a trailing slash do not matter; letter case
-* does not on Windows.
-cap program drop _dw_stage_under
-program define _dw_stage_under, rclass
-    args path from to force
-    return local to ""
-    return local rel ""
-    return scalar at_root = 0
-    if `"`from'"' == "" | `"`to'"' == "" exit
-    foreach v in path from to {
-        local `v' = subinstr(`"``v''"', "\", "/", .)
-        while length(`"``v''"') > 1 & substr(`"``v''"', -1, 1) == "/" {
-            local `v' = substr(`"``v''"', 1, length(`"``v''"') - 1)
-        }
-    }
-    local win = c(os) == "Windows"
-    local pc = cond(`win', lower(`"`path'"'), `"`path'"')
-    local fc = cond(`win', lower(`"`from'"'), `"`from'"')
-    local tc = cond(`win', lower(`"`to'"'), `"`to'"')
-    if `"`fc'"' == `"`tc'"' & "`force'" == "" exit
-    if `"`pc'"' == `"`fc'"' {
-        return local to `"`to'"'
-        return scalar at_root = 1
-        exit
-    }
-    if substr(`"`pc'"', 1, length(`"`fc'"') + 1) == `"`fc'/"' {
-        return local to `"`to'"'
-        return local rel = substr(`"`path'"', length(`"`from'"') + 2, .)
-    }
 end
 
 * Two paths name the same file (slashes; case on Windows).

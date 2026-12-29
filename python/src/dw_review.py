@@ -74,9 +74,8 @@ def _target(path: Any) -> Optional[Dict[str, str]]:
     first folder under the root, or ``"_root"``) and ``key`` (the path under
     that folder).
     """
-    from .dw_io import _normalize
+    from .dw_io import _normalize, _rel_under
 
-    pn = _normalize(path)
     roots = (("wrk", _state._get("teamsWrkData"), _state._get("teamsWrkDataCanonical")),
              ("raw", _state._get("teamsRawData"), _state._get("teamsRawDataCanonical")))
     for root, local, canon in roots:
@@ -84,9 +83,9 @@ def _target(path: Any) -> Optional[Dict[str, str]]:
             continue
         ln = _normalize(local).rstrip("/")
         cn = _normalize(canon).rstrip("/")
-        if ln == cn or not pn.startswith(ln + "/"):
+        rel = _rel_under(path, local)
+        if _rel_under(local, canon) == "" or not rel:
             continue
-        rel = pn[len(ln):].lstrip("/")
         parts = rel.split("/")
         one = len(parts) == 1
         return {"ref": f"{cn}/{rel}", "root": root, "canon_root": cn,

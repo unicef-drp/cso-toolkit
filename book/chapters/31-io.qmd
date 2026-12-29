@@ -369,6 +369,10 @@ On failure it stops with the duplicate count and up to five offending rows (in S
 
 `dw_verify_z(path, compare = "size")` returns a status rather than stopping, so the caller decides what a mismatch means: `match_size`, `size_mismatch`, `match_sha256`, `sha256_mismatch`, `z_missing` or `no_z_mirror`, or `verify_unavailable` when a hash cannot be made: in Stata when the hasher returns nothing, in R when the `digest` package is not installed (Python raises an error instead). It is the building block behind `dw_use`'s automatic check.
 
+The file's place on Z: is the same path below `dwZDrive` as the file has below `teamsFolderCanonical`. Every function that moves a path from one root to another (the sandbox, the deposit, Z:) uses this rule. Whole folder names must match: a file in `060.DW-MASTER-old` is not in `060.DW-MASTER`, and has no place on Z:. On Windows letter case does not matter.
+
+Two provenance records (`.provenance.json`) match when they differ only by the block `z_copy`, which marks a copy that a review added to Z:. `dw_check_deposit`, `dw_fetch_inputs` and `dw_stage` compare records in the same way.
+
 ### `dw_root` and `dw_resolve_path`: building paths
 
 {{< include ../_generated/badges/dw_root.md >}}

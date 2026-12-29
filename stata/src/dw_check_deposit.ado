@@ -86,7 +86,7 @@ program define   dw_check_deposit, rclass
             local dir = cond("`side'" == "teams", `"`tdir'"', `"`zdir'"')
             if `"`dir'"' == "" local st_`side' "no access"
             else {
-                _dw_deposit_compare `"`dir'/`rel`i''"' `size' `sha'
+                _dw_deposit_compare `"`dir'/`rel`i''"' `"`path`i''"' `size' `sha'
                 local st_`side' "`r(status)'"
             }
         }

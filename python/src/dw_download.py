@@ -56,7 +56,7 @@ from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, reviewer_no_overwrite
 from .dw_api import _KEPT_DIR, _keep_copy, _keep_folder
 from .dw_io import (_dw_path_is_under_z, _dw_remote_mirrors, _is_allowlisted_url, _normalize,
-                    _sha256_file, _written_with, dw_is_canonical, dw_toolkit_version)
+                    _rel_under, _sha256_file, _written_with, dw_is_canonical, dw_toolkit_version)
 from .dw_project import _current_user, _git_info, _now_iso
 from .dw_warnings import _stop, _warn
 
@@ -487,6 +487,7 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
 
         # Fields that this function does not set, such as a note, are kept.
         prov = dict(next((r for r in records.values() if r), {}))
+        prov.pop("z_copy", None)   # the mark of a copy that a review put on Z: this is the producer's file
         # Who saved these bytes, and when. Not known for a file placed by hand.
         # What saved them: a record from before v0.21.0 does not say (#600).
         written_with = None
@@ -616,15 +617,13 @@ def _records_mirrors(records_dir: str) -> Dict[str, str]:
     root = _state._get("rootFolder")
     if _state._get("dw_records_mirror") is False or not isinstance(root, (str, os.PathLike)) or not str(root):
         return {}
-    rn = _normalize(root).rstrip("/")
-    dn = _normalize(records_dir)
-    if not dn.startswith(rn + "/"):
+    rel = _rel_under(records_dir, root)
+    if not rel:
         return {}
-    rel = dn[len(rn) + 1:]
     roots = {"teams": _state._get("teamsFolderCanonical"),
              "z": _state._get("dwZDrive") if _state._get("dw_z_available") is True else None}
     return {k: f"{os.fspath(r).rstrip('/')}/{rel}" for k, r in roots.items()
-            if isinstance(r, (str, os.PathLike)) and str(r) and _normalize(r).rstrip("/") != rn}
+            if isinstance(r, (str, os.PathLike)) and str(r) and _rel_under(r, root) != ""}
 
 
 def _mirror(records_dir: str, folder: str, v: bool) -> None:
