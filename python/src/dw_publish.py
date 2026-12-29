@@ -24,7 +24,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from . import _state
 from .dw_api import _read_record
-from .dw_io import (_TOOLKIT_VERSION, _dw_remote_mirrors, _normalize, _rel_under, _same_record, _swap_root, _written_with,
+from .dw_io import (_TOOLKIT_VERSION, _dw_remote_mirrors, _normalize, _rel_under, _same_record, _swap_root, _two_places, _written_with,
                     dw_is_canonical)
 from .dw_project import _current_user, _iso, _now_iso, _parse_iso, _sha256_file, _str1
 from .dw_review import _dir, _read
@@ -157,7 +157,7 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
             f"[cso_toolkit.dw_publish] Empty required argument(s): {', '.join(empty)}\n"
             "  Fix: pass non-empty single-string values for path, indicator, vintage, and sector.")
     # For a publisher, a file with a place in the deposit is looked for there, by the check.
-    at = _places(path)
+    at = _two_places(path)
     if not os.path.isfile(path) and not (publisher and at["teams"] is not None):
         raise _stop("FILE_NOT_FOUND", FileNotFoundError,
             f"[cso_toolkit.dw_publish] Local artifact not found at path: {path}\n"
@@ -237,45 +237,6 @@ _ORDER = ("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING
 _FORMAT = "dw_publish.record/1"
 
 
-def _places(path: str) -> Dict[str, Any]:
-    """A file's place in the deposit and on Z:, and its folder in the records.
-
-    ``teams`` and ``z`` (paths, or ``None``), ``folder`` (the first folder
-    under the working or the raw data, or ``"_root"``), ``key`` (the path
-    under it), ``wrk`` (whether it is of the working data), ``deposit``
-    (whether the deposit's folder is on this machine) and ``z_state``
-    (``"none"`` when the session names no Z:, ``"unreachable"`` or
-    ``"here"``).
-    """
-    def root(name: str) -> Optional[str]:
-        x = _state._get(name)
-        return str(x) if x not in (None, "") else None
-
-    z_root, teams_root = root("dwZDrive"), root("teamsFolderCanonical")
-    teams = _swap_root(path, z_root, teams_root) if z_root and teams_root else None
-    if teams is None:
-        teams = _normalize(path) if dw_is_canonical(path) else _dw_remote_mirrors(path)["teams"]
-        teams = None if teams is None else str(teams)
-    z = _swap_root(teams, teams_root, z_root) if teams and z_root and teams_root else None
-    named = z_root is not None or _state._get("dw_z_available") is not None
-    at: Dict[str, Any] = {
-        "teams": teams, "z": z, "folder": "_root", "key": os.path.basename(path), "wrk": False, "deposit": False,
-        "z_state": ("none" if not named else
-                    "here" if z_root and _state._get("dw_z_available") is True and os.path.isdir(z_root) else "unreachable")}
-    if teams is None:
-        return at
-    for name in ("teamsWrkDataCanonical", "teamsRawDataCanonical", "teamsFolderCanonical"):
-        canon = root(name)
-        rel = _rel_under(teams, canon) if canon else None
-        if not canon or not rel:
-            continue
-        first, _, rest = rel.partition("/")
-        at["folder"], at["key"] = (first, rest) if rest else ("_root", rel)
-        at["wrk"], at["deposit"] = name == "teamsWrkDataCanonical", os.path.isdir(canon)
-        break
-    return at
-
-
 def _hash(path: str) -> Optional[str]:
     try:
         return _sha256_file(path).lower()
@@ -287,7 +248,7 @@ def _look(path: str) -> Dict[str, Any]:
     """Look at the two places of a file: the fields of the publication
     record, and ``problems``, each with ``code``, ``text`` and ``who`` (who
     can settle it)."""
-    at = _places(path)
+    at = _two_places(path)
     problems: List[Dict[str, str]] = []
 
     def add(code: str, text: str, who: str) -> None:

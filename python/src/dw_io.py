@@ -167,6 +167,82 @@ def _same_record(a: Union[str, Path], b: Union[str, Path]) -> bool:
     return ra == rb
 
 
+def _two_places(path: str) -> Dict[str, Any]:
+    """A file's place in the deposit and on Z:, and its folder in the records.
+
+    ``teams`` and ``z`` (paths, or ``None``), ``folder`` (the first folder
+    under the working or the raw data, or ``"_root"``), ``key`` (the path
+    under it), ``wrk`` (whether it is of the working data), ``deposit``
+    (whether the deposit's folder is on this machine) and ``z_state``
+    (``"none"`` when the session names no Z:, ``"unreachable"`` or
+    ``"here"``).
+    """
+    def root(name: str) -> Optional[str]:
+        x = _state._get(name)
+        return str(x) if x not in (None, "") else None
+
+    z_root, teams_root = root("dwZDrive"), root("teamsFolderCanonical")
+    teams = _swap_root(path, z_root, teams_root) if z_root and teams_root else None
+    if teams is None:
+        teams = _normalize(path) if dw_is_canonical(path) else _dw_remote_mirrors(path)["teams"]
+        teams = None if teams is None else str(teams)
+    z = _swap_root(teams, teams_root, z_root) if teams and z_root and teams_root else None
+    named = z_root is not None or _state._get("dw_z_available") is not None
+    at: Dict[str, Any] = {
+        "teams": teams, "z": z, "folder": "_root", "key": os.path.basename(path), "wrk": False, "deposit": False,
+        "z_state": ("none" if not named else
+                    "here" if z_root and _state._get("dw_z_available") is True and os.path.isdir(z_root) else "unreachable")}
+    if teams is None:
+        return at
+    for name in ("teamsWrkDataCanonical", "teamsRawDataCanonical", "teamsFolderCanonical"):
+        canon = root(name)
+        rel = _rel_under(teams, canon) if canon else None
+        if not canon or not rel:
+            continue
+        first, _, rest = rel.partition("/")
+        at["folder"], at["key"] = (first, rest) if rest else ("_root", rel)
+        at["wrk"], at["deposit"] = name == "teamsWrkDataCanonical", os.path.isdir(canon)
+        break
+    return at
+
+
+def _json_add(txt: str, name: str, value: Mapping[str, Any]) -> Optional[str]:
+    """Add a member to a JSON object's text, and leave every other byte as it
+    was.  ``None`` when ``txt`` is not an object, has the member already, or
+    would not read the same afterwards."""
+    try:
+        parsed = json.loads(txt)
+    except ValueError:
+        return None
+    if not isinstance(parsed, dict) or name in parsed:
+        return None
+    pos = txt.rfind("}")
+    nl = "\r\n" if "\r\n" in txt else "\n"
+    members = f",{nl}".join(f'    "{k}": {json.dumps(v, ensure_ascii=False)}' for k, v in value.items())
+    before = txt[:pos].rstrip()
+    out = (before + (nl if before.endswith("{") else "," + nl) + f'  "{name}": {{{nl}{members}{nl}  }}{nl}' + txt[pos:])
+    try:
+        chk = json.loads(out)
+    except ValueError:
+        return None
+    return out if {k: chk.get(k) for k in parsed} == parsed else None
+
+
+def _fill_z(fn: str, value: Optional[str] = None) -> str:
+    """What a reviewer's run does with a file that Z: lacks: the argument
+    ``fill_z``, else the session's ``dw_fill_z``, else ``"reproduced"``.
+    Another word than ``reproduced``, ``all`` or ``none`` stops."""
+    x = _state._get("dw_fill_z") if value is None else value
+    if x is None:
+        return "reproduced"
+    if x in ("reproduced", "all", "none"):
+        return str(x)
+    raise ValueError(
+        f'[cso_toolkit.{fn}] Unknown {"dw_fill_z" if value is None else "fill_z"} "{x}".\n'
+        "  Why: it says which files a reviewer's run may add to Z:, so another word is not guessed at.\n"
+        "  Fix: use reproduced (the default), all or none.")
+
+
 def _dw_root_for(kind: str) -> Optional[str]:
     """Return the profile-defined root for a kind (``"wrk"`` | ``"raw"`` | ``"meta"``)."""
     if kind == "wrk":
@@ -1074,6 +1150,7 @@ def dw_save(
     allow_canonical_write: bool = False,
     takeover: bool = False,
     review: bool = True,
+    fill_z: Optional[str] = None,
     **kwargs: Any,
 ) -> str:
     """Save an object to disk, dispatching on the file extension.
@@ -1188,6 +1265,12 @@ def dw_save(
         the names of the producer and the reviewer.  The check never
         stops a save.  ``False`` leaves it out.  See
         :mod:`cso_toolkit.dw_review`.
+    fill_z
+        Reviewer mode only: which files the check may add to Z: when they
+        are not there.  ``"reproduced"`` adds the deposit's copy of a file
+        that this run gives again, ``"all"`` also files that a run only
+        read, and ``"none"`` adds nothing.  ``None`` (the default) takes the
+        session's ``dw_fill_z``, and ``"reproduced"`` when that is not set.
     **kwargs
         Format-specific arguments passed through to the underlying writer.
 
@@ -1240,6 +1323,7 @@ def dw_save(
     """
     from ._deprecation import not_publisher
     not_publisher("dw_save", "saves no data")
+    fill_z = _fill_z("dw_save", fill_z)
     if path is None:
         path = dw_resolve_path(name=name, sector=sector, kind=kind, vintage=vintage)
     path = str(path)
@@ -1439,7 +1523,7 @@ def dw_save(
     if is_reviewer and not is_canon and review:
         from . import dw_review
 
-        dw_review._after_save(path, x, isid, sha=psha)
+        dw_review._after_save(path, x, isid, sha=psha, fill_z=fill_z)
 
     # --- v0.4.0 redundant mirror fan-out ---
     # Only producer-mode writes (and DBM-bootstrap canonical writes) fan

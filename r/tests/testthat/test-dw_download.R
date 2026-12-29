@@ -69,7 +69,7 @@ test_that("a new file is saved with its provenance", {
 	s <- local_download_session("producer")
 	local_fetch(fake("a,1"))
 	r <- dw_download_raw(URL, REL, vintage = "2024")
-	expect_identical(names(r), c("file", "status", "bytes", "sha256", "last_modified", "same_as_deposit"))
+	expect_identical(names(r), c("file", "status", "bytes", "sha256", "last_modified", "same_as_deposit", "z", "z_filled_by"))
 	expect_identical(r$status, "new")
 	expect_identical(r$sha256, sha(file.path(s$raw, REL)))
 	expect_identical(r$last_modified, "Fri, 13 Dec 2024 19:11:17 GMT")
@@ -366,11 +366,13 @@ test_that("reviewer mode downloads into the sandbox, and says whether the file i
 	expect_true(is.na(dw_download_raw(URL, REL)$same_as_deposit))   # the deposit does not have it
 	dir.create(dirname(file.path(s$canonical, REL)), recursive = TRUE)
 	fake("a,1")("", file.path(s$canonical, REL))
-	expect_true(dw_download_raw(URL, REL)$same_as_deposit)
+	expect_true(dw_download_raw(URL, REL, fill_z = "none")$same_as_deposit)
+	expect_identical(dw_download_raw(URL, REL, fill_z = "none")$z, "missing")
 	fake("a,2")("", file.path(s$canonical, REL))
 	was <- sha(file.path(s$canonical, REL))
 	expect_false(dw_download_raw(URL, REL)$same_as_deposit)
-	# nothing of the reviewer's reaches the deposit or Z:
+	# nothing of the reviewer's reaches the deposit or Z: (test-dw_review_z.R
+	# has the copy of the deposit's file that a review adds)
 	expect_identical(sha(file.path(s$canonical, REL)), was)
 	expect_false(file.exists(side_of(s$canonical)))
 	expect_length(list.files(s$z, recursive = TRUE), 0L)
@@ -505,7 +507,7 @@ test_that("a download leaves a manifest with every file of the list", {
 	expect_identical(vapply(m$files, function(x) x$key, ""), FILES$key)
 	expect_identical(vapply(m$files, function(x) x$file, ""), FILES$rel_path)
 	expect_identical(vapply(m$files, function(x) x$sha256, ""), r$sha256)
-	expect_identical(names(m$files[[1]]), c("key", "file", "url", "status", "bytes", "sha256", "last_modified", "same_as_deposit"))
+	expect_identical(names(m$files[[1]]), c("key", "file", "url", "status", "bytes", "sha256", "last_modified", "same_as_deposit", "z", "z_filled_by"))
 	# No path of this computer is in the manifest
 	expect_false(any(grepl(s$top, readLines(attr(r, "record")), fixed = TRUE)))
 })

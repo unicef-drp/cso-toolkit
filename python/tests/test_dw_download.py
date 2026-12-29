@@ -108,7 +108,8 @@ def one(frame: pd.DataFrame) -> dict:
 def test_a_new_file_is_saved_with_its_provenance(session):
     s = session("producer", fetch=fake("a,1"))
     r = m.dw_download_raw(URL, REL, vintage="2024")
-    assert list(r.columns) == ["file", "status", "bytes", "sha256", "last_modified", "same_as_deposit"]
+    assert list(r.columns) == ["file", "status", "bytes", "sha256", "last_modified", "same_as_deposit",
+                               "z", "z_filled_by"]
     row = one(r)
     assert row["status"] == "new"
     assert row["sha256"] == sha(s.raw / REL)
@@ -401,11 +402,13 @@ def test_reviewer_mode_downloads_into_the_sandbox_and_says_whether_the_file_is_t
     assert one(m.dw_download_raw(URL, REL))["same_as_deposit"] is None   # the deposit does not have it
     (s.canonical / REL).parent.mkdir(parents=True)
     (s.canonical / REL).write_bytes(gz_bytes("a,1"))
-    assert one(m.dw_download_raw(URL, REL))["same_as_deposit"] is True
+    r = one(m.dw_download_raw(URL, REL, fill_z="none"))
+    assert (r["same_as_deposit"], r["z"]) == (True, "missing")
     (s.canonical / REL).write_bytes(gz_bytes("a,2"))
     was = sha(s.canonical / REL)
     assert one(m.dw_download_raw(URL, REL))["same_as_deposit"] is False
-    # nothing of the reviewer's reaches the deposit or Z:
+    # nothing of the reviewer's reaches the deposit or Z: (test_dw_review_z.py
+    # has the copy of the deposit's file that a review adds)
     assert sha(s.canonical / REL) == was
     assert not side_of(s.canonical).exists()
     assert files_under(s.z) == []
@@ -558,7 +561,7 @@ def test_a_download_leaves_a_manifest_with_every_file_of_the_list(session):
     assert [x["file"] for x in man["files"]] == FILES["rel_path"].tolist()
     assert [x["sha256"] for x in man["files"]] == r["sha256"].tolist()
     assert list(man["files"][0]) == ["key", "file", "url", "status", "bytes", "sha256", "last_modified",
-                                     "same_as_deposit"]
+                                     "same_as_deposit", "z", "z_filled_by"]
     # No path of this computer is in the manifest
     text = Path(record).read_text(encoding="utf-8")
     assert str(s.top) not in text and str(s.top).replace("\\", "/") not in text

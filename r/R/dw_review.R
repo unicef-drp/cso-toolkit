@@ -217,6 +217,156 @@
 			"the deposit has no provenance record of it and the file is too large to hash (options(dw.review_hash_max = Inf) hashes it)")))
 }
 
+# ---------------------------------------------------------------------------
+# The copy on Z:
+# ---------------------------------------------------------------------------
+# Z: is the mirror of the deposit. When a reviewer's run gives a deposited
+# file again (`same` or `same rows`), the check also looks at the file's place
+# on Z: (the same path below the other root, .dw_two_places()):
+#
+#   same            Z: has the same file and the same record;
+#   filled          the same, and a review put it there: the record on Z: has
+#                   the block `z_copy`, which says who, when and why;
+#   differs         Z: has another file or another record. Nothing is replaced:
+#                   the producer settles it;
+#   missing         the file is not on Z:, and was not added (`fill_z` is
+#                   "none", or the copy failed);
+#   no record       the same file without its record, which was not added;
+#   not checked     Z: is not connected, a file could not be read, or the file
+#                   was not reproduced;
+#   no Z:           the profile names no Z:, or the file has no place there.
+#
+# What is added is the deposit's file and record, never the reviewer's own.
+# The mark `z_copy` is added to the record's text on Z: only; the producer's
+# fields keep their bytes. Nothing on Z: is ever replaced, and nothing is
+# written to the deposit. The verdict of the review does not depend on Z:.
+
+.dw_z_statuses <- c("same", "filled", "differs", "missing", "no record", "not checked", "no Z:")
+
+#' Copy a file to a place that has none, and check the copy
+#'
+#' Under another name first. Stops when the copy is not the file, or when a
+#' file appeared at the place meanwhile.
+#' @keywords internal
+#' @noRd
+.dw_z_put <- function(from, to, sha) {
+	dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
+	tmp <- paste0(to, ".", Sys.getpid(), ".tmp")
+	on.exit(unlink(tmp), add = TRUE)
+	ok <- tryCatch(file.copy(from, tmp, overwrite = TRUE, copy.date = TRUE), warning = function(w) FALSE, error = function(e) FALSE)
+	if (!isTRUE(ok)) stop("the copy could not be written", call. = FALSE)
+	if (!identical(tolower(.dw_sha256_file(tmp)), sha)) stop("the copy is not the same as the file", call. = FALSE)
+	if (file.exists(to)) stop("another file appeared there meanwhile", call. = FALSE)
+	if (!isTRUE(tryCatch(file.rename(tmp, to), warning = function(w) FALSE, error = function(e) FALSE))) {
+		stop("the copy could not be given its name", call. = FALSE)
+	}
+	invisible(to)
+}
+
+#' The mark of a copy that a review adds to Z:
+#' @keywords internal
+#' @noRd
+.dw_z_mark <- function(fn, file, sha, reason, review, reviewed_sha) {
+	commit <- .dw_str1(.try_get("repoCommit"))
+	project <- .dw_str1(.try_get("projectFolder"))
+	if (is.na(commit)) commit <- .dw_git_info(file.path(if (is.na(project)) getwd() else project, ".git"))$commit
+	run <- Sys.getenv("CSO_RUN_DIR", unset = "")
+	list(what = "copied to Z: by a reviewer", reason = reason, copied_by = .dw_current_user(), copied_at = .dw_now_iso(),
+	     dw_mode = .dw_str1(.try_get("dw_mode")), agent = identical(Sys.getenv("CLAUDE_CODE_CHILD_SESSION"), "1"),
+	     copied_from = "Teams folder", file = file, sha256 = sha, review = review, reviewed_sha256 = reviewed_sha,
+	     code_commit = commit, run = if (nzchar(run)) basename(run) else NA_character_, method = fn,
+	     written_with = .dw_written_with())
+}
+
+#' Look at a reproduced file's place on Z:, and add the file if it is not there
+#'
+#' @param fn The function that checked the file, for the messages and the mark.
+#' @param path The file just written, in the sandbox.
+#' @param review `"same"` or `"same rows"`: what the check found.
+#' @param reviewed_sha The SHA-256 of the reviewer's own file.
+#' @param fill `.dw_fill_z()`.
+#' @return List: `status` (one of `.dw_z_statuses`) and `filled_by`, who put
+#'   the copy there, or `NA`. Never stops.
+#' @keywords internal
+#' @noRd
+.dw_z_check <- function(fn, path, review, reviewed_sha, fill) {
+	out <- function(status, by = NA_character_) list(status = status, filled_by = by)
+	at <- .dw_two_places(path)
+	if (identical(at$z_state, "none") || is.na(at$teams)) return(out("no Z:"))
+	if (!identical(at$z_state, "here")) return(out("not checked"))
+	if (is.na(at$z)) return(out("no Z:"))
+	side <- function(p) paste0(p, ".provenance.json")
+	hash <- function(p) tryCatch(tolower(.dw_sha256_file(p)), error = function(e) NA_character_)
+	text <- function(p) tryCatch(enc2utf8(`Encoding<-`(rawToChar(readBin(p, "raw", n = file.size(p))), "UTF-8")), error = function(e) NA_character_)
+	read <- function(p) { t <- text(p); if (is.na(t)) NULL else tryCatch(jsonlite::fromJSON(t, simplifyVector = FALSE), error = function(e) NULL) }
+	name <- if (identical(at$folder, "_root")) at$key else paste(at$folder, at$key, sep = "/")
+	differs <- function(what) {
+		.dw_warn("REVIEW_Z_DIFFERS", fn, path = at$z, message = sprintf("%s: %s.", name, what),
+			why = "Z: is the mirror of the deposit, and a review replaces nothing there.",
+			fix = "ask the producer which one is right; saving the file again with overwrite writes both places.")
+		out("differs")
+	}
+	if (!file.exists(at$teams)) return(out("not checked"))
+	big <- file.size(at$teams) > getOption("dw.review_hash_max", 2^30)
+	has <- file.exists(at$z); has_side <- file.exists(side(at$z)); dep_side <- file.exists(side(at$teams))
+	sha <- NA_character_
+	if (has) {
+		if (!identical(file.size(at$teams), file.size(at$z))) return(differs("Z: has a different file"))
+		if (big) return(out("not checked"))
+		sha <- hash(at$teams); other <- hash(at$z)
+		if (is.na(sha) || is.na(other)) return(out("not checked"))
+		if (!identical(sha, other)) return(differs("Z: has a different file"))
+		if (has_side) {
+			z_rec <- read(side(at$z))
+			by <- .dw_str1(z_rec$z_copy$copied_by)
+			ok <- if (dep_side) identical(text(side(at$teams)), text(side(at$z))) || .dw_same_record(side(at$teams), side(at$z))
+			      else identical(names(z_rec), "z_copy")
+			if (!ok) return(differs("Z: has the file with a different record"))
+			return(if (is.list(z_rec$z_copy)) out("filled", by) else out("same"))
+		}
+		if (!dep_side) return(out("same"))
+	} else if (has_side) {
+		return(differs("Z: has a record of the file but not the file"))
+	}
+	lacks <- function() if (file.exists(at$z)) "no record" else "missing"
+	if (identical(fill, "none")) return(out(lacks()))
+
+	why <- tryCatch({
+		if (big) stop("the file is too large to check the copy (options(dw.review_hash_max = Inf) allows it)", call. = FALSE)
+		if (is.na(sha)) sha <- hash(at$teams)
+		if (is.na(sha)) stop("the deposit's file could not be read", call. = FALSE)
+		rec <- if (dep_side) text(side(at$teams)) else "{\n}\n"
+		said <- if (dep_side) .dw_str1(read(side(at$teams))$sha256) else NA_character_
+		# The review may have trusted the record: the copy is of the file itself.
+		if ((!is.na(said) && !identical(tolower(said), sha)) || (identical(review, "same") && !identical(tolower(reviewed_sha), sha))) {
+			stop("the deposit's file is not the one its record describes", call. = FALSE)
+		}
+		rel <- .dw_rel_under(at$teams, .dw_str1(.try_get("teamsFolderCanonical")))
+		mark <- .dw_z_mark(fn, rel, sha, if (has) "record not found on Z:" else "not found on Z:", review, reviewed_sha)
+		new <- if (is.na(rec)) NULL else .dw_json_add(rec, "z_copy", mark)
+		if (is.null(new)) stop("the deposit's record of the file could not be read", call. = FALSE)
+		tmp <- tempfile("dw_z_", fileext = ".json")
+		on.exit(unlink(tmp), add = TRUE)
+		writeBin(charToRaw(enc2utf8(new)), tmp)
+		if (!has) .dw_z_put(at$teams, at$z, sha)
+		.dw_z_put(tmp, side(at$z), hash(tmp))
+		NULL
+	}, error = function(e) conditionMessage(e))
+	if (is.null(why)) {
+		.dw_warn("REVIEW_Z_FILLED", fn, path = at$z,
+			message = sprintf("%s was not on Z:, so this review added the deposit's %s.", if (has) paste("The record of", name) else name,
+			                  if (has) "record" else "copy and its record"),
+			why = "the run reproduces the file, and a file is published only when the deposit and Z: both have it.",
+			fix = "nothing; the record on Z: says who added it. Set dw_fill_z to none for a run that must add nothing.")
+		return(out("filled", .dw_current_user()))
+	}
+	.dw_warn("REVIEW_Z_NOT_FILLED", fn, path = at$z,
+		message = sprintf("%s is not complete on Z:, and could not be added: %s.", name, why),
+		why = "the run reproduces the file, but a file is published only when the deposit and Z: both have it and its record.",
+		fix = "check that Z: can be written to and call again, or ask the producer to save the file again.")
+	out(lacks())
+}
+
 #' The project's folder for records: the profile's `dw_records_dir`
 #'
 #' `NULL` when the profile does not set it. A value that is not one folder
@@ -304,8 +454,8 @@
 #' quotes, LF line ends.
 #' @param folder The folder of the working data the file is about.
 #' @param files Named list of entries, each `status`, `producer`,
-#'   `reviewer`, `deposited`, `reviewed`, when compared `rows`, and, when
-#'   the columns differ, `columns`.
+#'   `reviewer`, `deposited`, `reviewed`, when compared `rows`, when the
+#'   columns differ `columns`, and `z` (`status`, `filled_by`).
 #' @param not_rerun Character. Deposited files with a provenance record, in
 #'   a part the review covers, that have no entry.
 #' @param covers Character. The parts of the folder the entries are in
@@ -335,7 +485,8 @@
 			if (!is.null(f$rows)) sprintf("    rows: {added: %s, removed: %s, changed: %s}",
 			                              .dw_review_n(f$rows$added), .dw_review_n(f$rows$removed), .dw_review_n(f$rows$changed)),
 			if (!is.null(f$columns)) sprintf("    columns: {added: %s, removed: %s}",
-			                                 .dw_review_n(f$columns$added), .dw_review_n(f$columns$removed)))
+			                                 .dw_review_n(f$columns$added), .dw_review_n(f$columns$removed)),
+			if (!is.null(f$z)) sprintf("    z: {status: %s, filled_by: %s}", .dw_review_q(f$z$status), .dw_review_q(f$z$filled_by)))
 	}
 	c(out, .dw_review_list("not_rerun", not_rerun))
 }
@@ -358,10 +509,13 @@
 		columns <- if (is.list(f$columns)) list(added = .dw_review_int(f$columns$added),
 		                                        removed = .dw_review_int(f$columns$removed)) else NULL
 		if (!is.null(columns) && anyNA(unlist(columns))) columns <- NULL
+		z <- if (is.list(f$z) && .dw_review_str(f$z$status) %in% .dw_z_statuses) {
+			list(status = f$z$status, filled_by = .dw_review_str(f$z$filled_by))
+		}
 		list(status = f$status, producer = .dw_review_str(f$producer), reviewer = .dw_review_str(f$reviewer),
 		     deposited = list(sha256 = .dw_review_str(f$deposited$sha256), rows = .dw_review_int(f$deposited$rows)),
 		     reviewed = list(sha256 = .dw_review_str(f$reviewed$sha256), rows = .dw_review_int(f$reviewed$rows)),
-		     rows = rows, columns = columns)
+		     rows = rows, columns = columns, z = z)
 	})
 	files[!vapply(files, is.null, logical(1))]
 }
@@ -396,7 +550,7 @@
 	files[gone] <- NULL
 	for (k in gone) .dw_msg("dw_save", sprintf("review: %s is no longer in the sandbox, so its entry in the review file is dropped",
 	                                           if (identical(rec$folder, "_root")) k else paste(rec$folder, k, sep = "/")), v = v)
-	files[[rec$key]] <- rec[c("status", "producer", "reviewer", "deposited", "reviewed", "rows", "columns")]
+	files[[rec$key]] <- rec[c("status", "producer", "reviewer", "deposited", "reviewed", "rows", "columns", "z")]
 	deposited <- character(0)
 	if (dir.exists(rec$canon_folder)) {
 		# Under its own folder; for a file at the root, the root's own files only.
@@ -424,7 +578,7 @@
 #' fails is a warning, not a save undone.
 #' @keywords internal
 #' @noRd
-.dw_review_after_save <- function(path, x, isid, v, d, sha = NULL) {
+.dw_review_after_save <- function(path, x, isid, v, d, sha = NULL, fill_z = "none") {
 	tryCatch({
 		rec <- .dw_review_check(path, rows = if (is.data.frame(x)) nrow(x) else NA_real_, isid = isid, d = d, sha = sha)
 		if (!is.null(rec)) {
@@ -433,6 +587,8 @@
 			if (rec$status %in% c("same", "same rows", "not deposited")) .dw_msg("dw_save", line, v = v)
 			else if (exists(".dw_log_lines", mode = "function")) .dw_log_lines("dw_save", line)
 			else .dw_msg("dw_save", line, v = TRUE)
+			rec$z <- if (rec$status %in% c("same", "same rows")) .dw_z_check("dw_save", path, rec$status, rec$reviewed$sha256, fill_z)
+			         else list(status = "not checked", filled_by = NA_character_)
 			dir <- .dw_records_dir()
 			if (!is.null(dir)) .dw_review_write(dir, rec, v = v)
 		}

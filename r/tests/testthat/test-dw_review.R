@@ -82,6 +82,7 @@ test_that("the same file as the deposit: same, with the producer and the reviewe
 		"    reviewer: \"bob\"",
 		sprintf("    deposited: {sha256: \"%s\", rows: 3}", sh),
 		sprintf("    reviewed: {sha256: \"%s\", rows: 3}", sh),
+		"    z: {status: \"no Z:\", filled_by: null}",
 		"not_rerun: []"))
 	# LF line ends, whatever the system
 	bytes <- readBin(file.path(p$review, "gn", "review.yml"), "raw", n = 1e5)

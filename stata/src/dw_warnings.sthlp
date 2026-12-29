@@ -261,6 +261,20 @@ warning.{p_end}
 cannot be used, so no review file was written. A warning.{p_end}
 
 {phang}
+{cmd:REVIEW_Z_DIFFERS} {hline 2} A reviewer's run reproduces a file, but Z:
+has a different file or record at its place. Nothing on Z: is replaced. A
+warning.{p_end}
+
+{phang}
+{cmd:REVIEW_Z_FILLED} {hline 2} A reviewer's run reproduces a file that was not
+on Z:, or had no record there, so the deposit's copy was added. A
+warning.{p_end}
+
+{phang}
+{cmd:REVIEW_Z_NOT_FILLED} {hline 2} A reviewer's run reproduces a file that is
+not complete on Z:, and the copy could not be added. A warning.{p_end}
+
+{phang}
 {cmd:RUN_OUTPUT_EMPTY} {hline 2} {cmd:dw_run}, asked to load outputs, found
 none in the plan for a part of the selection, or found no row of a code in a
 deposited file. A warning.{p_end}

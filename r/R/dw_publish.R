@@ -227,7 +227,7 @@ dw_publish <- function(path,
 
 	# Path must exist (and be a file, not a directory). For a publisher, a
 	# file with a place in the deposit is looked for there, by the check.
-	at <- .dw_publish_places(path)
+	at <- .dw_two_places(path)
 	if ((!file.exists(path) || dir.exists(path)) && !(publisher && !is.na(at$teams))) {
 		.dw_stop("FILE_NOT_FOUND", sprintf(
 			"[cso_toolkit.dw_publish] Local artifact not found at path: %s\n  Why: dw_publish() submits an EXISTING file -- it does not write one. Call dw_save() first if the artifact has not been deposited yet.\n  Fix: confirm the path, OR call dw_save(...) first to produce the file.",
@@ -358,40 +358,6 @@ dw_publish <- function(path,
 # The same in Python (dw_publish.py) and Stata (_dw_publish_check.ado);
 # parity cases publish_check and publish_report.
 
-#' A file's place in the deposit and on Z:, and its folder in the records
-#'
-#' @return List: `teams` and `z` (paths, or `NA`), `folder` (the first folder
-#'   under the working or the raw data, or `"_root"`), `key` (the path under
-#'   it), `wrk` (whether it is of the working data), `deposit` (whether the
-#'   deposit's folder is on this machine) and `z_state` (`"none"` when the
-#'   profile names no Z:, `"unreachable"`, or `"here"`).
-#' @keywords internal
-#' @noRd
-.dw_publish_places <- function(path) {
-	root <- function(nm) .dw_str1(.try_get(nm))
-	z_root <- root("dwZDrive"); teams_root <- root("teamsFolderCanonical")
-	teams <- if (is.na(z_root) || is.na(teams_root)) NA_character_ else .dw_swap_root(path, z_root, teams_root)
-	if (is.na(teams)) teams <- if (isTRUE(dw_is_canonical(path))) .dw_path_form(path) else .dw_remote_mirrors(path)$teams
-	z <- if (is.na(teams) || is.na(z_root) || is.na(teams_root)) NA_character_ else .dw_swap_root(teams, teams_root, z_root)
-	named <- !all(is.na(c(z_root, root("zDrive"), root("network_root")))) || is.logical(.try_get("dw_z_available")) &&
-		!is.na(.try_get("dw_z_available"))
-	out <- list(teams = teams, z = z, folder = "_root", key = basename(path), wrk = FALSE, deposit = FALSE,
-	            z_state = if (!named) "none" else if (!is.na(z_root) && isTRUE(.try_get("dw_z_available")) && dir.exists(z_root)) "here"
-	                      else "unreachable")
-	if (is.na(teams)) return(out)
-	for (nm in c("teamsWrkDataCanonical", "teamsRawDataCanonical", "teamsFolderCanonical")) {
-		rel <- if (is.na(root(nm))) NA_character_ else .dw_rel_under(teams, root(nm))
-		if (is.na(rel) || !nzchar(rel)) next
-		parts <- strsplit(rel, "/", fixed = TRUE)[[1]]
-		if (length(parts) > 1L) { out$folder <- parts[1]; out$key <- paste(parts[-1], collapse = "/") }
-		else out$key <- rel
-		out$wrk <- identical(nm, "teamsWrkDataCanonical")
-		out$deposit <- dir.exists(root(nm))
-		break
-	}
-	out
-}
-
 #' Look at the two places of a file
 #'
 #' @return The record of the check: the fields of the publication record, and
@@ -399,7 +365,7 @@ dw_publish <- function(path,
 #' @keywords internal
 #' @noRd
 .dw_publish_check <- function(path) {
-	at <- .dw_publish_places(path)
+	at <- .dw_two_places(path)
 	problems <- list()
 	add <- function(code, text, who) problems[[length(problems) + 1L]] <<- list(code = code, text = text, who = who)
 	file <- if (identical(at$folder, "_root")) at$key else paste(at$folder, at$key, sep = "/")

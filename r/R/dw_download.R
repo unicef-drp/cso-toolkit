@@ -291,6 +291,9 @@
 #' @param vintage Character or `NULL`. The edition, such as `"2024"`.
 #' @param overwrite Logical. Replace a file whose content is different, and
 #'   keep the one it replaces. A reviewer session stops.
+#' @param fill_z Character or `NULL`. Reviewer mode only: whether a file that
+#'   equals the deposit's and is not on Z: is added there, as in [dw_save()].
+#'   `NULL` (the default) takes the session's `dw_fill_z`.
 #' @param replace Renamed `overwrite` in v0.21.0; a call that uses it stops.
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -303,7 +306,10 @@
 #'   (`"new"`, `"same"` or `"replaced"`), `bytes`, `sha256`, `last_modified`
 #'   (the date of the file on the server, `NA` when it gives none) and
 #'   `same_as_deposit` (does the file equal the one at the same place under
-#'   `teamsRawDataCanonical`; `NA` when the deposit does not have it).
+#'   `teamsRawDataCanonical`; `NA` when the deposit does not have it), and
+#'   `z` and `z_filled_by` (in a reviewer session, for a file equal to the
+#'   deposit's: what Z: has at its place, and who put it there if a review
+#'   did; else `NA`).
 #'
 #' @examples
 #' # A source file, here a local one, stands for the publisher's site
@@ -324,7 +330,7 @@
 #'   reference files frozen from a web address.
 #' @family io
 #' @export
-dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, verbose = NULL, debug = NULL, replace) {
+dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, fill_z = NULL, verbose = NULL, debug = NULL, replace) {
 	fn <- "dw_download_raw"
 	.dw_args_renamed(fn, c(replace = "overwrite"), !missing(replace))
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
@@ -348,6 +354,7 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 											fix = "pass overwrite = TRUE only after finding out what changed.")
 	}
 	.dw_not_publisher(fn, "downloads nothing")
+	fill_z <- .dw_fill_z(fn, fill_z)
 	.dw_reviewer_no_overwrite(fn, "a downloaded file", overwrite)
 	rel <- gsub("\\\\", "/", rel_path)
 	if (grepl("^([A-Za-z]:|/|~)", rel) || any(strsplit(rel, "/", fixed = TRUE)[[1]] == "..")) {
@@ -528,9 +535,14 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 					v = v)
 	canonical <- .try_get("teamsRawDataCanonical")
 	deposit <- if (one(canonical)) file.path(canonical, rel) else NA_character_
+	as_deposit <- if (!is.na(deposit) && file.exists(deposit)) identical(tolower(.dw_sha256_file(deposit)), sha) else NA
+	# A reviewer's download that gives the deposit's file again also looks at
+	# the file's place on Z: (dw_review.R).
+	z <- if (reviewer && isTRUE(as_deposit) && exists(".dw_z_check", mode = "function")) .dw_z_check(fn, dest, "same", sha, fill_z)
 	data.frame(file = rel, status = status, bytes = bytes, sha256 = sha,
 						 last_modified = text(said$last_modified),
-						 same_as_deposit = if (!is.na(deposit) && file.exists(deposit)) identical(tolower(.dw_sha256_file(deposit)), sha) else NA,
+						 same_as_deposit = as_deposit,
+						 z = if (is.null(z)) NA_character_ else z$status, z_filled_by = if (is.null(z)) NA_character_ else z$filled_by,
 						 stringsAsFactors = FALSE)
 }
 
@@ -593,8 +605,8 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 #' who downloaded, when, in which mode and from which commit, and has one
 #' entry for every file of the list, also for one that failed: its `key`,
 #' `file`, `url`, `status` (`new`, `same`, `replaced` or `failed`), `bytes`,
-#' `sha256`, `last_modified`, `same_as_deposit`, and the `error` of a file
-#' that failed. It is written before the errors stop the call. A producer's
+#' `sha256`, `last_modified`, `same_as_deposit`, `z`, `z_filled_by`, and the
+#' `error` of a file that failed. It is written before the errors stop the call. A producer's
 #' download copies the folder to the shared stores, where it is added and
 #' never replaced; a reviewer's stays on the reviewer's computer. Without
 #' `dw_records_dir` no manifest is written, and the call says so.
@@ -608,6 +620,9 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 #'   record and to the manifest.
 #' @param overwrite Character. The `key` of each file that may replace a file
 #'   with a different content. None by default; a reviewer session stops.
+#' @param fill_z Character or `NULL`. Reviewer mode only: whether a file that
+#'   equals the deposit's and is not on Z: is added there, as in [dw_save()].
+#'   `NULL` (the default) takes the session's `dw_fill_z`.
 #' @param replace Renamed `overwrite` in v0.21.0; a call that uses it stops.
 #' @param verbose Logical or `NULL`. Show high-level progress and result
 #'   messages. `NULL` (default) inherits `getOption("dw.verbose", TRUE)`;
@@ -642,7 +657,7 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 #'   the runs.
 #' @family io
 #' @export
-dw_download_files <- function(files, sector, vintage = NULL, overwrite = character(0), verbose = NULL, debug = NULL, replace) {
+dw_download_files <- function(files, sector, vintage = NULL, overwrite = character(0), fill_z = NULL, verbose = NULL, debug = NULL, replace) {
 	fn <- "dw_download_files"
 	.dw_args_renamed(fn, c(replace = "overwrite"), !missing(replace))
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
@@ -670,6 +685,7 @@ dw_download_files <- function(files, sector, vintage = NULL, overwrite = charact
 	}
 	overwrite <- as.character(overwrite)
 	.dw_not_publisher(fn, "downloads nothing")
+	fill_z <- .dw_fill_z(fn, fill_z)
 	.dw_reviewer_no_overwrite(fn, "a downloaded file", length(overwrite) > 0L)
 	unknown <- setdiff(overwrite, files$key)
 	if (length(unknown)) {
@@ -706,7 +722,7 @@ dw_download_files <- function(files, sector, vintage = NULL, overwrite = charact
 		entry <- list(key = files$key[i], file = gsub("\\\\", "/", files$rel_path[i]), url = files$url[i])
 		tryCatch({
 			r <- dw_download_raw(files$url[i], files$rel_path[i], vintage = vintage, overwrite = files$key[i] %in% overwrite,
-													 verbose = v, debug = d)
+													 fill_z = fill_z, verbose = v, debug = d)
 			done[[i]] <- cbind(key = files$key[i], r, stringsAsFactors = FALSE)
 			listed[[i]] <- c(entry, as.list(r[1, setdiff(names(r), "file"), drop = FALSE]))
 		}, error = function(e) {
@@ -718,6 +734,7 @@ dw_download_files <- function(files, sector, vintage = NULL, overwrite = charact
 	if (is.null(result)) {
 		result <- data.frame(key = character(0), file = character(0), status = character(0), bytes = numeric(0),
 												 sha256 = character(0), last_modified = character(0), same_as_deposit = logical(0),
+												 z = character(0), z_filled_by = character(0),
 												 stringsAsFactors = FALSE)
 	}
 	rownames(result) <- NULL

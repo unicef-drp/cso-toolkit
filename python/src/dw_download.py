@@ -55,7 +55,7 @@ import pandas as pd
 from . import _state
 from ._deprecation import RENAMED_ARG, args_renamed, not_publisher, reviewer_no_overwrite
 from .dw_api import _KEPT_DIR, _keep_copy, _keep_folder
-from .dw_io import (_dw_path_is_under_z, _dw_remote_mirrors, _is_allowlisted_url, _normalize,
+from .dw_io import (_dw_path_is_under_z, _fill_z, _dw_remote_mirrors, _is_allowlisted_url, _normalize,
                     _rel_under, _sha256_file, _written_with, dw_is_canonical, dw_toolkit_version)
 from .dw_project import _current_user, _git_info, _now_iso
 from .dw_warnings import _stop, _warn
@@ -64,7 +64,7 @@ __all__ = ["dw_download_files", "dw_download_raw"]
 
 #: The types of file that can be checked after a download.
 _TYPES = ("gz", "zip", "xlsx")
-_COLUMNS = ["file", "status", "bytes", "sha256", "last_modified", "same_as_deposit"]
+_COLUMNS = ["file", "status", "bytes", "sha256", "last_modified", "same_as_deposit", "z", "z_filled_by"]
 
 
 def _say(fn: str, v: bool, *parts: str) -> None:
@@ -225,7 +225,7 @@ def _text(x: Any) -> Optional[str]:
 
 
 def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, overwrite: bool = False,
-                    verbose: Optional[bool] = None, debug: Optional[bool] = None, *,
+                    fill_z: Optional[str] = None, verbose: Optional[bool] = None, debug: Optional[bool] = None, *,
                     replace: Any = RENAMED_ARG) -> pd.DataFrame:
     """Download an original source file into the raw data folder.
 
@@ -290,6 +290,10 @@ def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, over
         replaces. A reviewer session stops.
     verbose, debug
         ``None`` follows the session (:func:`dw_verbosity`).
+    fill_z
+        Reviewer mode only: whether a file that equals the deposit's and is
+        not on Z: is added there, as in :func:`cso_toolkit.dw_save`.
+        ``None`` (the default) takes the session's ``dw_fill_z``.
     replace
         Renamed ``overwrite`` in v0.21.0; using it raises an error.
 
@@ -301,7 +305,9 @@ def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, over
         date of the file on the server, ``None`` when it gives none) and
         ``same_as_deposit`` (does the file equal the one at the same place
         under ``teamsRawDataCanonical``; ``None`` when the deposit does not
-        have it).
+        have it), and ``z`` and ``z_filled_by`` (in a reviewer session, for a
+        file equal to the deposit's: what Z: has at its place, and who put it
+        there if a review did; else ``None``).
 
     Raises
     ------
@@ -342,7 +348,7 @@ def dw_download_raw(url: str, rel_path: str, vintage: Optional[str] = None, over
     """
     args_renamed("dw_download_raw", {"replace": "overwrite"}, {"replace": replace})
     v, d = _state._vd(verbose, debug)
-    return _frame([_download(url, rel_path, vintage, overwrite, v, d)])
+    return _frame([_download(url, rel_path, vintage, overwrite, fill_z, v, d)])
 
 
 def _frame(rows: List[Dict[str, Any]], key: bool = False) -> pd.DataFrame:
@@ -352,7 +358,7 @@ def _frame(rows: List[Dict[str, Any]], key: bool = False) -> pd.DataFrame:
     return out.astype({"bytes": "int64"})
 
 
-def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d: bool) -> Dict[str, Any]:
+def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, fill_z: Any, v: bool, d: bool) -> Dict[str, Any]:
     """One download, as :func:`dw_download_raw` documents it; returns the row."""
     fn = "dw_download_raw"
     if not _one(url) or not re.match(r"^(https?|file)://", url):
@@ -373,6 +379,7 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
                                    "it says whether a file with a different content may be replaced.",
                                    "pass overwrite=True only after finding out what changed."))
     not_publisher(fn, "downloads nothing")
+    fill_z = _fill_z(fn, fill_z)
     reviewer_no_overwrite(fn, "a downloaded file", overwrite)
     rel = rel_path.replace("\\", "/")
     if re.match(r"^([A-Za-z]:|/|~)", rel) or ".." in rel.split("/"):
@@ -556,8 +563,16 @@ def _download(url: Any, rel_path: Any, vintage: Any, overwrite: Any, v: bool, d:
     canonical = _state._get("teamsRawDataCanonical")
     deposit = f"{os.fspath(canonical).rstrip('/')}/{rel}" if isinstance(canonical, (str, os.PathLike)) and str(canonical) else None
     same_as_deposit = (_sha256_file(deposit).lower() == sha) if deposit and os.path.exists(deposit) else None
+    z: Dict[str, Optional[str]] = {"status": None, "filled_by": None}
+    if mode == "reviewer" and same_as_deposit:
+        # A reviewer's download that gives the deposit's file again also looks
+        # at the file's place on Z: (dw_review.py).
+        from .dw_review import _z_check
+
+        z = _z_check(fn, dest, "same", sha, fill_z)
     return {"file": rel, "status": status, "bytes": size, "sha256": sha,
-            "last_modified": _text(said.get("last_modified")), "same_as_deposit": same_as_deposit}
+            "last_modified": _text(said.get("last_modified")), "same_as_deposit": same_as_deposit,
+            "z": z["status"], "z_filled_by": z["filled_by"]}
 
 
 # ---------------------------------------------------------------------------
@@ -657,7 +672,7 @@ def _mirror(records_dir: str, folder: str, v: bool) -> None:
 
 def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sector: str,
                       vintage: Optional[str] = None, overwrite: Iterable[str] = (),
-                      verbose: Optional[bool] = None, debug: Optional[bool] = None, *,
+                      fill_z: Optional[str] = None, verbose: Optional[bool] = None, debug: Optional[bool] = None, *,
                       replace: Any = RENAMED_ARG) -> pd.DataFrame:
     """Download a list of source files, and keep a manifest of the download.
 
@@ -672,8 +687,8 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
     when, in which mode and from which commit, and has one entry for every
     file of the list, also for one that failed: its ``key``, ``file``,
     ``url``, ``status`` (``new``, ``same``, ``replaced`` or ``failed``),
-    ``bytes``, ``sha256``, ``last_modified``, ``same_as_deposit``, and the
-    ``error`` of a file that failed. It is written before the errors stop
+    ``bytes``, ``sha256``, ``last_modified``, ``same_as_deposit``, ``z``,
+    ``z_filled_by``, and the ``error`` of a file that failed. It is written before the errors stop
     the call. A producer's download copies the folder to the shared stores,
     where it is added and never replaced; a reviewer's stays on the
     reviewer's computer. Without ``dw_records_dir`` no manifest is written,
@@ -695,6 +710,10 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
         content. None by default; a reviewer session stops.
     verbose, debug
         ``None`` follows the session (:func:`dw_verbosity`).
+    fill_z
+        Reviewer mode only: whether a file that equals the deposit's and is
+        not on Z: is added there, as in :func:`cso_toolkit.dw_save`.
+        ``None`` (the default) takes the session's ``dw_fill_z``.
     replace
         Renamed ``overwrite`` in v0.21.0; using it raises an error.
 
@@ -763,6 +782,7 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
                                    'pass the edition, such as vintage="2024", or leave it out.'))
     overwrite = [overwrite] if isinstance(overwrite, str) else list(overwrite)
     not_publisher(fn, "downloads nothing")
+    fill_z = _fill_z(fn, fill_z)
     reviewer_no_overwrite(fn, "a downloaded file", overwrite)
     keys = [x["key"] for x in rows]
     unknown = [k for k in overwrite if k not in keys]
@@ -787,7 +807,7 @@ def dw_download_files(files: Union[pd.DataFrame, Iterable[Dict[str, str]]], sect
     for x in rows:
         entry: Dict[str, Any] = {"key": x["key"], "file": x["rel_path"].replace("\\", "/"), "url": x["url"]}
         try:
-            row = _download(x["url"], x["rel_path"], vintage, x["key"] in overwrite, v, d)
+            row = _download(x["url"], x["rel_path"], vintage, x["key"] in overwrite, fill_z, v, d)
         except Exception as exc:  # noqa: BLE001 - one file that fails does not stop the others
             failed.append(f"{x['key']}: {exc}")
             listed.append({**entry, "status": "failed", "error": str(exc)})

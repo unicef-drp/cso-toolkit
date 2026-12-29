@@ -643,6 +643,83 @@ dw_resolve_path <- function(path = NULL, name = NULL, sector = NULL,
 	identical(by_name(ra[names(ra) != "z_copy"]), by_name(rb[names(rb) != "z_copy"]))
 }
 
+#' A file's place in the deposit and on Z:, and its folder in the records
+#'
+#' @return List: `teams` and `z` (paths, or `NA`), `folder` (the first folder
+#'   under the working or the raw data, or `"_root"`), `key` (the path under
+#'   it), `wrk` (whether it is of the working data), `deposit` (whether the
+#'   deposit's folder is on this machine) and `z_state` (`"none"` when the
+#'   profile names no Z:, `"unreachable"`, or `"here"`).
+#' @keywords internal
+#' @noRd
+.dw_two_places <- function(path) {
+	root <- function(nm) .dw_str1(.try_get(nm))
+	z_root <- root("dwZDrive"); teams_root <- root("teamsFolderCanonical")
+	teams <- if (is.na(z_root) || is.na(teams_root)) NA_character_ else .dw_swap_root(path, z_root, teams_root)
+	if (is.na(teams)) teams <- if (isTRUE(dw_is_canonical(path))) .dw_path_form(path) else .dw_remote_mirrors(path)$teams
+	z <- if (is.na(teams) || is.na(z_root) || is.na(teams_root)) NA_character_ else .dw_swap_root(teams, teams_root, z_root)
+	named <- !all(is.na(c(z_root, root("zDrive"), root("network_root")))) || is.logical(.try_get("dw_z_available")) &&
+		!is.na(.try_get("dw_z_available"))
+	out <- list(teams = teams, z = z, folder = "_root", key = basename(path), wrk = FALSE, deposit = FALSE,
+	            z_state = if (!named) "none" else if (!is.na(z_root) && isTRUE(.try_get("dw_z_available")) && dir.exists(z_root)) "here"
+	                      else "unreachable")
+	if (is.na(teams)) return(out)
+	for (nm in c("teamsWrkDataCanonical", "teamsRawDataCanonical", "teamsFolderCanonical")) {
+		rel <- if (is.na(root(nm))) NA_character_ else .dw_rel_under(teams, root(nm))
+		if (is.na(rel) || !nzchar(rel)) next
+		parts <- strsplit(rel, "/", fixed = TRUE)[[1]]
+		if (length(parts) > 1L) { out$folder <- parts[1]; out$key <- paste(parts[-1], collapse = "/") }
+		else out$key <- rel
+		out$wrk <- identical(nm, "teamsWrkDataCanonical")
+		out$deposit <- dir.exists(root(nm))
+		break
+	}
+	out
+}
+
+#' Add a member to a JSON object's text, and leave every other byte as it was
+#'
+#' @param txt One string, the text of a JSON object.
+#' @param name The member's name.
+#' @param value A list, written as one more object at the end.
+#' @return The new text, or `NULL` when `txt` is not an object, has the member
+#'   already, or would not read the same afterwards.
+#' @keywords internal
+#' @noRd
+.dw_json_add <- function(txt, name, value) {
+	parsed <- tryCatch(jsonlite::fromJSON(txt, simplifyVector = FALSE), error = function(e) NULL)
+	if (!is.list(parsed) || (length(parsed) > 0 && is.null(names(parsed))) || name %in% names(parsed)) return(NULL)
+	pos <- max(gregexpr("}", txt, fixed = TRUE)[[1]])
+	if (pos < 1) return(NULL)
+	nl <- if (grepl("\r\n", txt, fixed = TRUE)) "\r\n" else "\n"
+	val <- function(x) {
+		if (is.list(x)) return(paste0("{", paste(sprintf("\"%s\": %s", names(x), vapply(x, val, "")), collapse = ", "), "}"))
+		if (is.null(x) || is.na(x)) "null" else as.character(jsonlite::toJSON(x, auto_unbox = TRUE))
+	}
+	members <- sprintf("    \"%s\": %s", names(value), vapply(value, val, ""))
+	before <- sub("[[:space:]]+$", "", substr(txt, 1, pos - 1))
+	out <- paste0(before, if (endsWith(before, "{")) nl else paste0(",", nl), "  \"", name, "\": {", nl,
+	              paste(members, collapse = paste0(",", nl)), nl, "  }", nl, substr(txt, pos, nchar(txt)))
+	chk <- tryCatch(jsonlite::fromJSON(out, simplifyVector = FALSE), error = function(e) NULL)
+	if (is.null(chk) || !identical(chk[names(parsed)], parsed)) return(NULL)
+	out
+}
+
+#' What a reviewer's run does with a file that Z: lacks: `fill_z`, `dw_fill_z`
+#'
+#' @param value The argument of the call, or `NULL` for the session's setting.
+#' @return `"reproduced"` (the default), `"all"` or `"none"`; stops on another.
+#' @keywords internal
+#' @noRd
+.dw_fill_z <- function(fn, value = NULL) {
+	x <- if (is.null(value)) .try_get("dw_fill_z") else value
+	if (is.null(x) || (is.null(value) && length(x) == 1L && is.na(x))) return("reproduced")
+	if (is.character(x) && length(x) == 1L && x %in% c("reproduced", "all", "none")) return(x)
+	stop(sprintf(paste0("[cso_toolkit.%s] Unknown %s \"%s\".\n  Why: it says which files a reviewer's run may add to Z:, ",
+	                    "so another word is not guessed at.\n  Fix: use reproduced (the default), all or none."),
+	             fn, if (is.null(value)) "dw_fill_z" else "fill_z", paste(format(x), collapse = " ")), call. = FALSE)
+}
+
 #' Test whether a path lives under a canonical deposit root
 #'
 #' Checks whether `path` is a descendant of any of the profile-defined
@@ -1269,6 +1346,12 @@ dw_isid <- function(df, keys, where = "<unknown>", verbose = NULL, debug = NULL)
 #' `dw_records_dir`, writes it into that folder's review file (see the
 #' section "The reviewer's check"). `FALSE` skips the check. Ignored in
 #' producer mode, where the file written is the deposit.
+#' @param fill_z Character or `NULL`. Reviewer mode only: which files the
+#' check may add to Z: when they are not there (see the section "The
+#' reviewer's check"). `"reproduced"` adds the deposit's copy of a file that
+#' this run gives again, `"all"` also files that a run only read, and
+#' `"none"` adds nothing. `NULL` (the default) takes the session's
+#' `dw_fill_z`, and `"reproduced"` when that is not set.
 #' @param ... Format-specific arguments passed through to the underlying
 #' writer (`fwrite`, `write_xlsx`, `saveRDS`, ...), for example `na = "NA"`
 #' for a `.csv`. Name them in full: only `x` and `path` are read by
@@ -1368,6 +1451,7 @@ dw_save <- function(x,
  allow_canonical_write = FALSE,
  takeover = FALSE,
  review = TRUE,
+ fill_z = NULL,
  verbose = NULL,
  debug = NULL) {
 
@@ -1377,6 +1461,7 @@ dw_save <- function(x,
 	dots <- list(...)
 	vd <- .dw_vd(verbose, debug); v <- vd$v; d <- vd$d
 	.dw_not_publisher("dw_save", "saves no data")
+	fill_z <- .dw_fill_z("dw_save", fill_z)
 
 	# v0.4.0 deprecation: `mirror_to_z` is no longer a per-call flag.
 	# Producer-mode mirroring to BOTH Z: and Teams is now automatic,
@@ -1603,7 +1688,7 @@ dw_save <- function(x,
 	# the deposit itself. Never stops the save.
 	if (is_reviewer && !is_canon && isTRUE(review)) {
 		if (exists(".dw_review_after_save", mode = "function")) {
-			.dw_review_after_save(path, x, isid, v, d, sha = prov_sha)
+			.dw_review_after_save(path, x, isid, v, d, sha = prov_sha, fill_z = fill_z)
 		} else if (!isTRUE(getOption("dw.review_missing_said"))) {
 			# A project that vendors dw_io.R without dw_review.R: say so once.
 			options(dw.review_missing_said = TRUE)
@@ -4615,6 +4700,9 @@ dw_current_user <- function() .dw_current_user()
 	REPORT_COLUMN_NOT_FOUND     = list(producer = "warning", reviewer = "warning", file = FALSE),
 	REVIEW_CHECK_FAILED         = list(producer = "warning", reviewer = "warning", file = TRUE),
 	REVIEW_NO_FOLDER            = list(producer = "warning", reviewer = "warning", file = FALSE),
+	REVIEW_Z_DIFFERS            = list(producer = "warning", reviewer = "warning", file = TRUE),
+	REVIEW_Z_FILLED             = list(producer = "warning", reviewer = "warning", file = TRUE),
+	REVIEW_Z_NOT_FILLED         = list(producer = "warning", reviewer = "warning", file = TRUE),
 	RUN_OUTPUT_EMPTY            = list(producer = "warning", reviewer = "warning", file = FALSE),
 	RUN_RECORD_INCOMPLETE       = list(producer = "warning", reviewer = "warning", file = FALSE),
 	SAVE_ARGUMENT_IGNORED       = list(producer = "warning", reviewer = "warning", file = FALSE),

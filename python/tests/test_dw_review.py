@@ -115,6 +115,7 @@ def test_same_file_names_the_producer_and_the_reviewer(p):
         '    reviewer: "bob"',
         f'    deposited: {{sha256: "{sh}", rows: 3}}',
         f'    reviewed: {{sha256: "{sh}", rows: 3}}',
+        '    z: {status: "no Z:", filled_by: null}',
         "not_rerun: []", ""]).encode("utf-8")
 
     # a rerun with the same result leaves the file as it was

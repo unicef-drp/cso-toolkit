@@ -1,0 +1,178 @@
+# The copy on Z: of a file that a reviewer's run reproduces (#663).
+
+skip_if_not_installed("digest")
+skip_if_not_installed("jsonlite")
+skip_if_not_installed("yaml")
+
+DF <- data.frame(ISO3 = c("AAA", "BBB"), V = c(1.5, 2.5), stringsAsFactors = FALSE)
+
+# A deposit made by the producer "alice", with its copies on Z:, and then a
+# reviewer's session of "bob". The Teams root has a "(" in its name.
+local_z_project <- function(env = parent.frame()) {
+	d <- normalizePath(withr::local_tempdir(.local_envir = env), winslash = "/")
+	teams <- file.path(d, "Teams (CSO)"); z <- file.path(d, "z")
+	for (f in c(file.path(teams, c("01/wrk", "01/raw")), z, file.path(d, c("sand/wrk", "sand/raw")))) dir.create(f, recursive = TRUE)
+	local_state(dw_mode = "producer", teamsFolder = teams, teamsFolderCanonical = teams,
+	            teamsWrkData = file.path(teams, "01/wrk"), teamsWrkDataCanonical = file.path(teams, "01/wrk"),
+	            teamsRawData = file.path(teams, "01/raw"), teamsRawDataCanonical = file.path(teams, "01/raw"),
+	            dwZDrive = z, dw_z_available = TRUE, .frame = env)
+	withr::local_options(dw.verbose = FALSE, dw.debug = FALSE, .local_envir = env)
+	withr::local_envvar(USERNAME = "alice", CSO_USER_ID = NA, CSO_RUN_DIR = NA, .local_envir = env)
+	assign("dw_records_dir", file.path(d, "records"), envir = globalenv())
+	withr::defer(suppressWarnings(rm("dw_records_dir", "dw_fill_z", envir = globalenv())), envir = env)
+	suppressMessages(dw_save(DF, file.path(teams, "01/wrk/s1/v 1/x.csv"), isid = "ISO3"))
+	Sys.setenv(USERNAME = "bob")
+	assign("teamsWrkData", file.path(d, "sand/wrk"), envir = globalenv())
+	assign("teamsRawData", file.path(d, "sand/raw"), envir = globalenv())
+	assign("dw_mode", "reviewer", envir = globalenv())
+	list(dir = d, teams = file.path(teams, "01/wrk/s1/v 1/x.csv"), z = file.path(z, "01/wrk/s1/v 1/x.csv"),
+	     mine = file.path(d, "sand/wrk/s1/v 1/x.csv"), review = file.path(d, "records/s1/review.yml"))
+}
+side <- function(f) paste0(f, ".provenance.json")
+bytes <- function(f) readBin(f, "raw", n = file.size(f))
+tree <- function(root) { f <- list.files(root, recursive = TRUE, full.names = TRUE); stats::setNames(tools::md5sum(f), f) }
+# Save as the reviewer; the codes raised, and the entry of the review file.
+review <- function(p, x = DF, ...) {
+	codes <- character(0)
+	withCallingHandlers(suppressMessages(dw_save(x, p$mine, isid = "ISO3", ...)),
+		warning = function(w) { codes <<- c(codes, regmatches(conditionMessage(w), regexpr("REVIEW_[A-Z_]+", conditionMessage(w)))); invokeRestart("muffleWarning") })
+	list(codes = codes, z = yaml::read_yaml(p$review)$files[["v 1/x.csv"]]$z, verdict = yaml::read_yaml(p$review)$verdict)
+}
+
+test_that("a file that Z: has too: same, and nothing is written there", {
+	p <- local_z_project()
+	was <- tree(p$dir)[c(p$teams, side(p$teams), p$z, side(p$z))]
+	r <- review(p)
+	expect_identical(r$codes, character(0))
+	expect_identical(r$z, list(status = "same", filled_by = NULL))
+	expect_identical(tree(p$dir)[names(was)], was)
+})
+
+test_that("a file that is not on Z: is added from the deposit, with a mark in its record", {
+	p <- local_z_project()
+	unlink(file.path(p$dir, "z/01"), recursive = TRUE)
+	was <- tree(file.path(p$dir, "Teams (CSO)"))
+	r <- review(p)
+	expect_identical(r$codes, "REVIEW_Z_FILLED")
+	expect_identical(r$z, list(status = "filled", filled_by = "bob"))
+	expect_identical(r$verdict, "reproduces")
+	expect_identical(bytes(p$z), bytes(p$teams))
+	expect_identical(tree(file.path(p$dir, "Teams (CSO)")), was)
+	expect_length(list.files(file.path(p$dir, "z"), pattern = "tmp$", recursive = TRUE), 0)
+
+	new <- jsonlite::read_json(side(p$z)); old <- jsonlite::read_json(side(p$teams))
+	m <- new$z_copy
+	expect_identical(names(m), c("what", "reason", "copied_by", "copied_at", "dw_mode", "agent", "copied_from", "file", "sha256",
+	                             "review", "reviewed_sha256", "code_commit", "run", "method", "written_with"))
+	expect_identical(m[c("reason", "copied_by", "dw_mode", "file", "review", "method")],
+	                 list(reason = "not found on Z:", copied_by = "bob", dw_mode = "reviewer", file = "01/wrk/s1/v 1/x.csv",
+	                      review = "same", method = "dw_save"))
+	expect_identical(m$sha256, digest::digest(file = p$z, algo = "sha256"))
+	expect_identical(names(m$written_with), c("language", "version", "toolkit"))
+	# The producer's fields keep their text.
+	new$z_copy <- NULL
+	expect_identical(new, old)
+	a <- readLines(side(p$teams)); b <- readLines(side(p$z))
+	expect_identical(b[seq_len(length(a) - 2)], a[seq_len(length(a) - 2)])
+
+	# A second review: the same entry, from the mark; no code, nothing written.
+	was <- tree(p$dir)
+	r <- review(p)
+	expect_identical(r$codes, character(0))
+	expect_identical(r$z, list(status = "filled", filled_by = "bob"))
+	now <- tree(p$dir)
+	expect_identical(now[!startsWith(names(now), p$mine)], was[!startsWith(names(was), p$mine)])
+	expect_identical(dw_verify_z(p$teams, compare = "sha256")$status, "match_sha256")
+	expect_identical(dw_verify_z(side(p$teams), compare = "sha256")$status, "match_sha256")
+})
+
+test_that("a missing record is added alone; a file with no record anywhere gets the mark only", {
+	p <- local_z_project()
+	unlink(side(p$z))
+	r <- review(p)
+	expect_identical(r$codes, "REVIEW_Z_FILLED")
+	expect_identical(jsonlite::read_json(side(p$z))$z_copy$reason, "record not found on Z:")
+	unlink(c(side(p$teams), p$z, side(p$z)))
+	r <- review(p)
+	expect_identical(r$z$status, "filled")
+	expect_identical(names(jsonlite::read_json(side(p$z))), "z_copy")
+	expect_identical(review(p)$z$status, "filled")
+})
+
+test_that("another file or record on Z: is reported and never replaced, and the verdict stands", {
+	p <- local_z_project()
+	writeLines("other", p$z)
+	was <- bytes(p$z)
+	r <- review(p)
+	expect_identical(r$codes, "REVIEW_Z_DIFFERS")
+	expect_identical(r$z, list(status = "differs", filled_by = NULL))
+	expect_identical(r$verdict, "reproduces")
+	expect_identical(bytes(p$z), was)
+	# The same file with another record, and a record without its file.
+	file.copy(p$teams, p$z, overwrite = TRUE)
+	writeLines(sub("alice", "carol", readLines(side(p$z))), side(p$z))
+	expect_identical(review(p)$codes, "REVIEW_Z_DIFFERS")
+	unlink(p$z)
+	expect_identical(review(p)$codes, "REVIEW_Z_DIFFERS")
+	expect_false(file.exists(p$z))
+})
+
+test_that("nothing is added when the run is told so, Z: is away, or the file is not reproduced", {
+	p <- local_z_project()
+	unlink(file.path(p$dir, "z/01"), recursive = TRUE)
+	r <- review(p, fill_z = "none")
+	expect_identical(r$codes, character(0))
+	expect_identical(r$z$status, "missing")
+	assign("dw_fill_z", "none", envir = globalenv())
+	expect_identical(review(p)$z$status, "missing")
+	assign("dw_fill_z", "all", envir = globalenv())
+	r <- review(p, x = transform(DF, V = V + 1))
+	expect_identical(r$z$status, "not checked")
+	expect_identical(r$verdict, "differs")
+	local_state(dw_z_available = FALSE)
+	expect_identical(review(p)$z$status, "not checked")
+	local_state(dwZDrive = NA_character_, dw_z_available = NA)
+	expect_identical(review(p)$z$status, "no Z:")
+	expect_length(list.files(file.path(p$dir, "z"), recursive = TRUE), 0)
+	expect_error(review(p, fill_z = "yes"), "Unknown fill_z \"yes\"", fixed = TRUE)
+	assign("dw_fill_z", "yes", envir = globalenv())
+	expect_error(review(p), "Unknown dw_fill_z \"yes\"", fixed = TRUE)
+})
+
+test_that("a copy that fails warns, and the review stands; a deposit that is not its record's is not copied", {
+	p <- local_z_project()
+	unlink(file.path(p$dir, "z/01"), recursive = TRUE)
+	writeLines("a file where the folder should be", file.path(p$dir, "z/01"))
+	r <- review(p)
+	expect_identical(r$codes, "REVIEW_Z_NOT_FILLED")
+	expect_identical(r$z$status, "missing")
+	expect_identical(r$verdict, "reproduces")
+	unlink(file.path(p$dir, "z/01"))
+	# The record says the reviewer's hash, but the file was changed afterwards.
+	writeLines("changed by hand", p$teams)
+	r <- review(p)
+	expect_identical(r$codes, "REVIEW_Z_NOT_FILLED")
+	expect_false(file.exists(p$z))
+})
+
+test_that("a download that equals the deposit's file is added too, and a producer's save removes the mark", {
+	p <- local_z_project()
+	site <- file.path(p$dir, "site"); dir.create(site)
+	con <- gzfile(file.path(site, "a.csv.gz"), "wb"); writeLines("x,y", con); close(con)
+	raw <- file.path(p$dir, "Teams (CSO)/01/raw/src"); dir.create(raw)
+	file.copy(file.path(site, "a.csv.gz"), raw)
+	assign("dw_url_allowlist", "^file://", envir = globalenv())
+	withr::defer(rm("dw_url_allowlist", envir = globalenv()))
+	url <- paste0(if (.Platform$OS.type == "windows") "file:///" else "file://", site, "/a.csv.gz")
+	r <- NULL
+	expect_warning(r <- dw_download_raw(url, "src/a.csv.gz"), "REVIEW_Z_FILLED")
+	expect_identical(r[c("same_as_deposit", "z", "z_filled_by")], data.frame(same_as_deposit = TRUE, z = "filled", z_filled_by = "bob"))
+	expect_identical(jsonlite::read_json(file.path(p$dir, "z/01/raw/src/a.csv.gz.provenance.json"))$z_copy$method, "dw_download_raw")
+
+	unlink(file.path(p$dir, "z/01/wrk"), recursive = TRUE)
+	expect_identical(review(p)$codes, "REVIEW_Z_FILLED")
+	assign("dw_mode", "producer", envir = globalenv())
+	suppressMessages(dw_save(DF, p$teams, isid = "ISO3", overwrite = TRUE, force = TRUE))
+	expect_null(jsonlite::read_json(side(p$z))$z_copy)
+	expect_identical(bytes(side(p$z)), bytes(side(p$teams)))
+})
