@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -54,8 +55,10 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
     ``PUBLISH_FILE_MISSING``, ``PUBLISH_RECORD_MISSING``,
     ``PUBLISH_COPIES_DIFFER`` and ``PUBLISH_RECORD_DIFFERS`` (the record has
     another SHA-256 than the file, so the file was changed after it was
-    saved). A session that names no Z: is checked in the
-    deposit only, and the report says so.
+    saved). SharePoint changes an Office file, such as an .xlsx, on upload:
+    another SHA-256 does not stop such a file, and the report says so. A
+    session that names no Z: is checked in the deposit only, and the report
+    says so too.
 
     In a publisher's session a problem stops. When ``dw_records_dir`` is set,
     each check is kept, also when it stops, in
@@ -238,6 +241,9 @@ def dw_publish(path: Optional[Union[str, os.PathLike]] = None,
 _ORDER = ("PUBLISH_NOT_CHECKED", "PUBLISH_FILE_MISSING", "PUBLISH_RECORD_MISSING", "PUBLISH_COPIES_DIFFER",
           "PUBLISH_RECORD_DIFFERS")
 _FORMAT = "dw_publish.record/1"
+#: SharePoint changes an Office file when it is uploaded, with no change to its
+#: data, so another SHA-256 than the record's says nothing about such a file.
+_OFFICE = re.compile(r"[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", re.IGNORECASE)
 
 
 def _hash(path: str) -> Optional[str]:
@@ -321,7 +327,7 @@ def _look(path: str) -> Dict[str, Any]:
     written = _parse_iso(_str1(rec.get("written_at")))
     rec_sha = _str1(rec.get("sha256"))
     describes = "not known" if sha is None or rec_sha is None else "yes" if rec_sha.lower() == sha else "no"
-    if describes == "no":
+    if describes == "no" and not _OFFICE.search(at["key"]):
         add("PUBLISH_RECORD_DIFFERS",
             f"{file} is not the file its record describes: the record has another SHA-256", "the producer")
     found = {p["code"] for p in problems}
@@ -420,7 +426,9 @@ def _report(folder: str, records: List[Dict[str, Any]]) -> List[str]:
     odd = [r for r in records if s(r, "record_describes_file") == "no"]
     if odd:
         out += ["", "## Records that do not describe their file", ""]
-        out += [f"- {s(r, 'file')}: its record has another SHA-256, so the file was changed after it was saved."
+        out += [f"- {s(r, 'file')}: its record has another SHA-256"
+                + ("; SharePoint changes an Office file on upload, so this does not stop it."
+                   if _OFFICE.search(s(r, "file")) else ", so the file was changed after it was saved.")
                 for r in odd]
     out += ["", "## Submitted", ""]
     for r in records:

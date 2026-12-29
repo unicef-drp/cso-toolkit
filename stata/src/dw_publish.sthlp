@@ -59,7 +59,9 @@ deposit only, and the report says so. The codes are {bf:PUBLISH_NOT_CHECKED},
 {bf:PUBLISH_FILE_MISSING}, {bf:PUBLISH_RECORD_MISSING},
 {bf:PUBLISH_COPIES_DIFFER} and {bf:PUBLISH_RECORD_DIFFERS} (the record has
 another SHA-256 than the file, so the file was changed after it was saved);
-see {helpb dw_warnings}.{p_end}
+see {helpb dw_warnings}. SharePoint changes an Office file, such as an .xlsx,
+on upload: another SHA-256 does not stop such a file, and the report says
+so.{p_end}
 
 {phang2}- {bf:A publisher's session} ({bf:$dw_mode} is {bf:publisher}): a
 problem stops with error 459. When {cmd:$dw_records_dir} is set, each check is

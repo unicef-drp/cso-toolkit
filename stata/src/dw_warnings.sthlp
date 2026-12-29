@@ -234,8 +234,8 @@ producer's.{p_end}
 {phang}
 {cmd:PUBLISH_RECORD_DIFFERS} {hline 2} The file to publish is not the one its
 record describes: the record has another SHA-256, so the file was changed
-after it was saved. Stops a publisher's session; a warning in a
-producer's.{p_end}
+after it was saved. Not raised for an Office file, which SharePoint changes
+on upload. Stops a publisher's session; a warning in a producer's.{p_end}
 
 {phang}
 {cmd:PUBLISH_RECORD_MISSING} {hline 2} The record beside the file to publish

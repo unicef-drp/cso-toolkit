@@ -160,7 +160,9 @@ program define   _dw_publish_check, rclass
         }
     }
     local describes = cond("`sha'" == "" | "`rec_sha'" == "", "not known", cond("`sha'" == "`rec_sha'", "yes", "no"))
-    if "`describes'" == "no" {
+    * SharePoint changes an Office file when it is uploaded, with no change to
+    * its data, so another SHA-256 than the record's says nothing about it.
+    if "`describes'" == "no" & !ustrregexm(`"`key'"', "[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", 1) {
         local ++np
         local p`np' `"PUBLISH_RECORD_DIFFERS|`file' is not the file its record describes: the record has another SHA-256|`producer'"'
     }
@@ -527,7 +529,9 @@ void _dwpc_report(string scalar file, string scalar folder, string matrix R, str
         if (R[i, 12] != "no") continue
         if (!any) out = out \ "" \ "## Records that do not describe their file" \ ""
         any = 1
-        out = out \ ("- " + R[i, 2] + ": its record has another SHA-256, so the file was changed after it was saved.")
+        out = out \ ("- " + R[i, 2] + ": its record has another SHA-256" +
+            (ustrregexm(R[i, 2], "[.](xls[xmb]?|doc[xm]?|ppt[xm]?)$", 1) ?
+             "; SharePoint changes an Office file on upload, so this does not stop it." : ", so the file was changed after it was saved."))
     }
     out = out \ "" \ "## Submitted" \ ""
     for (i = 1; i <= rows(R); i++) {

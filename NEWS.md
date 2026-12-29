@@ -53,7 +53,9 @@ is cut, this header is renamed `## vX.Y.Z (YYYY-MM-DD)` and a fresh
   SHA-256. It does not run the script again and copies nothing. A problem
   stops it, with one of five new codes: `PUBLISH_NOT_CHECKED`,
   `PUBLISH_FILE_MISSING`, `PUBLISH_RECORD_MISSING`, `PUBLISH_COPIES_DIFFER`
-  and `PUBLISH_RECORD_DIFFERS`. With `dw_records_dir` set, each check is kept in
+  and `PUBLISH_RECORD_DIFFERS`. An Office file (Excel, Word, PowerPoint) with
+  another SHA-256 than its record is only listed in the report, because
+  SharePoint changes such a file on upload. With `dw_records_dir` set, each check is kept in
   `<folder>/publish/`, and `report_publisher.md` is written from them. A
   producer's session gets the same problems as warnings. A project with no
   Z: is checked in the deposit only. Submission itself still waits for

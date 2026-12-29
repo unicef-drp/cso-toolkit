@@ -1785,6 +1785,8 @@ def _publish_project(w: Path) -> dict:
     put(z / "sub" / "c.csv", c)
     for p in (teams, z):
         put(p / "sub" / "c.csv.provenance.json", record("0" * 64, "ana", "2026-12-27T10:00:00Z", "R"))
+        put(p / "sub" / "d.xlsx", "id,v\nd,4\n")
+        put(p / "sub" / "d.xlsx.provenance.json", record("0" * 64, "ana", "2026-12-27T10:00:00Z", "R"))
     state.configure(teamsWrkData=str(w / "teams" / "wrk"), teamsWrkDataCanonical=str(w / "teams" / "wrk"),
                     teamsFolderCanonical=str(w / "teams"), dwZDrive=str(w / "z"), dw_z_available=True,
                     dw_records_dir=str(w / "records"))
@@ -1837,6 +1839,7 @@ def publish_check(cid: str) -> None:
         both("records_differ", lambda p: p["put"](p["z"] / "a.csv.provenance.json", '{"user": "x"}\n'))
         both("two_problems", path=w / "teams/wrk/s1/b.csv")
         both("record_of_another_file", path=w / "teams/wrk/s1/sub/c.csv")
+        both("office_file_changed", path=w / "teams/wrk/s1/sub/d.xlsx")
         both("z_away", lambda p: state.configure(dw_z_available=False))
         both("no_z", lambda p: state.configure(dwZDrive=None, dw_z_available=None))
         both("no_place", lambda p: p["put"](w / "alone.csv", "a\n"), path=w / "alone.csv")
@@ -1918,7 +1921,7 @@ def publish_report(cid: str) -> None:
                  '    deposited: {sha256: "' + p["sha"]["a"] + '", rows: 1}\n    reviewed: {sha256: null, rows: 1}\n'
                  '  "sub/c.csv":\n    status: same\n    producer: "ana"\n    reviewer: "dan"\n'
                  '    deposited: {sha256: "' + "0" * 64 + '", rows: 1}\n    reviewed: {sha256: null, rows: 1}\n')
-        steps = [_publish_step(p["teams"] / f, "publisher") for f in ("a.csv", "b.csv", "sub/c.csv")]
+        steps = [_publish_step(p["teams"] / f, "publisher") for f in ("a.csv", "b.csv", "sub/c.csv", "sub/d.xlsx")]
         lines = (p["records"] / "report_publisher.md").read_text(encoding="utf-8").splitlines()
         kept = json.loads((p["records"] / "publish" / "b.csv.json").read_text(encoding="utf-8"))
     finally:

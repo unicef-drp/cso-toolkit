@@ -2972,6 +2972,8 @@ program define _cert_pub_project, rclass
     foreach p in a z {
         mata: _cert_put("``p''/sub/c.csv", "id,v`nl'c,3`nl'")
         _cert_pub_record "``p''/sub/c.csv" `=substr("0" * 64, 1, 64)' ana 2026-12-27T10:00:00Z R
+        mata: _cert_put("``p''/sub/d.xlsx", "id,v`nl'd,4`nl'")
+        _cert_pub_record "``p''/sub/d.xlsx" `=substr("0" * 64, 1, 64)' ana 2026-12-27T10:00:00Z R
     }
     global teamsWrkData "`w'/teams/wrk"
     global teamsWrkDataCanonical "`w'/teams/wrk"
@@ -3011,7 +3013,7 @@ program define case_publish_check
     local nl = char(10)
     local body ""
     foreach s in ready by_z_path by_project_path file_not_on_z file_not_in_deposit record_not_on_z ///
-        record_not_in_deposit files_differ records_differ two_problems record_of_another_file z_away no_z no_place no_file {
+        record_not_in_deposit files_differ records_differ two_problems record_of_another_file office_file_changed z_away no_z no_place no_file {
         _cert_pub_project "`w'"
         local f "`a'"
         if "`s'" == "by_z_path" local f "`z'"
@@ -3030,6 +3032,7 @@ program define case_publish_check
         }
         if "`s'" == "two_problems" local f "`w'/teams/wrk/s1/b.csv"
         if "`s'" == "record_of_another_file" local f "`w'/teams/wrk/s1/sub/c.csv"
+        if "`s'" == "office_file_changed" local f "`w'/teams/wrk/s1/sub/d.xlsx"
         if "`s'" == "z_away" global dw_z_available "0"
         if "`s'" == "no_z" _cert_unset dwZDrive dw_z_available
         if "`s'" == "no_place" {
@@ -3122,7 +3125,7 @@ program define case_publish_report
     _cert_mkdirs "`rec'"
     mata: _cert_pub_review("`rec'/review.yml", "`sha'")
     local steps ""
-    foreach f in a.csv b.csv sub/c.csv {
+    foreach f in a.csv b.csv sub/c.csv sub/d.xlsx {
         _cert_pub_step "`w'/teams/wrk/s1/`f'" publisher
         local steps `"`steps'`=cond(`"`steps'"' == "", "", ", ")'"`r(codes)'""'
     }

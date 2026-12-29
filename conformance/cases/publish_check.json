@@ -52,6 +52,10 @@
       "PUBLISH_RECORD_DIFFERS",
       "PUBLISH_RECORD_DIFFERS"
     ],
+    "office_file_changed": [
+      "ok",
+      "ok"
+    ],
     "z_away": [
       "PUBLISH_NOT_CHECKED",
       "PUBLISH_NOT_CHECKED"

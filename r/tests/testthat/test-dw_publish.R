@@ -250,6 +250,11 @@ test_that("a file that is not the one its record describes stops, also when both
 	expect_true("## Records that do not describe their file" %in% readLines(x$report))
 })
 
+test_that("an Office file is told by its name", {
+	expect_true(all(.dw_publish_office(c("a.xlsx", "a.XLSM", "a.docx", "a.pptx", "a.xls"))))
+	expect_false(any(.dw_publish_office(c("a.csv", "a.xlsx.csv", "xlsx"))))
+})
+
 test_that("a publisher writes no data and reaches no network, and an unknown mode stops", {
 	x <- publish_project()
 	local_state(dw_mode = "publisher")
