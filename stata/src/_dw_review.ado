@@ -311,7 +311,10 @@ program define _dw_review, rclass
     if `"`rdir'"' != "" & "`which'" == "wrk" {
         if !ustrregexm(`"`rdir'"', "^([A-Za-z]:|[/\\~])") {
             if `"$projectFolder"' == "" {
-                noi di as txt "{pstd}dw_save: warning: \$dw_records_dir is a relative folder and \$projectFolder is not set; no review file was written. Fix: run the project profile, or give \$dw_records_dir as a full path.{p_end}"
+                _dw_warn REVIEW_NO_FOLDER, fn(dw_save) ///
+                    message("The global dw_records_dir is a relative folder and the global projectFolder is not set; no review file was written.") ///
+                    why("the review file goes to the project's folder for records.") ///
+                    fix("run the project profile, or give dw_records_dir as a full path.")
                 local rdir ""
             }
             else local rdir `"$projectFolder/`rdir'"'
@@ -327,7 +330,12 @@ program define _dw_review, rclass
         quietly _dw_files mkdir `"`rdir'/`folder'"'
         local rfile `"`rdir'/`folder'/review.yml"'
         local srows "`rows'"
+        local notwritten ""
         mata: _dw_review_write()
+        if "`notwritten'" != "" _dw_warn REVIEW_CHECK_FAILED, fn(dw_save) path(`"`path'"') ///
+            message(`"The review file `rfile' could not be written (error `notwritten'); it was left as it was. The file itself was written."') ///
+            why("the review file is open in another program, or the folder for records cannot be written to.") ///
+            fix("close the review file, then save the file again.")
     }
 
     return local status "`status'"
@@ -603,10 +611,7 @@ void _dw_review_write()
     q2 = char(34) + char(39)
     rc = _stata("quietly copy " + q1 + tmp + q2 + " " + q1 + file + q2 + ", replace", 1)
     if (fileexists(tmp)) unlink(tmp)
-    if (rc) {
-        displayas("txt")
-        printf("{pstd}dw_save: warning: the review file %s could not be written (error %g); it was left as it was. The file itself was written.{p_end}\n", file, rc)
-    }
+    st_local("notwritten", rc ? strofreal(rc) : "")
 }
 
 end

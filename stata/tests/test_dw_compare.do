@@ -219,7 +219,7 @@ foreach side in reference current {
     assert `rc' == 0
     if "`side'" == "reference" assert `na' == 5 & `nr' == 0
     else assert `na' == 0 & `nr' == 4
-    foreach t in "[cso_toolkit.dw_compare] Warning: `side' is empty" "Fix:" {
+    foreach t in "[cso_toolkit.dw_compare] COMPARE_`=upper("`side'")'_EMPTY: `side' is empty" "Fix:" {
         _log_has "`lf'" "`t'"
         assert "`r(found)'" == "1"
     }
@@ -228,7 +228,8 @@ foreach side in reference current {
 quietly log using "`lf'", text replace name(_sg)
 dw_compare, current("`d'/cur.dta") reference("`d'/ref.dta") idvars(id)
 quietly log close _sg
-_log_has "`lf'" "Warning:"
+assert "`r(warning_codes)'" == ""
+_log_has "`lf'" "COMPARE_"
 assert "`r(found)'" == "0"
 * Two empty files are compared too, with both warnings and nothing added or
 * removed, as R and Python compare two zero-row frames (only NULL / None on
@@ -242,7 +243,7 @@ local nr = r(n_removed)
 quietly log close _sg
 assert `rc' == 0
 assert `na' == 0 & `nr' == 0
-foreach t in "[cso_toolkit.dw_compare] Warning: reference is empty" "[cso_toolkit.dw_compare] Warning: current is empty" {
+foreach t in "COMPARE_REFERENCE_EMPTY: reference is empty" "COMPARE_CURRENT_EMPTY: current is empty" {
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }
@@ -366,7 +367,7 @@ local nref = r(n_ref)
 quietly log close _sg
 assert `rc' == 0
 assert `na' == 5 & `nr' == 0 & `nref' == 0
-foreach t in "[cso_toolkit.dw_compare] Warning: reference is empty (no file:" "first deposit" "Fix:" {
+foreach t in "COMPARE_REFERENCE_EMPTY: reference is empty (no file:" "first deposit" "Fix:" {
     _log_has "`lf'" "`t'"
     assert "`r(found)'" == "1"
 }

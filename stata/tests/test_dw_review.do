@@ -504,7 +504,7 @@ local c `"`rw' "`osrn'""'
 quietly _dw_shell, cmd(`c')
 assert `rc' == 0
 confirm file "$W/sb/nc/e.csv"
-_log_has "$W/ro.log" "warning: the review file"
+_log_has "$W/ro.log" "REVIEW_CHECK_FAILED: The review file"
 assert "`r(found)'" == "1"
 _log_has "$W/ro.log" "could not be written"
 assert "`r(found)'" == "1"

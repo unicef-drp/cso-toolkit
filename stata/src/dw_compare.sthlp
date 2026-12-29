@@ -252,6 +252,10 @@ With {cmd:diagnose}, also:{p_end}
 {pstd}
 A value with spaces is listed in double quotes.{p_end}
 
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
+
 {marker seealso}{...}
 {title:See also}
 

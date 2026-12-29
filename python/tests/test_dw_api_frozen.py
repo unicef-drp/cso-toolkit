@@ -453,7 +453,7 @@ def test_a_session_that_reads_a_copy_the_deposit_does_not_have_says_so_on_each_r
     _state.configure(dw_mode="reviewer", dw_apis_allowed=False)   # with no copy in the deposit, a reviewer reads the local one
     dw_warnings(clear=True)
     call()
-    assert codes() == ["FETCH_NOT_DEPOSITED"]
+    assert codes() == ["FETCH_NOT_DEPOSITED", "USE_LOCAL_COPY"]
     _state.configure(teamsRawDataCanonical=str(roots.sandbox))    # one folder: nothing to compare
     dw_warnings(clear=True)
     call()

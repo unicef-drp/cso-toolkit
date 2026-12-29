@@ -207,7 +207,8 @@ test_that("a file that cannot be kept is not replaced", {
 	expect_match(said, "copy to Z: failed: the file there could not be kept", fixed = TRUE)
 	expect_identical(sha(file.path(s$raw, REL)), sha_of("a,2"))
 	expect_identical(sha(file.path(s$z, REL)), was)
-	expect_match(dw_warnings()$message, "replaced in the raw data folder by", fixed = TRUE)
+	expect_identical(dw_warnings()$code, c("DOWNLOAD_COPY_FAILED", "DOWNLOAD_REPLACED"))
+	expect_match(dw_warnings()$message[[2]], "replaced in the raw data folder by", fixed = TRUE)
 })
 
 test_that("the whole end of a name stays at the end", {

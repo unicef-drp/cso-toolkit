@@ -34,7 +34,7 @@ test_that("dw_compare treats a missing reference path as a first deposit", {
   missing_ref <- file.path(local_tempdir(), "no_such_reference.csv")
   expect_warning(
     res <- dw_compare(cur, missing_ref, by = "REF_AREA"),
-    "[cso_toolkit.dw_compare] `reference` is empty", fixed = TRUE
+    class = "COMPARE_REFERENCE_EMPTY"
   )
   expect_equal(res$summary$added, 2)
   expect_equal(res$summary$removed, 0)
@@ -130,7 +130,7 @@ test_that("only a missing reference is a first deposit; one that cannot be read 
   header <- file.path(d, "header.csv")
   writeLines("k,v", header)
   expect_warning(res <- dw_compare(cur, header, by = "k", verbose = FALSE),
-                 "treating as a first deposit", fixed = TRUE)
+                 "treated as a first deposit", fixed = TRUE)
   expect_equal(res$summary$added, 2)
 })
 

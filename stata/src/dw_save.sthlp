@@ -312,6 +312,10 @@ written is the deposit.{p_end}
 {cmd:r(review)} — the reviewer's check: same, same rows, differs, not deposited or not checked; empty when there was no check{break}
 {cmd:r(review_file)} — the review file the check was written into, when one was{p_end}
 
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
+
 {marker author}{...}
 {title:Author}
 

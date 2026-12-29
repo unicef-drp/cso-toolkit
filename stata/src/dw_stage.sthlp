@@ -66,6 +66,10 @@ mirrors that disagree, sandbox drift or a sidecar of another type (459); an
 input found nowhere or a staged copy without a sidecar (601); a copy that
 cannot be checked (693).{p_end}
 
+{pstd}
+Also what it raised, in the names of {helpb dw_warnings}: {cmd:r(n_warnings)},
+{cmd:r(warning_codes)} and the fields of each.{p_end}
+
 {marker author}{...}
 {title:Author}
 

@@ -2733,6 +2733,53 @@ cases <- list(
 			after_clear = nrow(dw_warnings())), id)
 	},
 
+	# The codes of the input and output functions (#602): see the case's notes.
+	io_warning_codes = function(id) {
+		d <- file.path(work, id)
+		unlink(d, recursive = TRUE)
+		teams <- file.path(d, "teams"); z <- file.path(d, "z"); sb <- file.path(d, "sandbox")
+		for (r in c(teams, z, sb)) dir.create(r, recursive = TRUE)
+		put <- function(root, f, v) writeLines(c("k,v", paste0("x,", v)), file.path(root, f))
+		roots <- c("teamsWrkData", "teamsFolder")
+		plain()
+		dw_warnings(clear = TRUE)
+		on.exit({
+			do.call(set_state, stats::setNames(rep(list(NULL), 6), c(roots, paste0(roots, "Canonical"), "dwZDrive", "dw_z_available")))
+			if (exists("dw_records_dir", envir = globalenv())) rm("dw_records_dir", envir = globalenv())
+			plain()
+		})
+		quiet <- function(expr) suppressWarnings(suppressMessages(expr))
+		one <- data.frame(k = "x", v = 1)
+		quiet(dw_compare(one[0, ], one, by = "k", verbose = FALSE))
+		quiet(dw_compare(one, one[0, ], by = "k", verbose = FALSE))
+		quiet(dw_merge(rbind(one, one), data.frame(k = "x", w = 2), by = "k", how = "1:1", verbose = FALSE))
+		out <- file.path(d, "out.csv")
+		inputs <- list(inputs = data.frame(file = "a.csv", sha256 = "aaa"))
+		quiet(dw_save(one, path = out, isid = "k", metadata = inputs, verbose = FALSE))
+		before <- dw_provenance_read(out)
+		quiet(dw_save(transform(one, v = 2), path = out, isid = "k", metadata = inputs, overwrite = TRUE, verbose = FALSE))
+		quiet(dw_provenance_diff(before, out, verbose = FALSE))
+		put(teams, "staged.csv", 1); put(z, "staged.csv", 1)
+		set_state(dw_mode = "reviewer", teamsWrkData = sb, teamsFolder = sb, teamsWrkDataCanonical = teams,
+		          teamsFolderCanonical = teams, dwZDrive = z, dw_z_available = TRUE)
+		sbp <- quiet(dw_stage(file.path(teams, "staged.csv"), verbose = FALSE))
+		put(teams, "staged.csv", 100); put(z, "staged.csv", 100)
+		quiet(dw_stage(sbp, verbose = FALSE))
+		put(sb, "only.csv", 1)
+		quiet(dw_use(file.path(sb, "only.csv"), verbose = FALSE))
+		put(teams, "copies.csv", 1); put(z, "copies.csv", 100)
+		quiet(dw_use(file.path(teams, "copies.csv"), verbose = FALSE))
+		put(teams, "saved.csv", 1); put(z, "saved.csv", 1)
+		assign("dw_records_dir", "records", envir = globalenv())
+		quiet(dw_save(one, path = file.path(sb, "saved.csv"), isid = "k", verbose = FALSE))
+		w <- dw_warnings(clear = TRUE)
+		quiet(dw_compare(one, one, by = "k", verbose = FALSE))
+		quiet(dw_merge(one, data.frame(k = "x", w = 2), by = "k", how = "1:1", verbose = FALSE))
+		quiet(dw_use(file.path(teams, "saved.csv"), verbose = FALSE))
+		out_json(list(codes = I(w$code), functions = I(w[["function"]]), levels = I(w$level),
+		              about_a_file = I(!is.na(w$path)), clean_calls_silent = nrow(dw_warnings(clear = TRUE)) == 0), id)
+	},
+
 	# The files of fixtures/download, read through file:// addresses: a first
 	# download, the same again, a corrected file without and with replace, a
 	# file cut short, a file of two gzip members and the same cut short, and

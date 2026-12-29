@@ -494,8 +494,10 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 		save_in(place)
 		written <- c(written, place)
 	}, error = function(e) {
-		warning(sprintf("[cso_toolkit.%s] %s is saved in the raw data folder, but the copy to %s failed: %s\n  Fix: when %s can be reached, call again; the call completes the copy.",
-										fn, name, place, conditionMessage(e), place), call. = FALSE)
+		.dw_warn("DOWNLOAD_COPY_FAILED", fn, path = dest,
+			message = sprintf("%s is saved in the raw data folder, but the copy to %s failed: %s", name, place, conditionMessage(e)),
+			why = sprintf("%s has an earlier version of the file, or none, or not its record.", place),
+			fix = sprintf("when %s can be reached, call again; the call completes the copy.", place))
 	})
 
 	replaced <- intersect(names(places)[different], written)
@@ -555,8 +557,10 @@ dw_download_raw <- function(url, rel_path, vintage = NULL, overwrite = FALSE, ve
 			}
 			"copied"
 		}, error = function(e) {
-			warning(sprintf("[cso_toolkit.dw_download_files] The record of this download was not copied to %s: %s\n  Fix: copy the folder %s there by hand; the download itself is not affected.",
-											mirrors[[m]], conditionMessage(e), dir), call. = FALSE)
+			.dw_warn("DOWNLOAD_RECORD_NOT_COPIED", "dw_download_files",
+				message = sprintf("The record of this download was not copied to %s: %s", mirrors[[m]], conditionMessage(e)),
+				why = "the folder for records there cannot be written to; the download itself is not affected.",
+				fix = sprintf("copy the folder %s there by hand.", dir))
 			NULL
 		})
 		if (identical(res, "copied")) .dw_msg("dw_download_files", "Record copied to ", dest, v = v)
@@ -723,8 +727,10 @@ dw_download_files <- function(files, sector, vintage = NULL, overwrite = charact
 			close(con)
 			TRUE
 		}, error = function(e) {
-			warning(sprintf("[cso_toolkit.%s] The manifest of this download could not be written: %s\n  Fix: check the records folder (%s); the files themselves are not affected.",
-											fn, conditionMessage(e), run_dir), call. = FALSE)
+			.dw_warn("DOWNLOAD_NO_MANIFEST", fn,
+				message = sprintf("The manifest of this download could not be written: %s", conditionMessage(e)),
+				why = "the records folder cannot be written to; the files themselves are not affected.",
+				fix = sprintf("check the records folder (%s), then call again.", run_dir))
 			FALSE
 		})
 		if (isTRUE(written)) {

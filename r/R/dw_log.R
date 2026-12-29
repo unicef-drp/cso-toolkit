@@ -825,12 +825,12 @@ dw_log_compare <- function(current, reference, by, ..., numeric_value_cols = NUL
 		                "Why: the code or the input vintage may have moved since the deposit.",
 		                if (!is.null(report_file) && !kept) "Fix: read the report, which lists the units that differ; take the differences to the sector lead."
 		                else "Fix: investigate before relying on this output; take the differences to the sector lead."))
-		warning(sprintf(paste0(
-			"[cso_toolkit.dw_log_compare] %s DIFFERS from %s: %d added / %d removed / %d changed (tol=%s).\n",
-			"  Why: the code or the input vintage may have moved since the deposit.\n",
-			"  Fix: investigate before relying on this output; take the differences to the sector lead."),
-			label, if (is.character(reference)) basename(reference) else "the reference",
-			s$added, s$removed, s$changed, format(tol)), call. = FALSE)
+		.dw_warn("COMPARE_LOG_DIFFERS", "dw_log_compare",
+			message = sprintf("%s DIFFERS from %s: %d added / %d removed / %d changed (tol=%s).",
+				label, if (is.character(reference)) basename(reference) else "the reference",
+				s$added, s$removed, s$changed, format(tol)),
+			why = "the code or the input vintage may have moved since the deposit.",
+			fix = "investigate before relying on this output; take the differences to the sector lead.")
 		# Where the differences are, by key and column; never fatal.
 		prof <- tryCatch(dw_profile_diff(res, by, numeric_value_cols)$text, error = function(e) character(0))
 		if (v && length(prof)) .dw_log_say(c("  --- diff profile (where the differences are) ---", prof))

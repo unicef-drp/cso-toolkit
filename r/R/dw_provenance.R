@@ -216,9 +216,11 @@ dw_provenance_diff <- function(previous, current, inputs_key = "inputs",
 	} else if (out$same_inputs) {
 		out$status <- "output_changed"
 		if (isTRUE(warn)) {
-			warning(sprintf(
-				"[cso_toolkit.dw_provenance_diff] Same inputs as the previous run but a different output (SHA-256 %s -> %s).\n The code or the environment changed between the two runs.\n Fix: if the change is intended, record it (commit, NEWS); otherwise run dw_compare() on the two outputs to find the records that moved.",
-				substr(out$previous_sha256, 1, 12), substr(out$current_sha256, 1, 12)), call. = FALSE)
+			.dw_warn("PROVENANCE_OUTPUT_CHANGED", "dw_provenance_diff",
+				message = sprintf("Same inputs as the previous run but a different output (SHA-256 %s -> %s).",
+					substr(out$previous_sha256, 1, 12), substr(out$current_sha256, 1, 12)),
+				why = "the code or the environment changed between the two runs.",
+				fix = "if the change is intended, record it (commit, NEWS); otherwise run dw_compare() on the two outputs to find the records that moved.")
 		}
 	} else {
 		out$status <- "inputs_changed"

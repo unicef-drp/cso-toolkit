@@ -382,8 +382,9 @@ program define _dwdl_body, rclass
         }
         if !`ok' {
             local warning `"`name' is saved in the raw data folder, but the copy to `label`i'' failed (`place`i'')`reason'."'
-            noi di as error `"{phang}[cso_toolkit.`fn'] `warning'{p_end}"'
-            noi di as error "{phang}  Fix: when `label`i'' can be reached, call again; the call completes the copy.{p_end}"
+            _dw_warn DOWNLOAD_COPY_FAILED, fn(`fn') path(`"`place1'"') message(`"`warning'"') ///
+                why("`label`i'' has an earlier version of the file, or none, or not its record.") ///
+                fix("when `label`i'' can be reached, call again; the call completes the copy.")
             local kept_as`i' ""
         }
     }

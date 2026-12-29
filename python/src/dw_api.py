@@ -58,7 +58,6 @@ import os
 import re
 import shutil
 import time
-import warnings
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 from urllib.parse import unquote
@@ -72,7 +71,7 @@ from .dw_io import (_commit, _dw_remote_mirrors, _FrozenText, _normalize, _resol
                     dw_save, dw_stage, dw_use)
 from .dw_project import (_collab_preflight, _current_user, _iso, _now_iso, _sha256_eol_variants,
                          _sha256_file, _str1)
-from .dw_warnings import _warn
+from .dw_warnings import _quiet, _warn
 
 _log = logging.getLogger(__name__)
 
@@ -627,8 +626,7 @@ def _fetch_read(path: str, api: str, args: Mapping[str, Any]) -> Any:
 
 def _fetch_resolved(path: str) -> str:
     """The file a session would read, without the warnings of reading it."""
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+    with _quiet():
         return _resolve_for_read(path, fallback_canonical=True)
 
 
@@ -1038,21 +1036,19 @@ def _caller_metadata(metadata: Mapping[str, Any]) -> dict:
     else:
         n_unnamed, metadata = len(list(metadata)), {}
     if n_unnamed:
-        warnings.warn(
-            f"[cso_toolkit.dw_api_fetch] metadata= has {n_unnamed} "
-            f"entr{'ies' if n_unnamed > 1 else 'y'} without a name; the copy's "
-            f"provenance leaves {'them' if n_unnamed > 1 else 'it'} out.\n"
-            '  Fix: name every entry, e.g. metadata={"note": "..."}.',
-            UserWarning, stacklevel=3)
+        _warn("FETCH_METADATA_UNNAMED", "dw_api_fetch",
+              message=f"metadata= has {n_unnamed} entr{'ies' if n_unnamed > 1 else 'y'} without a name; the copy's "
+                      f"provenance leaves {'them' if n_unnamed > 1 else 'it'} out.",
+              why="the record keeps each entry under its name.",
+              fix='name every entry, e.g. metadata={"note": "..."}.')
         metadata = {k: v for k, v in metadata.items() if not (k is None or k == "")}
     clash = [k for k in metadata if k in _RESERVED_METADATA_KEYS]
     if clash:
-        warnings.warn(
-            f"[cso_toolkit.dw_api_fetch] metadata key(s) {', '.join(clash)} are set "
-            "by the toolkit; the copy's provenance keeps the toolkit's "
-            f"value{'s' if len(clash) > 1 else ''}.\n"
-            f"  Fix: rename your key(s), e.g. my_{clash[0]}.",
-            UserWarning, stacklevel=3)
+        _warn("FETCH_METADATA_RESERVED", "dw_api_fetch",
+              message=f"metadata key(s) {', '.join(clash)} are set by the toolkit; the copy's provenance keeps the "
+                      f"toolkit's value{'s' if len(clash) > 1 else ''}.",
+              why="the toolkit records the fetch under these names.",
+              fix=f"rename your key(s), e.g. my_{clash[0]}.")
     return {k: v for k, v in metadata.items() if k not in _RESERVED_METADATA_KEYS}
 
 
@@ -1629,11 +1625,12 @@ def _http_text(resp: Any) -> str:
             return data.decode(charset)
         except (LookupError, UnicodeDecodeError):
             pass
-    warnings.warn(
-        f"[cso_toolkit.dw_api] The body from {_redact_url(str(resp.url))} is not valid UTF-8"
-        f"{f' nor {m.group(1)}' if m else ''}; read as Latin-1.\n"
-        "  Fix: check the text (accented names especially); if the source uses another encoding, "
-        "read it with requests and decode it yourself.", stacklevel=2)
+    _warn("FETCH_NOT_UTF8", "dw_api",
+          message=f"The body from {_redact_url(str(resp.url))} is not valid UTF-8"
+                  f"{f' nor {m.group(1)}' if m else ''}; read as Latin-1.",
+          why="the source uses an older encoding and does not say which.",
+          fix="check the text (accented names especially); if the source uses another encoding, read it with "
+              "requests and decode it yourself.")
     return data.decode("latin-1")
 
 
@@ -1702,12 +1699,11 @@ def _fetch_sdmx(providerId: str, flowRef: str, key: str,
     so it is refused with a warning rather than silently dropped (#240).
     """
     if version is not None and "," not in flowRef:
-        warnings.warn(
-            "[cso_toolkit.dw_api] sdmx: `version` is not sent on its own.\n"
-            "  Fix: put it in flowRef as 'AGENCY,FLOW,VERSION' "
-            f"(e.g. '{providerId},{flowRef},{version}'), or omit `version`.",
-            stacklevel=2,
-        )
+        _warn("FETCH_VERSION_IGNORED", "dw_api",
+              message="sdmx: `version` is not sent on its own.",
+              why="the source takes a version only inside flowRef, so the answer is of its latest version.",
+              fix=f"put it in flowRef as 'AGENCY,FLOW,VERSION' (e.g. '{providerId},{flowRef},{version}'), or omit "
+                  "`version`.")
     sdmx = _require("sdmx", install_name="sdmx1")
     client = sdmx.Client(providerId)
     params: dict = {}

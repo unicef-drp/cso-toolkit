@@ -112,6 +112,7 @@ program define   dw_save, rclass
     * Stata takes it as turning -overwrite- off and sets no macro, so an
     * explicit "no" could not be told from no option at all.
     local zero `"`0'"'
+    local n_before = 0$DW_WARN_N
     syntax , [noOVERwrite *]
     local ow_no = ("`overwrite'" == "nooverwrite")
     local 0 `"`zero'"'
@@ -646,7 +647,10 @@ program define   dw_save, rclass
                 noi di as error "{phang}  Fix: the data and the rest of the sidecar are written. Once the file is free, run this dw_save again: it rewrites the file and its sidecar with the hash.{p_end}"
                 error 459
             }
-            noi di as txt `"{pstd}dw_save: warning: could not hash `filename'; the sidecar has no sha256.{p_end}"'
+            _dw_warn SAVE_RECORD_INCOMPLETE, fn(dw_save) path(`"`fullpath'"') ///
+                message(`"Could not hash `filename': its record has no sha256. The file itself was written."') ///
+                why("no hasher ran on this computer, or another program (antivirus, a sync client) holds the file.") ///
+                fix("once the file is free, save it again with overwrite.")
         }
     }
 
@@ -664,7 +668,11 @@ program define   dw_save, rclass
         if "`nosidecar'" == "" & "`sha'" != "" local shaopt "sha(`sha')"
         capture noisily _dw_review, path(`"`ospath'"') rows(`n_rows') isid(`isid_vars') user(`"`me'"') fmt(`fmt') `shaopt'
         if _rc {
-            noi di as txt "{pstd}dw_save: warning: the review check of `filename' failed (error `=_rc'). The file itself was written.{p_end}"
+            local rc = _rc
+            _dw_warn REVIEW_CHECK_FAILED, fn(dw_save) path(`"`fullpath'"') ///
+                message(`"The review check of `filename' failed (error `rc'). The file itself was written."') ///
+                why("the deposited file, its record or the review file could not be read or written.") ///
+                fix("compare the file with the deposit yourself (dw_compare), or save it again.")
         }
         else {
             local review_status "`r(status)'"
@@ -684,5 +692,6 @@ program define   dw_save, rclass
     return local datasignature `"`datasig'"'
     return local review        "`review_status'"
     return local review_file   `"`review_file'"'
-
+    quietly dw_warnings, from(`n_before')
+    return add
 end

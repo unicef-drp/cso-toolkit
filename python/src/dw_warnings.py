@@ -7,38 +7,64 @@ is ``conformance/warning_codes.json``; R and Stata have the same table as
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
 import warnings
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional, Type
 
 import pandas as pd
 
 from . import _state
 from .dw_project import _current_user, _now_iso, _sha256_file, _str1
 
-__all__ = ["DwError", "DwWarning", "dw_warnings"]
+__all__ = ["DwDeprecationWarning", "DwError", "DwWarning", "dw_warnings"]
 
 # code: level in a producer's session, in a reviewer's, and whether the
 # finding is about a file.
 _CODES = {
+    "COMPARE_CURRENT_EMPTY": ("warning", "warning", False),
+    "COMPARE_LOG_DIFFERS": ("warning", "warning", False),
+    "COMPARE_REFERENCE_EMPTY": ("warning", "warning", False),
+    "DOWNLOAD_COPY_FAILED": ("warning", "warning", True),
+    "DOWNLOAD_NO_MANIFEST": ("warning", "warning", False),
+    "DOWNLOAD_RECORD_NOT_COPIED": ("warning", "warning", False),
     "DOWNLOAD_REPLACED": ("note", "note", True),
     "FETCH_COPY_CHANGED": ("stop", "stop", True),
+    "FETCH_COPY_NOT_CHECKED": ("warning", "warning", True),
+    "FETCH_METADATA_RESERVED": ("warning", "warning", False),
+    "FETCH_METADATA_UNNAMED": ("warning", "warning", False),
     "FETCH_NEW": ("note", "warning", True),
     "FETCH_NOT_DEPOSITED": ("warning", "warning", True),
+    "FETCH_NOT_UTF8": ("warning", "warning", False),
     "FETCH_NO_RECORD": ("warning", "warning", True),
     "FETCH_OLD_FORMAT": ("note", "warning", True),
     "FETCH_REPLACED": ("note", "note", True),
     "FETCH_REQUEST_DIFFERS": ("stop", "stop", True),
     "FETCH_REQUEST_NOT_COMPARED": ("note", "warning", True),
+    "FETCH_VERSION_IGNORED": ("warning", "warning", False),
+    "MERGE_HOW_DIFFERS": ("warning", "warning", False),
+    "PROVENANCE_OUTPUT_CHANGED": ("warning", "warning", False),
+    "REVIEW_CHECK_FAILED": ("warning", "warning", True),
+    "REVIEW_NO_FOLDER": ("warning", "warning", False),
+    "SAVE_ARGUMENT_IGNORED": ("warning", "warning", False),
+    "SAVE_MIRROR_FAILED": ("warning", "warning", True),
+    "SAVE_RECORD_INCOMPLETE": ("warning", "warning", True),
+    "STAGE_SOURCE_CHANGED": ("warning", "warning", True),
+    "USE_COLS_NOT_MATCHED": ("warning", "warning", True),
+    "USE_COPIES_DIFFER": ("warning", "warning", True),
+    "USE_FILE_CHANGED": ("warning", "warning", True),
+    "USE_FROZEN_ROOT_NOT_SET": ("warning", "warning", False),
+    "USE_LOCAL_COPY": ("warning", "warning", True),
 }
 
 _FIELDS = ["code", "level", "function", "mode", "user", "language", "toolkit_version", "at",
            "message", "why", "fix", "path", "sha256", "fetched_at", "fetched_by", "fetched_with"]
 
 _LOG: List[Dict[str, Optional[str]]] = []
+_muted = False   # set by _quiet()
 
 
 class DwWarning(UserWarning):
@@ -52,6 +78,13 @@ class DwWarning(UserWarning):
         super().__init__(text)
         self.dw = dict(dw or {})
         self.code = self.dw.get("code")
+
+
+class DwDeprecationWarning(DwWarning, DeprecationWarning):
+    """A :class:`DwWarning` about an argument that is no longer used.
+
+    It is a ``DeprecationWarning`` too, so a filter for those still finds it.
+    """
 
 
 class DwError(RuntimeError):
@@ -92,8 +125,26 @@ def _warn_file(path: str) -> Dict[str, Optional[str]]:
             "fetched_by": _str1(source.get("user")) or _str1(rec.get("user")), "fetched_with": language}
 
 
+@contextlib.contextmanager
+def _quiet() -> Iterator[None]:
+    """Run one of the toolkit's own inner calls without its warnings.
+
+    What the caller is not shown is not kept either: neither
+    :func:`dw_warnings` nor the run's ``warnings.jsonl`` has it. A stop still
+    stops.
+    """
+    global _muted
+    was, _muted = _muted, True
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            yield
+    finally:
+        _muted = was
+
+
 def _warn(code: str, fn: str, message: str, why: str, fix: str,
-          path: Optional[str] = None) -> Dict[str, Optional[str]]:
+          path: Optional[str] = None, category: Type[DwWarning] = DwWarning) -> Dict[str, Optional[str]]:
     """Raise a warning or an error, or show a note, that carries a code.
 
     Shown at once, whatever ``verbose`` is; kept for :func:`dw_warnings`; and
@@ -104,9 +155,12 @@ def _warn(code: str, fn: str, message: str, why: str, fix: str,
         raise ValueError(f"[cso_toolkit.{fn}] Unknown warning code {code}.")
     producer, reviewer, _ = _CODES[code]
     mode = _str1(_state._get("dw_mode"))
+    level = reviewer if mode == "reviewer" else producer
+    if _muted and level != "stop":
+        return {}
     from .dw_io import _TOOLKIT_VERSION
     rec: Dict[str, Optional[str]] = dict.fromkeys(_FIELDS)
-    rec.update(code=code, level=reviewer if mode == "reviewer" else producer, function=fn, mode=mode,
+    rec.update(code=code, level=level, function=fn, mode=mode,
                user=_current_user(), language="Python", toolkit_version=_TOOLKIT_VERSION,
                at=_now_iso(),
                message=message, why=why, fix=fix)
@@ -138,7 +192,8 @@ def _warn(code: str, fn: str, message: str, why: str, fix: str,
         frame = sys._getframe(1)
         while frame.f_back is not None and frame.f_globals.get("__package__") == __package__:
             frame = frame.f_back
-        warnings.warn_explicit(DwWarning(text, rec), None, frame.f_code.co_filename, frame.f_lineno, registry={})
+        warnings.warn_explicit(category(text, rec), None, frame.f_code.co_filename, frame.f_lineno,
+                               module=frame.f_globals.get("__name__"), registry={})
     return rec
 
 

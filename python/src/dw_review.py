@@ -46,12 +46,12 @@ import io
 import json
 import os
 import re
-import warnings
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from . import _state
 from .dw_project import _current_user, _sha256_file
+from .dw_warnings import _quiet, _warn
 
 __all__: List[str] = []
 
@@ -213,8 +213,7 @@ def _check(path: Any, rows: Optional[int] = None,
         from .dw_io import _read_csv, dw_compare, dw_use
 
         try:
-            with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
-                warnings.simplefilter("ignore")
+            with _quiet(), contextlib.redirect_stdout(io.StringIO()):
                 # The file just written is read where it is, not through
                 # dw_use(): in reviewer mode dw_use() reads a sandbox path
                 # from the deposit.
@@ -289,10 +288,10 @@ def _dir() -> Optional[str]:
     if isinstance(x, os.PathLike):
         x = os.fspath(x)
     if not isinstance(x, str) or not x.strip():
-        warnings.warn(
-            "[cso_toolkit.dw_save] `dw_records_dir` must be one folder name; no review file was written.\n"
-            "  Fix: set it to one path, such as _state.configure(dw_records_dir=\"records\"), or to None.",
-            stacklevel=4)
+        _warn("REVIEW_NO_FOLDER", "dw_save",
+              message="`dw_records_dir` must be one folder name; no review file was written.",
+              why="the review file goes to the project's folder for records.",
+              fix='set it to one path, such as _state.configure(dw_records_dir="records"), or to None.')
         return None
     x = x.strip()
     if re.match(r"^([A-Za-z]:|/|\\|~)", x):
@@ -300,11 +299,10 @@ def _dir() -> Optional[str]:
         return os.path.expanduser(x)
     root = _state._get("rootFolder")
     if not isinstance(root, (str, os.PathLike)) or not str(root):
-        warnings.warn(
-            "[cso_toolkit.dw_save] `dw_records_dir` is a relative folder and `rootFolder` is not set; "
-            "no review file was written.\n"
-            "  Fix: set rootFolder with _state.configure(), or give `dw_records_dir` as a full path.",
-            stacklevel=4)
+        _warn("REVIEW_NO_FOLDER", "dw_save",
+              message="`dw_records_dir` is a relative folder and `rootFolder` is not set; no review file was written.",
+              why="the review file goes to the project's folder for records.",
+              fix="set rootFolder with _state.configure(), or give `dw_records_dir` as a full path.")
         return None
     return f"{str(root).rstrip('/')}/{x}"
 
@@ -525,7 +523,8 @@ def _after_save(path: Any, x: Any, isid: Optional[Sequence[str]],
                 _write(dir_, rec)
         return rec
     except Exception as exc:  # noqa: BLE001 - see the docstring
-        warnings.warn(
-            f"[cso_toolkit.dw_save] The review check of {os.path.basename(str(path))} failed: {exc}\n"
-            "  The file itself was written.", stacklevel=3)
+        _warn("REVIEW_CHECK_FAILED", "dw_save", path=str(path),
+              message=f"The review check of {os.path.basename(str(path))} failed: {exc}. The file itself was written.",
+              why="the deposited file, its record or the review file could not be read or written.",
+              fix="compare the file with the deposit yourself (dw_compare()), or save it again.")
         return None

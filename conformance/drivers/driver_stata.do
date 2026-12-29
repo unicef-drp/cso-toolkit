@@ -2464,6 +2464,101 @@ program define case_warning_codes
     _cert_json, id(`id') body(`"{"codes": [`s_code'], "levels": [`s_level'], "modes": [`s_mode'], "recorded_by": "`by'", `r(s)', "file_lines": `nl', "file_fields": [`fields'], "after_clear": `left'}"')
 end
 
+* A file k,v with one row.
+program define _cert_kv
+    args f v
+    local nl = char(10)
+    mata: _cert_put("`f'", "k,v`nl'x,`v'`nl'")
+end
+
+* The codes of the input and output commands (#602): see the case's notes.
+program define case_io_warning_codes
+    local id io_warning_codes
+    _cert_fresh `id'
+    local d "`r(d)'"
+    mata: _cert_rmtree("`d'")
+    foreach r in teams z sandbox {
+        _cert_mkdirs "`d'/`r'"
+    }
+    local names dw_mode teamsWrkData teamsFolder teamsWrkDataCanonical teamsFolderCanonical dwZDrive dw_z_available dw_records_dir
+    foreach g in `names' projectFolder {
+        local s_`g' `"${`g'}"'
+        global `g' ""
+    }
+    quietly dw_warnings, clear
+    _cert_kv "`d'/one.csv" 1
+    import delimited using "`d'/one.csv", clear varnames(1) case(preserve)
+    quietly save "`d'/one.dta"
+    quietly save "`d'/same.dta"
+    quietly drop in 1
+    quietly save "`d'/none.dta", emptyok
+    mata: _cert_put("`d'/two.csv", "k,v" + char(10) + "x,1" + char(10) + "x,1" + char(10))
+    mata: _cert_put("`d'/right.csv", "k,w" + char(10) + "x,2" + char(10))
+    quietly dw_compare, current("`d'/none.dta") reference("`d'/one.dta") idvars(k)
+    quietly dw_compare, current("`d'/one.dta") reference("`d'/none.dta") idvars(k)
+    import delimited using "`d'/two.csv", clear varnames(1) case(preserve)
+    quietly dw_merge 1:1 k using "`d'/right.csv"
+    import delimited using "`d'/one.csv", clear varnames(1) case(preserve)
+    quietly dw_save, filename(out.csv) path("`d'") idvars(k) inputs(a.csv aaa)
+    quietly dw_provenance_read "`d'/out.csv", saving("`d'/prev") replace
+    quietly replace v = 2
+    quietly dw_save, filename(out.csv) path("`d'") idvars(k) inputs(a.csv aaa) overwrite
+    quietly dw_provenance_diff, current("`d'/out.csv") previous("`d'/prev")
+    foreach r in teams z {
+        _cert_kv "`d'/`r'/staged.csv" 1
+    }
+    global dw_mode "reviewer"
+    global teamsWrkData "`d'/sandbox"
+    global teamsFolder "`d'/sandbox"
+    global teamsWrkDataCanonical "`d'/teams"
+    global teamsFolderCanonical "`d'/teams"
+    global dwZDrive "`d'/z"
+    global dw_z_available "1"
+    quietly dw_stage "`d'/teams/staged.csv"
+    local staged `"`r(path)'"'
+    foreach r in teams z {
+        _cert_kv "`d'/`r'/staged.csv" 100
+    }
+    quietly dw_stage "`staged'"
+    _cert_kv "`d'/sandbox/only.csv" 1
+    quietly dw_use, filename("`d'/sandbox/only.csv")
+    _cert_kv "`d'/teams/copies.csv" 1
+    _cert_kv "`d'/z/copies.csv" 100
+    quietly dw_use, filename("`d'/teams/copies.csv")
+    foreach r in teams z {
+        _cert_kv "`d'/`r'/saved.csv" 1
+    }
+    global dw_records_dir "records"
+    import delimited using "`d'/one.csv", clear varnames(1) case(preserve)
+    quietly dw_save, filename(saved.csv) path("`d'/sandbox") idvars(k)
+    local n = 0$DW_WARN_N
+    foreach k in code function level file {
+        local j_`k' ""
+    }
+    forvalues i = 1/`n' {
+        local c = cond(`i' > 1, ", ", "")
+        foreach k in code function level {
+            local j_`k' `"`j_`k''`c'"${DW_WARN`i'_`k'}""'
+        }
+        local j_file "`j_file'`c'`=cond(`"${DW_WARN`i'_path}"' == "", "false", "true")'"
+    }
+    quietly dw_warnings, clear
+    quietly dw_compare, current("`d'/same.dta") reference("`d'/one.dta") idvars(k)
+    import delimited using "`d'/one.csv", clear varnames(1) case(preserve)
+    * dw_merge reads its file with dw_use: a reviewer would be told it is a local one.
+    global dw_mode "producer"
+    quietly dw_merge 1:1 k using "`d'/right.csv"
+    global dw_mode "reviewer"
+    quietly dw_use, filename("`d'/teams/saved.csv")
+    local silent = 0$DW_WARN_N == 0
+    quietly dw_warnings, clear
+    foreach g in `names' projectFolder {
+        global `g' `"`s_`g''"'
+    }
+    _cert_flags clean_calls_silent `silent'
+    _cert_json, id(`id') body(`"{"codes": [`j_code'], "functions": [`j_function'], "levels": [`j_level'], "about_a_file": [`j_file'], `r(s)'}"')
+end
+
 * The keys of a flat JSON object written on one line, as a JSON array's body.
 mata:
 string scalar _cert_keys(string scalar line)

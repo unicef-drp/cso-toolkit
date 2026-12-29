@@ -35,6 +35,7 @@
 | `io_edge_values` | values, fixture | Edge values survive a round trip: commas, quotes, accents, empty, tiny, large and negative numbers | checked | checked | checked |
 | `io_roundtrip_csv` | values, fixture | Read a CSV, save it with dw_save, read it back: the values survive | checked | checked | checked |
 | `io_roundtrip_dta` | values, fixture | Read a CSV, save it as .dta, read the .dta back: the values survive | checked | checked | checked |
+| `io_warning_codes` | json | The warnings of reading, saving, staging, comparing and merging carry the same codes | checked | checked | checked |
 | `isid_keys` | json | dw_isid accepts unique keys and empty data, and refuses duplicates (NA keys included) and unknown keys with the envelope | checked | checked | checked |
 | `log_records` | json | dw_log_output and dw_log_compare record outputs, comparisons and the comparisons that could not be made, in the project profile's globals when they exist | checked | gap | gap |
 | `map_drive_dryrun` | json | dw_map_drive resolves the letter and share from its options or the user config, and a dry run maps nothing; a local disk counts as mapped, discover reports no share on it, and a missing share stops with the envelope | checked | checked | checked |
@@ -93,7 +94,7 @@
 | `version_compare` | json | Toolkit versions compare numerically (0.10.0 is newer than 0.9.1) | checked | checked | checked |
 | `warning_codes` | json | Warnings with a code: the level by mode, what is known of the file, the session's list and the run's file | checked | checked | checked |
 
-90 cases: 258 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
+91 cases: 261 language checks, 12 gaps, 0 divergences. A certificate records each check as a pass.
 
 Gaps:
 

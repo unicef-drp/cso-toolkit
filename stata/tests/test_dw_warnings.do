@@ -68,6 +68,27 @@ assert `n'
 global dw_verbose ""
 
 *------------------------------------------------------------------
+* DET-04. a command returns what it raised itself, beside its own results
+*------------------------------------------------------------------
+quietly dw_warnings, clear
+_dw_warn FETCH_NEW, fn(f) message("Before.") why("w") fix("x")
+clear
+input str1 k byte v
+"x" 1
+"x" 2
+end
+quietly dw_save, filename(left.csv) path("`d'") idvars(k v)
+assert r(n_warnings) == 0 & r(n_notes) == 0 & r(n_rows) == 2
+quietly keep in 1
+quietly dw_save, filename(right.csv) path("`d'") idvars(k)
+quietly dw_use, filename("`d'/left.csv")
+assert "`r(warning_codes)'" == "" & r(n_rows) == 2
+rename v w
+quietly dw_merge 1:1 k using "`d'/right.csv"
+assert "`r(warning_codes)'" == "MERGE_HOW_DIFFERS" & "`r(warnings)'" == "left" & r(N) == 2
+assert "`r(warning1_function)'" == "dw_merge" & r(n_notes) == 0
+
+*------------------------------------------------------------------
 * ERR-01. a code that is not in the list stops (198)
 *------------------------------------------------------------------
 capture noisily _dw_warn NOT_A_CODE, fn(f) message("m") why("w") fix("x")

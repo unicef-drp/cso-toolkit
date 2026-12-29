@@ -273,9 +273,8 @@ def test_reviewer_local_fallback_warns_about_provenance(tmp_path):
     (local / "sec" / "x.csv").write_text("REF_AREA,value\nAGO,99\n", encoding="utf-8")
     with pytest.warns(UserWarning) as rec:
         df = m.dw_use(str(local / "sec" / "x.csv"), verify_z=False)
-    msgs = [str(w.message) for w in rec]
-    assert any(s.startswith("[cso_toolkit.dw_use] Reviewer mode: falling back to local copy")
-               and "provenance is unverified" in s for s in msgs), msgs
+    assert [w.message.code for w in rec] == ["USE_LOCAL_COPY"]
+    assert "falling back to local copy" in str(rec[0].message)
     assert df["value"].tolist() == [99]
 
 

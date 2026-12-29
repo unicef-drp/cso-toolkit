@@ -390,6 +390,7 @@ program define   dw_api_fetch, rclass
     mata: _dwaf_request(st_local("names"), st_local("reqfile"))
     capture quietly _dw_sha256 using `"`reqfile'"'
     mata: _dwaf_meta(st_local("metafile"), st_local("given"), st_local("names"), "`r(sha256)'")
+    local n_before = 0$DW_WARN_N
     local metadata `metadata'
     if `"`metadata'"' != "" {
         local reserved "api fetch_key cache_key fetched_at elapsed_secs refresh_flag fetch_args request request_sha256 previous_fetch converted_from converted_at"
@@ -400,8 +401,10 @@ program define   dw_api_fetch, rclass
             local k : word 1 of `pair'
             if `"`pair'"' == ";" | `"`k'"' == "" continue
             if `: list k in reserved' {
-                noi di as text "{phang}[cso_toolkit.dw_api_fetch] metadata() key `k' is set by the toolkit; the copy's provenance keeps the toolkit's value.{p_end}"
-                noi di as text "{phang}  Fix: rename your key, e.g. my_`k'.{p_end}"
+                _dw_warn FETCH_METADATA_RESERVED, fn(dw_api_fetch) ///
+                    message("metadata() key `k' is set by the toolkit; the copy's provenance keeps the toolkit's value.") ///
+                    why("the toolkit records the fetch under this name.") ///
+                    fix("rename your key, e.g. my_`k'.")
             }
             else local metadata `"`metadata'`pair';"'
         }
@@ -410,7 +413,6 @@ program define   dw_api_fetch, rclass
     local ow = cond(`replacing', "overwrite force", "")
     quietly dw_save, filename("`fetchkey'.`ext'") path(`"`dir'"') idvars(`idvars') ///
         metadata(`"`metadata'"') metafile(`"`metafile'"') `ow' `takeover'
-    local n_before = 0$DW_WARN_N
     if `"`prev_kept_as'"' == "" {
         _dw_warn FETCH_NEW, fn(dw_api_fetch) path(`"`cache_path'"') ///
             message("`api'/`fetchkey' had no frozen copy, so the API was called and the answer frozen.") ///
@@ -828,7 +830,10 @@ program define _dwaf_check
                 why("the file was edited by hand, damaged, or written only in part, so it is no longer what the source sent.") ///
                 fix("`fix'")
         }
-        if "`now'" == "" noi di as error "{phang}[cso_toolkit.dw_api_fetch] The SHA-256 of `what' could not be worked out here, so the copy is read without checking it against its record.{p_end}"
+        if "`now'" == "" _dw_warn FETCH_COPY_NOT_CHECKED, fn(dw_api_fetch) path(`"`file'"') ///
+            message("The SHA-256 of `what' could not be worked out here, so the copy is read without checking it against its record.") ///
+            why("no hasher ran on this computer, or another program holds the file.") ///
+            fix("call again when the file is free, or check it with dw_api_fetch() in R or Python.")
     }
 
     if `"`u_url'`u_owner_repo'`u_ref'`u_path'"' == "" exit

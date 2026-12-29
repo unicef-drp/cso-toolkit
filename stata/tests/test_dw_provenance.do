@@ -112,10 +112,10 @@ quietly dw_save, filename(out.csv) path("`d'") idvars(k) overwrite inputs(a.csv 
 restore
 _run "`lf'" dw_provenance_diff, current("`d'/out.csv") previous("`d'/keep")
 assert r(rc) == 0
-_log_has "`lf'" "[cso_toolkit.dw_provenance_diff] Warning: same inputs as the previous run but a different output"
+_log_has "`lf'" "[cso_toolkit.dw_provenance_diff] PROVENANCE_OUTPUT_CHANGED: Same inputs as the previous run but a different output"
 assert r(found) == "1"
 _run "`lf'" dw_provenance_diff, current("`d'/out.csv") previous("`d'/keep") nowarn
-_log_has "`lf'" "Warning"
+_log_has "`lf'" "PROVENANCE_OUTPUT_CHANGED"
 assert r(found) == "0"
 dw_provenance_diff, current("`d'/out.csv") previous("`d'/keep") nowarn
 assert "`r(status)'" == "output_changed" & r(same_inputs) == 1 & r(same_output) == 0

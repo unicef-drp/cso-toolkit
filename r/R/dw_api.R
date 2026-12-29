@@ -590,7 +590,7 @@
 #' @keywords internal
 #' @noRd
 .dw_fetch_resolved <- function(path) {
-	suppressWarnings(suppressMessages(.resolve_for_read(path, fallback_canonical = TRUE)))
+	.dw_quiet(.resolve_for_read(path, fallback_canonical = TRUE))
 }
 
 #' Find the frozen copy: the sandbox first, then the deposit
@@ -1005,19 +1005,21 @@
 	nm <- names(metadata)
 	unnamed <- if (is.null(nm)) rep(TRUE, length(metadata)) else is.na(nm) | nm == ""
 	if (any(unnamed)) {
-		warning(sprintf(
-			"[cso_toolkit.dw_api_fetch] metadata= has %d entr%s without a name; the copy's provenance leaves %s out.\n  Fix: name every entry, e.g. metadata = list(note = \"...\").",
-			sum(unnamed), if (sum(unnamed) > 1) "ies" else "y",
-			if (sum(unnamed) > 1) "them" else "it"), call. = FALSE)
+		.dw_warn("FETCH_METADATA_UNNAMED", "dw_api_fetch",
+			message = sprintf("metadata= has %d entr%s without a name; the copy's provenance leaves %s out.",
+				sum(unnamed), if (sum(unnamed) > 1) "ies" else "y", if (sum(unnamed) > 1) "them" else "it"),
+			why = "the record keeps each entry under its name.",
+			fix = "name every entry, e.g. metadata = list(note = \"...\").")
 		metadata <- metadata[!unnamed]
 		if (!length(metadata)) return(NULL)
 	}
 	clash <- intersect(names(metadata), .dw_api_reserved_keys)
 	if (length(clash)) {
-		warning(sprintf(
-			"[cso_toolkit.dw_api_fetch] metadata key(s) %s are set by the toolkit; the copy's provenance keeps the toolkit's value%s.\n  Fix: rename your key(s), e.g. %s.",
-			paste(clash, collapse = ", "), if (length(clash) > 1) "s" else "",
-			paste0("my_", clash[[1]])), call. = FALSE)
+		.dw_warn("FETCH_METADATA_RESERVED", "dw_api_fetch",
+			message = sprintf("metadata key(s) %s are set by the toolkit; the copy's provenance keeps the toolkit's value%s.",
+				paste(clash, collapse = ", "), if (length(clash) > 1) "s" else ""),
+			why = "the toolkit records the fetch under these names.",
+			fix = sprintf("rename your key(s), e.g. my_%s.", clash[[1]]))
 	}
 	metadata[!names(metadata) %in% .dw_api_reserved_keys]
 }
@@ -1520,7 +1522,7 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL, history =
 			method, shown, why), call. = FALSE)
 	})
 	if (httr::http_error(resp)) {
-		body <- tryCatch(suppressWarnings(.dw_http_text(resp)), error = function(e) "")
+		body <- tryCatch(.dw_quiet(.dw_http_text(resp)), error = function(e) "")
 		stop(sprintf(
 			"[cso_toolkit.dw_api] HTTP %s %s returned status %s.\n  Body (truncated): %s\n  Fix: check the API's docs for that status code; common causes are bad query parameters (400), missing auth (401/403), a wrong path or fetch_key (404), or rate limiting (429).",
 			method, shown, httr::status_code(resp), substr(body, 1, 300)), call. = FALSE)
@@ -1559,9 +1561,11 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL, history =
 		Encoding(txt) <- "UTF-8"
 		return(txt)
 	}
-	warning(sprintf(
-		"[cso_toolkit.dw_api] The body from %s is not valid UTF-8%s; read as Latin-1.\n  Fix: check the text (accented names especially); if the source uses another encoding, read it with api = \"http\" and convert with iconv().",
-		if (is.null(resp$url)) "the server" else .dw_redact_url(resp$url), if (nzchar(charset)) paste0(" nor ", charset) else ""), call. = FALSE)
+	.dw_warn("FETCH_NOT_UTF8", "dw_api",
+		message = sprintf("The body from %s is not valid UTF-8%s; read as Latin-1.",
+			if (is.null(resp$url)) "the server" else .dw_redact_url(resp$url), if (nzchar(charset)) paste0(" nor ", charset) else ""),
+		why = "the source uses an older encoding and does not say which.",
+		fix = "check the text (accented names especially); if the source uses another encoding, read it with api = \"http\" and convert with iconv().")
 	iconv(txt, from = "latin1", to = "UTF-8")
 }
 
@@ -1685,9 +1689,10 @@ dw_api_inventory <- function(api = NULL, verbose = NULL, debug = NULL, history =
 .api_fetch_sdmx <- function(providerId, flowRef, key, ...,
                             version = NULL, start = NULL, end = NULL) {
 	if (!is.null(version) && !grepl(",", flowRef, fixed = TRUE)) {
-		warning(sprintf(
-			"[cso_toolkit.dw_api] sdmx: `version` is not sent on its own.\n  Fix: put it in flowRef as 'AGENCY,FLOW,VERSION' (e.g. '%s,%s,%s'), or omit `version`.",
-			providerId, flowRef, version), call. = FALSE)
+		.dw_warn("FETCH_VERSION_IGNORED", "dw_api",
+			message = "sdmx: `version` is not sent on its own.",
+			why = "the source takes a version only inside flowRef, so the answer is of its latest version.",
+			fix = sprintf("put it in flowRef as 'AGENCY,FLOW,VERSION' (e.g. '%s,%s,%s'), or omit `version`.", providerId, flowRef, version))
 	}
 	as.data.frame(.dw_read_sdmx(providerId = providerId, resource = "data",
 	                              flowRef = flowRef,
