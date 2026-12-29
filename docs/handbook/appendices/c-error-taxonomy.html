@@ -530,6 +530,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </thead>
 <tbody>
 <tr class="odd">
+<td><code>AGGREGATE_NO_COUNTRY_COLUMN</code></td>
+<td>warning</td>
+<td><code>dw_aggregate_data_v2</code> found no column of country codes, so its coverage counts rows, not countries.</td>
+<td>Name the column in <code>country_id</code>.</td>
+</tr>
+<tr class="even">
+<td><code>AGGREGATE_ROWS_DROPPED</code></td>
+<td>warning</td>
+<td><code>dw_apply_time_window</code> keeps one row per group, and a group held more than one series, or more than one row for its latest year.</td>
+<td>Name in <code>by</code> every column that tells the series apart, such as the indicator and the sex.</td>
+</tr>
+<tr class="odd">
 <td><code>COMPARE_CURRENT_EMPTY</code></td>
 <td>warning</td>
 <td><code>dw_compare</code> got no new rows, so every row of the reference reports as removed.</td>
@@ -572,130 +584,226 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Nothing, if you meant to bring the new file. The message names the earlier one, in the folder <code>_superseded</code> beside it.</td>
 </tr>
 <tr class="even">
+<td><code>DRIVE_NOT_MAPPED</code></td>
+<td>warning</td>
+<td><code>dw_map_drive</code> could not connect the drive letter to the network share.</td>
+<td>Check the share’s name and that you are on the network (VPN), then run it again.</td>
+</tr>
+<tr class="odd">
 <td><code>FETCH_COPY_CHANGED</code></td>
 <td>stop</td>
 <td>The frozen copy is not the file its record describes: it was edited, damaged, or written only in part.</td>
 <td>Put the original file back, or ask the producer to fetch it again with <code>overwrite</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>FETCH_COPY_NOT_CHECKED</code></td>
 <td>warning</td>
 <td>The SHA-256 of the frozen copy could not be worked out on this computer, so the copy is read without checking that it is the file its record describes. R and Python work it out themselves. Not raised in R or Python.</td>
 <td>Call again when no other program holds the file, or check it with <code>dw_api_fetch</code> in R or Python.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_METADATA_RESERVED</code></td>
 <td>warning</td>
 <td><code>metadata</code> uses a name that the toolkit sets itself; the record keeps the toolkit’s value.</td>
 <td>Rename your entry.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>FETCH_METADATA_UNNAMED</code></td>
 <td>warning</td>
 <td>An entry of <code>metadata</code> has no name, so the record leaves it out. Not raised in Stata.</td>
 <td>Name every entry.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_NEW</code></td>
 <td>note; warning for a reviewer</td>
 <td>No frozen copy existed: the call reached the API and froze the answer.</td>
 <td>Nothing, for a series you are adding. For one that was fetched before, correct the key and delete the new copy.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>FETCH_NOT_DEPOSITED</code></td>
 <td>warning</td>
 <td>The session read a copy from its own raw data folder that the deposit does not have, or has in another version, so a reviewer gets other data or none.</td>
 <td>Copy the file and its record to the deposit, with the folder <code>_superseded</code>. If the deposit’s copy is the right one, delete yours.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_NOT_UTF8</code></td>
 <td>warning</td>
 <td>The source sent text that is not valid UTF-8; it is read as Latin-1. Not raised in Stata.</td>
 <td>Check accented names. If the source uses another encoding, fetch the text with the source <code>http</code> and convert it.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>FETCH_NO_RECORD</code></td>
 <td>warning</td>
 <td>The frozen copy has no provenance record, so nothing says who fetched it, when, or whether it has changed since.</td>
 <td>Ask the producer to fetch it again with <code>overwrite</code>, which writes the record.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_OLD_FORMAT</code></td>
 <td>note; warning for a reviewer</td>
 <td>The frozen copy is in a format of before v0.21.0 that only one language reads (.rds or .pkl). A producer’s read converts it; Stata stops without a code, because it reads neither. Not raised in Stata.</td>
 <td>A reviewer asks the producer to read it once, in the language that wrote it: that converts it.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>FETCH_REPLACED</code></td>
 <td>note</td>
 <td>A producer’s overwrite called the API again and replaced the frozen copy; the copy it replaced is kept.</td>
 <td>Nothing, if you meant to bring today’s data. The message names the earlier copy, and <code>fetched_at</code> reads it.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_REQUEST_DIFFERS</code></td>
 <td>stop</td>
 <td>The call asks the source for something other than what is frozen under this key.</td>
 <td>Correct the call; or use another key for the new request; or, as a producer, pass <code>overwrite</code> to replace what is frozen.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>FETCH_REQUEST_NOT_COMPARED</code></td>
 <td>note; warning for a reviewer</td>
 <td>Some or all of the request in the record could not be compared with the call, so the copy is read without that check.</td>
 <td>Compare the arguments the message names with the record yourself. A new fetch with <code>overwrite</code> records the request in full.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>FETCH_VERSION_IGNORED</code></td>
 <td>warning</td>
 <td>The version of an SDMX flow was given apart from the flow, and was not sent. Not raised in Stata.</td>
 <td>Put it in the flow: agency, flow and version, separated by commas.</td>
 </tr>
+<tr class="even">
+<td><code>GROUP_COUNTRY_OUTSIDE</code></td>
+<td>warning</td>
+<td><code>dw_aggregate_groupings</code> got countries that are in no group, so no group counts them.</td>
+<td>Nothing, if they belong to none. Otherwise check their codes (ISO3) or the map that <code>dw_groupings</code> returns.</td>
+</tr>
 <tr class="odd">
+<td><code>GROUP_SEVERAL_NAMES</code></td>
+<td>warning</td>
+<td>The release of country groups gives a country more than one UNICEF name; the first in byte order is used.</td>
+<td>Read a commit of the release that gives each country one name, or report the rows to the release’s maintainers.</td>
+</tr>
+<tr class="even">
 <td><code>MERGE_HOW_DIFFERS</code></td>
 <td>warning</td>
 <td>In <code>dw_merge</code>, one side has repeated keys where <code>how</code> says that they are unique, or the reverse.</td>
 <td>Check that <code>by</code> names every key column, or pass the <code>how</code> that describes the data.</td>
 </tr>
+<tr class="odd">
+<td><code>NESTWEIGHT_MISSING_STRATUM</code></td>
+<td>warning</td>
+<td><code>dw_nestweight</code> got rows without a stratum; their weight is 0.</td>
+<td>Fill the stratum or drop the rows, unless they should not count.</td>
+</tr>
 <tr class="even">
+<td><code>PROJECT_RECORD_NOT_UPDATED</code></td>
+<td>warning</td>
+<td><code>dw_set_collaboration</code> changed the project’s setting, but could not update the provenance record of a file.</td>
+<td>Close any program that holds the record and run it again: records already updated are skipped.</td>
+</tr>
+<tr class="odd">
 <td><code>PROVENANCE_OUTPUT_CHANGED</code></td>
 <td>warning</td>
 <td><code>dw_provenance_diff</code> found the same inputs as in the previous run, but another output.</td>
 <td>If the change is intended, record it. Otherwise compare the two outputs with <code>dw_compare</code>.</td>
 </tr>
+<tr class="even">
+<td><code>REGISTER_FINDINGS</code></td>
+<td>warning</td>
+<td>The indicator register has findings of a kind that warns. The message names the kind and lists the first five. Not raised in Python or Stata.</td>
+<td>Correct the register. To make a kind stop the run instead, set it to <code>error</code> in the register’s schema.</td>
+</tr>
 <tr class="odd">
+<td><code>REPORT_COLUMN_NOT_FOUND</code></td>
+<td>warning</td>
+<td><code>dw_generate_markdown_report</code> did not find the column of values, so the report has no summary statistics.</td>
+<td>Give the name of a column that the data have.</td>
+</tr>
+<tr class="even">
 <td><code>REVIEW_CHECK_FAILED</code></td>
 <td>warning</td>
 <td>The file was saved, but it could not be checked against the deposit, or the review file could not be written.</td>
 <td>Compare the file with the deposit yourself, with <code>dw_compare</code>, or save it again.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>REVIEW_NO_FOLDER</code></td>
 <td>warning</td>
 <td>The folder for records in the project profile cannot be used, so no review file was written.</td>
 <td>Set <code>dw_records_dir</code> to one folder, and load the profile that says where the project is.</td>
 </tr>
+<tr class="even">
+<td><code>RUN_OUTPUT_EMPTY</code></td>
+<td>warning</td>
+<td><code>dw_run</code>, asked to load outputs, found none in the plan for a part of the selection, or found no row of a code in a deposited file. Not raised in Python.</td>
+<td>Add the outputs to the plan, or check the codes.</td>
+</tr>
 <tr class="odd">
+<td><code>RUN_RECORD_INCOMPLETE</code></td>
+<td>warning</td>
+<td>The run finished, but its record could not be completed or copied. The outputs are not affected. Not raised in Python.</td>
+<td>Check that you can write to the run’s folder. The next run writes its own record.</td>
+</tr>
+<tr class="even">
 <td><code>SAVE_ARGUMENT_IGNORED</code></td>
 <td>warning</td>
 <td>A save was given <code>mirror_to_z</code>, which has had no effect since v0.4.0: a producer’s copies are made by themselves. Not raised in Stata.</td>
 <td>Drop it from the call.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>SAVE_MIRROR_FAILED</code></td>
 <td>warning</td>
 <td>The file was saved, but its copy to the deposit or to Z:, or the copy of its record, failed. Not raised in Stata.</td>
 <td>Save again with <code>overwrite</code> when the place can be reached.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>SAVE_RECORD_INCOMPLETE</code></td>
 <td>warning</td>
 <td>The file was written, but its provenance record was not, or lacks the file’s SHA-256.</td>
 <td>Correct what the message names, then save again with <code>overwrite</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>STAGE_SOURCE_CHANGED</code></td>
 <td>warning</td>
 <td>The deposited file changed after it was staged; the staged copy is the one read.</td>
 <td>Stage it again with <code>overwrite</code> to read the new version.</td>
+</tr>
+<tr class="even">
+<td><code>SYNC_BEHIND_TARGET</code></td>
+<td>warning</td>
+<td>The vendored toolkit is older than the release the repository says it should have.</td>
+<td>In a producer’s session, run <code>cso_toolkit_sync</code> with that release.</td>
+</tr>
+<tr class="odd">
+<td><code>SYNC_FILES_REMOVED</code></td>
+<td>warning</td>
+<td>The new release no longer has some of the vendored files; they are kept.</td>
+<td>Read <code>NEWS.md</code> for the release, then delete the files and their entries in the manifest if nothing uses them.</td>
+</tr>
+<tr class="even">
+<td><code>SYNC_NAMES_REMOVED</code></td>
+<td>warning</td>
+<td>Scripts of the repository call functions, or use arguments, that the newer release removes. Not raised in Stata.</td>
+<td>Rename each call before updating; <code>cso_toolkit_update</code> lists them too.</td>
+</tr>
+<tr class="odd">
+<td><code>SYNC_NEWER_RELEASE</code></td>
+<td>note</td>
+<td>A newer release of the toolkit than the vendored one is available. Shown only when <code>cso_toolkit_check</code> is asked to say what it finds.</td>
+<td>Nothing, to stay. To update, run <code>cso_toolkit_diff</code>, then <code>cso_toolkit_sync</code>.</td>
+</tr>
+<tr class="even">
+<td><code>SYNC_NO_YAML</code></td>
+<td>warning</td>
+<td>The package that reads YAML files is not installed, so the vendored copy was not checked. Not raised in Stata.</td>
+<td>Install <code>yaml</code> in R, or PyYAML in Python.</td>
+</tr>
+<tr class="odd">
+<td><code>SYNC_PINS_DIFFER</code></td>
+<td>warning</td>
+<td>The R, Python and Stata copies in the repository come from different releases of the toolkit.</td>
+<td>In a producer’s session, update the older ones to the same release.</td>
+</tr>
+<tr class="even">
+<td><code>SYNC_TAG_MOVED</code></td>
+<td>warning</td>
+<td>The release the repository vendored now points to another commit.</td>
+<td>Compare with <code>cso_toolkit_diff</code> and ask the toolkit’s maintainers which commit is the release.</td>
 </tr>
 <tr class="odd">
 <td><code>USE_COLS_NOT_MATCHED</code></td>
@@ -764,7 +872,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p><a href="../chapters/32-external-api.html#sec-warning-codes">Warnings a program can read</a> has an example in each language and the fields that come with a code.</p>
-<p>An error or a warning that is not in the table has no code. It still has the <code>[cso_toolkit.&lt;func&gt;]</code> prefix and a sentence, and an error has its type: a class in Python, a number in Stata.</p>
+<p>Every warning has a code. An error that is not in the table has none: it still has the <code>[cso_toolkit.&lt;func&gt;]</code> prefix, a sentence, and its type: a class in Python, a number in Stata.</p>
 </section>
 <section id="sec-stata-numbers" class="level2" data-number="C.2">
 <h2 data-number="C.2" class="anchored" data-anchor-id="sec-stata-numbers"><span class="header-section-number">C.2</span> Stata’s error numbers</h2>
@@ -1167,7 +1275,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>[cso_toolkit.dw_stage] SANDBOX DRIFT</code> — the sandbox file’s hash no longer matches the hash archived in its <code>.staged.json</code> sidecar. Something altered the sandbox copy out of band. Fix: re-stage with <code>overwrite = TRUE</code>.</li>
 <li><code>[cso_toolkit.dw_stage] CANONICAL INTEGRITY</code> — both the Z: and Teams mirrors hold the file but disagree by hash. Neither is used as a source; nothing is written. Fix: this is a genuine deposit inconsistency — escalate to the producer to reconcile the two mirrors before any reviewer run can proceed.</li>
 </ul>
-<p>An upstream-changed condition (the sandbox still matches its own archive, but the Z:/Teams source has since changed) is a <strong>warning, not a stop</strong> (<code>UPSTREAM CHANGED</code>): the sandbox is never auto-refreshed, because re-staging is the reviewer’s explicit decision.</p>
+<p>An upstream-changed condition (the sandbox still matches its own archive, but the Z:/Teams source has since changed) is a <strong>warning, not a stop</strong> (<code>STAGE_SOURCE_CHANGED</code>): the sandbox is never auto-refreshed, because re-staging is the reviewer’s explicit decision.</p>
 </section>
 <section id="z-mirror-integrity-dw_verify_z" class="level3" data-number="C.7.5">
 <h3 data-number="C.7.5" class="anchored" data-anchor-id="z-mirror-integrity-dw_verify_z"><span class="header-section-number">C.7.5</span> Z: mirror integrity (<code>dw_verify_z</code>)</h3>
@@ -1216,13 +1324,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The toolkit is <strong>vendored</strong>, not installed over the network: consumers copy the helpers into their own <code>00_functions/</code> and pin a version in <code>.toolkit_manifest.yml</code> (see <a href="../chapters/vendoring-and-updates.html">Vendoring and updates</a>). Drift is the gap between that pinned version and the upstream latest tag.</p>
 <p><code>cso_toolkit_check()</code> reads the local manifest and compares the pinned version with two references (v0.10.0):</p>
 <ul>
-<li><strong>The latest upstream tag</strong> (producer mode only; it calls the GitHub API). A newer tag is informational: with <code>quiet = FALSE</code> a boxed notice names the versions and the exact <code>cso_toolkit_diff()</code> / <code>cso_toolkit_sync()</code> commands, but nothing is raised.</li>
+<li><strong>The latest upstream tag</strong> (producer mode only; it calls the GitHub API). A newer tag is informational: with <code>quiet = FALSE</code> a note, <code>SYNC_NEWER_RELEASE</code>, names the versions and the exact <code>cso_toolkit_diff()</code> / <code>cso_toolkit_sync()</code> commands, but nothing is raised.</li>
 <li><strong>A target version</strong> (the <code>target_version</code> argument, or the manifest’s <code>target_version:</code> key). The comparison is offline and runs in both modes. Being behind the target raises a <strong>warning</strong> in envelope shape, even with <code>quiet</code> on:</li>
 </ul>
-<pre class="text"><code>[cso_toolkit.cso_toolkit_check] The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
- Reviewer mode: no network call was made and nothing was changed; ask the producer to re-vendor.
- Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)</code></pre>
-<p>In producer mode the second line reads <code>Pipelines run on the older helpers until the re-vendor.</code> instead. When the pin is at or above both references, the log reads <code>(up to date)</code>.</p>
+<pre class="text"><code>[cso_toolkit.cso_toolkit_check] SYNC_BEHIND_TARGET: The vendored cso-toolkit (v0.9.0) is behind its target version v0.9.1 (from the manifest's target_version key).
+  Why: a reviewer's session makes no network call and changes nothing; ask the producer to re-vendor.
+  Fix: in producer mode, run cso_toolkit_sync(target_version = "v0.9.1"): it prints the release notes, then updates the vendored copy and re-pins the manifest. (Re-vendoring v0.9.1 by hand also means updating pulled_version in .toolkit_manifest.yml.)</code></pre>
+<p>In producer mode the second line reads <code>Why: pipelines run on the older helpers until the re-vendor.</code> instead. When the pin is at or above both references, the log reads <code>(up to date)</code>.</p>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-4-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-1" role="tab" aria-controls="tabset-4-1" aria-selected="true" href="">R</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-2" role="tab" aria-controls="tabset-4-2" aria-selected="false" href="">Python</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-4-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-4-3" role="tab" aria-controls="tabset-4-3" aria-selected="false" href="">Stata</a></li></ul>
 <div class="tab-content">
