@@ -21,6 +21,11 @@
 * (replace before v0.21.0; that name stops). Only an address that matches
 * $dw_url_allowlist is downloaded.
 *
+* The file that overwrite replaces is never lost: it is kept first, with its
+* record, in the folder _superseded beside it, in each place that is
+* overwritten (#601). The command shows the note DOWNLOAD_REPLACED, which says
+* where, and returns it as dw_warnings does.
+*
 * Mode contract: in a producer session the file is saved in the deposit and
 * copied to Z: when it is available. In a reviewer session $teamsRawData is
 * the reviewer's sandbox, and the command stops if it is the deposit: a
@@ -36,6 +41,7 @@ program define   dw_download_raw, rclass
     syntax [anything(name=url id="address" everything)] , [ TO(string) VINtage(string) OVERWRITE REPLACE ]
     if "`replace'" != "" _dw_args renamed dw_download_raw replace overwrite
     if "`overwrite'" != "" _dw_args producer dw_download_raw "a downloaded file"
+    local n_before = 0$DW_WARN_N
     _dw_download `url' , to(`"`to'"') vintage(`"`vintage'"') `overwrite'
     if !r(ok) {
         local rc = r(rc)
@@ -52,4 +58,6 @@ program define   dw_download_raw, rclass
     return local sha256 "`r(sha256)'"
     return local status "`r(status)'"
     return local file `"`r(file)'"'
+    quietly dw_warnings, from(`n_before')
+    return add
 end

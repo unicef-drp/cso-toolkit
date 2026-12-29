@@ -753,40 +753,6 @@
 # Earlier copies: an overwrite keeps the copy it replaces (#601)
 # ============================================================================
 
-# The folder beside the frozen copies that holds the ones they replaced. The
-# toolkit never deletes from it.
-.DW_KEPT_DIR <- "_superseded"
-.DW_KEPT_RE <- "^(.+)__([0-9]{8}T[0-9]{6}Z)__([0-9a-f]{8})\\.([A-Za-z0-9]+)$"
-
-#' The record beside a file, or `NULL`
-#' @keywords internal
-#' @noRd
-.dw_read_record <- function(path) {
-	f <- paste0(path, ".provenance.json")
-	rec <- if (file.exists(f)) tryCatch(jsonlite::read_json(f), error = function(e) NULL)
-	if (is.list(rec) && length(rec)) rec else NULL
-}
-
-#' When the copy of a record was fetched
-#' @keywords internal
-#' @noRd
-.dw_record_time <- function(rec) {
-	at <- if (is.list(rec$metadata)) .dw_str1(rec$metadata$fetched_at) else NA_character_
-	if (is.na(at)) .dw_str1(rec$written_at) else at
-}
-
-#' The fetch time as `20261229T053100Z`
-#'
-#' From the record, and without one, from the time of the file.
-#' @keywords internal
-#' @noRd
-.dw_fetch_stamp <- function(rec, path) {
-	at <- .dw_record_time(rec)
-	digits <- if (is.na(at)) "" else gsub("[^0-9]", "", at)
-	if (nchar(digits) < 14L) digits <- format(file.mtime(path), "%Y%m%d%H%M%S", tz = "UTC")
-	paste0(substr(digits, 1L, 8L), "T", substr(digits, 9L, 14L), "Z")
-}
-
 #' Every place an overwrite writes to that has a copy now, the deposit's first
 #' @keywords internal
 #' @noRd
@@ -795,50 +761,6 @@
 	places <- c(canonical, path, mirrors$teams, mirrors$z)
 	places <- unique(vapply(places[!is.na(places)], .normalize_for_comparison, "", USE.NAMES = FALSE))
 	places[file.exists(places)]
-}
-
-.dw_keep_failed <- function(path, why) {
-	stop(sprintf(
-		"[cso_toolkit.dw_api_fetch] The copy that overwrite would replace could not be kept: %s\n  Underlying error: %s\n  Why: an overwrite never drops the data a result was made from, so nothing was replaced.\n  Fix: check that you can write to the %s folder beside it, and run the call again.",
-		path, why, .DW_KEPT_DIR), call. = FALSE)
-}
-
-#' Make the folder of the kept copies, before the API is called
-#' @keywords internal
-#' @noRd
-.dw_keep_folder <- function(path) {
-	dir <- file.path(dirname(path), .DW_KEPT_DIR)
-	if (!dir.exists(dir) && !suppressWarnings(dir.create(dir))) .dw_keep_failed(path, paste("cannot create", dir))
-}
-
-.dw_copy_file <- function(from, to) file.copy(from, to, overwrite = TRUE, copy.date = TRUE)
-
-#' Copy a frozen copy and its record to `_superseded/`
-#'
-#' A copy, not a move: until the new file takes its place, the current one is
-#' where it was. The name carries the fetch time and the start of the SHA-256,
-#' so keeping the same copy twice changes nothing.
-#' @keywords internal
-#' @noRd
-.dw_keep_copy <- function(path) {
-	rec <- .dw_read_record(path)
-	sha <- tolower(.dw_sha256_file(path))
-	# The file's own name: a key with a slash in it is a folder and a name.
-	stem <- tools::file_path_sans_ext(basename(path))
-	name <- sprintf("%s__%s__%s.%s", stem, .dw_fetch_stamp(rec, path), substr(sha, 1L, 8L), tools::file_ext(path))
-	dest <- file.path(dirname(path), .DW_KEPT_DIR, name)
-	made <- !(file.exists(dest) && identical(tolower(.dw_sha256_file(dest)), sha))
-	for (end in c(".provenance.json", "")) {
-		from <- paste0(path, end)
-		to <- paste0(dest, end)
-		if (!file.exists(from) || (file.exists(to) && !made)) next
-		tmp <- paste0(to, ".tmp")
-		ok <- suppressWarnings(.dw_copy_file(from, tmp) && file.rename(tmp, to))
-		if (!isTRUE(ok)) .dw_keep_failed(path, paste("cannot write", to))
-	}
-	if (!identical(tolower(.dw_sha256_file(dest)), sha)) .dw_keep_failed(path, paste(dest, "is not the same as the original"))
-	list(path = path, kept = dest, made = made, sha256 = sha,
-	     user = .dw_str1(rec$user), fetched_at = .dw_record_time(rec))
 }
 
 #' Drop the second copy when the new answer has the same bytes

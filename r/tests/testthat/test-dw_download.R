@@ -147,6 +147,74 @@ test_that("the checksum of a replaced file is kept, also for a file placed by ha
 	expect_null(downloads(s$raw)[[2]]$replaced_sha256)
 })
 
+kept_in <- function(folder) {
+	list.files(file.path(dirname(file.path(folder, REL)), "_superseded"), pattern = "\\.gz$")
+}
+
+test_that("a replaced file is kept, and the note names it", {
+	s <- local_download_session("producer")
+	local_fetch(fake("a,1"))
+	dw_download_raw(URL, REL)
+	was <- sha(file.path(s$raw, REL)); size <- file.size(file.path(s$raw, REL))
+	local_fetch(fake("a,2"))
+	dw_warnings(clear = TRUE)
+	expect_message(dw_download_raw(URL, REL, overwrite = TRUE), class = "DOWNLOAD_REPLACED")
+	name <- kept_in(s$raw)
+	expect_match(name, paste0("^a__[0-9]{8}T[0-9]{6}Z__", substr(was, 1, 8), "\\.csv\\.gz$"))
+	expect_identical(sha(file.path(dirname(file.path(s$raw, REL)), "_superseded", name)), was)
+	expect_identical(kept_in(s$z), name)
+	last <- downloads(s$raw)
+	expect_identical(last[[length(last)]]$kept_as, paste0("_superseded/", name))
+	note <- dw_warnings(clear = TRUE)
+	expect_identical(c(note$code, note$level, note[["function"]]), c("DOWNLOAD_REPLACED", "note", "dw_download_raw"))
+	expect_match(note$message, "in the raw data folder and Z:", fixed = TRUE)
+	expect_match(note$fix, sprintf("_superseded/%s (%d bytes).", name, as.integer(size)), fixed = TRUE)
+})
+
+test_that("two places with different files keep each its own", {
+	s <- local_download_session("producer")
+	for (x in list(c(s$raw, "a,1"), c(s$z, "a,2"))) {
+		dir.create(dirname(file.path(x[1], REL)), recursive = TRUE)
+		fake(x[2])("", file.path(x[1], REL))
+	}
+	local_fetch(fake("a,3"))
+	dw_warnings(clear = TRUE)
+	suppressMessages(dw_download_raw(URL, REL, overwrite = TRUE))
+	expect_false(identical(kept_in(s$raw), kept_in(s$z)))
+	fix <- dw_warnings(clear = TRUE)$fix
+	expect_match(fix, paste0(kept_in(s$raw), " \\([0-9]+ bytes\\) in the raw data folder"))
+	expect_match(fix, paste0(kept_in(s$z), " \\([0-9]+ bytes\\) in Z:"))
+})
+
+test_that("a file that cannot be kept is not replaced", {
+	s <- local_download_session("producer")
+	local_fetch(fake("a,1"))
+	dw_download_raw(URL, REL)
+	was <- sha(file.path(s$raw, REL))
+	local_fetch(fake("a,2"))
+	# A file in the place of the folder: nothing can be kept there.
+	in_the_way <- function(folder) file.path(dirname(file.path(folder, REL)), "_superseded")
+	writeLines("x", in_the_way(s$raw))
+	e <- expect_error(dw_download_raw(URL, REL, overwrite = TRUE), "could not be kept")
+	expect_envelope(e, "dw_download_raw")
+	expect_match(conditionMessage(e), "Nothing was replaced", fixed = TRUE)
+	expect_identical(c(sha(file.path(s$raw, REL)), sha(file.path(s$z, REL))), c(was, was))
+	expect_length(downloads(s$raw), 1L)
+	unlink(in_the_way(s$raw))
+	writeLines("x", in_the_way(s$z))
+	dw_warnings(clear = TRUE)
+	said <- capture_warnings(suppressMessages(dw_download_raw(URL, REL, overwrite = TRUE)))
+	expect_match(said, "copy to Z: failed: the file there could not be kept", fixed = TRUE)
+	expect_identical(sha(file.path(s$raw, REL)), sha_of("a,2"))
+	expect_identical(sha(file.path(s$z, REL)), was)
+	expect_match(dw_warnings()$message, "replaced in the raw data folder by", fixed = TRUE)
+})
+
+test_that("the whole end of a name stays at the end", {
+	names <- c("a.csv.gz", "a.b.zip", "a.population.gz", "a.gz", "A.CSV.GZ", "csv.gz")
+	expect_identical(vapply(names, .dw_download_ext, "", USE.NAMES = FALSE), c("csv.gz", "zip", "gz", "gz", "CSV.GZ", "gz"))
+})
+
 test_that("a broken download leaves nothing behind", {
 	s <- local_download_session("producer")
 	nothing <- function() expect_length(list.files(s$top, recursive = TRUE), 0L)

@@ -266,7 +266,7 @@ run-level comparison of two outputs from their sidecars.
 | `dw_stage` | Reviewer: copy a canonical input into the sandbox under a hash guard (`.staged.json`); also `dw_use(stage = TRUE)` or the `dw_autostage` session key | ✅ | ✅ | ✅ |
 | `dw_fetch_inputs` | Fill a gitignored inputs folder from the Teams / Z: deposit, SHA-256-verified | ✅ | ✅ | ✅ |
 | `dw_check_deposit` | Check that every local input has an identical copy on Teams or Z: | ✅ | ✅ | ✅ |
-| `dw_download_raw` | Download a file a source publishes into the raw data folder: checked before it is saved, never replaced by a different file unless asked, every download recorded | ✅ | ✅ | ✅ |
+| `dw_download_raw` | Download a file a source publishes into the raw data folder: checked before it is saved, never replaced by a different file unless asked, a replaced file kept, every download recorded | ✅ | ✅ | ✅ |
 | `dw_download_files` | The same for a list of files, with a manifest of the download (`download.json`) beside the records of the runs | ✅ | ✅ | ✅ |
 | `dw_provenance_read` | Read an output's `.provenance.json` sidecar | ✅ | ✅ | ✅ |
 | `dw_provenance_diff` | Compare two runs' sidecars: did this run reproduce the last one? | ✅ | ✅ | ✅ |

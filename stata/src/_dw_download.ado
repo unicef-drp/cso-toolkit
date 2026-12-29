@@ -77,6 +77,64 @@ program define _dwdl_put, rclass
     return scalar ok = ("`jok'" == "1")
 end
 
+* Keep the file that a download is about to replace, and its record, in the
+* folder _superseded beside it (#601), as dw_api_fetch does. A copy, not a
+* move: until the new file takes its place, the file is where it was. The name
+* carries the fetch time and the start of the SHA-256, so keeping the same file
+* twice changes nothing. r(kept) the copy, r(kept_as) its name from the file's
+* folder, r(bytes); or r(why), and nothing else, when it could not be kept.
+cap program drop _dwdl_keep
+program define _dwdl_keep, rclass
+    args file sha
+    local cut = strrpos(`"`file'"', "/")
+    local dir = substr(`"`file'"', 1, `cut' - 1)
+    local name = substr(`"`file'"', `cut' + 1, .)
+    * csv.gz stays whole at the end of the name
+    local dot = strrpos(`"`name'"', ".")
+    local key = substr(`"`name'"', 1, `dot' - 1)
+    local stem `"`key'"'
+    if ustrregexm(`"`name'"', "^(.+?)([.][A-Za-z][A-Za-z0-9]{0,4})?[.][Gg][Zz]$") local stem = ustrregexs(1)
+    local end = substr(`"`name'"', length(`"`stem'"') + 1, .)
+    local stamp ""
+    quietly _dw_api_versions `"`dir'"', key(`"`key'"')
+    forvalues i = 1/`r(n)' {
+        if lower(`"`r(path_`i')'"') != lower(`"`file'"') continue
+        local stamp "`r(stamp_`i')'"
+        continue, break
+    }
+    if length("`sha'") != 64 | "`stamp'" == "" {
+        return local why "it could not be read"
+        exit
+    }
+    local kept_as `"_superseded/`stem'__`stamp'__`=substr("`sha'", 1, 8)'`end'"'
+    local kept `"`dir'/`kept_as'"'
+    local now ""
+    capture confirm file `"`kept'"'
+    if !_rc {
+        quietly _dw_sha256 using `"`kept'"'
+        local now = lower("`r(sha256)'")
+    }
+    if "`now'" != "`sha'" {
+        foreach x in ".provenance.json" "" {
+            capture confirm file `"`file'`x'"'
+            if _rc continue
+            _dwdl_put `"`file'`x'"' `"`kept'`x'"'
+            if r(ok) continue
+            return local why "cannot write `kept'`x'"
+            exit
+        }
+        quietly _dw_sha256 using `"`kept'"'
+        if lower("`r(sha256)'") != "`sha'" {
+            return local why "`kept' is not the same as the original"
+            exit
+        }
+    }
+    quietly _dw_files size `"`kept'"'
+    return local bytes = r(size)
+    return local kept `"`kept'"'
+    return local kept_as `"`kept_as'"'
+end
+
 cap program drop _dwdl_body
 program define _dwdl_body, rclass
     version 16
@@ -267,6 +325,28 @@ program define _dwdl_body, rclass
     }
     local status = cond(`n_differ', "replaced", cond("`was1'" == "", "new", "same"))
 
+    * Each file that is about to be replaced is kept first, where it is
+    * (#601). Where that cannot be done, the file is not replaced: in the raw
+    * data folder the command stops, and elsewhere it warns, as for a failed
+    * copy.
+    local kept_as ""
+    local n_seen 0
+    forvalues i = 1/`np' {
+        local nokeep`i' ""
+        local kept_as`i' ""
+        if "`was`i''" == "" | `same`i'' continue
+        _dwdl_keep `"`place`i''"' "`was`i''"
+        local nokeep`i' `"`r(why)'"'
+        local kept_as`i' `"`r(kept_as)'"'
+        local kbytes`i' "`r(bytes)'"
+        local ++n_seen
+        if `n_seen' == 1 local kept_as `"`kept_as`i''"'
+        if `i' == 1 & `"`nokeep`i''"' != "" {
+            capture erase `"`jtmp'"'
+            _dwdl_stop 603 `"The file that would be replaced could not be kept: `place`i'' (`nokeep`i''). Nothing was replaced."' "an overwrite never drops a file that a result may have been made from." "check that you can write to the _superseded folder beside it, then call again."
+        }
+    }
+
     quietly _dw_utc
     local now "`r(now)'"
     if "`now'" == "" local now = string(clock("`c(current_date)' `c(current_time)'", "DMYhms"), "%tcCCYY-NN-DD!THH:MM:SS")
@@ -283,7 +363,12 @@ program define _dwdl_body, rclass
     local warning ""
     forvalues i = 1/`np' {
         local ok 1
-        if !`same`i'' {
+        local reason ""
+        if `"`nokeep`i''"' != "" {
+            local ok 0
+            local reason `": the file there could not be kept, `nokeep`i''"'
+        }
+        if `ok' & !`same`i'' {
             _dwdl_put `"`jtmp'"' `"`place`i''"'
             local ok = r(ok)
         }
@@ -296,15 +381,47 @@ program define _dwdl_body, rclass
             _dwdl_stop 603 `"`name': could not write `place1' or its record."' "the file or its record could not be written in the raw data folder." "close the file if it is open, check the folder, then call again."
         }
         if !`ok' {
-            local warning `"`name' is saved in the raw data folder, but the copy to `label`i'' failed (`place`i'')."'
+            local warning `"`name' is saved in the raw data folder, but the copy to `label`i'' failed (`place`i'')`reason'."'
             noi di as error `"{phang}[cso_toolkit.`fn'] `warning'{p_end}"'
             noi di as error "{phang}  Fix: when `label`i'' can be reached, call again; the call completes the copy.{p_end}"
+            local kept_as`i' ""
         }
     }
     capture erase `"`jtmp'"'
 
+    * What was replaced, and where the earlier file is.
+    local first 0
+    local where ""
+    local copies ""
+    local n_copies 0
+    forvalues i = 1/`np' {
+        if `"`kept_as`i''"' == "" continue
+        if !`first' local first `i'
+        local where = cond("`where'" == "", "`label`i''", "`where' and `label`i''")
+        local c 0
+        forvalues j = 1/`n_copies' {
+            if `"`copy`j''"' == `"`kept_as`i''"' local c `j'
+        }
+        if `c' local in`c' "`in`c'' and `label`i''"
+        else {
+            local ++n_copies
+            local copy`n_copies' `"`kept_as`i''"'
+            local size`n_copies' "`kbytes`i''"
+            local in`n_copies' "`label`i''"
+        }
+    }
+    if `first' {
+        forvalues j = 1/`n_copies' {
+            local copies `"`copies'`=cond(`j' > 1, ", ", "")'`copy`j'' (`size`j'' bytes)`=cond(`n_copies' > 1, " in `in`j''", "")'"'
+        }
+        _dw_warn DOWNLOAD_REPLACED, fn(`fn') path(`"`place`first''"') ///
+            message(`"`name' was replaced in `where' by a file that is different."') ///
+            why("overwrite was given, and what the address sends now is not the file that was there.") ///
+            fix(`"nothing, if you meant to bring the new file. The earlier one is kept beside it: `copies'."')
+    }
+
     if `verbose' {
-        local where = cond(`n_differ', " (in `differ')", "")
+        local where = cond(`first', " (in `where')", "")
         noi di as txt `"{pstd}[cso_toolkit.`fn'] `name': `status'`where'{p_end}"'
     }
     local same_as_deposit ""
@@ -696,7 +813,8 @@ void _dwdl_write()
         _dwdl_js("bytes") + ":" + st_local("bytes") + "," +
         _dwdl_js("sha256") + ":" + _dwdl_js(sha) + "," +
         _dwdl_js("status") + ":" + _dwdl_js(st_local("status")) + "," +
-        _dwdl_js("replaced_sha256") + ":" + _dwdl_jn(st_local("replaced_sha")) + "}"
+        _dwdl_js("replaced_sha256") + ":" + _dwdl_jn(st_local("replaced_sha")) + "," +
+        _dwdl_js("kept_as") + ":" + _dwdl_jn(st_local("kept_as")) + "}"
     hist = hist \ entry
     meta = _dwdl_set(meta, "downloads", "")
 

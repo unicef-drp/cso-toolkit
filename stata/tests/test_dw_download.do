@@ -207,6 +207,57 @@ foreach root in "`T'" "`Z'" {
 }
 
 *------------------------------------------------------------------
+* DET-11. the replaced file is kept, with its record, in every place: the note names it, r() returns it, and a file that cannot be kept is not replaced
+* REG-601
+*------------------------------------------------------------------
+foreach root in "`T'" "`Z'" {
+    local kept : dir "`root'/raw/src/2024/_superseded" files "population__*.csv.gz", respectcase
+    assert `: word count `kept'' == 1
+    local kept : word 1 of `kept'
+    assert ustrregexm("`kept'", "^population__[0-9]{8}T[0-9]{6}Z__`=substr("`sha_a'", 1, 8)'[.]csv[.]gz$")
+    quietly _dw_sha256 using "`root'/raw/src/2024/_superseded/`kept'"
+    assert lower("`r(sha256)'") == "`sha_a'"
+    confirm file "`root'/raw/src/2024/_superseded/`kept'.provenance.json"
+    _dw_json using "`root'/raw/src/2024/population.csv.gz.provenance.json", keys(metadata.downloads[3].kept_as)
+    assert "`r(v1)'" == "_superseded/`kept'"
+}
+* one file in two places: both are kept, and the note names each
+_dw_files mkdir "`T'/raw/src/kept"
+_dw_files mkdir "`Z'/raw/src/kept"
+quietly copy "`S'/population.csv.gz" "`T'/raw/src/kept/a.csv.gz", replace
+quietly copy "`S'/two_members.csv.gz" "`Z'/raw/src/kept/a.csv.gz", replace
+dw_download_raw "`site'/population_corrected.csv.gz", to("src/kept/a.csv.gz") overwrite
+assert "`r(status)'" == "replaced" & r(n_notes) == 1 & "`r(note_codes)'" == "DOWNLOAD_REPLACED" & r(n_warnings) == 0
+assert strpos(`"`r(note1_message)'"', "a.csv.gz was replaced in the raw data folder and Z: by a file that is different.") == 1
+assert ustrregexm(`"`r(note1_fix)'"', "a__[0-9]{8}T[0-9]{6}Z__[0-9a-f]{8}[.]csv[.]gz [(][0-9]+ bytes[)] in the raw data folder, _superseded/a__[0-9]{8}T[0-9]{6}Z__[0-9a-f]{8}[.]csv[.]gz [(][0-9]+ bytes[)] in Z:[.]$")
+* a file named _superseded in the way: the raw data folder stops, Z: warns
+_dw_files mkdir "`T'/raw/src/way"
+_dw_files mkdir "`Z'/raw/src/way"
+foreach root in "`T'" "`Z'" {
+    quietly copy "`S'/population.csv.gz" "`root'/raw/src/way/a.csv.gz", replace
+}
+_put "`T'/raw/src/way/_superseded" "x"
+_run "`lf'" dw_download_raw "`site'/population_corrected.csv.gz", to("src/way/a.csv.gz") overwrite
+assert r(rc) == 603
+_log_has "`lf'" "The file that would be replaced could not be kept"
+assert r(found) == "1"
+_log_has "`lf'" "Nothing was replaced."
+assert r(found) == "1"
+foreach root in "`T'" "`Z'" {
+    quietly _dw_sha256 using "`root'/raw/src/way/a.csv.gz"
+    assert lower("`r(sha256)'") == "`sha_a'"
+}
+erase "`T'/raw/src/way/_superseded"
+_put "`Z'/raw/src/way/_superseded" "x"
+dw_download_raw "`site'/population_corrected.csv.gz", to("src/way/a.csv.gz") overwrite
+assert "`r(status)'" == "replaced" & strpos(`"`r(warning)'"', "the file there could not be kept") > 0
+assert strpos(`"`r(note1_message)'"', "replaced in the raw data folder by") > 0
+quietly _dw_sha256 using "`T'/raw/src/way/a.csv.gz"
+assert lower("`r(sha256)'") == "`sha_b'"
+quietly _dw_sha256 using "`Z'/raw/src/way/a.csv.gz"
+assert lower("`r(sha256)'") == "`sha_a'"
+
+*------------------------------------------------------------------
 * ERR-02. a gzip file cut short is refused (459): no file, no record, no temporary file
 *------------------------------------------------------------------
 _run "`lf'" dw_download_raw "`site'/cut_short.csv.gz", to("src/2024/cut_short.csv.gz")

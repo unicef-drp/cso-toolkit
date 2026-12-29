@@ -395,10 +395,11 @@ For pipelines whose inputs are kept out of Git, the deposit on Teams / Z: is the
 
 ### Downloaded source files (`dw_download_raw`, `dw_download_files`)
 
-A file a source publishes is saved only when it is whole, and a file that is already there is never replaced by a different one unless asked. The stops:
+A file a source publishes is saved only when it is whole, and a file that is already there is never replaced by a different one unless asked; when it is, it is kept in the folder `_superseded` beside it. The stops:
 
 - `[cso_toolkit.dw_download_raw] <file>: the gzip file cannot be read to its end. Nothing was saved.` The download stopped part way. The same line reports `what the server sent is not a gzip file` (often a sign-in or error page saved under the file's name), `the zip file cannot be opened`, `what the server sent is not an Excel file`, `the download is incomplete` and `the download is damaged`. Fix: call again; if it happens again, open the address in a browser to see what the site sends.
 - `[cso_toolkit.dw_download_raw] <file> is different from the file already in the raw data folder.` Nothing was saved. The source corrected the file, or the address now points to another edition. Fix: find out which, then, in a producer session, call again with `overwrite = TRUE` (Stata: `overwrite`; in a list, `overwrite` with the file's key).
+- `[cso_toolkit.dw_download_raw] The file that would be replaced could not be kept: <path>.` Nothing was replaced. An overwrite never drops a file that a result may have been made from. Fix: check that you can write to the `_superseded` folder beside it, then call again. Python raises `OSError`, and Stata stops with error 603.
 - `[cso_toolkit.dw_download_raw] This address is not in dw_url_allowlist.` Fix: add the site to the list in the project profile.
 - `[cso_toolkit.dw_download_raw] A reviewer session does not download into the deposit.` A mode-contract stop (category 1): in reviewer mode the raw data folder must be the sandbox.
 - `[cso_toolkit.dw_download_raw] The provenance file cannot be read.` The record beside the file holds the earlier downloads, and a new record would replace it. Fix: repair it or move it away, then call again.

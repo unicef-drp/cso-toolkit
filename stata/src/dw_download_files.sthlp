@@ -97,6 +97,7 @@ written, and the command says so.{p_end}
 {synopt:{cmd:r(status)}}each file's status: {bf:new}, {bf:same}, {bf:replaced} or {bf:failed}{p_end}
 {synopt:{cmd:r(sha256)}}each file's SHA-256, in double quotes; empty for a file that failed{p_end}
 {synopt:{cmd:r(record)}}the path of the manifest; empty when none was written{p_end}
+{synopt:{cmd:r(note_codes)}}{cmd:DOWNLOAD_REPLACED} for each file replaced; with the other results of {helpb dw_warnings}{p_end}
 
 {marker author}{...}
 {title:Author}

@@ -2,6 +2,7 @@
 
 | Code | Level | Meaning | What to do |
 |---|---|---|---|
+| `DOWNLOAD_REPLACED` | note | A download with `overwrite` replaced a file that was different; the file it replaced is kept. | Nothing, if you meant to bring the new file. The message names the earlier one, in the folder `_superseded` beside it. |
 | `FETCH_COPY_CHANGED` | stop | The frozen copy is not the file its record describes: it was edited, damaged, or written only in part. | Put the original file back, or ask the producer to fetch it again with `overwrite`. |
 | `FETCH_NEW` | note; warning for a reviewer | No frozen copy existed: the call reached the API and froze the answer. | Nothing, for a series you are adding. For one that was fetched before, correct the key and delete the new copy. |
 | `FETCH_NOT_DEPOSITED` | warning | The session read a copy from its own raw data folder that the deposit does not have, or has in another version, so a reviewer gets other data or none. | Copy the file and its record to the deposit, with the folder `_superseded`. If the deposit's copy is the right one, delete yours. |
