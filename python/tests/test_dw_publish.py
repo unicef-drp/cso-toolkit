@@ -4,6 +4,7 @@ publish_dry_run, publish_check and publish_report."""
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import re
 import warnings
@@ -262,3 +263,11 @@ def test_a_publisher_writes_no_data_and_an_unknown_mode_stops(project):
         with pytest.raises(ValueError, match='Unknown dw_mode "reviewr"'):
             call()
     assert not new.exists()
+
+
+def test_a_session_that_says_nothing_of_z_names_no_z():
+    # The defaults of the module, not of the session the other tests set up.
+    spec = importlib.util.spec_from_file_location("fresh_state", _state.__file__)
+    fresh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fresh)
+    assert fresh.dwZDrive is None and fresh.dw_z_available is None
